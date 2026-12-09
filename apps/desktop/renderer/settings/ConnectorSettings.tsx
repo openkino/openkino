@@ -28,10 +28,62 @@ export function ConnectorSettings({ standalone = false }: { standalone?: boolean
     return window.studio.connectors.onChange(setList);
   }, []);
   const run = (action: Promise<void>) => { setError(undefined); action.catch(e => setError(String(e?.message ?? e))); };
-  return <section className="external-agent-setup connector-settings" data-standalone={standalone || undefined} aria-label={copy.title} data-testid="connector-settings">
-    {standalone
-      ? <p className="connector-settings-lead">{copy.hint}</p>
-      : <div className="external-agent-setup-heading"><h3>{copy.title} <SettingsHint label={copy.hintLabel}>{copy.hint}</SettingsHint></h3></div>}
+
+  if (standalone) {
+    return <section className="settings-services" aria-label={copy.title} data-testid="connector-settings">
+      <p className="connector-settings-lead">{copy.hint}</p>
+      <div className="settings-card settings-services-card" role="status">
+        {(list ?? []).map(item => {
+          const id = item.id as ConnectorId;
+          const status = item.state === "connecting" ? `${copy.connecting} · ${copy.cancelHint}` : (list ? copy[item.state] : copy.reading);
+          const primaryAction = item.state === "disconnected" || item.state === "expired";
+          const actionLabel = item.state === "connected" ? copy.disconnect
+            : item.state === "connecting" ? copy.cancel
+            : item.state === "expired" ? copy.reconnect
+            : copy.connect;
+          return <div className="settings-row settings-service-row" key={id} data-state={item.state} data-testid={`connector-tile-${id}`}>
+            <span className="settings-service-icon" aria-hidden="true">
+              {CREATIVE_SERVICE_ICONS[id] ? <img src={CREATIVE_SERVICE_ICONS[id]} alt="" /> : null}
+            </span>
+            <div className="settings-row-main">
+              <span className="settings-row-name">{item.name}</span>
+              <span className="settings-row-desc settings-service-status" data-testid={`connector-state-${id}`} data-state={item.state}>{status}</span>
+            </div>
+            <div className="settings-row-control">
+              {item.state === "connected" && <span className="settings-diag-badge" data-status="ok">{copy.connected}</span>}
+              <button
+                type="button"
+                className={primaryAction ? "settings-service-primary" : "settings-card-action"}
+                data-testid={item.state === "connected" ? `connector-disconnect-${id}` : `connector-action-${id}`}
+                onClick={() => {
+                  if (item.state === "connected") run(window.studio.connectors.disconnect(id));
+                  else if (item.state === "connecting") run(window.studio.connectors.cancel(id));
+                  else run(window.studio.connectors.connect(id));
+                }}
+              >{actionLabel}</button>
+            </div>
+          </div>;
+        })}
+        {UPCOMING_CREATIVE_SERVICES.map(item => <div className="settings-row settings-service-row settings-service-row-upcoming" key={item.id} data-state="coming-soon" data-testid={`connector-tile-${item.id}`}>
+          <span className="settings-service-icon" aria-hidden="true">
+            {CREATIVE_SERVICE_ICONS[item.id] ? <img src={CREATIVE_SERVICE_ICONS[item.id]} alt="" /> : null}
+          </span>
+          <div className="settings-row-main">
+            <span className="settings-row-name">{item.name}</span>
+            <span className="settings-row-desc" data-testid={`connector-state-${item.id}`} data-state="coming-soon">{copy.comingSoon}</span>
+          </div>
+          <div className="settings-row-control">
+            <span className="settings-service-pill">{copy.comingSoon}</span>
+          </div>
+        </div>)}
+      </div>
+      {list?.filter(item => item.error).map(item => <p key={item.id} className="settings-row-error" role="alert">{item.name}: {item.error}</p>)}
+      {error && <p className="settings-row-error" role="alert">{error}</p>}
+    </section>;
+  }
+
+  return <section className="external-agent-setup connector-settings" aria-label={copy.title} data-testid="connector-settings">
+    <div className="external-agent-setup-heading"><h3>{copy.title} <SettingsHint label={copy.hintLabel}>{copy.hint}</SettingsHint></h3></div>
     <div className="external-agent-clients" role="status">
       {(list ?? []).map(item => {
         const id = item.id as ConnectorId;

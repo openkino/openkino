@@ -357,3 +357,49 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
   cursor: pointer;
 }
 .settings-about-pill:hover { border-color: var(--tn-border-strong, var(--tn-n500)); background: var(--tn-border-subtle); }
+
+/* Standalone Creative services tab — spacious single-column rows matching Storage & Diagnostics. */
+.settings-services { display: flex; flex-direction: column; gap: 16px; padding-bottom: 24px; }
+.settings-services-card { margin-bottom: 0; }
+.settings-service-row { gap: 16px; min-height: 68px; padding: 14px 0; }
+.settings-service-row-upcoming { opacity: 0.72; }
+.settings-service-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--tn-hover-strong);
+}
+.settings-service-icon > img { width: 26px; height: 26px; border-radius: 6px; object-fit: contain; display: block; }
+.settings-service-status[data-state="connected"] { color: #6ee7b7; }
+.settings-service-status[data-state="expired"] { color: #f6c478; }
+.settings-service-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--tn-primary-button-bg, var(--tn-n100));
+  color: var(--tn-primary-button-fg, var(--tn-n900));
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.settings-service-primary:hover:not(:disabled) { background: var(--tn-primary-button-bg-hover, var(--tn-n050)); }
+.settings-service-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--tn-border-subtle);
+  border-radius: 999px;
+  background: var(--tn-hover-strong);
+  color: var(--home-t2);
+  font-size: 12px;
+  white-space: nowrap;
+}
