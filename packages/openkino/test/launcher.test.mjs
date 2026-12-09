@@ -54,7 +54,7 @@ test('missing launcher exits 1 with the download link', () => {
     env: { ...process.env, STUDIO_DATA_DIR: join(root, 'absent'), PATH: '/nonexistent' }, encoding: 'utf8',
   });
   assert.equal(child.status, 1);
-  assert.match(child.stderr, /https:\/\/popshot.ai/);
+  assert.match(child.stderr, /https:\/\/openkino\.app/);
 });
 
 test('missing App behind an installed launcher exits 1 with the download link', () => {
@@ -65,7 +65,7 @@ test('missing App behind an installed launcher exits 1 with the download link', 
     env: { ...process.env, STUDIO_DATA_DIR: profile }, encoding: 'utf8',
   });
   assert.equal(child.status, 1);
-  assert.match(child.stderr, /https:\/\/popshot.ai/);
+  assert.match(child.stderr, /https:\/\/openkino\.app/);
 });
 
 test('quotes the Windows launcher under a path with spaces for cmd.exe /s /c', () => {

@@ -8,7 +8,6 @@ import type { ExternalAgentBinding, ExternalAgentStatus } from "../../../../pack
 import { connectedExternalAgents, externalAgentBrand, externalAgentIdleMinutes } from "../../../../packages/shared/ipc/external-agent";
 import { AgentBrandGlyph, distinctAgentBrands, useExternalAgentConnectionStatus, useNow } from "./ExternalAgentIndicator";
 import { useDesktopLanguage } from "../shared-ui/desktop-language";
-import { ConnectorSettings } from "../settings/ConnectorSettings";
 import "../canvas/external-agent.css";
 
 const clientLabels = { claude: "Claude Code", codex: "Codex", agy: "Antigravity CLI", grok: "Grok" };
@@ -147,7 +146,6 @@ export function ExternalAgentPanel() {
           </div>
           <p>{copy.otherAgentsHint}</p>
         </section>
-        <ConnectorSettings />
         {statusFailed && <p role="alert">{copy.statusFailed}</p>}
         {noticeText && <p role="status" className="external-agent-notice">{noticeText}</p>}
         {!!status?.pendingApprovals?.length && <section aria-label={copy.pendingApprovals} className="external-agent-bindings">

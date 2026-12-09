@@ -4,7 +4,7 @@ import { findLauncher, launcherArguments, windowsCommandLine } from '../lib/laun
 
 const launcher = findLauncher();
 if (!launcher) {
-  console.error('Download OpenKino at https://popshot.ai and open the App once to install its local launcher.');
+  console.error('Download OpenKino at https://openkino.app and open the App once to install its local launcher.');
   process.exitCode = 1;
 } else {
   const args = launcherArguments(process.argv.slice(2));

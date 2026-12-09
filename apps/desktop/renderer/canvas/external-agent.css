@@ -94,6 +94,9 @@ button.external-agent-client:hover:not(:disabled) { border-color: var(--tn-borde
 .connector-disconnect { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); min-height: 0; padding: 4px 8px; border-radius: var(--tn-radius-control); color: #a9b0bb; font-size: 11px; }
 .connector-disconnect:hover { background: var(--tn-hover-strong); color: #e0e2e7; }
 .connector-settings h3 { display: inline-flex; align-items: center; gap: 4px; }
+.connector-settings[data-standalone] { border-top: 0; padding-top: 0; display: grid; gap: 16px; }
+.connector-settings-lead { margin: 0; color: var(--tn-fg-secondary); font-size: 13px; line-height: 1.6; }
+.connector-settings[data-standalone] .external-agent-client > img { width: 24px; height: 24px; border-radius: 6px; }
 
 /* External Agents: one prompt any CLI- or MCP-capable Agent follows to connect. */
 .external-agent-prompt { display: grid; gap: 8px; }

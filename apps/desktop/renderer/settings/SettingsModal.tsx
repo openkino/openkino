@@ -1,5 +1,5 @@
 import { cloneElement, useEffect, useId, useState, type ReactElement, type ReactNode } from "react";
-import { Bot, ChevronRight, Globe, HardDriveDownload, Info, Laptop, Sparkles, User } from "lucide-react";
+import { Bot, ChevronRight, Globe, HardDriveDownload, Info, Laptop, Plug, Sparkles, User } from "lucide-react";
 import { useDesktopCopy, useDesktopLanguage, useDesktopMessage } from "../shared-ui/desktop-language";
 import { DesktopLanguagePicker } from "../shell/DesktopLanguagePicker";
 import { desktopModelSettingsCopy } from "../../../../packages/shared/i18n/desktop-model-settings-copy";
@@ -28,6 +28,7 @@ import { RemoteEditSettings } from "./RemoteEditSettings";
 import { GenerationApprovalSettings } from "./GenerationApprovalSettings";
 import { BuildInfo } from "../shell/BuildInfo";
 import { AgentSourceIcon } from "../agent-chat/AgentModelMenu";
+import { ConnectorSettings } from "./ConnectorSettings";
 
 type ProviderRow = "mock" | "platform" | "fal" | "byteplus" | "local_cli" | "xai";
 type ProviderOption = { id: ProviderRow; name: string };
@@ -76,7 +77,7 @@ function CredentialField({ label, hint, children }: { label: string; hint: React
   </div>;
 }
 
-export type SettingsPage = "general" | "account" | "agent" | "models" | "resources" | "browser" | "about";
+export type SettingsPage = "general" | "account" | "agent" | "services" | "models" | "resources" | "browser" | "about";
 
 export function SettingsModal({ project, initial, intent, initialPage, onClose, onSaved, notify }: {
   project: Project; initial?: ProviderSettings; intent?: GenerationSetupIntent; initialPage?: SettingsPage;
@@ -94,7 +95,7 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
   ];
   const providerRows = MOCK_PROVIDER_ENABLED ? [{ id: "mock" as const, name: locale === "en" ? "Mock (local simulation)" : "Mock 本地模拟" }, ...providers] : providers;
   const t = useDesktopMessage();
-  const pages = ["general", "account", "agent", "models", "resources", "browser", "about"] as const;
+  const pages = ["general", "account", "agent", "services", "models", "resources", "browser", "about"] as const;
   const [provider, setProvider] = useState<ProviderSettings["provider"]>(MOCK_PROVIDER_ENABLED && !intent && initial?.provider !== "fal" ? "mock" : "fal");
   const [expanded, setExpanded] = useState<ProviderRow | undefined>(intent ? modelProvider(intent.kind, intent.model) : undefined);
   const [platformVisited, setPlatformVisited] = useState(expanded === "platform");
@@ -126,7 +127,7 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
   // A model intent (e.g. a missing key) opens straight on model management; otherwise the asked page, else General.
   const [page, setPage] = useState<SettingsPage>(intent ? "models" : initialPage ?? "general");
   const pageLabels = {
-    general: t("settingsNav.general"), account: t("settingsNav.account"), agent: t("settingsNav.agent"),
+    general: t("settingsNav.general"), account: t("settingsNav.account"), agent: t("settingsNav.agent"), services: t("settingsNav.services"),
     models: t("settingsNav.models"), resources: t("settingsNav.resources"), browser: t("settingsNav.browser"), about: t("settingsNav.about"),
   } as const;
   useEffect(() => {
@@ -177,7 +178,7 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
             <button type="button" className="settings-nav-item" data-page="account" aria-current={page === "account" ? "page" : undefined} onClick={() => { setAccountVisited(true); setPage("account"); }}><User size={15} />{pageLabels.account}</button>
           </div>
           <div className="settings-nav-group"><h3>{t("settingsNav.advanced")}</h3>
-            {(["agent", "models", "resources", "browser"] as const).map((id, index) => { const Icon = [Bot, Sparkles, HardDriveDownload, Laptop][index]; return <button type="button" key={id} className="settings-nav-item" data-page={id} aria-current={page === id ? "page" : undefined} onClick={() => setPage(id)}><Icon size={15} />{pageLabels[id]}</button>; })}
+            {(["agent", "services", "models", "resources", "browser"] as const).map((id, index) => { const Icon = [Bot, Plug, Sparkles, HardDriveDownload, Laptop][index]; return <button type="button" key={id} className="settings-nav-item" data-page={id} aria-current={page === id ? "page" : undefined} onClick={() => setPage(id)}><Icon size={15} />{pageLabels[id]}</button>; })}
           </div>
           <div className="settings-nav-group"><h3>{t("settingsNav.other")}</h3>
             <button type="button" className="settings-nav-item" data-page="about" aria-current={page === "about" ? "page" : undefined} onClick={() => setPage("about")}><Info size={15} />{pageLabels.about}</button>
@@ -205,6 +206,7 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
         </div>
       </section>
       <section hidden={page !== "agent"} aria-label={pageLabels.agent}><RuntimeResourceSettings agents /><ExternalAgentPanel /></section>
+      <section hidden={page !== "services"} aria-label={pageLabels.services}><ConnectorSettings standalone /></section>
       <section hidden={page !== "browser"} aria-label={pageLabels.browser}><BrowserAccountsSettings /></section>
       <section hidden={page !== "resources"} aria-label={pageLabels.resources}><RuntimeResourceSettings /></section>
       <section hidden={page !== "about"} aria-label={pageLabels.about}><BuildInfo /></section>

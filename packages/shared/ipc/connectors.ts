@@ -7,14 +7,16 @@ export type ConnectorId = typeof CONNECTORS[number]["id"];
 export const connectorIds = CONNECTORS.map(connector => connector.id) as [ConnectorId, ...ConnectorId[]];
 
 export interface UpcomingCreativeService {
-  readonly id: "libtv" | "higgsfield";
+  readonly id: "libtv" | "higgsfield" | "oiioii" | "jimeng";
   readonly name: string;
   readonly homepage: string;
 }
 
 export const UPCOMING_CREATIVE_SERVICES: readonly UpcomingCreativeService[] = [
-  { id: "libtv", name: "LibTV", homepage: "https://lib.tv" },
+  { id: "libtv", name: "LibTV", homepage: "https://www.libtv.ai" },
   { id: "higgsfield", name: "Higgsfield", homepage: "https://higgsfield.ai" },
+  { id: "oiioii", name: "OiiOii", homepage: "https://www.oiioii.ai" },
+  { id: "jimeng", name: "Jimeng", homepage: "https://jimeng.jianying.com" },
 ] as const;
 
 /** `expired`: a grant exists but its refresh was refused, so the user has to authorize again. */
