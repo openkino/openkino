@@ -1,0 +1,219 @@
+import { useDesktopCopy } from "../shared-ui/desktop-language";
+import { useState, type ReactNode } from "react";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import type { AgentChatActions, AgentChatState, AgentSessionConfigOption, AgentSource } from "../../../../packages/shared/ipc/agent-chat-contract";
+import openkinoMark from "../../../../assets/brand/openkino-mark.svg";
+import antigravityMark from "../../../../assets/brand/antigravity-color.svg";
+import { GenerationVendorIcon } from "../generation/generation-vendor-icons";
+import type { AgentSourceOption } from "../../../../packages/shared/ipc/agent-source-options";
+import type { GenerationApprovals } from "../../../../packages/shared/models/generation-authorization";
+
+/** The same source icon on Home and in the panel keeps the two Agent pickers visibly identical. */
+export function AgentSourceIcon({ source }: { source: AgentSource }) {
+  if (source === "cloud") return <img className="openkino-agent-source-icon" src={openkinoMark} alt="" />;
+  if (source === "antigravity-local") return <img className="openkino-agent-source-icon" src={antigravityMark} alt="" />;
+  return <GenerationVendorIcon vendor={source === "claude-local" ? "anthropic" : "openai"} size={16} />;
+}
+
+function SettingsSubmenu({ label, value, testId, container, children }: { label: string; value: string; testId: string; container: HTMLElement | null; children: ReactNode }) {
+  return (
+    <Menu.Sub>
+      <Menu.SubTrigger className="openkino-agent-menu-item" data-testid={testId}>
+        <span className="openkino-agent-menu-label-text">{label}</span>
+        <span className="openkino-agent-menu-value" title={value}>{value}</span>
+        <ChevronRight aria-hidden="true" />
+      </Menu.SubTrigger>
+      <Menu.Portal container={container}>
+        <Menu.SubContent className="openkino-agent-menu openkino-agent-submenu" sideOffset={6} alignOffset={-4} collisionPadding={8}>{children}</Menu.SubContent>
+      </Menu.Portal>
+    </Menu.Sub>
+  );
+}
+
+const keepOpen = (event: Event) => event.preventDefault();
+
+/** The Settings page's two standing generation approvals, also set from the composer: ask, allow both, or choose per class. */
+function GenerationApprovalSubmenu({ approvals, onChange, container }: { approvals: GenerationApprovals; onChange: (next: GenerationApprovals) => void; container: HTMLElement | null }) {
+  const copy = useDesktopCopy().autoAllow;
+  const [custom, setCustom] = useState(false);
+  const mode = custom || approvals.nonVideo !== approvals.video ? "custom" : approvals.video ? "allow" : "ask";
+  const choices = [
+    { value: "ask", label: copy.ask, hint: copy.askHint, select: () => { setCustom(false); onChange({ nonVideo: false, video: false }); } },
+    { value: "allow", label: copy.allow, hint: copy.allowHint, select: () => { setCustom(false); onChange({ nonVideo: true, video: true }); } },
+    { value: "custom", label: copy.custom, hint: copy.customHint, select: () => setCustom(true) },
+  ];
+  return (
+    <SettingsSubmenu label={copy.title} value={choices.find(choice => choice.value === mode)!.label} testId="agent-generation-setting" container={container}>
+      {choices.map(choice => (
+        <Menu.Item key={choice.value} className="openkino-agent-menu-item openkino-agent-menu-choice" role="menuitemradio" aria-checked={mode === choice.value} data-approval-mode={choice.value} onSelect={event => { event.preventDefault(); choice.select(); }}>
+          <span className="openkino-agent-menu-choice-text">
+            <span className="openkino-agent-menu-label-text">{choice.label}</span>
+            <span className="openkino-agent-menu-hint">{choice.hint}</span>
+          </span>
+          {mode === choice.value && <span className="openkino-agent-menu-dot" data-active="true" />}
+        </Menu.Item>
+      ))}
+      {mode === "custom" && (
+        <>
+          <Menu.Separator className="openkino-agent-menu-separator" />
+          {(["nonVideo", "video"] as const).map(kind => (
+            <Menu.CheckboxItem key={kind} className="openkino-agent-menu-item" checked={approvals[kind]} data-approval-kind={kind} onSelect={keepOpen} onCheckedChange={checked => onChange({ ...approvals, [kind]: checked })}>
+              <span className="openkino-agent-menu-label-text">{copy[kind]}</span>
+              <span className="openkino-agent-menu-switch" data-on={approvals[kind]} aria-hidden="true"><span /></span>
+            </Menu.CheckboxItem>
+          ))}
+        </>
+      )}
+    </SettingsSubmenu>
+  );
+}
+
+function currentOptionLabel(option: AgentSessionConfigOption | undefined): string | undefined {
+  if (!option) return undefined;
+  const current = option.values.find(item => item.value === option.currentValue);
+  // Claude Code's "Default" names no model; the adapter puts the model it resolves to in the description.
+  // It can be just the family ("Opus"), so the listed sibling's fuller name ("Opus 5.5") wins.
+  const resolved = current?.value === "default" && current.description ? current.description.match(/\(currently ([^)]+)\)/)?.[1] ?? (current.description.length <= 40 ? current.description : undefined) : undefined;
+  const sibling = resolved && option.values.find(item => item.value !== "default" && item.name.startsWith(resolved))?.name;
+  return sibling ?? resolved ?? current?.name ?? option.currentValue;
+}
+
+/** Agent source, model, inference config and permission mode in one menu, which is why the composer has no other selectors. */
+export function AgentModelMenu({ state, actions, sourceOptions, container }: { state: AgentChatState; actions: AgentChatActions; sourceOptions: readonly AgentSourceOption[]; container: HTMLElement | null }) {
+  const copy = useDesktopCopy();
+  const active = sourceOptions.find(option => option.source === state.source)!;
+  const fallbackModels = active.models.some(item => item.id === state.model) ? active.models : [{ id: state.model, label: state.model }, ...active.models];
+  const fallbackModel = fallbackModels.find(item => item.id === state.model)!;
+
+  const options = state.config?.options ?? [];
+  const modelOption = options.find(item => item.category === "model" || item.id === "model");
+  const effortOption = options.find(item => item.category === "thought_level" || item.id === "effort" || item.id === "reasoning_effort" || item.id === "thought_level");
+  const speedOption = options.find(item => item.category === "model_config" || item.id === "fast-mode" || item.id === "fast" || item.id === "speed");
+
+  const cloudModelOption: AgentSessionConfigOption | undefined = !state.config && state.source === "cloud"
+    ? { id: "model", name: "Model", category: "model", currentValue: state.model, values: fallbackModels.map(item => ({ value: item.id, name: item.label })) }
+    : undefined;
+  const effectiveModel = modelOption ?? cloudModelOption;
+  // The adapter annotates names, e.g. "Default (recommended)"; the composer only has room for the name.
+  const modelLabel = (currentOptionLabel(effectiveModel) ?? fallbackModel.label)
+    .replace(/\s*[(（].*[)）]$/, "")
+    .replace(/^(.+) 默认模型$/, (_, name: string) => copy.defaultAgentModel(name === "OpenKino 云端" ? copy.cloudName : name));
+  const effortLabel = currentOptionLabel(effortOption);
+  const speedLabel = currentOptionLabel(speedOption);
+  const mode = state.modes?.availableModes.find(item => item.id === state.modes!.currentModeId);
+  const [approvals, setApprovals] = useState<GenerationApprovals>();
+  const loadApprovals = (open: boolean) => { if (open) void window.studio.getGenerationApprovals().then(setApprovals); };
+  const changeApprovals = async (next: GenerationApprovals) => {
+    let current = approvals!;
+    for (const kind of ["nonVideo", "video"] as const) if (next[kind] !== current[kind]) current = await window.studio.setGenerationApproval(kind, next[kind]);
+    setApprovals(current);
+  };
+
+  return (
+    <Menu.Root modal={false} onOpenChange={loadApprovals}>
+      <Menu.Trigger asChild>
+        <button
+          type="button"
+          className="openkino-agent-model-trigger"
+          data-testid="agent-model-select"
+          data-source={state.source}
+          data-model={effectiveModel ? effectiveModel.currentValue : state.model}
+          data-effort={effortOption?.currentValue}
+          data-mode={state.modes?.currentModeId}
+          aria-label={copy.agentAndModel}
+          title={modelLabel}
+        >
+          <span className="openkino-agent-source-icon-frame"><AgentSourceIcon source={state.source} /></span>
+          <span className="openkino-agent-model-name">{modelLabel}</span>
+          {effortLabel && <span className="openkino-agent-model-effort" data-testid="agent-model-effort">{effortLabel}</span>}
+          <ChevronDown aria-hidden="true" />
+        </button>
+      </Menu.Trigger>
+      <Menu.Portal container={container}>
+        <Menu.Content className="openkino-agent-menu openkino-agent-model-menu" side="top" align="start" sideOffset={6} collisionPadding={8}>
+          <Menu.Label className="openkino-agent-menu-label">{copy.chooseAgent}</Menu.Label>
+          {sourceOptions.map(option => (
+            <Menu.Item key={option.source} className="openkino-agent-menu-item" data-source={option.source} onSelect={event => { event.preventDefault(); if (option.source !== state.source) void actions.selectSource(option.source, option.models[0]!.id); }}>
+              <span className="openkino-agent-menu-icon-frame"><AgentSourceIcon source={option.source} /></span>
+              <span className="openkino-agent-menu-label-text">{copy.agentSources[option.source]}</span>
+              {option.source === state.source && <span className="openkino-agent-menu-dot" data-active="true" />}
+            </Menu.Item>
+          ))}
+          <>
+              <Menu.Separator className="openkino-agent-menu-separator" />
+              <Menu.Label className="openkino-agent-menu-label">{copy.settings}</Menu.Label>
+              {effectiveModel && (
+                <SettingsSubmenu label={copy.agentModel} value={modelLabel} testId="agent-model-submenu" container={container}>
+                  <Menu.RadioGroup
+                    value={effectiveModel.currentValue}
+                    onValueChange={id => {
+                      if (id === effectiveModel.currentValue) return;
+                      if (modelOption) void actions.setConfigOption!(modelOption.id, id);
+                      else void actions.selectSource(state.source, id);
+                    }}
+                  >
+                    {effectiveModel.values.map(item => (
+                      <Menu.RadioItem key={item.value} className="openkino-agent-menu-item" value={item.value} onSelect={keepOpen} data-model-id={item.value}>
+                        <span className="openkino-agent-menu-label-text">{item.name}</span>
+                        <Menu.ItemIndicator className="openkino-agent-menu-dot" />
+                      </Menu.RadioItem>
+                    ))}
+                  </Menu.RadioGroup>
+                </SettingsSubmenu>
+              )}
+              {effortOption && effortLabel && (
+                <SettingsSubmenu label={copy.agentEffort} value={effortLabel} testId="agent-effort-submenu" container={container}>
+                  <Menu.RadioGroup
+                    value={effortOption.currentValue}
+                    onValueChange={value => { if (value !== effortOption.currentValue) void actions.setConfigOption!(effortOption.id, value); }}
+                  >
+                    {effortOption.values.map(item => (
+                      <Menu.RadioItem key={item.value} className="openkino-agent-menu-item" value={item.value} onSelect={keepOpen} data-effort-id={item.value}>
+                        <span className="openkino-agent-menu-label-text">{item.name}</span>
+                        <Menu.ItemIndicator className="openkino-agent-menu-dot" />
+                      </Menu.RadioItem>
+                    ))}
+                  </Menu.RadioGroup>
+                </SettingsSubmenu>
+              )}
+              {speedOption && speedLabel && (
+                <SettingsSubmenu label={copy.agentSpeed} value={speedLabel} testId="agent-speed-submenu" container={container}>
+                  <Menu.RadioGroup
+                    value={speedOption.currentValue}
+                    onValueChange={value => { if (value !== speedOption.currentValue) void actions.setConfigOption!(speedOption.id, value); }}
+                  >
+                    {speedOption.values.map(item => (
+                      <Menu.RadioItem key={item.value} className="openkino-agent-menu-item" value={item.value} onSelect={keepOpen} data-speed-id={item.value}>
+                        <span className="openkino-agent-menu-label-text">{item.name}</span>
+                        <Menu.ItemIndicator className="openkino-agent-menu-dot" />
+                      </Menu.RadioItem>
+                    ))}
+                  </Menu.RadioGroup>
+                </SettingsSubmenu>
+              )}
+              {state.modes && mode && (
+                <SettingsSubmenu label={copy.agentMode} value={mode.name} testId="agent-mode-select" container={container}>
+                  <Menu.RadioGroup value={state.modes.currentModeId} onValueChange={id => { if (id !== state.modes!.currentModeId) void actions.setMode(id); }}>
+                    {state.modes.availableModes.map(item => (
+                      <Menu.RadioItem key={item.id} className="openkino-agent-menu-item" value={item.id} onSelect={keepOpen} data-mode-id={item.id}>
+                        <span className="openkino-agent-menu-label-text">{item.name}</span>
+                        <Menu.ItemIndicator className="openkino-agent-menu-dot" />
+                      </Menu.RadioItem>
+                    ))}
+                  </Menu.RadioGroup>
+                </SettingsSubmenu>
+              )}
+              {/* The local agent runs on its CLI's own login; switching it signs every adapter of this agent in again. */}
+              {state.source !== "cloud" && actions.signIn && (
+                <Menu.Item className="openkino-agent-menu-item" data-testid="agent-menu-switch-account" disabled={state.running} onSelect={() => void actions.signIn!(true).catch(() => undefined)}>
+                  <span className="openkino-agent-menu-label-text">{copy.switchAccount}</span>
+                </Menu.Item>
+              )}
+              {approvals && <GenerationApprovalSubmenu approvals={approvals} onChange={next => void changeApprovals(next)} container={container} />}
+            </>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}

@@ -1,0 +1,12 @@
+.canvas-step-runs { margin: 10px 0; padding: 10px; border: 1px solid #ffffff18; border-radius: var(--tn-radius-control); color: #c7ccc8; font-size: 12px; overflow-wrap: anywhere; }
+.canvas-step-runs header, .canvas-step-run-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.canvas-step-runs small { color: #989d99; font-size: 11px; }
+.canvas-step-run-list { max-height: 330px; overflow-y: auto; overscroll-behavior: contain; }
+.canvas-step-run-list article { padding: 10px 0; border-top: 1px solid #ffffff12; margin-top: 8px; }
+.canvas-step-runs p { margin: 6px 0; }
+.canvas-step-runs progress { width: 100%; height: 5px; accent-color: #aebfac; }
+.canvas-step-runs summary { cursor: pointer; padding: 6px 0; }
+.canvas-step-run-item { border-left: 1px solid #ffffff18; padding-left: 8px; margin: 6px 0; }
+.canvas-step-run-item ol { margin: 4px 0; padding-left: 20px; }
+.canvas-step-runs a { color: #b8cdb5; text-decoration: underline; }
+.canvas-step-runs [role="alert"], .canvas-step-run-list [data-state="uncertain"] strong, .canvas-step-run-list [data-state="failed"] strong { color: #e1a08d; }

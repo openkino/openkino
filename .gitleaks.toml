@@ -1,0 +1,14 @@
+title = "OpenKino Secret & Leak Guard"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "analytics-project-key"
+description = "Prevent accidental analytics project API keys"
+regex = '''phc_[A-Za-z0-9]{20,}'''
+
+[[rules]]
+id = "local-home-path"
+description = "Prevent hardcoded developer home directories"
+regex = '''/Users/[A-Za-z0-9._-]+/(?:Documents|Desktop|Downloads)'''

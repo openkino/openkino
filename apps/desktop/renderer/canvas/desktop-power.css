@@ -1,0 +1,9 @@
+.desktop-power-switch { display: flex; align-items: center; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.desktop-power-switch:disabled { cursor: default; }
+.desktop-power-switch:focus-visible { outline: 2px solid #b8c1b7; outline-offset: 3px; border-radius: 6px; }
+.desktop-power-switch-track { flex-shrink: 0; display: block; width: 36px; height: 20px; padding: 2px; border-radius: var(--tn-radius-content); background: #4b4b51; transition: background 150ms; }
+.desktop-power-switch-track > span { display: block; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 150ms; }
+.desktop-power-switch[aria-checked="true"] .desktop-power-switch-track { background: var(--tn-primary); }
+.desktop-power-switch[aria-checked="true"] .desktop-power-switch-track > span { transform: translateX(16px); }
+.desktop-power-error { color: #ffa4a4; font-size: 12px; overflow-wrap: anywhere; }
+.desktop-power-error button { border: 1px solid #ffffff26; border-radius: 6px; padding: 6px 10px; background: transparent; color: #ededef; cursor: pointer; }

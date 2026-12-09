@@ -1,0 +1,158 @@
+// The Agent's editing tools: edit nodes on the canvas, each a film folder edited through Studio (packages/film).
+// Reads and writes go through the same FilmHost routes the editor page uses, so the Agent and the user share one film.
+import { z } from "zod";
+import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import { canvasNodeLink } from "../../../../packages/shared/domain/canvas-link";
+import type { CreateFromNodesOptions } from "./edit-nodes";
+import type { EditorSelection } from "./film-editor-view";
+import type { FilmOp } from "./film-host";
+
+export type ToolResult = {
+  content: Array<{ type: "text"; text: string } | { type: "image"; mimeType: string; data: string }>;
+  isError?: boolean;
+  structuredContent?: Record<string, unknown>;
+};
+export type EditNodeListing = { nodeId: string; title: string; open: boolean; exports: number; durationSeconds?: number; clips?: number };
+
+export interface VideoEditorToolHost {
+  agentFocus?(projectId: string, editNodeId: string): void;
+  /** The edit node the user has open in this project, if any. */
+  openEditNode(projectId: string): string | undefined;
+  /** Live selection and playhead in the editor view when this edit node is open. */
+  editorSelection?(projectId: string, editNodeId: string): EditorSelection | null | undefined;
+  listEdits(projectId: string): EditNodeListing[];
+  createFromNodes(projectId: string, nodeIds: string[], options: CreateFromNodesOptions): Promise<{ nodeId: string; title: string }>;
+  addCanvasMedia(projectId: string, editNodeId: string, nodeIds: string[]): Promise<{ added: string[]; alreadyPresent: string[]; skipped: string[] }>;
+  readFilm(projectId: string, editNodeId: string): Promise<{ rev: string; doc: unknown; problems?: string[] }>;
+  applyOps(projectId: string, editNodeId: string, base: string, ops: FilmOp[]): Promise<{ rev: string; rebased: boolean; note?: string }>;
+  exportFilm(projectId: string, editNodeId: string): Promise<unknown>;
+  captureWebpageStill?(projectId: string, editNodeId: string, input: WebpageStillRequest, signal: AbortSignal, validate: () => void): Promise<unknown>;
+  renderWebpageVideo?(projectId: string, editNodeId: string, input: WebpageVideoRequest, signal: AbortSignal, validate: () => void): Promise<unknown>;
+  open(projectId: string, editNodeId: string): Promise<void>;
+}
+
+const nodeId = z.string().min(1).max(200);
+const editNodeId = nodeId.optional().describe("Edit node to work on. Omit to use the one the user has open, or the only edit node in the project.");
+const webpageTargetSchema = z.object({ editNodeId: nodeId, nodeId, expectedVersion: z.string().regex(/^[a-f0-9]{64}$/) });
+
+export const editNodeToolSchemas = {
+  list_edits: z.object({}).strict(),
+  create_from_nodes: z.object({
+    nodeIds: z.array(nodeId).min(1).max(500),
+    title: z.string().min(1).max(200).optional(),
+    order: z.enum(["input", "spatial"]).default("spatial").describe("Media order: spatial canvas reading order (default), or the order of nodeIds as supplied."),
+    compositionWidth: z.number().int().min(2).max(7680).multipleOf(2).optional().describe("Film width in pixels (even), with compositionHeight, e.g. 1920×1080 for 16:9 or 1080×1920 for 9:16. Omitted: the first picture's shape, long side at most 1920."),
+    compositionHeight: z.number().int().min(2).max(7680).multipleOf(2).optional().describe("Film height in pixels (even), with compositionWidth."),
+    unplacedNodeIds: z.array(nodeId).max(500).optional().describe("Nodes among nodeIds (or their groups' members) that join the film's assets/ without landing on a track: music or shots you will place yourself with apply_edit."),
+  }).strict(),
+  add_canvas_media: z.object({ nodeIds: z.array(nodeId).min(1).max(500), editNodeId }).strict(),
+  read_edit: z.object({ editNodeId }).strict(),
+  apply_edit: z.object({
+    editNodeId,
+    base: z.string().regex(/^[0-9a-f]{16}$/).describe("rev from read_edit (or the last apply_edit) the ops were planned against."),
+    ops: z.array(z.object({ op: z.string() }).passthrough()).min(1).max(500).describe("Studio ops, applied in order as one edit."),
+  }).strict(),
+  export_edit: z.object({ editNodeId }).strict(),
+  capture_webpage_still: webpageTargetSchema.extend({
+    viewport: z.object({ width: z.number().int().min(1).max(3840), height: z.number().int().min(1).max(2160) }).strict().optional() }).strict(),
+  render_webpage_video: webpageTargetSchema.strict(),
+  open_edit: z.object({ editNodeId: nodeId }).strict(),
+};
+
+type WebpageStillRequest = z.infer<typeof editNodeToolSchemas.capture_webpage_still>;
+type WebpageVideoRequest = z.infer<typeof editNodeToolSchemas.render_webpage_video>;
+type EditNodeToolName = keyof typeof editNodeToolSchemas;
+
+const OPS = `Ops (Studio's own edit format; clip and track are ids/indexes from read_edit, times in seconds):
+- {op:"insert", clip:{src:"assets/<file>", time:[in,out]}, at, track:n | {insert:n}} — add a clip from the film's assets/ (src as read_edit lists them); track {insert:n} makes a new track at n.
+- {op:"remove", clip} · {op:"move", clip, at, track?} · {op:"split", clip, left:{...}, right:{...}}
+- {op:"props", edits:[{clip, prop, value}]} — prop: at, start/end (trim in source seconds), volume, speed, gainDb, fade ([in,out] seconds), track, …; value null removes it.
+- {op:"track", track, field:"locked"|"hidden"|"muted", value} · {op:"stage", w, h} (film size) · {op:"captions", at, captions:{src:"captions/name.vtt", kind?:"captions"|"subtitles", srclang?, label?}} — or pass timed SRT text as text with optional name; Studio converts it to a WebVTT file and applies the same caption-track op · {op:"keyframes", set}`;
+
+const editNodeToolDescriptions: Record<EditNodeToolName, string> = {
+  list_edits: "List this project's edit nodes: nodeId, title, whether the user has it open, export count and length.",
+  create_from_nodes: "Create an edit node (a film) from canvas video/image/audio or a group. Every medium is linked into the film's assets/; all but unplacedNodeIds land on tracks as a rough assembly: pictures end to end on the first track, standalone audio on its own track from 0, in spatial reading order by default (order=input keeps nodeIds order). Continue with read_edit → apply_edit → export_edit. Opening the editor is optional.",
+  add_canvas_media: "Add canvas video/image/audio nodes (or a group's media) to an edit node's assets/ without placing them; the same action as the user's 加入剪辑. Place them afterwards with apply_edit insert. editNodeId omitted: the open edit, or the only one.",
+  read_edit: "Read an edit node's film: stage size, tracks and their clips (id, src, at, time [in,out], speed, volume, …), media (local path, probed width/height/duration, and hasTranscript for each internal clip), sources (linked canvas source nodeIds), rev (the revision apply_edit plans against), and editorSelection (selected clips and playhead) when the editor is open.",
+  apply_edit: `Apply ops to an edit node's film as one edit, against base (rev from read_edit). Studio checks every op; when the user changed the film since base, Studio rebases by clip id (rebased:true). Returns the new rev; the canvas card updates. For captions, use the timed SRT returned by transcription as one op: {op:"captions", at:0, text:"<SRT>", name:"Captions", captions:{label:"Captions"}}. This writes the WebVTT beside the film and adds the track through the same edit path.\n${OPS}`,
+  export_edit: "Render an edit node's film to MP4 and put it on the canvas as the next version of its output node. Takes about the film's length for plain cuts; effects take longer.",
+  capture_webpage_still: "Render a saved canvas webpage at its initial viewport and add one PNG to the named edit node's assets/. Read the webpage version first. Place it with apply_edit insert when requested.",
+  render_webpage_video: "Render the saved webpage's declared animation to a silent MP4 in the named edit node's assets/. The page must declare html.animation and implement window.renderFrame(seconds). Place it with apply_edit insert when requested.",
+  open_edit: "Open the edit node's editor for the user when explicitly requested. Reading, editing and exporting work without opening it.",
+};
+
+export const editorToolNames = new Set(Object.keys(editNodeToolSchemas));
+
+export function editorToolCatalog(): Tool[] {
+  return Object.entries(editNodeToolSchemas).map(([name, schema]) => ({
+    name, description: editNodeToolDescriptions[name as EditNodeToolName],
+    inputSchema: z.toJSONSchema(schema, { target: "draft-7", io: "input" }) as Tool["inputSchema"],
+  }));
+}
+
+export function editorToolWrites(name: string): boolean {
+  return !["list_edits", "read_edit"].includes(name);
+}
+
+const text = (value: unknown): ToolResult => ({ content: [{ type: "text", text: JSON.stringify(value) }], structuredContent: value as Record<string, unknown> });
+
+/** Which edit node a call means: the named one, the open one, or the only one. */
+export function resolveEditNode(host: VideoEditorToolHost, projectId: string, requested: string | undefined): string {
+  const edits = host.listEdits(projectId);
+  if (requested) {
+    if (!edits.some(edit => edit.nodeId === requested)) throw new Error(`没有这个剪辑节点：${requested}。可用：${JSON.stringify(edits.map(({ nodeId, title }) => ({ nodeId, title })))}`);
+    return requested;
+  }
+  const open = host.openEditNode(projectId);
+  if (open) return open;
+  if (edits.length === 1) return edits[0].nodeId;
+  if (!edits.length) throw new Error("这个项目还没有剪辑节点。先用 create_from_nodes 创建剪辑节点，再用 read_edit → apply_edit → export_edit。");
+  throw new Error(`项目里有 ${edits.length} 个剪辑节点，用户没有打开任何一个。剪一条新片子先用 create_from_nodes 新建剪辑节点，不要改动已有剪辑；只有用户明确要改某个已有剪辑时才传它的 editNodeId：${JSON.stringify(edits.map(({ nodeId, title }) => ({ nodeId, title })))}`);
+}
+
+/** Every result names its edit node; the Agent panel turns the line into a "locate" button. */
+function withEditNodeContext(host: VideoEditorToolHost, projectId: string, editNodeId: string, result: ToolResult): ToolResult {
+  const title = host.listEdits(projectId).find(entry => entry.nodeId === editNodeId)?.title ?? editNodeId;
+  const deepLink = canvasNodeLink(projectId, editNodeId);
+  return {
+    ...result,
+    content: [...result.content, { type: "text", text: `剪辑节点：[${title}](${deepLink})（nodeId=${editNodeId}）` }],
+    ...(result.structuredContent ? { structuredContent: { ...result.structuredContent, editNode: { nodeId: editNodeId, title, deepLink } } } : {}),
+  };
+}
+
+export async function runEditorTool(host: VideoEditorToolHost, projectId: string, name: string, input: unknown, signal: AbortSignal, validateWebpageWrite?: () => void): Promise<ToolResult> {
+  signal.throwIfAborted();
+  if (!(name in editNodeToolSchemas)) throw new Error(`没有这个剪辑工具：${name}`);
+  const tool = name as EditNodeToolName;
+  if (tool === "list_edits") return text({ edits: host.listEdits(projectId) });
+  if (tool === "create_from_nodes") {
+    const { nodeIds, ...options } = editNodeToolSchemas.create_from_nodes.parse(input ?? {});
+    const created = await host.createFromNodes(projectId, nodeIds, options);
+    host.agentFocus?.(projectId, created.nodeId);
+    return withEditNodeContext(host, projectId, created.nodeId, text(created));
+  }
+  if (tool === "capture_webpage_still" || tool === "render_webpage_video") {
+    if (!validateWebpageWrite) throw new Error("此宿主无法渲染网页");
+    const request = editNodeToolSchemas[tool].parse(input);
+    const target = resolveEditNode(host, projectId, request.editNodeId);
+    host.agentFocus?.(projectId, target);
+    const made = tool === "capture_webpage_still"
+      ? await host.captureWebpageStill!(projectId, target, request as WebpageStillRequest, signal, validateWebpageWrite)
+      : await host.renderWebpageVideo!(projectId, target, request, signal, validateWebpageWrite);
+    return withEditNodeContext(host, projectId, target, text(made));
+  }
+  const args = editNodeToolSchemas[tool].parse(input ?? {}) as { editNodeId?: string } & Record<string, any>;
+  const target = resolveEditNode(host, projectId, args.editNodeId);
+  if (editorToolWrites(tool)) host.agentFocus?.(projectId, target);
+  if (tool === "add_canvas_media") return withEditNodeContext(host, projectId, target, text(await host.addCanvasMedia(projectId, target, args.nodeIds)));
+  if (tool === "read_edit") {
+    const film = await host.readFilm(projectId, target);
+    const editorSelection = host.editorSelection?.(projectId, target);
+    return withEditNodeContext(host, projectId, target, text(editorSelection ? { ...film, editorSelection } : film));
+  }
+  if (tool === "apply_edit") return withEditNodeContext(host, projectId, target, text(await host.applyOps(projectId, target, args.base, args.ops as FilmOp[])));
+  if (tool === "export_edit") return withEditNodeContext(host, projectId, target, text(await host.exportFilm(projectId, target)));
+  await host.open(projectId, target);
+  return withEditNodeContext(host, projectId, target, text({ opened: target }));
+}

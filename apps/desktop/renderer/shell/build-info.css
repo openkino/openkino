@@ -1,0 +1,75 @@
+.project-popover:has(> .build-info) {
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.build-info {
+  color: var(--muted, #828282);
+  border-top: 1px solid var(--border, #303030);
+  margin-top: 6px;
+  font-size: 10px;
+  line-height: 1.5;
+  -webkit-app-region: no-drag;
+}
+.build-info > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 8px 9px 4px;
+  border-radius: var(--tn-radius-control);
+}
+.build-info > summary::-webkit-details-marker {
+  display: none;
+}
+.build-info > summary:hover {
+  background: #ffffff08;
+}
+.build-info > summary:focus-visible {
+  outline: 1px solid var(--selected, #c3c3c3);
+  outline-offset: -1px;
+}
+.build-info-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #b6b6b6;
+}
+.build-info-chevron {
+  font-size: 16px;
+  line-height: 1;
+}
+.build-info[open] .build-info-chevron {
+  transform: rotate(90deg);
+}
+.build-info-caption {
+  display: block;
+  margin-top: 2px;
+}
+.build-info-content {
+  padding: 5px 9px 4px;
+}
+.build-info dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
+}
+.build-info dt,
+.build-info dd {
+  margin: 0;
+}
+.build-info dd {
+  color: #b6b6b6;
+  overflow-wrap: anywhere;
+}
+.build-info p.build-info-note,
+.build-info p.build-info-error {
+  padding: 0;
+  margin-top: 9px;
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--muted, #828282);
+}
+.build-info p.build-info-error {
+  margin: 5px 9px 8px;
+}

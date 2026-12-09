@@ -1,0 +1,16 @@
+Noto Sans SC, Google Fonts v41. Unmodified complete WOFF2 files.
+Google Fonts CSS: https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@100..900&display=swap
+CSS user agent: Mozilla/5.0 (Windows NT 6.1; rv:39.0) Gecko/20100101 Firefox/39.0
+Retrieved: 2026-11-18
+
+NotoSansSC-Regular.woff2 (normal 400):
+https://fonts.gstatic.com/s/notosanssc/v41/k3kCo84MPvpLmixcA63oeAL7Iqp5IZJF9bmaG9_FnYk.woff2
+SHA256: 31e15e5c53770e38daa7b082f1447187d7d4d3aff2a1e0dee32a54d0991a6f7d
+
+NotoSansSC-Bold.woff2 (normal 700):
+https://fonts.gstatic.com/s/notosanssc/v41/k3kCo84MPvpLmixcA63oeAL7Iqp5IZJF9bmaGzjCnYk.woff2
+SHA256: a7051443992d9859a834bd084f0502010642c305c279abc3e332068fe6ca860b
+
+License: SIL Open Font License 1.1 (allows commercial application bundling).
+https://raw.githubusercontent.com/google/fonts/main/ofl/notosanssc/OFL.txt
+LICENSE.txt SHA256: 1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9

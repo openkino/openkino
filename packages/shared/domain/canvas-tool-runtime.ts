@@ -1,0 +1,25 @@
+import type { CanvasAgentContext } from "./canvas-agent";
+import type { CanvasVideoPlan } from "./canvas-generation-plan";
+import type { PaymentApproval } from "../ipc/payment-approval";
+
+/** Native MCP binding identity and authorization, independent of a chat engine. */
+export interface CanvasToolSession {
+  id: string;
+  title?: string;
+  cwd?: string;
+  permissionMode?: string;
+  canvasContext?: CanvasAgentContext;
+}
+export interface CanvasToolApproval {
+  id: string;
+  title: string;
+  detail: string;
+  description?: string;
+  videoPlan?: CanvasVideoPlan;
+  /** Paid generation: the host shows one in-canvas payment card for all items. */
+  payment?: PaymentApproval;
+}
+export interface CanvasToolSink {
+  requestForm?(request: import("../ipc/agent-reply-form").AgentReplyFormRequest, signal: AbortSignal): Promise<import("../ipc/agent-reply-form").AgentReplyFormResult>;
+  approve(request: CanvasToolApproval): Promise<{ allow: boolean }>;
+}

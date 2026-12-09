@@ -1,0 +1,87 @@
+/* OpenKino design tokens: the one source for colour, surface levels, radius, icon and type scale.
+   The host (home, canvas, Agent panel) imports this via styles.css - never its own hex values. */
+:root {
+  /* Neutral dark scale. */
+  --tn-n025: #fafafa; --tn-n050: #f2f2f2; --tn-n100: #eaeaea; --tn-n150: #e2e2e2;
+  --tn-n200: #dadada; --tn-n250: #d0d0d0; --tn-n300: #c4c4c4; --tn-n350: #b8b8b8;
+  --tn-n400: #aaaaaa; --tn-n450: #9c9c9c; --tn-n500: #8e8e8e; --tn-n550: #7e7e7e;
+  --tn-n600: #6f6f6f; --tn-n650: #606060; --tn-n700: #525252; --tn-n750: #444444;
+  --tn-n800: #363636; --tn-n850: #2e2e2e; --tn-n900: #262626; --tn-n950: #1e1e1e;
+  --tn-n975: #171717; --tn-n990: #0e0e0e;
+  --tn-canvas: var(--tn-n990);
+  --tn-surface: var(--tn-n975);
+  --tn-card: var(--tn-n950);
+  --tn-field: var(--tn-n900);
+  --tn-border: var(--tn-n850);
+  --tn-border-strong: var(--tn-n800);
+  --tn-border-subtle: rgb(255 255 255 / 7%);
+  --tn-outline: rgb(255 255 255 / 16%);
+  --tn-hover: rgb(255 255 255 / 6%);
+  --tn-hover-strong: rgb(255 255 255 / 10%);
+  --tn-fg: var(--tn-n050);
+  --tn-fg-secondary: var(--tn-n450);
+  --tn-fg-muted: var(--tn-n500);
+  /* OpenKino accent: the popshot.ai lime (site --accent), same value as the editor's --ps-accent. Lines, indicators,
+     small fills and the Agent energy border only; large buttons stay white (--primary-bg). Text on a lime fill uses
+     --tn-primary-fg (site --accent-ink). */
+  --tn-primary: #a4ff24;
+  --tn-primary-hover: #b8ff5c;
+  --tn-primary-tint: rgb(164 255 36 / 18%);
+  --tn-primary-text: #a4ff24;
+  --tn-primary-fg: #0a0f00;
+  /* Playheads must pop: gold, the same value as the editor's --ps-playhead. */
+  --tn-playhead: #f2c14e;
+  --tn-destructive: #ff6163;
+  --tn-shadow: 0 4px 18px -4px rgb(0 0 0 / 48%);
+  --tn-shadow-menu: 0 8px 24px rgb(0 0 0 / 45%);
+  /* Four radius steps only: control 6, content 12, panel/overlay 16, pill. */
+  --tn-radius-control: 6px;
+  --tn-radius-content: 12px;
+  --tn-radius-panel: 16px;
+  --tn-radius-chrome: 9999px;
+  --tn-radius-chrome-item: var(--tn-radius-panel);
+  --tn-radius-chrome-bar: var(--tn-radius-panel);
+  --tn-menu-inset: 8px;
+  --tn-menu-row-gap: 4px;
+  --tn-menu-item-x: 12px;
+  --tn-menu-item-y: 6px;
+  --tn-menu-row-height: 30px;
+  --tn-icon-gap: 8px;
+  --tn-icon: 16px;
+  --tn-chrome-button: 32px;
+  --tn-chrome-bar-height: 42px;
+  --tn-font-sm: 12px;
+  --tn-font: 13px;
+  --tn-font-xs: 11px;
+  /* Primary button (one style app-wide: white fill, dark text) and secondary (transparent, hover tint). */
+  --tn-primary-button-bg: var(--tn-n100);
+  --tn-primary-button-bg-hover: var(--tn-n025);
+  --tn-primary-button-fg: var(--tn-n990);
+  /* Icons: Lucide (lucide-react), the same set as the editor; 16px default, 18px for primary chrome. */
+  --tn-icon-lg: 18px;
+  /* Desktop shell (tab strip, home, canvas rail), measured from the LibTV desktop: page ground, hairlines,
+     raised rows/cards, fields/pills, the composer panel and its text. */
+  --tn-shell-bg: #121212;
+  --tn-shell-line: #1f1f1f;
+  --tn-shell-divider: #2a2a2a;
+  --tn-shell-raised: var(--tn-n950);
+  --tn-shell-panel: #1a1a1a;
+  --tn-shell-field: var(--tn-n900);
+  --tn-shell-text: #e6e6e6;
+  /* LibTV canvas page (its bundled CSS): the canvas is a lighter surface inset in the shell, dotted, with
+     hairline borders, translucent cards and white text at three strengths. */
+  --tn-shell-canvas: var(--tn-shell-panel);
+  --tn-shell-canvas-dot: #474747;
+  --tn-shell-hairline: rgb(255 255 255 / 8%);
+  --tn-shell-hairline-strong: rgb(255 255 255 / 12%);
+  --tn-shell-composer: #212121;
+  --tn-shell-card: rgb(39 39 39 / 75%);
+  --tn-shell-glass: rgb(31 31 31 / 75%);
+  --tn-shell-text-secondary: rgb(255 255 255 / 60%);
+  --tn-shell-text-tertiary: rgb(255 255 255 / 30%);
+  --tn-shell-shadow-float: 0 16px 24px rgb(0 0 0 / 6%), 0 4px 8px rgb(0 0 0 / 4%), 0 1px 1px rgb(0 0 0 / 2%);
+  /* Shell radii from the same source: the canvas surface, rail items, small controls. */
+  --tn-radius-shell-surface: 20px;
+  --tn-radius-shell-item: 10px;
+  --tn-radius-shell-control: 8px;
+}

@@ -1,0 +1,39 @@
+/* OpenKino Agent presence: the window halo and the Agent cursor. */
+
+/* Sits on the window, not the panel, so a running agent stays visible with the panel collapsed. 16px matches the macOS 26 window corner. */
+/* Running energy border (OpenKino): a crisp 2px ring in the theme green (#a4ff24, the generation navigator's dot, which
+   blinks there while a job runs) along the window edge, breathing in brightness while the agent works. No glow: it reads as a dirty shadow.
+   The ring is painted once on its own layer and only its opacity animates, so the compositor runs the breath: animating box-shadow
+   repainted the whole window every frame (about 180 window-sized paints a second, half the GPU process's time).
+   It is the only window halo: while it shows, the editor's native view leaves a gap of the ring's width (AGENT_HALO_WIDTH) at the window edges. */
+.openkino-agent-window-border { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; border-radius: 16px;
+  opacity: 1; transition: opacity .6s ease; }
+.openkino-agent-window-border::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  box-shadow: inset 0 0 0 2px #a4ff24; will-change: opacity; animation: openkino-halo-breathe 2.4s ease-in-out infinite; }
+/* Fades in when a turn starts and out (data-leaving, removed after the transition) when it ends. */
+@starting-style { .openkino-agent-window-border { opacity: 0; } }
+.openkino-agent-window-border[data-leaving] { opacity: 0; }
+/* Shared by working canvas nodes. Opacity only, so it stays on the compositor. */
+@keyframes openkino-halo-breathe { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+/* The editor's own multi-hue halo is replaced by the OpenKino halo above. */
+:root [data-agent-halo] { display: none !important; }
+
+/* Agent cursor (OpenKino): a lime pointer with a white rim and a soft lime glow. The canvas cursor and the editor's own
+   cursor share these data attributes: [data-agent-cursor] travels (transform), -drift floats while idle, -body presses.
+   Selectors start at :root so they win over the editor's same-attribute rules whatever order the sheets load in. */
+:root { --openkino-agent-cursor-fill: #a4ff24; --openkino-agent-cursor-glow: rgb(164 255 36 / .5); }
+:root [data-agent-cursor] { opacity: 0; will-change: transform; transition: opacity .7s ease-out; }
+:root [data-agent-cursor="visible"] { opacity: 1; transition-duration: .22s; }
+:root [data-agent-cursor-drift] { position: absolute; top: 0; left: 0; }
+:root [data-agent-cursor-idle] [data-agent-cursor-drift] { animation: openkino-agent-cursor-float 3.4s ease-in-out infinite; }
+:root [data-agent-cursor-body] { position: absolute; top: -5px; left: -4px; display: block; transform-origin: 4px 5px;
+  filter: drop-shadow(0 0 6px var(--openkino-agent-cursor-glow)) drop-shadow(0 1px 2px rgb(0 0 0 / .35)); }
+:root [data-agent-cursor-body] path { fill: var(--openkino-agent-cursor-fill); stroke: #fff; stroke-width: 1.5px; stroke-linejoin: round; }
+@keyframes openkino-agent-cursor-float { 0%, 100% { transform: translate(0); } 25% { transform: translate(2.5px, -2px); } 50% { transform: translate(0, -3.5px); } 75% { transform: translate(-2.5px, -1.5px); } }
+/* The canvas cursor lives inside the canvas: above nodes, below canvas popovers. */
+.canvas-agent-cursor { position: absolute; top: 0; left: 0; z-index: 40; pointer-events: none; }
+
+/* Reduce Motion: the ring keeps breathing (a slow in-place fade, no movement); the cursor jumps (no travel, see AgentCursor) and does not float. */
+@media (prefers-reduced-motion: reduce) {
+  :root [data-agent-cursor-drift] { animation: none !important; }
+}

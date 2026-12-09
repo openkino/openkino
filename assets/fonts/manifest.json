@@ -1,0 +1,28 @@
+{
+  "fonts": [
+    {
+      "family": "Smiley Sans",
+      "aliases": ["得意黑", "Smiley Sans Oblique"],
+      "faces": [{"file": "smiley-sans/SmileySans-Oblique.ttf", "weight": 400, "style": "italic"}],
+      "license": {"kind": "OFL-1.1", "sourceUrl": "https://github.com/atelier-anchor/smiley-sans/blob/main/LICENSE", "file": "smiley-sans/LICENSE.txt"}
+    },
+    {
+      "family": "DouyinSans",
+      "aliases": ["抖音美好体", "抖音字体", "DouyinSansBold", "Douyin Sans", "Douyin Meihao Ti"],
+      "faces": [{"file": "douyin-meihaoti/DouyinSansBold.ttf", "weight": 700, "style": "normal"}],
+      "license": {"kind": "OFL-1.1", "sourceUrl": "https://github.com/bytedance/fonts/blob/main/DouyinSans/OFL.txt", "file": "douyin-meihaoti/LICENSE.txt"}
+    },
+    {
+      "family": "JasonHandwriting1",
+      "aliases": ["清松手写体一", "清松手写体1", "清松手寫體1", "轻松手写体一", "轻松手写体", "Qingsong Shouxie Ti Yi"],
+      "faces": [{"file": "qingsong-shouxieti-yi/JasonHandwriting1.ttf", "weight": 400, "style": "normal"}],
+      "license": {"kind": "OFL-1.1", "sourceUrl": "https://github.com/jasonhandwriting/JasonHandwriting", "file": "qingsong-shouxieti-yi/LICENSE.txt"}
+    },
+    {
+      "family": "JasonHandwriting3p",
+      "aliases": ["清松手写体三", "清松手写体3p", "清松手寫體3p", "轻松手写体三", "轻松手写体", "Qingsong Shouxie Ti San P"],
+      "faces": [{"file": "qingsong-shouxieti-san-p/JasonHandwriting3p.ttf", "weight": 400, "style": "normal"}],
+      "license": {"kind": "OFL-1.1", "sourceUrl": "https://github.com/jasonhandwriting/JasonHandwriting", "file": "qingsong-shouxieti-san-p/LICENSE.txt"}
+    }
+  ]
+}

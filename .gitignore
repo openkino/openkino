@@ -1,0 +1,46 @@
+# Build outputs & dependencies
+node_modules/
+dist/
+dist-electron/
+dist-share/
+release/
+coverage/
+.local-data/
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log
+.env*
+!.env.example
+
+# Agent working directories & generated internal docs (never commit accidentally)
+.agents/
+.claude/
+.codex/
+.gemini/
+.cursor/
+.windsurf/
+.skill-archive/
+AGENTS.md
+CLAUDE.md
+NIGHT.md
+report.md
+.cx-*.md
+*.BORROWED-*
+.linked-by.txt
+scratch/
+output/
+deliverables/
+tmp/
+docs/internal/
+docs/evidence/
+docs/reference-evidence/
+docs/acceptance/
+docs/plans/
+docs/visual-checkpoints/
+*AUDIT*.md
+*BLUEPRINT*.md
+*MIGRATION_PLAN*.md
+*OPEN_SOURCE_BOUNDARY*.md
+*SCRATCH*.md

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="mBase" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#24272D"/>
+      <stop offset="40%" stop-color="#111215"/>
+      <stop offset="100%" stop-color="#050506"/>
+    </linearGradient>
+    <linearGradient id="mRim" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.65"/>
+      <stop offset="30%" stop-color="#D4D8E0" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.42"/>
+    </linearGradient>
+    <linearGradient id="mSilver" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="45%" stop-color="#ECEFF3"/>
+      <stop offset="100%" stop-color="#B0B7C3"/>
+    </linearGradient>
+    <linearGradient id="mRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF5E55"/><stop offset="100%" stop-color="#D12018"/>
+    </linearGradient>
+    <linearGradient id="mGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C6FF64"/><stop offset="100%" stop-color="#76D600"/>
+    </linearGradient>
+    <linearGradient id="mBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4AA4FF"/><stop offset="100%" stop-color="#0055D4"/>
+    </linearGradient>
+    <clipPath id="karm_m"><rect x="152" y="225" width="244" height="62" rx="31"/></clipPath>
+  </defs>
+  <rect x="4" y="4" width="504" height="504" rx="112" fill="url(#mBase)"/>
+  <g transform="translate(256 256) scale(1.14) translate(-256 -256)">
+    <g transform="translate(8, 0)">
+      <path d="M206 248 L346 364" fill="none" stroke="url(#mSilver)" stroke-width="62" stroke-linecap="round"/>
+      <g transform="rotate(-41 155 256)">
+        <g clip-path="url(#karm_m)">
+          <polygon points="144,217 277,217 249,295 116,295" fill="url(#mRed)"/>
+          <polygon points="277,217 344,217 316,295 249,295" fill="url(#mGreen)"/>
+          <polygon points="344,217 444,217 416,295 316,295" fill="url(#mBlue)"/>
+        </g>
+      </g>
+      <rect x="122" y="120" width="66" height="272" rx="33" fill="url(#mSilver)"/>
+    </g>
+  </g>
+  <rect x="6" y="6" width="500" height="500" rx="110" fill="none" stroke="url(#mRim)" stroke-width="5"/>
+</svg>

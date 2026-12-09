@@ -1,0 +1,11 @@
+{
+  "name": "openkino",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Connect local Agents to the installed OpenKino desktop app.",
+  "type": "module",
+  "bin": { "openkino": "bin/openkino.mjs" },
+  "files": ["bin/", "lib/"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" }
+}

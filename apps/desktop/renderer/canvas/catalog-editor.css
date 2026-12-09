@@ -1,0 +1,273 @@
+.modal-shade.catalog-editor-shade {
+  z-index: 230;
+}
+.modal.catalog-editor {
+  width: min(680px, calc(100vw - 40px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.catalog-editor > header {
+  flex-shrink: 0;
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid #303030;
+}
+.catalog-editor > header h2 {
+  margin: 0;
+}
+.catalog-editor .catalog-editor-body,
+.catalog-editor .catalog-picker,
+.catalog-editor .catalog-preview-panel {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 22px;
+}
+.catalog-editor .catalog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+  font-size: 12px;
+  color: #b3b3b3;
+}
+.catalog-editor .catalog-field input,
+.catalog-editor .catalog-field textarea,
+.catalog-editor .catalog-text-fields input,
+.catalog-editor .catalog-text-fields textarea {
+  width: 100%;
+  border: 1px solid #3b3b3b;
+  border-radius: var(--tn-radius-control);
+  padding: 10px 12px;
+  background: #181818;
+  color: #e1e1e1;
+  line-height: 1.6;
+  resize: vertical;
+}
+.catalog-editor .catalog-field input:focus,
+.catalog-editor .catalog-field textarea:focus,
+.catalog-editor .catalog-text-fields input:focus,
+.catalog-editor .catalog-text-fields textarea:focus {
+  outline: 1px solid #a0a0a0;
+  outline-offset: 1px;
+}
+.catalog-editor .catalog-reference-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20px 0 12px;
+}
+.catalog-editor .catalog-reference-heading h3 {
+  font-size: 12px;
+  margin: 0;
+  font-weight: 550;
+}
+.catalog-editor .catalog-reference-heading span,
+.catalog-editor .catalog-reference-heading small {
+  font-size: 11px;
+  color: #818181;
+  font-weight: 400;
+  margin-left: 6px;
+}
+.catalog-editor .catalog-add-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.catalog-editor .catalog-add-actions button,
+.catalog-editor .catalog-add,
+.catalog-editor footer button,
+.catalog-editor .catalog-actions button,
+.catalog-editor .catalog-preview-panel > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 12px;
+  background: #2a2a2a;
+  border: 1px solid #404040;
+  border-radius: var(--tn-radius-control);
+  font-size: 11px;
+}
+.catalog-editor button:hover:not(:disabled) {
+  background-color: #353535;
+}
+.catalog-editor button.primary {
+  background: var(--tn-primary-button-bg);
+  border-color: transparent;
+  color: var(--tn-primary-button-fg);
+  border-radius: var(--tn-radius-control);
+}
+.catalog-editor button.primary:hover:not(:disabled) {
+  background: #fff;
+}
+.catalog-editor .catalog-references {
+  border: 1px solid #353535;
+  border-radius: var(--tn-radius-content);
+  overflow: hidden;
+}
+.catalog-editor .catalog-empty {
+  padding: 34px 18px;
+  text-align: center;
+  color: #7f7f7f;
+  font-size: 11px;
+  line-height: 1.8;
+}
+.catalog-editor .catalog-reference + .catalog-reference {
+  border-top: 1px solid #343434;
+}
+.catalog-editor .catalog-reference-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px;
+}
+.catalog-editor .catalog-order {
+  width: 18px;
+  color: #747474;
+  font-size: 10px;
+  text-align: center;
+}
+.catalog-editor .catalog-reference-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  border-radius: var(--tn-radius-control);
+  padding: 5px;
+  font-size: 11px;
+}
+.catalog-editor .catalog-reference-line .icon-button {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+}
+.catalog-editor .catalog-text-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 0 14px 14px 37px;
+}
+.catalog-editor .catalog-text-fields input,
+.catalog-editor .catalog-text-fields textarea {
+  font-size: 11px;
+}
+.catalog-editor .catalog-compatibility {
+  margin: 12px 0 0;
+  font-size: 10px;
+}
+.catalog-editor > footer {
+  padding: 14px 22px;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  border-top: 1px solid #333;
+  flex-shrink: 0;
+}
+.catalog-editor > footer > span:first-child {
+  margin-right: auto;
+}
+.catalog-editor .catalog-error {
+  color: #e2b2ab;
+  margin: 12px 22px;
+  padding: 10px 12px;
+  font-size: 11px;
+  line-height: 1.7;
+  border: 1px solid #5a4141;
+  border-radius: var(--tn-radius-control);
+  background: #2c2222;
+}
+.catalog-editor .catalog-confirm {
+  padding: 24px 22px;
+  line-height: 1.8;
+  font-size: 12px;
+}
+.catalog-editor .catalog-confirm h3 {
+  font-size: 14px;
+  margin-top: 0;
+}
+.catalog-editor .catalog-confirm p {
+  color: #a8a8a8;
+}
+.catalog-editor .catalog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+.catalog-editor .catalog-candidate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 3px;
+  border-bottom: 1px solid #333;
+}
+.catalog-editor .catalog-candidate label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  cursor: pointer;
+  font-size: 12px;
+}
+.catalog-editor .catalog-candidate label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.catalog-editor .catalog-candidate input {
+  accent-color: #d1d1d1;
+}
+.catalog-editor .catalog-candidate > button {
+  color: #a7a7a7;
+  font-size: 11px;
+  padding: 5px 9px;
+  border-radius: var(--tn-radius-control);
+}
+.catalog-editor .catalog-media-preview {
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  background: transparent;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.catalog-editor .catalog-media-preview img,
+.catalog-editor .catalog-media-preview video {
+  max-width: 100%;
+  max-height: 48vh;
+  border-radius: var(--tn-radius-control);
+  background: #111;
+}
+.catalog-editor .catalog-media-preview audio {
+  width: 100%;
+}
+.catalog-editor .catalog-media-preview small {
+  color: #999;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.catalog-editor .catalog-text-preview {
+  padding: 14px;
+  background: #191919;
+  border-radius: var(--tn-radius-content);
+  margin-bottom: 18px;
+}
+.catalog-editor .catalog-text-preview pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.8;
+  max-height: 48vh;
+  overflow: auto;
+  color: #b5b5b5;
+}

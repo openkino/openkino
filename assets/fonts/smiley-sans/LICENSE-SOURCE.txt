@@ -1,0 +1,2 @@
+https://raw.githubusercontent.com/atelier-anchor/smiley-sans/main/LICENSE
+Retrieved 2026-10-28. Official publisher repository; not the reference source repository.

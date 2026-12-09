@@ -1,0 +1,56 @@
+.prompt-document-view {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.prompt-document-reference {
+  display: inline-flex;
+  vertical-align: baseline;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 5px;
+  border: 1px solid color-mix(in srgb, var(--tn-primary) 45%, transparent);
+  border-radius: var(--tn-radius-control);
+  background: var(--tn-primary-tint);
+  color: var(--tn-primary-text);
+  line-height: 1.4;
+}
+.prompt-document-reference > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.prompt-document-reference-number {
+  color: var(--tn-primary);
+  font-size: 0.85em;
+  flex-shrink: 0;
+}
+.prompt-document-reference[data-reference-status="unresolved"],
+.prompt-document-warning,
+.prompt-document-mapping [data-reference-status="unresolved"] {
+  color: #ddb88e;
+  border-color: #8b6847;
+}
+.prompt-document-warning {
+  display: block;
+  font-size: 11px;
+}
+.prompt-document-mapping {
+  max-height: 140px;
+  overflow: auto;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  color: #999;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.prompt-document-mapping li {
+  display: grid;
+  gap: 2px;
+  padding: 4px 0;
+  border-top: 1px solid #ffffff0d;
+  overflow-wrap: anywhere;
+}
+.prompt-document-mapping li > span:first-child {
+  color: #ccc;
+}

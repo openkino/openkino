@@ -1,0 +1,166 @@
+/* LibTV's settings dialog: a darker group sidebar, the page's own title and close at the content's top-right,
+   rows of name + grey description with the control on the right. */
+.modal:has(form.settings-form) {
+  position: relative;
+  width: min(960px, calc(100vw - 40px));
+  /* One fixed size for every settings page, so switching groups never resizes the dialog. */
+  height: min(680px, calc(100dvh - 64px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--tn-border-subtle);
+  border-radius: var(--tn-radius-panel);
+  background: var(--tn-n900);
+  color: var(--home-t1);
+}
+/* The dialog's own title is the accessible name only; the page title sits in the content column. */
+.modal:has(form.settings-form) > header { position: absolute; top: 22px; right: 22px; z-index: 1; padding: 0; margin: 0; }
+.modal:has(form.settings-form) > header h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.modal:has(form.settings-form) > header .icon-button { color: var(--home-t2); }
+.form.settings-form { gap: 0; padding: 0; overflow: hidden; min-height: 0; flex: 1; }
+.settings-layout { display: flex; min-height: 0; flex: 1; }
+.settings-sidebar { width: 220px; flex: none; padding: 24px 12px; border-right: 1px solid var(--tn-border-subtle); overflow: auto; background: var(--tn-n950); }
+.settings-nav-group + .settings-nav-group { margin-top: 20px; }
+.settings-nav-group h3 { margin: 0 12px 8px; font-size: var(--tn-font-sm); font-weight: 400; color: var(--home-t3); }
+.settings-nav-item { display: flex; align-items: center; width: 100%; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: var(--tn-radius-content); color: var(--home-t1); font-size: 14px; text-align: left; }
+.settings-nav-item svg { width: 18px; height: 18px; color: var(--home-t2); }
+.settings-nav-item:hover { background: var(--tn-hover); }
+.settings-nav-item[aria-current="page"] { background: var(--tn-hover-strong); }
+.settings-nav-item[aria-current="page"] svg { color: var(--home-t1); }
+.modal:has(form.settings-form) .settings-page-title { flex: none; margin: 0; padding: 28px 40px 8px; font-size: 20px; font-weight: 600; color: var(--home-t1); }
+.settings-content { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.settings-scroll > section[hidden] { display: none; }
+.settings-scroll { display: flex; flex-direction: column; padding: 8px 40px 0; overflow: auto; min-height: 0; flex: 1; }
+.form.settings-form h3 { margin: 0; font-size: 11px; font-weight: 500; color: var(--home-t2); letter-spacing: .02em; }
+.settings-section-heading { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.settings-provider-list { border-block: 1px solid var(--home-line); }
+.settings-provider + .settings-provider { border-top: 1px solid var(--home-line); }
+.settings-provider-row { display: flex; align-items: center; width: 100%; min-height: 51px; padding: 0 4px; gap: 14px; text-align: left; border-radius: 6px; }
+.settings-provider-row:hover { background: var(--home-surface-2); }
+.settings-provider-name { flex: 1; font-size: 13px; font-weight: 500; }
+.settings-provider-status { color: var(--home-t2); font-size: 11px; }
+.settings-provider-status[data-default="true"] { color: var(--home-t2); }
+.settings-provider-action { display: flex; align-items: center; justify-content: flex-end; gap: 8px; color: var(--home-t2); font-size: 11px; }
+.settings-provider-action svg { transition: transform .15s; }
+.settings-provider-row[aria-expanded="true"] .settings-provider-action svg { transform: rotate(90deg); }
+.settings-provider-panel { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 12px 4px 22px; }
+.settings-provider-panel[hidden] { display: none; }
+.settings-credential-field { display: flex; flex-direction: column; gap: 9px; }
+.settings-field-heading { display: flex; align-items: center; gap: 4px; }
+.settings-field-heading .settings-hint { margin-block: -3px; }
+.form.settings-form label { display: flex; flex-direction: column; gap: 9px; font-size: 11px; color: var(--home-t2); }
+.form.settings-form input, .form.settings-form select { width: 100%; min-width: 0; min-height: 38px; padding: 9px 11px; border: 1px solid var(--tn-border-subtle); border-radius: var(--tn-radius-control); background: var(--home-surface-2); color: var(--home-t1); font-size: 12px; }
+.settings-form select { text-overflow: ellipsis; }
+.settings-form input::placeholder { color: var(--home-t3); }
+.settings-models { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 26px 0; }
+.settings-model-field { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.settings-model-field label { padding-left: 1px; }
+.settings-inline-action { display: flex; align-items: center; gap: 6px; }
+.settings-text-action { align-self: flex-start; color: var(--home-t1); font-size: 12px; text-align: left; }
+.settings-text-action:disabled { color: var(--home-t2); opacity: 1; cursor: default; }
+.settings-footer { display: flex; justify-content: flex-end; flex: none; padding: 14px 40px 24px; }
+.settings-footer .primary { min-height: 36px; padding: 0 20px; border-radius: var(--tn-radius-control); font-size: 12px; }
+.settings-hint { display: inline-flex; align-items: center; vertical-align: middle; }
+.settings-hint > button { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; color: var(--home-t3); border-radius: var(--tn-radius-control); }
+.settings-hint > button:hover, .settings-hint > button:focus-visible { color: var(--home-t2); }
+.settings-portrait { padding-top: 4px; }
+.settings-portrait summary { color: var(--home-t2); font-size: 12px; cursor: pointer; }
+.settings-portrait section { display: flex; flex-direction: column; gap: 12px; padding-top: 18px; }
+.settings-portrait section p { margin: 0; color: var(--home-t2); font-size: 11px; line-height: 1.7; }
+.settings-portrait section .row button { border: 1px solid var(--tn-border-subtle); border-radius: 6px; padding: 7px 10px; font-size: 11px; }
+.settings-provider-panel .platform-panel { padding: 0; }
+.settings-provider-panel .platform-panel .form { padding: 0; }
+.settings-form .settings-provider-panel .platform-google-login { min-height: 0; }
+.settings-provider-panel .platform-panel.platform-account-only { min-height: 0; }
+@media (max-width: 540px) {
+  .settings-sidebar { width: 190px; padding-inline: 10px; }
+  .settings-scroll, .settings-footer, .modal:has(form.settings-form) .settings-page-title { padding-inline: 22px; }
+  .settings-models { grid-template-columns: minmax(0, 1fr); }
+  .settings-provider-row { gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .settings-provider-action svg { transition: none; } }
+.browser-accounts { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; }
+.browser-accounts-note, .browser-accounts-empty { margin: 0; color: var(--home-t2); font-size: 11px; line-height: 1.7; }
+.browser-accounts-empty { color: var(--home-t3); }
+.browser-accounts-list { margin: 0; padding: 0; list-style: none; border-block: 1px solid var(--home-line); }
+.browser-account-row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 4px; border-radius: 6px; font-size: 12px; }
+.browser-account-row:hover { background: var(--home-surface-2); }
+.browser-account-name { font-size: 13px; font-weight: 500; color: var(--home-t1); }
+.browser-account-site, .browser-account-state { color: var(--home-t2); font-size: 11px; }
+.browser-account-site { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.browser-account-actions { display: flex; gap: 2px; opacity: 0; }
+.browser-account-row:hover .browser-account-actions, .browser-account-row:focus-within .browser-account-actions { opacity: 1; }
+.browser-account-action { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; color: var(--home-t2); }
+.browser-account-action:hover { background: rgba(255, 255, 255, .06); color: var(--home-t1); }
+.browser-account-action:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--tn-n350); }
+.browser-account-done { min-height: 28px; padding: 0 12px; border-radius: var(--tn-radius-control); font-size: 12px; }
+.browser-account-add { display: inline-flex; align-items: center; gap: 6px; }
+.browser-account-form { display: flex; flex-direction: column; gap: 8px; }
+.browser-accounts-error { margin: 0; color: #e5736b; font-size: 11px; line-height: 1.6; word-break: break-word; }
+.browser-import { display: flex; flex-direction: column; gap: 12px; padding: 4px 24px 24px; }
+.browser-import select, .browser-import input { width: 100%; min-width: 0; min-height: 38px; padding: 9px 11px; border: 1px solid var(--tn-border-subtle); border-radius: var(--tn-radius-control); background: var(--home-surface-2); color: var(--home-t1); font-size: 12px; }
+.browser-import label { display: flex; flex-direction: column; gap: 9px; font-size: 11px; color: var(--home-t2); }
+
+
+.settings-compact { padding-block: 8px; }
+.settings-compact + .settings-compact, .settings-language + .settings-compact { border-top: 1px solid var(--home-line); }
+/* LibTV separates groups with a rule only; each row names itself. */
+.settings-compact > .settings-section-heading { display: none; }
+/* the Agent page has two groups (built-in, external): each keeps its name */
+section[aria-label] > .settings-compact.agent-runtimes > .settings-section-heading { display: flex; }
+.agent-runtimes > .settings-section-heading h3, .external-agent-prompt h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--tn-fg); }
+.settings-row { display: flex; align-items: center; gap: 24px; min-height: 64px; padding: 12px 0; }
+.settings-row-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; margin-right: -8px; border-radius: 10px; background: var(--tn-hover-strong); color: var(--tn-fg-secondary); }
+.settings-row-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.settings-row-name { font-size: 14px; font-weight: 500; color: var(--home-t1); }
+.settings-row-desc { color: var(--home-t2); font-size: var(--tn-font-sm); line-height: 1.6; }
+.settings-row-control { display: flex; align-items: center; gap: 12px; flex: none; }
+.settings-row-control small { color: var(--home-t2); font-size: var(--tn-font-sm); }
+.settings-row-control select { width: auto; max-width: 220px; min-height: 34px; padding: 5px 9px; }
+.settings-row-control progress { width: 72px; height: 4px; accent-color: #aebfac; }
+.settings-icon-action { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border-radius: 6px; color: var(--home-t1); }
+.settings-icon-action:hover:not(:disabled) { background: var(--home-surface-2); }
+.settings-row-done { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; color: #3ccf7a; }
+.settings-row-error, .settings-row-note { margin: 0; padding: 0; font-size: 12px; color: var(--home-t2); overflow-wrap: anywhere; }
+.settings-row:has(.settings-row-icon) + .settings-row-note, .settings-row:has(.settings-row-icon) + .settings-row-error { padding-left: 52px; margin-top: -8px; padding-bottom: 12px; }
+.settings-row-error { color: #ffa4a4; }
+.settings-scroll .external-agent-setup { padding: 0 0 18px; border: 0; background: none; border-radius: 0; }
+.settings-scroll .external-agent-setup-heading { flex-wrap: nowrap; gap: 6px; margin-bottom: 4px; }
+.settings-scroll .external-agent-setup-heading .primary { margin-left: auto; min-height: 30px; padding: 0 14px; font-size: 12px; }
+.settings-scroll .external-agent-help { margin: -6px 0 24px; }
+.settings-scroll .external-agent-help > summary { color: var(--home-t2); font-size: 11px; cursor: pointer; }
+.browser-account-toolbar { display: flex; align-items: center; gap: 20px; padding: 0; }
+.browser-accounts-empty { padding: 0; }
+.settings-scroll .external-agent-setup-heading .settings-hint { order: 1; }
+.settings-scroll .external-agent-setup-heading .primary { order: 2; }
+
+.settings-language {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 64px;
+  padding: 12px 0;
+  flex: none;
+}
+.form.settings-form .settings-language label { font-size: 14px; font-weight: 500; color: var(--home-t1); }
+.settings-language select {
+  min-height: 34px;
+  padding: 5px 8px;
+  border: 1px solid var(--tn-border-subtle);
+  border-radius: var(--tn-radius-control);
+  background: var(--home-surface-2);
+  color: var(--home-t1);
+  font: inherit;
+  color-scheme: dark;
+}
+.settings-language p {
+  grid-column: 1 / -1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The Agent page was a modal of its own; inside Settings it aligns with the page title. */
+.settings-scroll .external-agent-content { padding: 0 0 24px; }
+.settings-language .settings-row-icon { margin-right: 0; }

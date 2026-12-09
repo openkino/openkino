@@ -1,0 +1,30 @@
+/* Image version comparison and the image versions dialog: whitespace over chrome. */
+.modal.wide:has(.image-comparison) { width: min(1120px, calc(100vw - 48px)); }
+.image-comparison { display: flex; flex-direction: column; gap: 20px; padding: 8px 32px 28px; }
+.image-comparison-zoom { display: flex; gap: 8px; align-items: center; font-size: var(--tn-font-xs); color: var(--tn-fg-muted); }
+.image-comparison-zoom select { color: var(--tn-fg-muted); background: transparent; border: 0; padding: 0; font-size: var(--tn-font-xs); cursor: pointer; }
+.image-comparison-zoom select:hover { color: var(--tn-fg); }
+.image-comparison-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.image-comparison-grid figure { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.image-comparison-grid figcaption { min-width: 0; font-size: var(--tn-font-xs); color: var(--tn-fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.image-comparison-pane { overflow: auto; height: min(65vh, 680px, calc(100vh - 220px)); background: var(--tn-canvas); border-radius: var(--tn-radius-control); }
+.image-comparison-pane img { width: 100%; height: 100%; object-fit: contain; display: block; }
+@media (max-width: 640px) {
+  .image-comparison { padding-inline: 16px; }
+  .image-comparison-grid { gap: 12px; }
+}
+
+/* Image versions modal (MediaVersions rendered expanded). */
+.media-versions-expanded { padding: 8px 32px 28px; font-size: var(--tn-font-xs); }
+.media-versions-expanded .media-version-list { position: static; margin: 0; padding: 0; max-height: 65vh; border: 0; border-radius: 0; background: none; box-shadow: none; display: flex; flex-direction: column; gap: 24px; }
+.media-versions-expanded .media-version-list section { padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
+.media-versions-expanded .media-version-list section > * { margin: 0; }
+.media-versions-expanded .media-version-list section > p, .media-versions-expanded .media-version-list section > details, .media-versions-expanded .media-version-actions { width: 100%; }
+.media-versions-expanded .media-version-list strong { color: var(--tn-fg); font-weight: 500; }
+.media-versions-expanded .media-version-list small { display: inline; margin: 0; color: var(--tn-fg-muted); font-variant-numeric: tabular-nums; }
+.media-versions-expanded .media-version-prompt { color: var(--tn-fg-muted); }
+.media-versions-expanded .media-version-list summary { cursor: pointer; color: var(--tn-fg-muted); }
+.media-versions-expanded .media-version-list summary:hover { color: var(--tn-fg); }
+.media-versions-expanded .media-version-actions { gap: 4px; }
+.media-versions-expanded .media-versions button { border: 0; padding: 4px 8px; border-radius: var(--tn-radius-control-sm); color: var(--tn-fg-muted); }
+.media-versions-expanded .media-version-actions button:hover:not(:disabled) { color: var(--tn-fg); }

@@ -1,0 +1,262 @@
+/* Keep the existing canvas/node appearance; only the read-only picking affordances differ. */
+.canvas-node-shell,
+.canvas-node-content {
+  display: contents;
+}
+.canvas:has(> .input-reference-picker)
+  .canvas-node-shell:has(> .reference-node-ineligible)
+  .node:not(.node-group) {
+  opacity: 0.55;
+}
+.reference-picker-active .canvas-node-content *,
+.reference-picker-active .edge-hit {
+  pointer-events: none;
+}
+.reference-picker-active .node-port,
+.reference-picker-active .input-handle,
+.reference-picker-active .resize-handle,
+.reference-picker-active .node-media-replace,
+.reference-picker-active .video-top,
+.reference-picker-active .video-controls {
+  visibility: hidden;
+}
+.reference-node-hit {
+  position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+  outline: none;
+}
+.reference-node-hit::after {
+  content: "";
+  position: absolute;
+  inset: 27px 0 0;
+  border-radius: var(--canvas-card-radius, 14px);
+  pointer-events: none;
+}
+.reference-node-hit.reference-node-selected::after,
+.reference-node-hit:not(.reference-node-ineligible):hover::after,
+.reference-node-hit:focus-visible::after {
+  outline: 1.5px solid var(--selected, var(--tn-n300));
+}
+.reference-node-ineligible,
+.reference-node-hit[aria-disabled="true"] {
+  cursor: default;
+}
+.reference-node-check {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--tn-n450);
+  border-radius: 6px;
+  background: #202020e6;
+  color: var(--tn-n050);
+  font-size: 13px;
+  pointer-events: none;
+}
+.reference-node-selected .reference-node-check {
+  background: var(--tn-n150);
+  color: var(--tn-n975);
+}
+.input-reference-stack-members {
+  position: absolute;
+  z-index: 32;
+  display: grid;
+  gap: 3px;
+  width: min(260px, 70vw);
+  max-height: 220px;
+  overflow: auto;
+  padding: 5px;
+  border: 1px solid var(--tn-n700);
+  border-radius: var(--tn-radius-content);
+  background: #202020f2;
+  box-shadow: 0 8px 24px #0008;
+}
+.input-reference-stack-members > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: var(--tn-radius-control);
+  background: transparent;
+  color: var(--tn-n100);
+  text-align: left;
+  cursor: pointer;
+}
+.input-reference-stack-members > button:hover,
+.input-reference-stack-members > button:focus-visible,
+.input-reference-stack-members > button[aria-pressed="true"] {
+  background: var(--tn-n750);
+}
+.input-reference-stack-members > button:disabled {
+  color: var(--tn-n500);
+  cursor: default;
+}
+.input-reference-stack-ordinal {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--tn-n550);
+  border-radius: var(--tn-radius-control);
+  font-size: 10px;
+}
+.input-reference-stack-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.input-reference-batch-thumb {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--tn-radius-control);
+  object-fit: cover;
+}
+.input-reference-batch-outputs > button {
+  min-height: 34px;
+}
+.reference-picker-toolbar {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  z-index: 35;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 13px 15px;
+  background: var(--panel, var(--tn-n975));
+  border: 1px solid var(--border, var(--tn-n850));
+  border-radius: var(--tn-radius-content);
+  box-shadow: 0 7px 24px #0005;
+  font-size: 12px;
+}
+.reference-picker-heading,
+.reference-picker-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.reference-picker-heading strong {
+  font-weight: 500;
+}
+.reference-picker-heading > span {
+  margin-left: auto;
+  color: var(--tn-n400);
+}
+.reference-picker-toolbar p {
+  margin: 9px 0 12px;
+  color: var(--muted, var(--tn-n550));
+  font-size: 11px;
+}
+.reference-picker-actions {
+  justify-content: flex-end;
+}
+.reference-picker-actions button {
+  padding: 7px 12px;
+  border: 1px solid var(--tn-n800);
+  border-radius: var(--tn-radius-control);
+  color: var(--tn-n250);
+  background: var(--tn-n900);
+}
+.reference-picker-actions .reference-picker-confirm {
+  color: var(--tn-primary-button-fg);
+  background: var(--tn-primary-button-bg);
+  border-color: transparent;
+  border-radius: var(--tn-radius-control);
+}
+.reference-picker-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.reference-picker-toolbar .reference-picker-error {
+  margin-bottom: 0;
+  color: #e6b8b8;
+  max-width: 420px;
+  white-space: pre-wrap;
+}
+.input-reference-picker {
+  -webkit-app-region: no-drag;
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  z-index: 35;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  min-height: 36px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--tn-radius-control);
+  background: var(--tn-primary);
+  color: var(--tn-primary-fg);
+  box-shadow: 0 3px 12px #0003;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.input-reference-picker .icon-button {
+  width: 24px;
+  height: 24px;
+  color: inherit;
+}
+.input-reference-picker > button {
+  flex-shrink: 0;
+  color: inherit;
+  padding: 3px 6px;
+  border-radius: var(--tn-radius-control);
+}
+.input-reference-picker > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.input-reference-picker > button:last-child {
+  margin-left: auto;
+  padding-left: 8px;
+  border-left: 1px solid color-mix(in srgb, var(--tn-primary-fg) 30%, transparent);
+  color: inherit;
+}
+.input-reference-picker button:hover,
+.input-reference-picker button:focus-visible {
+  background: color-mix(in srgb, var(--tn-primary-fg) 12%, transparent);
+}
+.references > .icon-button.reference-add {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: var(--tn-n850);
+  color: var(--tn-n250);
+}
+.composer-reference-confirm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--tn-primary) 45%, transparent);
+  border-radius: var(--tn-radius-control);
+  background: var(--tn-primary-tint);
+  font-size: 12px;
+}
+.composer-reference-confirm > span {
+  margin-right: auto;
+  color: var(--tn-primary-text);
+}
+.composer-reference-confirm > button {
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 6px;
+}
+.composer-reference-confirm .composer-reference-confirm-primary {
+  background: var(--primary-bg);
+  color: var(--primary-text);
+}

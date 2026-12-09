@@ -1,0 +1,10 @@
+{
+  "engine": "RNNoise via FFmpeg arnndn",
+  "file": "std.rnnn",
+  "sha256": "6b8943dc4a9b6b24425873992a44f29c0577503276456af46a8854774faeb294",
+  "sourceURL": "https://raw.githubusercontent.com/richardpl/arnndn-models/0fda24c46d78f0207d820bb970fbe85c1971b39c/std.rnnn",
+  "provenanceURL": "https://github.com/richardpl/arnndn-models/blob/0fda24c46d78f0207d820bb970fbe85c1971b39c/README.md",
+  "license": "BSD-3-Clause",
+  "licenseURL": "https://github.com/xiph/rnnoise/blob/v0.1/COPYING",
+  "notice": "std.rnnn is the model originally bundled with Xiph RNNoise. No runtime download. Intended for speech; music and non-speech sounds may be attenuated."
+}

@@ -1,0 +1,40 @@
+/* OpenKino's look for Studio: Studio's own variables mapped onto OpenKino's single visual source, src/design-tokens.css
+   (the same --tn-* tokens the canvas uses). Only the mapping lives here; colours and radii are never written twice. */
+@import '../../../../../src/design-tokens.css';
+
+[data-theme='dark'] {
+  --bg-app: var(--tn-canvas);
+  --bg-titlebar: var(--tn-surface);
+  --bg-panel: var(--tn-surface);
+  --bg-raised: var(--tn-card);
+  --bg-viewer: var(--tn-canvas);
+  --bg-field: var(--tn-field);
+  --bg-hover: var(--tn-hover);
+  --bg-pressed: var(--tn-hover-strong);
+  --dialog-side: var(--tn-surface);
+  --dialog-main: var(--tn-card);
+
+  --text: var(--tn-fg);
+  --text-muted: var(--tn-fg-secondary);
+  --text-faint: var(--tn-fg-muted);
+
+  --border: var(--tn-border-subtle);
+  --border-strong: var(--tn-outline);
+
+  --primary: var(--tn-primary-button-bg);
+  --primary-hover: var(--tn-primary-button-bg-hover);
+  --on-primary: var(--tn-primary-button-fg);
+  --accent: var(--tn-primary);
+  --on-accent: var(--tn-primary-fg);
+  --switch-on: var(--tn-primary);
+  --err: var(--tn-destructive);
+  --shadow-lg: var(--tn-shadow-menu);
+
+  --tl-head: var(--tn-surface);
+  --tl-row: var(--tn-card);
+  --tl-gap: var(--tn-surface);
+  --tl-toolbar-divider: var(--tn-border);
+  /* the playhead is the one thing that must pop: gold, distinct from the lime selection */
+  --tl-playhead: var(--tn-playhead);
+  --tl-select: var(--tn-primary);
+}

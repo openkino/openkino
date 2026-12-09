@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160" width="640" height="160">
+  <title>OpenKino</title>
+  <rect x="16" y="16" width="128" height="128" rx="28" fill="#111111"/>
+  <g transform="translate(80 80) scale(0.285) translate(-256 -256)">
+  <defs>
+    <clipPath id="karm_wl">
+      <rect x="152" y="225" width="244" height="62" rx="31"/>
+    </clipPath>
+  </defs>
+  <g transform="translate(8, 0)">
+    <path d="M206 248 L346 364" fill="none" stroke="#FAFAFA" stroke-width="62" stroke-linecap="round"/>
+    <g transform="rotate(-41 155 256)">
+      <g clip-path="url(#karm_wl)">
+      <polygon points="144,217 277,217 249,295 116,295" fill="#FF3B30"/>
+      <polygon points="277,217 344,217 316,295 249,295" fill="#A4FF24"/>
+      <polygon points="344,217 444,217 416,295 316,295" fill="#007AFF"/>
+      </g>
+    </g>
+    <rect x="122" y="120" width="66" height="272" rx="33" fill="#FAFAFA"/>
+  </g>
+  </g>
+  <text x="176" y="106" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', Helvetica, Arial, sans-serif" font-size="82" font-weight="700" letter-spacing="-2.5">
+    <tspan fill="#71717A">Open</tspan><tspan fill="#111111">Kino</tspan>
+  </text>
+</svg>

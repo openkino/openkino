@@ -1,0 +1,4 @@
+https://github.com/jasonhandwriting/JasonHandwriting
+https://raw.githubusercontent.com/jasonhandwriting/JasonHandwriting/master/README.md
+https://openfontlicense.org/open-font-license-official-text/
+Retrieved 2026-10-28. LICENSE.txt combines the exact copyright declaration from the official font name table with SIL OFL 1.1 text verified against SIL official text. Author README declares SIL OFL and all commercial use free; font file independently declares SIL OFL. No Reserved Font Name declaration was found. SIL plaintext download returned HTTP 403; full text is the same SIL OFL 1.1 license embedded in the Smiley official upstream LICENSE, with its font-specific header replaced by the exact author declaration. This assembled notice is not claimed to be an upstream LICENSE file.

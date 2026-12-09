@@ -1,0 +1,24 @@
+/* Reserve the close control before allowing panel titles to take space. */
+.left-toolbar[data-dialog-toggle] {
+  z-index: 201;
+}
+.drawer > header {
+  min-width: 0;
+  gap: 8px;
+  -webkit-app-region: no-drag;
+}
+.drawer > header > :is(strong, h2) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drawer > header > button,
+.production-plan-dialog > header > button {
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+}
+.production-plan-dialog > header > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

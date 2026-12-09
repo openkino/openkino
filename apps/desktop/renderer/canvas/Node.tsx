@@ -1,0 +1,2540 @@
+import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
+import { isLocalCliProvider, localCliOf } from "../../../../packages/shared/media/local-cli-media";
+import { localTextCliOf } from "../../../../packages/shared/models/text-models";
+import {falV7,falV7ForEndpoint,falV7ForModel,falV7UsesSourceDuration,isFalV7} from '../../../../packages/shared/models/fal-models-v7';
+import { desktopMessage, type DesktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
+import { productionPlanText } from "../../../../packages/shared/domain/production-plan";
+import { useDesktopCopy, useDesktopLanguage, useDesktopMessage } from "../shared-ui/desktop-language";
+import { desktopNodeComposerCopy } from "../../../../packages/shared/i18n/desktop-node-composer-copy";
+import { generationSubmissionFailure, generationSubmissionMessage, generationSubmissionStage } from "../../../../packages/shared/models/generation-submission";
+import { generationStageLabel } from "../../../../packages/shared/models/generation-stage";
+import { useCommittedCallbacks } from "./use-committed-callbacks";
+import { falV6ForEndpoint } from '../../../../packages/shared/models/fal-models-v6';
+import { hostedParameters } from '../../../../packages/shared/ipc/platform-generation-input';
+import { HostedParameterFields } from './HostedParameterFields';
+import { FalAudioFields } from './FalAudioFields';
+import { AudioNodePlayer } from "../media/AudioNodePlayer";
+import { PromptGenerationStatus } from "../generation/PromptGenerationStatus";
+import { Popover } from "./ui";
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useInsertionEffect,
+  useMemo,
+  useRef,
+  useState,
+  memo,
+  Fragment,
+} from "react";
+import type { ComponentProps, CSSProperties, PointerEvent, Ref } from "react";
+import { createPortal } from "react-dom";
+import {
+  ArrowUp,
+  Check,
+  ChevronDown,
+  Clapperboard,
+  Download,
+  Star,
+  Scissors,
+  ImagePlus,
+  LoaderCircle,
+  Maximize,
+  Minimize2,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  SlidersHorizontal,
+  Square,
+  Volume2,
+  VolumeX,
+  X,
+  Folder as FolderIcon,
+} from "lucide-react";
+import type {
+  CanvasNode,
+  Command,
+  GenerationConfig,
+  GenerationReference,
+  GenerationTask,
+  MediaAsset,
+  Project,
+} from "../../../../packages/shared/ipc/types";
+import { defaultConfig } from "../../../../packages/shared/domain/domain";
+import {canvasLinkScheme} from '../../../../packages/shared/domain/canvas-link';
+import {platformGenerationModels,hostedModel,hostedGenerationConfig,modelParameterFields} from '../../../../packages/shared/ipc/platform-generation';
+import {refreshHostedCatalog,useHostedCatalog} from './hosted-catalog-client';
+import { DirectVideoFields } from "../generation/DirectVideoFields";
+import type { GenerationSetupIntent } from "../../../../packages/shared/models/generation-ui";
+import { MOCK_PROVIDER_ENABLED, mockProviderIssue } from "../../../../packages/shared/models/mock-provider";
+import { createGenerationCopy } from "../../../../packages/shared/models/generate-new-node";
+import { activeTasksForMediaNode } from "../../../../packages/shared/domain/slot-tasks";
+import { imageModelSelection } from "../../../../packages/shared/media/image-generation-settings";
+import { imageResolutionLabel, imageResolutionDescription } from "../../../../packages/shared/media/image-resolution";
+import { obsoleteReferenceEdges } from "../../../../packages/shared/domain/obsolete-references";
+import { selfMediaReference } from "../../../../packages/shared/domain/self-media-reference";
+import { findFrameReference } from "../../../../packages/shared/media/frame-reference";
+import { favoriteSummary } from "../../../../packages/shared/domain/favorite-title";
+import { replaceReferenceCommand } from "../../../../packages/shared/domain/replace-reference";
+import { derivedMediaCommand } from "../../../../packages/shared/media/media-edits";
+import { applyCommand } from "../../../../packages/shared/domain/domain";
+import { nodePins, pinColorMessage } from "../../../../packages/shared/domain/pins";
+import {
+  FAL_DEFAULT_IMAGE_MODEL,
+  falVeoGrokRatios,
+  supportsFalDraft,
+  usesFalDraft,
+  FAL_GPT_IMAGE_EDIT_MODEL,
+  FAL_KLING_O3_REFERENCE_MODEL,
+  FAL_SEEDANCE_25_REFERENCE_MODEL,
+  FAL_SEEDANCE_REFERENCE_MODEL,
+  falAudioPresetMode,
+} from "../../../../packages/shared/models/fal-models";
+import { supportsFalTextReferences } from "../../../../packages/shared/models/fal-prompt";
+import {
+  GENERATION_MODELS,
+  generationBillingSummary,
+  generationFingerprint,
+  generationModel,
+  generationPreflightFailure,
+  videoModeRatios,
+} from "../../../../packages/shared/models/generation-ui";
+import { configuredGeneration, rememberGeneration } from "../generation/generation-preferences";
+import { usesVideoEditing, videoEditingConfig } from "../../../../packages/shared/media/video-editing-config";
+import { orderedReferences, canvasMentionReferences } from "../../../../packages/shared/domain/references";
+import {
+  videoFrameCount,
+  videoInputCommand,
+  videoInputModeError,
+} from "../../../../packages/shared/media/video-inputs";
+import { ReferenceStrip } from "../generation/ReferenceStrip";
+import { GenerationVendorIcon } from "../generation/generation-vendor-icons";
+import { groupGenerationModels, modelDisplayName, modelRoute, modelVendor, modelCapabilityChips, modelInputBlocker } from "../../../../packages/shared/models/generation-model-groups";
+import openkinoMark from "../../../../assets/brand/openkino-mark.svg";
+import { PromptEditor, type PromptEditorHandle } from "../generation/PromptEditor";
+import { countPromptCharacters, hasDanglingPromptMention } from "../generation/prompt-editor-model";
+import { usePromptDraft } from "./use-prompt-draft";
+import { MediaVersions } from "../media/MediaVersions";
+import {
+  hasPromptReferences,
+  supportsPromptProviderReferences,
+  normalizePromptDocument,
+  promptDocumentText,
+  promptDocumentsEqual,
+  resolvePromptReferences,
+} from "../../../../packages/shared/media/prompt-document";
+import { captureDisplayedFrame, type VisibleFrame } from "../editor/video-frame";
+import { useVideoPoster } from "./use-video-poster";
+import { canvasVideoRetention } from "./canvas-video-retention";
+import { canvasImagePreviewURL } from "../../../../packages/shared/domain/canvas-image-preview";
+import type { EditMediaPreview } from "../../../../packages/shared/ipc/video-editor";
+import { canvasImageSrc, stableCardZoom, type CanvasImageEdge } from "./canvas-camera";
+import { useHoverVideoMuted } from "./use-hover-video-muted";
+import { DurationInput } from "../shared-ui/DurationInput";
+import { PlaybackSpeed } from "./PlaybackSpeed";
+import { GenerationProgress } from "../generation/GenerationProgress";
+import { beginGenerationPreparation, useGenerationPreparation } from "../generation/generation-preparation";
+import { GenerationError } from "../generation/GenerationError";
+import "../editor/video-poster.css";
+import { registerProjectDraft } from "./draft-registry";
+import { useNodeDraft } from "./use-node-draft";
+import { useTextDocumentDraft } from "./use-text-document-draft";
+import { CanvasHtmlCard } from "./CanvasHtmlCard";
+import { TextMarkdown, TextDocumentPreview } from "./TextMarkdown";
+import { formatMarkdownSource, type MarkdownAction } from "../../../../packages/shared/media/markdown-source";
+import { textAppearance, TEXT_FONT_SIZES, TEXT_THEMES } from "../../../../packages/shared/media/text-appearance";
+import { TextAppearanceControls } from "./TextAppearanceControls";
+import type { Dispatch } from "../App";
+import type { ResultBatch } from "../../../../packages/shared/domain/result-batch";
+import type { BatchRect } from "./result-batch-placement";
+import { IconButton, seconds } from "./ui";
+import { PreviewCloseButton } from "./PreviewCloseButton";
+import { KindIcon, nodeKindMessages } from "./canvas-card/parts";
+import { cardTitleStyle } from "./canvas-card/title-style";
+import "./result-batch.css";
+import {NOTE_COLORS} from "../../../../packages/shared/domain/sticky-notes";
+import "./sticky-notes.css";
+import "../editor/multitrack-editor.css";
+import { GenerationPromptPreview } from "../generation/GenerationPromptPreview";
+import { useExternalAgentNodeActivity } from "../agent-chat/ExternalAgentActivity";
+
+
+export interface NodeTextActions {
+  open(): void;
+  copy(): Promise<void>;
+  captureWebpage(): ReturnType<typeof window.studio.captureCanvasHtmlCard>;
+}
+
+function NodeCardContent({
+  projectId,
+  node,
+  asset,
+  selected,
+  zoom,
+  liveViewportZoom = false,
+  imageEdge,
+  renderTextPreview = true,
+  onWebpageHeight,
+  task,
+  agentEditing,
+  connectedOutputIndices,
+  resultBatch,
+  resultBatchAssets,
+  coverAsset,
+  exportStale,
+  folder,
+  resultBatchExpanded = false,
+  resultBatchCards,
+  onToggleResultBatch,
+  onSelectResultBatchPrimary,
+  onResultBatchAction,
+  dispatch,
+  onPointerDown,
+  onResize,
+  onConnect,
+  onInputConnect,
+  onSelectInput,
+  onDerive,
+  onAction,
+  textActionsRef,
+  shotStackCount = 0,
+  onShotStack,
+  usedIn,
+}: {
+  projectId: string;
+  node: CanvasNode;
+  asset?: MediaAsset;
+  selected: boolean;
+  zoom: number;
+  /** Canvas supplies continuous decoration scales through inherited CSS. */
+  liveViewportZoom?: boolean;
+  /** Image derivative chosen by the canvas once zoom settles; absent shows the original. */
+  imageEdge?: CanvasImageEdge;
+  /** Offscreen retained editor owners must not parse Markdown card previews. */
+  renderTextPreview?: boolean;
+  onWebpageHeight?: (height: number, content: string, width: number) => void;
+  task?: GenerationTask;
+  agentEditing?: boolean;
+  connectedOutputIndices?: ReadonlySet<number>;
+  resultBatch?: ResultBatch;
+  resultBatchAssets?: Project["assets"];
+  coverAsset?: MediaAsset;
+  /** The export playing on an edit card predates the current timeline. */
+  exportStale?: boolean;
+  /** Present when this group is a closed folder drawn as a card. */
+  folder?: FolderSummary;
+  resultBatchExpanded?: boolean;
+  resultBatchCards?: BatchRect[];
+  onToggleResultBatch?: () => void;
+  onSelectResultBatchPrimary?: (index: number) => void;
+  onResultBatchAction?: (index: number, action: "download-variant" | "preview-variant") => void;
+  dispatch: Dispatch;
+  onPointerDown: (e: PointerEvent) => void;
+  onResize: (e: PointerEvent) => void;
+  onConnect: (e: PointerEvent, sourceOutputIndex?: number) => void;
+  onInputConnect?: (e: PointerEvent) => void;
+  onSelectInput?: () => void;
+  onDerive: (sourceOutputIndex?: number) => void;
+  onAction: (action: string, time?: number, png?: Uint8Array) => void;
+  textActionsRef?: Ref<NodeTextActions>;
+  shotStackCount?: number;
+  onShotStack?: () => void;
+  /** Edit nodes whose timeline uses this node's media. */
+  usedIn?: ReadonlyArray<{ id: string; title: string }>;
+  /** A 3D node's saved versions (one per Agent pass) and rendered films. */
+}) {
+  const t = useDesktopMessage();
+  const locale = useDesktopLanguage()?.locale ?? "en";
+  const busy = task && ["running", "queued"].includes(task.status);
+  const [placeholderClearError, setPlaceholderClearError] = useState("");
+  const agentActivity = useExternalAgentNodeActivity(projectId, node.id);
+  // Placeholder status only describes an empty slot; generation progress takes over once submitted.
+  const placeholder = node.agentStatus && !busy ? {
+    text: node.agentStatus.text,
+    needsUser: node.agentStatus.needsUser === true,
+    interrupted: !node.agentStatus.needsUser && (!agentActivity.connected || Date.now() - Date.parse(node.agentStatus.updatedAt) > 10 * 60_000),
+  } : undefined;
+  const preparing = useGenerationPreparation(projectId, node.id);
+  const batchToggle = useRef<HTMLButtonElement>(null);
+  const futureOutputCount = node.kind === "image" ? Math.max(1, node.config?.count ?? 1) : 1;
+  const textDraft = useTextDocumentDraft(projectId, node, dispatch);
+  const titleDraft = useNodeDraft(projectId, node, "title", dispatch);
+  const text = textDraft.value;
+  const transcription = node.transcription;
+  const canEditText = !transcription || transcription.status === "complete";
+  const appearance = textAppearance(node);
+  const documentStyle = { "--text-document-bg": TEXT_THEMES[appearance.theme].background, "--text-document-font-size": `${TEXT_FONT_SIZES[appearance.fontSize]}px` } as CSSProperties;
+  const pins = nodePins(node);
+  const [editing, setEditing] = useState(false);
+  const card = useRef<HTMLElement>(null);
+  // The open document covers the canvas only (like the editor), so the Agent
+  // panel beside it stays usable; App is told which node the user is viewing.
+  const [documentHost, setDocumentHost] = useState<Element | null>(null);
+  useLayoutEffect(() => {
+    if (!editing) return;
+    setDocumentHost(card.current!.closest(".workspace")!);
+    onAction("document-open");
+    return () => onAction("document-close");
+  }, [editing]);
+  const [textPreview, setTextPreview] = useState(false), [formattingText, setFormattingText] = useState(false);
+  const [textPreviewPage, setTextPreviewPage] = useState(0);
+  // A Markdown document opens rendered; "编辑源码" switches to the source.
+  useEffect(() => { if (editing) setTextPreview(node.textFormat === "markdown"); }, [editing]);
+  const formattingTextRef = useRef(false);
+  type FormatEdit = { before: string; after: string; beforeFormat: "plain" | "markdown"; afterFormat: "plain" | "markdown" };
+  const formatHistory = useRef<FormatEdit[]>([]), formatRedo = useRef<FormatEdit[]>([]);
+  const previewScroll = useRef(0), previewElement = useRef<HTMLDivElement>(null);
+  const sourceScroll = useRef(0);
+  useImperativeHandle(
+    textActionsRef,
+    () => ({
+      open: () => {
+        if (node.html) onAction("open-webpage");
+        else if (node.productionPlan) onAction("production-plan");
+        else if (canEditText) setEditing(true);
+      },
+      copy: async () => {
+        if (!node.html) return window.studio.copyText(text);
+        const guest = card.current?.querySelector<Electron.WebviewTag>("webview");
+        if (!guest) throw new Error("网页正文尚未载入");
+        await window.studio.copyText(await guest.executeJavaScript("document.body.innerText"));
+      },
+      captureWebpage: async () => {
+        const guest = card.current?.querySelector<Electron.WebviewTag>("webview");
+        if (!guest) throw new Error("网页正文尚未载入");
+        return window.studio.captureCanvasHtmlCard({ projectId, nodeId: node.id, guestId: guest.getWebContentsId() });
+      },
+    }),
+    [text, canEditText, node.html, node.id, projectId],
+  );
+  const [closingText, setClosingText] = useState(false);
+  const closingTextRef = useRef(false),
+    composingText = useRef(false),
+    documentDialog = useRef<HTMLElement>(null),
+    textEditor = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!editing || !documentHost) return;
+    const previous = document.activeElement;
+    const editor = textEditor.current!;
+    const focusTarget = node.textFormat === "markdown" ? documentDialog.current! : editor;
+    focusTarget.focus({ preventScroll: true });
+    editor.scrollTop = sourceScroll.current;
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected)
+        previous.focus({ preventScroll: true });
+    };
+  }, [editing, documentHost]);
+  const closeText = async () => {
+    if (closingTextRef.current || composingText.current || formattingTextRef.current) return;
+    closingTextRef.current = true;
+    setClosingText(true);
+    try {
+      if (await textDraft.flush()) setEditing(false);
+    } finally {
+      closingTextRef.current = false;
+      setClosingText(false);
+    }
+  };
+  const editTextFormat = async (action: MarkdownAction | "plain" | "markdown") => {
+    if (composingText.current || formattingTextRef.current || node.locked || busy) return;
+    const editor = textEditor.current;
+    if (!editor) return;
+    const before = editor.value, start = editor.selectionStart, end = editor.selectionEnd, scroll = editor.scrollTop;
+    sourceScroll.current = scroll;
+    formattingTextRef.current = true; setFormattingText(true);
+    try {
+      if (!await textDraft.flush() || editor.value !== before) return;
+      const conversion = action === "plain" || action === "markdown";
+      const next = conversion ? { text: before, start, end } : formatMarkdownSource(before, start, end, action);
+      const nextFormat = conversion ? action : textDraft.format;
+      formatHistory.current.push({ before, after: next.text, beforeFormat: textDraft.format, afterFormat: nextFormat });
+      if (formatHistory.current.length > 20) formatHistory.current.shift();
+      formatRedo.current = [];
+      if (conversion) textDraft.changeFormat(action); else textDraft.change(next.text);
+      await textDraft.flush();
+      requestAnimationFrame(() => { if (!editor.isConnected || editor.hidden) return; editor.focus({ preventScroll: true }); editor.setSelectionRange(next.start, next.end); editor.scrollTop = scroll; });
+    } finally { formattingTextRef.current = false; setFormattingText(false); }
+  };
+  useLayoutEffect(() => { if (textPreview && previewElement.current) previewElement.current.scrollTop = previewScroll.current; }, [textPreview]);
+  const titleStyle = cardTitleStyle(zoom, node.width, liveViewportZoom, Boolean(folder));
+  const kindLabel = node.textStyle === "sticky" ? t("desktop.canvas.menu.sticky") : t(nodeKindMessages[node.kind]);
+  return (
+    <article
+      ref={card}
+      className={
+        "node node-" +
+        node.kind +
+        (node.kind === "text" && node.textStyle === "sticky" ? " node-sticky" : "") +
+        (node.collapsed ? " text-collapsed" : "") +
+        (asset && ["image", "video"].includes(asset.kind) ? " media-framed" : "") +
+        (selected ? " selected" : "") +
+        (folder ? " node-folder" : "") +
+        (node.parentId ? " grouped-node" : "") +
+        (zoom < 0.4 ? " overview-node" : "") +
+        (resultBatch ? " result-batch-root" : "") +
+        (resultBatchExpanded ? " batch-expanded" : "")
+      }
+      data-node-id={node.id}
+      data-working={busy || agentEditing || undefined}
+      data-agent-touched={agentActivity.touched || undefined}
+      data-agent-placeholder={placeholder && !asset ? (placeholder.interrupted ? "interrupted" : placeholder.needsUser ? "needs-user" : "active") : undefined}
+      tabIndex={-1}
+      style={
+        {
+          left: node.x,
+          top: node.y,
+          width: node.width,
+          height: node.height,
+          "--canvas-card-width": `${node.width}px`,
+          "--node-zoom": liveViewportZoom ? "var(--canvas-node-zoom)" : zoom,
+          "--note-color": NOTE_COLORS[node.noteColor??"yellow"],
+          ...documentStyle,
+          "--node-port-scale": liveViewportZoom ? "var(--canvas-node-port-scale)" : Math.min(2, 1 / zoom),
+          "--batch-control-scale": liveViewportZoom ? "var(--canvas-batch-control-scale)" : Math.min(5, 1 / Math.max(0.05, zoom)),
+        } as CSSProperties
+      }
+      onPointerDown={onPointerDown}
+    >
+      {!node.edit && (!task || !["failed", "interrupted"].includes(task.status)) ? <PromptGenerationStatus node={node} assetId={asset?.id ?? node.assetId} selected={selected} /> : null}
+      <div className="node-title" style={titleStyle}>
+        {folder ? <span className="node-type-badge type-folder" title={t("nodeCard.folder")}><FolderIcon size={14}/><b>{t("nodeCard.folder")}</b></span>
+          : node.edit ? <span className="node-type-badge type-edit" title={t("nodeCard.type", { kind: t("desktop.edit") })}><Scissors size={14}/><b>{t("desktop.edit")}</b></span>
+          : <span className={`node-type-badge type-${node.kind}`} title={t("nodeCard.type", { kind: kindLabel })}><KindIcon kind={node.kind} size={14}/><b>{kindLabel}</b></span>}
+        {selected ? (
+          <input
+            aria-label={t("nodeCard.title")}
+            value={titleDraft.value}
+            maxLength={1000}
+            onChange={(e) => titleDraft.change(e.target.value)}
+            onBlur={() => void titleDraft.flush()}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                e.currentTarget.closest<HTMLElement>("[data-node-id]")?.focus({ preventScroll: true });
+              }
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
+          />
+        ) : (
+          <>
+            <span className="node-name" title={node.title}>{node.title}</span>
+            <Pencil size={10} className="node-title-edit" aria-hidden="true" />
+          </>
+        )}
+        {pins.length > 0 && (
+          <span className="node-pin-dots" aria-label={t("nodeCard.pins")}>
+            {pins.map(color => {
+              const label = pinColorMessage(color);
+              return <span key={color} className="pin-dot" style={{ background: color }} title={t(label.id, label.values)} />;
+            })}
+          </span>
+        )}
+        {asset && <Check size={10} className="asset-ready" />}
+      </div>
+      {titleDraft.conflict ? (
+        <button className="node-error" onClick={titleDraft.reload}>
+          {titleDraft.reloadFailed
+            ? t("nodeCard.titleReloadFailed")
+            : t("nodeCard.titleChanged")}
+        </button>
+      ) : titleDraft.failed ? (
+        <button className="node-error" onClick={() => void titleDraft.flush()}>
+          {t("nodeCard.titleNotSaved")}
+        </button>
+      ) : null}
+      {resultBatch && !resultBatchExpanded && <span className="result-batch-layer" aria-hidden="true" />}
+      <div
+        className="node-body"
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          if (folder) return onAction("open-folder");
+          if (node.html) return onAction("open-webpage");
+          if (node.productionPlan) onAction("production-plan");
+          else if (node.kind === "text" && node.textStyle !== "sticky" && canEditText) setEditing(true);
+          // Pointer capture retargets the dblclick to the body, so enter sticky
+          // editing from here rather than from the textarea itself.
+          else if (node.kind === "text") e.currentTarget.querySelector<HTMLTextAreaElement>("textarea.sticky-text")?.focus();
+          if (node.edit) onAction("open-edit");
+          // Saved code drafts are editable workbench documents.  Double-click
+          // must enter that workbench even when a rendered asset is available;
+          // only browser-backed drafts use the 3D/browser variant.
+          else if (asset && ["image", "video", "audio"].includes(node.kind)) onAction("preview");
+        }}
+      >
+        {folder && <FolderCardBody folder={folder} />}
+        {node.html && (node.html.source
+          ? <CanvasHtmlCard projectId={projectId} node={node} live={renderTextPreview} onHeight={onWebpageHeight} />
+          : <div className="text-content">在 Agent 对话中 @ 这张网页并描述要展示的内容。</div>)}
+        {resultBatch && <div
+          className="result-batch-root-actions"
+          onPointerDown={event => event.stopPropagation()}
+          onDoubleClick={event => event.stopPropagation()}
+        >
+          {resultBatchExpanded && <button
+            type="button"
+            aria-label={t("batch.downloadPrimary")}
+            title={t("batch.downloadPrimary")}
+            onClick={event => {
+              event.stopPropagation();
+              onResultBatchAction?.(resultBatch.primaryIndex, "download-variant");
+            }}
+          ><Download size={14} aria-hidden="true" /></button>}
+          <button
+            ref={batchToggle}
+            type="button"
+            className="result-batch-toggle"
+            data-result-batch-toggle={node.id}
+            aria-expanded={resultBatchExpanded}
+            aria-label={t(resultBatchExpanded ? "batch.collapse" : "batch.expand", { count: resultBatch.members.length })}
+            onClick={event => { event.stopPropagation(); onToggleResultBatch?.(); }}
+          >{resultBatchExpanded ? t("desktop.collapse") : t("batch.imageCount", { count: resultBatch.members.length })}</button>
+        </div>}
+        {node.productionPlan && !node.html && <button onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); onAction("production-plan"); }}>{t("productionPlan.open", { count: node.productionPlan.shots.length })}</button>}
+        {transcription?.status === "running" && <div className="text-content" role="status">{t("textDocument.transcribing")}</div>}
+        {transcription?.status === "cancelled" && <div className="text-content" role="status">{t("textDocument.transcriptionCancelled")}</div>}
+        {transcription?.status === "failed" && <div className="text-content" role="alert">{t("textDocument.transcriptionFailed", { error: transcription.error })}</div>}
+        {node.kind === "text" && canEditText &&
+          (busy && !text.trim() ? (
+            <div
+              className="text-loading"
+              role="status"
+              aria-label={t(MOCK_PROVIDER_ENABLED && task?.config.provider === "mock" ? "textDocument.simulating" : "textDocument.generating")}
+            >
+              <span />
+              <span />
+            </div>
+          ) : (
+            node.textStyle==="sticky" ? <textarea className="sticky-text" aria-label={t("textDocument.noteBody")} value={text} readOnly={node.locked||Boolean(busy)} placeholder={t("textDocument.notePlaceholder")} spellCheck={false} onDoubleClick={e=>{e.stopPropagation();e.currentTarget.focus();}} onKeyDown={e=>e.stopPropagation()} onChange={e=>textDraft.change(e.target.value)} onCompositionStart={()=>textDraft.composition(true)} onCompositionEnd={event=>{textDraft.change(event.currentTarget.value);textDraft.composition(false);}} onBlur={()=>void textDraft.flush()}/> : <div
+              className="text-content"
+              role="region"
+              aria-label={t("textDocument.cardBody")}
+              tabIndex={0}
+              onPointerDown={e=>{
+                const el=e.currentTarget, bounds=el.getBoundingClientRect();
+                // Let the native scrollbar drag without starting a node drag.
+                const actualZoom = liveViewportZoom ? Number(getComputedStyle(el).getPropertyValue("--node-zoom")) || zoom : zoom;
+                if(el.offsetWidth>0 && e.clientX>=bounds.right-(el.offsetWidth-el.clientWidth)*actualZoom)e.stopPropagation();
+              }}
+              onKeyDown={e=>e.stopPropagation()}
+            >{node.productionPlan ? productionPlanText(node.productionPlan, locale) : textDraft.format === "markdown" && text ? renderTextPreview ? <TextMarkdown text={text} compact /> : null : text || t("textDocument.cardPlaceholder")}</div>
+          ))}
+        {node.kind === "text" && textDraft.conflict && (
+          <button
+            className="node-error"
+            onClick={() => {
+              textDraft.reload();
+              setEditing(true);
+            }}
+          >
+            {t("textDocument.cardConflict")}
+          </button>
+        )}
+        {node.kind==="text"&&node.textStyle==="sticky"&&textDraft.failed&&!textDraft.conflict&&<button className="node-error" onClick={()=>void textDraft.flush()}>{t("textDocument.noteRetry")}</button>}
+        {asset?.kind === "image" && (
+          <CanvasNodeImage src={canvasImageSrc(asset, imageEdge, canvasImagePreviewURL)} originalSrc={resolveMediaUrl(asset.url)} title={node.title} eager={!!liveViewportZoom} />
+        )}
+        {node.edit && <EditNodeBody projectId={projectId} node={node} asset={asset} coverAsset={coverAsset} exportStale={exportStale} selected={selected} onAction={onAction} />}
+        {usedIn?.length ? <button type="button" className="node-used-in" title={`${usedIn.length === 1 ? "定位到剪辑节点" : "选择剪辑并定位素材"}：${usedIn.map(edit => edit.title).join("、")}`}
+          onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}
+          onClick={event => { event.stopPropagation(); onAction("focus-used-edit"); }}>
+          <Scissors size={11} />已用在：{usedIn[0].title}{usedIn.length > 1 ? ` 等 ${usedIn.length} 个` : ""}
+        </button> : null}
+        {asset?.kind === "video" && !node.edit && (
+          <VideoPlayer
+            key={`${asset.id}:${asset.url}`}
+            asset={asset}
+            selected={selected}
+            favorite={node.favoriteVideo}
+            favoriteLabel={favoriteSummary(node.title)}
+            shotStackCount={shotStackCount}
+            onShotStack={onShotStack}
+            onPreview={() => onAction("preview")}
+            onCapture={(frame) =>
+              onAction("frame-current", frame.time, frame.png)
+            }
+          />
+        )}
+        {node.mediaOrigin === "upload" &&
+          asset &&
+          node.kind === "image" && (
+            <button
+              type="button"
+              className="node-media-replace"
+              aria-label={t("nodeAction.replace")}
+              disabled={busy || node.locked}
+              onPointerDown={(event) => event.stopPropagation()}
+              onKeyDown={(event) => {
+                if (
+                  !(event.metaKey || event.ctrlKey) ||
+                  event.key.toLowerCase() !== "z"
+                )
+                  event.stopPropagation();
+              }}
+              onKeyUp={(event) => event.stopPropagation()}
+              onDoubleClick={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                onAction("replace");
+              }}
+            >
+              {t("nodeAction.replaceShort")}
+            </button>
+          )}
+        {asset?.kind === "audio" && (
+          <AudioNodePlayer key={asset.id} asset={asset} compact={zoom < .4 || node.width * zoom < 160 || node.height * zoom < 100} />
+        )}
+        {node.kind === "playlist" && <div className="playlist-card"><Clapperboard size={27}/><strong>播放列表</strong></div>}
+        {!asset && !node.edit && !["text", "playlist", "group"].includes(node.kind) && (
+          <div className="empty-media" data-agent-placeholder={placeholder ? (placeholder.interrupted ? "interrupted" : placeholder.needsUser ? "needs-user" : "active") : undefined}>
+            {busy ? (
+              <LoaderCircle className="spin" size={25} />
+            ) : (
+              <KindIcon kind={node.kind} size={40} />
+            )}
+            {busy && (
+              <GenerationProgress {...task} />
+            )}
+            {placeholder && <PromptGenerationStatus node={node} placeholder={placeholder} />}
+            {(placeholder?.interrupted || placeholder?.needsUser) && <button type="button" className="agent-placeholder-clear"
+              title="只隐藏 Agent 留下的这条提示，不影响提示词和参考"
+              onPointerDown={event => event.stopPropagation()}
+              onClick={() => { setPlaceholderClearError(""); void dispatch({ type: "patch_node", id: node.id, patch: { agentStatus: null } as unknown as Partial<CanvasNode> }, { projectId }).catch(error => setPlaceholderClearError(`关闭提示失败，请重试：${String(error).replace(/^Error: /, "")}`)); }}>
+              关闭提示
+            </button>}
+            {placeholderClearError && <span role="alert">{placeholderClearError}</span>}
+          </div>
+        )}
+        {asset?.source === "mock" && <span className="mock-label">{MOCK_PROVIDER_ENABLED ? "MOCK" : "历史测试素材"}</span>}
+        {preparing && !busy && <div className="regenerating" role="status" aria-label={t("generation.card.preparing")}>
+          <span className="regenerating-heading"><LoaderCircle className="spin" size={16} />{t(preparing.stage)}</span>
+        </div>}
+        {busy && (asset || (node.kind === "text" && text.trim())) && (
+          // One status line; the kept-result note lives in the tooltip.
+          <div className="regenerating" title={t("generation.card.keptResult")} aria-label={t("generation.card.regenerating")}>
+            <LoaderCircle className="spin" size={16} />
+            <GenerationProgress {...task} />
+          </div>
+        )}
+        {task && !preparing && ["failed", "interrupted"].includes(task.status) && (
+          <GenerationError projectId={projectId} node={node} task={task} badge />
+        )}
+      </div>
+      {resultBatch && resultBatchExpanded && resultBatchCards && <div
+        className="result-batch-gallery"
+        role="group"
+        aria-label={t("batch.results", { count: resultBatch.members.length })}
+        onKeyDown={event => {
+          if (event.key !== "Escape") return;
+          event.preventDefault(); event.stopPropagation();
+          onToggleResultBatch?.();
+          requestAnimationFrame(() => batchToggle.current?.focus({ preventScroll: true }));
+        }}
+      >
+        {resultBatch.members.map((member, index) => {
+          if (index === resultBatch.primaryIndex) return null;
+          const position = resultBatchCards[index < resultBatch.primaryIndex ? index : index - 1];
+          const variant = member.assetId ? resultBatchAssets?.[member.assetId] : undefined;
+          if (!position || !variant) return null;
+          return <div key={member.id} className="result-batch-card"
+            data-result-batch-card={index}
+            style={{ left: position.x - node.x, top: position.y - node.y, width: position.width, height: position.height }}
+            onPointerDown={event => event.stopPropagation()}
+            onDoubleClick={event => { event.stopPropagation(); onResultBatchAction?.(index, "preview-variant"); }}
+          >
+            <img src={resolveMediaUrl(variant.url)} alt={t("batch.namedImage", { title: node.title, index: index + 1 })} draggable={false} />
+            <PromptGenerationStatus node={member} />
+            {variant.source === "mock" && <span className="mock-label">{MOCK_PROVIDER_ENABLED ? "MOCK" : "历史测试素材"}</span>}
+            <span className="result-batch-number">{index + 1}/{resultBatch.members.length}</span>
+            <div className="result-batch-actions" onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}>
+              <button type="button" aria-label={t("nodeAction.downloadImageVersion")} title={t("nodeAction.downloadImageVersion")}
+                onClick={event => { event.stopPropagation(); onResultBatchAction?.(index, "download-variant"); }}>
+                <Download size={14} aria-hidden="true" />
+              </button>
+              <button type="button" aria-label={t("batch.setPrimary")} title={t("batch.setPrimary")}
+                onClick={event => { event.stopPropagation(); onSelectResultBatchPrimary?.(index); }}>
+                <Star size={14} aria-hidden="true" />
+              </button>
+            </div>
+          </div>;
+        })}
+      </div>}
+      {node.kind !== "group" && node.kind !== "html" && (
+        <>
+          <button
+            className={"output-handle node-port" + (futureOutputCount > 1 ? " future-output-primary" : "")}
+            title={t(futureOutputCount > 1 ? asset ? "canvasPort.resultHelp" : "canvasPort.primaryHelp" : "canvasPort.outputHelp")}
+            aria-label={t(futureOutputCount > 1 ? asset ? "canvasPort.result" : "canvasPort.primary" : "canvasPort.output")}
+            onPointerDown={(e) => onConnect(e)}
+            onKeyDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (e.detail === 0) onDerive();
+            }}
+          >
+            <Plus size={15} />
+          </button>
+          {futureOutputCount > 1 && Array.from({ length: futureOutputCount }, (_, index) => (
+            <button
+              key={index}
+              className={"output-handle node-port future-output-handle" + (connectedOutputIndices?.has(index) ? " has-output-connection" : "")}
+              style={{ right: liveViewportZoom ? "calc(-23px - var(--canvas-output-spacing))" : -(23 + 28 / Math.max(zoom, 0.5)), top: liveViewportZoom ? `calc(50% + ${index - (futureOutputCount - 1) / 2} * var(--canvas-output-spacing))` : `calc(50% + ${(index - (futureOutputCount - 1) / 2) * 28 / Math.max(zoom, 0.5)}px)` }}
+              data-source-output-index={index}
+              title={t("canvasPort.futureHelp", { index: index + 1, count: futureOutputCount })}
+              aria-label={t("canvasPort.future", { index: index + 1, count: futureOutputCount })}
+              onPointerDown={(e) => onConnect(e, index)}
+              onKeyDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (e.detail === 0) onDerive(index);
+              }}
+            >
+              {index + 1}
+            </button>
+          ))}
+          <button
+            className="derive-button node-port"
+            title={t("canvasPort.inputHelp")}
+            aria-label={t("canvasPort.input")}
+            onPointerDown={onInputConnect}
+            onKeyDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (e.detail === 0) onSelectInput?.();
+            }}
+          >
+            <Plus size={17} />
+          </button>
+        </>
+      )}
+      {selected && !folder && (
+        <div
+          className="resize-handle"
+          role="button"
+          aria-label={t("canvasPort.resizeNode")}
+          onPointerDown={onResize}
+        />
+      )}
+      {node.kind === "text" &&
+        editing && documentHost &&
+        createPortal(
+          <section
+            ref={documentDialog}
+            className="text-document-editor"
+            style={documentStyle}
+            role="dialog"
+            tabIndex={-1}
+            aria-label={t("textDocument.dialog")}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
+            onWheel={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (
+                event.nativeEvent.isComposing ||
+                composingText.current ||
+                event.keyCode === 229
+              )
+                return;
+              if (event.key === "Escape") {
+                event.preventDefault();
+                if (event.target === textEditor.current) {
+                  if (textDraft.format === "markdown") setTextPreview(true);
+                  event.currentTarget.focus();
+                } else void closeText();
+                return;
+              }
+              if (event.key === "Tab") {
+                const controls = [
+                    ...event.currentTarget.querySelectorAll<HTMLElement>(
+                      "button:not(:disabled),textarea,select:not(:disabled),[tabindex='0']",
+                    ),
+                  ].filter(control => !control.closest("[hidden]")),
+                  first = controls[0],
+                  last = controls.at(-1);
+                if (event.shiftKey && document.activeElement === first) {
+                  event.preventDefault();
+                  last?.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                  event.preventDefault();
+                  first?.focus();
+                }
+              }
+              if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && !node.locked && !busy && !formattingTextRef.current) {
+                const redo = event.shiftKey;
+                const edits = redo ? formatRedo.current : formatHistory.current;
+                const edit = edits.at(-1);
+                if (edit && text === (redo ? edit.before : edit.after) && textDraft.format === (redo ? edit.beforeFormat : edit.afterFormat)) {
+                  event.preventDefault(); edits.pop();
+                  (redo ? formatHistory.current : formatRedo.current).push(edit);
+                  textDraft.change(redo ? edit.after : edit.before);
+                  textDraft.changeFormat(redo ? edit.afterFormat : edit.beforeFormat);
+                  void textDraft.flush();
+                }
+              }
+            }}
+          >
+            <PreviewCloseButton label={t("textDocument.saveReturn")} busy={closingText}
+              disabled={closingText || formattingText} onClick={() => void closeText()} />
+            <div className="text-document-toolbar" role="toolbar" aria-label={t("textDocument.toolbar")}>
+              <TextAppearanceControls node={node} projectId={projectId} dispatch={dispatch} />
+              {!transcription && <label>{t("textDocument.format")}<select aria-label={t("textDocument.formatLabel")} value={textDraft.format} disabled={closingText || formattingText || node.locked || Boolean(busy)}
+                onChange={event => void editTextFormat(event.target.value as "plain" | "markdown")}>
+                <option value="plain">{t("textDocument.plainText")}</option><option value="markdown">Markdown</option>
+              </select></label>}
+              {textDraft.format === "markdown" && <>
+                <button type="button" aria-pressed={textPreview} disabled={closingText || formattingText} onClick={() => { if (!composingText.current) setTextPreview(!textPreview); }}>{t(textPreview ? "textDocument.editSource" : "textDocument.preview")}</button>
+                {!textPreview && ([
+                  ["h1", "H1"], ["h2", "H2"], ["h3", "H3"],
+                  ["bold", t("textDocument.bold")], ["italic", t("textDocument.italic")],
+                  ["bullet", t("textDocument.bulletList")], ["ordered", t("textDocument.numberedList")],
+                  ["rule", t("textDocument.divider")],
+                ] as const).map(([action, label]) =>
+                  <button key={action} type="button" disabled={closingText || formattingText || node.locked || Boolean(busy)} onPointerDown={event => event.preventDefault()} onClick={() => void editTextFormat(action)}>{label}</button>)}
+              </>}
+              <small>{transcription?.status === "complete"
+                ? transcription.parts
+                  ? t("textDocument.transcriptionParts", {
+                    engines: [...new Set(transcription.parts.map(part => part.engine))].join(" / "),
+                    count: transcription.parts.length,
+                  })
+                  : t("textDocument.transcriptionSource", { engine: t(transcription.engine === "cloud" ? "textDocument.cloud" : "textDocument.localWhisper") })
+                : t(textDraft.format === "plain" ? "textDocument.plainHint" : "textDocument.markdownHint")}</small>
+              {transcription?.status === "complete" && transcription.parts && <details className="text-transcription-parts">
+                <summary tabIndex={0}>{t("textDocument.transcriptionEngineDetails")}</summary>
+                <ul>{transcription.parts.map(part => <li key={part.start}>
+                  {t("textDocument.transcriptionPart", { start: part.start / 1000, end: part.end / 1000, engine: part.engine })}
+                </li>)}</ul>
+              </details>}
+              {transcription?.status === "complete" && transcription.fallbackReason && <small role="alert">{t("textDocument.transcriptionFallback", { reason: transcription.fallbackReason })}</small>}
+            </div>
+            <textarea
+              ref={textEditor}
+              aria-label={t("textDocument.editorBody")}
+              value={text}
+              hidden={textPreview && textDraft.format === "markdown"}
+              readOnly={closingText || formattingText || node.locked || Boolean(busy)}
+              spellCheck={false}
+              placeholder={t("textDocument.editorPlaceholder")}
+              onChange={(event) => { formatRedo.current = []; textDraft.change(event.target.value); }}
+              onScroll={event => { sourceScroll.current = event.currentTarget.scrollTop; }}
+              onCompositionStart={() => {
+                composingText.current = true;
+                textDraft.composition(true);
+              }}
+              onCompositionEnd={(event) => {
+                textDraft.change(event.currentTarget.value);
+                composingText.current = false;
+                textDraft.composition(false);
+              }}
+            />
+            {textPreview && textDraft.format === "markdown" && <div ref={previewElement} className="text-document-preview" role="region" tabIndex={0} aria-label={t("textDocument.previewLabel")}
+              onScroll={event => { previewScroll.current = event.currentTarget.scrollTop; }}><TextDocumentPreview text={text} page={textPreviewPage} onPageChange={setTextPreviewPage} /></div>}
+            {(textDraft.conflict || textDraft.failed) && (
+              <div className="text-document-error" role="alert">
+                {textDraft.conflict ? (
+                  <>
+                    {t("textDocument.conflict")}
+                    {textDraft.reloadFailed && t("textDocument.reloadFailed")}
+                    <button onClick={textDraft.reload}>{t("textDocument.reload")}</button>
+                  </>
+                ) : (
+                  <>
+                    {t("textDocument.saveFailed")}
+                    <button
+                      disabled={closingText}
+                      onClick={() => void closeText()}
+                    >
+                      {t("textDocument.retrySaveReturn")}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </section>,
+          documentHost,
+        )}
+    </article>
+  );
+}
+
+const MemoNodeCard = memo(NodeCardContent, (previous, next) => {
+  const keys = Object.keys(next) as Array<keyof NodeCardProps>;
+  return Object.keys(previous).length === keys.length && keys.every(key => {
+    if (Object.is(previous[key], next[key])) return true;
+    if (key === "resultBatchAssets") {
+      const before = previous.resultBatchAssets, after = next.resultBatchAssets;
+      return Boolean(before && after && Object.keys(before).length === Object.keys(after).length &&
+        Object.keys(after).every(id => before[id] === after[id]));
+    }
+    if (key === "resultBatch") {
+      const before = previous.resultBatch, after = next.resultBatch;
+      return Boolean(before && after && before.task === after.task && before.root === after.root &&
+        before.primaryIndex === after.primaryIndex && before.members.length === after.members.length &&
+        before.members.every((member, index) => member === after.members[index]));
+    }
+    return false;
+  });
+});
+
+export type FolderSummary = { count: number; covers: string[]; running: number; failed: number };
+
+/** A closed folder: what it holds at a glance; double-click goes inside. */
+function FolderCardBody({ folder }: { folder: FolderSummary }) {
+  return <div className="folder-card-body">
+    <div className="folder-card-covers" data-count={Math.min(3, folder.covers.length)}>
+      {folder.covers.length ? folder.covers.slice(0, 3).map(src => <img key={src} src={src} alt="" draggable={false} />) : <FolderIcon size={48} />}
+      <span className="folder-card-count" aria-label={`${folder.count} 项`}><FolderIcon size={22} aria-hidden="true" />{folder.count}</span>
+    </div>
+    <div className="folder-card-meta">
+      <span>{folder.count} 项 · 双击打开</span>
+      {folder.running > 0 && <span className="folder-card-running">{folder.running} 个生成中</span>}
+      {folder.failed > 0 && <span className="folder-card-failed">{folder.failed} 个失败</span>}
+    </div>
+  </div>;
+}
+
+type EditPreviews = { previews: EditMediaPreview[]; error?: string };
+
+/** Read the timeline's preview media and refresh when the bound edit changes. */
+export function useEditMediaPreviews(projectId: string, node: CanvasNode, enabled = true): EditPreviews & { loading: boolean } {
+  const binding = `${projectId}:${node.id}:${node.edit!.projectId}`;
+  const [media, setMedia] = useState<{ binding: string } & EditPreviews>();
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true, revision = 0;
+    const load = () => {
+      const current = ++revision;
+      void window.studio.videoEditor!({ action: "media_previews", projectId, nodeId: node.id }).then(previews => {
+        if (active && current === revision) setMedia({ binding, previews: previews as EditMediaPreview[] });
+      }, error => {
+        if (active && current === revision) setMedia({ binding, previews: [], error: String(error instanceof Error ? error.message : error) });
+      });
+    };
+    const remove = window.studio.onEditNodeEvent!(event => {
+      if (event.type === "media_changed" && event.projectId === projectId && event.nodeId === node.id) load();
+    });
+    load();
+    return () => { active = false; remove(); };
+  }, [binding, enabled, projectId, node.id]);
+  return media?.binding === binding ? { previews: media.previews, error: media.error, loading: false } : { previews: [], loading: enabled };
+}
+
+export function EditMediaStack({ previews, coverAsset, loading }: { previews: EditMediaPreview[]; coverAsset?: MediaAsset; loading: boolean }) {
+  const t = useDesktopMessage();
+  if (loading) return <div className="edit-cover-skeleton" aria-label={t("canvas.editChooser.loadingMedia")} />;
+  if (previews.length) return <div className="edit-node-media-stack folder-card-covers" data-count={previews.length}>
+    {previews.map(preview => <img key={preview.assetId} data-asset-id={preview.assetId} src={resolveMediaUrl(preview.src)} alt="" draggable={false} />)}
+  </div>;
+  return coverAsset?.kind === "image" ? <img src={resolveMediaUrl(coverAsset.url)} alt="" draggable={false} /> : <Clapperboard size={30} />;
+}
+
+/** Older exports stay on their own output nodes when the timeline has changed. */
+function EditNodeBody({ projectId, node, asset, coverAsset, exportStale, selected, onAction }: { projectId: string; node: CanvasNode; asset?: MediaAsset; coverAsset?: MediaAsset; exportStale?: boolean; selected: boolean; onAction: NodeCardProps["onAction"] }) {
+  const edit = node.edit!;
+  const playingExport = asset?.kind === "video" && !exportStale;
+  const copy = useDesktopCopy();
+  const { previews, error: previewError, loading } = useEditMediaPreviews(projectId, node, !playingExport);
+  const seconds = edit.summary?.durationSeconds ?? 0;
+  const length = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
+  return <div className="edit-node-body">
+    <div className="edit-node-cover" onDoubleClick={event => { event.stopPropagation(); onAction("open-edit"); }}>
+      {playingExport ? <VideoPlayer key={`${asset.id}:${asset.url}`} asset={asset} selected={selected}
+        onPreview={() => onAction("preview")} onCapture={frame => onAction("frame-current", frame.time, frame.png)} />
+        : <EditMediaStack previews={previews} coverAsset={coverAsset} loading={loading} />}
+      {!asset && <span className="edit-node-unexported">{copy.noExport}</span>}
+      {asset && exportStale && <div className="edit-node-outdated">
+        <span>{copy.exportOutdatedHint}</span>
+        <button type="button" onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); onAction("open-edit"); }}>{copy.openEdit}</button>
+      </div>}
+      {edit.coverError && <span className="edit-node-cover-error">{copy.coverFailed}: {edit.coverError}</span>}
+      {previewError && <span className="edit-node-cover-error">{copy.mediaPreviewFailed}{copy.costSeparator}{previewError.replace(/^Error: /, "").replace(/^Error invoking remote method '[^']+': (Error: )?/, "")}</span>}
+    </div>
+    <div className="edit-node-meta">
+      <strong><Scissors size={13} />{node.title}</strong>
+      <span>{`${length} · ${copy.editClips(edit.summary?.clips ?? 0)} · `}{!asset ? copy.noExport : exportStale
+        ? <em className="edit-node-stale" title={copy.exportOutdated}>{copy.exportOutdatedBadge}</em> : copy.exported}</span>
+    </div>
+  </div>;
+}
+type NodeCardProps = ComponentProps<typeof NodeCardContent>;
+const cardEvents = ["dispatch", "onPointerDown", "onResize", "onConnect", "onInputConnect", "onSelectInput", "onDerive", "onAction", "onToggleResultBatch", "onSelectResultBatchPrimary", "onResultBatchAction", "onShotStack", "onWebpageHeight"] as const;
+
+/** Keep media/drafts out of parent-only pan renders, with fresh committed actions. */
+export function NodeCard(props: NodeCardProps) {
+  const committed = useRef(props);
+  useLayoutEffect(() => { committed.current = props; });
+  const handlers = useRef<Partial<NodeCardProps>>(undefined);
+  if (!handlers.current) {
+    const events: Record<string, unknown> = {};
+    for (const key of cardEvents) events[key] = (...args: never[]) => {
+      const handler = committed.current[key] as ((...args: never[]) => unknown) | undefined;
+      return handler?.(...args);
+    };
+    handlers.current = events;
+  }
+  const stable = { ...props };
+  if (props.liveViewportZoom) stable.zoom = stableCardZoom(props);
+  for (const key of cardEvents) {
+    // Preserve optional-callback absence, which some controls use as a gate.
+    Object.assign(stable, { [key]: props[key] ? handlers.current[key] : undefined });
+  }
+  return <MemoNodeCard {...stable} />;
+}
+
+function VideoPlayerContent({
+  shotStackCount = 0,
+  onShotStack,
+  asset,
+  selected,
+  favorite = false,
+  favoriteLabel,
+  onPreview,
+  onCapture,
+}: {
+  asset: MediaAsset;
+  selected: boolean;
+  favorite?: boolean;
+  favoriteLabel?: string;
+  shotStackCount?: number;
+  onShotStack?: () => void;
+  onPreview: () => void;
+  onCapture: (frame: VisibleFrame) => void;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [activatedSource, setActivatedSource] = useState<string>();
+  const sourceKey = `${asset.id}:${asset.url}`;
+  const playback = useMemo(() => ({ video: undefined as HTMLVideoElement | undefined, started: false,
+    resumeTime: undefined as number | undefined, released: false, disposed: false }), [sourceKey]);
+  // Insertion-effect disposal runs on deletion/source changes, not Activity
+  // hiding. A hidden player's retained DOM must keep its source for reuse.
+  useInsertionEffect(() => () => {
+    playback.disposed = true;
+    canvasVideoRetention.cancel(playback);
+    const video = playback.video;
+    if (!video) return;
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  }, [playback]);
+  const activated = activatedSource === sourceKey;
+  const locale = useDesktopLanguage()?.locale ?? "en";
+  const poster = useVideoPoster(asset.id, asset.url, "cover");
+  const [hasFrame, setHasFrame] = useState(false);
+  const [captureError, setCaptureError] = useState("");
+  const [capturing, setCapturing] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [scrubbing, setScrubbing] = useState(false);
+  const [playing, setPlaying] = useState(false),
+    [current, setCurrent] = useState(0),
+    [duration, setDuration] = useState(asset.duration ?? 0);
+  const [muted, setMuted] = useHoverVideoMuted();
+  const resetSource = useRef<{ key: string; duration: number | undefined }>(undefined);
+  useEffect(() => {
+    const video = ref.current;
+    if (!activated || !video) return;
+    canvasVideoRetention.cancel(playback);
+    playback.video = video;
+    if (playback.released) {
+      playback.released = false;
+      setHasFrame(false);
+      video.src = resolveMediaUrl(asset.url);
+      video.preload = "metadata";
+      video.load();
+    }
+    // Only the explicit activation starts playback. Revealing a hidden card
+    // leaves it paused instead of replaying a previously activated source.
+    if (!playback.started) {
+      playback.started = true;
+      void video.play().catch(() => {});
+    } else setPlaying(false);
+    return () => {
+      video.pause();
+      if (playback.disposed) return;
+      canvasVideoRetention.retain(playback, () => {
+        playback.resumeTime ??= video.currentTime;
+        playback.released = true;
+        video.removeAttribute("src");
+        video.load();
+      });
+    };
+  }, [activated, sourceKey, playback]);
+  useEffect(() => {
+    if (resetSource.current?.key === sourceKey && resetSource.current.duration === asset.duration) return;
+    resetSource.current = { key: sourceKey, duration: asset.duration };
+    setHasFrame(false);
+    setCurrent(0);
+    setPlaying(false);
+    setDuration(asset.duration ?? 0);
+  }, [sourceKey, asset.duration]);
+  useEffect(() => {
+    if (!selected) {
+      ref.current?.pause();
+      setPlaying(false);
+    }
+  }, [selected]);
+  const play = async () => {
+    if (!activated) {
+      setActivatedSource(sourceKey);
+      return;
+    }
+    if (playing) ref.current?.pause();
+    else await ref.current?.play().catch(() => {});
+  };
+  return (
+    <div
+      className="video-player"
+      data-selected={selected}
+      data-favorite={favorite}
+      onClick={() => { if (!activated) void play(); }}
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse" && event.buttons === 0) {
+          setHovered(true);
+        }
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse") {
+          setHovered(false);
+          ref.current?.pause();
+        }
+      }}
+    >
+      {activated ? <video
+        key={sourceKey}
+        crossOrigin="anonymous"
+        ref={ref}
+        className="node-media"
+        src={resolveMediaUrl(asset.url)}
+        poster={poster.url}
+        muted={muted}
+        playsInline
+        preload="none"
+        onLoadedData={() => setHasFrame(true)}
+        onLoadedMetadata={(e) => {
+          const video = e.currentTarget;
+          setDuration(video.duration);
+          if (playback.resumeTime !== undefined) {
+            video.currentTime = Number.isFinite(video.duration)
+              ? Math.min(playback.resumeTime, video.duration) : playback.resumeTime;
+            playback.resumeTime = undefined;
+            video.preload = "none";
+          }
+        }}
+        onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+      /> : poster.url && <img
+        className="node-media"
+        src={poster.url}
+        alt={desktopMessage(locale, "canvas.video.posterAlt")}
+        decoding="async"
+        draggable={false}
+      />}
+      {!hasFrame && poster.status !== "ready" && (
+        <div
+          className="video-poster-status"
+          data-failed={poster.status === "failed"}
+          role="status"
+        >
+          <Clapperboard size={24} aria-hidden="true" />
+          <span>
+            {desktopMessage(locale, poster.status === "failed" ? "canvas.video.posterMissing" : "canvas.video.posterLoading")}
+          </span>
+          {(poster.status === "failed" || poster.isRetry) && (
+            <button
+              className="video-poster-retry"
+              disabled={poster.status === "loading" || poster.retrySeconds > 0}
+              title={desktopMessage(locale, "canvas.video.posterRetryHint")}
+              onPointerDown={(event) => event.stopPropagation()}
+              onDoubleClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                poster.retry();
+              }}
+            >
+              {poster.status === "loading"
+                ? desktopMessage(locale, "canvas.video.posterRetrying")
+                : poster.retrySeconds > 0
+                  ? desktopMessage(locale, "canvas.video.posterRetryWait", { seconds: poster.retrySeconds.toLocaleString(locale) })
+                  : desktopMessage(locale, "canvas.video.posterRetry")}
+            </button>
+          )}
+        </div>
+      )}
+      {favoriteLabel && shotStackCount > 1 && onShotStack && (
+        <button
+          className="video-shot-label"
+          title={desktopMessage(locale, "canvas.video.stackShots")}
+          aria-label={desktopMessage(locale, "canvas.video.stackShotsNamed", { name: favoriteLabel })}
+          onPointerDown={(event) => event.stopPropagation()}
+          onDoubleClick={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            onShotStack();
+          }}
+        >
+          {favoriteLabel} · {desktopMessage(locale, "canvas.video.shotCount", { count: shotStackCount.toLocaleString(locale) })} ▱
+        </button>
+      )}
+      <div
+        className="video-top"
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => event.stopPropagation()}
+        onDoubleClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        <IconButton
+          label={desktopMessage(locale, muted ? "desktop.media.preview.unmute" : "desktop.media.preview.mute")}
+          aria-pressed={!muted}
+          onClick={() => {
+            if (ref.current) ref.current.muted = !muted;
+            setMuted(!muted);
+          }}
+        >
+          {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+        </IconButton>
+      </div>
+      {(selected || hovered || scrubbing) && (
+        <>
+          <div
+            className="video-controls"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+          >
+            <IconButton label={desktopMessage(locale, playing ? "desktop.media.preview.pause" : "canvas.video.play")} data-video-playback onClick={play}>
+              {playing ? <Pause size={15} /> : <Play size={15} />}
+            </IconButton>
+            <span>{seconds(current)}</span>
+            <input
+              type="range"
+              aria-label={desktopMessage(locale, "desktop.media.preview.videoProgress")}
+              onPointerDown={(e) => { e.stopPropagation(); setScrubbing(true); e.currentTarget.setPointerCapture?.(e.pointerId); }}
+              onPointerUp={() => setScrubbing(false)}
+              onPointerCancel={() => setScrubbing(false)}
+              onLostPointerCapture={() => setScrubbing(false)}
+              min={0}
+              max={duration || 1}
+              step=".01"
+              disabled={!activated || !Number.isFinite(duration) || duration <= 0}
+              value={Math.min(current, duration || 1)}
+              onChange={(e) => {
+                if (ref.current) {
+                  ref.current.currentTime = +e.target.value;
+                  setCurrent(+e.target.value);
+                }
+              }}
+            />
+            <span>{seconds(duration)}</span>
+            {selected && <>
+            <PlaybackSpeed player={ref} />
+            <IconButton
+              label={desktopMessage(locale, "canvas.video.capture")}
+              disabled={capturing || !hasFrame}
+              onClick={async () => {
+                setCapturing(true);
+                setCaptureError("");
+                try {
+                  onCapture(await captureDisplayedFrame(ref.current));
+                } catch (error) {
+                  setCaptureError(String(error));
+                } finally {
+                  setCapturing(false);
+                }
+              }}
+            >
+              <ImagePlus size={14} />
+            </IconButton>
+            <IconButton label={desktopMessage(locale, "canvas.video.preview")} onClick={onPreview}>
+              <Maximize size={14} />
+            </IconButton>
+            </>}
+          </div>
+        </>
+      )}
+      {captureError && (
+        <div className="node-error" role="alert">
+          {captureError}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const MemoVideoPlayer = memo(VideoPlayerContent);
+export function VideoPlayer(props: ComponentProps<typeof VideoPlayerContent>) {
+  return <MemoVideoPlayer {...useCommittedCallbacks(props)} />;
+}
+
+export function NodeComposer(props:ComponentProps<typeof LocalNodeComposer>) {
+  return <LocalNodeComposer {...props}/>;
+}
+
+function LocalNodeComposer({
+  node,
+  compactStack = false,
+  project,
+  dispatch,
+  style,
+  notify,
+  onSettings,
+  onStartReferencePick,
+  onAddSubject,
+  onLocateReference,
+  referenceSelection,
+}: {
+  node: CanvasNode;
+  compactStack?: boolean;
+  project: Project;
+  dispatch: Dispatch;
+  style: CSSProperties;
+  notify: (message: string | DesktopMessage) => void;
+  onSettings: (intent?: GenerationSetupIntent) => void;
+  onStartReferencePick?: (slot?: 0 | 1) => void;
+  onAddSubject?: () => void;
+  onLocateReference?: (nodeId: string) => Promise<boolean>;
+  referenceSelection?: {
+    count: number;
+    saving: boolean;
+    confirm: () => void;
+    cancel: () => void;
+  };
+}) {
+  const copy = useDesktopCopy();
+  const locale = useDesktopLanguage()?.locale ?? "en";
+  const composerCopy = desktopNodeComposerCopy(locale);
+  const t = useDesktopMessage();
+  const [expanded, setExpanded] = useState(true);
+  const [largeEditor, setLargeEditor] = useState(false);
+  const [canCollapse, setCanCollapse] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const promptDraft = usePromptDraft(project.id, node, dispatch);
+  const prompt = promptDraft.prompt;
+  const promptEditor = useRef<PromptEditorHandle>(null);
+  const [storedConfig, setConfig] = useState<GenerationConfig>(
+    node.config ?? defaultConfig(node.kind),
+  );
+  const config = videoEditingConfig(project, node.id, storedConfig);
+  const inputReferences = orderedReferences(project, node.id);
+  const [specOpen, setSpecOpen] = useState(false),
+    [modelOpen, setModelOpen] = useState(false);
+  useLayoutEffect(() => {
+    if (!modelOpen && !specOpen) return;
+    const position = () => {
+      const menu = panel.current?.querySelector<HTMLElement>(modelOpen ? '.model-menu' : '.spec-menu');
+      const trigger = menu?.parentElement?.querySelector<HTMLElement>('button');
+      if (!menu || !trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      // Keep menus clear of the window title band and the bottom canvas controls.
+      const margin = 8, gap = 6, topInset = 56, bottomInset = 12;
+      const below = Math.max(0, window.innerHeight - rect.bottom - bottomInset - gap);
+      const above = Math.max(0, rect.top - topInset - gap);
+      const flip = below < Math.min(menu.scrollHeight, 280) && above > below;
+      const available = flip ? above : below;
+      Object.assign(menu.style, { position: 'fixed', zIndex: '100', overflowY: 'auto',
+        maxHeight: `${available}px`, bottom: 'auto', right: 'auto',
+        left: `${Math.max(margin, Math.min(rect.left, window.innerWidth - menu.offsetWidth - margin))}px`,
+        top: `${flip ? Math.max(topInset, rect.top - gap - Math.min(menu.scrollHeight, available)) : rect.bottom + gap}px` });
+    };
+    position();
+    window.addEventListener('resize', position);
+    window.addEventListener('scroll', position, true);
+    return () => { window.removeEventListener('resize', position); window.removeEventListener('scroll', position, true); };
+  });
+  useEffect(() => {
+    if (!modelOpen) return;
+    const dismissEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setModelOpen(false);
+    };
+    document.addEventListener("keydown", dismissEscape, true);
+    return () => document.removeEventListener("keydown", dismissEscape, true);
+  }, [modelOpen]);
+  const specContainer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!specOpen) return;
+    const dismissOutside = (event: globalThis.PointerEvent) => {
+      if (event.target instanceof globalThis.Node && !specContainer.current?.contains(event.target))
+        setSpecOpen(false);
+    };
+    const dismissEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSpecOpen(false);
+    };
+    document.addEventListener("pointerdown", dismissOutside, true);
+    document.addEventListener("keydown", dismissEscape, true);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside, true);
+      document.removeEventListener("keydown", dismissEscape, true);
+    };
+  }, [specOpen]);
+  const [localSubmitting, setSubmitting] = useState(false);
+  const promptCharacterCount = useMemo(() => countPromptCharacters(prompt), [prompt]);
+  const preparation = useGenerationPreparation(project.id, node.id);
+  const submitting = localSubmitting || Boolean(preparation);
+  const submissionPending = useRef(false);
+  const [referencePending, setReferencePending] = useState(false);
+  const referencePendingRef = useRef(false);
+  const legacyMockIssue = mockProviderIssue(config.provider);
+  const isMock = MOCK_PROVIDER_ENABLED && config.provider === "mock";
+  const preset =
+    config.provider !== "mock"
+      ? generationModel(node.kind, config.model, config.mode)
+      : undefined;
+  const supportedPreset = preset?.provider === config.provider ? preset : undefined;
+  const nodeTasks = [...project.tasks]
+    .reverse()
+    .filter((t) => t.nodeId === node.id || t.resultNodeId === node.id);
+  const activeTasks = activeTasksForMediaNode(project, node);
+  const task =
+    nodeTasks.find((t) => ["queued", "running"].includes(t.status)) ??
+    nodeTasks[0];
+  const busy =
+    submitting || Boolean(preparation) || activeTasks.length > 0;
+  const incoming = orderedReferences(project, node.id);
+  const hasGenerationPrompt = Boolean(
+    prompt.trim() || ((falV7ForEndpoint(config.model)||isFalV7(hostedModel(config.model)??''))&&incoming.some(r=>r.assetId)) || (config.model.includes('avatar4')&&incoming.some(r=>r.assetId&&project.assets[r.assetId]?.kind==='audio')) || (node.kind === "audio" && config.provider === 'fal') ||
+    (config.provider !== "mock" &&
+      supportsFalTextReferences(config.model) &&
+      incoming.some((reference) => reference.text?.trim())),
+  );
+  const referenceImageCount = incoming.filter(
+    (reference) =>
+      reference.assetId && project.assets[reference.assetId]?.kind === "image",
+  ).length;
+  const frameCount = node.kind === "video" ? videoFrameCount(config.mode) : 0;
+  // Frame modes cannot take another image once every frame slot is filled;
+  // say so in the @ menu instead of failing on pick.
+  const frameImageLimitReached = frameCount > 0 &&
+    incoming.filter(reference => reference.role === "first-frame" || reference.role === "last-frame").length >= frameCount;
+  const mentionReferences = canvasMentionReferences(project, node.id).filter(reference =>
+    !frameImageLimitReached || incoming.some(item => item.edgeId === reference.edgeId) ||
+    !["image", "video"].includes(project.assets[reference.assetId ?? ""]?.kind ?? ""));
+  const mentionNotice = frameImageLimitReached
+    ? t("reference.frameLimit", { mode: composerCopy.option(config.mode), count: frameCount })
+    : undefined;
+  const danglingMention = hasDanglingPromptMention(promptDraft.document);
+  const richPrompt = hasPromptReferences(promptDraft.document);
+  const missingPromptReference = resolvePromptReferences(
+    promptDraft.document,
+    incoming,
+  ).some(
+    (item) =>
+      item.status === "unresolved" ||
+      (typeof item.reference.text === "string"
+        ? !item.reference.text.trim()
+        : !item.reference.assetId || !project.assets[item.reference.assetId]),
+  );
+  const promptReferenceError = missingPromptReference
+    ? t("reference.promptMissing")
+    : richPrompt &&
+        !supportsPromptProviderReferences(config.provider, config.model)
+      ? t("reference.unsupportedPrompt")
+      : "";
+  const modelInputError =
+    supportedPreset && !promptReferenceError
+      ? generationPreflightFailure(
+          locale,
+          node.kind,
+          config,
+          prompt,
+          incoming,
+          project.assets,
+          promptDraft.document,
+        )
+      : undefined;
+  useLayoutEffect(() => {
+    // Native Text and media composers expand naturally with their content.
+    // Measure actual wrapping/chips, not newline count; verify pixels in the app.
+    const collapsible =
+      (panel.current?.querySelector<HTMLElement>(".prompt-editor")
+        ?.scrollHeight ?? 0) > 100;
+    setCanCollapse(collapsible);
+    if (!collapsible) setExpanded(true);
+  }, [
+    node.kind,
+    prompt,
+    promptDraft.storedDocument,
+    style.width,
+    incoming.length,
+  ]);
+  useEffect(() => {
+    setConfig(node.config ?? defaultConfig(node.kind));
+  }, [node.config, node.kind]);
+  const save = async (next: GenerationConfig) => {
+    try {
+      const ratios = node.kind === "video" ? videoModeRatios(next.model, next.mode) : undefined;
+      if (ratios && next.mode !== config.mode && !ratios.includes(next.ratio)) next = { ...next, ratio: ratios[0] };
+      if (node.kind === "video") next = videoEditingConfig(project, node.id, next);
+      if (node.kind === "image" && (next.model !== config.model || next.provider !== config.provider))
+        next = imageModelSelection(config, next, generationModel("image", next.model));
+      if(hostedModel(next.model)){
+        try{next=await quotedConfig(next);}catch(error){const {platformQuote,...unquoted}=next;next=unquoted;if(!signedOut(error))notify(platformMessage(error));}
+      }
+      const command =
+        node.kind === "video" && next.mode !== config.mode
+          ? videoInputCommand(project, node.id, { type: "mode", config: next })
+          : {
+              type: "patch_node" as const,
+              id: node.id,
+              ...(node.kind === "image" ? { expectedConfig: node.config ?? null } : {}),
+              patch: { config: next },
+            };
+      const saved = await dispatch(command, {
+        projectId: project.id,
+        ...(node.kind === "image" ? {} : { revision: project.revision }),
+      });
+      if (saved) {
+        const savedConfig = saved.nodes.find((item) => item.id === node.id)!.config!;
+        setConfig(savedConfig);
+        rememberGeneration(node.kind, savedConfig);
+      }
+    } catch (error) {
+      notify(String(error).replace(/^Error: /, ""));
+    }
+  };
+  // Signed out is a normal state: browsing and editing stay quiet; generating asks for login.
+  const signedOut=(error:unknown)=>/请先登录平台账号/.test(String(error));
+  const platformMessage=(error:unknown)=>{
+    const message=String(error).replace(/^Error: /,'').replace(/^Error invoking remote method '[^']+':\s*/,'').replace(/^(Error:\s*)+/,'');
+    // Some models (e.g. GPT Image 2) cannot be priced without a prompt.
+    return /invalid_provider_parameter:parameters\.prompt/.test(message)?copy.quoteNeeded:message;
+  };
+  // A OpenKino build never offers bring-your-own-key models: its menu is the platform catalog plus local CLIs,
+  // whatever the node currently uses. hostedCanvas (quotes, blocking) still follows the selected model.
+  const platformCanvas=canvasLinkScheme==='openkino'&&(node.kind==='image'||node.kind==='video'||node.kind==='audio');
+  const hostedCanvas=platformCanvas&&!legacyMockIssue&&Boolean(hostedModel(config.model));
+  const [platformSignedOut, setPlatformSignedOut] = useState(false);
+  const [quoteError, setQuoteError] = useState('');
+  // A rejected submission stays visible in the editor; toasts alone vanish.
+  const [submitError, setSubmitError] = useState<ReturnType<typeof generationSubmissionFailure> & { paidAttempted: boolean }>();
+  const [platformRefresh, setPlatformRefresh] = useState(0);
+  const [loginPending, setLoginPending] = useState(false);
+  const [deviceLogin, setDeviceLogin] = useState<import('../../../../packages/shared/ipc/platform').PlatformResult['deviceLogin']>();
+  // The hosted menu is the catalog store: cached from the last session at boot, refreshed when the menu opens.
+  const hostedCatalogModels=useHostedCatalog();
+  const platformModels=useMemo(()=>platformGenerationModels(),[hostedCatalogModels]);
+  const [catalogSettled,setCatalogSettled]=useState(false);
+  const catalogReady=catalogSettled||hostedCatalogModels.length>0;
+  const hasAvailableHostedModel = platformModels.some(item => item.kind === node.kind);
+  useEffect(()=>{
+    if(!platformCanvas||!modelOpen)return;
+    let active=true;
+    void refreshHostedCatalog().then(()=>{if(active)setCatalogSettled(true);})
+      .catch(error=>{if(active){setCatalogSettled(true);if(signedOut(error))setPlatformSignedOut(true);}});
+    return()=>{active=false;};
+  },[platformCanvas,modelOpen,platformRefresh,platformSignedOut]);
+  const submitInputKey = `${node.id}\n${prompt}\n${JSON.stringify(config)}\n${JSON.stringify(incoming)}`;
+  useEffect(() => setSubmitError(undefined), [submitInputKey]);
+  const login = async () => {
+    if (loginPending) return;
+    setLoginPending(true);
+    setQuoteError('');
+    try {
+      const result = await window.studio.platformAuth({action:'google-start'});
+      if (!result.authenticated && !result.deviceLogin) throw Error('登录暂时不可用，请重试');
+      setDeviceLogin(result.deviceLogin);
+      if (result.authenticated) { setPlatformSignedOut(false); setPlatformRefresh(value=>value+1); }
+    } catch(error) { setQuoteError(platformMessage(error)); }
+    finally { setLoginPending(false); }
+  };
+  useEffect(()=>{
+    if(!deviceLogin)return;
+    let active=true, polling=false;
+    const timer=setInterval(()=>{
+      if(polling)return;polling=true;
+      if(Date.now()>=deviceLogin.expiresAt){setDeviceLogin(undefined);setQuoteError('登录已过期，请重新登录');polling=false;return;}
+      void window.studio.platformAuth({action:'google-poll'}).then(result=>{
+        if(!active)return;
+        if(result.authenticated){setDeviceLogin(undefined);setPlatformSignedOut(false);setPlatformRefresh(value=>value+1);}
+        else if(result.deviceLogin)setDeviceLogin(result.deviceLogin);
+      }).catch(error=>{if(active){setDeviceLogin(undefined);setQuoteError(platformMessage(error));}}).finally(()=>{polling=false;});
+    },deviceLogin.intervalMs);
+    return()=>{active=false;clearInterval(timer);};
+  },[deviceLogin]);
+  const quotedConfig=async(next:GenerationConfig)=>{
+    const model=hostedModel(next.model);if(!model)return next;
+    const normalized=supportsFalDraft(next)?{...next,draft:usesFalDraft(next)}:next;
+    const parameters=hostedParameters({...normalized,count:1});
+    const {quote}=await window.studio.platformCommand({action:'quote',projectId:project.id,nodeId:node.id,model,prompt:node.prompt??'',parameters});
+    if(!quote?.priceVersion)throw Error(copy.quoteFailed);
+    return {...normalized,platformQuote:{credits:quote.credits,priceVersion:quote.priceVersion}};
+  };
+  useEffect(()=>{
+    if(!hostedCanvas||!hostedModel(config.model)||busy)return;
+    let active=true;
+    const refreshQuote=()=>void quotedConfig(config).then(async next=>{
+      if(!active)return;
+      setPlatformSignedOut(false);setQuoteError('');setDeviceLogin(undefined);
+      if(JSON.stringify(next.platformQuote)===JSON.stringify(config.platformQuote))return;
+      await dispatch({type:'patch_node',id:node.id,expectedConfig:node.config??null,patch:{config:next}},{projectId:project.id});
+    }).catch(error=>{
+      if(!active)return;
+      if(signedOut(error)){setPlatformSignedOut(true);return;}
+      setQuoteError(platformMessage(error));
+      // A transient platform outage says nothing about the price; keep the quote (submission re-checks it) so a queued run is not failed.
+      if(config.platformQuote&&!/平台暂时不可用|HTTP 5\d\d|fetch failed|error code: 1\d{3}/.test(String(error))){const {platformQuote,...unquoted}=config;void dispatch({type:'patch_node',id:node.id,expectedConfig:node.config??null,patch:{config:unquoted}},{projectId:project.id}).catch(()=>{});}
+    });
+    refreshQuote();const remove=window.studio.onPlatformAccountChanged?.(refreshQuote);
+    return()=>{active=false;remove?.();};
+  },[hostedCanvas,node.id,node.config,node.prompt,node.promptDocument,JSON.stringify(incoming),config.model,config.platformQuote,project.id,modelOpen,busy,platformRefresh,hostedCatalogModels]);
+  const removeReference = async (reference: GenerationReference) => {
+    if (!(await promptDraft.flush())) {
+      notify(t("reference.removeUnsaved"));
+      return;
+    }
+    const current = await window.studio.loadProject();
+    const target = current.nodes.find((item) => item.id === node.id);
+    if (
+      current.id !== project.id ||
+      !target ||
+      !orderedReferences(current, node.id).some(
+        (item) =>
+          item.edgeId === reference.edgeId &&
+          item.sourceNodeId === reference.sourceNodeId,
+      )
+    )
+      return;
+    const commands: Command[] = [
+      target.kind === "video" && videoFrameCount(target.config?.mode)
+        ? videoInputCommand(current, node.id, {
+            type: "remove",
+            edgeId: reference.edgeId,
+          })
+        : { type: "delete_edges", ids: [reference.edgeId] },
+    ];
+    const document = target.promptDocument;
+    if (document) {
+      const parts = document.parts.filter(
+        (part) =>
+          part.type !== "reference" ||
+          part.edgeId !== reference.edgeId ||
+          part.sourceNodeId !== reference.sourceNodeId,
+      );
+      if (parts.length !== document.parts.length) {
+        const next = normalizePromptDocument({ version: 1, parts });
+        // Removing a reference slot removes its mentions together; Undo restores both.
+        commands.push({
+          type: "set_node_prompt",
+          nodeId: node.id,
+          prompt: promptDocumentText(next),
+          promptDocument: hasPromptReferences(next) ? next : null,
+          expected: {
+            prompt: target.prompt ?? null,
+            promptDocument: document,
+          },
+        });
+      }
+    }
+    return dispatch(
+      { type: "batch", commands },
+      { projectId: current.id, revision: current.revision },
+    );
+  };
+  const submit = async (toNewNode = false) => {
+    if (legacyMockIssue) {
+      notify(legacyMockIssue);
+      return;
+    }
+    if (
+      !hasGenerationPrompt ||
+      (hostedCanvas && (platformSignedOut || !config.platformQuote)) ||
+      modelInputError ||
+      (busy && node.kind !== "image") ||
+      submissionPending.current ||
+      preparation ||
+      referencePendingRef.current ||
+      (config.provider !== "mock" && !supportedPreset)
+    )
+      return;
+    if (promptReferenceError) {
+      notify(promptReferenceError);
+      return;
+    }
+    if (danglingMention) {
+      notify({ id: "reference.unselectedMention" });
+      return;
+    }
+    const approvedReferences = JSON.stringify(incoming);
+    const preparing = beginGenerationPreparation(project.id, node.id);
+    if (!preparing) return;
+    submissionPending.current = true;
+    setSubmitting(true);
+    setSubmitError(undefined);
+    let paidRequestAttempted = false;
+    try {
+      if (!(await promptDraft.flush())) {
+        notify({ id: "composer.admission.promptNotSaved" });
+        return;
+      }
+      preparing.stage("desktop.checkingInputs");
+      let current = await window.studio.loadProject();
+      const live = current.nodes.find((item) => item.id === node.id);
+      const concurrentImage = live?.kind === "image" && activeTasksForMediaNode(current, live).length > 0;
+      if (live && live.kind !== "image" && activeTasksForMediaNode(current, live).length) {
+        notify({ id: "composer.admission.slotBusy" });
+        return;
+      }
+      if (
+        current.id !== project.id ||
+        !live ||
+        (live.prompt ?? "") !== prompt ||
+        !promptDocumentsEqual(
+          live.promptDocument,
+          promptDraft.storedDocument,
+        ) ||
+        JSON.stringify(
+          live.config ??
+            (live.kind === "text" ? defaultConfig("text") : undefined),
+        ) !== JSON.stringify(config) ||
+        JSON.stringify(orderedReferences(current, live.id)) !== approvedReferences
+      ) {
+        notify({ id: "composer.admission.inputsChanged" });
+        return;
+      }
+      if (live.kind === "text" && !live.config) {
+        const initialized = await dispatch(
+          { type: "patch_node", id: live.id, patch: { config } },
+          { projectId: current.id, revision: current.revision },
+        );
+        if (!initialized) {
+          notify({ id: "composer.admission.configNotSaved" });
+          return;
+        }
+      }
+      if (obsoleteReferenceEdges(current, live.id, live.promptDocument).length) {
+        const cleaned = await dispatch({type:"set_node_prompt",nodeId:live.id,prompt:live.prompt??"",promptDocument:live.promptDocument??null,
+          expected:{prompt:live.prompt??null,promptDocument:live.promptDocument??null}}, {projectId:current.id,revision:current.revision});
+        if (!cleaned || obsoleteReferenceEdges(cleaned,live.id,live.promptDocument).length) { notify({ id: "composer.admission.referencesNotSaved" }); return; }
+        current = cleaned;
+      }
+      let targetId = node.id;
+      const repeatVideo = live.kind === "video" && Boolean(live.assetId) && Boolean(live.stackId);
+      const repeatStackImage = live.kind === "image" && Boolean(live.assetId) && Boolean(live.stackId);
+      if (!toNewNode && ((live.assetId && live.stackId) || concurrentImage) && window.studio.generateVariant) {
+        const paid = config.provider !== "mock";
+        const fingerprint = generationFingerprint(current, live.id);
+        if (paid && !fingerprint) { notify({ id: "composer.admission.inputsUnverified" }); return; }
+        if (paid) {
+          paidRequestAttempted = true;
+          preparing.stage(generationSubmissionStage(live.kind, config, (await window.studio.getGenerationApprovals()).video));
+          await window.studio.generateVariant(live.id, true, project.id, fingerprint);
+        } else
+          await window.studio.generateVariant(live.id, false, project.id);
+        return;
+      }
+      if (toNewNode || repeatVideo || repeatStackImage || concurrentImage) {
+        const copy = createGenerationCopy(current, node.id, (repeatVideo || repeatStackImage) && !toNewNode);
+        const saved = await dispatch(copy.command, { projectId: current.id, revision: current.revision });
+        if (!saved) {
+          notify({ id: "composer.admission.nodeNotSaved" });
+          return;
+        }
+        targetId = copy.nodeIds[0];
+        current = saved;
+      }
+      const paid = config.provider !== "mock";
+      preparing.stage(generationSubmissionStage(live.kind, config, (await window.studio.getGenerationApprovals()).video));
+      const fingerprint = generationFingerprint(current, targetId);
+      if (paid && !fingerprint) { notify({ id: "composer.admission.inputsUnverified" }); return; }
+      if (paid) {
+        paidRequestAttempted = true;
+        await window.studio.generate(targetId, true, project.id, fingerprint);
+      } else
+        await window.studio.generate(targetId, false, project.id);
+    } catch (e) {
+      const failure = generationSubmissionFailure(e);
+      setSubmitError({ ...failure, paidAttempted: paidRequestAttempted });
+      if (!failure.cancelled) notify(generationSubmissionMessage(e, paidRequestAttempted, locale));
+    } finally {
+      preparing.finish();
+      submissionPending.current = false;
+      setSubmitting(false);
+    }
+  };
+  const catalogLabel = supportedPreset ? modelDisplayName(supportedPreset.label) : config.model;
+  const modelLabel =
+    isMock
+      ? node.kind === "video"
+        ? "Mock Video"
+        : node.kind === "audio"
+          ? "Mock Audio"
+          : node.kind === "text"
+            ? "Mock Text"
+            : "Mock Image"
+      : legacyMockIssue ? composerCopy.changeModel : supportedPreset ? composerCopy.modelName(catalogLabel) + (config.provider === "local_cli" ? ` · ${composerCopy.local}` : "") : config.model;
+  const triggerVendor = config.provider === "mock" ? undefined : modelVendor(config.model, supportedPreset?.label);
+  const billingSummary =
+    (node.kind === "image" || node.kind === "video" || node.kind === "text" || node.kind === "audio") &&
+    config.provider !== "mock" && config.provider !== "local_cli" && supportedPreset && !hostedModel(config.model)
+      ? generationBillingSummary(node.kind, config, incoming.length, locale, "canvas")
+      : undefined;
+  const estimatedQuote = config.model.startsWith("popshot/seedance-");
+  const quotedPrice = config.platformQuote && copy.credits(config.platformQuote.credits * config.count);
+  const hostedBlock = hostedCanvas && (platformSignedOut || !config.platformQuote);
+  // A pristine composer (no prompt, no references) shows no blocker; send stays disabled with its reason.
+  const inputIssue = prompt.trim() || incoming.length ? promptReferenceError || modelInputError?.message : undefined;
+  const missingReference = Boolean(inputIssue && /至少|缺少|需要.*(?:图|视频|音频|参考)|首帧|尾帧|不可用的引用|引用.*(?:丢失|补齐|未生成)/.test(inputIssue));
+  const disabledReason = legacyMockIssue || (submitting ? copy.preparingGeneration : referencePending ? copy.savingReferences
+    : hostedBlock ? platformSignedOut ? copy.signInToOpenKinoAccount : copy.quoteUnavailable
+    : inputIssue || (!hasGenerationPrompt ? copy.enterPrompt : config.provider !== 'mock' && !supportedPreset ? t("composer.admission.modelUnavailable") : ''));
+  return (
+    <div
+      ref={panel}
+      className="node-composer canvas-overlay"
+      data-expanded={expanded}
+      data-large-editor={largeEditor || undefined}
+      data-height-constrained={(!largeEditor && typeof style.maxHeight === "number" && style.maxHeight < 200) || undefined}
+      data-kind={node.kind}
+      data-stack-compact={compactStack || undefined}
+      data-frame-mode={frameCount > 0 || undefined}
+      style={largeEditor ? { ...style, position: "fixed", left: 8, right: 8, top: 40, bottom: 8, width: "auto", height: "auto", minHeight: 0, maxHeight: "none", transform: "none", zIndex: 80 } : style}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <div className="references">
+        {!config.parameters?.draft_job_id && !frameCount && node.kind !== "text" && (
+          <button
+            type="button"
+            className="subject-add"
+            aria-label={copy.addSubject}
+            title={desktopMessage(locale, "catalog.openSubjectLibrary")}
+            disabled={(busy && node.kind !== "image") || submitting || referencePending || Boolean(referenceSelection) || !onAddSubject}
+            onClick={onAddSubject}
+          >
+            <Plus size={15} />
+            <span>{copy.addSubject}</span>
+          </button>
+        )}
+        <ReferenceStrip
+          project={project}
+          nodeId={node.id}
+          dispatch={dispatch}
+          notify={notify}
+          disabled={Boolean(config.parameters?.draft_job_id)||(busy && node.kind !== "image") || submitting}
+          onPendingChange={(value) => {
+            referencePendingRef.current = value;
+            setReferencePending(value);
+          }}
+          onActivateReference={(reference, label) => {
+            promptEditor.current?.insertReference(reference, label);
+          }}
+          onLocateReference={onLocateReference}
+          onRemove={removeReference}
+          frameSlots={
+            frameCount
+              ? {
+                  count: frameCount,
+                  onAdd: (slot) => onStartReferencePick?.(slot),
+                  onSwap: () =>
+                    dispatch(
+                      videoInputCommand(project, node.id, { type: "swap" }),
+                      { projectId: project.id, revision: project.revision },
+                    ),
+                }
+              : undefined
+          }
+        />
+        {incoming.length === 0 && node.kind !== "text" && !frameCount && Boolean(config.parameters?.draft_job_id) && (
+          <span className="reference-hint">{desktopMessage(locale, "desktop.node.composer.draftReferenceHint")}</span>
+        )}
+        {!config.parameters?.draft_job_id && !frameCount && (
+          <IconButton
+            label={desktopMessage(locale, "desktop.node.composer.addReference")}
+            className="reference-add"
+            disabled={
+              (busy && node.kind !== "image") || submitting ||
+              referencePending ||
+              !onStartReferencePick ||
+              Boolean(referenceSelection)
+            }
+            onClick={() => onStartReferencePick?.()}
+          >
+            <Plus size={16} />
+          </IconButton>
+        )}
+        {node.kind === "image" && referenceImageCount > 0 && (
+          <span className="reference-count">
+            {desktopMessage(locale, "desktop.node.composer.referenceImageCount", { count: referenceImageCount })}
+          </span>
+        )}
+        <button
+          type="button"
+          className="composer-expand composer-enlarge"
+          aria-label={desktopMessage(locale, largeEditor ? "desktop.node.composer.closeLargePrompt" : "desktop.node.composer.openLargePrompt")}
+          title={desktopMessage(locale, largeEditor ? "desktop.node.composer.exitFullScreenPrompt" : "desktop.node.composer.fullScreenPrompt")}
+          aria-pressed={largeEditor}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => { setLargeEditor(value => !value); setExpanded(true); }}
+        >
+          {largeEditor ? <Minimize2 size={16} /> : <Maximize size={16} />}
+          <span>{desktopMessage(locale, largeEditor ? "desktop.node.composer.exitFullScreenPrompt" : "desktop.node.composer.fullScreenPrompt")}</span>
+        </button>
+        {canCollapse && !largeEditor && (
+          <button
+            type="button"
+            className="composer-expand"
+            aria-label={desktopMessage(locale, expanded ? "desktop.node.composer.collapsePrompt" : "desktop.node.composer.expandPrompt")}
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? <Minimize2 size={12} /> : <Maximize size={12} />}
+          </button>
+        )}
+      </div>
+      {referenceSelection && (
+        <div
+          className="composer-reference-confirm"
+          role="toolbar"
+          aria-label={desktopMessage(locale, "desktop.node.composer.selectionToolbar")}
+        >
+          <span role="status">{desktopMessage(locale, "desktop.node.composer.selectedMedia", { count: referenceSelection.count })}</span>
+          <button
+            type="button"
+            disabled={referenceSelection.saving}
+            onClick={referenceSelection.cancel}
+          >
+            {desktopMessage(locale, "desktop.cancel")}
+          </button>
+          <button
+            type="button"
+            className="composer-reference-confirm-primary"
+            disabled={referenceSelection.saving || !referenceSelection.count}
+            onClick={referenceSelection.confirm}
+          >
+            {referenceSelection.saving
+              ? desktopMessage(locale, "desktop.node.composer.addingReferences")
+              : desktopMessage(locale, "desktop.node.composer.confirmReferences", { count: referenceSelection.count })}
+          </button>
+        </div>
+      )}
+      <div className="composer-content">
+      <div className="composer-prompt-meta">
+        <MediaVersions project={project} node={node} draft={prompt} dispatch={dispatch}
+          fillPrompt={document => promptDraft.change(document)} notify={notify} />
+        <PromptGenerationStatus node={node} compact />
+        {promptCharacterCount > 0 && <output className="composer-prompt-count" aria-label={desktopMessage(locale, "desktop.node.composer.promptCharacterCount")}
+          title={desktopMessage(locale, "desktop.node.composer.promptCharacterCountHelp")}>
+          {desktopMessage(locale, "desktop.node.composer.promptCharacters", { count: promptCharacterCount })}
+        </output>}
+      </div>
+      <PromptEditor
+        disabled={Boolean(config.parameters?.draft_job_id)}
+        referenceModel={config.model}
+        ref={promptEditor}
+        submitOnEnter={node.kind === "text"}
+        placeholder={
+          node.kind === "video"
+            ? copy.videoPrompt
+            : node.kind === "audio" ? desktopMessage(locale, "desktop.node.composer.audioPrompt")
+            : node.kind === "text"
+              ? desktopMessage(locale, "desktop.node.composer.textPrompt")
+              : desktopMessage(locale, "desktop.node.composer.imagePrompt")
+        }
+        value={promptDraft.document}
+        project={project}
+        references={incoming}
+        mentionReferences={mentionReferences}
+        mentionNotice={mentionNotice}
+        onLocateReference={onLocateReference}
+        onConnectReference={async (reference, frame, replacement) => {
+          if (!(await promptDraft.flush())) throw new Error(t("reference.draftUnsaved"));
+          const current = await window.studio.loadProject();
+          if (current.id !== project.id) throw new Error(t("reference.canvasChanged"));
+          const target = current.nodes.find(item => item.id === node.id);
+          if (!target) throw new Error(t("reference.targetMissing"));
+          const liveCandidate = canvasMentionReferences(current, node.id).find(item =>
+            item.edgeId === reference.edgeId &&
+            item.sourceNodeId === reference.sourceNodeId &&
+            item.sourceMemberId === reference.sourceMemberId &&
+            item.sourceOutputIndex === reference.sourceOutputIndex &&
+            item.assetId === reference.assetId &&
+            item.text === reference.text,
+          );
+          if (!liveCandidate) throw new Error(t("reference.sourceChanged"));
+          const commitReference = async (base:Project,commands:Command[],sourceId:string,sourceMemberId?:string,sourceOutputIndex?:number) => {
+            const staged=applyCommand(base,{type:"batch",commands});
+            const next=orderedReferences(staged,node.id).find(item=>
+              item.sourceNodeId===sourceId && item.sourceMemberId===sourceMemberId &&
+              item.sourceOutputIndex===sourceOutputIndex);
+            if(!next) throw new Error(t("reference.connectFailed"));
+            const command=replacement ? replaceReferenceCommand(base,node.id,replacement,next,commands) : {type:"batch" as const,commands};
+            const saved=await dispatch(command,{projectId:base.id,revision:base.revision});
+            return saved && orderedReferences(saved,node.id).find(item=>item.edgeId===next.edgeId);
+          };
+          if (frame) {
+            referencePendingRef.current = true;
+            setReferencePending(true);
+            const finish = registerProjectDraft(project.id, `reference-frame:${crypto.randomUUID()}`, async () => false);
+            try {
+            const source = current.nodes.find(item => item.id === reference.sourceNodeId);
+            const asset = reference.assetId ? current.assets[reference.assetId]
+              : source?.assetId ? current.assets[source.assetId] : undefined;
+            if (!source || !asset || asset.kind !== "video") throw new Error(t("reference.videoChanged"));
+            if (frame === "last" && (!asset.duration || !Number.isFinite(asset.duration)))
+              throw new Error(t("reference.durationUnknown"));
+            const reusable = findFrameReference(current, asset.id, frame);
+            const result = reusable?.assetId ? current.assets[reusable.assetId] : await window.studio.captureFrame(asset.id, frame === "first" ? 0 : asset.duration!, current.id);
+            const fresh = await window.studio.loadProject();
+            const reuse = findFrameReference(fresh, asset.id, frame);
+            const command: Command = reuse ? {type:"batch",commands:[]} : derivedMediaCommand(fresh, { projectId: current.id, nodeId: source.id, assetId: asset.id }, result, t(frame === "first" ? "reference.first" : "reference.last"));
+            if (command.type !== "batch") throw new Error(t("reference.frameCreateFailed"));
+            const created = command.commands.find(item => item.type === "create_node");
+            const frameNode = reuse ?? (created?.type === "create_node" ? created.node : undefined);
+            if (!frameNode) throw new Error(t("reference.frameCreateFailed"));
+            if (!reuse) {
+              const previousId = frameNode.id;
+              frameNode.id = `frame-ref-${frame}-${crypto.randomUUID()}`;
+              for (const item of command.commands) if (item.type === "connect" && item.edge.target === previousId) item.edge.target = frameNode.id;
+            }
+            const staged = applyCommand(fresh, command);
+            const alreadyConnected = orderedReferences(staged, node.id).find(item => item.sourceNodeId === frameNode.id);
+            if (alreadyConnected) return replacement ? await commitReference(fresh,[],frameNode.id) : alreadyConnected;
+            const liveTarget = staged.nodes.find(item => item.id === node.id);
+            if (!liveTarget) throw new Error(t("reference.targetRemoved"));
+            const connect: Command = liveTarget.kind === "video" && videoFrameCount(liveTarget.config?.mode)
+              ? videoInputCommand(staged, node.id, { type: "add", sourceId: frameNode.id })
+              : { type: "connect", edge: { id: crypto.randomUUID(), source: frameNode.id, target: node.id, role: "reference" } };
+            return await commitReference(fresh,[...command.commands,connect],frameNode.id);
+            } finally {
+              finish();
+              referencePendingRef.current = false;
+              setReferencePending(false);
+            }
+          }
+          const existing = orderedReferences(current, node.id).find(item =>
+            item.edgeId === reference.edgeId ||
+            (item.sourceNodeId === reference.sourceNodeId &&
+              item.sourceMemberId === reference.sourceMemberId &&
+              item.sourceOutputIndex === reference.sourceOutputIndex),
+          );
+          if (existing) return replacement
+            ? commitReference(current,[],existing.sourceNodeId,existing.sourceMemberId,existing.sourceOutputIndex)
+            : existing;
+          const snapshot = reference.sourceNodeId === node.id
+            ? selfMediaReference(current, node.id, reference.assetId) : undefined;
+          const sourceId = snapshot?.node.id ?? reference.sourceNodeId;
+          const sourceOutputIndex = snapshot ? undefined : reference.sourceOutputIndex;
+          const basis = snapshot ? applyCommand(current, snapshot.command) : current;
+          const connect: Command = target.kind === "video" && videoFrameCount(target.config?.mode)
+            ? videoInputCommand(basis, node.id, { type: "add", sourceId,
+                sourceMemberId: reference.sourceMemberId, sourceOutputIndex })
+            : { type: "connect", edge: { id: crypto.randomUUID(), source: sourceId,
+                target: node.id, role: "reference",
+                ...(reference.sourceMemberId ? { sourceMemberId: reference.sourceMemberId } : {}),
+                ...(sourceOutputIndex !== undefined ? { sourceOutputIndex } : {}) } };
+          return commitReference(current,snapshot ? [snapshot.command,connect] : [connect],sourceId,reference.sourceMemberId,sourceOutputIndex);
+        }}
+        onChange={promptDraft.change}
+        onCompositionChange={promptDraft.composition}
+        onReferencePendingChange={active=>{referencePendingRef.current=active;setReferencePending(active);}}
+        onError={notify}
+        onBlur={() => {
+          void promptDraft.flush();
+        }}
+        onSubmit={() => {
+          void submit();
+        }}
+      />
+      {promptDraft.conflict && (
+        <p className="composer-error">
+          提示词已被其他操作修改，当前草稿未覆盖它。
+          {promptDraft.reloadFailed && "读取最新提示词失败，请重试。"}
+          <button onClick={promptDraft.reload}>载入画布最新内容</button>
+        </p>
+      )}
+      {!legacyMockIssue && ["image", "video", "audio"].includes(node.kind) && <GenerationPromptPreview project={project} node={{ ...node, prompt, promptDocument: promptDraft.storedDocument, config }} />}
+      {!legacyMockIssue && node.kind === 'audio' && !hostedModel(config.model) && !falAudioPresetMode(config) && <FalAudioFields config={config} onChange={save} disabled={busy}/>}
+      {legacyMockIssue && <p className="composer-error" role="alert">{legacyMockIssue}</p>}
+      {config.provider !== "mock" && !supportedPreset && (
+        <p className="composer-error">
+          此模型尚无输入适配器，不能生成。
+          <button onClick={() => onSettings()}>选择已支持模型</button>
+        </p>
+      )}
+      </div>
+      <div className="composer-actions">
+      {submitError && !busy && <section className="generation-error-panel compact" role="alert" aria-label={copy.generationResult} onPointerDown={e => e.stopPropagation()}>
+        <div className="generation-error-actions"><strong>{submitError.notSubmitted ? copy.notCharged : copy.submissionUnconfirmed}</strong>
+          <button type="button" onClick={() => setSubmitError(undefined)}>{copy.done}</button></div>
+        {!submitError.notSubmitted && submitError.paidAttempted && <p className="generation-error-headline">{copy.submissionUnknown}</p>}
+        <p className="generation-error-headline" title={submitError.cancelled ? copy.videoCancelled : submitError.message}>{submitError.cancelled ? copy.videoCancelled : submitError.message}</p>
+      </section>}
+      {!submitError && task?.error && !busy && <GenerationError compact projectId={project.id} node={node} task={task} onAction={action => {
+        if (action === "login") void login();
+        else if (action === "references") onStartReferencePick?.();
+        // Credential errors open this model's key setup directly, not the account hub.
+        else if (action === "settings" && (node.kind === "image" || node.kind === "video" || node.kind === "audio"))
+          onSettings({ kind: node.kind, model: config.model });
+        else onSettings();
+      }} />}
+      {!legacyMockIssue && (hostedBlock || inputIssue) && <div className="composer-blocker" role="status">
+        <span>{hostedBlock ? platformSignedOut ? copy.signInForQuote : quoteError || copy.quoteLoading : inputIssue}</span>
+        {hostedBlock ? platformSignedOut
+          ? <button type="button" disabled={loginPending || Boolean(deviceLogin)} onClick={()=>void login()}>{deviceLogin || loginPending ? copy.signingIn : copy.signIn}</button>
+          : <button type="button" onClick={()=>setPlatformRefresh(value=>value+1)}>{copy.refreshQuote}</button>
+          : missingReference
+            ? <button type="button" disabled={!onStartReferencePick || referencePending || Boolean(referenceSelection)} onClick={()=>onStartReferencePick?.(frameCount ? frameCount > 1 && incoming.some(reference=>reference.role==='first-frame') ? 1 : 0 : undefined)}>{composerCopy.pickReference}</button>
+            : <button type="button" onClick={()=>{setSpecOpen(true);setModelOpen(false);}}>{copy.checkGenerationSettings}</button>}
+      </div>}
+      {deviceLogin && <div className="composer-login-status" role="status">{copy.confirmBrowserCode(deviceLogin.userCode)}
+        <button type="button" onClick={()=>void window.studio.copyText(deviceLogin.verificationUrl).then(()=>notify(copy.copiedSignInLink)).catch(error=>notify(platformMessage(error)))}>{copy.copySignInLink}</button>
+        <button type="button" onClick={()=>void window.studio.platformAuth({action:'google-cancel'}).then(()=>setDeviceLogin(undefined)).catch(error=>setQuoteError(platformMessage(error)))}>{copy.cancelSignIn}</button>
+      </div>}
+      {billingSummary && (
+        <div className="generation-billing" role="note" title={billingSummary}>
+          {billingSummary}
+        </div>
+      )}
+      <div className="composer-footer">
+        <div className="relative">
+          <button
+            className="model-trigger"
+            data-popover-anchor="true"
+            disabled={Boolean(config.parameters?.draft_job_id)}
+            onClick={() => {
+              setModelOpen(!modelOpen);
+              setSpecOpen(false);
+            }}
+          >
+            {triggerVendor ? <GenerationVendorIcon vendor={triggerVendor.key} size={14} /> : <span className="model-glyph">✦</span>}
+            <span className="model-trigger-label">{modelLabel}</span>
+            <ChevronDown size={10} />
+          </button>
+          {modelOpen && (
+            <Popover label={copy.generationModel} className="model-menu" onClose={() => setModelOpen(false)}>
+              <small>{copy.generationModel}</small>
+              
+              {platformCanvas&&!catalogReady&&<div className="model-skeleton" role="status" aria-label={composerCopy.loadingModels}>
+                {[0,1,2,3,4].map(index=><span key={index}><i/><b/><em/></span>)}
+              </div>}
+              {platformCanvas&&catalogReady&&!hasAvailableHostedModel&&<><small>{platformSignedOut ? composerCopy.signInForModels : composerCopy.noModels}</small>
+                {platformSignedOut&&<button type="button" disabled={loginPending || Boolean(deviceLogin)} onClick={()=>void login()}>{composerCopy.signIn}</button>}
+                <button type="button" onClick={()=>setPlatformRefresh(value=>value+1)}>{composerCopy.reloadModels}</button>
+              </>}
+              {groupGenerationModels([
+                // Local CLI models use the user's own CLI login, so they stay selectable on the hosted canvas even when signed out.
+                ...(platformCanvas?platformModels:GENERATION_MODELS.filter(item=>!isLocalCliProvider(item.provider))),
+                ...GENERATION_MODELS.filter(item=>isLocalCliProvider(item.provider)),
+              ].filter((item) => item.kind === node.kind)).map(({ group, items }) => (
+                <Fragment key={group}>
+                <small className="model-group-title">{composerCopy.modelGroup(group)}</small>
+                {[...items].sort((a, b) => Number(Boolean(modelInputBlocker(a, inputReferences, project.assets))) - Number(Boolean(modelInputBlocker(b, inputReferences, project.assets)))).map((item) => {
+                  const vendor = modelVendor(item.id, item.label);
+                  const route = modelRoute(item.provider, item.id);
+                  const selected = supportedPreset?.id === item.id;
+                  const blockedReason = modelInputBlocker(item, inputReferences, project.assets);
+                  const chips = modelCapabilityChips(item);
+                  return (
+                  <button
+                    key={item.id}
+                    className={[selected ? "selected" : "", blockedReason ? "blocked" : ""].filter(Boolean).join(" ") || undefined}
+                    role="menuitemradio"
+                    aria-checked={selected}
+                    title={composerCopy.modelName(item.label)}
+                    data-model-id={item.id}
+                    data-model-group={group}
+                    data-vendor={vendor?.key}
+                    onClick={async () => {
+                      setModelOpen(false);
+                      try {
+                        const settings = await window.studio.getSettings();
+                        if (item.provider === "local_cli") {
+                          const status = await window.studio.localCliMediaStatus(localCliOf(item.id)?.cli ?? localTextCliOf(item.id) ?? "codex");
+                          if (!status.available) { notify(status.detail); return; }
+                        } else if (!hostedModel(item.id)&&(item.provider === "byteplus" ? !settings.hasBytePlusCredential : item.provider === "xai" ? !settings.hasXaiKey : !settings.hasFalKey)) {
+                          onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: item.id } : undefined);
+                          return;
+                        }
+                        let next = node.kind === "text" ? { ...defaultConfig("text"), provider: item.provider, model: item.id } : configuredGeneration(node.kind, {
+                          ...settings,
+                          provider: "fal",
+                          ...(node.kind === "audio" ? { audioModel: item.id } : node.kind === "video"
+                            ? { videoModel: item.id }
+                            : { imageModel: item.id }),
+                        });
+                        // Switching video models keeps the current frame mode when the new model has it
+                        // (the connected frames still fit) and the ratio only when the new model offers it.
+                        const preset = node.kind === "video" ? generationModel("video", next.model) : undefined;
+                        if (preset) {
+                          const modes: readonly string[] = preset.modes;
+                          const frames = project.edges.filter((edge) => edge.target === node.id && (edge.role === "first-frame" || edge.role === "last-frame")).length;
+                          if (modes.includes(config.mode)) next = { ...next, mode: config.mode };
+                          else if (frames === 2 && modes.includes("首尾帧")) next = { ...next, mode: "首尾帧" };
+                          const ratios: readonly string[] = videoModeRatios(next.model, next.mode) ?? preset.ratios;
+                          if (ratios.includes(config.ratio)) next = { ...next, ratio: config.ratio };
+                          else if (!ratios.includes(next.ratio)) next = { ...next, ratio: ratios[0] };
+                        }
+                        await save(next);
+                      } catch (error) {
+                        notify(String(error));
+                      }
+                    }}
+                  >
+                    {vendor ? <GenerationVendorIcon vendor={vendor.key} /> : <i className="vendor-icon" aria-hidden="true" />}
+                    <span className="model-row-content"><span className="model-row-main"><b className="model-name">{composerCopy.modelName(modelDisplayName(item.label))}</b>{route && <em className="model-route">{composerCopy.localRoute(route)}</em>}{selected && <Check size={13} />}</span>
+                    {(chips.resolution || chips.duration || chips.audio || blockedReason) && <span className="model-chips">{chips.resolution && <span>{chips.resolution}</span>}{chips.duration && <span>{chips.duration}</span>}{chips.audio && <Volume2 size={11} aria-label={composerCopy.withAudio} />}{blockedReason && <span>{composerCopy.inputBlock(blockedReason)}</span>}</span>}</span>
+                  </button>
+                  );
+                })}
+                </Fragment>
+              ))}
+              {!platformCanvas&&<hr className="model-menu-divider" />}
+              {MOCK_PROVIDER_ENABLED && <button
+                onClick={() => {
+                  void save(defaultConfig(node.kind,false));
+                  setModelOpen(false);
+                }}
+              >
+                {locale === "en" ? "Mock · Local simulation" : "Mock · 本地模拟"}
+                {config.provider === "mock" && <Check size={13} />}
+              </button>}
+              {node.kind !== "text" && !platformCanvas && (
+                <button
+                  onClick={async () => {
+                    setModelOpen(false);
+                    try {
+                      const settings = await window.studio.getSettings();
+                      const configured = generationModel(node.kind, node.kind === "audio" ? settings.audioModel ?? defaultConfig("audio").model : node.kind === "video" ? settings.videoModel : settings.imageModel);
+                      if (configured?.provider === "local_cli") {
+                        const status = await window.studio.localCliMediaStatus(localCliOf(configured.id)?.cli ?? "codex");
+                        if (!status.available) { notify(status.detail); return; }
+                      } else if (configured?.provider === "byteplus" ? !settings.hasBytePlusCredential : configured?.provider === "xai" ? !settings.hasXaiKey : !settings.hasFalKey) {
+                        onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: configured?.id ?? (node.kind === "audio" ? settings.audioModel ?? defaultConfig("audio").model : node.kind === "video" ? settings.videoModel : settings.imageModel) } : undefined);
+                        return;
+                      }
+                      await save(
+                        configuredGeneration(node.kind, {
+                          ...settings,
+                          provider: "fal",
+                        }),
+                      );
+                    } catch (e) {
+                      notify(String(e));
+                    }
+                  }}
+                >
+                  {composerCopy.useDefault}
+                </button>
+              )}
+              {node.kind !== "text" && !platformCanvas && (
+                <button
+                  onClick={() => {
+                    onSettings();
+                    setModelOpen(false);
+                  }}
+                >
+                  {composerCopy.configureModel}
+                  <SlidersHorizontal size={13} />
+                </button>
+              )}
+              <p>
+                {node.kind === "text"
+                  ? MOCK_PROVIDER_ENABLED && isMock
+                    ? locale === "en" ? "Mock returns sample text without calling a model." : "Mock 返回固定示例文本，不调用真实模型。"
+                    : composerCopy.localTextHint
+                  : hostedCanvas ? copy.quoteTerms : composerCopy.providerTerms}
+              </p>
+            </Popover>
+          )}
+        </div>
+        {node.kind !== "text" && (
+          <div className="relative" ref={specContainer}>
+            <button
+              className="spec-trigger"
+              data-popover-anchor="true"
+              disabled={!isMock && !supportedPreset}
+              onClick={() => {
+                setSpecOpen(!specOpen);
+                setModelOpen(false);
+              }}
+            >
+              {node.kind === "audio" ? composerCopy.option(config.mode) : <>{node.kind === "video" && (config.parameters?.draft_job_id || !catalogLabel.includes(config.mode)) ? (config.parameters?.draft_job_id ? copy.finishDraft : composerCopy.option(config.mode)) + " · " : ""}
+              {config.parameters?.draft_job_id ? composerCopy.draftRatio : frameCount && (!falVeoGrokRatios(config.model) || config.ratio === "原图") &&
+              incoming.some(
+                (reference) =>
+                  reference.role === "first-frame" ||
+                  reference.role === "last-frame",
+              )
+                ? composerCopy.adaptive
+                : isLocalCliProvider(config.provider) && config.ratio === "auto" ? composerCopy.autoRatio : composerCopy.option(config.ratio)}{" "}
+              · {usesFalDraft(config) ? "Draft · 480p" : composerCopy.option(config.resolution)}
+              {node.kind === "video" && !config.parameters?.draft_job_id ? (config.model.includes('avatar4')||falV7UsesSourceDuration(config.model))? ` · ${composerCopy.sourceDuration}` : " · " + config.duration + "s" : ""}</>}
+              <ChevronDown size={10} />
+            </button>
+            {specOpen && (isMock || supportedPreset) && (
+              <Popover label={copy.generationSettings} className="spec-menu" onClose={() => setSpecOpen(false)}>
+                <small>{copy.generationSettings}</small>
+                {config.parameters?.draft_job_id ? <p>{composerCopy.completeDraft}</p> : <>
+                {node.kind === "video" && (
+                  <>
+                    <label>{composerCopy.generationMode}</label>
+                    <div className="video-mode-options">
+                      {(supportedPreset?.modes ?? ["首尾帧", "全能参考"]).map((mode) => {
+                        const error = videoInputModeError(
+                          project,
+                          node.id,
+                          mode,
+                        );
+                        return (
+                          <button
+                            key={mode}
+                            type="button"
+                            aria-pressed={config.mode === mode}
+                            disabled={
+                              busy || referencePending || Boolean(error)
+                            }
+                            title={error && composerCopy.inputBlock(error)}
+                            onClick={() => void save({ ...config, mode })}
+                          >
+                            {composerCopy.option(mode)}
+                            {config.mode === mode && <Check size={12} />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+                {node.kind === "audio" && <>
+                  <label>{/heygen-voice|elevenlabs-v4|eleven-v4|minimax-speech|speech-2.8/.test(config.model) ? composerCopy.voice : composerCopy.mode}</label>
+                  <div className="video-mode-options">
+                    {(supportedPreset?.modes ?? ["歌词成曲", "描述成曲"]).map(mode => <button key={mode} type="button" aria-pressed={config.mode === mode} disabled={busy || referencePending} onClick={() => void save({ ...config, mode })}>{composerCopy.option(mode)}{config.mode === mode && <Check size={12} />}</button>)}
+                  </div>
+                </>}
+                {node.kind !== "audio" && <>
+                <label>{composerCopy.aspectRatio}</label>
+                <div className="ratio-options">
+                  {(
+                    usesVideoEditing(config) ? ["auto"] : supportedPreset?.ratios ?? [
+                      "1:1",
+                      "16:9",
+                      "9:16",
+                      "4:3",
+                      "3:4",
+                      "3:2",
+                      "2:3",
+                    ]
+                  ).map((ratio) => (
+                    <button
+                      key={ratio}
+                      className={config.ratio === ratio ? "chosen" : ""}
+                      onClick={() => save({ ...config, ratio })}
+                    >
+                      {composerCopy.option(ratio)}
+                    </button>
+                  ))}
+                </div>
+                <label className="generation-resolution-field">
+                  {composerCopy.resolution}
+                  <select
+                    aria-label={composerCopy.resolutionControl}
+                    disabled={usesFalDraft(config)}
+                    value={usesFalDraft(config) ? "480p" : config.resolution}
+                    onChange={(e) =>
+                      save({ ...config, resolution: e.target.value })
+                    }
+                  >
+                    {(
+                      supportedPreset?.resolutions ??
+                      (node.kind === "video"
+                        ? ["480p", "720p", "1080p"]
+                        : ["1K", "2K", "4K"])
+                    ).map((r) => (
+                      <option key={r} value={r}>{node.kind === "image" ? imageResolutionLabel(config, r, locale) : composerCopy.option(r)}</option>
+                    ))}
+                  </select>
+                </label>
+                </>}
+                {node.kind === "image" && <p aria-label={t("image.resolution.details")}>{imageResolutionDescription(config, locale)}</p>}
+                {(hostedModel(config.model)||falV7ForEndpoint(config.model)||falV6ForEndpoint(config.model))&&<HostedParameterFields model={(hostedModel(config.model)||falV7ForEndpoint(config.model)||falV6ForEndpoint(config.model))!} fields={modelParameterFields(config.model)} value={config.parameters??{}} disabled={busy} onChange={parameters=>save({...config,parameters})}/>}
+                {node.kind === "video" && <DirectVideoFields config={config} referenceCount={incoming.filter(r => r.text === undefined).length} disabled={busy} onChange={value => void save(value)} />}
+                {node.kind === "video" && supportsFalDraft(config) && !usesVideoEditing(config) && <>
+                  <label><input type="checkbox" aria-label={composerCopy.draftMode} checked={usesFalDraft(config)}
+                    onChange={event => void save({ ...config, draft: event.target.checked })} />{composerCopy.draftMode}</label>
+                  <p>{composerCopy.draftModeHint}</p>
+                </>}
+                {node.kind === "video" && usesVideoEditing(config) && <p>{composerCopy.editingDuration(config.duration)}</p>}
+                {((node.kind === "video" && !config.model.includes("avatar4") && !falV7UsesSourceDuration(config.model)) || config.model.includes("minimax-music-3") || config.model==="minimax/music-3" || config.model.includes("elevenlabs-sfx") || config.model.includes("sound-effects/v2") || (node.kind==="audio" && !!falV7ForModel(config.model) && falV7[falV7ForModel(config.model)!].capability.durations.some(d=>d>0))) && !usesVideoEditing(config) && config.model !== "topaz/upscale/video/precision" && (
+                  <label>
+                    {composerCopy.duration}
+                    <DurationInput
+                      value={config.duration}
+                      allowed={supportedPreset?.durations ?? [5, 10, 15]}
+                      onChange={duration => void save({ ...config, duration })}
+                    />
+                  </label>
+                )}
+                <p>
+                  {MOCK_PROVIDER_ENABLED && isMock
+                    ? locale === "en" ? "Mock uses fixed test media. Check the media info for its actual properties." : "Mock 输出为固定测试素材；实际规格以素材信息为准。"
+                    : node.kind === "audio" ? composerCopy.audioSettingsHint : node.kind === "image" && supportedPreset
+                      ? localCliOf(config.model)
+                        ? composerCopy.localImageHint(composerCopy.localRoute(localCliOf(config.model)!.label))
+                        : composerCopy.imageHint(composerCopy.modelName(supportedPreset.label), supportedPreset.references === "none", supportedPreset.resolutions.join("/"))
+                    : config.provider === "local_cli"
+                      ? composerCopy.localVideoHint(composerCopy.localRoute(localCliOf(config.model)?.label ?? `${composerCopy.local} CLI`))
+                    : config.provider === "byteplus"
+                      ? composerCopy.bytePlusHint
+                    : config.model === FAL_KLING_O3_REFERENCE_MODEL
+                      ? composerCopy.klingHint
+                    : config.model === FAL_SEEDANCE_REFERENCE_MODEL
+                      ? composerCopy.seedanceHint
+                    : config.model === FAL_SEEDANCE_25_REFERENCE_MODEL
+                      ? composerCopy.seedanceUsHint
+                    : usesVideoEditing(config)
+                      ? composerCopy.editingHint
+                    : supportedPreset?.references === "multimodal"
+                      ? composerCopy.multimodalHint
+                      : supportedPreset?.kind === "video"
+                        ? composerCopy.firstFrameHint
+                        : composerCopy.textToImageHint}
+                </p>
+                </>}
+              </Popover>
+            )}
+          </div>
+        )}
+        <span className="composer-spacer" />
+        {node.stackId && activeTasks.length > 0 && (
+          <span className="composer-task-status" role="status">
+            {t("generation.card.activeTasks", { count: activeTasks.length })}
+          </span>
+        )}
+        <select
+          className="variation-count"
+          aria-label={composerCopy.outputCount}
+          disabled={Boolean(config.parameters?.draft_job_id)||(!isMock && !supportedPreset)}
+          value={config.count}
+          onChange={(e) => save({ ...config, count: +e.target.value })}
+        >
+          {((node.kind === "text" || node.kind === "audio") ? [1] : (supportedPreset?.counts ?? [1, 2, 3, 4])).map(
+            (n) => (
+              <option key={n} value={n}>
+                {n}×
+              </option>
+            ),
+          )}
+        </select>
+        {!busy &&
+          (node.kind === "video" || node.kind === "image" || node.kind === "audio") &&
+          isMock && (
+            <span className="generation-cost">0</span>
+          )}
+        {!busy && hostedModel(config.model) && <span className="generation-cost" title={!config.platformQuote ? copy.quoteUnavailable : estimatedQuote ? copy.creditEstimate : copy.creditQuote}>{quotedPrice ? estimatedQuote ? copy.estimate(quotedPrice) : quotedPrice : "—"}</span>}
+        {(node.kind === "image" || node.kind === "video" || node.kind === "audio") && (
+          <button
+            className="generate-new-node"
+            title={disabledReason || copy.generateNewNodeHint}
+            aria-label={disabledReason ? t("reference.disabledAction", { action: copy.generateNewNode, reason: disabledReason }) : copy.generateNewNode}
+            disabled={(busy && node.kind !== "image") || Boolean(disabledReason)}
+            onClick={() => void submit(true)}
+          >
+            <Plus size={15} /> {copy.generateNewNode}
+          </button>
+        )}
+        {activeTasks.length > 0 && node.kind !== "image" && node.stackId ? (
+          <button className="generate-button cancel" disabled
+            aria-label={t("generation.card.activeTasks", { count: activeTasks.length })}
+            title={t("generation.card.expandSlot")}>
+            <LoaderCircle size={16} className="spin" />
+          </button>
+        ) : activeTasks.length > 0 && node.kind !== "image" ? (
+          <button
+            className="generate-button cancel"
+            title={t("generation.card.stop")}
+            aria-label={t("generation.card.stop")}
+            onClick={() =>
+              task &&
+              window.studio
+                .cancelTask(task.id, project.id)
+                .catch((e) => notify(String(e)))
+            }
+          >
+            <Square size={14} />
+          </button>
+        ) : (
+          <button
+            className="generate-button"
+            disabled={
+              Boolean(disabledReason)
+            }
+            title={
+              disabledReason || (node.kind === "text"
+                ? copy.generateTextShortcut
+                : (node.kind === "video" || node.kind === "image" || node.kind === "audio") && node.assetId && !node.stackId && config.count === 1
+                  ? copy.generateUpdateShortcut
+                  : `${copy.generate} ⌘Enter`)
+            }
+            aria-label={disabledReason ? t("reference.disabledAction", { action: copy.generate, reason: disabledReason }) : copy.generate}
+            aria-busy={submitting || Boolean(preparation) || undefined}
+            onClick={() => void submit()}
+          >
+            {isMock &&
+              node.kind !== "video" &&
+              node.kind !== "image" && <span>0</span>}
+            {submitting || preparation ? <LoaderCircle size={20} className="spin" /> : <ArrowUp size={20} />}
+          </button>
+        )}
+      </div>
+      {preparation && <div className="composer-submission-status" role="status">
+        <LoaderCircle size={13} className="spin" />{t(preparation.stage)}
+      </div>}
+      {node.kind === "image" && activeTasks.length > 0 && (
+        <div className="composer-image-tasks" aria-label={t("generation.card.imageTasks")} role="status">
+          {activeTasks.map(active => <div key={active.id} className="composer-image-task">
+            <LoaderCircle size={12} className="spin" />
+            <span>{generationModel("image", active.config.model)?.label ?? active.config.model}</span>
+            <span title={t("history.progress.hint")}>{active.stage ? generationStageLabel(locale, active.stage) : t(active.status === "queued" ? "generation.card.queued" : "generation.card.running")}</span>
+            <button aria-label={t("generation.card.stopImageTask", { id: active.id })} title={t("generation.card.stop")}
+              onClick={() => window.studio.cancelTask(active.id, project.id).catch(error => notify(String(error)))}>
+              <Square size={12} />
+            </button>
+          </div>)}
+        </div>
+      )}
+      </div>
+    </div>
+  );
+}
+
+/** Re-sourcing a painted <img> blanks it until the new source decodes (about 0.3s for a 4K original), and
+ * decoding a detached Image first does not prevent that. A new resolution tier therefore mounts as its own
+ * element over the painted one, decodes, fades in, and then becomes the base; a painted element is never
+ * re-sourced, so the card never shows empty. */
+function CanvasNodeImage({ src, originalSrc, title, eager }: { src: string; originalSrc: string; title: string; eager: boolean }) {
+  const [base, setBase] = useState(src);
+  const [ready, setReady] = useState<string>();
+  useEffect(() => {
+    if (src === base || ready !== src) return;
+    const timer = setTimeout(() => setBase(src), 160);
+    return () => clearTimeout(timer);
+  }, [src, base, ready]);
+  return <>{(src === base ? [base] : [base, src]).map(layer => (
+    <img
+      key={layer}
+      className={layer === base ? "node-media" : "node-media node-media-incoming"}
+      data-ready={layer !== base && ready === layer || undefined}
+      // Canvas culling already bounds mounted media, including a screen
+      // margin. Browser lazy loading would leave that margin undecoded
+      // and flash a blank cover when a horizontal pan reveals it.
+      loading={eager ? "eager" : "lazy"}
+      decoding="async"
+      draggable={false}
+      src={layer}
+      alt={layer === base ? title : ""}
+      aria-hidden={layer === base ? undefined : true}
+      onLoad={layer === base ? undefined : (e) => { void e.currentTarget.decode().then(() => setReady(layer)); }}
+      onError={(e) => {
+        if (e.currentTarget.src.startsWith(new URL(resolveMediaUrl("studio-media://image-preview/"), document.baseURI).href.split("?")[0])) {
+          e.currentTarget.src = originalSrc;
+          return;
+        }
+        e.currentTarget.classList.add("media-failed");
+        e.currentTarget.alt = "素材读取失败 · " + title;
+      }}
+    />
+  ))}</>;
+}

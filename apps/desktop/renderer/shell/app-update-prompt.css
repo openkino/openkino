@@ -1,0 +1,51 @@
+.app-update-prompt {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  max-width: min(400px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 8px 12px;
+  border: 1px solid var(--border, #303030);
+  border-radius: var(--tn-radius-content);
+  background: #1c1c1c;
+  color: #e6e6e6;
+  font-size: 12px;
+  box-shadow: 0 8px 24px #00000066;
+  -webkit-app-region: no-drag;
+}
+.app-update-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.app-update-row > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.app-update-row > button {
+  flex: none;
+  max-width: 100%;
+  font-size: 12px;
+}
+.app-update-ready {
+  border-color: var(--tn-primary);
+  font-weight: 600;
+}
+.app-update-ready .primary {
+  padding: 6px 10px;
+  font-weight: 600;
+}
+.app-update-dismiss {
+  color: var(--tn-fg-secondary);
+}
+.app-update-error { border-color: #7a3b3b; }
+.app-update-error-detail {
+  margin-top: 6px;
+  color: #ffacac;
+  font-weight: normal;
+}

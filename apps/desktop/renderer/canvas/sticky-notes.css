@@ -1,0 +1,11 @@
+.node.node-sticky .node-body { padding:0; background:var(--note-color); border:1px solid #00000015; border-radius:var(--prompt-status-radius, 14px); box-shadow:0 5px 18px #0002; }
+.node-sticky .sticky-text { display:block; box-sizing:border-box; width:100%; height:100%; resize:none; border:0; outline:0; background:transparent; color:#302e29; padding:20px; font:15px/1.65 system-ui; white-space:pre-wrap; }
+.node-sticky .sticky-text::placeholder { color:#302e2980; }
+.node-sticky .sticky-text:focus-visible { box-shadow:inset 0 0 0 2px #302e2955; border-radius:var(--tn-radius-control); }
+/* Lives in the text node toolbar above the card, clear of the composer below it. */
+.sticky-controls { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding-left:8px; border-left:1px solid var(--tn-outline); white-space:nowrap; }
+.sticky-controls button { border:0; border-radius:var(--tn-radius-control); color:#d5dad4; background:transparent; padding:4px; font-size:11px; cursor:pointer; }
+.sticky-controls .note-swatch { width:19px; height:19px; padding:0; border-radius:50%; border:2px solid transparent; }
+.sticky-controls .note-swatch[aria-pressed=true] { outline:2px solid #eef2ed; outline-offset:2px; }
+.sticky-controls button:disabled { opacity:.5; cursor:default; }
+.sticky-controls span { font-size:11px; white-space:normal; max-width:200px; color:#e9b5a6; }

@@ -1,0 +1,30 @@
+.canvas-tool-tooltip {
+  position: fixed;
+  z-index: 10000;
+  width: max-content;
+  max-width: min(260px, calc(100vw - 16px));
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: 1px solid var(--tn-border-subtle);
+  border-radius: var(--tn-radius-control);
+  background: var(--tn-card);
+  color: var(--tn-n050);
+  box-shadow: 0 4px 16px #0005;
+  font: 12px/1.5 system-ui, sans-serif;
+  pointer-events: none;
+}
+.canvas-hint-tooltip {
+  position: fixed;
+  z-index: 10000;
+  width: min(320px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--tn-border-subtle);
+  border-radius: var(--tn-radius-control);
+  background: var(--tn-card);
+  color: var(--tn-n050);
+  box-shadow: var(--tn-shadow-menu);
+  font: 12px/1.7 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}

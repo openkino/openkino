@@ -1,0 +1,14 @@
+import type { Messages } from "@lingui/core";
+
+// Settings window: grouped left navigation (个人 / 高级工具 / 其他).
+export const settingsNavMessages = {
+  "settingsNav.personal": ["Personal"],
+  "settingsNav.general": ["General"],
+  "settingsNav.advanced": ["Advanced tools"],
+  "settingsNav.agent": ["Creative Agent"],
+  "settingsNav.models": ["Model management"],
+  "settingsNav.resources": ["Local resources"],
+  "settingsNav.browser": ["Computer and browser"],
+  "settingsNav.other": ["Other"],
+  "settingsNav.about": ["About OpenKino"],
+} satisfies Messages;

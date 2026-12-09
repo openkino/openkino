@@ -1,0 +1,17 @@
+.preview-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--tn-n900);
+  border-radius: 50%;
+  background: var(--tn-n975);
+  color: var(--tn-n250);
+  -webkit-app-region: no-drag;
+}
+.preview-close:not(:disabled):hover { background: var(--tn-n900); }

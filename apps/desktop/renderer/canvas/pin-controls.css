@@ -1,0 +1,209 @@
+/* Provisional geometry/colors: reuse the current dark canvas controls until
+ * Palette lives in shared/pins. */
+.pin-control {
+  position: relative;
+}
+.pin-control-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.pin-trigger-colors {
+  display: flex;
+  align-items: center;
+}
+.pin-trigger-colors i {
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--tn-n400);
+  border-radius: 50%;
+  background: transparent;
+}
+.pin-trigger-colors i + i {
+  margin-left: -3px;
+}
+.pin-color-menu {
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 152px;
+}
+.pin-color-menu > button {
+  gap: 10px;
+  min-height: 31px;
+}
+.pin-color-menu > button > span {
+  margin: 0;
+  color: var(--tn-n250);
+  font-size: 12px;
+}
+.pin-color-menu > button > svg:last-child {
+  margin-left: auto;
+}
+.pin-color-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--tn-outline);
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.pin-color-menu [aria-checked="true"] {
+  background: var(--tn-hover);
+}
+.pin-color-menu button:disabled,
+.pin-bar button:disabled,
+.pin-control-trigger:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.pin-controls-error {
+  color: #e6b8b8 !important;
+  max-width: 240px;
+  white-space: pre-wrap;
+}
+.pin-bar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  /* Above the header's window drag strip (z 50), which otherwise takes its hover and clicks. */
+  z-index: 51;
+  width: max-content;
+  max-width: min(520px, calc(100% - 24px));
+}
+.pin-bar-colors {
+  display: flex;
+  gap: 3px;
+  padding: 3px 5px;
+  background: var(--tn-n950);
+  border: 1px solid var(--tn-n800);
+  border-radius: var(--tn-radius-panel);
+  min-height: 32px;
+  box-sizing: border-box;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.pin-bar-color {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 27px;
+  height: 25px;
+  padding: 0 6px;
+  border-radius: var(--tn-radius-content);
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 12px;
+  border: 0;
+}
+.pin-bar-color:focus-visible {
+  outline: 2px solid #8eb8e5;
+  outline-offset: -2px;
+}
+.pin-bar-name {
+  display: block;
+  max-width: 12em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--tn-n250);
+}
+.pin-bar-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: none;
+  visibility: hidden;
+  pointer-events: none;
+  overflow: hidden;
+}
+.pin-bar-color:hover,
+.pin-bar-color.active {
+  background: var(--tn-border-subtle);
+}
+.pin-bar-hint {
+  position: absolute;
+  top: calc(100% + 6px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 320px;
+  padding: 4px 8px;
+  border: 1px solid var(--tn-n800);
+  border-radius: 6px;
+  background: var(--tn-n950);
+  color: var(--tn-n250);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.pin-bar-count {
+  font-size: 10px;
+  color: var(--tn-n400);
+}
+.pin-node-menu {
+  top: calc(100% + 9px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 258px;
+}
+.pin-node-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: calc(100vh - 155px);
+}
+.pin-node-list-space {
+  position: relative;
+}
+.pin-node-list-space > button {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 7px;
+  border-radius: var(--tn-radius-control);
+}
+.pin-node-list-space > button:hover,
+.pin-node-list-space > button:focus-visible {
+  background: var(--tn-border-subtle);
+  outline: none;
+}
+.pin-node-list-space > button > .pin-node-thumbnail {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  width: 43px;
+  height: 34px;
+  border-radius: var(--tn-radius-control);
+  flex: 0 0 43px;
+  overflow: hidden;
+  background: var(--tn-n975);
+  color: var(--tn-n400);
+}
+.pin-node-thumbnail img,
+.pin-node-thumbnail video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.pin-node-list-space > button > .pin-node-name {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: left;
+  color: var(--tn-n250);
+  font-size: 12px;
+}

@@ -1,0 +1,2 @@
+https://raw.githubusercontent.com/bytedance/fonts/main/DouyinSans/OFL.txt
+Retrieved 2026-10-28. Official publisher repository; not the reference source repository.

@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "pluginVersion": "1.3.34",
+  "toolContract": "canvas-v2",
+  "skills": [
+    {
+      "id": "openkino-video-editing",
+      "version": "2.1.0",
+      "title": "视频剪辑",
+      "resources": [],
+      "description": "Edit existing videos, photos and music (剪辑/视频剪辑/成片) in editable OpenKino edit nodes: assemble canvas media into a film, trim, split, move and layer clips, fades, speed and volume with read_edit/apply_edit, then export_edit back to the canvas. The film stays editable in the editor.",
+      "references": [],
+      "dependencies": [
+        "openkino-canvas"
+      ]
+    },
+    {
+      "id": "openkino-motion-graphics",
+      "version": "2.0.0",
+      "title": "动态图形",
+      "resources": [
+        {
+          "path": "templates/measure.mjs",
+          "mime": "text/javascript",
+          "role": "Exact-frame measurement on a reference or an export: element appear/settle frames (--boxes), per-frame element extent (--extent), subject boxes (--frames); needs only the bundled ffmpeg"
+        },
+        {
+          "path": "templates/inventory-check.mjs",
+          "mime": "text/javascript",
+          "role": "Checks every SPEC inventory row (frame + tight box) between reference and export by edge energy and colour; reports ok, MISSING or UNMEASURED; needs only the bundled ffmpeg"
+        },
+        {
+          "path": "templates/motion-check.mjs",
+          "mime": "text/javascript",
+          "role": "Per inventory row: half/settle/hold frames, settled box and the frame-by-frame position path; reads the reference from inventory.json {reference, rows}; tracks position, scale and fades until the element is gone or the shot cuts (rows may follow another row); --emit writes tracks.js to paste into the webpage source; run on the staged export, it reports rows off by more than 1 frame or 2 px; needs only the bundled ffmpeg"
+        }
+      ],
+      "description": "Create titles, name cards, lower thirds and animated scenes as canvas webpages (html.animation), render them with render_webpage_video and place them in an edit node with apply_edit; recreate a reference video (复刻) with measured timing and motion, checked frame by frame against the export.",
+      "references": [
+        "references/runtime-api.md",
+        "references/layout-and-media.md",
+        "references/recreate.md"
+      ],
+      "dependencies": [
+        "openkino-video-editing"
+      ]
+    },
+    {
+      "id": "openkino-promo-edit",
+      "version": "2.0.0",
+      "title": "宣传片与照片混剪",
+      "resources": [],
+      "description": "Cut promos, event recaps, photo montages and guest introductions (宣传片/活动回顾/照片混剪/嘉宾介绍) natively in an edit node from photos, footage and a style reference film. Defaults apply unasked: the reference film's music, beat-aligned cuts, keyframed photo moves, rendered webpage name cards overlaid on the guest's photo; export and verification.",
+      "references": [
+        "references/reference-film.md",
+        "references/music.md",
+        "references/guests-and-cards.md",
+        "references/verify.md"
+      ],
+      "dependencies": [
+        "openkino-video-editing",
+        "openkino-motion-graphics"
+      ]
+    },
+    {
+      "id": "openkino-canvas",
+      "version": "1.5.0",
+      "title": "OpenKino 基础操作",
+      "resources": [],
+      "description": "Connect to OpenKino, establish the intended project and discover the right workflow. For ordinary canvas operations and recovering a missing connection.",
+      "references": [
+        "references/existing-operations.md",
+        "references/image-editing.md",
+        "references/file-convert.md"
+      ],
+      "dependencies": []
+    },
+    {
+      "id": "openkino-production-planning",
+      "version": "1.2.2",
+      "title": "作品规划",
+      "resources": [],
+      "description": "Plan an image/video work in OpenKino from a brief or existing media. For multi-shot video also load openkino-directing to design motivated shots before generation; inventory sources and gaps.",
+      "references": [
+        "references/continuity.md"
+      ],
+      "dependencies": [
+        "openkino-canvas"
+      ]
+    },
+    {
+      "id": "openkino-review-delivery",
+      "version": "2.0.0",
+      "title": "审片、修订与交付",
+      "resources": [],
+      "description": "Inspect actual OpenKino media, compare takes and check continuity; repair specific shots, adopt or revert candidates, and verify edits (read_edit/apply_edit) and exports. For video cut quality or missing coverage also load openkino-directing; record exact bounded evidence.",
+      "references": [
+        "references/evidence.md",
+        "references/editor-frames.md",
+        "references/action-timing.md",
+        "references/recovery.md",
+        "references/code-rendered-films.md"
+      ],
+      "dependencies": [
+        "openkino-canvas"
+      ]
+    },
+    {
+      "id": "openkino-directing",
+      "version": "1.0.4",
+      "title": "导演思维与镜头设计",
+      "resources": [],
+      "description": "Design motivated video shots before generation and review adjacent cuts: narrative purpose, shot scale, camera angles, composition, staging, lighting, performance and sound. Diagnose same-angle jump cuts without imposing mechanical angle changes.",
+      "references": [
+        "references/shot-design.md",
+        "references/production.md",
+        "references/review.md",
+        "references/course-map.md"
+      ],
+      "dependencies": [
+        "openkino-canvas"
+      ]
+    },
+    {
+      "id": "openkino-media-sourcing",
+      "version": "1.1.0",
+      "title": "找素材",
+      "resources": [],
+      "description": "Find reference shots and footage on the web for a OpenKino project from a plain description: search with the headless browser, shortlist candidates, download only the matching seconds, confirm by looking at frames, and deliver clips with their sources onto the canvas.",
+      "references": [],
+      "dependencies": [
+        "openkino-canvas"
+      ]
+    },
+    {
+      "id": "openkino-widget-forms",
+      "version": "1.0.0",
+      "title": "回复表单",
+      "resources": [],
+      "description": "Ask the user with a form in the OpenKino Agent panel (表单/文件输入/预览选择/多选/填写): structured questions, uploads and picks among canvas media, written as <widget> in the reply. Load before writing any widget; one text-only pick uses <choices/>.",
+      "references": [],
+      "dependencies": []
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+/* Agent cursors (AgentCursors.tsx), shown by the canvas and by the editor, which maps the same --tn-* tokens. */
+.agent-cursors { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+.agent-cursor { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform, opacity; }
+.agent-cursor svg { display: block; overflow: visible; filter: drop-shadow(0 1px 2px #0008); }
+.agent-cursor path { fill: var(--cursor); stroke: var(--tn-fg); stroke-width: 1.2; stroke-linejoin: round; }
+.agent-cursor span { position: absolute; left: 12px; top: 28px; padding: 2px 7px; border-radius: var(--tn-radius-chrome); background: var(--cursor); color: var(--tn-n950); font-size: 11px; font-weight: 600; line-height: 16px; white-space: nowrap; box-shadow: 0 1px 3px #0006; }

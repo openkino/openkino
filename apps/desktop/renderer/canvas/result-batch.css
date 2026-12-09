@@ -1,0 +1,114 @@
+/* Generated variants share one graph anchor while their immutable output nodes remain in the project. */
+.node.result-batch-root { isolation: isolate; }
+.node.result-batch-root .node-body { z-index: 1; }
+.result-batch-layer {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--tn-n700);
+  border-radius: var(--canvas-card-radius, 14px);
+  background: var(--tn-n900);
+  transform: rotate(1deg);
+  box-shadow: 7px 7px 0 var(--tn-n975), 8px 8px 0 1px var(--tn-n750);
+  pointer-events: none;
+  z-index: 0;
+}
+.result-batch-root-actions {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  z-index: 8;
+  display: flex;
+  gap: 5px;
+  white-space: nowrap;
+  transform: scale(var(--batch-control-scale, 1));
+  transform-origin: top right;
+}
+.result-batch-root-actions button,
+.result-batch-actions button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  padding: 5px 8px;
+  background: #373737e8;
+  color: var(--tn-n050);
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.result-batch-root-actions button:hover,
+.result-batch-root-actions button:focus-visible,
+.result-batch-actions button:hover,
+.result-batch-actions button:focus-visible {
+  background: var(--tn-n650);
+  outline: 1px solid var(--tn-n250);
+}
+.node.batch-expanded { z-index: 25; }
+.node.result-batch-root.batch-expanded.media-framed .node-body {
+  left: 0;
+  width: 100%;
+}
+.node.result-batch-root.batch-expanded.media-framed .node-body > .node-media {
+  width: 100%;
+  margin-left: 0;
+}
+.result-batch-group-frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--tn-n650);
+  border-radius: 12px;
+  background: var(--tn-hover-strong);
+  pointer-events: none;
+}
+.canvas-node-shell[data-result-batch-visual-group="true"] .node.node-group .node-body {
+  border-color: transparent;
+  background: transparent;
+}
+.result-batch-gallery {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.result-batch-card {
+  position: absolute;
+  overflow: visible;
+  border: 1px solid var(--tn-n650);
+  border-radius: var(--canvas-card-radius, 14px);
+  background: var(--tn-n950);
+  box-shadow: 0 8px 30px #0009;
+  pointer-events: auto;
+}
+.result-batch-card > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--canvas-card-radius, 14px) - 1px);
+  object-fit: contain;
+}
+.result-batch-number {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 6px;
+  border-radius: var(--tn-radius-control);
+  background: #242424db;
+  color: var(--tn-n100);
+  font-size: 11px;
+  line-height: 15px;
+  transform: scale(var(--batch-control-scale, 1));
+  transform-origin: top left;
+}
+.result-batch-actions {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  gap: 5px;
+  white-space: nowrap;
+  transform: scale(var(--batch-control-scale, 1));
+  transform-origin: bottom right;
+}

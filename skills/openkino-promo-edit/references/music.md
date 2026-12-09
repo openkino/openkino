@@ -1,0 +1,9 @@
+# Music details
+
+- User-supplied or generated music: use it directly.
+- **Default without being asked**: when the user gives a reference film for style ("参考这个风格/参考这个视频") and supplies no other music, the delivered film MUST use the reference film's background music:
+  1. Extract the reference audio with `canvas_edit_media` `edit={operation:'extract_audio'}`. OpenKino has no local music/vocal separation: if the audio contains vocals or voice-over, tell the user and ask for a music-only file, or use the full mix when its vocals suit the film; never deliver silence instead.
+  2. Put the music into the edit (`create_from_nodes` with it in the node list, or `add_canvas_media`) and place it on its own track (`apply_edit` `{op:"insert", clip:{src:"assets/<file>"}, at:0, track:{insert:<below the pictures>}}`), with `fade` [in,out] on the clip.
+  3. Fit length to the film: cut the film to the music, or trim/loop/extend the music only at musical bar boundaries (repeated sections as further clips of the same file, `time:[in,out]` in source seconds). There is no equal-power crossfade asset now: overlap the two clips by 6–12 frames with a short `fade` on each and listen to the seam on the export (a fade-out plus fade-in dips the music; keep the overlap short and the fades equal so the dip is brief). Never time-stretch or pitch-shift it.
+  4. Detect beats with `canvas_run_steps` `analyze_audio` on the music node (`beats.beats`, `beats.downbeats` for section hits, `hits` for accents; source seconds). Film time = clip `at` + (beat − clip `time[0]`); put cuts and title/name-card entrances on those times, and recompute after moving, trimming or retiming the music. Do not write a beat detector.
+  5. Never deliver a silent cut and never synthesize music with scripts. Say in the final report which source the music came from (user file, generated, or the reference film's separated music).

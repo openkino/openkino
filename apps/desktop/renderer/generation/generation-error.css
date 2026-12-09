@@ -1,0 +1,26 @@
+.generation-error-panel { flex:0 1 auto; min-height:0; max-height:180px; display:flex; flex-direction:column; margin:6px 12px; padding:8px; border:1px solid #784646; border-radius:var(--tn-radius-content); background:#352626; color:#f1bbbb; font-size:12px; overflow:auto; overscroll-behavior:contain; }
+.generation-error-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; flex-shrink:0; max-height:64px; overflow:auto; }
+.generation-error-actions strong { min-width:0; max-width:100%; margin-right:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.generation-error-panel button,.generation-error-dialog button { padding:6px 10px; border:1px solid #785858; border-radius:6px; background:#493333; color:#fff; cursor:pointer; }
+.generation-error-panel pre,.generation-error-dialog pre { margin:8px 0 0; min-height:0; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; line-height:1.6; font-family:inherit; overscroll-behavior:contain; }
+.generation-error-panel button { max-width:100%; padding:4px 8px; font-size:12px; overflow-wrap:anywhere; }
+.generation-error-panel .generation-error-primary-action,.generation-error-dialog .generation-error-primary-action { background:var(--tn-primary-button-bg); color:var(--tn-primary-button-fg); border-color:transparent; border-radius:var(--tn-radius-control); font-weight:500; }
+.generation-error-panel pre { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; max-height:4.8em; margin-top:4px; white-space:pre-wrap; overflow:hidden; flex-shrink:0; }
+.generation-error-charge { margin:4px 0 0; line-height:1.5; }
+.generation-error-panel .generation-error-charge { flex-shrink:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.generation-error-panel [role=status] { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.6; }
+.generation-error-panel [role=status]:empty { display:none; }
+.generation-error-shade { position:fixed; inset:0; z-index:100000; display:flex; align-items:center; justify-content:center; padding:24px; background:#0009; }
+.generation-error-dialog { width:min(820px,100%); max-height:calc(100dvh - 48px); min-height:0; display:flex; flex-direction:column; padding:20px; border:1px solid var(--tn-border-subtle); border-radius:var(--tn-radius-panel); background:var(--tn-surface); color:var(--tn-n150); box-shadow:0 20px 60px rgb(0 0 0 / 60%); }
+.generation-error-dialog header,.generation-error-dialog footer { display:flex; align-items:center; gap:12px; flex-shrink:0; }
+.generation-error-dialog header { justify-content:space-between; }
+.generation-error-dialog h2 { margin:0; font-size:14px; font-weight:500; }
+.generation-error-dialog pre { font-size:13px; padding:14px; background:var(--tn-hover); border-radius:var(--tn-radius-control); }
+.generation-error-dialog footer { margin-top:14px; justify-content:space-between; font-size:12px; }
+.generation-error-dialog button { flex-shrink:0; }
+.node-composer:has(.generation-error-panel) { overflow:hidden; }
+.node-composer[data-kind][data-expanded] .composer-content:has(> .generation-error-panel) > .prompt-editor { min-height:calc(1lh + 8px); }
+.generation-error-dialog .generation-error-headline { margin:12px 0 0; line-height:1.6; font-size:14px; }
+.generation-error-panel .generation-error-headline { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; flex-shrink:0; line-height:1.5; overflow-wrap:anywhere; max-height:3em; overflow:hidden; }
+.generation-error-panel.compact { flex:0 0 auto; max-height:none; overflow:visible; margin:4px 12px 2px; padding:6px 8px; }
+.generation-error-panel.compact .generation-error-headline { -webkit-line-clamp:1; max-height:1.5em; margin:2px 0 0; color:#e6b3b3; }

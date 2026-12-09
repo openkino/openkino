@@ -1,0 +1,34 @@
+.video-poster-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 9px;
+  color: #969696;
+  font-size: 11px;
+  pointer-events: none;
+}
+.video-poster-status[data-failed="true"] {
+  color: #c0a6a6;
+}
+.video-poster-retry {
+  pointer-events: auto;
+  border: 1px solid #474747;
+  border-radius: var(--tn-radius-control);
+  padding: 5px 9px;
+  color: #ddd;
+  background: #242424;
+  font: inherit;
+  cursor: pointer;
+}
+.video-poster-retry:disabled {
+  color: #888;
+  border-color: #353535;
+  cursor: default;
+}
+.video-poster-retry:focus-visible {
+  outline: 1px solid #b5b5b5;
+  outline-offset: 2px;
+}

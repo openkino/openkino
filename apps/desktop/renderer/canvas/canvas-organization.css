@@ -1,0 +1,51 @@
+.node-pin-only {
+  position: absolute;
+  z-index: 33;
+  padding: 4px;
+  border: 1px solid var(--border, var(--tn-n850));
+  border-radius: var(--tn-radius-content);
+  background: var(--panel, var(--tn-n975));
+}
+/* Anchored at the 上传 button's centre (top = its vertical centre): sits left of it, vertically centred. */
+.node-pin-only--beside-upload {
+  transform: translate(calc(-100% - 42px), -50%);
+}
+.node-pin-dots {
+  display: inline-flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.node-location-highlight {
+  position: absolute;
+  z-index: 28;
+  pointer-events: none;
+  border: 2px solid var(--tn-n150);
+  border-radius: calc(var(--canvas-card-radius, 14px) + 6px);
+  animation: location-reveal 1.5s ease-out forwards;
+}
+@keyframes location-reveal {
+  0%,
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .node-location-highlight {
+    animation: none;
+  }
+}
+.stack-actions {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 4px 6px;
+  border: 1px solid var(--tn-n800);
+  border-radius: var(--tn-radius-panel);
+  background: var(--tn-n900);
+  transform: translate(-50%, -100%);
+}
