@@ -46,7 +46,7 @@ export function LocalAgentMaintenance({ disabled = false, onBusyChange }: { disa
 }
 
 /** Titlebar shortcut for an already connected Agent: only the target identity, so it binds this desktop, window and project. */
-export async function copyAgentConnection(notify: (message: string) => void, locale: DesktopLocale = "zh-CN") {
+export async function copyAgentConnection(notify: (message: string) => void, locale: DesktopLocale = "en") {
   const copy = desktopExternalAgentCopy(locale);
   try {
     const status = await window.studio.externalAgentStatus();

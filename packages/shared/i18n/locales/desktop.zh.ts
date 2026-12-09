@@ -2458,6 +2458,7 @@ const productionMessages = {
   "desktop.host.settings.connectors.cancel": ["取消"],
   "desktop.host.settings.connectors.cancelHint": ["点击取消"],
   "desktop.host.settings.connectors.hintLabel": ["创作服务说明"],
+  "desktop.host.settings.connectors.comingSoon": ["即将上线"],
   "desktop.host.settings.generationApproval.nonVideoHint": ["图片、音乐、配音、转写、抠像等按报价直接提交，可能产生费用。关闭时 Agent 每次先问你。"],
   "desktop.host.settings.generationApproval.video": ["视频生成免确认"],
   "desktop.host.settings.generationApproval.videoHint": ["视频、口型、数字人和视频翻译不再弹确认卡片，单次费用较高。只有你能在这里打开。"],

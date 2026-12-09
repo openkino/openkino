@@ -1,16 +1,21 @@
-/** Remote MCP creative services an Agent can connect to via OAuth.
- * OpenKino ships with no hardcoded proprietary connectors by default. */
-export interface ConnectorDefinition {
-  readonly id: string;
+/** Remote MCP creative services an Agent can connect to via OAuth. */
+export const CONNECTORS = [
+  { id: "tapnow", name: "TapNow", url: "https://mcp.tapnow.ai/api/agent-gateway/mcp/general/mcp", homepage: "https://www.tapnow.ai" },
+] as const;
+
+export type ConnectorId = typeof CONNECTORS[number]["id"];
+export const connectorIds = CONNECTORS.map(connector => connector.id) as [ConnectorId, ...ConnectorId[]];
+
+export interface UpcomingCreativeService {
+  readonly id: "libtv" | "higgsfield";
   readonly name: string;
-  readonly url: string;
   readonly homepage: string;
 }
 
-export const CONNECTORS: readonly ConnectorDefinition[] = [];
-
-export type ConnectorId = string;
-export const connectorIds: readonly string[] = [];
+export const UPCOMING_CREATIVE_SERVICES: readonly UpcomingCreativeService[] = [
+  { id: "libtv", name: "LibTV", homepage: "https://lib.tv" },
+  { id: "higgsfield", name: "Higgsfield", homepage: "https://higgsfield.ai" },
+] as const;
 
 /** `expired`: a grant exists but its refresh was refused, so the user has to authorize again. */
 export interface ConnectorStatus {

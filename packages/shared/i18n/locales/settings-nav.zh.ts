@@ -4,6 +4,7 @@ import type { Messages } from "@lingui/core";
 export const settingsNavMessages = {
   "settingsNav.personal": ["个人"],
   "settingsNav.general": ["通用"],
+  "settingsNav.account": ["账号"],
   "settingsNav.advanced": ["高级工具"],
   "settingsNav.agent": ["创作 Agent"],
   "settingsNav.models": ["模型管理"],

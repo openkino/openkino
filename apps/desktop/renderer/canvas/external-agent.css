@@ -84,8 +84,13 @@ button.external-agent-client:hover:not(:disabled) { border-color: var(--tn-borde
 /* Creative services: tiles like the local Agents; a connected tile keeps a Disconnect action at its right edge. */
 .connector-tile { position: relative; display: grid; }
 .connector-tile > button.external-agent-client:disabled { opacity: 1; cursor: default; }
+.connector-tile > button.external-agent-client > img { border-radius: 4px; object-fit: contain; }
 .external-agent-client[data-state="connected"] small { color: #83bd9d; }
 .external-agent-client[data-state="expired"] small { color: #e6b17e; }
+.connector-tile > button.external-agent-client[data-state="coming-soon"],
+.external-agent-client[data-state="coming-soon"] { opacity: 0.62; cursor: default; border-color: transparent; background: var(--tn-hover); }
+.connector-tile > button.external-agent-client[data-state="coming-soon"]:hover { border-color: transparent; background: var(--tn-hover); transform: none; }
+.external-agent-client[data-state="coming-soon"] small { color: #8c939e; }
 .connector-disconnect { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); min-height: 0; padding: 4px 8px; border-radius: var(--tn-radius-control); color: #a9b0bb; font-size: 11px; }
 .connector-disconnect:hover { background: var(--tn-hover-strong); color: #e0e2e7; }
 .connector-settings h3 { display: inline-flex; align-items: center; gap: 4px; }

@@ -86,7 +86,7 @@ import { AgentResultAuthority } from "./agent/agent-result-authority";
 import { mcpRequester, startLocalMcpBridge } from "./agent/canvas-agent-mcp";
 import { createChatConfirmations } from "./agent/chat-confirmations";
 import { createConnectorService, type ConnectorService } from "./agent/connectors";
-import { CONNECTORS } from "../../../packages/shared/ipc/connectors";
+import { CONNECTORS, connectorIds } from "../../../packages/shared/ipc/connectors";
 import { CANVAS_TEXT_MAX_BYTES } from "../../../packages/shared/domain/canvas-text-limit";
 import { videoPaymentApproval, type PaymentApproval } from "../../../packages/shared/ipc/payment-approval";
 import type { CanvasVideoPlan } from "../../../packages/shared/domain/canvas-generation-plan";
@@ -1831,7 +1831,7 @@ async function initialize(): Promise<void> {
       released: binding => { if (binding.clientId) approvedEdits.delete(`${binding.clientId}:${binding.projectId}`); },
       windows: () => desktopWindows().map(([win, selection]) => ({
         windowId: win.id, projectId: selection.currentId, name: store.list().find(project => project.id === selection.currentId)?.name ?? "项目不可用",
-        desktopId: selection.desktopId, desktopNumber: desktops.get(selection.desktopId).number, desktopName: desktopLabel(desktops.get(selection.desktopId)), desktopColor: desktops.get(selection.desktopId).color,
+        desktopId: selection.desktopId, desktopNumber: desktops.get(selection.desktopId).number, desktopName: desktopLabel(desktops.get(selection.desktopId), locale()), desktopColor: desktops.get(selection.desktopId).color,
         visible: win.isVisible(), focused: win.isFocused(), minimized: win.isMinimized(), maximized: win.isMaximized(), fullScreen: win.isFullScreen(), bounds: win.getBounds(),
       })),
       connect: async ({ windowId, projectId, access, clientId, clientName }, requestSignal) => {
@@ -1902,14 +1902,14 @@ async function initialize(): Promise<void> {
           win.once("closed", closed);
           try {
             await externalEditApprovals.request({ windowId, projectId, clientId, clientName,
-              projectName: store.get(projectId).name, desktopName: desktopLabel(desktops.get(selection.desktopId)) },
+              projectName: store.get(projectId).name, desktopName: desktopLabel(desktops.get(selection.desktopId), locale()) },
             async approvalSignal => {
               approvalSignal.throwIfAborted();
               const projectName = store.get(projectId).name;
               const desktop = desktops.get(selection.desktopId);
-              const options = externalEditApprovalOptions(clientName, projectName, desktopLabel(desktop));
+              const currentLocale = locale();
+              const options = externalEditApprovalOptions(clientName, projectName, desktopLabel(desktop, currentLocale));
               if (win.isVisible()) {
-                const currentLocale = locale();
                 return nativeOperations.confirm(() => dialog.showMessageBox(win, { ...options, signal: approvalSignal,
                   message: desktopMessage(currentLocale, "native.externalEdit.message", {
                     clientName: clientName || desktopMessage(currentLocale, "native.externalEdit.anonymousClient"), projectName,
@@ -2036,9 +2036,10 @@ async function initialize(): Promise<void> {
     const selection = windows.get(target)!;
     const desktop = desktops.get(selection.desktopId);
     const projectName = store.get(selection.currentId).name;
+    const currentLocale = locale();
     return { ...externalStatus, ...(externalControl?.snapshot() ?? { bindings: [] }), pendingApprovals: externalEditApprovals.snapshot(), exportDirectories:exportDirectories.list(selection.currentId,undefined,target.id),
-      currentWindowId: target.id, desktopId: desktop.id, projectId: selection.currentId, desktopName: desktopLabel(desktop), projectName,
-      instructions: externalStatus.launcherPath ? `${externalAgentInstructions(externalStatus.launcherPath, root, desktop.number, publicOpenkinoRelease)}\nTarget chosen by the user for this session: desktop ${desktopLabel(desktop)}; desktopId=${desktop.id}; windowId=${target.id}; projectId=${selection.currentId}; project=${projectName}. Check these IDs with list_projects first, then bind this window and project with this Agent's own stable clientId; if the target is gone or the project has switched, stop and ask the user to choose again. Never guess the target from focus or a project with the same name.` : undefined };
+      currentWindowId: target.id, desktopId: desktop.id, projectId: selection.currentId, desktopName: desktopLabel(desktop, currentLocale), projectName,
+      instructions: externalStatus.launcherPath ? `${externalAgentInstructions(externalStatus.launcherPath, root, desktop.number, publicOpenkinoRelease)}\nTarget chosen by the user for this session: desktop ${desktopLabel(desktop, currentLocale)}; desktopId=${desktop.id}; windowId=${target.id}; projectId=${selection.currentId}; project=${projectName}. Check these IDs with list_projects first, then bind this window and project with this Agent's own stable clientId; if the target is gone or the project has switched, stop and ask the user to choose again. Never guess the target from focus or a project with the same name.` : undefined };
   });
   let localAgentSetup: Promise<import("../../../packages/shared/ipc/external-agent").ExternalAgentSetupResult> | undefined;
   const setupLocalAgents = (desktopNumber: number, client: ExternalAgentClient | "auto" = "auto") => {
@@ -2247,9 +2248,9 @@ async function initialize(): Promise<void> {
   register("setRemoteEditAllowed", (projectId: string, allowed: boolean) => store.setRemoteEditAllowed(projectId, allowed));
   // Renderer-only, like the remote-edit switch: no MCP or Agent tool can turn these on.
   register("connectors:list", () => connectors.list());
-  register("connectors:connect", (id: unknown) => connectors.connect(z.string().min(1).parse(id)));
-  register("connectors:cancel", (id: unknown) => connectors.cancel(z.string().min(1).parse(id)));
-  register("connectors:disconnect", (id: unknown) => connectors.disconnect(z.string().min(1).parse(id)));
+  register("connectors:connect", (id: unknown) => connectors.connect(z.enum(connectorIds).parse(id)));
+  register("connectors:cancel", (id: unknown) => connectors.cancel(z.enum(connectorIds).parse(id)));
+  register("connectors:disconnect", (id: unknown) => connectors.disconnect(z.enum(connectorIds).parse(id)));
   register("getGenerationApprovals", () => settings.generationApprovals());
   register("setGenerationApproval", (kind: unknown, on: unknown) => settings.setGenerationApproval(z.enum(["nonVideo", "video"]).parse(kind), z.boolean().parse(on)));
   register("desktopSnapshot", () => desktopSnapshot(getWindow()));

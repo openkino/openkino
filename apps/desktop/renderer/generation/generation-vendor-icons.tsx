@@ -44,6 +44,6 @@ const initials: Record<string, string> = {
 
 export function GenerationVendorIcon({ vendor, size = 16 }: { vendor: GenerationVendorKey; size?: number }) {
   const svg = vendorSvgs[vendor];
-  if (svg) return <img className="vendor-icon" data-vendor-icon={vendor} src={`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`} width={size} height={size} alt="" aria-hidden="true" draggable={false} />;
+  if (svg) return <img className="vendor-icon" data-vendor-icon={vendor} src={`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`} width={size} height={size} style={size === 16 ? undefined : { width: size, height: size }} alt="" aria-hidden="true" draggable={false} />;
   return <i className="vendor-icon vendor-initial" data-vendor-icon={vendor} style={{ width: size, height: size, fontSize: Math.round(size * 0.62) }} aria-hidden="true">{initials[vendor] ?? vendor[0].toUpperCase()}</i>;
 }

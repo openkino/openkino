@@ -21,9 +21,9 @@
   --tn-fg: var(--tn-n050);
   --tn-fg-secondary: var(--tn-n450);
   --tn-fg-muted: var(--tn-n500);
-  /* OpenKino accent: the popshot.ai lime (site --accent), same value as the editor's --ps-accent. Lines, indicators,
+  /* OpenKino accent: lime (#a4ff24), same value as the editor's --ps-accent. Lines, indicators,
      small fills and the Agent energy border only; large buttons stay white (--primary-bg). Text on a lime fill uses
-     --tn-primary-fg (site --accent-ink). */
+     --tn-primary-fg. */
   --tn-primary: #a4ff24;
   --tn-primary-hover: #b8ff5c;
   --tn-primary-tint: rgb(164 255 36 / 18%);

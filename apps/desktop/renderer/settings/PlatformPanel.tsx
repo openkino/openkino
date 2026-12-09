@@ -53,7 +53,7 @@ const appErrors = new Map<string, PlatformMessageId>([
   ['下载失败，可以重试下载，不会重新生成或扣费', 'platform.error.downloadRetry'],
 ]);
 
-export function platformUiMessage(error:unknown, locale:DesktopLocale='zh-CN', fromTaskPoll=false){
+export function platformUiMessage(error:unknown, locale:DesktopLocale='en', fromTaskPoll=false){
   const raw=(error instanceof Error?error.message:String(error)).replace(/^Error invoking remote method '[^']+':\s*/,'').replace(/^Error:\s*/,'').replace(GENERATION_NOT_SUBMITTED,'');
   const noSubmissionSuffix='（本次未提交模型请求）';
   const notSubmitted=raw.endsWith(noSubmissionSuffix);
@@ -115,7 +115,7 @@ function jobSummary(locale:DesktopLocale, job:PlatformJob, model:string){
 }
 
 export function PlatformPanel({projectId,onClose,onLocalSettings,initialKind,initialPrompt='',initialReferenceAssetIds=[],initialEndpoint,embedded=false,initialAccount,onAccount}:{projectId:string;onClose:()=>void;onLocalSettings?:()=>void;initialKind?:'image'|'video'|'audio';initialPrompt?:string;initialReferenceAssetIds?:string[];initialEndpoint?:string;embedded?:boolean;initialAccount?:PlatformResult;onAccount?:(account:PlatformResult)=>void}){
-  const locale=useDesktopLanguage()?.locale??'zh-CN';
+  const locale=useDesktopLanguage()?.locale??'en';
   const accountOnly=!initialKind;
   const [account,setAccount]=useState<PlatformResult|undefined>(initialAccount);
   const [deviceLogin,setDeviceLogin]=useState<PlatformResult['deviceLogin']>(initialAccount?.deviceLogin);

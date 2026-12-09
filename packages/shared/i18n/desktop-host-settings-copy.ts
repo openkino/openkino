@@ -72,6 +72,7 @@ const en = {
     cancel: desktopMessage("en", "desktop.host.settings.connectors.cancel"),
     cancelHint: desktopMessage("en", "desktop.host.settings.connectors.cancelHint"),
     hintLabel: desktopMessage("en", "desktop.host.settings.connectors.hintLabel"),
+    comingSoon: desktopMessage("en", "desktop.host.settings.connectors.comingSoon"),
   },
   generationApproval: {
     title: desktopMessage("en", "desktop.host.settings.generationApproval.title"),
@@ -160,6 +161,7 @@ const zh: typeof en = {
     cancel: desktopMessage("zh-CN", "desktop.host.settings.connectors.cancel"),
     cancelHint: desktopMessage("zh-CN", "desktop.host.settings.connectors.cancelHint"),
     hintLabel: desktopMessage("zh-CN", "desktop.host.settings.connectors.hintLabel"),
+    comingSoon: desktopMessage("zh-CN", "desktop.host.settings.connectors.comingSoon"),
   },
   generationApproval: {
     title: desktopMessage("zh-CN", "desktop.host.settings.generationApproval.title"),

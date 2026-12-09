@@ -73,6 +73,57 @@
 .settings-provider-panel .platform-panel .form { padding: 0; }
 .settings-form .settings-provider-panel .platform-google-login { min-height: 0; }
 .settings-provider-panel .platform-panel.platform-account-only { min-height: 0; }
+.settings-account-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 480px;
+  padding: 20px;
+  border: 1px solid var(--tn-border-subtle);
+  border-radius: 14px;
+  background: var(--tn-hover);
+}
+.settings-account-header { display: flex; align-items: center; gap: 14px; }
+.settings-account-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: var(--tn-shell-field, var(--tn-hover-strong));
+}
+.settings-account-mark .openkino-agent-source-icon { border-radius: 6px; }
+.settings-account-header h3 { margin: 0; font-size: 15px; font-weight: 500; color: var(--home-t1); }
+.settings-account-header p { margin: 3px 0 0; font-size: 12px; color: var(--home-t2); line-height: 1.5; }
+.settings-account-card .platform-panel { padding: 0; min-height: 0; }
+.settings-account-card .platform-panel .form { padding: 0; gap: 10px; }
+.settings-account-card .platform-google-login { display: flex; flex-direction: column; gap: 10px; }
+.settings-account-card .platform-google-button {
+  order: -1;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 9px;
+  background: var(--tn-primary-button-bg, var(--tn-n100));
+  color: var(--tn-primary-button-fg, var(--tn-n900));
+  font-size: 13px;
+  font-weight: 500;
+}
+.settings-account-card .platform-google-button:hover:not(:disabled) {
+  background: var(--tn-primary-button-bg-hover, var(--tn-n050));
+}
+.settings-account-card .platform-google-login > button:not(.platform-google-button) {
+  min-height: 36px;
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--home-t2);
+  background: transparent;
+}
+.settings-account-card .platform-google-login > button:not(.platform-google-button):hover:not(:disabled) {
+  background: var(--tn-hover-strong);
+  color: var(--home-t1);
+}
 @media (max-width: 540px) {
   .settings-sidebar { width: 190px; padding-inline: 10px; }
   .settings-scroll, .settings-footer, .modal:has(form.settings-form) .settings-page-title { padding-inline: 22px; }

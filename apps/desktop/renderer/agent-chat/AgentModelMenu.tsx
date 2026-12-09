@@ -9,11 +9,12 @@ import { GenerationVendorIcon } from "../generation/generation-vendor-icons";
 import type { AgentSourceOption } from "../../../../packages/shared/ipc/agent-source-options";
 import type { GenerationApprovals } from "../../../../packages/shared/models/generation-authorization";
 
-/** The same source icon on Home and in the panel keeps the two Agent pickers visibly identical. */
-export function AgentSourceIcon({ source }: { source: AgentSource }) {
-  if (source === "cloud") return <img className="openkino-agent-source-icon" src={openkinoMark} alt="" />;
-  if (source === "antigravity-local") return <img className="openkino-agent-source-icon" src={antigravityMark} alt="" />;
-  return <GenerationVendorIcon vendor={source === "claude-local" ? "anthropic" : "openai"} size={16} />;
+/** The same source icon on Home, Plugins, and in the panel keeps all Agent surfaces visibly identical. */
+export function AgentSourceIcon({ source, size = 16 }: { source: AgentSource; size?: number }) {
+  const style = size === 16 ? undefined : { width: size, height: size };
+  if (source === "cloud") return <img className="openkino-agent-source-icon" src={openkinoMark} style={style} alt="" />;
+  if (source === "antigravity-local") return <img className="openkino-agent-source-icon" src={antigravityMark} style={style} alt="" />;
+  return <GenerationVendorIcon vendor={source === "claude-local" ? "anthropic" : "openai"} size={size} />;
 }
 
 function SettingsSubmenu({ label, value, testId, container, children }: { label: string; value: string; testId: string; container: HTMLElement | null; children: ReactNode }) {

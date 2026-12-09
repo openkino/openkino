@@ -1,5 +1,5 @@
 import { cloneElement, useEffect, useId, useState, type ReactElement, type ReactNode } from "react";
-import { Bot, ChevronRight, Globe, HardDriveDownload, Info, Laptop, Sparkles } from "lucide-react";
+import { Bot, ChevronRight, Globe, HardDriveDownload, Info, Laptop, Sparkles, User } from "lucide-react";
 import { useDesktopCopy, useDesktopLanguage, useDesktopMessage } from "../shared-ui/desktop-language";
 import { DesktopLanguagePicker } from "../shell/DesktopLanguagePicker";
 import { desktopModelSettingsCopy } from "../../../../packages/shared/i18n/desktop-model-settings-copy";
@@ -26,8 +26,8 @@ const falSchnellLabel = FAL_MODELS.find(model => model.id === FAL_IMAGE_MODEL)!.
 import { DesktopPowerSettings } from "./DesktopPowerSettings";
 import { RemoteEditSettings } from "./RemoteEditSettings";
 import { GenerationApprovalSettings } from "./GenerationApprovalSettings";
-import { ConnectorSettings } from "./ConnectorSettings";
 import { BuildInfo } from "../shell/BuildInfo";
+import { AgentSourceIcon } from "../agent-chat/AgentModelMenu";
 
 type ProviderRow = "mock" | "platform" | "fal" | "byteplus" | "local_cli" | "xai";
 type ProviderOption = { id: ProviderRow; name: string };
@@ -76,7 +76,7 @@ function CredentialField({ label, hint, children }: { label: string; hint: React
   </div>;
 }
 
-export type SettingsPage = "general" | "agent" | "models" | "resources" | "browser" | "about";
+export type SettingsPage = "general" | "account" | "agent" | "models" | "resources" | "browser" | "about";
 
 export function SettingsModal({ project, initial, intent, initialPage, onClose, onSaved, notify }: {
   project: Project; initial?: ProviderSettings; intent?: GenerationSetupIntent; initialPage?: SettingsPage;
@@ -94,10 +94,11 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
   ];
   const providerRows = MOCK_PROVIDER_ENABLED ? [{ id: "mock" as const, name: locale === "en" ? "Mock (local simulation)" : "Mock 本地模拟" }, ...providers] : providers;
   const t = useDesktopMessage();
-  const pages = ["general", "agent", "models", "resources", "browser", "about"] as const;
+  const pages = ["general", "account", "agent", "models", "resources", "browser", "about"] as const;
   const [provider, setProvider] = useState<ProviderSettings["provider"]>(MOCK_PROVIDER_ENABLED && !intent && initial?.provider !== "fal" ? "mock" : "fal");
   const [expanded, setExpanded] = useState<ProviderRow | undefined>(intent ? modelProvider(intent.kind, intent.model) : undefined);
   const [platformVisited, setPlatformVisited] = useState(expanded === "platform");
+  const [accountVisited, setAccountVisited] = useState(initialPage === "account");
   // Opened from a generation error or missing key: bring that provider's fields into view.
   useEffect(() => {
     if (!intent || !expanded) return;
@@ -125,7 +126,7 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
   // A model intent (e.g. a missing key) opens straight on model management; otherwise the asked page, else General.
   const [page, setPage] = useState<SettingsPage>(intent ? "models" : initialPage ?? "general");
   const pageLabels = {
-    general: t("settingsNav.general"), agent: t("settingsNav.agent"),
+    general: t("settingsNav.general"), account: t("settingsNav.account"), agent: t("settingsNav.agent"),
     models: t("settingsNav.models"), resources: t("settingsNav.resources"), browser: t("settingsNav.browser"), about: t("settingsNav.about"),
   } as const;
   useEffect(() => {
@@ -173,6 +174,7 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
         <nav className="settings-sidebar">
           <div className="settings-nav-group"><h3>{t("settingsNav.personal")}</h3>
             <button type="button" className="settings-nav-item" data-page="general" aria-current={page === "general" ? "page" : undefined} onClick={() => setPage("general")}><Globe size={15} />{pageLabels.general}</button>
+            <button type="button" className="settings-nav-item" data-page="account" aria-current={page === "account" ? "page" : undefined} onClick={() => { setAccountVisited(true); setPage("account"); }}><User size={15} />{pageLabels.account}</button>
           </div>
           <div className="settings-nav-group"><h3>{t("settingsNav.advanced")}</h3>
             {(["agent", "models", "resources", "browser"] as const).map((id, index) => { const Icon = [Bot, Sparkles, HardDriveDownload, Laptop][index]; return <button type="button" key={id} className="settings-nav-item" data-page={id} aria-current={page === id ? "page" : undefined} onClick={() => setPage(id)}><Icon size={15} />{pageLabels[id]}</button>; })}
@@ -189,6 +191,18 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
         <RemoteEditSettings projectId={project.id} projectName={project.name} />
         <GenerationApprovalSettings />
         <DesktopPowerSettings />
+      </section>
+      <section hidden={page !== "account"} aria-label={pageLabels.account}>
+        <div className="settings-account-card">
+          <div className="settings-account-header">
+            <span className="settings-account-mark" aria-hidden="true"><AgentSourceIcon source="cloud" size={24} /></span>
+            <div>
+              <h3>{copy.platformService}</h3>
+              <p>{locale === "en" ? "Sign in to sync cloud credits and hosted AI models." : "登录以同步云端积分并使用托管 AI 模型。"}</p>
+            </div>
+          </div>
+          {(accountVisited || page === "account") && <PlatformPanel projectId={project.id} embedded onClose={onClose} onAccount={account => setPlatformReady(Boolean(account.authenticated))} />}
+        </div>
       </section>
       <section hidden={page !== "agent"} aria-label={pageLabels.agent}><RuntimeResourceSettings agents /><ExternalAgentPanel /></section>
       <section hidden={page !== "browser"} aria-label={pageLabels.browser}><BrowserAccountsSettings /></section>

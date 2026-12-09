@@ -2457,6 +2457,7 @@ const productionMessages = {
   "desktop.host.settings.connectors.cancel": ["Cancel"],
   "desktop.host.settings.connectors.cancelHint": ["click to cancel"],
   "desktop.host.settings.connectors.hintLabel": ["About creative services"],
+  "desktop.host.settings.connectors.comingSoon": ["Coming soon"],
   "desktop.host.settings.generationApproval.nonVideoHint": ["Images, music, voiceovers, transcription, cutouts and the like go straight through at the quoted cost. When off, an Agent asks you first."],
   "desktop.host.settings.generationApproval.video": ["Video generation without asking"],
   "desktop.host.settings.generationApproval.videoHint": ["Video, lip sync, digital humans and video translation skip the confirmation card; each run can be costly. Only you can turn this on."],

@@ -450,8 +450,25 @@
 .home-plugin-card strong { font-size: 15px; font-weight: 500; }
 .home-plugin-card small { font-size: 13px; color: var(--tn-n500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-plugin-icon { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 12px; background: var(--tn-shell-field); color: var(--tn-fg); }
-.home-plugin-action { flex: none; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--tn-primary-button-bg); color: var(--tn-primary-button-fg); font-size: 13px; line-height: 30px; }
+.home-plugin-icon .openkino-agent-source-icon { border-radius: 6px; }
+.home-plugin-service-icon { width: 26px; height: 26px; object-fit: contain; border-radius: 6px; display: block; }
+.home-plugin-card small[data-state="connected"] { color: var(--tn-accent); }
+.home-plugin-card-upcoming { opacity: 0.72; }
+.home-plugin-badge {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--tn-border);
+  background: var(--tn-shell-raised);
+  color: var(--tn-n450);
+  font-size: 12px;
+  line-height: 24px;
+  white-space: nowrap;
+}
+.home-plugin-action { flex: none; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--tn-primary-button-bg); color: var(--tn-primary-button-fg); font-size: 13px; line-height: 30px; cursor: pointer; }
 .home-plugin-action[data-quiet] { background: var(--tn-shell-raised); color: var(--tn-fg); }
+.home-plugin-error { margin: 10px 0 0; font-size: 13px; color: var(--tn-danger, #f87171); }
 button.home-plugin-card:hover { border-color: var(--tn-border-strong); }
 .home-page-subheader { display: flex; align-items: center; justify-content: space-between; margin-top: 40px; }
 .home-page-subheader h2 { margin: 0; font-size: 20px; }
