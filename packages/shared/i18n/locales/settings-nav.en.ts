@@ -9,8 +9,9 @@ export const settingsNavMessages = {
   "settingsNav.agent": ["Creative Agent"],
   "settingsNav.services": ["Creative services"],
   "settingsNav.models": ["Model management"],
-  "settingsNav.resources": ["Local resources"],
+  "settingsNav.resources": ["Storage & resources"],
   "settingsNav.browser": ["Computer and browser"],
   "settingsNav.other": ["Other"],
+  "settingsNav.diagnostics": ["Diagnostics"],
   "settingsNav.about": ["About OpenKino"],
 } satisfies Messages;

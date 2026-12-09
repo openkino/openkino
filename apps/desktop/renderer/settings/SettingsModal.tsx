@@ -1,5 +1,5 @@
 import { cloneElement, useEffect, useId, useState, type ReactElement, type ReactNode } from "react";
-import { Bot, ChevronRight, Globe, HardDriveDownload, Info, Laptop, Plug, Sparkles, User } from "lucide-react";
+import { Activity, Bot, ChevronRight, Globe, HardDriveDownload, Info, Laptop, Plug, Sparkles, User } from "lucide-react";
 import { useDesktopCopy, useDesktopLanguage, useDesktopMessage } from "../shared-ui/desktop-language";
 import { DesktopLanguagePicker } from "../shell/DesktopLanguagePicker";
 import { desktopModelSettingsCopy } from "../../../../packages/shared/i18n/desktop-model-settings-copy";
@@ -24,11 +24,14 @@ import "./settings.css";
 // Looked up at runtime: a constant would be folded into the hint and renamed by Pop packaging.
 const falSchnellLabel = FAL_MODELS.find(model => model.id === FAL_IMAGE_MODEL)!.label;
 import { DesktopPowerSettings } from "./DesktopPowerSettings";
+import { LaunchAtLoginSettings } from "./LaunchAtLoginSettings";
 import { RemoteEditSettings } from "./RemoteEditSettings";
 import { GenerationApprovalSettings } from "./GenerationApprovalSettings";
-import { BuildInfo } from "../shell/BuildInfo";
 import { AgentSourceIcon } from "../agent-chat/AgentModelMenu";
 import { ConnectorSettings } from "./ConnectorSettings";
+import { StorageSettings } from "./StorageSettings";
+import { DiagnosticsSettings } from "./DiagnosticsSettings";
+import { AboutOpenKino } from "./AboutOpenKino";
 
 type ProviderRow = "mock" | "platform" | "fal" | "byteplus" | "local_cli" | "xai";
 type ProviderOption = { id: ProviderRow; name: string };
@@ -77,7 +80,7 @@ function CredentialField({ label, hint, children }: { label: string; hint: React
   </div>;
 }
 
-export type SettingsPage = "general" | "account" | "agent" | "services" | "models" | "resources" | "browser" | "about";
+export type SettingsPage = "general" | "account" | "agent" | "services" | "models" | "resources" | "browser" | "diagnostics" | "about";
 
 export function SettingsModal({ project, initial, intent, initialPage, onClose, onSaved, notify }: {
   project: Project; initial?: ProviderSettings; intent?: GenerationSetupIntent; initialPage?: SettingsPage;
@@ -95,11 +98,12 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
   ];
   const providerRows = MOCK_PROVIDER_ENABLED ? [{ id: "mock" as const, name: locale === "en" ? "Mock (local simulation)" : "Mock 本地模拟" }, ...providers] : providers;
   const t = useDesktopMessage();
-  const pages = ["general", "account", "agent", "services", "models", "resources", "browser", "about"] as const;
+  const pages = ["general", "account", "agent", "services", "models", "resources", "browser", "diagnostics", "about"] as const;
   const [provider, setProvider] = useState<ProviderSettings["provider"]>(MOCK_PROVIDER_ENABLED && !intent && initial?.provider !== "fal" ? "mock" : "fal");
   const [expanded, setExpanded] = useState<ProviderRow | undefined>(intent ? modelProvider(intent.kind, intent.model) : undefined);
   const [platformVisited, setPlatformVisited] = useState(expanded === "platform");
   const [accountVisited, setAccountVisited] = useState(initialPage === "account");
+  const [diagnosticsVisited, setDiagnosticsVisited] = useState(initialPage === "diagnostics");
   // Opened from a generation error or missing key: bring that provider's fields into view.
   useEffect(() => {
     if (!intent || !expanded) return;
@@ -128,7 +132,7 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
   const [page, setPage] = useState<SettingsPage>(intent ? "models" : initialPage ?? "general");
   const pageLabels = {
     general: t("settingsNav.general"), account: t("settingsNav.account"), agent: t("settingsNav.agent"), services: t("settingsNav.services"),
-    models: t("settingsNav.models"), resources: t("settingsNav.resources"), browser: t("settingsNav.browser"), about: t("settingsNav.about"),
+    models: t("settingsNav.models"), resources: t("settingsNav.resources"), browser: t("settingsNav.browser"), diagnostics: t("settingsNav.diagnostics"), about: t("settingsNav.about"),
   } as const;
   useEffect(() => {
     let active = true;
@@ -181,6 +185,7 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
             {(["agent", "services", "models", "resources", "browser"] as const).map((id, index) => { const Icon = [Bot, Plug, Sparkles, HardDriveDownload, Laptop][index]; return <button type="button" key={id} className="settings-nav-item" data-page={id} aria-current={page === id ? "page" : undefined} onClick={() => setPage(id)}><Icon size={15} />{pageLabels[id]}</button>; })}
           </div>
           <div className="settings-nav-group"><h3>{t("settingsNav.other")}</h3>
+            <button type="button" className="settings-nav-item" data-page="diagnostics" aria-current={page === "diagnostics" ? "page" : undefined} onClick={() => { setDiagnosticsVisited(true); setPage("diagnostics"); }}><Activity size={15} />{pageLabels.diagnostics}</button>
             <button type="button" className="settings-nav-item" data-page="about" aria-current={page === "about" ? "page" : undefined} onClick={() => setPage("about")}><Info size={15} />{pageLabels.about}</button>
           </div>
         </nav>
@@ -192,6 +197,7 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
         <RemoteEditSettings projectId={project.id} projectName={project.name} />
         <GenerationApprovalSettings />
         <DesktopPowerSettings />
+        <LaunchAtLoginSettings />
       </section>
       <section hidden={page !== "account"} aria-label={pageLabels.account}>
         <div className="settings-account-card">
@@ -208,8 +214,9 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
       <section hidden={page !== "agent"} aria-label={pageLabels.agent}><RuntimeResourceSettings agents /><ExternalAgentPanel /></section>
       <section hidden={page !== "services"} aria-label={pageLabels.services}><ConnectorSettings standalone /></section>
       <section hidden={page !== "browser"} aria-label={pageLabels.browser}><BrowserAccountsSettings /></section>
-      <section hidden={page !== "resources"} aria-label={pageLabels.resources}><RuntimeResourceSettings /></section>
-      <section hidden={page !== "about"} aria-label={pageLabels.about}><BuildInfo /></section>
+      <section hidden={page !== "resources"} aria-label={pageLabels.resources}><StorageSettings /><RuntimeResourceSettings /></section>
+      <section hidden={page !== "diagnostics"} aria-label={pageLabels.diagnostics}>{(diagnosticsVisited || page === "diagnostics") && <DiagnosticsSettings />}</section>
+      <section hidden={page !== "about"} aria-label={pageLabels.about}><AboutOpenKino /></section>
       <section hidden={page !== "models"} aria-label={pageLabels.models}>
       <div className="settings-section-heading"><h3>{copy.mediaGeneration}</h3>
       <SettingsHint label={copy.mediaCredentials}>{managed ? copy.managedMedia : modelCopy.localMediaHelp}</SettingsHint>

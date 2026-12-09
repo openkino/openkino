@@ -157,6 +157,7 @@ import { createFalUploadLogger } from "./generation/fal-upload-log";
 import { GenerationNotifications } from "./generation/generation-notifications";
 import { assertPromptProviderSupport } from "../../../packages/shared/media/prompt-document";
 import { createRuntimeInfo } from "./app/runtime-info";
+import { clearTempCacheDirs, readStorageSummary, runDesktopDiagnostics } from "./app/desktop-diagnostics";
 import { FilmEditorView } from "./editor/film-editor-view";
 import { EditNodes } from "./editor/edit-nodes";
 import { type VideoEditorToolHost } from "./editor/video-editor-tool";
@@ -2868,6 +2869,41 @@ async function initialize(): Promise<void> {
     return jobs.cancel(id, store.currentId);
   });
   register("getRuntimeInfo", () => runtimeInfo);
+  const tempCacheDirectories = () => [...new Set([
+    path.join(dataRoot, "temp"),
+    path.join(dataRoot, "logs"),
+    path.join(dataRoot, "feedback"),
+    path.join(app.getPath("userData"), "Cache"),
+    path.join(app.getPath("userData"), "Code Cache"),
+    path.join(app.getPath("userData"), "GPUCache"),
+  ])];
+  register("getStorageSummary", () => readStorageSummary(dataRoot, tempCacheDirectories()));
+  register("openDataDirectory", async () => { await shell.openPath(dataRoot); });
+  register("clearTempCache", () => clearTempCacheDirs(dataRoot, tempCacheDirectories()));
+  register("runDiagnostics", () => runDesktopDiagnostics({
+    dataDir: dataRoot,
+    checkFfmpeg: async () => {
+      const out = await runMedia("ffmpeg", ["-version"], { timeoutMs: 4000 });
+      return out.split(/\r?\n/)[0]?.trim() || "FFmpeg ready";
+    },
+    checkMcpBridge: async () => ({
+      ready: externalStatus.state === "ready",
+      detail: locale() === "en"
+        ? (externalStatus.state === "ready" ? "Loopback MCP bridge ready" : `Bridge ${externalStatus.state}`)
+        : externalStatus.detail,
+    }),
+    secureStorageAvailable: safeStorage.isEncryptionAvailable(),
+  }));
+  register("getLoginItem", () => {
+    const supported = process.platform === "darwin" || process.platform === "win32";
+    return { supported, openAtLogin: supported ? Boolean(app.getLoginItemSettings().openAtLogin) : false };
+  });
+  register("setLoginItem", (openAtLogin: unknown) => {
+    const next = z.boolean().parse(openAtLogin);
+    const supported = process.platform === "darwin" || process.platform === "win32";
+    if (supported) app.setLoginItemSettings({ openAtLogin: next });
+    return { supported, openAtLogin: supported ? Boolean(app.getLoginItemSettings().openAtLogin) : false };
+  });
   register("getMagpieIcon", () => installedMagpieIcon((file, options) => app.getFileIcon(file, options)));
   async function revealProjectFile(projectId: string, directory: string, assetPath: string) {
     const [root, file] = await Promise.all([fs.realpath(directory), fs.realpath(assetPath)]);

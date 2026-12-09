@@ -5,6 +5,7 @@ import path from "node:path";
 import { redactFeedbackText } from "../apps/desktop/main/app/feedback-bundle";
 import { LocalCipher, type KeyProtector } from "../apps/desktop/main/app/local-cipher";
 import { openDesktopLanguage } from "../apps/desktop/main/app/desktop-language";
+import { clearTempCacheDirs, readStorageSummary, runDesktopDiagnostics } from "../apps/desktop/main/app/desktop-diagnostics";
 
 describe("OpenKino security & English defaults", () => {
   it("redacts local home paths and credentials from diagnostic logs", () => {
@@ -61,6 +62,81 @@ describe("OpenKino security & English defaults", () => {
 
       const reloaded = await openDesktopLanguage(dir, ["en-US"], () => undefined);
       expect(reloaded.read().locale).toBe("zh-CN");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("reports storage bytes, clears temp cache directories, and preserves projects untouched", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "openkino-storage-"));
+    try {
+      const projectsDir = path.join(dir, "projects");
+      const tempDir = path.join(dir, "temp");
+      const logsDir = path.join(dir, "logs");
+      fs.mkdirSync(projectsDir, { recursive: true });
+      fs.mkdirSync(path.join(tempDir, "nested"), { recursive: true });
+      fs.mkdirSync(logsDir, { recursive: true });
+
+      const projectFile = path.join(projectsDir, "demo.json");
+      const projectPayload = JSON.stringify({ id: "demo", name: "Keep Me" });
+      fs.writeFileSync(projectFile, projectPayload, "utf8");
+      fs.writeFileSync(path.join(tempDir, "nested", "scratch.bin"), Buffer.alloc(1024, 1));
+      fs.writeFileSync(path.join(logsDir, "app.log"), Buffer.alloc(512, 2));
+
+      const cacheDirs = [tempDir, logsDir, tempDir];
+      const before = await readStorageSummary(dir, cacheDirs);
+      expect(before.dataDir).toBe(dir);
+      expect(before.dataBytes).toBe(Buffer.byteLength(projectPayload) + 1024 + 512);
+      expect(before.cacheBytes).toBe(1536);
+      expect(before.freeBytes).toBeGreaterThan(0);
+      expect(before.totalBytes).toBeGreaterThanOrEqual(before.freeBytes);
+
+      const cleared = await clearTempCacheDirs(dir, cacheDirs);
+      expect(cleared.freedBytes).toBe(1536);
+      expect(cleared.summary.cacheBytes).toBe(0);
+      expect(cleared.summary.dataBytes).toBe(Buffer.byteLength(projectPayload));
+      expect(fs.readFileSync(projectFile, "utf8")).toBe(projectPayload);
+      expect(fs.readdirSync(tempDir)).toEqual([]);
+      expect(fs.readdirSync(logsDir)).toEqual([]);
+
+      await clearTempCacheDirs(dir, [projectsDir, dir]);
+      expect(fs.readFileSync(projectFile, "utf8")).toBe(projectPayload);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("runs desktop diagnostics with healthy checks and redacts proxy URL credentials", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "openkino-diag-"));
+    try {
+      const report = await runDesktopDiagnostics({
+        dataDir: dir,
+        checkFfmpeg: async () => "ffmpeg version 7.1 Copyright (c) 2000-2024 the FFmpeg developers\nconfiguration: --enable-gpl",
+        checkMcpBridge: async () => ({ ready: true, detail: "MCP bridge ready" }),
+        secureStorageAvailable: true,
+        env: { HTTPS_PROXY: "http://alice:super-secret-password@proxy.internal:8080" },
+      });
+
+      expect(Number.isFinite(Date.parse(report.checkedAt))).toBe(true);
+      expect(report.checks.map((c) => c.id)).toEqual([
+        "dataDir",
+        "diskSpace",
+        "ffmpeg",
+        "mcpBridge",
+        "secureStorage",
+        "networkProxy",
+      ]);
+
+      const byId = Object.fromEntries(report.checks.map((c) => [c.id, c]));
+      expect(byId.dataDir).toEqual({ id: "dataDir", status: "ok", detail: dir });
+      expect(byId.ffmpeg.status).toBe("ok");
+      expect(byId.ffmpeg.detail).toContain("ffmpeg version 7.1");
+      expect(byId.ffmpeg.detail.length).toBeLessThanOrEqual(80);
+      expect(byId.mcpBridge).toEqual({ id: "mcpBridge", status: "ok", detail: "MCP bridge ready" });
+      expect(byId.secureStorage).toEqual({ id: "secureStorage", status: "ok", detail: "OS keychain active" });
+      expect(byId.networkProxy).toEqual({ id: "networkProxy", status: "ok", detail: "Proxy configured" });
+      expect(JSON.stringify(report)).not.toContain("super-secret-password");
+      expect(JSON.stringify(report)).not.toContain("alice");
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

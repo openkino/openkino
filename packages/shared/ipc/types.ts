@@ -450,6 +450,12 @@ export interface NativeAPI {
   queryCanvas?: (request: { projectId: string; query: unknown }) => Promise<{ resultSetId: string; nextCursor: string | null; totalCount: number; items: { id: string; ocrText?:string; matchEvidence?:{field?:string;snippet?:string;seconds?:number;assetId?:string}[] }[] } | { error: "BUDGET_EXCEEDED" }>;
   dragWindow(action: "start" | "move" | "end" | "toggle-maximize", screenX: number, screenY: number): Promise<void>;
   getRuntimeInfo(): Promise<import("./runtime-info").RuntimeInfo>;
+  getStorageSummary(): Promise<import("./desktop-diagnostics").StorageSummary>;
+  openDataDirectory(): Promise<void>;
+  clearTempCache(): Promise<{ freedBytes: number; summary: import("./desktop-diagnostics").StorageSummary }>;
+  runDiagnostics(): Promise<import("./desktop-diagnostics").DiagnosticsReport>;
+  getLoginItem(): Promise<import("./desktop-diagnostics").LoginItemStatus>;
+  setLoginItem(openAtLogin: boolean): Promise<import("./desktop-diagnostics").LoginItemStatus>;
   platformAuth(input:import('./platform').PlatformAuth):Promise<import('./platform').PlatformResult>;
   onPlatformAccountChanged?(callback:()=>void):()=>void;
   onOpenPlatformAccount?(callback:()=>void):()=>void;

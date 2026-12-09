@@ -9,8 +9,9 @@ export const settingsNavMessages = {
   "settingsNav.agent": ["创作 Agent"],
   "settingsNav.services": ["创意服务"],
   "settingsNav.models": ["模型管理"],
-  "settingsNav.resources": ["本地资源"],
+  "settingsNav.resources": ["存储与资源"],
   "settingsNav.browser": ["操作电脑与浏览器"],
   "settingsNav.other": ["其他"],
+  "settingsNav.diagnostics": ["问题诊断"],
   "settingsNav.about": ["关于 OpenKino"],
 } satisfies Messages;

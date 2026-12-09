@@ -168,6 +168,12 @@ export function createStudioApi(transport: StudioTransport, { desktopId, platfor
   annotationImportReceipt: request => invoke("annotationImportReceipt",request),
   queryCanvas: (request) => invoke("queryCanvas", request),
   getRuntimeInfo: () => invoke("getRuntimeInfo"),
+  getStorageSummary: () => invoke("getStorageSummary"),
+  openDataDirectory: () => invoke("openDataDirectory"),
+  clearTempCache: () => invoke("clearTempCache"),
+  runDiagnostics: () => invoke("runDiagnostics"),
+  getLoginItem: () => invoke("getLoginItem"),
+  setLoginItem: (openAtLogin: boolean) => invoke("setLoginItem", openAtLogin),
   videoEditor: request => invoke("videoEditor", request),
   mirroredEdit: () => invoke("mirroredEdit"),
   onEditNodeEvent: (callback) => {
