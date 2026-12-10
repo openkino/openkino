@@ -524,7 +524,7 @@ export class EditNodes {
     const outputDir = await mkdtemp(path.join(this.store.assetDirectory, ".edit-cover-"));
     try {
       const frame = path.join(outputDir, "cover.jpg");
-      await run(await executable("ffmpeg"), ["-v", "error", "-ss", String(first.time?.[0] ?? 0), "-i", path.join(dir, first.src), "-frames:v", "1", "-vf", "scale='min(640,iw)':-2", "-q:v", "3", "-y", frame]);
+      await run(await executable("ffmpeg"), ["-v", "error", "-ss", String(first.time?.[0] ?? 0), "-i", path.join(dir, first.src), "-frames:v", "1", "-vf", "scale='min(640,iw)':-2", "-q:v", "3", "-y", frame], { windowsHide: true });
       const cover = await this.importAsset(frame, this.store.assetDirectory, "edit");
       await this.store.dispatch({ type: "batch", commands: [{ type: "add_asset", asset: cover }, { type: "patch_node", id: nodeId, patch: { edit: { ...this.node(projectId, nodeId).edit, coverAssetId: cover.id, coverError: undefined } } }] }, projectId, undefined, false, undefined, undefined, false);
       return cover;

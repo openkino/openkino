@@ -14,6 +14,8 @@ import { LOCAL_CLI_MEDIA } from "../../../../packages/shared/media/local-cli-med
 import { canvasLinkScheme } from "../../../../packages/shared/domain/canvas-link";
 import { ExternalAgentPanel } from "../agent-chat/ExternalAgentConnection";
 import { PlatformPanel } from "./PlatformPanel";
+import { AccountSettings } from "./AccountSettings";
+import type { CreditsTab } from "./PlatformCreditsModal";
 import { PortraitAssetsSettings } from "../generation/PortraitAssetsSettings";
 import { SettingsHint } from "../canvas/SettingsHint";
 import { RuntimeResourceSettings } from "./RuntimeResourceSettings";
@@ -27,16 +29,19 @@ import { DesktopPowerSettings } from "./DesktopPowerSettings";
 import { LaunchAtLoginSettings } from "./LaunchAtLoginSettings";
 import { RemoteEditSettings } from "./RemoteEditSettings";
 import { GenerationApprovalSettings } from "./GenerationApprovalSettings";
-import { AgentSourceIcon } from "../agent-chat/AgentModelMenu";
 import { ConnectorSettings } from "./ConnectorSettings";
 import { StorageSettings } from "./StorageSettings";
 import { DiagnosticsSettings } from "./DiagnosticsSettings";
 import { AboutOpenKino } from "./AboutOpenKino";
+import { ByokSettingsPanel } from "./ByokSettingsPanel";
 
 type ProviderRow = "mock" | "platform" | "fal" | "byteplus" | "local_cli" | "xai";
 type ProviderOption = { id: ProviderRow; name: string };
-const modelProvider = (kind: "image" | "video" | "audio", id: string): ProviderRow | undefined =>
-  hostedModel(id) ? "platform" : generationModel(kind, id)?.provider;
+const modelProvider = (kind: "image" | "video" | "audio", id: string): ProviderRow | undefined => {
+  if (hostedModel(id)) return "platform";
+  const provider = generationModel(kind, id)?.provider;
+  return provider === "byok" ? "platform" : provider;
+};
 
 function ModelSelect({ kind, value, providers, onChange }: {
   kind: "image" | "video" | "audio"; value: string; onChange: (value: string) => void;
@@ -82,9 +87,9 @@ function CredentialField({ label, hint, children }: { label: string; hint: React
 
 export type SettingsPage = "general" | "account" | "agent" | "services" | "models" | "resources" | "browser" | "diagnostics" | "about";
 
-export function SettingsModal({ project, initial, intent, initialPage, onClose, onSaved, notify }: {
+export function SettingsModal({ project, initial, intent, initialPage, onClose, onOpenCredits, onSaved, notify }: {
   project: Project; initial?: ProviderSettings; intent?: GenerationSetupIntent; initialPage?: SettingsPage;
-  onClose: () => void; onSaved: (settings: ProviderSettings) => void; notify: (message: string) => void;
+  onClose: () => void; onOpenCredits?: (tab?: CreditsTab) => void; onSaved: (settings: ProviderSettings) => void; notify: (message: string) => void;
 }) {
   const copy = useDesktopCopy();
   const locale = useDesktopLanguage()?.locale ?? "en";
@@ -126,7 +131,7 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
   const [platformReady, setPlatformReady] = useState(false);
   const [saving, setSaving] = useState(false);
   const [development, setDevelopment] = useState(false);
-  const managed = (initial?.platformManaged ?? canvasLinkScheme === "openkino") && !development;
+  const managed = Boolean(initial?.platformManaged) && !development;
   const panelId = useId();
   // A model intent (e.g. a missing key) opens straight on model management; otherwise the asked page, else General.
   const [page, setPage] = useState<SettingsPage>(intent ? "models" : initialPage ?? "general");
@@ -200,16 +205,13 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
         <LaunchAtLoginSettings />
       </section>
       <section hidden={page !== "account"} aria-label={pageLabels.account}>
-        <div className="settings-account-card">
-          <div className="settings-account-header">
-            <span className="settings-account-mark" aria-hidden="true"><AgentSourceIcon source="cloud" size={24} /></span>
-            <div>
-              <h3>{copy.platformService}</h3>
-              <p>{locale === "en" ? "Sign in to sync cloud credits and hosted AI models." : "登录以同步云端积分并使用托管 AI 模型。"}</p>
-            </div>
-          </div>
-          {(accountVisited || page === "account") && <PlatformPanel projectId={project.id} embedded onClose={onClose} onAccount={account => setPlatformReady(Boolean(account.authenticated))} />}
-        </div>
+        {(accountVisited || page === "account") && (
+          <AccountSettings
+            onAccount={account => setPlatformReady(Boolean(account.authenticated))}
+            onOpenCredits={onOpenCredits}
+            onOpenModels={() => setPage("models")}
+          />
+        )}
       </section>
       <section hidden={page !== "agent"} aria-label={pageLabels.agent}><RuntimeResourceSettings agents /><ExternalAgentPanel /></section>
       <section hidden={page !== "services"} aria-label={pageLabels.services}><ConnectorSettings standalone /></section>
@@ -218,6 +220,7 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
       <section hidden={page !== "diagnostics"} aria-label={pageLabels.diagnostics}>{(diagnosticsVisited || page === "diagnostics") && <DiagnosticsSettings />}</section>
       <section hidden={page !== "about"} aria-label={pageLabels.about}><AboutOpenKino /></section>
       <section hidden={page !== "models"} aria-label={pageLabels.models}>
+      <ByokSettingsPanel saved={saved} onSaved={next => { setSaved(next); onSaved(next); }} notify={notify} />
       <div className="settings-section-heading"><h3>{copy.mediaGeneration}</h3>
       <SettingsHint label={copy.mediaCredentials}>{managed ? copy.managedMedia : modelCopy.localMediaHelp}</SettingsHint>
       </div>
@@ -237,7 +240,7 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
                 <button type="button" className="settings-text-action" disabled={provider === "mock"} onClick={() => setProvider("mock")}>{locale === "en" ? (provider === "mock" ? "Local simulation enabled" : "Use local simulation") : (provider === "mock" ? "已使用本地模拟" : "使用本地模拟")}</button>
                 <SettingsHint label={locale === "en" ? "About local simulation" : "本地模拟说明"}>{locale === "en" ? "Uses no credits. Local simulation tests task flows and interactions with fixed sample assets, not prompt-based results." : "不消耗积分。模拟模式用于验证任务与交互，输出固定测试素材，并不按提示词生成。"}</SettingsHint>
               </div>}
-              {row.id === "platform" && platformVisited && <PlatformPanel projectId={project.id} embedded onClose={() => setExpanded(undefined)} onAccount={account => setPlatformReady(Boolean(account.authenticated))} />}
+              {row.id === "platform" && platformVisited && <PlatformPanel projectId={project.id} embedded onClose={() => setExpanded(undefined)} onOpenCredits={onOpenCredits ? () => onOpenCredits("topup") : undefined} onAccount={account => setPlatformReady(Boolean(account.authenticated))} />}
               {row.id === "fal" && <>
                 <CredentialField label="fal Key" hint={modelCopy.falHelp(falSchnellLabel)}>
                   <input type="password" autoComplete="off" placeholder={saved?.hasFalKey ? modelCopy.savedKey : modelCopy.falKeyPlaceholder} value={key} onChange={event => setKey(event.target.value)} />

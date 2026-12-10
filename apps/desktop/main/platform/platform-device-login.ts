@@ -7,7 +7,7 @@ export class PlatformDeviceLogin {
   private receipt(){const p=this.pending;return p?{authenticated:false,deviceLogin:{userCode:p.userCode,verificationUrl:p.url,expiresAt:p.expires,intervalMs:p.interval}}:{authenticated:false};}
   async start(openBrowser=true){
     this.cancel();const revision=this.revision;
-    const response=await this.request(this.origin+'/api/auth/device/code',{method:'POST',headers:{'Content-Type':'application/json',Origin:this.origin},body:JSON.stringify({client_id:'popshot-desktop'}),signal:AbortSignal.timeout(30000)});
+    const response=await this.request(this.origin+'/api/auth/device/code',{method:'POST',headers:{'Content-Type':'application/json',Origin:this.origin},body:JSON.stringify({client_id:'openkino-desktop'}),signal:AbortSignal.timeout(30000)});
     const data=await response.json();
     if(revision!==this.revision)throw Error('登录已取消');
     if(!response.ok||typeof data.device_code!=='string'||typeof data.user_code!=='string'||!Number.isFinite(data.expires_in)||data.expires_in<=0)throw Error('无法开始 Google 登录，请重试');
@@ -27,7 +27,7 @@ export class PlatformDeviceLogin {
     if(this.now()>=p.expires){this.cancel();throw Error('登录已过期，请重试');}
     if(this.now()<p.nextPoll)return this.receipt();
     p.nextPoll=this.now()+p.interval;
-    const response=await this.request(this.origin+'/api/auth/device/token',{method:'POST',headers:{'Content-Type':'application/json',Origin:this.origin},body:JSON.stringify({client_id:'popshot-desktop',device_code:p.code,grant_type:'urn:ietf:params:oauth:grant-type:device_code'}),signal:AbortSignal.timeout(30000)});
+    const response=await this.request(this.origin+'/api/auth/device/token',{method:'POST',headers:{'Content-Type':'application/json',Origin:this.origin},body:JSON.stringify({client_id:'openkino-desktop',device_code:p.code,grant_type:'urn:ietf:params:oauth:grant-type:device_code'}),signal:AbortSignal.timeout(30000)});
     const data=await response.json();
     if(revision!==this.revision)throw Error('登录已取消');
     if(!response.ok){

@@ -52,7 +52,7 @@ export const shellMessages = {
   "desktop.shell.pluginsSkills": ["Skill market"],
   "desktop.shell.openMarket": ["Open skill market"],
   "desktop.shell.modelSetup": ["Model setup"],
-  "desktop.shell.modelSetupHint": ["Add keys for platform models, fal, BytePlus and more"],
+  "desktop.shell.modelSetupHint": ["Configure keys for OpenKino API, fal.ai, OpenRouter, or custom gateways"],
   "desktop.shell.goSettings": ["Open settings"],
   "desktop.shell.importLocalHint": ["Attach images, video or audio and let the Agent start"],
 } satisfies Messages;

@@ -1,6 +1,6 @@
 // The desktop app's FilmHost: Studio in the bundled standalone Node runtime (never an Electron utilityProcess,
 // because hardened builds disable RunAsNode and Studio's export worker forks via process.execPath).
-import { fork, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import { app } from "electron";
 import { bundledNodeExecutable } from "../app/bundled-node";
@@ -18,11 +18,10 @@ function studioEnv(): NodeJS.ProcessEnv {
 export function createElectronFilmHost(dataRoot: string): FilmHost {
   let activeChild: ChildProcess | null = null;
   const electronFork: FilmStudioFork = (entry, env) => {
-    const child = fork(entry, [], {
-      execPath: bundledNodeExecutable(),
-      execArgv: [],
+    const child = spawn(bundledNodeExecutable(), [entry], {
       env: { ...studioEnv(), ...env },
       stdio: ["ignore", "inherit", "inherit", "ipc"],
+      windowsHide: true,
     });
     activeChild = child;
     child.once("exit", () => { if (activeChild === child) activeChild = null; });

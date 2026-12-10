@@ -2,6 +2,10 @@ import type { HomeFilePreview } from "../../../packages/shared/ipc/types";
 import { createElectronFilmHost } from "./editor/film-host-electron";
 import { resolvedFilmLibraryUrl } from "./editor/film-host";
 import { validFeedbackScreenshots, writeFeedbackBundle } from "./app/feedback-bundle";
+import { testByokConnection } from "./generation/byok-client";
+import { assertByokUrlAllowed } from "./generation/byok-door";
+import { startByokLocalProxy } from "./generation/byok-proxy";
+import { BYOK_SERVICE_IDS, byokService, isByokServiceId, type ByokServiceId } from "../../../packages/shared/ipc/byok";
 import { hostMessage, setHostLocale } from "./app/host-message";
 import { canvasHtmlScheme, createCanvasHtmlCards, saveCanvasWebpageImage } from "./canvas/canvas-html";
 import { appViewMenuRoles } from "./app/app-menu-roles";
@@ -37,6 +41,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { bundledSkillFiles, syncSkills, userSkillRoots } from "./agent/skill-install";
 import { installExternalAgentLauncher, externalAgentInstructions, connectLocalAgents, checkLocalAgents, pruneLocalAgents } from "./agent/external-agent-setup";
+import { executeLauncher } from "./app/script-launcher";
 import { externalAgentClients, isEventWaiterBinding, type ExternalAgentClient, type ExternalAgentStatus } from "../../../packages/shared/ipc/external-agent";
 import { checkGenerationPreflight, generationNotSubmittedError, generationNeedsNativeConfirmation, videoGenerationCancelledError } from "../../../packages/shared/models/generation-submission";
 import { promises as fs, mkdirSync, readFileSync } from "node:fs";
@@ -920,11 +925,59 @@ async function initialize(): Promise<void> {
     for (const [win, selection] of windows) if (!win.isDestroyed() && selection.currentId === projectId)
       win.webContents.send("agent:event", chatId, emitted);
   });
+  const resolveByokCredential = (service: ByokServiceId): string | undefined =>
+    settings.byokKey(service) ?? (service === "openkino" ? platform.sessionToken() : undefined);
+  const resolveActiveSecrets = (): string[] => {
+    const secrets = settings.activeSecrets();
+    const sessionTok = platform.sessionToken();
+    return sessionTok ? [...secrets, sessionTok] : secrets;
+  };
+  const resolveByokPiCloud = async (service: ByokServiceId) => {
+    const apiKey = resolveByokCredential(service);
+    if (!apiKey) {
+      throw new Error(
+        service === "openkino"
+          ? "Sign in to OpenKino to use OpenKino API keyless, or add an API key in Settings → Models."
+          : `No API key configured for ${byokService(service).label}. Add it in Settings → Models.`,
+      );
+    }
+    const def = byokService(service);
+    const baseUrl = service === "openai-compatible" ? settings.byokCustomBaseUrl() : def.defaultBaseUrl;
+    if (!baseUrl) throw new Error("Custom OpenAI-compatible gateway requires a base URL in Settings → Models.");
+    await assertByokUrlAllowed({
+      service,
+      targetUrl: `${baseUrl}/chat/completions`,
+      customBaseUrl: service === "openai-compatible" ? baseUrl : undefined,
+    });
+    return {
+      baseUrl,
+      authToken: apiKey,
+      models: def.defaultChatModels.map(m => ({ ...m })),
+      api: "openai-completions" as const,
+      authScheme: def.authScheme,
+      service,
+    };
+  };
+  const resolvePiCloud = async () => {
+    const route = settings.agentModelRoute();
+    if (route !== "platform") return resolveByokPiCloud(route);
+    if (platform.signedIn) {
+      return resolveByokPiCloud("openkino");
+    }
+    const configured = settings.get().byokConfigured;
+    for (const service of BYOK_SERVICE_IDS) {
+      if (configured?.[service]) {
+        if (service === "openai-compatible" && !settings.byokCustomBaseUrl()) continue;
+        return resolveByokPiCloud(service);
+      }
+    }
+    return resolveByokPiCloud("openkino");
+  };
   const createAgentRuntime = (projectId: string, source: AgentSource, model: string): AgentRuntime => {
     if (source === "claude-local") return new AcpRuntime(agentChatStore, projectId, model, "claude", undefined, claudeExecutable);
     if (source === "codex-local") return new AcpRuntime(agentChatStore, projectId, model, "codex", undefined, codexExecutable);
     if (source === "antigravity-local") return new AcpRuntime(agentChatStore, projectId, model, "antigravity", undefined, resolveAntigravityExecutable);
-    return new AcpRuntime(agentChatStore, projectId, model, "pi", undefined, undefined, async () => ({ ...platform.agentEndpoint(), models: await platform.agentModels() }));
+    return new AcpRuntime(agentChatStore, projectId, model, "pi", undefined, undefined, resolvePiCloud);
   };
   connectors = createConnectorService({
     root: path.join(root, "connectors"),
@@ -1096,6 +1149,18 @@ async function initialize(): Promise<void> {
   );
   attachLocalFalEnv(settings, path.join(root, "fal.env"));
   await settings.load();
+  const byokProxy = await startByokLocalProxy({
+    getApiKey: service => resolveByokCredential(service),
+    getCustomBaseUrl: () => settings.byokCustomBaseUrl(),
+    getConfiguredServices: () => {
+      const configured = settings.get().byokConfigured ?? {};
+      return BYOK_SERVICE_IDS.filter(id => Boolean(configured[id]) || (id === "openkino" && platform.signedIn));
+    },
+    getActiveSecrets: () => resolveActiveSecrets(),
+    fetchImpl: (url, init) => net.fetch(url as string, init as Parameters<typeof net.fetch>[1]),
+  });
+  filmHost.setByokProxy({ url: byokProxy.url, token: byokProxy.token });
+  app.once("will-quit", () => { void byokProxy.close().catch(() => undefined); });
   const nonVideoAuthorization = new NonVideoAuthorization(settings, async () => {
     if (!desktopWindows().some(([win]) => win.isVisible()))
       return confirmInClient(NON_VIDEO_AUTHORIZATION_TITLE, NON_VIDEO_AUTHORIZATION_DETAIL, "授权非视频 AI 操作", externalControlLifetime.signal);
@@ -1134,7 +1199,7 @@ async function initialize(): Promise<void> {
   if (e2eSessionFile !== undefined && (app.isPackaged || !openkinoPlatform || developmentPlatform || !process.env.STUDIO_DATA_DIR)) {
     throw Error('OPENKINO_E2E_SESSION_FILE requires an unpackaged OpenKino with an isolated STUDIO_DATA_DIR and the default platform origin');
   }
-  const platformOrigin=developmentPlatform||'https://desktop.popshot.ai';
+  const platformOrigin=developmentPlatform||'https://desktop.openkino.app';
   const platformRoot = path.join(root,developmentPlatform?'platform-local':'platform');
   const platform = new PlatformService(platformRoot,store,localCipher,
     (input,init)=>net.fetch(input instanceof URL?input.href:input,init),
@@ -1328,6 +1393,7 @@ async function initialize(): Promise<void> {
     {
         portraitAssets: portraits,
       ...(brand.protocolScheme==='openkino'?{platformClientFactory:(config:import('../../../packages/shared/ipc/types').GenerationConfig,taskId:string)=>platform.generationClient(config,taskId)}:{}),
+      openkinoSessionToken: () => platform.sessionToken(),
       bytePlusClientFactory: () => new BytePlusClient(settings.bytePlusCredential(), bytePlusFetch),
       // Node fetch does not automatically use macOS system proxy/PAC settings.
       // All fal operations, including uploads and recovered downloads, share
@@ -1340,6 +1406,10 @@ async function initialize(): Promise<void> {
         }),
       onSuccess: (projectId, taskId) => {
         completionNotifications.completed(projectId, taskId);
+        const task = store.snapshot(projectId).tasks.find(item => item.id === taskId);
+        if (task?.config.provider === "byok" && task.config.model.startsWith("openkino/")) {
+          publishPlatformAccount();
+        }
       },
       // The store could not record this task's end, so the canvas cannot show it;
       // the native error box is the one place the user sees the original error.
@@ -1520,9 +1590,66 @@ async function initialize(): Promise<void> {
       for (const [win, selection] of windows) if (!win.isDestroyed() && selection.currentId === projectId)
         win.webContents.send("studio:canvas-step-runs", projectId);
     },
-    audioDefaults: () => configuredGeneration("audio", {...settings.get(),platformManaged:brand.protocolScheme==='openkino'}),
-    imageDefaults: () => configuredGeneration("image", {...settings.get(),platformManaged:brand.protocolScheme==='openkino'}),
-    videoDefaults: () => configuredGeneration("video", {...settings.get(),platformManaged:brand.protocolScheme==='openkino'}),
+    audioDefaults: () => configuredGeneration("audio", { ...settings.get(), platformManaged: false }),
+    imageDefaults: () => configuredGeneration("image", { ...settings.get(), platformManaged: false }),
+    videoDefaults: () => configuredGeneration("video", { ...settings.get(), platformManaged: false }),
+    byokCatalog: () => {
+      const current = settings.get();
+      const configured = BYOK_SERVICE_IDS.filter(id => Boolean(current.byokConfigured?.[id]) || (id === "openkino" && platform.signedIn));
+      const imageModels: Array<{ id: string; provider: "byok"; service: ByokServiceId; label: string; kind: "image" }> = [];
+      const videoModels: Array<{ id: string; provider: "byok"; service: ByokServiceId; label: string; kind: "video" }> = [];
+      for (const service of configured) {
+        const def = byokService(service);
+        if (def.defaultImageModels?.length) {
+          for (const model of def.defaultImageModels) {
+            imageModels.push({
+              id: model.id,
+              provider: "byok",
+              service,
+              label: `${def.label} · ${model.name}`,
+              kind: "image",
+            });
+          }
+        } else if (def.defaultImageModel) {
+          imageModels.push({
+            id: def.defaultImageModel.includes("/") && def.defaultImageModel.startsWith(`${service}/`)
+              ? def.defaultImageModel
+              : `${service}/${def.defaultImageModel}`,
+            provider: "byok",
+            service,
+            label: `${def.label} · ${def.defaultImageModel}`,
+            kind: "image",
+          });
+        }
+        if (def.defaultVideoModels?.length) {
+          for (const model of def.defaultVideoModels) {
+            videoModels.push({
+              id: model.id,
+              provider: "byok",
+              service,
+              label: `${def.label} · ${model.name}`,
+              kind: "video",
+            });
+          }
+        } else if (def.defaultVideoModel) {
+          videoModels.push({
+            id: def.defaultVideoModel.includes("/") && def.defaultVideoModel.startsWith(`${service}/`)
+              ? def.defaultVideoModel
+              : `${service}/${def.defaultVideoModel}`,
+            provider: "byok",
+            service,
+            label: `${def.label} · ${def.defaultVideoModel}`,
+            kind: "video",
+          });
+        }
+      }
+      return {
+        configured,
+        agentModelRoute: current.agentModelRoute ?? "platform",
+        imageModels,
+        videoModels,
+      };
+    },
     getCanvasGrant: (sessionId, projectId) => {
       const grant = externalGrants.get(sessionId);
       if (!grant || grant.projectId !== projectId) throw new Error("画布授权已失效，请重新连接");
@@ -2088,7 +2215,7 @@ async function initialize(): Promise<void> {
   register("diagnoseExternalAgent", async () => {
     if (externalStatus.state !== "ready" || !externalStatus.launcherPath) return { ok: false, detail: externalStatus.detail };
     try {
-      const { stdout } = await promisify(execFile)(externalStatus.launcherPath, ["windows"], { timeout: 15_000, maxBuffer: 1_048_576 });
+      const { stdout } = await executeLauncher(externalStatus.launcherPath, ["windows"], { timeout: 15_000, maxBuffer: 1_048_576 });
       const result = JSON.parse(stdout);
       if (result.isError || !result.content?.some((part: { type: string; text?: string }) => part.type === "text" && Array.isArray(JSON.parse(part.text ?? "{}").windows))) throw new Error("Invalid response");
       return { ok: true, detail: "启动器、应用自带运行时和本机 MCP 读取均正常。客户端注册可运行 doctor 检查；已开着的会话需新开会话才加载工具。" };
@@ -2605,6 +2732,7 @@ async function initialize(): Promise<void> {
       logDirectories: [...new Set([path.join(app.getPath("userData"), "logs"), app.getPath("logs")])],
       environment: { appVersion: app.getVersion(), electron: process.versions.electron, platform: process.platform, arch: process.arch, locale: app.getLocale() },
       outputDirectory: path.join(dataRoot, "feedback"),
+      activeSecrets: settings.activeSecrets(),
     });
     shell.showItemInFolder(bundle);
     return bundle;
@@ -2634,6 +2762,7 @@ async function initialize(): Promise<void> {
           description, contact, screenshots: [], includeLogs: true, now: new Date(),
           logDirectories: [...new Set([path.join(app.getPath("userData"), "logs"), app.getPath("logs")])],
           environment, outputDirectory: tempBundleDir,
+          activeSecrets: settings.activeSecrets(),
         });
         const zipBytes = await fs.readFile(zipPath);
         if (zipBytes.byteLength <= 10 * 1024 * 1024) {
@@ -2930,7 +3059,7 @@ async function initialize(): Promise<void> {
     // Film media lives in the film folder's assets/ (hard links of the canvas files).
     shell.showItemInFolder(path.join(editNodes!.filmDirectory(projectId, editNodeId), "assets"));
   });
-  register("getSettings", () => ({...settings.get(),platformManaged:brand.protocolScheme==='openkino'}));
+  register("getSettings", () => ({ ...settings.get(), platformManaged: false }));
   register("copyImage", async (id: string, projectId: string) => {
     requireProject(projectId);
     const currentLocale = locale();
@@ -2940,7 +3069,40 @@ async function initialize(): Promise<void> {
       if (JSON.stringify(asset(id)) !== frozen) throw new Error(desktopMessage(currentLocale, "clipboard.imageChanged"));
     }, currentLocale);
   });
-  register("saveSettings", async (input) => ({...await settings.save(input),platformManaged:brand.protocolScheme==='openkino'}));
+  register("saveSettings", async (input) => {
+    const saved = await settings.save(input);
+    if (input && typeof input === "object" && ("byokKeys" in input || "byokCustomBaseUrl" in input || "agentModelRoute" in input || "falKey" in input)) {
+      void agentChatService.restartSessions().catch(() => undefined);
+    }
+    return { ...saved, platformManaged: false };
+  });
+  register("testByokConnection", async (raw: unknown) => {
+    const input = raw as { service?: unknown; apiKey?: unknown; baseUrl?: unknown } | null;
+    if (!input || !isByokServiceId(input.service)) {
+      return { ok: false, error: "Invalid BYOK service." };
+    }
+    const service = input.service;
+    const providedKey = typeof input.apiKey === "string" && input.apiKey.trim() ? input.apiKey.trim() : undefined;
+    const apiKey = providedKey ?? resolveByokCredential(service);
+    if (!apiKey) {
+      return {
+        ok: false,
+        error: service === "openkino"
+          ? "Sign in to OpenKino to use OpenKino API keyless, or enter an API key."
+          : `No API key provided or saved for ${byokService(service).label}.`,
+      };
+    }
+    const baseUrl = service === "openai-compatible"
+      ? (typeof input.baseUrl === "string" && input.baseUrl.trim() ? input.baseUrl.trim() : settings.byokCustomBaseUrl())
+      : undefined;
+    return testByokConnection({
+      service,
+      apiKey,
+      baseUrl,
+      fetchImpl: (url, init) => net.fetch(url as string, init as Parameters<typeof net.fetch>[1]),
+      activeSecrets: resolveActiveSecrets(),
+    });
+  });
   register("localCliMediaStatus", (cli: unknown) => localCliMediaStatus(cli));
   register("portraitAssetStatus", (projectId: string, assetId: string) => {
     requireProject(projectId);

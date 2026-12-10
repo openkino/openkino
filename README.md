@@ -9,15 +9,16 @@
 </p>
 
 <p align="center">
-  <strong>The open-source AI film studio &amp; local-first desktop video editor.</strong>
+  <strong>The open-source AI video studio &amp; local-first desktop editor.</strong>
 </p>
 
 <p align="center">
   <a href="README.md">English</a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
   <a href="https://openkino.app">Website</a> ·
-  <a href="https://openkino.app/ai-film-maker/">AI Film Maker</a> ·
-  <a href="https://openkino.app/alternatives/capcut-open-source/">OpenKino vs CapCut</a> ·
+  <a href="https://openkino.app/quickstart/">Quickstart</a> ·
+  <a href="https://openkino.app/download/">Download</a> ·
+  <a href="https://openkino.app/agent.md">MCP Guide</a> ·
   <a href="LICENSE">Apache-2.0 License</a>
 </p>
 

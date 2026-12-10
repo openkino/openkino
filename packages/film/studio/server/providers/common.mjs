@@ -410,7 +410,7 @@ export function mp4Facts(/** @type {Uint8Array} */ bytes) {
  */
 export function mediaSeconds(root, rel) {
   return new Promise((done) => {
-    execFile('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', join(root, rel)], { timeout: 15_000 }, (error, out) => {
+    execFile('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', join(root, rel)], { timeout: 15_000, windowsHide: true }, (error, out) => {
       const seconds = Number(String(out).trim());
       done(!error && seconds > 0 ? seconds : null);
     });

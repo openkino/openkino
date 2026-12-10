@@ -114,6 +114,7 @@ import { videoPaymentApproval } from "../../../../packages/shared/ipc/payment-ap
 import { generationOperation, isVideoOperation } from "../../../../packages/shared/models/generation-authorization";
 import { alignAudio } from "../media/media-analysis";
 import { isLocalCliProvider, localCliOf } from "../../../../packages/shared/media/local-cli-media";
+import { parseByokModelId, type AgentModelRoute, type ByokServiceId } from "../../../../packages/shared/ipc/byok";
 
 const canvasWorkflowGuidance = baseCanvasWorkflowGuidance + canvasEventWorkflowGuidance;
 
@@ -122,7 +123,7 @@ const short = z.string().max(200);
 const long = z.string();
 const coordinate = z.number().finite().min(-100_000).max(100_000);
 const size = z.number().finite().min(40).max(4000);
-const generationProvider = z.enum(["fal", "byteplus", "local_cli", "xai", ...(MOCK_PROVIDER_ENABLED ? ["mock" as const] : [])]);
+const generationProvider = z.enum(["fal", "byteplus", "local_cli", "xai", "byok", ...(MOCK_PROVIDER_ENABLED ? ["mock" as const] : [])]);
 const config = z.object({ provider: generationProvider, model: short.min(1), ratio: z.string(),
   parameters:z.record(z.string(),z.unknown()).optional().describe("Raw model/endpoint input parameters (e.g. lyrics, text, prompt, gender, version, supplier controls); never truncate. Discover fields with canvas_preview_generation (fal) or canvas_platform action=models (hosted), and quote the same parameters before generation. Hosted Seedance 2.5 draft completion: on a separate new video node without references, model=seedance-25 and parameters={draft_job_id:<original platform job ID, from the source asset falDraft.requestId>,resolution:\"1080p\",draft:false,count:1}; prompt, duration, aspect and audio are inherited; drafts expire after 7 days on the same provider account. Quote, then get paid approval; never auto-retry uncertain jobs."),
   platformQuote:z.object({credits:z.number().int().positive().max(1_000_000_000),priceVersion:z.string().min(1).max(64)}).strict().describe('Hosted openkino/* models require the exact parameter quote from canvas_platform action=quote, with count=1 for per-output canvas jobs. Never estimate prices; refresh after prompt, reference or parameter changes.').optional(),
@@ -387,7 +388,7 @@ canvasToolDescriptions.canvas_media_operation=audioHitsDescription+canvasToolDes
 publicCanvasToolDescriptions.canvas_generate_media += ' ' + FAL_VEO_GROK_VIDEO_DESCRIPTION;
 publicCanvasToolDescriptions.canvas_preview_generation += ' Veo/Grok video nodes also return their resolved endpoint, inputSchema, validationIssue and billing without upload or generation.';
 publicCanvasToolDescriptions.canvas_generate_media += ' Several nodes: issue all their canvas_generate_media calls in parallel in one turn; pending video requests for the same canvas merge into ONE approval card where the user approves or rejects each item; authorized non-video requests proceed without another card. Each call returns its own result.';
-publicCanvasToolDescriptions.canvas_generate_media += ' Local CLI: provider=local_cli runs the user\'s installed CLI with its own login and quota (no key or OpenKino account needed). Discover local image models in canvas_get_context detail=full, then configure the chosen model with canvas_update_node. Missing CLIs fail before submission; tasks are never automatically resubmitted.';
+publicCanvasToolDescriptions.canvas_generate_media += ' Local CLI: provider=local_cli runs the user\'s installed CLI with its own login and quota (no key or OpenKino account needed). Discover local image models in canvas_get_context detail=full, then configure the chosen model with canvas_update_node. BYOK: provider=byok uses the user\'s own OpenKino API/fal/OpenRouter/custom key configured in Settings (model format <service>/<model-id>; discover active services in canvas_get_context detail=full). Missing keys or CLIs fail before submission; tasks are never automatically resubmitted.';
 publicCanvasToolDescriptions.canvas_generate_media += '';
 publicCanvasToolDescriptions.canvas_preview_generation += ' Audio nodes return endpoint, checked-in inputSchema (null if unavailable), schemaSource, validationIssue, billing and fingerprint. This is local discovery with no provider request. Unknown explicit audio endpoints pass parameters to fal for validation.';
 publicCanvasToolDescriptions.canvas_read_nodes = "fields=['cutout'] returns original baseAssetId,maskAssetId,method,instances,selected,refinement,totalCount,strokes,nextOffset; null if no editable cutout. cutoutOffset/cutoutLimit page strokes (default20,max100); cutoutIds filters, cutoutPoints=true includes geometry. Stable stroke IDs allow replacing/removing/editing via canvas_edit_media operation=cutout strokes=[complete desired list]. " + publicCanvasToolDescriptions.canvas_read_nodes;
@@ -596,9 +597,9 @@ const approvalReference = {
 const videoApprovalSchema = z.object({
   version: z.literal(1), planId: id, projectId: id, nodeId: id, fingerprint: digest,
   credentialVersion: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
-  provider: z.enum(["fal", "mock", "byteplus", "local_cli", "xai"]), endpoint: z.string().refine(value=>value==="mock"||Boolean(generationModel("video",value))||Boolean(localCliOf(value)),'不支持的视频审批模型'),
+  provider: z.enum(["fal", "mock", "byteplus", "local_cli", "xai", "byok"]), endpoint: z.string().refine(value=>value==="mock"||Boolean(generationModel("video",value))||Boolean(localCliOf(value))||Boolean(parseByokModelId(value)),'不支持的视频审批模型'),
   prompt: z.string(),
-  config: config.extend({ provider: z.enum(["fal", "mock", "byteplus", "local_cli", "xai"]) }),
+  config: config.extend({ provider: z.enum(["fal", "mock", "byteplus", "local_cli", "xai", "byok"]) }),
   generateAudio: z.boolean(),
   references: z.array(z.union([
     z.object({ ...approvalReference, text: long }).strict(),
@@ -705,6 +706,13 @@ interface Options {
   imageDefaults: () => GenerationConfig;
   audioDefaults?: () => GenerationConfig;
   videoDefaults?: () => GenerationConfig;
+  /** Safe BYOK discovery metadata (configured service IDs + model IDs only; never keys or hints). */
+  byokCatalog?: () => {
+    configured: ByokServiceId[];
+    agentModelRoute: AgentModelRoute;
+    imageModels: Array<{ id: string; provider: "byok"; service: ByokServiceId; label: string; kind: "image" }>;
+    videoModels: Array<{ id: string; provider: "byok"; service: ByokServiceId; label: string; kind: "video" }>;
+  };
   getCanvasGrant?: (sessionId: string, projectId: string) => CanvasAgentGrant;
   credentialVersion?: () => number;
   /** Throws unless Settings auto-allows non-video AI or `confirm` (the caller's own card) is accepted. */
@@ -1625,12 +1633,16 @@ export class CanvasAgentTools {
           generationGrant: this.grant(session, context),
           ...capabilities,
           ...selection,
-          ...(args.detail === "full" ? { imageDefaults: this.options.imageDefaults(), videoDefaults: this.videoDefaults(), audioDefaults: this.audioDefaults(),
+          ...(args.detail === "full" ? (() => {
+          const byok = this.options.byokCatalog?.();
+          return { imageDefaults: this.options.imageDefaults(), videoDefaults: this.videoDefaults(), audioDefaults: this.audioDefaults(),
+          ...(byok ? { byok: { configured: byok.configured, agentModelRoute: byok.agentModelRoute } } : {}),
           textModels: GENERATION_MODELS.filter(model => model.kind === "text"),
           // Model list only: each audio schema is per node from canvas_preview_generation (the full list was ~50% of this result).
           audioModels: [...GENERATION_MODELS.filter(m=>m.kind === "audio"), ...platformGenerationModels().filter(m=>m.kind==="audio")],
-          imageModels: [...GENERATION_MODELS.filter((m) => m.kind === "image"),...(this.options.imageDefaults().model.startsWith('popshot/')?platformGenerationModels().filter(model=>model.kind==='image'):[])],
-          videoModels: [...GENERATION_MODELS.filter(model=>model.kind==='video'),...(this.videoDefaults().model.startsWith('popshot/')?platformGenerationModels().filter(model=>model.kind==='video'):[]),...[{ id: FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL, name: "Seedance 2.5 非 US · 全能参考", count: 1 }, { id: FAL_VIDEO_UPSCALE_MODEL, name: "Topaz 视频超分", count: 1 }].filter(extra=>!GENERATION_MODELS.some(model=>model.id===extra.id))] } : {}), total: nodes.length,
+          imageModels: [...GENERATION_MODELS.filter((m) => m.kind === "image"),...(this.options.imageDefaults().model.startsWith('popshot/')?platformGenerationModels().filter(model=>model.kind==='image'):[]),...(byok?.imageModels ?? [])],
+          videoModels: [...GENERATION_MODELS.filter(model=>model.kind==='video'),...(this.videoDefaults().model.startsWith('popshot/')?platformGenerationModels().filter(model=>model.kind==='video'):[]),...[{ id: FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL, name: "Seedance 2.5 非 US · 全能参考", count: 1 }, { id: FAL_VIDEO_UPSCALE_MODEL, name: "Topaz 视频超分", count: 1 }].filter(extra=>!GENERATION_MODELS.some(model=>model.id===extra.id)),...(byok?.videoModels ?? [])] };
+          })() : {}), total: nodes.length,
           nodes: nodes.slice(args.offset, args.offset + args.limit).map((n) => ({ id: n.id, ...(args.detail === "summary" ? { version: this.version(p, n) } : {}), deepLink: canvasNodeLink(p.id, n.id), kind: n.kind, title: n.title, x: n.x, y: n.y, width: n.width, height: n.height, parentId: n.parentId, stackId: n.stackId, assetId: n.assetId, locked: n.locked, textStyle: n.textStyle, noteColor: n.noteColor, textFormat: n.textFormat, textAppearance: n.textAppearance, favoriteVideo: n.favoriteVideo, favoriteImage: n.favoriteImage, favoriteAudio: n.favoriteAudio, favoriteText: n.favoriteText,...(n.workFile?{workFile:true}:{}) })),
           nextOffset: args.offset + args.limit < nodes.length ? args.offset + args.limit : null });
       }

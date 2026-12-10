@@ -9,13 +9,16 @@
 </p>
 
 <p align="center">
-  <strong>开源 AI 影视工作室 &amp; 本地优先桌面视频编辑器</strong>
+  <strong>开源 AI 视频工作室 &amp; 本地优先桌面剪辑器</strong>
 </p>
 
 <p align="center">
   <a href="README.md">English</a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
-  <a href="https://openkino.app">官网</a> ·
+  <a href="https://openkino.app/zh/">官网</a> ·
+  <a href="https://openkino.app/zh/quickstart/">快速开始</a> ·
+  <a href="https://openkino.app/zh/download/">下载</a> ·
+  <a href="https://openkino.app/agent.md">MCP 指南</a> ·
   <a href="LICENSE">Apache-2.0 协议</a>
 </p>
 

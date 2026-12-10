@@ -56,7 +56,7 @@ export interface MediaAsset {
   /** Present for media inspected at import; older assets are probed on demand. */
   hasAudio?: boolean;
   createdAt: string;
-  source: "import" | "mock" | "fal" | "platform" | "vertex" | "byteplus" | "local_cli" | "xai" | "edit" | "recovered";
+  source: "import" | "mock" | "fal" | "platform" | "vertex" | "byteplus" | "local_cli" | "xai" | "byok" | "edit" | "recovered";
   sourceAssetId?: string;
 }
 export interface GenerationConfig {
@@ -67,7 +67,7 @@ export interface GenerationConfig {
   /** Seedance draft preview; omitted means enabled on supported endpoints. */
   draft?: boolean;
   inpaint?: { sourceAssetId: string; maskAssetId: string; width: number; height: number };
-  provider: "mock" | "fal" | "vertex" | "byteplus" | "local_cli" | "xai";
+  provider: "mock" | "fal" | "vertex" | "byteplus" | "local_cli" | "xai" | "byok";
   model: string;
   ratio: string;
   resolution: string;
@@ -353,6 +353,14 @@ export interface ProviderSettings {
   hasFalKey: boolean;
   hasXaiKey?: boolean;
   hasBytePlusCredential?: boolean;
+  /** Safe presence flags for BYOK keys; plaintext keys never cross IPC. */
+  byokConfigured?: Partial<Record<import("./byok").ByokServiceId, boolean>>;
+  /** Safe masked suffix hints (e.g. ••••1234) for BYOK keys. */
+  byokKeyHints?: Partial<Record<import("./byok").ByokServiceId, string>>;
+  /** Normalized custom base URL for the collapsible OpenAI-compatible gateway. */
+  byokCustomBaseUrl?: string;
+  /** Model source for the built-in Pi director Agent. */
+  agentModelRoute?: import("./byok").AgentModelRoute;
   imageModel: string;
   videoModel: string;
   audioModel?: string;
@@ -589,8 +597,18 @@ export interface NativeAPI {
   copyImage(assetId: string, projectId: string): Promise<void>;
   retryTask(selection: HistorySelection): Promise<void>;
   saveSettings(
-    settings: Partial<ProviderSettings> & { falKey?: string; xaiKey?: string; bytePlusCredentialPath?: string },
+    settings: Partial<ProviderSettings> & {
+      falKey?: string;
+      xaiKey?: string;
+      bytePlusCredentialPath?: string;
+      byokKeys?: Partial<Record<import("./byok").ByokServiceId, string | null>>;
+    },
   ): Promise<ProviderSettings>;
+  testByokConnection(input: {
+    service: import("./byok").ByokServiceId;
+    apiKey?: string;
+    baseUrl?: string;
+  }): Promise<{ ok: boolean; models?: string[]; error?: string }>;
   portraitAssetStatus(projectId: string, assetId: string): Promise<import("../models/byteplus").PortraitAssetStatus>;
   registerPortraitAsset(projectId: string, assetId: string): Promise<import("../models/byteplus").PortraitAssetStatus>;
   reconcilePortraitAsset(projectId: string, assetId: string, remoteId: string): Promise<import("../models/byteplus").PortraitAssetStatus>;

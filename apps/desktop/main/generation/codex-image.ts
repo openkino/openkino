@@ -29,7 +29,7 @@ export class CodexImageRpc {
   onEvent: (method: string, params: any) => Promise<void> = async () => {};
   onFailure: (error: Error) => void = () => {};
   constructor(executable: string, cwd: string, env: NodeJS.ProcessEnv = process.env) {
-    this.child = spawn(executable, ["app-server", "--listen", "stdio://"], { cwd, stdio: "pipe", env, detached: process.platform !== "win32" });
+    this.child = spawn(executable, ["app-server", "--listen", "stdio://"], { cwd, stdio: "pipe", env, detached: process.platform !== "win32", windowsHide: true });
     this.child.stdout.setEncoding("utf8");
     this.child.stdout.on("data", (chunk: string) => {
       try {

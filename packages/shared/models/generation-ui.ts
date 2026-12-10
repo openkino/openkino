@@ -14,6 +14,7 @@ import { isFalAudioEndpoint, falMusicBilling, falAudioPreset } from './fal-music
 import type { DesktopLocale } from '../ipc/desktop-language';
 import { desktopMessage } from '../i18n/desktop-i18n';
 import { desktopNodeComposerCopy } from '../i18n/desktop-node-composer-copy';
+import { byokService, parseByokModelId } from "../ipc/byok";
 import {
   buildFalInput,
   falVeoGrokMode,
@@ -36,8 +37,48 @@ import { platformGenerationModels,hostedGenerationConfig,hostedModel,hostedEntry
 import { LOCAL_CLI_PRESETS, isLocalCliProvider, localCliOf } from '../media/local-cli-media';
 import { LOCAL_TEXT_MODELS, isLocalTextModel, localTextModel } from './text-models';
 
+const OPENKINO_API_MEDIA_MODELS = [
+  ...(byokService("openkino").defaultImageModels ?? []).map(model => ({
+    id: model.id,
+    label: model.name,
+    kind: "image" as const,
+    provider: "byok" as const,
+    aliases: [] as readonly string[],
+    ratios: ["1:1", "16:9", "9:16", "4:3", "3:4"] as readonly string[],
+    resolutions: ["1K", "2K"] as readonly string[],
+    durations: [0] as readonly number[],
+    counts: [1, 2, 4] as readonly number[],
+    modes: ["标准"] as readonly string[],
+    references: "images" as const,
+    minReferences: 0,
+    batchMode: "per-output" as const,
+  })),
+  ...(byokService("openkino").defaultVideoModels ?? []).map(model => {
+    const durations = model.maxDuration <= 10
+      ? [model.defaultDuration]
+      : [model.defaultDuration, 10].filter((d, i, arr) => d <= model.maxDuration && arr.indexOf(d) === i);
+    return {
+      id: model.id,
+      label: model.name,
+      kind: "video" as const,
+      provider: "byok" as const,
+      aliases: [] as readonly string[],
+      ratios: ["16:9", "9:16", "1:1"] as readonly string[],
+      resolutions: ["720p", "1080p"] as readonly string[],
+      durations: durations as readonly number[],
+      defaultDuration: model.defaultDuration,
+      counts: [1] as readonly number[],
+      modes: ["标准"] as readonly string[],
+      references: "images" as const,
+      minReferences: 0,
+      batchMode: "per-output" as const,
+    };
+  }),
+];
+
 /** UI count and provider request count are different for videos. */
 export const GENERATION_MODELS = [
+  ...OPENKINO_API_MEDIA_MODELS,
   ...DIRECT_MEDIA_MODELS.map(model => ({ ...model, batchMode: "per-output" as const })),
   ...LOCAL_CLI_PRESETS.map(preset => ({ ...preset, batchMode: "per-output" as const })),
   ...LOCAL_TEXT_MODELS.map(model => ({ ...model, batchMode: "single-request" as const })),
@@ -194,6 +235,11 @@ export function generationPreflightFailure(
       buildXaiInput(kind, requestPrompt, {...config,count:plan.outputsPerRequest}, prepared);
       return undefined;
     }
+    if (config.provider === "byok") {
+      if (!parseByokModelId(config.model)) throw new Error("BYOK 模型格式应为 <service>/<model-id>");
+      if (!requestPrompt.trim()) throw new Error("请填写提示词");
+      return undefined;
+    }
     if (config.provider === "vertex") throw new Error("Vertex 媒体模型已停止支持；旧任务仍可查看。");
     buildFalInput(kind, requestPrompt, { ...config, count: plan.outputsPerRequest }, prepared);
     return undefined;
@@ -215,7 +261,9 @@ export function generationBillingSummary(
   if (kind === 'audio' && config.provider === 'fal' && isFalAudioEndpoint(config.model) && !falAudioPresetMode(config)) return falMusicBilling(config, locale);
   if(config.model.startsWith('popshot/'))return config.platformQuote?`平台模型 · 预留 ${config.platformQuote.credits*config.count} 积分 · ${kind==='audio'?config.count+' 条 · '+config.mode:config.resolution}${kind==='video'?((config.model.includes('avatar4')||falV7UsesSourceDuration(config.model))?' · 时长随输入':' · '+config.duration+' 秒'):''} · 按确认报价结算`:'平台模型 · 参数报价不可用，请检查提示后重试';
   if (isLocalCliProvider(config.provider)) return localCliOf(config.model)?.billingText(config, referenceCount) ?? "本机 CLI 额度";
-  const payer = config.provider === "byteplus" ? "BytePlus" : config.provider === "xai" ? "xAI"
+  const byokParsed = config.provider === "byok" ? parseByokModelId(config.model) : null;
+  const payer = config.provider === "byok" ? (byokParsed ? byokService(byokParsed.service).label : "BYOK")
+    : config.provider === "byteplus" ? "BytePlus" : config.provider === "xai" ? "xAI"
     : config.provider === "vertex" ? desktopMessage(locale, "generation.billing.legacyGoogle") : "fal";
   const compactFal = presentation === "canvas" && config.provider === "fal";
   const parts = [

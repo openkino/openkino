@@ -419,27 +419,30 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
       } else runtimeCalls.set(chatId, calls);
     }
   };
-  const prepare = async (projectId: string, chatId: string, runtime: AgentRuntime) => {
+  const prepare = async (projectId: string, chatId: string, runtime: AgentRuntime, contextProjectId = projectId) => {
     if (!runtime.prepare) return;
-    const context = await turnContext(projectId, [], chatId);
+    const context = await turnContext(contextProjectId, [], chatId);
     // A chat deleted or left while its context loaded must not start an adapter nobody will dispose.
     if (runtimes.get(chatId) !== runtime) return;
     await trackRuntimeCall(chatId, current => current.prepare!(chatId, context));
   };
   // An agent never started in this version has no catalog yet: start its adapter once on a throwaway chat (a session, no prompt,
   // so no model call) to record what a new chat offers, then remove that chat.
+  // Keep probe chats in a dedicated internal slot rather than the active project's chats/ directory so concurrent
+  // listChats() calls never see phantom probe chats or hit ENOENT when the probe deletes its throwaway folder.
+  const CATALOG_PROBE_PROJECT = "__catalog-probe__";
   const probes = new Map<string, Promise<void>>();
   // Opening a chat releases the project's other idle adapters; a probe's throwaway chat is not one of them.
   const probeChats = new Set<string>();
   const probeCatalog = (source: AgentSource, kind: string) => {
     let probe = probes.get(kind);
     if (!probe) probes.set(kind, probe = (async () => {
-      const projectId = currentProjectId();
-      const { sessionId } = await chats.createChat(projectId, source, "acp-auto");
+      const contextProjectId = currentProjectId();
+      const { sessionId } = await chats.createChat(CATALOG_PROBE_PROJECT, source, "acp-auto");
       probeChats.add(sessionId);
-      runtimes.set(sessionId, createRuntime(projectId, source, "acp-auto")); runtimeProjects.set(sessionId, projectId);
-      try { await prepare(projectId, sessionId, runtimes.get(sessionId)!); }
-      finally { await disposeRuntime(sessionId); await chats.delete(projectId, sessionId); probeChats.delete(sessionId); probes.delete(kind); }
+      runtimes.set(sessionId, createRuntime(CATALOG_PROBE_PROJECT, source, "acp-auto")); runtimeProjects.set(sessionId, CATALOG_PROBE_PROJECT);
+      try { await prepare(CATALOG_PROBE_PROJECT, sessionId, runtimes.get(sessionId)!, contextProjectId); }
+      finally { await disposeRuntime(sessionId); await chats.delete(CATALOG_PROBE_PROJECT, sessionId); probeChats.delete(sessionId); probes.delete(kind); }
     })());
     return probe;
   };

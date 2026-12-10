@@ -49,8 +49,10 @@ export function AgentPanel({ project, selection, visible = true, workspaceMinWid
 }) {
   const [chat, setChat] = useState<AgentChatState>();
   const [chats, setChats] = useState<AgentChatState[]>([]);
+  const [loadError, setLoadError] = useState<string>();
+  const [retryCount, setRetryCount] = useState(0);
   useEffect(() => window.studio.onAgentShowChat?.((projectId, next) => {
-    if (projectId === project.id) { setChat(next); void listChats().then(setChats); }
+    if (projectId === project.id) { setLoadError(undefined); setChat(next); void listChats().then(setChats).catch(() => undefined); }
   }), [project.id]);
   // A task restored after a restart was not sent; it is not replayed or surfaced.
   useEffect(() => {
@@ -61,7 +63,16 @@ export function AgentPanel({ project, selection, visible = true, workspaceMinWid
   const creation = creationRequest?.projectId === project.id ? creationRequest : undefined;
   const entry = entryRequest && !entryRequest.recovered && entryRequest.projectId === project.id ? entryRequest : undefined;
   // The home-selected model picks the chat a new home-task project opens with.
-  useEffect(() => { setChat(undefined); void openChat(entry?.model ?? homeModel).then(({ current, all }) => { setChat(current); setChats(all); }); }, [project.id]);
+  useEffect(() => {
+    let active = true;
+    setChat(undefined);
+    setLoadError(undefined);
+    void openChat(entry?.model ?? homeModel).then(
+      ({ current, all }) => { if (active) { setChat(current); setChats(all); } },
+      error => { if (active) setLoadError(error instanceof Error ? error.message : String(error)); },
+    );
+    return () => { active = false; };
+  }, [project.id, retryCount]);
   const request: AgentComposerRequest | undefined = !visible ? undefined
     : creation ? { id: creation.id, text: creation.prompt, submit: creation.submit === true, references: creation.nodeIds?.map(nodeId => ({ nodeId })) }
     : entry && { id: entry.id, text: entry.text, submit: entry.submit };
@@ -84,7 +95,8 @@ export function AgentPanel({ project, selection, visible = true, workspaceMinWid
     select: async chatId => {
       const next = await listChats();
       setChats(next);
-      setChat(next.find(item => item.sessionId === chatId)!);
+      const selected = next.find(item => item.sessionId === chatId) ?? next[0];
+      if (selected) setChat(selected);
     },
     create: async (source, model) => {
       const created = await createChat(source, model);
@@ -114,6 +126,12 @@ export function AgentPanel({ project, selection, visible = true, workspaceMinWid
     <AgentPanelResizer minimumWorkspaceWidth={workspaceMinWidth} />
     {/* A switch keeps the chat and its history but changes the agent behind it: a fresh mount drops the old agent's modes and settings. */}
     {chat && <ConnectedAgentChat key={`${chat.sessionId}:${chat.source}:${chat.model}`} initialState={chat} onSelectSource={setChat} project={project} selection={selection} chatList={chatList} handoff={handoff} onLocate={onLocate} viewingName={viewingName} focusRequest={focusRequest} onCollapse={onCollapse} onPlatformSignIn={onPlatformSignIn} onRunningChange={onRunningChange} />}
+    {!chat && loadError && (
+      <div className="openkino-agent-chat" data-testid="agent-panel" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, padding: 24, textAlign: "center" }}>
+        <p style={{ margin: 0, opacity: 0.85, fontSize: 13 }}>Agent 面板加载失败：{loadError}</p>
+        <button type="button" onClick={() => setRetryCount(n => n + 1)} style={{ padding: "6px 14px", borderRadius: 8, cursor: "pointer" }}>重试</button>
+      </div>
+    )}
   </div>;
 }
 

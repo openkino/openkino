@@ -141,7 +141,7 @@
 
 .openkino-agent-menu { z-index: 60; min-width: 180px; max-width: 320px; padding: 4px; border: 1px solid var(--openkino-agent-divider-strong); border-radius: var(--tn-radius-content); background: var(--openkino-agent-overlay); box-shadow: 0 8px 24px oklch(0% 0 0 / 0.45); color: var(--openkino-agent-text); font-size: 13px; line-height: 20px; outline: none; }
 .openkino-agent-model-menu { width: 320px; max-width: calc(100vw - 16px); max-height: min(560px, calc(var(--radix-dropdown-menu-content-available-height, 70vh) - 12px)); overflow-y: auto; }
-.openkino-agent-submenu { width: max-content; min-width: 160px; max-width: min(320px, var(--radix-dropdown-menu-content-available-width, 100vw)); }
+.openkino-agent-submenu { width: max-content; min-width: 180px; max-width: min(320px, var(--radix-dropdown-menu-content-available-width, 100vw)); max-height: min(440px, calc(var(--radix-dropdown-menu-content-available-height, 70vh) - 12px)); overflow-y: auto; }
 .openkino-agent-submenu .openkino-agent-menu-label-text { white-space: normal; overflow-wrap: anywhere; }
 .openkino-agent-chat-menu { width: var(--radix-dropdown-menu-trigger-width); min-width: 260px; max-width: none; }
 .openkino-agent-chat-menu-rows { max-height: 320px; overflow-y: auto; }

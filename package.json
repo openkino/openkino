@@ -26,6 +26,7 @@
     "prepare:media": "node scripts/prepare/prepare-media-runtime.mjs",
     "prepare:agent-browser": "node scripts/prepare/prepare-agent-browser-runtime.mjs",
     "package:desktop": "npm run build && node --use-env-proxy scripts/package/package-desktop.mjs",
+    "package:windows": "node --use-env-proxy scripts/package/package-windows.mjs",
     "postinstall": "node --use-env-proxy node_modules/electron/install.js",
     "format": "prettier --write apps packages/shared scripts tests *.json vite.config.ts",
     "pretest": "node scripts/build/prepare-test-worker.mjs",

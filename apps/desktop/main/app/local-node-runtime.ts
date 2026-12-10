@@ -22,7 +22,7 @@ async function nodeLauncher(){
         :`#!/bin/sh\n# OpenKino app Node; data scripts only. Save project changes through canvas tools.\nunset NODE_OPTIONS ELECTRON_NO_ASAR\nexec ${quote(executable)} "$@"\n`;
       await fs.writeFile(command,script,{flag:"wx",mode:0o700});
       const {NODE_OPTIONS,ELECTRON_NO_ASAR,...env}=process.env;
-      const {stdout}=await promisify(execFile)(executable,["-p","process.versions.node"],{env});
+      const {stdout}=await promisify(execFile)(executable,["-p","process.versions.node"],{env,windowsHide:true});
       return {command,bin,version:stdout.trim()};
     })();
     void launcher.catch(()=>{launcher=undefined;});

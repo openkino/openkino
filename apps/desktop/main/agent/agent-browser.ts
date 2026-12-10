@@ -105,7 +105,7 @@ async function startScreencast(port: number, targetId: string, file: string, siz
   const socket = new WebSocket(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
   await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = () => reject(new Error("无法连接录屏标签页")); });
   const encoder = spawn(ffmpeg, ["-y", "-v", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-",
-    "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", ...encoding, "-movflags", "+faststart", file], { shell: false, stdio: ["pipe", "ignore", "pipe"] });
+    "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", ...encoding, "-movflags", "+faststart", file], { shell: false, windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
   let stderr = "", latest: Buffer | undefined, id = 1, firstFrame!: () => void;
   const framed = new Promise<void>(resolve => { firstFrame = resolve; });
   encoder.stderr.on("data", chunk => { stderr = (stderr + String(chunk)).slice(-4000); });
@@ -211,7 +211,7 @@ export function createAgentBrowserRunner(dataRoot: string) {
   // Headless Chrome announces itself as "HeadlessChrome" in its user agent, and Douyin answers that with its captcha even on
   // a logged-in profile; headless sessions send the reduced user agent a headed Chrome of the same major version sends.
   const headedUserAgent = () => {
-    const major = /(\d+)\./.exec(execFileSync(chromeExecutable(), ["--version"], { encoding: "utf8" }))![1];
+    const major = /(\d+)\./.exec(execFileSync(chromeExecutable(), ["--version"], { encoding: "utf8", windowsHide: true }))![1];
     return `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
   };
   const recordings = new Map<string, { path: string; startedAt: number; clicks: BrowserClick[]; stop: () => Promise<void> }>();
@@ -220,7 +220,7 @@ export function createAgentBrowserRunner(dataRoot: string) {
     await mkdir(socketDir, { recursive: true, mode: 0o700 });
     const executable = resolveAgentBrowserExecutable();
     return new Promise<string>((resolve, reject) => {
-      const child = spawn(executable, args, { env: { ...env, AGENT_BROWSER_NAMESPACE: accountNamespace(accountId) }, shell: false, stdio: ["ignore", "pipe", "pipe"] });
+      const child = spawn(executable, args, { env: { ...env, AGENT_BROWSER_NAMESPACE: accountNamespace(accountId) }, shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
       let stdout = "", stderr = "";
       child.stdout.on("data", chunk => { stdout += String(chunk); });
       child.stderr.on("data", chunk => { stderr = (stderr + String(chunk)).slice(-4000); });
@@ -294,7 +294,7 @@ export function createAgentBrowserRunner(dataRoot: string) {
     // Expires), measured headed and headless. The tabs it restores are bound to no project and closed on the next attach.
     const child = spawn(executable, [`--user-data-dir=${profile}`, "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--restore-last-session",
       "--disable-blink-features=AutomationControlled", "--lang=en-US", "--accept-lang=en-US,en", "--window-size=1440,900", ...(headless ? ["--headless=new", `--user-agent=${headedUserAgent()}`] : []), "about:blank"],
-      { shell: false, stdio: "ignore", detached: true });
+      { shell: false, stdio: "ignore", detached: true, windowsHide: headless });
     child.unref();
     for (let i = 0; i < 150 && !existsSync(portFile); i++) await delay(100);
     if (!existsSync(portFile)) throw new Error(`Google Chrome 未能启动（配置目录 ${profile}）`);
@@ -508,7 +508,7 @@ export function createAgentBrowserRunner(dataRoot: string) {
         await recording.stop();
         recordings.delete(sessionKey);
         const output = `录屏已保存：${recording.path}`;
-        const probe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#1", "-show_entries", "frame=best_effort_timestamp_time", "-of", "json", recording.path], { encoding: "utf8" })) as { frames: { best_effort_timestamp_time: string }[] };
+        const probe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#1", "-show_entries", "frame=best_effort_timestamp_time", "-of", "json", recording.path], { encoding: "utf8", windowsHide: true })) as { frames: { best_effort_timestamp_time: string }[] };
         const firstFrameOffset = Number(probe.frames[0].best_effort_timestamp_time);
         return { output, recordingPath: recording.path, clicks: recording.clicks.map(click => ({ ...click, timeSec: Math.max(0, click.timeSec - firstFrameOffset) })) };
       }

@@ -118,7 +118,7 @@ export async function downloadUrlMedia(input: DownloadUrlInput, signal?: AbortSi
   const cookies = input.browserState ? path.join(input.workDir, ".cookies.txt") : undefined;
   if (cookies) await writeNetscapeCookies(input.browserState!, cookies);
   await new Promise<void>((resolve, reject) => {
-    const child = spawn(executable, buildYtDlpArgs(input, output, path.dirname(ffmpeg), bundledNodeExecutable(), cookies), { cwd: input.workDir, env: process.env, shell: false, stdio: ["ignore", "ignore", "pipe"] });
+    const child = spawn(executable, buildYtDlpArgs(input, output, path.dirname(ffmpeg), bundledNodeExecutable(), cookies), { cwd: input.workDir, env: process.env, shell: false, windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
     let stderr = "";
     child.stderr?.on("data", chunk => { stderr = (stderr + String(chunk)).slice(-4000); });
     const abort = () => { child.kill("SIGTERM"); reject(new Error("下载已取消")); };

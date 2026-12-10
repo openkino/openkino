@@ -21,8 +21,15 @@ import { openkinoSubagents } from "./subagents";
 import { openkinoAgentPrompt, openkinoAntigravityPrompt, openkinoCodexPrompt } from "./system-prompt";
 import type { PiAgentConfig, PiAgentModel } from "./pi-agent";
 
-/** The platform side of the cloud Agent: its endpoint, the signed-in token and the model catalog. */
-export interface PiCloud { baseUrl: string; authToken: string; models: PiAgentModel[] }
+/** The platform or BYOK endpoint driving the built-in Pi Agent: base URL, fd-3 token, protocol, and model list. */
+export interface PiCloud {
+  baseUrl: string;
+  authToken: string;
+  models: PiAgentModel[];
+  api?: "anthropic-messages" | "openai-completions";
+  authScheme?: import("../../../../packages/shared/ipc/byok").ByokAuthScheme;
+  service?: import("../../../../packages/shared/ipc/byok").ByokServiceId;
+}
 /** openkino_desktop tools the cloud Agent sees on every request; tool_search finds the rest. canvas_update_node and edit_item
  *  stay deferred: their schemas are ~90K characters, more than everything else in the first request together. */
 const PI_DIRECT_TOOLS = ["load_skill", "canvas_get_context", "canvas_query", "canvas_read_nodes", "canvas_batch_edit", "canvas_manage_nodes", "read_edit"];
@@ -333,15 +340,27 @@ export class AcpRuntime implements AgentRuntime {
       }
       const cloud = this.kind === "pi" ? await this.cloud!() : undefined;
       if (cloud) {
-        // The platform's catalog is the only model list; Claude models come first and "default" is the first one.
-        const models = [...cloud.models.filter(model => model.id.startsWith("claude-")), ...cloud.models.filter(model => !model.id.startsWith("claude-"))];
-        // No pi network activity of its own (model catalog refresh, version check, telemetry): the platform is its only host.
-        Object.assign(env, { PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", PI_TELEMETRY: "0", OPENKINO_PI: JSON.stringify({ agentDir: path.join(context.dataRoot!, "pi-agent"), baseUrl: cloud.baseUrl, models, model: this.model === "default" ? models[0]!.id : this.model, systemPrompt: openkinoCodexPrompt, readDirectories: context.readDirectories ?? [], directTools: PI_DIRECT_TOOLS } satisfies PiAgentConfig) });
+        // Claude models come first when present; if the requested model is not in the active provider's catalog, fall back to the first model.
+        const models = [...cloud.models.filter(model => model.id.includes("claude")), ...cloud.models.filter(model => !model.id.includes("claude"))];
+        const initialModel = this.model !== "default" && models.some(model => model.id === this.model) ? this.model : models[0]!.id;
+        // No pi network activity of its own (model catalog refresh, version check, telemetry): only the chosen endpoint is contacted.
+        Object.assign(env, { PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", PI_TELEMETRY: "0", OPENKINO_PI: JSON.stringify({
+          agentDir: path.join(context.dataRoot!, "pi-agent"),
+          baseUrl: cloud.baseUrl,
+          ...(cloud.api ? { api: cloud.api } : {}),
+          ...(cloud.authScheme ? { authScheme: cloud.authScheme } : {}),
+          ...(cloud.service ? { service: cloud.service } : {}),
+          models,
+          model: initialModel,
+          systemPrompt: openkinoCodexPrompt,
+          readDirectories: context.readDirectories ?? [],
+          directTools: PI_DIRECT_TOOLS,
+        } satisfies PiAgentConfig) });
       }
       const script = this.kind === "pi" ? "dist-electron/pi-agent.mjs" : `node_modules/${this.kind === "claude" ? "@agentclientprotocol/claude-agent-acp/dist/index.js" : "@agentclientprotocol/codex-acp/dist/index.js"}`;
-      const [command, args] = agy ? [agy, [...antigravityAcpArgs(), ...this.flagged ? ["--dangerously-skip-permissions"] : []]] : [bundledNodeExecutable(), [`${context.appRoot}/${script}`.replace("/app.asar/", "/app.asar.unpacked/")]];
+      const [command, args] = agy ? [agy, [...antigravityAcpArgs(), ...this.flagged ? ["--dangerously-skip-permissions"] : []]] : [bundledNodeExecutable(), [path.join(context.appRoot!, script).replace(/([\\/])app\.asar([\\/])/, "$1app.asar.unpacked$2")]];
       // pi takes the platform token on fd 3, out of the environment its shell commands inherit.
-      this.child = spawn(command, args, { cwd: context.cwd ?? process.cwd(), env, stdio: cloud ? ["pipe", "pipe", "pipe", "pipe"] : ["pipe", "pipe", "pipe"] });
+      this.child = spawn(command, args, { cwd: context.cwd ?? process.cwd(), env, stdio: cloud ? ["pipe", "pipe", "pipe", "pipe"] : ["pipe", "pipe", "pipe"], windowsHide: true });
       if (cloud) (this.child.stdio[3] as Writable).end(cloud.authToken);
       this.intentionalExit = false;
       // Always drain stderr for every ACP child (local CLIs included): an unread pipe deadlocks past 64 KB.

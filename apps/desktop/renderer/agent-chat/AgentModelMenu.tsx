@@ -84,8 +84,9 @@ function currentOptionLabel(option: AgentSessionConfigOption | undefined): strin
 export function AgentModelMenu({ state, actions, sourceOptions, container }: { state: AgentChatState; actions: AgentChatActions; sourceOptions: readonly AgentSourceOption[]; container: HTMLElement | null }) {
   const copy = useDesktopCopy();
   const active = sourceOptions.find(option => option.source === state.source)!;
-  const fallbackModels = active.models.some(item => item.id === state.model) ? active.models : [{ id: state.model, label: state.model }, ...active.models];
-  const fallbackModel = fallbackModels.find(item => item.id === state.model)!;
+  const normalizedModel = state.source === "cloud" && state.model === "default" ? active.models[0]!.id : state.model;
+  const fallbackModels = active.models.some(item => item.id === normalizedModel) ? active.models : [{ id: normalizedModel, label: normalizedModel }, ...active.models];
+  const fallbackModel = fallbackModels.find(item => item.id === normalizedModel)!;
 
   const options = state.config?.options ?? [];
   const modelOption = options.find(item => item.category === "model" || item.id === "model");
@@ -93,7 +94,7 @@ export function AgentModelMenu({ state, actions, sourceOptions, container }: { s
   const speedOption = options.find(item => item.category === "model_config" || item.id === "fast-mode" || item.id === "fast" || item.id === "speed");
 
   const cloudModelOption: AgentSessionConfigOption | undefined = !state.config && state.source === "cloud"
-    ? { id: "model", name: "Model", category: "model", currentValue: state.model, values: fallbackModels.map(item => ({ value: item.id, name: item.label })) }
+    ? { id: "model", name: "Model", category: "model", currentValue: normalizedModel, values: fallbackModels.map(item => ({ value: item.id, name: item.label })) }
     : undefined;
   const effectiveModel = modelOption ?? cloudModelOption;
   // The adapter annotates names, e.g. "Default (recommended)"; the composer only has room for the name.

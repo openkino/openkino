@@ -1,4 +1,5 @@
 import { hostedEntry } from "./hosted-catalog";
+import { byokService, parseByokModelId } from "../ipc/byok";
 import { falV7, falV7ForEndpoint } from "./fal-models-v7";
 import { localCliOf } from "../media/local-cli-media";
 import { localTextOwner } from "./text-models";
@@ -60,7 +61,9 @@ const VENDORS: [RegExp, GenerationVendor][] = [
   [/suno/, { key: "suno", name: "Suno" }],
   [/veed/, { key: "veed", name: "VEED" }],
   [/sonilo/, { key: "sonilo", name: "Sonilo" }],
-  [/wan-?\d|alibaba\//, { key: "alibaba", name: "阿里巴巴" }],
+  [/wan-?\d|happywan|alibaba\//, { key: "alibaba", name: "阿里巴巴" }],
+  [/magi-/, { key: "sandai", name: "Sand AI" }],
+  [/vidu/, { key: "vidu", name: "Vidu" }],
 ];
 
 export function modelVendor(id: string, label = ""): GenerationVendor | undefined {
@@ -73,6 +76,11 @@ export function modelVendor(id: string, label = ""): GenerationVendor | undefine
 export function modelRoute(provider: string, id: string): string | undefined {
   if (id.startsWith("popshot/")) return undefined;
   if (provider === "local_cli") return localCliOf(id)?.label ?? localTextOwner(id);
+  if (provider === "byok") {
+    const parsed = parseByokModelId(id);
+    if (parsed?.service === "openkino") return "OpenKino";
+    return parsed ? byokService(parsed.service).label : "BYOK";
+  }
   return provider === "vertex" ? "Vertex" : provider === "byteplus" ? "BytePlus" : provider === "xai" ? "xAI" : provider === "fal" ? "fal" : undefined;
 }
 

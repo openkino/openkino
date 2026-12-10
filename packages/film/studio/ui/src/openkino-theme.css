@@ -1,6 +1,6 @@
-/* OpenKino's look for Studio: Studio's own variables mapped onto OpenKino's single visual source, src/design-tokens.css
+/* OpenKino's look for Studio: Studio's own variables mapped onto OpenKino's single visual source, apps/desktop/renderer/shared-ui/design-tokens.css
    (the same --tn-* tokens the canvas uses). Only the mapping lives here; colours and radii are never written twice. */
-@import '../../../../../src/design-tokens.css';
+@import '../../../../../apps/desktop/renderer/shared-ui/design-tokens.css';
 
 [data-theme='dark'] {
   --bg-app: var(--tn-canvas);

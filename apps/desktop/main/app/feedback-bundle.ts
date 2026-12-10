@@ -13,6 +13,7 @@ export type FeedbackBundleRequest = {
   environment: Record<string, string>;
   outputDirectory: string;
   now: Date;
+  activeSecrets?: Iterable<string>;
 };
 
 const MAX_LOG_FILE_BYTES = 1024 * 1024;
@@ -20,13 +21,28 @@ const MAX_TOTAL_LOG_BYTES = 4 * 1024 * 1024;
 const ALLOWED_IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 
 /** Transparently strips local usernames, home paths, and API credentials before packaging logs. */
-export function redactFeedbackText(input: string): string {
-  return input
+export function redactFeedbackText(input: string, activeSecrets?: Iterable<string>): string {
+  let result = input;
+  if (activeSecrets) {
+    const candidates = new Set<string>();
+    for (const secret of activeSecrets) {
+      if (typeof secret !== "string") continue;
+      if (secret.length >= 6) candidates.add(secret);
+      const trimmed = secret.trim();
+      if (trimmed.length >= 6) candidates.add(trimmed);
+    }
+    const sorted = [...candidates].sort((a, b) => b.length - a.length);
+    for (const secret of sorted) {
+      result = result.split(secret).join("[REDACTED]");
+    }
+  }
+  return result
     .replace(/(?:\/Users\/|\/home\/)[^/\s"'`]+/g, "~")
     .replace(/[A-Za-z]:\\Users\\[^\\\s"'`]+/g, "%USERPROFILE%")
     .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, "$1[REDACTED]")
+    .replace(/(\bKey\s+)[A-Za-z0-9_-]{4,}:[A-Za-z0-9_-]{4,}/gi, "$1[REDACTED]")
     .replace(/\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pou]_[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{20,})\b/g, "[REDACTED]")
-    .replace(/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|authorization)["']?\s*[:=]\s*["']?)(?!Bearer\b)[^\s"',}&]+/gi, "$1[REDACTED]");
+    .replace(/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|authorization)["']?\s*[:=]\s*["']?)(?!Bearer\b|Key\b)[^\s"',}&]+/gi, "$1[REDACTED]");
 }
 
 async function logFiles(directory: string): Promise<string[]> {
@@ -62,7 +78,7 @@ export async function writeFeedbackBundle(request: FeedbackBundleRequest): Promi
   const target = path.join(request.outputDirectory, `openkino-feedback-${stamp}.zip`);
   const zip = new ZipFile();
   const header = request.contact?.trim() ? `Contact: ${request.contact.trim()}\n\n` : "";
-  zip.addBuffer(Buffer.from(`${header}${request.description}`), "description.txt");
+  zip.addBuffer(Buffer.from(redactFeedbackText(`${header}${request.description}`, request.activeSecrets), "utf8"), "description.txt");
   zip.addBuffer(Buffer.from(JSON.stringify(request.environment, null, 2)), "environment.json");
   for (const [index, file] of (await validFeedbackScreenshots(request.screenshots)).entries()) {
     zip.addFile(file, `screenshots/${index + 1}-${path.basename(file)}`);
@@ -82,7 +98,7 @@ export async function writeFeedbackBundle(request: FeedbackBundleRequest): Promi
           // Read tail of oversized log files so the most recent errors are preserved.
           const offset = Math.max(0, info.size - sliceSize);
           const { bytesRead } = await handle.read(buf, 0, sliceSize, offset);
-          const redacted = Buffer.from(redactFeedbackText(buf.subarray(0, bytesRead).toString("utf8")), "utf8");
+          const redacted = Buffer.from(redactFeedbackText(buf.subarray(0, bytesRead).toString("utf8"), request.activeSecrets), "utf8");
           zip.addBuffer(redacted, `logs/${index + 1}-${path.basename(directory)}/${path.relative(directory, file)}`);
           budget -= bytesRead;
         } finally {

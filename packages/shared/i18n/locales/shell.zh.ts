@@ -52,7 +52,7 @@ export const shellMessages = {
   "desktop.shell.pluginsSkills": ["技能广场"],
   "desktop.shell.openMarket": ["打开技能广场"],
   "desktop.shell.modelSetup": ["模型配置"],
-  "desktop.shell.modelSetupHint": ["接入平台模型、fal、BytePlus 等服务的 Key"],
+  "desktop.shell.modelSetupHint": ["配置 OpenKino API、fal.ai、OpenRouter 或自定义兼容网关的 Key"],
   "desktop.shell.goSettings": ["前往设置"],
   "desktop.shell.importLocalHint": ["附加图片、视频或音频，交给 Agent 开始创作"],
 } satisfies Messages;

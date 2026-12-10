@@ -227,7 +227,7 @@ export function promptDocumentsEqual(
 /** GPT Image 2 / 2.5 have an explicit plain-prompt/ordered-image adapter. Other real
  * models must define their own binding contract before accepting rich mentions. */
 export function supportsPromptProviderReferences(
-  provider: "mock" | "fal" | "vertex" | "byteplus" | "local_cli" | "xai",
+  provider: "mock" | "fal" | "vertex" | "byteplus" | "local_cli" | "xai" | "byok",
   model?: string,
 ): boolean {
   return (
@@ -252,7 +252,7 @@ export function supportsPromptProviderReferences(
 }
 
 export function assertPromptProviderSupport(
-  provider: "mock" | "fal" | "vertex" | "byteplus" | "local_cli" | "xai",
+  provider: "mock" | "fal" | "vertex" | "byteplus" | "local_cli" | "xai" | "byok",
   document?: PromptDocument,
   model?: string,
 ): void {

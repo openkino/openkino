@@ -131,7 +131,8 @@ export class RuntimeResources {
   private async untar(archive: string, destination: string, files: FileEntry[], signal: AbortSignal) {
     const extracted = path.join(destination, ".tar");
     await fs.mkdir(extracted);
-    await promisify(execFile)("/usr/bin/tar", ["-xzf", archive, "-C", extracted, ...files.map(file => file.archivePath!)], { signal });
+    const tarCommand = process.platform === "win32" ? "tar.exe" : "/usr/bin/tar";
+    await promisify(execFile)(tarCommand, ["-xzf", archive, "-C", extracted, ...files.map(file => file.archivePath!)], { signal, windowsHide: true });
     for (const file of files) {
       const target = path.join(destination, file.path);
       await fs.mkdir(path.dirname(target), { recursive: true });

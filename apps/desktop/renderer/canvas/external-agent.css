@@ -99,5 +99,118 @@ button.external-agent-client:hover:not(:disabled) { border-color: var(--tn-borde
 .connector-settings[data-standalone] .external-agent-client > img { width: 24px; height: 24px; border-radius: 6px; }
 
 /* External Agents: one prompt any CLI- or MCP-capable Agent follows to connect. */
-.external-agent-prompt { display: grid; gap: 8px; }
-.external-agent-prompt p { margin: 0; color: var(--tn-fg-secondary); font-size: 12px; line-height: 1.6; }
+.external-agent-prompt {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+}
+.external-agent-prompt-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.external-agent-prompt-title h3 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #f4f4f6;
+}
+.external-agent-prompt-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(79, 140, 255, 0.16);
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  color: #93c5fd;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.external-agent-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.external-agent-prompt p {
+  margin: 0;
+  color: var(--tn-fg-secondary, rgba(244, 244, 247, 0.6));
+  font-size: 12px;
+  line-height: 1.6;
+}
+.external-agent-catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 2px;
+}
+.external-agent-catalog-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.external-agent-catalog-heading {
+  font-size: 11px;
+  font-weight: 550;
+  color: rgba(244, 244, 247, 0.45);
+  letter-spacing: 0.01em;
+}
+.external-agent-logo-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.external-agent-content button.external-agent-logo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  height: 30px;
+  padding: 0 10px 0 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  background: rgba(255, 255, 255, 0.032);
+  color: rgba(244, 244, 247, 0.88);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+.external-agent-content button.external-agent-logo-chip:hover:not(:disabled) {
+  border-color: rgba(96, 165, 250, 0.42);
+  background: rgba(59, 130, 246, 0.11);
+  color: #ffffff;
+}
+.external-agent-content button.external-agent-logo-chip[data-copied="true"] {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.14);
+  color: #a7f3d0;
+}
+.external-agent-content button.external-agent-logo-chip:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.external-agent-content button.external-agent-logo-chip--more {
+  border-style: dashed;
+  color: rgba(244, 244, 247, 0.62);
+}
+.external-agent-logo-chip svg {
+  flex-shrink: 0;
+}
+.external-agent-logo-name {
+  white-space: nowrap;
+}
+.external-agent-logo-tag {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.22);
+  color: #93c5fd;
+  font-size: 10px;
+  font-weight: 600;
+}
+.external-agent-logo-check {
+  color: #6ee7b7;
+}

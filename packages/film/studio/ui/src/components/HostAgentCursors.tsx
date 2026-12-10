@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 /* OpenKino's own cursor overlay (the canvas shows the same one): one implementation, anchored here on timeline clips. */
-import { AgentCursors, restingPoint, type AgentCursorEvent } from '../../../../../../src/AgentCursors';
+import { AgentCursors, restingPoint, type AgentCursorEvent } from '../../../../../../apps/desktop/renderer/agent-chat/AgentCursors';
 import type { StudioHost } from '../lib/host';
 import { useT } from '../i18n';
 

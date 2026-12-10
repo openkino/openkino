@@ -25,7 +25,7 @@ import {probe,runMedia} from '../media/media';
 import { TranscriptionConsentDeclined } from '../editor/editor-node-transcription';
 import type { PiAgentModel } from '../agent/pi-agent';
 
-const defaultPlatformOrigin='https://desktop.popshot.ai';
+const defaultPlatformOrigin='https://desktop.openkino.app';
 /** Keep a generous submit timeout so synchronous upstream generations finish cleanly. */
 const jobSubmitTimeoutMs=300_000;
 type Session={token:string;userId:string;email:string};
@@ -83,7 +83,7 @@ export class PlatformService {
   constructor(private root:string,private store:ProjectStore,private encryption:{encryptString(s:string):Buffer;decryptString(b:Buffer):string},private request:typeof fetch,private options?:{origin:string;openExternal:(url:string)=>Promise<unknown>;onAuthenticated?:()=>void;onAccountChanged?:()=>void;development?:boolean},private hasFalKey:()=>boolean=()=>false){
     if(options){
       if(options.development)developmentPlatformOrigin(options.origin);
-      else {if(options.origin!=='https://desktop.popshot.ai')throw Error('Invalid platform origin');this.device=new PlatformDeviceLogin(options.origin,request,options.openExternal);}
+      else {if(options.origin!=='https://desktop.openkino.app')throw Error('Invalid platform origin');this.device=new PlatformDeviceLogin(options.origin,request,options.openExternal);}
     }
   }
   async transcribeEditorCloud(input:{file:string;language?:string;signal:AbortSignal;confirm:(quote:{credits:number;priceVersion:string},duration:number)=>Promise<boolean>}):Promise<import('../media/local-asr').WhisperWords>{
@@ -187,6 +187,7 @@ export class PlatformService {
     return url.href;
   }
   get signedIn(){return Boolean(this.session);}
+  sessionToken(): string | undefined { return this.session?.token; }
   /** Anthropic-compatible endpoint for the cloud Agent. */
   agentEndpoint():{baseUrl:string;authToken:string}{if(!this.session)throw this.loginRequired();return {baseUrl:this.origin+'/api/account/agent',authToken:this.session.token};}
   /** The platform owns the cloud Agent's model list; the desktop shows it as-is. */
@@ -472,7 +473,7 @@ export class PlatformService {
       return {...catalog,models:catalog.models!.filter(model=>(!args.kind||model.kind===args.kind)&&(!args.capability||operations.get(model.model)!.includes(args.capability)))};
     }
     if(args.action==='purchase'){
-      const {order}=await this.api('account/orders',{operationId:args.operationId});check();
+      const {order}=await this.api('account/orders',{operationId:args.operationId,...args.packId?{packId:args.packId}:{}});check();
       this.rememberCheckout(order.checkout_url);if(!this.trustedCheckoutUrl(order.checkout_url))throw Error('收银台地址无效');return {checkoutUrl:new URL(order.checkout_url).href};
     }
     this.store.get(args.projectId);

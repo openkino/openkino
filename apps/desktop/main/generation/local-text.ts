@@ -55,7 +55,7 @@ async function runProcess(cli: Exclude<LocalTextCli, "codex">, executable: strin
   delete env.CLAUDECODE;
   const route = HEADLESS[cli];
   return new Promise<string>((resolve, reject) => {
-    const child = spawn(executable, route.args(prompt), { cwd, stdio: ["pipe", "pipe", "pipe"], env, detached: process.platform !== "win32" });
+    const child = spawn(executable, route.args(prompt), { cwd, stdio: ["pipe", "pipe", "pipe"], env, detached: process.platform !== "win32", windowsHide: true });
     let stdout = "", stderr = "", settled = false;
     const stop = () => {
       if (child.exitCode !== null || child.signalCode !== null) return;

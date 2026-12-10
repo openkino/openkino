@@ -64,6 +64,7 @@ import type {
 import { defaultConfig } from "../../../../packages/shared/domain/domain";
 import {canvasLinkScheme} from '../../../../packages/shared/domain/canvas-link';
 import {platformGenerationModels,hostedModel,hostedGenerationConfig,modelParameterFields} from '../../../../packages/shared/ipc/platform-generation';
+import { parseByokModelId } from '../../../../packages/shared/ipc/byok';
 import {refreshHostedCatalog,useHostedCatalog} from './hosted-catalog-client';
 import { DirectVideoFields } from "../generation/DirectVideoFields";
 import type { GenerationSetupIntent } from "../../../../packages/shared/models/generation-ui";
@@ -1506,7 +1507,8 @@ function LocalNodeComposer({
   };
   // A OpenKino build never offers bring-your-own-key models: its menu is the platform catalog plus local CLIs,
   // whatever the node currently uses. hostedCanvas (quotes, blocking) still follows the selected model.
-  const platformCanvas=canvasLinkScheme==='openkino'&&(node.kind==='image'||node.kind==='video'||node.kind==='audio');
+  // OpenKino uses OpenKino API (/v1/* via byok) + BYOK providers + local CLIs, never the legacy PopShot /api/account/models catalog.
+  const platformCanvas = false;
   const hostedCanvas=platformCanvas&&!legacyMockIssue&&Boolean(hostedModel(config.model));
   const [platformSignedOut, setPlatformSignedOut] = useState(false);
   const [quoteError, setQuoteError] = useState('');
@@ -2145,6 +2147,14 @@ function LocalNodeComposer({
                         if (item.provider === "local_cli") {
                           const status = await window.studio.localCliMediaStatus(localCliOf(item.id)?.cli ?? localTextCliOf(item.id) ?? "codex");
                           if (!status.available) { notify(status.detail); return; }
+                        } else if (item.provider === "byok") {
+                          const parsed = parseByokModelId(item.id);
+                          const hasKey = Boolean(parsed && settings.byokConfigured?.[parsed.service]);
+                          const signedInOpenKino = parsed?.service === "openkino" && Boolean((await window.studio.platformCommand({ action: "account" }).catch(() => ({ authenticated: false }))).authenticated);
+                          if (!hasKey && !signedInOpenKino) {
+                            onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: item.id } : undefined);
+                            return;
+                          }
                         } else if (!hostedModel(item.id)&&(item.provider === "byteplus" ? !settings.hasBytePlusCredential : item.provider === "xai" ? !settings.hasXaiKey : !settings.hasFalKey)) {
                           onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: item.id } : undefined);
                           return;

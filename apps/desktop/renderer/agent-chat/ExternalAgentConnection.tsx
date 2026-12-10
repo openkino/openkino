@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Plug } from "lucide-react";
+import { Check, Copy, Plug, Terminal } from "lucide-react";
 import { Modal } from "../canvas/ui";
 import { desktopExternalAgentCopy } from "../../../../packages/shared/i18n/desktop-external-agent-copy";
 import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
 import type { ExternalAgentBinding, ExternalAgentStatus } from "../../../../packages/shared/ipc/external-agent";
 import { connectedExternalAgents, externalAgentBrand, externalAgentIdleMinutes } from "../../../../packages/shared/ipc/external-agent";
+import { EXTERNAL_PROMPT_AGENTS, ExternalAgentLogo } from "./external-agent-catalog";
 import { AgentBrandGlyph, distinctAgentBrands, useExternalAgentConnectionStatus, useNow } from "./ExternalAgentIndicator";
 import { useDesktopLanguage } from "../shared-ui/desktop-language";
 import "../canvas/external-agent.css";
@@ -89,14 +90,19 @@ export function ExternalAgentEntry({ compact = false, label, className, onOpen }
 /** Settings' Agent page: local Agents, creative services, other Agents' instructions and this desktop's connections. */
 export function ExternalAgentPanel() {
   const locale = useConnectionLocale();
+  const zh = locale === "zh-CN";
   const copy = desktopExternalAgentCopy(locale);
   const [status, setStatus] = useState<ExternalAgentStatus>();
   const [statusFailed, setStatusFailed] = useState(false);
   const [notice, setNotice] = useState<ConnectionNotice>();
   const [busy, setBusy] = useState(false);
   const [allDesktops, setAllDesktops] = useState(false);
+  const [copiedAgentId, setCopiedAgentId] = useState<string>();
   const live = useRef(true);
   const statusRevision = useRef(0);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const cnAgents = EXTERNAL_PROMPT_AGENTS.filter(item => item.group === "cn");
+  const globalAgents = EXTERNAL_PROMPT_AGENTS.filter(item => item.group === "global");
   const refresh = useCallback(async () => {
     const revision = ++statusRevision.current;
     try {
@@ -114,8 +120,33 @@ export function ExternalAgentPanel() {
       void refresh();
     });
     window.addEventListener("focus", refresh);
-    return () => { live.current = false; unsubscribe?.(); unsubscribeConnections?.(); window.removeEventListener("focus", refresh); };
+    return () => {
+      live.current = false;
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      unsubscribe?.();
+      unsubscribeConnections?.();
+      window.removeEventListener("focus", refresh);
+    };
   }, [refresh]);
+  const copyPromptForAgent = (agentId?: string, agentLabel?: string) => {
+    if (!status?.instructions) return;
+    void perform(async () => {
+      await window.studio.copyText(status.instructions!);
+      if (!live.current) return;
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      setCopiedAgentId(agentId ?? "__all__");
+      copiedTimer.current = setTimeout(() => { if (live.current) setCopiedAgentId(undefined); }, 2400);
+      if (agentLabel) {
+        setNotice({
+          detail: zh
+            ? `已复制接入 Prompt，直接粘贴发给「${agentLabel}」即可连接当前画布。`
+            : `Prompt copied — paste it into ${agentLabel} to connect this canvas.`,
+        });
+      } else {
+        setNotice("instructionsCopied");
+      }
+    });
+  };
   const perform = async (action: () => Promise<void>) => {
     setBusy(true); setNotice(undefined);
     try { await action(); }
@@ -138,13 +169,105 @@ export function ExternalAgentPanel() {
           </span>
         </div>
         {/* One prompt for every external Agent: anything that runs a CLI or speaks MCP follows it to connect. */}
-        <section className="external-agent-prompt" aria-label={copy.otherAgentsLabel}>
-          <div className="external-agent-setup-heading"><h3>{copy.otherAgents}</h3>
-            <button className="primary" disabled={busy || status?.state !== "ready" || !status.instructions} onClick={() => void perform(async () => {
-              await window.studio.copyText(status!.instructions!); if (live.current) setNotice("instructionsCopied");
-            })}>{copy.copyInstructions}</button>
+        <section className="external-agent-prompt" data-testid="external-agent-prompt-section" aria-label={copy.otherAgentsLabel}>
+          <div className="external-agent-setup-heading">
+            <div className="external-agent-prompt-title">
+              <h3>{copy.otherAgents}</h3>
+              <span className="external-agent-prompt-badge">
+                {zh ? "粘贴 Prompt 即接" : "Paste Prompt"}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="primary external-agent-copy-btn"
+              disabled={busy || status?.state !== "ready" || !status.instructions}
+              onClick={() => copyPromptForAgent()}
+            >
+              {copiedAgentId === "__all__" ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+              <span>{copiedAgentId === "__all__" ? (zh ? "已复制接入说明" : "Copied") : copy.copyInstructions}</span>
+            </button>
           </div>
-          <p>{copy.otherAgentsHint}</p>
+          <p>
+            {zh
+              ? "未内置的桌面端或命令行 Agent，只要支持 CLI 或 MCP 都能接入：点击下方任意 Agent 或右上角按钮复制接入说明，粘贴发送给它即可连接当前画布。"
+              : "Any CLI- or MCP-capable Agent outside the built-in runtimes can connect: click any Agent below or copy the setup prompt, then paste it into that Agent."}
+          </p>
+
+          <div className="external-agent-catalog" data-testid="external-agent-catalog">
+            <div className="external-agent-catalog-group">
+              <span className="external-agent-catalog-heading">
+                {zh ? "国内常用 Agent / 工作台" : "Popular China Agents & Workspaces"}
+              </span>
+              <div className="external-agent-logo-grid">
+                {cnAgents.map(agent => {
+                  const label = zh ? agent.nameZh : agent.nameEn;
+                  const copied = copiedAgentId === agent.id;
+                  return (
+                    <button
+                      key={agent.id}
+                      type="button"
+                      className="external-agent-logo-chip"
+                      data-external-agent={agent.id}
+                      data-copied={copied ? "true" : undefined}
+                      disabled={busy || status?.state !== "ready" || !status.instructions}
+                      title={zh ? `点击复制接入 Prompt 并粘贴给 ${label}` : `Copy setup prompt for ${label}`}
+                      onClick={() => copyPromptForAgent(agent.id, label)}
+                    >
+                      <ExternalAgentLogo id={agent.id} size={17} />
+                      <span className="external-agent-logo-name">{label}</span>
+                      {copied ? (
+                        <Check size={12} className="external-agent-logo-check" aria-hidden="true" />
+                      ) : (
+                        agent.badgeZh && (
+                          <span className="external-agent-logo-tag">{zh ? agent.badgeZh : agent.badgeEn}</span>
+                        )
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="external-agent-catalog-group">
+              <span className="external-agent-catalog-heading">
+                {zh ? "更多主流 Coding / Desktop Agent" : "More Coding & Desktop Agents"}
+              </span>
+              <div className="external-agent-logo-grid">
+                {globalAgents.map(agent => {
+                  const label = zh ? agent.nameZh : agent.nameEn;
+                  const copied = copiedAgentId === agent.id;
+                  return (
+                    <button
+                      key={agent.id}
+                      type="button"
+                      className="external-agent-logo-chip"
+                      data-external-agent={agent.id}
+                      data-copied={copied ? "true" : undefined}
+                      disabled={busy || status?.state !== "ready" || !status.instructions}
+                      title={zh ? `点击复制接入 Prompt 并粘贴给 ${label}` : `Copy setup prompt for ${label}`}
+                      onClick={() => copyPromptForAgent(agent.id, label)}
+                    >
+                      <ExternalAgentLogo id={agent.id} size={17} />
+                      <span className="external-agent-logo-name">{label}</span>
+                      {copied && <Check size={12} className="external-agent-logo-check" aria-hidden="true" />}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  className="external-agent-logo-chip external-agent-logo-chip--more"
+                  disabled={busy || status?.state !== "ready" || !status.instructions}
+                  title={zh ? "复制通用接入 Prompt，支持任意 CLI / MCP Agent" : "Copy universal setup prompt for any CLI or MCP Agent"}
+                  onClick={() => copyPromptForAgent("__custom__", zh ? "你的外部 Agent" : "your Agent")}
+                >
+                  <Terminal size={14} aria-hidden="true" />
+                  <span className="external-agent-logo-name">
+                    {zh ? "任意 CLI / MCP Agent" : "Any CLI / MCP Agent"}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
         </section>
         {statusFailed && <p role="alert">{copy.statusFailed}</p>}
         {noticeText && <p role="status" className="external-agent-notice">{noticeText}</p>}

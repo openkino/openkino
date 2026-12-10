@@ -21,7 +21,7 @@ export function launcherInvocation(file: string, args: string[] = [], platform: 
   return {
     file: "cmd.exe",
     args: ["/d", "/v:off", "/s", "/c", '"%OPENKINO_LAUNCH_COMMAND%"'],
-    options: { shell: false as const, windowsVerbatimArguments: true, env: { OPENKINO_LAUNCH_COMMAND: command } },
+    options: { shell: false as const, windowsVerbatimArguments: true, windowsHide: !start, env: { OPENKINO_LAUNCH_COMMAND: command } },
   };
 }
 

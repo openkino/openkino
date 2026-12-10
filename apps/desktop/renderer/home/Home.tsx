@@ -8,7 +8,7 @@ import type { HomeTaskOptions } from "../../../../packages/shared/domain/home-co
 import { HomeAttachmentChips } from "./HomeComposerTools";
 import { useHomeInspiration } from "./home-inspiration";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { ArrowLeft, ArrowUp, Clapperboard, Folder, FolderOpen, House, Layers, Mic, MonitorPlay, Paperclip, Plus, Scissors, Search, Settings2, Terminal, Trash2, UserRound, Workflow, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowUp, Clapperboard, Folder, FolderOpen, Gem, House, Layers, Mic, MonitorPlay, Paperclip, Plus, Scissors, Search, Settings2, Terminal, Trash2, UserRound, Workflow, type LucideIcon } from "lucide-react";
 import { DeletedProjects } from "../canvas/DeletedProjects";
 import type { NativeAPI } from "../../../../packages/shared/ipc/types";
 import { homeOnboardingKey, homeSkills } from "./home-onboarding";
@@ -43,6 +43,7 @@ type Props = {
   onSection?: (section: HomeSection) => void;
   onModelSetup: () => void;
   onSettings?: (page?: SettingsPage) => void;
+  onCredits?: () => void;
   onAccount?: () => void;
   onCloudRestore?: () => void;
   projects: Awaited<ReturnType<NativeAPI["listProjects"]>>;
@@ -88,6 +89,7 @@ export function Home({
   onSection,
   onModelSetup,
   onSettings,
+  onCredits,
   onAccount,
   onCloudRestore,
   projects,
@@ -373,6 +375,7 @@ export function Home({
           ))}
         </nav>
         <div className="home-sidebar-footer">
+          {onCredits && <button type="button" className="home-sidebar-row" data-testid="home-open-credits" onClick={onCredits}><Gem size={20} aria-hidden="true" /><span>{english ? "Credits" : "积分中心"}</span></button>}
           {onSettings && <button type="button" className="home-sidebar-row" onClick={() => onSettings()}><Settings2 size={20} aria-hidden="true" /><span>{shell.settings}</span></button>}
           <DesktopLanguagePicker compact />
           {onAccount && <button
@@ -574,7 +577,7 @@ export function Home({
           </>}
         </section>}
         {section === "assets" && <HomeAssets projectId={projectId} onOpen={id => perform(() => onOpen(id))} />}
-        {section === "plugins" && <HomePlugins onSettings={onSettings && (() => onSettings())} onExternalAgent={() => onSettings?.("agent")} />}
+        {section === "plugins" && <HomePlugins onSettings={onSettings && (() => onSettings("models"))} onExternalAgent={() => onSettings?.("agent")} />}
       </div>
       <HomeOnboarding
         sources={sources}

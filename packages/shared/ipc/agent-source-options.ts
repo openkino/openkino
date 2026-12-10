@@ -1,4 +1,5 @@
 import type { AgentSource } from "./agent-chat-contract";
+import { byokService } from "./byok";
 
 export interface AgentSourceOption {
   source: AgentSource;
@@ -12,10 +13,8 @@ export const AGENT_SOURCE_OPTIONS: readonly AgentSourceOption[] = [
     source: "cloud",
     label: "OpenKino Cloud",
     badge: "Cloud",
-    models: [
-      // The platform's /v1/models is the list; "default" takes its first entry.
-      { id: "default", label: "OpenKino Cloud" },
-    ],
+    // Derived from the single OpenKino API catalog (20 flagship LLMs) so picker and pi-agent stay aligned.
+    models: byokService("openkino").defaultChatModels.map(model => ({ id: model.id, label: model.name })),
   },
   {
     source: "claude-local",

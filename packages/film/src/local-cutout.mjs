@@ -51,7 +51,7 @@ export async function cutout(id, src, out) {
   await new Promise((done, fail) => {
     const proc = execFile('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-i', src, '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${SIDE}x${SIDE}`, '-i', '-',
       '-filter_complex', `[1:v]scale=${width}:${height}:flags=bicubic[m];[0:v]format=rgba[c];[c][m]alphamerge`, '-frames:v', '1', out],
-    (e) => (e ? fail(e) : done(undefined)));
+    { windowsHide: true }, (e) => (e ? fail(e) : done(undefined)));
     proc.stdin?.end(mask);
   });
   return { width, height, kept: Math.round((kept / n) * 1000) / 1000 };

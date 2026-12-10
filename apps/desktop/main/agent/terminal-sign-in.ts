@@ -14,7 +14,7 @@ const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 // The packaged app disables RunAsNode, so the adapter runs on the bundled standalone Node, as in AcpRuntime.
 export function signInCommand(kind: "claude" | "codex", appRoot: string) {
   const adapter = kind === "claude" ? "@agentclientprotocol/claude-agent-acp/dist/index.js" : "@agentclientprotocol/codex-acp/dist/index.js";
-  return [bundledNodeExecutable(), `${appRoot}/node_modules/${adapter}`.replace("/app.asar/", "/app.asar.unpacked/"), ...(kind === "claude" ? ["--cli", "auth", "login", "--claudeai"] : ["login"])];
+  return [bundledNodeExecutable(), path.join(appRoot, "node_modules", adapter).replace(/([\\/])app\.asar([\\/])/, "$1app.asar.unpacked$2"), ...(kind === "claude" ? ["--cli", "auth", "login", "--claudeai"] : ["login"])];
 }
 
 export function signInScript(command: string[], statusPath: string, env: Record<string, string>) {
