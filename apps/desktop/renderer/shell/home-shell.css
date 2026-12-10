@@ -156,16 +156,19 @@
 }
 .home-wechat-close:hover { background: rgb(255 255 255 / 10%); color: var(--tn-fg, #fafafa); }
 .home-wechat-qr {
+  width: fit-content;
+  margin: 0 auto;
+  padding: 14px;
   overflow: hidden;
-  border-radius: 12px;
-  background: #141416;
+  border-radius: 14px;
+  background: #fff;
   display: grid;
   place-items: center;
 }
 .home-wechat-qr img {
   display: block;
-  width: 100%;
-  max-height: 400px;
+  width: 232px;
+  height: 232px;
   object-fit: contain;
 }
 .home-wechat-foot {

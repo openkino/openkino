@@ -6,7 +6,7 @@ import wechatGroupQr from "../../../../assets/brand/wechat-group.png";
 // Single source of truth for OpenKino official community links in the desktop app.
 export const COMMUNITY_URLS = {
   website: "https://openkino.app",
-  discord: "https://discord.gg/w5PxHbkpq",
+  discord: "https://discord.gg/FJP4RZpuNu",
   github: "https://github.com/openkino/openkino",
   releases: "https://github.com/openkino/openkino/releases",
   license: "https://github.com/openkino/openkino/blob/main/LICENSE",
