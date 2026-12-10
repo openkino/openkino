@@ -1016,11 +1016,11 @@ export class GenerationService {
       const parsed = parseByokModelId(config.model);
       if (!parsed) throw new Error("BYOK 模型格式应为 <service>/<model-id>");
       const sessionTok = parsed.service === "openkino" ? this.options.openkinoSessionToken?.() : undefined;
-      const apiKey = this.settings.byokKey(parsed.service) ?? sessionTok;
+      const apiKey = parsed.service === "openkino" ? sessionTok : this.settings.byokKey(parsed.service);
       if (!apiKey) {
         throw new Error(
           parsed.service === "openkino"
-            ? "请先登录 OpenKino 账号（免 Key 直接使用），或在设置中填入 OpenKino API Key。"
+            ? "请先在设置 → 模型管理中通过 Google 授权登录 OpenKino 账号。"
             : `尚未配置 ${byokService(parsed.service).label} API Key。`,
         );
       }

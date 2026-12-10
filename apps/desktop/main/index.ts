@@ -926,7 +926,7 @@ async function initialize(): Promise<void> {
       win.webContents.send("agent:event", chatId, emitted);
   });
   const resolveByokCredential = (service: ByokServiceId): string | undefined =>
-    settings.byokKey(service) ?? (service === "openkino" ? platform.sessionToken() : undefined);
+    service === "openkino" ? platform.sessionToken() : settings.byokKey(service);
   const resolveActiveSecrets = (): string[] => {
     const secrets = settings.activeSecrets();
     const sessionTok = platform.sessionToken();
@@ -937,7 +937,7 @@ async function initialize(): Promise<void> {
     if (!apiKey) {
       throw new Error(
         service === "openkino"
-          ? "Sign in to OpenKino to use OpenKino API keyless, or add an API key in Settings → Models."
+          ? "Sign in to OpenKino with Google OAuth in Settings → Models to use cloud models."
           : `No API key configured for ${byokService(service).label}. Add it in Settings → Models.`,
       );
     }
@@ -3088,7 +3088,7 @@ async function initialize(): Promise<void> {
       return {
         ok: false,
         error: service === "openkino"
-          ? "Sign in to OpenKino to use OpenKino API keyless, or enter an API key."
+          ? "Sign in to OpenKino with Google OAuth in Settings → Models to use cloud models."
           : `No API key provided or saved for ${byokService(service).label}.`,
       };
     }

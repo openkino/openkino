@@ -193,7 +193,7 @@ function ByokServiceCard({
               <button
                 type="button"
                 className="settings-card-action"
-                onClick={() => onOpenExternal(service.getKeyUrl)}
+                onClick={() => onOpenExternal(service.getKeyUrl!)}
               >
                 <span>{en ? "Get API key" : "获取 Key"}</span>
                 <ExternalLink size={12} aria-hidden="true" />

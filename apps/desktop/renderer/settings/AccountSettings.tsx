@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Copy, CreditCard, KeyRound, Layers, LogOut, Receipt, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowUpRight, Copy, CreditCard, Layers, LogOut, Receipt, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import openkinoMark from "../../../../assets/brand/openkino-mark.svg";
 import { desktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
 import { byokService } from "../../../../packages/shared/ipc/byok";
@@ -199,8 +199,8 @@ export function AccountSettings({
                 </div>
                 <p className="account-balance-hint">
                   {zh
-                    ? "随充随用 · 积分永不过期 · 桌面端与 API 余额通用"
-                    : "Pay-as-you-go · Credits never expire · Shared across Desktop and API"}
+                    ? "随充随用 · 积分永不过期 · 失败自动全额退还"
+                    : "Pay-as-you-go · Credits never expire · Auto-refund on failure"}
                 </p>
               </div>
 
@@ -250,8 +250,8 @@ export function AccountSettings({
                   })
                 }
               >
-                <KeyRound size={14} aria-hidden="true" />
-                <span>{zh ? "网页账户与 API Key" : "Web account & API keys"}</span>
+                <CreditCard size={14} aria-hidden="true" />
+                <span>{zh ? "网页账户与账单" : "Web account & billing"}</span>
                 <ArrowUpRight size={13} aria-hidden="true" />
               </button>
             </div>
@@ -397,13 +397,13 @@ export function AccountSettings({
 
         <div className="account-benefit-card">
           <div className="account-benefit-head">
-            <KeyRound size={15} aria-hidden="true" />
-            <span>{zh ? "余额与 API 通用" : "Shared with OpenKino API"}</span>
+            <ShieldCheck size={15} aria-hidden="true" />
+            <span>{zh ? "按量计费 · 永不过期" : "Pay-as-you-go · Never expires"}</span>
           </div>
           <p>
             {zh
-              ? "桌面端与网页端、API Key 共享同一账户余额，无月费，也可以在「模型管理」随时切换自有 BYOK Key。"
-              : "Credits are shared across Desktop, Web, and API keys with no subscription. Bring your own keys anytime in Models."}
+              ? "无月费门槛，积分永不过期、生成失败自动全额退还；也可在「模型管理」随时切换自有第三方 BYOK 密钥。"
+              : "No monthly subscription. Credits never expire and failed runs refund automatically. Switch to third-party BYOK keys anytime in Models."}
           </p>
           <button
             type="button"
@@ -415,7 +415,7 @@ export function AccountSettings({
               })
             }
           >
-            <span>{zh ? "管理 API Key 与控制台" : "Manage API keys"}</span>
+            <span>{zh ? "管理网页账户与账单" : "Manage web account & billing"}</span>
             <ArrowUpRight size={13} aria-hidden="true" />
           </button>
         </div>

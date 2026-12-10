@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowUpRight,
-  BookOpen,
   ChevronDown,
   Gem,
   Gift,
@@ -16,8 +15,6 @@ import {
 } from "lucide-react";
 import { byokService } from "../../../../packages/shared/ipc/byok";
 import {
-  PLATFORM_DOCS_URL_EN,
-  PLATFORM_DOCS_URL_ZH,
   PLATFORM_TOPUP_PACKS,
   formatPlatformCredits,
   formatPlatformUsd,
@@ -73,8 +70,8 @@ const PACK_MARKETING: Record<string, PackMarketingMeta> = {
   "topup-2000": {
     tagZh: "大额专享卡",
     tagEn: "Studio Pack",
-    subtitleZh: "制片团队与 API 共享",
-    subtitleEn: "Studio & API shared",
+    subtitleZh: "制片团队大额专享",
+    subtitleEn: "Studio team pack",
   },
   "topup-5000": {
     tagZh: "大额专享卡",
@@ -297,10 +294,6 @@ export function PlatformCreditsModal({
     } catch (error) {
       setNotice({ tone: "error", text: platformUiMessage(error, locale) });
     }
-  };
-
-  const openApiDocs = () => {
-    void openWebAccount(zh ? PLATFORM_DOCS_URL_ZH : PLATFORM_DOCS_URL_EN);
   };
 
   const packs = account?.packs?.length ? account.packs : PLATFORM_TOPUP_PACKS;
@@ -541,19 +534,6 @@ export function PlatformCreditsModal({
               <Receipt size={14} aria-hidden="true" />
               <span>{zh ? "账单记录" : "Billing"}</span>
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={false}
-              data-testid="credits-tab-api-docs"
-              className="credits-modal-tab"
-              title={zh ? PLATFORM_DOCS_URL_ZH : PLATFORM_DOCS_URL_EN}
-              onClick={openApiDocs}
-            >
-              <BookOpen size={14} aria-hidden="true" />
-              <span>{zh ? "API 文档" : "API Docs"}</span>
-              <ArrowUpRight size={12} className="credits-tab-ext" aria-hidden="true" />
-            </button>
           </div>
 
           <div className="credits-modal-close-wrap">
@@ -695,8 +675,8 @@ export function PlatformCreditsModal({
                     </div>
                     <span className="credits-zone-sub">
                       {zh
-                        ? "桌面端与 API 余额共享，即时到账"
-                        : "Shared across Desktop & API · Instant delivery"}
+                        ? "大额特惠直充，即时到账"
+                        : "Studio volume savings · Instant delivery"}
                     </span>
                   </div>
 
@@ -1079,7 +1059,7 @@ export function PlatformCreditsModal({
                       <div className="credits-section-actions">
                         <span>{zh ? `共 ${(account.orders ?? []).length} 笔` : `${(account.orders ?? []).length} orders`}</span>
                         <button type="button" className="credits-text-link" onClick={() => void openWebAccount()}>
-                          <span>{zh ? "网页账户与 API Key" : "Web account & keys"}</span>
+                          <span>{zh ? "网页账户与账单" : "Web account & billing"}</span>
                           <ArrowUpRight size={12} aria-hidden="true" />
                         </button>
                       </div>

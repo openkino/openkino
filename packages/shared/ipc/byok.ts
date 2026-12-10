@@ -10,7 +10,7 @@ export interface ByokServiceDefinition {
   readonly defaultBaseUrl: string;
   readonly allowedHosts: readonly string[];
   readonly authScheme: ByokAuthScheme;
-  readonly getKeyUrl: string;
+  readonly getKeyUrl?: string;
   readonly envVar: string;
   readonly supportsCustomModel: boolean;
   readonly capabilities: readonly ByokCapability[];
@@ -87,12 +87,11 @@ export const BYOK_SERVICE_IDS: readonly ByokServiceId[] = [
 export const BYOK_SERVICES: readonly ByokServiceDefinition[] = [
   {
     id: "openkino",
-    label: "OpenKino API",
+    label: "OpenKino Cloud",
     featured: true,
     defaultBaseUrl: "https://desktop.openkino.app/v1",
     allowedHosts: ["desktop.openkino.app"],
     authScheme: "bearer",
-    getKeyUrl: "https://desktop.openkino.app/account",
     envVar: "OPENKINO_API_KEY",
     supportsCustomModel: true,
     capabilities: ["chat", "image", "video", "audio"],
@@ -152,8 +151,8 @@ export const BYOK_SERVICES: readonly ByokServiceDefinition[] = [
     ],
     defaultImageModel: "openkino/nano-banana-3",
     defaultVideoModel: "openkino/magi-2",
-    noteEn: "Sign in to OpenKino to use all 20 LLMs, 8 image & 8 video models keyless in Desktop (no API key needed); optional key only for external tools.",
-    noteZh: "登录 OpenKino 账号即可免 Key 直接在桌面端使用全部 20 款大模型、8 款图模型与 8 款视频模型；API Key 仅用于外部工具接入。",
+    noteEn: "Sign in once with Google OAuth to use all 20 LLMs, 8 image, 8 video & Suno music models directly in OpenKino Desktop — no API key required.",
+    noteZh: "使用 Google 授权登录 OpenKino 账号，即可免 Key 直接在桌面端使用全部 20 款大模型、8 款图模型、8 款视频模型与 Suno 音乐模型。",
   },
   {
     id: "fal",
@@ -193,8 +192,8 @@ export const BYOK_SERVICES: readonly ByokServiceDefinition[] = [
       { id: "deepseek/deepseek-chat", name: "DeepSeek Chat", contextWindow: 128000, maxOutputTokens: 8192 },
     ],
     defaultImageModel: "openrouter/openai/gpt-image-1",
-    noteEn: "Local audio/video reference uploads require OpenKino API or fal.ai.",
-    noteZh: "本地音视频参考素材请使用 OpenKino API 或 fal.ai。",
+    noteEn: "Local audio/video reference uploads require OpenKino Cloud or fal.ai.",
+    noteZh: "本地音视频参考素材请使用 OpenKino 云端账号或 fal.ai。",
   },
   {
     id: "openai-compatible",
