@@ -197,8 +197,14 @@ button.external-agent-client:hover:not(:disabled) { border-color: var(--tn-borde
   border-style: dashed;
   color: rgba(244, 244, 247, 0.62);
 }
-.external-agent-logo-chip svg {
+.external-agent-logo-chip svg,
+.external-agent-logo-img {
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
+  border-radius: 3px;
+  object-fit: contain;
+  display: block;
 }
 .external-agent-logo-name {
   white-space: nowrap;

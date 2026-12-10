@@ -38,21 +38,29 @@ import { LOCAL_CLI_PRESETS, isLocalCliProvider, localCliOf } from '../media/loca
 import { LOCAL_TEXT_MODELS, isLocalTextModel, localTextModel } from './text-models';
 
 const OPENKINO_API_MEDIA_MODELS = [
-  ...(byokService("openkino").defaultImageModels ?? []).map(model => ({
-    id: model.id,
-    label: model.name,
-    kind: "image" as const,
-    provider: "byok" as const,
-    aliases: [] as readonly string[],
-    ratios: ["1:1", "16:9", "9:16", "4:3", "3:4"] as readonly string[],
-    resolutions: ["1K", "2K"] as readonly string[],
-    durations: [0] as readonly number[],
-    counts: [1, 2, 4] as readonly number[],
-    modes: ["标准"] as readonly string[],
-    references: "images" as const,
-    minReferences: 0,
-    batchMode: "per-output" as const,
-  })),
+  ...(byokService("openkino").defaultImageModels ?? []).map(model => {
+    const isBanana3 = model.id === "openkino/nano-banana-3";
+    return {
+      id: model.id,
+      label: model.name,
+      kind: "image" as const,
+      provider: "byok" as const,
+      aliases: [] as readonly string[],
+      ratios: (isBanana3
+        ? ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"]
+        : ["1:1", "16:9", "9:16", "4:3", "3:4"]) as readonly string[],
+      resolutions: (isBanana3
+        ? ["1K", "2K", "4K", "8K"]
+        : ["1K", "2K"]) as readonly string[],
+      durations: [0] as readonly number[],
+      counts: [1, 2, 4] as readonly number[],
+      modes: ["标准"] as readonly string[],
+      references: "images" as const,
+      minReferences: 0,
+      ...(isBanana3 ? { maxReferences: 14 } : {}),
+      batchMode: "per-output" as const,
+    };
+  }),
   ...(byokService("openkino").defaultVideoModels ?? []).map(model => {
     const durations = model.maxDuration <= 10
       ? [model.defaultDuration]

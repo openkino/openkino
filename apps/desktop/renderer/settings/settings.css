@@ -23,8 +23,8 @@
 .form.settings-form { gap: 0; padding: 0; overflow: hidden; min-height: 0; flex: 1; }
 .settings-layout { display: flex; min-height: 0; flex: 1; }
 .settings-sidebar { width: 220px; flex: none; padding: 24px 12px; border-right: 1px solid var(--tn-border-subtle); overflow: auto; background: var(--tn-n950); }
-.settings-nav-group + .settings-nav-group { margin-top: 20px; }
-.settings-nav-group h3 { margin: 0 12px 8px; font-size: var(--tn-font-sm); font-weight: 400; color: var(--home-t3); }
+.settings-nav-group + .settings-nav-group { margin-top: 22px; }
+.form.settings-form .settings-nav-group h3 { margin: 0 12px 8px; font-size: var(--tn-font-sm, 12px); font-weight: 500; color: var(--home-t3); letter-spacing: 0.01em; }
 .settings-nav-item { display: flex; align-items: center; width: 100%; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: var(--tn-radius-content); color: var(--home-t1); font-size: 14px; text-align: left; }
 .settings-nav-item svg { width: 18px; height: 18px; color: var(--home-t2); }
 .settings-nav-item:hover { background: var(--tn-hover); }
@@ -34,7 +34,7 @@
 .settings-content { min-width: 0; flex: 1; display: flex; flex-direction: column; }
 .settings-scroll > section[hidden] { display: none; }
 .settings-scroll { display: flex; flex-direction: column; padding: 8px 40px 0; overflow: auto; min-height: 0; flex: 1; }
-.form.settings-form h3 { margin: 0; font-size: 11px; font-weight: 500; color: var(--home-t2); letter-spacing: .02em; }
+.form.settings-form .settings-scroll h3 { margin: 0; font-size: 11px; font-weight: 500; color: var(--home-t2); letter-spacing: .02em; }
 .settings-section-heading { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
 .settings-provider-list { border-block: 1px solid var(--home-line); }
 .settings-provider + .settings-provider { border-top: 1px solid var(--home-line); }
@@ -251,14 +251,12 @@
 }
 
 .account-btn-promo {
-  background: linear-gradient(180deg, #4f8fff 0%, #3273f0 100%);
+  background: #3b7af5;
   color: #ffffff;
-  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .account-btn-promo:hover:not(:disabled) {
-  background: linear-gradient(180deg, #5c98ff 0%, #3d7df6 100%);
-  box-shadow: 0 6px 18px rgba(59, 130, 246, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  background: #4b87f7;
 }
 
 .account-btn-promo-tag {

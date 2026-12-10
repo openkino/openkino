@@ -19,6 +19,7 @@
   <a href="https://openkino.app/zh/quickstart/">快速开始</a> ·
   <a href="https://openkino.app/zh/download/">下载</a> ·
   <a href="https://openkino.app/agent.md">MCP 指南</a> ·
+  <a href="https://discord.gg/w5PxHbkpq">Discord 社区</a> ·
   <a href="LICENSE">Apache-2.0 协议</a>
 </p>
 
@@ -72,6 +73,11 @@ npm run typecheck
 npm run build
 npm run package:desktop
 ```
+
+## 社区
+
+- **Discord**：[加入 OpenKino 官方 Discord](https://discord.gg/w5PxHbkpq)（默认英文主频道，另设 `#chinese-中文` 中文交流专区）
+- **官网与文档**：[openkino.app/zh/](https://openkino.app/zh/) · [快速开始](https://openkino.app/zh/quickstart/) · [MCP 指南](https://openkino.app/agent.md)
 
 ## 协议
 

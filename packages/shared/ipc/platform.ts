@@ -28,6 +28,8 @@ export type PlatformQuote={model:string;credits:number;priceVersion:string;estim
 export type PlatformJob={providerRequestId?:string|null;priceVersion?:string;billing?:{estimate:unknown;actual:unknown};estimatedCostMicroUsd?:number;actualCostMicroUsd?:number|null;settlementStatus?:string;diagnostic?:string|null;id:string;model:string;status:string;deliveryStatus?:'ready'|'pending';billingStatus?:'pending'|'settled';billingBasis?:'confirmed_quote'|'provider_bill';reservedCredits:number;chargedCredits:number|null;result:(PlatformOutput&{outputs?:PlatformOutput[];draftId?:string;seed?:number})|null;nodeIds?:string[]};
 export type PlatformSubscription={plan:'basic'|'pro'|'max';planName:string;status:'active'|'past_due'|'canceling'|'canceled';currentPeriodEnd:number;cancelAtPeriodEnd:boolean};
 export const PLATFORM_PRICING_URL='https://openkino.app/pricing';
+export const PLATFORM_DOCS_URL_ZH='https://openkino.app/zh/docs/';
+export const PLATFORM_DOCS_URL_EN='https://openkino.app/docs/';
 export type PlatformTopupPackId = 'topup-10' | 'topup-50' | 'topup-100' | 'topup-500' | 'topup-2000' | 'topup-5000';
 export interface PlatformCreditPack {
   id: PlatformTopupPackId | string;

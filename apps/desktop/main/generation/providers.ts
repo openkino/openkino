@@ -1287,17 +1287,27 @@ export class GenerationService {
         });
       }
       input = config.provider === "byok"
-        ? {
-            _kind: node.kind,
-            prompt: requestPrompt,
-            count: config.count,
-            aspect_ratio: config.ratio,
-            resolution: config.resolution,
-            duration: config.duration,
-            ...(prepared.find(item => item.kind === "image" || !item.kind)?.dataUri
-              ? { image_url: prepared.find(item => item.kind === "image" || !item.kind)!.dataUri }
-              : {}),
-          }
+        ? (() => {
+            const imageUrls = prepared
+              .filter(item => item.kind === "image" || !item.kind)
+              .map(item => item.dataUri)
+              .filter((uri): uri is string => typeof uri === "string" && uri.length > 0);
+            const params = config.parameters && typeof config.parameters === "object" ? config.parameters : undefined;
+            return {
+              _kind: node.kind,
+              prompt: requestPrompt,
+              count: config.count,
+              aspect_ratio: config.ratio,
+              resolution: config.resolution,
+              duration: config.duration,
+              ...(imageUrls[0] ? { image_url: imageUrls[0] } : {}),
+              ...(imageUrls.length > 0 ? { image_urls: imageUrls } : {}),
+              ...(typeof params?.background === "string" ? { background: params.background } : {}),
+              ...(typeof params?.thinking_level === "string" ? { thinking_level: params.thinking_level } : {}),
+              ...(typeof params?.task === "string" ? { task: params.task } : {}),
+              ...(typeof params?.mask_url === "string" ? { mask_url: params.mask_url } : {}),
+            };
+          })()
         : config.provider === "xai"
           ? buildXaiInput(node.kind, requestPrompt, config, prepared)
           : buildFalInput(

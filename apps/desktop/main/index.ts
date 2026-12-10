@@ -154,7 +154,7 @@ import { NON_VIDEO_AUTHORIZATION_TITLE, NON_VIDEO_AUTHORIZATION_DETAIL } from '.
 import { approveVideoGeneration } from "./generation/video-generation-approval";
 import { LocalCipher } from "./app/local-cipher";
 import { PlatformService } from './platform/platform';
-import { PLATFORM_PRICING_URL, platformCommandSchema } from '../../../packages/shared/ipc/platform';
+import { PLATFORM_DOCS_URL_EN, PLATFORM_DOCS_URL_ZH, PLATFORM_PRICING_URL, platformCommandSchema } from '../../../packages/shared/ipc/platform';
 import { PortraitAssets } from "./media/portrait-assets";
 import { BytePlusClient } from "./generation/byteplus";
 import { FalClient } from "./generation/fal";
@@ -1356,7 +1356,7 @@ async function initialize(): Promise<void> {
   });
   register('platformOpenWebsite',async(checkoutUrl?:unknown)=>{
     if(checkoutUrl===undefined)return shell.openExternal(await platform.accountWebsiteUrl());
-    if(checkoutUrl===PLATFORM_PRICING_URL)return shell.openExternal(checkoutUrl);
+    if(checkoutUrl===PLATFORM_PRICING_URL||checkoutUrl===PLATFORM_DOCS_URL_ZH||checkoutUrl===PLATFORM_DOCS_URL_EN)return shell.openExternal(checkoutUrl);
     if(typeof checkoutUrl!=='string')throw Error('无效支付地址');
     const url=new URL(checkoutUrl);
     if(!platform.trustedCheckoutUrl(url.href))throw Error('不受信任的支付地址，请先刷新当前账号订单');

@@ -101,8 +101,6 @@ export function ExternalAgentPanel() {
   const live = useRef(true);
   const statusRevision = useRef(0);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const cnAgents = EXTERNAL_PROMPT_AGENTS.filter(item => item.group === "cn");
-  const globalAgents = EXTERNAL_PROMPT_AGENTS.filter(item => item.group === "global");
   const refresh = useCallback(async () => {
     const revision = ++statusRevision.current;
     try {
@@ -194,78 +192,39 @@ export function ExternalAgentPanel() {
           </p>
 
           <div className="external-agent-catalog" data-testid="external-agent-catalog">
-            <div className="external-agent-catalog-group">
-              <span className="external-agent-catalog-heading">
-                {zh ? "国内常用 Agent / 工作台" : "Popular China Agents & Workspaces"}
-              </span>
-              <div className="external-agent-logo-grid">
-                {cnAgents.map(agent => {
-                  const label = zh ? agent.nameZh : agent.nameEn;
-                  const copied = copiedAgentId === agent.id;
-                  return (
-                    <button
-                      key={agent.id}
-                      type="button"
-                      className="external-agent-logo-chip"
-                      data-external-agent={agent.id}
-                      data-copied={copied ? "true" : undefined}
-                      disabled={busy || status?.state !== "ready" || !status.instructions}
-                      title={zh ? `点击复制接入 Prompt 并粘贴给 ${label}` : `Copy setup prompt for ${label}`}
-                      onClick={() => copyPromptForAgent(agent.id, label)}
-                    >
-                      <ExternalAgentLogo id={agent.id} size={17} />
-                      <span className="external-agent-logo-name">{label}</span>
-                      {copied ? (
-                        <Check size={12} className="external-agent-logo-check" aria-hidden="true" />
-                      ) : (
-                        agent.badgeZh && (
-                          <span className="external-agent-logo-tag">{zh ? agent.badgeZh : agent.badgeEn}</span>
-                        )
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="external-agent-catalog-group">
-              <span className="external-agent-catalog-heading">
-                {zh ? "更多主流 Coding / Desktop Agent" : "More Coding & Desktop Agents"}
-              </span>
-              <div className="external-agent-logo-grid">
-                {globalAgents.map(agent => {
-                  const label = zh ? agent.nameZh : agent.nameEn;
-                  const copied = copiedAgentId === agent.id;
-                  return (
-                    <button
-                      key={agent.id}
-                      type="button"
-                      className="external-agent-logo-chip"
-                      data-external-agent={agent.id}
-                      data-copied={copied ? "true" : undefined}
-                      disabled={busy || status?.state !== "ready" || !status.instructions}
-                      title={zh ? `点击复制接入 Prompt 并粘贴给 ${label}` : `Copy setup prompt for ${label}`}
-                      onClick={() => copyPromptForAgent(agent.id, label)}
-                    >
-                      <ExternalAgentLogo id={agent.id} size={17} />
-                      <span className="external-agent-logo-name">{label}</span>
-                      {copied && <Check size={12} className="external-agent-logo-check" aria-hidden="true" />}
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  className="external-agent-logo-chip external-agent-logo-chip--more"
-                  disabled={busy || status?.state !== "ready" || !status.instructions}
-                  title={zh ? "复制通用接入 Prompt，支持任意 CLI / MCP Agent" : "Copy universal setup prompt for any CLI or MCP Agent"}
-                  onClick={() => copyPromptForAgent("__custom__", zh ? "你的外部 Agent" : "your Agent")}
-                >
-                  <Terminal size={14} aria-hidden="true" />
-                  <span className="external-agent-logo-name">
-                    {zh ? "任意 CLI / MCP Agent" : "Any CLI / MCP Agent"}
-                  </span>
-                </button>
-              </div>
+            <div className="external-agent-logo-grid">
+              {EXTERNAL_PROMPT_AGENTS.map(agent => {
+                const label = zh ? agent.nameZh : agent.nameEn;
+                const copied = copiedAgentId === agent.id;
+                return (
+                  <button
+                    key={agent.id}
+                    type="button"
+                    className="external-agent-logo-chip"
+                    data-external-agent={agent.id}
+                    data-copied={copied ? "true" : undefined}
+                    disabled={busy || status?.state !== "ready" || !status.instructions}
+                    title={zh ? `点击复制接入 Prompt 并粘贴给 ${label}` : `Copy setup prompt for ${label}`}
+                    onClick={() => copyPromptForAgent(agent.id, label)}
+                  >
+                    <ExternalAgentLogo icon={agent.icon} size={16} />
+                    <span className="external-agent-logo-name">{label}</span>
+                    {copied && <Check size={12} className="external-agent-logo-check" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                className="external-agent-logo-chip external-agent-logo-chip--more"
+                disabled={busy || status?.state !== "ready" || !status.instructions}
+                title={zh ? "复制通用接入 Prompt，支持任意 CLI / MCP Agent" : "Copy universal setup prompt for any CLI or MCP Agent"}
+                onClick={() => copyPromptForAgent("__custom__", zh ? "你的外部 Agent" : "your Agent")}
+              >
+                <Terminal size={14} aria-hidden="true" />
+                <span className="external-agent-logo-name">
+                  {zh ? "任意 CLI / MCP Agent" : "Any CLI / MCP Agent"}
+                </span>
+              </button>
             </div>
           </div>
         </section>

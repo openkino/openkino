@@ -1,0 +1,74 @@
+{
+  "cursor": {
+    "filename": "cursor.svg",
+    "source": "https://cursor.com/marketing-static/favicon.svg"
+  },
+  "claude-desktop": {
+    "filename": "claude-desktop.svg",
+    "source": "https://unpkg.com/@lobehub/icons-static-svg/icons/claude-color.svg"
+  },
+  "vscode-copilot": {
+    "filename": "vscode-copilot.svg",
+    "source": "https://cdn.jsdelivr.net/gh/devicons/devicon/icons/vscode/vscode-original.svg"
+  },
+  "copilot-cli": {
+    "filename": "copilot-cli.svg",
+    "source": "https://cdn.simpleicons.org/githubcopilot/8957E5"
+  },
+  "openclaw": {
+    "filename": "openclaw.svg",
+    "source": "https://unpkg.com/@lobehub/icons-static-svg/icons/openclaw-color.svg"
+  },
+  "doubao-workspace": {
+    "filename": "doubao-workspace.svg",
+    "source": "https://unpkg.com/@lobehub/icons-static-svg/icons/doubao-color.svg"
+  },
+  "trae": {
+    "filename": "trae.svg",
+    "source": "https://unpkg.com/@lobehub/icons-static-svg/icons/trae-color.svg"
+  },
+  "opencode": {
+    "filename": "opencode.png",
+    "source": "https://opencode.ai/web-app-manifest-192x192.png"
+  },
+  "workbuddy": {
+    "filename": "workbuddy.svg",
+    "source": "https://unpkg.com/@lobehub/icons-static-svg/icons/workbuddy-color.svg"
+  },
+  "cline": {
+    "filename": "cline.png",
+    "source": "https://raw.githubusercontent.com/cline/cline/main/assets/icons/icon.png"
+  },
+  "kimi-cli": {
+    "filename": "kimi-cli.png",
+    "source": "https://www.kimi.com/pwa-192.png"
+  },
+  "deepseek-reasonix": {
+    "filename": "deepseek-reasonix.svg",
+    "source": "https://unpkg.com/@lobehub/icons-static-svg/icons/deepseek-color.svg"
+  },
+  "deepseek-harness": {
+    "filename": "deepseek-harness.svg",
+    "source": "https://unpkg.com/@lobehub/icons-static-svg/icons/deepseek-color.svg"
+  },
+  "kiro": {
+    "filename": "kiro.svg",
+    "source": "https://unpkg.com/@lobehub/icons-static-svg/icons/kiro-color.svg"
+  },
+  "mistral-vibe": {
+    "filename": "mistral-vibe.svg",
+    "source": "https://unpkg.com/@lobehub/icons-static-svg/icons/mistral-color.svg"
+  },
+  "pi-agent": {
+    "filename": "pi-agent.svg",
+    "source": "https://pi.dev/logo.svg"
+  },
+  "raven": {
+    "filename": "raven.png",
+    "source": "https://framerusercontent.com/images/Mygj0zy4ZlnkWoo1CVUGFUDFfxY.png"
+  },
+  "hermes": {
+    "filename": "hermes.svg",
+    "source": "https://raw.githubusercontent.com/NousResearch/hermes-agent/main/assets/icon-master-dark.svg"
+  }
+}

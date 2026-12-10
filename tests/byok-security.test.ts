@@ -388,14 +388,15 @@ describe("Phase 2 main-process authenticated BYOK local proxy", () => {
     const okSecret = "ok_live_" + "a1b2c3d4".repeat(6);
     expect(redactSecrets(`Failed using ${okSecret}`)).toBe("Failed using [REDACTED]");
 
-    const calls: Array<{ url: string; auth: string | null }> = [];
+    const calls: Array<{ url: string; auth: string | null; body?: Record<string, unknown> }> = [];
     const pngBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]);
     const client = new ByokMediaClient("openkino", okSecret, undefined, {
       dnsLookup: async () => ["1.1.1.1"],
       fetchImpl: async (input, init) => {
         const url = String(input);
         const auth = new Headers(init?.headers).get("Authorization");
-        calls.push({ url, auth });
+        const body = typeof init?.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : undefined;
+        calls.push({ url, auth, body });
         if (url === "https://desktop.openkino.app/v1/images/generations") {
           return new Response(JSON.stringify({ id: "ok_task_img_1", task_id: "ok_task_img_1", status: "submitted" }), {
             status: 202,
@@ -415,8 +416,25 @@ describe("Phase 2 main-process authenticated BYOK local proxy", () => {
       },
     });
 
-    const handle = await client.submit("openkino/nano-banana-3", { _kind: "image", prompt: "neon rain", count: 1 });
+    const handle = await client.submit("openkino/nano-banana-3", {
+      _kind: "image",
+      prompt: "neon rain",
+      count: 1,
+      resolution: "4K",
+      aspect_ratio: "16:9",
+      image_urls: ["data:image/png;base64,AAA", "data:image/png;base64,BBB"],
+      background: "transparent",
+      thinking_level: "high",
+    });
     expect(handle.requestId).toBe("ok_task_img_1");
+    expect(calls[0]?.body).toMatchObject({
+      model: "nano-banana-3",
+      resolution: "4K",
+      size: "16:9",
+      image_urls: ["data:image/png;base64,AAA", "data:image/png;base64,BBB"],
+      background: "transparent",
+      thinking_level: "high",
+    });
     const st = await client.status(handle);
     expect(st.status).toBe("COMPLETED");
     const outputs = await client.result(handle, "image");

@@ -335,12 +335,26 @@ export class ByokMediaClient implements FalTransport {
       return handle;
     }
 
+    const imageUrls = Array.isArray(input.image_urls)
+      ? input.image_urls.filter((u): u is string => typeof u === "string" && u.length > 0)
+      : typeof input.image_url === "string" && input.image_url.length > 0
+        ? [input.image_url]
+        : [];
     const body: Record<string, unknown> = {
       model: parsed.upstreamModel,
       prompt,
       n: count,
-      ...(typeof input.size === "string" ? { size: input.size } : {}),
-      ...(typeof input.aspect_ratio === "string" ? { aspect_ratio: input.aspect_ratio } : {}),
+      ...(typeof input.resolution === "string" && input.resolution.trim() ? { resolution: input.resolution.trim() } : {}),
+      ...(typeof input.size === "string"
+        ? { size: input.size }
+        : typeof input.aspect_ratio === "string" && input.aspect_ratio !== "原图"
+          ? { size: input.aspect_ratio, aspect_ratio: input.aspect_ratio }
+          : {}),
+      ...(imageUrls.length > 0 ? { image_urls: imageUrls } : {}),
+      ...(typeof input.background === "string" ? { background: input.background } : {}),
+      ...(typeof input.thinking_level === "string" ? { thinking_level: input.thinking_level } : {}),
+      ...(typeof input.task === "string" ? { task: input.task } : {}),
+      ...(typeof input.mask_url === "string" ? { mask_url: input.mask_url } : {}),
     };
     const response = await this.requestJson(`${this.baseUrl}/images/generations`, body, signal);
     const items = Array.isArray(response.data) ? response.data as Array<{ url?: string; b64_json?: string }> : [];

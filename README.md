@@ -19,6 +19,7 @@
   <a href="https://openkino.app/quickstart/">Quickstart</a> ·
   <a href="https://openkino.app/download/">Download</a> ·
   <a href="https://openkino.app/agent.md">MCP Guide</a> ·
+  <a href="https://discord.gg/w5PxHbkpq">Discord</a> ·
   <a href="LICENSE">Apache-2.0 License</a>
 </p>
 
@@ -72,6 +73,11 @@ npm run typecheck
 npm run build
 npm run package:desktop
 ```
+
+## Community
+
+- **Discord**: [Join the OpenKino Discord](https://discord.gg/w5PxHbkpq) (English default, plus `#chinese-中文` for Chinese discussions)
+- **Website & Docs**: [openkino.app](https://openkino.app) · [Quickstart](https://openkino.app/quickstart/) · [MCP Guide](https://openkino.app/agent.md)
 
 ## License
 

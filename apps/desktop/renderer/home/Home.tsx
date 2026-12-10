@@ -29,6 +29,7 @@ import { CloudRestoreDialog } from "../settings/CloudPanel";
 import type { HomeSection } from "../canvas/window-navigation";
 import { HomeAssets } from "../shell/HomeAssets";
 import { HomeBanner } from "../shell/HomeBanner";
+import { HomeCommunityMenu } from "../shell/HomeCommunityMenu";
 import { HomePlugins } from "../shell/HomePlugins";
 import { WindowDragStrip } from "../shell/WindowDragStrip";
 import { ProjectActions, openProjectActions } from "../canvas/ProjectActions";
@@ -377,6 +378,7 @@ export function Home({
         <div className="home-sidebar-footer">
           {onCredits && <button type="button" className="home-sidebar-row" data-testid="home-open-credits" onClick={onCredits}><Gem size={20} aria-hidden="true" /><span>{english ? "Credits" : "积分中心"}</span></button>}
           {onSettings && <button type="button" className="home-sidebar-row" onClick={() => onSettings()}><Settings2 size={20} aria-hidden="true" /><span>{shell.settings}</span></button>}
+          <HomeCommunityMenu english={english} />
           <DesktopLanguagePicker compact />
           {onAccount && <button
             type="button"
