@@ -46,12 +46,12 @@ export const FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL =
   "bytedance/seedance-2.5/reference-to-video";
 
 export function supportsFalDraft(config: GenerationConfig): boolean {
-  return config.provider === "fal" && [FAL_SEEDANCE_25_IMAGE_MODEL, FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL,'popshot/seedance-25','popshot/seedance-25-image'].includes(config.model);
+  return config.provider === "fal" && [FAL_SEEDANCE_25_IMAGE_MODEL, FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL,'openkino-cloud/seedance-25','openkino-cloud/seedance-25-image'].includes(config.model);
 }
 export function usesFalDraft(config: GenerationConfig): boolean {
   if (config.model === FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL && config.mode === "视频编辑") return false;
   // Hosted presets default to draft:false (hostedGenerationConfig); an omitted flag must not turn an Agent's node into a 480p draft.
-  return supportsFalDraft(config) && (config.model.startsWith("popshot/") ? config.draft === true : config.draft !== false);
+  return supportsFalDraft(config) && (config.model.startsWith("openkino-cloud/") ? config.draft === true : config.draft !== false);
 }
 export const FAL_SEEDANCE_REFERENCE_MODEL =
   "bytedance/seedance-2.0/reference-to-video";
@@ -584,12 +584,12 @@ export function buildFalInput(
   }
   // Preset modes (歌词成曲/描述成曲/纯音乐/HeyGen voice) build their input below;
   // any other fal audio endpoint or raw mode passes config.parameters verbatim.
-  if (kind === 'audio' && !config.model.startsWith('popshot/') && !falAudioPresetMode(config)) {
+  if (kind === 'audio' && !config.model.startsWith('openkino-cloud/') && !falAudioPresetMode(config)) {
     if (FAL_MODELS.some(model=>model.kind!=='audio'&&(model.id===config.model||(model.aliases as readonly string[]).includes(config.model))))
       throw Error('此端点是已知的图片或视频模型，请选择 fal 音频 endpoint');
     return falMusicInput(prompt, config, references);
   }
-  if(config.model.startsWith('popshot/'))return hostedInput(kind,prompt,config,references.map(ref=>{
+  if(config.model.startsWith('openkino-cloud/'))return hostedInput(kind,prompt,config,references.map(ref=>{
     if(typeof ref.dataUri!=='string')throw Error('平台模型当前仅支持图片参考');
     return {...ref,dataUri:ref.dataUri};
   }));

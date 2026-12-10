@@ -1776,7 +1776,7 @@ function LocalNodeComposer({
     config.provider !== "mock" && config.provider !== "local_cli" && supportedPreset && !hostedModel(config.model)
       ? generationBillingSummary(node.kind, config, incoming.length, locale, "canvas")
       : undefined;
-  const estimatedQuote = config.model.startsWith("popshot/seedance-");
+  const estimatedQuote = config.model.startsWith("openkino-cloud/seedance-");
   const quotedPrice = config.platformQuote && copy.credits(config.platformQuote.credits * config.count);
   const hostedBlock = hostedCanvas && (platformSignedOut || !config.platformQuote);
   // A pristine composer (no prompt, no references) shows no blocker; send stays disabled with its reason.

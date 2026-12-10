@@ -52,8 +52,10 @@ export class RuntimeResources {
   }
   /** The installed directory when the current version is complete and verified; never downloads. */
   async installed(id: RuntimeResourceId) {
-    const directory = this.directory(id);
-    return await this.valid(directory, this.build(id).files) ? directory : undefined;
+    const definition = this.definition(id);
+    if (!definition) return undefined;
+    const directory = path.join(this.options.dataRoot, "runtime-resources", id, definition.version);
+    return await this.valid(directory, definition.files) ? directory : undefined;
   }
   async status(): Promise<RuntimeResourceStatus[]> {
     return Promise.all((Object.keys(this.catalog) as RuntimeResourceId[]).filter(id => this.definition(id)).map(async id => {

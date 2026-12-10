@@ -157,7 +157,7 @@ export function cloudTranscriptWords(transcript: { text?: unknown; language_code
       spaced = false;
     }
   }
-  const punctuated = withChinesePunctuation({ language, model: "popshot/elevenlabs-scribe", words, segments: [] });
+  const punctuated = withChinesePunctuation({ language, model: "openkino-cloud/elevenlabs-scribe", words, segments: [] });
   return { ...punctuated, segments: splitTranscriptSegments(punctuated.words) };
 }
 

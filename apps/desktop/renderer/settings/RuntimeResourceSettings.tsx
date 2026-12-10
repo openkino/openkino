@@ -49,7 +49,16 @@ export function RuntimeResourceSettings({ agents = false }: { agents?: boolean }
     finally { setBusy(false); }
   }
   const title = agents ? copy.agentRuntimeTitle : copy.runtimeTitle;
+  const visibleResources = resources.filter(resource => !hiddenLegacyModels.has(resource.id) && agentRuntimes.has(resource.id) === agents);
+  const signedInStandaloneProviders = agents && visibleResources.length === 0
+    ? Array.from(usage.byId.values()).filter(p => p.authenticated && p.windows.length > 0)
+    : [];
   const hasAnyQuota = agents && Array.from(usage.byId.values()).some(p => p.authenticated && p.windows.length > 0);
+
+  // On platforms without bundled built-in Agent downloads (e.g. Windows), hide the empty section unless a global CLI is signed in.
+  if (agents && resources.length > 0 && visibleResources.length === 0 && signedInStandaloneProviders.length === 0) {
+    return null;
+  }
 
   return <section className={`settings-provider settings-compact${agents ? " agent-runtimes" : ""}`} aria-label={title}>
     <div className="settings-section-heading settings-section-heading--split">
@@ -72,7 +81,7 @@ export function RuntimeResourceSettings({ agents = false }: { agents?: boolean }
         </button>
       )}
     </div>
-    {resources.filter(resource => !hiddenLegacyModels.has(resource.id) && agentRuntimes.has(resource.id) === agents).map(resource => {
+    {visibleResources.map(resource => {
       const label = copy.runtimeLabel(resource.id, resource.label);
       const downloadSize = `${(resource.totalBytes / 1e6).toFixed(1)} MB`;
       const installedSize = `${(resource.installedBytes / 1e6).toFixed(1)} MB`;
@@ -89,6 +98,16 @@ export function RuntimeResourceSettings({ agents = false }: { agents?: boolean }
         ? <div key={resource.id} className={`agent-runtime-item${hasQuota ? " has-quota" : ""}`}>{row}</div>
         : <Fragment key={resource.id}>{row}</Fragment>;
     })}
+    {signedInStandaloneProviders.map(provider => (
+      <div key={provider.id} className="agent-runtime-item has-quota">
+        <SettingsRow
+          mark={<AgentSourceIcon source={agentMarks[provider.id]} />}
+          name={copy.runtimeLabel(provider.id, provider.label)}
+          hint={zh ? "本机 CLI 已授权" : "Signed in via local CLI"}
+        />
+        <AgentQuotaRows provider={provider} />
+      </div>
+    ))}
     {error && <p role="alert" className="settings-row-error">{error}</p>}
   </section>;
 }

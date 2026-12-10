@@ -110,7 +110,7 @@ export function generationModel(kind: NodeKind, modelId: string, mode?: string) 
   const preset = [...GENERATION_MODELS,...platformGenerationModels()].find(
     (model) =>
       model.kind === kind &&
-      (model.id === (hosted ? 'popshot/' + hosted : modelId) || model.aliases.some((id) => id === modelId)),
+      (model.id === (hosted ? 'openkino-cloud/' + hosted : modelId) || model.aliases.some((id) => id === modelId)),
   );
   const ratios = kind === "video" ? videoModeRatios(modelId, mode) : undefined;
   return preset && ratios ? { ...preset, ratios, ...(modelId !== preset.id ? { modes: [falVeoGrokMode(modelId)!] } : {}) }
@@ -267,7 +267,7 @@ export function generationBillingSummary(
 ) {
   if (MOCK_PROVIDER_ENABLED && config.provider === "mock") return "Mock · 0";
   if (kind === 'audio' && config.provider === 'fal' && isFalAudioEndpoint(config.model) && !falAudioPresetMode(config)) return falMusicBilling(config, locale);
-  if(config.model.startsWith('popshot/'))return config.platformQuote?`平台模型 · 预留 ${config.platformQuote.credits*config.count} 积分 · ${kind==='audio'?config.count+' 条 · '+config.mode:config.resolution}${kind==='video'?((config.model.includes('avatar4')||falV7UsesSourceDuration(config.model))?' · 时长随输入':' · '+config.duration+' 秒'):''} · 按确认报价结算`:'平台模型 · 参数报价不可用，请检查提示后重试';
+  if(config.model.startsWith('openkino-cloud/'))return config.platformQuote?`平台模型 · 预留 ${config.platformQuote.credits*config.count} 积分 · ${kind==='audio'?config.count+' 条 · '+config.mode:config.resolution}${kind==='video'?((config.model.includes('avatar4')||falV7UsesSourceDuration(config.model))?' · 时长随输入':' · '+config.duration+' 秒'):''} · 按确认报价结算`:'平台模型 · 参数报价不可用，请检查提示后重试';
   if (isLocalCliProvider(config.provider)) return localCliOf(config.model)?.billingText(config, referenceCount) ?? "本机 CLI 额度";
   const byokParsed = config.provider === "byok" ? parseByokModelId(config.model) : null;
   const payer = config.provider === "byok" ? (byokParsed ? byokService(byokParsed.service).label : "BYOK")

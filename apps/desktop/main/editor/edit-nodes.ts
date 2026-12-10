@@ -21,7 +21,7 @@ import { placeMediaGroup } from "../../../../packages/shared/media/media-placeme
 import { editRatios, type EditRatio } from "../../../../packages/shared/ipc/video-editor";
 import { executable, probe } from "../media/media";
 import { persistEditOutput } from "./edit-output";
-import { getGifMetadataFromBytes } from "../../../../packages/shared/media/pop/gif-metadata";
+import { getGifMetadataFromBytes } from "../../../../packages/shared/media/gif-metadata";
 import type { FilmHost, FilmOp } from "./film-host";
 
 type Store = {

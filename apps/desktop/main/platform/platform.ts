@@ -483,7 +483,7 @@ export class PlatformService {
       const ordered=node?orderedReferences(project,node.id):[];
       const refs=await this.readReferences(args.projectId,node?ordered.flatMap(r=>r.text===undefined&&r.assetId?[r.assetId]:[]):args.referenceAssetIds??[],check);
       const media=ordered.filter(r=>r.text===undefined);
-      const prompt=node?buildFalPrompt(node.prompt??'',ordered,'popshot/'+args.model,node.promptDocument,project.assets):args.prompt;
+      const prompt=node?buildFalPrompt(node.prompt??'',ordered,'openkino-cloud/'+args.model,node.promptDocument,project.assets):args.prompt;
       check();return this.api('account/quotes',{model:args.model,prompt,parameters:args.parameters,referenceIds:refs.map(r=>r.id),references:refs.map((r,i)=>hostedReferenceDescriptor(r,node?media[i]?.role:args.references?.[i]?.role))});
     }
     if(args.action==='jobs'){

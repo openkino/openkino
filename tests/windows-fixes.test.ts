@@ -6,6 +6,7 @@ import { isChromiumPlayableStream } from "../apps/desktop/main/media/video-playb
 import { launcherInvocation } from "../apps/desktop/main/app/script-launcher";
 import { ChatStore } from "../apps/desktop/main/agent/chat-store";
 import { createAgentChatService } from "../apps/desktop/main/agent/ipc-hub";
+import { RuntimeResources } from "../apps/desktop/main/app/runtime-resources";
 // @ts-ignore ESM JS module in packages/film
 import { processorH264 } from "../packages/film/src/encoders.mjs";
 
@@ -98,6 +99,18 @@ describe("Windows playback, launcher, encoder, and chat-store fixes", () => {
       expect(userChats).toHaveLength(0);
       expect(seenContexts.length).toBeGreaterThan(0);
       expect(seenContexts.every(c => c.projectId === "user-proj")).toBe(true);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("returns undefined instead of throwing when RuntimeResources.installed() probes macOS-only agents on win32", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "openkino-win-rr-"));
+    try {
+      const store = new RuntimeResources({ dataRoot: root, fetch, platform: "win32" });
+      await expect(store.installed("antigravity")).resolves.toBeUndefined();
+      await expect(store.installed("claude")).resolves.toBeUndefined();
+      await expect(store.installed("codex")).resolves.toBeUndefined();
     } finally {
       await fs.rm(root, { recursive: true, force: true });
     }

@@ -182,7 +182,7 @@ export async function prepareCanvasVideoFiles(
     const summary: CanvasVideoPlan = {
       planId: randomUUID(), projectId: project.id, nodeId, title: node.title, fingerprint,
       credentialVersion, provider: config.provider as CanvasVideoPlan["provider"], endpoint: config.provider === "mock" ? "mock" : model,
-      prompt, config, references: details, generateAudio: hosted?config.parameters?.generate_audio!==false&&/^popshot\/(seedance|minimax)-/.test(model):input.generate_audio === true || FAL_GROK_15_MODELS.includes(model),
+      prompt, config, references: details, generateAudio: hosted?config.parameters?.generate_audio!==false&&/^openkino-cloud\/(seedance|minimax)-/.test(model):input.generate_audio === true || FAL_GROK_15_MODELS.includes(model),
       cost: MOCK_PROVIDER_ENABLED && config.provider === "mock" ? "Mock，不调用付费模型" : `金额未知；本次批准 ${config.count} 段视频，每段 ${config.duration} 秒、${config.resolution}，不自动重试`,
     };
     if(hosted)summary.cost=`预留 ${config.platformQuote!.credits*config.count} 积分，按实际账单结算；仅本次，不自动重试`;

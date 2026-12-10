@@ -231,7 +231,7 @@ export function supportsPromptProviderReferences(
   model?: string,
 ): boolean {
   return (
-    (provider === 'fal' && (Boolean(model?.startsWith('popshot/'))||model==='kling/v4/reference-to-video' || isFalVeoGrokVideo(model ?? ""))) ||
+    (provider === 'fal' && (Boolean(model?.startsWith('openkino-cloud/'))||model==='kling/v4/reference-to-video' || isFalVeoGrokVideo(model ?? ""))) ||
     provider === "mock" ||
     isLocalTextModel(model ?? "") ||
     Boolean(model && localCliOf(model)) ||

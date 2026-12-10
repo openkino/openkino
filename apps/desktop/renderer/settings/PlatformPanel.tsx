@@ -13,7 +13,7 @@ import {hostedGenerationConfig} from '../../../../packages/shared/ipc/platform-g
 import {falV7ForEndpoint} from '../../../../packages/shared/models/fal-models-v7';
 import {falV6ForEndpoint} from '../../../../packages/shared/models/fal-models-v6';
 /** A hosted id shares its name with the fal endpoint it mirrors. */
-const initialPlatformModel=(endpoint:string|undefined,kind:'image'|'video'|'audio')=>(endpoint&&(hostedModel(endpoint)??falV7ForEndpoint(endpoint)??falV6ForEndpoint(endpoint)))||hostedGenerationConfig(kind).model.slice(8);
+const initialPlatformModel=(endpoint:string|undefined,kind:'image'|'video'|'audio')=>(endpoint&&(hostedModel(endpoint)??falV7ForEndpoint(endpoint)??falV6ForEndpoint(endpoint)))||(hostedModel(hostedGenerationConfig(kind).model)??hostedGenerationConfig(kind).model);
 import {HostedParameterFields} from '../canvas/HostedParameterFields';
 import {refreshHostedCatalog} from '../canvas/hosted-catalog-client';
 import {GENERATION_NOT_SUBMITTED} from '../../../../packages/shared/models/generation-submission';

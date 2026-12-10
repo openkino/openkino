@@ -47,7 +47,7 @@ export interface PaymentApproval {
 function videoHasAudio(config: GenerationConfig, prompt: string) {
   const hosted = hostedModel(config.model);
   // Models with an audio toggle default to sound; MiniMax H3 always renders it.
-  if (hosted) return config.parameters?.generate_audio === false ? false : Boolean(hostedEntry(config.model)?.capabilities.fields.some(field => field.key === "generate_audio")) || /^popshot\/minimax-/.test(config.model);
+  if (hosted) return config.parameters?.generate_audio === false ? false : Boolean(hostedEntry(config.model)?.capabilities.fields.some(field => field.key === "generate_audio")) || /^openkino-cloud\/minimax-/.test(config.model);
   if (config.provider === "xai") return config.parameters?.generate_audio !== false;
   if (config.provider === "byteplus") return config.parameters?.generate_audio !== false;
   if (config.provider === "mock") return true;
