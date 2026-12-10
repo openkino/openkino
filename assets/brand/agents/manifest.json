@@ -20,8 +20,8 @@
     "source": "https://unpkg.com/@lobehub/icons-static-svg/icons/openclaw-color.svg"
   },
   "doubao-workspace": {
-    "filename": "doubao-workspace.svg",
-    "source": "https://unpkg.com/@lobehub/icons-static-svg/icons/doubao-color.svg"
+    "filename": "doubao-workspace.png",
+    "source": "https://lf-flow-web-cdn.doubao.com/obj/flow-doubao/doubao/doubaowork_website_logo_76.png"
   },
   "trae": {
     "filename": "trae.svg",

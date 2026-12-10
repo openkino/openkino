@@ -3,7 +3,7 @@ import claudeDesktopIcon from "../../../../assets/brand/agents/claude-desktop.sv
 import vscodeCopilotIcon from "../../../../assets/brand/agents/vscode-copilot.svg";
 import copilotCliIcon from "../../../../assets/brand/agents/copilot-cli.svg";
 import openclawIcon from "../../../../assets/brand/agents/openclaw.svg";
-import doubaoWorkspaceIcon from "../../../../assets/brand/agents/doubao-workspace.svg";
+import doubaoWorkspaceIcon from "../../../../assets/brand/agents/doubao-workspace.png";
 import traeIcon from "../../../../assets/brand/agents/trae.svg";
 import opencodeIcon from "../../../../assets/brand/agents/opencode.png";
 import workbuddyIcon from "../../../../assets/brand/agents/workbuddy.svg";
@@ -34,7 +34,7 @@ export const EXTERNAL_PROMPT_AGENTS: readonly ExternalAgentCatalogItem[] = [
   { id: "vscode-copilot", nameZh: "VS Code + Copilot", nameEn: "VS Code + Copilot", icon: vscodeCopilotIcon },
   { id: "copilot-cli", nameZh: "GitHub Copilot CLI", nameEn: "GitHub Copilot CLI", icon: copilotCliIcon },
   { id: "openclaw", nameZh: "OpenClaw", nameEn: "OpenClaw", icon: openclawIcon },
-  { id: "doubao-workspace", nameZh: "豆包工作台", nameEn: "Doubao Workspace", icon: doubaoWorkspaceIcon },
+  { id: "doubao-workspace", nameZh: "豆包工作", nameEn: "Doubao Work", icon: doubaoWorkspaceIcon },
   { id: "trae", nameZh: "Trae", nameEn: "Trae", icon: traeIcon },
   { id: "opencode", nameZh: "OpenCode", nameEn: "OpenCode", icon: opencodeIcon },
   { id: "workbuddy", nameZh: "WorkBuddy", nameEn: "WorkBuddy", icon: workbuddyIcon },
