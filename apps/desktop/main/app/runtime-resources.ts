@@ -68,7 +68,7 @@ export class RuntimeResources {
     this.build(id);
     const previous = this.operations.get(id);
     if (previous && ["downloading", "verifying"].includes(previous.state)) return previous;
-    const operation: Operation = { state: "verifying", downloadedBytes: 0, controller: new AbortController(), task: undefined! };
+    const operation: Operation = { state: "downloading", downloadedBytes: 0, controller: new AbortController(), task: undefined! };
     this.operations.set(id, operation);
     operation.task = this.install(id, operation).then(directory => { operation.state = "ready"; return directory; }, error => {
       operation.state = operation.controller.signal.aborted ? "cancelled" : "error";

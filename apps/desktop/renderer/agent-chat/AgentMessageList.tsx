@@ -134,21 +134,40 @@ function AgentComponentCard({ state, actions }: { state: AgentChatState; actions
     // Poll for download progress; a failed status read is shown as-is and ends polling.
     const read = () => window.studio.runtimeResource({ action: "status" }).then(items => {
       if (!active) return;
-      setResource(items.find(item => item.id === id)!);
-      timer = setTimeout(() => { void read(); }, 1000);
+      const next = items.find(item => item.id === id)!;
+      setResource(next);
+      const fast = next?.state === "downloading" || next?.state === "verifying";
+      timer = setTimeout(() => { void read(); }, fast ? 250 : 1200);
     }, (error: unknown) => { if (active) setFailure(error instanceof Error ? error.message : String(error)); });
     void read(); return () => { active = false; clearTimeout(timer); };
   }, []);
   const command = (action: "download" | "cancel") => { setFailure(undefined); return window.studio.runtimeResource({ action, id }).then(items => setResource(items.find(item => item.id === id)!), (error: unknown) => setFailure(error instanceof Error ? error.message : String(error))); };
   const downloading = resource?.state === "downloading" || resource?.state === "verifying";
-  const percent = resource ? Math.floor(resource.downloadedBytes / resource.totalBytes * 100) : 0;
+  const percent = resource && resource.totalBytes > 0 ? Math.min(100, Math.round(resource.downloadedBytes / resource.totalBytes * 100)) : 0;
+  const indeterminate = resource?.state === "verifying" || (resource?.state === "downloading" && resource.downloadedBytes === 0);
   const size = resource ? `${(resource.totalBytes / 1e6).toFixed(0)} MB` : "";
+  const downloadedLabel = resource ? `${(resource.downloadedBytes / 1e6).toFixed(1)} / ${(resource.totalBytes / 1e6).toFixed(1)} MB` : "";
   return (
     <section className="openkino-agent-error-card" role="alert" data-testid="agent-error-card">
       <div className="openkino-agent-error-text">
-        {resource?.state === "ready" ? copy.componentReady(name) : downloading ? copy.componentDownloading(name, resource!.state === "verifying" ? copy.verifying : `${percent}%`) : copy.componentNeeded(name, size)}
+        {resource?.state === "ready" ? copy.componentReady(name) : downloading ? copy.componentDownloading(name, resource!.state === "verifying" ? copy.verifying : `${percent}% (${downloadedLabel})`) : copy.componentNeeded(name, size)}
         <div className="openkino-agent-error-recovery" data-recovery-kind="component">{failure ?? resource?.error ?? `${resource?.label ?? name} ${resource?.version ?? ""} · ${resource?.license ?? ""} · ${copy.runsLocally}`}</div>
-        {downloading && <progress aria-label={`${name} 组件下载进度`} max={resource!.totalBytes} value={resource!.downloadedBytes} />}
+        {downloading && (
+          <div
+            className="openkino-agent-download-track"
+            role="progressbar"
+            aria-label={`${name} 组件下载进度`}
+            aria-valuemin={0}
+            aria-valuemax={resource!.totalBytes}
+            aria-valuenow={resource!.state === "verifying" ? resource!.totalBytes : resource!.downloadedBytes}
+            data-indeterminate={indeterminate ? "true" : undefined}
+          >
+            <span
+              className="openkino-agent-download-fill"
+              style={indeterminate ? undefined : { width: `${percent}%` }}
+            />
+          </div>
+        )}
       </div>
       {resource && resource.state !== "ready" && (
         <button type="button" className="openkino-agent-error-retry" data-testid="agent-component-download" onClick={() => void command(downloading ? "cancel" : "download")}>

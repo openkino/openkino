@@ -19,7 +19,6 @@ import type { CreditsTab } from "./PlatformCreditsModal";
 import { PortraitAssetsSettings } from "../generation/PortraitAssetsSettings";
 import { SettingsHint } from "../canvas/SettingsHint";
 import { RuntimeResourceSettings } from "./RuntimeResourceSettings";
-import { AgentUsagePanel } from "./AgentUsagePanel";
 import { BrowserAccountsSettings } from "./BrowserAccountsSettings";
 import { Modal } from "../canvas/ui";
 import "./settings.css";
@@ -339,7 +338,7 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
           />
         )}
       </section>
-      <section hidden={page !== "agent"} aria-label={pageLabels.agent}><RuntimeResourceSettings agents /><AgentUsagePanel /><ExternalAgentPanel /></section>
+      <section hidden={page !== "agent"} aria-label={pageLabels.agent}><RuntimeResourceSettings agents /><ExternalAgentPanel /></section>
       <section hidden={page !== "services"} aria-label={pageLabels.services}><ConnectorSettings standalone /></section>
       <section hidden={page !== "browser"} aria-label={pageLabels.browser}><BrowserAccountsSettings /></section>
       <section hidden={page !== "resources"} aria-label={pageLabels.resources}><StorageSettings /><RuntimeResourceSettings /></section>
