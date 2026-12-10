@@ -3,27 +3,56 @@ import { createHash } from "node:crypto";
 
 export const shellQuote = (value) => "'" + value.replaceAll("'", "'\\''") + "'";
 
-export function formatExternalAgentInstructions(launcher, root, desktopNumber, publicRelease) {
+export function formatExternalAgentInstructions(launcher, root, desktopNumber, publicRelease, options) {
   // Profiles have distinct names; a test or preview-channel installation cannot replace the normal registration.
   const suffix = desktopNumber === undefined ? "" : `${String(desktopNumber).padStart(2, "0")}-`;
   const setupArgs = desktopNumber === undefined ? "" : ` --desktop-number ${desktopNumber}`;
   const name = publicRelease
     ? desktopNumber === undefined ? "openkino" : `openkino-${String(desktopNumber).padStart(2, "0")}`
     : `openkino-${suffix}${createHash("sha256").update(path.resolve(root)).digest("hex").slice(0, 4)}`;
-  return `Connect to the OpenKino app on this computer. Only check the connection and read projects; do not run paid generation.
+  const locale = options?.locale === "zh-CN" ? "zh-CN" : "en";
 
-1. Run ${shellQuote(launcher)} setup${setupArgs} --client auto. It detects the local Claude Code / Codex / Antigravity CLI / Grok, registers or reuses the MCP server for each and reads the configuration back, without overwriting existing configuration; one client failing does not affect the others. For Claude Code it also appends this connection's PostToolUse asyncRewake generation-event hook to settings.json, keeping existing settings and other hooks. The user never needs to run claude mcp get/add or copy an access token. Without --client it defaults to Claude.
-2. If this session has not loaded the MCP tools yet, call them right away through the same launcher's CLI call and continue the task; do not ask the user to restart the session before starting. Sessions that are already open load the tools only in a new session. ${shellQuote(launcher)} doctor${setupArgs} gives per-client structured diagnostics, mcpConfig, cliFallback and skillPath; when skillAvailable=true, read that short guide as needed. Discover tools with tools --summary first, then tools --name TOOL for the parameters you need, instead of the whole list.
-3. Run ${shellQuote(launcher)} windows to list projects. When the user named a project, match it exactly; with a single project you may bind it read-only; with several projects and no clear target, ask. Never guess the target from focus.
-4. Run ${shellQuote(launcher)} call target_project --input connect.json, where the file holds an explicit windowId, projectId and access:"read", and report a recognizable client and task name through clientName (for example Claude Code · Storyboard helper), optionally clientVersion. The CLI generates the clientId; keep the returned clientId and bindingId. Then call canvas_get_context --input context.json (with bindingId) and check the project and nodes. With MCP loaded you can call the tools of the same name directly.
-5. When the user asks for an edit, request access:"edit" with the original clientId; OpenKino asks the user to approve. Reuse the bindingId afterwards instead of reconnecting for each step. Each Agent uses its own clientId; reconnect with the same ID. call TOOL --input arguments.json supports every MCP tool, with bindingId in the arguments; tools shows the schema. For batch work use the existing batch and serial tools instead of many single calls.
-6. Bind again after switching projects or after the app restarts; reconnecting the same client to the same project within a valid grant reuses the edit grant; desktop_release or the user revoking ends it. On a parameter or version conflict, only re-read and correct. Writes use a stable operationId; when a result is uncertain, check canvas_get_operation / taskId first and never resubmit automatically. A successful setup is neither project edit access nor proof that this session has loaded MCP. Non-video AI (images, music, voice, sound effects, cloud transcription, voice isolation) asks for confirmation each time and may cost credits, unless auto-approve is turned on in settings; video, lip sync, digital humans and video translation also ask each time.
-7. After a Claude Code generation tool returns taskId/taskIds, the PostToolUse hook waits with the fixed launcher wait --from-hook --rewake and wakes the original session; doctor's eventHook reports whether it is installed. Codex and clients without asyncRewake block on track_progress until the final state (compatible clients can use canvas_wait_events), reusing bindingId, taskIds and the returned cursor; after a timeout keep waiting on the same task, never resubmit the generation. A completion event only proves the host saved the result; still check the actual media quality.
+  if (locale === "zh-CN") {
+    return `连接本机正在运行的 OpenKino，先检查连接并列出项目（暂只读，不要运行付费生成）。
 
-Fixed launcher: ${launcher}
-Keep OpenKino running; the CLI needs no separate Node install, source reading or shell configuration changes. script commands use the external Node already in the Agent's environment; without Node, use the connected long-running MCP, never Electron in its place. Always use the exact path above and never switch to another configuration automatically. Older installations may keep an old data directory name; that does not affect connecting to OpenKino.
-Remove this connection: claude mcp remove --scope user ${name}
-Safe removal (checks the launcher first): ${shellQuote(launcher)} remove${setupArgs} --client auto
-Not supported: claude.ai/code on the web, Codex cloud and SSH remote sessions cannot reach the local MCP. Use a local client on the same computer that runs OpenKino.
+启动器：${launcher}
+（仅限本机客户端；请保持 OpenKino 运行；路径含空格时按当前终端规则加引号，如 Windows PowerShell 用 \`& "..."\`）
+
+连接步骤：
+1. 如果当前会话已加载 OpenKino MCP 工具，直接调用：
+   - 调 \`list_projects\` 查看项目：只有一个项目或用户已指定时，用 \`target_project\`（\`access: "read"\`、简短 \`clientName\`）绑定并调 \`canvas_get_context\` 查看；有多个项目且未指定时先问用户，不要按焦点猜测。
+2. 如果还没加载 MCP 工具，用上面的启动器先注册一次，再直接通过 CLI 继续（新会话才会加载 MCP，不要让用户重启当前会话）：
+   - 注册：\`setup${setupArgs} --client auto\`
+   - 列出项目：\`windows --compact\`
+   - 绑定查看：\`call target_project --compact\` 传入 \`{"windowId":<windowId>,"projectId":"<projectId>","access":"read","clientName":"Your Agent"}\`（Windows 终端可先写 JSON 文件再用 \`--input <file>\`，避免引号被破坏），再调 \`canvas_get_context\`（传入返回的 \`bindingId\`）。
+
+使用规则：
+- 复用同一个 \`clientId\` 和 \`bindingId\`；仅在用户要求修改时，再改用 \`access: "edit"\` 重连。
+- 按需用 \`tools --summary\` / \`tools --name TOOL\` 查工具参数，或运行 \`doctor${setupArgs}\` 诊断并查看内置指南。
+- 写入结果不确定或查生成进度时，用原 \`operationId\` / \`taskId\` 调 \`track_progress\`，切勿自动重发。
+
+MCP 名称：${name} · 卸载：用启动器运行 \`remove${setupArgs} --client auto\`
+`;
+  }
+
+  return `Connect to OpenKino on this computer to check the connection and list projects (read-only for now; do not run paid generation).
+
+Launcher: ${launcher}
+(Local clients only; keep OpenKino running. Quote the launcher path for your shell, e.g. \`& "..."\` in Windows PowerShell.)
+
+How to connect:
+1. If OpenKino MCP tools are already loaded, use them directly:
+   - Call \`list_projects\` to see open projects. If only one project is open or the user named one, bind it with \`target_project\` (\`access: "read"\`, short \`clientName\`) and inspect via \`canvas_get_context\`; otherwise ask—never guess from focus.
+2. If MCP tools are not loaded yet, run the launcher above to register once and continue right away via CLI (new sessions load MCP; do not ask the user to restart):
+   - Register: \`setup${setupArgs} --client auto\`
+   - List:     \`windows --compact\`
+   - Bind:     \`call target_project --compact\` with \`{"windowId":<windowId>,"projectId":"<projectId>","access":"read","clientName":"Your Agent"}\` (on Windows shells, pass \`--input <json-file>\` if inline JSON quoting fails), then call \`canvas_get_context\` with the returned \`bindingId\`.
+
+Rules:
+- Reuse \`clientId\` and \`bindingId\`. Switch to \`access: "edit"\` only when the user asks to edit.
+- Discover tools on demand with \`tools --summary\` / \`tools --name TOOL\`, or run \`doctor${setupArgs}\` for diagnostics and the bundled guide.
+- Check uncertain writes or generation tasks with \`track_progress\` using the original \`operationId\` / \`taskId\`; never resubmit automatically.
+
+MCP name: ${name} · Remove: run the launcher with \`remove${setupArgs} --client auto\`
 `;
 }
