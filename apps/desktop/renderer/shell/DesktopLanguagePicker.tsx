@@ -2,6 +2,12 @@ import { useId, useState } from "react";
 import { Globe } from "lucide-react";
 import { desktopLocale } from "../../../../packages/shared/ipc/desktop-language";
 import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
+import { Select } from "../shared-ui/Select";
+
+const LANGUAGE_OPTIONS = [
+  { value: "en", label: "English", lang: "en" },
+  { value: "zh-CN", label: "简体中文", lang: "zh-CN" },
+] as const;
 
 export function DesktopLanguagePicker({ compact = false }: { compact?: boolean }) {
   const copy = useDesktopCopy();
@@ -11,21 +17,28 @@ export function DesktopLanguagePicker({ compact = false }: { compact?: boolean }
   const [error, setError] = useState<string>();
   if (!language || globalThis.__OPENKINO_MEDIA_BASE__) return null;
   const label = language.locale === "en" ? "English" : "简体中文";
+  const handleLocaleChange = async (next: string) => {
+    const locale = desktopLocale.parse(next);
+    setError(undefined);
+    setSaving(true);
+    try { await window.studio.desktopLanguage({ action: "set", locale }); }
+    catch (cause) { setError(String(cause)); }
+    finally { setSaving(false); }
+  };
   return <div className={compact ? "home-language" : "settings-language"}>
-    {compact
-      ? <label htmlFor={id} title={`${copy.language}: ${label}`}><Globe size={15} aria-hidden="true" /><span lang={language.locale}>{label}</span></label>
-      : <><span className="settings-row-icon" aria-hidden="true"><Globe size={18} /></span><label htmlFor={id}>{copy.language}</label></>}
-    <select id={id} aria-label={copy.language} value={language.locale} disabled={saving} onChange={async event => {
-      const locale = desktopLocale.parse(event.currentTarget.value);
-      setError(undefined);
-      setSaving(true);
-      try { await window.studio.desktopLanguage({ action: "set", locale }); }
-      catch (cause) { setError(String(cause)); }
-      finally { setSaving(false); }
-    }}>
-      <option value="en" lang="en">English</option>
-      <option value="zh-CN" lang="zh-CN">简体中文</option>
-    </select>
+    {!compact && <><span className="settings-row-icon" aria-hidden="true"><Globe size={18} /></span><label htmlFor={id}>{copy.language}</label></>}
+    <Select
+      id={id}
+      aria-label={copy.language}
+      title={`${copy.language}: ${label}`}
+      value={language.locale}
+      disabled={saving}
+      size={compact ? "sm" : "md"}
+      align={compact ? "end" : "end"}
+      leading={compact ? <Globe size={14} /> : undefined}
+      options={LANGUAGE_OPTIONS}
+      onChange={next => { void handleLocaleChange(next); }}
+    />
     {error && <p role="alert">{copy.languageSaveFailed}: {error}</p>}
   </div>;
 }

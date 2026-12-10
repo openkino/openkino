@@ -9,6 +9,7 @@ import { connectedExternalAgents, externalAgentBrand, externalAgentIdleMinutes }
 import { EXTERNAL_PROMPT_AGENTS, ExternalAgentLogo } from "./external-agent-catalog";
 import { AgentBrandGlyph, distinctAgentBrands, useExternalAgentConnectionStatus, useNow } from "./ExternalAgentIndicator";
 import { useDesktopLanguage } from "../shared-ui/desktop-language";
+import { Select } from "../shared-ui/Select";
 import "../canvas/external-agent.css";
 
 const clientLabels = { claude: "Claude Code", codex: "Codex", agy: "Antigravity CLI", grok: "Grok" };
@@ -125,7 +126,7 @@ export function ExternalAgentPanel() {
       unsubscribeConnections?.();
       window.removeEventListener("focus", refresh);
     };
-  }, [refresh]);
+  }, [refresh, locale]);
   const copyPromptForAgent = (agentId?: string, agentLabel?: string) => {
     if (!status?.instructions) return;
     void perform(async () => {
@@ -266,15 +267,23 @@ export function ExternalAgentPanel() {
               </div>
               <div className="external-agent-row-actions">
                 <label className="external-agent-permission" title={binding.access === "edit" ? copy.editPermission : copy.readPermission}>
-                  <select aria-label={copy.permissionLabel(binding.clientName ?? "Agent", binding.bindingId.slice(0, 8))} value={binding.access} disabled={busy} onChange={event => {
-                    const access = event.target.value as "read" | "edit";
-                    void perform(async () => {
-                      try {
-                        await window.studio.setExternalAgentAccess(binding.bindingId, access);
-                        if (live.current) setNotice("accessUpdated");
-                      } finally { await refresh(); }
-                    });
-                  }}><option value="read">{copy.readOnly}</option><option value="edit">{copy.allowEditing}</option></select>
+                  <Select
+                    size="sm"
+                    align="end"
+                    aria-label={copy.permissionLabel(binding.clientName ?? "Agent", binding.bindingId.slice(0, 8))}
+                    value={binding.access}
+                    disabled={busy}
+                    options={[{ value: "read", label: copy.readOnly }, { value: "edit", label: copy.allowEditing }]}
+                    onChange={next => {
+                      const access = next as "read" | "edit";
+                      void perform(async () => {
+                        try {
+                          await window.studio.setExternalAgentAccess(binding.bindingId, access);
+                          if (live.current) setNotice("accessUpdated");
+                        } finally { await refresh(); }
+                      });
+                    }}
+                  />
                 </label>
                 <button disabled={busy} onClick={() => void perform(async () => {
                   await window.studio.revokeExternalAgent(binding.bindingId); await refresh();

@@ -10,6 +10,7 @@ import {
 } from "react";
 import {flushSync} from "react-dom";
 import {AnnotationImageViewport} from "../canvas/ImageViewport";
+import { Select } from "../shared-ui/Select";
 import {
   ArrowUp,
   Check,
@@ -995,37 +996,25 @@ function StandardImageEditor({
               <X size={16} />
             </IconButton>
             {operation === "split" ? (
-              <label className="image-editor-select">
-                <Grid2X2 size={13} />
-                <select
-                  aria-label={t("imageEdit.grid")}
-                  value={grid}
-                  disabled={busy}
-                  onChange={(event) => setGrid(Number(event.target.value))}
-                >
-                  {[2, 3, 4].map((value) => (
-                    <option key={value} value={value}>
-                      {value} × {value}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={10} />
-              </label>
+              <Select
+                size="sm"
+                leading={<Grid2X2 size={13} />}
+                aria-label={t("imageEdit.grid")}
+                value={String(grid)}
+                disabled={busy}
+                onChange={(next) => setGrid(Number(next))}
+                options={[2, 3, 4].map((value) => ({ value: String(value), label: `${value} × ${value}` }))}
+              />
             ) : ["doodle", "transform", "convert"].includes(operation) ? null : (
-              <label className="image-editor-select">
-                <Expand size={13} />
-                <select
-                  aria-label={t("imageEdit.editRatio")}
-                  value={ratio}
-                  disabled={busy}
-                  onChange={(event) => chooseRatio(event.target.value)}
-                >
-                  {ratios.map((value) => (
-                    <option key={value} value={value}>{value === "free" ? t("imageEdit.free") : value}</option>
-                  ))}
-                </select>
-                <ChevronDown size={10} />
-              </label>
+              <Select
+                size="sm"
+                leading={<Expand size={13} />}
+                aria-label={t("imageEdit.editRatio")}
+                value={ratio}
+                disabled={busy}
+                onChange={chooseRatio}
+                options={ratios.map((value) => ({ value, label: value === "free" ? t("imageEdit.free") : value }))}
+              />
             )}
             <span className="image-editor-instruction">{t(tool.instruction)}</span>
             <IconButton
@@ -1038,7 +1027,7 @@ function StandardImageEditor({
             </IconButton>
           </div>
           {operation === "convert" && <div className="image-transform-controls">
-            <label>{t("imageEdit.format")}<select aria-label={t("imageEdit.imageFormat")} value={format} disabled={busy} onChange={e => setFormat(e.target.value as typeof format)}><option value="png">{t("imageEdit.png")}</option><option value="jpeg">{t("imageEdit.jpeg")}</option><option value="webp">{t("imageEdit.webp")}</option></select></label>
+            <label>{t("imageEdit.format")}<Select size="sm" aria-label={t("imageEdit.imageFormat")} value={format} disabled={busy} onChange={next => setFormat(next as typeof format)} options={[{ value: "png", label: t("imageEdit.png") }, { value: "jpeg", label: t("imageEdit.jpeg") }, { value: "webp", label: t("imageEdit.webp") }]} /></label>
             {format !== "png" && <label>{t("imageEdit.quality")}<input aria-label={t("imageEdit.compressionQuality")} type="range" min={1} max={100} value={quality} disabled={busy} onChange={e => setQuality(Number(e.target.value))} />{quality}</label>}
             {format === "jpeg" && <label>{t("imageEdit.background")}<input aria-label={t("imageEdit.jpegBackground")} type="color" value={background} disabled={busy} onChange={e => setBackground(e.target.value)} /></label>}
           </div>}

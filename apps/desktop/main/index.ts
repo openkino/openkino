@@ -121,6 +121,7 @@ import { createClaudeAnnotationProvider } from "./generation/annotation-claude-p
 import { ProjectTransfer } from "./canvas/project-transfer";
 import { CanvasMediaService } from "./canvas/canvas-media-service";
 import { configureYtDlpResource, downloadUrlMedia } from "./media/yt-dlp-downloader";
+import { AgentUsageService } from "./agent/agent-usage";
 import { resolveCodexExecutable } from "./agent/codex-executable";
 import { resolveClaudeExecutable } from "./agent/claude-launch";
 import { configureAntigravityResource, resolveAntigravityExecutable } from "./agent/antigravity-executable";
@@ -887,6 +888,8 @@ async function initialize(): Promise<void> {
   });
   configureImageUpscaleResources(signal => runtimeResources.ensure("upscale", signal));
   register("runtimeResource", input => runtimeResources.command(input));
+  const agentUsageService = new AgentUsageService(runtimeResources);
+  register("agentUsage", (input?: { forceRefresh?: boolean }) => agentUsageService.getSnapshot(input));
   const desktopPower = new DesktopPower({ root, helper: path.join(__dirname, "native", "openkino-power") });
   register("desktopPower", input => desktopPower.command(input));
   appUpdates = startAppUpdates(quitForUpdate);
@@ -2150,7 +2153,7 @@ async function initialize(): Promise<void> {
     await fs.writeFile(temporary, JSON.stringify({ version: 1, pid: process.pid, url: bridge.url, token: bridge.token }), { mode: 0o600, flag: "wx" });
     await fs.rename(temporary, descriptor);
     const launcherPath = await installExternalAgentLauncher(root, process.execPath, path.join(__dirname, "canvas-control.cjs"), app.isPackaged);
-    externalStatus = { state: "ready", detail: "本机连接服务已就绪。项目编辑需在此应用确认。", launcherPath, instructions: externalAgentInstructions(launcherPath, root, undefined, publicOpenkinoRelease) };
+    externalStatus = { state: "ready", detail: "本机连接服务已就绪。项目编辑需在此应用确认。", launcherPath, instructions: externalAgentInstructions(launcherPath, root, undefined, publicOpenkinoRelease, { locale: locale() }) };
     }
     app.once("will-quit", () => { externalControlLifetime.abort(); externalGrants.clear(); });
     } catch (error) {
@@ -2167,7 +2170,7 @@ async function initialize(): Promise<void> {
     const currentLocale = locale();
     return { ...externalStatus, ...(externalControl?.snapshot() ?? { bindings: [] }), pendingApprovals: externalEditApprovals.snapshot(), exportDirectories:exportDirectories.list(selection.currentId,undefined,target.id),
       currentWindowId: target.id, desktopId: desktop.id, projectId: selection.currentId, desktopName: desktopLabel(desktop, currentLocale), projectName,
-      instructions: externalStatus.launcherPath ? `${externalAgentInstructions(externalStatus.launcherPath, root, desktop.number, publicOpenkinoRelease)}\nTarget chosen by the user for this session: desktop ${desktopLabel(desktop, currentLocale)}; desktopId=${desktop.id}; windowId=${target.id}; projectId=${selection.currentId}; project=${projectName}. Check these IDs with list_projects first, then bind this window and project with this Agent's own stable clientId; if the target is gone or the project has switched, stop and ask the user to choose again. Never guess the target from focus or a project with the same name.` : undefined };
+      instructions: externalStatus.launcherPath ? externalAgentInstructions(externalStatus.launcherPath, root, desktop.number, publicOpenkinoRelease, { locale: currentLocale }) : undefined };
   });
   let localAgentSetup: Promise<import("../../../packages/shared/ipc/external-agent").ExternalAgentSetupResult> | undefined;
   const setupLocalAgents = (desktopNumber: number, client: ExternalAgentClient | "auto" = "auto") => {

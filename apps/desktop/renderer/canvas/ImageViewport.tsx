@@ -1,4 +1,5 @@
 import { useDesktopMessage } from "../shared-ui/desktop-language";
+import { Select } from "../shared-ui/Select";
 import {createContext,useEffect,useLayoutEffect,useRef,useState,type ReactNode,type PointerEvent as ReactPointerEvent} from "react";
 import {applyImageViewportCommand,createImageViewport,resizeImageViewport,type ImageViewportCommand} from "../../../../packages/shared/media/image-viewport";
 import {ImageViewportError,type ImageViewportSnapshot} from "../../../../packages/shared/media/image-viewport-control";
@@ -137,9 +138,13 @@ function ImageViewportSurface(props:Props){
     <div className="image-viewport-image" style={{left,top,width:props.width*view.cssScale,height:props.height*view.cssScale,imageRendering:view.mode==="absolute"&&view.zoom>1?"pixelated":"auto"}}><imageViewportCancelContext.Provider value={registerCancel.current}><imageViewportHandleUnitContext.Provider value={1000/(props.width*view.cssScale)}>{props.children}</imageViewportHandleUnitContext.Provider></imageViewportCancelContext.Provider></div>
     </div>
     <div ref={controls} className="image-viewport-controls" style={{top:chrome.top}} role="toolbar" aria-label={t("imageViewport.toolbar")}>
-      <label>{t("imageViewport.zoom")}<select aria-label={t("imageViewport.imageZoom")} title={t("imageViewport.pixelsHelp")} value={view.mode==="fit"?"fit":[1,2,4].includes(view.zoom)?String(view.zoom):"custom"} disabled={!measured||props.disabled||panning} onChange={event=>run(event.target.value==="fit"?{action:"fit"}:{action:"set_zoom",zoom:Number(event.target.value)})}>
-        <option value="fit">{t("imageViewport.fit")}</option><option value="1">{t("imageViewport.pixels")}</option><option value="2">200%</option><option value="4">400%</option>{view.mode==="absolute"&&![1,2,4].includes(view.zoom)&&<option value="custom">{Math.round(view.zoom*100)}%</option>}
-      </select></label>
+      <label>{t("imageViewport.zoom")}<Select size="sm" aria-label={t("imageViewport.imageZoom")} title={t("imageViewport.pixelsHelp")} value={view.mode==="fit"?"fit":[1,2,4].includes(view.zoom)?String(view.zoom):"custom"} disabled={!measured||props.disabled||panning} onChange={next=>run(next==="fit"?{action:"fit"}:{action:"set_zoom",zoom:Number(next)})} options={[
+        { value: "fit", label: t("imageViewport.fit") },
+        { value: "1", label: t("imageViewport.pixels") },
+        { value: "2", label: "200%" },
+        { value: "4", label: "400%" },
+        ...(view.mode==="absolute"&&![1,2,4].includes(view.zoom)?[{ value: "custom", label: `${Math.round(view.zoom*100)}%` }]:[]),
+      ]} /></label>
       <button type="button" aria-label={t("imageViewport.pan")} aria-pressed={view.panMode} disabled={!measured||props.disabled||panning} onClick={()=>run({action:"set_pan_mode",enabled:!view.panMode})}>{t("imageViewport.hand")}</button>
       <span>{Math.round(view.zoom*100)}%</span><small>{t("imageViewport.shortcuts")}</small>
       {notice&&<span role="status">{notice}</span>}

@@ -1,4 +1,5 @@
 import { useDesktopLanguage } from '../shared-ui/desktop-language';
+import { Select } from '../shared-ui/Select';
 import { useEffect, useRef, useState } from 'react';
 import { HintTooltip, Modal } from '../canvas/ui';
 import {ArrowUpRight,LogOut,RefreshCw,ChevronDown,Gem} from 'lucide-react';
@@ -247,7 +248,7 @@ export function PlatformPanel({projectId,onClose,onLocalSettings,onOpenCredits,i
         if(result.job&&!['unknown','submitting','reserved'].includes(result.job.status))setUncertainSubmission(undefined);
         await refresh();
       });}}>
-        <div className="platform-field"><div className="platform-field-heading"><label htmlFor="platform-model">{desktopMessage(locale,'platform.model')}</label><PanelHint label={desktopMessage(locale,'platform.modelParameters')} text={selected?.description??desktopMessage(locale,'platform.modelHint')}/></div><select id="platform-model" aria-label={desktopMessage(locale,'platform.modelLabel')} value={model} onChange={e=>{setModel(e.target.value);setParameters({});setParameterQuote(undefined);}}>{models.filter(item=>!initialKind||item.kind===initialKind).map(item=><option key={item.model} value={item.model}>{item.name}</option>)}</select></div>
+        <div className="platform-field"><div className="platform-field-heading"><label htmlFor="platform-model">{desktopMessage(locale,'platform.model')}</label><PanelHint label={desktopMessage(locale,'platform.modelParameters')} text={selected?.description??desktopMessage(locale,'platform.modelHint')}/></div><Select id="platform-model" size="lg" aria-label={desktopMessage(locale,'platform.modelLabel')} value={model} onChange={next=>{setModel(next);setParameters({});setParameterQuote(undefined);}} options={models.filter(item=>!initialKind||item.kind===initialKind).map(item=>({value:item.model,label:item.name}))} /></div>
         <label>{desktopMessage(locale,initialKind==='audio'?'platform.musicDescription':'platform.prompt')}<textarea aria-label={desktopMessage(locale,'platform.promptLabel')} required={!parameters.lyrics} maxLength={2000} value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={desktopMessage(locale,initialKind==='audio'?'platform.musicPlaceholder':'platform.promptPlaceholder')}/></label>
         {!!selected?.maxReferences&&<div className="platform-references" role="group" aria-label={desktopMessage(locale,'platform.referenceImages')}>
           <div className="platform-field-heading">

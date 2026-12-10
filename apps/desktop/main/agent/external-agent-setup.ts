@@ -8,7 +8,7 @@ import { homedir } from "node:os";
 import { externalAgentClients, type ExternalAgentClient, type ExternalAgentSetupResult } from "../../../../packages/shared/ipc/external-agent";
 import { bundledNodeExecutable } from "../app/bundled-node";
 
-import { formatExternalAgentInstructions, shellQuote } from "../../../../packages/shared/ipc/external-agent-instructions.mjs";
+import { formatExternalAgentInstructions, shellQuote, type ExternalAgentInstructionOptions } from "../../../../packages/shared/ipc/external-agent-instructions.mjs";
 export { shellQuote };
 
 /** The config directories chosen in Agent settings; a Finder launch has no CLAUDE_CONFIG_DIR of its own. */
@@ -134,6 +134,12 @@ declare const __OPENKINO_DISTRIBUTION__: boolean;
 
 // The build flag means the exact `openkino` distribution, excluding staging.
 // Test brands can retain that flag, so the protocol identity must agree too.
-export function externalAgentInstructions(launcher: string, root: string, desktopNumber?: number, publicRelease = typeof __OPENKINO_DISTRIBUTION__ !== "undefined" && __OPENKINO_DISTRIBUTION__ && canvasLinkScheme === "openkino") {
-  return formatExternalAgentInstructions(launcher, root, desktopNumber, publicRelease);
+export function externalAgentInstructions(
+  launcher: string,
+  root: string,
+  desktopNumber?: number,
+  publicRelease = typeof __OPENKINO_DISTRIBUTION__ !== "undefined" && __OPENKINO_DISTRIBUTION__ && canvasLinkScheme === "openkino",
+  options?: ExternalAgentInstructionOptions,
+) {
+  return formatExternalAgentInstructions(launcher, root, desktopNumber, publicRelease, options);
 }

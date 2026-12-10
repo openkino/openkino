@@ -1,12 +1,18 @@
-/* OpenKino's look for Studio: Studio's own variables mapped onto OpenKino's single visual source, apps/desktop/renderer/shared-ui/design-tokens.css
-   (the same --tn-* tokens the canvas uses). Only the mapping lives here; colours and radii are never written twice. */
+/* OpenKino's look for Studio: Studio's own variables mapped onto OpenKino's single visual source,
+   apps/desktop/renderer/shared-ui/design-tokens.css (the same --tn-* tokens the canvas, home & settings use).
+   Colours, typography, menu surfaces, and scrollbars all inherit from that single source of truth. */
 @import '../../../../../apps/desktop/renderer/shared-ui/design-tokens.css';
+
+:root {
+  --font-sans: var(--tn-font-sans);
+  --font-mono: var(--tn-font-mono);
+}
 
 [data-theme='dark'] {
   --bg-app: var(--tn-canvas);
   --bg-titlebar: var(--tn-surface);
   --bg-panel: var(--tn-surface);
-  --bg-raised: var(--tn-card);
+  --bg-raised: var(--tn-menu-bg);
   --bg-viewer: var(--tn-canvas);
   --bg-field: var(--tn-field);
   --bg-hover: var(--tn-hover);
@@ -19,7 +25,7 @@
   --text-faint: var(--tn-fg-muted);
 
   --border: var(--tn-border-subtle);
-  --border-strong: var(--tn-outline);
+  --border-strong: var(--tn-menu-border);
 
   --primary: var(--tn-primary-button-bg);
   --primary-hover: var(--tn-primary-button-bg-hover);
@@ -37,4 +43,31 @@
   /* the playhead is the one thing that must pop: gold, distinct from the lime selection */
   --tl-playhead: var(--tn-playhead);
   --tl-select: var(--tn-primary);
+}
+
+body {
+  font-family: var(--tn-font-sans);
+  font-size: var(--tn-font-sm);
+  font-feature-settings: normal;
+  letter-spacing: normal;
+}
+
+.cv-doc code,
+.cv-doc pre {
+  font-family: var(--tn-font-mono);
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--tn-n750);
+  border-radius: var(--tn-radius-control);
+  border: 0;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--tn-n650);
 }

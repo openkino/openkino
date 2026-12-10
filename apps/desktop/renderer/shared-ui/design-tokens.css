@@ -33,7 +33,7 @@
   --tn-playhead: #f2c14e;
   --tn-destructive: #ff6163;
   --tn-shadow: 0 4px 18px -4px rgb(0 0 0 / 48%);
-  --tn-shadow-menu: 0 8px 24px rgb(0 0 0 / 45%);
+  --tn-shadow-menu: 0 12px 32px rgb(0 0 0 / 56%), 0 2px 6px rgb(0 0 0 / 32%);
   /* Four radius steps only: control 6, content 12, panel/overlay 16, pill. */
   --tn-radius-control: 6px;
   --tn-radius-content: 12px;
@@ -41,15 +41,31 @@
   --tn-radius-chrome: 9999px;
   --tn-radius-chrome-item: var(--tn-radius-panel);
   --tn-radius-chrome-bar: var(--tn-radius-panel);
+  /* Unified dropdown, select & popover menu contract across the entire desktop app. */
+  --tn-menu-bg: var(--tn-card);
+  --tn-menu-border: rgb(255 255 255 / 12%);
+  --tn-menu-radius: var(--tn-radius-content);
+  --tn-menu-item-radius: 8px;
+  --tn-menu-padding: 5px;
   --tn-menu-inset: 8px;
   --tn-menu-row-gap: 4px;
-  --tn-menu-item-x: 12px;
+  --tn-menu-item-x: 10px;
   --tn-menu-item-y: 6px;
   --tn-menu-row-height: 30px;
+  --tn-select-bg: rgb(255 255 255 / 4.5%);
+  --tn-select-bg-hover: rgb(255 255 255 / 8%);
+  --tn-select-border: rgb(255 255 255 / 10%);
+  --tn-select-border-hover: rgb(255 255 255 / 20%);
+  --tn-select-radius: 8px;
+  --tn-select-height: 32px;
+  --tn-select-height-sm: 26px;
+  --tn-select-height-lg: 36px;
   --tn-icon-gap: 8px;
   --tn-icon: 16px;
   --tn-chrome-button: 32px;
   --tn-chrome-bar-height: 42px;
+  --tn-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  --tn-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --tn-font-sm: 12px;
   --tn-font: 13px;
   --tn-font-xs: 11px;

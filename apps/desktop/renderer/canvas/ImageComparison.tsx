@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { MediaAsset } from "../../../../packages/shared/ipc/types";
 import { useDesktopMessage } from "../shared-ui/desktop-language";
+import { Select } from "../shared-ui/Select";
 import { Modal } from "./ui";
 import "./image-comparison.css";
 
@@ -10,7 +11,7 @@ export function ImageComparison({ before, after, onClose }: { before: MediaAsset
   const t = useDesktopMessage();
   const [zoom, setZoom] = useState(1);
   const [sizes, setSizes] = useState<Record<number, { width: number; height: number }>>({});
-  const zoomControl = useRef<HTMLSelectElement>(null);
+  const zoomControl = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const ownDialog = zoomControl.current?.closest('[role="dialog"]');
     const previousFocus = document.activeElement as HTMLElement | null;
@@ -45,9 +46,11 @@ export function ImageComparison({ before, after, onClose }: { before: MediaAsset
   };
   return createPortal(<Modal title={t("mediaVersions.comparisonTitle")} wide onClose={onClose}>
     <div className="image-comparison">
-    <label className="image-comparison-zoom"><span>{t("mediaVersions.zoom")}</span><select ref={zoomControl} aria-label={t("mediaVersions.zoom")} value={zoom} onChange={e => setZoom(Number(e.target.value))}>
-      <option value={1}>{t("mediaVersions.fitWindow")}</option><option value={2}>{t("mediaVersions.zoomFactor", { factor: 2 })}</option><option value={4}>{t("mediaVersions.zoomFactor", { factor: 4 })}</option>
-    </select></label>
+    <label className="image-comparison-zoom"><span>{t("mediaVersions.zoom")}</span><Select triggerRef={zoomControl} size="sm" aria-label={t("mediaVersions.zoom")} value={String(zoom)} onChange={next => setZoom(Number(next))} options={[
+      { value: "1", label: t("mediaVersions.fitWindow") },
+      { value: "2", label: t("mediaVersions.zoomFactor", { factor: 2 }) },
+      { value: "4", label: t("mediaVersions.zoomFactor", { factor: 4 }) },
+    ]} /></label>
     <div className="image-comparison-grid">{([[t("mediaVersions.current"), before], [t("mediaVersions.selected"), after]] as const).map(([label, asset], index) => {
       const size = sizes[index] ?? asset;
       return <figure key={index}><figcaption title={`${label} · ${asset.name} · ${size.width} × ${size.height}`}>{label}</figcaption>

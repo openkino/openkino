@@ -11,7 +11,7 @@
   flex-direction: column;
   min-height: 0;
   background: transparent;
-  color: var(--foreground);
+  color: var(--tn-fg);
   outline: none;
   font-size: 12px;
 }

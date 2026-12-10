@@ -4,6 +4,7 @@ import { CANVAS_HTML_CONTENT_HEIGHT, canvasHtmlContent } from "../../../../packa
 import type { CanvasNode, Project } from "../../../../packages/shared/ipc/types";
 import { PreviewCloseButton } from "./PreviewCloseButton";
 import { IconButton, Popover } from "./ui";
+import { Select } from "../shared-ui/Select";
 import "./canvas-html.css";
 
 // Last snapshot seen per webpage node, so a card that is parked (off-screen or at placeholder zoom)
@@ -182,10 +183,10 @@ export function WebpageOutputActions({ project, node, notify, onOutput, capture 
         <div id={videoPanelId}>
           {target ? <>
             <div className="webpage-video-target">
-              {edits.length > 1 ? <label>存入剪辑素材库<select value={target.id} disabled={Boolean(pending)}
-                onChange={event => setTargetId(event.target.value)}>
-                {edits.map(edit => <option key={edit.id} value={edit.id}>{edit.title}</option>)}
-              </select></label> : <span>存入「{target.title}」的素材库</span>}
+              {edits.length > 1 ? <label>存入剪辑素材库<Select size="sm" value={target.id} disabled={Boolean(pending)}
+                onChange={setTargetId}
+                options={edits.map(edit => ({ value: edit.id, label: edit.title }))}
+              /></label> : <span>存入「{target.title}」的素材库</span>}
               <button type="button" disabled={Boolean(pending)} onClick={() => void convert({ kind: "video", edit: target })}>
                 {pending === "video" ? "正在生成…" : "生成 MP4"}
               </button>

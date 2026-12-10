@@ -16,6 +16,7 @@ import { FalAudioFields } from './FalAudioFields';
 import { AudioNodePlayer } from "../media/AudioNodePlayer";
 import { PromptGenerationStatus } from "../generation/PromptGenerationStatus";
 import { Popover } from "./ui";
+import { Select } from "../shared-ui/Select";
 import {
   useEffect,
   useImperativeHandle,
@@ -782,10 +783,10 @@ function NodeCardContent({
               disabled={closingText || formattingText} onClick={() => void closeText()} />
             <div className="text-document-toolbar" role="toolbar" aria-label={t("textDocument.toolbar")}>
               <TextAppearanceControls node={node} projectId={projectId} dispatch={dispatch} />
-              {!transcription && <label>{t("textDocument.format")}<select aria-label={t("textDocument.formatLabel")} value={textDraft.format} disabled={closingText || formattingText || node.locked || Boolean(busy)}
-                onChange={event => void editTextFormat(event.target.value as "plain" | "markdown")}>
-                <option value="plain">{t("textDocument.plainText")}</option><option value="markdown">Markdown</option>
-              </select></label>}
+              {!transcription && <label>{t("textDocument.format")}<Select size="sm" aria-label={t("textDocument.formatLabel")} value={textDraft.format} disabled={closingText || formattingText || node.locked || Boolean(busy)}
+                onChange={next => void editTextFormat(next as "plain" | "markdown")}
+                options={[{ value: "plain", label: t("textDocument.plainText") }, { value: "markdown", label: "Markdown" }]}
+              /></label>}
               {textDraft.format === "markdown" && <>
                 <button type="button" aria-pressed={textPreview} disabled={closingText || formattingText} onClick={() => { if (!composingText.current) setTextPreview(!textPreview); }}>{t(textPreview ? "textDocument.editSource" : "textDocument.preview")}</button>
                 {!textPreview && ([
@@ -2339,23 +2340,22 @@ function LocalNodeComposer({
                 </div>
                 <label className="generation-resolution-field">
                   {composerCopy.resolution}
-                  <select
+                  <Select
+                    size="sm"
                     aria-label={composerCopy.resolutionControl}
                     disabled={usesFalDraft(config)}
                     value={usesFalDraft(config) ? "480p" : config.resolution}
-                    onChange={(e) =>
-                      save({ ...config, resolution: e.target.value })
-                    }
-                  >
-                    {(
+                    onChange={(next) => save({ ...config, resolution: next })}
+                    options={(
                       supportedPreset?.resolutions ??
                       (node.kind === "video"
                         ? ["480p", "720p", "1080p"]
                         : ["1K", "2K", "4K"])
-                    ).map((r) => (
-                      <option key={r} value={r}>{node.kind === "image" ? imageResolutionLabel(config, r, locale) : composerCopy.option(r)}</option>
-                    ))}
-                  </select>
+                    ).map((r) => ({
+                      value: r,
+                      label: node.kind === "image" ? imageResolutionLabel(config, r, locale) : composerCopy.option(r),
+                    }))}
+                  />
                 </label>
                 </>}
                 {node.kind === "image" && <p aria-label={t("image.resolution.details")}>{imageResolutionDescription(config, locale)}</p>}
@@ -2413,21 +2413,19 @@ function LocalNodeComposer({
             {t("generation.card.activeTasks", { count: activeTasks.length })}
           </span>
         )}
-        <select
+        <Select
           className="variation-count"
+          size="sm"
+          align="end"
+          stopPropagation
           aria-label={composerCopy.outputCount}
           disabled={Boolean(config.parameters?.draft_job_id)||(!isMock && !supportedPreset)}
-          value={config.count}
-          onChange={(e) => save({ ...config, count: +e.target.value })}
-        >
-          {((node.kind === "text" || node.kind === "audio") ? [1] : (supportedPreset?.counts ?? [1, 2, 3, 4])).map(
-            (n) => (
-              <option key={n} value={n}>
-                {n}×
-              </option>
-            ),
+          value={String(config.count)}
+          onChange={(next) => save({ ...config, count: +next })}
+          options={((node.kind === "text" || node.kind === "audio") ? [1] : (supportedPreset?.counts ?? [1, 2, 3, 4])).map(
+            (n) => ({ value: String(n), label: `${n}×` }),
           )}
-        </select>
+        />
         {!busy &&
           (node.kind === "video" || node.kind === "image" || node.kind === "audio") &&
           isMock && (

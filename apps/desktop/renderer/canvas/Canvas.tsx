@@ -9,6 +9,7 @@ import { desktopMessage, type DesktopMessage } from "../../../../packages/shared
 import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
 import type { DesktopMessageId } from "../../../../packages/shared/i18n/locales/desktop.en";
 import { useDesktopLanguage, useDesktopMessage } from "../shared-ui/desktop-language";
+import { Select } from "../shared-ui/Select";
 import { expandGroupSelection, snapshotCanvasClipboard, type CanvasClipboard } from "../../../../packages/shared/domain/canvas-clipboard";
 import { canvasNodeLink } from "../../../../packages/shared/domain/canvas-link";
 import { EmptyCanvasGuide, EmptyCanvasSuggestion } from "./EmptyCanvasGuide";
@@ -4792,20 +4793,20 @@ export function Canvas(props: Props) {
               </IconButton>
             )}
             {selected.filter(node => node.kind === "group").length > 1 && (
-              <select
+              <Select
+                size="sm"
                 aria-label={t("canvasUi.joinExisting")}
                 value=""
+                placeholder={t("canvasUi.chooseGroup")}
                 disabled={grouping || ungrouping || capturingTemplate || selected.length < 2}
-                onChange={(event) => {
-                  const target = event.target.value;
+                onChange={(target) => {
                   if (target) void groupSelection(target);
                 }}
-              >
-                <option value="">{t("canvasUi.chooseGroup")}</option>
-                {selected.filter(node => node.kind === "group").map(node => (
-                  <option key={node.id} value={node.id}>{node.title}</option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: t("canvasUi.chooseGroup") },
+                  ...selected.filter(node => node.kind === "group").map(node => ({ value: node.id, label: node.title })),
+                ]}
+              />
             )}
             {/* Folders are one level deep: no collecting inside an open folder or around a folder. */}
             {!viewFolder && !selected.some(isFolder) && (selected.length > 1 || selected.length === 1 && selected[0].kind === "group") && (

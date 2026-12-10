@@ -3,6 +3,7 @@ import { desktopHostSettingsCopy } from "../../../../packages/shared/i18n/deskto
 import type { BrowserAccount, BrowserImportResult, BrowserImportSource } from "../../../../packages/shared/ipc/types";
 import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
 import { Modal } from "../canvas/ui";
+import { Select } from "../shared-ui/Select";
 
 const NEW_ACCOUNT = "";
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
@@ -41,15 +42,23 @@ export function BrowserImportDialog({ accounts, onImported, onClose }: {
       {sources && !choices.length && <p className="browser-accounts-empty">{copy.noSources}</p>}
       {choices.length > 0 && <>
         <label>{copy.destination}
-          <select aria-label={copy.destination} value={target} onChange={event => setTarget(event.target.value)}>
-            {accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
-            <option value={NEW_ACCOUNT}>{copy.newAccount}</option>
-          </select>
+          <Select
+            aria-label={copy.destination}
+            value={target}
+            onChange={setTarget}
+            options={[
+              ...accounts.map(account => ({ value: account.id, label: account.name })),
+              { value: NEW_ACCOUNT, label: copy.newAccount },
+            ]}
+          />
         </label>
         <label>{copy.browserProfile}
-          <select aria-label={copy.browserProfile} value={profile} onChange={event => setProfile(Number(event.target.value))}>
-            {choices.map((item, index) => <option key={item.browser + item.directory} value={index}>{item.label} · {item.name}</option>)}
-          </select>
+          <Select
+            aria-label={copy.browserProfile}
+            value={String(profile)}
+            onChange={next => setProfile(Number(next))}
+            options={choices.map((item, index) => ({ value: String(index), label: `${item.label} · ${item.name}` }))}
+          />
         </label>
         <p className="browser-accounts-note">{copy.note}</p>
       </>}

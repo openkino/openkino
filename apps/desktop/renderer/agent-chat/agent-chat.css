@@ -88,7 +88,7 @@
 .openkino-agent-text h1, .openkino-agent-text h2, .openkino-agent-text h3 { margin: 12px 0 6px; font-size: 15px; font-weight: 600; line-height: 22px; }
 .openkino-agent-text a[href]:not([href=""]) { color: var(--openkino-agent-primary-text); text-decoration: underline; text-underline-offset: 2px; }
 .openkino-agent-link-error { margin-left: 6px; font-size: var(--openkino-agent-chat-sm); color: var(--openkino-agent-destructive); }
-.openkino-agent-text code { padding: 1px 4px; border-radius: var(--tn-radius-control); background: var(--openkino-agent-tint); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.openkino-agent-text code { padding: 1px 4px; border-radius: var(--tn-radius-control); background: var(--openkino-agent-tint); font-family: var(--tn-font-mono); font-size: 12px; }
 .openkino-agent-text pre { margin: 0 0 8px; padding: 8px; overflow: auto; border-radius: 6px; background: var(--openkino-agent-sunken); }
 .openkino-agent-text pre code { padding: 0; background: none; }
 .openkino-agent-text table { border-collapse: collapse; font-size: 13px; }
@@ -139,7 +139,7 @@
 .openkino-agent-new-chat:hover { background: var(--openkino-agent-tint); color: var(--openkino-agent-text); }
 .openkino-agent-new-chat svg { width: 16px; height: 16px; }
 
-.openkino-agent-menu { z-index: 60; min-width: 180px; max-width: 320px; padding: 4px; border: 1px solid var(--openkino-agent-divider-strong); border-radius: var(--tn-radius-content); background: var(--openkino-agent-overlay); box-shadow: 0 8px 24px oklch(0% 0 0 / 0.45); color: var(--openkino-agent-text); font-size: 13px; line-height: 20px; outline: none; }
+.openkino-agent-menu { z-index: 60; min-width: 180px; max-width: 320px; padding: var(--tn-menu-padding); border: 1px solid var(--tn-menu-border); border-radius: var(--tn-menu-radius); background: var(--tn-menu-bg); box-shadow: var(--tn-shadow-menu); color: var(--tn-fg); font-size: var(--tn-font-sm); line-height: 18px; outline: none; }
 .openkino-agent-model-menu { width: 320px; max-width: calc(100vw - 16px); max-height: min(560px, calc(var(--radix-dropdown-menu-content-available-height, 70vh) - 12px)); overflow-y: auto; }
 .openkino-agent-submenu { width: max-content; min-width: 180px; max-width: min(320px, var(--radix-dropdown-menu-content-available-width, 100vw)); max-height: min(440px, calc(var(--radix-dropdown-menu-content-available-height, 70vh) - 12px)); overflow-y: auto; }
 .openkino-agent-submenu .openkino-agent-menu-label-text { white-space: normal; overflow-wrap: anywhere; }
@@ -158,7 +158,7 @@
 .openkino-agent-menu-item-destructive, .openkino-agent-menu-item-destructive svg { color: var(--openkino-agent-destructive); }
 .openkino-agent-menu-label { display: flex; align-items: center; height: 32px; padding: 0 8px; font-size: 10px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--openkino-agent-text-tertiary); }
 .openkino-agent-menu-separator { height: 1px; margin: 8px -4px 4px; background: var(--openkino-agent-divider); }
-.openkino-agent-menu-item { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 8px; border-radius: 6px; outline: none; cursor: default; user-select: none; }
+.openkino-agent-menu-item { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; border-radius: var(--tn-menu-item-radius); outline: none; cursor: default; user-select: none; }
 .openkino-agent-model-menu > .openkino-agent-menu-item[data-source] { min-height: 40px; }
 .openkino-agent-menu-item[data-highlighted], .openkino-agent-menu-item[data-state="open"] { background: var(--openkino-agent-tint); }
 .openkino-agent-menu-icon-frame { display: flex; align-items: center; justify-content: flex-start; flex-shrink: 0; width: 20px; height: 20px; }
@@ -181,7 +181,7 @@
 .openkino-agent-slash-menu { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 5; display: flex; flex-direction: column; max-height: 260px; overflow: auto; padding: 4px; border: 1px solid var(--openkino-agent-divider-strong); border-radius: var(--tn-radius-content); background: var(--openkino-agent-overlay); box-shadow: 0 8px 24px oklch(0% 0 0 / 0.45); }
 .openkino-agent-slash-menu button { display: flex; align-items: baseline; gap: 10px; min-height: 32px; padding: 6px 8px; border-radius: 6px; text-align: left; }
 .openkino-agent-slash-menu button:hover { background: var(--openkino-agent-tint); }
-.openkino-agent-slash-menu button strong { min-width: 92px; color: var(--openkino-agent-text); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.openkino-agent-slash-menu button strong { min-width: 92px; color: var(--openkino-agent-text); font: 12px var(--tn-font-mono); }
 .openkino-agent-slash-menu button strong { flex: none; }
 .openkino-agent-slash-menu button span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--openkino-agent-text-secondary); font-size: 12px; }
 .openkino-agent-composer-input { display: block; width: 100%; min-height: 52px; max-height: 200px; overflow-y: auto; padding: 14px 16px 4px; border: 0; outline: none; background: transparent; color: var(--openkino-agent-text); font-size: var(--openkino-agent-chat-body); line-height: var(--openkino-agent-chat-leading); }
@@ -371,7 +371,7 @@ textarea.openkino-widget-input { resize: vertical; min-height: 48px; }
 
 .openkino-agent-composer .openkino-agent-approval { margin-bottom: 8px; padding: 12px; border: 1px solid var(--openkino-agent-divider-strong); border-radius: 12px; background: var(--openkino-agent-raised); outline: none; }
 .openkino-agent-plan-card, .openkino-agent-elicitation { margin-bottom: 8px; padding: 12px; border: 1px solid var(--openkino-agent-divider-strong); border-radius: 12px; background: var(--openkino-agent-raised); }
-.openkino-agent-approval-target { margin-top: 2px; overflow: hidden; color: var(--openkino-agent-text-tertiary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.openkino-agent-approval-target { margin-top: 2px; overflow: hidden; color: var(--openkino-agent-text-tertiary); font-family: var(--tn-font-mono); font-size: 11px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 .openkino-agent-approval-choices { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
 .openkino-agent-approval-choice { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border: 0; border-radius: var(--tn-radius-control); background: transparent; color: var(--openkino-agent-text-secondary); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .openkino-agent-approval-adjust { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; }

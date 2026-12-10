@@ -4,6 +4,7 @@ import type { Project } from "../../../../packages/shared/ipc/types";
 import { validateComparisonAssets, videoComparisonConfigSchema, type VideoComparisonConfig } from "../../../../packages/shared/media/video-comparison";
 import { Modal } from "../canvas/ui";
 import { useDesktopMessage } from "../shared-ui/desktop-language";
+import { Select } from "../shared-ui/Select";
 import { SynchronizedVideoComparison, type VideoComparisonHandle } from "../canvas/SynchronizedVideoComparison";
 import "./video-comparison.css";
 
@@ -30,13 +31,13 @@ export function VideoComparisonDialog({ project, comparison, handle, onOpen, onC
       current={project.assets[comparison.config.left.assetId]} selected={project.assets[comparison.config.right.assetId]} />
       : <form className="video-comparison-setup" onSubmit={event => { event.preventDefault(); start(); }}>
                 <div className="setup-sides">{(["left", "right"] as const).map(side => <fieldset key={side}><legend>{t(`videoComparison.side.${side}`)}</legend>
-          <label>{t("videoComparison.video")}<select aria-label={t("videoComparison.sideVideo", { side: t(`videoComparison.side.${side}`) })} value={side === "left" ? left : right} onChange={event => (side === "left" ? setLeft : setRight)(event.target.value)}>{videos.map(asset => <option key={asset.id} value={asset.id}>{asset.name} · {asset.id}</option>)}</select></label>
+          <label>{t("videoComparison.video")}<Select aria-label={t("videoComparison.sideVideo", { side: t(`videoComparison.side.${side}`) })} value={side === "left" ? left : right} onChange={next => (side === "left" ? setLeft : setRight)(next)} options={videos.map(asset => ({ value: asset.id, label: `${asset.name} · ${asset.id}` }))} /></label>
           <label title={t("videoComparison.startHelp")}>{t("videoComparison.start")}<input aria-label={t("videoComparison.sideStart", { side: t(`videoComparison.side.${side}`) })} type="number" min={0} step="any" value={side === "left" ? leftIn : rightIn} onChange={event => (side === "left" ? setLeftIn : setRightIn)(event.target.valueAsNumber)} required /></label>
         </fieldset>)}</div>
         <div className="setup-options">
         <label>{t("videoComparison.duration")}<input type="number" min={0} step="any" value={duration} onChange={event => setDuration(event.target.valueAsNumber)} required /></label>
         <label>{t("videoComparison.fps")}<input type="number" min={0} step="any" value={fps} onChange={event => setFps(event.target.valueAsNumber)} required /></label>
-        <label>{t("videoComparison.audio")}<select value={audio} onChange={event => setAudio(event.target.value as typeof audio)}><option value="left">{t("videoComparison.side.left")}</option><option value="right">{t("videoComparison.side.right")}</option><option value="mute">{t("videoComparison.audio.mute")}</option></select></label>
+        <label>{t("videoComparison.audio")}<Select value={audio} onChange={next => setAudio(next as typeof audio)} options={[{ value: "left", label: t("videoComparison.side.left") }, { value: "right", label: t("videoComparison.side.right") }, { value: "mute", label: t("videoComparison.audio.mute") }]} /></label>
         </div>
         <button type="submit" className="primary setup-submit" disabled={!videos.length}>{t("videoComparison.open")}</button>
         {!videos.length && <p className="setup-hint">{t("videoComparison.import")}</p>}

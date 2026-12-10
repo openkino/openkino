@@ -2,6 +2,7 @@ import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
 import { useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { useDesktopMessage } from "../shared-ui/desktop-language";
+import { Select } from "../shared-ui/Select";
 import type { AgentAttachment, AgentUserReference } from "../../../../packages/shared/ipc/agent-chat-contract";
 import type { MediaAsset, Project } from "../../../../packages/shared/ipc/types";
 import { answerText, formatWidgetAnswers, type ReplyWidget, type WidgetField, type WidgetValue, type WidgetVisualOption } from "../../../../packages/shared/ipc/agent-widget";
@@ -72,7 +73,7 @@ function NumberField({ field, value, disabled, onChange }: { field: Extract<Widg
   return (
     <div className="openkino-widget-number">
       {bounded
-        ? <select className="openkino-widget-input" disabled={disabled} value={(value as string) ?? ""} onChange={event => { const next = event.target.value; onChange(() => next); }}><option value="" disabled />{steps.map(step => <option key={step} value={String(step)}>{step}</option>)}</select>
+        ? <Select className="openkino-widget-input" disabled={disabled} value={(value as string) ?? ""} placeholder="—" options={steps.map(step => ({ value: String(step), label: String(step) }))} onChange={next => onChange(() => next)} />
         : <input className="openkino-widget-input" type="number" disabled={disabled} min={field.min} max={field.max} step={field.step} value={(value as string) ?? ""} onChange={event => { const next = event.target.value; onChange(() => next); }} />}
       {field.unit && <span className="openkino-widget-unit">{field.unit}</span>}
     </div>
