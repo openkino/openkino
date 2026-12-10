@@ -19,7 +19,8 @@
   <a href="https://openkino.app/quickstart/">Quickstart</a> ·
   <a href="https://openkino.app/download/">Download</a> ·
   <a href="https://openkino.app/agent.md">MCP Guide</a> ·
-  <a href="https://discord.gg/w5PxHbkpq">Discord</a> ·
+  <a href="https://discord.gg/FJP4RZpuNu">Discord</a> ·
+  <a href="assets/brand/wechat-group.png">WeCom Group</a> ·
   <a href="LICENSE">Apache-2.0 License</a>
 </p>
 
@@ -76,7 +77,8 @@ npm run package:desktop
 
 ## Community
 
-- **Discord**: [Join the OpenKino Discord](https://discord.gg/w5PxHbkpq) (English default, plus `#chinese-中文` for Chinese discussions)
+- **Discord**: [Join the OpenKino Discord](https://discord.gg/FJP4RZpuNu) (English default, plus `#chinese-中文` for Chinese discussions)
+- **WeCom / WeChat Beta Group**: Scan the [official group QR code](assets/brand/wechat-group.png) to join the Chinese creator & beta community
 - **Website & Docs**: [openkino.app](https://openkino.app) · [Quickstart](https://openkino.app/quickstart/) · [MCP Guide](https://openkino.app/agent.md)
 
 ## License

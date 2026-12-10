@@ -351,7 +351,7 @@
 }
 
 .credits-zone--purple {
-  background: linear-gradient(180deg, #17171d 0%, #1c1629 100%);
+  background: linear-gradient(180deg, #17181b 0%, #1c1d22 100%);
 }
 
 .credits-zone-head {
@@ -464,7 +464,8 @@
 }
 
 .credits-save-tag--purple {
-  background: #7c5cfa;
+  background: rgba(255, 255, 255, 0.12);
+  color: #f4f4f6;
 }
 
 .credits-deal-credits {
@@ -542,8 +543,8 @@
 }
 
 .credits-deal-unit--purple {
-  color: #a98bfa;
-  border-bottom: 1px dashed rgba(169, 139, 250, 0.48);
+  color: rgba(244, 244, 246, 0.68);
+  border-bottom: 1px dashed rgba(244, 244, 246, 0.32);
 }
 
 /* Flat solid buttons — crisp, zero glow */
@@ -568,11 +569,12 @@
 }
 
 .credits-deal-cta--purple {
-  background: #7c5cfa;
+  background: #f4f4f6;
+  color: #111215;
 }
 
 .credits-deal-cta--purple:hover:not(:disabled) {
-  background: #8a6dfb;
+  background: #ffffff;
 }
 
 .credits-deal-cta:disabled {
