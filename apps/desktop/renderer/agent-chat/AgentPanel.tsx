@@ -17,10 +17,11 @@ const listChats = async () => (await window.studio.agentInvoke!({ method: "listC
 const createChat = async (source: AgentChatState["source"], model: string) => await window.studio.agentInvoke!({ method: "createChat", source: model === "external-form" ? defaultSource.source : source, model: model === "external-form" ? defaultSource.models[0]!.id : model }) as AgentChatState;
 const renameChat = async (chatId: string, title: string) => await window.studio.agentInvoke!({ chatId, method: "renameChat", title }) as AgentChatState;
 const deleteChat = async (chatId: string) => { await window.studio.agentInvoke!({ chatId, method: "deleteChat" }); };
-const defaultSource = AGENT_SOURCE_OPTIONS.find(option => option.source === "claude-local")!;
+const defaultSource = AGENT_SOURCE_OPTIONS[0]!;
 
 /** A home task opens its own chat with the home-selected model; otherwise the
- * project's most recent chat, and a project without chats gets a new local Claude Code chat. */
+ * project's most recent chat, and a project without chats gets a new OpenKino Cloud chat
+ * (matching Home's default so Windows & fresh installs never error on a missing local CLI). */
 async function openChat(model?: HomeAgentModel): Promise<{ current: AgentChatState; all: AgentChatState[] }> {
   if (model) {
     const created = await createChat(model.source, model.model);
