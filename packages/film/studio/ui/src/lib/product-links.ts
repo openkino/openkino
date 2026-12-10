@@ -9,7 +9,7 @@ export const PRODUCT_LINKS = {
 
 export function communityChannels(_language: Language) {
   return [
-    { id: 'discord', href: 'https://discord.gg/cH8pR3c5kM' },
+    { id: 'discord', href: 'https://discord.gg/FJP4RZpuNu' },
     { id: 'github', href: 'https://github.com/openkino/openkino/discussions' },
   ] as const;
 }
