@@ -9,10 +9,10 @@
   gap: 4px;
   max-width: 100%;
   padding: 1px 5px;
-  border: 1px solid color-mix(in srgb, var(--tn-primary) 45%, transparent);
-  border-radius: var(--tn-radius-control);
-  background: var(--tn-primary-tint);
-  color: var(--tn-primary-text);
+  border: 1px solid color-mix(in srgb, var(--ok-primary) 45%, transparent);
+  border-radius: var(--ok-radius-control);
+  background: var(--ok-primary-tint);
+  color: var(--ok-primary-text);
   line-height: 1.4;
 }
 .prompt-document-reference > span:last-child {
@@ -20,7 +20,7 @@
   overflow-wrap: anywhere;
 }
 .prompt-document-reference-number {
-  color: var(--tn-primary);
+  color: var(--ok-primary);
   font-size: 0.85em;
   flex-shrink: 0;
 }

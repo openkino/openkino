@@ -54,7 +54,7 @@ export interface CloudTransport {
 export function platformOperationId(taskId:string):string|undefined{
   if(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(taskId))return taskId;
   if(!/^canvas-[a-f0-9]{40}$/.test(taskId))return;
-  const h=createHash('sha256').update('popshot-platform-operation:'+taskId).digest('hex');
+  const h=createHash('sha256').update('openkino-platform-operation:'+taskId).digest('hex');
   return `${h.slice(0,8)}-${h.slice(8,12)}-4${h.slice(13,16)}-${(8|parseInt(h[16],16)&3).toString(16)}${h.slice(17,20)}-${h.slice(20,32)}`;
 }
 type Intent={projectId:string;userId:string;operationId:string;model:string;prompt:string;environment?:'prod';quote?:{credits:number;priceVersion:string};parameters?:unknown;references?:unknown;referenceIds?:string[];phase?:'prepared'|'submitted'};
@@ -107,7 +107,7 @@ export class PlatformService {
       if(!await input.confirm(quote,info.duration))throw new TranscriptionConsentDeclined();
       check();
       await fs.mkdir(path.dirname(intentPath),{recursive:true,mode:0o700});await fs.writeFile(intentPath,JSON.stringify({userId:session.userId,operationId,model:'elevenlabs-scribe',prompt:'',quote,parameters,phase:'prepared'}),{flag:'wx',mode:0o600}).catch(error=>{if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;});
-      check();const uploaded=await this.request(this.origin+'/api/account/references/'+hash,{method:'PUT',headers:{Authorization:'Bearer '+session.token,'Content-Type':mime,'X-PopShot-Billing-Protocol':'2'},body:new Uint8Array(bytes),signal:AbortSignal.any([input.signal,AbortSignal.timeout(Math.max(60000,Math.ceil(bytes.length/16)))])});if(!uploaded.ok)throw Error('云端音频上传失败：'+await uploaded.text());
+      check();const uploaded=await this.request(this.origin+'/api/account/references/'+hash,{method:'PUT',headers:{Authorization:'Bearer '+session.token,'Content-Type':mime,'X-OpenKino-Billing-Protocol':'2'},body:new Uint8Array(bytes),signal:AbortSignal.any([input.signal,AbortSignal.timeout(Math.max(60000,Math.ceil(bytes.length/16)))])});if(!uploaded.ok)throw Error('云端音频上传失败：'+await uploaded.text());
       check();const saved=JSON.parse(await fs.readFile(intentPath,'utf8'));await atomicWrite(intentPath,{...saved,phase:'submitted'});
     }
     // A submitted intent is reconciled by reading the original job, never by replaying a paid POST.
@@ -127,7 +127,7 @@ export class PlatformService {
    * sharing. Errors carry the server `code` (QUOTA_EXCEEDED, MISSING_BLOBS…). */
   async accountFetch(route:string, init:RequestInit={}, signal?:AbortSignal):Promise<Response>{
     const token=this.session?.token; if(!token)throw this.loginRequired();
-    const headers={'X-PopShot-Billing-Protocol':'2',Origin:this.origin,Authorization:'Bearer '+token,...init.headers as Record<string,string>};
+    const headers={'X-OpenKino-Billing-Protocol':'2',Origin:this.origin,Authorization:'Bearer '+token,...init.headers as Record<string,string>};
     const response=await this.request(this.origin+'/api/account/'+route,{...init,headers,signal:signal??AbortSignal.timeout(300000)});
     if(response.status===401){await this.clearSession(token);throw Error('登录已过期，请重新登录');}
     if(!response.ok){
@@ -191,7 +191,7 @@ export class PlatformService {
   /** Anthropic-compatible endpoint for the cloud Agent. */
   agentEndpoint():{baseUrl:string;authToken:string}{if(!this.session)throw this.loginRequired();return {baseUrl:this.origin+'/api/account/agent',authToken:this.session.token};}
   /** The platform owns the cloud Agent's model list; the desktop shows it as-is. */
-  async agentModels():Promise<PiAgentModel[]>{if(!this.session)throw this.loginRequired();const response=await this.request(this.origin+'/api/account/agent/v1/models',{headers:{Authorization:'Bearer '+this.session.token,'X-PopShot-Billing-Protocol':'2'}});if(!response.ok)throw Error(`平台 Agent 模型列表请求失败 ${response.status}: ${await response.text()}`);return ((await response.json()) as {data:PiAgentModel[]}).data.map(({id,name,contextWindow,maxOutputTokens})=>({id,name,contextWindow,maxOutputTokens}));}
+  async agentModels():Promise<PiAgentModel[]>{if(!this.session)throw this.loginRequired();const response=await this.request(this.origin+'/api/account/agent/v1/models',{headers:{Authorization:'Bearer '+this.session.token,'X-OpenKino-Billing-Protocol':'2'}});if(!response.ok)throw Error(`平台 Agent 模型列表请求失败 ${response.status}: ${await response.text()}`);return ((await response.json()) as {data:PiAgentModel[]}).data.map(({id,name,contextWindow,maxOutputTokens})=>({id,name,contextWindow,maxOutputTokens}));}
   async load(e2eSessionFile?: string) {
     if (e2eSessionFile !== undefined) {
       const { access_token: token } = JSON.parse(await fs.readFile(e2eSessionFile, 'utf8'));
@@ -219,7 +219,7 @@ export class PlatformService {
     const readOnly=body===undefined||route==='account/quotes'||route==='account/models';
     let response!:Response,text='';
     for(let attempt=0;;attempt++){
-      try{response=await this.request(this.origin+'/api/'+route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-PopShot-Billing-Protocol':'2','X-OpenKino-Model-Catalog':'7',Origin:this.origin,...token?{Authorization:'Bearer '+token}:{}},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(body!==undefined&&route==='account/jobs'?jobSubmitTimeoutMs:90000)});}
+      try{response=await this.request(this.origin+'/api/'+route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-OpenKino-Billing-Protocol':'2','X-OpenKino-Model-Catalog':'7',Origin:this.origin,...token?{Authorization:'Bearer '+token}:{}},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(body!==undefined&&route==='account/jobs'?jobSubmitTimeoutMs:90000)});}
       catch(error){
         // Read-only requests survive a dropped local connection; a charging request is never re-sent.
         if(!readOnly||attempt>=4||!networkBlip(error))throw error;
@@ -292,7 +292,7 @@ export class PlatformService {
         await fs.writeFile(file,JSON.stringify(intent),{flag:'wx',mode:0o600});
         for(const ref of refs){
           signal?.throwIfAborted();check();await onProgress?.('上传平台参考图片');
-          const response=await this.request(this.origin+'/api/account/references/'+ref.id,{method:'PUT',headers:{Authorization:'Bearer '+session.token,'Content-Type':ref.mimeType,'X-PopShot-Billing-Protocol':'2'},body:new Uint8Array(ref.bytes),signal});
+          const response=await this.request(this.origin+'/api/account/references/'+ref.id,{method:'PUT',headers:{Authorization:'Bearer '+session.token,'Content-Type':ref.mimeType,'X-OpenKino-Billing-Protocol':'2'},body:new Uint8Array(ref.bytes),signal});
           check();if(!response.ok)throw Error('参考素材上传失败，尚未提交生成\n供应商原始错误：\n'+falUpstreamDetails(await response.text(),[session.token]));
         }
         return {operationId,model,prompt:intent.prompt,referenceIds:intent.referenceIds,quote:intent.quote,parameters:intent.parameters,references:intent.references};
@@ -329,7 +329,7 @@ export class PlatformService {
         const parsed=new URL(output.url);
         if(parsed.origin!==this.origin||(parsed.search&&!/^\?index=\d{1,2}$/.test(parsed.search))||parsed.username||parsed.password||parsed.hash||!new RegExp('^/api/account/jobs/'+operationId+'/media(?:/\\d{1,2}|\\?index=\\d{1,2})?$').test(parsed.pathname))throw Error('平台媒体地址不一致');
         const expected=parsed.href;
-        const response=await this.request(expected,{headers:{Authorization:'Bearer '+session.token,'X-PopShot-Billing-Protocol':'2'},redirect:'error',signal});
+        const response=await this.request(expected,{headers:{Authorization:'Bearer '+session.token,'X-OpenKino-Billing-Protocol':'2'},redirect:'error',signal});
         check();if(!response.ok||!response.body)throw Error('平台结果下载失败，可恢复原请求');
         await pipeline(Readable.fromWeb(response.body as any),createWriteStream(destination,{mode:0o600}),{signal});check();
       },
@@ -523,7 +523,7 @@ export class PlatformService {
         if(phase!=='prepared'){submissionMayExist=true;return await this.command({action:'refresh',projectId:args.projectId,operationId:args.operationId},check);}
       }
       for(const reference of references){
-        check();const response=await this.request(this.origin+'/api/account/references/'+reference.id,{method:'PUT',headers:{Authorization:'Bearer '+this.session!.token,'Content-Type':reference.mimeType,'X-PopShot-Billing-Protocol':'2'},body:new Uint8Array(reference.bytes),signal:AbortSignal.timeout(60000)});
+        check();const response=await this.request(this.origin+'/api/account/references/'+reference.id,{method:'PUT',headers:{Authorization:'Bearer '+this.session!.token,'Content-Type':reference.mimeType,'X-OpenKino-Billing-Protocol':'2'},body:new Uint8Array(reference.bytes),signal:AbortSignal.timeout(60000)});
         if(!response.ok)throw Error('参考图片上传失败，未提交生成；请查看当前任务，不要重复点击。\n原始错误：\n'+falUpstreamDetails(await response.text(),[this.session!.token]));
       }
       check();await atomicWrite(this.intentFile(args.operationId),{...intent,phase:'submitted'});submissionMayExist=true;check();
@@ -566,7 +566,7 @@ export class PlatformService {
     const paths:string[]=[];
     for(const [index,output] of outputs.entries()){
       if(!['png','jpg','jpeg','webp','mp4','mov','mp3','wav','m4a'].includes(output.extension)||!new RegExp('^/api/account/jobs/'+id+'/media(?:/\\d{1,2}|\\?index=\\d{1,2})?$').test(output.path))throw Error('平台结果地址或格式无效');
-      check();const response=await this.request(this.origin+output.path,{headers:{Authorization:'Bearer '+this.session!.token,'X-PopShot-Billing-Protocol':'2'},signal:AbortSignal.timeout(120000),redirect:'error'});
+      check();const response=await this.request(this.origin+output.path,{headers:{Authorization:'Bearer '+this.session!.token,'X-OpenKino-Billing-Protocol':'2'},signal:AbortSignal.timeout(120000),redirect:'error'});
       if(!response.ok||!response.body)throw Error('下载失败，可以重试下载，不会重新生成或扣费');
       const file=path.join(folder,id+'-'+index+'.'+output.extension);
       await pipeline(Readable.fromWeb(response.body as any),createWriteStream(file+'.part',{mode:0o600}));check();await fs.rename(file+'.part',file);paths.push(file);

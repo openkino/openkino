@@ -36,7 +36,7 @@
 .catalog-editor .catalog-text-fields textarea {
   width: 100%;
   border: 1px solid #3b3b3b;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
   padding: 10px 12px;
   background: #181818;
   color: #e1e1e1;
@@ -86,24 +86,24 @@
   padding: 9px 12px;
   background: #2a2a2a;
   border: 1px solid #404040;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
   font-size: 11px;
 }
 .catalog-editor button:hover:not(:disabled) {
   background-color: #353535;
 }
 .catalog-editor button.primary {
-  background: var(--tn-primary-button-bg);
+  background: var(--ok-primary-button-bg);
   border-color: transparent;
-  color: var(--tn-primary-button-fg);
-  border-radius: var(--tn-radius-control);
+  color: var(--ok-primary-button-fg);
+  border-radius: var(--ok-radius-control);
 }
 .catalog-editor button.primary:hover:not(:disabled) {
   background: #fff;
 }
 .catalog-editor .catalog-references {
   border: 1px solid #353535;
-  border-radius: var(--tn-radius-content);
+  border-radius: var(--ok-radius-content);
   overflow: hidden;
 }
 .catalog-editor .catalog-empty {
@@ -135,7 +135,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: left;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
   padding: 5px;
   font-size: 11px;
 }
@@ -178,7 +178,7 @@
   font-size: 11px;
   line-height: 1.7;
   border: 1px solid #5a4141;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
   background: #2c2222;
 }
 .catalog-editor .catalog-confirm {
@@ -228,7 +228,7 @@
   color: #a7a7a7;
   font-size: 11px;
   padding: 5px 9px;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
 }
 .catalog-editor .catalog-media-preview {
   min-height: 0;
@@ -244,7 +244,7 @@
 .catalog-editor .catalog-media-preview video {
   max-width: 100%;
   max-height: 48vh;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
   background: #111;
 }
 .catalog-editor .catalog-media-preview audio {
@@ -258,7 +258,7 @@
 .catalog-editor .catalog-text-preview {
   padding: 14px;
   background: #191919;
-  border-radius: var(--tn-radius-content);
+  border-radius: var(--ok-radius-content);
   margin-bottom: 18px;
 }
 .catalog-editor .catalog-text-preview pre {

@@ -19,5 +19,5 @@ When syncing upstream, preserve the plugin allowlist and the reduced shell surfa
 
 ## OpenKino look (0.1 interaction)
 
-- `studio/ui/src/openkino-theme.css` maps Studio's variables onto OpenKino's single visual source, `src/design-tokens.css` (`--tn-*`); imported after `globals.css` in `main.tsx`.
+- `studio/ui/src/openkino-theme.css` maps Studio's variables onto OpenKino's single visual source, `src/design-tokens.css` (`--ok-*`); imported after `globals.css` in `main.tsx`.
 - Playhead: `PlayheadKnob` in `components/Timeline.tsx` is OpenKino's gold downward triangle; the playing time in `components/ViewerBar.tsx` is gold.

@@ -137,7 +137,7 @@
       "version": "1.0.0",
       "title": "回复表单",
       "resources": [],
-      "description": "Ask the user with a form in the OpenKino Agent panel (表单/文件输入/预览选择/多选/填写): structured questions, uploads and picks among canvas media, written as <widget> in the reply. Load before writing any widget; one text-only pick uses <choices/>.",
+      "description": "Ask the user with an interactive form in the OpenKino Agent panel (表单/文件输入/预览选择/多选/填写): structured questions, uploads and canvas media picks via fenced openkino-form JSON blocks; one text-only pick uses openkino-actions.",
       "references": [],
       "dependencies": []
     }

@@ -308,7 +308,7 @@ function StackCardContent({
         "--inline-stack-gap":`${INLINE_STACK_GAP}px`} as CSSProperties}
       onPointerDown={onPointerDown} onContextMenu={onContextMenu}>
       <div className="inline-stack-heading">{node.title} · {t(videoStack ? "stackUi.videos" : "stackUi.images", { count: members.length })}{runningCount > 0 && <span className="inline-stack-running"> · {t("generation.card.activeTasks", { count: runningCount })}</span>}</div>
-      {!members.length && <div className="slot-empty" style={selected ? { outline: "2px solid var(--tn-primary)", outlineOffset: 2 } : undefined}>
+      {!members.length && <div className="slot-empty" style={selected ? { outline: "2px solid var(--ok-primary)", outlineOffset: 2 } : undefined}>
         <span>{t("stackUi.empty")}</span>
         {onDelete && <button aria-label={t("stackUi.deleteEmpty")} onPointerDown={e=>e.stopPropagation()}
           onClick={e=>{e.stopPropagation();onDelete(node);}}>{t("stackUi.deleteEmpty")}</button>}

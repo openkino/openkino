@@ -179,12 +179,12 @@ export function AppMenu({ onSettings }: { onSettings: (section: SettingsSection)
       onFocusCapture={() => { focused.current = true; popup.setOpen(true); }} onKeyDown={(event) => onKeyDown(event, true)} onBlur={onBlur}>
       <div className={styles.communityGroup} role="group" aria-label={t('appMenu.officialCommunity')}>
         <p className={styles.groupLabel}>{t('appMenu.officialCommunity')}</p>
-        <div className={styles.logos}>{communityChannels(studioHost ? language : 'en').map(social)}{chinese ? weChat(true) : null}</div>
+        <div className={styles.logos}>{communityChannels(studioHost ? language : 'en').map(social)}</div>
       </div>
-      <div className={styles.communityGroup} role="group" aria-label={CREATOR_HANDLE}>
+      {CREATOR_HANDLE && socials.length > 0 ? <div className={styles.communityGroup} role="group" aria-label={CREATOR_HANDLE}>
         <p className={styles.groupLabel}>{CREATOR_HANDLE}</p>
         <div className={styles.logos}>{chinese ? weChat() : null}{socials.map(social)}</div>
-      </div>
+      </div> : null}
     </div> : null}
   </Popover><Toast toast={toast.current} /></>;
 }

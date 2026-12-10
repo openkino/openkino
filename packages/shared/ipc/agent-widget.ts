@@ -1,8 +1,7 @@
 /**
- * Reply forms, in the tag syntax OpenKino's widget-forms Skill teaches: the agent writes `<widget>…</widget>` (and `<choices/>`) in its
- * reply text; the panel renders the fields and the user's submit becomes their next message. Fields: form-single,
- * form-multi, form-text, form-number, form-textarea, form-files and the block form-visual with visual-option cards.
- * Cards name canvas nodes (`node-id`) or project assets (`asset-id`).
+ * OpenKino native reply forms: fenced ```openkino-form JSON blocks inside assistant replies.
+ * The Agent panel renders each structured field and turns the user's submission into their next message.
+ * Field types: radio, checkbox, input, multiline, number, upload, gallery.
  */
 
 export interface WidgetOption { value: string; label: string; }
@@ -18,103 +17,174 @@ export type WidgetField =
 export interface ReplyWidget { title?: string; submitLabel?: string; fields: WidgetField[]; }
 export type ReplySegment = { type: "text"; text: string } | { type: "widget"; widget: ReplyWidget; raw: string };
 
-// A tag's attributes, with quoted values taken whole so a ">" inside one does not end the tag.
-export const ATTRS = String.raw`((?:[^>"']|"[^"]*"|'[^']*')*?)`;
+const FORM_FENCE = /(^|\n)(`{3,}|~{3,})openkino-form[ \t]*\r?\n([\s\S]*?)\r?\n\2[ \t]*(?=\r?\n|$)/gi;
+const OPEN_FORM_FENCE = /(^|\n)(`{3,}|~{3,})openkino-form\b/i;
 
-const ENTITIES: Record<string, string> = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", "#39": "'" };
-const decode = (value: string) => value.replace(/&(amp|quot|apos|lt|gt|#39);/g, (_, name: string) => ENTITIES[name]!);
-
-export function parseAttributes(source: string): Record<string, string> {
-  const attrs: Record<string, string> = {};
-  for (const match of source.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[match[1]!.toLowerCase()] = decode(match[2] ?? match[3] ?? "");
-  return attrs;
+function asString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
 }
 
-const parseBool = (value: string | undefined, fallback: boolean) => (value === undefined ? fallback : value === "" || value === "true");
-const parseNumber = (value: string | undefined) => (value === undefined || value.trim() === "" || !Number.isFinite(Number(value)) ? undefined : Number(value));
+function asFiniteNumber(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) return Number(value);
+  return undefined;
+}
 
-/** Options are a JSON string array or a comma list; "value|Label" separates the answer from what is shown. */
-export function parseOptionList(raw: string | undefined): string[] {
-  const value = raw?.trim() ?? "";
-  if (!value) return [];
-  if (value.startsWith("[")) {
-    try {
-      const parsed: unknown = JSON.parse(value);
-      return Array.isArray(parsed) ? parsed.filter((option): option is string => typeof option === "string").map(option => option.trim()).filter(Boolean) : [];
-    } catch { return []; }
+function parseChoiceOptions(raw: unknown): WidgetOption[] {
+  if (!Array.isArray(raw)) return [];
+  const out: WidgetOption[] = [];
+  for (const entry of raw) {
+    if (typeof entry === "string") {
+      const trimmed = entry.trim();
+      if (trimmed) out.push({ value: trimmed, label: trimmed });
+      continue;
+    }
+    if (entry && typeof entry === "object") {
+      const rec = entry as Record<string, unknown>;
+      const value = asString(rec.value)?.trim() ?? asString(rec.id)?.trim() ?? asString(rec.label)?.trim() ?? "";
+      const label = asString(rec.label)?.trim() ?? value;
+      if (value) out.push({ value, label });
+    }
   }
-  return value.split(",").map(option => option.trim()).filter(Boolean);
+  return out;
 }
-const toOption = (entry: string): WidgetOption => {
-  const bar = entry.indexOf("|");
-  return bar < 0 ? { value: entry, label: entry } : { value: entry.slice(0, bar).trim(), label: entry.slice(bar + 1).trim() };
-};
 
-function parseField(tag: string, attrs: Record<string, string>, body: string): WidgetField | undefined {
-  const base = { id: attrs.id || tag, label: attrs.label ?? attrs.question ?? "", required: parseBool(attrs.required, false) };
-  switch (tag) {
-    case "form-single":
-    case "form-multi":
-      return { ...base, kind: tag === "form-single" ? "single" : "multi", options: parseOptionList(attrs.options).map(toOption), allowOther: parseBool(attrs.allow_other, true), defaultValue: attrs.default, otherLabel: attrs.other_label, otherPlaceholder: attrs.other_placeholder };
-    case "form-text":
-      return { ...base, kind: "text", placeholder: attrs.placeholder ?? (attrs.type === "url" ? "https://" : ""), defaultValue: attrs.default ?? "", url: attrs.type === "url" };
-    case "form-textarea": {
-      const defaultValue = attrs.default ?? attrs["default-value"] ?? "";
+function parseGalleryItems(raw: unknown): WidgetVisualOption[] {
+  if (!Array.isArray(raw)) return [];
+  const out: WidgetVisualOption[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const rec = entry as Record<string, unknown>;
+    const nodeId = asString(rec.nodeId)?.trim();
+    const assetId = asString(rec.assetId)?.trim();
+    const name = asString(rec.label)?.trim() ?? asString(rec.name)?.trim() ?? "";
+    const media = asString(rec.src)?.trim() ?? asString(rec.media)?.trim();
+    const value = asString(rec.value)?.trim() || nodeId || assetId || name;
+    if (value) out.push({ value, name, media, nodeId, assetId });
+  }
+  return out;
+}
+
+function parseField(raw: unknown): WidgetField | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const rec = raw as Record<string, unknown>;
+  const type = asString(rec.type)?.trim().toLowerCase();
+  if (!type) return undefined;
+  const base: FieldBase = {
+    id: asString(rec.id)?.trim() || type,
+    label: asString(rec.label)?.trim() ?? asString(rec.question)?.trim() ?? "",
+    required: rec.required === true,
+  };
+  switch (type) {
+    case "radio":
+    case "checkbox":
+      return {
+        ...base,
+        kind: type === "radio" ? "single" : "multi",
+        options: parseChoiceOptions(rec.options),
+        allowOther: rec.allowCustom !== false,
+        defaultValue: asString(rec.default),
+        otherLabel: asString(rec.customLabel),
+        otherPlaceholder: asString(rec.customPlaceholder),
+      };
+    case "input": {
+      const isUrl = asString(rec.format)?.toLowerCase() === "url";
+      return {
+        ...base,
+        kind: "text",
+        placeholder: asString(rec.placeholder) ?? (isUrl ? "https://" : ""),
+        defaultValue: asString(rec.default) ?? "",
+        url: isUrl,
+      };
+    }
+    case "multiline": {
+      const defaultValue = asString(rec.default) ?? "";
       const prefilled = defaultValue ? Math.min(12, Math.max(3, defaultValue.split(/\r\n?|\n/).length)) : 3;
-      return { ...base, kind: "textarea", placeholder: attrs.placeholder ?? "", defaultValue, rows: parseNumber(attrs.rows) ?? prefilled };
+      return {
+        ...base,
+        kind: "textarea",
+        placeholder: asString(rec.placeholder) ?? "",
+        defaultValue,
+        rows: asFiniteNumber(rec.rows) ?? prefilled,
+      };
     }
-    case "form-number":
-      return { ...base, kind: "number", min: parseNumber(attrs.min), max: parseNumber(attrs.max), step: parseNumber(attrs.step) ?? 1, defaultValue: parseNumber(attrs.default), unit: attrs.unit ?? "" };
-    case "form-files":
-      return { ...base, kind: "files", accept: attrs.accept ?? "", multiple: parseBool(attrs.multiple, false) };
-    case "form-visual": {
-      const options = [...body.matchAll(new RegExp(String.raw`<visual-option\b${ATTRS}\/?>`, "gi"))].map(match => {
-        const option = parseAttributes(match[1]!);
-        const nodeId = option["node-id"], assetId = option["asset-id"];
-        return { value: option.value || nodeId || assetId || option.name || "", name: option.name ?? "", media: option.media, nodeId, assetId };
-      }).filter(option => option.value);
-      return { ...base, kind: "visual", options, multiple: parseBool(attrs.multiple, false), readonly: parseBool(attrs.readonly, false) };
-    }
+    case "number":
+      return {
+        ...base,
+        kind: "number",
+        min: asFiniteNumber(rec.min),
+        max: asFiniteNumber(rec.max),
+        step: asFiniteNumber(rec.step) ?? 1,
+        defaultValue: asFiniteNumber(rec.default),
+        unit: asString(rec.unit) ?? "",
+      };
+    case "upload":
+      return {
+        ...base,
+        kind: "files",
+        accept: asString(rec.accept) ?? "",
+        multiple: rec.multiple === true,
+      };
+    case "gallery":
+      return {
+        ...base,
+        kind: "visual",
+        options: parseGalleryItems(rec.items),
+        multiple: rec.multiple === true,
+        readonly: rec.readonly === true,
+      };
     default:
       return undefined;
   }
 }
 
-export function parseWidget(attributes: string, inner: string): ReplyWidget {
-  const attrs = parseAttributes(attributes);
+export function parseOpenKinoForm(jsonSource: string): ReplyWidget | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonSource);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  const rec = parsed as Record<string, unknown>;
+  const rawFields = Array.isArray(rec.fields) ? rec.fields : [];
   const fields: WidgetField[] = [];
-  for (const match of inner.matchAll(new RegExp(String.raw`<(form-visual)\b${ATTRS}>([\s\S]*?)<\/form-visual>|<(form-[a-z]+)\b${ATTRS}\/?>`, "gi"))) {
-    const field = match[1] ? parseField("form-visual", parseAttributes(match[2]!), match[3]!) : parseField(match[4]!.toLowerCase(), parseAttributes(match[5]!), "");
+  for (const item of rawFields) {
+    const field = parseField(item);
     if (field) fields.push(field);
   }
-  return { title: attrs.title, submitLabel: attrs.submit_label, fields };
+  if (!fields.length) return null;
+  return {
+    title: asString(rec.title)?.trim(),
+    submitLabel: asString(rec.submitLabel)?.trim(),
+    fields,
+  };
 }
 
-const WIDGET = new RegExp(String.raw`<widget\b${ATTRS}>([\s\S]*?)<\/widget>`, "gi");
-
-/** Fenced code blocks (an unclosed one runs to the end): markup inside them is an example, not a form. */
-export function fencedRanges(text: string): Array<[number, number]> {
-  return [...text.matchAll(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1[ \t]*$|(?![\s\S]))/gm)].map(match => [match.index!, match.index! + match[0].length]);
+export function hasReplyWidget(text: string): boolean {
+  return OPEN_FORM_FENCE.test(text);
 }
-export const insideFence = (ranges: Array<[number, number]>, index: number) => ranges.some(([start, end]) => index >= start && index < end);
 
-/** Splits reply text into markdown and complete widgets. Text after the last widget keeps an unfinished one hidden. */
+/** Splits reply text into markdown and complete OpenKino form blocks. An unfinished trailing block stays hidden while streaming. */
 export function splitReplyWidgets(text: string): ReplySegment[] {
   const segments: ReplySegment[] = [];
   let last = 0;
-  const fences = fencedRanges(text);
-  for (const match of text.matchAll(WIDGET)) {
-    if (insideFence(fences, match.index!)) continue;
-    if (match.index! > last) segments.push({ type: "text", text: text.slice(last, match.index) });
-    const widget = parseWidget(match[1]!, match[2]!);
-    // A widget with no field the panel knows stays visible as text rather than vanishing.
-    segments.push(widget.fields.length ? { type: "widget", widget, raw: match[0] } : { type: "text", text: match[0].replace(/</g, "&lt;") });
+  for (const match of text.matchAll(FORM_FENCE)) {
+    const leadingNewline = match[1] ?? "";
+    const start = match.index! + leadingNewline.length;
+    const rawBlock = match[0].slice(leadingNewline.length);
+    if (start > last) segments.push({ type: "text", text: text.slice(last, start) });
+    const widget = parseOpenKinoForm(match[3]!);
+    segments.push(widget ? { type: "widget", widget, raw: rawBlock } : { type: "text", text: rawBlock });
     last = match.index! + match[0].length;
   }
-  // While a reply streams, a widget arrives over many chunks; until it closes nothing of it is shown.
+  // While a reply streams, hide an unfinished openkino-form fence until it closes.
   let rest = text.slice(last);
-  const open = rest.search(/<widget\b/i);
-  if (open >= 0 && !insideFence(fences, last + open)) rest = rest.slice(0, open);
+  const open = OPEN_FORM_FENCE.exec(rest);
+  if (open) {
+    const cut = open.index + (open[1]?.length ?? 0);
+    rest = rest.slice(0, cut);
+  }
   if (rest.trim()) segments.push({ type: "text", text: rest });
   return segments;
 }

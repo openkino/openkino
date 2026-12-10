@@ -15,7 +15,7 @@
 .pin-trigger-colors i {
   width: 9px;
   height: 9px;
-  border: 1px solid var(--tn-n400);
+  border: 1px solid var(--ok-n400);
   border-radius: 50%;
   background: transparent;
 }
@@ -34,7 +34,7 @@
 }
 .pin-color-menu > button > span {
   margin: 0;
-  color: var(--tn-n250);
+  color: var(--ok-n250);
   font-size: 12px;
 }
 .pin-color-menu > button > svg:last-child {
@@ -44,12 +44,12 @@
   display: inline-block;
   width: 12px;
   height: 12px;
-  border: 1px solid var(--tn-outline);
+  border: 1px solid var(--ok-outline);
   border-radius: 50%;
   flex: 0 0 auto;
 }
 .pin-color-menu [aria-checked="true"] {
-  background: var(--tn-hover);
+  background: var(--ok-hover);
 }
 .pin-color-menu button:disabled,
 .pin-bar button:disabled,
@@ -76,9 +76,9 @@
   display: flex;
   gap: 3px;
   padding: 3px 5px;
-  background: var(--tn-n950);
-  border: 1px solid var(--tn-n800);
-  border-radius: var(--tn-radius-panel);
+  background: var(--ok-n950);
+  border: 1px solid var(--ok-n800);
+  border-radius: var(--ok-radius-panel);
   min-height: 32px;
   box-sizing: border-box;
   max-width: 100%;
@@ -94,7 +94,7 @@
   min-width: 27px;
   height: 25px;
   padding: 0 6px;
-  border-radius: var(--tn-radius-content);
+  border-radius: var(--ok-radius-content);
   box-sizing: border-box;
   flex: 0 0 auto;
   white-space: nowrap;
@@ -112,7 +112,7 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--tn-n250);
+  color: var(--ok-n250);
 }
 .pin-bar-measure {
   position: absolute;
@@ -126,7 +126,7 @@
 }
 .pin-bar-color:hover,
 .pin-bar-color.active {
-  background: var(--tn-border-subtle);
+  background: var(--ok-border-subtle);
 }
 .pin-bar-hint {
   position: absolute;
@@ -135,17 +135,17 @@
   width: max-content;
   max-width: 320px;
   padding: 4px 8px;
-  border: 1px solid var(--tn-n800);
+  border: 1px solid var(--ok-n800);
   border-radius: 6px;
-  background: var(--tn-n950);
-  color: var(--tn-n250);
+  background: var(--ok-n950);
+  color: var(--ok-n250);
   font-size: 12px;
   overflow-wrap: anywhere;
   pointer-events: none;
 }
 .pin-bar-count {
   font-size: 10px;
-  color: var(--tn-n400);
+  color: var(--ok-n400);
 }
 .pin-node-menu {
   top: calc(100% + 9px);
@@ -169,11 +169,11 @@
   align-items: center;
   gap: 10px;
   padding: 5px 7px;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
 }
 .pin-node-list-space > button:hover,
 .pin-node-list-space > button:focus-visible {
-  background: var(--tn-border-subtle);
+  background: var(--ok-border-subtle);
   outline: none;
 }
 .pin-node-list-space > button > .pin-node-thumbnail {
@@ -183,11 +183,11 @@
   margin: 0;
   width: 43px;
   height: 34px;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
   flex: 0 0 43px;
   overflow: hidden;
-  background: var(--tn-n975);
-  color: var(--tn-n400);
+  background: var(--ok-n975);
+  color: var(--ok-n400);
 }
 .pin-node-thumbnail img,
 .pin-node-thumbnail video {
@@ -204,6 +204,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   text-align: left;
-  color: var(--tn-n250);
+  color: var(--ok-n250);
   font-size: 12px;
 }

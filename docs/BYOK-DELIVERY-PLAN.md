@@ -2,7 +2,7 @@
 
 - **Status**: Phases 1, 2, and 3 implemented on `feat/byok-phase1` (rollback anchor tag `pre-byok-v1` preserved on `main`; awaiting end-to-end macOS + Windows VM acceptance before merging to `main`)
 - **Date**: 2026-12-10
-- **Scope**: Unified Bring-Your-Own-Key (BYOK) support for OpenKino Desktop, decoupled from optional cloud billing (`https://desktop.popshot.ai`).
+- **Scope**: Unified Bring-Your-Own-Key (BYOK) support for OpenKino Desktop, decoupled from optional cloud billing (`https://desktop.openkino.app`).
 
 ## Provider Matrix (Phase 1)
 

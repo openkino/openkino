@@ -36,7 +36,7 @@
 .reference-node-hit.reference-node-selected::after,
 .reference-node-hit:not(.reference-node-ineligible):hover::after,
 .reference-node-hit:focus-visible::after {
-  outline: 1.5px solid var(--selected, var(--tn-n300));
+  outline: 1.5px solid var(--selected, var(--ok-n300));
 }
 .reference-node-ineligible,
 .reference-node-hit[aria-disabled="true"] {
@@ -50,16 +50,16 @@
   height: 20px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--tn-n450);
+  border: 1px solid var(--ok-n450);
   border-radius: 6px;
   background: #202020e6;
-  color: var(--tn-n050);
+  color: var(--ok-n050);
   font-size: 13px;
   pointer-events: none;
 }
 .reference-node-selected .reference-node-check {
-  background: var(--tn-n150);
-  color: var(--tn-n975);
+  background: var(--ok-n150);
+  color: var(--ok-n975);
 }
 .input-reference-stack-members {
   position: absolute;
@@ -70,8 +70,8 @@
   max-height: 220px;
   overflow: auto;
   padding: 5px;
-  border: 1px solid var(--tn-n700);
-  border-radius: var(--tn-radius-content);
+  border: 1px solid var(--ok-n700);
+  border-radius: var(--ok-radius-content);
   background: #202020f2;
   box-shadow: 0 8px 24px #0008;
 }
@@ -82,19 +82,19 @@
   min-height: 30px;
   padding: 4px 7px;
   border: 0;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
   background: transparent;
-  color: var(--tn-n100);
+  color: var(--ok-n100);
   text-align: left;
   cursor: pointer;
 }
 .input-reference-stack-members > button:hover,
 .input-reference-stack-members > button:focus-visible,
 .input-reference-stack-members > button[aria-pressed="true"] {
-  background: var(--tn-n750);
+  background: var(--ok-n750);
 }
 .input-reference-stack-members > button:disabled {
-  color: var(--tn-n500);
+  color: var(--ok-n500);
   cursor: default;
 }
 .input-reference-stack-ordinal {
@@ -103,8 +103,8 @@
   height: 18px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--tn-n550);
-  border-radius: var(--tn-radius-control);
+  border: 1px solid var(--ok-n550);
+  border-radius: var(--ok-radius-control);
   font-size: 10px;
 }
 .input-reference-stack-title {
@@ -117,7 +117,7 @@
   flex: none;
   width: 26px;
   height: 26px;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
   object-fit: cover;
 }
 .input-reference-batch-outputs > button {
@@ -132,9 +132,9 @@
   width: max-content;
   max-width: calc(100% - 32px);
   padding: 13px 15px;
-  background: var(--panel, var(--tn-n975));
-  border: 1px solid var(--border, var(--tn-n850));
-  border-radius: var(--tn-radius-content);
+  background: var(--panel, var(--ok-n975));
+  border: 1px solid var(--border, var(--ok-n850));
+  border-radius: var(--ok-radius-content);
   box-shadow: 0 7px 24px #0005;
   font-size: 12px;
 }
@@ -149,11 +149,11 @@
 }
 .reference-picker-heading > span {
   margin-left: auto;
-  color: var(--tn-n400);
+  color: var(--ok-n400);
 }
 .reference-picker-toolbar p {
   margin: 9px 0 12px;
-  color: var(--muted, var(--tn-n550));
+  color: var(--muted, var(--ok-n550));
   font-size: 11px;
 }
 .reference-picker-actions {
@@ -161,16 +161,16 @@
 }
 .reference-picker-actions button {
   padding: 7px 12px;
-  border: 1px solid var(--tn-n800);
-  border-radius: var(--tn-radius-control);
-  color: var(--tn-n250);
-  background: var(--tn-n900);
+  border: 1px solid var(--ok-n800);
+  border-radius: var(--ok-radius-control);
+  color: var(--ok-n250);
+  background: var(--ok-n900);
 }
 .reference-picker-actions .reference-picker-confirm {
-  color: var(--tn-primary-button-fg);
-  background: var(--tn-primary-button-bg);
+  color: var(--ok-primary-button-fg);
+  background: var(--ok-primary-button-bg);
   border-color: transparent;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
 }
 .reference-picker-actions button:disabled {
   opacity: 0.45;
@@ -196,9 +196,9 @@
   max-width: calc(100% - 32px);
   min-height: 36px;
   padding: 0 8px 0 10px;
-  border-radius: var(--tn-radius-control);
-  background: var(--tn-primary);
-  color: var(--tn-primary-fg);
+  border-radius: var(--ok-radius-control);
+  background: var(--ok-primary);
+  color: var(--ok-primary-fg);
   box-shadow: 0 3px 12px #0003;
   font-size: 12px;
   white-space: nowrap;
@@ -212,7 +212,7 @@
   flex-shrink: 0;
   color: inherit;
   padding: 3px 6px;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
 }
 .input-reference-picker > button:disabled {
   opacity: 0.45;
@@ -221,20 +221,20 @@
 .input-reference-picker > button:last-child {
   margin-left: auto;
   padding-left: 8px;
-  border-left: 1px solid color-mix(in srgb, var(--tn-primary-fg) 30%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--ok-primary-fg) 30%, transparent);
   color: inherit;
 }
 .input-reference-picker button:hover,
 .input-reference-picker button:focus-visible {
-  background: color-mix(in srgb, var(--tn-primary-fg) 12%, transparent);
+  background: color-mix(in srgb, var(--ok-primary-fg) 12%, transparent);
 }
 .references > .icon-button.reference-add {
   flex: 0 0 30px;
   width: 30px;
   height: 30px;
   border-radius: 6px;
-  background: var(--tn-n850);
-  color: var(--tn-n250);
+  background: var(--ok-n850);
+  color: var(--ok-n250);
 }
 .composer-reference-confirm {
   display: flex;
@@ -242,14 +242,14 @@
   gap: 10px;
   margin: 10px 0;
   padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--tn-primary) 45%, transparent);
-  border-radius: var(--tn-radius-control);
-  background: var(--tn-primary-tint);
+  border: 1px solid color-mix(in srgb, var(--ok-primary) 45%, transparent);
+  border-radius: var(--ok-radius-control);
+  background: var(--ok-primary-tint);
   font-size: 12px;
 }
 .composer-reference-confirm > span {
   margin-right: auto;
-  color: var(--tn-primary-text);
+  color: var(--ok-primary-text);
 }
 .composer-reference-confirm > button {
   min-height: 32px;

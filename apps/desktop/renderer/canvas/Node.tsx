@@ -1508,7 +1508,7 @@ function LocalNodeComposer({
   };
   // A OpenKino build never offers bring-your-own-key models: its menu is the platform catalog plus local CLIs,
   // whatever the node currently uses. hostedCanvas (quotes, blocking) still follows the selected model.
-  // OpenKino uses OpenKino API (/v1/* via byok) + BYOK providers + local CLIs, never the legacy PopShot /api/account/models catalog.
+  // OpenKino uses OpenKino API (/v1/* via byok) + BYOK providers + local CLIs, never the legacy /api/account/models catalog.
   const platformCanvas = false;
   const hostedCanvas=platformCanvas&&!legacyMockIssue&&Boolean(hostedModel(config.model));
   const [platformSignedOut, setPlatformSignedOut] = useState(false);

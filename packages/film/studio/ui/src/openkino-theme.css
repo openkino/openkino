@@ -1,60 +1,60 @@
 /* OpenKino's look for Studio: Studio's own variables mapped onto OpenKino's single visual source,
-   apps/desktop/renderer/shared-ui/design-tokens.css (the same --tn-* tokens the canvas, home & settings use).
+   apps/desktop/renderer/shared-ui/design-tokens.css (the same --ok-* tokens the canvas, home & settings use).
    Colours, typography, menu surfaces, and scrollbars all inherit from that single source of truth. */
 @import '../../../../../apps/desktop/renderer/shared-ui/design-tokens.css';
 
 :root {
-  --font-sans: var(--tn-font-sans);
-  --font-mono: var(--tn-font-mono);
+  --font-sans: var(--ok-font-sans);
+  --font-mono: var(--ok-font-mono);
 }
 
 [data-theme='dark'] {
-  --bg-app: var(--tn-canvas);
-  --bg-titlebar: var(--tn-surface);
-  --bg-panel: var(--tn-surface);
-  --bg-raised: var(--tn-menu-bg);
-  --bg-viewer: var(--tn-canvas);
-  --bg-field: var(--tn-field);
-  --bg-hover: var(--tn-hover);
-  --bg-pressed: var(--tn-hover-strong);
-  --dialog-side: var(--tn-surface);
-  --dialog-main: var(--tn-card);
+  --bg-app: var(--ok-canvas);
+  --bg-titlebar: var(--ok-surface);
+  --bg-panel: var(--ok-surface);
+  --bg-raised: var(--ok-menu-bg);
+  --bg-viewer: var(--ok-canvas);
+  --bg-field: var(--ok-field);
+  --bg-hover: var(--ok-hover);
+  --bg-pressed: var(--ok-hover-strong);
+  --dialog-side: var(--ok-surface);
+  --dialog-main: var(--ok-card);
 
-  --text: var(--tn-fg);
-  --text-muted: var(--tn-fg-secondary);
-  --text-faint: var(--tn-fg-muted);
+  --text: var(--ok-fg);
+  --text-muted: var(--ok-fg-secondary);
+  --text-faint: var(--ok-fg-muted);
 
-  --border: var(--tn-border-subtle);
-  --border-strong: var(--tn-menu-border);
+  --border: var(--ok-border-subtle);
+  --border-strong: var(--ok-menu-border);
 
-  --primary: var(--tn-primary-button-bg);
-  --primary-hover: var(--tn-primary-button-bg-hover);
-  --on-primary: var(--tn-primary-button-fg);
-  --accent: var(--tn-primary);
-  --on-accent: var(--tn-primary-fg);
-  --switch-on: var(--tn-primary);
-  --err: var(--tn-destructive);
-  --shadow-lg: var(--tn-shadow-menu);
+  --primary: var(--ok-primary-button-bg);
+  --primary-hover: var(--ok-primary-button-bg-hover);
+  --on-primary: var(--ok-primary-button-fg);
+  --accent: var(--ok-primary);
+  --on-accent: var(--ok-primary-fg);
+  --switch-on: var(--ok-primary);
+  --err: var(--ok-destructive);
+  --shadow-lg: var(--ok-shadow-menu);
 
-  --tl-head: var(--tn-surface);
-  --tl-row: var(--tn-card);
-  --tl-gap: var(--tn-surface);
-  --tl-toolbar-divider: var(--tn-border);
+  --tl-head: var(--ok-surface);
+  --tl-row: var(--ok-card);
+  --tl-gap: var(--ok-surface);
+  --tl-toolbar-divider: var(--ok-border);
   /* the playhead is the one thing that must pop: gold, distinct from the lime selection */
-  --tl-playhead: var(--tn-playhead);
-  --tl-select: var(--tn-primary);
+  --tl-playhead: var(--ok-playhead);
+  --tl-select: var(--ok-primary);
 }
 
 body {
-  font-family: var(--tn-font-sans);
-  font-size: var(--tn-font-sm);
+  font-family: var(--ok-font-sans);
+  font-size: var(--ok-font-sm);
   font-feature-settings: normal;
   letter-spacing: normal;
 }
 
 .cv-doc code,
 .cv-doc pre {
-  font-family: var(--tn-font-mono);
+  font-family: var(--ok-font-mono);
 }
 
 ::-webkit-scrollbar {
@@ -63,11 +63,11 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--tn-n750);
-  border-radius: var(--tn-radius-control);
+  background: var(--ok-n750);
+  border-radius: var(--ok-radius-control);
   border: 0;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--tn-n650);
+  background: var(--ok-n650);
 }

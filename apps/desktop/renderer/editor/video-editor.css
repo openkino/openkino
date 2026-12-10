@@ -11,11 +11,11 @@
   flex-direction: column;
   min-height: 0;
   background: transparent;
-  color: var(--tn-fg);
+  color: var(--ok-fg);
   outline: none;
   font-size: 12px;
 }
-.video-editor-source { margin: 0; padding: 8px 32px 0; color: var(--tn-fg-muted); font-size: var(--tn-font-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.video-editor-source { margin: 0; padding: 8px 32px 0; color: var(--ok-fg-muted); font-size: var(--ok-font-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .video-editor-stage {
   flex: 1 1 auto;
   min-height: 120px;
@@ -47,27 +47,27 @@
   gap: 12px;
   flex-wrap: wrap;
 }
-.video-shots-heading strong { color: var(--tn-fg-muted); font-weight: 400; }
+.video-shots-heading strong { color: var(--ok-fg-muted); font-weight: 400; }
 .video-shots-spacer { flex: 1; }
 .video-shots-heading label {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--tn-fg-muted);
+  color: var(--ok-fg-muted);
 }
 .video-shots-heading input {
   width: 66px;
   border: 0;
-  background: var(--tn-field);
-  color: var(--tn-fg);
-  border-radius: var(--tn-radius-control);
+  background: var(--ok-field);
+  color: var(--ok-fg);
+  border-radius: var(--ok-radius-control);
   padding: 5px 8px;
 }
 .video-shots-panel p {
   display: flex;
   gap: 8px;
   align-items: center;
-  color: var(--tn-fg-muted);
+  color: var(--ok-fg-muted);
 }
 .video-shots-list {
   display: flex;
@@ -82,9 +82,9 @@
   text-align: left;
   flex-shrink: 0;
   padding: 4px 12px 4px 0;
-  color: var(--tn-fg-muted);
+  color: var(--ok-fg-muted);
 }
-.video-shots-list button.selected { color: var(--tn-fg); }
+.video-shots-list button.selected { color: var(--ok-fg); }
 .video-shots-list span {
   color: #999;
   font-variant-numeric: tabular-nums;
@@ -98,7 +98,7 @@
   font-variant-numeric: tabular-nums;
 }
 .video-editor-controls em {
-  color: var(--tn-fg-muted);
+  color: var(--ok-fg-muted);
   font-style: normal;
 }
 .video-editor-controls input {
@@ -115,24 +115,24 @@
   height: 28px;
   background: none;
   border: 0;
-  color: var(--tn-fg-muted);
-  font-size: var(--tn-font-xs);
+  color: var(--ok-fg-muted);
+  font-size: var(--ok-font-xs);
   font-weight: 400;
 }
-.video-editor .secondary:hover:not(:disabled) { background: none; color: var(--tn-fg); }
+.video-editor .secondary:hover:not(:disabled) { background: none; color: var(--ok-fg); }
 .video-trim-ruler {
   display: flex;
   justify-content: space-between;
-  color: var(--tn-fg-muted);
+  color: var(--ok-fg-muted);
   font-variant-numeric: tabular-nums;
-  font-size: var(--tn-font-xs);
+  font-size: var(--ok-font-xs);
   margin-bottom: 8px;
 }
 .video-trim-track {
   position: relative;
   height: 66px;
   background: #272727;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
   user-select: none;
 }
 .video-filmstrip {
@@ -140,7 +140,7 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
 }
 .video-filmstrip img {
   width: 10%;
@@ -194,7 +194,7 @@
   width: 1px;
   top: -9px;
   bottom: -8px;
-  background: var(--tn-playhead);
+  background: var(--ok-playhead);
   pointer-events: none;
 }
 .video-trim-playhead::before {
@@ -203,7 +203,7 @@
   width: 7px;
   height: 7px;
   left: -3px;
-  background: var(--tn-playhead);
+  background: var(--ok-playhead);
   border-radius: 2px;
 }
 .video-editor-footer {
@@ -218,19 +218,19 @@
   display: flex;
   gap: 7px;
   align-items: center;
-  color: var(--tn-fg-muted);
+  color: var(--ok-fg-muted);
 }
 .video-editor-footer input {
   width: 72px;
   border: 0;
-  background: var(--tn-field);
-  color: var(--tn-fg);
-  border-radius: var(--tn-radius-control);
+  background: var(--ok-field);
+  color: var(--ok-fg);
+  border-radius: var(--ok-radius-control);
   padding: 6px 8px;
   text-align: right;
   font: inherit;
 }
-.video-editor-selected { color: var(--tn-fg-muted); }
+.video-editor-selected { color: var(--ok-fg-muted); }
 .video-editor-footer .primary {
   margin-left: auto;
   display: flex;

@@ -8,6 +8,7 @@ import type { Project } from "../../../../packages/shared/ipc/types";
 import type { RuntimeResourceStatus } from "../../../../packages/shared/ipc/runtime-resources";
 import { AgentStalledLine, AgentWorkingLine } from "./AgentActivity";
 import { AgentChatFindBar, AgentFindQueryContext, useAgentChatFind } from "./AgentChatFind";
+import { hasReplyWidget } from "../../../../packages/shared/ipc/agent-widget";
 import { AgentLink, AssistantMessage, UserMessage, turnWaitedMs } from "./AgentMessageParts";
 import { distanceFromBottom, geometryOf, nextFollowingEnd, readerGestureLeavesEnd, shouldShowJumpToLatest, type ReaderGesture } from "./autoscroll";
 
@@ -278,7 +279,7 @@ function AgentErrorCard({ state, actions, onPlatformSignIn }: { state: AgentChat
   );
 }
 
-const hasWidget = (message: AgentMessage) => message.parts.some(part => part.type === "text" && part.text.includes("<widget"));
+const hasWidget = (message: AgentMessage) => message.parts.some(part => part.type === "text" && hasReplyWidget(part.text));
 
 const Transcript = memo(function Transcript({ messages, running, actions, project, onLocate }: {
   messages: readonly AgentMessage[];

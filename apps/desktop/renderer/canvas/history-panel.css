@@ -1,6 +1,6 @@
 /* Compact history shares the toolbar anchor with every canvas drawer. */
 .drawer.history-panel {
-  color: var(--tn-n300);
+  color: var(--ok-n300);
 }
 .drawer.history-panel > header {
   flex: 0 0 40px;
@@ -29,22 +29,22 @@
 .history-panel .icon-button {
   width: 26px;
   height: 26px;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
 }
 .history-panel .icon-button.active {
-  color: var(--tn-n100);
-  background: var(--tn-border-subtle);
+  color: var(--ok-n100);
+  background: var(--ok-border-subtle);
 }
 .history-select-toggle {
   height: 26px;
   padding: 0 5px;
   font-size: 11px;
-  color: var(--tn-n350);
-  border-radius: var(--tn-radius-control);
+  color: var(--ok-n350);
+  border-radius: var(--ok-radius-control);
 }
 .history-select-toggle.active {
-  color: var(--tn-n100);
-  background: var(--tn-border-subtle);
+  color: var(--ok-n100);
+  background: var(--ok-border-subtle);
 }
 .history-kind-tabs {
   height: 32px;
@@ -52,19 +52,19 @@
   padding: 3px;
   display: flex;
   flex-shrink: 0;
-  background: var(--tn-hover);
-  border-radius: var(--tn-radius-control);
+  background: var(--ok-hover);
+  border-radius: var(--ok-radius-control);
   box-sizing: border-box;
 }
 .history-kind-tabs button {
   flex: 1;
   font-size: 11px;
-  color: var(--tn-n450);
-  border-radius: var(--tn-radius-control);
+  color: var(--ok-n450);
+  border-radius: var(--ok-radius-control);
 }
 .history-kind-tabs button.active {
-  background: var(--tn-hover);
-  color: var(--tn-n200);
+  background: var(--ok-hover);
+  color: var(--ok-n200);
 }
 .history-search {
   margin: 8px;
@@ -74,11 +74,11 @@
   align-items: center;
   gap: 6px;
   padding: 0 6px;
-  border: 1px solid var(--tn-border-subtle);
+  border: 1px solid var(--ok-border-subtle);
   border-radius: 6px;
-  background: var(--tn-hover);
+  background: var(--ok-hover);
   box-sizing: border-box;
-  color: var(--tn-n600);
+  color: var(--ok-n600);
 }
 .history-search input {
   min-width: 0;
@@ -89,7 +89,7 @@
 .history-search .icon-button {
   width: 17px;
   height: 18px;
-  color: var(--tn-n550);
+  color: var(--ok-n550);
 }
 .history-panel-scroll {
   overflow: auto;
@@ -105,7 +105,7 @@
   font-size: 10px;
   line-height: 18px;
   font-weight: 400;
-  color: var(--tn-n400);
+  color: var(--ok-n400);
   margin: 0 0 6px;
 }
 .history-date-grid {
@@ -126,9 +126,9 @@
   place-items: center;
   border: 1px solid transparent;
   padding: 0;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
   overflow: hidden;
-  background: var(--tn-n900);
+  background: var(--ok-n900);
   box-sizing: border-box;
 }
 .history-result-thumbnail {
@@ -158,21 +158,21 @@
   width: 16px;
   height: 16px;
   border-radius: 3px;
-  border: 1px solid var(--tn-n200);
+  border: 1px solid var(--ok-n200);
   background: #161616b0;
   display: grid;
   place-items: center;
 }
 .history-result-selected .history-result-check {
-  background: var(--tn-n100);
-  color: var(--tn-n990);
+  background: var(--ok-n100);
+  color: var(--ok-n990);
 }
 .history-result-kind {
   position: absolute;
   top: 5px;
   right: 5px;
   padding: 3px;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
   background: #18181894;
 }
 .history-mock-badge {
@@ -182,7 +182,7 @@
   padding: 1px 4px;
   border-radius: 3px;
   background: #161616c9;
-  color: var(--tn-n300);
+  color: var(--ok-n300);
   font-size: 9px;
   line-height: 13px;
 }
@@ -194,7 +194,7 @@
   font-size: 9px;
   line-height: 13px;
   padding: 1px 3px;
-  color: var(--tn-n250);
+  color: var(--ok-n250);
   background: #161616e6;
   border-radius: 3px;
 }
@@ -207,7 +207,7 @@
   gap: 8px;
   padding: 6px;
   font-size: 9px;
-  color: var(--tn-n550);
+  color: var(--ok-n550);
 }
 .history-list-prompt {
   display: none;
@@ -223,9 +223,9 @@
   overflow: auto;
   box-sizing: border-box;
   padding: 12px;
-  border: 1px solid var(--tn-hover-strong);
-  border-radius: var(--tn-radius-content);
-  background: var(--tn-n950);
+  border: 1px solid var(--ok-hover-strong);
+  border-radius: var(--ok-radius-content);
+  background: var(--ok-n950);
   box-shadow: 0 8px 28px #0006;
   font-size: 11px;
   line-height: 1.55;
@@ -243,7 +243,7 @@
 .history-result-details > span,
 .history-result-details small {
   display: block;
-  color: var(--tn-n450);
+  color: var(--ok-n450);
   margin-top: 5px;
 }
 .history-result-details p {
@@ -278,7 +278,7 @@
 .history-list-view .history-result-preview {
   width: 100%;
   height: 36px;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
   display: flex;
   gap: 8px;
   background: transparent;
@@ -288,12 +288,12 @@
   width: 36px;
   height: 36px;
   min-width: 36px;
-  background: var(--tn-n900);
+  background: var(--ok-n900);
 }
 .history-list-view .history-list-prompt {
   display: block;
   font-size: 11px;
-  color: var(--tn-n400);
+  color: var(--ok-n400);
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
@@ -329,7 +329,7 @@
   font-size: 10px;
   line-height: 1.8;
   text-align: center;
-  color: var(--tn-n500);
+  color: var(--ok-n500);
 }
 .history-pagination {
   display: flex;
@@ -339,12 +339,12 @@
   padding: 5px 9px;
   flex-shrink: 0;
   font-size: 9px;
-  color: var(--tn-n500);
+  color: var(--ok-n500);
 }
 .history-pagination button {
   padding: 3px 5px;
-  border-radius: var(--tn-radius-control);
-  background: var(--tn-hover);
+  border-radius: var(--ok-radius-control);
+  background: var(--ok-hover);
 }
 .history-selection-footer {
   position: absolute;
@@ -357,7 +357,7 @@
   white-space: nowrap;
   gap: 7px;
   border-radius: 30px;
-  border: 1px solid var(--tn-hover-strong);
+  border: 1px solid var(--ok-hover-strong);
   padding: 4px 7px;
   background: #272727ed;
   box-shadow: 0 5px 18px #0005;
@@ -420,7 +420,7 @@
   margin: 0 12px;
 }
 .history-scope button {
-  color: var(--tn-n550);
+  color: var(--ok-n550);
   font-size: 12px;
   padding: 4px 8px;
   height: 24px;
@@ -428,8 +428,8 @@
   border-radius: 6px;
 }
 .history-scope button.active {
-  color: var(--tn-n150);
-  background: var(--tn-border-subtle);
+  color: var(--ok-n150);
+  background: var(--ok-border-subtle);
 }
 .history-thumbnail-controls {
   display: flex;
@@ -440,7 +440,7 @@
 .history-thumbnail-controls input {
   width: 72px;
   height: 3px;
-  accent-color: var(--tn-n200);
+  accent-color: var(--ok-n200);
 }
 .history-panel-expanded .history-selection-footer {
   bottom: 18px;
