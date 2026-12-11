@@ -24,7 +24,7 @@ await access(new URL("../../release/asr/manifest.json", import.meta.url)).catch(
 });
 const asrManifest = JSON.parse(await readFile(new URL("../../release/asr/manifest.json", import.meta.url), "utf8"));
 const sourceTimePatchSha = createHash("sha256")
-  .update(await readFile(new URL("../prepare/asr-source-time-json.patch", import.meta.url)))
+  .update(await readFile(new URL("../asr-source-time-json.patch", import.meta.url)))
   .digest("hex");
 if (asrManifest.tokenTimeSpace !== "original-source" || asrManifest.sourceTimeJsonPatchSha256 !== sourceTimePatchSha) {
   throw new Error("Offline subtitle source-time adapter is outdated; run npm run prepare:asr.");
