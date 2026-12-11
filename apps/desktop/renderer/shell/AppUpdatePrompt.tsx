@@ -8,7 +8,9 @@ const copy = {
     downloading: (version: string, percent: number) => `Downloading OpenKino ${version} (${percent}%)`,
     staging: (version: string) => `Preparing OpenKino ${version}…`,
     ready: (version: string) => `OpenKino ${version} is ready`,
+    available: (version: string) => `OpenKino ${version} is available`,
     restart: "Restart to update",
+    download: "Download",
     installing: (version: string) => `Restarting to install OpenKino ${version}…`,
     installFailed: "Could not install the update",
     downloadFailed: "Could not download the update",
@@ -18,7 +20,9 @@ const copy = {
     downloading: (version: string, percent: number) => `正在下载 OpenKino ${version}（${percent}%）`,
     staging: (version: string) => `正在准备 OpenKino ${version}…`,
     ready: (version: string) => `OpenKino ${version} 已就绪`,
+    available: (version: string) => `新版本 v${version} 已发布`,
     restart: "重启更新",
+    download: "下载新版",
     installing: (version: string) => `正在重启并安装 OpenKino ${version}…`,
     installFailed: "更新安装失败",
     downloadFailed: "更新下载失败",
@@ -55,7 +59,8 @@ export function AppUpdatePrompt() {
   }, [show]);
 
   async function install() {
-    if (installPending.current || latest.current.state?.kind !== "ready") return;
+    const kind = latest.current.state?.kind;
+    if (installPending.current || (kind !== "ready" && kind !== "available")) return;
     installPending.current = true;
     setRequesting(true);
     setInstallError(undefined);
@@ -72,6 +77,14 @@ export function AppUpdatePrompt() {
   }
 
   if (!state || dismissed === state) return null;
+  if (state.kind === "available") return <div className="app-update-prompt app-update-ready">
+    <div className="app-update-row">
+      <span role="status">{text.available(state.version)}</span>
+      <button type="button" className="primary" disabled={requesting} onClick={() => void install()}>{text.download}</button>
+      <button type="button" className="app-update-dismiss" onClick={() => setDismissed(state)}>{text.dismiss}</button>
+    </div>
+    {installError && <div className="app-update-error-detail" role="alert">{text.downloadFailed} · {installError}</div>}
+  </div>;
   if (state.kind === "ready") return <div className="app-update-prompt app-update-ready">
     <div className="app-update-row">
       <span role="status">{text.ready(state.version)}</span>

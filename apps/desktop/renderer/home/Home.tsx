@@ -394,7 +394,7 @@ export function Home({
       </aside>
       <div className="home-content" ref={content}>
         {section === "home" && <>
-        <HomeBanner english={english} />
+        <HomeBanner english={english} onTryModel={() => void perform(onNew)} busy={busy} />
         <div className="home-hero-cards" data-has-edit={onNewEdit ? "true" : undefined}>
           <button type="button" className="home-hero-card" title={shell.startCreatingHint} disabled={busy} onClick={() => void perform(onNew)}>
             <span className="home-hero-icon"><Plus size={22} aria-hidden="true" /></span>

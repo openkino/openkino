@@ -35,7 +35,7 @@
 .settings-scroll > section[hidden] { display: none; }
 .settings-scroll { display: flex; flex-direction: column; padding: 8px 40px 0; overflow: auto; min-height: 0; flex: 1; }
 .form.settings-form .settings-scroll h3 { margin: 0; font-size: 11px; font-weight: 500; color: var(--home-t2); letter-spacing: .02em; }
-.settings-section-heading { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.settings-section-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin-bottom: 10px; }
 .settings-provider-list { border-block: 1px solid var(--home-line); }
 .settings-provider + .settings-provider { border-top: 1px solid var(--home-line); }
 .settings-provider-row { display: flex; align-items: center; width: 100%; min-height: 51px; padding: 0 4px; gap: 14px; text-align: left; border-radius: 6px; }
@@ -49,8 +49,8 @@
 .settings-provider-panel { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 12px 4px 22px; }
 .settings-provider-panel[hidden] { display: none; }
 .settings-credential-field { display: flex; flex-direction: column; gap: 9px; }
-.settings-field-heading { display: flex; align-items: center; gap: 4px; }
-.settings-field-heading .settings-hint { margin-block: -3px; }
+.settings-field-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+.settings-field-heading .settings-hint-trigger { margin-block: -3px; }
 .form.settings-form label { display: flex; flex-direction: column; gap: 9px; font-size: 11px; color: var(--home-t2); }
 .form.settings-form input, .form.settings-form select { width: 100%; min-width: 0; min-height: 38px; padding: 9px 11px; border: 1px solid var(--ok-border-subtle); border-radius: var(--ok-radius-control); background: var(--home-surface-2); color: var(--home-t1); font-size: 12px; }
 .settings-form select { text-overflow: ellipsis; }
@@ -58,14 +58,58 @@
 .settings-models { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 26px 0; }
 .settings-model-field { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
 .settings-model-field label { padding-left: 1px; }
-.settings-inline-action { display: flex; align-items: center; gap: 6px; }
+.settings-inline-action { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.settings-inline-action .settings-hint-body { margin-top: 2px; }
 .settings-text-action { align-self: flex-start; color: var(--home-t1); font-size: 12px; text-align: left; }
 .settings-text-action:disabled { color: var(--home-t2); opacity: 1; cursor: default; }
 .settings-footer { display: flex; justify-content: flex-end; flex: none; padding: 14px 40px 24px; }
 .settings-footer .primary { min-height: 36px; padding: 0 20px; border-radius: var(--ok-radius-control); font-size: 12px; }
-.settings-hint { display: inline-flex; align-items: center; vertical-align: middle; }
-.settings-hint > button { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; color: var(--home-t3); border-radius: var(--ok-radius-control); }
-.settings-hint > button:hover, .settings-hint > button:focus-visible { color: var(--home-t2); }
+.settings-hint { display: contents; }
+.settings-hint > .settings-hint-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--home-t3);
+  border-radius: var(--ok-radius-control);
+  cursor: pointer;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+.settings-hint > .settings-hint-trigger:hover,
+.settings-hint > .settings-hint-trigger:focus-visible {
+  color: var(--home-t2);
+  background: var(--ok-hover);
+}
+.settings-hint > .settings-hint-trigger[aria-expanded="true"] {
+  color: var(--home-t1);
+  background: var(--ok-hover-strong);
+}
+.settings-hint-body {
+  display: block;
+  flex: 1 0 100%;
+  order: 99;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  background: var(--ok-bg-elevated, #1e1e1e);
+  color: var(--ok-text-secondary, rgba(255, 255, 255, 0.72));
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.55;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .settings-portrait { padding-top: 4px; }
 .settings-portrait summary { color: var(--home-t2); font-size: 12px; cursor: pointer; }
 .settings-portrait section { display: flex; flex-direction: column; gap: 12px; padding-top: 18px; }
@@ -623,14 +667,15 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
 .settings-row:has(.settings-row-icon) + .settings-row-note, .settings-row:has(.settings-row-icon) + .settings-row-error { padding-left: 52px; margin-top: -8px; padding-bottom: 12px; }
 .settings-row-error { color: #ffa4a4; }
 .settings-scroll .external-agent-setup { padding: 0 0 18px; border: 0; background: none; border-radius: 0; }
-.settings-scroll .external-agent-setup-heading { flex-wrap: nowrap; gap: 6px; margin-bottom: 4px; }
+.settings-scroll .external-agent-setup-heading { flex-wrap: wrap; gap: 0 6px; margin-bottom: 4px; }
 .settings-scroll .external-agent-setup-heading .primary { margin-left: auto; min-height: 30px; padding: 0 14px; font-size: 12px; }
 .settings-scroll .external-agent-help { margin: -6px 0 24px; }
 .settings-scroll .external-agent-help > summary { color: var(--home-t2); font-size: 11px; cursor: pointer; }
 .browser-account-toolbar { display: flex; align-items: center; gap: 20px; padding: 0; }
 .browser-accounts-empty { padding: 0; }
-.settings-scroll .external-agent-setup-heading .settings-hint { order: 1; }
+.settings-scroll .external-agent-setup-heading .settings-hint-trigger { order: 1; }
 .settings-scroll .external-agent-setup-heading .primary { order: 2; }
+.connector-settings .external-agent-setup-heading > h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; flex: 1 1 100%; }
 
 .settings-language {
   display: grid;
@@ -1186,14 +1231,13 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
 /* Built-in Agent Quota / Usage (inline inside each Built-in Agent row, zero box-in-box) */
 .settings-section-heading--split {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-start;
+  gap: 0 6px;
 }
 .settings-section-heading-left {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: contents;
 }
 .agent-runtime-item {
   border-radius: 12px;
@@ -1252,6 +1296,7 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  margin-left: auto;
   height: 26px;
   padding: 0 9px;
   border-radius: 7px;

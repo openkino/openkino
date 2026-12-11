@@ -6,6 +6,8 @@ export type AppUpdateState =
   | { kind: "idle" }
   | { kind: "checking" }
   | { kind: "up-to-date"; checkedAt: string }
+  /** A newer release is published on the website and must be downloaded manually (no in-app feed). */
+  | { kind: "available"; version: string; downloadUrl: string; manualOnly: true }
   | { kind: "downloading"; version: string; percent: number }
   /** The zip is downloaded; Squirrel is verifying its signature and staging it. */
   | { kind: "staging"; version: string }

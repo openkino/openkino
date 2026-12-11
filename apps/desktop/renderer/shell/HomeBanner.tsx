@@ -3,6 +3,8 @@ import { X } from "lucide-react";
 
 export interface HomeBannerConfig {
   id: string;
+  badge?: string;
+  badgeEn?: string;
   text: string;
   textEn?: string;
   ctaLabel?: string;
@@ -16,6 +18,17 @@ export interface HomeBannerConfig {
 const DISMISSED_KEY = "openkino:dismissed-banners";
 const OVERRIDE_KEY = "openkino:banner-override";
 
+const DEFAULT_HOME_BANNER: HomeBannerConfig = {
+  id: "happywan-launch-2026-12",
+  badge: "热门",
+  badgeEn: "HOT",
+  text: "热门视频模型 HappyWan 现已上线 · 音画同步直出，同时支持 MAGI-2、Seedance 2.5、Kling 4.0、Nano Banana 3",
+  textEn: "Trending video model HappyWan is live · Native audio-video generation alongside MAGI-2, Seedance 2.5, Kling 4.0 & Nano Banana 3",
+  ctaLabel: "立即体验",
+  ctaLabelEn: "Try now",
+  dismissible: true,
+};
+
 function parseBanner(raw: unknown): HomeBannerConfig | null {
   if (!raw || typeof raw !== "object") return null;
   const data = raw as Record<string, unknown>;
@@ -27,6 +40,8 @@ function parseBanner(raw: unknown): HomeBannerConfig | null {
   }
   return {
     id: data.id.trim(),
+    ...(typeof data.badge === "string" && data.badge.trim() ? { badge: data.badge.trim() } : {}),
+    ...(typeof data.badgeEn === "string" && data.badgeEn.trim() ? { badgeEn: data.badgeEn.trim() } : {}),
     text: data.text.trim(),
     ...(typeof data.textEn === "string" && data.textEn.trim() ? { textEn: data.textEn.trim() } : {}),
     ...(typeof data.ctaLabel === "string" && data.ctaLabel.trim() ? { ctaLabel: data.ctaLabel.trim() } : {}),
@@ -55,6 +70,13 @@ function readOverride(): HomeBannerConfig | null {
   }
 }
 
+function resolveInitialBanner(): HomeBannerConfig | null {
+  const dismissed = readDismissed();
+  const local = readOverride();
+  if (local) return dismissed.has(local.id) ? null : local;
+  return dismissed.has(DEFAULT_HOME_BANNER.id) ? null : DEFAULT_HOME_BANNER;
+}
+
 function countdownParts(expiresAt?: string): [string, string, string, string] | null {
   if (!expiresAt) return null;
   const remaining = Math.max(0, Math.floor((Date.parse(expiresAt) - Date.now()) / 1000));
@@ -67,11 +89,16 @@ function countdownParts(expiresAt?: string): [string, string, string, string] | 
   return [pad(days), pad(hours), pad(minutes), pad(seconds)];
 }
 
-export function HomeBanner({ english }: { english: boolean }) {
-  const [banner, setBanner] = useState<HomeBannerConfig | null>(() => {
-    const local = readOverride();
-    return local && !readDismissed().has(local.id) ? local : null;
-  });
+export function HomeBanner({
+  english,
+  onTryModel,
+  busy = false,
+}: {
+  english: boolean;
+  onTryModel?: () => void;
+  busy?: boolean;
+}) {
+  const [banner, setBanner] = useState<HomeBannerConfig | null>(resolveInitialBanner);
   const [ticks, setTicks] = useState(() => countdownParts(banner?.expiresAt));
 
   useEffect(() => {
@@ -81,10 +108,14 @@ export function HomeBanner({ english }: { english: boolean }) {
       .then((payload) => {
         if (!active) return;
         const parsed = parseBanner(payload);
-        if (parsed && !readDismissed().has(parsed.id)) {
-          setBanner(parsed);
-          setTicks(countdownParts(parsed.expiresAt));
+        if (!parsed) return;
+        if (readDismissed().has(parsed.id)) {
+          setBanner(null);
+          setTicks(null);
+          return;
         }
+        setBanner(parsed);
+        setTicks(countdownParts(parsed.expiresAt));
       })
       .catch(() => undefined);
     return () => { active = false; };
@@ -110,8 +141,10 @@ export function HomeBanner({ english }: { english: boolean }) {
 
   if (!banner) return null;
 
+  const badge = english && banner.badgeEn ? banner.badgeEn : banner.badge;
   const message = english && banner.textEn ? banner.textEn : banner.text;
   const ctaLabel = english && banner.ctaLabelEn ? banner.ctaLabelEn : banner.ctaLabel;
+  const hasCta = Boolean(ctaLabel && (banner.ctaUrl || onTryModel));
 
   const dismiss = () => {
     const next = readDismissed();
@@ -124,9 +157,23 @@ export function HomeBanner({ english }: { english: boolean }) {
     setBanner(null);
   };
 
+  const handleCta = () => {
+    if (banner.ctaUrl) {
+      void window.studio.openAgentLink?.(banner.ctaUrl);
+      return;
+    }
+    onTryModel?.();
+  };
+
   return (
-    <div className="home-notice-banner" role="region" aria-label={english ? "Announcement" : "通知横幅"}>
+    <div
+      className="home-notice-banner"
+      role="region"
+      aria-label={english ? "Announcement" : "通知横幅"}
+      data-banner-id={banner.id}
+    >
       <div className="home-notice-banner-body">
+        {badge && <span className="home-notice-badge">{badge}</span>}
         {ticks && (
           <div className="home-notice-countdown" aria-hidden="true">
             {ticks.map((unit, index) => (
@@ -138,25 +185,30 @@ export function HomeBanner({ english }: { english: boolean }) {
           </div>
         )}
         <p className="home-notice-text">{message}</p>
-        {ctaLabel && banner.ctaUrl && (
-          <button
-            type="button"
-            className="home-notice-cta"
-            onClick={() => void window.studio.openAgentLink?.(banner.ctaUrl!)}
-          >
-            {ctaLabel}
-          </button>
-        )}
       </div>
-      {banner.dismissible !== false && (
-        <button
-          type="button"
-          className="home-notice-close"
-          aria-label={english ? "Dismiss announcement" : "关闭通知"}
-          onClick={dismiss}
-        >
-          <X size={15} aria-hidden="true" />
-        </button>
+      {(hasCta || banner.dismissible !== false) && (
+        <div className="home-notice-actions">
+          {hasCta && (
+            <button
+              type="button"
+              className="home-notice-cta"
+              disabled={!banner.ctaUrl && busy}
+              onClick={handleCta}
+            >
+              {ctaLabel}
+            </button>
+          )}
+          {banner.dismissible !== false && (
+            <button
+              type="button"
+              className="home-notice-close"
+              aria-label={english ? "Dismiss announcement" : "关闭通知"}
+              onClick={dismiss}
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

@@ -181,31 +181,49 @@
 
 .home-shell .home-content { align-items: stretch; padding: 16px 24px 48px; background: var(--ok-shell-bg); }
 
-/* Optional top announcement banner (sits above hero cards; hidden completely when no active notice). */
+/* Top announcement banner (sits above hero cards; built-in model announcement with remote override). */
 .home-notice-banner {
   position: relative;
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-height: 46px;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
   margin-bottom: 14px;
-  padding: 8px 44px;
+  padding: 8px 10px 8px 14px;
   box-sizing: border-box;
-  border: 1px solid rgb(255 255 255 / 9%);
-  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ok-playhead) 24%, var(--ok-border-subtle));
+  border-radius: var(--ok-radius-content);
   background:
-    radial-gradient(60% 140% at 50% 0%, rgb(164 255 36 / 9%), transparent 70%),
-    linear-gradient(90deg, #09090b, #141418 50%, #09090b);
+    radial-gradient(50% 180% at 6% 50%, color-mix(in srgb, var(--ok-playhead) 11%, transparent), transparent 72%),
+    linear-gradient(90deg, var(--ok-n990), var(--ok-shell-panel) 50%, var(--ok-n975));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ok-playhead) 10%, transparent);
   color: var(--ok-fg);
 }
 .home-notice-banner-body {
   display: flex;
   align-items: center;
-  justify-content: center;
+  flex: 1;
   flex-wrap: wrap;
-  gap: 10px 14px;
+  gap: 6px 10px;
   min-width: 0;
+}
+.home-notice-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--ok-playhead) 34%, transparent);
+  border-radius: var(--ok-radius-chrome);
+  background: color-mix(in srgb, var(--ok-playhead) 12%, transparent);
+  color: color-mix(in srgb, var(--ok-playhead) 82%, var(--ok-n025));
+  font-size: var(--ok-font-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
 }
 .home-notice-countdown {
   display: inline-flex;
@@ -220,54 +238,62 @@
   min-width: 24px;
   height: 24px;
   padding: 0 5px;
-  border-radius: 6px;
-  background: #f4f4f5;
-  color: #111113;
-  font-size: 12px;
+  border-radius: var(--ok-radius-control);
+  background: var(--ok-n050);
+  color: var(--ok-n990);
+  font-size: var(--ok-font-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 .home-notice-countdown-sep {
-  color: rgb(255 255 255 / 45%);
-  font-size: 12px;
+  color: var(--ok-fg-muted);
+  font-size: var(--ok-font-sm);
   font-weight: 600;
 }
 .home-notice-text {
   margin: 0;
-  font-size: 13px;
+  min-width: 0;
+  font-size: var(--ok-font);
   font-weight: 500;
-  color: #f4f4f5;
-  line-height: 1.4;
+  color: var(--ok-fg);
+  line-height: 1.45;
+}
+.home-notice-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
 }
 .home-notice-cta {
   flex: none;
   height: 28px;
-  padding: 0 14px;
+  padding: 0 13px;
   border: 0;
-  border-radius: 8px;
-  background: #fafafa;
-  color: #111113;
-  font-size: 12px;
+  border-radius: var(--ok-radius-shell-control);
+  background: var(--ok-primary-button-bg);
+  color: var(--ok-primary-button-fg);
+  font-size: var(--ok-font-sm);
   font-weight: 600;
-  transition: opacity 120ms ease;
+  white-space: nowrap;
+  transition: background 120ms ease, opacity 120ms ease;
 }
-.home-notice-cta:hover { opacity: 0.88; }
+.home-notice-cta:hover:not(:disabled) { background: var(--ok-primary-button-bg-hover); }
+.home-notice-cta:disabled { opacity: 0.45; }
 .home-notice-close {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
   display: grid;
   place-items: center;
+  flex: none;
   width: 26px;
   height: 26px;
+  padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ok-radius-control);
   background: transparent;
-  color: rgb(255 255 255 / 55%);
+  color: var(--ok-fg-muted);
+  transition: background 120ms ease, color 120ms ease;
 }
-.home-notice-close:hover { background: rgb(255 255 255 / 8%); color: #fafafa; }
+.home-notice-close:hover { background: var(--ok-hover); color: var(--ok-fg); }
 
 /* Home page: prominent dotted-ground Hero cards — New canvas, Video editing, and Import local files. */
 .home-hero-cards {
