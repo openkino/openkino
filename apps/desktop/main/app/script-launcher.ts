@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 /** Literal text inside a quoted batch-script value. */
 export const batchLiteral = (value: string) => value.replaceAll("%", "%%");
 export const batchQuote = (value: string) => `"${batchLiteral(value)}"`;
-export const windowsScriptHeader = "@echo off\r\nchcp 65001>nul\r\nsetlocal DisableDelayedExpansion\r\n";
+export const windowsScriptHeader = "@echo off\r\nchcp 65001>nul 2>nul\r\nsetlocal DisableDelayedExpansion\r\n";
 
 // CRT backslash/quote encoding, followed by cmd escaping for the initial
 // command and the launcher's %* forwarding (the cross-spawn algorithm).

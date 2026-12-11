@@ -6,6 +6,8 @@ import { mediaOperationSignal, trackMediaOperation } from "../media/media-operat
 import { withDoodleResourceBudget } from "./doodle-resource-budget";
 
 const inputOptions = { limitInputPixels: 100_000_000 };
+// On Windows, libvips keeps open/mmap handles to cached `.v` intermediates, causing EPERM/EBUSY on rm/rename.
+if (process.platform === "win32") sharp.cache(false);
 function validSize(width: number | undefined, height: number | undefined): { width: number; height: number } {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width! < 1 || height! < 1 || width! > 100000 || height! > 100000 || width! * height! > 100_000_000) throw new Error("标注图片尺寸必须为正整数、边长不超过100000且总像素不超过1亿");
   return { width: width!, height: height! };

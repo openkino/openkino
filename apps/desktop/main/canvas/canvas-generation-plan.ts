@@ -118,7 +118,7 @@ export async function prepareCanvasVideoFiles(
   const directory = await fs.mkdtemp(path.join(preparationRoot, "plan-"));
   const cleanup = () => fs.rm(directory, { recursive: true, force: true });
   try {
-    await fs.writeFile(path.join(directory, ownerManifest), JSON.stringify({ schema: 1, pid: process.pid, createdAt: Date.now() }), { flag: "wx", mode: 0o400 });
+    await fs.writeFile(path.join(directory, ownerManifest), JSON.stringify({ schema: 1, pid: process.pid, createdAt: Date.now() }), { flag: "wx", mode: process.platform === "win32" ? 0o600 : 0o400 });
     const prepared: FalReference[] = [];
     const details: CanvasVideoPlan["references"] = [];
     const identities = new Map<string, { original: string; staged: string; hash: string }>();
@@ -142,7 +142,7 @@ export async function prepareCanvasVideoFiles(
         if (!editing && totalBytes > 512 * 1024 ** 2) throw new Error("本次参考准备文件超过 512 MiB，请减少输入");
         const staged = path.join(directory, `${identities.size}${path.extname(original).toLowerCase()}`);
         await fs.copyFile(original, staged, constants.COPYFILE_EXCL);
-        await fs.chmod(staged, 0o400);
+        if (process.platform !== "win32") await fs.chmod(staged, 0o400);
         const frozenHash = await digest(staged, signal);
         if (await digest(original, signal) !== frozenHash) throw new Error("准备期间参考文件已变化，请重新准备");
         identity = { original, staged, hash: frozenHash };

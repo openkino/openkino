@@ -6,23 +6,49 @@ import path, { delimiter, dirname, isAbsolute, join } from "node:path";
 
 type LocalCli = "codex" | "claude" | "grok" | "agy";
 /** npm's global `.cmd` shims cannot be spawned without a shell; these are the native binaries the packages install. */
-const WINDOWS_NPM_BINARIES: Partial<Record<LocalCli, string>> = {
-  codex: "@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe",
+const WINDOWS_NPM_BINARIES: Partial<Record<LocalCli, string[]>> = {
+  codex: [
+    "@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe",
+    "@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe",
+    "@openai/codex/node_modules/@openai/codex-win32-arm64/vendor/aarch64-pc-windows-msvc/bin/codex.exe",
+    "@openai/codex-win32-arm64/vendor/aarch64-pc-windows-msvc/bin/codex.exe",
+  ],
 };
+
+/** Returns a copy of `env` with a single canonical `PATH` key (removing Windows mixed-case `Path` duplicates that would shadow it). */
+export function withCanonicalPath(env: NodeJS.ProcessEnv, pathValue: string): NodeJS.ProcessEnv {
+  const next: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (key.toUpperCase() === "PATH") continue;
+    next[key] = value;
+  }
+  next.PATH = pathValue;
+  return next;
+}
+
+/** Reads PATH case-insensitively (Windows often stores `Path`). */
+export function readEnvPath(env: NodeJS.ProcessEnv = process.env): string {
+  for (const [key, value] of Object.entries(env)) {
+    if (key.toUpperCase() === "PATH" && value) return value;
+  }
+  return "";
+}
 
 /** Exact executable candidates for a CLI, in search order. */
 export function executableCandidates(name: LocalCli, envPath: string, platform: string = process.platform, env: NodeJS.ProcessEnv = process.env, home = homedir()): string[] {
   if (platform === "win32") {
     const pathApi = path.win32;
-    const npmBinary = WINDOWS_NPM_BINARIES[name];
-    const dirs = [...envPath.split(";"), pathApi.join(home, ".local", "bin")];
+    const npmBinaries = WINDOWS_NPM_BINARIES[name] ?? [];
+    const npmGlobal = env.APPDATA ? [pathApi.join(env.APPDATA, "npm")] : [];
+    const dirs = [...envPath.split(";"), ...npmGlobal, pathApi.join(home, ".local", "bin")];
+    const uniqueDirs = [...new Set(dirs)].filter(dir => pathApi.isAbsolute(dir));
     return [
-      ...[...new Set(dirs)].filter(dir => pathApi.isAbsolute(dir)).map(dir => pathApi.join(dir, `${name}.exe`)),
-      ...(npmBinary ? [...new Set([...envPath.split(";"), ...(env.APPDATA ? [pathApi.join(env.APPDATA, "npm")] : [])])]
-        .filter(dir => pathApi.isAbsolute(dir)).flatMap(dir => [
-          pathApi.join(dir, "node_modules", ...npmBinary.split("/")),
-          pathApi.join(dir, "node_modules", "@openai", "codex-win32-x64", "vendor", "x86_64-pc-windows-msvc", "bin", "codex.exe"),
-        ]) : []),
+      ...uniqueDirs.map(dir => pathApi.join(dir, `${name}.exe`)),
+      ...npmBinaries.flatMap(rel =>
+        [...new Set([...envPath.split(";"), ...npmGlobal])]
+          .filter(dir => pathApi.isAbsolute(dir))
+          .map(dir => pathApi.join(dir, "node_modules", ...rel.split("/"))),
+      ),
     ];
   }
   // Native GUI launches do not necessarily inherit the interactive shell PATH.
@@ -41,7 +67,7 @@ export function executableCandidates(name: LocalCli, envPath: string, platform: 
 
 export async function discoverExecutable(
   name: LocalCli,
-  envPath = process.env.PATH ?? "",
+  envPath = readEnvPath(),
 ): Promise<string | undefined> {
   for (const candidate of executableCandidates(name, envPath)) {
     try {
@@ -59,7 +85,7 @@ let shellConfig: Promise<{ path: string; claudeConfigDir?: string }> | undefined
 /** CLI location and profile only. Never import credentials or the full shell environment. */
 function loginShellConfig(): Promise<{ path: string; claudeConfigDir?: string }> {
   // Windows GUI apps inherit the user's environment; there is no login shell to ask.
-  if (process.platform === "win32") return Promise.resolve({ path: process.env.PATH ?? "" });
+  if (process.platform === "win32") return Promise.resolve({ path: readEnvPath() });
   shellConfig ??= new Promise(resolve => {
     const marker = "__OPENKINO_PATH__";
     execFile(process.env.SHELL || "/bin/zsh", ["-l", "-i", "-c", `printf '%s%s\\000%s\\000' ${marker} "$PATH" "$CLAUDE_CONFIG_DIR"`],
@@ -82,16 +108,21 @@ export async function loginShellClaudeConfigDir(): Promise<string | undefined> {
 }
 
 export async function localCliPath(executable: string): Promise<string> {
-  const entries = [
-    ...(process.env.PATH ?? "").split(delimiter),
-    ...(await loginShellPath()).split(delimiter),
-    dirname(executable),
+  const winExtra = process.platform === "win32" && process.env.APPDATA ? [join(process.env.APPDATA, "npm")] : [];
+  const posixExtra = process.platform === "win32" ? [] : [
     join(homedir(), ".volta/bin"),
-    join(homedir(), ".local/bin"),
     "/opt/homebrew/bin",
     "/usr/local/bin",
     "/usr/bin",
     "/bin",
+  ];
+  const entries = [
+    ...readEnvPath().split(delimiter),
+    ...(await loginShellPath()).split(delimiter),
+    dirname(executable),
+    ...winExtra,
+    join(homedir(), ".local", "bin"),
+    ...posixExtra,
   ].filter(entry => entry && isAbsolute(entry));
   return [...new Set(entries)].join(delimiter);
 }
@@ -109,5 +140,5 @@ export async function cliNetworkEnvironment(): Promise<NodeJS.ProcessEnv> {
 
 /** Environment for spawning a local CLI found by discoverExecutable from a GUI launch. */
 export async function localCliEnvironment(executable: string): Promise<NodeJS.ProcessEnv> {
-  return { ...process.env, ...await cliNetworkEnvironment(), PATH: await localCliPath(executable) };
+  return withCanonicalPath({ ...process.env, ...await cliNetworkEnvironment() }, await localCliPath(executable));
 }

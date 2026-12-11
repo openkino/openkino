@@ -54,8 +54,9 @@ export function edgeGeometry(edge: Pick<CanvasEdge, "sourceOutputIndex">, source
   return { ax, ay, bx, by, dx, d };
 }
 
+const isMacPlatform = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
 const plainKey = (event: KeyboardEvent) => !event.metaKey && !event.ctrlKey && !event.altKey;
-const commandDigit = (event: KeyboardEvent, digit: string) => event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && event.code === `Digit${digit}`;
+const commandDigit = (event: KeyboardEvent, digit: string) => (isMacPlatform ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) && !event.altKey && !event.shiftKey && event.code === `Digit${digit}`;
 export const isFitKey = (event: KeyboardEvent) => commandDigit(event, "1") || (plainKey(event) && (event.key === "1" || (event.shiftKey && event.code === "Digit1")));
 export const isActualSizeKey = (event: KeyboardEvent) => commandDigit(event, "2") || (plainKey(event) && (event.key === "0" || (event.shiftKey && event.code === "Digit0")));
 export const zoomStepFor = (event: KeyboardEvent) => !plainKey(event) ? 0 : ["=", "+"].includes(event.key) ? 1.25 : ["-", "_"].includes(event.key) ? 0.8 : 0;

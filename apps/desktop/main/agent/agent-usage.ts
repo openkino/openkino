@@ -44,8 +44,10 @@ async function fetchAntigravityProvider(): Promise<AgentQuotaProvider> {
 
   const tryHome = async (overrideHome?: string) => {
     const env = await antigravityEnvironment(executable);
-    if (overrideHome) env.HOME = overrideHome;
-    else delete env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE;
+    if (overrideHome) {
+      env.HOME = overrideHome;
+      if (process.platform === "win32") env.USERPROFILE = overrideHome;
+    } else delete env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE;
     const { stdout } = await execFileAsync(executable, ["usage", "--json"], {
       env,
       timeout: 20_000,

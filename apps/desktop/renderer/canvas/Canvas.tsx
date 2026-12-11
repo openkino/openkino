@@ -849,9 +849,10 @@ export function minimapProjection(
 // View keys sit on ⌘1/⌘2/⌘3 (within reach); ⌘+/⌘−/⌘0 stay with the app's View
 // menu (page zoom), so canvas zoom uses bare +/−. Older keys (1, 0, ⇧1, ⇧0,
 // ⌃⌥T, ⌥⌘F) keep working.
+const isMacPlatform = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
 const plainKey = (e: KeyboardEvent) => !e.metaKey && !e.ctrlKey && !e.altKey;
 const commandDigit = (e: KeyboardEvent, digit: string) =>
-  e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.code === `Digit${digit}`;
+  (isMacPlatform ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.altKey && !e.shiftKey && e.code === `Digit${digit}`;
 // Use code because Option changes the produced character on macOS.
 const isArrangeKey = (e: KeyboardEvent) =>
   commandDigit(e, "3") ||

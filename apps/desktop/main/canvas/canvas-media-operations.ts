@@ -175,9 +175,9 @@ export async function executeCanvasMediaOperation(options:{store:ProjectStore;pr
           nodes.set(node.id,binding.expectedVersion);derivedFrom.push({nodeId:node.id,expectedVersion:binding.expectedVersion});
           const text = (await readAnalysisText(node,store.assetDirectory))!;
           if(binding.format==="acv_base64"&&!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(text.trim()))throw Error("曲线数据必须是有效 base64");
-          await fs.writeFile(destination,binding.format==="cube"?text:Buffer.from(text.trim(),"base64"),{flag:"wx",mode:0o400});
+          await fs.writeFile(destination,binding.format==="cube"?text:Buffer.from(text.trim(),"base64"),{flag:"wx",mode:process.platform==="win32"?0o600:0o400});
         }
-        await fs.chmod(destination,0o400);
+        if(process.platform!=="win32")await fs.chmod(destination,0o400);
         boundGraph=boundGraph.replace(new RegExp(`((?:file|psfile)=)@${alias}(?=[:;,\\[\\]\\s]|$)`,"g"),`$1${filename}`);
       }
       file=path.join(temporary,`处理结果.${container}`);progress(0,1,"处理媒体");

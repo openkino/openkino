@@ -1,4 +1,5 @@
 import { batchQuote, executeLauncher, windowsScriptHeader } from "../app/script-launcher";
+import { readEnvPath, withCanonicalPath } from "../app/discover-executable";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -25,7 +26,15 @@ export async function chosenConfigEnvironment(profile: string): Promise<NodeJS.P
 
 const runLauncher = (launcher: string, extraEnv: NodeJS.ProcessEnv) => (bin: string, args: string[]) => executeLauncher(bin, args, {
     cwd: path.dirname(launcher), timeout: 300_000, maxBuffer: 1_048_576,
-    env: { ...process.env, ...extraEnv, PATH: [...(process.env.PATH ?? "").split(path.delimiter), path.join(homedir(), ".local/bin"), path.join(homedir(), ".npm-global/bin"), path.join(homedir(), ".grok/bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"].filter(path.isAbsolute).join(path.delimiter) },
+    env: withCanonicalPath(
+      { ...process.env, ...extraEnv },
+      [
+        ...readEnvPath().split(path.delimiter),
+        ...(process.platform === "win32" && process.env.APPDATA ? [path.join(process.env.APPDATA, "npm")] : []),
+        path.join(homedir(), ".local", "bin"),
+        ...(process.platform === "win32" ? [] : [path.join(homedir(), ".npm-global/bin"), path.join(homedir(), ".grok/bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]),
+      ].filter(entry => entry && path.isAbsolute(entry)).join(path.delimiter),
+    ),
   });
 
 /** Lists stale OpenKino connections; removal only ever follows an explicit apply. */

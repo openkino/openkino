@@ -96,6 +96,8 @@ export async function openBrowserDraft(
       webSecurity: true,
       backgroundThrottling: false,
       disableDialogs: true,
+      // On Windows, hidden non-offscreen BrowserWindows receive no DWM VSync BeginFrame, stalling capturePage().
+      ...(process.platform === "win32" ? { offscreen: true } : {}),
     },
   });
   const contents = window.webContents;

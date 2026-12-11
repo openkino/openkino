@@ -91,7 +91,7 @@ export function downloadSavedFile(projectId: string, token: string, file: string
   url.searchParams.set("path", file);
   const link = document.createElement("a");
   link.href = url.href;
-  link.download = file.split("/").pop()!;
+  link.download = file.split(/[\\/]/).pop()!;
   document.body.append(link);
   link.click();
   link.remove();

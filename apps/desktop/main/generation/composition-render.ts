@@ -1477,13 +1477,19 @@ async function renderCompositionLocal(
         signal?.throwIfAborted();
         const message = error instanceof Error ? error.message : String(error);
         if (isDiskFull(error)) throw error;
-        const videoFailure =
+        const vtFailure =
           !request.codec &&
           inputs.videoEncoderArgs?.includes("h264_videotoolbox") &&
           portableEncoder.includes("libx264") &&
           /(?:h264_videotoolbox|VideoToolbox).*(?:error|failed|not available|cannot)|(?:error|failed).*(?:h264_videotoolbox|VideoToolbox)/i.test(
             message,
           );
+        const mfFailure =
+          !request.codec &&
+          inputs.videoEncoderArgs?.includes("h264_mf") &&
+          encoders.includes("libopenh264") &&
+          /(?:h264_mf|MediaFoundation|mfplat|error|failed|cannot|invalid)/i.test(message);
+        const videoFailure = vtFailure || mfFailure;
         const audioFailure =
           inputs.audioEncoder === "aac_at" &&
           /aac_at.*(?:error|failed|not available|cannot)|(?:error|failed).*aac_at/i.test(
@@ -1493,7 +1499,7 @@ async function renderCompositionLocal(
         if (videoFailure) {
           encoding = compositionEncoding(
             doc,
-            { ...request, codec: "libx264" },
+            { ...request, codec: mfFailure ? "libopenh264" : "libx264" },
             encoders,
           );
           inputs.videoEncoderArgs = encoding.args;

@@ -99,7 +99,8 @@ export async function writeFeedbackBundle(request: FeedbackBundleRequest): Promi
           const offset = Math.max(0, info.size - sliceSize);
           const { bytesRead } = await handle.read(buf, 0, sliceSize, offset);
           const redacted = Buffer.from(redactFeedbackText(buf.subarray(0, bytesRead).toString("utf8"), request.activeSecrets), "utf8");
-          zip.addBuffer(redacted, `logs/${index + 1}-${path.basename(directory)}/${path.relative(directory, file)}`);
+          const relZipPath = path.relative(directory, file).replaceAll("\\", "/");
+          zip.addBuffer(redacted, `logs/${index + 1}-${path.basename(directory)}/${relZipPath}`);
           budget -= bytesRead;
         } finally {
           await handle.close();

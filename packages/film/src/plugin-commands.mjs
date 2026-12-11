@@ -77,7 +77,8 @@ export async function runPluginCommand(words, run, say = (line) => console.error
   const script = ['.js', '.mjs', '.cjs'].includes(extname(found.file).toLowerCase());
   const env = { ...process.env, OPENFILM_PROJECT: found.project ?? '', OPENFILM_PLUGIN: found.plugin.folder, OPENFILM_RUN: run };
   return new Promise((done) => {
-    const child = spawn(script ? process.execPath : found.file, script ? [found.file, ...found.rest] : found.rest, { stdio, cwd: where.cwd, env });
+    const useShell = !script && process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(found.file);
+    const child = spawn(script ? process.execPath : found.file, script ? [found.file, ...found.rest] : found.rest, { stdio, cwd: where.cwd, env, windowsHide: true, ...(useShell ? { shell: true } : {}) });
     child.on('error', (e) => { say(`${run} ${words[0]} ${found.command}: it could not be run: ${e.message}`); done(1); });
     child.on('exit', (code, signal) => done(code ?? (signal ? 1 : 0)));
   });

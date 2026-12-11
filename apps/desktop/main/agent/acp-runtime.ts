@@ -1,7 +1,7 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, execFile, type ChildProcess } from "node:child_process";
 import path, { delimiter as pathDelimiter } from "node:path";
 import { bundledNodeExecutable } from "../app/bundled-node";
-import { cliNetworkEnvironment, localCliEnvironment } from "../app/discover-executable";
+import { cliNetworkEnvironment, localCliEnvironment, readEnvPath, withCanonicalPath } from "../app/discover-executable";
 import { antigravityAcpArgs, antigravityEnvironment, antigravityHome } from "./antigravity-executable";
 import { bundledSkillFiles, syncSkills } from "./skill-install";
 import { Readable, Writable } from "node:stream";
@@ -309,7 +309,7 @@ export class AcpRuntime implements AgentRuntime {
       this.chatId = chatId; this.modesApplied = false;
       // agy's skip-permissions is a launch flag, not an ACP mode: the chat's mode menu offers it as one more mode (SKIP_PERMISSIONS).
       this.flagged = this.kind === "antigravity" && await this.store.preferredMode(this.kind) === SKIP_PERMISSIONS;
-      const env: NodeJS.ProcessEnv = { ...process.env, ...await cliNetworkEnvironment(), CLAUDE_AGENT_ACP_PROTOCOL: "v1", ...agentEnv(context) }; for (const key of Object.keys(env)) if (key === "CLAUDECODE" || key.startsWith("CLAUDE_CODE_")) delete env[key];
+      let env: NodeJS.ProcessEnv = { ...process.env, ...await cliNetworkEnvironment(), CLAUDE_AGENT_ACP_PROTOCOL: "v1", ...agentEnv(context) }; for (const key of Object.keys(env)) if (key === "CLAUDECODE" || key.startsWith("CLAUDE_CODE_")) delete env[key];
       // Generation waits silently on the payment card; Claude Code's 300 s MCP idle limit cut it off. Codex gets tool_timeout_sec below.
       env.CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT = "1800000";
       // Plans reach the panel only from the agents' own plan tools; Codex ships update_plan disabled.
@@ -321,7 +321,7 @@ export class AcpRuntime implements AgentRuntime {
       } else if (this.kind === "codex") {
         // Chat and login share the host's local CLI / installed component selection.
         env.CODEX_PATH = await this.cliExecutable!();
-        env.PATH = [...context.binDirectories ?? [], (await localCliEnvironment(env.CODEX_PATH)).PATH].join(pathDelimiter);
+        env = withCanonicalPath(env, [...context.binDirectories ?? [], (await localCliEnvironment(env.CODEX_PATH)).PATH ?? ""].filter(Boolean).join(pathDelimiter));
         env.CODEX_HOME = await prepareCodexHome(context.codexHome!);
         env.CODEX_CONFIG = JSON.stringify({ "tools.update_plan.enabled": true, "features.multi_agent": true, ...(context.mcpUrl ? { "mcp_servers.openkino_desktop.tool_timeout_sec": 1800 } : {}) });
         // As in the user's terminal Codex, a OpenKino chat acts without a reviewer model pausing every tool call; the mode menu can tighten it.
@@ -330,7 +330,8 @@ export class AcpRuntime implements AgentRuntime {
       // Antigravity CLI serves ACP itself, signed in through OpenKino's own Gemini directory.
       const agy = this.kind === "antigravity" ? await this.cliExecutable!() : undefined;
       if (agy) { const own = await antigravityEnvironment(agy); Object.assign(env, own, agentEnv(context, own.PATH)); }
-      if (context.dataRoot) env.PATH = [path.join(context.dataRoot, "desktop-control"), env.PATH].join(pathDelimiter);
+      if (context.dataRoot) env = withCanonicalPath(env, [path.join(context.dataRoot, "desktop-control"), readEnvPath(env)].filter(Boolean).join(pathDelimiter));
+      else env = withCanonicalPath(env, readEnvPath(env));
       // The built-in agents read OpenKino's skills from their own isolated places, never the user's skill directories
       // (where other apps install theirs): agy its own Gemini directory, Codex its private CODEX_HOME, Claude Code the project workspace (settingSources project).
       // pi reads Skills through openkino_desktop's load_skill.
@@ -410,5 +411,15 @@ export class AcpRuntime implements AgentRuntime {
       if (!providerSessionId) await this.store.setCatalog(this.kind, { config: this.config!, ...(this.modes ? { modes: this.modes } : {}) });
   }
   async cancel() { if (!this.session) { this.startupCancelled = true; await this.dispose(); return; } await this.connection.agent.notify(methods.agent.session.cancel, { sessionId: this.session.sessionId }); }
-  async dispose() { this.intentionalExit = true; this.session?.dispose(); this.child?.kill(); this.session = undefined; this.connection = undefined; this.child = undefined; this.childFailure = undefined; }
+  async dispose() {
+    this.intentionalExit = true;
+    this.session?.dispose();
+    const child = this.child;
+    if (child?.pid && process.platform === "win32") {
+      execFile("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }, () => {});
+    } else {
+      child?.kill();
+    }
+    this.session = undefined; this.connection = undefined; this.child = undefined; this.childFailure = undefined;
+  }
 }

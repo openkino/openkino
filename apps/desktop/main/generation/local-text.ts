@@ -1,6 +1,6 @@
 import { hostMessage } from "../app/host-message";
 import { localCliStage } from "../../../../packages/shared/models/generation-stage";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { discoverExecutable, localCliEnvironment } from "../app/discover-executable";
@@ -51,7 +51,9 @@ const HEADLESS: Record<Exclude<LocalTextCli, "codex">, HeadlessText> = {
 
 /** Resolves with stdout whatever the exit code: both CLIs report provider errors as JSON on stdout. */
 async function runProcess(cli: Exclude<LocalTextCli, "codex">, executable: string, prompt: string, cwd: string, signal: AbortSignal): Promise<string> {
-  const env = cli === "antigravity" ? { ...await antigravityEnvironment(executable), HOME: antigravityHome() } : await localCliEnvironment(executable);
+  const env = cli === "antigravity"
+    ? { ...await antigravityEnvironment(executable), HOME: antigravityHome(), ...(process.platform === "win32" ? { USERPROFILE: antigravityHome() } : {}) }
+    : await localCliEnvironment(executable);
   delete env.CLAUDECODE;
   const route = HEADLESS[cli];
   return new Promise<string>((resolve, reject) => {
@@ -59,7 +61,11 @@ async function runProcess(cli: Exclude<LocalTextCli, "codex">, executable: strin
     let stdout = "", stderr = "", settled = false;
     const stop = () => {
       if (child.exitCode !== null || child.signalCode !== null) return;
-      try { if (child.pid && process.platform !== "win32") process.kill(-child.pid, "SIGTERM"); else child.kill("SIGTERM"); } catch { /* already exited */ }
+      try {
+        if (child.pid && process.platform === "win32") execFile("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }, () => {});
+        else if (child.pid && process.platform !== "win32") process.kill(-child.pid, "SIGTERM");
+        else child.kill("SIGTERM");
+      } catch { /* already exited */ }
     };
     const finish = (error?: Error) => { if (settled) return; settled = true; clearTimeout(timer); signal.removeEventListener("abort", abort); error ? reject(error) : resolve(stdout); };
     const abort = () => { stop(); finish(new Error(hostMessage("localCli.textStopped", { cli: LABEL[cli] }))); };
