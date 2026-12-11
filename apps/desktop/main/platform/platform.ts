@@ -23,7 +23,6 @@ import {buildFalPrompt} from '../../../../packages/shared/models/fal-prompt';
 import os from 'node:os';
 import {probe,runMedia} from '../media/media';
 import { TranscriptionConsentDeclined } from '../editor/editor-node-transcription';
-import type { PiAgentModel } from '../agent/pi-agent';
 import { byokService } from '../../../../packages/shared/ipc/byok';
 import { openkinoModelSpec } from '../../../../packages/shared/models/openkino-models';
 
@@ -192,10 +191,6 @@ export class PlatformService {
   get userId(): string | undefined { return this.session?.userId; }
   get analyticsDistinctId(): string | undefined { return this.session?.analyticsDistinctId; }
   sessionToken(): string | undefined { return this.session?.token; }
-  /** Anthropic-compatible endpoint for the cloud Agent. */
-  agentEndpoint():{baseUrl:string;authToken:string}{if(!this.session)throw this.loginRequired();return {baseUrl:this.origin+'/api/account/agent',authToken:this.session.token};}
-  /** The platform owns the cloud Agent's model list; the desktop shows it as-is. */
-  async agentModels():Promise<PiAgentModel[]>{if(!this.session)throw this.loginRequired();const response=await this.request(this.origin+'/api/account/agent/v1/models',{headers:{Authorization:'Bearer '+this.session.token,'X-OpenKino-Billing-Protocol':'2'}});if(!response.ok)throw Error(`平台 Agent 模型列表请求失败 ${response.status}: ${await response.text()}`);return ((await response.json()) as {data:PiAgentModel[]}).data.map(({id,name,contextWindow,maxOutputTokens})=>({id,name,contextWindow,maxOutputTokens}));}
   async load(e2eSessionFile?: string) {
     if (e2eSessionFile !== undefined) {
       const { access_token: token } = JSON.parse(await fs.readFile(e2eSessionFile, 'utf8'));
@@ -211,17 +206,10 @@ export class PlatformService {
     if(cached!==undefined)setHostedCatalog(JSON.parse(cached));
   }
   private get catalogFile(){return path.join(this.root,'hosted-catalog.json');}
-  /** The only writer of the hosted catalog: the signed-in /models payload, persisted for the next launch. */
-  private async refreshCatalog():Promise<PlatformResult>{
-    const catalog:PlatformResult=await this.api('account/models');
-    const models=setHostedCatalog(catalog.models);
-    await fs.mkdir(this.root,{recursive:true,mode:0o700});await atomicWrite(this.catalogFile,models);
-    return catalog;
-  }
   private async api(route:string,body?:unknown,token=this.session?.token,e2eSession=false){
-    // Reads (and the read-only quote/catalog POSTs) retry Cloudflare edge failures such as "error code: 1102"
+    // Reads (and the read-only quote POST) retry Cloudflare edge failures such as "error code: 1102"
     // (CPU limit); anything that can reserve or charge is sent exactly once.
-    const readOnly=body===undefined||route==='account/quotes'||route==='account/models';
+    const readOnly=body===undefined||route==='account/quotes';
     let response!:Response,text='';
     for(let attempt=0;;attempt++){
       try{response=await this.request(this.origin+'/api/'+route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-OpenKino-Billing-Protocol':'2','X-OpenKino-Model-Catalog':'7',Origin:this.origin,...token?{Authorization:'Bearer '+token}:{}},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(body!==undefined&&route==='account/jobs'?jobSubmitTimeoutMs:90000)});}
@@ -474,64 +462,55 @@ export class PlatformService {
       catch(error){if(!this.session)return {authenticated:false,authMode:this.device?'google':'password'};throw error;}
     }
     if(args.action==='models'){
-      const fallbackOpenKinoModels = () => {
-        const svc = byokService('openkino');
-        const specFields = (id: string) => {
-          const spec = openkinoModelSpec(id);
-          if (!spec) return {};
-          const positiveDurations = spec.durations.filter(d => d > 0);
-          return {
-            modes: spec.modes,
-            resolutions: spec.resolutions,
-            defaultResolution: spec.defaultResolution,
-            ratios: spec.ratios,
-            ...(spec.modeRatios ? { modeRatios: spec.modeRatios } : {}),
-            ...(positiveDurations.length ? { minDuration: positiveDurations[0], maxDuration: positiveDurations[positiveDurations.length - 1], defaultDuration: spec.defaultDuration } : {}),
-            references: spec.references,
-            maxReferences: spec.maxTotalReferences ?? spec.maxImages,
-            maxImages: spec.maxImages,
-            maxVideos: spec.maxVideos,
-            maxAudios: spec.maxAudios,
-            promptRefStyle: spec.promptRefStyle,
-            fields: spec.fields,
-          };
-        };
-        const all = [
-          ...(svc.defaultImageModels ?? []).map(m => ({
-            model: m.id, name: m.name, kind: 'image' as const, provider: 'byok' as const,
-            credits: m.creditsPerImage, description: m.specEn, vendor: m.vendor, creditsPerImage: m.creditsPerImage,
-            ...specFields(m.id),
-          })),
-          ...(svc.defaultVideoModels ?? []).map(m => ({
-            model: m.id, name: m.name, kind: 'video' as const, provider: 'byok' as const,
-            credits: m.creditsPerSecond * m.defaultDuration, description: m.specEn, vendor: m.vendor, defaultDuration: m.defaultDuration, maxDuration: m.maxDuration, creditsPerSecond: m.creditsPerSecond,
-            ...specFields(m.id),
-          })),
-          ...(svc.defaultAudioModels ?? []).map(m => ({
-            model: m.id, name: m.name, kind: 'audio' as const, provider: 'byok' as const,
-            credits: m.creditsPerTrack, description: m.specEn, vendor: m.vendor, creditsPerTrack: m.creditsPerTrack, capabilities: ['music'] as const,
-            ...specFields(m.id),
-          })),
-        ];
+      check();
+      const svc = byokService('openkino');
+      const specFields = (id: string) => {
+        const spec = openkinoModelSpec(id);
+        if (!spec) return {};
+        const positiveDurations = spec.durations.filter(d => d > 0);
         return {
-          models: all.filter(item =>
-            (!args.kind || item.kind === args.kind) &&
-            (!args.capability || ('capabilities' in item && (item.capabilities as readonly string[]).includes(args.capability))),
-          ),
+          modes: spec.modes,
+          resolutions: spec.resolutions,
+          defaultResolution: spec.defaultResolution,
+          ratios: spec.ratios,
+          ...(spec.modeRatios ? { modeRatios: spec.modeRatios } : {}),
+          ...(positiveDurations.length ? { minDuration: positiveDurations[0], maxDuration: positiveDurations[positiveDurations.length - 1], defaultDuration: spec.defaultDuration } : {}),
+          references: spec.references,
+          maxReferences: spec.maxTotalReferences ?? (spec.maxImages + spec.maxVideos + spec.maxAudios),
+          maxImages: spec.maxImages,
+          maxVideos: spec.maxVideos,
+          maxAudios: spec.maxAudios,
+          ...(spec.maxVideoRefSeconds !== undefined ? { maxVideoRefSeconds: spec.maxVideoRefSeconds } : {}),
+          ...(spec.maxAudioRefSeconds !== undefined ? { maxAudioRefSeconds: spec.maxAudioRefSeconds } : {}),
+          ...(spec.minAudioClipSeconds !== undefined ? { minAudioClipSeconds: spec.minAudioClipSeconds } : {}),
+          ...(spec.maxAudioClipSeconds !== undefined ? { maxAudioClipSeconds: spec.maxAudioClipSeconds } : {}),
+          promptRefStyle: spec.promptRefStyle,
+          fields: spec.fields,
         };
       };
-      try {
-        const catalog=await this.refreshCatalog();check();
-        if (catalog.models && catalog.models.length > 0) {
-          if(!args.kind&&!args.capability)return catalog;
-          const operations=new Map(hostedCatalog().map(entry=>[entry.model,entry.operations]));
-          return {...catalog,models:catalog.models.filter(model=>(!args.kind||model.kind===args.kind)&&(!args.capability||operations.get(model.model)?.includes(args.capability)))};
-        }
-        return fallbackOpenKinoModels();
-      } catch {
-        check();
-        return fallbackOpenKinoModels();
-      }
+      const all = [
+        ...(svc.defaultImageModels ?? []).map(m => ({
+          model: m.id, name: m.name, kind: 'image' as const, provider: 'byok' as const,
+          credits: m.creditsPerImage, description: m.specEn, vendor: m.vendor, creditsPerImage: m.creditsPerImage,
+          ...specFields(m.id),
+        })),
+        ...(svc.defaultVideoModels ?? []).map(m => ({
+          model: m.id, name: m.name, kind: 'video' as const, provider: 'byok' as const,
+          credits: m.creditsPerSecond * m.defaultDuration, description: m.specEn, vendor: m.vendor, defaultDuration: m.defaultDuration, maxDuration: m.maxDuration, creditsPerSecond: m.creditsPerSecond,
+          ...specFields(m.id),
+        })),
+        ...(svc.defaultAudioModels ?? []).map(m => ({
+          model: m.id, name: m.name, kind: 'audio' as const, provider: 'byok' as const,
+          credits: m.creditsPerTrack, description: m.specEn, vendor: m.vendor, creditsPerTrack: m.creditsPerTrack, capabilities: ['music'] as const,
+          ...specFields(m.id),
+        })),
+      ];
+      return {
+        models: all.filter(item =>
+          (!args.kind || item.kind === args.kind) &&
+          (!args.capability || ('capabilities' in item && (item.capabilities as readonly string[]).includes(args.capability))),
+        ),
+      };
     }
     if(args.action==='purchase'){
       const {order}=await this.api('account/orders',{operationId:args.operationId,...args.packId?{packId:args.packId}:{}});check();

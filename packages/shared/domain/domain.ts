@@ -1122,7 +1122,7 @@ export function defaultConfig(kind: NodeKind, hosted = false): GenerationConfig 
       provider: "byok",
       model: "openkino/nano-banana-3",
       ratio: "1:1",
-      resolution: "1K",
+      resolution: "2K",
       duration: 0,
       count: 1,
       mode: "标准",
@@ -1132,10 +1132,20 @@ export function defaultConfig(kind: NodeKind, hosted = false): GenerationConfig 
       provider: "byok",
       model: "openkino/magi-2",
       ratio: "16:9",
-      resolution: "720p",
+      resolution: "1080p",
       duration: 5,
       count: 1,
-      mode: "标准",
+      mode: "全能参考",
+    };
+  if (!MOCK_PROVIDER_ENABLED && kind === "audio")
+    return {
+      provider: "byok",
+      model: "openkino/suno",
+      ratio: "原声",
+      resolution: "mp3",
+      duration: 0,
+      count: 1,
+      mode: "描述成曲",
     };
   if (kind === "text")
     return {

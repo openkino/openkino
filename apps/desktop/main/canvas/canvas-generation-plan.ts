@@ -12,7 +12,7 @@ import { FAL_GROK_15_MODELS } from "../../../../packages/shared/models/fal-model
 import { assertMockProviderAvailable, MOCK_PROVIDER_ENABLED } from "../../../../packages/shared/models/mock-provider";
 import { buildFalInput, resolveFalModel, falImageReferenceMaxBytes, FAL_SEEDANCE_25_REFERENCE_MODEL, FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL, FAL_KLING_O3_REFERENCE_MODEL, type FalReference } from "../../../../packages/shared/models/fal-models";
 import { buildByokMediaInput, generationPreflightIssue, generationModel } from "../../../../packages/shared/models/generation-ui";
-import { openkinoModelSpec } from "../../../../packages/shared/models/openkino-models";
+import { OPENKINO_MEDIA_UPLOAD_MAX_BYTES, openkinoModelSpec } from "../../../../packages/shared/models/openkino-models";
 import { byokService, parseByokModelId } from "../../../../packages/shared/ipc/byok";
 import { promptDocumentText } from "../../../../packages/shared/media/prompt-document";
 import { obsoleteReferenceEdges } from "../../../../packages/shared/domain/obsolete-references";
@@ -138,9 +138,20 @@ export async function prepareCanvasVideoFiles(
         const rel = path.relative(root, original);
         if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) throw new Error("参考必须是当前应用托管的素材");
         const stat = await fs.stat(original);
-        const limit = editing ? Infinity : asset.kind === "image" ? falImageReferenceMaxBytes(config.model) : (asset.kind === "video" ? 200 : 15) * 1_000_000;
+        const isOpenkinoCloud = config.provider === "byok" && parseByokModelId(config.model)?.service === "openkino";
+        const okSpec = isOpenkinoCloud ? openkinoModelSpec(config.model) : undefined;
+        const limit = editing
+          ? Infinity
+          : isOpenkinoCloud
+            ? OPENKINO_MEDIA_UPLOAD_MAX_BYTES
+            : asset.kind === "image"
+              ? falImageReferenceMaxBytes(config.model)
+              : (asset.kind === "video" ? 200 : 15) * 1_000_000;
         if (!stat.isFile() || !stat.size || stat.size > limit) throw new Error("参考素材超过大小限制或不是有效文件");
         totalBytes += stat.size;
+        if (okSpec?.maxCombinedRefBytes !== undefined && totalBytes > okSpec.maxCombinedRefBytes) {
+          throw new Error(`参考素材总大小不能超过 ${Math.round(okSpec.maxCombinedRefBytes / (1024 * 1024))} MiB`);
+        }
         if (!editing && totalBytes > 512 * 1024 ** 2) throw new Error("本次参考准备文件超过 512 MiB，请减少输入");
         const staged = path.join(directory, `${identities.size}${path.extname(original).toLowerCase()}`);
         await fs.copyFile(original, staged, constants.COPYFILE_EXCL);
@@ -172,9 +183,30 @@ export async function prepareCanvasVideoFiles(
         decoded.set(asset.id, media);
       }
       if (asset.kind !== "image" && !upscale && !hosted && !editing) {
-        timed[asset.kind] += media.duration ?? 0;
-        const maxRefSeconds = openkinoModelSpec(config.model)?.maxVideoRefSeconds ?? 30.2;
-        if (timed[asset.kind] > maxRefSeconds) throw new Error(`参考视频或音频各自总时长不能超过 ${maxRefSeconds} 秒`);
+        const okSpec = openkinoModelSpec(config.model);
+        if (asset.kind === "video") {
+          timed.video += media.duration ?? 0;
+          const maxVideoSec = okSpec?.maxVideoRefSeconds ?? 30.2;
+          if (timed.video > maxVideoSec + (okSpec?.maxVideoRefSeconds !== undefined ? 0.2 : 0)) {
+            throw new Error(`参考视频总时长不能超过 ${maxVideoSec} 秒`);
+          }
+        } else if (asset.kind === "audio") {
+          const clipSec = media.duration ?? 0;
+          if (okSpec?.minAudioClipSeconds !== undefined && clipSec > 0 && clipSec < okSpec.minAudioClipSeconds - 0.05) {
+            throw new Error(`单段参考音频时长需至少 ${okSpec.minAudioClipSeconds} 秒`);
+          }
+          if (okSpec?.maxAudioClipSeconds !== undefined && clipSec > okSpec.maxAudioClipSeconds + 0.2) {
+            throw new Error(`单段参考音频时长不能超过 ${okSpec.maxAudioClipSeconds} 秒`);
+          }
+          timed.audio += clipSec;
+          if (okSpec) {
+            if (okSpec.maxAudioRefSeconds !== undefined && timed.audio > okSpec.maxAudioRefSeconds + 0.2) {
+              throw new Error(`参考音频总时长不能超过 ${okSpec.maxAudioRefSeconds} 秒`);
+            }
+          } else if (timed.audio > 30.2) {
+            throw new Error("参考视频或音频各自总时长不能超过 30.2 秒");
+          }
+        }
       }
       prepared.push({ kind: asset.kind, role: reference.role, ...media });
       details.push({ ...reference, kind: asset.kind, name: asset.name, width: media.width, height: media.height, duration: media.duration, bytes: stat.size, contentHash: identity.hash });
@@ -200,7 +232,7 @@ export async function prepareCanvasVideoFiles(
       generateAudio: hosted
         ? config.parameters?.generate_audio !== false && /^openkino-cloud\/(seedance|minimax)-/.test(model)
         : config.provider === "byok"
-          ? config.parameters?.generate_audio !== false && /^openkino\/(happywan|magi-2|seedance-|muse-video)/.test(model)
+          ? config.parameters?.generate_audio !== false && /^openkino\/(happywan|magi-2|seedance-|muse-video|kling-4\.0|vidu-q3-pro)/.test(model)
           : input.generate_audio === true || FAL_GROK_15_MODELS.includes(model),
       cost: MOCK_PROVIDER_ENABLED && config.provider === "mock"
         ? "Mock，不调用付费模型"

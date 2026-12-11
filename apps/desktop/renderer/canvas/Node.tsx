@@ -1409,7 +1409,8 @@ function LocalNodeComposer({
         supportedPreset.allowEmptyPromptModes.includes(config.mode)) &&
       incoming.some(r => r.assetId)) ||
     (config.model === "openkino/suno" && config.mode === "歌词成曲" && config.parameters?.instrumental === true) ||
-    (config.model.startsWith("openkino/nano-banana-3") && config.parameters?.task === "upscale" && incoming.some(r => r.assetId)) ||
+    (config.model.startsWith("openkino/nano-banana-3") && (config.parameters?.task === "upscale" || config.parameters?.task === "svg" || config.parameters?.output_format === "svg") && incoming.some(r => r.assetId)) ||
+    (config.model === "openkino/seedream-5.5" && config.parameters?.layer_decomposition === true && incoming.some(r => r.assetId)) ||
     (config.model.includes("avatar4") && incoming.some(r => r.assetId && project.assets[r.assetId]?.kind === "audio")) ||
     (node.kind === "audio" && config.provider === "fal") ||
     (config.provider !== "mock" &&
@@ -1420,6 +1421,7 @@ function LocalNodeComposer({
     (reference) =>
       reference.assetId && project.assets[reference.assetId]?.kind === "image",
   ).length;
+  const viduHasFrames = config.model === "openkino/vidu-q3-pro" && referenceImageCount > 0;
   const frameCount = node.kind === "video" ? videoFrameCount(config.mode) : 0;
   // Frame modes cannot take another image once every frame slot is filled;
   // say so in the @ menu instead of failing on pick.
@@ -1501,15 +1503,21 @@ function LocalNodeComposer({
       if(hostedModel(next.model)){
         try{next=await quotedConfig(next);}catch(error){const {platformQuote,...unquoted}=next;next=unquoted;if(!signedOut(error))notify(platformMessage(error));}
       }
-      const command =
-        node.kind === "video" && next.mode !== config.mode
-          ? videoInputCommand(project, node.id, { type: "mode", config: next })
-          : {
-              type: "patch_node" as const,
-              id: node.id,
-              ...(node.kind === "image" ? { expectedConfig: node.config ?? null } : {}),
-              patch: { config: next },
-            };
+      const isVideoModelSwitch =
+        node.kind === "video" &&
+        (next.model !== config.model || next.provider !== config.provider);
+      const canRewriteVideoInputs =
+        node.kind === "video" &&
+        next.mode !== config.mode &&
+        (!isVideoModelSwitch || videoInputModeError(project, node.id, next.mode, next) === undefined);
+      const command = canRewriteVideoInputs
+        ? videoInputCommand(project, node.id, { type: "mode", config: next })
+        : {
+            type: "patch_node" as const,
+            id: node.id,
+            ...(node.kind === "image" ? { expectedConfig: node.config ?? null } : {}),
+            patch: { config: next },
+          };
       const saved = await dispatch(command, {
         projectId: project.id,
         ...(node.kind === "image" ? {} : { revision: project.revision }),
@@ -2342,12 +2350,12 @@ function LocalNodeComposer({
               }}
             >
               {node.kind === "audio" ? composerCopy.option(config.mode) : <>{node.kind === "video" && (config.parameters?.draft_job_id || !catalogLabel.includes(config.mode)) ? (config.parameters?.draft_job_id ? copy.finishDraft : composerCopy.option(config.mode)) + " · " : ""}
-              {config.parameters?.draft_job_id ? composerCopy.draftRatio : frameCount && ((!videoModeRatios(config.model, config.mode) && config.provider !== "byok") || config.ratio === "原图" || config.ratio === "adaptive") &&
+              {config.parameters?.draft_job_id ? composerCopy.draftRatio : viduHasFrames || (frameCount && ((!videoModeRatios(config.model, config.mode) && config.provider !== "byok") || config.ratio === "原图" || config.ratio === "adaptive") &&
               incoming.some(
                 (reference) =>
                   reference.role === "first-frame" ||
                   reference.role === "last-frame",
-              )
+              ))
                 ? composerCopy.adaptive
                 : isLocalCliProvider(config.provider) && config.ratio === "auto" ? composerCopy.autoRatio : composerCopy.option(config.ratio)}{" "}
               · {usesFalDraft(config) ? "Draft · 480p" : composerCopy.option(config.resolution)}
@@ -2409,6 +2417,7 @@ function LocalNodeComposer({
                   )}
                 </>}
                 {node.kind !== "audio" && <>
+                {!viduHasFrames && <>
                 <label>{composerCopy.aspectRatio}</label>
                 <div className="ratio-options">
                   {(
@@ -2433,6 +2442,7 @@ function LocalNodeComposer({
                     </button>
                   ))}
                 </div>
+                </>}
                 {!(supportedPreset?.resolutions.length === 1 && supportedPreset.resolutions[0] === "auto") && (
                 <label className="generation-resolution-field">
                   {composerCopy.resolution}

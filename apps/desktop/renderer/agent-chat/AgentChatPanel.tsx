@@ -9,7 +9,8 @@ import { AgentComposer, type AgentRequestHandoff } from "./AgentComposer";
 import { AgentModelMenu } from "./AgentModelMenu";
 import { AgentMessageList } from "./AgentMessageList";
 import type { AgentPromptQueue } from "./runtime";
-import { AGENT_SOURCE_OPTIONS, type AgentSourceOption } from "../../../../packages/shared/ipc/agent-source-options";
+import { agentSourceOptionsForRoute, type AgentSourceOption } from "../../../../packages/shared/ipc/agent-source-options";
+import type { AgentModelRoute } from "../../../../packages/shared/ipc/byok";
 import { AgentHalo } from "./agent-presence/AgentPresence";
 import "./agent-chat.css";
 
@@ -39,6 +40,7 @@ export interface AgentChatPanelProps {
   /** Sends waiting behind the running turn, shown above the composer. */
   queue?: AgentPromptQueue;
   sourceOptions?: readonly AgentSourceOption[];
+  agentModelRoute?: AgentModelRoute;
   chatList: AgentChatList;
   handoff?: AgentRequestHandoff;
   onLocate?: (nodeId: string) => void;
@@ -50,7 +52,8 @@ export interface AgentChatPanelProps {
   onPlatformSignIn?: () => void;
 }
 
-export function AgentChatPanel({ state, actions, project, selection, queue, sourceOptions = AGENT_SOURCE_OPTIONS, chatList, handoff, onLocate, viewingName, focusRequest, onCollapse, onPlatformSignIn }: AgentChatPanelProps) {
+export function AgentChatPanel({ state, actions, project, selection, queue, sourceOptions, agentModelRoute, chatList, handoff, onLocate, viewingName, focusRequest, onCollapse, onPlatformSignIn }: AgentChatPanelProps) {
+  const resolvedSourceOptions = sourceOptions ?? agentSourceOptionsForRoute(agentModelRoute);
   const copy = useDesktopCopy();
   // Menus portal into the panel so they keep its theme tokens and count as focus inside it.
   const [panel, setPanel] = useState<HTMLElement | null>(null);
@@ -78,7 +81,7 @@ export function AgentChatPanel({ state, actions, project, selection, queue, sour
         handoff={handoff}
         prefill={prefill}
         focusRequest={focusRequest}
-        menuContainer={panel}        statusBar={<AgentModelMenu state={state} actions={actions} sourceOptions={sourceOptions} container={panel} />}
+        menuContainer={panel}        statusBar={<AgentModelMenu state={state} actions={actions} sourceOptions={resolvedSourceOptions} container={panel} />}
       />
       {/* Portaled: the panel is display:none while collapsed but the turn keeps running. */}
       <AgentHalo running={state.running} />

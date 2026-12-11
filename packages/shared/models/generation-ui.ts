@@ -15,7 +15,7 @@ import type { DesktopLocale } from '../ipc/desktop-language';
 import { desktopMessage } from '../i18n/desktop-i18n';
 import { desktopNodeComposerCopy } from '../i18n/desktop-node-composer-copy';
 import { byokService, parseByokModelId } from "../ipc/byok";
-import { openkinoModelSpec, type OpenkinoModelSpec } from "./openkino-models";
+import { OPENKINO_MEDIA_UPLOAD_MAX_BYTES, openkinoModelSpec, type OpenkinoModelSpec } from "./openkino-models";
 import {
   buildFalInput,
   falVeoGrokMode,
@@ -63,6 +63,7 @@ function openkinoPresetFromSpec<K extends "image" | "video" | "audio">(
     minReferences: 0,
     maxReferences,
     ...(spec.allowEmptyPromptWithMedia ? { allowEmptyPromptWithMedia: true as const } : {}),
+    ...(spec.allowEmptyPromptModes ? { allowEmptyPromptModes: spec.allowEmptyPromptModes } : {}),
     batchMode: "per-output" as const,
   };
 }
@@ -188,14 +189,52 @@ export function buildByokMediaInput(
     const audioFormat = resolvedRes && ["mp3", "m4a", "wav"].includes(resolvedRes.toLowerCase())
       ? resolvedRes.toLowerCase()
       : undefined;
+    const customModelId = typeof params?.custom_model_id === "string" && params.custom_model_id.trim()
+      ? params.custom_model_id.trim()
+      : undefined;
+    const personaId = custom && !customModelId && typeof params?.persona_id === "string" && params.persona_id.trim()
+      ? params.persona_id.trim()
+      : undefined;
     const customDuration = custom && typeof params?.duration === "number" && Number.isFinite(params.duration) && params.duration > 0
       ? Math.round(params.duration)
       : undefined;
+    const weirdnessConstraint = typeof params?.weirdness_constraint === "number" && Number.isFinite(params.weirdness_constraint)
+      ? params.weirdness_constraint
+      : typeof params?.weirdness === "number" && Number.isFinite(params.weirdness)
+        ? params.weirdness
+        : undefined;
+    if (isSuno) {
+      return {
+        _kind: "audio",
+        prompt,
+        count: config.count,
+        custom,
+        ...(typeof params?.instrumental === "boolean" ? { instrumental: params.instrumental } : {}),
+        ...(customModelId
+          ? { custom_model_id: customModelId }
+          : typeof params?.version === "string" && params.version.trim()
+            ? { version: params.version.trim() }
+            : {}),
+        ...(custom && typeof params?.style === "string" && params.style.trim() ? { style: params.style.trim() } : {}),
+        ...(custom && typeof params?.title === "string" && params.title.trim() ? { title: params.title.trim() } : {}),
+        ...(custom && typeof params?.negative_tags === "string" && params.negative_tags.trim() ? { negative_tags: params.negative_tags.trim() } : {}),
+        ...(custom && typeof params?.auto_lyrics === "boolean" ? { auto_lyrics: params.auto_lyrics } : {}),
+        ...(personaId ? { persona_id: personaId } : {}),
+        ...(custom && typeof params?.max_mode === "boolean" ? { max_mode: params.max_mode } : {}),
+        ...(customDuration !== undefined ? { duration: customDuration } : {}),
+        ...(typeof params?.vocal_gender === "string" && params.vocal_gender.trim() ? { vocal_gender: params.vocal_gender.trim() } : {}),
+        ...(typeof params?.variety === "string" && params.variety.trim() ? { variety: params.variety.trim() } : {}),
+        ...(typeof params?.style_weight === "number" && Number.isFinite(params.style_weight) ? { style_weight: params.style_weight } : {}),
+        ...(weirdnessConstraint !== undefined ? { weirdness_constraint: weirdnessConstraint } : {}),
+        ...(typeof params?.audio_weight === "number" && Number.isFinite(params.audio_weight) ? { audio_weight: params.audio_weight } : {}),
+        ...(audioFormat ? { audio_format: audioFormat } : {}),
+        ...(typeof params?.nsfw_check === "boolean" ? { nsfw_check: params.nsfw_check } : {}),
+      };
+    }
     return {
       _kind: "audio",
       prompt,
       count: config.count,
-      ...(isSuno ? { custom } : {}),
       ...(typeof params?.instrumental === "boolean" ? { instrumental: params.instrumental } : {}),
       ...(typeof params?.version === "string" && params.version.trim() ? { version: params.version.trim() } : {}),
       ...(typeof params?.style === "string" && params.style.trim() ? { style: params.style.trim() } : {}),
@@ -203,14 +242,16 @@ export function buildByokMediaInput(
       ...(typeof params?.negative_tags === "string" && params.negative_tags.trim() ? { negative_tags: params.negative_tags.trim() } : {}),
       ...(typeof params?.vocal_gender === "string" && params.vocal_gender.trim() ? { vocal_gender: params.vocal_gender.trim() } : {}),
       ...(audioFormat ? { audio_format: audioFormat } : {}),
-      ...(customDuration !== undefined ? { duration: customDuration } : !isSuno && config.duration > 0 ? { duration: config.duration } : {}),
+      ...(config.duration > 0 ? { duration: config.duration } : {}),
       ...(typeof params?.nsfw_check === "boolean" ? { nsfw_check: params.nsfw_check } : {}),
     };
   }
 
   if (kind === "video") {
     const isHappywan = upstreamModel === "happywan";
-    const isSeedance = upstreamModel === "seedance-2.5" || upstreamModel === "seedance-2.5-flash";
+    const isSeedanceBase = upstreamModel === "seedance-2.5";
+    const isSeedanceFlash = upstreamModel === "seedance-2.5-flash";
+    const isSeedance = isSeedanceBase || isSeedanceFlash;
     const isKling = upstreamModel === "kling-4.0" || upstreamModel === "kling-4.0-flash";
     const isKlingFlash = upstreamModel === "kling-4.0-flash";
     const isMagi = upstreamModel === "magi-2";
@@ -225,6 +266,15 @@ export function buildByokMediaInput(
       || (isVidu && imageRefs.length > 0)
       || (!isEditMode && !isExtendMode && config.mode !== "全能参考" && hasFrameRole);
 
+    const videoTools: unknown[] = Array.isArray(params?.tools) ? [...params.tools] : [];
+    if (
+      isSeedanceBase &&
+      params?.web_search === true &&
+      !videoTools.some(item => item && typeof item === "object" && (item as { type?: unknown }).type === "web_search")
+    ) {
+      videoTools.push({ type: "web_search" });
+    }
+
     const videoVendorParams: Record<string, unknown> = {
       ...(typeof params?.generate_audio === "boolean" ? { generate_audio: params.generate_audio } : {}),
       ...(typeof params?.enhance_prompt === "boolean" ? { enhance_prompt: params.enhance_prompt } : {}),
@@ -232,7 +282,10 @@ export function buildByokMediaInput(
       ...(typeof params?.output_format === "string" && params.output_format.trim() ? { output_format: params.output_format.trim() } : {}),
       ...(typeof params?.return_last_frame === "boolean" ? { return_last_frame: params.return_last_frame } : {}),
       ...(typeof params?.watermark === "boolean" ? { watermark: params.watermark } : {}),
-      ...(typeof params?.web_search === "boolean" ? { web_search: params.web_search } : {}),
+      ...(!isSeedanceBase && typeof params?.web_search === "boolean" ? { web_search: params.web_search } : {}),
+      ...(videoTools.length > 0 ? { tools: videoTools } : {}),
+      ...(isSeedanceBase && typeof params?.draft === "boolean" ? { draft: params.draft } : {}),
+      ...(isSeedanceBase && typeof params?.draft_task_id === "string" && params.draft_task_id.trim() ? { draft_task_id: params.draft_task_id.trim() } : {}),
       ...(typeof params?.audio_setting === "string" && params.audio_setting.trim() ? { audio_setting: params.audio_setting.trim() } : {}),
       ...(typeof params?.nsfw_check === "boolean" ? { nsfw_check: params.nsfw_check } : {}),
     };
@@ -246,9 +299,7 @@ export function buildByokMediaInput(
         ...(resolvedRes ? { resolution: resolvedRes } : {}),
         ...(isHappywan || isSeedance
           ? { duration: -1, aspect_ratio: "adaptive" }
-          : isKling
-            ? {}
-            : { ...(config.ratio && config.ratio !== "auto" ? { aspect_ratio: config.ratio } : {}) }),
+          : { ...(config.ratio && config.ratio !== "auto" ? { aspect_ratio: config.ratio } : {}) }),
         ...(videoUrls.length > 0 ? { video_urls: videoUrls } : {}),
         ...(imageUrls.length > 0 ? { image_urls: imageUrls } : {}),
         ...(audioUrls.length > 0 && (spec?.maxAudios ?? 1) > 0 ? { audio_urls: audioUrls } : {}),
@@ -257,7 +308,10 @@ export function buildByokMediaInput(
     }
 
     if (isExtendMode) {
-      const extendLastFrame = imageRefs.find(ref => ref.role === "last-frame")?.dataUri ?? imageRefs[0]?.dataUri;
+      const extendLastFrame = isKling && !isKlingFlash
+        ? (imageRefs.find(ref => ref.role === "last-frame")?.dataUri ?? imageRefs[0]?.dataUri)
+        : undefined;
+      const extendRefImages = !isKling && imageUrls.length > 0 ? imageUrls : undefined;
       return {
         _kind: "video",
         prompt,
@@ -272,6 +326,7 @@ export function buildByokMediaInput(
             : { ...(config.ratio && config.ratio !== "auto" ? { aspect_ratio: config.ratio } : {}) }),
         ...(videoUrls.length > 0 ? { video_urls: videoUrls } : {}),
         ...(extendLastFrame ? { last_frame_image: extendLastFrame } : {}),
+        ...(extendRefImages ? { image_urls: extendRefImages, ...(isHappywan ? { generation_type: "reference" } : {}) } : {}),
         ...videoVendorParams,
       };
     }
@@ -391,26 +446,105 @@ export function buildByokMediaInput(
 
   // Image generation
   const isMuseImage = upstreamModel === "muse-image";
+  const isKlingImage4 = upstreamModel === "kling-image-4";
+  const isGptImage26 = upstreamModel === "gpt-image-2.6-flare" || upstreamModel === "gpt-image-2.6-sunburst";
+  const isGptImage = isGptImage26 || upstreamModel === "gpt-image-2";
+  const outputFormat = typeof params?.output_format === "string" && params.output_format.trim()
+    ? params.output_format.trim().toLowerCase()
+    : undefined;
+  const isGptGif = isGptImage26 && outputFormat === "gif";
+  const isGptSvg = isGptImage26 && outputFormat === "svg";
+  const isKlingSeries = isKlingImage4 && params?.sequential_image_generation === "auto";
+  const klingSeriesOptions = isKlingSeries
+    ? (() => {
+        const rawNested = params?.sequential_image_generation_options;
+        const nestedMax = rawNested && typeof rawNested === "object" && !Array.isArray(rawNested)
+          ? (rawNested as { max_images?: unknown }).max_images
+          : undefined;
+        const rawMax = typeof params?.sequential_max_images === "number" && Number.isFinite(params.sequential_max_images)
+          ? params.sequential_max_images
+          : typeof nestedMax === "number" && Number.isFinite(nestedMax)
+            ? nestedMax
+            : 4;
+        return { max_images: Math.max(2, Math.min(4, Math.round(rawMax))) };
+      })()
+    : undefined;
+  const gptSvgConfig = isGptSvg
+    ? (params?.svg && typeof params.svg === "object" && !Array.isArray(params.svg)
+        ? params.svg
+        : { model: "gpt-5.4" })
+    : undefined;
+  const paramVideoUrls = Array.isArray(params?.video_urls)
+    ? params.video_urls.filter((u): u is string => typeof u === "string" && u.trim().length > 0)
+    : [];
+  const mergedImageVideoUrls = videoUrls.length > 0 ? videoUrls : paramVideoUrls;
+  const paramDocumentUrls = Array.isArray(params?.document_urls)
+    ? params.document_urls.filter((u): u is string => typeof u === "string" && u.trim().length > 0)
+    : [];
   const omitResolution = isMuseImage || !resolvedRes || resolvedRes.toLowerCase() === "auto";
-  const omitAspectRatio = !config.ratio || config.ratio === "原图" || (isMuseImage && config.ratio === "auto");
+  const omitAspectRatio =
+    !config.ratio ||
+    config.ratio === "原图" ||
+    isGptGif ||
+    (config.ratio === "auto" && (isMuseImage || (isGptImage && imageUrls.length > 0)));
+  const explicitSize = isGptGif
+    ? (typeof params?.size === "string" && params.size.trim() ? params.size.trim() : "auto")
+    : typeof params?.size === "string" && params.size.trim()
+      ? params.size.trim()
+      : undefined;
 
   return {
     _kind: "image",
     prompt,
-    count: config.count,
-    ...(!omitAspectRatio ? { aspect_ratio: config.ratio } : {}),
+    count: isKlingSeries ? 1 : config.count,
+    ...(explicitSize ? { size: explicitSize } : !omitAspectRatio ? { aspect_ratio: config.ratio } : {}),
     ...(!omitResolution ? { resolution: resolvedRes } : {}),
     ...(imageUrls.length > 0 ? { image_urls: imageUrls } : {}),
+    ...(mergedImageVideoUrls.length > 0 ? { video_urls: mergedImageVideoUrls } : {}),
+    ...(typeof params?.video_url === "string" && params.video_url.trim()
+      ? { video_url: params.video_url.trim() }
+      : Array.isArray(params?.video_url) && params.video_url.length > 0
+        ? { video_url: params.video_url.filter((u): u is string => typeof u === "string" && u.trim().length > 0) }
+        : {}),
+    ...(paramDocumentUrls.length > 0 ? { document_urls: paramDocumentUrls } : {}),
     ...(typeof params?.quality === "string" && params.quality.trim() ? { quality: params.quality.trim() } : {}),
-    ...(typeof params?.output_format === "string" && params.output_format.trim() ? { output_format: params.output_format.trim() } : {}),
+    ...(outputFormat ? { output_format: outputFormat } : {}),
+    ...(typeof params?.output_compression === "number" && Number.isInteger(params.output_compression)
+      ? { output_compression: params.output_compression }
+      : {}),
     ...(typeof params?.background === "string" && params.background.trim() ? { background: params.background.trim() } : {}),
+    ...(typeof params?.moderation === "string" && params.moderation.trim() ? { moderation: params.moderation.trim() } : {}),
     ...(typeof params?.thinking_level === "string" && params.thinking_level.trim() ? { thinking_level: params.thinking_level.trim() } : {}),
+    ...(typeof params?.media_resolution === "string" && params.media_resolution.trim() ? { media_resolution: params.media_resolution.trim() } : {}),
     ...(typeof params?.task === "string" && params.task.trim() ? { task: params.task.trim() } : {}),
+    ...(typeof params?.generation_type === "string" && params.generation_type.trim() ? { generation_type: params.generation_type.trim() } : {}),
+    ...(typeof params?.mime_type === "string" && params.mime_type.trim() ? { mime_type: params.mime_type.trim() } : {}),
+    ...(typeof params?.system_instruction === "string" && params.system_instruction.trim() ? { system_instruction: params.system_instruction } : {}),
     ...(typeof params?.mask_url === "string" && params.mask_url.trim() ? { mask_url: params.mask_url.trim() } : {}),
+    ...(typeof params?.markup_url === "string" && params.markup_url.trim() ? { markup_url: params.markup_url.trim() } : {}),
+    ...(typeof params?.markup === "string" && params.markup.trim()
+      ? { markup: params.markup.trim() }
+      : params?.markup && typeof params.markup === "object" && !Array.isArray(params.markup)
+        ? { markup: params.markup }
+        : {}),
+    ...(typeof params?.frame_count === "number" && Number.isInteger(params.frame_count) ? { frame_count: params.frame_count } : {}),
+    ...(typeof params?.frame_duration_ms === "number" && Number.isInteger(params.frame_duration_ms) ? { frame_duration_ms: params.frame_duration_ms } : {}),
+    ...(gptSvgConfig ? { svg: gptSvgConfig } : {}),
+    ...(typeof params?.safety_identifier === "string" && params.safety_identifier.trim() ? { safety_identifier: params.safety_identifier.trim() } : {}),
     ...(typeof params?.google_search === "boolean" ? { google_search: params.google_search } : {}),
+    ...(typeof params?.google_image_search === "boolean" ? { google_image_search: params.google_image_search } : {}),
+    ...(typeof params?.image_search === "boolean" ? { image_search: params.image_search } : {}),
+    ...(typeof params?.layer_decomposition === "boolean" ? { layer_decomposition: params.layer_decomposition } : {}),
+    ...(params?.layer_decomposition_options && typeof params.layer_decomposition_options === "object" && !Array.isArray(params.layer_decomposition_options)
+      ? { layer_decomposition_options: params.layer_decomposition_options }
+      : {}),
+    ...(params?.optimize_prompt_options && typeof params.optimize_prompt_options === "object" && !Array.isArray(params.optimize_prompt_options)
+      ? { optimize_prompt_options: params.optimize_prompt_options }
+      : {}),
     ...(typeof params?.grounding === "boolean" ? { grounding: params.grounding } : {}),
     ...(typeof params?.safety_tolerance === "number" && Number.isFinite(params.safety_tolerance) ? { safety_tolerance: params.safety_tolerance } : {}),
     ...(typeof params?.sequential_image_generation === "string" && params.sequential_image_generation.trim() ? { sequential_image_generation: params.sequential_image_generation.trim() } : {}),
+    ...(klingSeriesOptions ? { sequential_image_generation_options: klingSeriesOptions } : {}),
     ...(typeof params?.watermark === "boolean" ? { watermark: params.watermark } : {}),
     ...(typeof params?.complexity === "string" && params.complexity.trim() ? { complexity: params.complexity.trim() } : {}),
     ...(typeof params?.nsfw_check === "boolean" ? { nsfw_check: params.nsfw_check } : {}),
@@ -476,7 +610,7 @@ type GenerationPreflightInput = [
   config: GenerationConfig,
   prompt: string,
   references: readonly GenerationReference[],
-  assets: Record<string, Pick<MediaAsset, "kind"> & Partial<Pick<MediaAsset, "width" | "height" | "duration">>>,
+  assets: Record<string, Pick<MediaAsset, "kind"> & Partial<Pick<MediaAsset, "width" | "height" | "duration">> & { sizeBytes?: number }>,
   promptDocument?: PromptDocument,
 ];
 
@@ -546,6 +680,7 @@ export function generationPreflightFailure(
         role: reference.role,
         kind: asset.kind,
         width: asset.width, height: asset.height, duration: asset.duration,
+        ...(typeof asset.sizeBytes === "number" ? { sizeBytes: asset.sizeBytes } : {}),
         dataUri: asset.kind === "video"
           ? "data:video/mp4;base64,YQ=="
           : asset.kind === "audio"
@@ -618,6 +753,12 @@ export function generationPreflightFailure(
           if (vidRefs.length > 0 || audRefs.length > 0) {
             throw new Error(`${modelLabel} 首尾帧模式仅支持图片参考，请移除视频或音频引用。`);
           }
+          const hasExplicitFirst = imgRefs.some(r => r.role === "first-frame");
+          const hasExplicitLast = imgRefs.some(r => r.role === "last-frame");
+          const hasUntaggedImg = imgRefs.some(r => r.role !== "first-frame" && r.role !== "last-frame");
+          if (hasExplicitLast && !hasExplicitFirst && !hasUntaggedImg && config.model !== "openkino/happywan") {
+            throw new Error(`${modelLabel} 首尾帧模式不能仅设置尾帧，请先提供首帧图片。`);
+          }
         }
         if (isEditMode && vidRefs.length === 0) {
           throw new Error(`${modelLabel} 视频编辑模式至少需要 1 段参考视频。`);
@@ -629,7 +770,10 @@ export function generationPreflightFailure(
           if (audRefs.length > 0) {
             throw new Error(`${modelLabel} 视频续写模式不支持音频参考，请移除音频引用。`);
           }
-          if (imgRefs.length > 1) {
+          if (config.model === "openkino/kling-4.0-flash" && imgRefs.length > 0) {
+            throw new Error(`${modelLabel} 视频续写模式不支持图片参考，请移除图片引用。`);
+          }
+          if (config.model === "openkino/kling-4.0" && imgRefs.length > 1) {
             throw new Error(`${modelLabel} 视频续写模式最多支持 1 张尾帧图片。`);
           }
         }
@@ -652,6 +796,36 @@ export function generationPreflightFailure(
             throw new Error(`${modelLabel} 的参考视频总时长不能超过 ${spec.maxVideoRefSeconds} 秒，当前为 ${totalVideoSec.toFixed(1)} 秒。`);
           }
         }
+        if (audRefs.length > 0) {
+          for (const ref of audRefs) {
+            if (typeof ref.duration === "number" && ref.duration > 0) {
+              if (spec.minAudioClipSeconds !== undefined && ref.duration < spec.minAudioClipSeconds - 0.05) {
+                throw new Error(`${modelLabel} 单段参考音频时长需至少 ${spec.minAudioClipSeconds} 秒，当前为 ${ref.duration.toFixed(1)} 秒。`);
+              }
+              if (spec.maxAudioClipSeconds !== undefined && ref.duration > spec.maxAudioClipSeconds + 0.2) {
+                throw new Error(`${modelLabel} 单段参考音频时长不能超过 ${spec.maxAudioClipSeconds} 秒，当前为 ${ref.duration.toFixed(1)} 秒。`);
+              }
+            }
+          }
+          if (spec.maxAudioRefSeconds !== undefined) {
+            const totalAudioSec = audRefs.reduce((sum, ref) => sum + (ref.duration ?? 0), 0);
+            if (totalAudioSec > spec.maxAudioRefSeconds + 0.2) {
+              throw new Error(`${modelLabel} 的参考音频总时长不能超过 ${spec.maxAudioRefSeconds} 秒，当前为 ${totalAudioSec.toFixed(1)} 秒。`);
+            }
+          }
+        }
+        for (const ref of prepared) {
+          if (typeof ref.sizeBytes === "number" && ref.sizeBytes > OPENKINO_MEDIA_UPLOAD_MAX_BYTES) {
+            throw new Error(`${modelLabel} 单个参考素材不能超过 64 MiB。`);
+          }
+        }
+        if (spec.maxCombinedRefBytes !== undefined) {
+          const totalRefBytes = prepared.reduce((sum, ref) => sum + (typeof ref.sizeBytes === "number" ? ref.sizeBytes : 0), 0);
+          if (totalRefBytes > spec.maxCombinedRefBytes) {
+            const limitMiB = Math.round(spec.maxCombinedRefBytes / (1024 * 1024));
+            throw new Error(`${modelLabel} 参考素材总大小不能超过 ${limitMiB} MiB。`);
+          }
+        }
 
         const resLower = (config.resolution ?? "").trim().toLowerCase();
         const resMatches = spec.resolutions.some(candidate => candidate.toLowerCase() === resLower);
@@ -666,9 +840,75 @@ export function generationPreflightFailure(
         }
 
         const params = config.parameters && typeof config.parameters === "object" ? config.parameters : undefined;
-        if (config.model === "openkino/suno" && params?.duration !== undefined) {
-          if (typeof params.duration !== "number" || !Number.isFinite(params.duration) || params.duration < 10 || params.duration > 360) {
-            throw new Error("Suno 自定义时长需在 10–360 秒之间。");
+        if (kind === "video" && params?.audio_setting === "origin") {
+          if (vidRefs.length === 0) {
+            throw new Error(`${modelLabel} 保留原视频音频（audio_setting=origin）需要连接参考视频。`);
+          }
+          if (
+            isExtendMode ||
+            isFirstFrameMode ||
+            isFirstLastFrameMode ||
+            (config.model === "openkino/kling-4.0-flash" && isEditMode)
+          ) {
+            throw new Error(`${modelLabel} 当前模式不支持 audio_setting=origin。`);
+          }
+        }
+
+        const effectiveResUpper = (canonicalOpenkinoResolution(config.resolution, spec) ?? "").toUpperCase();
+        const taskVal = typeof params?.task === "string" ? params.task.trim() : undefined;
+        const genTypeVal = typeof params?.generation_type === "string" ? params.generation_type.trim() : undefined;
+        const outFmtVal = typeof params?.output_format === "string" ? params.output_format.trim().toLowerCase() : undefined;
+        const bgVal = typeof params?.background === "string" ? params.background.trim().toLowerCase() : undefined;
+
+        const isNb3 = config.model === "openkino/nano-banana-3" || config.model === "openkino/nano-banana-3-ext";
+        const isNb3Upscale = isNb3 && (taskVal === "upscale" || genTypeVal === "upscale");
+        const isNb3Svg = isNb3 && (taskVal === "svg" || taskVal === "svg_layering" || genTypeVal === "svg_layering" || outFmtVal === "svg");
+        if (isNb3Upscale) {
+          if (effectiveResUpper === "1K") {
+            throw new Error(`${modelLabel} 超分任务不支持 1K，请选择 2K / 4K / 8K。`);
+          }
+          if (imgRefs.length === 0) {
+            throw new Error(`${modelLabel} 超分任务需要至少 1 张参考图片。`);
+          }
+        }
+        if (isNb3Svg) {
+          if (effectiveResUpper === "4K" || effectiveResUpper === "8K") {
+            throw new Error(`${modelLabel} SVG 分层模式仅支持 1K 或 2K，不支持 ${effectiveResUpper}。`);
+          }
+          if (bgVal === "transparent" || bgVal === "opaque") {
+            throw new Error(`${modelLabel} SVG 分层模式不支持 background=${bgVal}，请留空或设为 auto。`);
+          }
+        }
+        if (config.model === "openkino/nano-banana-3" && params?.google_image_search === true && params?.google_search !== true) {
+          throw new Error(`${modelLabel} 开启 Google 图片搜索时必须同时开启 Google 搜索。`);
+        }
+
+        const isGptImage26 = config.model === "openkino/gpt-image-2.6-flare" || config.model === "openkino/gpt-image-2.6-sunburst";
+        const isGptImage = isGptImage26 || config.model === "openkino/gpt-image-2";
+        if (isGptImage26 && outFmtVal === "gif" && bgVal === "transparent") {
+          throw new Error(`${modelLabel} GIF 输出不支持透明背景（background=transparent）。`);
+        }
+        if (isGptImage26 && outFmtVal === "svg" && config.count > 1) {
+          throw new Error(`${modelLabel} SVG 输出仅支持生成 1 张（count=1）。`);
+        }
+        if (isGptImage && params?.output_compression !== undefined) {
+          if (outFmtVal !== "jpeg" && outFmtVal !== "jpg" && outFmtVal !== "webp") {
+            throw new Error(`${modelLabel} output_compression 仅支持 jpeg 或 webp 输出格式。`);
+          }
+          if (typeof params.output_compression !== "number" || !Number.isInteger(params.output_compression) || params.output_compression < 0 || params.output_compression > 100) {
+            throw new Error(`${modelLabel} output_compression 需为 0–100 之间的整数。`);
+          }
+        }
+
+        if (config.model === "openkino/suno") {
+          const isSunoCustom = config.mode === "歌词成曲";
+          if (isSunoCustom && typeof params?.title === "string" && params.title.trim().length > 80) {
+            throw new Error("Suno 歌名不能超过 80 个字符。");
+          }
+          if (params?.duration !== undefined) {
+            if (typeof params.duration !== "number" || !Number.isFinite(params.duration) || params.duration < 10 || params.duration > 360) {
+              throw new Error("Suno 自定义时长需在 10–360 秒之间。");
+            }
           }
         }
 
@@ -680,9 +920,11 @@ export function generationPreflightFailure(
         const allowsEmptySunoInstrumental = config.model === "openkino/suno"
           && config.mode === "歌词成曲"
           && params?.instrumental === true;
-        const allowsEmptyBananaUpscale = (config.model === "openkino/nano-banana-3" || config.model === "openkino/nano-banana-3-ext")
-          && params?.task === "upscale";
-        if (!requestPrompt.trim() && !allowsEmptyByMedia && !allowsEmptySunoInstrumental && !allowsEmptyBananaUpscale) {
+        const allowsEmptyBananaTask = isNb3Upscale || (isNb3Svg && imgRefs.length > 0);
+        const allowsEmptySeedreamDecomp = config.model === "openkino/seedream-5.5"
+          && params?.layer_decomposition === true
+          && imgRefs.length === 1;
+        if (!requestPrompt.trim() && !allowsEmptyByMedia && !allowsEmptySunoInstrumental && !allowsEmptyBananaTask && !allowsEmptySeedreamDecomp) {
           throw new Error("请填写提示词");
         }
         return undefined;

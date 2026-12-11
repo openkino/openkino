@@ -2,6 +2,9 @@ import type { HostedField } from "./capability";
 
 export type OpenkinoPromptRefStyle = "at-en" | "at-zh" | "plain-zh" | "default";
 
+export const OPENKINO_MEDIA_UPLOAD_MAX_BYTES = 64 * 1024 * 1024;
+export const MUSE_COMBINED_REF_MAX_BYTES = 11 * 1024 * 1024;
+
 export interface OpenkinoModelSpec {
   readonly id: string;
   readonly kind: "image" | "video" | "audio";
@@ -20,6 +23,10 @@ export interface OpenkinoModelSpec {
   readonly maxAudios: number;
   readonly maxTotalReferences?: number;
   readonly maxVideoRefSeconds?: number;
+  readonly maxAudioRefSeconds?: number;
+  readonly minAudioClipSeconds?: number;
+  readonly maxAudioClipSeconds?: number;
+  readonly maxCombinedRefBytes?: number;
   readonly allowEmptyPromptWithMedia?: boolean;
   readonly allowEmptyPromptModes?: readonly string[];
   readonly promptRefStyle: OpenkinoPromptRefStyle;
@@ -85,6 +92,7 @@ const NANO_BANANA_3_SPEC_BASE: Omit<OpenkinoModelSpec, "id"> = {
     { key: "thinking_level", label: "思考深度", type: "select", options: ["minimal", "medium", "high"] },
     { key: "output_format", label: "输出格式", type: "select", options: ["png", "jpeg", "svg"] },
     { key: "task", label: "专项任务", type: "select", options: ["upscale", "svg"] },
+    { key: "media_resolution", label: "参考图解析度", type: "select", options: ["low", "medium", "high", "ultra_high"] },
     { key: "google_search", label: "Google 搜索", type: "boolean" },
   ],
 };
@@ -107,7 +115,9 @@ const GPT_IMAGE_26_SPEC_BASE: Omit<OpenkinoModelSpec, "id"> = {
   fields: [
     { key: "quality", label: "画质", type: "select", options: ["auto", "low", "medium", "high", "xhigh", "max"] },
     { key: "output_format", label: "输出格式", type: "select", options: ["png", "jpeg", "webp", "gif", "svg"] },
+    { key: "output_compression", label: "压缩质量", type: "number", min: 0, max: 100 },
     { key: "background", label: "背景", type: "select", options: ["auto", "opaque", "transparent"] },
+    { key: "moderation", label: "审核级别", type: "select", options: ["auto", "low"] },
     { key: "complexity", label: "复杂度", type: "select", options: ["low", "medium", "high"] },
   ],
 };
@@ -136,6 +146,9 @@ export const OPENKINO_MODEL_SPECS: Readonly<Record<string, OpenkinoModelSpec>> =
     maxVideos: 5,
     maxAudios: 5,
     maxVideoRefSeconds: 30,
+    maxAudioRefSeconds: 30,
+    minAudioClipSeconds: 2,
+    maxAudioClipSeconds: 30,
     promptRefStyle: "at-en",
     fields: [
       { key: "generate_audio", label: "生成音频", type: "boolean" },
@@ -162,6 +175,9 @@ export const OPENKINO_MODEL_SPECS: Readonly<Record<string, OpenkinoModelSpec>> =
     maxVideos: 10,
     maxAudios: 10,
     maxVideoRefSeconds: 45,
+    maxAudioRefSeconds: 45,
+    minAudioClipSeconds: 2,
+    maxAudioClipSeconds: 45,
     allowEmptyPromptWithMedia: true,
     promptRefStyle: "plain-zh",
     fields: [
@@ -190,12 +206,16 @@ export const OPENKINO_MODEL_SPECS: Readonly<Record<string, OpenkinoModelSpec>> =
     maxVideos: 10,
     maxAudios: 10,
     maxVideoRefSeconds: 30,
+    maxAudioRefSeconds: 30,
+    minAudioClipSeconds: 2,
+    maxAudioClipSeconds: 30,
     promptRefStyle: "at-zh",
     fields: [
       { key: "generate_audio", label: "生成音频", type: "boolean" },
       { key: "output_format", label: "输出格式", type: "select", options: ["mp4", "mov"] },
       { key: "seed", label: "随机种子", type: "number", min: 0, max: 2147483647 },
       { key: "return_last_frame", label: "返回尾帧", type: "boolean" },
+      { key: "web_search", label: "联网搜索", type: "boolean" },
       { key: "watermark", label: "水印", type: "boolean" },
     ],
   },
@@ -219,6 +239,9 @@ export const OPENKINO_MODEL_SPECS: Readonly<Record<string, OpenkinoModelSpec>> =
     maxVideos: 5,
     maxAudios: 5,
     maxVideoRefSeconds: 30,
+    maxAudioRefSeconds: 30,
+    minAudioClipSeconds: 2,
+    maxAudioClipSeconds: 30,
     promptRefStyle: "at-zh",
     fields: [
       { key: "generate_audio", label: "生成音频", type: "boolean" },
@@ -250,6 +273,8 @@ export const OPENKINO_MODEL_SPECS: Readonly<Record<string, OpenkinoModelSpec>> =
     maxAudios: 3,
     maxTotalReferences: 15,
     maxVideoRefSeconds: 30,
+    minAudioClipSeconds: 5,
+    maxAudioClipSeconds: 30,
     allowEmptyPromptWithMedia: true,
     allowEmptyPromptModes: ["首尾帧"],
     promptRefStyle: "at-en",
@@ -320,6 +345,7 @@ export const OPENKINO_MODEL_SPECS: Readonly<Record<string, OpenkinoModelSpec>> =
     maxImages: 9,
     maxVideos: 0,
     maxAudios: 0,
+    maxCombinedRefBytes: MUSE_COMBINED_REF_MAX_BYTES,
     promptRefStyle: "default",
     fields: [],
   },
@@ -328,16 +354,22 @@ export const OPENKINO_MODEL_SPECS: Readonly<Record<string, OpenkinoModelSpec>> =
   "openkino/nano-banana-3": {
     id: "openkino/nano-banana-3",
     ...NANO_BANANA_3_SPEC_BASE,
+    fields: [
+      ...NANO_BANANA_3_SPEC_BASE.fields,
+      { key: "layer_decomposition", label: "图层拆解", type: "boolean" },
+      { key: "google_image_search", label: "Google 图片搜索", type: "boolean" },
+    ],
   },
   "openkino/nano-banana-3-ext": {
     id: "openkino/nano-banana-3-ext",
     ...NANO_BANANA_3_SPEC_BASE,
+    counts: [1],
   },
   "openkino/seedream-5.5": {
     id: "openkino/seedream-5.5",
     kind: "image",
     modes: ["标准"],
-    ratios: ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "2:1", "1:2"],
+    ratios: ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "2:1", "1:2"],
     defaultRatio: "1:1",
     resolutions: ["1K", "1.5K", "2K", "4K"],
     defaultResolution: "2K",
@@ -352,6 +384,7 @@ export const OPENKINO_MODEL_SPECS: Readonly<Record<string, OpenkinoModelSpec>> =
     fields: [
       { key: "output_format", label: "输出格式", type: "select", options: ["png", "jpeg"] },
       { key: "background", label: "背景", type: "select", options: ["auto", "opaque", "transparent"] },
+      { key: "layer_decomposition", label: "图层拆解", type: "boolean" },
       { key: "watermark", label: "水印", type: "boolean" },
     ],
   },
@@ -382,6 +415,8 @@ export const OPENKINO_MODEL_SPECS: Readonly<Record<string, OpenkinoModelSpec>> =
     fields: [
       { key: "quality", label: "画质", type: "select", options: ["auto", "low", "medium", "high"] },
       { key: "output_format", label: "输出格式", type: "select", options: ["png", "jpeg", "webp"] },
+      { key: "output_compression", label: "压缩质量", type: "number", min: 0, max: 100 },
+      { key: "moderation", label: "审核级别", type: "select", options: ["auto", "low"] },
     ],
   },
   "openkino/flux-3": {
@@ -432,7 +467,7 @@ export const OPENKINO_MODEL_SPECS: Readonly<Record<string, OpenkinoModelSpec>> =
     defaultResolution: "2K",
     durations: [0],
     defaultDuration: 0,
-    counts: [1, 2, 4],
+    counts: [1, 2, 4, 6, 9],
     references: "images",
     maxImages: 10,
     maxVideos: 0,
@@ -440,6 +475,7 @@ export const OPENKINO_MODEL_SPECS: Readonly<Record<string, OpenkinoModelSpec>> =
     promptRefStyle: "at-en",
     fields: [
       { key: "sequential_image_generation", label: "连续组图", type: "select", options: ["disabled", "auto"] },
+      { key: "sequential_max_images", label: "组图张数", type: "number", min: 2, max: 4 },
     ],
   },
   "openkino/muse-image": {
@@ -457,6 +493,7 @@ export const OPENKINO_MODEL_SPECS: Readonly<Record<string, OpenkinoModelSpec>> =
     maxImages: 9,
     maxVideos: 0,
     maxAudios: 0,
+    maxCombinedRefBytes: MUSE_COMBINED_REF_MAX_BYTES,
     promptRefStyle: "default",
     fields: [],
   },
@@ -483,10 +520,13 @@ export const OPENKINO_MODEL_SPECS: Readonly<Record<string, OpenkinoModelSpec>> =
       { key: "version", label: "版本", type: "select", options: ["v6", "v6-wild", "v6-mini"] },
       { key: "instrumental", label: "纯音乐", type: "boolean" },
       { key: "style", label: "音乐风格", type: "text", maxLength: 1000 },
-      { key: "title", label: "歌名", type: "text", maxLength: 120 },
+      { key: "title", label: "歌名", type: "text", maxLength: 80 },
       { key: "negative_tags", label: "排除风格", type: "text", maxLength: 1000 },
       { key: "vocal_gender", label: "人声性别", type: "select", options: ["Male", "Female"] },
       { key: "duration", label: "时长（秒）", type: "number", min: 10, max: 360 },
+      { key: "max_mode", label: "Max 模式", type: "boolean" },
+      { key: "auto_lyrics", label: "自动改写歌词", type: "boolean" },
+      { key: "variety", label: "风格变化", type: "select", options: ["off", "normal", "high", "extra", "max"] },
     ],
   },
 };

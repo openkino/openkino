@@ -77,6 +77,7 @@ import {
   type FalReference,
 } from "../../../../packages/shared/models/fal-models";
 import { buildFalPrompt } from "../../../../packages/shared/models/fal-prompt";
+import { OPENKINO_MEDIA_UPLOAD_MAX_BYTES, openkinoModelSpec } from "../../../../packages/shared/models/openkino-models";
 import { buildByokMediaInput, generationPreflightIssue, providerRequestPlan } from "../../../../packages/shared/models/generation-ui";
 import { detachedImageResult } from "../../../../packages/shared/models/detached-image-result";
 import { growGeneratedOutputGroups, placeGeneratedOutput } from "../../../../packages/shared/domain/canvas-output-placement";
@@ -1243,6 +1244,9 @@ export class GenerationService {
       const prepared: FalReference[] = [];
       const timedDuration = { video: 0, audio: 0 };
       let videoBytes = 0;
+      const isOpenkinoCloud = config.provider === "byok" && parseByokModelId(config.model)?.service === "openkino";
+      const okSpec = isOpenkinoCloud ? openkinoModelSpec(config.model) : undefined;
+      let openkinoTotalRefBytes = 0;
       for (const reference of references) {
         if (reference.text !== undefined) continue;
         const asset = reference.assetId && project.assets[reference.assetId];
@@ -1259,6 +1263,15 @@ export class GenerationService {
         if (!file.startsWith(`${root}${path.sep}`))
           throw new Error("参考图必须是当前应用管理的本地资源");
         const stat = await fs.stat(file);
+        if (isOpenkinoCloud) {
+          if (!stat.isFile() || !stat.size || stat.size > OPENKINO_MEDIA_UPLOAD_MAX_BYTES) {
+            throw new Error("参考素材超过 OpenKino 云端 64 MiB 上传限制或不是有效文件");
+          }
+          openkinoTotalRefBytes += stat.size;
+          if (okSpec?.maxCombinedRefBytes !== undefined && openkinoTotalRefBytes > okSpec.maxCombinedRefBytes) {
+            throw new Error(`参考素材总大小不能超过 ${Math.round(okSpec.maxCombinedRefBytes / (1024 * 1024))} MiB`);
+          }
+        }
         if(falV7ForEndpoint(config.model)&&stat.size>32*1024*1024)throw Error("当前接入参考素材须不超过32MB");
         if (config.model === FAL_VIDEO_UPSCALE_MODEL && config.mode==='超分') {
           if (asset.kind !== "video") throw new Error("超分来源必须为视频");

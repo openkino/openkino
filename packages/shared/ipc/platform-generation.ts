@@ -17,13 +17,17 @@ export type PlatformGenerationModel = ReturnType<typeof menuModel>;
  * is a backend the transcribe tools call, not a node generation. */
 export const platformGenerationModels = (): PlatformGenerationModel[] => hostedCatalog().filter(m=>!m.operations.includes('transcribe')).map(menuModel);
 
-// Before the first catalog arrives (first launch, signed out) nodes still need a
-// config; it names the platform's usual default and is re-normalized once the catalog loads.
-const firstLaunch={image:{model:'gpt-image-2',ratio:'1:1',resolution:'1K',mode:'标准'},video:{model:'seedance-25',ratio:'16:9',resolution:'720p',mode:'标准'},audio:{model:'mureka-song',ratio:'原声',resolution:'标准',mode:'歌词成曲'}} as const;
+// OpenKino Cloud unified defaults when no legacy hosted catalog entry is loaded.
+const openkinoCloudDefaults: Record<'image' | 'video' | 'audio', GenerationConfig> = {
+  image: { provider: 'byok', model: 'openkino/nano-banana-3', ratio: '1:1', resolution: '2K', duration: 0, count: 1, mode: '标准' },
+  video: { provider: 'byok', model: 'openkino/magi-2', ratio: '16:9', resolution: '1080p', duration: 5, count: 1, mode: '全能参考' },
+  audio: { provider: 'byok', model: 'openkino/suno', ratio: '原声', resolution: 'mp3', duration: 0, count: 1, mode: '描述成曲' },
+};
 export function hostedGenerationConfig(kind:'image'|'video'|'audio'):GenerationConfig {
   const entry=hostedCatalog().find(m=>m.defaultFor===kind);
-  const pick=entry?{model:entry.model,ratio:kind==='video'&&entry.capabilities.ratios.includes('16:9')?'16:9':entry.capabilities.ratios[0],resolution:entry.capabilities.resolutions[0],mode:entry.capabilities.modes[0]}:firstLaunch[kind];
-  return {provider:'fal',model:'openkino-cloud/'+pick.model,ratio:pick.ratio,resolution:pick.resolution,duration:kind==='audio'?0:5,count:1,mode:pick.mode,...(kind==='video'?{draft:false}:{})};
+  if (!entry) return { ...openkinoCloudDefaults[kind] };
+  const ratio=kind==='video'&&entry.capabilities.ratios.includes('16:9')?'16:9':entry.capabilities.ratios[0];
+  return {provider:'fal',model:'openkino-cloud/'+entry.model,ratio,resolution:entry.capabilities.resolutions[0],duration:kind==='audio'?0:5,count:1,mode:entry.capabilities.modes[0],...(kind==='video'?{draft:false}:{})};
 }
 
 /** Settable fields for a node's model: hosted ones from the catalog, OpenKino Cloud specs, or BYOK fal endpoint contracts. */

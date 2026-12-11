@@ -124,10 +124,15 @@ export function AgentModelMenu({ state, actions, sourceOptions, container }: { s
   const effortOption = options.find(item => item.category === "thought_level" || item.id === "effort" || item.id === "reasoning_effort" || item.id === "thought_level");
   const speedOption = options.find(item => item.category === "model_config" || item.id === "fast-mode" || item.id === "fast" || item.id === "speed");
 
-  const cloudModelOption: AgentSessionConfigOption | undefined = !state.config && state.source === "cloud"
-    ? { id: "model", name: "Model", category: "model", currentValue: normalizedModel, values: fallbackModels.map(item => ({ value: item.id, name: item.label })) }
-    : undefined;
-  const effectiveModel = modelOption ?? cloudModelOption;
+  const cloudRouteMatchesSession =
+    state.source !== "cloud" ||
+    !modelOption ||
+    active.models.some(item => modelOption.values.some(value => value.value === item.id));
+  const cloudModelOption: AgentSessionConfigOption | undefined =
+    state.source === "cloud" && (!modelOption || !cloudRouteMatchesSession)
+      ? { id: "model", name: "Model", category: "model", currentValue: normalizedModel, values: fallbackModels.map(item => ({ value: item.id, name: item.label })) }
+      : undefined;
+  const effectiveModel = (cloudRouteMatchesSession ? modelOption : undefined) ?? cloudModelOption;
   // The adapter annotates names, e.g. "Default (recommended)"; the composer only has room for the name.
   const modelLabel = (currentOptionLabel(effectiveModel) ?? fallbackModel.label)
     .replace(/\s*[(（].*[)）]$/, "")

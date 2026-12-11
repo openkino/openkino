@@ -18,7 +18,8 @@ import {
   providerRequestPlan,
   videoModeRatios,
 } from "../packages/shared/models/generation-ui";
-import { intRange, OPENKINO_MODEL_SPECS, openkinoModelSpec } from "../packages/shared/models/openkino-models";
+import { intRange, MUSE_COMBINED_REF_MAX_BYTES, OPENKINO_MEDIA_UPLOAD_MAX_BYTES, OPENKINO_MODEL_SPECS, openkinoModelSpec } from "../packages/shared/models/openkino-models";
+import { videoInputModeError } from "../packages/shared/media/video-inputs";
 import { prepareCanvasVideoFiles } from "../apps/desktop/main/canvas/canvas-generation-plan";
 import { ByokMediaClient } from "../apps/desktop/main/generation/byok-client";
 import { FalError } from "../apps/desktop/main/generation/fal";
@@ -105,19 +106,42 @@ describe("OpenKino Cloud single-source-of-truth capability registry", () => {
     // Image specs
     expect(OPENKINO_MODEL_SPECS["openkino/nano-banana-3"].resolutions).toEqual(["1K", "2K", "4K", "8K"]);
     expect(OPENKINO_MODEL_SPECS["openkino/nano-banana-3"].defaultResolution).toBe("2K");
+    expect(modelParameterFields("openkino/nano-banana-3").map(f => f.key)).toEqual(
+      expect.arrayContaining(["media_resolution", "layer_decomposition", "google_image_search"]),
+    );
     expect(OPENKINO_MODEL_SPECS["openkino/nano-banana-3-ext"].resolutions).toEqual(["1K", "2K", "4K", "8K"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/nano-banana-3-ext"].counts).toEqual([1]);
+    expect(modelParameterFields("openkino/nano-banana-3-ext").map(f => f.key)).toContain("media_resolution");
     expect(OPENKINO_MODEL_SPECS["openkino/seedream-5.5"].resolutions).toEqual(["1K", "1.5K", "2K", "4K"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/seedream-5.5"].ratios).toContain("auto");
+    expect(modelParameterFields("openkino/seedream-5.5").map(f => f.key)).toContain("layer_decomposition");
     expect(OPENKINO_MODEL_SPECS["openkino/gpt-image-2.6-flare"].resolutions).toEqual(["1K", "2K", "4K"]);
+    expect(modelParameterFields("openkino/gpt-image-2.6-flare").map(f => f.key)).toEqual(
+      expect.arrayContaining(["output_compression", "moderation"]),
+    );
     expect(OPENKINO_MODEL_SPECS["openkino/gpt-image-2.6-sunburst"].resolutions).toEqual(["1K", "2K", "4K"]);
     expect(OPENKINO_MODEL_SPECS["openkino/gpt-image-2"].resolutions).toEqual(["1K", "2K", "4K"]);
+    expect(modelParameterFields("openkino/gpt-image-2").map(f => f.key)).toEqual(
+      expect.arrayContaining(["output_compression", "moderation"]),
+    );
     expect(OPENKINO_MODEL_SPECS["openkino/flux-3"].resolutions).toEqual(["768sq", "1K", "1.5K", "2K", "4K"]);
     expect(OPENKINO_MODEL_SPECS["openkino/kling-image-4"].resolutions).toEqual(["2K", "4K", "8K"]);
     expect(OPENKINO_MODEL_SPECS["openkino/kling-image-4"].defaultResolution).toBe("2K");
+    expect(OPENKINO_MODEL_SPECS["openkino/kling-image-4"].counts).toEqual([1, 2, 4, 6, 9]);
+    expect(modelParameterFields("openkino/kling-image-4").map(f => f.key)).toContain("sequential_max_images");
     expect(OPENKINO_MODEL_SPECS["openkino/muse-image"].resolutions).toEqual(["auto"]);
+    expect(modelParameterFields("openkino/seedance-2.5").map(f => f.key)).toContain("web_search");
+
+    // Preset propagates allowEmptyPromptModes
+    const klingPreset = generationModel("video", "openkino/kling-4.0");
+    expect(klingPreset && "allowEmptyPromptModes" in klingPreset ? klingPreset.allowEmptyPromptModes : undefined).toEqual(["首尾帧"]);
+    const klingFlashPreset = generationModel("video", "openkino/kling-4.0-flash");
+    expect(klingFlashPreset && "allowEmptyPromptModes" in klingFlashPreset ? klingFlashPreset.allowEmptyPromptModes : undefined).toEqual(["首帧"]);
 
     // Audio spec
     expect(OPENKINO_MODEL_SPECS["openkino/suno"].modes).toEqual(["描述成曲", "歌词成曲"]);
     expect(OPENKINO_MODEL_SPECS["openkino/suno"].resolutions).toEqual(["mp3", "m4a", "wav"]);
+    expect(modelParameterFields("openkino/suno").find(f => f.key === "title")?.maxLength).toBe(80);
     expect(modelParameterFields("openkino/suno").map(f => f.key)).toEqual([
       "version",
       "instrumental",
@@ -126,6 +150,9 @@ describe("OpenKino Cloud single-source-of-truth capability registry", () => {
       "negative_tags",
       "vocal_gender",
       "duration",
+      "max_mode",
+      "auto_lyrics",
+      "variety",
     ]);
   });
 
@@ -998,5 +1025,535 @@ describe("OpenKino Cloud & BYOK unified media routing & binary upload", () => {
     const imgOutputs = await movClient.result(imgHandle, "image");
     expect(imgOutputs).toHaveLength(2);
     expect(imgOutputs.map(o => o.extension)).toEqual([".png", ".png"]);
+  });
+
+  it("handles audited model edge cases: kling-image-4 series & n=9, gpt-image-2.6 gif/svg/markup, suno custom=false/max_mode, extend/edit, and preflight guards", async () => {
+    // 1. kling-image-4 series mode emits sequential_image_generation_options.max_images (clamped 2..4) and forces n=1
+    const klingSeries = buildByokMediaInput(
+      "image",
+      "Four seasons of one oak tree",
+      {
+        provider: "byok",
+        model: "openkino/kling-image-4",
+        ratio: "3:4",
+        resolution: "4K",
+        duration: 0,
+        count: 4,
+        mode: "标准",
+        parameters: { sequential_image_generation: "auto", sequential_max_images: 3 },
+      },
+      [],
+    );
+    expect(klingSeries).toMatchObject({
+      count: 1,
+      sequential_image_generation: "auto",
+      sequential_image_generation_options: { max_images: 3 },
+    });
+
+    const klingSeriesDefault = buildByokMediaInput(
+      "image",
+      "Default max_images",
+      {
+        provider: "byok",
+        model: "openkino/kling-image-4",
+        ratio: "auto",
+        resolution: "2K",
+        duration: 0,
+        count: 1,
+        mode: "标准",
+        parameters: { sequential_image_generation: "auto" },
+      },
+      [],
+    );
+    expect(klingSeriesDefault.sequential_image_generation_options).toEqual({ max_images: 4 });
+
+    // ByokMediaClient allows n=9 for kling-image-4 and stages markup_url / document_urls
+    const submittedPayloads: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const uploadedMimes: string[] = [];
+    const fakeClient = new ByokMediaClient("openkino", "tok_edge", undefined, {
+      fetchImpl: async (url, init) => {
+        const target = String(url);
+        if (target.endsWith("/media/upload")) {
+          uploadedMimes.push(new Headers(init?.headers).get("Content-Type") ?? "");
+          return new Response(JSON.stringify({ url: `https://media.openkino.app/up-${uploadedMimes.length}` }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        submittedPayloads.push({ url: target, body: JSON.parse(String(init?.body)) as Record<string, unknown> });
+        return new Response(JSON.stringify({ id: "task_edge_1", status: "submitted" }), {
+          status: 202,
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+    });
+    await fakeClient.submit("openkino/kling-image-4", {
+      _kind: "image",
+      prompt: "9 variants",
+      count: 9,
+      aspect_ratio: "1:1",
+      resolution: "2K",
+    });
+    expect(submittedPayloads[0]!.body.n).toBe(9);
+
+    // 2. gpt-image-2.6 GIF omits aspect_ratio, sets size="auto", forwards frame_count/frame_duration_ms; preflight rejects transparent bg
+    const gptGif = buildByokMediaInput(
+      "image",
+      "Swaying paper lantern",
+      {
+        provider: "byok",
+        model: "openkino/gpt-image-2.6-flare",
+        ratio: "1:1",
+        resolution: "1K",
+        duration: 0,
+        count: 1,
+        mode: "标准",
+        parameters: { output_format: "gif", frame_count: 8, frame_duration_ms: 150 },
+      },
+      [],
+    );
+    expect(gptGif).not.toHaveProperty("aspect_ratio");
+    expect(gptGif).toMatchObject({ size: "auto", output_format: "gif", frame_count: 8, frame_duration_ms: 150 });
+    expect(
+      generationPreflightIssue(
+        "image",
+        {
+          provider: "byok",
+          model: "openkino/gpt-image-2.6-flare",
+          ratio: "1:1",
+          resolution: "1K",
+          duration: 0,
+          count: 1,
+          mode: "标准",
+          parameters: { output_format: "gif", background: "transparent" },
+        },
+        "Swaying lantern",
+        [],
+        {},
+      ),
+    ).toMatch(/GIF.*透明/);
+
+    // gpt-image-2.6 SVG includes default svg.model="gpt-5.4", and markup_url is staged + forwarded
+    const gptSvg = buildByokMediaInput(
+      "image",
+      "Minimalist icon",
+      {
+        provider: "byok",
+        model: "openkino/gpt-image-2.6-sunburst",
+        ratio: "1:1",
+        resolution: "1K",
+        duration: 0,
+        count: 1,
+        mode: "标准",
+        parameters: { output_format: "svg", moderation: "low" },
+      },
+      [],
+    );
+    expect(gptSvg.svg).toEqual({ model: "gpt-5.4" });
+    expect(gptSvg.moderation).toBe("low");
+
+    const gptMarkup = buildByokMediaInput(
+      "image",
+      "Recolor vase inside circle",
+      {
+        provider: "byok",
+        model: "openkino/gpt-image-2.6-flare",
+        ratio: "auto",
+        resolution: "2K",
+        duration: 0,
+        count: 1,
+        mode: "标准",
+        parameters: { output_format: "webp", output_compression: 85, markup_url: SAMPLE_PNG_2_URI },
+      },
+      [{ kind: "image", role: "reference", dataUri: SAMPLE_PNG_URI }],
+    );
+    expect(gptMarkup).not.toHaveProperty("aspect_ratio");
+    await fakeClient.submit("openkino/gpt-image-2.6-flare", gptMarkup);
+    const markupBody = submittedPayloads[1]!.body;
+    expect(markupBody).not.toHaveProperty("size");
+    expect(markupBody).not.toHaveProperty("aspect_ratio");
+    expect(markupBody.markup_url).toMatch(/^https:\/\/media\.openkino\.app\/up-/);
+    expect(markupBody.output_compression).toBe(85);
+
+    // 3. Suno: custom=false omits custom-only fields; custom=true forwards max_mode/auto_lyrics/variety/weights; title > 80 rejected
+    const sunoSimple = buildByokMediaInput(
+      "audio",
+      "Late night lo-fi rain",
+      {
+        provider: "byok",
+        model: "openkino/suno",
+        ratio: "原声",
+        resolution: "mp3",
+        duration: 0,
+        count: 1,
+        mode: "描述成曲",
+        parameters: {
+          title: "Should Be Omitted",
+          style: "jazz",
+          negative_tags: "metal",
+          auto_lyrics: true,
+          persona_id: "p_1",
+          duration: 90,
+          max_mode: true,
+          variety: "high",
+          vocal_gender: "Female",
+          style_weight: 0.7,
+        },
+      },
+      [],
+    );
+    expect(sunoSimple.custom).toBe(false);
+    expect(sunoSimple).not.toHaveProperty("title");
+    expect(sunoSimple).not.toHaveProperty("style");
+    expect(sunoSimple).not.toHaveProperty("negative_tags");
+    expect(sunoSimple).not.toHaveProperty("auto_lyrics");
+    expect(sunoSimple).not.toHaveProperty("persona_id");
+    expect(sunoSimple).not.toHaveProperty("duration");
+    expect(sunoSimple).not.toHaveProperty("max_mode");
+    expect(sunoSimple).toMatchObject({ variety: "high", vocal_gender: "Female", style_weight: 0.7 });
+
+    const sunoCustom = buildByokMediaInput(
+      "audio",
+      "[Verse] Neon streets",
+      {
+        provider: "byok",
+        model: "openkino/suno",
+        ratio: "原声",
+        resolution: "wav",
+        duration: 0,
+        count: 1,
+        mode: "歌词成曲",
+        parameters: {
+          max_mode: true,
+          auto_lyrics: true,
+          variety: "extra",
+          style_weight: 0.8,
+          weirdness_constraint: 0.3,
+          audio_weight: 0.6,
+          persona_id: "persona_99",
+          title: "Short Title",
+        },
+      },
+      [],
+    );
+    expect(sunoCustom).toMatchObject({
+      custom: true,
+      max_mode: true,
+      auto_lyrics: true,
+      variety: "extra",
+      style_weight: 0.8,
+      weirdness_constraint: 0.3,
+      audio_weight: 0.6,
+      persona_id: "persona_99",
+      title: "Short Title",
+    });
+    expect(
+      generationPreflightIssue(
+        "audio",
+        {
+          provider: "byok",
+          model: "openkino/suno",
+          ratio: "原声",
+          resolution: "mp3",
+          duration: 0,
+          count: 1,
+          mode: "歌词成曲",
+          parameters: { title: "a".repeat(81) },
+        },
+        "[Verse] lyrics",
+        [],
+        {},
+      ),
+    ).toMatch(/80/);
+
+    // 4. Extend mode: kling-4.0-flash forbids images; happywan & seedance-2.5 use image_urls (never last_frame_image)
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/kling-4.0-flash", ratio: "auto", resolution: "720p", duration: 5, count: 1, mode: "视频续写" },
+        "continue",
+        [
+          { edgeId: "ev", sourceNodeId: "v1", role: "reference", assetId: "vid1" },
+          { edgeId: "ei", sourceNodeId: "i1", role: "last-frame", assetId: "img1" },
+        ],
+        { vid1: { kind: "video", duration: 5 }, img1: { kind: "image" } },
+      ),
+    ).toMatch(/不支持图片/);
+
+    const happyExtend = buildByokMediaInput(
+      "video",
+      "向后续写",
+      { provider: "byok", model: "openkino/happywan", ratio: "adaptive", resolution: "720P", duration: 5, count: 1, mode: "视频续写" },
+      [
+        { kind: "video", role: "reference", dataUri: SAMPLE_MP4_URI },
+        { kind: "image", role: "reference", dataUri: SAMPLE_PNG_URI },
+      ],
+    );
+    expect(happyExtend).not.toHaveProperty("last_frame_image");
+    expect(happyExtend.image_urls).toEqual([SAMPLE_PNG_URI]);
+    expect(happyExtend.generation_type).toBe("reference");
+
+    const seedanceExtend = buildByokMediaInput(
+      "video",
+      "向后续写",
+      {
+        provider: "byok",
+        model: "openkino/seedance-2.5",
+        ratio: "adaptive",
+        resolution: "720p",
+        duration: 5,
+        count: 1,
+        mode: "视频续写",
+        parameters: { web_search: true },
+      },
+      [
+        { kind: "video", role: "reference", dataUri: SAMPLE_MP4_URI },
+        { kind: "image", role: "reference", dataUri: SAMPLE_PNG_URI },
+      ],
+    );
+    expect(seedanceExtend).not.toHaveProperty("last_frame_image");
+    expect(seedanceExtend.image_urls).toEqual([SAMPLE_PNG_URI]);
+    expect(seedanceExtend.tools).toEqual([{ type: "web_search" }]);
+    expect(seedanceExtend).not.toHaveProperty("web_search");
+
+    // 5. Kling 4.0 & Flash edit preserve explicit aspect_ratio
+    const klingEdit = buildByokMediaInput(
+      "video",
+      "Replace sky with aurora",
+      { provider: "byok", model: "openkino/kling-4.0", ratio: "9:16", resolution: "1080p", duration: 5, count: 1, mode: "视频编辑" },
+      [{ kind: "video", role: "reference", dataUri: SAMPLE_MP4_URI }],
+    );
+    expect(klingEdit.aspect_ratio).toBe("9:16");
+
+    // 6. audio_setting=origin preflight requires reference video & supported mode
+    expect(
+      generationPreflightIssue(
+        "video",
+        {
+          provider: "byok",
+          model: "openkino/kling-4.0",
+          ratio: "16:9",
+          resolution: "720p",
+          duration: 5,
+          count: 1,
+          mode: "全能参考",
+          parameters: { audio_setting: "origin" },
+        },
+        "keep audio",
+        [{ edgeId: "e1", sourceNodeId: "i1", role: "reference", assetId: "img1" }],
+        { img1: { kind: "image" } },
+      ),
+    ).toMatch(/参考视频/);
+    expect(
+      generationPreflightIssue(
+        "video",
+        {
+          provider: "byok",
+          model: "openkino/kling-4.0-flash",
+          ratio: "16:9",
+          resolution: "720p",
+          duration: 5,
+          count: 1,
+          mode: "视频编辑",
+          parameters: { audio_setting: "origin" },
+        },
+        "edit video",
+        [{ edgeId: "e1", sourceNodeId: "v1", role: "reference", assetId: "vid1" }],
+        { vid1: { kind: "video", duration: 5 } },
+      ),
+    ).toMatch(/audio_setting=origin/);
+
+    // 7. last-frame without first-frame rejected for non-happywan, allowed for happywan
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/magi-2", ratio: "16:9", resolution: "1080p", duration: 5, count: 1, mode: "首尾帧" },
+        "end on frame",
+        [{ edgeId: "e1", sourceNodeId: "i1", role: "last-frame", assetId: "img1" }],
+        { img1: { kind: "image" } },
+      ),
+    ).toMatch(/首帧/);
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/happywan", ratio: "16:9", resolution: "720P", duration: 5, count: 1, mode: "首尾帧" },
+        "end on frame",
+        [{ edgeId: "e1", sourceNodeId: "i1", role: "last-frame", assetId: "img1" }],
+        { img1: { kind: "image" } },
+      ),
+    ).toBeUndefined();
+
+    // 8. nano-banana-3 upscale 1K and svg 4K/8K/transparent rejected
+    expect(
+      generationPreflightIssue(
+        "image",
+        { provider: "byok", model: "openkino/nano-banana-3", ratio: "1:1", resolution: "1K", duration: 0, count: 1, mode: "标准", parameters: { task: "upscale" } },
+        "",
+        [{ edgeId: "e1", sourceNodeId: "i1", role: "reference", assetId: "img1" }],
+        { img1: { kind: "image" } },
+      ),
+    ).toMatch(/1K/);
+    expect(
+      generationPreflightIssue(
+        "image",
+        { provider: "byok", model: "openkino/nano-banana-3", ratio: "1:1", resolution: "4K", duration: 0, count: 1, mode: "标准", parameters: { task: "svg" } },
+        "vector fox",
+        [],
+        {},
+      ),
+    ).toMatch(/SVG.*4K/);
+    expect(
+      generationPreflightIssue(
+        "image",
+        { provider: "byok", model: "openkino/nano-banana-3", ratio: "1:1", resolution: "2K", duration: 0, count: 1, mode: "标准", parameters: { output_format: "svg", background: "transparent" } },
+        "vector fox",
+        [],
+        {},
+      ),
+    ).toMatch(/SVG.*transparent/);
+
+    // 9. Audio ref duration & byte limits (kling-4.0 allows 3x20s audio, rejects <5s; 64 MiB & Muse 11 MiB enforced)
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/kling-4.0", ratio: "16:9", resolution: "720p", duration: 5, count: 1, mode: "全能参考" },
+        "with 3 audio clips",
+        [
+          { edgeId: "a1", sourceNodeId: "n1", role: "reference", assetId: "aud1" },
+          { edgeId: "a2", sourceNodeId: "n2", role: "reference", assetId: "aud2" },
+          { edgeId: "a3", sourceNodeId: "n3", role: "reference", assetId: "aud3" },
+        ],
+        {
+          aud1: { kind: "audio", duration: 20 },
+          aud2: { kind: "audio", duration: 20 },
+          aud3: { kind: "audio", duration: 20 },
+        },
+      ),
+    ).toBeUndefined();
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/kling-4.0", ratio: "16:9", resolution: "720p", duration: 5, count: 1, mode: "全能参考" },
+        "short audio",
+        [{ edgeId: "a1", sourceNodeId: "n1", role: "reference", assetId: "aud1" }],
+        { aud1: { kind: "audio", duration: 3 } },
+      ),
+    ).toMatch(/5 秒/);
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/magi-2", ratio: "16:9", resolution: "1080p", duration: 5, count: 1, mode: "全能参考" },
+        "too big video",
+        [{ edgeId: "v1", sourceNodeId: "n1", role: "reference", assetId: "vid1" }],
+        { vid1: { kind: "video", duration: 5, sizeBytes: OPENKINO_MEDIA_UPLOAD_MAX_BYTES + 1 } },
+      ),
+    ).toMatch(/64 MiB/);
+    expect(
+      generationPreflightIssue(
+        "image",
+        { provider: "byok", model: "openkino/muse-image", ratio: "1:1", resolution: "auto", duration: 0, count: 1, mode: "标准" },
+        "too big muse refs",
+        [
+          { edgeId: "i1", sourceNodeId: "n1", role: "reference", assetId: "img1" },
+          { edgeId: "i2", sourceNodeId: "n2", role: "reference", assetId: "img2" },
+        ],
+        {
+          img1: { kind: "image", sizeBytes: 6 * 1024 * 1024 },
+          img2: { kind: "image", sizeBytes: MUSE_COMBINED_REF_MAX_BYTES },
+        },
+      ),
+    ).toMatch(/11 MiB/);
+
+    // 10. videoInputModeError detects non-image refs on target vidu-q3-pro config so UI model switch can patch cleanly without deadlock
+    const switchProject = createProject("Model Switch");
+    const vidSrc = { ...createNode("video"), id: "src-v" };
+    const vidTarget = {
+      ...createNode("video"),
+      id: "dst-v",
+      config: { provider: "byok" as const, model: "openkino/magi-2", ratio: "16:9", resolution: "1080p", duration: 5, count: 1, mode: "全能参考" },
+    };
+    const pWithRef = {
+      ...switchProject,
+      nodes: [vidSrc, vidTarget],
+      edges: [{ id: "e-v", source: "src-v", target: "dst-v", role: "reference" as const }],
+    };
+    expect(
+      videoInputModeError(pWithRef, "dst-v", "首尾帧", {
+        provider: "byok",
+        model: "openkino/vidu-q3-pro",
+        ratio: "16:9",
+        resolution: "720p",
+        duration: 5,
+        count: 1,
+        mode: "首尾帧",
+      }),
+    ).toMatch(/首尾帧/);
+  });
+
+  it("sets generateAudio=true for kling-4.0, kling-4.0-flash, and vidu-q3-pro in prepareCanvasVideoFiles and allows 3x20s audio on kling-4.0", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "openkino-kling-plan-"));
+    tempDirs.push(root);
+    const assetDir = path.join(root, "assets");
+    const prepDir = path.join(root, "prepared");
+    await mkdir(assetDir, { recursive: true });
+    await writeFile(path.join(assetDir, "a1.mp3"), SAMPLE_MP3);
+    await writeFile(path.join(assetDir, "a2.mp3"), SAMPLE_MP3);
+    await writeFile(path.join(assetDir, "a3.mp3"), SAMPLE_MP3);
+
+    for (const model of ["openkino/kling-4.0", "openkino/kling-4.0-flash", "openkino/vidu-q3-pro"] as const) {
+      const isVidu = model === "openkino/vidu-q3-pro";
+      const isKling4 = model === "openkino/kling-4.0";
+      const vidNode = {
+        ...createNode("video"),
+        id: "vid-target",
+        prompt: "Cinematic rain",
+        config: {
+          provider: "byok" as const,
+          model,
+          ratio: "16:9",
+          resolution: "720p",
+          duration: 5,
+          count: 1,
+          mode: isVidu ? "首尾帧" : "全能参考",
+        },
+      };
+      const audioNodes = isKling4
+        ? [1, 2, 3].map(i => ({ ...createNode("audio"), id: `aud-${i}`, assetId: `asset-aud-${i}` }))
+        : [];
+      const project = {
+        ...createProject("Plan Audio Check"),
+        nodes: [...audioNodes, vidNode],
+        edges: audioNodes.map((n, idx) => ({ id: `e-${idx}`, source: n.id, target: "vid-target", role: "reference" as const })),
+        assets: Object.fromEntries(
+          audioNodes.map((n, idx) => [
+            n.assetId!,
+            {
+              id: n.assetId!,
+              kind: "audio" as const,
+              source: "import" as const,
+              name: `a${idx + 1}.mp3`,
+              path: path.join(assetDir, `a${idx + 1}.mp3`),
+              url: `studio-media://${n.assetId}`,
+              duration: 20, // 3 x 20s = 60s total (> 30s), valid for kling-4.0 (5-30s per clip)
+              createdAt: new Date().toISOString(),
+            },
+          ]),
+        ),
+      };
+      const prepared = await prepareCanvasVideoFiles(
+        project,
+        "vid-target",
+        assetDir,
+        prepDir,
+        "fp-kling",
+        1,
+        new AbortController().signal,
+      );
+      try {
+        expect(prepared.summary.generateAudio, model).toBe(true);
+      } finally {
+        await prepared.cleanup();
+      }
+    }
   });
 });

@@ -69,7 +69,8 @@ const zhOptions = new Map(Object.entries({
   视频续写: "视频续写", 描述成曲: "描述成曲", 歌词成曲: "歌词成曲",
   mp3: "MP3", m4a: "M4A", wav: "WAV", png: "PNG", jpeg: "JPEG", webp: "WebP", gif: "GIF", svg: "SVG", mp4: "MP4", mov: "MOV",
   standard: "标准", transparent: "透明", opaque: "不透明", origin: "原声",
-  minimal: "极简", low: "低", medium: "中", high: "高", xhigh: "极高", max: "最高",
+  minimal: "极简", low: "低", medium: "中", high: "高", xhigh: "极高", max: "最高", ultra_high: "超高",
+  off: "关闭", normal: "正常", extra: "增强",
   generate: "生成", upscale: "超分放大", enabled: "开启", disabled: "关闭",
   male: "男声", female: "女声", Male: "男声", Female: "女声",
 }));
@@ -81,7 +82,8 @@ const englishOptions = new Map(Object.entries({
   歌词成曲: "Lyrics to song", 描述成曲: "Description to song",
   mp3: "MP3", m4a: "M4A", wav: "WAV", png: "PNG", jpeg: "JPEG", webp: "WebP", gif: "GIF", svg: "SVG", mp4: "MP4", mov: "MOV",
   standard: "Standard", transparent: "Transparent", opaque: "Opaque", origin: "Original",
-  minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max",
+  minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max", ultra_high: "Ultra high",
+  off: "Off", normal: "Normal", extra: "Extra",
   generate: "Generate", upscale: "Upscale", enabled: "Enabled", disabled: "Disabled",
   male: "Male", female: "Female", Male: "Male", Female: "Female",
 }));
@@ -111,6 +113,9 @@ const zhHostedLabels = new Map(Object.entries({
   google_search: "Google 搜索", version: "模型版本", instrumental: "纯音乐",
   style: "曲风", title: "歌名", negative_tags: "排除风格",
   vocal_gender: "人声性别", duration: "时长（秒）",
+  max_mode: "Max 模式", auto_lyrics: "自动改写歌词", variety: "风格变化",
+  media_resolution: "参考图解析度", layer_decomposition: "图层拆解", google_image_search: "Google 图片搜索",
+  sequential_max_images: "组图张数", output_compression: "压缩质量", moderation: "审核级别",
 }));
 
 const englishHostedLabels = new Map(Object.entries({
@@ -123,6 +128,12 @@ const englishHostedLabels = new Map(Object.entries({
   google_search: "Google Search", version: "Version", instrumental: "Instrumental",
   style: "Style", title: "Title", negative_tags: "Negative tags",
   vocal_gender: "Vocal gender", duration: "Duration (s)",
+  max_mode: "Max mode", auto_lyrics: "Auto lyrics", variety: "Variety",
+  media_resolution: "Media resolution", layer_decomposition: "Layer decomposition", google_image_search: "Google Image Search",
+  sequential_max_images: "Series max images", output_compression: "Output compression", moderation: "Moderation",
+  "Max 模式": "Max mode", 自动改写歌词: "Auto lyrics", 风格变化: "Variety",
+  参考图解析度: "Media resolution", 图层拆解: "Layer decomposition", "Google 图片搜索": "Google Image Search",
+  组图张数: "Series max images", 压缩质量: "Output compression", 审核级别: "Moderation",
   随机种子: "Random seed", 生成音频: "Generate audio", 视频编码: "Video codec", 视频码率: "Video bitrate", 提示词扩写: "Prompt expansion", 提示词优化: "Enhance prompt", 优化提示词: "Enhance prompt", 输出内容: "Output content",
   返回尾帧: "Return last frame", 输出尾帧: "Return last frame", 添加水印: "Watermark", 水印: "Watermark", 音频设置: "Audio setting", 声音设置: "Audio setting",
   画面复杂度: "Complexity", 复杂度: "Complexity", 联网依据: "Grounding", 联网增强: "Grounding", 事实检索: "Grounding", 安全容忍度: "Safety tolerance", 安全级别: "Safety tolerance",

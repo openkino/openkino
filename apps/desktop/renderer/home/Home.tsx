@@ -3,7 +3,7 @@ import { DesktopLanguagePicker } from "../shell/DesktopLanguagePicker";
 import { desktopCopy, type DesktopCopy } from "../../../../packages/shared/i18n/desktop-copy";
 import { useDesktopLanguage } from "../shared-ui/desktop-language";
 import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HomeTaskOptions } from "../../../../packages/shared/domain/home-composer";
 import { HomeAttachmentChips } from "./HomeComposerTools";
 import { useHomeInspiration } from "./home-inspiration";
@@ -20,7 +20,8 @@ import {
 } from "./home-models";
 import { AgentModelMenu } from "../agent-chat/AgentModelMenu";
 import "../agent-chat/agent-chat.css";
-import { AGENT_SOURCE_OPTIONS } from "../../../../packages/shared/ipc/agent-source-options";
+import { AGENT_SOURCE_OPTIONS, agentSourceOptionsForRoute, cloudAgentModelsForRoute } from "../../../../packages/shared/ipc/agent-source-options";
+import type { AgentModelRoute } from "../../../../packages/shared/ipc/byok";
 import type { AgentChatActions, AgentChatState, AgentSessionConfig, AgentSessionModes, AgentSource } from "../../../../packages/shared/ipc/agent-chat-contract";
 import { HomeOnboarding } from "./HomeOnboarding";
 import { HomeSources } from "./HomeSources";
@@ -41,6 +42,7 @@ type Props = {
   projectId: string;
   /** Which home page shows; the window keeps it across reloads. */
   section?: HomeSection;
+  agentModelRoute?: AgentModelRoute;
   onSection?: (section: HomeSection) => void;
   onModelSetup: () => void;
   onSettings?: (page?: SettingsPage) => void;
@@ -87,6 +89,7 @@ type AgentDefaults = { config?: AgentSessionConfig; modes?: AgentSessionModes };
 export function Home({
   projectId,
   section = "home",
+  agentModelRoute,
   onSection,
   onModelSetup,
   onSettings,
@@ -178,6 +181,7 @@ export function Home({
     };
   }, [projectId, onAccount]);
   const source = model?.source;
+  const sourceOptions = useMemo(() => agentSourceOptionsForRoute(agentModelRoute), [agentModelRoute]);
   const modelName = model && copy.agentSources[model.source];
   const keepDefaults = (of: AgentSource, value: AgentDefaults) => { lastHomeStatus.defaults = { ...lastHomeStatus.defaults, [of]: value }; setDefaults(lastHomeStatus.defaults); };
   // Every local agent's options load once in the background, so switching agents in the menu shows them at once.
@@ -189,6 +193,14 @@ export function Home({
           .catch(() => undefined);
       }
   }, []);
+  useEffect(() => {
+    const routeModels = cloudAgentModelsForRoute(agentModelRoute);
+    if (model?.source === "cloud" && routeModels.length > 0 && !routeModels.some(item => item.id === model.model)) {
+      const nextModel = { source: "cloud" as const, model: routeModels[0]!.id };
+      lastHomeStatus.explicitModel = nextModel;
+      setModel(nextModel);
+    }
+  }, [agentModelRoute]);
   // The same menu as the panel's; its choices become what the new chat starts with.
   const menuState: AgentChatState | undefined = model && { sessionId: "home", source: model.source, model: model.model, messages: [], running: false, ...defaults[model.source] };
   const menuActions = {
@@ -486,7 +498,7 @@ export function Home({
           <HomeAttachmentChips paths={paths} busy={busy} remove={path => { setPaths(paths.filter(item => item !== path)); setAttachmentError(""); }} />
           <div className="home-composer-footer openkino-agent-composer-footer">
             <div className="openkino-agent-composer-status" style={models.length ? undefined : { display: "none" }}>
-              {menuState && <AgentModelMenu state={menuState} actions={menuActions} sourceOptions={AGENT_SOURCE_OPTIONS} container={pickerRoot} />}
+              {menuState && <AgentModelMenu state={menuState} actions={menuActions} sourceOptions={sourceOptions} container={pickerRoot} />}
             </div>
             <Menu.Root modal={false}>
               <Menu.Trigger asChild>
