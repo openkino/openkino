@@ -129,7 +129,7 @@ export function byokHandle(service: ByokServiceId, requestId: string, statusUrl 
 export class ByokMediaClient implements FalTransport {
   private outputs = new Map<string, FalOutput[]>();
   private bytes = new Map<string, Buffer>();
-  private pendingTasks = new Map<string, { statusUrl: string; kind: "image" | "video" }>();
+  private pendingTasks = new Map<string, { statusUrl: string; kind: "image" | "video" | "audio" }>();
 
   constructor(
     private readonly service: ByokServiceId,
@@ -214,11 +214,11 @@ export class ByokMediaClient implements FalTransport {
    */
   private async fetchUnauthenticatedMedia(
     source: { url?: string; b64_json?: string },
-    kind: "image" | "video",
+    kind: "image" | "video" | "audio",
     signal?: AbortSignal,
   ): Promise<FalOutput> {
     let bytes: Buffer;
-    let contentType = kind === "video" ? "video/mp4" : "image/png";
+    let contentType = kind === "video" ? "video/mp4" : kind === "audio" ? "audio/mpeg" : "image/png";
 
     if (typeof source.b64_json === "string" && source.b64_json.trim()) {
       bytes = Buffer.from(source.b64_json, "base64");
@@ -263,11 +263,13 @@ export class ByokMediaClient implements FalTransport {
     this.bytes.set(token, bytes);
     const extension = kind === "video"
       ? ".mp4"
-      : bytes.subarray(0, 4).equals(Buffer.from([137, 80, 78, 71]))
-        ? ".png"
-        : contentType.includes("webp")
-          ? ".webp"
-          : ".jpg";
+      : kind === "audio"
+        ? (contentType.includes("wav") ? ".wav" : contentType.includes("ogg") ? ".ogg" : ".mp3")
+        : bytes.subarray(0, 4).equals(Buffer.from([137, 80, 78, 71]))
+          ? ".png"
+          : contentType.includes("webp")
+            ? ".webp"
+            : ".jpg";
     return { url: token, kind, extension };
   }
 
@@ -276,18 +278,64 @@ export class ByokMediaClient implements FalTransport {
     if (!parsed || parsed.service !== this.service) {
       throw new FalError(`Model ${model} does not belong to BYOK service ${this.service}`, "INPUT");
     }
-    const kind = input._kind === "video" ? "video" : "image";
+    const kind = input._kind === "video" ? "video" : input._kind === "audio" ? "audio" : "image";
     const prompt = typeof input.prompt === "string" ? input.prompt : "";
     const count = typeof input.count === "number" && input.count >= 1 ? Math.min(input.count, 4) : 1;
 
+    if (kind === "audio") {
+      const body: Record<string, unknown> = {
+        model: parsed.upstreamModel,
+        prompt,
+        ...(typeof input.duration === "number" && input.duration > 0 ? { duration: input.duration } : {}),
+      };
+      const response = await this.requestJson(`${this.baseUrl}/music/generations`, body, signal);
+      const taskId = typeof response.task_id === "string"
+        ? response.task_id
+        : typeof response.id === "string"
+          ? response.id
+          : undefined;
+      const directUrl = (response.audio as { url?: string } | undefined)?.url
+        ?? (Array.isArray(response.data) ? (response.data[0] as { url?: string } | undefined)?.url : undefined);
+      if (directUrl) {
+        const handle = byokHandle(this.service, `audio-${randomUUID()}`);
+        this.outputs.set(handle.requestId, [await this.fetchUnauthenticatedMedia({ url: directUrl }, "audio", signal)]);
+        return handle;
+      }
+      if (!taskId) {
+        throw new FalError("Provider did not return an audio URL or task ID; will not auto-resubmit.", "PROTOCOL", true);
+      }
+      const safeId = taskId.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 240);
+      const statusUrl = `${this.baseUrl}/music/generations/${encodeURIComponent(taskId)}`;
+      const handle = byokHandle(this.service, safeId, statusUrl);
+      this.pendingTasks.set(handle.requestId, { statusUrl, kind: "audio" });
+      return handle;
+    }
+
     if (kind === "video") {
+      const imageUrls = Array.isArray(input.image_urls)
+        ? input.image_urls.filter((u): u is string => typeof u === "string" && u.length > 0)
+        : typeof input.image_url === "string" && input.image_url.length > 0
+          ? [input.image_url]
+          : [];
+      const videoUrls = Array.isArray(input.video_urls)
+        ? input.video_urls.filter((u): u is string => typeof u === "string" && u.length > 0)
+        : [];
+      const audioUrls = Array.isArray(input.audio_urls)
+        ? input.audio_urls.filter((u): u is string => typeof u === "string" && u.length > 0)
+        : [];
       const body: Record<string, unknown> = {
         model: parsed.upstreamModel,
         prompt,
         ...(typeof input.duration === "number" && input.duration > 0 ? { duration: input.duration } : {}),
         ...(typeof input.aspect_ratio === "string" ? { aspect_ratio: input.aspect_ratio } : {}),
         ...(typeof input.resolution === "string" ? { resolution: input.resolution } : {}),
-        ...(typeof input.image_url === "string" ? { image_url: input.image_url } : {}),
+        ...(imageUrls[0] ? { image_url: imageUrls[0] } : {}),
+        ...(imageUrls.length > 0 ? { image_urls: imageUrls } : {}),
+        ...(videoUrls.length > 0 ? { video_urls: videoUrls } : {}),
+        ...(audioUrls.length > 0 ? { audio_urls: audioUrls } : {}),
+        ...(typeof input.generate_audio === "boolean" ? { generate_audio: input.generate_audio } : {}),
+        ...(typeof input.seed === "number" && Number.isInteger(input.seed) ? { seed: input.seed } : {}),
+        ...(typeof input.omni_reference_task_type === "string" ? { omni_reference_task_type: input.omni_reference_task_type } : {}),
       };
       const response = await this.requestJson(`${this.baseUrl}/videos/generations`, body, signal);
       const taskId = typeof response.task_id === "string"
@@ -397,6 +445,7 @@ export class ByokMediaClient implements FalTransport {
       throw new FalError(redactSecrets(msg, this.secrets), "PROVIDER");
     }
     const url = (response.video as { url?: string } | undefined)?.url
+      ?? (response.audio as { url?: string } | undefined)?.url
       ?? (typeof response.url === "string" ? response.url : undefined)
       ?? (Array.isArray(response.data) ? (response.data[0] as { url?: string } | undefined)?.url : undefined);
     if (!url) throw new FalError("Provider completed without a media URL", "PROTOCOL");

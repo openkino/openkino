@@ -11,7 +11,8 @@ import { buildFalPrompt } from "../../../../packages/shared/models/fal-prompt";
 import { FAL_GROK_15_MODELS } from "../../../../packages/shared/models/fal-models";
 import { assertMockProviderAvailable, MOCK_PROVIDER_ENABLED } from "../../../../packages/shared/models/mock-provider";
 import { buildFalInput, resolveFalModel, falImageReferenceMaxBytes, FAL_SEEDANCE_25_REFERENCE_MODEL, FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL, FAL_KLING_O3_REFERENCE_MODEL, type FalReference } from "../../../../packages/shared/models/fal-models";
-import { generationPreflightIssue, generationModel } from "../../../../packages/shared/models/generation-ui";
+import { buildByokMediaInput, generationPreflightIssue, generationModel } from "../../../../packages/shared/models/generation-ui";
+import { byokService, parseByokModelId } from "../../../../packages/shared/ipc/byok";
 import { promptDocumentText } from "../../../../packages/shared/media/prompt-document";
 import { obsoleteReferenceEdges } from "../../../../packages/shared/domain/obsolete-references";
 import { prepareFalTimedReference, prepareFalUpscaleReference } from "../generation/fal-reference-media";
@@ -100,11 +101,11 @@ export async function prepareCanvasVideoFiles(
   const upscale = config.model === FAL_VIDEO_UPSCALE_MODEL;
   const editing=config.model===FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL&&config.mode==="视频编辑";
   const registered=generationModel("video",config.model);
-  if(config.provider!=="mock"&&(!registered || (isLocalCliProvider(config.provider) ? !localCliOf(config.model) : registered.provider!==config.provider) || !["fal","byteplus","local_cli","xai"].includes(config.provider)))
+  if(config.provider!=="mock"&&(!registered || (isLocalCliProvider(config.provider) ? !localCliOf(config.model) : registered.provider!==config.provider) || !["fal","byteplus","local_cli","xai","byok"].includes(config.provider)))
     throw new Error("视频供应商与已接入模型不匹配");
   if(hosted&&!config.platformQuote)throw Error('请先读取平台报价并保存 platformQuote，再准备本次视频');
   const references = orderedReferences(project, nodeId);
-  const model = config.provider==="mock"?FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL:["byteplus","local_cli","xai"].includes(config.provider)?config.model:resolveFalModel("video",config,references);
+  const model = config.provider==="mock"?FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL:["byteplus","local_cli","xai","byok"].includes(config.provider)?config.model:resolveFalModel("video",config,references);
   if (obsoleteReferenceEdges(project, nodeId, node.promptDocument).length)
     throw new Error("提示词存在失效的历史引用，请先修正");
   if (node.promptDocument && promptDocumentText(node.promptDocument) !== (node.prompt ?? ""))
@@ -178,12 +179,32 @@ export async function prepareCanvasVideoFiles(
     }
     // BytePlus resolves reviewed asset:// identities inside generateNative,
     // after approval. Its preparation receipt contains no provider URLs.
-    const input = config.provider === "local_cli" ? { prompt } : config.provider === "xai" ? buildXaiInput("video", prompt, {...config,count:1}, prepared) : config.provider==="byteplus"||config.provider==="mock"?{prompt,generate_audio:true}:buildFalInput("video", prompt, { ...config, provider: "fal", model, count:1 }, prepared);
+    const input = config.provider === "local_cli"
+      ? { prompt }
+      : config.provider === "byok"
+        ? buildByokMediaInput("video", prompt, { ...config, count: 1 }, prepared)
+        : config.provider === "xai"
+          ? buildXaiInput("video", prompt, { ...config, count: 1 }, prepared)
+          : config.provider === "byteplus" || config.provider === "mock"
+            ? { prompt, generate_audio: true }
+            : buildFalInput("video", prompt, { ...config, provider: "fal", model, count: 1 }, prepared);
+    const openkinoVideoSpec = config.provider === "byok" && parseByokModelId(model)?.service === "openkino"
+      ? byokService("openkino").defaultVideoModels?.find(item => item.id === model)
+      : undefined;
     const summary: CanvasVideoPlan = {
       planId: randomUUID(), projectId: project.id, nodeId, title: node.title, fingerprint,
       credentialVersion, provider: config.provider as CanvasVideoPlan["provider"], endpoint: config.provider === "mock" ? "mock" : model,
-      prompt, config, references: details, generateAudio: hosted?config.parameters?.generate_audio!==false&&/^openkino-cloud\/(seedance|minimax)-/.test(model):input.generate_audio === true || FAL_GROK_15_MODELS.includes(model),
-      cost: MOCK_PROVIDER_ENABLED && config.provider === "mock" ? "Mock，不调用付费模型" : `金额未知；本次批准 ${config.count} 段视频，每段 ${config.duration} 秒、${config.resolution}，不自动重试`,
+      prompt, config, references: details,
+      generateAudio: hosted
+        ? config.parameters?.generate_audio !== false && /^openkino-cloud\/(seedance|minimax)-/.test(model)
+        : config.provider === "byok"
+          ? config.parameters?.generate_audio !== false && /^openkino\/(happywan|magi-2|seedance-|muse-video)/.test(model)
+          : input.generate_audio === true || FAL_GROK_15_MODELS.includes(model),
+      cost: MOCK_PROVIDER_ENABLED && config.provider === "mock"
+        ? "Mock，不调用付费模型"
+        : openkinoVideoSpec
+          ? `预计 ${Math.round(openkinoVideoSpec.creditsPerSecond * config.duration * config.count)} 积分（${openkinoVideoSpec.name} · ${config.count} 段 × ${config.duration} 秒 · ${config.resolution}）；仅本次，不自动重试`
+          : `金额未知；本次批准 ${config.count} 段视频，每段 ${config.duration} 秒、${config.resolution}，不自动重试`,
     };
     if(hosted)summary.cost=`预留 ${config.platformQuote!.credits*config.count} 积分，按实际账单结算；仅本次，不自动重试`;
     return {

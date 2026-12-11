@@ -62,9 +62,10 @@ const OPENKINO_API_MEDIA_MODELS = [
     };
   }),
   ...(byokService("openkino").defaultVideoModels ?? []).map(model => {
-    const durations = model.maxDuration <= 10
-      ? [model.defaultDuration]
-      : [model.defaultDuration, 10].filter((d, i, arr) => d <= model.maxDuration && arr.indexOf(d) === i);
+    const candidates = [model.defaultDuration, 5, 10, 15].filter(
+      (d, i, arr) => d > 0 && d <= model.maxDuration && arr.indexOf(d) === i,
+    );
+    const durations = candidates.length > 0 ? candidates : [model.defaultDuration];
     return {
       id: model.id,
       label: model.name,
@@ -82,6 +83,21 @@ const OPENKINO_API_MEDIA_MODELS = [
       batchMode: "per-output" as const,
     };
   }),
+  ...(byokService("openkino").defaultAudioModels ?? []).map(model => ({
+    id: model.id,
+    label: model.name,
+    kind: "audio" as const,
+    provider: "byok" as const,
+    aliases: [] as readonly string[],
+    ratios: ["1:1"] as readonly string[],
+    resolutions: ["standard"] as readonly string[],
+    durations: [0] as readonly number[],
+    counts: [1] as readonly number[],
+    modes: ["标准"] as readonly string[],
+    references: "none" as const,
+    minReferences: 0,
+    batchMode: "per-output" as const,
+  })),
 ];
 
 /** UI count and provider request count are different for videos. */
@@ -105,6 +121,90 @@ export const GENERATION_MODELS = [
 export function videoModeRatios(model: string, mode?: string): string[] | undefined {
   return falVeoGrokRatios(model, mode);
 }
+function byokFallbackModel(kind: NodeKind, modelId: string) {
+  if (kind !== "image" && kind !== "video" && kind !== "audio") return undefined;
+  const parsed = parseByokModelId(modelId);
+  if (!parsed) return undefined;
+  const service = byokService(parsed.service);
+  if (!service.capabilities.includes(kind)) return undefined;
+  return {
+    id: modelId,
+    label: parsed.upstreamModel,
+    kind,
+    provider: "byok" as const,
+    aliases: [] as readonly string[],
+    ratios: kind === "audio" ? (["1:1"] as readonly string[]) : (["16:9", "9:16", "1:1", "4:3", "3:4"] as readonly string[]),
+    resolutions: kind === "video" ? (["720p", "1080p"] as readonly string[]) : kind === "audio" ? (["standard"] as readonly string[]) : (["1K", "2K", "4K"] as readonly string[]),
+    durations: kind === "video" ? ([5, 10] as readonly number[]) : ([0] as readonly number[]),
+    counts: kind === "image" ? ([1, 2, 4] as readonly number[]) : ([1] as readonly number[]),
+    modes: ["标准"] as readonly string[],
+    references: kind === "audio" ? ("none" as const) : ("images" as const),
+    minReferences: 0,
+    batchMode: "per-output" as const,
+  };
+}
+
+/** Shared BYOK / OpenKino Cloud media request payload builder used by both UI generation and Agent video preparation. */
+export function buildByokMediaInput(
+  kind: "image" | "video" | "audio",
+  prompt: string,
+  config: GenerationConfig,
+  prepared: ReadonlyArray<{ kind?: "image" | "video" | "audio"; dataUri: unknown }>,
+): Record<string, unknown> {
+  const imageUrls = prepared
+    .filter(item => item.kind === "image" || !item.kind)
+    .map(item => item.dataUri)
+    .filter((uri): uri is string => typeof uri === "string" && uri.length > 0);
+  const videoUrls = prepared
+    .filter(item => item.kind === "video")
+    .map(item => item.dataUri)
+    .filter((uri): uri is string => typeof uri === "string" && uri.length > 0);
+  const audioUrls = prepared
+    .filter(item => item.kind === "audio")
+    .map(item => item.dataUri)
+    .filter((uri): uri is string => typeof uri === "string" && uri.length > 0);
+  const params = config.parameters && typeof config.parameters === "object" ? config.parameters : undefined;
+  return {
+    _kind: kind,
+    prompt,
+    count: config.count,
+    aspect_ratio: config.ratio,
+    resolution: config.resolution,
+    duration: config.duration,
+    ...(imageUrls[0] ? { image_url: imageUrls[0] } : {}),
+    ...(imageUrls.length > 0 ? { image_urls: imageUrls } : {}),
+    ...(videoUrls.length > 0 ? { video_urls: videoUrls } : {}),
+    ...(audioUrls.length > 0 ? { audio_urls: audioUrls } : {}),
+    ...(typeof params?.background === "string" ? { background: params.background } : {}),
+    ...(typeof params?.thinking_level === "string" ? { thinking_level: params.thinking_level } : {}),
+    ...(typeof params?.task === "string" ? { task: params.task } : {}),
+    ...(typeof params?.mask_url === "string" ? { mask_url: params.mask_url } : {}),
+    ...(typeof params?.generate_audio === "boolean" ? { generate_audio: params.generate_audio } : {}),
+    ...(typeof params?.seed === "number" && Number.isInteger(params.seed) ? { seed: params.seed } : {}),
+    ...(typeof params?.omni_reference_task_type === "string" ? { omni_reference_task_type: params.omni_reference_task_type } : {}),
+  };
+}
+
+/** Resolves the canonical provider for a model ID so `<service>/<model>` (e.g. `openkino/happywan`) always routes to `byok` instead of failing with a provider/model mismatch. */
+export function normalizeGenerationConfigProvider<T extends { provider?: GenerationConfig["provider"]; model: string }>(
+  kind: NodeKind,
+  config: T,
+): T & { provider: GenerationConfig["provider"] } {
+  if (config.provider === "mock") return config as T & { provider: GenerationConfig["provider"] };
+  const byokParsed = parseByokModelId(config.model);
+  if (byokParsed && (kind === "image" || kind === "video" || kind === "audio")) {
+    return { ...config, provider: "byok" };
+  }
+  const preset = generationModel(kind, config.model);
+  if (!config.provider) {
+    return { ...config, provider: (preset?.provider ?? "fal") as GenerationConfig["provider"] };
+  }
+  if (preset && preset.provider !== config.provider && !isLocalCliProvider(config.provider)) {
+    return { ...config, provider: preset.provider as GenerationConfig["provider"] };
+  }
+  return config as T & { provider: GenerationConfig["provider"] };
+}
+
 export function generationModel(kind: NodeKind, modelId: string, mode?: string) {
   const hosted = hostedModel(modelId);
   const preset = [...GENERATION_MODELS,...platformGenerationModels()].find(
@@ -114,7 +214,7 @@ export function generationModel(kind: NodeKind, modelId: string, mode?: string) 
   );
   const ratios = kind === "video" ? videoModeRatios(modelId, mode) : undefined;
   return preset && ratios ? { ...preset, ratios, ...(modelId !== preset.id ? { modes: [falVeoGrokMode(modelId)!] } : {}) }
-    : preset ?? (kind === 'audio' && isFalAudioEndpoint(modelId) ? falAudioPreset(modelId) : undefined);
+    : preset ?? (kind === 'audio' && isFalAudioEndpoint(modelId) ? falAudioPreset(modelId) : byokFallbackModel(kind, modelId));
 }
 
 /** An unsupported provider/model pair fails before a real client is created. */
@@ -206,7 +306,7 @@ export function generationPreflightFailure(
       if (falAudioInputEndpoint(kind, config) && !falV7ForEndpoint(config.model)) {
         if (asset.kind !== "audio") throw new Error("fal 音频端点只接受连入的音频。");
       } else if (
-        !hostedModel(config.model) && !isMultimodalReferenceModel(config.model) && config.model !== FAL_VIDEO_UPSCALE_MODEL
+        config.provider !== "byok" && !hostedModel(config.model) && !isMultimodalReferenceModel(config.model) && config.model !== FAL_VIDEO_UPSCALE_MODEL
       )
         if (asset.kind !== "image")
           throw new Error("当前模型只接受图片参考，请移除视频或音频引用。");

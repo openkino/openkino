@@ -24,6 +24,7 @@ import os from 'node:os';
 import {probe,runMedia} from '../media/media';
 import { TranscriptionConsentDeclined } from '../editor/editor-node-transcription';
 import type { PiAgentModel } from '../agent/pi-agent';
+import { byokService } from '../../../../packages/shared/ipc/byok';
 
 const defaultPlatformOrigin='https://desktop.openkino.app';
 /** Keep a generous submit timeout so synchronous upstream generations finish cleanly. */
@@ -467,10 +468,41 @@ export class PlatformService {
       catch(error){if(!this.session)return {authenticated:false,authMode:this.device?'google':'password'};throw error;}
     }
     if(args.action==='models'){
-      const catalog=await this.refreshCatalog();check();
-      if(!args.kind&&!args.capability)return catalog;
-      const operations=new Map(hostedCatalog().map(entry=>[entry.model,entry.operations]));
-      return {...catalog,models:catalog.models!.filter(model=>(!args.kind||model.kind===args.kind)&&(!args.capability||operations.get(model.model)!.includes(args.capability)))};
+      const fallbackOpenKinoModels = () => {
+        const svc = byokService('openkino');
+        const all = [
+          ...(svc.defaultImageModels ?? []).map(m => ({
+            model: m.id, name: m.name, kind: 'image' as const, provider: 'byok' as const,
+            credits: m.creditsPerImage, description: m.specEn, vendor: m.vendor, creditsPerImage: m.creditsPerImage,
+          })),
+          ...(svc.defaultVideoModels ?? []).map(m => ({
+            model: m.id, name: m.name, kind: 'video' as const, provider: 'byok' as const,
+            credits: m.creditsPerSecond * m.defaultDuration, description: m.specEn, vendor: m.vendor, defaultDuration: m.defaultDuration, maxDuration: m.maxDuration, creditsPerSecond: m.creditsPerSecond,
+          })),
+          ...(svc.defaultAudioModels ?? []).map(m => ({
+            model: m.id, name: m.name, kind: 'audio' as const, provider: 'byok' as const,
+            credits: m.creditsPerTrack, description: m.specEn, vendor: m.vendor, creditsPerTrack: m.creditsPerTrack, capabilities: ['music'] as const,
+          })),
+        ];
+        return {
+          models: all.filter(item =>
+            (!args.kind || item.kind === args.kind) &&
+            (!args.capability || ('capabilities' in item && (item.capabilities as readonly string[]).includes(args.capability))),
+          ),
+        };
+      };
+      try {
+        const catalog=await this.refreshCatalog();check();
+        if (catalog.models && catalog.models.length > 0) {
+          if(!args.kind&&!args.capability)return catalog;
+          const operations=new Map(hostedCatalog().map(entry=>[entry.model,entry.operations]));
+          return {...catalog,models:catalog.models.filter(model=>(!args.kind||model.kind===args.kind)&&(!args.capability||operations.get(model.model)?.includes(args.capability)))};
+        }
+        return fallbackOpenKinoModels();
+      } catch {
+        check();
+        return fallbackOpenKinoModels();
+      }
     }
     if(args.action==='purchase'){
       const {order}=await this.api('account/orders',{operationId:args.operationId,...args.packId?{packId:args.packId}:{}});check();

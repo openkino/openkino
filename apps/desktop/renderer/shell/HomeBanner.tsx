@@ -17,6 +17,7 @@ export interface HomeBannerConfig {
   ctaUrl?: string;
   imageUrl?: string;
   accent?: "gold" | "cyan" | "olive";
+  focalY?: string;
   /** Optional ISO-8601 expiry time; when in the future, renders a live DD:HH:MM:SS countdown. */
   expiresAt?: string;
   dismissible?: boolean;
@@ -25,7 +26,7 @@ export interface HomeBannerConfig {
 const DISMISSED_KEY = "openkino:dismissed-banners";
 const OVERRIDE_KEY = "openkino:banner-override";
 const CAROUSEL_DISMISS_ID = "model-spotlight-2026-12";
-const ROTATE_INTERVAL_MS = 5500;
+const ROTATE_INTERVAL_MS = 4500;
 
 const DEFAULT_HOME_BANNERS: HomeBannerConfig[] = [
   {
@@ -40,6 +41,7 @@ const DEFAULT_HOME_BANNERS: HomeBannerConfig[] = [
     ctaLabelEn: "Try now",
     imageUrl: happywanArtwork,
     accent: "gold",
+    focalY: "38%",
     dismissible: true,
   },
   {
@@ -54,6 +56,7 @@ const DEFAULT_HOME_BANNERS: HomeBannerConfig[] = [
     ctaLabelEn: "Try now",
     imageUrl: magi2Artwork,
     accent: "cyan",
+    focalY: "62%",
     dismissible: true,
   },
   {
@@ -68,6 +71,7 @@ const DEFAULT_HOME_BANNERS: HomeBannerConfig[] = [
     ctaLabelEn: "Try now",
     imageUrl: nanoBanana3Artwork,
     accent: "olive",
+    focalY: "56%",
     dismissible: true,
   },
 ];
@@ -184,7 +188,6 @@ export function HomeBanner({
 
   useEffect(() => {
     if (banners.length <= 1 || paused) return;
-    if (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(() => {
       setActiveIndex(current => (current + 1) % banners.length);
     }, ROTATE_INTERVAL_MS);
@@ -248,6 +251,7 @@ export function HomeBanner({
       aria-label={english ? "Model spotlight" : "最新模型推荐"}
       data-banner-id={banner.id}
       data-accent={banner.accent ?? "gold"}
+      data-paused={paused ? "true" : undefined}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -264,6 +268,7 @@ export function HomeBanner({
             <img
               key={item.id}
               className={`home-notice-backdrop-img${index === safeIndex ? " is-active" : ""}`}
+              style={item.focalY ? { objectPosition: `center ${item.focalY}` } : undefined}
               src={item.imageUrl}
               alt=""
             />
@@ -277,6 +282,7 @@ export function HomeBanner({
               <img
                 key={item.id}
                 className={`home-notice-thumb-img${index === safeIndex ? " is-active" : ""}`}
+                style={item.focalY ? { objectPosition: `center ${item.focalY}` } : undefined}
                 src={item.imageUrl}
                 alt=""
                 draggable={false}

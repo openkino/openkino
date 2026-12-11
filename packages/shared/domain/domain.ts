@@ -254,7 +254,8 @@ function assertConfig(value: unknown): asserts value is GenerationConfig {
   enumValue(value.provider, ["mock", "fal", "vertex", "byteplus", "local_cli", "xai", "byok"], "config.provider");
   nonempty(value.model, "config.model", 300);
   if(value.parameters!==undefined){
-    if(value.provider !== 'vertex' && !validDirectParameters(value.provider,value.model,value.parameters)&&(value.provider!=='fal'||(isFalAudioEndpoint(String(value.model))
+    const validByokParams = value.provider === "byok" && platformParametersSchema.safeParse(value.parameters).success;
+    if(!validByokParams && value.provider !== 'vertex' && !validDirectParameters(value.provider,value.model,value.parameters)&&(value.provider!=='fal'||(isFalAudioEndpoint(String(value.model))
       ? !validFalMusicParameters(String(value.model),value.parameters)
       : !String(value.model).startsWith('openkino-cloud/')||!platformParametersSchema.safeParse(value.parameters).success)))fail('Invalid model parameters');
   }
@@ -400,7 +401,7 @@ function assertNode(value: unknown): asserts value is CanvasNode {
   if (value.locked !== undefined && typeof value.locked !== "boolean")
     fail("node.locked must be boolean");
   if (value.config !== undefined) assertConfig(value.config);
-  if (value.config && (value.config as GenerationConfig).parameters && !(value.config as GenerationConfig).model.startsWith('openkino-cloud/') && value.kind !== 'audio' && !(value.kind === 'video' && validDirectParameters((value.config as GenerationConfig).provider, (value.config as GenerationConfig).model, (value.config as GenerationConfig).parameters))) fail('BYO parameters require a supported media node');
+  if (value.config && (value.config as GenerationConfig).parameters && !(value.config as GenerationConfig).model.startsWith('openkino-cloud/') && !((value.config as GenerationConfig).provider === 'byok' && ['image', 'video', 'audio'].includes(value.kind as string)) && value.kind !== 'audio' && !(value.kind === 'video' && validDirectParameters((value.config as GenerationConfig).provider, (value.config as GenerationConfig).model, (value.config as GenerationConfig).parameters))) fail('BYO parameters require a supported media node');
   if ((value.config as GenerationConfig | undefined)?.inpaint && value.kind !== "image") fail("Only image nodes support inpaint");
 }
 
@@ -627,7 +628,7 @@ function assertTask(value: unknown): asserts value is GenerationTask {
       fail("Task prompt text must match its immutable document");
   }
   assertConfig(value.config);
-  if (value.config.parameters && !value.config.model.startsWith('openkino-cloud/') && value.kind !== 'audio' && !(value.kind === 'video' && validDirectParameters(value.config.provider, value.config.model, value.config.parameters))) fail('BYO parameters require a supported media task');
+  if (value.config.parameters && !value.config.model.startsWith('openkino-cloud/') && !(value.config.provider === 'byok' && ['image', 'video', 'audio'].includes(value.kind as string)) && value.kind !== 'audio' && !(value.kind === 'video' && validDirectParameters(value.config.provider, value.config.model, value.config.parameters))) fail('BYO parameters require a supported media task');
   enumValue(
     value.status,
     ["queued", "running", "succeeded", "failed", "cancelled", "interrupted"],

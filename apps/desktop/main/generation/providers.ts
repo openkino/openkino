@@ -74,9 +74,10 @@ import {
   resolveFalModel,
   isMultimodalReferenceModel,
   FAL_SEEDANCE_REFERENCE_MODEL,
+  type FalReference,
 } from "../../../../packages/shared/models/fal-models";
 import { buildFalPrompt } from "../../../../packages/shared/models/fal-prompt";
-import { generationPreflightIssue, providerRequestPlan } from "../../../../packages/shared/models/generation-ui";
+import { buildByokMediaInput, generationPreflightIssue, providerRequestPlan } from "../../../../packages/shared/models/generation-ui";
 import { detachedImageResult } from "../../../../packages/shared/models/detached-image-result";
 import { growGeneratedOutputGroups, placeGeneratedOutput } from "../../../../packages/shared/domain/canvas-output-placement";
 import { textNodeHeight } from "../../../../packages/shared/media/text-layout";
@@ -624,6 +625,18 @@ export class GenerationService {
       const node = project.nodes.find(item => item.id === nodeId);
       if (!node || hasLockedAncestor(project, node)) throw new Error("视频节点不存在或已锁定");
       if (node.config?.provider === "byteplus") this.settings.bytePlusCredential();
+      if (node.config?.provider === "byok") {
+        const parsed = parseByokModelId(node.config.model);
+        if (!parsed) throw new Error("BYOK 模型格式应为 <service>/<model-id>");
+        const apiKey = parsed.service === "openkino" ? this.options.openkinoSessionToken?.() : this.settings.byokKey(parsed.service);
+        if (!apiKey) {
+          throw new Error(
+            parsed.service === "openkino"
+              ? "请先在设置 → 模型管理中通过 Google 授权登录 OpenKino 账号。"
+              : `尚未配置 ${byokService(parsed.service).label} API Key。`,
+          );
+        }
+      }
       const fingerprint = targetFingerprint(project, nodeId);
       const credentialVersion = this.paidCredentialVersion();
       prepared = await prepareCanvasVideoFiles(project, nodeId, this.store.assetDirectory,
@@ -1062,8 +1075,13 @@ export class GenerationService {
       )
         throw new Error("供应商凭据已变化，本次模型请求未提交；请重新确认后生成。");
     };
-    if (node.kind === "audio" && config.provider !== 'mock' && !(config.provider === 'fal' && (isFalAudioEndpoint(config.model) || hostedModel(config.model))))
-      throw new Error("音频生成请选择 fal 音频 endpoint 或 OpenKino 平台音频模型；也可导入本地音频。");
+    if (
+      node.kind === "audio" &&
+      config.provider !== "mock" &&
+      !(config.provider === "byok" && Boolean(parseByokModelId(config.model))) &&
+      !(config.provider === "fal" && (isFalAudioEndpoint(config.model) || hostedModel(config.model)))
+    )
+      throw new Error("音频生成请选择 OpenKino 音频模型、BYOK 音频模型或 fal 音频 endpoint；也可导入本地音频。");
     const now = new Date().toISOString();
     // Derived edges record provenance, not a model input. Never upload them implicitly.
     const originalReferences = orderedReferences(project, node.id);
@@ -1204,7 +1222,7 @@ export class GenerationService {
         project.assets,
       );
       const root = await fs.realpath(this.store.assetDirectory);
-      const prepared = [];
+      const prepared: FalReference[] = [];
       const timedDuration = { video: 0, audio: 0 };
       let videoBytes = 0;
       for (const reference of references) {
@@ -1214,7 +1232,7 @@ export class GenerationService {
         if (
           !asset ||
           (audioInput ? asset.kind !== "audio" : asset.kind !== "image" &&
-            !config.model.startsWith('openkino-cloud/') && !isMultimodalReferenceModel(config.model) && config.model !== FAL_VIDEO_UPSCALE_MODEL)
+            config.provider !== "byok" && !config.model.startsWith('openkino-cloud/') && !isMultimodalReferenceModel(config.model) && config.model !== FAL_VIDEO_UPSCALE_MODEL)
         )
           throw new Error(
             "此 fal 模型仅接受已导入的图片参考；请移除空节点或非图片连线。",
@@ -1287,27 +1305,7 @@ export class GenerationService {
         });
       }
       input = config.provider === "byok"
-        ? (() => {
-            const imageUrls = prepared
-              .filter(item => item.kind === "image" || !item.kind)
-              .map(item => item.dataUri)
-              .filter((uri): uri is string => typeof uri === "string" && uri.length > 0);
-            const params = config.parameters && typeof config.parameters === "object" ? config.parameters : undefined;
-            return {
-              _kind: node.kind,
-              prompt: requestPrompt,
-              count: config.count,
-              aspect_ratio: config.ratio,
-              resolution: config.resolution,
-              duration: config.duration,
-              ...(imageUrls[0] ? { image_url: imageUrls[0] } : {}),
-              ...(imageUrls.length > 0 ? { image_urls: imageUrls } : {}),
-              ...(typeof params?.background === "string" ? { background: params.background } : {}),
-              ...(typeof params?.thinking_level === "string" ? { thinking_level: params.thinking_level } : {}),
-              ...(typeof params?.task === "string" ? { task: params.task } : {}),
-              ...(typeof params?.mask_url === "string" ? { mask_url: params.mask_url } : {}),
-            };
-          })()
+        ? buildByokMediaInput(node.kind as "image" | "video" | "audio", requestPrompt, config, prepared)
         : config.provider === "xai"
           ? buildXaiInput(node.kind, requestPrompt, config, prepared)
           : buildFalInput(

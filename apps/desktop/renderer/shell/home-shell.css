@@ -373,12 +373,14 @@
   backdrop-filter: blur(8px);
 }
 .home-notice-dot {
+  position: relative;
+  overflow: hidden;
   width: 6px;
   height: 6px;
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.28);
   cursor: pointer;
   transition: width 200ms ease, background-color 200ms ease;
 }
@@ -386,8 +388,25 @@
   background: rgba(255, 255, 255, 0.55);
 }
 .home-notice-dot.is-active {
-  width: 18px;
-  background: color-mix(in srgb, var(--banner-accent) 85%, #fff);
+  width: 22px;
+  background: rgba(255, 255, 255, 0.24);
+}
+.home-notice-dot.is-active::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--banner-accent) 88%, #fff);
+  transform-origin: left center;
+  animation: home-notice-progress 4.5s linear forwards;
+}
+.home-notice-banner[data-paused="true"] .home-notice-dot.is-active::after {
+  animation-play-state: paused;
+}
+@keyframes home-notice-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 .home-notice-cta {
   flex: none;
