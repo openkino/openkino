@@ -1717,6 +1717,7 @@ async function initialize(): Promise<void> {
           additionalArguments: [`--studio-desktop-id=${desktopId}`],
         },
       });
+      (webpageCards ??= createCanvasHtmlCards(dataRoot)).attachOwner(target.webContents, () => {});
       webShadows.add(target);
       windows.set(target, { currentId: projectId, desktopId });
       if (process.platform === "win32") {
