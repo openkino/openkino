@@ -623,12 +623,12 @@ export class FalClient implements FalTransport {
                     uploadFetch(uploadUrl, request),
                     active,
                   );
-                  const stat = await handle!.stat();
+                  const stat = await handle!.stat({ bigint: true });
                   if (
-                    stat.size !== local.size ||
-                    stat.dev !== local.dev ||
-                    stat.ino !== local.ino ||
-                    stat.mtimeMs !== local.mtimeMs
+                    Number(stat.size) !== local.size ||
+                    stat.dev !== BigInt(local.dev) ||
+                    stat.ino !== BigInt(local.ino) ||
+                    Math.abs(Number(stat.mtimeMs) - local.mtimeMs) > 1
                   )
                     throw new FalError("上传期间参考媒体已变化", "INPUT");
                 } else {
