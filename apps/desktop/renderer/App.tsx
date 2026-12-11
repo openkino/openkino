@@ -122,8 +122,6 @@ export type Dispatch = (
 export type DrawerName =
   "search" | "library" | "templates" | "history" | "elements" | "trash" | "favorites" | "edits";
 
-/** The editor keeps its media, preview and inspector columns usable at this width; an open edit narrows the Agent panel to leave it. */
-const EDITOR_MIN_WIDTH = 800;
 const removesDraftOwner = (command: Command): boolean =>
   ["delete_nodes", "undo", "redo"].includes(command.type) ||
   (command.type === "batch" && command.commands.some(removesDraftOwner));
@@ -204,20 +202,15 @@ export function App() {
     void window.studio.trackEvent?.("view_switched", { view: activeView });
   }, [activeView]);
   const setOpenEdit = (nodeId: string | undefined) => {
-    if (nodeId !== undefined) setAgentOpen(true);
     updateAgentView(nodeId === undefined ? { type: "close" } : { type: "open", nodeId });
   };
   useEffect(() => { if (!agentRunning) updateAgentView({ type: "idle" }); }, [agentRunning]);
   const [editIntent, setEditIntent] = useState<{ export?: boolean }>();
-  // Opening an edit opens the Agent panel with it; each turn already carries that edit as context.
-  useEffect(() => { if (openEdit) setAgentOpen(true); }, [openEdit]);
-  /** Back on the canvas, the edit node is selected and in view. */
-  const focusEditRef = useRef<(id: string) => void>(() => {});
   useEffect(() => window.studio.onEditNodeEvent?.(event => {
     if (event.projectId !== projectRef.current?.id) return;
     // open_edit is an explicit request to show the editor; on the home screen it must not resolve invisibly.
-    if (event.type === "open") { setHomeOpen(false); setAgentOpen(true); updateAgentView({ type: "reveal", nodeId: event.nodeId }); }
-    else if (event.type === "close") { setOpenEdit(undefined); if (event.nodeId) focusEditRef.current(event.nodeId); }
+    if (event.type === "open") { setHomeOpen(false); updateAgentView({ type: "reveal", nodeId: event.nodeId }); }
+    else if (event.type === "close") setOpenEdit(undefined);
     else if (event.type === "exported") setNotice({ id: "desktop.exportSaved", values: { version: event.version } });
   }), []);
   // A browser tab opened beside an Agent can connect after its open_edit event went out: ask once the project is here.
@@ -714,7 +707,7 @@ export function App() {
   const activateTab = (id: string) => {
     if (!project) return;
     // The shown project's tab while its editor is open goes back to the canvas, as the editor's back button does.
-    if (id === project.id && !homeOpen && openEdit) { setOpenEdit(undefined); focusEditRef.current(openEdit); }
+    if (id === project.id && !homeOpen && openEdit) setOpenEdit(undefined);
     else if (id === project.id) setHomeOpen(false);
     else void switchProject(() => window.studio.selectProject(id));
   };
@@ -1053,7 +1046,6 @@ export function App() {
       : 0;
     return { width, left };
   };
-  focusEditRef.current = id => focus([id], undefined, true);
   const focus = (ids: string[], snapshot?: Project, animate = false) => {
     if (snapshot && snapshot.id !== projectRef.current?.id) return;
     const allNodes = (snapshot ?? projectRef.current)?.nodes ?? [];
@@ -2179,7 +2171,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         )}
         {drawer === "trash" && <ProjectTrash key={project.id} project={project} dispatch={dispatch} onClose={() => changeDrawer(null)} />}
         {drawer === "edits" && !openEdit && <EditsDrawer key={project.id} edits={canvasEdits} assets={project.assets} projectId={project.id}
-          onOpen={setOpenEdit} onLocate={id => focusEditRef.current(id)} onCreate={createCenteredEdit} onClose={() => void changeDrawer(null)} />}
+          onOpen={setOpenEdit} onLocate={id => focus([id], undefined, true)} onCreate={createCenteredEdit} onClose={() => void changeDrawer(null)} />}
         {drawer && drawer !== "search" && drawer !== "history" && drawer !== "trash" && drawer !== "favorites" && drawer !== "edits" && (
           <Drawer
             key={project.id + drawer}
@@ -2211,7 +2203,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             onSelectCanvas={canvasPicking.pick}
           />
         )}
-        {openEdit && project.nodes.some(node => node.id === openEdit && node.edit) && <VideoEditorWorkspace projectId={project.id} projectName={project.name} node={project.nodes.find(node => node.id === openEdit)!} hidden={homeOpen} agentOpen={agentOpen} agentRunning={agentRunning} onClose={() => { const id = openEdit; setOpenEdit(undefined); focusEditRef.current(id); }} intent={editIntent} onIntentDone={() => setEditIntent(undefined)} />}
+        {openEdit && project.nodes.some(node => node.id === openEdit && node.edit) && <VideoEditorWorkspace projectId={project.id} projectName={project.name} node={project.nodes.find(node => node.id === openEdit)!} hidden={homeOpen} agentOpen={agentOpen} agentRunning={agentRunning} onClose={() => setOpenEdit(undefined)} intent={editIntent} onIntentDone={() => setEditIntent(undefined)} />}
         {webpagePreview && (
           <CanvasHtmlPreview key={JSON.stringify([project.id, webpagePreview.id])} project={project} node={webpagePreview}
             outputs={(webpageOutputs[JSON.stringify([project.id, webpagePreview.id])] ?? []).filter(output =>
@@ -2267,7 +2259,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           style={{ visibility: canvasPicking.active ? "hidden" : undefined }}
         >
           {!browserCanvas && <>
-            <ExternalAgentEntry compact className="icon-button" onOpen={() => openSettings("agent")} />
+            <ExternalAgentEntry onOpen={() => openSettings("agent")} />
             <i className="corner-tools-divider" aria-hidden="true" />
             {/* LibTV-style launcher: the OpenKino mark, named while the panel is closed */}
             <button type="button" className="agent-launcher" data-open={agentOpen || undefined}
@@ -2295,7 +2287,6 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           homeModel={homeTaskModel}
           agentModelRoute={settings?.agentModelRoute}
           viewingName={viewingNode?.title}
-          workspaceMinWidth={openEdit ? EDITOR_MIN_WIDTH : undefined}
           project={project}
           selection={viewingNode ? [viewingNode.id, ...selection.filter(id => id !== viewingNode.id)] : selection}
           onLocate={nodeId => { void locateNode(nodeId); }}

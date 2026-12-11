@@ -215,14 +215,14 @@ function AgentErrorCard({ state, actions, onPlatformSignIn }: { state: AgentChat
   const copy = useDesktopCopy();
   const recovery = agentErrorRecovery(state.error!, copy);
   const [signIn, setSignIn] = useState<{ phase: "waiting" } | { phase: "failed"; error: string }>();
-  // A local agent signs in with its own login in Terminal, as in the user's CLI. The failed message is already back in the composer, so the user sends it from there.
+  // The failed message is back in the composer so the user can send it after signing in.
   const localAgent = recovery.kind === "auth" && state.source !== "cloud" ? LOCAL_AGENT_NAMES[state.source] : undefined;
   // A finished login clears the chat's error, which removes this card.
   const startSignIn = (switchAccount = false) => { setSignIn({ phase: "waiting" }); actions.signIn!(switchAccount).catch((error: unknown) => setSignIn({ phase: "failed", error: agentErrorText(error instanceof Error ? error.message : String(error)) })); };
   if (localAgent) return (
     <section className="openkino-agent-error-card" role="alert" data-testid="agent-error-card">
       <div className="openkino-agent-error-text">
-        {signIn?.phase === "waiting" ? (state.source === "antigravity-local" ? copy.finishBrowserSignIn(localAgent) : copy.finishTerminalSignIn(localAgent)) : copy.localAgentSignIn(localAgent)}
+        {signIn?.phase === "waiting" ? copy.finishBrowserSignIn(localAgent) : copy.localAgentSignIn(localAgent)}
         <div className="openkino-agent-error-recovery" data-recovery-kind="auth">{signIn?.phase === "failed" ? signIn.error : agentErrorText(state.error!)}</div>
       </div>
       {signIn?.phase !== "waiting" && (
@@ -258,7 +258,7 @@ function AgentErrorCard({ state, actions, onPlatformSignIn }: { state: AgentChat
   if (recovery.kind === "quota") return (
     <section className="openkino-agent-error-card" role="alert" data-testid="agent-error-card" title={agentErrorText(state.error!)}>
       <div className="openkino-agent-error-text">
-        {signIn?.phase === "waiting" && quotaAgent ? (state.source === "antigravity-local" ? copy.finishBrowserSignIn(quotaAgent) : copy.finishTerminalSignIn(quotaAgent)) : recovery.action}
+        {signIn?.phase === "waiting" && quotaAgent ? copy.finishBrowserSignIn(quotaAgent) : recovery.action}
         <div className="openkino-agent-error-recovery" data-recovery-kind="quota">{signIn?.phase === "failed" ? signIn.error : copy.quotaContinue}</div>
       </div>
       <button type="button" className="openkino-agent-error-retry" data-testid="agent-quota-continue" disabled={state.running}

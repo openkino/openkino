@@ -124,7 +124,20 @@
 
 
 .openkino-agent-chat-header { flex-shrink: 0; padding: 8px 8px 4px; }
-.openkino-agent-chat-context { display: block; padding: 2px 8px 0; font-size: 12px; color: var(--openkino-agent-text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.openkino-agent-chat-context {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  margin: 2px 8px 0;
+  padding: 3px 7px;
+  border-radius: var(--ok-radius-control);
+  background: color-mix(in oklab, var(--openkino-agent-accent) 9%, transparent);
+  color: var(--openkino-agent-text-secondary);
+  font-size: 12px;
+}
+.openkino-agent-chat-context svg { flex: none; color: var(--openkino-agent-accent); }
+.openkino-agent-chat-context span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .openkino-agent-chat-header-row { display: flex; align-items: center; gap: 2px; }
 .openkino-agent-chat-header-row > .openkino-agent-switcher { flex: 1; }
 .openkino-agent-collapse { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--openkino-agent-text-tertiary); }

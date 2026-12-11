@@ -71,9 +71,10 @@ import { AgentIpcHub, createAgentChatService } from "./agent/ipc-hub";
 import { AgentReplyForms } from "./agent/reply-forms";
 import { replyFormExtensions } from "../../../packages/shared/ipc/agent-reply-form";
 import { mediaPickerExtensions } from "../../../packages/shared/media/media-picker";
-import { signInInTerminal } from "./agent/terminal-sign-in";
+import { signInClaude } from "./agent/claude-sign-in";
+import { signInCodex } from "./agent/codex-sign-in";
 import { embeddedAgentNetworkEnvironment } from "./agent/agent-network";
-import { cliNetworkEnvironment, configureCliNetworkEnvironment } from "./app/discover-executable";
+import { configureCliNetworkEnvironment } from "./app/discover-executable";
 import { signInAntigravity } from "./agent/antigravity-sign-in";
 import { AcpRuntime } from "./agent/acp-runtime";
 import { buildTurnContext } from "./agent/turn-context";
@@ -1102,10 +1103,10 @@ async function initialize(): Promise<void> {
       const connected = services ? `\n\nConnected creative services (Remote MCP, already authorized by the user in OpenKino): ${services}. Read account, credits and cost estimates first. Ids a service asks for (project_id and the like) come from that service's own tools, never from OpenKino. OpenKino itself asks the user before any call the service does not mark read-only, so do not ask again in chat, and never retry a refused or failed paid call on your own. Bring finished media onto the canvas with openkino_desktop canvas_download_url.` : "";
       return { turnContext: `${editorState ? `${canvas}\n\n${editorState}` : canvas}${connected}`, mcpServers, dataRoot: root, cwd, binDirectories: bundledMediaBinDirectories(), node: await localNodeRuntime(cwd), readDirectories: ["assets", "pop", "source-frames"].map(name => path.join(root, name)), mcpUrl: connection.url, mcpToken: connection.token, appRoot: app.getAppPath().replace(/\.asar$/, ".asar.unpacked"), codexHome: path.join(root, "agent", "codex-home") };
     },
-    // Claude Code's and Codex's logins replace the account they hold; agy answers an authenticate while signed in, so it signs out first.
-    signIn: async (source, switchAccount) => source === "claude-local" ? signInInTerminal("claude", app.getAppPath(), { ...await cliNetworkEnvironment(), CLAUDE_CODE_EXECUTABLE: await claudeExecutable() })
+    // Antigravity's authenticate reuses a signed-in account unless the user requested a switch.
+    signIn: async (source, switchAccount) => source === "claude-local" ? signInClaude(await claudeExecutable())
       : source === "antigravity-local" ? signInAntigravity(await resolveAntigravityExecutable(), switchAccount)
-      : signInInTerminal("codex", app.getAppPath(), { ...await cliNetworkEnvironment(), CODEX_PATH: await codexExecutable() }),
+      : signInCodex(await codexExecutable(), url => shell.openExternal(url)),
     prewarmLocalSessions: true,
   });
   agentIpcHub = new AgentIpcHub(agentChatService.handlers);

@@ -5013,9 +5013,14 @@ export function ProjectView({ projectId, onProject }: {
       return;
     }
     if (event.defaultPrevented || isTypingTarget(el) || el?.closest?.('[role="dialog"]')) return;
-    /* Esc lets the range go as it lets the selection go (those listen on their own); a menu or a panel open takes it */
+    /* An open menu, preview or dialog takes Esc before the host closes the editor. */
     if (event.key === 'Escape' && !document.querySelector('[role="menu"], [role="listbox"], [data-popover-panel]')) {
       if (dismissLibraryPreview.current()) { event.preventDefault(); return; }
+      if (studioHost?.back && !event.repeat && !event.isComposing && !fullscreen && !exportOpen && !document.querySelector('[aria-modal="true"]')) {
+        event.preventDefault();
+        studioHost.back();
+        return;
+      }
       if (markedRange) setMarkedRange(null);
     }
     if (!cmd) return;

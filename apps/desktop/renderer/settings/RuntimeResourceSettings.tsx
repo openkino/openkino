@@ -4,7 +4,7 @@ import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-languag
 import { SettingsHint } from "../canvas/SettingsHint";
 import { DownloadControl, SettingsRow } from "../canvas/SettingsRow";
 import { AgentSourceIcon } from "../agent-chat/AgentModelMenu";
-import type { AgentQuotaDisplayMode, BuiltInAgentId } from "../../../../packages/shared/ipc/agent-usage";
+import type { AgentQuotaDisplayMode, AgentQuotaProvider, BuiltInAgentId } from "../../../../packages/shared/ipc/agent-usage";
 import type { RuntimeResourceCommand, RuntimeResourceStatus } from "../../../../packages/shared/ipc/runtime-resources";
 import { AgentQuotaRows, useAgentQuotaDisplayMode, useAgentUsage } from "./AgentUsagePanel";
 
@@ -15,6 +15,14 @@ const runtimeIcons = { ytdlp: Globe };
 const agentMarks = { claude: "claude-local", codex: "codex-local", antigravity: "antigravity-local" } as const;
 const RUNTIME_RESOURCES_STORAGE_KEY = "openkino.runtimeResourcesSnapshot";
 let memoryResources: RuntimeResourceStatus[] | undefined;
+
+function formatCreditBalance(balance: AgentQuotaProvider["creditBalance"], locale: "en" | "zh-CN"): string | undefined {
+  if (balance === undefined) return undefined;
+  const zh = locale === "zh-CN";
+  if (balance === "unlimited") return zh ? "积分不限量" : "Unlimited credits";
+  const amount = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(balance);
+  return zh ? `剩余 ${amount} 积分` : `${amount} credits remaining`;
+}
 
 function readCachedResources(): RuntimeResourceStatus[] {
   if (memoryResources) return memoryResources;
@@ -44,7 +52,8 @@ function writeCachedResources(next: RuntimeResourceStatus[]) {
 /** `agents` lists the built-in Agent runtimes (Settings › Agent); without it, the other optional components (Local resources). */
 export function RuntimeResourceSettings({ agents = false }: { agents?: boolean }) {
   const copy = useDesktopCopy().localResourceSettings;
-  const zh = (useDesktopLanguage()?.locale ?? "en") === "zh-CN";
+  const locale = useDesktopLanguage()?.locale ?? "en";
+  const zh = locale === "zh-CN";
   const [resources, setResources] = useState<RuntimeResourceStatus[]>(readCachedResources);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -92,7 +101,7 @@ export function RuntimeResourceSettings({ agents = false }: { agents?: boolean }
       const next = await fn({ id, switchAccount: isAuthenticated });
       usage.setSnapshot(next);
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : String(cause);
+      const message = (cause instanceof Error ? cause.message : String(cause)).replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/, "");
       setSignInErrors(current => ({ ...current, [id]: message }));
     } finally {
       setSigningInId(undefined);
@@ -101,7 +110,7 @@ export function RuntimeResourceSettings({ agents = false }: { agents?: boolean }
   const title = agents ? copy.agentRuntimeTitle : copy.runtimeTitle;
   const visibleResources = resources.filter(resource => !hiddenLegacyModels.has(resource.id) && agentRuntimes.has(resource.id) === agents);
   const signedInStandaloneProviders = agents && visibleResources.length === 0
-    ? Array.from(usage.byId.values()).filter(p => p.authenticated && p.windows.length > 0)
+    ? Array.from(usage.byId.values()).filter(p => p.authenticated && (p.windows.length > 0 || p.creditBalance !== undefined))
     : [];
   const hasAnyQuota = agents && Array.from(usage.byId.values()).some(p => p.authenticated && p.windows.length > 0);
   const canSignIn = Boolean(window.studio.agentSignIn);
@@ -141,9 +150,7 @@ export function RuntimeResourceSettings({ agents = false }: { agents?: boolean }
 
   const renderWaitingNotice = (id: BuiltInAgentId, label: string) => {
     if (signingInId !== id) return null;
-    const text = id === "antigravity"
-      ? (zh ? `请在打开的浏览器页面里完成 ${label} 登录，完成后配额会自动刷新。` : `Finish signing in to ${label} in your browser. Quota will refresh automatically.`)
-      : (zh ? `请在打开的终端窗口里完成 ${label} 登录，完成后配额会自动刷新。` : `Finish signing in to ${label} in Terminal. Quota will refresh automatically.`);
+    const text = zh ? `请在打开的浏览器页面里完成 ${label} 登录，完成后配额会自动刷新。` : `Finish signing in to ${label} in your browser. Quota will refresh automatically.`;
     return <p role="status" className="agent-account-status">{text}</p>;
   };
 
@@ -199,17 +206,17 @@ export function RuntimeResourceSettings({ agents = false }: { agents?: boolean }
     </div>
     {visibleResources.map(resource => {
       const label = copy.runtimeLabel(resource.id, resource.label);
-      const downloadSize = `${(resource.totalBytes / 1e6).toFixed(1)} MB`;
-      const installedSize = `${(resource.installedBytes / 1e6).toFixed(1)} MB`;
       const isAgent = agents && agentRuntimes.has(resource.id);
       const agentId = isAgent ? (resource.id as BuiltInAgentId) : undefined;
       const providerQuota = agentId ? usage.byId.get(agentId) : undefined;
       const hasQuota = Boolean(providerQuota?.authenticated && providerQuota.windows.length > 0);
       const canSwitchAccount = Boolean(agentId && (resource.state === "ready" || providerQuota?.installed));
-      const baseHint = copy.runtimeSizes(downloadSize, installedSize, resource.license);
-      const hint = providerQuota?.authenticated && providerQuota.accountLabel
-        ? `${baseHint} · ${providerQuota.accountLabel}`
-        : baseHint;
+      const accountHint = [providerQuota?.accountLabel, formatCreditBalance(providerQuota?.creditBalance, locale)].filter(Boolean).join(" · ");
+      const hint = isAgent ? accountHint : copy.runtimeSizes(
+        `${(resource.totalBytes / 1e6).toFixed(1)} MB`,
+        `${(resource.installedBytes / 1e6).toFixed(1)} MB`,
+        resource.license,
+      );
       const signInError = agentId ? signInErrors[agentId] : undefined;
       const row = <>
         <SettingsRow
@@ -225,6 +232,7 @@ export function RuntimeResourceSettings({ agents = false }: { agents?: boolean }
             state={resource.state}
             downloadedBytes={resource.downloadedBytes}
             totalBytes={resource.totalBytes}
+            showTransferSize={!isAgent}
             busy={busy}
             onDownload={() => { void command({ action: "download", id: resource.id }); }}
             onCancel={() => { void command({ action: "cancel", id: resource.id }); }}
@@ -243,7 +251,7 @@ export function RuntimeResourceSettings({ agents = false }: { agents?: boolean }
       const label = copy.runtimeLabel(provider.id, provider.label);
       const signInError = signInErrors[provider.id];
       const baseHint = zh ? "本机 CLI 已授权" : "Signed in via local CLI";
-      const hint = provider.accountLabel ? `${baseHint} · ${provider.accountLabel}` : baseHint;
+      const hint = [baseHint, provider.accountLabel, formatCreditBalance(provider.creditBalance, locale)].filter(Boolean).join(" · ");
       return (
         <div key={provider.id} className="agent-runtime-item has-quota">
           <SettingsRow

@@ -3,8 +3,10 @@ import {
   computeQuotaDisplay,
   computeQuotaPace,
   formatResetCountdown,
+  parseAntigravityAccountLabel,
   parseAntigravityUsageJson,
   parseClaudeUsageReport,
+  parseCodexCreditBalance,
   parseCodexRateLimits,
 } from "../packages/shared/ipc/agent-usage";
 
@@ -43,6 +45,11 @@ describe("built-in agent quota parsers & pace math", () => {
     expect(windows[2].remainingPct).toBe(50);
   });
 
+  it("reads the Google account from Antigravity login status", () => {
+    expect(parseAntigravityAccountLabel("Signed in as creator@example.com (Google OAuth).\n")).toBe("creator@example.com");
+    expect(parseAntigravityAccountLabel("Not signed in.\n")).toBeUndefined();
+  });
+
   it("parses Codex account/rateLimits/read into remaining percentages", () => {
     const windows = parseCodexRateLimits({
       rateLimits: {
@@ -54,6 +61,14 @@ describe("built-in agent quota parsers & pace math", () => {
     expect(windows[0]).toMatchObject({ label: "Session", remainingPct: 82 });
     expect(windows[1]).toMatchObject({ label: "Weekly", remainingPct: 1 });
     expect(windows[1].resetsAt).toBe(new Date(1797400000 * 1000).toISOString());
+  });
+
+  it("reads the Codex credit balance independently of its quota windows", () => {
+    const fromCredits = (credits: unknown) => parseCodexCreditBalance({ rateLimits: { credits } });
+    expect(fromCredits({ hasCredits: true, balance: "1200.0107590000", unlimited: false })).toBe(1200.010759);
+    expect(fromCredits({ hasCredits: true, balance: 0 })).toBe(0);
+    expect(fromCredits({ hasCredits: false, balance: null, unlimited: true })).toBe("unlimited");
+    expect(fromCredits(null)).toBeUndefined();
   });
 
   it("parses Claude SDK usage_report limits into remaining percentages", () => {

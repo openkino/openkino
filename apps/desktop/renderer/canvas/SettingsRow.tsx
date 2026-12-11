@@ -14,9 +14,9 @@ export function SettingsRow({ icon: Icon, mark, name, meta, hint, children }: {
   </div>;
 }
 
-export function DownloadControl({ label, state, downloadedBytes, totalBytes, busy, onDownload, onCancel }: {
+export function DownloadControl({ label, state, downloadedBytes, totalBytes, showTransferSize = true, busy, onDownload, onCancel }: {
   label: string; state: "missing" | "downloading" | "verifying" | "ready" | "cancelled" | "error";
-  downloadedBytes: number; totalBytes: number; busy: boolean; onDownload: () => void; onCancel: () => void;
+  downloadedBytes: number; totalBytes: number; showTransferSize?: boolean; busy: boolean; onDownload: () => void; onCancel: () => void;
 }) {
   const copy = useDesktopCopy().localResourceSettings;
   const zh = (useDesktopLanguage()?.locale ?? "en") === "zh-CN";
@@ -33,7 +33,9 @@ export function DownloadControl({ label, state, downloadedBytes, totalBytes, bus
     ? (zh ? "正在校验与解压…" : "Verifying & extracting…")
     : downloadedBytes === 0
       ? (zh ? "正在连接…" : "Connecting…")
-      : `${(downloadedBytes / 1e6).toFixed(1)} / ${(totalBytes / 1e6).toFixed(1)} MB`;
+      : showTransferSize
+        ? `${(downloadedBytes / 1e6).toFixed(1)} / ${(totalBytes / 1e6).toFixed(1)} MB`
+        : (zh ? "正在下载…" : "Downloading…");
   return <>
     {downloading && (
       <div className="settings-download-progress" data-state={state} data-indeterminate={indeterminate ? "true" : undefined}>

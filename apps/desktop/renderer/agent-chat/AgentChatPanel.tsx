@@ -1,6 +1,6 @@
 import { useDesktopCopy } from "../shared-ui/desktop-language";
 import { useState } from "react";
-import { ArrowRight, Clapperboard, Mic, MonitorPlay, PanelRightClose, Scissors } from "lucide-react";
+import { ArrowRight, Clapperboard, Eye, Mic, MonitorPlay, PanelRightClose, Scissors } from "lucide-react";
 import openkinoMark from "../../../../assets/brand/openkino-mark.svg";
 import type { AgentChatActions, AgentChatState } from "../../../../packages/shared/ipc/agent-chat-contract";
 import type { Project } from "../../../../packages/shared/ipc/types";
@@ -66,7 +66,10 @@ export function AgentChatPanel({ state, actions, project, selection, queue, sour
           <AgentChatSwitcher state={state} list={chatList} container={panel} />
           {onCollapse && <button type="button" className="openkino-agent-collapse" aria-label={copy.agentCollapse} title={copy.agentCollapseShortcut} onClick={onCollapse}><PanelRightClose /></button>}
         </div>
-        {viewingName && <span className="openkino-agent-chat-context" title={copy.viewing(viewingName)}>{copy.viewing(viewingName)}</span>}
+        {viewingName && <span className="openkino-agent-chat-context" title={copy.viewing(viewingName)}>
+          <Eye size={14} aria-hidden="true" />
+          <span>{copy.viewing(viewingName)}</span>
+        </span>}
         <span className="openkino-agent-sr-only" data-testid="agent-session" data-session-id={state.sessionId}>{state.sessionId}</span>
       </header>
 

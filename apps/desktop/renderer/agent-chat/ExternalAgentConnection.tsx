@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, Copy, Plug, Terminal } from "lucide-react";
+import { Check, Copy, Terminal } from "lucide-react";
 import { Modal } from "../canvas/ui";
 import { desktopExternalAgentCopy } from "../../../../packages/shared/i18n/desktop-external-agent-copy";
 import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
 import type { ExternalAgentBinding, ExternalAgentStatus } from "../../../../packages/shared/ipc/external-agent";
 import { connectedExternalAgents, externalAgentBrand, externalAgentIdleMinutes } from "../../../../packages/shared/ipc/external-agent";
 import { EXTERNAL_PROMPT_AGENTS, ExternalAgentLogo } from "./external-agent-catalog";
-import { AgentBrandGlyph, distinctAgentBrands, useExternalAgentConnectionStatus, useNow } from "./ExternalAgentIndicator";
+import { AgentBrandGlyph, useExternalAgentConnectionStatus, useNow } from "./ExternalAgentIndicator";
 import { useDesktopLanguage } from "../shared-ui/desktop-language";
 import { Select } from "../shared-ui/Select";
 import "../canvas/external-agent.css";
@@ -67,25 +67,26 @@ function ConnectionBrandIcon({ binding, now, copy }: { binding: ExternalAgentBin
 }
 
 /** The top bar's connection status; clicking opens Settings at its Agent page (one place for every setting, LibTV-style). */
-export function ExternalAgentEntry({ compact = false, label, className, onOpen }: { compact?: boolean; label?: string; className?: string; onOpen: () => void }) {
-  const copy = desktopExternalAgentCopy(useConnectionLocale());
-  const entryLabel = label ?? copy.title;
+export function ExternalAgentEntry({ onOpen }: { onOpen: () => void }) {
+  const locale = useConnectionLocale();
+  const copy = desktopExternalAgentCopy(locale);
+  const entryLabel = locale === "zh-CN" ? "这台电脑上的 Agent" : "Agents on this computer";
   const status = useExternalAgentConnectionStatus();
   const bindings = connectedExternalAgents(status);
   const pending = status?.pendingApprovals?.filter(request => status.currentWindowId === undefined || request.windowId === status.currentWindowId) ?? [];
   const now = useNow();
   const idle = bindings.filter(binding => externalAgentIdleMinutes(binding, now) !== undefined).length;
   const hint = (bindings.length ? `${entryLabel} · ${copy.entryStatus(bindings.length, idle)}\n${bindings.map(binding => copy.connectionLabel(binding, now)).join("\n")}` : entryLabel) + (pending.length ? ` · ${copy.pendingCount(pending.length)}` : "");
-  return <>
-    <button type="button" className={[className, "external-agent-entry"].filter(Boolean).join(" ")} aria-label={hint} title={hint} onClick={onOpen}>
-      {bindings.length
-        ? <span className="connected-agent-icons">{distinctAgentBrands(bindings, now).slice(0, 3).map(binding => <ConnectionBrandIcon key={binding.bindingId} binding={binding} now={now} copy={copy} />)}</span>
-        : <Plug size={17} />}
-      {!compact && <span>{entryLabel}</span>}
-      {bindings.length > 1 && <span className="connected-agent-count">{bindings.length}</span>}
+  return (
+    <button type="button" className="icon-button external-agent-entry" aria-label={hint} title={hint} onClick={onOpen}>
+      <span className="connected-agent-icons" aria-hidden="true">
+        {(["openai", "claude", "antigravity"] as const).map(brand => <span className="connected-agent-icon" key={brand} data-brand={brand}><AgentBrandGlyph brand={brand} /></span>)}
+        {[...bindings].sort((a, b) => a.connectedAt.localeCompare(b.connectedAt)).map(binding => <ConnectionBrandIcon key={binding.bindingId} binding={binding} now={now} copy={copy} />)}
+        {bindings.length > 0 && <i className="connected-agent-dot external-agent-stack-dot" />}
+      </span>
       {pending.length > 0 && <span className="external-agent-pending-count" aria-label={copy.pendingCount(pending.length)}>{pending.length}</span>}
     </button>
-  </>;
+  );
 }
 
 /** Settings' Agent page: local Agents, creative services, other Agents' instructions and this desktop's connections. */
@@ -170,12 +171,7 @@ export function ExternalAgentPanel() {
         {/* One prompt for every external Agent: anything that runs a CLI or speaks MCP follows it to connect. */}
         <section className="external-agent-prompt" data-testid="external-agent-prompt-section" aria-label={copy.otherAgentsLabel}>
           <div className="external-agent-setup-heading">
-            <div className="external-agent-prompt-title">
-              <h3>{copy.otherAgents}</h3>
-              <span className="external-agent-prompt-badge">
-                {zh ? "粘贴 Prompt 即接" : "Paste Prompt"}
-              </span>
-            </div>
+            <h3>{copy.otherAgents}</h3>
             <button
               type="button"
               className="primary external-agent-copy-btn"
@@ -186,13 +182,8 @@ export function ExternalAgentPanel() {
               <span>{copiedAgentId === "__all__" ? (zh ? "已复制接入说明" : "Copied") : copy.copyInstructions}</span>
             </button>
           </div>
-          <p>
-            {zh
-              ? "未内置的桌面端或命令行 Agent，只要支持 CLI 或 MCP 都能接入：点击下方任意 Agent 或右上角按钮复制接入说明，粘贴发送给它即可连接当前画布。"
-              : "Any CLI- or MCP-capable Agent outside the built-in runtimes can connect: click any Agent below or copy the setup prompt, then paste it into that Agent."}
-          </p>
-
-          <div className="external-agent-catalog" data-testid="external-agent-catalog">
+          <details open className="external-agent-catalog" data-testid="external-agent-catalog">
+            <summary>{zh ? "更多 Agent" : "More agents"}</summary>
             <div className="external-agent-logo-grid">
               {EXTERNAL_PROMPT_AGENTS.map(agent => {
                 const label = zh ? agent.nameZh : agent.nameEn;
@@ -227,7 +218,7 @@ export function ExternalAgentPanel() {
                 </span>
               </button>
             </div>
-          </div>
+          </details>
         </section>
         {statusFailed && <p role="alert">{copy.statusFailed}</p>}
         {noticeText && <p role="status" className="external-agent-notice">{noticeText}</p>}

@@ -18,6 +18,7 @@ export interface AgentQuotaProvider {
   authenticated: boolean;
   accountLabel?: string;
   windows: AgentQuotaWindow[];
+  creditBalance?: number | "unlimited";
   error?: string;
   fetchedAt: string;
 }
@@ -221,6 +222,20 @@ export function parseCodexRateLimits(result: unknown): AgentQuotaWindow[] {
   addBucket("primary", limits.primary, "Session", FIVE_HOURS_MS);
   addBucket("secondary", limits.secondary, "Weekly", ONE_WEEK_MS);
   return windows;
+}
+
+export function parseAntigravityAccountLabel(stdout: string): string | undefined {
+  return stdout.match(/^Signed in as ([^\s@]+@[^\s@]+) \(Google OAuth\)\.?\s*$/m)?.[1];
+}
+
+export function parseCodexCreditBalance(result: unknown): AgentQuotaProvider["creditBalance"] {
+  const response = result as { rateLimits?: { credits?: { unlimited?: boolean; hasCredits?: boolean; balance?: unknown } } } | undefined;
+  const credits = response?.rateLimits?.credits;
+  if (credits?.unlimited === true) return "unlimited";
+  if (credits?.hasCredits !== true) return undefined;
+  const raw = credits.balance;
+  const balance = typeof raw === "string" && raw.trim() ? Number(raw) : raw;
+  return typeof balance === "number" && Number.isFinite(balance) && balance >= 0 ? balance : undefined;
 }
 
 /** Parses Claude Code structured `usage_report.rate_limits.limits[]` into normalized quota windows. */

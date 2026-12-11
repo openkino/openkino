@@ -56,7 +56,7 @@
   border: 0; border-radius: var(--ok-radius-content); box-shadow: none;
   background: color-mix(in srgb, var(--canvas-bg) 80%, transparent); backdrop-filter: blur(10px);
 }
-.app:has(> .shell-tabstrip) .undo-tools .icon-button { width: 32px; height: 32px; color: var(--ok-shell-text-secondary); border-radius: var(--ok-radius-shell-control); }
+.app:has(> .shell-tabstrip) .undo-tools .icon-button { height: 32px; color: var(--ok-shell-text-secondary); border-radius: var(--ok-radius-shell-control); }
 .app:has(> .shell-tabstrip) .canvas-titlebar :is(.titlebar-logo, .titlebar-separator) { display: none; }
 .app:has(> .shell-tabstrip) .canvas-titlebar > .native-drag-strip { display: none; }
 

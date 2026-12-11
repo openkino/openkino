@@ -2217,7 +2217,7 @@ const productionMessages = {
   "desktop.agentLauncher": ["创作 Agent"],
   "desktop.agentCollapse": ["收起 Agent"],
   "desktop.agentCollapseShortcut": ["收起 Agent ⌘J"],
-  "desktop.viewing": ["正在看：",["name"]],
+  "desktop.viewing": ["你正在查看：",["name"]],
   "desktop.agentGreeting": ["今天想创作什么？"],
   "desktop.agentStarterHint": ["描述你的想法，或从下面开始"],
   "desktop.agentInput": ["Agent 消息输入框"],

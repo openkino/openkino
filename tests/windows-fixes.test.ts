@@ -10,7 +10,6 @@ import { RuntimeResources } from "../apps/desktop/main/app/runtime-resources";
 import { executableCandidates, readEnvPath, withCanonicalPath } from "../apps/desktop/main/app/discover-executable";
 import { stageClipboardFiles } from "../apps/desktop/main/app/clipboard-resources";
 import { writeFeedbackBundle } from "../apps/desktop/main/app/feedback-bundle";
-import { signInScriptWindows } from "../apps/desktop/main/agent/terminal-sign-in";
 import { syncSkills } from "../apps/desktop/main/agent/skill-install";
 import { resolveSystemChrome } from "../apps/desktop/main/agent/agent-browser";
 import { wheelZoomFactor } from "../apps/desktop/renderer/canvas/canvas-camera";
@@ -193,12 +192,8 @@ describe("Windows runtime hardening", () => {
     expect(bytes.includes(Buffer.from("logs/sub/worker/acp.log"))).toBe(true);
   });
 
-  it("windowsScriptHeader silences chcp stderr and signInScriptWindows writes status before exit without pause", () => {
+  it("windowsScriptHeader silences code-page selection output", () => {
     expect(windowsScriptHeader).toContain("chcp 65001>nul 2>nul");
-    const script = signInScriptWindows(["codex.exe", "login"], "C:\\temp\\status.txt", { OPENAI_API_KEY: "x" });
-    expect(script).not.toContain("\r\npause\r\n");
-    expect(script).toContain("exit /b %openkino_status%");
-    expect(script.indexOf("status.txt")).toBeLessThan(script.indexOf("exit /b %openkino_status%"));
   });
 
   it("syncSkills is idempotent across repeated runs with nested subdirectories", async () => {

@@ -263,7 +263,6 @@ export class FilmEditorView {
       this.place(owner);
     }
     entry.view.setVisible(true);
-    entry.view.webContents.focus();
     const status: VideoEditorStatus = { state: "ready", projectId: target.editorId };
     this.options.onStatus(owner, status);
     return status;

@@ -481,11 +481,16 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
       .finally(() => { running.delete(chatId); chats.publishRunning(projectId, chatId, false); changed(chatId); });
     return record;
   };
-  const signInSource = async (source: Exclude<AgentSource, "cloud">, switchAccount?: boolean) => {
-    // The login is the CLI's own, and every adapter of this agent in every project holds the one it started with
-    // (agy keeps its token in memory), so all of them go; a running turn finishes on its own first.
-    await Promise.all([...runtimes].filter(([, runtime]) => runtime.source === source).map(([id]) => disposeWhenIdle(id)));
-    await signIn!(source, switchAccount);
+  const signingIn = new Map<Exclude<AgentSource, "cloud">, Promise<void>>();
+  const signInSource = (source: Exclude<AgentSource, "cloud">, switchAccount?: boolean) => {
+    const pending = signingIn.get(source);
+    if (pending) return pending;
+    // Stop the source's adapters after their existing turns finish so they reload the authorized account.
+    const attempt = Promise.all([...runtimes].filter(([, runtime]) => runtime.source === source).map(([id]) => disposeWhenIdle(id)))
+      .then(() => signIn!(source, switchAccount))
+      .finally(() => signingIn.delete(source));
+    signingIn.set(source, attempt);
+    return attempt;
   };
   const handlers: AgentIpcHandlers = {
     // The queue lives in the renderer, which only sends once the previous turn has settled.

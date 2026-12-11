@@ -2216,7 +2216,7 @@ const productionMessages = {
   "desktop.agentLauncher": ["Creative Agent"],
   "desktop.agentCollapse": ["Collapse Agent"],
   "desktop.agentCollapseShortcut": ["Collapse Agent ⌘J"],
-  "desktop.viewing": ["Viewing ",["name"]],
+  "desktop.viewing": ["You’re viewing ",["name"]],
   "desktop.agentGreeting": ["What would you like to make?"],
   "desktop.agentStarterHint": ["Describe your idea or start with an example"],
   "desktop.agentInput": ["Agent message input"],

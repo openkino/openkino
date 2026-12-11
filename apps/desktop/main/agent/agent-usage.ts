@@ -1,10 +1,13 @@
 import { execFile, spawn } from "node:child_process";
 import { readdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import {
+  parseAntigravityAccountLabel,
   parseAntigravityUsageJson,
   parseClaudeUsageReport,
+  parseCodexCreditBalance,
   parseCodexRateLimits,
   type AgentQuotaProvider,
   type AgentUsageRequest,
@@ -52,13 +55,20 @@ async function fetchAntigravityProvider(): Promise<AgentQuotaProvider> {
       env.HOME = overrideHome;
       if (process.platform === "win32") env.USERPROFILE = overrideHome;
     } else delete env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE;
-    const { stdout } = await execFileAsync(executable, ["usage", "--json"], {
+    const cliOptions = {
       env,
       timeout: 20_000,
       maxBuffer: 2 * 1024 * 1024,
       windowsHide: true,
-    });
-    return parseAntigravityUsageJson(stdout);
+    };
+    const { stdout } = await execFileAsync(executable, ["usage", "--json"], cliOptions);
+    const windows = parseAntigravityUsageJson(stdout);
+    if (windows.length === 0) return base;
+
+    const status = await execFileAsync(executable, ["login", "--status"], { ...cliOptions, timeout: 5_000 })
+      .catch(() => undefined);
+    const accountLabel = status && parseAntigravityAccountLabel(status.stdout);
+    return { ...base, authenticated: true, accountLabel, windows, fetchedAt: new Date().toISOString() };
   };
 
   // Prefer OpenKino's own Antigravity profile only when it actually has saved login state;
@@ -71,10 +81,8 @@ async function fetchAntigravityProvider(): Promise<AgentQuotaProvider> {
   let lastError: string | undefined;
   for (const home of homes) {
     try {
-      const windows = await tryHome(home);
-      if (windows.length > 0) {
-        return { ...base, authenticated: true, windows, fetchedAt: new Date().toISOString() };
-      }
+      const provider = await tryHome(home);
+      if (provider.authenticated) return provider;
     } catch (cause) {
       lastError = cause instanceof Error ? cause.message : String(cause);
     }
@@ -126,8 +134,9 @@ async function fetchCodexProvider(resources: RuntimeResources): Promise<AgentQuo
       if (accountResult === undefined && rateLimitsResult === undefined && !rateLimitsError) return;
       if (accountResult !== undefined && (rateLimitsResult !== undefined || rateLimitsError)) {
         const account = accountResult.account as Record<string, unknown> | null | undefined;
-        const authenticated = Boolean(account) || (!rateLimitsError && parseCodexRateLimits(rateLimitsResult).length > 0);
-        const windows = authenticated ? parseCodexRateLimits(rateLimitsResult) : [];
+        const windows = parseCodexRateLimits(rateLimitsResult);
+        const creditBalance = parseCodexCreditBalance(rateLimitsResult);
+        const authenticated = Boolean(account) || windows.length > 0 || creditBalance !== undefined;
         const email = typeof account?.email === "string" && account.email.trim() ? account.email.trim() : undefined;
         const plan = typeof account?.planType === "string" && account.planType.trim() ? account.planType.trim() : undefined;
         const accountLabel = [email, plan].filter(Boolean).join(" · ") || undefined;
@@ -136,26 +145,27 @@ async function fetchCodexProvider(resources: RuntimeResources): Promise<AgentQuo
           authenticated,
           accountLabel,
           windows,
+          creditBalance,
           fetchedAt: new Date().toISOString(),
         });
       }
     };
 
-    const timer = setTimeout(() => {
-      const windows = rateLimitsResult ? parseCodexRateLimits(rateLimitsResult) : [];
+    const finishWithQuota = () => {
+      const windows = parseCodexRateLimits(rateLimitsResult);
+      const creditBalance = parseCodexCreditBalance(rateLimitsResult);
       finish({
         ...base,
-        authenticated: windows.length > 0,
+        authenticated: windows.length > 0 || creditBalance !== undefined,
         windows,
+        creditBalance,
         fetchedAt: new Date().toISOString(),
       });
-    }, 8_000);
+    };
+    const timer = setTimeout(finishWithQuota, 8_000);
 
     child.on("error", () => finish(base));
-    child.on("exit", () => {
-      const windows = rateLimitsResult ? parseCodexRateLimits(rateLimitsResult) : [];
-      finish({ ...base, authenticated: windows.length > 0, windows, fetchedAt: new Date().toISOString() });
-    });
+    child.on("exit", finishWithQuota);
 
     child.stdout.on("data", (chunk: Buffer) => {
       buf += chunk.toString("utf8");
@@ -234,12 +244,17 @@ async function fetchClaudeProvider(resources: RuntimeResources): Promise<AgentQu
   }
   if (!loggedIn) return base;
 
-  // Logged in: fetch structured /usage report without creating a persisted session.
+  // Keep this local CLI command independent of the user's project tools and hooks.
   try {
     const { stdout } = await execFileAsync(
       executable,
-      ["-p", "/usage", "--output-format", "stream-json", "--verbose", "--no-session-persistence"],
+      [
+        "-p", "/usage", "--output-format", "stream-json", "--verbose", "--no-session-persistence",
+        "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
+        "--settings", '{"disableAllHooks":true}', "--tools", "",
+      ],
       {
+        cwd: tmpdir(),
         env,
         timeout: 12_000,
         maxBuffer: 2 * 1024 * 1024,

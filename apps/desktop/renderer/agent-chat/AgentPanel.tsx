@@ -35,14 +35,13 @@ async function openChat(model?: HomeAgentModel, agentModelRoute?: AgentModelRout
   return { current: created, all: [created] };
 }
 
-export function AgentPanel({ project, selection, visible = true, workspaceMinWidth, entryRequest, homeModel, agentModelRoute, creationRequest, onCreationPrepared, onLocate, viewingName, focusRequest, onCollapse, onPlatformSignIn, onRunningChange }: {
+export function AgentPanel({ project, selection, visible = true, entryRequest, homeModel, agentModelRoute, creationRequest, onCreationPrepared, onLocate, viewingName, focusRequest, onCollapse, onPlatformSignIn, onRunningChange }: {
   project: Project; selection: string[]; visible?: boolean;
   entryRequest?: AgentEntryRequest; creationRequest?: AgentCreationRequest;
   /** Set while a home task creates its project, which can mount this panel before its entry arrives. */
   homeModel?: HomeAgentModel;
   agentModelRoute?: AgentModelRoute;
   onCreationPrepared?: (id: string) => void;
-  workspaceMinWidth?: number;
   viewingName?: string;
   focusRequest?: number;
   onLocate?: (nodeId: string) => void;
@@ -127,7 +126,7 @@ export function AgentPanel({ project, selection, visible = true, workspaceMinWid
   useEffect(() => visible && chat ? window.studio.showAgentChat!(chat.sessionId) : undefined, [visible, chat?.sessionId]);
   // Stays mounted while hidden: the chat state lives in the runtime hook and must survive Cmd+J and home.
   return <div className="agent-panel" style={visible ? undefined : { display: "none" }}>
-    <AgentPanelResizer minimumWorkspaceWidth={workspaceMinWidth} />
+    <AgentPanelResizer />
     {/* A switch keeps the chat and its history but changes the agent behind it: a fresh mount drops the old agent's modes and settings. */}
     {chat && <ConnectedAgentChat key={`${chat.sessionId}:${chat.source}:${chat.model}`} initialState={chat} onSelectSource={setChat} project={project} selection={selection} agentModelRoute={agentModelRoute} chatList={chatList} handoff={handoff} onLocate={onLocate} viewingName={viewingName} focusRequest={focusRequest} onCollapse={onCollapse} onPlatformSignIn={onPlatformSignIn} onRunningChange={onRunningChange} />}
     {!chat && loadError && (
