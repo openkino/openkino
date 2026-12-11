@@ -41,7 +41,7 @@ export function GenerationError({ projectId, node, task, badge = false, compact 
   const [copyState, setCopyState] = useState<"copied" | "copyFailed">();
   const copyNotice = copyState && copy[copyState];
   const dialog = useRef<HTMLElement>(null);
-  const description = describeGenerationError(task.error, task.config.model.startsWith("popshot/") ? "OpenKino" : task.config.provider, locale);
+  const description = describeGenerationError(task.error, task.config.model.startsWith("openkino-cloud/") ? "OpenKino" : task.config.provider, locale);
   const { headline, billing, category, charged, action, actionLabel } = description;
   const shortReason = copy.reasons[category];
   const title = category === "unknown" ? copy.unfinished : `${charged === "no" ? `${copy.notCharged} · ` : ""}${shortReason}`;

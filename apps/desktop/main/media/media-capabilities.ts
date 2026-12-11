@@ -7,8 +7,8 @@ const contracts = [
   {kind:"audio",container:"m4a",muxer:"ipod",codecs:["aac_at","aac","alac"],audio:[]},
   {kind:"audio",container:"mp3",codecs:["libmp3lame","libshine"],audio:[]},
   {kind:"audio",container:"ogg",codecs:["libvorbis","libopus","flac"],audio:[]},
-  {kind:"video",container:"mp4",codecs:["h264_videotoolbox","libx264","mpeg4","hevc_videotoolbox","libx265"],audio:["aac_at","aac"]},
-  {kind:"video",container:"mov",codecs:["h264_videotoolbox","libx264","prores_ks","prores","mpeg4"],audio:["aac_at","aac","pcm_s16le"]},
+  {kind:"video",container:"mp4",codecs:["h264_videotoolbox","libx264","h264_mf","libopenh264","mpeg4","hevc_videotoolbox","libx265","hevc_mf"],audio:["aac_at","aac"]},
+  {kind:"video",container:"mov",codecs:["h264_videotoolbox","libx264","h264_mf","libopenh264","prores_ks","prores","mpeg4"],audio:["aac_at","aac","pcm_s16le"]},
   {kind:"video",container:"webm",codecs:["libvpx-vp9","libvpx","libaom-av1","libsvtav1"],audio:["libopus","libvorbis"]},
 ] as const;
 export interface InstalledMediaCapabilities {filters:string[];encoders:string[];decoders:string[];muxers:string[]}

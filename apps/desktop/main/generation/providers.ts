@@ -17,6 +17,19 @@ import { createStackCommand } from "../../../../packages/shared/domain/stacks";
 import { generationNodeTitle } from "../../../../packages/shared/media/prompt-node-title";
 import { promptSnapshot } from "../../../../packages/shared/media/prompt-generation-state";
 import { XaiVideoClient, xaiHandle } from "./xai";
+import { ByokMediaClient, byokHandle } from "./byok-client";
+import { redactSecrets } from "./byok-door";
+import {
+  BYOK_SERVICE_IDS,
+  byokService,
+  isByokServiceId,
+  maskApiKeyHint,
+  normalizeCustomBaseUrl,
+  parseByokModelId,
+  validateSafeBaseUrl,
+  type AgentModelRoute,
+  type ByokServiceId,
+} from "../../../../packages/shared/ipc/byok";
 import { buildXaiInput } from "../../../../packages/shared/media/direct-media";
 import { generationNotSubmittedError, generationNeedsNativeConfirmation, LOCAL_GENERATION_RECOVERY_STAGE } from "../../../../packages/shared/models/generation-submission";
 import { generationStages } from "../../../../packages/shared/models/generation-stage";
@@ -61,9 +74,11 @@ import {
   resolveFalModel,
   isMultimodalReferenceModel,
   FAL_SEEDANCE_REFERENCE_MODEL,
+  type FalReference,
 } from "../../../../packages/shared/models/fal-models";
 import { buildFalPrompt } from "../../../../packages/shared/models/fal-prompt";
-import { generationPreflightIssue, providerRequestPlan } from "../../../../packages/shared/models/generation-ui";
+import { OPENKINO_MEDIA_UPLOAD_MAX_BYTES, openkinoModelSpec } from "../../../../packages/shared/models/openkino-models";
+import { buildByokMediaInput, generationPreflightIssue, providerRequestPlan } from "../../../../packages/shared/models/generation-ui";
 import { detachedImageResult } from "../../../../packages/shared/models/detached-image-result";
 import { growGeneratedOutputGroups, placeGeneratedOutput } from "../../../../packages/shared/domain/canvas-output-placement";
 import { textNodeHeight } from "../../../../packages/shared/media/text-layout";
@@ -100,10 +115,16 @@ export class SettingsStore {
   private value: ProviderSettings = { ...defaults };
   private encryptedKey?: string;
   private encryptedXaiKey?: string;
+  private encryptedByokKeys: Partial<Record<ByokServiceId, string>> = {};
+  private byokKeyHints: Partial<Record<ByokServiceId, string>> = {};
+  private customBaseUrl?: string;
+  private route: AgentModelRoute = "platform";
+  private telemetryOn = true;
   private legacyVertexCredential?: string;
   private xaiKeyRevision = 0;
   private encryptedBytePlusCredential?: string;
   private bytePlusCredentialRevision = 0;
+  private byokKeyRevision = 0;
   private keyRevision = 0;
   private falKeyRevision = 0;
   private saveQueue: Promise<unknown> = Promise.resolve();
@@ -143,6 +164,37 @@ export class SettingsStore {
       this.legacyVertexCredential = typeof stored.encryptedVertexCredential === "string" ? stored.encryptedVertexCredential : undefined;
       if (this.encryptedBytePlusCredential !== stored.encryptedBytePlusCredential) { this.keyRevision++; this.bytePlusCredentialRevision++; }
       this.encryptedBytePlusCredential = stored.encryptedBytePlusCredential;
+      const nextByokKeys: Partial<Record<ByokServiceId, string>> = {};
+      if (stored.encryptedByokKeys && typeof stored.encryptedByokKeys === "object") {
+        for (const id of BYOK_SERVICE_IDS) {
+          const enc = stored.encryptedByokKeys[id];
+          if (typeof enc === "string" && enc) nextByokKeys[id] = enc;
+        }
+      }
+      // Backward-compatible migration: legacy encryptedKey seamlessly surfaces under BYOK fal.
+      if (!nextByokKeys.fal && typeof stored.encryptedKey === "string" && stored.encryptedKey) {
+        nextByokKeys.fal = stored.encryptedKey;
+      }
+      if (JSON.stringify(this.encryptedByokKeys) !== JSON.stringify(nextByokKeys)) {
+        this.keyRevision++;
+        this.byokKeyRevision++;
+      }
+      this.encryptedByokKeys = nextByokKeys;
+      const nextHints: Partial<Record<ByokServiceId, string>> = {};
+      if (stored.byokKeyHints && typeof stored.byokKeyHints === "object") {
+        for (const id of BYOK_SERVICE_IDS) {
+          const hint = stored.byokKeyHints[id];
+          if (typeof hint === "string" && hint) nextHints[id] = hint;
+        }
+      }
+      this.byokKeyHints = nextHints;
+      this.customBaseUrl = typeof stored.byokCustomBaseUrl === "string" && stored.byokCustomBaseUrl.trim()
+        ? stored.byokCustomBaseUrl.trim()
+        : undefined;
+      this.route = stored.agentModelRoute === "platform" || isByokServiceId(stored.agentModelRoute)
+        ? stored.agentModelRoute
+        : "platform";
+      this.telemetryOn = stored.telemetryEnabled !== false;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
@@ -153,7 +205,29 @@ export class SettingsStore {
     return this.get();
   }
   get(): ProviderSettings {
-    return { ...this.value, hasFalKey: Boolean(this.encryptedKey), hasXaiKey: Boolean(this.encryptedXaiKey), hasBytePlusCredential: Boolean(this.encryptedBytePlusCredential) };
+    const byokConfigured: Partial<Record<ByokServiceId, boolean>> = {};
+    const byokKeyHints: Partial<Record<ByokServiceId, string>> = {};
+    for (const id of BYOK_SERVICE_IDS) {
+      const configured = Boolean(this.encryptedByokKeys[id] || (id === "fal" && this.encryptedKey));
+      if (configured) {
+        byokConfigured[id] = true;
+        if (this.byokKeyHints[id]) byokKeyHints[id] = this.byokKeyHints[id];
+      }
+    }
+    return {
+      ...this.value,
+      hasFalKey: Boolean(this.encryptedKey || this.encryptedByokKeys.fal),
+      hasXaiKey: Boolean(this.encryptedXaiKey),
+      hasBytePlusCredential: Boolean(this.encryptedBytePlusCredential),
+      byokConfigured,
+      byokKeyHints,
+      ...(this.customBaseUrl ? { byokCustomBaseUrl: this.customBaseUrl } : {}),
+      agentModelRoute: this.route,
+      telemetryEnabled: this.telemetryOn,
+    };
+  }
+  telemetryEnabled(): boolean {
+    return this.telemetryOn;
   }
   /** The user's standing approvals: what runs without asking each time. */
   generationApprovals(): GenerationApprovals { return { ...this.approvals }; }
@@ -165,7 +239,12 @@ export class SettingsStore {
     return next.then(() => this.generationApprovals());
   }
   save(
-    input: Partial<ProviderSettings> & { falKey?: string; xaiKey?: string; bytePlusCredentialPath?: string },
+    input: Partial<ProviderSettings> & {
+      falKey?: string;
+      xaiKey?: string;
+      bytePlusCredentialPath?: string;
+      byokKeys?: Partial<Record<ByokServiceId, string | null>>;
+    },
   ): Promise<ProviderSettings> {
     const save = () => this.saveNow(input);
     const next = this.saveQueue.then(save, save);
@@ -173,7 +252,12 @@ export class SettingsStore {
     return next;
   }
   private async saveNow(
-    input: Partial<ProviderSettings> & { falKey?: string; xaiKey?: string; bytePlusCredentialPath?: string },
+    input: Partial<ProviderSettings> & {
+      falKey?: string;
+      xaiKey?: string;
+      bytePlusCredentialPath?: string;
+      byokKeys?: Partial<Record<ByokServiceId, string | null>>;
+    },
     approvals: GenerationApprovals = this.approvals,
   ): Promise<ProviderSettings> {
     assertMockProviderAvailable(input.provider);
@@ -185,6 +269,11 @@ export class SettingsStore {
     const candidate = { ...this.value };
     let encryptedKey = this.encryptedKey;
     let encryptedXaiKey = this.encryptedXaiKey;
+    const encryptedByokKeys: Partial<Record<ByokServiceId, string>> = { ...this.encryptedByokKeys };
+    const byokKeyHints: Partial<Record<ByokServiceId, string>> = { ...this.byokKeyHints };
+    let customBaseUrl = this.customBaseUrl;
+    let route = this.route;
+    let telemetryOn = this.telemetryOn;
     if (input.xaiKey !== undefined) {
       if (typeof input.xaiKey !== "string" || input.xaiKey.length > 4096 || /[\r\n]/.test(input.xaiKey)) throw new Error("无效 xAI API Key");
       if (!input.xaiKey.trim()) encryptedXaiKey = undefined;
@@ -213,14 +302,65 @@ export class SettingsStore {
       }
     if (input.provider) candidate.provider = input.provider;
     if (input.falKey !== undefined) {
-      if (typeof input.falKey !== "string" || input.falKey.length > 4096)
+      if (typeof input.falKey !== "string" || input.falKey.length > 4096 || /[\r\n]/.test(input.falKey))
         throw new Error("无效 API Key");
-      if (!input.falKey.trim()) encryptedKey = undefined;
-      else {
-        encryptedKey = this.secrets
-          .encryptString(input.falKey.trim())
-          .toString("base64");
+      const trimmed = input.falKey.trim();
+      if (!trimmed) {
+        encryptedKey = undefined;
+        delete encryptedByokKeys.fal;
+        delete byokKeyHints.fal;
+      } else {
+        encryptedKey = this.secrets.encryptString(trimmed).toString("base64");
+        encryptedByokKeys.fal = encryptedKey;
+        byokKeyHints.fal = maskApiKeyHint(trimmed);
       }
+    }
+    if (input.byokKeys !== undefined) {
+      if (!input.byokKeys || typeof input.byokKeys !== "object") throw new Error("无效 BYOK 密钥输入");
+      for (const [service, rawValue] of Object.entries(input.byokKeys)) {
+        if (!isByokServiceId(service)) throw new Error(`未知 BYOK 服务：${service}`);
+        if (rawValue === undefined) continue;
+        if (rawValue === null || (typeof rawValue === "string" && !rawValue.trim())) {
+          delete encryptedByokKeys[service];
+          delete byokKeyHints[service];
+          if (service === "fal") encryptedKey = undefined;
+          continue;
+        }
+        if (typeof rawValue !== "string" || rawValue.length > 4096 || /[\r\n]/.test(rawValue)) {
+          throw new Error(`无效 ${byokService(service).label} API Key`);
+        }
+        const trimmed = rawValue.trim();
+        const sealed = this.secrets.encryptString(trimmed).toString("base64");
+        encryptedByokKeys[service] = sealed;
+        byokKeyHints[service] = maskApiKeyHint(trimmed);
+        // Keep legacy encryptedKey synced so rolling back to pre-byok-v1 preserves the user's fal key.
+        if (service === "fal") encryptedKey = sealed;
+      }
+    }
+    if (input.byokCustomBaseUrl !== undefined) {
+      if (typeof input.byokCustomBaseUrl !== "string" || input.byokCustomBaseUrl.length > 1024) {
+        throw new Error("无效自定义接口地址");
+      }
+      const normalized = normalizeCustomBaseUrl(input.byokCustomBaseUrl);
+      if (!normalized) {
+        customBaseUrl = undefined;
+      } else {
+        const check = validateSafeBaseUrl(normalized);
+        if (!check.ok) throw new Error(check.reason);
+        customBaseUrl = normalized;
+      }
+    }
+    if (input.agentModelRoute !== undefined) {
+      if (input.agentModelRoute !== "platform" && !isByokServiceId(input.agentModelRoute)) {
+        throw new Error("无效 Agent 模型路由");
+      }
+      route = input.agentModelRoute;
+    }
+    if (input.telemetryEnabled !== undefined) {
+      if (typeof input.telemetryEnabled !== "boolean") {
+        throw new Error("无效遥测开关");
+      }
+      telemetryOn = input.telemetryEnabled;
     }
     await atomicWrite(this.file, {
       provider: candidate.provider,
@@ -234,6 +374,11 @@ export class SettingsStore {
       encryptedXaiKey,
       encryptedVertexCredential: this.legacyVertexCredential,
       encryptedBytePlusCredential,
+      encryptedByokKeys,
+      byokKeyHints,
+      byokCustomBaseUrl: customBaseUrl,
+      agentModelRoute: route,
+      telemetryEnabled: telemetryOn,
     });
     this.value = candidate;
     this.approvals = approvals;
@@ -246,6 +391,15 @@ export class SettingsStore {
     this.encryptedXaiKey = encryptedXaiKey;
     if (this.encryptedBytePlusCredential !== encryptedBytePlusCredential) { this.keyRevision++; this.bytePlusCredentialRevision++; }
     this.encryptedBytePlusCredential = encryptedBytePlusCredential;
+    if (JSON.stringify(this.encryptedByokKeys) !== JSON.stringify(encryptedByokKeys) || this.customBaseUrl !== customBaseUrl) {
+      this.keyRevision++;
+      this.byokKeyRevision++;
+    }
+    this.encryptedByokKeys = encryptedByokKeys;
+    this.byokKeyHints = byokKeyHints;
+    this.customBaseUrl = customBaseUrl;
+    this.route = route;
+    this.telemetryOn = telemetryOn;
     return this.get();
   }
   /** This method remains in the native process. Never return it through IPC. */
@@ -258,12 +412,44 @@ export class SettingsStore {
     }
   }
   key(): string | undefined {
-    if (!this.encryptedKey) return undefined;
-    return this.decryptCredential(this.encryptedKey, "fal Key", "重新填写 fal Key 并保存");
+    const sealed = this.encryptedKey ?? this.encryptedByokKeys.fal;
+    if (!sealed) return undefined;
+    return this.decryptCredential(sealed, "fal Key", "重新填写 fal Key 并保存");
+  }
+  /** Main-process only. Decrypts one BYOK service key; never return through IPC. */
+  byokKey(service: ByokServiceId): string | undefined {
+    const sealed = this.encryptedByokKeys[service] ?? (service === "fal" ? this.encryptedKey : undefined);
+    if (!sealed) return undefined;
+    const label = `${byokService(service).label} Key`;
+    return this.decryptCredential(sealed, label, `重新填写 ${label} 并保存`);
+  }
+  byokCustomBaseUrl(): string | undefined {
+    return this.customBaseUrl;
+  }
+  agentModelRoute(): AgentModelRoute {
+    return this.route;
+  }
+  /** Collects active decrypted secrets for redaction in logs/errors/feedback bundles only. */
+  activeSecrets(): string[] {
+    const out: string[] = [];
+    const tryAdd = (sealed?: string) => {
+      if (!sealed) return;
+      try {
+        const plain = this.secrets.decryptString(Buffer.from(sealed, "base64")).trim();
+        if (plain) out.push(plain);
+      } catch {
+        /* Ignore unreadable credentials during redaction collection. */
+      }
+    };
+    tryAdd(this.encryptedKey);
+    tryAdd(this.encryptedXaiKey);
+    for (const id of BYOK_SERVICE_IDS) tryAdd(this.encryptedByokKeys[id]);
+    return [...new Set(out)];
   }
   /** Native permission identity only; not a key, hash or persistent account ID. */
-  credentialVersion(provider?: "fal" | "byteplus" | "xai"): number {
+  credentialVersion(provider?: "fal" | "byteplus" | "xai" | "byok"): number {
     if (provider === "xai") return this.xaiKeyRevision;
+    if (provider === "byok") return this.byokKeyRevision;
     return provider === "fal"
       ? this.falKeyRevision
       : provider === "byteplus" ? this.bytePlusCredentialRevision : this.keyRevision;
@@ -293,6 +479,9 @@ export interface GenerationServiceOptions {
   falClientFactory?: (key: string) => FalTransport;
   xaiClientFactory?: () => FalTransport;
   bytePlusClientFactory?: () => FalTransport;
+  byokClientFactory?: (service: ByokServiceId, apiKey: string, customBaseUrl?: string) => FalTransport;
+  /** Logged-in OpenKino desktop session token so openkino/* works keyless without a manual API key. */
+  openkinoSessionToken?: () => string | undefined;
   portraitAssets?: Pick<PortraitAssets, "reference">;
   pollIntervalMs?: number;
   maxPollMs?: number;
@@ -300,6 +489,8 @@ export interface GenerationServiceOptions {
   mockStepMs?: number;
   /** Synchronous current authority, checked inside the result commit queue. */
   canApplyAgentResult?: (origin: CanvasAgentTaskOrigin) => boolean;
+  /** Optional privacy-safe telemetry sink for generation lifecycle events. */
+  onTelemetry?: (event: string, properties: Record<string, string | number | boolean>) => void;
 }
 
 /** Native coordinator only. This object must never be accepted from renderer IPC. */
@@ -349,6 +540,7 @@ export class GenerationNotSubmittedError extends Error {
 
 interface GenerationJob {
   projectId: string;
+  startedAt: number;
   controller: AbortController;
   completion: Promise<void>;
   client?: FalTransport;
@@ -452,6 +644,18 @@ export class GenerationService {
       const node = project.nodes.find(item => item.id === nodeId);
       if (!node || hasLockedAncestor(project, node)) throw new Error("视频节点不存在或已锁定");
       if (node.config?.provider === "byteplus") this.settings.bytePlusCredential();
+      if (node.config?.provider === "byok") {
+        const parsed = parseByokModelId(node.config.model);
+        if (!parsed) throw new Error("BYOK 模型格式应为 <service>/<model-id>");
+        const apiKey = parsed.service === "openkino" ? this.options.openkinoSessionToken?.() : this.settings.byokKey(parsed.service);
+        if (!apiKey) {
+          throw new Error(
+            parsed.service === "openkino"
+              ? "请先在设置 → 模型管理中通过 Google 授权登录 OpenKino 账号。"
+              : `尚未配置 ${byokService(parsed.service).label} API Key。`,
+          );
+        }
+      }
       const fingerprint = targetFingerprint(project, nodeId);
       const credentialVersion = this.paidCredentialVersion();
       prepared = await prepareCanvasVideoFiles(project, nodeId, this.store.assetDirectory,
@@ -623,7 +827,7 @@ export class GenerationService {
       for(const project of this.store.readOnlyProjects()) for(const task of project.tasks) {
         if(candidates.length + this.jobs.size >= 4) break;
         if(task.config.provider !== "fal" || task.status !== "interrupted" || task.autoRecoveryDisabled || !task.providerRequestId || this.jobs.has(task.id)) continue;
-        if(!task.config.model.startsWith('popshot/')&&!this.settings.get().hasFalKey)continue;
+        if(!task.config.model.startsWith('openkino-cloud/')&&!this.settings.get().hasFalKey)continue;
         const previous = this.recoveryAttempts.get(task.id);
         if(previous && (previous.count >= 3 || now < previous.after)) continue;
         candidates.push({ projectId: project.id, taskId: task.id });
@@ -789,7 +993,9 @@ export class GenerationService {
       throw new Error("真实 fal 生成需要本次付费确认；尚未提交或扣费。");
     if (config.provider === "xai" && allowPaid !== true)
       throw new Error("xAI 生成需要本次付费确认；尚未提交或扣费。");
-    if ((config.provider === "local_cli" && node.kind === "video" || config.provider === "xai") && project.tasks.some(t => t.nodeId === nodeId && t.config.provider === config.provider && t.status === "interrupted"))
+    if (config.provider === "byok" && allowPaid !== true)
+      throw new Error("BYOK 生成需要本次付费确认；尚未提交或扣费。");
+    if ((config.provider === "local_cli" && node.kind === "video" || config.provider === "xai" || config.provider === "byok") && project.tasks.some(t => t.nodeId === nodeId && t.config.provider === config.provider && t.status === "interrupted"))
       throw new Error("此节点有未核对的直连请求；请先取回原请求或核对供应商用量，不会直接重新提交。");
     if (config.provider === "byteplus" && allowPaid !== true)
       throw new Error("BytePlus 视频生成需要本次付费确认；尚未提交或扣费。");
@@ -837,6 +1043,26 @@ export class GenerationService {
       if (request && request.paidCredentialVersion !== this.paidCredentialVersion()) throw new Error("xAI 凭据已变化，请重新确认；尚未提交或扣费。");
       client = this.options.xaiClientFactory?.() ?? new XaiVideoClient(this.settings.xaiKey());
     }
+    if (config.provider === "byok") {
+      if (request && request.paidCredentialVersion !== this.paidCredentialVersion()) throw new Error("BYOK 凭据已变化，请重新确认；尚未提交或扣费。");
+      const parsed = parseByokModelId(config.model);
+      if (!parsed) throw new Error("BYOK 模型格式应为 <service>/<model-id>");
+      const sessionTok = parsed.service === "openkino" ? this.options.openkinoSessionToken?.() : undefined;
+      const apiKey = parsed.service === "openkino" ? sessionTok : this.settings.byokKey(parsed.service);
+      if (!apiKey) {
+        throw new Error(
+          parsed.service === "openkino"
+            ? "请先在设置 → 模型管理中通过 Google 授权登录 OpenKino 账号。"
+            : `尚未配置 ${byokService(parsed.service).label} API Key。`,
+        );
+      }
+      const customBaseUrl = parsed.service === "openai-compatible" ? this.settings.byokCustomBaseUrl() : undefined;
+      const secrets = sessionTok ? [...this.settings.activeSecrets(), sessionTok] : this.settings.activeSecrets();
+      client = this.options.byokClientFactory?.(parsed.service, apiKey, customBaseUrl)
+        ?? (parsed.service === "fal"
+          ? (this.options.falClientFactory?.(apiKey) ?? new FalClient(apiKey))
+          : new ByokMediaClient(parsed.service, apiKey, customBaseUrl, { activeSecrets: secrets }));
+    }
     if (config.provider === "fal") {
       if (allowPaid !== true)
         throw new Error("真实 fal 生成需要本次付费确认；尚未提交或扣费。");
@@ -845,7 +1071,7 @@ export class GenerationService {
         request.paidCredentialVersion !== this.paidCredentialVersion()
       )
         throw new Error("fal 账户凭据已变化，请重新确认分组；尚未提交或扣费。");
-      if (config.model.startsWith('popshot/')) {
+      if (config.model.startsWith('openkino-cloud/')) {
         if(!this.options.platformClientFactory)throw Error('此版本未启用平台模型');
       } else {
       if (!this.settings.get().hasFalKey)
@@ -858,18 +1084,23 @@ export class GenerationService {
       }
     }
     const credentialVersion =
-      config.provider === "fal" || config.provider === "byteplus" || config.provider === "xai"
+      config.provider === "fal" || config.provider === "byteplus" || config.provider === "xai" || config.provider === "byok"
         ? this.settings.credentialVersion(config.provider)
         : undefined;
     const assertCredentialUnchanged = () => {
       if (
         credentialVersion !== undefined &&
-        this.settings.credentialVersion(config.provider as "fal" | "byteplus" | "xai") !== credentialVersion
+        this.settings.credentialVersion(config.provider as "fal" | "byteplus" | "xai" | "byok") !== credentialVersion
       )
         throw new Error("供应商凭据已变化，本次模型请求未提交；请重新确认后生成。");
     };
-    if (node.kind === "audio" && config.provider !== 'mock' && !(config.provider === 'fal' && (isFalAudioEndpoint(config.model) || hostedModel(config.model))))
-      throw new Error("音频生成请选择 fal 音频 endpoint 或 OpenKino 平台音频模型；也可导入本地音频。");
+    if (
+      node.kind === "audio" &&
+      config.provider !== "mock" &&
+      !(config.provider === "byok" && Boolean(parseByokModelId(config.model))) &&
+      !(config.provider === "fal" && (isFalAudioEndpoint(config.model) || hostedModel(config.model)))
+    )
+      throw new Error("音频生成请选择 OpenKino 音频模型、BYOK 音频模型或 fal 音频 endpoint；也可导入本地音频。");
     const now = new Date().toISOString();
     // Derived edges record provenance, not a model input. Never upload them implicitly.
     const originalReferences = orderedReferences(project, node.id);
@@ -933,9 +1164,10 @@ export class GenerationService {
       createdAt: now,
       updatedAt: now,
       resultAssetIds: [],
+      ...(config.provider === "byok" ? { autoRecoveryDisabled: true } : {}),
       ...(request?.retryOfTaskId ? { retryOfTaskId: request.retryOfTaskId } : {}),
     };
-    if(config.provider==='fal'&&config.model.startsWith('popshot/'))client=this.options.platformClientFactory!(config,task.id);
+    if(config.provider==='fal'&&config.model.startsWith('openkino-cloud/'))client=this.options.platformClientFactory!(config,task.id);
     let inpaintMask: Buffer | undefined;
     if (config.inpaint) {
       if (node.kind !== "image" || config.count !== 1 || (config.provider !== "mock" && (config.provider !== "fal" || !["openai/gpt-image-2", "openai/gpt-image-2/edit"].includes(config.model))) || references.filter(reference => reference.assetId)[0]?.assetId !== config.inpaint.sourceAssetId) throw new Error("局部修改必须以指定原图为首个参考，并使用 GPT Image 2 单张生成");
@@ -1009,9 +1241,12 @@ export class GenerationService {
         project.assets,
       );
       const root = await fs.realpath(this.store.assetDirectory);
-      const prepared = [];
+      const prepared: FalReference[] = [];
       const timedDuration = { video: 0, audio: 0 };
       let videoBytes = 0;
+      const isOpenkinoCloud = config.provider === "byok" && parseByokModelId(config.model)?.service === "openkino";
+      const okSpec = isOpenkinoCloud ? openkinoModelSpec(config.model) : undefined;
+      let openkinoTotalRefBytes = 0;
       for (const reference of references) {
         if (reference.text !== undefined) continue;
         const asset = reference.assetId && project.assets[reference.assetId];
@@ -1019,7 +1254,7 @@ export class GenerationService {
         if (
           !asset ||
           (audioInput ? asset.kind !== "audio" : asset.kind !== "image" &&
-            !config.model.startsWith('popshot/') && !isMultimodalReferenceModel(config.model) && config.model !== FAL_VIDEO_UPSCALE_MODEL)
+            config.provider !== "byok" && !config.model.startsWith('openkino-cloud/') && !isMultimodalReferenceModel(config.model) && config.model !== FAL_VIDEO_UPSCALE_MODEL)
         )
           throw new Error(
             "此 fal 模型仅接受已导入的图片参考；请移除空节点或非图片连线。",
@@ -1028,6 +1263,15 @@ export class GenerationService {
         if (!file.startsWith(`${root}${path.sep}`))
           throw new Error("参考图必须是当前应用管理的本地资源");
         const stat = await fs.stat(file);
+        if (isOpenkinoCloud) {
+          if (!stat.isFile() || !stat.size || stat.size > OPENKINO_MEDIA_UPLOAD_MAX_BYTES) {
+            throw new Error("参考素材超过 OpenKino 云端 64 MiB 上传限制或不是有效文件");
+          }
+          openkinoTotalRefBytes += stat.size;
+          if (okSpec?.maxCombinedRefBytes !== undefined && openkinoTotalRefBytes > okSpec.maxCombinedRefBytes) {
+            throw new Error(`参考素材总大小不能超过 ${Math.round(okSpec.maxCombinedRefBytes / (1024 * 1024))} MiB`);
+          }
+        }
         if(falV7ForEndpoint(config.model)&&stat.size>32*1024*1024)throw Error("当前接入参考素材须不超过32MB");
         if (config.model === FAL_VIDEO_UPSCALE_MODEL && config.mode==='超分') {
           if (asset.kind !== "video") throw new Error("超分来源必须为视频");
@@ -1040,7 +1284,7 @@ export class GenerationService {
         }
         if (asset.kind === "video" || asset.kind === "audio") {
           if (!stat.isFile() || !stat.size) throw new Error("参考媒体文件无效");
-          if(config.model.startsWith('popshot/')||falV7ForEndpoint(config.model)){
+          if(config.provider === "byok" || config.model.startsWith('openkino-cloud/')||falV7ForEndpoint(config.model)){
             const bytes=await fs.readFile(file);
             const metadata=await hostedReferenceMetadata(bytes,asset.kind,path.extname(file).toLowerCase(),asset);
             prepared.push({...metadata,dataUri:`data:${metadata.mimeType};base64,${bytes.toString('base64')}`,role:reference.role,kind:asset.kind});
@@ -1088,15 +1332,19 @@ export class GenerationService {
         prepared.push({
           dataUri: `data:${mimeType};base64,${bytes.toString("base64")}`,
           role: reference.role,
-          ...(config.model.startsWith('popshot/')||falV7ForEndpoint(config.model)?{kind:'image' as const,width:metadata.width,height:metadata.height,sizeBytes:bytes.length,mimeType}:{}),
+          ...(config.provider === "byok" || config.model.startsWith('openkino-cloud/')||falV7ForEndpoint(config.model)?{kind:'image' as const,width:metadata.width,height:metadata.height,sizeBytes:bytes.length,mimeType}:{}),
         });
       }
-      input = config.provider === "xai" ? buildXaiInput(node.kind, requestPrompt, config, prepared) : buildFalInput(
-        node.kind as "image" | "video" | "audio",
-        requestPrompt,
-        config,
-        prepared,
-      );
+      input = config.provider === "byok"
+        ? buildByokMediaInput(node.kind as "image" | "video" | "audio", requestPrompt, config, prepared)
+        : config.provider === "xai"
+          ? buildXaiInput(node.kind, requestPrompt, config, prepared)
+          : buildFalInput(
+              node.kind as "image" | "video" | "audio",
+              requestPrompt,
+              config,
+              prepared,
+            );
       if (inpaintMask) {
         const files = await inpaintFiles(project, config.inpaint!, this.store.assetDirectory);
         input.prompt = await inpaintInstruction(files.mask, config.inpaint!) + String(input.prompt ?? "");
@@ -1339,7 +1587,7 @@ export class GenerationService {
             project.id,
             child.task,
             child.node,
-            config.provider==='fal'&&config.model.startsWith('popshot/')
+            config.provider==='fal'&&config.model.startsWith('openkino-cloud/')
               ? this.options.platformClientFactory!(child.task.config,child.task.id)
               : config.provider === "xai" && child !== videoBatch[0]
               ? this.options.xaiClientFactory?.() ?? new XaiVideoClient(this.settings.xaiKey())
@@ -1408,7 +1656,7 @@ export class GenerationService {
         "仅能恢复已保存供应商请求 ID 的中断任务；不会重新提交付费请求。",
       );
     if (this.jobs.has(taskId)) throw new Error("任务仍在退出，请稍后再恢复");
-    const hosted=task.config.provider==='fal'&&task.config.model.startsWith('popshot/');
+    const hosted=task.config.provider==='fal'&&task.config.model.startsWith('openkino-cloud/');
     if(hosted&&!this.options.platformClientFactory)throw Error('此版本未启用平台模型');
     const key = task.config.provider === "fal"&&!hosted ? this.settings.key() : undefined;
     if (task.config.provider === "fal" && !hosted&&!key) throw new Error("请先设置原 fal 账户的 API Key");
@@ -1447,6 +1695,16 @@ export class GenerationService {
     return task;
   }
 
+  private emitTelemetry(
+    event: string,
+    properties: Record<string, string | number | boolean>,
+  ): void {
+    try {
+      this.options.onTelemetry?.(event, properties);
+    } catch {
+      /* Telemetry must never affect generation execution. */
+    }
+  }
   private start(
     projectId: string,
     task: GenerationTask,
@@ -1464,6 +1722,7 @@ export class GenerationService {
   ) {
     const job: GenerationJob = {
       projectId,
+      startedAt: Date.now(),
       controller: new AbortController(),
       completion: Promise.resolve(),
       client,
@@ -1476,6 +1735,18 @@ export class GenerationService {
       agentOrigin,
       preparedVideo,
     };
+    if (task.status !== "interrupted") {
+      this.emitTelemetry("generation_submitted", {
+        kind: task.kind,
+        provider: task.config.provider,
+        model: task.config.model,
+        ratio: task.config.ratio,
+        resolution: task.config.resolution,
+        duration: task.config.duration,
+        ref_count: task.referenceAssetIds.length,
+        source: agentOrigin !== undefined ? "agent" : "manual",
+      });
+    }
     const abort = () => job.controller.abort(parentSignal?.reason);
     if (parentSignal?.aborted) abort();
     else parentSignal?.addEventListener("abort", abort, { once: true });
@@ -1555,7 +1826,7 @@ export class GenerationService {
     try {
       if (isLocalCliProvider(task.config.provider))
         releaseLocalCliSlot = await this.acquireLocalCliSlot(task.kind === "text" ? this.localCliTextAdapter(task.config.model).cli : this.localCliAdapter(task.config.model).cli, signal);
-      if(task.config.provider==='fal'&&task.config.model.startsWith('popshot/'))
+      if(task.config.provider==='fal'&&task.config.model.startsWith('openkino-cloud/'))
         releaseHostedSlot=await this.acquireHostedSlot(signal);
       await this.updateTask(projectId, task.id, {
         status: "running",
@@ -1689,7 +1960,7 @@ export class GenerationService {
           if (signal.aborted) throw new Error("cancelled");
           const audioMetadata = output.audioMetadata ? platformAudioMetadataSchema.parse(output.audioMetadata) : undefined;
           if (
-            !/^\.(png|jpg|jpeg|webp|gif|avif|mp4|mov|webm|mp3|wav|ogg|m4a|flac)$/.test(
+            !/^\.(png|jpg|jpeg|webp|gif|avif|svg|mp4|mov|webm|mp3|wav|ogg|m4a|flac)$/.test(
               output.extension,
             )
           )
@@ -1720,7 +1991,7 @@ export class GenerationService {
           const asset = await importAsset(
             resultFile,
             this.store.assetDirectory,
-            task.config.provider === "xai" ? "xai" : task.config.provider === "byteplus" ? "byteplus" : "fal",
+            task.config.provider === "byok" ? "byok" : task.config.provider === "xai" ? "xai" : task.config.provider === "byteplus" ? "byteplus" : "fal",
             task.config.inpaint?.sourceAssetId ?? (task.config.model === FAL_VIDEO_UPSCALE_MODEL ? task.inputReferences?.[0]?.assetId : undefined),
           );
           if (task.falDraft) asset.falDraft = structuredClone(task.falDraft);
@@ -1970,7 +2241,32 @@ export class GenerationService {
       try {
         this.options.onSuccess?.(projectId, task.id);
       } catch { /* A notification failure cannot change a saved result. */ }
+      this.emitTelemetry("generation_completed", {
+        kind: task.kind,
+        provider: task.config.provider,
+        model: task.config.model,
+        duration_ms: Math.max(0, Date.now() - job.startedAt),
+        output_count: task.kind === "text" ? (resultText ? 1 : 0) : results.length,
+      });
     } catch (error) {
+      if (!signal.aborted) {
+        const errorCode =
+          error instanceof FalError
+            ? error.code
+            : error && typeof error === "object" && "code" in error && typeof (error as { code?: unknown }).code === "string"
+              ? (error as { code: string }).code
+              : error instanceof PromptIssue
+                ? "PROMPT_ISSUE"
+                : error instanceof Error && error.name
+                  ? error.name
+                  : "UNKNOWN_ERROR";
+        this.emitTelemetry("generation_failed", {
+          kind: task.kind,
+          provider: task.config.provider,
+          model: task.config.model,
+          error_code: errorCode,
+        });
+      }
       const shutdown = signal.aborted && signal.reason === "shutdown";
       if (isLocalCliProvider(task.config.provider)) {
         await this.recordTerminalTask(projectId, task.id, {
@@ -2006,7 +2302,9 @@ export class GenerationService {
           typeof error.requestId === "string"
         ) {
           try {
-            job.handle = task.config.provider === "xai" ? xaiHandle(error.requestId) : task.config.provider === "byteplus" ? bytePlusHandle(error.requestId) : recoverFalHandle(task.config.model, error.requestId);
+            job.handle = task.config.provider === "byok"
+              ? byokHandle(parseByokModelId(task.config.model)?.service ?? "openkino", error.requestId)
+              : task.config.provider === "xai" ? xaiHandle(error.requestId) : task.config.provider === "byteplus" ? bytePlusHandle(error.requestId) : recoverFalHandle(task.config.model, error.requestId);
           } catch {
             /* Invalid IDs remain uncertain and cannot be recovered automatically. */
           }
@@ -2048,6 +2346,11 @@ export class GenerationService {
           explanation += `\n${error.message}`;
         if (task.config.provider === "byteplus") explanation = explanation.replaceAll("fal", "BytePlus");
         if (task.config.provider === "xai") explanation = explanation.replaceAll("fal", "xAI");
+        if (task.config.provider === "byok") {
+          const svc = parseByokModelId(task.config.model)?.service;
+          explanation = explanation.replaceAll("fal", svc ? byokService(svc).label : "BYOK");
+        }
+        explanation = redactSecrets(explanation, this.settings.activeSecrets());
         const authoritativeFailure =
           !signal.aborted &&
           error instanceof FalError &&

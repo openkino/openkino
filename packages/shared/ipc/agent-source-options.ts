@@ -1,4 +1,5 @@
 import type { AgentSource } from "./agent-chat-contract";
+import { byokService, type AgentModelRoute, type ByokServiceId } from "./byok";
 
 export interface AgentSourceOption {
   source: AgentSource;
@@ -7,15 +8,27 @@ export interface AgentSourceOption {
   models: { id: string; label: string }[];
 }
 
+/** Chat models exposed for the built-in cloud/BYOK Agent picker under the active BYOK route. */
+export function cloudAgentModelsForRoute(route?: AgentModelRoute): { id: string; label: string }[] {
+  const serviceId: ByokServiceId = !route || route === "platform" ? "openkino" : route;
+  return byokService(serviceId).defaultChatModels.map(model => ({ id: model.id, label: model.name }));
+}
+
+export function agentSourceOptionsForRoute(route?: AgentModelRoute): AgentSourceOption[] {
+  return AGENT_SOURCE_OPTIONS.map(option =>
+    option.source === "cloud"
+      ? { ...option, models: cloudAgentModelsForRoute(route) }
+      : option,
+  );
+}
+
 export const AGENT_SOURCE_OPTIONS: readonly AgentSourceOption[] = [
   {
     source: "cloud",
     label: "OpenKino Cloud",
     badge: "Cloud",
-    models: [
-      // The platform's /v1/models is the list; "default" takes its first entry.
-      { id: "default", label: "OpenKino Cloud" },
-    ],
+    // Derived from the single OpenKino API catalog (20 flagship LLMs) so picker and pi-agent stay aligned.
+    models: cloudAgentModelsForRoute("openkino"),
   },
   {
     source: "claude-local",

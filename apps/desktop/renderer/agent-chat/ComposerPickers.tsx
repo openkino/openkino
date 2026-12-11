@@ -14,8 +14,12 @@ export const displayTitle = (title: string) => title.replace(/^风格[：:]\s*/,
 
 function placement(trigger: HTMLElement): CSSProperties {
   const rect = trigger.getBoundingClientRect();
-  const width = Math.min(MENU_WIDTH, window.innerWidth - MARGIN * 2);
-  const left = Math.min(Math.max(rect.left, MARGIN), window.innerWidth - width - MARGIN);
+  const panel = trigger.closest<HTMLElement>(".openkino-agent-chat")?.getBoundingClientRect();
+  const minLeft = panel ? Math.max(MARGIN, panel.left + MARGIN) : MARGIN;
+  const maxRight = panel ? Math.min(window.innerWidth - MARGIN, panel.right - MARGIN) : window.innerWidth - MARGIN;
+  const availableWidth = Math.max(180, maxRight - minLeft);
+  const width = Math.min(MENU_WIDTH, availableWidth);
+  const left = Math.min(Math.max(rect.left, minLeft), Math.max(minLeft, maxRight - width));
   const room = rect.top - MARGIN - 6;
   return { position: "fixed", left, width, bottom: window.innerHeight - rect.top + 6, maxHeight: Math.min(MENU_MAX_HEIGHT, room) };
 }

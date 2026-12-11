@@ -1,4 +1,4 @@
-.canvas-step-runs { margin: 10px 0; padding: 10px; border: 1px solid #ffffff18; border-radius: var(--tn-radius-control); color: #c7ccc8; font-size: 12px; overflow-wrap: anywhere; }
+.canvas-step-runs { margin: 10px 0; padding: 10px; border: 1px solid #ffffff18; border-radius: var(--ok-radius-control); color: #c7ccc8; font-size: 12px; overflow-wrap: anywhere; }
 .canvas-step-runs header, .canvas-step-run-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .canvas-step-runs small { color: #989d99; font-size: 11px; }
 .canvas-step-run-list { max-height: 330px; overflow-y: auto; overscroll-behavior: contain; }

@@ -9,6 +9,7 @@ import { desktopMessage, type DesktopMessage } from "../../../../packages/shared
 import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
 import type { DesktopMessageId } from "../../../../packages/shared/i18n/locales/desktop.en";
 import { useDesktopLanguage, useDesktopMessage } from "../shared-ui/desktop-language";
+import { Select } from "../shared-ui/Select";
 import { expandGroupSelection, snapshotCanvasClipboard, type CanvasClipboard } from "../../../../packages/shared/domain/canvas-clipboard";
 import { canvasNodeLink } from "../../../../packages/shared/domain/canvas-link";
 import { EmptyCanvasGuide, EmptyCanvasSuggestion } from "./EmptyCanvasGuide";
@@ -848,9 +849,10 @@ export function minimapProjection(
 // View keys sit on ⌘1/⌘2/⌘3 (within reach); ⌘+/⌘−/⌘0 stay with the app's View
 // menu (page zoom), so canvas zoom uses bare +/−. Older keys (1, 0, ⇧1, ⇧0,
 // ⌃⌥T, ⌥⌘F) keep working.
+const isMacPlatform = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
 const plainKey = (e: KeyboardEvent) => !e.metaKey && !e.ctrlKey && !e.altKey;
 const commandDigit = (e: KeyboardEvent, digit: string) =>
-  e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.code === `Digit${digit}`;
+  (isMacPlatform ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.altKey && !e.shiftKey && e.code === `Digit${digit}`;
 // Use code because Option changes the produced character on macOS.
 const isArrangeKey = (e: KeyboardEvent) =>
   commandDigit(e, "3") ||
@@ -865,12 +867,18 @@ const POINTER_ICONS: Partial<Record<DesktopMessageId, typeof Mouse>> = {
   "canvasUi.scroll": Mouse, "canvasUi.click": MouseLeft, "canvasUi.doubleClick": MouseLeft, "canvasUi.dragBlank": MouseLeft,
   "canvasUi.drag": Grab, "canvasUi.dragFolder": Grab, "canvasUi.dragBreadcrumb": Grab,
 };
+const MOD_KEY = isMacPlatform ? "⌘" : "Ctrl";
+const modKey = (k: string) => (isMacPlatform ? `⌘${k}` : `Ctrl+${k}`);
+const ALT_MOD_LEFT = isMacPlatform ? "⌥⌘←" : "Alt+Ctrl+←";
+const SHIFT_KEY = isMacPlatform ? "⇧" : "Shift";
+const DEL_KEY = isMacPlatform ? "⌫" : "Del";
+const REDO_KEY = isMacPlatform ? "⇧⌘Z" : "Ctrl+Y";
 const CANVAS_SHORTCUTS: [DesktopMessageId, CanvasShortcut[]][] = [
-  ["canvasUi.view", [["catalog.fitCanvas", "⌘1"], ["canvasUi.actualSize", "⌘2"], ["canvasUi.arrange", "⌘3"], ["canvasUi.jumpBack", "⌥⌘←"], ["canvasUi.zoomInOut", "+", "/", "−"], ["canvasUi.zoom", "⌘", "+", { label: "canvasUi.scroll" }], ["canvasUi.pan", { label: "canvasUi.scroll" }], ["canvasUi.pan", "Space", "+", { label: "canvasUi.drag" }], ["canvasUi.playPause", "Space"]]],
-  ["canvasUi.selection", [["canvasUi.marquee", { label: "canvasUi.dragBlank" }], ["canvasUi.multi", "⇧", "+", { label: "canvasUi.click" }], ["canvasUi.selectAll", "⌘A"], ["canvasUi.clearSelection", "Esc"]]],
-  ["canvasUi.folder", [["canvasUi.openFolder", { label: "canvasUi.doubleClick" }, "/", "↵"], ["canvasUi.parentFolder", "Esc", "/", "⌘U"], ["canvasUi.intoFolder", { label: "canvasUi.dragFolder" }], ["canvasUi.outOfFolder", { label: "canvasUi.dragBreadcrumb" }]]],
-  ["canvasUi.edit", [["canvasUi.copyPaste", "⌘C", "/", "⌘V"], ["canvasUi.duplicate", "⌘D"], ["canvasUi.delete", "⌫"], ["canvasUi.undoRedo", "⌘Z", "/", "⇧⌘Z"], ["canvasUi.stack", "⌘G"]]],
-  ["canvasUi.tools", [["canvasUi.search", "⌘F"], ["canvasUi.agent", "⌘J"], ["canvasUi.openEdit", "⌘E"], ["canvasUi.nextPinned", "⌘4"], ["canvasUi.nextGenerating", "⌘5"]]],
+  ["canvasUi.view", [["catalog.fitCanvas", modKey("1")], ["canvasUi.actualSize", modKey("2")], ["canvasUi.arrange", modKey("3")], ["canvasUi.jumpBack", ALT_MOD_LEFT], ["canvasUi.zoomInOut", "+", "/", "−"], ["canvasUi.zoom", MOD_KEY, "+", { label: "canvasUi.scroll" }], ["canvasUi.pan", { label: "canvasUi.scroll" }], ["canvasUi.pan", "Space", "+", { label: "canvasUi.drag" }], ["canvasUi.playPause", "Space"]]],
+  ["canvasUi.selection", [["canvasUi.marquee", { label: "canvasUi.dragBlank" }], ["canvasUi.multi", SHIFT_KEY, "+", { label: "canvasUi.click" }], ["canvasUi.selectAll", modKey("A")], ["canvasUi.clearSelection", "Esc"]]],
+  ["canvasUi.folder", [["canvasUi.openFolder", { label: "canvasUi.doubleClick" }, "/", "↵"], ["canvasUi.parentFolder", "Esc", "/", modKey("U")], ["canvasUi.intoFolder", { label: "canvasUi.dragFolder" }], ["canvasUi.outOfFolder", { label: "canvasUi.dragBreadcrumb" }]]],
+  ["canvasUi.edit", [["canvasUi.copyPaste", modKey("C"), "/", modKey("V")], ["canvasUi.duplicate", modKey("D")], ["canvasUi.delete", DEL_KEY], ["canvasUi.undoRedo", modKey("Z"), "/", REDO_KEY], ["canvasUi.stack", modKey("G")]]],
+  ["canvasUi.tools", [["canvasUi.search", modKey("F")], ["canvasUi.agent", modKey("J")], ["canvasUi.openEdit", modKey("E")], ["canvasUi.nextPinned", modKey("4")], ["canvasUi.nextGenerating", modKey("5")]]],
 ];
 
 export function Canvas(props: Props) {
@@ -2298,7 +2306,7 @@ export function Canvas(props: Props) {
           );
         else if (
           (mod &&
-            ["a", "c", "v", "x", "d", "j", "f", "z", "g"].includes(
+            ["a", "c", "v", "x", "d", "j", "f", "z", "y", "g"].includes(
               event.key.toLowerCase(),
             )) ||
           ["Delete", "Backspace"].includes(event.key)
@@ -2381,6 +2389,10 @@ export function Canvas(props: Props) {
       if (mod && event.key.toLowerCase() === "z") {
         event.preventDefault();
         void dispatch({ type: event.shiftKey ? "redo" : "undo" });
+      }
+      if (mod && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "y") {
+        event.preventDefault();
+        void dispatch({ type: "redo" });
       }
       if (mod && event.key.toLowerCase() === "a") {
         event.preventDefault();
@@ -4792,20 +4804,20 @@ export function Canvas(props: Props) {
               </IconButton>
             )}
             {selected.filter(node => node.kind === "group").length > 1 && (
-              <select
+              <Select
+                size="sm"
                 aria-label={t("canvasUi.joinExisting")}
                 value=""
+                placeholder={t("canvasUi.chooseGroup")}
                 disabled={grouping || ungrouping || capturingTemplate || selected.length < 2}
-                onChange={(event) => {
-                  const target = event.target.value;
+                onChange={(target) => {
                   if (target) void groupSelection(target);
                 }}
-              >
-                <option value="">{t("canvasUi.chooseGroup")}</option>
-                {selected.filter(node => node.kind === "group").map(node => (
-                  <option key={node.id} value={node.id}>{node.title}</option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: t("canvasUi.chooseGroup") },
+                  ...selected.filter(node => node.kind === "group").map(node => ({ value: node.id, label: node.title })),
+                ]}
+              />
             )}
             {/* Folders are one level deep: no collecting inside an open folder or around a folder. */}
             {!viewFolder && !selected.some(isFolder) && (selected.length > 1 || selected.length === 1 && selected[0].kind === "group") && (
@@ -5157,8 +5169,8 @@ export function Canvas(props: Props) {
             <Popover label={t("canvasUi.zoomSettings")} className="zoom-popover" onClose={() => setZoomPopover(false)}>
               <button type="button" onClick={() => onViewport(zoomAtPoint(viewport, { x: size.width / 2, y: size.height / 2 }, Math.max(MIN_ZOOM, viewport.zoom * 0.8)))}><Minus size={14} />{t("canvasUi.zoomOut")}<span>−</span></button>
               <button type="button" onClick={() => onViewport(zoomAtPoint(viewport, { x: size.width / 2, y: size.height / 2 }, Math.min(MAX_ZOOM, viewport.zoom * 1.25)))}><Plus size={14} />{t("canvasUi.zoomIn")}<span>＋</span></button>
-              <button type="button" onClick={() => { fit(); setZoomPopover(false); }}><Scan size={14} />{desktopMessage(locale, "catalog.fitCanvas")}<span>⌘1</span></button>
-              <button type="button" onClick={() => { onViewport(zoomAtPoint(viewport, { x: size.width / 2, y: size.height / 2 }, 1)); setZoomPopover(false); }}><LocateFixed size={14} />{t("canvasUi.actualSize")}<span>⌘2</span></button>
+              <button type="button" onClick={() => { fit(); setZoomPopover(false); }}><Scan size={14} />{desktopMessage(locale, "catalog.fitCanvas")}<span>{modKey("1")}</span></button>
+              <button type="button" onClick={() => { onViewport(zoomAtPoint(viewport, { x: size.width / 2, y: size.height / 2 }, 1)); setZoomPopover(false); }}><LocateFixed size={14} />{t("canvasUi.actualSize")}<span>{modKey("2")}</span></button>
             </Popover>
           )}
         </div>
@@ -5303,14 +5315,14 @@ export function Canvas(props: Props) {
                 onClick={() => { copySelectedNodes(selection); setMenu(undefined); }}
               >
                 <Copy size={17} />
-                {menuCopy.copy}<span>⌘C</span>
+                {menuCopy.copy}<span>{modKey("C")}</span>
               </button>
               <button
                 disabled={creatingFromMenu || !contextCanPaste}
                 onClick={() => { pasteAt(menu.world); setMenu(undefined); }}
               >
                 <Clipboard size={17} />
-                {menuCopy.paste}<span>⌘V</span>
+                {menuCopy.paste}<span>{modKey("V")}</span>
               </button>
               <button
                 disabled={creatingFromMenu || duplicatingNodes}
@@ -5321,7 +5333,7 @@ export function Canvas(props: Props) {
                 }}
               >
                 <PlusSquare size={17} />
-                {duplicatingNodes ? menuCopy.duplicating : menuCopy.duplicate}<span>⌘D</span>
+                {duplicatingNodes ? menuCopy.duplicating : menuCopy.duplicate}<span>{modKey("D")}</span>
               </button>
               <button
                 disabled={creatingFromMenu}
@@ -5339,7 +5351,7 @@ export function Canvas(props: Props) {
                 }}
               >
                 <Trash2 size={17} />
-                {deletingNodes ? menuCopy.deleting : selectedContextNode?.kind === "stack" ? menuCopy.deleteStack : menuCopy.deleteNode}<span>⌫</span>
+                {deletingNodes ? menuCopy.deleting : selectedContextNode?.kind === "stack" ? menuCopy.deleteStack : menuCopy.deleteNode}<span>{DEL_KEY}</span>
               </button>
               </>}
               {showCreateItems && <div className="divider" />}
@@ -5475,6 +5487,7 @@ export function NodeToolbarContent({
     hasAudio,
     locked: Boolean(node.locked),
     canPaste: false,
+    features: window.studio?.platformFeatures,
   }, locale);
   const overflow = catalog.filter(action => action.group === "overflow");
   const items: { label: string; action: string; icon: import("react").ComponentType<{ size?: number }>; disabledReason?: string }[] =

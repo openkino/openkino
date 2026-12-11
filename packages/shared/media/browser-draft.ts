@@ -312,7 +312,7 @@ addEventListener('contextmenu',event=>event.preventDefault());
 addEventListener('pointerdown',event=>{
   // A right click stays a click until it drags, then it pans.
   // ⇧ stays a click (additive pick) until it drags, then it pans.
-  const kind=event.metaKey?'zoom':space||event.button===1?'pan':event.altKey?'orbit':'click';
+  const kind=(event.metaKey||event.ctrlKey)?'zoom':space||event.button===1?'pan':event.altKey?'orbit':'click';
   if(space)spaceUsed=true;
   drag={x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY,kind,button:event.button,shift:event.shiftKey};
   try{event.target.setPointerCapture(event.pointerId);}catch{}
@@ -340,7 +340,7 @@ addEventListener('pointercancel',()=>{drag=null;});
 addEventListener('wheel',event=>{
   event.preventDefault();free();
   const unit=event.deltaMode===1?16:1,dx=(event.deltaX||0)*unit,dy=(event.deltaY||0)*unit;
-  if(event.metaKey||event.ctrlKey||event.deltaMode===1)V.dist=clamp(V.dist*Math.exp(dy*(event.ctrlKey&&!event.metaKey?0.01:0.0015)),0.05,10000);
+  if(event.metaKey||event.ctrlKey||event.deltaMode===1)V.dist=clamp(V.dist*Math.exp(dy*(event.deltaMode===0&&Math.abs(dy)<40&&event.ctrlKey&&!event.metaKey?0.01:0.0015)),0.05,10000);
   else if(event.altKey){V.yaw-=dx*0.003;V.pitch=clamp(V.pitch+dy*0.003,-1.5,1.5);}
   else{V.follow=false;const s=V.dist*0.0015;V.target.x+=(dx*Math.cos(V.yaw)+dy*Math.sin(V.pitch)*Math.sin(V.yaw))*s;V.target.y-=dy*Math.cos(V.pitch)*s;V.target.z+=(-dx*Math.sin(V.yaw)+dy*Math.sin(V.pitch)*Math.cos(V.yaw))*s;}
   request();

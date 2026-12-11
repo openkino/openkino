@@ -1,4 +1,5 @@
 import { batchQuote, executeLauncher, windowsScriptHeader } from "../app/script-launcher";
+import { readEnvPath, withCanonicalPath } from "../app/discover-executable";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -8,7 +9,7 @@ import { homedir } from "node:os";
 import { externalAgentClients, type ExternalAgentClient, type ExternalAgentSetupResult } from "../../../../packages/shared/ipc/external-agent";
 import { bundledNodeExecutable } from "../app/bundled-node";
 
-import { formatExternalAgentInstructions, shellQuote } from "../../../../packages/shared/ipc/external-agent-instructions.mjs";
+import { formatExternalAgentInstructions, shellQuote, type ExternalAgentInstructionOptions } from "../../../../packages/shared/ipc/external-agent-instructions.mjs";
 export { shellQuote };
 
 /** The config directories chosen in Agent settings; a Finder launch has no CLAUDE_CONFIG_DIR of its own. */
@@ -25,7 +26,15 @@ export async function chosenConfigEnvironment(profile: string): Promise<NodeJS.P
 
 const runLauncher = (launcher: string, extraEnv: NodeJS.ProcessEnv) => (bin: string, args: string[]) => executeLauncher(bin, args, {
     cwd: path.dirname(launcher), timeout: 300_000, maxBuffer: 1_048_576,
-    env: { ...process.env, ...extraEnv, PATH: [...(process.env.PATH ?? "").split(path.delimiter), path.join(homedir(), ".local/bin"), path.join(homedir(), ".npm-global/bin"), path.join(homedir(), ".grok/bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"].filter(path.isAbsolute).join(path.delimiter) },
+    env: withCanonicalPath(
+      { ...process.env, ...extraEnv },
+      [
+        ...readEnvPath().split(path.delimiter),
+        ...(process.platform === "win32" && process.env.APPDATA ? [path.join(process.env.APPDATA, "npm")] : []),
+        path.join(homedir(), ".local", "bin"),
+        ...(process.platform === "win32" ? [] : [path.join(homedir(), ".npm-global/bin"), path.join(homedir(), ".grok/bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]),
+      ].filter(entry => entry && path.isAbsolute(entry)).join(path.delimiter),
+    ),
   });
 
 /** Lists stale OpenKino connections; removal only ever follows an explicit apply. */
@@ -134,6 +143,12 @@ declare const __OPENKINO_DISTRIBUTION__: boolean;
 
 // The build flag means the exact `openkino` distribution, excluding staging.
 // Test brands can retain that flag, so the protocol identity must agree too.
-export function externalAgentInstructions(launcher: string, root: string, desktopNumber?: number, publicRelease = typeof __OPENKINO_DISTRIBUTION__ !== "undefined" && __OPENKINO_DISTRIBUTION__ && canvasLinkScheme === "openkino") {
-  return formatExternalAgentInstructions(launcher, root, desktopNumber, publicRelease);
+export function externalAgentInstructions(
+  launcher: string,
+  root: string,
+  desktopNumber?: number,
+  publicRelease = typeof __OPENKINO_DISTRIBUTION__ !== "undefined" && __OPENKINO_DISTRIBUTION__ && canvasLinkScheme === "openkino",
+  options?: ExternalAgentInstructionOptions,
+) {
+  return formatExternalAgentInstructions(launcher, root, desktopNumber, publicRelease, options);
 }

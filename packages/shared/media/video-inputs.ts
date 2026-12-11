@@ -118,11 +118,13 @@ export function videoInputModeError(
   project: Project,
   nodeId: string,
   mode: string | undefined,
+  overrideConfig?: GenerationConfig,
 ): string | undefined {
   try {
-    const { inputs, kindOf, config } = context(project, nodeId);
+    const { inputs, kindOf, config: currentConfig } = context(project, nodeId);
+    const config = overrideConfig ?? currentConfig;
     videoEditingConfig(project, nodeId, { ...config, mode: mode ?? config.mode });
-    frameInputs(inputs, kindOf, videoFrameCount(mode), mode === config.mode, falV7ForModel(config.model)?.startsWith('minimax-h3-max')??false);
+    frameInputs(inputs, kindOf, videoFrameCount(mode), mode === currentConfig.mode, falV7ForModel(config.model)?.startsWith('minimax-h3-max')??false);
     return undefined;
   } catch (error) {
     return error instanceof Error ? error.message : String(error);

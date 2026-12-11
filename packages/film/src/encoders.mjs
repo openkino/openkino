@@ -181,7 +181,10 @@ export function processorH264(have, { crf = 23, rate, preset = 'medium', tune, g
   if (have.has('h264_mf')) {
     return { encoder: 'h264_mf', video: ['-c:v', 'h264_mf', ...(rate ? ['-rate_control', 'u_vbr', ...rate] : ['-rate_control', 'quality', '-quality', quality]), ...keys] };
   }
-  throw new Error('this computer\'s ffmpeg has no H.264 encoder (libx264, h264_videotoolbox or h264_mf)');
+  if (have.has('libopenh264')) {
+    return { encoder: 'libopenh264', video: ['-c:v', 'libopenh264', ...(rate ?? ['-b:v', crf <= 18 ? '10M' : crf <= 22 ? '6M' : '4M']), ...keys] };
+  }
+  throw new Error('this computer\'s ffmpeg has no H.264 encoder (libx264, h264_videotoolbox, h264_mf or libopenh264)');
 }
 
 /** @type {Map<string, Promise<boolean>>} */
@@ -260,11 +263,13 @@ export function decoderCandidates(platform = process.platform, nodes = platform 
   return [];
 }
 
-/** A moment of H.264 (ten frames, raw), for trying decoders on; null when this ffmpeg can't make one. @returns {Promise<Buffer | null>} */
-function sampleH264() {
+/** A moment of H.264 (ten frames, raw), for trying decoders on; null when this ffmpeg can't make one. @param {Set<string>} have @returns {Promise<Buffer | null>} */
+function sampleH264(have) {
+  let video;
+  try { video = processorH264(have, { crf: 23 }).video; } catch { return Promise.resolve(null); }
   return new Promise((done) => {
     execFile('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30', '-frames:v', '10',
-      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-f', 'h264', 'pipe:1'], { encoding: 'buffer', maxBuffer: 16 << 20, timeout: 20_000, windowsHide: true },
+      ...video, '-pix_fmt', 'yuv420p', '-f', 'h264', 'pipe:1'], { encoding: 'buffer', maxBuffer: 16 << 20, timeout: 20_000, windowsHide: true },
     (error, stdout) => done(error || !stdout.length ? null : stdout));
   });
 }
@@ -308,7 +313,7 @@ export function hardwareDecoding() {
   decoding ??= (async () => {
     const built = await hwaccels();
     const candidates = decoderCandidates().filter((options) => built.has(options[1]));
-    const sample = candidates.length ? await sampleH264() : null;
+    const sample = candidates.length ? await sampleH264(await encoders()) : null;
     const expected = sample ? await decodedMd5([], sample) : null;
     if (sample && expected) for (const options of candidates) if (await decodedMd5(options, sample) === expected) return options;
     return [];

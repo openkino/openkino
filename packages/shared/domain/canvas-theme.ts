@@ -6,7 +6,7 @@ export const canvasTheme = {
   videoBadgeBg: "#12344d", videoBadgeBorder: "#4385b7", videoBadgeText: "#9ed8ff",
   audioBadgeBg: "#3d2c1b", audioBadgeBorder: "#92612e", audioBadgeText: "#f5ce9c",
   textBadgeBg: "#302936", textBadgeBorder: "#726080", textBadgeText: "#ded2f2",
-  font: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif',
+  font: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Helvetica Neue", sans-serif',
 } as const;
 
 export const canvasThemeProperties: Record<string, string> = Object.fromEntries(

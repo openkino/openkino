@@ -2,9 +2,9 @@
   position: absolute;
   z-index: 33;
   padding: 4px;
-  border: 1px solid var(--border, var(--tn-n850));
-  border-radius: var(--tn-radius-content);
-  background: var(--panel, var(--tn-n975));
+  border: 1px solid var(--border, var(--ok-n850));
+  border-radius: var(--ok-radius-content);
+  background: var(--panel, var(--ok-n975));
 }
 /* Anchored at the 上传 button's centre (top = its vertical centre): sits left of it, vertically centred. */
 .node-pin-only--beside-upload {
@@ -19,7 +19,7 @@
   position: absolute;
   z-index: 28;
   pointer-events: none;
-  border: 2px solid var(--tn-n150);
+  border: 2px solid var(--ok-n150);
   border-radius: calc(var(--canvas-card-radius, 14px) + 6px);
   animation: location-reveal 1.5s ease-out forwards;
 }
@@ -44,8 +44,8 @@
   gap: 2px;
   height: 40px;
   padding: 4px 6px;
-  border: 1px solid var(--tn-n800);
-  border-radius: var(--tn-radius-panel);
-  background: var(--tn-n900);
+  border: 1px solid var(--ok-n800);
+  border-radius: var(--ok-radius-panel);
+  background: var(--ok-n900);
   transform: translate(-50%, -100%);
 }

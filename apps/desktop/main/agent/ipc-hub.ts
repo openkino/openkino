@@ -306,8 +306,8 @@ export interface AgentChatServiceOptions {
   onShowChat?(projectId: string, chat: AgentChatState): void;
   /** The number of approval cards and forms that turns are blocked on changed; chatId is the chat whose card or form changed it. */
   onUserWaiting?(count: number, chatId: string, projectId: string): void;
-  /** A chat's turn started with a user prompt; lets the host auto-name an untitled project. */
-  onTurnStarted?(projectId: string, text: string): void;
+  /** A chat's turn started with a user prompt; lets the host auto-name an untitled project and record telemetry. */
+  onTurnStarted?(projectId: string, text: string, meta?: { runtime: AgentSource; model: string }): void;
   /** A chat's turn settled; a long production finishes while the user is elsewhere. */
   onTurnEnded?(outcome: "done" | "failed" | "stopped", chatId: string, projectId: string): void;
 }
@@ -419,27 +419,30 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
       } else runtimeCalls.set(chatId, calls);
     }
   };
-  const prepare = async (projectId: string, chatId: string, runtime: AgentRuntime) => {
+  const prepare = async (projectId: string, chatId: string, runtime: AgentRuntime, contextProjectId = projectId) => {
     if (!runtime.prepare) return;
-    const context = await turnContext(projectId, [], chatId);
+    const context = await turnContext(contextProjectId, [], chatId);
     // A chat deleted or left while its context loaded must not start an adapter nobody will dispose.
     if (runtimes.get(chatId) !== runtime) return;
     await trackRuntimeCall(chatId, current => current.prepare!(chatId, context));
   };
   // An agent never started in this version has no catalog yet: start its adapter once on a throwaway chat (a session, no prompt,
   // so no model call) to record what a new chat offers, then remove that chat.
+  // Keep probe chats in a dedicated internal slot rather than the active project's chats/ directory so concurrent
+  // listChats() calls never see phantom probe chats or hit ENOENT when the probe deletes its throwaway folder.
+  const CATALOG_PROBE_PROJECT = "__catalog-probe__";
   const probes = new Map<string, Promise<void>>();
   // Opening a chat releases the project's other idle adapters; a probe's throwaway chat is not one of them.
   const probeChats = new Set<string>();
   const probeCatalog = (source: AgentSource, kind: string) => {
     let probe = probes.get(kind);
     if (!probe) probes.set(kind, probe = (async () => {
-      const projectId = currentProjectId();
-      const { sessionId } = await chats.createChat(projectId, source, "acp-auto");
+      const contextProjectId = currentProjectId();
+      const { sessionId } = await chats.createChat(CATALOG_PROBE_PROJECT, source, "acp-auto");
       probeChats.add(sessionId);
-      runtimes.set(sessionId, createRuntime(projectId, source, "acp-auto")); runtimeProjects.set(sessionId, projectId);
-      try { await prepare(projectId, sessionId, runtimes.get(sessionId)!); }
-      finally { await disposeRuntime(sessionId); await chats.delete(projectId, sessionId); probeChats.delete(sessionId); probes.delete(kind); }
+      runtimes.set(sessionId, createRuntime(CATALOG_PROBE_PROJECT, source, "acp-auto")); runtimeProjects.set(sessionId, CATALOG_PROBE_PROJECT);
+      try { await prepare(CATALOG_PROBE_PROJECT, sessionId, runtimes.get(sessionId)!, contextProjectId); }
+      finally { await disposeRuntime(sessionId); await chats.delete(CATALOG_PROBE_PROJECT, sessionId); probeChats.delete(sessionId); probes.delete(kind); }
     })());
     return probe;
   };
@@ -465,17 +468,24 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
   };
   /** The one way a turn starts, from the panel or from outside; `settled` never rejects, the record carries the failure. */
   const beginTurn = async (projectId: string, chatId: string, text: string, attachments: AgentAttachment[], references: AgentUserReference[]) => {
-    if ((await chats.state(projectId, chatId)).model === "external-form") throw new Error("Continue this form in the external Agent that requested it");
+    const chat = await chats.state(projectId, chatId);
+    if (chat.model === "external-form") throw new Error("Continue this form in the external Agent that requested it");
     if (running.has(chatId)) throw new Error(`Agent chat ${chatId} already has a running turn`);
     running.add(chatId);
     chats.publishRunning(projectId, chatId, true);
-    onTurnStarted?.(projectId, text);
+    onTurnStarted?.(projectId, text, { runtime: chat.source, model: chat.model });
     const record: TurnRecord = { turnId: randomUUID(), status: "running", startedAt: Date.now(), settled: Promise.resolve() };
     turns.set(chatId, record);
     record.settled = runTurn(record, chatId, projectId, text, references, attachments)
       .then(outcome => { record.status = outcome; record.endedAt = Date.now(); })
       .finally(() => { running.delete(chatId); chats.publishRunning(projectId, chatId, false); changed(chatId); });
     return record;
+  };
+  const signInSource = async (source: Exclude<AgentSource, "cloud">, switchAccount?: boolean) => {
+    // The login is the CLI's own, and every adapter of this agent in every project holds the one it started with
+    // (agy keeps its token in memory), so all of them go; a running turn finishes on its own first.
+    await Promise.all([...runtimes].filter(([, runtime]) => runtime.source === source).map(([id]) => disposeWhenIdle(id)));
+    await signIn!(source, switchAccount);
   };
   const handlers: AgentIpcHandlers = {
     // The queue lives in the renderer, which only sends once the previous turn has settled.
@@ -529,10 +539,7 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
     signIn: async (chatId, switchAccount) => {
       const { source } = await chats.state(currentProjectId(), chatId);
       if (source === "cloud") throw new Error("OpenKino 云端不需要本机登录");
-      // The login is the CLI's own, and every adapter of this agent in every project holds the one it started with
-      // (agy keeps its token in memory), so all of them go; a running turn finishes on its own first.
-      await Promise.all([...runtimes].filter(([, runtime]) => runtime.source === source).map(([id]) => disposeWhenIdle(id)));
-      await signIn!(source, switchAccount);
+      await signInSource(source, switchAccount);
     },
     setMode: async (chatId, modeId) => {
       await runtimeFor(currentProjectId(), chatId);
@@ -717,6 +724,8 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
     requestChatPermission(chatId: string, payload: Extract<ApprovalPart, { kind: "permission" }>["payload"]) {
       return approvals.request(chatId, "permission", payload);
     },
+    /** Signs in or switches the active account for a local built-in Agent across all open sessions. */
+    signInSource,
     /** An adapter keeps the MCP servers it started with; after a connector change every adapter goes (a running turn finishes
      * first) and the next turn starts one with the current servers, resuming the same native session. */
     async restartSessions() {

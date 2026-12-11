@@ -22,12 +22,14 @@ export class ProjectTransfer {
   save(snapshot: Project, control?: PortableProjectControl) {
     return this.run(async () => {
       this.check(control);
-      const selected = await this.dialogs.chooseExport(`${snapshot.name.replace(/[/:\\]/g, "-")}.canvas.json`);
+      const safeBase = snapshot.name.replace(/[<>:"/\\|?*\x00-\x1f]/g, "-").replace(/[. ]+$/, "") || "OpenKino";
+      const selected = await this.dialogs.chooseExport(`${safeBase}.canvas.json`);
       if (!selected) return { status: "cancelled" as const };
       this.check(control);
       // Exports must never overwrite native settings, journals or managed assets.
       const target = path.join(await fs.realpath(path.dirname(selected)), path.basename(selected)), data = await fs.realpath(this.store.root);
-      if (target === data || target.startsWith(data + path.sep)) throw new Error("请选择应用数据目录之外的交付位置");
+      const rel = path.relative(data, target);
+      if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))) throw new Error("请选择应用数据目录之外的交付位置");
       return exportPortableProject(snapshot, this.store.assetDirectory, selected, control);
     });
   }

@@ -10,7 +10,7 @@
   overflow-wrap: anywhere;
   padding: 8px 12px;
   border: 1px solid var(--border, #303030);
-  border-radius: var(--tn-radius-content);
+  border-radius: var(--ok-radius-content);
   background: #1c1c1c;
   color: #e6e6e6;
   font-size: 12px;
@@ -33,7 +33,7 @@
   font-size: 12px;
 }
 .app-update-ready {
-  border-color: var(--tn-primary);
+  border-color: var(--ok-primary);
   font-weight: 600;
 }
 .app-update-ready .primary {
@@ -41,7 +41,7 @@
   font-weight: 600;
 }
 .app-update-dismiss {
-  color: var(--tn-fg-secondary);
+  color: var(--ok-fg-secondary);
 }
 .app-update-error { border-color: #7a3b3b; }
 .app-update-error-detail {

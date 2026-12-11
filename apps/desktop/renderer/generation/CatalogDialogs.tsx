@@ -1,4 +1,5 @@
 import { useDesktopMessage } from "../shared-ui/desktop-language";
+import { Select } from "../shared-ui/Select";
 import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownToLine } from "lucide-react";
@@ -187,27 +188,27 @@ export function CatalogRecordDialog({
             </label>
             <label>
               {t("catalog.folderField")}
-              <select
+              <Select
                 value={parent}
-                onChange={(event) => setParent(event.target.value)}
+                onChange={setParent}
                 disabled={busy}
-              >
-                <option value="">{t("catalog.root")}</option>
-                {catalog.folders
-                  .filter(
-                    (row) =>
-                      row.sourceProjectId === input.sourceProjectId &&
-                      !(
-                        change.kind === "folder" &&
-                        row.folder.id === change.next?.id
-                      ),
-                  )
-                  .map(({ folder }) => (
-                    <option key={folder.id} value={folder.id}>
-                      {folder.name}
-                    </option>
-                  ))}
-              </select>
+                options={[
+                  { value: "", label: t("catalog.root") },
+                  ...catalog.folders
+                    .filter(
+                      (row) =>
+                        row.sourceProjectId === input.sourceProjectId &&
+                        !(
+                          change.kind === "folder" &&
+                          row.folder.id === change.next?.id
+                        ),
+                    )
+                    .map(({ folder }) => ({
+                      value: folder.id,
+                      label: folder.name,
+                    })),
+                ]}
+              />
             </label>
           </>
         ) : (

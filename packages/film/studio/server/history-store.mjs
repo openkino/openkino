@@ -377,7 +377,7 @@ export async function keepMedia(/** @type {Repo} */ repo, /** @type {string} */ 
     const same = before && after && before.size === after.size && before.mtimeNs === after.mtimeNs && before.ino === after.ino;
     const sha = same ? media.sha256 : await sha256File(tmp);
     if (sha !== media.sha256) throw new HistoryError(`${rel} changed while it was being kept: try again`, 409, 'changed');
-    await chmod(tmp, 0o444);
+    if (process.platform !== 'win32') await chmod(tmp, 0o444);
     await replaceFile(tmp, target);
   } catch (e) {
     await rm(tmp, { force: true });

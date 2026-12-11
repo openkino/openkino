@@ -1,5 +1,6 @@
 import { desktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
 import { useDesktopLanguage } from "../shared-ui/desktop-language";
+import { Select } from "../shared-ui/Select";
 import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
 import { useState } from "react";
 import type { Project } from "../../../../packages/shared/ipc/types";
@@ -26,10 +27,7 @@ export function PortraitAssetsSettings({ project, ready, notify }: { project: Pr
     <div className="settings-section-heading"><h3>{title}</h3>
       <SettingsHint label={desktopMessage(locale, "settings.portrait.hintLabel")}>{desktopMessage(locale, "settings.portrait.hint")}</SettingsHint>
     </div>
-    <label>{desktopMessage(locale, "settings.portrait.images")}<select value={assetId} disabled={busy} onChange={e => { setAssetId(e.target.value); setResult(undefined); }}>
-      {!images.length && <option value="">{desktopMessage(locale, "settings.portrait.noImages")}</option>}
-      {images.map(a => <option key={a.id} value={a.id}>{a.name} · {a.id.slice(0, 8)}</option>)}
-    </select></label>
+    <label>{desktopMessage(locale, "settings.portrait.images")}<Select value={assetId} disabled={busy} onChange={next => { setAssetId(next); setResult(undefined); }} options={images.length ? images.map(a => ({ value: a.id, label: `${a.name} · ${a.id.slice(0, 8)}` })) : [{ value: "", label: desktopMessage(locale, "settings.portrait.noImages") }]} /></label>
     {project.assets[assetId] && <img src={resolveMediaUrl(project.assets[assetId].url)} alt={desktopMessage(locale, "settings.portrait.preview")} style={{ width: 160, height: 100, objectFit: "contain" }} />}
     <div className="row">
       <button type="button" disabled={!ready || !assetId || busy} onClick={() => void run(false)}>{desktopMessage(locale, "settings.portrait.check")}</button>

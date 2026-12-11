@@ -21,9 +21,9 @@
   align-items: center;
   gap: 4px;
   padding: 4px 9px;
-  border: 1px solid color-mix(in srgb, var(--tn-outline) 80%, transparent);
-  border-radius: var(--tn-radius-chrome);
-  background: color-mix(in srgb, var(--tn-card) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ok-outline) 80%, transparent);
+  border-radius: var(--ok-radius-chrome);
+  background: color-mix(in srgb, var(--ok-card) 94%, transparent);
   color: var(--tap-state-warning, #ffb454);
   box-shadow: var(--tap-menu-shadow, 0 4px 16px #0006);
   font-size: 11px;
@@ -32,11 +32,11 @@
   white-space: nowrap;
   pointer-events: auto;
 }
-[data-prompt-state="unknown"] > .prompt-generation-badge { color: var(--tn-n200); }
-.prompt-generation-badge:focus-visible { outline: 2px solid var(--tn-primary-text); outline-offset: 2px; }
+[data-prompt-state="unknown"] > .prompt-generation-badge { color: var(--ok-n200); }
+.prompt-generation-badge:focus-visible { outline: 2px solid var(--ok-primary-text); outline-offset: 2px; }
 .prompt-generation-badge:hover,
-.prompt-generation-badge:focus-visible { background: var(--tn-hover); border-color: var(--tn-n500); }
-.prompt-generation-tooltip { display: none; position: absolute; top: calc(100% + 6px); right: 0; width: 220px; padding: 8px 10px; white-space: normal; background: var(--tn-card); color: var(--tn-n050); border: 1px solid var(--tn-outline); border-radius: var(--tn-radius-control); box-shadow: var(--tap-menu-shadow, 0 4px 16px #0006); }
+.prompt-generation-badge:focus-visible { background: var(--ok-hover); border-color: var(--ok-n500); }
+.prompt-generation-tooltip { display: none; position: absolute; top: calc(100% + 6px); right: 0; width: 220px; padding: 8px 10px; white-space: normal; background: var(--ok-card); color: var(--ok-n050); border: 1px solid var(--ok-outline); border-radius: var(--ok-radius-control); box-shadow: var(--tap-menu-shadow, 0 4px 16px #0006); }
 .prompt-generation-badge:focus .prompt-generation-tooltip,
 .prompt-generation-badge:hover .prompt-generation-tooltip { display: block; }
 .prompt-generation-status.compact { position: relative; display: inline-block; inset: auto; box-shadow: none; }

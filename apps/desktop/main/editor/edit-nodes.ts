@@ -21,7 +21,7 @@ import { placeMediaGroup } from "../../../../packages/shared/media/media-placeme
 import { editRatios, type EditRatio } from "../../../../packages/shared/ipc/video-editor";
 import { executable, probe } from "../media/media";
 import { persistEditOutput } from "./edit-output";
-import { getGifMetadataFromBytes } from "../../../../packages/shared/media/pop/gif-metadata";
+import { getGifMetadataFromBytes } from "../../../../packages/shared/media/gif-metadata";
 import type { FilmHost, FilmOp } from "./film-host";
 
 type Store = {
@@ -35,6 +35,7 @@ export type Film = Pick<FilmHost, "read" | "edit" | "createCaptionTrack" | "star
 type Preparation = {
   locale?(): DesktopLocale;
   mediaChanged?(projectId: string, nodeId: string): void;
+  onExportCompleted?(event: { ok: boolean; durationMs: number }): void;
 };
 export type CreateFromNodesOrder = "input" | "spatial";
 export type CreateFromNodesOptions = { title?: string; order?: CreateFromNodesOrder; compositionWidth?: number; compositionHeight?: number; unplacedNodeIds?: string[] };
@@ -524,7 +525,7 @@ export class EditNodes {
     const outputDir = await mkdtemp(path.join(this.store.assetDirectory, ".edit-cover-"));
     try {
       const frame = path.join(outputDir, "cover.jpg");
-      await run(await executable("ffmpeg"), ["-v", "error", "-ss", String(first.time?.[0] ?? 0), "-i", path.join(dir, first.src), "-frames:v", "1", "-vf", "scale='min(640,iw)':-2", "-q:v", "3", "-y", frame]);
+      await run(await executable("ffmpeg"), ["-v", "error", "-ss", String(first.time?.[0] ?? 0), "-i", path.join(dir, first.src), "-frames:v", "1", "-vf", "scale='min(640,iw)':-2", "-q:v", "3", "-y", frame], { windowsHide: true });
       const cover = await this.importAsset(frame, this.store.assetDirectory, "edit");
       await this.store.dispatch({ type: "batch", commands: [{ type: "add_asset", asset: cover }, { type: "patch_node", id: nodeId, patch: { edit: { ...this.node(projectId, nodeId).edit, coverAssetId: cover.id, coverError: undefined } } }] }, projectId, undefined, false, undefined, undefined, false);
       return cover;
@@ -639,20 +640,34 @@ export class EditNodes {
 
   /** Render the film as it is now and add it to the canvas as the edit's newest version. */
   async exportFilm(projectId: string, nodeId: string, ask: Record<string, unknown> = { kind: "video" }) {
-    const dir = this.filmDirectory(projectId, nodeId);
-    const revision = await this.exportVersion(projectId, nodeId);
-    const job = await this.film.startExport(dir, ask, path.join(dir, "exports"));
-    const [file] = await this.film.finishExport(dir, job.id);
-    const receipt = await this.addExport(projectId, nodeId, { file, exportId: job.id, revision });
-    await this.refreshCard(projectId, nodeId);
-    return receipt;
+    const startedAt = Date.now();
+    try {
+      const dir = this.filmDirectory(projectId, nodeId);
+      const revision = await this.exportVersion(projectId, nodeId);
+      const job = await this.film.startExport(dir, ask, path.join(dir, "exports"));
+      const [file] = await this.film.finishExport(dir, job.id);
+      const receipt = await this.addExport(projectId, nodeId, { file, exportId: job.id, revision });
+      await this.refreshCard(projectId, nodeId);
+      this.preparation.onExportCompleted?.({ ok: true, durationMs: Math.max(0, Date.now() - startedAt) });
+      return receipt;
+    } catch (error) {
+      this.preparation.onExportCompleted?.({ ok: false, durationMs: Math.max(0, Date.now() - startedAt) });
+      throw error;
+    }
   }
 
   /** A video Studio's own export dialog queued for this edit's film (at film revision `rev`): on the canvas when done. */
   async takeStudioExport(projectId: string, nodeId: string, jobId: string, rev: string) {
-    const [file] = await this.film.finishExport(this.filmDirectory(projectId, nodeId), jobId);
-    await this.addExport(projectId, nodeId, { file, exportId: jobId, revision: timelineExportRevision(rev) });
-    await this.refreshCard(projectId, nodeId);
+    const startedAt = Date.now();
+    try {
+      const [file] = await this.film.finishExport(this.filmDirectory(projectId, nodeId), jobId);
+      await this.addExport(projectId, nodeId, { file, exportId: jobId, revision: timelineExportRevision(rev) });
+      await this.refreshCard(projectId, nodeId);
+      this.preparation.onExportCompleted?.({ ok: true, durationMs: Math.max(0, Date.now() - startedAt) });
+    } catch (error) {
+      this.preparation.onExportCompleted?.({ ok: false, durationMs: Math.max(0, Date.now() - startedAt) });
+      throw error;
+    }
   }
 
   async rename(projectId: string, nodeId: string, title: string) {

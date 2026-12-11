@@ -1,6 +1,6 @@
 // The desktop app's FilmHost: Studio in the bundled standalone Node runtime (never an Electron utilityProcess,
 // because hardened builds disable RunAsNode and Studio's export worker forks via process.execPath).
-import { fork, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import { app } from "electron";
 import { bundledNodeExecutable } from "../app/bundled-node";
@@ -18,11 +18,10 @@ function studioEnv(): NodeJS.ProcessEnv {
 export function createElectronFilmHost(dataRoot: string): FilmHost {
   let activeChild: ChildProcess | null = null;
   const electronFork: FilmStudioFork = (entry, env) => {
-    const child = fork(entry, [], {
-      execPath: bundledNodeExecutable(),
-      execArgv: [],
+    const child = spawn(bundledNodeExecutable(), [entry], {
       env: { ...studioEnv(), ...env },
       stdio: ["ignore", "inherit", "inherit", "ipc"],
+      windowsHide: true,
     });
     activeChild = child;
     child.once("exit", () => { if (activeChild === child) activeChild = null; });
@@ -43,6 +42,12 @@ export function createElectronFilmHost(dataRoot: string): FilmHost {
     fontDirs: [path.join(app.getAppPath(), "assets", "fonts"), path.join(dataRoot, "fonts")],
   });
   app.once("will-quit", () => { void host.stop().catch(() => undefined); });
-  process.once("exit", () => { activeChild?.kill(); });
+  process.once("exit", () => {
+    if (activeChild?.pid && process.platform === "win32") {
+      try { spawnSync("taskkill", ["/pid", String(activeChild.pid), "/T", "/F"], { windowsHide: true }); } catch {}
+    } else {
+      activeChild?.kill();
+    }
+  });
   return host;
 }

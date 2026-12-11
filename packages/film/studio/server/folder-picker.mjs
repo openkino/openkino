@@ -170,7 +170,10 @@ export function pickFolder(ask) {
   if (!command) return Promise.reject(new Error('no folder dialog on this system'));
   return new Promise((resolve, reject) => {
     execFile(command.cmd, command.args, { env: { ...process.env, ...command.env }, encoding: 'utf8', windowsHide: false, timeout: 15 * 60_000 }, (error, stdout) => {
-      const path = String(stdout).trim().replace(/[\\/]+$/, '') || (String(stdout).trim() === '/' ? '/' : '');
+      const raw = String(stdout).trim();
+      const path = /^[A-Za-z]:[\\/]+$/.test(raw)
+        ? `${raw.slice(0, 2)}\\`
+        : (raw.replace(/[\\/]+$/, '') || (raw === '/' ? '/' : ''));
       if (path) { resolve(path); return; }
       if (cancelled(command.cmd, error)) { resolve(null); return; }
       if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') { reject(new Error('no folder dialog on this system')); return; }

@@ -160,7 +160,7 @@ export function createCanvasLocalView(options: {
         response.writeHead(403).end(); return;
       }
       const name = url.searchParams.get("name");
-      if (!name || name === "." || name === ".." || /[/\\\0]/.test(name)) { response.writeHead(400).end("无效文件名"); return; }
+      if (!name || name === "." || name === ".." || /[<>:"/\\|?*\x00-\x1f\x7f]/.test(name) || /[. ]$/.test(name) || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) { response.writeHead(400).end("无效文件名"); return; }
       const tooLarge = "文件超过 4GB 导入限制";
       if (Number(request.headers["content-length"]) > MAX_UPLOAD_BYTES) {
         response.writeHead(413, { Connection: "close" }).end(tooLarge); return;

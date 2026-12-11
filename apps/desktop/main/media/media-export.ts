@@ -205,7 +205,7 @@ export async function prepareMediaExportDirectory(requested:string,store:{root:s
 export async function prepareDirectoryExportDestination(plan:MediaExportPlan,capability:MediaExportDirectory,fileName:string):Promise<MediaExportDestination> {
   const parent=exportDirectories.get(capability);
   if(!parent)throw error("INVALID_LOCATION","交付目录授权已失效，请重新选择。");
-  if(typeof fileName!=="string"||!fileName||fileName.length>160||fileName!==fileName.trim()||fileName.startsWith(".")||/[\\/\x00-\x1f\x7f]/.test(fileName)||path.basename(fileName)!==fileName)throw error("UNSAFE_PATH","只能提供普通文件名，不能包含路径或隐藏文件名。");
+  if(typeof fileName!=="string"||!fileName||fileName.length>160||fileName!==fileName.trim()||fileName.startsWith(".")||fileName.endsWith(".")||/[<>:"/\\|?*\x00-\x1f\x7f]/.test(fileName)||/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(fileName)||path.basename(fileName)!==fileName)throw error("UNSAFE_PATH","只能提供普通文件名，不能包含路径或非法文件名字符。");
   const normalize=(extension:string)=>extension.toLowerCase()===".jpeg"?".jpg":extension.toLowerCase();
   if(normalize(path.extname(fileName))!==normalize(path.extname(plan.suggestedName)))throw error("INVALID_EXTENSION","文件扩展名必须与实际导出格式一致。");
   await verifyDirectory(parent);

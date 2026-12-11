@@ -103,6 +103,7 @@ import { inProject } from './files.mjs';
 import { filmClosure, folderView } from './closure.mjs';
 import { mediaReferences, referenceSource } from '../../src/media-links.mjs';
 import { PROJECT_PARTS, TOOL_DIR } from './projects.mjs';
+import { replaceFile } from './atomic.mjs';
 import { exportsRoot } from '../../src/locations.mjs';
 import { recordProblem } from '../../src/problems.mjs';
 import { compactDraftPng, cropDraftPng, draftCache, draftEngineVersion, draftPartPath, draftRgbProfile, draftRleProfile, draftVideoCodec, splitDraftPng } from './draft-media.mjs';
@@ -176,8 +177,8 @@ function exportTimeline(/** @type {string} */ root, /** @type {string | undefine
 export async function exportCapabilities() {
   const have = await encoders();
   const [h264, hevc, proresChip] = await Promise.all([
-    ['libx264', 'h264_videotoolbox', 'h264_mf'].some((e) => have.has(e)) || hardwareEncoder('h264', have),
-    have.has('libx265') || hardwareEncoder('hevc', have),
+    ['libx264', 'h264_videotoolbox', 'h264_mf', 'libopenh264'].some((e) => have.has(e)) || hardwareEncoder('h264', have),
+    have.has('libx265') || have.has('hevc_videotoolbox') || have.has('hevc_mf') || hardwareEncoder('hevc', have),
     hardwareEncoder('prores', have),
   ]);
   return {
@@ -730,7 +731,8 @@ function encoding(codec, quality, size, fps, have, hw = null, held = false) {
         return { encoder: 'libx265', format: { video: ['-c:v', 'libx265', '-preset', quality === 'master' ? 'slow' : 'medium', '-crf', String(X265_CRF[quality]), ...(quality === 'master' ? ['-tune', 'grain'] : []), '-x265-params', 'log-level=error', '-tag:v', 'hvc1', ...BT709], tag: ['-tag:v', 'hvc1', ...HEVC_709], ...(quality === 'master' ? { pix: YUV_709('yuv420p10le') } : {}) } };
       }
       if (have.has('hevc_videotoolbox')) return { encoder: 'hevc_videotoolbox', format: { video: ['-c:v', 'hevc_videotoolbox', '-b:v', bitrate(0.8), '-g', String(gop), '-tag:v', 'hvc1', ...BT709], tag: ['-tag:v', 'hvc1', ...HEVC_709] } };
-      throw new ExportError('this computer\'s ffmpeg has no HEVC encoder (libx265 or hevc_videotoolbox)');
+      if (have.has('hevc_mf')) return { encoder: 'hevc_mf', format: { video: ['-c:v', 'hevc_mf', '-rate_control', 'u_vbr', '-b:v', bitrate(0.8), '-g', String(gop), '-tag:v', 'hvc1', ...BT709], tag: ['-tag:v', 'hvc1', ...HEVC_709] } };
+      throw new ExportError('this computer\'s ffmpeg has no HEVC encoder (libx265, hevc_videotoolbox or hevc_mf)');
     case 'vp9':
       return { encoder: 'libvpx-vp9', format: { video: ['-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', String(VP9_CRF[quality]), '-row-mt', '1', ...BT709] } };
     case 'prores422hq':
@@ -1812,7 +1814,7 @@ export function createExports({ onChange = () => {}, captions = subtitlesForExpo
                 '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy',
                 '-af', `asetpts=PTS-STARTPTS,${tempo(audio.speed)},apad=whole_dur=${seconds},atrim=0:${seconds}`,
                 '-c:a', 'pcm_s16le', '-ar', '48000', '-ac', String(file.audio?.channels ?? 2), '-t', String(seconds), temp], stop.signal);
-              await rename(temp, staged(file));
+              await replaceFile(temp, staged(file));
             } finally { await rm(temp, { force: true }); }
           }
           const bytes = (await Promise.all((parts ?? [{ suffix: '' }]).map((part) => stat(draftPartPath(staged(file), part.suffix))))).reduce((n, s) => n + s.size, 0);
@@ -2135,7 +2137,7 @@ function render(args, opts) {
   const { signal, onProgress, onSoftware, onEncoder, onPhase, onAudioPhase, ...rest } = opts;
   return new Promise((done, fail) => {
     if (signal?.aborted) return fail(new Error('cancelled'));
-    const child = fork(fileURLToPath(new URL('./render-worker.mjs', import.meta.url)), [], { stdio: ['ignore', 'inherit', 'pipe', 'ipc'] });
+    const child = spawn(process.execPath, [fileURLToPath(new URL('./render-worker.mjs', import.meta.url))], { stdio: ['ignore', 'inherit', 'pipe', 'ipc'], windowsHide: true });
     /* before it is told what to render, so every browser and encoder it starts starts below too */
     below(child);
     let said = '';
@@ -2175,7 +2177,7 @@ function render(args, opts) {
  * A process that dies fails every render still in it.
  */
 function drawer() {
-  const child = fork(fileURLToPath(new URL('./render-worker.mjs', import.meta.url)), ['--pool'], { stdio: ['ignore', 'inherit', 'pipe', 'ipc'] });
+  const child = spawn(process.execPath, [fileURLToPath(new URL('./render-worker.mjs', import.meta.url)), '--pool'], { stdio: ['ignore', 'inherit', 'pipe', 'ipc'], windowsHide: true });
   below(child);
   let said = '';
   child.stderr?.on('data', (d) => { said = (said + d).slice(-4000); process.stderr.write(d); });

@@ -1,4 +1,5 @@
 import { hostedEntry } from "./hosted-catalog";
+import { byokService, parseByokModelId } from "../ipc/byok";
 import { falV7, falV7ForEndpoint } from "./fal-models-v7";
 import { localCliOf } from "../media/local-cli-media";
 import { localTextOwner } from "./text-models";
@@ -18,7 +19,7 @@ export const MODEL_USE_GROUPS: Record<GenerationMenuKind, readonly string[]> = {
 };
 
 export function modelUseGroup(kind: string, id: string): string {
-  if (id.startsWith("popshot/")) return hostedEntry(id)?.group ?? MODEL_USE_GROUPS[kind as GenerationMenuKind]?.[0] ?? "文本模型";
+  if (id.startsWith("openkino-cloud/")) return hostedEntry(id)?.group ?? MODEL_USE_GROUPS[kind as GenerationMenuKind]?.[0] ?? "文本模型";
   const v = id.toLowerCase();
   if (kind === "video") {
     if (/topaz|seedvr/.test(v)) return "画质增强";
@@ -60,19 +61,26 @@ const VENDORS: [RegExp, GenerationVendor][] = [
   [/suno/, { key: "suno", name: "Suno" }],
   [/veed/, { key: "veed", name: "VEED" }],
   [/sonilo/, { key: "sonilo", name: "Sonilo" }],
-  [/wan-?\d|alibaba\//, { key: "alibaba", name: "阿里巴巴" }],
+  [/wan-?\d|happywan|alibaba\//, { key: "alibaba", name: "阿里巴巴" }],
+  [/magi-/, { key: "sandai", name: "Sand AI" }],
+  [/vidu/, { key: "vidu", name: "Vidu" }],
 ];
 
 export function modelVendor(id: string, label = ""): GenerationVendor | undefined {
-  if (id.startsWith("popshot/")) return hostedEntry(id)?.vendor;
+  if (id.startsWith("openkino-cloud/")) return hostedEntry(id)?.vendor;
   const v = id.toLowerCase();
   return VENDORS.find(([pattern]) => pattern.test(v))?.[1] ?? VENDORS.find(([pattern]) => pattern.test(label.toLowerCase()))?.[1];
 }
 
 /** Channel the request goes through; hosted (openkino/) rows need no tag. */
 export function modelRoute(provider: string, id: string): string | undefined {
-  if (id.startsWith("popshot/")) return undefined;
+  if (id.startsWith("openkino-cloud/")) return undefined;
   if (provider === "local_cli") return localCliOf(id)?.label ?? localTextOwner(id);
+  if (provider === "byok") {
+    const parsed = parseByokModelId(id);
+    if (parsed?.service === "openkino") return "OpenKino";
+    return parsed ? byokService(parsed.service).label : "BYOK";
+  }
   return provider === "vertex" ? "Vertex" : provider === "byteplus" ? "BytePlus" : provider === "xai" ? "xAI" : provider === "fal" ? "fal" : undefined;
 }
 
@@ -119,7 +127,7 @@ export function groupGenerationModels<T extends MenuModel>(items: readonly T[]):
 export interface ModelCapabilityChips { resolution?: string; duration?: string; audio?: boolean }
 
 export function modelReferenceRequirement(id: string): { references: "images" | "multimodal" | "none"; minReferences: number } | undefined {
-  if (id.startsWith("popshot/")) { const entry = hostedEntry(id); return entry && { references: entry.references, minReferences: entry.capabilities.minReferences }; }
+  if (id.startsWith("openkino-cloud/")) { const entry = hostedEntry(id); return entry && { references: entry.references, minReferences: entry.capabilities.minReferences }; }
   const falId = falV7ForEndpoint(id);
   if (!falId) return undefined;
   const capability = falV7[falId].capability;
@@ -129,7 +137,7 @@ export function modelReferenceRequirement(id: string): { references: "images" | 
 
 /** Presentation-only capability summary from catalog metadata; unknown values are omitted. */
 export function modelCapabilityChips(item: { id?: string; kind?: string; resolutions?: readonly unknown[]; durations?: readonly unknown[]; capability?: { resolutions?: readonly unknown[]; durations?: readonly unknown[]; fields?: readonly { key?: string; label?: string }[] }; input?: Record<string, unknown> }): ModelCapabilityChips {
-  const fallback = item.id?.startsWith("popshot/") ? hostedEntry(item.id)?.capabilities : item.id ? (() => { const id = falV7ForEndpoint(item.id); return id ? falV7[id].capability : undefined; })() : undefined;
+  const fallback = item.id?.startsWith("openkino-cloud/") ? hostedEntry(item.id)?.capabilities : item.id ? (() => { const id = falV7ForEndpoint(item.id); return id ? falV7[id].capability : undefined; })() : undefined;
   const source: { resolutions?: readonly unknown[]; durations?: readonly unknown[]; fields?: readonly { key?: string; label?: string }[] } = (item as any).capability ?? fallback ?? item;
   const resolutions = (source.resolutions ?? []).filter((value): value is string => typeof value === "string")
     .map(value => value.trim()).filter(value => /^(?:\d+(?:\.\d+)?)(?:k|p)$/i.test(value));
@@ -152,7 +160,7 @@ export function modelInputBlocker(
   assets: Record<string, { kind?: string }> = {},
 ): string | undefined {
   const inferred = item.id ? modelReferenceRequirement(item.id) : undefined;
-  const localInferred = inferred && item.id && !item.id.startsWith("popshot/") && (item.references === undefined || item.references === "multimodal") ? inferred : undefined;
+  const localInferred = inferred && item.id && !item.id.startsWith("openkino-cloud/") && (item.references === undefined || item.references === "multimodal") ? inferred : undefined;
   const referenceType = localInferred?.references ?? item.references ?? inferred?.references;
   const required = localInferred?.minReferences ?? item.minReferences ?? item.capability?.minReferences ?? inferred?.minReferences ?? 0;
   if (required <= 0 || referenceType === "none" || referenceType === "multimodal") return undefined;

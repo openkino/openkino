@@ -67,7 +67,7 @@ export function NativeIndexDialog({project,nodeId,onClose,onLocate}:{project:Pro
       <button disabled={pending||status?.state!=="enabled"} onClick={()=>void control("pause")}>{t("nativeIndex.pause")}</button>
       <button disabled={pending||!status||!["enabled","paused"].includes(status.state)} onClick={()=>void control("stop")}>{t("nativeIndex.stop")}</button>
     </footer>
-    <hr style={{ width: "100%", margin: 0, border: 0, borderTop: "1px solid var(--tn-n750)" }} />
+    <hr style={{ width: "100%", margin: 0, border: 0, borderTop: "1px solid var(--ok-n750)" }} />
     <p>{t("nativeIndex.activeNode", { title: node?.title || t("nativeIndex.noNode") })}</p>
     <button disabled={pending||node?.kind!=="image"||!status?.available} onClick={() => { if (nodeId) void find(nodeId); }}>{t("nativeIndex.findSimilar")}</button>
     {staleSimilar&&<p role="status">{t("nativeIndex.stale")}</p>}

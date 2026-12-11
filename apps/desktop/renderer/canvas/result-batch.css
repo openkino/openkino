@@ -7,11 +7,11 @@
   top: 6px;
   width: 100%;
   height: 100%;
-  border: 1px solid var(--tn-n700);
+  border: 1px solid var(--ok-n700);
   border-radius: var(--canvas-card-radius, 14px);
-  background: var(--tn-n900);
+  background: var(--ok-n900);
   transform: rotate(1deg);
-  box-shadow: 7px 7px 0 var(--tn-n975), 8px 8px 0 1px var(--tn-n750);
+  box-shadow: 7px 7px 0 var(--ok-n975), 8px 8px 0 1px var(--ok-n750);
   pointer-events: none;
   z-index: 0;
 }
@@ -34,7 +34,7 @@
   border-radius: 6px;
   padding: 5px 8px;
   background: #373737e8;
-  color: var(--tn-n050);
+  color: var(--ok-n050);
   font-size: 12px;
   line-height: 16px;
   cursor: pointer;
@@ -43,8 +43,8 @@
 .result-batch-root-actions button:focus-visible,
 .result-batch-actions button:hover,
 .result-batch-actions button:focus-visible {
-  background: var(--tn-n650);
-  outline: 1px solid var(--tn-n250);
+  background: var(--ok-n650);
+  outline: 1px solid var(--ok-n250);
 }
 .node.batch-expanded { z-index: 25; }
 .node.result-batch-root.batch-expanded.media-framed .node-body {
@@ -58,9 +58,9 @@
 .result-batch-group-frame {
   position: absolute;
   box-sizing: border-box;
-  border: 1px solid var(--tn-n650);
+  border: 1px solid var(--ok-n650);
   border-radius: 12px;
-  background: var(--tn-hover-strong);
+  background: var(--ok-hover-strong);
   pointer-events: none;
 }
 .canvas-node-shell[data-result-batch-visual-group="true"] .node.node-group .node-body {
@@ -76,9 +76,9 @@
 .result-batch-card {
   position: absolute;
   overflow: visible;
-  border: 1px solid var(--tn-n650);
+  border: 1px solid var(--ok-n650);
   border-radius: var(--canvas-card-radius, 14px);
-  background: var(--tn-n950);
+  background: var(--ok-n950);
   box-shadow: 0 8px 30px #0009;
   pointer-events: auto;
 }
@@ -94,9 +94,9 @@
   top: 8px;
   left: 8px;
   padding: 3px 6px;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
   background: #242424db;
-  color: var(--tn-n100);
+  color: var(--ok-n100);
   font-size: 11px;
   line-height: 15px;
   transform: scale(var(--batch-control-scale, 1));

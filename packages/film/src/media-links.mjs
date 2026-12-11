@@ -66,7 +66,7 @@ export function linkAllowed(real) {
  */
 export function readableLink(root, abs) {
   const back = relative(root, abs);
-  if ((back.split(sep)[0] !== 'assets' && resolve(root) !== resolve(savedRoot())) || !back || back.startsWith('..') || isAbsolute(back)) return false;
+  if ((back.split(sep)[0] !== 'assets' && pathKey(resolve(root)) !== pathKey(resolve(savedRoot()))) || !back || back.startsWith('..') || isAbsolute(back)) return false;
   try { return linkAllowed(realpathSync.native(abs)); } catch { return false; }
 }
 

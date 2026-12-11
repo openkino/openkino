@@ -16,9 +16,9 @@
   align-items: center;
   gap: 8px;
   padding: 12px;
-  background: var(--tn-hover);
-  border: 1px solid var(--tn-border-subtle);
-  border-radius: var(--tn-radius-content);
+  background: var(--ok-hover);
+  border: 1px solid var(--ok-border-subtle);
+  border-radius: var(--ok-radius-content);
   font-size: 12px;
 }
 .catalog-discard span {
@@ -30,8 +30,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--tn-n975);
-  border-radius: var(--tn-radius-content);
+  background: var(--ok-n975);
+  border-radius: var(--ok-radius-content);
   overflow: hidden;
 }
 .catalog-media-preview img,
@@ -47,9 +47,9 @@
 .catalog-template-preview {
   width: 100%;
   height: 240px;
-  border: 1px solid var(--tn-n800);
-  background: var(--tn-n990);
-  border-radius: var(--tn-radius-content);
+  border: 1px solid var(--ok-n800);
+  background: var(--ok-n990);
+  border-radius: var(--ok-radius-content);
 }
 .catalog-node-list {
   display: flex;
@@ -63,14 +63,14 @@
   gap: 5px;
   align-items: center;
   padding: 5px 8px;
-  background: var(--tn-n850);
-  border-radius: var(--tn-radius-control);
+  background: var(--ok-n850);
+  border-radius: var(--ok-radius-control);
   font-size: 11px;
 }
 .catalog-form textarea {
-  background: var(--tn-n900);
-  border: 1px solid var(--tn-n750);
-  border-radius: var(--tn-radius-control);
+  background: var(--ok-n900);
+  border: 1px solid var(--ok-n750);
+  border-radius: var(--ok-radius-control);
   padding: 10px 11px;
   resize: vertical;
   color: inherit;
@@ -91,8 +91,8 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  border: 1px solid var(--tn-n800);
-  border-radius: var(--tn-radius-control);
+  border: 1px solid var(--ok-n800);
+  border-radius: var(--ok-radius-control);
   padding: 5px;
   margin: 5px 0;
 }
@@ -106,7 +106,7 @@
   font-size: 11px;
 }
 .catalog-folder-row small {
-  color: var(--tn-n500);
+  color: var(--ok-n500);
   display: block;
 }
 .catalog-asset-card {
@@ -131,7 +131,7 @@
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  color: var(--tn-n400);
+  color: var(--ok-n400);
   margin: 9px 0;
 }
 .template-diagram-button {

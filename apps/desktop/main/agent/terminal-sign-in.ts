@@ -14,7 +14,7 @@ const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 // The packaged app disables RunAsNode, so the adapter runs on the bundled standalone Node, as in AcpRuntime.
 export function signInCommand(kind: "claude" | "codex", appRoot: string) {
   const adapter = kind === "claude" ? "@agentclientprotocol/claude-agent-acp/dist/index.js" : "@agentclientprotocol/codex-acp/dist/index.js";
-  return [bundledNodeExecutable(), `${appRoot}/node_modules/${adapter}`.replace("/app.asar/", "/app.asar.unpacked/"), ...(kind === "claude" ? ["--cli", "auth", "login", "--claudeai"] : ["login"])];
+  return [bundledNodeExecutable(), path.join(appRoot, "node_modules", adapter).replace(/([\\/])app\.asar([\\/])/, "$1app.asar.unpacked$2"), ...(kind === "claude" ? ["--cli", "auth", "login", "--claudeai"] : ["login"])];
 }
 
 export function signInScript(command: string[], statusPath: string, env: Record<string, string>) {
@@ -39,9 +39,10 @@ export function signInScriptWindows(command: string[], statusPath: string, env: 
     ...Object.entries(env).map(([name, value]) => `set "${name}=${batchLiteral(value)}"`),
     command.map(batchQuote).join(" "),
     "set openkino_status=%ERRORLEVEL%",
-    `>${batchQuote(statusPath)} echo %openkino_status%`,
     "if %openkino_status%==0 (echo. & echo 登录完成，可以回到 OpenKino。) else (echo. & echo 登录没有完成（退出码 %openkino_status%），回到 OpenKino 可重试。)",
-    "pause", ""].join("\r\n");
+    // Write status file right before exiting so cleanup does not race a still-open cmd.exe reading sign-in.cmd.
+    `>${batchQuote(statusPath)} echo %openkino_status%`,
+    "exit /b %openkino_status%", ""].join("\r\n");
 }
 
 /** Runs the agent's login in a visible Terminal window and resolves once it exits successfully. */
@@ -73,6 +74,6 @@ export async function signInInTerminal(kind: "claude" | "codex", appRoot: string
       await new Promise(resolve => setTimeout(resolve, 500));
     }
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    await rm(directory, { recursive: true, force: true, maxRetries: windows ? 5 : 0, retryDelay: 200 }).catch(() => {});
   }
 }

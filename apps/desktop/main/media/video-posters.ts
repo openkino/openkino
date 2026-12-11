@@ -76,7 +76,7 @@ export async function decodeFirstVideoPoster(
           "-filter_threads",
           "1",
           "-max_alloc",
-          "134217728",
+          "268435456",
           "-protocol_whitelist",
           "fd",
           "-format_whitelist",
@@ -94,7 +94,7 @@ export async function decodeFirstVideoPoster(
           "-frames:v",
           "1",
           "-vf",
-          `${source.frame === "cover" ? "thumbnail=n=30," : ""}scale=w='min(${MAX_EDGE},iw)':h='min(${MAX_EDGE},ih)':force_original_aspect_ratio=decrease${source.frame === "last" ? ",reverse" : ""}`,
+          `scale=w='min(${MAX_EDGE},iw)':h='min(${MAX_EDGE},ih)':force_original_aspect_ratio=decrease${source.frame === "cover" ? ",thumbnail=n=15" : ""}${source.frame === "last" ? ",reverse" : ""}`,
           "-c:v",
           "mjpeg",
           "-q:v",
@@ -203,7 +203,7 @@ export class VideoPosterService {
     }> = {},
   ) {
     this.limits = {
-      concurrency: options.concurrency ?? 2,
+      concurrency: options.concurrency ?? 4,
       queued: options.queued ?? 128,
       entries: options.entries ?? 128,
       bytes: options.bytes ?? 32 * 1024 * 1024,

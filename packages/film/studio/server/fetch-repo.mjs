@@ -357,7 +357,8 @@ export async function fetchFilm(source, { library, onProgress = () => {}, signal
 
 /** A folder in `root` named `name`, or `name 2`, `name 3`… : never an existing one. */
 function freeName(/** @type {string} */ root, /** @type {string} */ name) {
-  const clean = name.replace(/[/\\:*?"<>|\u0000-\u001f]+/g, ' ').trim().replace(/^[.\s]+/, '') || 'Film';
+  let clean = name.replace(/[/\\:*?"<>|\u0000-\u001f]+/g, ' ').trim().replace(/^[.\s]+/, '').replace(/[. ]+$/, '') || 'Film';
+  if (/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(clean)) clean = `_${clean}`;
   let candidate = join(root, clean);
   for (let n = 2; existsSync(candidate); n++) candidate = join(root, `${clean} ${n}`);
   return candidate;

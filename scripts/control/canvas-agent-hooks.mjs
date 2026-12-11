@@ -3,7 +3,9 @@ import { homedir } from "node:os";
 import { join, dirname, isAbsolute } from "node:path";
 import { randomUUID } from "node:crypto";
 
-const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
+const isWindowsLauncher = value => process.platform === "win32" || /^[A-Za-z]:[\\/]/.test(value) || /\.cmd$/i.test(value);
+const quotePosix = value => "'" + value.replaceAll("'", "'\\''") + "'";
+const quoteWindows = value => '"' + value.replaceAll('"', '""') + '"';
 const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // Long video queues can exceed an hour; the waiter and the hook share this bound.
 export const generationWaitSeconds = 14400;
@@ -12,9 +14,10 @@ export const generationEventTools = ["canvas_generate_media", "canvas_run_steps"
 
 /** The launcher is host-owned; neither a tool result nor project text becomes shell code. */
 export function generationEventHook(name, launcher, projectId) {
-  if (!isAbsolute(launcher)) throw new Error("Event hook launcher must be absolute");
+  if (!isAbsolute(launcher) && !/^[A-Za-z]:[\\/]/.test(launcher)) throw new Error("Event hook launcher must be absolute");
+  const q = isWindowsLauncher(launcher) ? quoteWindows : quotePosix;
   return { matcher: `^mcp__${escapeRegex(name)}__(?:${generationEventTools.join("|")})$`,
-    hooks: [{ type: "command", command: `${quote(launcher)} wait --from-hook --rewake${projectId ? ` --project-id ${quote(projectId)}` : ""}`, asyncRewake: true, timeout: generationWaitSeconds }] };
+    hooks: [{ type: "command", command: `${q(launcher)} wait --from-hook --rewake${projectId ? ` --project-id ${q(projectId)}` : ""}`, asyncRewake: true, timeout: generationWaitSeconds }] };
 }
 
 export const claudeSettingsPath = () => join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "settings.json");
@@ -40,7 +43,10 @@ export async function diagnoseGenerationHook(name, launcher, file = claudeSettin
   } catch { return { installed: false, settingsPath: file, hook, error: "HOOK_SETTINGS_UNREADABLE", nextAction: "Inspect Claude settings; setup preserves invalid or unreadable settings." }; }
 }
 
-const openkinoLauncher = command => /^'([^']*\/desktop-control\/openkino-mcp)' wait\b/.exec(typeof command === "string" ? command : "")?.[1];
+const openkinoLauncher = command => {
+  if (typeof command !== "string") return undefined;
+  return /^(?:'([^']*\/desktop-control\/openkino-mcp)'|"([^"]*[\\/]desktop-control[\\/]openkino-mcp(?:\.cmd)?)") wait\b/.exec(command)?.slice(1).find(Boolean);
+};
 
 /** Removes our hooks only: for one MCP name, or every hook whose launcher is gone. */
 export async function pruneGenerationHooks({ name, launcherExists, apply = true, settingsPath = claudeSettingsPath() }) {

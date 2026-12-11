@@ -79,7 +79,10 @@ export class AppUpdateController {
       if (this.state.kind === "downloading") this.set({ ...this.state, percent: Math.round(progress.percent) });
     });
     updater.on("update-downloaded", (info: { version: string }) => {
-      if (this.state.kind === "downloading") this.set({ kind: "staging", version: info.version });
+      if (this.state.kind !== "downloading") return;
+      // On macOS, electron-updater delegates final staging to Squirrel (deps.native).
+      // On Windows/Linux, NsisUpdater/AppImageUpdater emits update-downloaded directly and deps.native never fires.
+      this.set({ kind: process.platform === "darwin" ? "staging" : "ready", version: info.version });
     });
     deps.native.on("update-downloaded", () => {
       if (this.state.kind === "staging") this.set({ kind: "ready", version: this.state.version });

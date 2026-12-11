@@ -25,7 +25,8 @@ export async function stageClipboardFiles(root: string, sequence: number, files:
   for (const file of files) {
     const ext = path.extname(file.path);
     // Node titles are free text: "Scene 1.5" keeps its dot, only a matching file extension is dropped.
-    const label = file.name.replaceAll("/", "-");
+    // Sanitize all Windows-illegal filename chars (e.g. ":" in "16:9" or "00:12") and trailing dots/spaces.
+    const label = file.name.replace(/[<>:"/\\|?*\x00-\x1f]/g, "-").replace(/[. ]+$/, "");
     const base = (label.toLowerCase().endsWith(ext.toLowerCase()) ? label.slice(0, label.length - ext.length) : label) || "untitled";
     let name = base + ext;
     for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} (${n})${ext}`;

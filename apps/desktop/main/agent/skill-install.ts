@@ -17,10 +17,12 @@ const skillHash = (files: Record<string, Buffer>) => {
 
 async function readTree(directory: string, prefix = ""): Promise<Record<string, Buffer>> {
   const files: Record<string, Buffer> = {};
-  for (const entry of await readdir(path.join(directory, prefix), { withFileTypes: true })) {
-    const relative = path.join(prefix, entry.name);
+  const currentDir = prefix ? path.join(directory, ...prefix.split("/")) : directory;
+  for (const entry of await readdir(currentDir, { withFileTypes: true })) {
+    // Always use forward-slash keys so hashes match openkinoSkillFiles() on Windows too.
+    const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
     if (entry.isDirectory()) Object.assign(files, await readTree(directory, relative));
-    else if (entry.isFile()) files[relative] = await readFile(path.join(directory, relative));
+    else if (entry.isFile()) files[relative] = await readFile(path.join(currentDir, entry.name));
   }
   return files;
 }

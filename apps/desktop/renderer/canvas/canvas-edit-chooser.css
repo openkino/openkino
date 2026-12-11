@@ -1,17 +1,17 @@
 /* Edit picker: cards with the edit's cover, like the edit nodes on the canvas. */
 .modal.wide:has(.canvas-edit-chooser) { width: min(1120px, calc(100vw - 64px)); max-width: none; }
 .canvas-edit-chooser { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; padding: 24px; max-height: 78vh; overflow-y: auto; }
-.edit-card { display: grid; gap: 6px; padding: 0; text-align: left; background: none; border: 0; border-radius: var(--tn-radius-content); color: var(--tn-n100); cursor: pointer; min-width: 0; }
-.canvas-edit-chooser-cover { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--tn-n800); border-radius: var(--tn-radius-content); background: var(--tn-card); color: var(--tn-n500); transition: border-color .12s; }
+.edit-card { display: grid; gap: 6px; padding: 0; text-align: left; background: none; border: 0; border-radius: var(--ok-radius-content); color: var(--ok-n100); cursor: pointer; min-width: 0; }
+.canvas-edit-chooser-cover { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--ok-n800); border-radius: var(--ok-radius-content); background: var(--ok-card); color: var(--ok-n500); transition: border-color .12s; }
 .canvas-edit-chooser-cover img { width: 100%; height: 100%; object-fit: cover; }
-.canvas-edit-chooser-cover em { position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; border-radius: 999px; background: #000a; color: var(--tn-n100); font-size: 11px; font-style: normal; }
+.canvas-edit-chooser-cover em { position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; border-radius: 999px; background: #000a; color: var(--ok-n100); font-size: 11px; font-style: normal; }
 .edit-card strong { padding-inline: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
-.edit-card small { padding-inline: 2px; color: var(--tn-fg-muted); font-size: 11px; }
+.edit-card small { padding-inline: 2px; color: var(--ok-fg-muted); font-size: 11px; }
 .edit-card:hover:not(:disabled) .canvas-edit-chooser-cover,
-.edit-card:focus-visible .canvas-edit-chooser-cover { border-color: var(--tn-n400); }
-.edit-card-last { position: absolute; left: 6px; top: 6px; padding: 1px 6px; border-radius: 999px; background: #000a; color: var(--tn-n100); font-size: 11px; font-style: normal; }
+.edit-card:focus-visible .canvas-edit-chooser-cover { border-color: var(--ok-n400); }
+.edit-card-last { position: absolute; left: 6px; top: 6px; padding: 1px 6px; border-radius: 999px; background: #000a; color: var(--ok-n100); font-size: 11px; font-style: normal; }
 .edit-card:disabled { opacity: .45; cursor: default; }
-.canvas-edit-chooser-new .canvas-edit-chooser-cover { border-style: dashed; border-color: var(--tn-n700); background: transparent; }
+.canvas-edit-chooser-new .canvas-edit-chooser-cover { border-style: dashed; border-color: var(--ok-n700); background: transparent; }
 
-.edit-cover-skeleton { width: 62%; aspect-ratio: 16 / 9; border-radius: 8px; background: linear-gradient(90deg, var(--tn-n850) 25%, var(--tn-n800) 50%, var(--tn-n850) 75%); background-size: 200% 100%; animation: edit-cover-shimmer 1.2s linear infinite; }
+.edit-cover-skeleton { width: 62%; aspect-ratio: 16 / 9; border-radius: 8px; background: linear-gradient(90deg, var(--ok-n850) 25%, var(--ok-n800) 50%, var(--ok-n850) 75%); background-size: 200% 100%; animation: edit-cover-shimmer 1.2s linear infinite; }
 @keyframes edit-cover-shimmer { from { background-position: 200% 0; } to { background-position: 0 0; } }

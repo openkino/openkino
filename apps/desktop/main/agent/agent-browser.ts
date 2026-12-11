@@ -44,13 +44,40 @@ export async function writeNetscapeCookies(stateFile: string, output: string): P
   await writeFile(output, ["# Netscape HTTP Cookie File", ...lines, ""].join("\n"), { mode: 0o600 });
 }
 
-const SYSTEM_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+
+export function resolveSystemChrome(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+  exists: (target: string) => boolean = existsSync,
+): string | undefined {
+  if (env.AGENT_BROWSER_EXECUTABLE_PATH) return env.AGENT_BROWSER_EXECUTABLE_PATH;
+  if (platform === "win32") {
+    const roots = [env.ProgramFiles, env["ProgramFiles(x86)"], env.LOCALAPPDATA].filter((value): value is string => Boolean(value));
+    const candidates = [
+      ...roots.map(root => path.win32.join(root, "Google", "Chrome", "Application", "chrome.exe")),
+      ...roots.map(root => path.win32.join(root, "Microsoft", "Edge", "Application", "msedge.exe")),
+    ];
+    return candidates.find(candidate => exists(candidate)) ?? candidates[0];
+  }
+  if (platform === "linux") {
+    const candidates = ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"];
+    return candidates.find(candidate => exists(candidate)) ?? candidates[0];
+  }
+  return MAC_CHROME;
+}
 
 export function resolveAgentBrowserExecutable(): string {
   const override = process.env.OPENKINO_AGENT_BROWSER_PATH;
   if (override) return override;
   const root = process.resourcesPath && !process.defaultApp ? path.join(process.resourcesPath, "agent-browser") : path.resolve(__dirname, "../release/agent-browser");
-  const manifest = JSON.parse(readFileSync(path.join(root, "manifest.json"), "utf8")) as { executable: string };
+  const manifestPath = path.join(root, "manifest.json");
+  if (!existsSync(manifestPath)) {
+    throw new Error(process.platform === "win32"
+      ? "当前 Windows 安装包暂未内置网页浏览引擎（agent-browser），暂不支持 canvas_browser。"
+      : `未找到网页浏览引擎清单：${manifestPath}`);
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { executable: string };
   return path.join(root, manifest.executable);
 }
 
@@ -105,7 +132,7 @@ async function startScreencast(port: number, targetId: string, file: string, siz
   const socket = new WebSocket(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
   await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = () => reject(new Error("无法连接录屏标签页")); });
   const encoder = spawn(ffmpeg, ["-y", "-v", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-",
-    "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", ...encoding, "-movflags", "+faststart", file], { shell: false, stdio: ["pipe", "ignore", "pipe"] });
+    "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", ...encoding, "-movflags", "+faststart", file], { shell: false, windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
   let stderr = "", latest: Buffer | undefined, id = 1, firstFrame!: () => void;
   const framed = new Promise<void>(resolve => { firstFrame = resolve; });
   encoder.stderr.on("data", chunk => { stderr = (stderr + String(chunk)).slice(-4000); });
@@ -163,7 +190,7 @@ class Gate {
   }
 }
 
-const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const alive = (pid: number) => { if (!Number.isInteger(pid) || pid <= 0) return false; try { process.kill(pid, 0); return true; } catch { return false; } };
 
 /** One namespace per data directory and account; one Chrome per account; one tab and agent-browser session per project. */
 export function createAgentBrowserRunner(dataRoot: string) {
@@ -199,19 +226,29 @@ export function createAgentBrowserRunner(dataRoot: string) {
   const namespace = "ps" + createHash("sha1").update(dataRoot).digest("hex").slice(0, 8);
   const accountNamespace = (id?: string) => id ? `${namespace}-${id}` : namespace;
   // Unix socket paths are capped at 103 bytes, so the socket dir must stay short.
-  const socketDir = path.join("/tmp", `openkino-ab-${process.getuid?.() ?? 0}`);
+  const socketDir = process.platform === "win32"
+    ? path.join(tmpdir(), "openkino-ab")
+    : path.join("/tmp", `openkino-ab-${process.getuid?.() ?? 0}`);
   const env = { ...process.env, AGENT_BROWSER_NAMESPACE: namespace, AGENT_BROWSER_SOCKET_DIR: socketDir };
-  // Always the user's installed Google Chrome, launched plain (no automation defaults) with a Chinese locale:
+  // Always the user's installed Google Chrome (or Edge on Windows), launched plain (no automation defaults):
   // Chrome for Testing reports Chromium brands and an en-GB locale, which sites' risk control flags.
   const chromeExecutable = () => {
-    const executable = process.env.AGENT_BROWSER_EXECUTABLE_PATH ?? SYSTEM_CHROME;
-    if (!existsSync(executable)) throw new Error(`网页浏览需要 Google Chrome，未找到 ${executable}；请先安装 Google Chrome（https://www.google.com/chrome/）`);
+    const executable = resolveSystemChrome();
+    if (!executable || !existsSync(executable)) throw new Error(`网页浏览需要 Google Chrome，未找到 ${executable ?? "chrome"}；请先安装 Google Chrome（https://www.google.com/chrome/）`);
     return executable;
   };
   // Headless Chrome announces itself as "HeadlessChrome" in its user agent, and Douyin answers that with its captcha even on
   // a logged-in profile; headless sessions send the reduced user agent a headed Chrome of the same major version sends.
   const headedUserAgent = () => {
-    const major = /(\d+)\./.exec(execFileSync(chromeExecutable(), ["--version"], { encoding: "utf8" }))![1];
+    const executable = chromeExecutable();
+    if (process.platform === "win32") {
+      // On Windows, chrome.exe / msedge.exe is a GUI subsystem binary whose --version writes nothing to stdout;
+      // its versioned directory (e.g. 131.0.6778.205) sits directly beside the executable.
+      const versionDir = readdirSync(path.dirname(executable)).find(name => /^\d+\.\d+\.\d+\.\d+$/.test(name));
+      const major = versionDir?.split(".")[0] ?? "131";
+      return `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
+    }
+    const major = /(\d+)\./.exec(execFileSync(executable, ["--version"], { encoding: "utf8", windowsHide: true }))![1];
     return `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
   };
   const recordings = new Map<string, { path: string; startedAt: number; clicks: BrowserClick[]; stop: () => Promise<void> }>();
@@ -220,7 +257,7 @@ export function createAgentBrowserRunner(dataRoot: string) {
     await mkdir(socketDir, { recursive: true, mode: 0o700 });
     const executable = resolveAgentBrowserExecutable();
     return new Promise<string>((resolve, reject) => {
-      const child = spawn(executable, args, { env: { ...env, AGENT_BROWSER_NAMESPACE: accountNamespace(accountId) }, shell: false, stdio: ["ignore", "pipe", "pipe"] });
+      const child = spawn(executable, args, { env: { ...env, AGENT_BROWSER_NAMESPACE: accountNamespace(accountId) }, shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
       let stdout = "", stderr = "";
       child.stdout.on("data", chunk => { stdout += String(chunk); });
       child.stderr.on("data", chunk => { stderr = (stderr + String(chunk)).slice(-4000); });
@@ -262,8 +299,10 @@ export function createAgentBrowserRunner(dataRoot: string) {
     queues.set(key, result.catch(() => undefined));
     return result;
   };
-  // Chrome writes its pid into the profile lock (a symlink "<host>-<pid>") and its debugging port into DevToolsActivePort.
-  const lockPid = (profile: string) => Number(readlinkSync(path.join(profile, "SingletonLock")).split("-").pop());
+  // Chrome writes its pid into the profile lock (a symlink "<host>-<pid>") on POSIX; Windows uses a lock file, not a symlink.
+  const lockPid = (profile: string) => process.platform === "win32"
+    ? NaN
+    : Number(readlinkSync(path.join(profile, "SingletonLock")).split("-").pop());
   const versionOf = (port: number) => fetch(`http://127.0.0.1:${port}/json/version`).then(response => response.json() as Promise<{ "User-Agent": string }>);
   const launch = async (accountId: string | undefined, headless: boolean): Promise<Chrome> => {
     const executable = chromeExecutable();
@@ -294,7 +333,7 @@ export function createAgentBrowserRunner(dataRoot: string) {
     // Expires), measured headed and headless. The tabs it restores are bound to no project and closed on the next attach.
     const child = spawn(executable, [`--user-data-dir=${profile}`, "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--restore-last-session",
       "--disable-blink-features=AutomationControlled", "--lang=en-US", "--accept-lang=en-US,en", "--window-size=1440,900", ...(headless ? ["--headless=new", `--user-agent=${headedUserAgent()}`] : []), "about:blank"],
-      { shell: false, stdio: "ignore", detached: true });
+      { shell: false, stdio: "ignore", detached: true, windowsHide: headless });
     child.unref();
     for (let i = 0; i < 150 && !existsSync(portFile); i++) await delay(100);
     if (!existsSync(portFile)) throw new Error(`Google Chrome 未能启动（配置目录 ${profile}）`);
@@ -320,8 +359,12 @@ export function createAgentBrowserRunner(dataRoot: string) {
     if (!chrome) return;
     chromes.delete(key);
     await browserCdp(chrome.port, "Browser.close");
-    for (let i = 0; i < 100 && alive(chrome.pid); i++) await delay(100);
-    if (alive(chrome.pid)) throw new Error(`Google Chrome 进程 ${chrome.pid} 未退出`);
+    if (Number.isInteger(chrome.pid) && chrome.pid > 0) {
+      for (let i = 0; i < 100 && alive(chrome.pid); i++) await delay(100);
+      if (alive(chrome.pid)) throw new Error(`Google Chrome 进程 ${chrome.pid} 未退出`);
+    } else {
+      for (let i = 0; i < 50 && await versionOf(chrome.port).catch(() => undefined); i++) await delay(100);
+    }
   };
   // The project's page, created on first use: a new tab in the account's Chrome and an agent-browser session on it.
   const pageFor = async (accountId: string | undefined, session: string, headless?: boolean, signal?: AbortSignal) => {
@@ -456,7 +499,7 @@ export function createAgentBrowserRunner(dataRoot: string) {
     async remove(id: string) {
       byId(id);
       await gateOf(id).write(() => quitChrome(id));
-      await rm(accountDir(id), { recursive: true, force: true });
+      await rm(accountDir(id), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       save(list().filter(account => account.id !== id));
     },
   };
@@ -508,7 +551,8 @@ export function createAgentBrowserRunner(dataRoot: string) {
         await recording.stop();
         recordings.delete(sessionKey);
         const output = `录屏已保存：${recording.path}`;
-        const probe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#1", "-show_entries", "frame=best_effort_timestamp_time", "-of", "json", recording.path], { encoding: "utf8" })) as { frames: { best_effort_timestamp_time: string }[] };
+        const { ffprobe } = await mediaRuntimeInfo();
+        const probe = JSON.parse(execFileSync(ffprobe, ["-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#1", "-show_entries", "frame=best_effort_timestamp_time", "-of", "json", recording.path], { encoding: "utf8", windowsHide: true })) as { frames: { best_effort_timestamp_time: string }[] };
         const firstFrameOffset = Number(probe.frames[0].best_effort_timestamp_time);
         return { output, recordingPath: recording.path, clicks: recording.clicks.map(click => ({ ...click, timeSec: Math.max(0, click.timeSec - firstFrameOffset) })) };
       }

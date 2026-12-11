@@ -219,7 +219,7 @@ export function AgentComposer({ state, actions, statusBar, menuContainer, projec
   };
 
   // The menu follows a leading "/query"; a space or a cleared slash ends it.
-  // Internal agent helpers (canvas rules, <widget> reply syntax) are loaded silently by tools rather than surfaced as user / commands.
+  // Internal agent helpers (canvas rules, openkino-form reply blocks) are loaded silently by tools rather than surfaced as user / commands.
   const internalSlashSkills = new Set(["openkino-canvas", "openkino-widget-forms"]);
   const slashQuery = slashOpen ? /^\/(\S*)$/.exec(text)?.[1]?.toLowerCase() : undefined;
   const slashItems = slashQuery === undefined ? [] : ([

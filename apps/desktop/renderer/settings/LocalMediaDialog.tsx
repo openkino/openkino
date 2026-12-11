@@ -4,6 +4,7 @@ import type {LocalMediaEdit} from "../../../../packages/shared/media/local-media
 import {canvasNodeSnapshot} from "../../../../packages/shared/domain/canvas-node-snapshot";
 import {Modal} from "../canvas/ui";
 import { useDesktopMessage } from "../shared-ui/desktop-language";
+import { Select } from "../shared-ui/Select";
 import type { DesktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
 import type { DesktopMessageId } from "../../../../packages/shared/i18n/locales/desktop.en";
 
@@ -51,8 +52,8 @@ export function LocalMediaDialog({project,nodeId,operation,onClose,onSaved}:{pro
     finally{setBusy(false);}
   }}>
     <p>{t("localMedia.explanation")}</p>
-    {operation==="reframe_video"&&<><label>{t("localMedia.ratio")} <select aria-label={t("localMedia.ratioField")} value={aspectRatio} disabled={busy} onChange={e=>setAspect(e.target.value as typeof aspectRatio)}>{["9:16","1:1","4:5"].map(r=><option key={r}>{r}</option>)}</select></label><p>{t("localMedia.reframeHint")}</p></>}
-    {operation==="person_cutout_video"&&<><label>{t("localMedia.background")} <select aria-label={t("localMedia.backgroundField")} value={background} disabled={busy} onChange={e=>setBackground(e.target.value as typeof background)}><option value="transparent">{t("localMedia.transparent")}</option><option value="green">{t("localMedia.green")}</option></select></label><p>{t("localMedia.cutoutHint")}</p></>}
+    {operation==="reframe_video"&&<><label>{t("localMedia.ratio")} <Select aria-label={t("localMedia.ratioField")} value={aspectRatio} disabled={busy} onChange={v=>setAspect(v as typeof aspectRatio)} options={["9:16","1:1","4:5"].map(r=>({value:r,label:r}))} /></label><p>{t("localMedia.reframeHint")}</p></>}
+    {operation==="person_cutout_video"&&<><label>{t("localMedia.background")} <Select aria-label={t("localMedia.backgroundField")} value={background} disabled={busy} onChange={v=>setBackground(v as typeof background)} options={[{value:"transparent",label:t("localMedia.transparent")},{value:"green",label:t("localMedia.green")}]} /></label><p>{t("localMedia.cutoutHint")}</p></>}
     {operation==="denoise"&&<p>{t("localMedia.denoiseHint")}</p>}
     {operation==="interpolate_video_local"&&<p>{t("localMedia.interpolateHint")}</p>}
     {message&&<p role="status">{typeof message === "string" ? message : t(message.id, message.values)}</p>}

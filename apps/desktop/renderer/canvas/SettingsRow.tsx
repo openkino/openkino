@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Check, Download, RotateCw, X, type LucideIcon } from "lucide-react";
-import { useDesktopCopy } from "../shared-ui/desktop-language";
+import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
 
 /** LibTV's settings row: name, a grey line saying what it does, and the control (with any status) on the right. */
 /** `mark`: a brand mark drawn in the icon's place (an Agent's own logo). */
@@ -19,12 +19,44 @@ export function DownloadControl({ label, state, downloadedBytes, totalBytes, bus
   downloadedBytes: number; totalBytes: number; busy: boolean; onDownload: () => void; onCancel: () => void;
 }) {
   const copy = useDesktopCopy().localResourceSettings;
+  const zh = (useDesktopLanguage()?.locale ?? "en") === "zh-CN";
   if (state === "ready") return <span className="settings-row-done" role="img" aria-label={copy.installed(label)} title={copy.installedVerified(label)}><Check size={16} /></span>;
   const downloading = state === "downloading" || state === "verifying";
   const retry = state === "error" || state === "cancelled";
   const action = downloading ? copy.cancelDownload(label) : retry ? copy.retryDownload(label) : copy.download(label);
+  const safeTotal = totalBytes > 0 ? totalBytes : 1;
+  const pct = state === "verifying"
+    ? 100
+    : Math.max(0, Math.min(100, Math.round((downloadedBytes / safeTotal) * 100)));
+  const indeterminate = state === "verifying" || (state === "downloading" && downloadedBytes === 0);
+  const statusText = state === "verifying"
+    ? (zh ? "正在校验与解压…" : "Verifying & extracting…")
+    : downloadedBytes === 0
+      ? (zh ? "正在连接…" : "Connecting…")
+      : `${(downloadedBytes / 1e6).toFixed(1)} / ${(totalBytes / 1e6).toFixed(1)} MB`;
   return <>
-    {downloading && <progress aria-label={copy.downloadProgress(label)} title={state === "verifying" ? copy.verifyingDownload : `${(downloadedBytes / 1e6).toFixed(1)} / ${(totalBytes / 1e6).toFixed(1)} MB`} max={totalBytes} value={downloadedBytes} />}
+    {downloading && (
+      <div className="settings-download-progress" data-state={state} data-indeterminate={indeterminate ? "true" : undefined}>
+        <div className="settings-download-progress-meta">
+          <span className="settings-download-progress-detail">{statusText}</span>
+          <strong className="settings-download-progress-pct">{pct}%</strong>
+        </div>
+        <div
+          className="settings-download-progress-track"
+          role="progressbar"
+          aria-label={copy.downloadProgress(label)}
+          aria-valuemin={0}
+          aria-valuemax={totalBytes}
+          aria-valuenow={state === "verifying" ? totalBytes : downloadedBytes}
+          title={statusText}
+        >
+          <span
+            className="settings-download-progress-fill"
+            style={indeterminate ? undefined : { width: `${pct}%` }}
+          />
+        </div>
+      </div>
+    )}
     <button type="button" className="settings-icon-action" aria-label={action} title={action} disabled={busy}
       onClick={downloading ? onCancel : onDownload}>
       {downloading ? <X size={16} /> : retry ? <RotateCw size={16} /> : <Download size={16} />}

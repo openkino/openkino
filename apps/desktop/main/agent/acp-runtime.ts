@@ -1,7 +1,7 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, execFile, type ChildProcess } from "node:child_process";
 import path, { delimiter as pathDelimiter } from "node:path";
 import { bundledNodeExecutable } from "../app/bundled-node";
-import { cliNetworkEnvironment, localCliEnvironment } from "../app/discover-executable";
+import { cliNetworkEnvironment, localCliEnvironment, readEnvPath, withCanonicalPath } from "../app/discover-executable";
 import { antigravityAcpArgs, antigravityEnvironment, antigravityHome } from "./antigravity-executable";
 import { bundledSkillFiles, syncSkills } from "./skill-install";
 import { Readable, Writable } from "node:stream";
@@ -21,8 +21,15 @@ import { openkinoSubagents } from "./subagents";
 import { openkinoAgentPrompt, openkinoAntigravityPrompt, openkinoCodexPrompt } from "./system-prompt";
 import type { PiAgentConfig, PiAgentModel } from "./pi-agent";
 
-/** The platform side of the cloud Agent: its endpoint, the signed-in token and the model catalog. */
-export interface PiCloud { baseUrl: string; authToken: string; models: PiAgentModel[] }
+/** The platform or BYOK endpoint driving the built-in Pi Agent: base URL, fd-3 token, protocol, and model list. */
+export interface PiCloud {
+  baseUrl: string;
+  authToken: string;
+  models: PiAgentModel[];
+  api?: "anthropic-messages" | "openai-completions";
+  authScheme?: import("../../../../packages/shared/ipc/byok").ByokAuthScheme;
+  service?: import("../../../../packages/shared/ipc/byok").ByokServiceId;
+}
 /** openkino_desktop tools the cloud Agent sees on every request; tool_search finds the rest. canvas_update_node and edit_item
  *  stay deferred: their schemas are ~90K characters, more than everything else in the first request together. */
 const PI_DIRECT_TOOLS = ["load_skill", "canvas_get_context", "canvas_query", "canvas_read_nodes", "canvas_batch_edit", "canvas_manage_nodes", "read_edit"];
@@ -194,8 +201,10 @@ export class AcpRuntime implements AgentRuntime {
       if (error instanceof RequestError && error.code === AUTH_REQUIRED && assistant === opened && !assistant.parts.length) { retracted = true; await this.store.retractTurn(this.projectId, chatId, [user.id, assistant.id]); }
       throw error;
     }
-    finally { this.turnActive = false; this.inbox = []; this.waiting = undefined; this.openSteer = undefined; this.claimInterjection = undefined; this.stall.stop(); this.stall = undefined; if (!retracted) await this.store.markNativeSeen(this.projectId, chatId, this.source); }
-    await writer.close();
+    finally {
+      this.turnActive = false; this.inbox = []; this.waiting = undefined; this.openSteer = undefined; this.claimInterjection = undefined; this.stall.stop(); this.stall = undefined;
+      if (!retracted) { await writer.close(); await this.store.markNativeSeen(this.projectId, chatId, this.source); }
+    }
     // agy reports a turn it could not finish (quota reached, model errors) as a closing "⚠ …" reply and ends it normally, also after
     // tool calls. Claude Code streams such a banner too but fails the turn; failing it here as well gives the error card its ways on.
     const last = this.kind === "antigravity" ? assistant.parts.at(-1) : undefined;
@@ -302,7 +311,12 @@ export class AcpRuntime implements AgentRuntime {
       this.chatId = chatId; this.modesApplied = false;
       // agy's skip-permissions is a launch flag, not an ACP mode: the chat's mode menu offers it as one more mode (SKIP_PERMISSIONS).
       this.flagged = this.kind === "antigravity" && await this.store.preferredMode(this.kind) === SKIP_PERMISSIONS;
-      const env: NodeJS.ProcessEnv = { ...process.env, ...await cliNetworkEnvironment(), CLAUDE_AGENT_ACP_PROTOCOL: "v1", ...agentEnv(context) }; for (const key of Object.keys(env)) if (key === "CLAUDECODE" || key.startsWith("CLAUDE_CODE_")) delete env[key];
+      const initialAgentEnv = agentEnv(context);
+      let env: NodeJS.ProcessEnv = withCanonicalPath(
+        { ...process.env, ...await cliNetworkEnvironment(), CLAUDE_AGENT_ACP_PROTOCOL: "v1", ...initialAgentEnv },
+        initialAgentEnv.PATH || readEnvPath(process.env),
+      );
+      for (const key of Object.keys(env)) if (key === "CLAUDECODE" || key.startsWith("CLAUDE_CODE_")) delete env[key];
       // Generation waits silently on the payment card; Claude Code's 300 s MCP idle limit cut it off. Codex gets tool_timeout_sec below.
       env.CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT = "1800000";
       // Plans reach the panel only from the agents' own plan tools; Codex ships update_plan disabled.
@@ -310,11 +324,12 @@ export class AcpRuntime implements AgentRuntime {
       // The adapter supplies the MCP table itself; a dotted override keeps its URL/token while allowing time for human payment confirmation.
       if (this.kind === "claude") {
         const local = await claudeLaunchEnvironment(await this.cliExecutable!());
-        Object.assign(env, local, agentEnv(context, local.PATH));
+        const merged = agentEnv(context, readEnvPath(local));
+        env = withCanonicalPath({ ...env, ...local, ...merged }, merged.PATH || readEnvPath(local) || readEnvPath(env));
       } else if (this.kind === "codex") {
         // Chat and login share the host's local CLI / installed component selection.
         env.CODEX_PATH = await this.cliExecutable!();
-        env.PATH = [...context.binDirectories ?? [], (await localCliEnvironment(env.CODEX_PATH)).PATH].join(pathDelimiter);
+        env = withCanonicalPath(env, [...context.binDirectories ?? [], (await localCliEnvironment(env.CODEX_PATH)).PATH ?? ""].filter(Boolean).join(pathDelimiter));
         env.CODEX_HOME = await prepareCodexHome(context.codexHome!);
         env.CODEX_CONFIG = JSON.stringify({ "tools.update_plan.enabled": true, "features.multi_agent": true, ...(context.mcpUrl ? { "mcp_servers.openkino_desktop.tool_timeout_sec": 1800 } : {}) });
         // As in the user's terminal Codex, a OpenKino chat acts without a reviewer model pausing every tool call; the mode menu can tighten it.
@@ -322,8 +337,13 @@ export class AcpRuntime implements AgentRuntime {
       }
       // Antigravity CLI serves ACP itself, signed in through OpenKino's own Gemini directory.
       const agy = this.kind === "antigravity" ? await this.cliExecutable!() : undefined;
-      if (agy) { const own = await antigravityEnvironment(agy); Object.assign(env, own, agentEnv(context, own.PATH)); }
-      if (context.dataRoot) env.PATH = [path.join(context.dataRoot, "desktop-control"), env.PATH].join(pathDelimiter);
+      if (agy) {
+        const own = await antigravityEnvironment(agy);
+        const merged = agentEnv(context, readEnvPath(own));
+        env = withCanonicalPath({ ...env, ...own, ...merged }, merged.PATH || readEnvPath(own) || readEnvPath(env));
+      }
+      if (context.dataRoot) env = withCanonicalPath(env, [path.join(context.dataRoot, "desktop-control"), readEnvPath(env)].filter(Boolean).join(pathDelimiter));
+      else env = withCanonicalPath(env, readEnvPath(env));
       // The built-in agents read OpenKino's skills from their own isolated places, never the user's skill directories
       // (where other apps install theirs): agy its own Gemini directory, Codex its private CODEX_HOME, Claude Code the project workspace (settingSources project).
       // pi reads Skills through openkino_desktop's load_skill.
@@ -333,15 +353,27 @@ export class AcpRuntime implements AgentRuntime {
       }
       const cloud = this.kind === "pi" ? await this.cloud!() : undefined;
       if (cloud) {
-        // The platform's catalog is the only model list; Claude models come first and "default" is the first one.
-        const models = [...cloud.models.filter(model => model.id.startsWith("claude-")), ...cloud.models.filter(model => !model.id.startsWith("claude-"))];
-        // No pi network activity of its own (model catalog refresh, version check, telemetry): the platform is its only host.
-        Object.assign(env, { PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", PI_TELEMETRY: "0", OPENKINO_PI: JSON.stringify({ agentDir: path.join(context.dataRoot!, "pi-agent"), baseUrl: cloud.baseUrl, models, model: this.model === "default" ? models[0]!.id : this.model, systemPrompt: openkinoCodexPrompt, readDirectories: context.readDirectories ?? [], directTools: PI_DIRECT_TOOLS } satisfies PiAgentConfig) });
+        // Claude models come first when present; if the requested model is not in the active provider's catalog, fall back to the first model.
+        const models = [...cloud.models.filter(model => model.id.includes("claude")), ...cloud.models.filter(model => !model.id.includes("claude"))];
+        const initialModel = this.model !== "default" && models.some(model => model.id === this.model) ? this.model : models[0]!.id;
+        // No pi network activity of its own (model catalog refresh, version check, telemetry): only the chosen endpoint is contacted.
+        Object.assign(env, { PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", PI_TELEMETRY: "0", OPENKINO_PI: JSON.stringify({
+          agentDir: path.join(context.dataRoot!, "pi-agent"),
+          baseUrl: cloud.baseUrl,
+          ...(cloud.api ? { api: cloud.api } : {}),
+          ...(cloud.authScheme ? { authScheme: cloud.authScheme } : {}),
+          ...(cloud.service ? { service: cloud.service } : {}),
+          models,
+          model: initialModel,
+          systemPrompt: openkinoCodexPrompt,
+          readDirectories: context.readDirectories ?? [],
+          directTools: PI_DIRECT_TOOLS,
+        } satisfies PiAgentConfig) });
       }
       const script = this.kind === "pi" ? "dist-electron/pi-agent.mjs" : `node_modules/${this.kind === "claude" ? "@agentclientprotocol/claude-agent-acp/dist/index.js" : "@agentclientprotocol/codex-acp/dist/index.js"}`;
-      const [command, args] = agy ? [agy, [...antigravityAcpArgs(), ...this.flagged ? ["--dangerously-skip-permissions"] : []]] : [bundledNodeExecutable(), [`${context.appRoot}/${script}`.replace("/app.asar/", "/app.asar.unpacked/")]];
+      const [command, args] = agy ? [agy, [...antigravityAcpArgs(), ...this.flagged ? ["--dangerously-skip-permissions"] : []]] : [bundledNodeExecutable(), [path.join(context.appRoot!, script).replace(/([\\/])app\.asar([\\/])/, "$1app.asar.unpacked$2")]];
       // pi takes the platform token on fd 3, out of the environment its shell commands inherit.
-      this.child = spawn(command, args, { cwd: context.cwd ?? process.cwd(), env, stdio: cloud ? ["pipe", "pipe", "pipe", "pipe"] : ["pipe", "pipe", "pipe"] });
+      this.child = spawn(command, args, { cwd: context.cwd ?? process.cwd(), env, stdio: cloud ? ["pipe", "pipe", "pipe", "pipe"] : ["pipe", "pipe", "pipe"], windowsHide: true });
       if (cloud) (this.child.stdio[3] as Writable).end(cloud.authToken);
       this.intentionalExit = false;
       // Always drain stderr for every ACP child (local CLIs included): an unread pipe deadlocks past 64 KB.
@@ -391,5 +423,15 @@ export class AcpRuntime implements AgentRuntime {
       if (!providerSessionId) await this.store.setCatalog(this.kind, { config: this.config!, ...(this.modes ? { modes: this.modes } : {}) });
   }
   async cancel() { if (!this.session) { this.startupCancelled = true; await this.dispose(); return; } await this.connection.agent.notify(methods.agent.session.cancel, { sessionId: this.session.sessionId }); }
-  async dispose() { this.intentionalExit = true; this.session?.dispose(); this.child?.kill(); this.session = undefined; this.connection = undefined; this.child = undefined; this.childFailure = undefined; }
+  async dispose() {
+    this.intentionalExit = true;
+    this.session?.dispose();
+    const child = this.child;
+    if (child?.pid && process.platform === "win32") {
+      execFile("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }, () => {});
+    } else {
+      child?.kill();
+    }
+    this.session = undefined; this.connection = undefined; this.child = undefined; this.childFailure = undefined;
+  }
 }

@@ -7,7 +7,7 @@ type DialogRequest = { kind: "message"; options: MessageOptions } | { kind: "ope
 const STYLE = `
 .openkino-web-dialog-backdrop{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:rgb(0 0 0 / .45)}
 .openkino-web-dialog{width:min(420px,calc(100vw - 32px));box-sizing:border-box;padding:20px;border-radius:12px;background:#232323;color:#ededed;
-  box-shadow:0 16px 48px rgb(0 0 0 / .5);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+  box-shadow:0 16px 48px rgb(0 0 0 / .5);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif}
 .openkino-web-dialog h2{margin:0 0 6px;font-size:15px;font-weight:600}
 .openkino-web-dialog p{margin:0 0 16px;white-space:pre-wrap;color:#b8b8b8;font-size:13px}
 .openkino-web-dialog label{display:flex;gap:8px;align-items:center;margin:0 0 16px;font-size:13px;color:#cfcfcf}
@@ -91,7 +91,7 @@ export function downloadSavedFile(projectId: string, token: string, file: string
   url.searchParams.set("path", file);
   const link = document.createElement("a");
   link.href = url.href;
-  link.download = file.split("/").pop()!;
+  link.download = file.split(/[\\/]/).pop()!;
   document.body.append(link);
   link.click();
   link.remove();

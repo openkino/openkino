@@ -1,4 +1,4 @@
-.generation-progress { display:inline-block; position:relative; width:160px; max-width:80%; height:4px; border-radius:var(--tn-radius-control); background:var(--tn-n750); overflow:hidden; flex-shrink:0; vertical-align:middle; }
+.generation-progress { display:inline-block; position:relative; width:160px; max-width:80%; height:4px; border-radius:var(--ok-radius-control); background:var(--ok-n750); overflow:hidden; flex-shrink:0; vertical-align:middle; }
 .generation-progress > span { display:block; height:100%; border-radius:inherit; background:#9bd9ff; transition:width .3s ease; }
 .generation-progress-group { display:inline-flex; flex-direction:column; align-items:center; gap:6px; max-width:100%; }
 .generation-progress-group > .generation-progress { max-width:100%; }

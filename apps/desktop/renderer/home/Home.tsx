@@ -3,12 +3,12 @@ import { DesktopLanguagePicker } from "../shell/DesktopLanguagePicker";
 import { desktopCopy, type DesktopCopy } from "../../../../packages/shared/i18n/desktop-copy";
 import { useDesktopLanguage } from "../shared-ui/desktop-language";
 import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HomeTaskOptions } from "../../../../packages/shared/domain/home-composer";
 import { HomeAttachmentChips } from "./HomeComposerTools";
 import { useHomeInspiration } from "./home-inspiration";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { ArrowLeft, ArrowUp, Clapperboard, Folder, FolderOpen, House, Layers, Mic, MonitorPlay, Paperclip, Plus, Scissors, Search, Settings2, Terminal, Trash2, UserRound, Workflow, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowUp, Clapperboard, Folder, FolderOpen, Gem, House, Layers, Mic, MonitorPlay, Paperclip, Plus, Scissors, Search, Settings2, Terminal, Trash2, UserRound, Workflow, type LucideIcon } from "lucide-react";
 import { DeletedProjects } from "../canvas/DeletedProjects";
 import type { NativeAPI } from "../../../../packages/shared/ipc/types";
 import { homeOnboardingKey, homeSkills } from "./home-onboarding";
@@ -20,7 +20,8 @@ import {
 } from "./home-models";
 import { AgentModelMenu } from "../agent-chat/AgentModelMenu";
 import "../agent-chat/agent-chat.css";
-import { AGENT_SOURCE_OPTIONS } from "../../../../packages/shared/ipc/agent-source-options";
+import { AGENT_SOURCE_OPTIONS, agentSourceOptionsForRoute, cloudAgentModelsForRoute } from "../../../../packages/shared/ipc/agent-source-options";
+import type { AgentModelRoute } from "../../../../packages/shared/ipc/byok";
 import type { AgentChatActions, AgentChatState, AgentSessionConfig, AgentSessionModes, AgentSource } from "../../../../packages/shared/ipc/agent-chat-contract";
 import { HomeOnboarding } from "./HomeOnboarding";
 import { HomeSources } from "./HomeSources";
@@ -29,6 +30,7 @@ import { CloudRestoreDialog } from "../settings/CloudPanel";
 import type { HomeSection } from "../canvas/window-navigation";
 import { HomeAssets } from "../shell/HomeAssets";
 import { HomeBanner } from "../shell/HomeBanner";
+import { HomeCommunityMenu } from "../shell/HomeCommunityMenu";
 import { HomePlugins } from "../shell/HomePlugins";
 import { WindowDragStrip } from "../shell/WindowDragStrip";
 import { ProjectActions, openProjectActions } from "../canvas/ProjectActions";
@@ -40,9 +42,11 @@ type Props = {
   projectId: string;
   /** Which home page shows; the window keeps it across reloads. */
   section?: HomeSection;
+  agentModelRoute?: AgentModelRoute;
   onSection?: (section: HomeSection) => void;
   onModelSetup: () => void;
   onSettings?: (page?: SettingsPage) => void;
+  onCredits?: () => void;
   onAccount?: () => void;
   onCloudRestore?: () => void;
   projects: Awaited<ReturnType<NativeAPI["listProjects"]>>;
@@ -85,9 +89,11 @@ type AgentDefaults = { config?: AgentSessionConfig; modes?: AgentSessionModes };
 export function Home({
   projectId,
   section = "home",
+  agentModelRoute,
   onSection,
   onModelSetup,
   onSettings,
+  onCredits,
   onAccount,
   onCloudRestore,
   projects,
@@ -175,6 +181,7 @@ export function Home({
     };
   }, [projectId, onAccount]);
   const source = model?.source;
+  const sourceOptions = useMemo(() => agentSourceOptionsForRoute(agentModelRoute), [agentModelRoute]);
   const modelName = model && copy.agentSources[model.source];
   const keepDefaults = (of: AgentSource, value: AgentDefaults) => { lastHomeStatus.defaults = { ...lastHomeStatus.defaults, [of]: value }; setDefaults(lastHomeStatus.defaults); };
   // Every local agent's options load once in the background, so switching agents in the menu shows them at once.
@@ -186,6 +193,14 @@ export function Home({
           .catch(() => undefined);
       }
   }, []);
+  useEffect(() => {
+    const routeModels = cloudAgentModelsForRoute(agentModelRoute);
+    if (model?.source === "cloud" && routeModels.length > 0 && !routeModels.some(item => item.id === model.model)) {
+      const nextModel = { source: "cloud" as const, model: routeModels[0]!.id };
+      lastHomeStatus.explicitModel = nextModel;
+      setModel(nextModel);
+    }
+  }, [agentModelRoute]);
   // The same menu as the panel's; its choices become what the new chat starts with.
   const menuState: AgentChatState | undefined = model && { sessionId: "home", source: model.source, model: model.model, messages: [], running: false, ...defaults[model.source] };
   const menuActions = {
@@ -373,7 +388,9 @@ export function Home({
           ))}
         </nav>
         <div className="home-sidebar-footer">
+          {onCredits && <button type="button" className="home-sidebar-row" data-testid="home-open-credits" onClick={onCredits}><Gem size={20} aria-hidden="true" /><span>{english ? "Credits" : "积分中心"}</span></button>}
           {onSettings && <button type="button" className="home-sidebar-row" onClick={() => onSettings()}><Settings2 size={20} aria-hidden="true" /><span>{shell.settings}</span></button>}
+          <HomeCommunityMenu english={english} />
           <DesktopLanguagePicker compact />
           {onAccount && <button
             type="button"
@@ -389,7 +406,7 @@ export function Home({
       </aside>
       <div className="home-content" ref={content}>
         {section === "home" && <>
-        <HomeBanner english={english} />
+        <HomeBanner english={english} onTryModel={() => void perform(onNew)} busy={busy} />
         <div className="home-hero-cards" data-has-edit={onNewEdit ? "true" : undefined}>
           <button type="button" className="home-hero-card" title={shell.startCreatingHint} disabled={busy} onClick={() => void perform(onNew)}>
             <span className="home-hero-icon"><Plus size={22} aria-hidden="true" /></span>
@@ -481,7 +498,7 @@ export function Home({
           <HomeAttachmentChips paths={paths} busy={busy} remove={path => { setPaths(paths.filter(item => item !== path)); setAttachmentError(""); }} />
           <div className="home-composer-footer openkino-agent-composer-footer">
             <div className="openkino-agent-composer-status" style={models.length ? undefined : { display: "none" }}>
-              {menuState && <AgentModelMenu state={menuState} actions={menuActions} sourceOptions={AGENT_SOURCE_OPTIONS} container={pickerRoot} />}
+              {menuState && <AgentModelMenu state={menuState} actions={menuActions} sourceOptions={sourceOptions} container={pickerRoot} />}
             </div>
             <Menu.Root modal={false}>
               <Menu.Trigger asChild>
@@ -574,7 +591,7 @@ export function Home({
           </>}
         </section>}
         {section === "assets" && <HomeAssets projectId={projectId} onOpen={id => perform(() => onOpen(id))} />}
-        {section === "plugins" && <HomePlugins onSettings={onSettings && (() => onSettings())} onExternalAgent={() => onSettings?.("agent")} />}
+        {section === "plugins" && <HomePlugins onSettings={onSettings && (() => onSettings("models"))} onExternalAgent={() => onSettings?.("agent")} />}
       </div>
       <HomeOnboarding
         sources={sources}

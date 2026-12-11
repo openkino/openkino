@@ -1,0 +1,226 @@
+/* Unified darkroom dropdown select styles — single source of truth via --ok-menu-* and --ok-select-* tokens. */
+
+.ok-select-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  height: var(--ok-select-height);
+  padding: 0 10px 0 11px;
+  border: 1px solid var(--ok-select-border);
+  border-radius: var(--ok-select-radius);
+  background: var(--ok-select-bg);
+  color: var(--ok-fg);
+  font-size: var(--ok-font-sm);
+  font-weight: 450;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.ok-select-trigger[data-size="sm"] {
+  height: var(--ok-select-height-sm);
+  padding: 0 7px 0 8px;
+  gap: 5px;
+  border-radius: var(--ok-radius-control);
+  font-size: var(--ok-font-xs);
+}
+
+.ok-select-trigger[data-size="lg"] {
+  height: var(--ok-select-height-lg);
+  padding: 0 12px;
+  gap: 10px;
+  font-size: var(--ok-font-sm);
+  font-weight: 500;
+}
+
+.ok-select-trigger:hover:not(:disabled),
+.ok-select-trigger[data-state="open"] {
+  border-color: var(--ok-select-border-hover);
+  background: var(--ok-select-bg-hover);
+}
+
+.ok-select-trigger:focus-visible {
+  outline: 1px solid var(--ok-n350);
+  outline-offset: -1px;
+}
+
+.ok-select-trigger:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.ok-select-leading {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--ok-fg-secondary);
+}
+
+.ok-select-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ok-select-value.is-placeholder {
+  color: var(--ok-fg-muted);
+}
+
+.ok-select-chevron {
+  flex-shrink: 0;
+  color: var(--ok-fg-muted);
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.ok-select-trigger[data-state="open"] .ok-select-chevron {
+  transform: rotate(180deg);
+  color: var(--ok-fg);
+}
+
+.ok-select-content {
+  z-index: 2000;
+  min-width: max(var(--radix-dropdown-menu-trigger-width, 140px), 132px);
+  max-width: min(340px, calc(100vw - 24px));
+  max-height: min(300px, calc(var(--radix-dropdown-menu-content-available-height, 300px) - 8px));
+  overflow-y: auto;
+  padding: var(--ok-menu-padding);
+  border: 1px solid var(--ok-menu-border);
+  border-radius: var(--ok-menu-radius);
+  background: var(--ok-menu-bg);
+  box-shadow: var(--ok-shadow-menu);
+  color: var(--ok-fg);
+  font-size: var(--ok-font-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  outline: none;
+  animation: ok-select-in 0.12s ease-out;
+}
+
+@keyframes ok-select-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ok-select-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: var(--ok-menu-row-height);
+  padding: var(--ok-menu-item-y) var(--ok-menu-item-x);
+  border-radius: var(--ok-menu-item-radius);
+  color: var(--ok-n150);
+  font-size: var(--ok-font-sm);
+  line-height: 1.35;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+
+.ok-select-item[data-highlighted] {
+  background: var(--ok-hover);
+  color: var(--ok-fg);
+}
+
+.ok-select-item[data-selected="true"] {
+  background: var(--ok-hover-strong);
+  color: var(--ok-fg);
+  font-weight: 500;
+}
+
+.ok-select-item[data-disabled] {
+  opacity: 0.38;
+  pointer-events: none;
+}
+
+.ok-select-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ok-select-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ok-select-item-desc {
+  font-size: var(--ok-font-xs);
+  color: var(--ok-fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ok-select-check {
+  flex-shrink: 0;
+  color: var(--ok-fg);
+}
+
+/* Context-specific layout helpers so <Select> drops seamlessly into existing containers. */
+.settings-language .ok-select-trigger {
+  min-width: 148px;
+}
+
+.home-language .ok-select-trigger {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: var(--ok-radius-shell-control);
+  background: transparent;
+  border-color: transparent;
+  color: var(--home-t2, var(--ok-fg-secondary));
+}
+
+.home-language .ok-select-trigger:hover:not(:disabled),
+.home-language .ok-select-trigger[data-state="open"] {
+  background: var(--ok-hover);
+  border-color: var(--ok-border-subtle);
+  color: var(--ok-fg);
+}
+
+.spec-menu .ok-select-trigger,
+.hosted-parameters .ok-select-trigger,
+.platform-panel .ok-select-trigger,
+.browser-import .ok-select-trigger,
+.openkino-widget-number .ok-select-trigger {
+  width: 100%;
+}
+
+.spec-menu label > .ok-select-trigger {
+  width: auto;
+  min-width: 92px;
+  max-width: 150px;
+}
+
+.spec-menu .generation-resolution-field > .ok-select-trigger,
+.hosted-parameters label > .ok-select-trigger {
+  width: 100%;
+  max-width: none;
+}
+
+.playback-speed.ok-select-trigger {
+  height: 24px;
+  min-width: 52px;
+  padding: 0 6px 0 7px;
+  border-radius: var(--ok-radius-control);
+  background: rgb(0 0 0 / 55%);
+  border-color: rgb(255 255 255 / 14%);
+  color: var(--ok-fg);
+  font-variant-numeric: tabular-nums;
+}

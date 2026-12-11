@@ -36,11 +36,10 @@ const navNow = (): Array<{ group: 'settings' | 'help'; sections: SettingsSection
   { group: 'help', sections: ['shortcuts', 'advanced', 'developer'] },
 ];
 
-/** where OpenFilm lives, linked at the foot of the nav */
+/** Public OpenKino destinations linked at the foot of the settings nav */
 const LINKS = [
-  { label: 'settings.links.github', href: 'https://github.com/openfilm/openfilm' },
-  { label: 'settings.links.examples', href: 'https://github.com/openfilm/examples' },
-  { label: 'settings.links.site', href: 'https://openfilm.dev' },
+  { label: 'settings.links.github', href: 'https://github.com/openkino/openkino' },
+  { label: 'settings.links.site', href: 'https://openkino.app' },
 ];
 
 const SECTION_ICON: Record<SettingsSection, React.ReactNode> = {

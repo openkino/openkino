@@ -235,7 +235,10 @@ export function RedrawEditor({ src, models, model: firstModel, pictures, onClose
       if ((event.target as HTMLElement).closest?.('textarea')) return;
       event.preventDefault();
       const r = el.getBoundingClientRect();
-      if (event.ctrlKey || event.metaKey) zoomTo(viewRef.current.z * Math.exp(-event.deltaY * (event.ctrlKey && !event.metaKey ? 0.01 : 0.002)), { x: event.clientX - r.left, y: event.clientY - r.top });
+      const unit = event.deltaMode === 1 ? 16 : 1;
+      const dy = event.deltaY * unit;
+      const gain = event.deltaMode === 0 && Math.abs(dy) < 40 && event.ctrlKey && !event.metaKey ? 0.01 : 0.002;
+      if (event.ctrlKey || event.metaKey) zoomTo(viewRef.current.z * Math.exp(-dy * gain), { x: event.clientX - r.left, y: event.clientY - r.top });
       else setView((v) => ({ ...v, x: v.x - event.deltaX, y: v.y - event.deltaY }));
     };
     el.addEventListener('wheel', wheel, { passive: false });

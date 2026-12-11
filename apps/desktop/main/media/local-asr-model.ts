@@ -10,7 +10,10 @@ import packageMetadata from "../../../../package.json";
 export function localAsrDataRoot(runtimeRoot?: string) {
   let metadata: unknown = packageMetadata;
   if (runtimeRoot) try { metadata = JSON.parse(readFileSync(path.join(runtimeRoot, "..", "app.asar", "package.json"), "utf8")); } catch { /* Development runtime has no packaged metadata. */ }
-  return desktopDataRoot(desktopDistribution(metadata), path.join(os.homedir(), "Library", "Application Support"), process.env.STUDIO_DATA_DIR);
+  const appDataRoot = process.platform === "win32"
+    ? (process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"))
+    : path.join(os.homedir(), "Library", "Application Support");
+  return desktopDataRoot(desktopDistribution(metadata), appDataRoot, process.env.STUDIO_DATA_DIR);
 }
 export class LocalAsrModels {
   private controller?: AbortController;

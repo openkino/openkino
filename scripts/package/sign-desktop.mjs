@@ -17,7 +17,8 @@ const bundles = (name) => [
 
 export function desktopSigningConfig() {
   const identity = process.env.OPENKINO_SIGN_IDENTITY?.trim() || "-";
-  return { identity, identityValidation: identity !== "-" };
+  const keychain = process.env.OPENKINO_SIGN_KEYCHAIN?.trim() || undefined;
+  return { identity, identityValidation: identity !== "-", ...(keychain ? { keychain } : {}) };
 }
 
 export async function signDesktopApp(appPath) {

@@ -86,7 +86,8 @@ export async function transcribeWords(input:{source:string;signal:AbortSignal;la
   const models=localAsrModels(runtime,input.dataRoot);
   const selected=!input.model?await models.resolve(undefined,input.signal):input.model==="base"?await models.resolve("base",input.signal):["large-v3-turbo","large-v3-turbo-q5_0"].includes(input.model)?await models.resolve("large-v3-turbo",input.signal):undefined;
   if(selected)model=selected.model;
-  const binary=path.join(runtime,"bin","whisper-cli"),modelFile=selected?.file??path.join(runtime,`ggml-${model}.bin`),vad=path.join(runtime,"ggml-silero-v6.2.0.bin");
+  const whisperBin = process.platform === "win32" ? "whisper-cli.exe" : "whisper-cli";
+  const binary=path.join(runtime,"bin",whisperBin),modelFile=selected?.file??path.join(runtime,`ggml-${model}.bin`),vad=path.join(runtime,"ggml-silero-v6.2.0.bin");
   try{await fs.access(binary,1);}catch{throw new Error("此安装包未包含本地逐词识别引擎，请先准备或安装字幕引擎。");}
   try{await fs.access(modelFile);}catch{throw new Error(`未找到本地识别模型 ggml-${model}.bin，请先准备所选模型。`);}
   if(input.vad)try{await fs.access(vad);}catch{throw new Error("未找到本地语音活动检测模型，请先准备字幕引擎或关闭 VAD。");}
@@ -149,9 +150,10 @@ export async function transcribeSource(input:SourceTranscriptionInput):Promise<s
 export async function transcribeSourceResult(input:SourceTranscriptionInput):Promise<SourceTranscription> {
   input.validate();input.signal.throwIfAborted();
   const source=await fs.realpath(input.source),root=await fs.realpath(input.assetRoot);
-  if(!source.startsWith(root+path.sep))throw new Error("来源不在当前项目素材目录");
+  const rel=path.relative(root,source);
+  if(!rel||rel.startsWith("..")||path.isAbsolute(rel))throw new Error("来源不在当前项目素材目录");
   const selected=await localAsrModels(input.runtimeRoot,input.dataRoot).resolve(undefined,input.signal);
-  const binary=path.join(input.runtimeRoot,"bin","whisper-cli"),model=selected.file,vad=path.join(input.runtimeRoot,"ggml-silero-v6.2.0.bin");
+  const binary=path.join(input.runtimeRoot,"bin",process.platform==="win32"?"whisper-cli.exe":"whisper-cli"),model=selected.file,vad=path.join(input.runtimeRoot,"ggml-silero-v6.2.0.bin");
   try{await fs.access(binary,1);await fs.access(model);await fs.access(vad);}catch{throw new Error("此安装包未包含完整本地字幕引擎。请安装包含字幕引擎的桌面版本，或导入 SRT。");}
   const info=await probe(source,{signal:input.signal,timeoutMs:30000});input.validate();input.signal.throwIfAborted();
   if(!info.audio||!info.duration||info.duration>3600)throw new Error("请选择有声音且不超过 60 分钟的视频或旁白");

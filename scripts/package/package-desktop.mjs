@@ -1,6 +1,7 @@
 import { sealPackagedCreativeSkills } from "../build/build-creative-skills.mjs";
 import { packager } from "@electron/packager";
-import { access, copyFile, readFile, writeFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { access, copyFile, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,6 +63,11 @@ const packageName = process.env.OPENKINO_PACKAGE_NAME || brand.name;
 const packageId = process.env.OPENKINO_PACKAGE_BUNDLE_ID || "app.openkino.desktop";
 if (!/^[A-Za-z0-9 -]{1,80}$/.test(packageName) || !/^[A-Za-z0-9.-]+$/.test(packageId)) {
   throw new Error("Invalid package identity");
+}
+const rawUpdateChannel = process.env.OPENKINO_UPDATE_CHANNEL?.trim();
+const updateChannel = rawUpdateChannel || (process.env.OPENKINO_RELEASE_SIGNING === "1" ? "stable" : "");
+if (updateChannel && updateChannel !== "stable" && updateChannel !== "test") {
+  throw new Error(`Invalid OPENKINO_UPDATE_CHANNEL: ${updateChannel} (expected "stable" or "test")`);
 }
 
 let buildCommit = "dev";
@@ -150,10 +156,34 @@ if (process.platform === "darwin") {
     );
     execFileSync("/usr/bin/plutil", ["-replace", "CFBundleIconFile", "-string", iconFile, join(appPath, "Contents/Info.plist")]);
     console.log(JSON.stringify({ fontDeduplication: await deduplicatePackagedFonts(join(appPath, "Contents/Resources")) }));
+    if (updateChannel) {
+      await writeFile(
+        join(appPath, "Contents/Resources/app-update.yml"),
+        `provider: generic\nurl: https://openkino.app/api/updates/${updateChannel}\n`,
+      );
+    }
     await signDesktopApp(appPath);
     execFileSync("/usr/bin/python3", [fileURLToPath(new URL("../build/check-macos-min-version.py", import.meta.url)), appPath], {
       stdio: "inherit",
     });
+    if (process.env.OPENKINO_BUILD_UPDATE_ZIP === "1" || (updateChannel && process.env.OPENKINO_RELEASE_SIGNING === "1")) {
+      const zipPath = join(customOutput || "release", `OpenKino-${pkg.version}-${process.arch}-mac.zip`);
+      await rm(zipPath, { force: true });
+      execFileSync("/usr/bin/ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", appPath, zipPath], { stdio: "inherit" });
+      const hash = createHash("sha512");
+      for await (const chunk of createReadStream(zipPath)) hash.update(chunk);
+      const { size } = await stat(zipPath);
+      console.log(JSON.stringify({
+        updateZip: {
+          path: zipPath,
+          ...(updateChannel ? { channel: updateChannel } : {}),
+          version: pkg.version,
+          arch: process.arch,
+          sha512: hash.digest("base64"),
+          size,
+        },
+      }));
+    }
   }
 }
 

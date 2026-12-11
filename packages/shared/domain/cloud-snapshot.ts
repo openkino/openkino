@@ -8,7 +8,7 @@ export interface CloudManifest { kind:'openkino-cloud-snapshot'; schemaVersion:1
 /** Analysis sidecars travel under this folder, mirroring the portable export layout. */
 export const CLOUD_ANALYSIS_DIR='analysis';
 const HASH=/^[a-f0-9]{64}$/;
-const ABSOLUTE=[/\/Users\//, /\/home\//, /\/private\/var\//, /file:\/\//i, /[A-Za-z]:\\\\/];
+const ABSOLUTE=[/\/Users\//, /\/home\//, /\/private\/var\//, /file:\/\//i, /[A-Za-z]:(?:\\\\|\/)/, /\\\\\\\\[^\\/\s"]+\\\\/];
 
 export function assertNoLocalPaths(text:string){
   const hit=ABSOLUTE.find(pattern=>pattern.test(text));

@@ -29,9 +29,16 @@ export function worldVars(viewport: Viewport): CSSProperties {
   } as CSSProperties;
 }
 
-export function wheelViewport(current: Viewport, event: Pick<WheelEvent, "deltaX" | "deltaY"> & { ctrlKey?: boolean; metaKey?: boolean }, unit: number, point: Point): Viewport {
+/** Scale trackpad pinch deltas finely (0.01) while keeping discrete Windows/Linux mouse wheel notches (~100-120px) at ~22% per tick. */
+export function wheelZoomFactor(deltaY: number, unit: number, deltaMode = 0): number {
+  const scaled = deltaY * unit;
+  const gain = deltaMode === 0 && Math.abs(scaled) < 40 ? 0.01 : 0.002;
+  return Math.exp(-scaled * gain);
+}
+
+export function wheelViewport(current: Viewport, event: Pick<WheelEvent, "deltaX" | "deltaY"> & { ctrlKey?: boolean; metaKey?: boolean; deltaMode?: number }, unit: number, point: Point): Viewport {
   if (event.ctrlKey || event.metaKey) {
-    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, current.zoom * Math.exp(-event.deltaY * unit * 0.01)));
+    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, current.zoom * wheelZoomFactor(event.deltaY, unit, event.deltaMode)));
     return zoomAtPoint(current, point, nextZoom);
   }
   return { ...current, x: current.x - event.deltaX * unit, y: current.y - event.deltaY * unit };
@@ -54,8 +61,9 @@ export function edgeGeometry(edge: Pick<CanvasEdge, "sourceOutputIndex">, source
   return { ax, ay, bx, by, dx, d };
 }
 
+const isMacPlatform = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
 const plainKey = (event: KeyboardEvent) => !event.metaKey && !event.ctrlKey && !event.altKey;
-const commandDigit = (event: KeyboardEvent, digit: string) => event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && event.code === `Digit${digit}`;
+const commandDigit = (event: KeyboardEvent, digit: string) => (isMacPlatform ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) && !event.altKey && !event.shiftKey && event.code === `Digit${digit}`;
 export const isFitKey = (event: KeyboardEvent) => commandDigit(event, "1") || (plainKey(event) && (event.key === "1" || (event.shiftKey && event.code === "Digit1")));
 export const isActualSizeKey = (event: KeyboardEvent) => commandDigit(event, "2") || (plainKey(event) && (event.key === "0" || (event.shiftKey && event.code === "Digit0")));
 export const zoomStepFor = (event: KeyboardEvent) => !plainKey(event) ? 0 : ["=", "+"].includes(event.key) ? 1.25 : ["-", "_"].includes(event.key) ? 0.8 : 0;

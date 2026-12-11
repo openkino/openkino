@@ -133,7 +133,7 @@ export async function exportPortableProject(project: Project, assetDirectory: st
         try { await handle.writeFile(text); await handle.sync(); } finally { await handle.close(); }
         copiedAnalysis.add(filename); bytesWritten += ref.bytes;
       }
-      node.text = JSON.stringify({...ref,file:path.join(path.basename(folder),filename)},null,2);
+      node.text = JSON.stringify({...ref,file:path.posix.join(path.basename(folder),filename)},null,2);
     }
     for (const [index, asset] of Object.values(exported.assets).entries()) {
       checkTransfer(control);
@@ -144,7 +144,7 @@ export async function exportPortableProject(project: Project, assetDirectory: st
       const filename = `${index}-${randomUUID()}${extension}`;
       await copyStableSource({ file, stat }, path.join(folder, filename), control);
       bytesWritten += stat.size;
-      asset.path = path.join(path.basename(folder), filename);
+      asset.path = path.posix.join(path.basename(folder), filename);
       asset.url = `studio-media://asset/${asset.id}`;
     }
     await syncDirectory(folder);

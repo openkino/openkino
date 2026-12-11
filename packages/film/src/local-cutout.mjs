@@ -23,11 +23,11 @@ const STD = [0.229, 0.224, 0.225];
  * @param {string} id @param {string} src @param {string} out
  */
 export async function cutout(id, src, out) {
-  const { stdout: probe } = await run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', src]);
+  const { stdout: probe } = await run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', src], { windowsHide: true });
   const [width, height] = probe.trim().split(',').map(Number);
   if (!width || !height) throw new Error(`${src} is not a picture ffmpeg can read.`);
   const { stdout: rgb } = await run('ffmpeg', ['-v', 'error', '-nostdin', '-i', src, '-frames:v', '1', '-vf', `scale=${SIDE}:${SIDE}:flags=bicubic`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
-    { encoding: 'buffer', maxBuffer: 16 << 20 });
+    { encoding: 'buffer', maxBuffer: 16 << 20, windowsHide: true });
 
   const ort = await import(pathToFileURL(modelFile(RUNTIME)).href);
   ort.env.wasm.wasmPaths = runtimeFolder();
@@ -51,7 +51,7 @@ export async function cutout(id, src, out) {
   await new Promise((done, fail) => {
     const proc = execFile('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-i', src, '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${SIDE}x${SIDE}`, '-i', '-',
       '-filter_complex', `[1:v]scale=${width}:${height}:flags=bicubic[m];[0:v]format=rgba[c];[c][m]alphamerge`, '-frames:v', '1', out],
-    (e) => (e ? fail(e) : done(undefined)));
+    { windowsHide: true }, (e) => (e ? fail(e) : done(undefined)));
     proc.stdin?.end(mask);
   });
   return { width, height, kept: Math.round((kept / n) * 1000) / 1000 };

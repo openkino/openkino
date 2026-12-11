@@ -9,6 +9,7 @@ import { loadHostedCatalog, refreshHostedCatalog } from "./canvas/hosted-catalog
 import { canvasThemeProperties } from "../../../packages/shared/domain/canvas-theme";
 
 for (const [name, value] of Object.entries(canvasThemeProperties)) document.documentElement.style.setProperty(name, value);
+if (window.studio.platformFeatures.macChrome) document.documentElement.dataset.macChrome = "";
 // Hosted model menus read the catalog store: the main process cache first, then the
 // platform's latest when signed in (new models need only a site deploy).
 void loadHostedCatalog().then(() => {

@@ -23,12 +23,13 @@ import {buildFalPrompt} from '../../../../packages/shared/models/fal-prompt';
 import os from 'node:os';
 import {probe,runMedia} from '../media/media';
 import { TranscriptionConsentDeclined } from '../editor/editor-node-transcription';
-import type { PiAgentModel } from '../agent/pi-agent';
+import { byokService } from '../../../../packages/shared/ipc/byok';
+import { openkinoModelSpec } from '../../../../packages/shared/models/openkino-models';
 
-const defaultPlatformOrigin='https://desktop.popshot.ai';
+const defaultPlatformOrigin='https://desktop.openkino.app';
 /** Keep a generous submit timeout so synchronous upstream generations finish cleanly. */
 const jobSubmitTimeoutMs=300_000;
-type Session={token:string;userId:string;email:string};
+type Session={token:string;userId:string;email:string;analyticsDistinctId?:string};
 const e2eSessionExpired = 'E2E 会话已过期，请重新取 token';
 /** Transport used by the manual cloud backup core. Kept small so the sync
  * implementation can be tested with an in-memory fake. */
@@ -54,7 +55,7 @@ export interface CloudTransport {
 export function platformOperationId(taskId:string):string|undefined{
   if(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(taskId))return taskId;
   if(!/^canvas-[a-f0-9]{40}$/.test(taskId))return;
-  const h=createHash('sha256').update('popshot-platform-operation:'+taskId).digest('hex');
+  const h=createHash('sha256').update('openkino-platform-operation:'+taskId).digest('hex');
   return `${h.slice(0,8)}-${h.slice(8,12)}-4${h.slice(13,16)}-${(8|parseInt(h[16],16)&3).toString(16)}${h.slice(17,20)}-${h.slice(20,32)}`;
 }
 type Intent={projectId:string;userId:string;operationId:string;model:string;prompt:string;environment?:'prod';quote?:{credits:number;priceVersion:string};parameters?:unknown;references?:unknown;referenceIds?:string[];phase?:'prepared'|'submitted'};
@@ -83,7 +84,7 @@ export class PlatformService {
   constructor(private root:string,private store:ProjectStore,private encryption:{encryptString(s:string):Buffer;decryptString(b:Buffer):string},private request:typeof fetch,private options?:{origin:string;openExternal:(url:string)=>Promise<unknown>;onAuthenticated?:()=>void;onAccountChanged?:()=>void;development?:boolean},private hasFalKey:()=>boolean=()=>false){
     if(options){
       if(options.development)developmentPlatformOrigin(options.origin);
-      else {if(options.origin!=='https://desktop.popshot.ai')throw Error('Invalid platform origin');this.device=new PlatformDeviceLogin(options.origin,request,options.openExternal);}
+      else {if(options.origin!=='https://desktop.openkino.app')throw Error('Invalid platform origin');this.device=new PlatformDeviceLogin(options.origin,request,options.openExternal);}
     }
   }
   async transcribeEditorCloud(input:{file:string;language?:string;signal:AbortSignal;confirm:(quote:{credits:number;priceVersion:string},duration:number)=>Promise<boolean>}):Promise<import('../media/local-asr').WhisperWords>{
@@ -107,7 +108,7 @@ export class PlatformService {
       if(!await input.confirm(quote,info.duration))throw new TranscriptionConsentDeclined();
       check();
       await fs.mkdir(path.dirname(intentPath),{recursive:true,mode:0o700});await fs.writeFile(intentPath,JSON.stringify({userId:session.userId,operationId,model:'elevenlabs-scribe',prompt:'',quote,parameters,phase:'prepared'}),{flag:'wx',mode:0o600}).catch(error=>{if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;});
-      check();const uploaded=await this.request(this.origin+'/api/account/references/'+hash,{method:'PUT',headers:{Authorization:'Bearer '+session.token,'Content-Type':mime,'X-PopShot-Billing-Protocol':'2'},body:new Uint8Array(bytes),signal:AbortSignal.any([input.signal,AbortSignal.timeout(Math.max(60000,Math.ceil(bytes.length/16)))])});if(!uploaded.ok)throw Error('云端音频上传失败：'+await uploaded.text());
+      check();const uploaded=await this.request(this.origin+'/api/account/references/'+hash,{method:'PUT',headers:{Authorization:'Bearer '+session.token,'Content-Type':mime,'X-OpenKino-Billing-Protocol':'2'},body:new Uint8Array(bytes),signal:AbortSignal.any([input.signal,AbortSignal.timeout(Math.max(60000,Math.ceil(bytes.length/16)))])});if(!uploaded.ok)throw Error('云端音频上传失败：'+await uploaded.text());
       check();const saved=JSON.parse(await fs.readFile(intentPath,'utf8'));await atomicWrite(intentPath,{...saved,phase:'submitted'});
     }
     // A submitted intent is reconciled by reading the original job, never by replaying a paid POST.
@@ -127,7 +128,7 @@ export class PlatformService {
    * sharing. Errors carry the server `code` (QUOTA_EXCEEDED, MISSING_BLOBS…). */
   async accountFetch(route:string, init:RequestInit={}, signal?:AbortSignal):Promise<Response>{
     const token=this.session?.token; if(!token)throw this.loginRequired();
-    const headers={'X-PopShot-Billing-Protocol':'2',Origin:this.origin,Authorization:'Bearer '+token,...init.headers as Record<string,string>};
+    const headers={'X-OpenKino-Billing-Protocol':'2',Origin:this.origin,Authorization:'Bearer '+token,...init.headers as Record<string,string>};
     const response=await this.request(this.origin+'/api/account/'+route,{...init,headers,signal:signal??AbortSignal.timeout(300000)});
     if(response.status===401){await this.clearSession(token);throw Error('登录已过期，请重新登录');}
     if(!response.ok){
@@ -187,16 +188,16 @@ export class PlatformService {
     return url.href;
   }
   get signedIn(){return Boolean(this.session);}
-  /** Anthropic-compatible endpoint for the cloud Agent. */
-  agentEndpoint():{baseUrl:string;authToken:string}{if(!this.session)throw this.loginRequired();return {baseUrl:this.origin+'/api/account/agent',authToken:this.session.token};}
-  /** The platform owns the cloud Agent's model list; the desktop shows it as-is. */
-  async agentModels():Promise<PiAgentModel[]>{if(!this.session)throw this.loginRequired();const response=await this.request(this.origin+'/api/account/agent/v1/models',{headers:{Authorization:'Bearer '+this.session.token,'X-PopShot-Billing-Protocol':'2'}});if(!response.ok)throw Error(`平台 Agent 模型列表请求失败 ${response.status}: ${await response.text()}`);return ((await response.json()) as {data:PiAgentModel[]}).data.map(({id,name,contextWindow,maxOutputTokens})=>({id,name,contextWindow,maxOutputTokens}));}
+  get userId(): string | undefined { return this.session?.userId; }
+  get analyticsDistinctId(): string | undefined { return this.session?.analyticsDistinctId; }
+  sessionToken(): string | undefined { return this.session?.token; }
   async load(e2eSessionFile?: string) {
     if (e2eSessionFile !== undefined) {
       const { access_token: token } = JSON.parse(await fs.readFile(e2eSessionFile, 'utf8'));
       if (typeof token !== 'string' || !token) throw Error('E2E session file must contain access_token');
       const data = await this.api('auth/get-session', undefined, token, true);
-      await this.saveSession({ token, userId: data.user.id, email: data.user.email });
+      const analyticsDistinctId = typeof data?.analyticsDistinctId === 'string' ? data.analyticsDistinctId : typeof data?.user?.analyticsDistinctId === 'string' ? data.user.analyticsDistinctId : undefined;
+      await this.saveSession({ token, userId: data.user.id, email: data.user.email, ...(analyticsDistinctId ? { analyticsDistinctId } : {}) });
       return;
     }
     try{this.session=JSON.parse(this.encryption.decryptString(await fs.readFile(path.join(this.root,'session.bin'))));}catch{this.session=undefined;}
@@ -205,20 +206,13 @@ export class PlatformService {
     if(cached!==undefined)setHostedCatalog(JSON.parse(cached));
   }
   private get catalogFile(){return path.join(this.root,'hosted-catalog.json');}
-  /** The only writer of the hosted catalog: the signed-in /models payload, persisted for the next launch. */
-  private async refreshCatalog():Promise<PlatformResult>{
-    const catalog:PlatformResult=await this.api('account/models');
-    const models=setHostedCatalog(catalog.models);
-    await fs.mkdir(this.root,{recursive:true,mode:0o700});await atomicWrite(this.catalogFile,models);
-    return catalog;
-  }
   private async api(route:string,body?:unknown,token=this.session?.token,e2eSession=false){
-    // Reads (and the read-only quote/catalog POSTs) retry Cloudflare edge failures such as "error code: 1102"
+    // Reads (and the read-only quote POST) retry Cloudflare edge failures such as "error code: 1102"
     // (CPU limit); anything that can reserve or charge is sent exactly once.
-    const readOnly=body===undefined||route==='account/quotes'||route==='account/models';
+    const readOnly=body===undefined||route==='account/quotes';
     let response!:Response,text='';
     for(let attempt=0;;attempt++){
-      try{response=await this.request(this.origin+'/api/'+route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-PopShot-Billing-Protocol':'2','X-OpenKino-Model-Catalog':'7',Origin:this.origin,...token?{Authorization:'Bearer '+token}:{}},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(body!==undefined&&route==='account/jobs'?jobSubmitTimeoutMs:90000)});}
+      try{response=await this.request(this.origin+'/api/'+route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-OpenKino-Billing-Protocol':'2','X-OpenKino-Model-Catalog':'7',Origin:this.origin,...token?{Authorization:'Bearer '+token}:{}},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(body!==undefined&&route==='account/jobs'?jobSubmitTimeoutMs:90000)});}
       catch(error){
         // Read-only requests survive a dropped local connection; a charging request is never re-sent.
         if(!readOnly||attempt>=4||!networkBlip(error))throw error;
@@ -291,7 +285,7 @@ export class PlatformService {
         await fs.writeFile(file,JSON.stringify(intent),{flag:'wx',mode:0o600});
         for(const ref of refs){
           signal?.throwIfAborted();check();await onProgress?.('上传平台参考图片');
-          const response=await this.request(this.origin+'/api/account/references/'+ref.id,{method:'PUT',headers:{Authorization:'Bearer '+session.token,'Content-Type':ref.mimeType,'X-PopShot-Billing-Protocol':'2'},body:new Uint8Array(ref.bytes),signal});
+          const response=await this.request(this.origin+'/api/account/references/'+ref.id,{method:'PUT',headers:{Authorization:'Bearer '+session.token,'Content-Type':ref.mimeType,'X-OpenKino-Billing-Protocol':'2'},body:new Uint8Array(ref.bytes),signal});
           check();if(!response.ok)throw Error('参考素材上传失败，尚未提交生成\n供应商原始错误：\n'+falUpstreamDetails(await response.text(),[session.token]));
         }
         return {operationId,model,prompt:intent.prompt,referenceIds:intent.referenceIds,quote:intent.quote,parameters:intent.parameters,references:intent.references};
@@ -328,7 +322,7 @@ export class PlatformService {
         const parsed=new URL(output.url);
         if(parsed.origin!==this.origin||(parsed.search&&!/^\?index=\d{1,2}$/.test(parsed.search))||parsed.username||parsed.password||parsed.hash||!new RegExp('^/api/account/jobs/'+operationId+'/media(?:/\\d{1,2}|\\?index=\\d{1,2})?$').test(parsed.pathname))throw Error('平台媒体地址不一致');
         const expected=parsed.href;
-        const response=await this.request(expected,{headers:{Authorization:'Bearer '+session.token,'X-PopShot-Billing-Protocol':'2'},redirect:'error',signal});
+        const response=await this.request(expected,{headers:{Authorization:'Bearer '+session.token,'X-OpenKino-Billing-Protocol':'2'},redirect:'error',signal});
         check();if(!response.ok||!response.body)throw Error('平台结果下载失败，可恢复原请求');
         await pipeline(Readable.fromWeb(response.body as any),createWriteStream(destination,{mode:0o600}),{signal});check();
       },
@@ -367,7 +361,8 @@ export class PlatformService {
     if(this.device)throw Error('请使用 Google 登录 OpenKino');
     if(args.action!=='login'&&args.action!=='signup')throw Error('登录操作无效');
     const data=await this.api('auth/'+(args.action==='signup'?'sign-up/email':'sign-in/email'),{email:args.email,password:args.password,...args.action==='signup'?{name:'OpenKino User'}:{}},undefined);
-    const session={token:data.token,userId:data.user.id,email:data.user.email};
+    const analyticsDistinctId=typeof data?.analyticsDistinctId==='string'?data.analyticsDistinctId:typeof data?.user?.analyticsDistinctId==='string'?data.user.analyticsDistinctId:undefined;
+    const session={token:data.token,userId:data.user.id,email:data.user.email,...(analyticsDistinctId?{analyticsDistinctId}:{})};
     if(typeof session.token!=='string'||typeof session.userId!=='string')throw Error('登录响应无效');
     await this.saveSession(session);
     return {authenticated:true,email:session.email};
@@ -386,7 +381,8 @@ export class PlatformService {
         const result=await this.device!.poll(async token=>{
           const data=await this.api('auth/get-session',undefined,token);
           if(this.googleLogin!==login||login.revision!==this.authRevision)throw Error('登录已取消');
-          await this.saveSession({token,userId:data?.user?.id,email:data?.user?.email},()=>{if(this.googleLogin!==login||login.revision!==this.authRevision)throw Error('登录已取消');});
+          const analyticsDistinctId=typeof data?.analyticsDistinctId==='string'?data.analyticsDistinctId:typeof data?.user?.analyticsDistinctId==='string'?data.user.analyticsDistinctId:undefined;
+          await this.saveSession({token,userId:data?.user?.id,email:data?.user?.email,...(analyticsDistinctId?{analyticsDistinctId}:{})},()=>{if(this.googleLogin!==login||login.revision!==this.authRevision)throw Error('登录已取消');});
         });
         if(this.googleLogin!==login||login.revision!==this.authRevision)return;
         login.receipt={...result,...result.authenticated?{email:this.session?.email}:{}};
@@ -466,13 +462,58 @@ export class PlatformService {
       catch(error){if(!this.session)return {authenticated:false,authMode:this.device?'google':'password'};throw error;}
     }
     if(args.action==='models'){
-      const catalog=await this.refreshCatalog();check();
-      if(!args.kind&&!args.capability)return catalog;
-      const operations=new Map(hostedCatalog().map(entry=>[entry.model,entry.operations]));
-      return {...catalog,models:catalog.models!.filter(model=>(!args.kind||model.kind===args.kind)&&(!args.capability||operations.get(model.model)!.includes(args.capability)))};
+      check();
+      const svc = byokService('openkino');
+      const specFields = (id: string) => {
+        const spec = openkinoModelSpec(id);
+        if (!spec) return {};
+        const positiveDurations = spec.durations.filter(d => d > 0);
+        return {
+          modes: spec.modes,
+          resolutions: spec.resolutions,
+          defaultResolution: spec.defaultResolution,
+          ratios: spec.ratios,
+          ...(spec.modeRatios ? { modeRatios: spec.modeRatios } : {}),
+          ...(positiveDurations.length ? { minDuration: positiveDurations[0], maxDuration: positiveDurations[positiveDurations.length - 1], defaultDuration: spec.defaultDuration } : {}),
+          references: spec.references,
+          maxReferences: spec.maxTotalReferences ?? (spec.maxImages + spec.maxVideos + spec.maxAudios),
+          maxImages: spec.maxImages,
+          maxVideos: spec.maxVideos,
+          maxAudios: spec.maxAudios,
+          ...(spec.maxVideoRefSeconds !== undefined ? { maxVideoRefSeconds: spec.maxVideoRefSeconds } : {}),
+          ...(spec.maxAudioRefSeconds !== undefined ? { maxAudioRefSeconds: spec.maxAudioRefSeconds } : {}),
+          ...(spec.minAudioClipSeconds !== undefined ? { minAudioClipSeconds: spec.minAudioClipSeconds } : {}),
+          ...(spec.maxAudioClipSeconds !== undefined ? { maxAudioClipSeconds: spec.maxAudioClipSeconds } : {}),
+          promptRefStyle: spec.promptRefStyle,
+          fields: spec.fields,
+        };
+      };
+      const all = [
+        ...(svc.defaultImageModels ?? []).map(m => ({
+          model: m.id, name: m.name, kind: 'image' as const, provider: 'byok' as const,
+          credits: m.creditsPerImage, description: m.specEn, vendor: m.vendor, creditsPerImage: m.creditsPerImage,
+          ...specFields(m.id),
+        })),
+        ...(svc.defaultVideoModels ?? []).map(m => ({
+          model: m.id, name: m.name, kind: 'video' as const, provider: 'byok' as const,
+          credits: m.creditsPerSecond * m.defaultDuration, description: m.specEn, vendor: m.vendor, defaultDuration: m.defaultDuration, maxDuration: m.maxDuration, creditsPerSecond: m.creditsPerSecond,
+          ...specFields(m.id),
+        })),
+        ...(svc.defaultAudioModels ?? []).map(m => ({
+          model: m.id, name: m.name, kind: 'audio' as const, provider: 'byok' as const,
+          credits: m.creditsPerTrack, description: m.specEn, vendor: m.vendor, creditsPerTrack: m.creditsPerTrack, capabilities: ['music'] as const,
+          ...specFields(m.id),
+        })),
+      ];
+      return {
+        models: all.filter(item =>
+          (!args.kind || item.kind === args.kind) &&
+          (!args.capability || ('capabilities' in item && (item.capabilities as readonly string[]).includes(args.capability))),
+        ),
+      };
     }
     if(args.action==='purchase'){
-      const {order}=await this.api('account/orders',{operationId:args.operationId});check();
+      const {order}=await this.api('account/orders',{operationId:args.operationId,...args.packId?{packId:args.packId}:{}});check();
       this.rememberCheckout(order.checkout_url);if(!this.trustedCheckoutUrl(order.checkout_url))throw Error('收银台地址无效');return {checkoutUrl:new URL(order.checkout_url).href};
     }
     this.store.get(args.projectId);
@@ -482,7 +523,7 @@ export class PlatformService {
       const ordered=node?orderedReferences(project,node.id):[];
       const refs=await this.readReferences(args.projectId,node?ordered.flatMap(r=>r.text===undefined&&r.assetId?[r.assetId]:[]):args.referenceAssetIds??[],check);
       const media=ordered.filter(r=>r.text===undefined);
-      const prompt=node?buildFalPrompt(node.prompt??'',ordered,'popshot/'+args.model,node.promptDocument,project.assets):args.prompt;
+      const prompt=node?buildFalPrompt(node.prompt??'',ordered,'openkino-cloud/'+args.model,node.promptDocument,project.assets):args.prompt;
       check();return this.api('account/quotes',{model:args.model,prompt,parameters:args.parameters,referenceIds:refs.map(r=>r.id),references:refs.map((r,i)=>hostedReferenceDescriptor(r,node?media[i]?.role:args.references?.[i]?.role))});
     }
     if(args.action==='jobs'){
@@ -522,7 +563,7 @@ export class PlatformService {
         if(phase!=='prepared'){submissionMayExist=true;return await this.command({action:'refresh',projectId:args.projectId,operationId:args.operationId},check);}
       }
       for(const reference of references){
-        check();const response=await this.request(this.origin+'/api/account/references/'+reference.id,{method:'PUT',headers:{Authorization:'Bearer '+this.session!.token,'Content-Type':reference.mimeType,'X-PopShot-Billing-Protocol':'2'},body:new Uint8Array(reference.bytes),signal:AbortSignal.timeout(60000)});
+        check();const response=await this.request(this.origin+'/api/account/references/'+reference.id,{method:'PUT',headers:{Authorization:'Bearer '+this.session!.token,'Content-Type':reference.mimeType,'X-OpenKino-Billing-Protocol':'2'},body:new Uint8Array(reference.bytes),signal:AbortSignal.timeout(60000)});
         if(!response.ok)throw Error('参考图片上传失败，未提交生成；请查看当前任务，不要重复点击。\n原始错误：\n'+falUpstreamDetails(await response.text(),[this.session!.token]));
       }
       check();await atomicWrite(this.intentFile(args.operationId),{...intent,phase:'submitted'});submissionMayExist=true;check();
@@ -565,7 +606,7 @@ export class PlatformService {
     const paths:string[]=[];
     for(const [index,output] of outputs.entries()){
       if(!['png','jpg','jpeg','webp','mp4','mov','mp3','wav','m4a'].includes(output.extension)||!new RegExp('^/api/account/jobs/'+id+'/media(?:/\\d{1,2}|\\?index=\\d{1,2})?$').test(output.path))throw Error('平台结果地址或格式无效');
-      check();const response=await this.request(this.origin+output.path,{headers:{Authorization:'Bearer '+this.session!.token,'X-PopShot-Billing-Protocol':'2'},signal:AbortSignal.timeout(120000),redirect:'error'});
+      check();const response=await this.request(this.origin+output.path,{headers:{Authorization:'Bearer '+this.session!.token,'X-OpenKino-Billing-Protocol':'2'},signal:AbortSignal.timeout(120000),redirect:'error'});
       if(!response.ok||!response.body)throw Error('下载失败，可以重试下载，不会重新生成或扣费');
       const file=path.join(folder,id+'-'+index+'.'+output.extension);
       await pipeline(Readable.fromWeb(response.body as any),createWriteStream(file+'.part',{mode:0o600}));check();await fs.rename(file+'.part',file);paths.push(file);

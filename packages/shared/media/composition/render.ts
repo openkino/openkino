@@ -25,7 +25,7 @@ export const compositionRenderFields = {
       "Encoding preset, default final (preview when preview=true). final/master preserve fine graphics and grain; receipt includes actual codec/quality/bitrate/pixel format.",
     ),
   codec: z
-    .enum(["h264_videotoolbox", "libx264", "prores_ks"])
+    .enum(["h264_videotoolbox", "libx264", "h264_mf", "libopenh264", "prores_ks"])
     .optional()
     .describe(
       "Explicit installed encoder; unavailable explicit codecs fail before rendering. master defaults to very high quality H264; prores_ks produces a MOV intermediate.",

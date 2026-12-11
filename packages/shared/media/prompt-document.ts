@@ -1,5 +1,6 @@
 import { PromptIssue } from "./prompt-issue";
 import type { GenerationReference } from "../ipc/types";
+import { parseByokModelId } from "../ipc/byok";
 import { isLocalTextModel } from "../models/text-models";
 import { localCliOf } from "./local-cli-media";
 import {
@@ -227,11 +228,13 @@ export function promptDocumentsEqual(
 /** GPT Image 2 / 2.5 have an explicit plain-prompt/ordered-image adapter. Other real
  * models must define their own binding contract before accepting rich mentions. */
 export function supportsPromptProviderReferences(
-  provider: "mock" | "fal" | "vertex" | "byteplus" | "local_cli" | "xai",
+  provider: "mock" | "fal" | "vertex" | "byteplus" | "local_cli" | "xai" | "byok",
   model?: string,
 ): boolean {
   return (
-    (provider === 'fal' && (Boolean(model?.startsWith('popshot/'))||model==='kling/v4/reference-to-video' || isFalVeoGrokVideo(model ?? ""))) ||
+    (provider === 'fal' && (Boolean(model?.startsWith('openkino-cloud/'))||model==='kling/v4/reference-to-video' || isFalVeoGrokVideo(model ?? ""))) ||
+    provider === "byok" ||
+    Boolean(model && parseByokModelId(model)) ||
     provider === "mock" ||
     isLocalTextModel(model ?? "") ||
     Boolean(model && localCliOf(model)) ||
@@ -252,7 +255,7 @@ export function supportsPromptProviderReferences(
 }
 
 export function assertPromptProviderSupport(
-  provider: "mock" | "fal" | "vertex" | "byteplus" | "local_cli" | "xai",
+  provider: "mock" | "fal" | "vertex" | "byteplus" | "local_cli" | "xai" | "byok",
   document?: PromptDocument,
   model?: string,
 ): void {

@@ -3,6 +3,7 @@ import type {GenerationConfig} from '../../../../packages/shared/ipc/types';
 import {isFalAudioEndpoint,isFalMusic,validFalMusicParameters} from '../../../../packages/shared/models/fal-music';
 import {falInputSchemas} from '../../../../packages/shared/models/fal-input-schemas';
 import {useDesktopMessage} from '../shared-ui/desktop-language';
+import {Select} from '../shared-ui/Select';
 import type {DesktopMessage} from '../../../../packages/shared/i18n/desktop-i18n';
 
 export function FalAudioFields({config,onChange,disabled}:{config:GenerationConfig;onChange:(config:GenerationConfig)=>Promise<void>;disabled:boolean}) {
@@ -19,8 +20,8 @@ export function FalAudioFields({config,onChange,disabled}:{config:GenerationConf
     <p>{t(falInputSchemas[endpoint] ? "falAudio.localSchema" : "falAudio.providerSchema")}</p>
     {isFalMusic(endpoint)&&<>
       {endpoint.endsWith('/song')&&<><label>{t("falAudio.lyrics")}<textarea aria-label={t("falAudio.lyrics")} disabled={disabled} value={String(values.lyrics??'')} onChange={e=>field('lyrics',e.target.value)}/></label>
-      <label>{t("falAudio.voice")}<select aria-label={t("falAudio.voice")} disabled={disabled} value={String(values.gender??'')} onChange={e=>field('gender',e.target.value)}><option value="">{t("falAudio.modelDefault")}</option><option value="female">{t("falAudio.female")}</option><option value="male">{t("falAudio.male")}</option></select></label></>}
-      <label>{t("falAudio.version")}<select aria-label={t("falAudio.version")} disabled={disabled} value={String(values.model??'mureka-9.5')} onChange={e=>field('model',e.target.value)}>{['mureka-9.5','mureka-9','mureka-8',...(endpoint.endsWith('/song')?['mureka-o2']:[]),'mureka-7.6'].map(model=><option key={model}>{model}</option>)}</select></label>
+      <label>{t("falAudio.voice")}<Select size="sm" aria-label={t("falAudio.voice")} disabled={disabled} value={String(values.gender??'')} onChange={v=>field('gender',v)} options={[{value:'',label:t("falAudio.modelDefault")},{value:'female',label:t("falAudio.female")},{value:'male',label:t("falAudio.male")}]} /></label></>}
+      <label>{t("falAudio.version")}<Select size="sm" aria-label={t("falAudio.version")} disabled={disabled} value={String(values.model??'mureka-9.5')} onChange={v=>field('model',v)} options={['mureka-9.5','mureka-9','mureka-8',...(endpoint.endsWith('/song')?['mureka-o2']:[]),'mureka-7.6'].map(model=>({value:model,label:model}))} /></label>
     </>}
     <label>{t("falAudio.fullParameters")}<textarea aria-label={t("falAudio.parameters")} disabled={disabled} value={parameters} onChange={e=>setParameters(e.target.value)}/></label>
     <p>{t("falAudio.parametersHint")}</p>
