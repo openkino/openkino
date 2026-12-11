@@ -1085,6 +1085,11 @@ async function initialize(): Promise<void> {
     prewarmLocalSessions: true,
   });
   agentIpcHub = new AgentIpcHub(agentChatService.handlers);
+  register("agentSignIn", async (input: { id: "claude" | "codex" | "antigravity"; switchAccount?: boolean }) => {
+    if (input?.id !== "claude" && input?.id !== "codex" && input?.id !== "antigravity") throw new Error("未知的本机 Agent");
+    await agentChatService.signInSource(`${input.id}-local`, input.switchAccount === true);
+    return agentUsageService.getSnapshot({ forceRefresh: true });
+  });
   app.once("will-quit", () => { void agentChatService.disposeAll(); });
   // Home's roomier title row sits the traffic lights lower; every other page keeps them at the window default.
   // Traffic lights are macOS-only (setWindowButtonPosition does not exist elsewhere).

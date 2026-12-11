@@ -1263,6 +1263,22 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
   align-items: center;
   gap: 10px;
 }
+.agent-usage-header-row {
+  margin-bottom: -1px;
+}
+.agent-usage-col-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--home-t3);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agent-usage-col-label.is-right {
+  text-align: right;
+  color: var(--home-t2);
+}
 .agent-usage-window-label {
   font-size: 11.5px;
   color: var(--home-t2);
@@ -1292,11 +1308,50 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
 .agent-usage-trend.is-slow {
   color: rgba(134, 239, 172, 0.78);
 }
-.agent-usage-refresh {
+.agent-usage-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.agent-usage-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 2px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.025);
+  gap: 2px;
+}
+.agent-usage-mode-option {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--home-t3);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.agent-usage-mode-option:hover:not(.is-active) {
+  color: var(--home-t2);
+}
+.agent-usage-mode-option.is-active {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--home-t1);
+}
+.agent-usage-refresh,
+.agent-account-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  margin-left: auto;
   height: 26px;
   padding: 0 9px;
   border-radius: 7px;
@@ -1306,17 +1361,27 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
   font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
+  white-space: nowrap;
   flex-shrink: 0;
   transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
-.agent-usage-refresh:hover:not(:disabled) {
+.agent-usage-refresh:hover:not(:disabled),
+.agent-account-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.16);
   color: var(--home-t1);
 }
-.agent-usage-refresh:disabled {
+.agent-usage-refresh:disabled,
+.agent-account-btn:disabled {
   opacity: 0.55;
   cursor: default;
+}
+.agent-account-status {
+  margin: 4px 0 2px;
+  padding-left: 42px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--home-t2);
 }
 .agent-usage-track {
   position: relative;
@@ -1340,7 +1405,10 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
   min-width: 3px;
   border-radius: 4px;
   background: rgba(212, 212, 218, 0.34);
-  transition: width 0.25s ease;
+  transition: width 0.25s ease, background-color 0.2s ease;
+}
+.agent-usage-fill[data-empty="true"] {
+  min-width: 0;
 }
 .agent-usage-track.is-codex .agent-usage-fill {
   background: rgba(212, 214, 220, 0.38);
@@ -1350,6 +1418,9 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
 }
 .agent-usage-track.is-antigravity .agent-usage-fill {
   background: rgba(154, 178, 220, 0.42);
+}
+.agent-usage-track.is-low .agent-usage-fill {
+  background: rgba(248, 180, 140, 0.5);
 }
 .agent-usage-pace-tick {
   position: absolute;

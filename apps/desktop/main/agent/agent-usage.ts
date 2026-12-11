@@ -20,12 +20,16 @@ const execFileAsync = promisify(execFile);
 const CACHE_TTL_MS = 60_000;
 
 async function hasSavedAntigravityLogin(homeDir: string): Promise<boolean> {
-  try {
-    const entries = await readdir(path.join(homeDir, ".gemini"));
-    return entries.some(name => /oauth|cred|token|auth/i.test(name));
-  } catch {
-    return false;
+  // agy stores file-based OAuth tokens under .gemini/antigravity-cli/antigravity-oauth-token.
+  for (const dir of [path.join(homeDir, ".gemini"), path.join(homeDir, ".gemini", "antigravity-cli")]) {
+    try {
+      const entries = await readdir(dir);
+      if (entries.some(name => /oauth|cred|token|auth/i.test(name))) return true;
+    } catch {
+      // Directory may not exist yet.
+    }
   }
+  return false;
 }
 
 async function fetchAntigravityProvider(): Promise<AgentQuotaProvider> {
@@ -124,11 +128,13 @@ async function fetchCodexProvider(resources: RuntimeResources): Promise<AgentQuo
         const account = accountResult.account as Record<string, unknown> | null | undefined;
         const authenticated = Boolean(account) || (!rateLimitsError && parseCodexRateLimits(rateLimitsResult).length > 0);
         const windows = authenticated ? parseCodexRateLimits(rateLimitsResult) : [];
-        const plan = typeof account?.planType === "string" ? account.planType : undefined;
+        const email = typeof account?.email === "string" && account.email.trim() ? account.email.trim() : undefined;
+        const plan = typeof account?.planType === "string" && account.planType.trim() ? account.planType.trim() : undefined;
+        const accountLabel = [email, plan].filter(Boolean).join(" · ") || undefined;
         finish({
           ...base,
           authenticated,
-          accountLabel: plan,
+          accountLabel,
           windows,
           fetchedAt: new Date().toISOString(),
         });
@@ -209,6 +215,7 @@ async function fetchClaudeProvider(resources: RuntimeResources): Promise<AgentQu
 
   const env = { ...(await localCliEnvironment(executable)), ...(await claudeLaunchEnvironment(executable)) };
   let loggedIn = false;
+  let accountLabel: string | undefined;
   try {
     const { stdout } = await execFileAsync(executable, ["auth", "status"], {
       env,
@@ -216,8 +223,12 @@ async function fetchClaudeProvider(resources: RuntimeResources): Promise<AgentQu
       maxBuffer: 512 * 1024,
       windowsHide: true,
     });
-    const status = JSON.parse(stdout.trim()) as { loggedIn?: boolean };
+    const status = JSON.parse(stdout.trim()) as { loggedIn?: boolean; email?: string; subscriptionType?: string };
     loggedIn = Boolean(status.loggedIn);
+    accountLabel = [status.email, status.subscriptionType]
+      .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+      .map(value => value.trim())
+      .join(" · ") || undefined;
   } catch {
     return base;
   }
@@ -242,7 +253,7 @@ async function fetchClaudeProvider(resources: RuntimeResources): Promise<AgentQu
         const event = JSON.parse(trimmed) as { usage_report?: unknown };
         if (event.usage_report) {
           const windows = parseClaudeUsageReport(event.usage_report);
-          return { ...base, authenticated: true, windows, fetchedAt: new Date().toISOString() };
+          return { ...base, authenticated: true, accountLabel, windows, fetchedAt: new Date().toISOString() };
         }
       } catch {
         // Ignore non-JSON lines.
@@ -252,7 +263,7 @@ async function fetchClaudeProvider(resources: RuntimeResources): Promise<AgentQu
     // Still report authenticated even if the usage endpoint timed out transiently.
   }
 
-  return { ...base, authenticated: true, windows: [], fetchedAt: new Date().toISOString() };
+  return { ...base, authenticated: true, accountLabel, windows: [], fetchedAt: new Date().toISOString() };
 }
 
 export class AgentUsageService {

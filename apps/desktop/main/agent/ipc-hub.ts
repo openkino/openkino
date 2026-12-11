@@ -480,6 +480,12 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
       .finally(() => { running.delete(chatId); chats.publishRunning(projectId, chatId, false); changed(chatId); });
     return record;
   };
+  const signInSource = async (source: Exclude<AgentSource, "cloud">, switchAccount?: boolean) => {
+    // The login is the CLI's own, and every adapter of this agent in every project holds the one it started with
+    // (agy keeps its token in memory), so all of them go; a running turn finishes on its own first.
+    await Promise.all([...runtimes].filter(([, runtime]) => runtime.source === source).map(([id]) => disposeWhenIdle(id)));
+    await signIn!(source, switchAccount);
+  };
   const handlers: AgentIpcHandlers = {
     // The queue lives in the renderer, which only sends once the previous turn has settled.
     send: async (chatId, text, attachments = [], references = []) => {
@@ -532,10 +538,7 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
     signIn: async (chatId, switchAccount) => {
       const { source } = await chats.state(currentProjectId(), chatId);
       if (source === "cloud") throw new Error("OpenKino 云端不需要本机登录");
-      // The login is the CLI's own, and every adapter of this agent in every project holds the one it started with
-      // (agy keeps its token in memory), so all of them go; a running turn finishes on its own first.
-      await Promise.all([...runtimes].filter(([, runtime]) => runtime.source === source).map(([id]) => disposeWhenIdle(id)));
-      await signIn!(source, switchAccount);
+      await signInSource(source, switchAccount);
     },
     setMode: async (chatId, modeId) => {
       await runtimeFor(currentProjectId(), chatId);
@@ -720,6 +723,8 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
     requestChatPermission(chatId: string, payload: Extract<ApprovalPart, { kind: "permission" }>["payload"]) {
       return approvals.request(chatId, "permission", payload);
     },
+    /** Signs in or switches the active account for a local built-in Agent across all open sessions. */
+    signInSource,
     /** An adapter keeps the MCP servers it started with; after a connector change every adapter goes (a running turn finishes
      * first) and the next turn starts one with the current servers, resuming the same native session. */
     async restartSessions() {

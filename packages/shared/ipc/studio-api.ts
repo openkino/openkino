@@ -64,6 +64,7 @@ export function createStudioApi(transport: StudioTransport, { desktopId, platfor
   canvasTranscription: input => invoke("canvasTranscription", input),
   runtimeResource: input => invoke("runtimeResource", input),
   agentUsage: input => invoke("agentUsage", input),
+  agentSignIn: input => invoke("agentSignIn", input),
   localMediaCapabilities: () => invoke("localMediaCapabilities"),
   localMediaEdit: input => invoke("localMediaEdit",input),
   cancelLocalMedia: input => invoke("cancelLocalMedia",input),

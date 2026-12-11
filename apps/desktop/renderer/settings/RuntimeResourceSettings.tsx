@@ -1,12 +1,12 @@
-import { Download, Globe, RefreshCw } from "lucide-react";
+import { ArrowLeftRight, Download, Globe, LogIn, RefreshCw } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
 import { SettingsHint } from "../canvas/SettingsHint";
 import { DownloadControl, SettingsRow } from "../canvas/SettingsRow";
 import { AgentSourceIcon } from "../agent-chat/AgentModelMenu";
-import type { BuiltInAgentId } from "../../../../packages/shared/ipc/agent-usage";
+import type { AgentQuotaDisplayMode, BuiltInAgentId } from "../../../../packages/shared/ipc/agent-usage";
 import type { RuntimeResourceCommand, RuntimeResourceStatus } from "../../../../packages/shared/ipc/runtime-resources";
-import { AgentQuotaRows, useAgentUsage } from "./AgentUsagePanel";
+import { AgentQuotaRows, useAgentQuotaDisplayMode, useAgentUsage } from "./AgentUsagePanel";
 
 const agentRuntimes = new Set(["claude", "codex", "antigravity"]);
 const hiddenLegacyModels = new Set(["upscale", "denoise"]);
@@ -21,6 +21,9 @@ export function RuntimeResourceSettings({ agents = false }: { agents?: boolean }
   const [resources, setResources] = useState<RuntimeResourceStatus[]>([]);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [signingInId, setSigningInId] = useState<BuiltInAgentId>();
+  const [signInErrors, setSignInErrors] = useState<Partial<Record<BuiltInAgentId, string>>>({});
+  const [quotaMode, setQuotaMode] = useAgentQuotaDisplayMode();
   const usage = useAgentUsage(agents);
 
   useEffect(() => {
@@ -48,17 +51,74 @@ export function RuntimeResourceSettings({ agents = false }: { agents?: boolean }
     catch (error) { setError(error instanceof Error ? error.message : String(error)); }
     finally { setBusy(false); }
   }
+  async function switchAccount(id: BuiltInAgentId, isAuthenticated: boolean) {
+    const fn = window.studio.agentSignIn;
+    if (!fn || signingInId) return;
+    setSigningInId(id);
+    setSignInErrors(current => ({ ...current, [id]: undefined }));
+    try {
+      const next = await fn({ id, switchAccount: isAuthenticated });
+      usage.setSnapshot(next);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      setSignInErrors(current => ({ ...current, [id]: message }));
+    } finally {
+      setSigningInId(undefined);
+    }
+  }
   const title = agents ? copy.agentRuntimeTitle : copy.runtimeTitle;
   const visibleResources = resources.filter(resource => !hiddenLegacyModels.has(resource.id) && agentRuntimes.has(resource.id) === agents);
   const signedInStandaloneProviders = agents && visibleResources.length === 0
     ? Array.from(usage.byId.values()).filter(p => p.authenticated && p.windows.length > 0)
     : [];
   const hasAnyQuota = agents && Array.from(usage.byId.values()).some(p => p.authenticated && p.windows.length > 0);
+  const canSignIn = Boolean(window.studio.agentSignIn);
 
   // On platforms without bundled built-in Agent downloads (e.g. Windows), hide the empty section unless a global CLI is signed in.
   if (agents && resources.length > 0 && visibleResources.length === 0 && signedInStandaloneProviders.length === 0) {
     return null;
   }
+
+  const renderAccountButton = (id: BuiltInAgentId, label: string, authenticated: boolean) => {
+    if (!canSignIn) return null;
+    const waiting = signingInId === id;
+    const text = waiting
+      ? (zh ? "等待登录…" : "Waiting…")
+      : authenticated
+        ? (zh ? "切换账号" : "Switch account")
+        : (zh ? "登录账号" : "Sign in");
+    return (
+      <button
+        type="button"
+        className="agent-account-btn"
+        data-testid={`agent-switch-account-${id}`}
+        disabled={Boolean(signingInId)}
+        aria-label={`${label} · ${text}`}
+        title={text}
+        onClick={() => void switchAccount(id, authenticated)}
+      >
+        {waiting
+          ? <RefreshCw size={11.5} className="spin" aria-hidden="true" />
+          : authenticated
+            ? <ArrowLeftRight size={11.5} aria-hidden="true" />
+            : <LogIn size={11.5} aria-hidden="true" />}
+        <span>{text}</span>
+      </button>
+    );
+  };
+
+  const renderWaitingNotice = (id: BuiltInAgentId, label: string) => {
+    if (signingInId !== id) return null;
+    const text = id === "antigravity"
+      ? (zh ? `请在打开的浏览器页面里完成 ${label} 登录，完成后配额会自动刷新。` : `Finish signing in to ${label} in your browser. Quota will refresh automatically.`)
+      : (zh ? `请在打开的终端窗口里完成 ${label} 登录，完成后配额会自动刷新。` : `Finish signing in to ${label} in Terminal. Quota will refresh automatically.`);
+    return <p role="status" className="agent-account-status">{text}</p>;
+  };
+
+  const modeOptions: Array<{ value: AgentQuotaDisplayMode; label: string }> = [
+    { value: "remaining", label: zh ? "剩余额度" : "Remaining" },
+    { value: "used", label: zh ? "已用额度" : "Used" },
+  ];
 
   return <section className={`settings-provider settings-compact${agents ? " agent-runtimes" : ""}`} aria-label={title}>
     <div className="settings-section-heading settings-section-heading--split">
@@ -67,47 +127,106 @@ export function RuntimeResourceSettings({ agents = false }: { agents?: boolean }
         <SettingsHint label={copy.runtimeHintLabel}>{agents ? copy.agentRuntimeHint : copy.runtimeHint}</SettingsHint>
       </div>
       {agents && (hasAnyQuota || usage.loading) && (
-        <button
-          type="button"
-          className="agent-usage-refresh"
-          data-testid="agent-usage-refresh"
-          disabled={usage.loading}
-          aria-label={zh ? "刷新配额" : "Refresh quota"}
-          title={zh ? "刷新配额" : "Refresh quota"}
-          onClick={() => void usage.refresh(true)}
-        >
-          <RefreshCw size={12} className={usage.loading ? "spin" : undefined} aria-hidden="true" />
-          <span>{zh ? "刷新配额" : "Refresh quota"}</span>
-        </button>
+        <div className="agent-usage-toolbar">
+          {hasAnyQuota && (
+            <div
+              className="agent-usage-mode-switch"
+              role="radiogroup"
+              aria-label={zh ? "配额显示方式" : "Quota display mode"}
+              data-testid="agent-usage-mode-switch"
+            >
+              {modeOptions.map(option => (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={quotaMode === option.value}
+                  className={`agent-usage-mode-option${quotaMode === option.value ? " is-active" : ""}`}
+                  data-quota-mode-option={option.value}
+                  onClick={() => setQuotaMode(option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            className="agent-usage-refresh"
+            data-testid="agent-usage-refresh"
+            disabled={usage.loading}
+            aria-label={zh ? "刷新配额" : "Refresh quota"}
+            title={zh ? "刷新配额" : "Refresh quota"}
+            onClick={() => void usage.refresh(true)}
+          >
+            <RefreshCw size={12} className={usage.loading ? "spin" : undefined} aria-hidden="true" />
+            <span>{zh ? "刷新配额" : "Refresh quota"}</span>
+          </button>
+        </div>
       )}
     </div>
     {visibleResources.map(resource => {
       const label = copy.runtimeLabel(resource.id, resource.label);
       const downloadSize = `${(resource.totalBytes / 1e6).toFixed(1)} MB`;
       const installedSize = `${(resource.installedBytes / 1e6).toFixed(1)} MB`;
-      const providerQuota = agents && agentRuntimes.has(resource.id) ? usage.byId.get(resource.id as BuiltInAgentId) : undefined;
+      const isAgent = agents && agentRuntimes.has(resource.id);
+      const agentId = isAgent ? (resource.id as BuiltInAgentId) : undefined;
+      const providerQuota = agentId ? usage.byId.get(agentId) : undefined;
       const hasQuota = Boolean(providerQuota?.authenticated && providerQuota.windows.length > 0);
-      const row = <><SettingsRow icon={runtimeIcons[resource.id as keyof typeof runtimeIcons] ?? Download}
-        mark={resource.id in agentMarks ? <AgentSourceIcon source={agentMarks[resource.id as keyof typeof agentMarks]} /> : undefined} name={label}
-        meta={resource.state === "cancelled" ? copy.cancelled : undefined}
-        hint={copy.runtimeSizes(downloadSize, installedSize, resource.license)}>
-        <DownloadControl label={label} state={resource.state} downloadedBytes={resource.downloadedBytes} totalBytes={resource.totalBytes} busy={busy}
-          onDownload={() => { void command({ action: "download", id: resource.id }); }} onCancel={() => { void command({ action: "cancel", id: resource.id }); }} />
-      </SettingsRow>{hasQuota && <AgentQuotaRows provider={providerQuota} />}{resource.error && <p role="alert" className="settings-row-error">{resource.error}</p>}</>;
+      const canSwitchAccount = Boolean(agentId && (resource.state === "ready" || providerQuota?.installed));
+      const baseHint = copy.runtimeSizes(downloadSize, installedSize, resource.license);
+      const hint = providerQuota?.authenticated && providerQuota.accountLabel
+        ? `${baseHint} · ${providerQuota.accountLabel}`
+        : baseHint;
+      const signInError = agentId ? signInErrors[agentId] : undefined;
+      const row = <>
+        <SettingsRow
+          icon={runtimeIcons[resource.id as keyof typeof runtimeIcons] ?? Download}
+          mark={resource.id in agentMarks ? <AgentSourceIcon source={agentMarks[resource.id as keyof typeof agentMarks]} /> : undefined}
+          name={label}
+          meta={resource.state === "cancelled" ? copy.cancelled : undefined}
+          hint={hint}
+        >
+          {canSwitchAccount && agentId && renderAccountButton(agentId, label, Boolean(providerQuota?.authenticated))}
+          <DownloadControl
+            label={label}
+            state={resource.state}
+            downloadedBytes={resource.downloadedBytes}
+            totalBytes={resource.totalBytes}
+            busy={busy}
+            onDownload={() => { void command({ action: "download", id: resource.id }); }}
+            onCancel={() => { void command({ action: "cancel", id: resource.id }); }}
+          />
+        </SettingsRow>
+        {agentId && renderWaitingNotice(agentId, label)}
+        {hasQuota && <AgentQuotaRows provider={providerQuota} mode={quotaMode} />}
+        {resource.error && <p role="alert" className="settings-row-error">{resource.error}</p>}
+        {signInError && <p role="alert" className="settings-row-error">{signInError}</p>}
+      </>;
       return agents
         ? <div key={resource.id} className={`agent-runtime-item${hasQuota ? " has-quota" : ""}`}>{row}</div>
         : <Fragment key={resource.id}>{row}</Fragment>;
     })}
-    {signedInStandaloneProviders.map(provider => (
-      <div key={provider.id} className="agent-runtime-item has-quota">
-        <SettingsRow
-          mark={<AgentSourceIcon source={agentMarks[provider.id]} />}
-          name={copy.runtimeLabel(provider.id, provider.label)}
-          hint={zh ? "本机 CLI 已授权" : "Signed in via local CLI"}
-        />
-        <AgentQuotaRows provider={provider} />
-      </div>
-    ))}
+    {signedInStandaloneProviders.map(provider => {
+      const label = copy.runtimeLabel(provider.id, provider.label);
+      const signInError = signInErrors[provider.id];
+      const baseHint = zh ? "本机 CLI 已授权" : "Signed in via local CLI";
+      const hint = provider.accountLabel ? `${baseHint} · ${provider.accountLabel}` : baseHint;
+      return (
+        <div key={provider.id} className="agent-runtime-item has-quota">
+          <SettingsRow
+            mark={<AgentSourceIcon source={agentMarks[provider.id]} />}
+            name={label}
+            hint={hint}
+          >
+            {renderAccountButton(provider.id, label, provider.authenticated)}
+          </SettingsRow>
+          {renderWaitingNotice(provider.id, label)}
+          <AgentQuotaRows provider={provider} mode={quotaMode} />
+          {signInError && <p role="alert" className="settings-row-error">{signInError}</p>}
+        </div>
+      );
+    })}
     {error && <p role="alert" className="settings-row-error">{error}</p>}
   </section>;
 }

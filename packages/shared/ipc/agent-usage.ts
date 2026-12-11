@@ -31,6 +31,13 @@ export interface AgentUsageRequest {
   forceRefresh?: boolean;
 }
 
+export type AgentQuotaDisplayMode = "remaining" | "used";
+
+export interface AgentSignInRequest {
+  id: BuiltInAgentId;
+  switchAccount?: boolean;
+}
+
 const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
 const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -69,6 +76,28 @@ export function computeQuotaPace(
   const diff = win.remainingPct - expectedRemainingPct;
   const trend = diff < -6 ? "fast" : diff > 6 ? "slow" : "steady";
   return { expectedRemainingPct, trend };
+}
+
+/** Projects a quota window into either "remaining" or "used" display metrics (bar %, pace tick %, and pace trend). */
+export function computeQuotaDisplay(
+  win: Pick<AgentQuotaWindow, "remainingPct" | "windowMs" | "resetsAt">,
+  mode: AgentQuotaDisplayMode,
+  nowMs = Date.now(),
+): { pct: number; expectedPct?: number; trend?: "fast" | "slow" | "steady" } {
+  const remainingPct = clampPct(win.remainingPct);
+  const pace = computeQuotaPace({ ...win, remainingPct }, nowMs);
+  if (mode === "used") {
+    return {
+      pct: 100 - remainingPct,
+      expectedPct: pace.expectedRemainingPct !== undefined ? Math.max(0, Math.min(100, 100 - pace.expectedRemainingPct)) : undefined,
+      trend: pace.trend,
+    };
+  }
+  return {
+    pct: remainingPct,
+    expectedPct: pace.expectedRemainingPct,
+    trend: pace.trend,
+  };
 }
 
 export function formatResetCountdown(resetsAt: string | undefined, locale: string, nowMs = Date.now()): string | undefined {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeQuotaDisplay,
   computeQuotaPace,
   formatResetCountdown,
   parseAntigravityUsageJson,
@@ -79,5 +80,25 @@ describe("built-in agent quota parsers & pace math", () => {
     expect(pace.trend).toBe("fast");
     expect(formatResetCountdown(reset, "zh-CN", now)).toBe("2 小时 30 分钟");
     expect(formatResetCountdown(reset, "en", now)).toBe("2h 30m");
+  });
+
+  it("projects remaining vs used quota modes with mirrored pace tick and consistent trend", () => {
+    const now = Date.parse("2026-12-11T00:00:00Z");
+    // 60% of the 5-hour window remains (40% elapsed), but only 20% quota remains (80% used -> spending fast).
+    const reset = new Date(now + 3 * 3600_000).toISOString();
+    const win = { remainingPct: 20, windowMs: 5 * 3600_000, resetsAt: reset };
+
+    const remaining = computeQuotaDisplay(win, "remaining", now);
+    expect(remaining.pct).toBe(20);
+    expect(Math.round(remaining.expectedPct!)).toBe(60);
+    expect(remaining.trend).toBe("fast");
+
+    const used = computeQuotaDisplay(win, "used", now);
+    expect(used.pct).toBe(80);
+    expect(Math.round(used.expectedPct!)).toBe(40);
+    expect(used.trend).toBe("fast");
+
+    expect(computeQuotaDisplay({ remainingPct: 100 }, "used", now).pct).toBe(0);
+    expect(computeQuotaDisplay({ remainingPct: 0 }, "used", now).pct).toBe(100);
   });
 });

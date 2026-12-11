@@ -565,6 +565,7 @@ export interface NativeAPI {
   canvasTranscription(input: import("../domain/canvas-transcript").CanvasTranscriptionInput): Promise<import("../domain/canvas-transcript").CanvasTranscriptionReceipt>;
   runtimeResource(input:import("./runtime-resources").RuntimeResourceCommand):Promise<import("./runtime-resources").RuntimeResourceStatus[]>;
   agentUsage?(input?:import("./agent-usage").AgentUsageRequest):Promise<import("./agent-usage").AgentUsageSnapshot>;
+  agentSignIn?(input:import("./agent-usage").AgentSignInRequest):Promise<import("./agent-usage").AgentUsageSnapshot>;
   localMediaEdit(input:import("../media/local-media").DesktopLocalMediaRequest):Promise<import("../media/local-media").DesktopLocalMediaResult>;
   cancelLocalMedia(input:{projectId:string;operationId:string}):Promise<{cancelled:boolean}>;
   localMediaStatus(input:{projectId:string;operationId:string}):Promise<import("../media/local-media").DesktopLocalMediaResult>;
