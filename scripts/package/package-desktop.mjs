@@ -17,6 +17,7 @@ import { unusedPiPackagePattern } from "./pi-provider-package-filter.mjs";
 
 await assertNoDevMockProvider();
 const includesLocalRuntimes = process.platform === "darwin" && process.arch === "arm64";
+const otherMacArch = process.arch === "arm64" ? "x64" : "arm64";
 if (process.platform === "darwin") desktopSigningConfig();
 if (includesLocalRuntimes) {
   await validateUpscaleRuntime(new URL("../../dist-electron/native/image-upscale", import.meta.url).pathname);
@@ -128,6 +129,7 @@ const outputs = await packager({
     /^\/assets\/(?!brand(?:\/|$)|fonts(?:\/|$)).+/,
     /^\/node_modules\/(?:\.cache|\.vite|\.vite-temp)($|\/)/,
     /^\/node_modules\/@openai\/codex(?:-darwin-(?:arm64|x64))?(?:\/|$)/,
+    new RegExp(`^/node_modules/.*(?:/|-)darwin-${otherMacArch}(?:/|$)`),
     claudeAgentSdkPlatformPackagePattern,
     ...(unusedPiPattern ? [unusedPiPattern] : []),
     /^\/node_modules\/pdfjs-dist\/(?:build|web)(?:\/|$)/,
