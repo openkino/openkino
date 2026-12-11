@@ -275,19 +275,21 @@
 
 /* Reply choices: compact rounded pills under the reply. */
 .openkino-agent-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -2px; }
-.openkino-agent-choice { padding: 6px 12px; border: 1px solid var(--openkino-agent-divider-strong); border-radius: var(--ok-radius-chrome); background: var(--openkino-agent-overlay); color: var(--openkino-agent-text); font-size: 12px; line-height: 16px; cursor: pointer; transition: background-color 0.15s, border-color 0.15s; }
+.openkino-agent-choice { min-height: 30px; max-width: 100%; padding: 6px 12px; border: 1px solid var(--openkino-agent-divider-strong); border-radius: 10px; background: var(--openkino-agent-overlay); color: var(--openkino-agent-text); font-size: 12px; line-height: 1.45; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; transition: background-color 0.15s, border-color 0.15s; }
 .openkino-agent-choice:hover { border-color: var(--openkino-agent-text-quaternary); background: var(--openkino-agent-hover-fill); }
 .openkino-agent-choice:focus-visible { outline: 2px solid var(--openkino-agent-primary); outline-offset: 2px; }
 
 /* Reply forms: a card of questions, small uppercase titles, pill options. */
 .openkino-widget { display: flex; flex-direction: column; gap: 18px; margin: 8px 0; padding: 18px 14px; border: 1px solid var(--openkino-agent-divider); border-radius: var(--ok-radius-content); background: var(--openkino-agent-raised); font-size: 13px; line-height: 1.5; }
 .openkino-widget-title { font-size: 13px; font-weight: 600; color: var(--openkino-agent-text); }
-.openkino-widget-label { margin-bottom: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; line-height: 1.3; color: var(--openkino-agent-text-secondary); }
+.openkino-widget-label { margin-bottom: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; line-height: 1.45; color: var(--openkino-agent-text-secondary); }
 .openkino-widget-required { margin-left: 4px; font-weight: 400; color: #e5484d; }
 .openkino-widget-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.openkino-widget-pill { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border: 1px solid var(--openkino-agent-divider); border-radius: 6px; background: var(--openkino-agent-overlay); color: var(--openkino-agent-text); font-size: 12px; line-height: 1; cursor: pointer; user-select: none; transition: border-color 120ms ease, background-color 120ms ease; }
-/* One pick is round and many are square, so a question says how it picks before anything is clicked. */
-.openkino-widget-pills[data-kind="radio"] .openkino-widget-pill { border-radius: var(--ok-radius-chrome); }
+.openkino-widget-pills[data-layout="stack"] { flex-direction: column; align-items: stretch; gap: 8px; }
+.openkino-widget-pill { display: inline-flex; align-items: center; min-height: 32px; max-width: 100%; padding: 7px 12px; border: 1px solid var(--openkino-agent-divider); border-radius: 8px; background: var(--openkino-agent-overlay); color: var(--openkino-agent-text); font-size: 12px; line-height: 1.45; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; user-select: none; transition: border-color 120ms ease, background-color 120ms ease; }
+/* Radio picks use slightly softer corners than multi-select chips while staying legible when text wraps to multiple lines. */
+.openkino-widget-pills[data-kind="radio"] .openkino-widget-pill { border-radius: 10px; }
+.openkino-widget-pills[data-layout="stack"] .openkino-widget-pill { display: flex; width: 100%; padding: 9px 13px; line-height: 1.5; }
 /* A faint tint is near-invisible over our #2a2a2a overlay, so hover lifts the fill and border visibly. */
 .openkino-widget-pill:hover:not(:disabled):not([aria-pressed="true"]) { border-color: var(--openkino-agent-text-quaternary); background: var(--openkino-agent-hover-fill); }
 .openkino-widget-pill[aria-pressed="true"] { border-color: var(--openkino-agent-primary); background: color-mix(in oklch, var(--openkino-agent-primary) 10%, var(--openkino-agent-overlay)); }
@@ -318,7 +320,7 @@ textarea.openkino-widget-input { resize: vertical; min-height: 48px; }
 .openkino-widget-files[data-empty] .openkino-widget-file-add { width: 100%; height: 64px; }
 .openkino-widget-file-add:hover { border-color: var(--openkino-agent-text-secondary); color: var(--openkino-agent-text-secondary); }
 .openkino-widget-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: -4px; }
-.openkino-widget-submit { height: 28px; padding: 0 16px; border: 1px solid transparent; border-radius: var(--ok-radius-control); background: var(--ok-primary-button-bg); color: var(--ok-primary-button-fg); font-size: 12px; font-weight: 600; cursor: pointer; transition: background-color 0.12s; }
+.openkino-widget-submit { min-height: 30px; max-width: 100%; padding: 6px 16px; border: 1px solid transparent; border-radius: var(--ok-radius-control); background: var(--ok-primary-button-bg); color: var(--ok-primary-button-fg); font-size: 12px; font-weight: 600; line-height: 1.35; white-space: normal; cursor: pointer; transition: background-color 0.12s; }
 .openkino-widget-submit:hover:not(:disabled) { background: var(--ok-primary-button-bg-hover); }
 .openkino-widget-submit:disabled { opacity: 0.5; cursor: default; }
 
@@ -377,7 +379,7 @@ textarea.openkino-widget-input { resize: vertical; min-height: 48px; }
 .openkino-agent-plan-card, .openkino-agent-elicitation { margin-bottom: 8px; padding: 12px; border: 1px solid var(--openkino-agent-divider-strong); border-radius: 12px; background: var(--openkino-agent-raised); }
 .openkino-agent-approval-target { margin-top: 2px; overflow: hidden; color: var(--openkino-agent-text-tertiary); font-family: var(--ok-font-mono); font-size: 11px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 .openkino-agent-approval-choices { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
-.openkino-agent-approval-choice { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border: 0; border-radius: var(--ok-radius-control); background: transparent; color: var(--openkino-agent-text-secondary); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.openkino-agent-approval-choice { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 5px 8px; border: 0; border-radius: var(--ok-radius-control); background: transparent; color: var(--openkino-agent-text-secondary); font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer; }
 .openkino-agent-approval-adjust { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; }
 .openkino-agent-approval-adjust:focus-visible { outline: none; }
 .openkino-agent-approval-adjust::placeholder { color: var(--openkino-agent-text-secondary); }
