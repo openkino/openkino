@@ -27,12 +27,7 @@
   overflow: hidden;
   background: var(--home-bg);
   color: var(--home-t1);
-  font:
-    14px/1.5 -apple-system,
-    BlinkMacSystemFont,
-    "PingFang SC",
-    "SF Pro Text",
-    sans-serif;
+  font: 14px/1.5 var(--ok-font-sans);
   -webkit-font-smoothing: antialiased;
 }
 .home button {
@@ -46,7 +41,7 @@
 .home-header {
   --titlebar-height: 52px;
   --titlebar-logo-size: 18px;
-  --titlebar-left: 96px;
+  --titlebar-left: 16px;
   position: relative;
   height: var(--titlebar-height);
   flex: none;
@@ -55,16 +50,22 @@
   padding: 0 16px 0 var(--titlebar-left);
   gap: 8px;
   color: var(--home-t1);
-  font: 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", sans-serif;
+  font: 13px/1.5 var(--ok-font-sans);
 }
-/* Home only: the bar sits on the traffic-light row; 100px keeps the logo clear of the lights. */
+:root[data-mac-chrome] .home-header {
+  --titlebar-left: 96px;
+}
+/* Home only: on macOS the bar sits on the traffic-light row; 100px keeps the logo clear of the lights. */
 .home .home-header {
   --titlebar-height: 60px;
   --titlebar-logo-size: calc(24 * var(--u));
-  --titlebar-left: max(100px, calc((100vw - var(--home-page)) / 2 - 10 * var(--u)));
+  --titlebar-left: max(16px, calc((100vw - var(--home-page)) / 2 - 10 * var(--u)));
   padding-right: max(calc(16 * var(--u)), calc((100vw - var(--home-page)) / 2 - 10 * var(--u)));
   gap: calc(8 * var(--u));
   font-size: calc(13 * var(--u));
+}
+:root[data-mac-chrome] .home .home-header {
+  --titlebar-left: max(100px, calc((100vw - var(--home-page)) / 2 - 10 * var(--u)));
 }
 .home .home-brand { font-size: calc(21 * var(--u)); gap: calc(6 * var(--u)); letter-spacing: -0.01em; }
 :root[data-openkino-web] .canvas-titlebar { --titlebar-left: 16px; }

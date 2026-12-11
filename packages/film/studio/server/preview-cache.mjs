@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { DEFAULT_STAGE, FILM_FILE, readFilmFile, filmHead } from '../../src/film-doc.mjs';
 import { mediaReferences, referenceSource } from '../../src/media-links.mjs';
 import { VISION_MODELS } from '../../src/vision-models.mjs';
+import { kill } from '../../src/shared.mjs';
 import { writeAtomic } from './atomic.mjs';
 import { TOOL_DIR } from './projects.mjs';
 
@@ -226,7 +227,7 @@ function renderApart(root, a, b, fps, height, out, signal, progress) {
     try { if (child.pid) setPriority(child.pid, 10); } catch { /* left as it is */ }
     const cancel = () => {
       if (child.connected) child.send({ type: 'cancel' });
-      setTimeout(() => { if (child.exitCode == null && child.signalCode == null) child.kill('SIGKILL'); }, 5000).unref();
+      setTimeout(() => { if (child.exitCode == null && child.signalCode == null) kill(child); }, 5000).unref();
     };
     signal.addEventListener('abort', cancel, { once: true });
     let settled = false;

@@ -25,6 +25,7 @@ import { decodedAnywhere } from '../../src/seekable.mjs';
 import { keyGap, probe } from './derived.mjs';
 import { readable } from './files.mjs';
 import { TOOL_DIR } from './projects.mjs';
+import { replaceFile } from './atomic.mjs';
 
 /** Changing how proxies are made makes new ones. */
 const VERSION = 2;
@@ -327,7 +328,8 @@ async function make(abs, out, size, fps, seconds, progress, encoder, decoding, s
     });
     proc.on('close', (code) => {
       if (!stopped && code === 0 && existsSync(part)) {
-        try { renameSync(part, out); done(undefined); return; } catch (e) { drop(); fail(e); return; }
+        replaceFile(part, out).then(() => done(undefined), (e) => { drop(); fail(e); });
+        return;
       }
       drop();
       fail(stopped ?? new Error(err.trim() || `ffmpeg exit ${code}`));

@@ -51,6 +51,12 @@ export function CanvasHtmlCard({ projectId, node, live = true, onHeight, onPrevi
   const parked = knownSnapshots.get(nodeId);
   const parkedUrl = parked?.content === sourceKey ? parked.url : undefined;
 
+  const onHeightRef = useRef(onHeight);
+  onHeightRef.current = onHeight;
+  const onPreviewCloseRef = useRef(onPreviewClose);
+  onPreviewCloseRef.current = onPreviewClose;
+  const hasPreviewClose = Boolean(onPreviewClose);
+
   useEffect(() => {
     if (!live) return;
     const container = mount.current!;
@@ -59,26 +65,26 @@ export function CanvasHtmlCard({ projectId, node, live = true, onHeight, onPrevi
     let id: string | undefined;
     let view: Electron.WebviewTag | undefined;
     let observer: ResizeObserver | undefined;
-    const removeEscape = onPreviewClose && api.onCanvasHtmlPreviewEscape(closed => {
-      if (id === closed) onPreviewClose();
-    });
+    const removeEscape = hasPreviewClose ? api.onCanvasHtmlPreviewEscape(closed => {
+      if (id === closed) onPreviewCloseRef.current?.();
+    }) : undefined;
     const failed = (reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : String(reason)); };
     setError(undefined);
     setSnapshotUrl(parkedUrl);
     setReady(false);
-    void api.prepareCanvasHtmlCard({ projectId, nodeId, preview: Boolean(onPreviewClose) }).then(card => {
+    void api.prepareCanvasHtmlCard({ projectId, nodeId, preview: hasPreviewClose }).then(card => {
       if (!active) return api.releaseCanvasHtmlCard(card.id);
       id = card.id;
       if (card.snapshotUrl) remember(card.snapshotUrl);
       const guest = view = document.createElement("webview");
       guest.setAttribute("partition", card.partition);
       guest.setAttribute("aria-label", "网页正文");
-      guest.tabIndex = onPreviewClose ? 0 : -1;
+      guest.tabIndex = hasPreviewClose ? 0 : -1;
       guest.addEventListener("did-fail-load", event => { if (event.isMainFrame && event.errorCode !== -3) failed(event.errorDescription); });
       const measure = () => {
         const width = nodeWidth.current;
         if (html.animation) {
-          onHeight?.(Math.min(100_000, Math.round(width * html.animation.height / html.animation.width)), sourceKey, width);
+          onHeightRef.current?.(Math.min(100_000, Math.round(width * html.animation.height / html.animation.width)), sourceKey, width);
           void api.snapshotCanvasHtmlCard({ projectId, nodeId, guestId: guest.getWebContentsId() }).then(snapshot => {
             if (active) { remember(snapshot.url); setReady(true); }
           }, failed);
@@ -86,7 +92,7 @@ export function CanvasHtmlCard({ projectId, node, live = true, onHeight, onPrevi
         }
         void guest.executeJavaScript(measureContent).then((height: number) => {
           if (!active || !Number.isFinite(height)) return;
-          onHeight?.(Math.min(100_000, height + 2), sourceKey, width);
+          onHeightRef.current?.(Math.min(100_000, height + 2), sourceKey, width);
           void api.snapshotCanvasHtmlCard({ projectId, nodeId, guestId: guest.getWebContentsId() }).then(snapshot => {
             if (active) { remember(snapshot.url); setReady(true); }
           }, failed);
@@ -95,7 +101,7 @@ export function CanvasHtmlCard({ projectId, node, live = true, onHeight, onPrevi
       {
         guest.addEventListener("did-stop-loading", () => {
           measure();
-          if (!onHeight || observer) return;
+          if (!onHeightRef.current || observer) return;
           let width = container.clientWidth;
           observer = new ResizeObserver(() => {
             if (width === container.clientWidth) return;
@@ -112,10 +118,10 @@ export function CanvasHtmlCard({ projectId, node, live = true, onHeight, onPrevi
       active = false;
       removeEscape?.();
       observer?.disconnect();
-      view?.remove();
+      if (view?.isConnected) view.remove();
       if (id) void api.releaseCanvasHtmlCard(id);
     };
-  }, [projectId, nodeId, sourceKey, live, onHeight, onPreviewClose]);
+  }, [projectId, nodeId, sourceKey, live, hasPreviewClose]);
 
   if (!live) return <div className="webpage-card-content">
     {parkedUrl && <img className="webpage-card-snapshot" src={parkedUrl} alt="" aria-hidden="true" />}
@@ -235,12 +241,12 @@ export function CanvasHtmlPreview({ project, node, outputs, onOutput, notify, on
       <span>{node.title}</span>
       <div className="webpage-preview-actions">
         {outputs.length > 0 && <div className="relative">
-          <button type="button" className="preview-close" aria-label="在 Finder 中显示" title="在 Finder 中显示"
+          <button type="button" className="preview-close" aria-label={window.studio.platformFeatures.macChrome ? "在 Finder 中显示" : "在文件资源管理器中显示"} title={window.studio.platformFeatures.macChrome ? "在 Finder 中显示" : "在文件资源管理器中显示"}
             data-popover-anchor aria-expanded={outputs.length > 1 ? finderOpen : undefined} onClick={() => {
               if (outputs.length === 1) reveal(outputs[0]);
               else setFinderOpen(open => !open);
             }}><FolderOpen size={18} aria-hidden="true" /></button>
-          {finderOpen && <Popover label="在 Finder 中显示" className="webpage-finder-menu" onClose={() => setFinderOpen(false)}>
+          {finderOpen && <Popover label={window.studio.platformFeatures.macChrome ? "在 Finder 中显示" : "在文件资源管理器中显示"} className="webpage-finder-menu" onClose={() => setFinderOpen(false)}>
             {outputs.map(output => <button key={output.kind} type="button" role="menuitem" onClick={() => reveal(output)}>
               {output.kind === "image" ? "图片 (PNG)" : "视频 (MP4)"}
             </button>)}

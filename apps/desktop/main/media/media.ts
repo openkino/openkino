@@ -757,7 +757,7 @@ export async function editImageAsset(
             top = Math.floor((y * height) / grid);
           const file = path.join(
             temporary,
-            `${path.parse(asset.name).name}-${y + 1}-${x + 1}.png`,
+            `tile-${y + 1}-${x + 1}.png`,
           );
           await sharp(source, { limitInputPixels: 100_000_000 })
             .extract({
@@ -774,7 +774,7 @@ export async function editImageAsset(
       let pipeline = sharp(source, { limitInputPixels: 100_000_000 });
       const file = path.join(
         temporary,
-        `${path.parse(asset.name).name}-${input.operation}.${format === "jpeg" ? "jpg" : format}`,
+        `edited-${input.operation}.${format === "jpeg" ? "jpg" : format}`,
       );
       if (input.operation === "doodle") {
         // Reject malformed marks before decoding the entire source image.

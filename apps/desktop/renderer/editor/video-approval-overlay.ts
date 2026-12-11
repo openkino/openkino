@@ -37,7 +37,8 @@ export function mountApprovalCard(initial: ApprovalEntry[], answer: (result: App
   // Unchecked keys live here, never in the DOM, so page scripts cannot re-check a rejected item.
   const rejected = new Set<string>();
   shadow.innerHTML = `<style>
-    :host{color:var(--home-t1,#ededef);font:13px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color-scheme:dark}*{box-sizing:border-box}
+    :host{color:var(--home-t1,#ededef);font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;color-scheme:dark}*{box-sizing:border-box}
+    ::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-thumb{background:#48484c;border-radius:4px}::-webkit-scrollbar-track{background:transparent}
     .card{display:flex;flex-direction:column;max-height:inherit;background:var(--home-surface,#161618);border:1px solid var(--home-line-2,#ffffff1f);border-radius:12px;box-shadow:0 12px 36px #0009;overflow:hidden}
     header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:20px 24px 0;flex:none}h2{font-size:15px;margin:0}header span{font-size:11px;color:var(--home-t2,#9a9aa0)}
     main{padding:20px 24px;overflow:auto;min-height:0}.model{font-weight:600;margin:0 0 8px;overflow-wrap:anywhere}.parameters,.item-title{margin:0;color:var(--home-t2,#9a9aa0);font-weight:400}.effect{margin:0 0 4px}ol.items{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:12px}

@@ -342,7 +342,7 @@ export function useMotionLayers(p: MotionLayersArgs): MotionLayersView {
       /* a mask's picked keyframes: as a clip's (F9 and its ⇧/⌘⇧, ⌫, ⌥←/→, Esc) */
       if (now.maskPick?.keys.size) {
         let done = true;
-        if (e.key === 'F9') maskKeysRun(e.metaKey && e.shiftKey ? 'easy-out' : e.shiftKey ? 'easy-in' : 'easy');
+        if (e.key === 'F9') maskKeysRun((e.metaKey || e.ctrlKey) && e.shiftKey ? 'easy-out' : e.shiftKey ? 'easy-in' : 'easy');
         else if (e.key === 'Backspace' || e.key === 'Delete') maskKeysRun('delete');
         else if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) maskKeysRun({ move: ((e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1)) / Math.max(1, fps) });
         else if (e.key === 'Escape') setMaskPick(null);

@@ -103,6 +103,7 @@ import { inProject } from './files.mjs';
 import { filmClosure, folderView } from './closure.mjs';
 import { mediaReferences, referenceSource } from '../../src/media-links.mjs';
 import { PROJECT_PARTS, TOOL_DIR } from './projects.mjs';
+import { replaceFile } from './atomic.mjs';
 import { exportsRoot } from '../../src/locations.mjs';
 import { recordProblem } from '../../src/problems.mjs';
 import { compactDraftPng, cropDraftPng, draftCache, draftEngineVersion, draftPartPath, draftRgbProfile, draftRleProfile, draftVideoCodec, splitDraftPng } from './draft-media.mjs';
@@ -1813,7 +1814,7 @@ export function createExports({ onChange = () => {}, captions = subtitlesForExpo
                 '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy',
                 '-af', `asetpts=PTS-STARTPTS,${tempo(audio.speed)},apad=whole_dur=${seconds},atrim=0:${seconds}`,
                 '-c:a', 'pcm_s16le', '-ar', '48000', '-ac', String(file.audio?.channels ?? 2), '-t', String(seconds), temp], stop.signal);
-              await rename(temp, staged(file));
+              await replaceFile(temp, staged(file));
             } finally { await rm(temp, { force: true }); }
           }
           const bytes = (await Promise.all((parts ?? [{ suffix: '' }]).map((part) => stat(draftPartPath(staged(file), part.suffix))))).reduce((n, s) => n + s.size, 0);

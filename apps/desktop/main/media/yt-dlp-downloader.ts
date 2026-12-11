@@ -63,9 +63,12 @@ function directMedia(response: Response, url: URL): { name: string; kind: MediaK
   const kind = /^(image|video|audio)\//.test(type) ? type.split("/")[0] as MediaKind : ["application/octet-stream", "binary/octet-stream", ""].includes(type) ? extensionKinds[ext] : undefined;
   if (!kind) return undefined;
   const fallbackExt = typeExtensions[type] ?? ext;
-  // macOS caps a file name at 255 UTF-8 bytes; keep the stem well under that and the extension intact.
-  let stem = raw.replace(/[\x00-\x1f/\\:]/g, "_");
+  // Sanitize Windows-illegal chars, trailing dots/spaces, and DOS device names; cap UTF-8 bytes under 255.
+  let stem = raw.replace(/[\x00-\x1f<>:"/\\|?*]/g, "_").replace(/[. ]+$/, "");
   const keep = path.extname(stem);
+  const baseStem = path.basename(stem, keep).replace(/[. ]+$/, "");
+  if (/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(baseStem)) stem = `_${baseStem}${keep}`;
+  else stem = `${baseStem}${keep}`;
   while (Buffer.byteLength(stem) > 200) stem = `${[...path.basename(stem, keep)].slice(0, -1).join("")}${keep}`;
   // ".." or ".jpg" as a name would escape the work dir or lose the stem.
   // A typed media response whose name carries another extension (download.bin) is saved under its type's extension,

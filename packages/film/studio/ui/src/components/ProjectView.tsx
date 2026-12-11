@@ -1089,7 +1089,7 @@ export function ProjectView({ projectId, onProject }: {
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
       let done = true;
-      if (e.key === 'F9') keyCommand(e.metaKey && e.shiftKey ? 'easy-out' : e.shiftKey ? 'easy-in' : 'easy');
+      if (e.key === 'F9') keyCommand((e.metaKey || e.ctrlKey) && e.shiftKey ? 'easy-out' : e.shiftKey ? 'easy-in' : 'easy');
       else if (e.key === 'Backspace' || e.key === 'Delete') keyCommand('delete');
       else if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) keyCommand({ move: (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1) * keyFrameS });
       else if (e.key === 'Escape') setPickedKeys(new Set());
@@ -3786,7 +3786,7 @@ export function ProjectView({ projectId, onProject }: {
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
       let done = true;
-      if (e.key === 'F9') elementKeys.current.run(e.metaKey && e.shiftKey ? 'easy-out' : e.shiftKey ? 'easy-in' : 'easy');
+      if (e.key === 'F9') elementKeys.current.run((e.metaKey || e.ctrlKey) && e.shiftKey ? 'easy-out' : e.shiftKey ? 'easy-in' : 'easy');
       else if (e.key === 'Backspace' || e.key === 'Delete') elementKeys.current.run('delete');
       else if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) elementKeys.current.run({ move: (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1) * keyFrameS });
       else if (e.key === 'Escape') setCompKeys(null);

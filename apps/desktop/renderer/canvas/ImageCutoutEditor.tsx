@@ -133,7 +133,7 @@ export function ImageCutoutEditor({project,node,onClose,onCreated,notify}:Props)
       const controls=[...e.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled),input:not(:disabled),select:not(:disabled)")];
       if(controls.length && ((e.shiftKey && (document.activeElement===controls[0] || document.activeElement===dialog.current)) || (!e.shiftKey && document.activeElement===controls.at(-1)))){e.preventDefault();(e.shiftKey?controls.at(-1):controls[0])?.focus();}
     }
-    if(e.key==="Escape"){e.stopPropagation();close();}if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z" && !(e.target instanceof HTMLInputElement)){e.preventDefault();history(e.shiftKey?"redo":"undo");}
+    if(e.key==="Escape"){e.stopPropagation();close();}if((e.metaKey||e.ctrlKey)&&(e.key.toLowerCase()==="z"||(!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="y")) && !(e.target instanceof HTMLInputElement)){e.preventDefault();history(e.key.toLowerCase()==="y"||e.shiftKey?"redo":"undo");}
   }}>
     <header><div><strong>{t("imageCutout.title")}</strong><span>{t("imageCutout.local")}</span></div><button aria-label={t("imageCutout.close")} disabled={saving} onClick={close}><X size={18}/></button></header>
     <div className="cutout-workspace"><section ref={stage} style={zoom===0?{overflow:"hidden"}:undefined} className={`cutout-stage cutout-bg-${background}`} aria-label={t("imageCutout.preview")}>

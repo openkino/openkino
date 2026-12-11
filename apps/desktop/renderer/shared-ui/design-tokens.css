@@ -64,7 +64,7 @@
   --ok-icon: 16px;
   --ok-chrome-button: 32px;
   --ok-chrome-bar-height: 42px;
-  --ok-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  --ok-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Helvetica Neue", sans-serif;
   --ok-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --ok-font-sm: 12px;
   --ok-font: 13px;

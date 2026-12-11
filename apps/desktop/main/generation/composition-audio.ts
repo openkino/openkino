@@ -122,8 +122,17 @@ export async function prepareCompositionAudio(
     try {
       const receipt = JSON.parse(await fs.readFile(cache + ".json", "utf8"));
       const privateMaster = path.join(dir, "cached-master.wav");
-      // A private hard link survives LRU eviction by a concurrent render.
-      await fs.link(cache + ".wav", privateMaster);
+      // A private hard link survives LRU eviction by a concurrent render; fall back to copy across Windows drives/exFAT.
+      try {
+        await fs.link(cache + ".wav", privateMaster);
+      } catch (linkError) {
+        const code = (linkError as NodeJS.ErrnoException).code;
+        if (code === "EXDEV" || code === "EPERM" || code === "ENOTSUP") {
+          await fs.copyFile(cache + ".wav", privateMaster);
+        } else {
+          throw linkError;
+        }
+      }
       if ((await fileHash(privateMaster)) !== receipt.masterSha256)
         throw Error(
           "音频母带缓存校验失败；使用 cacheMode=bypass 重新渲染，未覆盖缓存",

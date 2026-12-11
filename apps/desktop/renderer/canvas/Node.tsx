@@ -571,7 +571,7 @@ function NodeCardContent({
               onKeyDown={(event) => {
                 if (
                   !(event.metaKey || event.ctrlKey) ||
-                  event.key.toLowerCase() !== "z"
+                  !["z", "y"].includes(event.key.toLowerCase())
                 )
                   event.stopPropagation();
               }}
@@ -765,8 +765,9 @@ function NodeCardContent({
                   first?.focus();
                 }
               }
-              if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && !node.locked && !busy && !formattingTextRef.current) {
-                const redo = event.shiftKey;
+              const undoKey = event.key.toLowerCase();
+              if ((event.metaKey || event.ctrlKey) && (undoKey === "z" || (!event.shiftKey && !event.altKey && undoKey === "y")) && !node.locked && !busy && !formattingTextRef.current) {
+                const redo = undoKey === "y" || event.shiftKey;
                 const edits = redo ? formatRedo.current : formatHistory.current;
                 const edit = edits.at(-1);
                 if (edit && text === (redo ? edit.before : edit.after) && textDraft.format === (redo ? edit.beforeFormat : edit.afterFormat)) {
@@ -2474,7 +2475,7 @@ function LocalNodeComposer({
                 ? copy.generateTextShortcut
                 : (node.kind === "video" || node.kind === "image" || node.kind === "audio") && node.assetId && !node.stackId && config.count === 1
                   ? copy.generateUpdateShortcut
-                  : `${copy.generate} ⌘Enter`)
+                  : `${copy.generate} ${window.studio?.platformFeatures?.macChrome === false ? "Ctrl+Enter" : "⌘Enter"}`)
             }
             aria-label={disabledReason ? t("reference.disabledAction", { action: copy.generate, reason: disabledReason }) : copy.generate}
             aria-busy={submitting || Boolean(preparation) || undefined}

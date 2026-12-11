@@ -89,7 +89,7 @@ function extract(/** @type {import('./history-store.mjs').Repo} */ old, /** @typ
         const sha = hash.digest('hex');
         const target = join(storeDir, sha);
         if (existsSync(target)) await rm(tmp, { force: true });
-        else { await chmod(tmp, 0o444); await replaceFile(tmp, target); }
+        else { if (process.platform !== 'win32') await chmod(tmp, 0o444); await replaceFile(tmp, target); }
         done(sha);
       } catch (e) { fail(e); }
     });

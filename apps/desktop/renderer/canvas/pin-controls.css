@@ -84,7 +84,6 @@
   max-width: 100%;
   flex-wrap: nowrap;
   overflow-x: auto;
-  scrollbar-width: thin;
 }
 .pin-bar-color {
   display: inline-flex;

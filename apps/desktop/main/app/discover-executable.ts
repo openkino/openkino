@@ -26,8 +26,9 @@ export function withCanonicalPath(env: NodeJS.ProcessEnv, pathValue: string): No
   return next;
 }
 
-/** Reads PATH case-insensitively (Windows often stores `Path`). */
+/** Reads PATH case-insensitively, preferring an explicit `PATH` over an earlier Windows `Path` key in merged objects. */
 export function readEnvPath(env: NodeJS.ProcessEnv = process.env): string {
+  if (typeof env.PATH === "string" && env.PATH) return env.PATH;
   for (const [key, value] of Object.entries(env)) {
     if (key.toUpperCase() === "PATH" && value) return value;
   }

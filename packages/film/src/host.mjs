@@ -171,7 +171,7 @@ export function folderFiles(root, { inject = `<script>${HOST_FLAG}</script>`, ti
     if (rel.includes('\\') || rel.includes('\0')) { res.writeHead(400, extraHeaders).end('bad address'); return true; }
     if (rel.endsWith('/')) rel += 'index.html';
     const asked = normalize(join(root, rel));
-    if (asked !== root && !asked.startsWith(root + sep)) return false;
+    if (!within(root, asked)) return false;
     /* A queued export serves its timeline at the original URL so all relative sources still resolve in the project. */
     if (frozen != null && asked === rootFilm) {
       const headers = { ...extraHeaders, 'content-type': TYPES['.html'], 'cache-control': 'no-store' };
@@ -236,7 +236,11 @@ export function folderFiles(root, { inject = `<script>${HOST_FLAG}</script>`, ti
   };
 }
 
-const within = (folder, path) => path === folder || path.startsWith(folder.endsWith(sep) ? folder : folder + sep);
+const within = (folder, path) => {
+  const f = process.platform === 'win32' ? folder.toLowerCase() : folder;
+  const p = process.platform === 'win32' ? path.toLowerCase() : path;
+  return p === f || p.startsWith(f.endsWith(sep) ? f : f + sep);
+};
 
 /** The file an address names inside `root` (not through a link out of it, but for media the person linked), or null. */
 function fileInRoot(root, address) {
@@ -244,7 +248,7 @@ function fileInRoot(root, address) {
   try { rel = decodeURIComponent(address); } catch { return null; }
   if (!rel.startsWith('/') || rel.includes('\\') || rel.includes('\0')) return null;
   const file = normalize(join(root, rel));
-  if (!file.startsWith(root + sep)) return null;
+  if (!within(root, file) || file === root) return null;
   try {
     const linked = referenceSource(root, file);
     if (linked) return statSync(linked).isFile() ? linked : null;

@@ -77,8 +77,15 @@ export async function runPluginCommand(words, run, say = (line) => console.error
   const script = ['.js', '.mjs', '.cjs'].includes(extname(found.file).toLowerCase());
   const env = { ...process.env, OPENFILM_PROJECT: found.project ?? '', OPENFILM_PLUGIN: found.plugin.folder, OPENFILM_RUN: run };
   return new Promise((done) => {
-    const useShell = !script && process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(found.file);
-    const child = spawn(script ? process.execPath : found.file, script ? [found.file, ...found.rest] : found.rest, { stdio, cwd: where.cwd, env, windowsHide: true, ...(useShell ? { shell: true } : {}) });
+    const useCmd = !script && process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(found.file);
+    let child;
+    if (useCmd) {
+      const q = (v) => `"${String(v).replaceAll('"', '""').replaceAll('%', '%%')}"`;
+      const line = `""${found.file.replaceAll('%', '%%')}"${found.rest.length ? ' ' + found.rest.map(q).join(' ') : ''}"`;
+      child = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', line], { stdio, cwd: where.cwd, env, windowsHide: true, windowsVerbatimArguments: true });
+    } else {
+      child = spawn(script ? process.execPath : found.file, script ? [found.file, ...found.rest] : found.rest, { stdio, cwd: where.cwd, env, windowsHide: true });
+    }
     child.on('error', (e) => { say(`${run} ${words[0]} ${found.command}: it could not be run: ${e.message}`); done(1); });
     child.on('exit', (code, signal) => done(code ?? (signal ? 1 : 0)));
   });

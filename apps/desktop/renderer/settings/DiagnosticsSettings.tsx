@@ -128,7 +128,9 @@ export function DiagnosticsSettings() {
           </p>
           {exported && (
             <p className="settings-diag-exported" role="status">
-              {en ? "Saved and revealed in Finder." : "已导出并在访达中定位。"}
+              {en
+                ? (window.studio.platformFeatures.macChrome ? "Saved and revealed in Finder." : "Saved and revealed in File Explorer.")
+                : (window.studio.platformFeatures.macChrome ? "已导出并在访达中定位。" : "已导出并在文件资源管理器中定位。")}
             </p>
           )}
           {exportError && (

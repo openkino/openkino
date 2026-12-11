@@ -22,7 +22,7 @@
  */
 import { existsSync, createReadStream, realpathSync } from 'node:fs';
 import { copyFile, cp, lstat, mkdir, readFile, readdir, readlink, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, posix, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, posix, relative, sep } from 'node:path';
 import { animationsOf, withAnimations } from '../../src/clip-motion.mjs';
 import { FILM_FILE, clipKind, filmHtml } from '../../src/film-doc.mjs';
 import { chosenFolder, savedRoot } from '../../src/locations.mjs';
@@ -507,7 +507,7 @@ export async function takeSaved(root, path, options = {}) {
   const from = join(at, 'files');
   const files = [];
   for (const entry of await readdir(from, { recursive: true, withFileTypes: true }).catch(() => [])) {
-    if (entry.isFile()) files.push(join(entry.parentPath ?? entry.path, entry.name).slice(from.length + 1));
+    if (entry.isFile()) files.push(relative(from, join(entry.parentPath ?? entry.path, entry.name)).split(sep).join('/'));
   }
   /* the library's line of words (its text component) is one page every text of a project shares, changed only through
      its variables: a project's copy follows the library's (its motions kept within its box, say), never kept as it was */

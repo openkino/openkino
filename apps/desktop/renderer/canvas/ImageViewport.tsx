@@ -108,7 +108,7 @@ function ImageViewportSurface(props:Props){
       event.preventDefault();event.stopPropagation();if(gesture.current||current.current.disabled)return;
       try{
         const state=live.current,unit=event.deltaMode===1?16:event.deltaMode===2?state.stage.height:1;
-        if(event.ctrlKey||event.metaKey){const rect=element.getBoundingClientRect();actions.current.execute({action:"set_zoom",zoom:Math.max(.05,Math.min(16,state.zoom*Math.exp(-event.deltaY*unit*.01))),anchor:{x:event.clientX-rect.left,y:event.clientY-rect.top}});}
+        if(event.ctrlKey||event.metaKey){const scaled=event.deltaY*unit,gain=event.deltaMode===0&&Math.abs(scaled)<40?.01:.002,rect=element.getBoundingClientRect();actions.current.execute({action:"set_zoom",zoom:Math.max(.05,Math.min(16,state.zoom*Math.exp(-scaled*gain))),anchor:{x:event.clientX-rect.left,y:event.clientY-rect.top}});}
         else actions.current.execute({action:"pan",dx:event.deltaX*unit/state.cssScale,dy:event.deltaY*unit/state.cssScale});
       }catch(error){setNotice(error instanceof Error?error.message:String(error));}
     };

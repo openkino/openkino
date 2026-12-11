@@ -13,8 +13,17 @@ import { writeFeedbackBundle } from "../apps/desktop/main/app/feedback-bundle";
 import { signInScriptWindows } from "../apps/desktop/main/agent/terminal-sign-in";
 import { syncSkills } from "../apps/desktop/main/agent/skill-install";
 import { resolveSystemChrome } from "../apps/desktop/main/agent/agent-browser";
+import { wheelZoomFactor } from "../apps/desktop/renderer/canvas/canvas-camera";
+import { nodeActions } from "../packages/shared/domain/canvas-node-actions";
+import { assertNoLocalPaths } from "../packages/shared/domain/cloud-snapshot";
 // @ts-ignore ESM JS module in packages/film
 import { processorH264 } from "../packages/film/src/encoders.mjs";
+// @ts-ignore ESM JS module in packages/film
+import { cleanName } from "../packages/film/studio/server/files.mjs";
+// @ts-ignore ESM JS module in scripts/control
+import { generationEventHook, pruneGenerationHooks } from "../scripts/control/canvas-agent-hooks.mjs";
+// @ts-ignore ESM JS module in scripts/control
+import { isStaleEntry } from "../scripts/control/canvas-control-setup.mjs";
 
 const tempDirs: string[] = [];
 
@@ -229,5 +238,56 @@ describe("Windows runtime hardening", () => {
         || target === "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
     );
     expect(chromePreferred).toBe("C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe");
+  });
+
+  it("readEnvPath prefers explicit PATH over an earlier Windows Path key in merged objects", () => {
+    const merged = { Path: "C:\\Windows\\System32", PATH: "C:\\openkino\\media\\bin;C:\\Windows\\System32" } as NodeJS.ProcessEnv;
+    expect(readEnvPath(merged)).toBe("C:\\openkino\\media\\bin;C:\\Windows\\System32");
+  });
+
+  it("wheelZoomFactor keeps discrete Windows mouse wheel ticks (~100-120px) gentle while preserving trackpad pinch", () => {
+    const winNotch = wheelZoomFactor(-100, 1, 0);
+    expect(winNotch).toBeGreaterThan(1.15);
+    expect(winNotch).toBeLessThan(1.3);
+    const macPinch = wheelZoomFactor(-5, 1, 0);
+    expect(macPinch).toBeCloseTo(Math.exp(0.05), 4);
+  });
+
+  it("nodeActions hides macOS-only Vision tools and renders Ctrl/Del shortcuts on Windows", () => {
+    const winFeatures = { faceInference: false, localPersonMatte: false, macChrome: false };
+    const vidActions = nodeActions({ kind: "video", isUpload: true, hasMedia: true, locked: false, canPaste: true, features: winFeatures }, "en");
+    expect(vidActions.some(a => a.id === "reframe_video" || a.id === "person_cutout_video")).toBe(false);
+    expect(vidActions.find(a => a.id === "copy")?.shortcut).toBe("Ctrl+C");
+    expect(vidActions.find(a => a.id === "delete")?.shortcut).toBe("Del");
+
+    const imgActions = nodeActions({ kind: "image", isUpload: true, hasMedia: true, locked: false, canPaste: true, features: winFeatures }, "en");
+    expect(imgActions.some(a => a.id === "cutout")).toBe(false);
+  });
+
+  it("generationEventHook and isStaleEntry handle Windows openkino-mcp.cmd paths with double quotes", async () => {
+    const winLauncher = "C:\\Users\\test\\AppData\\Roaming\\OpenKino\\desktop-control\\openkino-mcp.cmd";
+    const hook = generationEventHook("openkino", winLauncher, "proj-1");
+    expect(hook.hooks[0].command.startsWith(`"${winLauncher}" wait`)).toBe(true);
+    expect(hook.hooks[0].command.includes("'")).toBe(false);
+
+    const dir = await makeTempDir("openkino-win-hook-");
+    const settingsPath = path.join(dir, "settings.json");
+    await fs.writeFile(settingsPath, JSON.stringify({ hooks: { PostToolUse: [hook] } }), "utf8");
+    const pruned = await pruneGenerationHooks({ launcherExists: () => false, apply: true, settingsPath });
+    expect(pruned.removed).toHaveLength(1);
+
+    expect(isStaleEntry({ command: winLauncher, args: ["mcp"] }, () => false)).toBe(true);
+    expect(isStaleEntry({ command: winLauncher, args: ["mcp"] }, () => true)).toBe(false);
+  });
+
+  it("cleanName sanitizes Windows trailing dots and DOS reserved device names", () => {
+    expect(cleanName("Episode 1...")).toBe("Episode 1");
+    expect(cleanName("CON.mp4")).toBe("_CON.mp4");
+    expect(cleanName("nul")).toBe("_nul");
+  });
+
+  it("assertNoLocalPaths rejects Windows forward-slash drive paths and UNC paths", () => {
+    expect(() => assertNoLocalPaths(JSON.stringify({ path: "C:/Users/alice/clip.mp4" }))).toThrow();
+    expect(() => assertNoLocalPaths(JSON.stringify({ path: "\\\\fileserver\\share\\clip.mp4" }))).toThrow();
   });
 });

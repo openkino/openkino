@@ -29,9 +29,16 @@ export function worldVars(viewport: Viewport): CSSProperties {
   } as CSSProperties;
 }
 
-export function wheelViewport(current: Viewport, event: Pick<WheelEvent, "deltaX" | "deltaY"> & { ctrlKey?: boolean; metaKey?: boolean }, unit: number, point: Point): Viewport {
+/** Scale trackpad pinch deltas finely (0.01) while keeping discrete Windows/Linux mouse wheel notches (~100-120px) at ~22% per tick. */
+export function wheelZoomFactor(deltaY: number, unit: number, deltaMode = 0): number {
+  const scaled = deltaY * unit;
+  const gain = deltaMode === 0 && Math.abs(scaled) < 40 ? 0.01 : 0.002;
+  return Math.exp(-scaled * gain);
+}
+
+export function wheelViewport(current: Viewport, event: Pick<WheelEvent, "deltaX" | "deltaY"> & { ctrlKey?: boolean; metaKey?: boolean; deltaMode?: number }, unit: number, point: Point): Viewport {
   if (event.ctrlKey || event.metaKey) {
-    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, current.zoom * Math.exp(-event.deltaY * unit * 0.01)));
+    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, current.zoom * wheelZoomFactor(event.deltaY, unit, event.deltaMode)));
     return zoomAtPoint(current, point, nextZoom);
   }
   return { ...current, x: current.x - event.deltaX * unit, y: current.y - event.deltaY * unit };

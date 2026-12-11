@@ -293,8 +293,8 @@ export interface FalLocalFileReference {
   path: string;
   mimeType: `video/${string}` | `audio/${string}`;
   size: number;
-  dev: number;
-  ino: number;
+  dev: number | bigint;
+  ino: number | bigint;
   mtimeMs: number;
   /** The legacy Vertex image staging calls split(); fail closed if timed media reaches it. */
   split(separator: string): string[];

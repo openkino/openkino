@@ -309,7 +309,12 @@ export class AcpRuntime implements AgentRuntime {
       this.chatId = chatId; this.modesApplied = false;
       // agy's skip-permissions is a launch flag, not an ACP mode: the chat's mode menu offers it as one more mode (SKIP_PERMISSIONS).
       this.flagged = this.kind === "antigravity" && await this.store.preferredMode(this.kind) === SKIP_PERMISSIONS;
-      let env: NodeJS.ProcessEnv = { ...process.env, ...await cliNetworkEnvironment(), CLAUDE_AGENT_ACP_PROTOCOL: "v1", ...agentEnv(context) }; for (const key of Object.keys(env)) if (key === "CLAUDECODE" || key.startsWith("CLAUDE_CODE_")) delete env[key];
+      const initialAgentEnv = agentEnv(context);
+      let env: NodeJS.ProcessEnv = withCanonicalPath(
+        { ...process.env, ...await cliNetworkEnvironment(), CLAUDE_AGENT_ACP_PROTOCOL: "v1", ...initialAgentEnv },
+        initialAgentEnv.PATH || readEnvPath(process.env),
+      );
+      for (const key of Object.keys(env)) if (key === "CLAUDECODE" || key.startsWith("CLAUDE_CODE_")) delete env[key];
       // Generation waits silently on the payment card; Claude Code's 300 s MCP idle limit cut it off. Codex gets tool_timeout_sec below.
       env.CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT = "1800000";
       // Plans reach the panel only from the agents' own plan tools; Codex ships update_plan disabled.
@@ -317,7 +322,8 @@ export class AcpRuntime implements AgentRuntime {
       // The adapter supplies the MCP table itself; a dotted override keeps its URL/token while allowing time for human payment confirmation.
       if (this.kind === "claude") {
         const local = await claudeLaunchEnvironment(await this.cliExecutable!());
-        Object.assign(env, local, agentEnv(context, local.PATH));
+        const merged = agentEnv(context, readEnvPath(local));
+        env = withCanonicalPath({ ...env, ...local, ...merged }, merged.PATH || readEnvPath(local) || readEnvPath(env));
       } else if (this.kind === "codex") {
         // Chat and login share the host's local CLI / installed component selection.
         env.CODEX_PATH = await this.cliExecutable!();
@@ -329,7 +335,11 @@ export class AcpRuntime implements AgentRuntime {
       }
       // Antigravity CLI serves ACP itself, signed in through OpenKino's own Gemini directory.
       const agy = this.kind === "antigravity" ? await this.cliExecutable!() : undefined;
-      if (agy) { const own = await antigravityEnvironment(agy); Object.assign(env, own, agentEnv(context, own.PATH)); }
+      if (agy) {
+        const own = await antigravityEnvironment(agy);
+        const merged = agentEnv(context, readEnvPath(own));
+        env = withCanonicalPath({ ...env, ...own, ...merged }, merged.PATH || readEnvPath(own) || readEnvPath(env));
+      }
       if (context.dataRoot) env = withCanonicalPath(env, [path.join(context.dataRoot, "desktop-control"), readEnvPath(env)].filter(Boolean).join(pathDelimiter));
       else env = withCanonicalPath(env, readEnvPath(env));
       // The built-in agents read OpenKino's skills from their own isolated places, never the user's skill directories

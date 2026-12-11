@@ -14,6 +14,7 @@ export interface NodeAction {
 }
 
 import type { NodeKind } from "../ipc/types";
+import type { PlatformFeatures } from "../ipc/platform-features";
 
 export function nodeActions(input: {
   kind: NodeKind;
@@ -22,9 +23,15 @@ export function nodeActions(input: {
   hasAudio?: boolean;
   locked: boolean;
   canPaste: boolean;
+  features?: Pick<PlatformFeatures, "faceInference" | "localPersonMatte" | "macChrome">;
 }, locale: DesktopLocale = "zh-CN"): NodeAction[] {
   const t = (id: DesktopMessageId) => desktopMessage(locale, id);
-  const { kind, isUpload, hasMedia, hasAudio, locked, canPaste } = input;
+  const { kind, isUpload, hasMedia, hasAudio, locked, canPaste, features } = input;
+  const allowFaceInference = features?.faceInference ?? true;
+  const allowPersonMatte = features?.localPersonMatte ?? true;
+  const macChrome = features?.macChrome ?? true;
+  const mod = (key: string) => (macChrome ? `⌘${key}` : `Ctrl+${key}`);
+  const delKey = macChrome ? "⌫" : "Del";
   const lockedReason = locked ? t("nodeAction.locked") : undefined;
   const mediaReason = hasMedia ? undefined : t("nodeAction.missingMedia");
   const writableReason = locked && hasMedia ? lockedReason : mediaReason;
@@ -41,7 +48,7 @@ export function nodeActions(input: {
       { id: "resize", label: t("nodeAction.resize"), group: "overflow", disabledReason: writableReason },
       { id: "transform", label: t("nodeAction.transform"), group: "overflow", disabledReason: writableReason },
       { id: "convert", label: t("nodeAction.convert"), group: "overflow", disabledReason: writableReason },
-      { id: "cutout", label: t("nodeAction.cutout"), group: "overflow", disabledReason: writableReason },
+      ...(allowFaceInference ? [{ id: "cutout", label: t("nodeAction.cutout"), group: "overflow" as const, disabledReason: writableReason }] : []),
       { id: "enhance", label: t("nodeAction.enhance"), group: "overflow", disabledReason: writableReason },
       { id: "split", label: t("nodeAction.split"), group: "overflow", disabledReason: writableReason },
       { id: "element", label: t("nodeAction.element"), group: "overflow", disabledReason: writableReason },
@@ -49,8 +56,8 @@ export function nodeActions(input: {
   } else if (kind === "video") {
     actions.push(
       { id: "trim", label: t("nodeAction.trim"), group: "primary", disabledReason: writableReason },
-      { id: "reframe_video", label: t("nodeAction.reframe"), group: "primary", disabledReason: writableReason },
-      { id: "person_cutout_video", label: t("nodeAction.personCutout"), group: "primary", disabledReason: writableReason },
+      ...(allowFaceInference ? [{ id: "reframe_video", label: t("nodeAction.reframe"), group: "primary" as const, disabledReason: writableReason }] : []),
+      ...(allowPersonMatte ? [{ id: "person_cutout_video", label: t("nodeAction.personCutout"), group: "primary" as const, disabledReason: writableReason }] : []),
       { id: "denoise", label: t("nodeAction.voiceDenoise"), group: "primary", disabledReason: writableReason },
       { id: "loudness", label: t("nodeAction.loudness"), group: "primary", disabledReason: writableReason },
       { id: "frame", label: t("nodeAction.firstFrame"), group: "primary", disabledReason: writableReason },
@@ -72,7 +79,7 @@ export function nodeActions(input: {
     );
   } else if (kind === "text") {
     actions.push(
-      { id: "copy-text", label: t("nodeAction.copyText"), group: "primary", shortcut: "⌘C", disabledReason: writableReason },
+      { id: "copy-text", label: t("nodeAction.copyText"), group: "primary", shortcut: mod("C"), disabledReason: writableReason },
       { id: "open-text", label: t("nodeAction.openText"), group: "primary", disabledReason: lockedReason },
     );
   } else if (kind === "html") {
@@ -104,10 +111,10 @@ export function nodeActions(input: {
   if (hasMedia && (kind === "image" || kind === "video")) actions.push({ id: "download-variant", label: kind === "image" ? t("nodeAction.downloadImageVersion") : t("nodeAction.downloadVideoVersion"), group: "context" });
   if (kind === "image" && hasMedia) actions.push({ id: "copy-image", label: t("nodeAction.copyImage"), group: "context" });
   actions.push(
-    { id: "copy", label: t("nodeAction.copy"), group: "context", shortcut: "⌘C" },
-    { id: "paste", label: t("nodeAction.paste"), group: "context", shortcut: "⌘V", disabledReason: canPaste ? undefined : t("nodeAction.clipboardEmpty") },
-    { id: "duplicate", label: t("nodeAction.duplicate"), group: "context", shortcut: "⌘D" },
-    { id: "delete", label: t("nodeAction.delete"), group: "context", shortcut: "⌫", danger: true },
+    { id: "copy", label: t("nodeAction.copy"), group: "context", shortcut: mod("C") },
+    { id: "paste", label: t("nodeAction.paste"), group: "context", shortcut: mod("V"), disabledReason: canPaste ? undefined : t("nodeAction.clipboardEmpty") },
+    { id: "duplicate", label: t("nodeAction.duplicate"), group: "context", shortcut: mod("D") },
+    { id: "delete", label: t("nodeAction.delete"), group: "context", shortcut: delKey, danger: true },
   );
   return actions;
 }

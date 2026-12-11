@@ -547,8 +547,8 @@ export class FalClient implements FalTransport {
                         ? 200
                         : 15) *
                         1_000_000 ||
-                    !Number.isSafeInteger(local.dev) ||
-                    !Number.isSafeInteger(local.ino) ||
+                    !(typeof local.dev === "bigint" || Number.isSafeInteger(local.dev)) ||
+                    !(typeof local.ino === "bigint" || Number.isSafeInteger(local.ino)) ||
                     !Number.isFinite(local.mtimeMs)
                   )
                     throw new FalError("参考媒体来源无效", "INPUT");
@@ -558,13 +558,13 @@ export class FalClient implements FalTransport {
                     local.path,
                     fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW,
                   );
-                  const stat = await handle.stat();
+                  const stat = await handle.stat({ bigint: true });
                   if (
                     !stat.isFile() ||
-                    stat.size !== local.size ||
-                    stat.dev !== local.dev ||
-                    stat.ino !== local.ino ||
-                    stat.mtimeMs !== local.mtimeMs
+                    Number(stat.size) !== local.size ||
+                    stat.dev !== BigInt(local.dev) ||
+                    stat.ino !== BigInt(local.ino) ||
+                    Math.abs(Number(stat.mtimeMs) - local.mtimeMs) > 1
                   )
                     throw new FalError("参考媒体已变化，请重新选择", "INPUT");
                   contentType = local.mimeType;

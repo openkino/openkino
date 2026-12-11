@@ -216,6 +216,7 @@ const distribution = desktopDistribution(appMetadata);
 const publicOpenkinoRelease = distribution.openkino && distribution.registerProtocolClient;
 const titleAppName = windowAppName(distribution.appName, process.execPath, app.isPackaged);
 app.setName(distribution.credentialIdentity);
+if (process.platform === "win32") app.setAppUserModelId("app.openkino.desktop");
 useCanvasLinkScheme(distribution.linkScheme);
 const runtimeInfo = createRuntimeInfo({
   appVersion: app.getVersion(),
@@ -417,7 +418,8 @@ let connectors: ConnectorService;
 const referenceThumbnails = new Map<string, Promise<string | undefined>>();
 function referenceThumbnail(assetPath: string): Promise<string | undefined> {
   const resolved = path.resolve(assetPath);
-  if (!resolved.startsWith(path.resolve(store.assetDirectory) + path.sep)) return Promise.resolve(undefined);
+  const rel = path.relative(path.resolve(store.assetDirectory), resolved);
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return Promise.resolve(undefined);
   let pending = referenceThumbnails.get(resolved);
   if (!pending) {
     if (referenceThumbnails.size > 500) referenceThumbnails.clear();
@@ -1691,11 +1693,16 @@ async function initialize(): Promise<void> {
           webSecurity: true,
           webviewTag: true,
           backgroundThrottling: false,
+          ...(process.platform === "win32" ? { offscreen: true } : {}),
           additionalArguments: [`--studio-desktop-id=${desktopId}`],
         },
       });
       webShadows.add(target);
       windows.set(target, { currentId: projectId, desktopId });
+      if (process.platform === "win32") {
+        target.webContents.setFrameRate(60);
+        target.webContents.on("paint", () => {});
+      }
       const valid = () => !target.isDestroyed() && !target.webContents.isDestroyed() && windows.get(target)?.currentId === projectId;
       try {
         if (process.env.VITE_DEV_SERVER_URL) await target.loadURL(`${process.env.VITE_DEV_SERVER_URL}#canvas`);

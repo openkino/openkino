@@ -5,7 +5,6 @@
   min-width: 0;
   overflow-x: auto;
   padding: 5px 4px 5px 1px;
-  scrollbar-width: thin;
   overscroll-behavior: contain;
 }
 .reference-strip-item {

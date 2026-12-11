@@ -20,7 +20,8 @@ import { AgentWidget } from "./AgentWidget";
 
 // Test builds use openkino-<id>:// and only the main process knows the current scheme, so it validates the link.
 const NODE_LINK = /^openkino(-[a-z0-9]{1,40})?:\/\//i;
-const keepNodeLinks = (url: string) => (NODE_LINK.test(url) ? url : defaultUrlTransform(url));
+const LOCAL_FILE_LINK = /^(?:[A-Za-z]:[\\/]|file:\/\/)/i;
+const keepNodeLinks = (url: string) => (NODE_LINK.test(url) || LOCAL_FILE_LINK.test(url) ? url : defaultUrlTransform(url));
 
 const ProjectIdContext = createContext("");
 
@@ -31,9 +32,10 @@ export function AgentLink({ href, children }: { href?: string; children?: ReactN
     <>
       <a href={href} onClick={event => {
         event.preventDefault();
+        if (!href) return;
         setError(undefined);
         // A relative or file link names a file the Agent wrote; it opens where it lives, like the reference chat's file links.
-        const opened = isLocalFileLink(href!) ? window.studio.revealAgentFile(projectId, href!) : window.studio.openAgentLink(href!);
+        const opened = isLocalFileLink(href) ? window.studio.revealAgentFile(projectId, href) : window.studio.openAgentLink(href);
         opened.catch((reason: Error) => setError(reason.message));
       }}>{children}</a>
       {error && <span className="openkino-agent-link-error" role="alert">{error}</span>}

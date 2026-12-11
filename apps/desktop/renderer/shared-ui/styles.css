@@ -22,6 +22,9 @@
   --primary-text: var(--ok-primary-button-fg);
   color: var(--text);
   background: var(--canvas-bg);
+  --window-controls-space: 16px;
+}
+:root[data-mac-chrome] {
   --window-controls-space: 96px;
 }
 * {
@@ -134,11 +137,14 @@ p {
   height: 100%;
   display: flex;
 }
+:root[data-mac-chrome] .workspace {
+  --canvas-native-controls-width: 96px;
+}
 .workspace {
   --canvas-header-height: 34px;
   --canvas-header-radius: var(--ok-radius-content);
   --canvas-header-top: 8px;
-  --canvas-native-controls-width: 96px;
+  --canvas-native-controls-width: 16px;
   --canvas-toolbar-left: 0px;
   --canvas-toolbar-width: 64px;
   /* Left drawers hang off the rail like LibTV's: 4px from it, from under the header to 8px above the bottom. */
@@ -946,9 +952,6 @@ p {
   height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: var(--ok-n550) var(--ok-n900);
 }
 .node-text.text-collapsed .text-content {
   overflow: hidden;

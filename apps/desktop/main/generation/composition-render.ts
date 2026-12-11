@@ -1057,7 +1057,7 @@ async function renderCompositionLocal(
     }catch(error){
       signal?.throwIfAborted();
       if(isDiskFull(error))throw new CompositionDiskFull(undefined,error);
-      if(!request.codec&&encoding.codec==='h264_videotoolbox'&&/VideoToolbox|h264_videotoolbox/i.test(String(error)))return renderComposition({...options,_serial:true});
+      if(!request.codec&&((encoding.codec==='h264_videotoolbox'&&/VideoToolbox|h264_videotoolbox/i.test(String(error)))||(encoding.codec==='h264_mf'&&/h264_mf|MediaFoundation|mfplat/i.test(String(error)))))return renderComposition({...options,_serial:true});
       throw error;
     }
   }

@@ -120,7 +120,11 @@ async function open(client: any, params: { cwd: string; mcpServers: any[]; sessi
   const sessionDir = path.join(params.cwd, ".openkino", "agent-sessions");
   const sessionManager = params.sessionId ? SessionManager.open(SessionManager.findById(params.cwd, params.sessionId, sessionDir)!, sessionDir) : SessionManager.create(params.cwd, sessionDir);
   const settingsManager = SettingsManager.inMemory({ httpIdleTimeoutMs: WAIT_MS, retry: { enabled: true, maxRetries: 2 } } as never);
-  settingsManager.applyOverrides({ defaultTools: ["+grep", "+find", "+ls"] } as never);
+  // Stock Windows machines have PowerShell, not Git Bash; pi-coding-agent's default bash tool fails without bash.exe.
+  const defaultTools = process.platform === "win32"
+    ? ["-bash", "+powershell", "+grep", "+find", "+ls"]
+    : ["+grep", "+find", "+ls"];
+  settingsManager.applyOverrides({ defaultTools } as never);
   let sessionId = "";
   const send: Send = update => { void client.notify(methods.client.session.update, { sessionId, update }); };
   const resourceLoader = new DefaultResourceLoader({

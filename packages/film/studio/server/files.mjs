@@ -87,8 +87,9 @@ export function inProject(/** @type {string} */ root, /** @type {string} */ rel)
  */
 function entryInside(root, rel) {
   const cut = typeof rel === 'string' ? rel.lastIndexOf('/') : -1;
+  const pathEq = (a, b) => process.platform === 'win32' ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b);
   /* in Saved, the person's own library, a link may be anywhere, its top too */
-  const saved = typeof rel === 'string' && Boolean(rel) && resolve(root) === resolve(savedRoot());
+  const saved = typeof rel === 'string' && Boolean(rel) && pathEq(root, savedRoot());
   if ((cut > 0 && rel.startsWith(`${ASSETS}/`)) || saved) {
     const abs = join(cut > 0 ? inside(root, rel.slice(0, cut)) : root, rel.slice(cut + 1));
     if (lstatSync(abs, { throwIfNoEntry: false })?.isSymbolicLink() && !rel.slice(cut + 1).startsWith('.')) return abs;
@@ -158,14 +159,15 @@ const posix = (/** @type {string} */ p) => p.split(sep).join('/');
  * @param {string} name
  */
 export function cleanName(name) {
-  const clean = String(name ?? '').replace(/\s*[/\\:*?"<>|\u0000-\u001f\u007f]+\s*/g, ' ').trim().replace(/^[.\s]+/, '');
+  let clean = String(name ?? '').replace(/\s*[/\\:*?"<>|\u0000-\u001f\u007f]+\s*/g, ' ').trim().replace(/^[.\s]+/, '').replace(/[. ]+$/, '');
+  if (/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(clean)) clean = `_${clean}`;
   if (clean.length <= 120) return clean;
   const dot = clean.lastIndexOf('.');
   const ext = dot > 0 && clean.length - dot <= 13 ? clean.slice(dot) : '';
   let cut = 120 - ext.length;
   /* a cut between a surrogate pair would write half a character (U+FFFD) to disk */
   if (clean.charCodeAt(cut - 1) >= 0xd800 && clean.charCodeAt(cut - 1) <= 0xdbff) cut -= 1;
-  return `${clean.slice(0, cut).trimEnd()}${ext}`;
+  return `${clean.slice(0, cut).trimEnd().replace(/[. ]+$/, '')}${ext}`;
 }
 
 /**
@@ -456,7 +458,7 @@ export async function moveFile(root, from, asked) {
   const sidecars = media ? await moveMedia(root, src, dst) : [];
   if (!media && !alias) {
     await mkdir(dirname(dst), { recursive: true });
-    await rename(src, dst);
+    await replaceFile(src, dst);
   }
   if (alias) await mkdir(dirname(dst), { recursive: true });
   const where = movedTo(posix(relative(root, src)), posix(relative(root, dst)));
@@ -495,10 +497,10 @@ async function moveMedia(/** @type {string} */ root, /** @type {string} */ src, 
   try {
     for (const move of moves) {
       if (shared) await copyFile(move.from, move.to, constants.COPYFILE_EXCL);
-      else await rename(move.from, move.to);
+      else await replaceFile(move.from, move.to);
       done.push(move);
     }
-    await rename(src, dst);
+    await replaceFile(src, dst);
   } catch (error) {
     const failures = [];
     for (const move of done.reverse()) {
@@ -515,8 +517,13 @@ async function moveMedia(/** @type {string} */ root, /** @type {string} */ src, 
 
 /** Whether two paths are one file on disk: a name changed only in case, on a disk that ignores case, is not "taken". */
 function sameEntry(/** @type {string} */ a, /** @type {string} */ b) {
-  const x = statSync(a, { throwIfNoEntry: false }), y = statSync(b, { throwIfNoEntry: false });
-  return Boolean(x && y && x.dev === y.dev && x.ino === y.ino);
+  const x = statSync(a, { bigint: true, throwIfNoEntry: false }), y = statSync(b, { bigint: true, throwIfNoEntry: false });
+  if (!x || !y) return false;
+  if (x.ino !== 0n && y.ino !== 0n) return x.dev === y.dev && x.ino === y.ino;
+  if (process.platform === 'win32') {
+    try { return realpathSync.native(a).toLowerCase() === realpathSync.native(b).toLowerCase(); } catch { return false; }
+  }
+  return false;
 }
 
 /** Point every clip whose src is `from` (or inside the folder `from`) at `to`. Returns how many moved. */
@@ -690,20 +697,27 @@ export async function bringIn(root, into, paths, mode, { anywhere = false, platf
     /* the person picked it: theirs to read, whichever link leads there */
     addLinkedPlaces([from]);
     return queuedImport(dir, async () => {
-      const saved = mediaReferences(root).find((ref) => ref.to === from && dirname(join(root, ref.name)) === dir && referenceSource(root, join(root, ref.name)));
+      const samePath = (a, b) => platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+      const saved = mediaReferences(root).find((ref) => samePath(ref.to, from) && samePath(dirname(join(root, ref.name)), dir) && referenceSource(root, join(root, ref.name)));
       if (saved) return saved.name;
       const same = (await readdir(dir)).find((n) => {
         const at = join(dir, n);
-        try { return lstatSync(at).isSymbolicLink() && realpathSync.native(at) === from; } catch { return false; }
+        try { return lstatSync(at).isSymbolicLink() && samePath(realpathSync.native(at), from); } catch { return false; }
       });
       if (same) return posix(relative(root, join(dir, same)));
       const at = join(dir, freeIn(root, dir, name));
       const rel = posix(relative(root, at));
-      try { await makeLink(from, at, info.isDirectory() ? 'dir' : 'file'); }
+      try { await makeLink(from, at, info.isDirectory() ? (platform === 'win32' ? 'junction' : 'dir') : 'file'); }
       catch (e) {
         const code = /** @type {NodeJS.ErrnoException} */ (e).code;
-        if (platform !== 'win32' || !rel.startsWith('assets/') || !['UNKNOWN', 'EPERM', 'EACCES', 'ENOTSUP', 'EOPNOTSUPP', 'EINVAL', 'ENOSYS', 'EXDEV'].includes(code ?? '')) throw e;
-        changeMediaReferences(root, (entries) => [...entries, { name: rel, to: from, directory: info.isDirectory(), added: Date.now() }]);
+        if (platform !== 'win32' || !['UNKNOWN', 'EPERM', 'EACCES', 'ENOTSUP', 'EOPNOTSUPP', 'EINVAL', 'ENOSYS', 'EXDEV'].includes(code ?? '')) throw e;
+        if (rel.startsWith('assets/')) {
+          changeMediaReferences(root, (entries) => [...entries, { name: rel, to: from, directory: info.isDirectory(), added: Date.now() }]);
+        } else if (!info.isDirectory()) {
+          await copyFile(from, at);
+        } else {
+          throw e;
+        }
       }
       return rel;
     });

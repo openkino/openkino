@@ -63,8 +63,11 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 0 18px 0 80px;
+  padding: 0 18px 0 18px;
   color: var(--ok-n300);
+}
+:root[data-mac-chrome] .image-editor-topline {
+  padding-left: 80px;
 }
 .image-editor-topline > span:first-child {
   display: inline-flex;

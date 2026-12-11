@@ -71,7 +71,13 @@ export function resolveAgentBrowserExecutable(): string {
   const override = process.env.OPENKINO_AGENT_BROWSER_PATH;
   if (override) return override;
   const root = process.resourcesPath && !process.defaultApp ? path.join(process.resourcesPath, "agent-browser") : path.resolve(__dirname, "../release/agent-browser");
-  const manifest = JSON.parse(readFileSync(path.join(root, "manifest.json"), "utf8")) as { executable: string };
+  const manifestPath = path.join(root, "manifest.json");
+  if (!existsSync(manifestPath)) {
+    throw new Error(process.platform === "win32"
+      ? "当前 Windows 安装包暂未内置网页浏览引擎（agent-browser），暂不支持 canvas_browser。"
+      : `未找到网页浏览引擎清单：${manifestPath}`);
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { executable: string };
   return path.join(root, manifest.executable);
 }
 
@@ -353,8 +359,12 @@ export function createAgentBrowserRunner(dataRoot: string) {
     if (!chrome) return;
     chromes.delete(key);
     await browserCdp(chrome.port, "Browser.close");
-    for (let i = 0; i < 100 && alive(chrome.pid); i++) await delay(100);
-    if (alive(chrome.pid)) throw new Error(`Google Chrome 进程 ${chrome.pid} 未退出`);
+    if (Number.isInteger(chrome.pid) && chrome.pid > 0) {
+      for (let i = 0; i < 100 && alive(chrome.pid); i++) await delay(100);
+      if (alive(chrome.pid)) throw new Error(`Google Chrome 进程 ${chrome.pid} 未退出`);
+    } else {
+      for (let i = 0; i < 50 && await versionOf(chrome.port).catch(() => undefined); i++) await delay(100);
+    }
   };
   // The project's page, created on first use: a new tab in the account's Chrome and an agent-browser session on it.
   const pageFor = async (accountId: string | undefined, session: string, headless?: boolean, signal?: AbortSignal) => {
@@ -489,7 +499,7 @@ export function createAgentBrowserRunner(dataRoot: string) {
     async remove(id: string) {
       byId(id);
       await gateOf(id).write(() => quitChrome(id));
-      await rm(accountDir(id), { recursive: true, force: true });
+      await rm(accountDir(id), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       save(list().filter(account => account.id !== id));
     },
   };

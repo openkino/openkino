@@ -74,7 +74,7 @@ export const ACTIONS = [
   { id: 'overwrite-source', tab: 'player', keys: ['.'] },
   /* the basics */
   { id: 'undo', tab: 'basic', keys: ['mod+z'] },
-  { id: 'redo', tab: 'basic', keys: ['mod+shift+z'] },
+  { id: 'redo', tab: 'basic', keys: ['mod+shift+z', 'mod+y'] },
   { id: 'cut', tab: 'basic', keys: ['mod+x'] },
   { id: 'copy', tab: 'basic', keys: ['mod+c'] },
   { id: 'paste', tab: 'basic', keys: ['mod+v'] },

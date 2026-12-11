@@ -31,7 +31,7 @@
   min-height: 0;
   background: var(--openkino-agent-surface);
   color: var(--openkino-agent-text);
-  font-family: var(--canvas-font, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif);
+  font-family: var(--canvas-font, var(--ok-font-sans));
   font-size: var(--openkino-agent-chat-body);
   line-height: var(--openkino-agent-chat-leading);
 }

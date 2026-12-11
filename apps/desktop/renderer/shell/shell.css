@@ -68,14 +68,17 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  /* macOS traffic lights sit at x 14..66. */
-  padding: 0 10px 0 80px;
+  padding: 0 10px 0 10px;
   box-sizing: border-box;
   background: var(--ok-shell-bg);
   border-bottom: 1px solid var(--ok-shell-line);
   color: var(--ok-shell-text);
-  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", sans-serif;
+  font: 14px/1.4 var(--ok-font-sans);
   user-select: none;
+}
+/* macOS traffic lights sit at x 14..66. */
+:root[data-mac-chrome] .shell-tabstrip {
+  padding-left: 80px;
 }
 .shell-tabstrip > .native-drag-strip { height: var(--shell-strip-height); z-index: 0; }
 .shell-tabstrip :where(button:not(.platform-account-dropdown button)) { font: inherit; color: inherit; border: 0; background: transparent; cursor: pointer; padding: 0; }
@@ -196,7 +199,7 @@
   padding: 20px 16px 16px; box-sizing: border-box;
   border-radius: var(--ok-radius-panel); background: var(--ok-shell-panel); color: var(--ok-shell-text);
   box-shadow: var(--ok-shadow-menu);
-  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", sans-serif;
+  font: 14px/1.5 var(--ok-font-sans);
 }
 .shell-feedback button { font: inherit; color: inherit; border: 0; background: transparent; cursor: pointer; }
 .shell-feedback > header { display: flex; align-items: center; justify-content: space-between; }
