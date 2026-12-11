@@ -3,7 +3,7 @@ import { desktopCopy, type DesktopCopy } from "../../../../packages/shared/i18n/
 import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, ChevronDown, Download, LogIn, RotateCcw, X } from "lucide-react";
-import { LOCAL_AGENT_NAMES, type AgentChatActions, type AgentChatState, type AgentMessage, type AgentPart } from "../../../../packages/shared/ipc/agent-chat-contract";
+import { LOCAL_AGENT_NAMES, type AgentChatActions, type AgentChatState, type AgentMessage, type AgentPart, type AgentSessionConfig } from "../../../../packages/shared/ipc/agent-chat-contract";
 import type { Project } from "../../../../packages/shared/ipc/types";
 import type { RuntimeResourceStatus } from "../../../../packages/shared/ipc/runtime-resources";
 import { AgentStalledLine, AgentWorkingLine } from "./AgentActivity";
@@ -32,6 +32,34 @@ function workingLine(messages: readonly AgentMessage[], copy: DesktopCopy) {
 // The IPC layer wraps the provider's message; the card shows only the message itself.
 const agentErrorText = (error: string) => error.replace(/^Error invoking remote method '[^']*':\s*/, "").replace(/^(\w*Error:\s*)?(Internal error:\s*)?/, "");
 
+const MODEL_ERROR_PATTERN = /INVALID_ARGUMENT|code 400[^.\n]*invalid argument|invalid_request_error|MALFORMED_FUNCTION_CALL|STOP_REASON_CLIENT_STREAM_ERROR|context_length_exceeded|maximum context length|prompt is too long|INTERNAL\s*\(code 500\)|UNAVAILABLE\s*\(code 503\)|overloaded_error/i;
+
+function modelTier(value: string, name: string) {
+  const key = `${value} ${name}`.toLowerCase();
+  if (/\bopus\b/.test(key)) return 100;
+  if (/\bgpt-6\b|\bo3\b|\bo1\b/.test(key) && !/\b(mini|nano|flash)\b/.test(key)) return 90;
+  if (/\bsonnet\b/.test(key)) return 85;
+  if (/\b(fable|max|carbon)\b/.test(key) || (/\bpro\b/.test(key) && !/\borchestrator\b/.test(key))) return 75;
+  if (/\borchestrator\b/.test(key)) return 60;
+  if (/\b(flash|mini|haiku|hydrogen|nano|lite)\b/.test(key)) return 30;
+  return 50;
+}
+
+/** Suggests a stronger (or fallback alternative) model from the active runtime's live catalog when the current model fails a request. */
+export function suggestedUpgradeModel(config: AgentSessionConfig | undefined) {
+  const option = config?.options.find(item => item.category === "model" || item.id === "model");
+  if (!option) return undefined;
+  const current = option.values.find(item => item.value === option.currentValue);
+  const currentTier = current ? modelTier(current.value, current.name) : 50;
+  const candidates = option.values
+    .filter(item => item.value !== option.currentValue && item.value !== "default")
+    .map((item, index) => ({ item, index, tier: modelTier(item.value, item.name) }))
+    .sort((a, b) => b.tier - a.tier || a.index - b.index);
+  const pick = candidates[0];
+  if (!pick) return undefined;
+  return { optionId: option.id, value: pick.item.value, name: pick.item.name.replace(/\s*[(（].*[)）]$/, ""), upgrade: pick.tier > currentTier };
+}
+
 export function agentErrorRecovery(error: string, copy = desktopCopy("zh-CN")) {
   if (/request blocked before it reached Anthropic['’]s API\s*\(HTTP 403\)/i.test(error)) {
     return { kind: "network" as const, action: copy.agentNetworkHint };
@@ -47,6 +75,7 @@ export function agentErrorRecovery(error: string, copy = desktopCopy("zh-CN")) {
   }
   // A bare "token" also names request ids ("token_id=…"), so only an invalid/expired token counts.
   if (/auth|unauthori[sz]ed|登录|凭证|(invalid|expired|revoked)[ _-]?(access[ _-]?)?token|token[ _-]?(invalid|expired|revoked)|401\b/i.test(error)) return { kind: "auth" as const, action: copy.agentAuthExpired };
+  if (MODEL_ERROR_PATTERN.test(error)) return { kind: "modelError" as const, action: copy.agentInvalidRequest };
   if (/crash|崩溃|interrupted|中断|断开|ECONNRESET/i.test(error)) return { kind: "crash" as const, action: copy.agentInterrupted };
   return { kind: "other" as const, action: copy.inspectError };
 }
@@ -270,6 +299,36 @@ function AgentErrorCard({ state, actions, onPlatformSignIn }: { state: AgentChat
       </details>
     </section>
   );
+  if (recovery.kind === "modelError") {
+    const suggested = suggestedUpgradeModel(state.config);
+    const hint = suggested
+      ? (suggested.upgrade ? copy.agentModelUpgradeHint(suggested.name) : copy.agentModelSwitchHint(suggested.name))
+      : recovery.action;
+    const switchAndRetry = suggested && actions.setConfigOption && (
+      <button type="button" className="openkino-agent-error-retry" data-testid="agent-switch-model" disabled={state.running}
+        onClick={() => void (async () => {
+          const switched = await actions.setConfigOption!(suggested.optionId, suggested.value);
+          if (switched !== false && failedSend) await Promise.resolve(actions.send(failedSend.text, failedSend.attachments, failedSend.references)).catch(() => undefined);
+        })()}>
+        <RotateCcw aria-hidden="true" />{failedSend ? copy.switchModelAndRetry(suggested.name) : copy.switchToModel(suggested.name)}
+      </button>
+    );
+    return (
+      <section className="openkino-agent-error-card" role="alert" data-testid="agent-error-card">
+        <div className="openkino-agent-error-text">
+          {agentErrorText(state.error!)}
+          <div className="openkino-agent-error-recovery" data-recovery-kind="modelError">{hint}</div>
+        </div>
+        {switchAndRetry}
+        {retry}
+        {state.source !== "cloud" && (
+          <button type="button" className="openkino-agent-error-retry" data-testid="agent-switch-cloud" onClick={() => void actions.selectSource("cloud", "default")}>
+            {copy.cloudAgent}
+          </button>
+        )}
+      </section>
+    );
+  }
   return (
     <section className="openkino-agent-error-card" role="alert" data-testid="agent-error-card">
       <div className="openkino-agent-error-text">{agentErrorText(state.error!)}</div>

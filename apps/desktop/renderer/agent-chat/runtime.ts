@@ -192,7 +192,13 @@ export function useAgentChatIpcRuntime(initialState: AgentChatState, onSelectSou
       setState(current => ({ ...current, error: undefined, notice: `${name} 已登录，发送输入框里的消息即可继续` }));
     },
     setConfigOption: async (id, value) => {
-      await invoke({ chatId: state.sessionId, method: "setConfigOption", id, value }).catch((error: unknown) => setState(current => ({ ...current, error: error instanceof Error ? error.message : String(error) })));
+      try {
+        await invoke({ chatId: state.sessionId, method: "setConfigOption", id, value });
+        return true;
+      } catch (error: unknown) {
+        setState(current => ({ ...current, error: error instanceof Error ? error.message : String(error) }));
+        return false;
+      }
     },
     };
     return { actions, queue };

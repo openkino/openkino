@@ -201,8 +201,10 @@ export class AcpRuntime implements AgentRuntime {
       if (error instanceof RequestError && error.code === AUTH_REQUIRED && assistant === opened && !assistant.parts.length) { retracted = true; await this.store.retractTurn(this.projectId, chatId, [user.id, assistant.id]); }
       throw error;
     }
-    finally { this.turnActive = false; this.inbox = []; this.waiting = undefined; this.openSteer = undefined; this.claimInterjection = undefined; this.stall.stop(); this.stall = undefined; if (!retracted) await this.store.markNativeSeen(this.projectId, chatId, this.source); }
-    await writer.close();
+    finally {
+      this.turnActive = false; this.inbox = []; this.waiting = undefined; this.openSteer = undefined; this.claimInterjection = undefined; this.stall.stop(); this.stall = undefined;
+      if (!retracted) { await writer.close(); await this.store.markNativeSeen(this.projectId, chatId, this.source); }
+    }
     // agy reports a turn it could not finish (quota reached, model errors) as a closing "⚠ …" reply and ends it normally, also after
     // tool calls. Claude Code streams such a banner too but fails the turn; failing it here as well gives the error card its ways on.
     const last = this.kind === "antigravity" ? assistant.parts.at(-1) : undefined;

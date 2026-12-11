@@ -85,6 +85,7 @@ export const openkinoAntigravityPrompt = `${playbook}
 ${mediaViewing}
 Never open video or audio files with read_file: a file you read stays in the conversation and is resent with every later request, slowing each step to minutes. Watch footage with canvas_video_overview and canvas_video_inspect, and hear speech and beats with canvas_media_operation analyze_audio and the transcription tools; give media paths only to shell commands such as ffmpeg.
 OpenKino tools list their main argument types. Call openkino_tool_schema for the full schema and instructions when you need nested fields or exact values.
+For large canvas writes (canvas_production_plan, or canvas_create_node / canvas_update_node with long prompts or HTML), make one write tool call per step instead of bundling multiple large writes in a single parallel turn, and keep canvas_production_plan fields concise.
 
 ## Your own image generation
 
