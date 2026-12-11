@@ -15,6 +15,7 @@ import type { DesktopLocale } from '../ipc/desktop-language';
 import { desktopMessage } from '../i18n/desktop-i18n';
 import { desktopNodeComposerCopy } from '../i18n/desktop-node-composer-copy';
 import { byokService, parseByokModelId } from "../ipc/byok";
+import { openkinoModelSpec, type OpenkinoModelSpec } from "./openkino-models";
 import {
   buildFalInput,
   falVeoGrokMode,
@@ -37,67 +38,53 @@ import { platformGenerationModels,hostedGenerationConfig,hostedModel,hostedEntry
 import { LOCAL_CLI_PRESETS, isLocalCliProvider, localCliOf } from '../media/local-cli-media';
 import { LOCAL_TEXT_MODELS, isLocalTextModel, localTextModel } from './text-models';
 
-const OPENKINO_API_MEDIA_MODELS = [
-  ...(byokService("openkino").defaultImageModels ?? []).map(model => {
-    const isBanana3 = model.id === "openkino/nano-banana-3";
-    return {
-      id: model.id,
-      label: model.name,
-      kind: "image" as const,
-      provider: "byok" as const,
-      aliases: [] as readonly string[],
-      ratios: (isBanana3
-        ? ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"]
-        : ["1:1", "16:9", "9:16", "4:3", "3:4"]) as readonly string[],
-      resolutions: (isBanana3
-        ? ["1K", "2K", "4K", "8K"]
-        : ["1K", "2K"]) as readonly string[],
-      durations: [0] as readonly number[],
-      counts: [1, 2, 4] as readonly number[],
-      modes: ["标准"] as readonly string[],
-      references: "images" as const,
-      minReferences: 0,
-      ...(isBanana3 ? { maxReferences: 14 } : {}),
-      batchMode: "per-output" as const,
-    };
-  }),
-  ...(byokService("openkino").defaultVideoModels ?? []).map(model => {
-    const candidates = [model.defaultDuration, 5, 10, 15].filter(
-      (d, i, arr) => d > 0 && d <= model.maxDuration && arr.indexOf(d) === i,
-    );
-    const durations = candidates.length > 0 ? candidates : [model.defaultDuration];
-    return {
-      id: model.id,
-      label: model.name,
-      kind: "video" as const,
-      provider: "byok" as const,
-      aliases: [] as readonly string[],
-      ratios: ["16:9", "9:16", "1:1"] as readonly string[],
-      resolutions: ["720p", "1080p"] as readonly string[],
-      durations: durations as readonly number[],
-      defaultDuration: model.defaultDuration,
-      counts: [1] as readonly number[],
-      modes: ["标准"] as readonly string[],
-      references: "images" as const,
-      minReferences: 0,
-      batchMode: "per-output" as const,
-    };
-  }),
-  ...(byokService("openkino").defaultAudioModels ?? []).map(model => ({
-    id: model.id,
-    label: model.name,
-    kind: "audio" as const,
+function openkinoPresetFromSpec<K extends "image" | "video" | "audio">(
+  id: string,
+  label: string,
+  kind: K,
+  spec: OpenkinoModelSpec,
+) {
+  const maxReferences = spec.maxTotalReferences ?? (spec.maxImages + spec.maxVideos + spec.maxAudios);
+  return {
+    id,
+    label,
+    kind,
     provider: "byok" as const,
     aliases: [] as readonly string[],
-    ratios: ["1:1"] as readonly string[],
-    resolutions: ["standard"] as readonly string[],
-    durations: [0] as readonly number[],
-    counts: [1] as readonly number[],
-    modes: ["标准"] as readonly string[],
-    references: "none" as const,
+    ratios: spec.ratios,
+    ...(spec.defaultRatio ? { defaultRatio: spec.defaultRatio } : {}),
+    resolutions: spec.resolutions,
+    defaultResolution: spec.defaultResolution,
+    durations: spec.durations,
+    defaultDuration: spec.defaultDuration,
+    counts: spec.counts,
+    modes: spec.modes,
+    references: spec.references,
     minReferences: 0,
+    maxReferences,
+    ...(spec.allowEmptyPromptWithMedia ? { allowEmptyPromptWithMedia: true as const } : {}),
     batchMode: "per-output" as const,
-  })),
+  };
+}
+
+function requireOpenkinoSpec(modelId: string): OpenkinoModelSpec {
+  const spec = openkinoModelSpec(modelId);
+  if (!spec) {
+    throw new Error(`Missing OpenKino model capability spec for ${modelId}`);
+  }
+  return spec;
+}
+
+const OPENKINO_API_MEDIA_MODELS = [
+  ...(byokService("openkino").defaultImageModels ?? []).map(model =>
+    openkinoPresetFromSpec(model.id, model.name, "image", requireOpenkinoSpec(model.id)),
+  ),
+  ...(byokService("openkino").defaultVideoModels ?? []).map(model =>
+    openkinoPresetFromSpec(model.id, model.name, "video", requireOpenkinoSpec(model.id)),
+  ),
+  ...(byokService("openkino").defaultAudioModels ?? []).map(model =>
+    openkinoPresetFromSpec(model.id, model.name, "audio", requireOpenkinoSpec(model.id)),
+  ),
 ];
 
 /** UI count and provider request count are different for videos. */
@@ -119,12 +106,22 @@ export const GENERATION_MODELS = [
 
 /** Ratios that depend on the video mode (frame images fix the output shape). */
 export function videoModeRatios(model: string, mode?: string): string[] | undefined {
+  const spec = openkinoModelSpec(model);
+  if (spec && spec.kind === "video") {
+    const modeSpecific = mode && spec.modeRatios?.[mode];
+    if (modeSpecific) return [...modeSpecific];
+    if (spec.modeRatios) return [...spec.ratios];
+  }
   return falVeoGrokRatios(model, mode);
 }
 function byokFallbackModel(kind: NodeKind, modelId: string) {
   if (kind !== "image" && kind !== "video" && kind !== "audio") return undefined;
   const parsed = parseByokModelId(modelId);
   if (!parsed) return undefined;
+  const spec = openkinoModelSpec(modelId);
+  if (spec && spec.kind === kind) {
+    return openkinoPresetFromSpec(modelId, parsed.upstreamModel, kind, spec);
+  }
   const service = byokService(parsed.service);
   if (!service.capabilities.includes(kind)) return undefined;
   return {
@@ -144,44 +141,279 @@ function byokFallbackModel(kind: NodeKind, modelId: string) {
   };
 }
 
+function isLegacyDefaultResolution(rawLower: string, spec: OpenkinoModelSpec): boolean {
+  return (
+    (spec.kind === "video" && rawLower === "720p" && spec.resolutions.length === 1) ||
+    (spec.kind === "image" && rawLower === "1k" && (spec.defaultResolution === "2K" || spec.defaultResolution === "auto")) ||
+    (spec.kind === "audio" && rawLower === "standard")
+  );
+}
+
+function canonicalOpenkinoResolution(raw: string | undefined, spec?: OpenkinoModelSpec): string | undefined {
+  const trimmed = raw?.trim() ?? "";
+  if (!spec) return trimmed || undefined;
+  if (!trimmed) return spec.defaultResolution;
+  const lower = trimmed.toLowerCase();
+  const matched = spec.resolutions.find(candidate => candidate.toLowerCase() === lower);
+  if (matched) return matched;
+  if (isLegacyDefaultResolution(lower, spec)) return spec.defaultResolution;
+  return trimmed;
+}
+
 /** Shared BYOK / OpenKino Cloud media request payload builder used by both UI generation and Agent video preparation. */
 export function buildByokMediaInput(
   kind: "image" | "video" | "audio",
   prompt: string,
   config: GenerationConfig,
-  prepared: ReadonlyArray<{ kind?: "image" | "video" | "audio"; dataUri: unknown }>,
+  prepared: ReadonlyArray<{ kind?: "image" | "video" | "audio"; role?: FalReference["role"]; dataUri: unknown }>,
 ): Record<string, unknown> {
-  const imageUrls = prepared
-    .filter(item => item.kind === "image" || !item.kind)
-    .map(item => item.dataUri)
-    .filter((uri): uri is string => typeof uri === "string" && uri.length > 0);
+  const imageRefs = prepared
+    .filter(item => (item.kind === "image" || !item.kind) && typeof item.dataUri === "string" && item.dataUri.length > 0)
+    .map(item => ({ role: item.role, dataUri: item.dataUri as string }));
+  const imageUrls = imageRefs.map(item => item.dataUri);
   const videoUrls = prepared
-    .filter(item => item.kind === "video")
-    .map(item => item.dataUri)
-    .filter((uri): uri is string => typeof uri === "string" && uri.length > 0);
+    .filter(item => item.kind === "video" && typeof item.dataUri === "string" && item.dataUri.length > 0)
+    .map(item => item.dataUri as string);
   const audioUrls = prepared
-    .filter(item => item.kind === "audio")
-    .map(item => item.dataUri)
-    .filter((uri): uri is string => typeof uri === "string" && uri.length > 0);
+    .filter(item => item.kind === "audio" && typeof item.dataUri === "string" && item.dataUri.length > 0)
+    .map(item => item.dataUri as string);
   const params = config.parameters && typeof config.parameters === "object" ? config.parameters : undefined;
+  const spec = openkinoModelSpec(config.model);
+  const upstreamModel = parseByokModelId(config.model)?.upstreamModel ?? config.model;
+  const resolvedRes = canonicalOpenkinoResolution(config.resolution, spec);
+
+  if (kind === "audio") {
+    const isSuno = upstreamModel === "suno";
+    const custom = config.mode === "歌词成曲";
+    const audioFormat = resolvedRes && ["mp3", "m4a", "wav"].includes(resolvedRes.toLowerCase())
+      ? resolvedRes.toLowerCase()
+      : undefined;
+    const customDuration = custom && typeof params?.duration === "number" && Number.isFinite(params.duration) && params.duration > 0
+      ? Math.round(params.duration)
+      : undefined;
+    return {
+      _kind: "audio",
+      prompt,
+      count: config.count,
+      ...(isSuno ? { custom } : {}),
+      ...(typeof params?.instrumental === "boolean" ? { instrumental: params.instrumental } : {}),
+      ...(typeof params?.version === "string" && params.version.trim() ? { version: params.version.trim() } : {}),
+      ...(typeof params?.style === "string" && params.style.trim() ? { style: params.style.trim() } : {}),
+      ...(typeof params?.title === "string" && params.title.trim() ? { title: params.title.trim() } : {}),
+      ...(typeof params?.negative_tags === "string" && params.negative_tags.trim() ? { negative_tags: params.negative_tags.trim() } : {}),
+      ...(typeof params?.vocal_gender === "string" && params.vocal_gender.trim() ? { vocal_gender: params.vocal_gender.trim() } : {}),
+      ...(audioFormat ? { audio_format: audioFormat } : {}),
+      ...(customDuration !== undefined ? { duration: customDuration } : !isSuno && config.duration > 0 ? { duration: config.duration } : {}),
+      ...(typeof params?.nsfw_check === "boolean" ? { nsfw_check: params.nsfw_check } : {}),
+    };
+  }
+
+  if (kind === "video") {
+    const isHappywan = upstreamModel === "happywan";
+    const isSeedance = upstreamModel === "seedance-2.5" || upstreamModel === "seedance-2.5-flash";
+    const isKling = upstreamModel === "kling-4.0" || upstreamModel === "kling-4.0-flash";
+    const isKlingFlash = upstreamModel === "kling-4.0-flash";
+    const isMagi = upstreamModel === "magi-2";
+    const isVidu = upstreamModel === "vidu-q3-pro";
+    const isMuseVideo = upstreamModel === "muse-video";
+
+    const hasFrameRole = imageRefs.some(ref => ref.role === "first-frame" || ref.role === "last-frame");
+    const isEditMode = config.mode === "视频编辑";
+    const isExtendMode = config.mode === "视频续写";
+    const isFrameMode = config.mode === "首尾帧"
+      || config.mode === "首帧"
+      || (isVidu && imageRefs.length > 0)
+      || (!isEditMode && !isExtendMode && config.mode !== "全能参考" && hasFrameRole);
+
+    const videoVendorParams: Record<string, unknown> = {
+      ...(typeof params?.generate_audio === "boolean" ? { generate_audio: params.generate_audio } : {}),
+      ...(typeof params?.enhance_prompt === "boolean" ? { enhance_prompt: params.enhance_prompt } : {}),
+      ...(typeof params?.seed === "number" && Number.isInteger(params.seed) ? { seed: params.seed } : {}),
+      ...(typeof params?.output_format === "string" && params.output_format.trim() ? { output_format: params.output_format.trim() } : {}),
+      ...(typeof params?.return_last_frame === "boolean" ? { return_last_frame: params.return_last_frame } : {}),
+      ...(typeof params?.watermark === "boolean" ? { watermark: params.watermark } : {}),
+      ...(typeof params?.web_search === "boolean" ? { web_search: params.web_search } : {}),
+      ...(typeof params?.audio_setting === "string" && params.audio_setting.trim() ? { audio_setting: params.audio_setting.trim() } : {}),
+      ...(typeof params?.nsfw_check === "boolean" ? { nsfw_check: params.nsfw_check } : {}),
+    };
+
+    if (isEditMode) {
+      return {
+        _kind: "video",
+        prompt,
+        count: config.count,
+        omni_reference_task_type: "edit",
+        ...(resolvedRes ? { resolution: resolvedRes } : {}),
+        ...(isHappywan || isSeedance
+          ? { duration: -1, aspect_ratio: "adaptive" }
+          : isKling
+            ? {}
+            : { ...(config.ratio && config.ratio !== "auto" ? { aspect_ratio: config.ratio } : {}) }),
+        ...(videoUrls.length > 0 ? { video_urls: videoUrls } : {}),
+        ...(imageUrls.length > 0 ? { image_urls: imageUrls } : {}),
+        ...(audioUrls.length > 0 && (spec?.maxAudios ?? 1) > 0 ? { audio_urls: audioUrls } : {}),
+        ...videoVendorParams,
+      };
+    }
+
+    if (isExtendMode) {
+      const extendLastFrame = imageRefs.find(ref => ref.role === "last-frame")?.dataUri ?? imageRefs[0]?.dataUri;
+      return {
+        _kind: "video",
+        prompt,
+        count: config.count,
+        omni_reference_task_type: "extend",
+        duration: config.duration,
+        ...(resolvedRes ? { resolution: resolvedRes } : {}),
+        ...(isHappywan || isSeedance
+          ? { aspect_ratio: "adaptive" }
+          : isKling
+            ? {}
+            : { ...(config.ratio && config.ratio !== "auto" ? { aspect_ratio: config.ratio } : {}) }),
+        ...(videoUrls.length > 0 ? { video_urls: videoUrls } : {}),
+        ...(extendLastFrame ? { last_frame_image: extendLastFrame } : {}),
+        ...videoVendorParams,
+      };
+    }
+
+    if (isFrameMode) {
+      const explicitFirst = imageRefs.find(ref => ref.role === "first-frame")?.dataUri;
+      const explicitLast = imageRefs.find(ref => ref.role === "last-frame")?.dataUri;
+      const untagged = imageRefs
+        .filter(ref => ref.role !== "first-frame" && ref.role !== "last-frame")
+        .map(ref => ref.dataUri);
+      const firstFrame = explicitFirst ?? untagged[0];
+      const allowLastFrame = config.mode !== "首帧" && !isKlingFlash;
+      const lastFrame = allowLastFrame
+        ? (explicitLast ?? (explicitFirst ? untagged[0] : untagged[1]))
+        : undefined;
+      const hasFrames = Boolean(firstFrame || lastFrame);
+
+      let aspectRatio: string | undefined;
+      if (hasFrames) {
+        if (isKlingFlash || isVidu) {
+          aspectRatio = undefined;
+        } else if (isSeedance) {
+          aspectRatio = "adaptive";
+        } else if (isMagi) {
+          aspectRatio = config.ratio && config.ratio !== "21:9" && config.ratio !== "auto" ? config.ratio : undefined;
+        } else {
+          aspectRatio = config.ratio && config.ratio !== "auto" ? config.ratio : undefined;
+        }
+      } else {
+        aspectRatio = config.ratio && config.ratio !== "auto" ? config.ratio : undefined;
+      }
+
+      if (isVidu && hasFrames) {
+        const frameUrls = [firstFrame, lastFrame].filter((u): u is string => Boolean(u));
+        return {
+          _kind: "video",
+          prompt,
+          count: config.count,
+          duration: config.duration,
+          ...(resolvedRes ? { resolution: resolvedRes } : {}),
+          image_urls: frameUrls,
+          ...videoVendorParams,
+        };
+      }
+
+      const imageWithRoles: Array<{ url: string; role: "first_frame" | "last_frame" }> = [];
+      if (firstFrame) imageWithRoles.push({ url: firstFrame, role: "first_frame" });
+      if (lastFrame) imageWithRoles.push({ url: lastFrame, role: "last_frame" });
+
+      return {
+        _kind: "video",
+        prompt,
+        count: config.count,
+        duration: config.duration,
+        ...(resolvedRes ? { resolution: resolvedRes } : {}),
+        ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
+        ...(imageWithRoles.length > 0 ? { image_with_roles: imageWithRoles } : {}),
+        ...(firstFrame ? { first_frame_image: firstFrame } : {}),
+        ...(lastFrame ? { last_frame_image: lastFrame } : {}),
+        ...videoVendorParams,
+      };
+    }
+
+    // Omni-reference / standard mode (or T2V when no media refs are attached)
+    const hasAnyMedia = imageUrls.length > 0 || videoUrls.length > 0 || audioUrls.length > 0;
+    const aspectRatio = config.ratio && config.ratio !== "auto" ? config.ratio : undefined;
+
+    if (!hasAnyMedia) {
+      return {
+        _kind: "video",
+        prompt,
+        count: config.count,
+        duration: config.duration,
+        ...(resolvedRes ? { resolution: resolvedRes } : {}),
+        ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
+        ...videoVendorParams,
+      };
+    }
+
+    if (isMuseVideo) {
+      return {
+        _kind: "video",
+        prompt,
+        count: config.count,
+        duration: config.duration,
+        ...(resolvedRes ? { resolution: resolvedRes } : {}),
+        ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
+        ...(imageUrls.length > 0 ? { image_urls: imageUrls } : {}),
+        ...videoVendorParams,
+      };
+    }
+
+    const isOpenkinoMultimodal = Boolean(spec && spec.references === "multimodal");
+    return {
+      _kind: "video",
+      prompt,
+      count: config.count,
+      duration: config.duration,
+      ...(resolvedRes ? { resolution: resolvedRes } : {}),
+      ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
+      ...(imageUrls.length > 0 ? { image_urls: imageUrls } : {}),
+      ...(videoUrls.length > 0 ? { video_urls: videoUrls } : {}),
+      ...(audioUrls.length > 0 ? { audio_urls: audioUrls } : {}),
+      ...(isOpenkinoMultimodal
+        ? {
+            omni_reference_task_type: typeof params?.omni_reference_task_type === "string"
+              ? params.omni_reference_task_type
+              : "reference",
+            ...(isHappywan ? { generation_type: "reference" } : {}),
+          }
+        : typeof params?.omni_reference_task_type === "string"
+          ? { omni_reference_task_type: params.omni_reference_task_type }
+          : {}),
+      ...videoVendorParams,
+    };
+  }
+
+  // Image generation
+  const isMuseImage = upstreamModel === "muse-image";
+  const omitResolution = isMuseImage || !resolvedRes || resolvedRes.toLowerCase() === "auto";
+  const omitAspectRatio = !config.ratio || config.ratio === "原图" || (isMuseImage && config.ratio === "auto");
+
   return {
-    _kind: kind,
+    _kind: "image",
     prompt,
     count: config.count,
-    aspect_ratio: config.ratio,
-    resolution: config.resolution,
-    duration: config.duration,
-    ...(imageUrls[0] ? { image_url: imageUrls[0] } : {}),
+    ...(!omitAspectRatio ? { aspect_ratio: config.ratio } : {}),
+    ...(!omitResolution ? { resolution: resolvedRes } : {}),
     ...(imageUrls.length > 0 ? { image_urls: imageUrls } : {}),
-    ...(videoUrls.length > 0 ? { video_urls: videoUrls } : {}),
-    ...(audioUrls.length > 0 ? { audio_urls: audioUrls } : {}),
-    ...(typeof params?.background === "string" ? { background: params.background } : {}),
-    ...(typeof params?.thinking_level === "string" ? { thinking_level: params.thinking_level } : {}),
-    ...(typeof params?.task === "string" ? { task: params.task } : {}),
-    ...(typeof params?.mask_url === "string" ? { mask_url: params.mask_url } : {}),
-    ...(typeof params?.generate_audio === "boolean" ? { generate_audio: params.generate_audio } : {}),
-    ...(typeof params?.seed === "number" && Number.isInteger(params.seed) ? { seed: params.seed } : {}),
-    ...(typeof params?.omni_reference_task_type === "string" ? { omni_reference_task_type: params.omni_reference_task_type } : {}),
+    ...(typeof params?.quality === "string" && params.quality.trim() ? { quality: params.quality.trim() } : {}),
+    ...(typeof params?.output_format === "string" && params.output_format.trim() ? { output_format: params.output_format.trim() } : {}),
+    ...(typeof params?.background === "string" && params.background.trim() ? { background: params.background.trim() } : {}),
+    ...(typeof params?.thinking_level === "string" && params.thinking_level.trim() ? { thinking_level: params.thinking_level.trim() } : {}),
+    ...(typeof params?.task === "string" && params.task.trim() ? { task: params.task.trim() } : {}),
+    ...(typeof params?.mask_url === "string" && params.mask_url.trim() ? { mask_url: params.mask_url.trim() } : {}),
+    ...(typeof params?.google_search === "boolean" ? { google_search: params.google_search } : {}),
+    ...(typeof params?.grounding === "boolean" ? { grounding: params.grounding } : {}),
+    ...(typeof params?.safety_tolerance === "number" && Number.isFinite(params.safety_tolerance) ? { safety_tolerance: params.safety_tolerance } : {}),
+    ...(typeof params?.sequential_image_generation === "string" && params.sequential_image_generation.trim() ? { sequential_image_generation: params.sequential_image_generation.trim() } : {}),
+    ...(typeof params?.watermark === "boolean" ? { watermark: params.watermark } : {}),
+    ...(typeof params?.complexity === "string" && params.complexity.trim() ? { complexity: params.complexity.trim() } : {}),
+    ...(typeof params?.nsfw_check === "boolean" ? { nsfw_check: params.nsfw_check } : {}),
   };
 }
 
@@ -345,6 +577,116 @@ export function generationPreflightFailure(
     }
     if (config.provider === "byok") {
       if (!parseByokModelId(config.model)) throw new Error("BYOK 模型格式应为 <service>/<model-id>");
+      const spec = openkinoModelSpec(config.model);
+      if (spec) {
+        const modelLabel = generationModel(kind, config.model)?.label ?? config.model;
+        const imgRefs = prepared.filter(r => r.kind === "image");
+        const vidRefs = prepared.filter(r => r.kind === "video");
+        const audRefs = prepared.filter(r => r.kind === "audio");
+        const totalRefs = prepared.length;
+
+        if (spec.references === "none" && totalRefs > 0) {
+          throw new Error(`${modelLabel} 不支持参考素材输入，请移除参考连接。`);
+        }
+        if (vidRefs.length > 0 && spec.maxVideos === 0) {
+          throw new Error(`${modelLabel} 不支持视频参考，请移除视频引用。`);
+        }
+        if (audRefs.length > 0 && spec.maxAudios === 0) {
+          throw new Error(`${modelLabel} 不支持音频参考，请移除音频引用。`);
+        }
+        if (imgRefs.length > 0 && spec.maxImages === 0) {
+          throw new Error(`${modelLabel} 不支持图片参考，请移除图片引用。`);
+        }
+
+        const isEditMode = kind === "video" && config.mode === "视频编辑";
+        const isExtendMode = kind === "video" && config.mode === "视频续写";
+        const isFirstFrameMode = kind === "video" && config.mode === "首帧";
+        const isFirstLastFrameMode = kind === "video" && config.mode === "首尾帧";
+
+        if (isFirstFrameMode) {
+          if (imgRefs.length > 1) {
+            throw new Error(`${modelLabel} 首帧模式最多支持 1 张图片，当前有 ${imgRefs.length} 张。`);
+          }
+          if (vidRefs.length > 0 || audRefs.length > 0) {
+            throw new Error(`${modelLabel} 首帧模式仅支持图片参考，请移除视频或音频引用。`);
+          }
+        }
+        if (isFirstLastFrameMode) {
+          if (imgRefs.length > 2) {
+            throw new Error(`${modelLabel} 首尾帧模式最多支持 2 张图片，当前有 ${imgRefs.length} 张。`);
+          }
+          if (vidRefs.length > 0 || audRefs.length > 0) {
+            throw new Error(`${modelLabel} 首尾帧模式仅支持图片参考，请移除视频或音频引用。`);
+          }
+        }
+        if (isEditMode && vidRefs.length === 0) {
+          throw new Error(`${modelLabel} 视频编辑模式至少需要 1 段参考视频。`);
+        }
+        if (isExtendMode) {
+          if (vidRefs.length === 0) {
+            throw new Error(`${modelLabel} 视频续写模式至少需要 1 段参考视频。`);
+          }
+          if (audRefs.length > 0) {
+            throw new Error(`${modelLabel} 视频续写模式不支持音频参考，请移除音频引用。`);
+          }
+          if (imgRefs.length > 1) {
+            throw new Error(`${modelLabel} 视频续写模式最多支持 1 张尾帧图片。`);
+          }
+        }
+
+        if (imgRefs.length > spec.maxImages) {
+          throw new Error(`${modelLabel} 最多支持 ${spec.maxImages} 张参考图片，当前有 ${imgRefs.length} 张。`);
+        }
+        if (vidRefs.length > spec.maxVideos) {
+          throw new Error(`${modelLabel} 最多支持 ${spec.maxVideos} 段参考视频，当前有 ${vidRefs.length} 段。`);
+        }
+        if (audRefs.length > spec.maxAudios) {
+          throw new Error(`${modelLabel} 最多支持 ${spec.maxAudios} 段参考音频，当前有 ${audRefs.length} 段。`);
+        }
+        if (spec.maxTotalReferences !== undefined && totalRefs > spec.maxTotalReferences) {
+          throw new Error(`${modelLabel} 最多支持 ${spec.maxTotalReferences} 个参考素材，当前有 ${totalRefs} 个。`);
+        }
+        if (spec.maxVideoRefSeconds !== undefined && vidRefs.length > 0) {
+          const totalVideoSec = vidRefs.reduce((sum, ref) => sum + (ref.duration ?? 0), 0);
+          if (totalVideoSec > spec.maxVideoRefSeconds + 0.2) {
+            throw new Error(`${modelLabel} 的参考视频总时长不能超过 ${spec.maxVideoRefSeconds} 秒，当前为 ${totalVideoSec.toFixed(1)} 秒。`);
+          }
+        }
+
+        const resLower = (config.resolution ?? "").trim().toLowerCase();
+        const resMatches = spec.resolutions.some(candidate => candidate.toLowerCase() === resLower);
+        if (!resMatches && !isLegacyDefaultResolution(resLower, spec)) {
+          throw new Error(`${modelLabel} 不支持分辨率 ${config.resolution}，可选：${spec.resolutions.join(" / ")}。`);
+        }
+
+        if (kind === "video" && !isEditMode && !spec.durations.includes(config.duration)) {
+          const minDur = spec.durations[0];
+          const maxDur = spec.durations[spec.durations.length - 1];
+          throw new Error(`${modelLabel} 视频时长需在 ${minDur}–${maxDur} 秒之间，当前为 ${config.duration} 秒。`);
+        }
+
+        const params = config.parameters && typeof config.parameters === "object" ? config.parameters : undefined;
+        if (config.model === "openkino/suno" && params?.duration !== undefined) {
+          if (typeof params.duration !== "number" || !Number.isFinite(params.duration) || params.duration < 10 || params.duration > 360) {
+            throw new Error("Suno 自定义时长需在 10–360 秒之间。");
+          }
+        }
+
+        const allowsEmptyByMedia = Boolean(spec.allowEmptyPromptWithMedia)
+          && totalRefs > 0
+          && (!spec.allowEmptyPromptModes
+            || spec.allowEmptyPromptModes.includes(config.mode)
+            || (config.mode === "标准" && spec.allowEmptyPromptModes.includes(spec.modes[0])));
+        const allowsEmptySunoInstrumental = config.model === "openkino/suno"
+          && config.mode === "歌词成曲"
+          && params?.instrumental === true;
+        const allowsEmptyBananaUpscale = (config.model === "openkino/nano-banana-3" || config.model === "openkino/nano-banana-3-ext")
+          && params?.task === "upscale";
+        if (!requestPrompt.trim() && !allowsEmptyByMedia && !allowsEmptySunoInstrumental && !allowsEmptyBananaUpscale) {
+          throw new Error("请填写提示词");
+        }
+        return undefined;
+      }
       if (!requestPrompt.trim()) throw new Error("请填写提示词");
       return undefined;
     }
@@ -428,10 +770,16 @@ export function configuredGeneration(
   if (preset) {
     const mode = falVeoGrokMode(modelId) ?? (falV7ForEndpoint(config.model)&&config.model.endsWith('/precision')&&(preset.modes as readonly string[]).includes('precision')?'precision':preset.modes[0]);
     const ratios: readonly string[] = (kind === "video" ? videoModeRatios(modelId, mode) : undefined) ?? preset.ratios;
+    const defaultRatio = "defaultRatio" in preset && typeof preset.defaultRatio === "string" && ratios.includes(preset.defaultRatio)
+      ? preset.defaultRatio
+      : undefined;
+    const defaultResolution = "defaultResolution" in preset && typeof preset.defaultResolution === "string" && preset.resolutions.includes(preset.defaultResolution)
+      ? preset.defaultResolution
+      : undefined;
     return {
       ...config,
-      ratio: kind === "video" && ratios.includes("16:9") ? "16:9" : ratios[0],
-      resolution: preset.resolutions[0],
+      ratio: defaultRatio ?? (kind === "video" && ratios.includes("16:9") ? "16:9" : ratios[0]),
+      resolution: defaultResolution ?? preset.resolutions[0],
       duration: ("defaultDuration" in preset ? preset.defaultDuration : undefined) ?? preset.durations.find((duration: number) => duration === (kind === "video" ? 15 : 10)) ?? preset.durations.find((duration: number) => duration === 10) ?? preset.durations[0],
       count: preset.counts[0],
       mode,

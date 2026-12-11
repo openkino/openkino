@@ -106,6 +106,7 @@ import {
   FAL_DEFAULT_IMAGE_MODEL,
 } from "../../../packages/shared/models/fal-models";
 import { initialReferenceRole } from "../../../packages/shared/domain/references";
+import { videoFrameCount } from "../../../packages/shared/media/video-inputs";
 import {
   flushProjectDrafts,
   prepareProjectDraftsForAgentWrite,
@@ -822,7 +823,13 @@ export function App() {
       const autoPlace = centered || sourceIds.length > 0;
       const commands: Command[] = [{ type: "create_node", node: n, ...(autoPlace ? { autoPlace: true } : {}) }];
       if (!["group", "playlist", "stack"].includes(kind))
-        sourceIds.forEach((source) =>
+        sourceIds.forEach((source) => {
+          const sourceNode = projectRef.current?.nodes.find(node => node.id === source);
+          const sourceKind = sourceMemberId && source === sourceIds[0]
+            ? projectRef.current?.nodes.find(node => node.id === sourceMemberId)?.kind
+            : sourceNode && projectRef.current
+              ? effectiveMediaNode(projectRef.current, sourceNode).kind
+              : sourceNode?.kind;
           commands.push({
             type: "connect",
             edge: {
@@ -834,12 +841,13 @@ export function App() {
                 ? { sourceOutputIndex }
                 : {}),
               role:
-                projectRef.current?.nodes.find(node => node.id === source)?.kind === "text" || (kind === "video" && n.config?.mode === "全能参考")
+                sourceKind === "text" ||
+                (kind === "video" && (videoFrameCount(n.config?.mode) === 0 || (sourceKind !== undefined && sourceKind !== "image")))
                   ? "reference"
                   : initialReferenceRole(kind, sourceIds.length),
             },
-          }),
-        );
+          });
+        });
       const current = projectRef.current;
       if (!current || current.id !== projectId) return undefined;
       const saved = await dispatch({ type: "batch", commands: placeCanvasOutputs(current, commands, undefined, n.id) });

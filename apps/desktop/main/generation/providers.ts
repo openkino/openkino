@@ -1271,7 +1271,7 @@ export class GenerationService {
         }
         if (asset.kind === "video" || asset.kind === "audio") {
           if (!stat.isFile() || !stat.size) throw new Error("参考媒体文件无效");
-          if(config.model.startsWith('openkino-cloud/')||falV7ForEndpoint(config.model)){
+          if(config.provider === "byok" || config.model.startsWith('openkino-cloud/')||falV7ForEndpoint(config.model)){
             const bytes=await fs.readFile(file);
             const metadata=await hostedReferenceMetadata(bytes,asset.kind,path.extname(file).toLowerCase(),asset);
             prepared.push({...metadata,dataUri:`data:${metadata.mimeType};base64,${bytes.toString('base64')}`,role:reference.role,kind:asset.kind});
@@ -1319,7 +1319,7 @@ export class GenerationService {
         prepared.push({
           dataUri: `data:${mimeType};base64,${bytes.toString("base64")}`,
           role: reference.role,
-          ...(config.model.startsWith('openkino-cloud/')||falV7ForEndpoint(config.model)?{kind:'image' as const,width:metadata.width,height:metadata.height,sizeBytes:bytes.length,mimeType}:{}),
+          ...(config.provider === "byok" || config.model.startsWith('openkino-cloud/')||falV7ForEndpoint(config.model)?{kind:'image' as const,width:metadata.width,height:metadata.height,sizeBytes:bytes.length,mimeType}:{}),
         });
       }
       input = config.provider === "byok"
@@ -1947,7 +1947,7 @@ export class GenerationService {
           if (signal.aborted) throw new Error("cancelled");
           const audioMetadata = output.audioMetadata ? platformAudioMetadataSchema.parse(output.audioMetadata) : undefined;
           if (
-            !/^\.(png|jpg|jpeg|webp|gif|avif|mp4|mov|webm|mp3|wav|ogg|m4a|flac)$/.test(
+            !/^\.(png|jpg|jpeg|webp|gif|avif|svg|mp4|mov|webm|mp3|wav|ogg|m4a|flac)$/.test(
               output.extension,
             )
           )

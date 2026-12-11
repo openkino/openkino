@@ -12,6 +12,7 @@ import { FAL_GROK_15_MODELS } from "../../../../packages/shared/models/fal-model
 import { assertMockProviderAvailable, MOCK_PROVIDER_ENABLED } from "../../../../packages/shared/models/mock-provider";
 import { buildFalInput, resolveFalModel, falImageReferenceMaxBytes, FAL_SEEDANCE_25_REFERENCE_MODEL, FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL, FAL_KLING_O3_REFERENCE_MODEL, type FalReference } from "../../../../packages/shared/models/fal-models";
 import { buildByokMediaInput, generationPreflightIssue, generationModel } from "../../../../packages/shared/models/generation-ui";
+import { openkinoModelSpec } from "../../../../packages/shared/models/openkino-models";
 import { byokService, parseByokModelId } from "../../../../packages/shared/ipc/byok";
 import { promptDocumentText } from "../../../../packages/shared/media/prompt-document";
 import { obsoleteReferenceEdges } from "../../../../packages/shared/domain/obsolete-references";
@@ -152,7 +153,7 @@ export async function prepareCanvasVideoFiles(
       const stat = await fs.stat(identity.staged);
       let media = decoded.get(asset.id);
       if (!media) {
-        if(hosted){
+        if(hosted || config.provider === "byok"){
           const bytes=await fs.readFile(identity.staged);
           const metadata=await hostedReferenceMetadata(bytes,asset.kind,path.extname(identity.staged).toLowerCase(),asset);
           media={...metadata,dataUri:`data:${metadata.mimeType};base64,${bytes.toString('base64')}`};
@@ -171,8 +172,9 @@ export async function prepareCanvasVideoFiles(
         decoded.set(asset.id, media);
       }
       if (asset.kind !== "image" && !upscale && !hosted && !editing) {
-        timed[asset.kind] += media.duration!;
-        if (timed[asset.kind] > 30.2) throw new Error("参考视频或音频各自总时长不能超过 30.2 秒");
+        timed[asset.kind] += media.duration ?? 0;
+        const maxRefSeconds = openkinoModelSpec(config.model)?.maxVideoRefSeconds ?? 30.2;
+        if (timed[asset.kind] > maxRefSeconds) throw new Error(`参考视频或音频各自总时长不能超过 ${maxRefSeconds} 秒`);
       }
       prepared.push({ kind: asset.kind, role: reference.role, ...media });
       details.push({ ...reference, kind: asset.kind, name: asset.name, width: media.width, height: media.height, duration: media.duration, bytes: stat.size, contentHash: identity.hash });
@@ -203,7 +205,9 @@ export async function prepareCanvasVideoFiles(
       cost: MOCK_PROVIDER_ENABLED && config.provider === "mock"
         ? "Mock，不调用付费模型"
         : openkinoVideoSpec
-          ? `预计 ${Math.round(openkinoVideoSpec.creditsPerSecond * config.duration * config.count)} 积分（${openkinoVideoSpec.name} · ${config.count} 段 × ${config.duration} 秒 · ${config.resolution}）；仅本次，不自动重试`
+          ? (config.mode === "视频编辑"
+              ? `预计按源视频时长计费（${openkinoVideoSpec.name} · ${config.resolution}）；仅本次，不自动重试`
+              : `预计 ${Math.round(openkinoVideoSpec.creditsPerSecond * config.duration * config.count)} 积分（${openkinoVideoSpec.name} · ${config.count} 段 × ${config.duration} 秒 · ${config.resolution}）；仅本次，不自动重试`)
           : `金额未知；本次批准 ${config.count} 段视频，每段 ${config.duration} 秒、${config.resolution}，不自动重试`,
     };
     if(hosted)summary.cost=`预留 ${config.platformQuote!.credits*config.count} 积分，按实际账单结算；仅本次，不自动重试`;

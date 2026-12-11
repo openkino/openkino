@@ -3,6 +3,7 @@ import { hostedCatalog, hostedEntry, type HostedCatalogModel } from '../models/h
 import { falV7, falV7ForEndpoint } from '../models/fal-models-v7';
 import { falV6ForEndpoint } from '../models/fal-models-v6';
 import { falV6Capability, type HostedField } from '../models/capability';
+import { openkinoModelSpec } from '../models/openkino-models';
 export { hostedModel, hostedEntry } from '../models/hosted-catalog';
 export { hostedInput, hostedParameters, hostedReferenceDescriptor } from './platform-generation-input';
 
@@ -25,9 +26,10 @@ export function hostedGenerationConfig(kind:'image'|'video'|'audio'):GenerationC
   return {provider:'fal',model:'openkino-cloud/'+pick.model,ratio:pick.ratio,resolution:pick.resolution,duration:kind==='audio'?0:5,count:1,mode:pick.mode,...(kind==='video'?{draft:false}:{})};
 }
 
-/** Settable fields for a node's model: hosted ones from the catalog, BYOK fal ones from the endpoint contract. */
+/** Settable fields for a node's model: hosted ones from the catalog, OpenKino Cloud specs, or BYOK fal endpoint contracts. */
 export function modelParameterFields(id:string):readonly HostedField[] {
   if(id.startsWith('openkino-cloud/'))return hostedEntry(id)?.capabilities.fields??[];
+  const ok=openkinoModelSpec(id);if(ok)return ok.fields;
   const v7=falV7ForEndpoint(id);if(v7)return falV7[v7].capability.fields;
   const v6=falV6ForEndpoint(id);return v6?falV6Capability(v6).fields:[];
 }

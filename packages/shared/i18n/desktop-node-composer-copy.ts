@@ -21,6 +21,7 @@ const en = {
   seedanceUsHint: desktopMessage("en", "desktop.node.composer.seedanceUsHint"),
   editingHint: desktopMessage("en", "desktop.node.composer.editingHint"),
   multimodalHint: desktopMessage("en", "desktop.node.composer.multimodalHint"),
+  openkinoVideoHint: "Supports text to video and reference inputs for the selected mode. Aspect ratio, resolution, duration, and audio depend on the model.",
   firstFrameHint: desktopMessage("en", "desktop.node.composer.firstFrameHint"),
   textToImageHint: desktopMessage("en", "desktop.node.composer.textToImageHint"),
   moreSettings: desktopMessage("en", "desktop.node.composer.moreSettings"), modelDefault: desktopMessage("en", "desktop.node.composer.modelDefault"), on: desktopMessage("en", "desktop.node.composer.on"), off: desktopMessage("en", "desktop.node.composer.off"), applying: desktopMessage("en", "desktop.node.composer.applying"), applySettings: desktopMessage("en", "desktop.node.composer.applySettings"),
@@ -48,6 +49,7 @@ const zh: typeof en = {
   seedanceUsHint: desktopMessage("zh-CN", "desktop.node.composer.seedanceUsHint"),
   editingHint: desktopMessage("zh-CN", "desktop.node.composer.editingHint"),
   multimodalHint: desktopMessage("zh-CN", "desktop.node.composer.multimodalHint"),
+  openkinoVideoHint: "支持文生视频及所选模式的参考输入；比例、分辨率、时长与音频能力以当前模型为准。",
   firstFrameHint: desktopMessage("zh-CN", "desktop.node.composer.firstFrameHint"),
   textToImageHint: desktopMessage("zh-CN", "desktop.node.composer.textToImageHint"),
   moreSettings: desktopMessage("zh-CN", "desktop.node.composer.moreSettings"), modelDefault: desktopMessage("zh-CN", "desktop.node.composer.modelDefault"), on: desktopMessage("zh-CN", "desktop.node.composer.on"), off: desktopMessage("zh-CN", "desktop.node.composer.off"), applying: desktopMessage("zh-CN", "desktop.node.composer.applying"), applySettings: desktopMessage("zh-CN", "desktop.node.composer.applySettings"),
@@ -61,10 +63,27 @@ const englishModelGroups = new Map(Object.entries({
   图片生成: "Image generation", 图片编辑: "Image editing", 配音: "Voice", 音乐: "Music", 音效: "Sound effects", 音频处理: "Audio processing", 文本模型: "Text models",
 }));
 
+const zhOptions = new Map(Object.entries({
+  auto: "自动", adaptive: desktopMessage("zh-CN", "desktop.node.composer.adaptive"),
+  "768sq": "768px（0.5K）", "1.5K": "1.5K", "480P": "480p", "720P": "720p", "1080P": "1080p", "4k": "4K", "8K": "8K",
+  视频续写: "视频续写", 描述成曲: "描述成曲", 歌词成曲: "歌词成曲",
+  mp3: "MP3", m4a: "M4A", wav: "WAV", png: "PNG", jpeg: "JPEG", webp: "WebP", gif: "GIF", svg: "SVG", mp4: "MP4", mov: "MOV",
+  standard: "标准", transparent: "透明", opaque: "不透明", origin: "原声",
+  minimal: "极简", low: "低", medium: "中", high: "高", xhigh: "极高", max: "最高",
+  generate: "生成", upscale: "超分放大", enabled: "开启", disabled: "关闭",
+  male: "男声", female: "女声", Male: "男声", Female: "女声",
+}));
+
 const englishOptions = new Map(Object.entries({
-  auto: desktopMessage("en", "desktop.node.composer.autoRatio"), adaptive: desktopMessage("en", "desktop.node.composer.adaptive"),
-  参考生视频: "Reference to video", 音频驱动: "Audio-driven", 歌曲: "Song", 纯音乐: "Instrumental",
+  auto: "Auto", adaptive: desktopMessage("en", "desktop.node.composer.adaptive"),
+  "768sq": "768px (0.5K)", "1.5K": "1.5K", "480P": "480p", "720P": "720p", "1080P": "1080p", "4k": "4K", "8K": "8K",
+  参考生视频: "Reference to video", 视频续写: "Video extension", 音频驱动: "Audio-driven", 歌曲: "Song", 纯音乐: "Instrumental",
   歌词成曲: "Lyrics to song", 描述成曲: "Description to song",
+  mp3: "MP3", m4a: "M4A", wav: "WAV", png: "PNG", jpeg: "JPEG", webp: "WebP", gif: "GIF", svg: "SVG", mp4: "MP4", mov: "MOV",
+  standard: "Standard", transparent: "Transparent", opaque: "Opaque", origin: "Original",
+  minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max",
+  generate: "Generate", upscale: "Upscale", enabled: "Enabled", disabled: "Disabled",
+  male: "Male", female: "Female", Male: "Male", Female: "Female",
 }));
 
 // Translate OpenKino catalog annotations without changing model or provider names.
@@ -82,14 +101,41 @@ const englishBlockers = new Map(Object.entries({
   "切换后会产生重复引用，已保留原输入；请先手动调整重复来源。": "Switching would duplicate a reference. Existing inputs were kept. Adjust the duplicate sources first.",
 }));
 
+const zhHostedLabels = new Map(Object.entries({
+  seed: "随机种子", generate_audio: "生成音频", negative_prompt: "负面提示词",
+  enhance_prompt: "提示词优化", return_last_frame: "返回尾帧", watermark: "添加水印",
+  web_search: "联网搜索", audio_setting: "音频设置", thinking_level: "思考级别",
+  output_format: "输出格式", quality: "质量", complexity: "画面复杂度",
+  grounding: "联网依据", safety_tolerance: "安全容忍度",
+  sequential_image_generation: "连续组图", background: "背景", task: "任务模式",
+  google_search: "Google 搜索", version: "模型版本", instrumental: "纯音乐",
+  style: "曲风", title: "歌名", negative_tags: "排除风格",
+  vocal_gender: "人声性别", duration: "时长（秒）",
+}));
+
 const englishHostedLabels = new Map(Object.entries({
-  随机种子: "Random seed", 生成音频: "Generate audio", 视频编码: "Video codec", 视频码率: "Video bitrate", 提示词扩写: "Prompt expansion", 输出内容: "Output content",
+  seed: "Random seed", generate_audio: "Generate audio", negative_prompt: "Negative prompt",
+  enhance_prompt: "Enhance prompt", return_last_frame: "Return last frame", watermark: "Watermark",
+  web_search: "Web search", audio_setting: "Audio setting", thinking_level: "Thinking level",
+  output_format: "Output format", quality: "Quality", complexity: "Complexity",
+  grounding: "Grounding", safety_tolerance: "Safety tolerance",
+  sequential_image_generation: "Sequential generation", background: "Background", task: "Task",
+  google_search: "Google Search", version: "Version", instrumental: "Instrumental",
+  style: "Style", title: "Title", negative_tags: "Negative tags",
+  vocal_gender: "Vocal gender", duration: "Duration (s)",
+  随机种子: "Random seed", 生成音频: "Generate audio", 视频编码: "Video codec", 视频码率: "Video bitrate", 提示词扩写: "Prompt expansion", 提示词优化: "Enhance prompt", 优化提示词: "Enhance prompt", 输出内容: "Output content",
+  返回尾帧: "Return last frame", 输出尾帧: "Return last frame", 添加水印: "Watermark", 水印: "Watermark", 音频设置: "Audio setting", 声音设置: "Audio setting",
+  画面复杂度: "Complexity", 复杂度: "Complexity", 联网依据: "Grounding", 联网增强: "Grounding", 事实检索: "Grounding", 安全容忍度: "Safety tolerance", 安全级别: "Safety tolerance",
+  连续组图: "Sequential generation", 连续出图: "Sequential generation", 组图生成: "Sequential generation", 背景: "Background", 专项任务: "Task", 任务模式: "Task", 任务类型: "Task", 任务: "Task", 画质: "Quality",
+  "Google 搜索": "Google Search", 谷歌搜索: "Google Search", 模型版本: "Version", 版本: "Version", 纯音乐: "Instrumental", 仅伴奏: "Instrumental",
+  风格: "Style", 音乐风格: "Style", 歌名: "Title", 歌曲标题: "Title", 标题: "Title", 排除风格: "Negative tags", 不要的风格: "Negative tags", 负面标签: "Negative tags",
+  "时长（秒）": "Duration (s)", 时长: "Duration (s)", 音频时长: "Duration (s)",
   生成字幕: "Generate captions", 动作风格: "Motion style", 负面提示词: "Negative prompt", 生成步数: "Generation steps",
   放大倍数: "Upscale factor", 输出帧率: "Output frame rate", 胶片颗粒: "Film grain", "H264 输出": "H264 output", 慢动作倍数: "Slow-motion factor", 噪声: "Noise",
   输出格式: "Output format", 质量: "Quality", 写入模式: "Write mode", 背景颜色: "Background color", 容器与编码: "Container and codec", 保留音轨: "Keep audio track", 自动裁切: "Auto-crop",
   应用蒙版: "Apply mask", 检测阈值: "Detection threshold", 最多目标数: "Maximum objects", 目标语言: "Target language", 仅翻译音轨: "Translate audio only", 说话人数: "Number of speakers",
   生成字幕文件: "Generate caption file", 移除原背景音乐: "Remove original background music", 增强替换语音: "Enhance replacement speech", 保留原视频人声: "Keep original dialogue",
-  图片格式: "Image format", 图片质量: "Image quality", 图片背景: "Image background", 联网搜索: "Web search", 思考级别: "Thinking level",
+  图片格式: "Image format", 图片质量: "Image quality", 图片背景: "Image background", 联网搜索: "Web search", 网络搜索: "Web search", 思考级别: "Thinking level", 思考深度: "Thinking level",
   音色: "Voice", 歌词: "Lyrics", "歌词（歌曲模式必填）": "Lyrics (required in Song mode)", 曲风: "Style", "曲风（歌词成曲）": "Style (Lyrics to song)",
   "歌名（歌词成曲）": "Song title (Lyrics to song)", "不要的风格（歌词成曲）": "Styles to avoid (Lyrics to song)", 人声性别: "Vocal gender",
   "我确认这是我本人的声音，或已获得本人授权": "I confirm this is my voice or I have permission from the person whose voice is used.",
@@ -99,7 +145,9 @@ const identity = (value: string) => value;
 
 export function desktopNodeComposerCopy(locale: DesktopLocale) {
   const english = locale === "en";
-  const option = (value: string) => (english ? englishOptions.get(value) : undefined) ?? desktopCopy(locale).generationOption(value);
+  const option = (value: string) =>
+    (english ? englishOptions.get(value) : zhOptions.get(value)) ??
+    desktopCopy(locale).generationOption(value);
   return {
     ...(english ? en : zh),
     option,
@@ -107,6 +155,9 @@ export function desktopNodeComposerCopy(locale: DesktopLocale) {
     modelName: english ? (name: string) => name === "Codex 生图" ? "Codex Image" : name.split(" · ").map(part => englishModelNotes.get(part) ?? englishModelGroups.get(part) ?? option(part)).join(" · ") : identity,
     localRoute: (name: string) => name.startsWith("本机 ") ? desktopMessage(locale, "desktop.node.composer.localRoute", { name: name.slice(3) }) : name,
     inputBlock: english ? (message: string) => englishBlockers.get(message) ?? message : identity,
-    hostedLabel: english ? (label: string) => englishHostedLabels.get(label) ?? label : identity,
+    hostedLabel: (label: string, key?: string) =>
+      english
+        ? englishHostedLabels.get(label) ?? (key ? englishHostedLabels.get(key) : undefined) ?? label
+        : zhHostedLabels.get(label) ?? (key && /^[a-z0-9_]+$/i.test(label) ? zhHostedLabels.get(key) : undefined) ?? label,
   };
 }

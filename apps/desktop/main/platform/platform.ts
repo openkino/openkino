@@ -25,6 +25,7 @@ import {probe,runMedia} from '../media/media';
 import { TranscriptionConsentDeclined } from '../editor/editor-node-transcription';
 import type { PiAgentModel } from '../agent/pi-agent';
 import { byokService } from '../../../../packages/shared/ipc/byok';
+import { openkinoModelSpec } from '../../../../packages/shared/models/openkino-models';
 
 const defaultPlatformOrigin='https://desktop.openkino.app';
 /** Keep a generous submit timeout so synchronous upstream generations finish cleanly. */
@@ -475,18 +476,41 @@ export class PlatformService {
     if(args.action==='models'){
       const fallbackOpenKinoModels = () => {
         const svc = byokService('openkino');
+        const specFields = (id: string) => {
+          const spec = openkinoModelSpec(id);
+          if (!spec) return {};
+          const positiveDurations = spec.durations.filter(d => d > 0);
+          return {
+            modes: spec.modes,
+            resolutions: spec.resolutions,
+            defaultResolution: spec.defaultResolution,
+            ratios: spec.ratios,
+            ...(spec.modeRatios ? { modeRatios: spec.modeRatios } : {}),
+            ...(positiveDurations.length ? { minDuration: positiveDurations[0], maxDuration: positiveDurations[positiveDurations.length - 1], defaultDuration: spec.defaultDuration } : {}),
+            references: spec.references,
+            maxReferences: spec.maxTotalReferences ?? spec.maxImages,
+            maxImages: spec.maxImages,
+            maxVideos: spec.maxVideos,
+            maxAudios: spec.maxAudios,
+            promptRefStyle: spec.promptRefStyle,
+            fields: spec.fields,
+          };
+        };
         const all = [
           ...(svc.defaultImageModels ?? []).map(m => ({
             model: m.id, name: m.name, kind: 'image' as const, provider: 'byok' as const,
             credits: m.creditsPerImage, description: m.specEn, vendor: m.vendor, creditsPerImage: m.creditsPerImage,
+            ...specFields(m.id),
           })),
           ...(svc.defaultVideoModels ?? []).map(m => ({
             model: m.id, name: m.name, kind: 'video' as const, provider: 'byok' as const,
             credits: m.creditsPerSecond * m.defaultDuration, description: m.specEn, vendor: m.vendor, defaultDuration: m.defaultDuration, maxDuration: m.maxDuration, creditsPerSecond: m.creditsPerSecond,
+            ...specFields(m.id),
           })),
           ...(svc.defaultAudioModels ?? []).map(m => ({
             model: m.id, name: m.name, kind: 'audio' as const, provider: 'byok' as const,
             credits: m.creditsPerTrack, description: m.specEn, vendor: m.vendor, creditsPerTrack: m.creditsPerTrack, capabilities: ['music'] as const,
+            ...specFields(m.id),
           })),
         ];
         return {

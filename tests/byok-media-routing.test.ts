@@ -1,21 +1,39 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
 import { applyCommand, createProject, createNode } from "../packages/shared/domain/domain";
+import { byokService } from "../packages/shared/ipc/byok";
+import { modelParameterFields } from "../packages/shared/ipc/platform-generation";
+import type { ProviderSettings } from "../packages/shared/ipc/types";
 import { promptDocumentText, supportsPromptProviderReferences } from "../packages/shared/media/prompt-document";
+import { buildFalPrompt } from "../packages/shared/models/fal-prompt";
 import {
   buildByokMediaInput,
+  configuredGeneration,
   generationModel,
   generationPreflightIssue,
   normalizeGenerationConfigProvider,
   providerRequestPlan,
+  videoModeRatios,
 } from "../packages/shared/models/generation-ui";
+import { intRange, OPENKINO_MODEL_SPECS, openkinoModelSpec } from "../packages/shared/models/openkino-models";
 import { prepareCanvasVideoFiles } from "../apps/desktop/main/canvas/canvas-generation-plan";
 import { ByokMediaClient } from "../apps/desktop/main/generation/byok-client";
+import { FalError } from "../apps/desktop/main/generation/fal";
 
 const tempDirs: string[] = [];
+
+const SAMPLE_PNG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+const SAMPLE_PNG_2 = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 83]);
+const SAMPLE_MP4 = Buffer.from([0, 0, 0, 20, 102, 116, 121, 112, 105, 115, 111, 109, 0, 0, 2, 0]);
+const SAMPLE_MP3 = Buffer.from([73, 68, 51, 3, 0, 0, 0, 0, 0, 10, 255, 251, 144, 0, 0, 0]);
+
+const SAMPLE_PNG_URI = `data:image/png;base64,${SAMPLE_PNG.toString("base64")}`;
+const SAMPLE_PNG_2_URI = `data:image/png;base64,${SAMPLE_PNG_2.toString("base64")}`;
+const SAMPLE_MP4_URI = `data:video/mp4;base64,${SAMPLE_MP4.toString("base64")}`;
+const SAMPLE_MP3_URI = `data:audio/mpeg;base64,${SAMPLE_MP3.toString("base64")}`;
 
 afterEach(async () => {
   while (tempDirs.length) {
@@ -24,15 +42,476 @@ afterEach(async () => {
   }
 });
 
-describe("OpenKino Cloud & BYOK unified media routing", () => {
+describe("OpenKino Cloud single-source-of-truth capability registry", () => {
+  it("defines exact durations, resolutions, modes, ratios and fields for all 17 visible models + nano-banana-3-ext", () => {
+    const svc = byokService("openkino");
+    const visibleIds = [
+      ...(svc.defaultImageModels ?? []).map(m => m.id),
+      ...(svc.defaultVideoModels ?? []).map(m => m.id),
+      ...(svc.defaultAudioModels ?? []).map(m => m.id),
+    ];
+    expect(visibleIds).toHaveLength(17);
+    for (const id of [...visibleIds, "openkino/nano-banana-3-ext"]) {
+      const spec = openkinoModelSpec(id);
+      expect(spec, `missing spec for ${id}`).toBeDefined();
+      const preset = generationModel(spec!.kind, id);
+      expect(preset?.provider).toBe("byok");
+      expect(preset?.resolutions).toEqual(spec!.resolutions);
+      expect(preset?.durations).toEqual(spec!.durations);
+      expect(preset?.modes).toEqual(spec!.modes);
+    }
+
+    // Video specs
+    expect(OPENKINO_MODEL_SPECS["openkino/magi-2"].durations).toEqual(intRange(4, 30));
+    expect(OPENKINO_MODEL_SPECS["openkino/magi-2"].resolutions).toEqual(["1080p"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/magi-2"].modes).toEqual(["全能参考", "首尾帧"]);
+    expect(videoModeRatios("openkino/magi-2", "首尾帧")).toEqual(["auto", "16:9", "9:16", "1:1", "4:3", "3:4"]);
+    expect(videoModeRatios("openkino/magi-2", "首尾帧")).not.toContain("21:9");
+
+    expect(OPENKINO_MODEL_SPECS["openkino/happywan"].durations).toEqual(intRange(2, 45));
+    expect(OPENKINO_MODEL_SPECS["openkino/happywan"].resolutions).toEqual(["480P", "720P", "1080P"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/happywan"].defaultResolution).toBe("720P");
+    expect(videoModeRatios("openkino/happywan", "视频编辑")).toEqual(["adaptive"]);
+    expect(videoModeRatios("openkino/happywan", "视频续写")).toEqual(["adaptive"]);
+
+    expect(OPENKINO_MODEL_SPECS["openkino/seedance-2.5"].durations).toEqual(intRange(4, 30));
+    expect(OPENKINO_MODEL_SPECS["openkino/seedance-2.5"].resolutions).toEqual(["480p", "720p", "1080p", "4k"]);
+    expect(videoModeRatios("openkino/seedance-2.5", "首尾帧")).toEqual(["adaptive"]);
+
+    expect(OPENKINO_MODEL_SPECS["openkino/seedance-2.5-flash"].durations).toEqual(intRange(4, 30));
+    expect(OPENKINO_MODEL_SPECS["openkino/seedance-2.5-flash"].resolutions).toEqual(["480p", "720p"]);
+    expect(modelParameterFields("openkino/seedance-2.5-flash").map(f => f.key)).toContain("web_search");
+
+    expect(OPENKINO_MODEL_SPECS["openkino/kling-4.0"].durations).toEqual(intRange(3, 30));
+    expect(OPENKINO_MODEL_SPECS["openkino/kling-4.0"].resolutions).toEqual(["720p", "1080p"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/kling-4.0"].maxTotalReferences).toBe(15);
+    expect(videoModeRatios("openkino/kling-4.0", "视频编辑")).toEqual(["auto"]);
+
+    expect(OPENKINO_MODEL_SPECS["openkino/kling-4.0-flash"].durations).toEqual(intRange(3, 20));
+    expect(OPENKINO_MODEL_SPECS["openkino/kling-4.0-flash"].resolutions).toEqual(["720p"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/kling-4.0-flash"].modes).toEqual(["全能参考", "首帧", "视频编辑", "视频续写"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/kling-4.0-flash"].maxAudios).toBe(0);
+    expect(videoModeRatios("openkino/kling-4.0-flash", "首帧")).toEqual(["auto"]);
+    expect(videoModeRatios("openkino/kling-4.0-flash", "视频编辑")).toEqual(["16:9", "9:16", "1:1", "21:9"]);
+
+    expect(OPENKINO_MODEL_SPECS["openkino/vidu-q3-pro"].durations).toEqual(intRange(1, 16));
+    expect(OPENKINO_MODEL_SPECS["openkino/vidu-q3-pro"].resolutions).toEqual(["540p", "720p", "1080p"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/vidu-q3-pro"].modes).toEqual(["首尾帧"]);
+
+    expect(OPENKINO_MODEL_SPECS["openkino/muse-video"].durations).toEqual(intRange(2, 10));
+    expect(OPENKINO_MODEL_SPECS["openkino/muse-video"].defaultDuration).toBe(10);
+    expect(OPENKINO_MODEL_SPECS["openkino/muse-video"].resolutions).toEqual(["720p"]);
+
+    // Image specs
+    expect(OPENKINO_MODEL_SPECS["openkino/nano-banana-3"].resolutions).toEqual(["1K", "2K", "4K", "8K"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/nano-banana-3"].defaultResolution).toBe("2K");
+    expect(OPENKINO_MODEL_SPECS["openkino/nano-banana-3-ext"].resolutions).toEqual(["1K", "2K", "4K", "8K"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/seedream-5.5"].resolutions).toEqual(["1K", "1.5K", "2K", "4K"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/gpt-image-2.6-flare"].resolutions).toEqual(["1K", "2K", "4K"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/gpt-image-2.6-sunburst"].resolutions).toEqual(["1K", "2K", "4K"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/gpt-image-2"].resolutions).toEqual(["1K", "2K", "4K"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/flux-3"].resolutions).toEqual(["768sq", "1K", "1.5K", "2K", "4K"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/kling-image-4"].resolutions).toEqual(["2K", "4K", "8K"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/kling-image-4"].defaultResolution).toBe("2K");
+    expect(OPENKINO_MODEL_SPECS["openkino/muse-image"].resolutions).toEqual(["auto"]);
+
+    // Audio spec
+    expect(OPENKINO_MODEL_SPECS["openkino/suno"].modes).toEqual(["描述成曲", "歌词成曲"]);
+    expect(OPENKINO_MODEL_SPECS["openkino/suno"].resolutions).toEqual(["mp3", "m4a", "wav"]);
+    expect(modelParameterFields("openkino/suno").map(f => f.key)).toEqual([
+      "version",
+      "instrumental",
+      "style",
+      "title",
+      "negative_tags",
+      "vocal_gender",
+      "duration",
+    ]);
+  });
+
+  it("respects defaultResolution and defaultRatio in configuredGeneration", () => {
+    const baseSettings = {
+      provider: "fal",
+      imageModel: "openkino/kling-image-4",
+      videoModel: "openkino/happywan",
+      audioModel: "openkino/suno",
+    } as ProviderSettings;
+
+    const imgCfg = configuredGeneration("image", baseSettings);
+    expect(imgCfg.resolution).toBe("2K");
+    expect(imgCfg.ratio).toBe("auto");
+
+    const vidCfg = configuredGeneration("video", baseSettings);
+    expect(vidCfg.resolution).toBe("720P");
+    expect(vidCfg.mode).toBe("全能参考");
+    expect(vidCfg.duration).toBe(5);
+
+    const audCfg = configuredGeneration("audio", baseSettings);
+    expect(audCfg.resolution).toBe("mp3");
+    expect(audCfg.ratio).toBe("原声");
+    expect(audCfg.mode).toBe("描述成曲");
+  });
+
+  it("enforces model-specific resolution, duration, reference and empty-prompt preflight rules", () => {
+    // Resolution rejections
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/seedance-2.5-flash", ratio: "16:9", resolution: "1080p", duration: 5, count: 1, mode: "全能参考" },
+        "neon rain",
+        [],
+        {},
+      ),
+    ).toMatch(/分辨率/);
+
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/magi-2", ratio: "16:9", resolution: "480p", duration: 5, count: 1, mode: "全能参考" },
+        "neon rain",
+        [],
+        {},
+      ),
+    ).toMatch(/分辨率/);
+
+    expect(
+      generationPreflightIssue(
+        "image",
+        { provider: "byok", model: "openkino/seedream-5.5", ratio: "1:1", resolution: "8K", duration: 0, count: 1, mode: "标准" },
+        "editorial portrait",
+        [],
+        {},
+      ),
+    ).toMatch(/分辨率/);
+
+    // Duration rejections
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/magi-2", ratio: "16:9", resolution: "1080p", duration: 3, count: 1, mode: "全能参考" },
+        "too short",
+        [],
+        {},
+      ),
+    ).toMatch(/4–30/);
+
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/happywan", ratio: "16:9", resolution: "720P", duration: 45, count: 1, mode: "全能参考" },
+        "valid 45s",
+        [],
+        {},
+      ),
+    ).toBeUndefined();
+
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/happywan", ratio: "16:9", resolution: "720P", duration: 46, count: 1, mode: "全能参考" },
+        "too long",
+        [],
+        {},
+      ),
+    ).toMatch(/2–45/);
+
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/kling-4.0-flash", ratio: "16:9", resolution: "720p", duration: 21, count: 1, mode: "全能参考" },
+        "too long for flash",
+        [],
+        {},
+      ),
+    ).toMatch(/3–20/);
+
+    // Audio ref rejected on kling-4.0-flash (maxAudios: 0)
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/kling-4.0-flash", ratio: "16:9", resolution: "720p", duration: 5, count: 1, mode: "全能参考" },
+        "music beat",
+        [{ edgeId: "e1", sourceNodeId: "a1", role: "reference", assetId: "aud1" }],
+        { aud1: { kind: "audio", duration: 5 } },
+      ),
+    ).toMatch(/不支持音频参考/);
+
+    // Video ref rejected on muse-video (maxVideos: 0)
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/muse-video", ratio: "16:9", resolution: "720p", duration: 10, count: 1, mode: "全能参考" },
+        "motion",
+        [{ edgeId: "e1", sourceNodeId: "v1", role: "reference", assetId: "vid1" }],
+        { vid1: { kind: "video", duration: 5 } },
+      ),
+    ).toMatch(/不支持视频参考/);
+
+    // Empty prompt allowed on HappyWan with media, Kling 4.0 首尾帧 with media, Suno custom+instrumental, Nano Banana 3 upscale
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/happywan", ratio: "16:9", resolution: "720P", duration: 5, count: 1, mode: "首尾帧" },
+        "",
+        [{ edgeId: "e1", sourceNodeId: "i1", role: "first-frame", assetId: "img1" }],
+        { img1: { kind: "image" } },
+      ),
+    ).toBeUndefined();
+
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/kling-4.0", ratio: "16:9", resolution: "720p", duration: 5, count: 1, mode: "首尾帧" },
+        "",
+        [{ edgeId: "e1", sourceNodeId: "i1", role: "first-frame", assetId: "img1" }],
+        { img1: { kind: "image" } },
+      ),
+    ).toBeUndefined();
+
+    expect(
+      generationPreflightIssue(
+        "video",
+        { provider: "byok", model: "openkino/kling-4.0", ratio: "16:9", resolution: "720p", duration: 5, count: 1, mode: "全能参考" },
+        "",
+        [{ edgeId: "e1", sourceNodeId: "i1", role: "reference", assetId: "img1" }],
+        { img1: { kind: "image" } },
+      ),
+    ).toMatch(/提示词/);
+
+    expect(
+      generationPreflightIssue(
+        "audio",
+        { provider: "byok", model: "openkino/suno", ratio: "原声", resolution: "mp3", duration: 0, count: 1, mode: "歌词成曲", parameters: { instrumental: true, style: "lo-fi jazz" } },
+        "",
+        [],
+        {},
+      ),
+    ).toBeUndefined();
+
+    expect(
+      generationPreflightIssue(
+        "image",
+        { provider: "byok", model: "openkino/nano-banana-3", ratio: "1:1", resolution: "4K", duration: 0, count: 1, mode: "标准", parameters: { task: "upscale" } },
+        "",
+        [{ edgeId: "e1", sourceNodeId: "i1", role: "reference", assetId: "img1" }],
+        { img1: { kind: "image" } },
+      ),
+    ).toBeUndefined();
+  });
+});
+
+describe("OpenKino Cloud prompt mention styles & payload builder", () => {
+  it("formats prompt references using HappyWan plain-zh, Seedance at-zh, and MAGI/Kling at-en even for image-only refs", () => {
+    const assets = {
+      aImg: { kind: "image" as const },
+      aVid: { kind: "video" as const },
+      aAud: { kind: "audio" as const },
+    };
+    const refs = [
+      { edgeId: "e1", sourceNodeId: "n1", role: "reference" as const, assetId: "aImg" },
+      { edgeId: "e2", sourceNodeId: "n2", role: "reference" as const, assetId: "aVid" },
+      { edgeId: "e3", sourceNodeId: "n3", role: "reference" as const, assetId: "aAud" },
+    ];
+    const doc = {
+      version: 1 as const,
+      parts: [
+        { type: "text" as const, text: "Keep " },
+        { type: "reference" as const, id: "p1", edgeId: "e1", sourceNodeId: "n1", label: "角色" },
+        { type: "text" as const, text: " with motion from " },
+        { type: "reference" as const, id: "p2", edgeId: "e2", sourceNodeId: "n2", label: "动作" },
+        { type: "text" as const, text: " and sound " },
+        { type: "reference" as const, id: "p3", edgeId: "e3", sourceNodeId: "n3", label: "配乐" },
+      ],
+    };
+    const raw = promptDocumentText(doc);
+
+    expect(buildFalPrompt(raw, refs, "openkino/happywan", doc, assets)).toBe(
+      "Keep 图1 with motion from 视频1 and sound 音频1",
+    );
+    expect(buildFalPrompt(raw, refs, "openkino/seedance-2.5", doc, assets)).toBe(
+      "Keep @图片1 with motion from @视频1 and sound @音频1",
+    );
+    expect(buildFalPrompt(raw, refs, "openkino/magi-2", doc, assets)).toBe(
+      "Keep @Image1 with motion from @Video1 and sound @Audio1",
+    );
+
+    // Image-only reference still uses model-native style (no fallback to 参考图1)
+    const imgOnlyDoc = {
+      version: 1 as const,
+      parts: [
+        { type: "text" as const, text: "Portrait of " },
+        { type: "reference" as const, id: "p1", edgeId: "e1", sourceNodeId: "n1", label: "角色" },
+      ],
+    };
+    const imgOnlyRaw = promptDocumentText(imgOnlyDoc);
+    expect(buildFalPrompt(imgOnlyRaw, [refs[0]], "openkino/happywan", imgOnlyDoc, assets)).toBe("Portrait of 图1");
+    expect(buildFalPrompt(imgOnlyRaw, [refs[0]], "openkino/seedance-2.5", imgOnlyDoc, assets)).toBe("Portrait of @图片1");
+    expect(buildFalPrompt(imgOnlyRaw, [refs[0]], "openkino/kling-image-4", imgOnlyDoc, assets)).toBe("Portrait of @Image1");
+  });
+
+  it("builds distinct payloads for omni-reference, first/last frame, video edit, video extend, T2V and image without image_url hijack", () => {
+    // 1. Multi-image omni-reference on MAGI-2: NO image_url, YES image_urls + omni_reference_task_type: "reference"
+    const magiOmni = buildByokMediaInput(
+      "video",
+      "Rainy neon street with @Image1 and @Image2",
+      {
+        provider: "byok",
+        model: "openkino/magi-2",
+        ratio: "21:9",
+        resolution: "1080p",
+        duration: 12,
+        count: 1,
+        mode: "全能参考",
+        parameters: { generate_audio: true, enhance_prompt: true, seed: 7 },
+      },
+      [
+        { kind: "image", role: "reference", dataUri: SAMPLE_PNG_URI },
+        { kind: "image", role: "reference", dataUri: SAMPLE_PNG_2_URI },
+      ],
+    );
+    expect(magiOmni).not.toHaveProperty("image_url");
+    expect(magiOmni).toMatchObject({
+      aspect_ratio: "21:9",
+      resolution: "1080p",
+      duration: 12,
+      image_urls: [SAMPLE_PNG_URI, SAMPLE_PNG_2_URI],
+      omni_reference_task_type: "reference",
+      generate_audio: true,
+      enhance_prompt: true,
+      seed: 7,
+    });
+
+    // 2. First/last frame on MAGI-2: emits image_with_roles + first_frame_image/last_frame_image, omits 21:9, NO omni_reference_task_type
+    const magiFrame = buildByokMediaInput(
+      "video",
+      "Smooth dolly transition",
+      {
+        provider: "byok",
+        model: "openkino/magi-2",
+        ratio: "21:9",
+        resolution: "1080p",
+        duration: 6,
+        count: 1,
+        mode: "首尾帧",
+      },
+      [
+        { kind: "image", role: "first-frame", dataUri: SAMPLE_PNG_URI },
+        { kind: "image", role: "last-frame", dataUri: SAMPLE_PNG_2_URI },
+      ],
+    );
+    expect(magiFrame).not.toHaveProperty("image_url");
+    expect(magiFrame).not.toHaveProperty("image_urls");
+    expect(magiFrame).not.toHaveProperty("omni_reference_task_type");
+    expect(magiFrame).not.toHaveProperty("aspect_ratio");
+    expect(magiFrame).toMatchObject({
+      first_frame_image: SAMPLE_PNG_URI,
+      last_frame_image: SAMPLE_PNG_2_URI,
+      image_with_roles: [
+        { url: SAMPLE_PNG_URI, role: "first_frame" },
+        { url: SAMPLE_PNG_2_URI, role: "last_frame" },
+      ],
+    });
+
+    // 3. Seedance 2.5 frame mode forces aspect_ratio: "adaptive"
+    const seedanceFrame = buildByokMediaInput(
+      "video",
+      "Ocean swell",
+      {
+        provider: "byok",
+        model: "openkino/seedance-2.5",
+        ratio: "16:9",
+        resolution: "4k",
+        duration: 8,
+        count: 1,
+        mode: "首尾帧",
+        parameters: { output_format: "mov", return_last_frame: true },
+      },
+      [{ kind: "image", role: "first-frame", dataUri: SAMPLE_PNG_URI }],
+    );
+    expect(seedanceFrame.aspect_ratio).toBe("adaptive");
+    expect(seedanceFrame.output_format).toBe("mov");
+    expect(seedanceFrame.return_last_frame).toBe(true);
+
+    // 4. Vidu Q3 Pro emits image_urls: [first, last] and omits aspect_ratio
+    const viduFrame = buildByokMediaInput(
+      "video",
+      "",
+      { provider: "byok", model: "openkino/vidu-q3-pro", ratio: "16:9", resolution: "1080p", duration: 16, count: 1, mode: "首尾帧" },
+      [
+        { kind: "image", role: "first-frame", dataUri: SAMPLE_PNG_URI },
+        { kind: "image", role: "last-frame", dataUri: SAMPLE_PNG_2_URI },
+      ],
+    );
+    expect(viduFrame).not.toHaveProperty("aspect_ratio");
+    expect(viduFrame.image_urls).toEqual([SAMPLE_PNG_URI, SAMPLE_PNG_2_URI]);
+
+    // 5. HappyWan omni-reference sets generation_type: "reference" and canonicalizes 720p -> 720P
+    const happyOmni = buildByokMediaInput(
+      "video",
+      "图1 走向镜头",
+      { provider: "byok", model: "openkino/happywan", ratio: "16:9", resolution: "720p", duration: 10, count: 1, mode: "全能参考" },
+      [{ kind: "image", role: "reference", dataUri: SAMPLE_PNG_URI }],
+    );
+    expect(happyOmni.resolution).toBe("720P");
+    expect(happyOmni.generation_type).toBe("reference");
+    expect(happyOmni.omni_reference_task_type).toBe("reference");
+    expect(happyOmni).not.toHaveProperty("image_url");
+
+    // 6. HappyWan video edit sends duration: -1 & aspect_ratio: "adaptive"
+    const happyEdit = buildByokMediaInput(
+      "video",
+      "把背景换成雪夜",
+      { provider: "byok", model: "openkino/happywan", ratio: "16:9", resolution: "1080P", duration: 5, count: 1, mode: "视频编辑" },
+      [{ kind: "video", role: "reference", dataUri: SAMPLE_MP4_URI }],
+    );
+    expect(happyEdit).toMatchObject({
+      omni_reference_task_type: "edit",
+      duration: -1,
+      aspect_ratio: "adaptive",
+      video_urls: [SAMPLE_MP4_URI],
+    });
+
+    // 7. Kling 4.0 video extend omits audio_urls & aspect_ratio, keeps last_frame_image
+    const klingExtend = buildByokMediaInput(
+      "video",
+      "Continue smoothly",
+      { provider: "byok", model: "openkino/kling-4.0", ratio: "16:9", resolution: "1080p", duration: 5, count: 1, mode: "视频续写", parameters: { audio_setting: "origin" } },
+      [
+        { kind: "video", role: "reference", dataUri: SAMPLE_MP4_URI },
+        { kind: "image", role: "last-frame", dataUri: SAMPLE_PNG_URI },
+        { kind: "audio", role: "reference", dataUri: SAMPLE_MP3_URI },
+      ],
+    );
+    expect(klingExtend).toMatchObject({
+      omni_reference_task_type: "extend",
+      video_urls: [SAMPLE_MP4_URI],
+      last_frame_image: SAMPLE_PNG_URI,
+      audio_setting: "origin",
+    });
+    expect(klingExtend).not.toHaveProperty("audio_urls");
+    expect(klingExtend).not.toHaveProperty("aspect_ratio");
+
+    // 8. Muse Image omits resolution & auto aspect ratio
+    const museImg = buildByokMediaInput(
+      "image",
+      "Minimalist poster",
+      { provider: "byok", model: "openkino/muse-image", ratio: "auto", resolution: "auto", duration: 0, count: 1, mode: "标准" },
+      [],
+    );
+    expect(museImg).not.toHaveProperty("resolution");
+    expect(museImg).not.toHaveProperty("aspect_ratio");
+  });
+});
+
+describe("OpenKino Cloud & BYOK unified media routing & binary upload", () => {
   it("resolves OpenKino Cloud image, video, audio and third-party BYOK models cleanly", () => {
     const cases = [
-      { kind: "video" as const, model: "openkino/happywan" },
-      { kind: "video" as const, model: "openkino/magi-2" },
-      { kind: "image" as const, model: "openkino/nano-banana-3" },
-      { kind: "audio" as const, model: "openkino/suno" },
-      { kind: "image" as const, model: "openrouter/google/gemini-2.5-flash-image" },
-      { kind: "video" as const, model: "fal/custom-video-model" },
+      { kind: "video" as const, model: "openkino/happywan", res: "720P", ratio: "16:9", mode: "全能参考" },
+      { kind: "video" as const, model: "openkino/magi-2", res: "1080p", ratio: "16:9", mode: "全能参考" },
+      { kind: "image" as const, model: "openkino/nano-banana-3", res: "2K", ratio: "1:1", mode: "标准" },
+      { kind: "audio" as const, model: "openkino/suno", res: "mp3", ratio: "原声", mode: "描述成曲" },
+      { kind: "image" as const, model: "openrouter/google/gemini-2.5-flash-image", res: "1K", ratio: "16:9", mode: "标准" },
+      { kind: "video" as const, model: "fal/custom-video-model", res: "720p", ratio: "16:9", mode: "标准" },
     ];
     for (const entry of cases) {
       const preset = generationModel(entry.kind, entry.model);
@@ -41,11 +520,11 @@ describe("OpenKino Cloud & BYOK unified media routing", () => {
       const cfg = {
         provider: "byok" as const,
         model: entry.model,
-        ratio: entry.kind === "audio" ? "1:1" : "16:9",
-        resolution: entry.kind === "video" ? "720p" : entry.kind === "audio" ? "standard" : "1K",
+        ratio: entry.ratio,
+        resolution: entry.res,
         duration: entry.kind === "video" ? 10 : 0,
         count: 1,
-        mode: "标准",
+        mode: entry.mode,
       };
       expect(providerRequestPlan(entry.kind, cfg)).toEqual({ requests: 1, outputsPerRequest: 1 });
       expect(generationPreflightIssue(entry.kind, cfg, "A cinematic test prompt", [], {})).toBeUndefined();
@@ -77,35 +556,34 @@ describe("OpenKino Cloud & BYOK unified media routing", () => {
           provider: "byok",
           model: "openkino/happywan",
           ratio: "16:9",
-          resolution: "720p",
+          resolution: "720P",
           duration: 10,
           count: 1,
-          mode: "标准",
-          parameters: { generate_audio: true, seed: 42 },
+          mode: "全能参考",
+          parameters: { generate_audio: true, return_last_frame: true },
         },
       },
     });
-    expect(updated.nodes[0]!.config?.parameters).toEqual({ generate_audio: true, seed: 42 });
+    expect(updated.nodes[0]!.config?.parameters).toEqual({ generate_audio: true, return_last_frame: true });
   });
 
-  it("prepares OpenKino Cloud (byok) video files for Agent canvas_generate_media without provider mismatch", async () => {
+  it("prepares OpenKino Cloud (byok) video files with image + 40s video refs and HappyWan 图1/视频1 mentions", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "openkino-byok-video-"));
     tempDirs.push(root);
     const assetDir = path.join(root, "assets");
     const prepDir = path.join(root, "prepared");
-    await sharp({
+    await mkdir(assetDir, { recursive: true });
+    const imgBuf = await sharp({
       create: { width: 64, height: 36, channels: 3, background: { r: 30, g: 40, b: 60 } },
     })
       .png()
-      .toBuffer()
-      .then(async buf => {
-        await rm(assetDir, { recursive: true, force: true });
-        await import("node:fs/promises").then(fs => fs.mkdir(assetDir, { recursive: true }));
-        await writeFile(path.join(assetDir, "ref.png"), buf);
-      });
+      .toBuffer();
+    await writeFile(path.join(assetDir, "ref.png"), imgBuf);
+    await writeFile(path.join(assetDir, "ref.mp4"), SAMPLE_MP4);
 
     let project = createProject("HappyWan Agent Video");
     const refNode = { ...createNode("image"), id: "ref-img", title: "定妆参考图", assetId: "asset-ref" };
+    const refVidNode = { ...createNode("video"), id: "ref-vid", title: "动作参考视频", assetId: "asset-vid" };
     const textNode = {
       ...createNode("text"),
       id: "ref-text",
@@ -117,7 +595,9 @@ describe("OpenKino Cloud & BYOK unified media routing", () => {
       parts: [
         { type: "text" as const, text: "Match " },
         { type: "reference" as const, id: "part-1", edgeId: "edge-1", sourceNodeId: "ref-img", label: "定妆参考图" },
-        { type: "text" as const, text: " closely in a warm Tokyo twilight izakaya." },
+        { type: "text" as const, text: " following " },
+        { type: "reference" as const, id: "part-2", edgeId: "edge-3", sourceNodeId: "ref-vid", label: "动作参考视频" },
+        { type: "text" as const, text: " in a warm Tokyo twilight izakaya." },
       ],
     };
     const vidNode = {
@@ -133,7 +613,7 @@ describe("OpenKino Cloud & BYOK unified media routing", () => {
         resolution: "720p",
         duration: 10,
         count: 1,
-        mode: "标准",
+        mode: "全能参考",
       },
     };
     project = {
@@ -150,10 +630,23 @@ describe("OpenKino Cloud & BYOK unified media routing", () => {
           height: 36,
           createdAt: new Date().toISOString(),
         },
+        "asset-vid": {
+          id: "asset-vid",
+          kind: "video",
+          source: "import",
+          name: "ref.mp4",
+          path: path.join(assetDir, "ref.mp4"),
+          url: "studio-media://asset-vid",
+          width: 1280,
+          height: 720,
+          duration: 40, // Exceeds legacy 30.2s limit, valid for HappyWan 45s limit
+          createdAt: new Date().toISOString(),
+        },
       },
-      nodes: [refNode, textNode, vidNode],
+      nodes: [refNode, refVidNode, textNode, vidNode],
       edges: [
         { id: "edge-1", source: "ref-img", target: "vid-happywan", role: "reference" },
+        { id: "edge-3", source: "ref-vid", target: "vid-happywan", role: "reference" },
         { id: "edge-2", source: "ref-text", target: "vid-happywan", role: "reference" },
       ],
     };
@@ -174,71 +667,336 @@ describe("OpenKino Cloud & BYOK unified media routing", () => {
       expect(prepared.summary.cost).toContain("50 积分");
       expect(prepared.input._kind).toBe("video");
       expect(prepared.input.duration).toBe(10);
-      expect(prepared.input.resolution).toBe("720p");
+      expect(prepared.input.resolution).toBe("720P");
       expect(prepared.input.aspect_ratio).toBe("16:9");
-      expect(String(prepared.input.prompt)).toContain("参考图1");
+      expect(prepared.input.generation_type).toBe("reference");
+      expect(prepared.input.omni_reference_task_type).toBe("reference");
+      expect(String(prepared.input.prompt)).toContain("图1");
+      expect(String(prepared.input.prompt)).toContain("视频1");
       expect(String(prepared.input.prompt)).toContain("Voice Timbre: Intimate close-mic");
-      expect(typeof prepared.input.image_url).toBe("string");
-      expect(Array.isArray(prepared.input.image_urls)).toBe(true);
+      expect(prepared.input).not.toHaveProperty("image_url");
       expect((prepared.input.image_urls as string[]).length).toBe(1);
+      expect((prepared.input.video_urls as string[])[0]).toMatch(/^data:video\/mp4;base64,/);
     } finally {
       await prepared.cleanup();
     }
   });
 
-  it("submits BYOK video multimodal refs to /videos/generations and audio to /music/generations", async () => {
-    const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+  it("binary-uploads local media via POST /v1/media/upload before submit, deduplicates frame refs, and omits image_url hijack", async () => {
+    const uploads: Array<{ contentType: string | null; byteLength: number }> = [];
+    const jsonCalls: Array<{ url: string; body: Record<string, unknown> }> = [];
+    let uploadCounter = 0;
+
     const fakeFetch: typeof fetch = async (url, init) => {
+      const target = String(url);
+      if (target === "https://desktop.openkino.app/v1/media/upload") {
+        const headers = new Headers(init?.headers);
+        const body = init?.body as Uint8Array;
+        uploads.push({ contentType: headers.get("Content-Type"), byteLength: body.byteLength });
+        uploadCounter += 1;
+        return new Response(JSON.stringify({ url: `https://media.openkino.app/staged-${uploadCounter}` }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
-      calls.push({ url: String(url), body });
-      return new Response(JSON.stringify({ id: "ok_task_123", task_id: "ok_task_123", status: "submitted" }), {
+      jsonCalls.push({ url: target, body });
+      return new Response(JSON.stringify({ id: "ok_task_vid_1", task_id: "ok_task_vid_1", status: "submitted" }), {
         status: 202,
         headers: { "Content-Type": "application/json" },
       });
     };
 
     const client = new ByokMediaClient("openkino", "tok_test_session", undefined, { fetchImpl: fakeFetch });
-    const videoInput = buildByokMediaInput(
+
+    // 1. Multi-image + video + audio omni-reference on MAGI-2
+    const omniInput = buildByokMediaInput(
       "video",
-      "Rain-kissed Tokyo street",
+      "Rain-kissed Tokyo street with @Image1 @Image2 @Video1 @Audio1",
       {
         provider: "byok",
         model: "openkino/magi-2",
         ratio: "16:9",
         resolution: "1080p",
-        duration: 5,
+        duration: 8,
         count: 1,
-        mode: "标准",
-        parameters: { generate_audio: true },
+        mode: "全能参考",
+        parameters: { generate_audio: true, enhance_prompt: true },
       },
       [
-        { kind: "image", dataUri: "data:image/png;base64,AAA" },
-        { kind: "image", dataUri: "data:image/png;base64,BBB" },
+        { kind: "image", role: "reference", dataUri: SAMPLE_PNG_URI },
+        { kind: "image", role: "reference", dataUri: SAMPLE_PNG_2_URI },
+        { kind: "video", role: "reference", dataUri: SAMPLE_MP4_URI },
+        { kind: "audio", role: "reference", dataUri: SAMPLE_MP3_URI },
       ],
     );
-    const vHandle = await client.submit("openkino/magi-2", videoInput);
-    expect(vHandle.requestId).toBe("ok_task_123");
-    expect(calls[0]!.url).toBe("https://desktop.openkino.app/v1/videos/generations");
-    expect(calls[0]!.body).toMatchObject({
+    const vHandle = await client.submit("openkino/magi-2", omniInput);
+    expect(vHandle.requestId).toBe("ok_task_vid_1");
+    expect(uploads).toEqual([
+      { contentType: "image/png", byteLength: SAMPLE_PNG.length },
+      { contentType: "image/png", byteLength: SAMPLE_PNG_2.length },
+      { contentType: "video/mp4", byteLength: SAMPLE_MP4.length },
+      { contentType: "audio/mpeg", byteLength: SAMPLE_MP3.length },
+    ]);
+    expect(jsonCalls[0]!.url).toBe("https://desktop.openkino.app/v1/videos/generations");
+    expect(jsonCalls[0]!.body).not.toHaveProperty("image_url");
+    expect(jsonCalls[0]!.body).toMatchObject({
       model: "magi-2",
-      duration: 5,
+      duration: 8,
       resolution: "1080p",
       aspect_ratio: "16:9",
+      omni_reference_task_type: "reference",
       generate_audio: true,
-      image_url: "data:image/png;base64,AAA",
-      image_urls: ["data:image/png;base64,AAA", "data:image/png;base64,BBB"],
+      enhance_prompt: true,
+      image_urls: ["https://media.openkino.app/staged-1", "https://media.openkino.app/staged-2"],
+      video_urls: ["https://media.openkino.app/staged-3"],
+      audio_urls: ["https://media.openkino.app/staged-4"],
     });
 
-    const aHandle = await client.submit("openkino/suno", {
-      _kind: "audio",
-      prompt: "Warm late-night Tokyo Rhodes lo-fi jazz",
-      count: 1,
+    // 2. First/last frame deduplicates uploads shared between first_frame_image & image_with_roles
+    uploads.length = 0;
+    const frameInput = buildByokMediaInput(
+      "video",
+      "Frame morph",
+      { provider: "byok", model: "openkino/magi-2", ratio: "16:9", resolution: "1080p", duration: 5, count: 1, mode: "首尾帧" },
+      [
+        { kind: "image", role: "first-frame", dataUri: SAMPLE_PNG_URI },
+        { kind: "image", role: "last-frame", dataUri: SAMPLE_PNG_2_URI },
+      ],
+    );
+    await client.submit("openkino/magi-2", frameInput);
+    expect(uploads).toHaveLength(2);
+    expect(jsonCalls[1]!.body).toMatchObject({
+      first_frame_image: "https://media.openkino.app/staged-5",
+      last_frame_image: "https://media.openkino.app/staged-6",
+      image_with_roles: [
+        { url: "https://media.openkino.app/staged-5", role: "first_frame" },
+        { url: "https://media.openkino.app/staged-6", role: "last_frame" },
+      ],
     });
-    expect(aHandle.requestId).toBe("ok_task_123");
-    expect(calls[1]!.url).toBe("https://desktop.openkino.app/v1/music/generations");
-    expect(calls[1]!.body).toMatchObject({
+    expect(jsonCalls[1]!.body).not.toHaveProperty("omni_reference_task_type");
+    expect(jsonCalls[1]!.body).not.toHaveProperty("image_url");
+  });
+
+  it("submits Suno custom/instrumental songs, polls /music/tasks/:id, and downloads multiple tracks", async () => {
+    const seenUrls: string[] = [];
+    let submittedBody: Record<string, unknown> | undefined;
+    const fakeFetch: typeof fetch = async (url, init) => {
+      const target = String(url);
+      seenUrls.push(target);
+      if (target === "https://desktop.openkino.app/v1/music/generations") {
+        submittedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return new Response(JSON.stringify({ id: "suno_task_9", status: "submitted" }), {
+          status: 202,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (target === "https://desktop.openkino.app/v1/music/tasks/suno_task_9") {
+        return new Response(
+          JSON.stringify({
+            id: "suno_task_9",
+            status: "completed",
+            data: [
+              { url: "https://cdn.example.com/track-1.m4a" },
+              { url: "https://cdn.example.com/track-2.mp3" },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (target === "https://cdn.example.com/track-1.m4a") {
+        return new Response(SAMPLE_MP4, { status: 200, headers: { "Content-Type": "audio/mp4" } });
+      }
+      if (target === "https://cdn.example.com/track-2.mp3") {
+        return new Response(SAMPLE_MP3, { status: 200, headers: { "Content-Type": "audio/mpeg" } });
+      }
+      return new Response("not found", { status: 404 });
+    };
+
+    const client = new ByokMediaClient("openkino", "tok_suno_test", undefined, {
+      dnsLookup: async () => ["93.184.216.34"],
+      fetchImpl: fakeFetch,
+    });
+    const sunoInput = buildByokMediaInput(
+      "audio",
+      "",
+      {
+        provider: "byok",
+        model: "openkino/suno",
+        ratio: "原声",
+        resolution: "m4a",
+        duration: 0,
+        count: 1,
+        mode: "歌词成曲",
+        parameters: {
+          version: "v6-wild",
+          instrumental: true,
+          style: "warm Tokyo Rhodes lo-fi jazz",
+          title: "Midnight Rain",
+          negative_tags: "heavy metal",
+          vocal_gender: "Female",
+          duration: 120,
+        },
+      },
+      [],
+    );
+    const handle = await client.submit("openkino/suno", sunoInput);
+    expect(submittedBody).toMatchObject({
       model: "suno",
-      prompt: "Warm late-night Tokyo Rhodes lo-fi jazz",
+      custom: true,
+      instrumental: true,
+      version: "v6-wild",
+      style: "warm Tokyo Rhodes lo-fi jazz",
+      title: "Midnight Rain",
+      negative_tags: "heavy metal",
+      vocal_gender: "Female",
+      audio_format: "m4a",
+      duration: 120,
     });
+    expect(handle.statusUrl).toBe("https://desktop.openkino.app/v1/music/tasks/suno_task_9");
+    const st = await client.status(handle);
+    expect(st.status).toBe("COMPLETED");
+    const outputs = await client.result(handle, "audio");
+    expect(outputs).toHaveLength(2);
+    expect(outputs.map(o => o.extension)).toEqual([".m4a", ".mp3"]);
+    expect(seenUrls).toContain("https://desktop.openkino.app/v1/music/tasks/suno_task_9");
+  });
+
+  it("treats non-JSON HTTP 413 as definite PROVIDER error (submissionUncertain = false) so nodes never deadlock as interrupted", async () => {
+    const client = new ByokMediaClient("openkino", "tok_413_test", undefined, {
+      fetchImpl: async () => new Response("Payload Too Large", { status: 413, headers: { "Content-Type": "text/plain" } }),
+    });
+    let caught: unknown;
+    try {
+      await client.submit("openkino/nano-banana-3", { _kind: "image", prompt: "huge payload", count: 1 });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(FalError);
+    expect((caught as FalError).code).toBe("PROVIDER");
+    expect((caught as FalError).submissionUncertain).toBe(false);
+    expect((caught as FalError).message).toContain("Payload Too Large");
+  });
+
+  it("supports OpenRouter multimodal image_urls, safe HTTPS redirects with DNS re-check, and gif/webp/svg/mov detection", async () => {
+    let openrouterPayload: Record<string, unknown> | undefined;
+    const gifBytes = Buffer.from("GIF89a\x01\x00\x01\x00\x00\x00\x00;", "binary");
+    const webpBytes = Buffer.concat([Buffer.from("RIFF"), Buffer.from([0, 0, 0, 0]), Buffer.from("WEBP"), Buffer.from("VP8 ")]);
+    const svgBytes = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>', "utf8");
+
+    const orClient = new ByokMediaClient("openrouter", "or_key_1234", undefined, {
+      dnsLookup: async () => ["93.184.216.34"],
+      fetchImpl: async (url, init) => {
+        const target = String(url);
+        if (target.endsWith("/chat/completions")) {
+          openrouterPayload = JSON.parse(String(init?.body)) as Record<string, unknown>;
+          return new Response(
+            JSON.stringify({
+              choices: [
+                {
+                  message: {
+                    images: [
+                      { url: "https://cdn.example.com/hop-1" },
+                      { url: `data:image/webp;base64,${webpBytes.toString("base64")}` },
+                      { url: `data:image/svg+xml;base64,${svgBytes.toString("base64")}` },
+                    ],
+                  },
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (target === "https://cdn.example.com/hop-1") {
+          return new Response(null, { status: 302, headers: { Location: "https://cdn2.example.com/final.gif" } });
+        }
+        if (target === "https://cdn2.example.com/final.gif") {
+          return new Response(gifBytes, { status: 200, headers: { "Content-Type": "image/gif" } });
+        }
+        return new Response("not found", { status: 404 });
+      },
+    });
+
+    const handle = await orClient.submit("openrouter/openai/gpt-image-1", {
+      _kind: "image",
+      prompt: "restyle this",
+      count: 1,
+      image_urls: ["https://cdn.example.com/ref.png"],
+    });
+    expect(openrouterPayload).toMatchObject({
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "restyle this" },
+            { type: "image_url", image_url: { url: "https://cdn.example.com/ref.png" } },
+          ],
+        },
+      ],
+    });
+    const outputs = await orClient.result(handle, "image");
+    expect(outputs.map(o => o.extension)).toEqual([".gif", ".webp", ".svg"]);
+
+    // Redirect resolving to private IP must be blocked
+    const rebindClient = new ByokMediaClient("openkino", "tok_rebind", undefined, {
+      dnsLookup: async (host) => (host === "evil-internal.example" ? ["169.254.169.254"] : ["93.184.216.34"]),
+      fetchImpl: async (url) => {
+        const target = String(url);
+        if (target.endsWith("/videos/generations")) {
+          return new Response(JSON.stringify({ video: { url: "https://cdn.example.com/start.mov" } }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response(null, { status: 302, headers: { Location: "https://evil-internal.example/secret" } });
+      },
+    });
+    await expect(
+      rebindClient.submit("openkino/magi-2", { _kind: "video", prompt: "test", count: 1 }),
+    ).rejects.toThrow(/private IP/i);
+
+    // QuickTime .mov detection in async status() + multi-item b64_json extraction in async image status()
+    const movClient = new ByokMediaClient("openkino", "tok_mov", undefined, {
+      dnsLookup: async () => ["93.184.216.34"],
+      fetchImpl: async (url) => {
+        const target = String(url);
+        if (target.endsWith("/videos/generations")) {
+          return new Response(JSON.stringify({ id: "vid_mov_1", status: "submitted" }), { status: 202 });
+        }
+        if (target.endsWith("/videos/generations/vid_mov_1")) {
+          return new Response(
+            JSON.stringify({ id: "vid_mov_1", status: "completed", data: [{ url: "https://cdn.example.com/out.mov" }] }),
+            { status: 200 },
+          );
+        }
+        if (target.endsWith("/images/generations")) {
+          return new Response(JSON.stringify({ id: "img_b64_1", status: "submitted" }), { status: 202 });
+        }
+        if (target.endsWith("/tasks/img_b64_1")) {
+          return new Response(
+            JSON.stringify({
+              id: "img_b64_1",
+              status: "completed",
+              data: [
+                { b64_json: SAMPLE_PNG.toString("base64") },
+                { b64_json: SAMPLE_PNG_2.toString("base64") },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(SAMPLE_MP4, { status: 200, headers: { "Content-Type": "video/quicktime" } });
+      },
+    });
+    const movHandle = await movClient.submit("openkino/seedance-2.5", { _kind: "video", prompt: "test", count: 1 });
+    await movClient.status(movHandle);
+    const movOutputs = await movClient.result(movHandle, "video");
+    expect(movOutputs[0]!.extension).toBe(".mov");
+
+    const imgHandle = await movClient.submit("openkino/nano-banana-3", { _kind: "image", prompt: "batch", count: 2 });
+    await movClient.status(imgHandle);
+    const imgOutputs = await movClient.result(imgHandle, "image");
+    expect(imgOutputs).toHaveLength(2);
+    expect(imgOutputs.map(o => o.extension)).toEqual([".png", ".png"]);
   });
 });

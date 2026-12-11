@@ -13,6 +13,144 @@ import { FalError, type FalHandle, type FalOutput, type FalTransport } from "./f
 
 const TEST_TIMEOUT_MS = 15_000;
 const GENERATE_TIMEOUT_MS = 8 * 60_000;
+const MAX_MEDIA_REDIRECTS = 3;
+/** Smaller base64 stubs (e.g. 2-byte dummy fixtures) cannot be valid media files; real images/video/audio are always >= 8 bytes. */
+const MIN_BINARY_UPLOAD_BYTES = 8;
+
+const SINGLE_MEDIA_URL_KEYS = [
+  "image_url",
+  "first_frame_image",
+  "last_frame_image",
+  "end_image_url",
+  "mask_url",
+  "video_url",
+  "audio_url",
+] as const;
+
+const ARRAY_MEDIA_URL_KEYS = [
+  "image_urls",
+  "video_urls",
+  "audio_urls",
+] as const;
+
+function extractMediaSources(
+  response: Record<string, unknown>,
+  kind: "image" | "video" | "audio",
+): Array<{ url?: string; b64_json?: string }> {
+  const fromArray = (items: unknown): Array<{ url?: string; b64_json?: string }> => {
+    if (!Array.isArray(items)) return [];
+    const results: Array<{ url?: string; b64_json?: string }> = [];
+    for (const item of items) {
+      if (!item || typeof item !== "object") continue;
+      const rec = item as Record<string, unknown>;
+      const url = typeof rec.url === "string" && rec.url.trim()
+        ? rec.url.trim()
+        : typeof rec.audio_url === "string" && rec.audio_url.trim()
+          ? rec.audio_url.trim()
+          : typeof rec.video_url === "string" && rec.video_url.trim()
+            ? rec.video_url.trim()
+            : undefined;
+      const b64 = typeof rec.b64_json === "string" && rec.b64_json.trim()
+        ? rec.b64_json.trim()
+        : undefined;
+      if (url || b64) results.push({ ...(url ? { url } : {}), ...(b64 ? { b64_json: b64 } : {}) });
+    }
+    return results;
+  };
+
+  const dataItems = fromArray(response.data);
+  if (dataItems.length > 0) return dataItems;
+  const trackItems = fromArray(response.tracks);
+  if (trackItems.length > 0) return trackItems;
+
+  const nestedUrl = kind === "video"
+    ? (response.video as { url?: unknown } | undefined)?.url
+    : kind === "audio"
+      ? (response.audio as { url?: unknown } | undefined)?.url
+      : (response.image as { url?: unknown } | undefined)?.url;
+  if (typeof nestedUrl === "string" && nestedUrl.trim()) {
+    return [{ url: nestedUrl.trim() }];
+  }
+  const directUrl = typeof response.url === "string" && response.url.trim() ? response.url.trim() : undefined;
+  const directB64 = typeof response.b64_json === "string" && response.b64_json.trim() ? response.b64_json.trim() : undefined;
+  if (directUrl || directB64) {
+    return [{ ...(directUrl ? { url: directUrl } : {}), ...(directB64 ? { b64_json: directB64 } : {}) }];
+  }
+  return [];
+}
+
+function detectMediaExtension(
+  kind: "image" | "video" | "audio",
+  bytes: Buffer,
+  contentType: string,
+  sourceUrl?: string,
+): string {
+  const lowerType = contentType.toLowerCase();
+  let urlPathLower = "";
+  if (sourceUrl && !sourceUrl.startsWith("data:")) {
+    try {
+      urlPathLower = new URL(sourceUrl).pathname.toLowerCase();
+    } catch {
+      urlPathLower = "";
+    }
+  }
+
+  if (kind === "video") {
+    if (lowerType.includes("video/quicktime") || lowerType.includes("quicktime") || urlPathLower.endsWith(".mov")) {
+      return ".mov";
+    }
+    if (lowerType.includes("webm") || urlPathLower.endsWith(".webm")) {
+      return ".webm";
+    }
+    return ".mp4";
+  }
+
+  if (kind === "audio") {
+    if (
+      lowerType.includes("wav") ||
+      (bytes.length >= 12 && bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WAVE") ||
+      urlPathLower.endsWith(".wav")
+    ) {
+      return ".wav";
+    }
+    if (lowerType.includes("audio/mp4") || lowerType.includes("m4a") || lowerType.includes("audio/aac") || urlPathLower.endsWith(".m4a")) {
+      return ".m4a";
+    }
+    if (lowerType.includes("ogg") || (bytes.length >= 4 && bytes.subarray(0, 4).toString("ascii") === "OggS") || urlPathLower.endsWith(".ogg")) {
+      return ".ogg";
+    }
+    if (lowerType.includes("flac") || (bytes.length >= 4 && bytes.subarray(0, 4).toString("ascii") === "fLaC") || urlPathLower.endsWith(".flac")) {
+      return ".flac";
+    }
+    return ".mp3";
+  }
+
+  if (bytes.length >= 4 && bytes.subarray(0, 4).equals(Buffer.from([137, 80, 78, 71]))) {
+    return ".png";
+  }
+  if ((bytes.length >= 4 && bytes.subarray(0, 4).toString("ascii") === "GIF8") || lowerType.includes("image/gif")) {
+    return ".gif";
+  }
+  if (
+    (bytes.length >= 12 && bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP") ||
+    lowerType.includes("webp")
+  ) {
+    return ".webp";
+  }
+  const headText = bytes.subarray(0, 512).toString("utf8").trimStart();
+  if (
+    lowerType.includes("image/svg") ||
+    urlPathLower.endsWith(".svg") ||
+    headText.startsWith("<svg") ||
+    /^<\?xml[^>]*>\s*<svg\b/i.test(headText)
+  ) {
+    return ".svg";
+  }
+  if (lowerType.includes("image/png")) {
+    return ".png";
+  }
+  return ".jpg";
+}
 
 export interface ByokConnectionTestResult {
   ok: boolean;
@@ -183,42 +321,162 @@ export class ByokMediaClient implements FalTransport {
       activeSecrets: this.secrets,
     });
     const raw = await response.text();
-    let parsed: Record<string, unknown>;
+    let parsed: Record<string, unknown> | undefined;
     try {
       parsed = JSON.parse(raw) as Record<string, unknown>;
     } catch {
+      parsed = undefined;
+    }
+    if (!response.ok) {
+      const errObj = parsed?.error as { message?: string } | string | undefined;
+      const msg = typeof errObj === "string"
+        ? errObj
+        : errObj?.message
+          ?? (typeof parsed?.message === "string" ? parsed.message : undefined)
+          ?? (raw.trim().slice(0, 240) || `HTTP ${response.status}`);
+      const isDefiniteClientError = response.status >= 400 && response.status < 500 && response.status !== 408;
+      const retryable = Boolean(body) && !isDefiniteClientError && (response.status >= 500 || response.status === 408);
+      throw new FalError(
+        redactSecrets(msg, this.secrets),
+        isDefiniteClientError ? "PROVIDER" : `HTTP_${response.status}`,
+        retryable,
+      );
+    }
+    if (!parsed) {
       throw new FalError(
         redactSecrets(raw.slice(0, 240) || `Upstream HTTP ${response.status}`, this.secrets),
         "PROTOCOL",
         Boolean(body),
       );
     }
-    if (!response.ok) {
-      const errObj = parsed.error as { message?: string } | string | undefined;
-      const msg = typeof errObj === "string"
-        ? errObj
-        : errObj?.message ?? (typeof parsed.message === "string" ? parsed.message : `HTTP ${response.status}`);
-      const retryable = Boolean(body) && (response.status >= 500 || response.status === 408);
-      throw new FalError(
-        redactSecrets(msg, this.secrets),
-        body && response.status < 500 && response.status !== 408 ? "PROVIDER" : `HTTP_${response.status}`,
-        retryable,
-      );
-    }
     return parsed;
   }
 
   /**
+   * Binary-uploads an inline `data:` URI to OpenKino Cloud `POST /v1/media/upload`
+   * and returns the signed HTTPS URL so generation JSON payloads stay compact.
+   */
+  private async uploadDataUri(dataUri: string, signal?: AbortSignal): Promise<string> {
+    if (this.service !== "openkino" || !dataUri.startsWith("data:")) return dataUri;
+    const match = /^data:([^;,]+);base64,(.+)$/i.exec(dataUri);
+    if (!match) {
+      throw new FalError("Invalid inline media data URI", "INPUT");
+    }
+    const mimeType = match[1].trim().toLowerCase();
+    const bytes = Buffer.from(match[2], "base64");
+    if (bytes.length < MIN_BINARY_UPLOAD_BYTES) {
+      return dataUri;
+    }
+    const fetchImpl = await this.resolveFetch();
+    const activeSignal = signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(GENERATE_TIMEOUT_MS)])
+      : AbortSignal.timeout(GENERATE_TIMEOUT_MS);
+    const response = await byokFetch({
+      service: this.service,
+      url: `${this.baseUrl}/media/upload`,
+      apiKey: this.apiKey,
+      method: "POST",
+      headers: { "Content-Type": mimeType },
+      body: Uint8Array.from(bytes),
+      signal: activeSignal,
+      fetchImpl,
+      dnsLookup: this.options.dnsLookup,
+      activeSecrets: this.secrets,
+    });
+    const raw = await response.text();
+    let parsed: Record<string, unknown> | undefined;
+    try {
+      parsed = JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      parsed = undefined;
+    }
+    if (!response.ok) {
+      const errObj = parsed?.error as { message?: string } | string | undefined;
+      const msg = typeof errObj === "string"
+        ? errObj
+        : errObj?.message
+          ?? (typeof parsed?.message === "string" ? parsed.message : undefined)
+          ?? (raw.trim().slice(0, 240) || `Media upload failed (HTTP ${response.status})`);
+      const isDefiniteClientError = response.status >= 400 && response.status < 500 && response.status !== 408;
+      throw new FalError(
+        redactSecrets(msg, this.secrets),
+        isDefiniteClientError ? "PROVIDER" : `HTTP_${response.status}`,
+        !isDefiniteClientError && (response.status >= 500 || response.status === 408),
+      );
+    }
+    const uploadedUrl = typeof parsed?.url === "string"
+      ? parsed.url.trim()
+      : typeof (parsed?.data as { url?: unknown } | undefined)?.url === "string"
+        ? ((parsed!.data as { url: string }).url).trim()
+        : "";
+    if (!uploadedUrl) {
+      throw new FalError("Media upload succeeded without returning a URL", "PROTOCOL");
+    }
+    return uploadedUrl;
+  }
+
+  /** Pre-stages all inline `data:` URIs in a generation payload via binary upload (deduplicated per call). */
+  private async stagePayloadMedia(
+    payload: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<Record<string, unknown>> {
+    if (this.service !== "openkino") return payload;
+    const cache = new Map<string, string>();
+    const stageOne = async (value: string): Promise<string> => {
+      if (!value.startsWith("data:")) return value;
+      const cached = cache.get(value);
+      if (cached) return cached;
+      const uploaded = await this.uploadDataUri(value, signal);
+      cache.set(value, uploaded);
+      return uploaded;
+    };
+
+    const staged: Record<string, unknown> = { ...payload };
+    for (const key of SINGLE_MEDIA_URL_KEYS) {
+      const current = staged[key];
+      if (typeof current === "string" && current.startsWith("data:")) {
+        staged[key] = await stageOne(current);
+      }
+    }
+    for (const key of ARRAY_MEDIA_URL_KEYS) {
+      const current = staged[key];
+      if (Array.isArray(current)) {
+        const next: unknown[] = [];
+        for (const item of current) {
+          next.push(typeof item === "string" && item.startsWith("data:") ? await stageOne(item) : item);
+        }
+        staged[key] = next;
+      }
+    }
+    if (Array.isArray(staged.image_with_roles)) {
+      const nextRoles: unknown[] = [];
+      for (const entry of staged.image_with_roles) {
+        if (entry && typeof entry === "object" && typeof (entry as { url?: unknown }).url === "string") {
+          const rec = entry as Record<string, unknown>;
+          const url = rec.url as string;
+          nextRoles.push({ ...rec, url: url.startsWith("data:") ? await stageOne(url) : url });
+        } else {
+          nextRoles.push(entry);
+        }
+      }
+      staged.image_with_roles = nextRoles;
+    }
+    return staged;
+  }
+
+  /**
    * Downloads media from an external CDN URL WITHOUT sending the user's API key.
-   * Enforces safe URL checks (HTTPS or loopback, no private IP literal, manual redirect blocking).
+   * Enforces safe URL checks (HTTPS or loopback, no private IP literal) and safely follows
+   * up to 3 HTTPS redirects, re-validating every hop (URL + DNS private IP check).
    */
   private async fetchUnauthenticatedMedia(
     source: { url?: string; b64_json?: string },
     kind: "image" | "video" | "audio",
     signal?: AbortSignal,
   ): Promise<FalOutput> {
-    let bytes: Buffer;
+    let bytes: Buffer | undefined;
     let contentType = kind === "video" ? "video/mp4" : kind === "audio" ? "audio/mpeg" : "image/png";
+    let finalUrl = source.url;
 
     if (typeof source.b64_json === "string" && source.b64_json.trim()) {
       bytes = Buffer.from(source.b64_json, "base64");
@@ -228,48 +486,66 @@ export class ByokMediaClient implements FalTransport {
       contentType = match[1];
       bytes = Buffer.from(match[2], "base64");
     } else if (typeof source.url === "string" && source.url.trim()) {
-      const checked = validateSafeBaseUrl(source.url);
-      if (!checked.ok) {
-        throw new FalError(`Blocked unsafe media URL: ${checked.reason}`, "UNSAFE_URL");
-      }
-      if (!checked.isLoopback && this.options.dnsLookup) {
-        const ips = await this.options.dnsLookup(checked.url.hostname);
-        if (ips.some(isPrivateOrReservedIp)) {
-          throw new FalError("Blocked media URL resolving to private IP", "UNSAFE_URL");
-        }
-      }
       const fetchImpl = await this.resolveFetch();
-      // Deliberately omit Authorization header when downloading from external media CDNs.
-      const response = await fetchImpl(checked.url.toString(), {
-        method: "GET",
-        signal,
-        redirect: "manual",
-      });
-      if ((response.status >= 300 && response.status <= 399) || response.type === "opaqueredirect") {
-        await response.body?.cancel().catch(() => undefined);
-        throw new FalError("Blocked redirect on media download", "UNSAFE_URL");
+      let currentUrl = source.url.trim();
+      for (let hop = 0; hop <= MAX_MEDIA_REDIRECTS; hop++) {
+        const checked = validateSafeBaseUrl(currentUrl);
+        if (!checked.ok) {
+          throw new FalError(`Blocked unsafe media URL: ${checked.reason}`, "UNSAFE_URL");
+        }
+        if (hop > 0 && checked.url.protocol !== "https:") {
+          throw new FalError("Blocked non-HTTPS redirect on media download", "UNSAFE_URL");
+        }
+        if (!checked.isLoopback && this.options.dnsLookup) {
+          const ips = await this.options.dnsLookup(checked.url.hostname);
+          if (ips.some(isPrivateOrReservedIp)) {
+            throw new FalError("Blocked media URL resolving to private IP", "UNSAFE_URL");
+          }
+        }
+        // Deliberately omit Authorization header when downloading from external media CDNs.
+        const response = await fetchImpl(checked.url.toString(), {
+          method: "GET",
+          signal,
+          redirect: "manual",
+        });
+        if (response.type === "opaqueredirect") {
+          await response.body?.cancel().catch(() => undefined);
+          throw new FalError("Blocked redirect on media download", "UNSAFE_URL");
+        }
+        if (response.status >= 300 && response.status <= 399) {
+          await response.body?.cancel().catch(() => undefined);
+          const location = response.headers.get("location");
+          if (!location || hop === MAX_MEDIA_REDIRECTS) {
+            throw new FalError("Blocked redirect on media download", "UNSAFE_URL");
+          }
+          let nextUrl: URL;
+          try {
+            nextUrl = new URL(location, checked.url);
+          } catch {
+            throw new FalError("Blocked invalid redirect URL on media download", "UNSAFE_URL");
+          }
+          if (nextUrl.protocol !== "https:") {
+            throw new FalError("Blocked non-HTTPS redirect on media download", "UNSAFE_URL");
+          }
+          currentUrl = nextUrl.toString();
+          continue;
+        }
+        if (!response.ok) {
+          throw new FalError(`Media download failed (HTTP ${response.status})`, "DOWNLOAD");
+        }
+        finalUrl = checked.url.toString();
+        contentType = response.headers.get("content-type") ?? contentType;
+        bytes = Buffer.from(await response.arrayBuffer());
+        break;
       }
-      if (!response.ok) {
-        throw new FalError(`Media download failed (HTTP ${response.status})`, "DOWNLOAD");
-      }
-      contentType = response.headers.get("content-type") ?? contentType;
-      bytes = Buffer.from(await response.arrayBuffer());
     } else {
       throw new FalError("Provider response contained no media payload", "PROTOCOL");
     }
 
-    if (!bytes.length) throw new FalError("Provider returned empty media", "PROTOCOL");
+    if (!bytes || !bytes.length) throw new FalError("Provider returned empty media", "PROTOCOL");
     const token = randomUUID();
     this.bytes.set(token, bytes);
-    const extension = kind === "video"
-      ? ".mp4"
-      : kind === "audio"
-        ? (contentType.includes("wav") ? ".wav" : contentType.includes("ogg") ? ".ogg" : ".mp3")
-        : bytes.subarray(0, 4).equals(Buffer.from([137, 80, 78, 71]))
-          ? ".png"
-          : contentType.includes("webp")
-            ? ".webp"
-            : ".jpg";
+    const extension = detectMediaExtension(kind, bytes, contentType, finalUrl);
     return { url: token, kind, extension };
   }
 
@@ -286,7 +562,16 @@ export class ByokMediaClient implements FalTransport {
       const body: Record<string, unknown> = {
         model: parsed.upstreamModel,
         prompt,
+        ...(typeof input.custom === "boolean" ? { custom: input.custom } : {}),
+        ...(typeof input.instrumental === "boolean" ? { instrumental: input.instrumental } : {}),
+        ...(typeof input.version === "string" && input.version.trim() ? { version: input.version.trim() } : {}),
+        ...(typeof input.style === "string" && input.style.trim() ? { style: input.style.trim() } : {}),
+        ...(typeof input.title === "string" && input.title.trim() ? { title: input.title.trim() } : {}),
+        ...(typeof input.negative_tags === "string" && input.negative_tags.trim() ? { negative_tags: input.negative_tags.trim() } : {}),
+        ...(typeof input.vocal_gender === "string" && input.vocal_gender.trim() ? { vocal_gender: input.vocal_gender.trim() } : {}),
+        ...(typeof input.audio_format === "string" && input.audio_format.trim() ? { audio_format: input.audio_format.trim() } : {}),
         ...(typeof input.duration === "number" && input.duration > 0 ? { duration: input.duration } : {}),
+        ...(typeof input.nsfw_check === "boolean" ? { nsfw_check: input.nsfw_check } : {}),
       };
       const response = await this.requestJson(`${this.baseUrl}/music/generations`, body, signal);
       const taskId = typeof response.task_id === "string"
@@ -294,18 +579,21 @@ export class ByokMediaClient implements FalTransport {
         : typeof response.id === "string"
           ? response.id
           : undefined;
-      const directUrl = (response.audio as { url?: string } | undefined)?.url
-        ?? (Array.isArray(response.data) ? (response.data[0] as { url?: string } | undefined)?.url : undefined);
-      if (directUrl) {
+      const directSources = extractMediaSources(response, "audio");
+      if (directSources.length > 0) {
         const handle = byokHandle(this.service, `audio-${randomUUID()}`);
-        this.outputs.set(handle.requestId, [await this.fetchUnauthenticatedMedia({ url: directUrl }, "audio", signal)]);
+        const outputs: FalOutput[] = [];
+        for (const source of directSources) {
+          outputs.push(await this.fetchUnauthenticatedMedia(source, "audio", signal));
+        }
+        this.outputs.set(handle.requestId, outputs);
         return handle;
       }
       if (!taskId) {
         throw new FalError("Provider did not return an audio URL or task ID; will not auto-resubmit.", "PROTOCOL", true);
       }
       const safeId = taskId.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 240);
-      const statusUrl = `${this.baseUrl}/music/generations/${encodeURIComponent(taskId)}`;
+      const statusUrl = `${this.baseUrl}/music/tasks/${encodeURIComponent(taskId)}`;
       const handle = byokHandle(this.service, safeId, statusUrl);
       this.pendingTasks.set(handle.requestId, { statusUrl, kind: "audio" });
       return handle;
@@ -314,40 +602,56 @@ export class ByokMediaClient implements FalTransport {
     if (kind === "video") {
       const imageUrls = Array.isArray(input.image_urls)
         ? input.image_urls.filter((u): u is string => typeof u === "string" && u.length > 0)
-        : typeof input.image_url === "string" && input.image_url.length > 0
-          ? [input.image_url]
-          : [];
+        : [];
+      const imageUrl = typeof input.image_url === "string" && input.image_url.length > 0
+        ? input.image_url
+        : undefined;
       const videoUrls = Array.isArray(input.video_urls)
         ? input.video_urls.filter((u): u is string => typeof u === "string" && u.length > 0)
         : [];
       const audioUrls = Array.isArray(input.audio_urls)
         ? input.audio_urls.filter((u): u is string => typeof u === "string" && u.length > 0)
         : [];
-      const body: Record<string, unknown> = {
+      const rawBody: Record<string, unknown> = {
         model: parsed.upstreamModel,
         prompt,
-        ...(typeof input.duration === "number" && input.duration > 0 ? { duration: input.duration } : {}),
-        ...(typeof input.aspect_ratio === "string" ? { aspect_ratio: input.aspect_ratio } : {}),
-        ...(typeof input.resolution === "string" ? { resolution: input.resolution } : {}),
-        ...(imageUrls[0] ? { image_url: imageUrls[0] } : {}),
-        ...(imageUrls.length > 0 ? { image_urls: imageUrls } : {}),
-        ...(videoUrls.length > 0 ? { video_urls: videoUrls } : {}),
-        ...(audioUrls.length > 0 ? { audio_urls: audioUrls } : {}),
-        ...(typeof input.generate_audio === "boolean" ? { generate_audio: input.generate_audio } : {}),
-        ...(typeof input.seed === "number" && Number.isInteger(input.seed) ? { seed: input.seed } : {}),
+        ...(typeof input.duration === "number" && (input.duration > 0 || input.duration === -1) ? { duration: input.duration } : {}),
+        ...(typeof input.aspect_ratio === "string" && input.aspect_ratio.trim() ? { aspect_ratio: input.aspect_ratio.trim() } : {}),
+        ...(typeof input.resolution === "string" && input.resolution.trim() ? { resolution: input.resolution.trim() } : {}),
+        ...(imageUrls.length > 0 ? { image_urls: imageUrls } : imageUrl ? { image_url: imageUrl } : {}),
+        ...(typeof input.first_frame_image === "string" && input.first_frame_image.length > 0 ? { first_frame_image: input.first_frame_image } : {}),
+        ...(typeof input.last_frame_image === "string" && input.last_frame_image.length > 0 ? { last_frame_image: input.last_frame_image } : {}),
+        ...(typeof input.end_image_url === "string" && input.end_image_url.length > 0 ? { end_image_url: input.end_image_url } : {}),
+        ...(Array.isArray(input.image_with_roles) && input.image_with_roles.length > 0 ? { image_with_roles: input.image_with_roles } : {}),
+        ...(videoUrls.length > 0 ? { video_urls: videoUrls } : typeof input.video_url === "string" && input.video_url.length > 0 ? { video_url: input.video_url } : {}),
+        ...(audioUrls.length > 0 ? { audio_urls: audioUrls } : typeof input.audio_url === "string" && input.audio_url.length > 0 ? { audio_url: input.audio_url } : {}),
         ...(typeof input.omni_reference_task_type === "string" ? { omni_reference_task_type: input.omni_reference_task_type } : {}),
+        ...(typeof input.generation_type === "string" ? { generation_type: input.generation_type } : {}),
+        ...(typeof input.generate_audio === "boolean" ? { generate_audio: input.generate_audio } : {}),
+        ...(typeof input.enhance_prompt === "boolean" ? { enhance_prompt: input.enhance_prompt } : {}),
+        ...(typeof input.seed === "number" && Number.isInteger(input.seed) ? { seed: input.seed } : {}),
+        ...(typeof input.output_format === "string" && input.output_format.trim() ? { output_format: input.output_format.trim() } : {}),
+        ...(typeof input.return_last_frame === "boolean" ? { return_last_frame: input.return_last_frame } : {}),
+        ...(typeof input.watermark === "boolean" ? { watermark: input.watermark } : {}),
+        ...(typeof input.web_search === "boolean" ? { web_search: input.web_search } : {}),
+        ...(typeof input.audio_setting === "string" && input.audio_setting.trim() ? { audio_setting: input.audio_setting.trim() } : {}),
+        ...(typeof input.nsfw_check === "boolean" ? { nsfw_check: input.nsfw_check } : {}),
       };
+      const body = await this.stagePayloadMedia(rawBody, signal);
       const response = await this.requestJson(`${this.baseUrl}/videos/generations`, body, signal);
       const taskId = typeof response.task_id === "string"
         ? response.task_id
         : typeof response.id === "string"
           ? response.id
           : undefined;
-      const directUrl = (response.video as { url?: string } | undefined)?.url
-        ?? (Array.isArray(response.data) ? (response.data[0] as { url?: string } | undefined)?.url : undefined);
-      if (directUrl) {
+      const directSources = extractMediaSources(response, "video");
+      if (directSources.length > 0) {
         const handle = byokHandle(this.service, `video-${randomUUID()}`);
-        this.outputs.set(handle.requestId, [await this.fetchUnauthenticatedMedia({ url: directUrl }, "video", signal)]);
+        const outputs: FalOutput[] = [];
+        for (const source of directSources) {
+          outputs.push(await this.fetchUnauthenticatedMedia(source, "video", signal));
+        }
+        this.outputs.set(handle.requestId, outputs);
         return handle;
       }
       if (!taskId) {
@@ -362,9 +666,20 @@ export class ByokMediaClient implements FalTransport {
 
     // Image generation: OpenRouter uses /chat/completions with image modalities; OpenKino API & custom use /images/generations.
     if (this.service === "openrouter") {
+      const openrouterImages = Array.isArray(input.image_urls)
+        ? input.image_urls.filter((u): u is string => typeof u === "string" && u.length > 0)
+        : typeof input.image_url === "string" && input.image_url.length > 0
+          ? [input.image_url]
+          : [];
+      const content: unknown = openrouterImages.length > 0
+        ? [
+            { type: "text", text: prompt },
+            ...openrouterImages.map(url => ({ type: "image_url", image_url: { url } })),
+          ]
+        : prompt;
       const response = await this.requestJson(`${this.baseUrl}/chat/completions`, {
         model: parsed.upstreamModel,
-        messages: [{ role: "user", content: prompt }],
+        messages: [{ role: "user", content }],
         modalities: ["image", "text"],
       }, signal);
       const choices = Array.isArray(response.choices) ? response.choices : [];
@@ -388,25 +703,36 @@ export class ByokMediaClient implements FalTransport {
       : typeof input.image_url === "string" && input.image_url.length > 0
         ? [input.image_url]
         : [];
-    const body: Record<string, unknown> = {
+    const rawBody: Record<string, unknown> = {
       model: parsed.upstreamModel,
       prompt,
       n: count,
-      ...(typeof input.resolution === "string" && input.resolution.trim() ? { resolution: input.resolution.trim() } : {}),
+      ...(typeof input.resolution === "string" && input.resolution.trim() && input.resolution.trim().toLowerCase() !== "auto"
+        ? { resolution: input.resolution.trim() }
+        : {}),
       ...(typeof input.size === "string"
         ? { size: input.size }
         : typeof input.aspect_ratio === "string" && input.aspect_ratio !== "原图"
           ? { size: input.aspect_ratio, aspect_ratio: input.aspect_ratio }
           : {}),
       ...(imageUrls.length > 0 ? { image_urls: imageUrls } : {}),
+      ...(typeof input.quality === "string" ? { quality: input.quality } : {}),
+      ...(typeof input.output_format === "string" ? { output_format: input.output_format } : {}),
       ...(typeof input.background === "string" ? { background: input.background } : {}),
       ...(typeof input.thinking_level === "string" ? { thinking_level: input.thinking_level } : {}),
       ...(typeof input.task === "string" ? { task: input.task } : {}),
       ...(typeof input.mask_url === "string" ? { mask_url: input.mask_url } : {}),
+      ...(typeof input.google_search === "boolean" ? { google_search: input.google_search } : {}),
+      ...(typeof input.grounding === "boolean" ? { grounding: input.grounding } : {}),
+      ...(typeof input.safety_tolerance === "number" && Number.isFinite(input.safety_tolerance) ? { safety_tolerance: input.safety_tolerance } : {}),
+      ...(typeof input.sequential_image_generation === "string" ? { sequential_image_generation: input.sequential_image_generation } : {}),
+      ...(typeof input.watermark === "boolean" ? { watermark: input.watermark } : {}),
+      ...(typeof input.complexity === "string" ? { complexity: input.complexity } : {}),
+      ...(typeof input.nsfw_check === "boolean" ? { nsfw_check: input.nsfw_check } : {}),
     };
+    const body = await this.stagePayloadMedia(rawBody, signal);
     const response = await this.requestJson(`${this.baseUrl}/images/generations`, body, signal);
-    const items = Array.isArray(response.data) ? response.data as Array<{ url?: string; b64_json?: string }> : [];
-    const directItems = items.filter(item => Boolean(item?.url || item?.b64_json));
+    const directItems = extractMediaSources(response, "image");
     if (directItems.length) {
       const handle = byokHandle(this.service, `image-${randomUUID()}`);
       const outputs: FalOutput[] = [];
@@ -441,15 +767,19 @@ export class ByokMediaClient implements FalTransport {
       return { status: "IN_PROGRESS" as const };
     }
     if (state === "failed" || state === "error" || state === "cancelled") {
-      const msg = typeof response.error === "string" ? response.error : "Upstream generation failed";
+      const errObj = response.error as { message?: string } | string | undefined;
+      const msg = typeof errObj === "string"
+        ? errObj
+        : errObj?.message ?? (typeof response.message === "string" ? response.message : "Upstream generation failed");
       throw new FalError(redactSecrets(msg, this.secrets), "PROVIDER");
     }
-    const url = (response.video as { url?: string } | undefined)?.url
-      ?? (response.audio as { url?: string } | undefined)?.url
-      ?? (typeof response.url === "string" ? response.url : undefined)
-      ?? (Array.isArray(response.data) ? (response.data[0] as { url?: string } | undefined)?.url : undefined);
-    if (!url) throw new FalError("Provider completed without a media URL", "PROTOCOL");
-    this.outputs.set(handle.requestId, [await this.fetchUnauthenticatedMedia({ url }, pending.kind, signal)]);
+    const sources = extractMediaSources(response, pending.kind);
+    if (!sources.length) throw new FalError("Provider completed without a media URL", "PROTOCOL");
+    const outputs: FalOutput[] = [];
+    for (const source of sources) {
+      outputs.push(await this.fetchUnauthenticatedMedia(source, pending.kind, signal));
+    }
+    this.outputs.set(handle.requestId, outputs);
     this.pendingTasks.delete(handle.requestId);
     return { status: "COMPLETED" as const };
   }
