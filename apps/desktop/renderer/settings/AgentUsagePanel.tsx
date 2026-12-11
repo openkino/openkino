@@ -11,6 +11,33 @@ import {
 import { useDesktopLanguage } from "../shared-ui/desktop-language";
 
 const QUOTA_MODE_STORAGE_KEY = "openkino.agentQuotaDisplayMode";
+const USAGE_SNAPSHOT_STORAGE_KEY = "openkino.agentUsageSnapshot";
+let memoryUsageSnapshot: AgentUsageSnapshot | undefined;
+
+function readCachedUsageSnapshot(): AgentUsageSnapshot | undefined {
+  if (memoryUsageSnapshot) return memoryUsageSnapshot;
+  try {
+    const raw = window.localStorage.getItem(USAGE_SNAPSHOT_STORAGE_KEY);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as AgentUsageSnapshot;
+    if (parsed && Array.isArray(parsed.providers)) {
+      memoryUsageSnapshot = parsed;
+      return parsed;
+    }
+  } catch {
+    // Ignore invalid cached payload.
+  }
+  return undefined;
+}
+
+function writeCachedUsageSnapshot(next: AgentUsageSnapshot) {
+  memoryUsageSnapshot = next;
+  try {
+    window.localStorage.setItem(USAGE_SNAPSHOT_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota failures.
+  }
+}
 
 export function useAgentQuotaDisplayMode(): [AgentQuotaDisplayMode, (next: AgentQuotaDisplayMode) => void] {
   const [mode, setModeState] = useState<AgentQuotaDisplayMode>(() => {
@@ -34,8 +61,13 @@ export function useAgentQuotaDisplayMode(): [AgentQuotaDisplayMode, (next: Agent
 }
 
 export function useAgentUsage(enabled: boolean) {
-  const [snapshot, setSnapshot] = useState<AgentUsageSnapshot>();
+  const [snapshot, setSnapshotState] = useState<AgentUsageSnapshot | undefined>(() => (enabled ? readCachedUsageSnapshot() : undefined));
   const [loading, setLoading] = useState(false);
+
+  const setSnapshot = useCallback((next: AgentUsageSnapshot) => {
+    writeCachedUsageSnapshot(next);
+    setSnapshotState(next);
+  }, []);
 
   const refresh = useCallback(async (forceRefresh = false) => {
     const fn = window.studio.agentUsage;
@@ -49,7 +81,7 @@ export function useAgentUsage(enabled: boolean) {
     } finally {
       setLoading(false);
     }
-  }, [enabled]);
+  }, [enabled, setSnapshot]);
 
   useEffect(() => {
     if (!enabled) return;

@@ -181,45 +181,137 @@
 
 .home-shell .home-content { align-items: stretch; padding: 16px 24px 48px; background: var(--ok-shell-bg); }
 
-/* Top announcement banner (sits above hero cards; built-in model announcement with remote override). */
+/* Top announcement banner (sits above hero cards; visual model spotlight carousel with remote override). */
 .home-notice-banner {
+  --banner-accent: var(--ok-playhead);
   position: relative;
+  overflow: hidden;
   flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
+  gap: 14px;
+  height: 76px;
   margin-bottom: 14px;
-  padding: 8px 10px 8px 14px;
+  padding: 10px 12px 10px 12px;
   box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, var(--ok-playhead) 24%, var(--ok-border-subtle));
+  border: 1px solid color-mix(in srgb, var(--banner-accent) 28%, var(--ok-border-subtle));
   border-radius: var(--ok-radius-content);
   background:
-    radial-gradient(50% 180% at 6% 50%, color-mix(in srgb, var(--ok-playhead) 11%, transparent), transparent 72%),
-    linear-gradient(90deg, var(--ok-n990), var(--ok-shell-panel) 50%, var(--ok-n975));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ok-playhead) 10%, transparent);
+    radial-gradient(50% 180% at 8% 50%, color-mix(in srgb, var(--banner-accent) 13%, transparent), transparent 72%),
+    linear-gradient(90deg, var(--ok-n990), var(--ok-shell-panel) 54%, var(--ok-n975));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--banner-accent) 12%, transparent);
   color: var(--ok-fg);
+  transition: border-color 260ms ease;
+}
+.home-notice-banner[data-accent="cyan"] { --banner-accent: #7ab8e8; }
+.home-notice-banner[data-accent="olive"] { --banner-accent: #b5d47a; }
+.home-notice-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.home-notice-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    var(--ok-n990) 0%,
+    color-mix(in srgb, var(--ok-n990) 92%, transparent) 44%,
+    color-mix(in srgb, var(--ok-n990) 48%, transparent) 72%,
+    color-mix(in srgb, var(--ok-n990) 68%, transparent) 100%
+  );
+}
+.home-notice-backdrop-img {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 60%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+  opacity: 0;
+  filter: saturate(1.06);
+  transition: opacity 420ms ease;
+}
+.home-notice-backdrop-img.is-active {
+  opacity: 0.72;
+}
+@keyframes home-notice-copy-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 .home-notice-banner-body {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   flex: 1;
-  flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: 12px;
   min-width: 0;
+}
+.home-notice-thumb {
+  position: relative;
+  flex: none;
+  width: 96px;
+  height: 54px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+  background: var(--ok-n990);
+}
+.home-notice-thumb-img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+  opacity: 0;
+  transition: opacity 380ms ease;
+}
+.home-notice-thumb-img.is-active {
+  opacity: 1;
+}
+.home-notice-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+  animation: home-notice-copy-fade 260ms ease both;
+}
+.home-notice-headline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.home-notice-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ok-fg);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .home-notice-badge {
   display: inline-flex;
   align-items: center;
   flex: none;
-  height: 22px;
-  padding: 0 8px;
-  border: 1px solid color-mix(in srgb, var(--ok-playhead) 34%, transparent);
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--banner-accent) 42%, transparent);
   border-radius: var(--ok-radius-chrome);
-  background: color-mix(in srgb, var(--ok-playhead) 12%, transparent);
-  color: color-mix(in srgb, var(--ok-playhead) 82%, var(--ok-n025));
-  font-size: var(--ok-font-xs);
+  background: color-mix(in srgb, var(--banner-accent) 16%, transparent);
+  color: color-mix(in srgb, var(--banner-accent) 84%, var(--ok-n025));
+  font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.04em;
   line-height: 1;
@@ -254,21 +346,53 @@
 .home-notice-text {
   margin: 0;
   min-width: 0;
-  font-size: var(--ok-font);
-  font-weight: 500;
-  color: var(--ok-fg);
-  line-height: 1.45;
+  font-size: 12px;
+  font-weight: 400;
+  color: color-mix(in srgb, var(--ok-fg) 74%, var(--ok-fg-muted));
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .home-notice-actions {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex: none;
+}
+.home-notice-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: var(--ok-radius-chrome);
+  background: rgba(14, 14, 18, 0.54);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(8px);
+}
+.home-notice-dot {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  transition: width 200ms ease, background-color 200ms ease;
+}
+.home-notice-dot:hover:not(.is-active) {
+  background: rgba(255, 255, 255, 0.55);
+}
+.home-notice-dot.is-active {
+  width: 18px;
+  background: color-mix(in srgb, var(--banner-accent) 85%, #fff);
 }
 .home-notice-cta {
   flex: none;
-  height: 28px;
-  padding: 0 13px;
+  height: 30px;
+  padding: 0 14px;
   border: 0;
   border-radius: var(--ok-radius-shell-control);
   background: var(--ok-primary-button-bg);
@@ -276,6 +400,7 @@
   font-size: var(--ok-font-sm);
   font-weight: 600;
   white-space: nowrap;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
   transition: background 120ms ease, opacity 120ms ease;
 }
 .home-notice-cta:hover:not(:disabled) { background: var(--ok-primary-button-bg-hover); }
@@ -289,11 +414,11 @@
   padding: 0;
   border: 0;
   border-radius: var(--ok-radius-control);
-  background: transparent;
+  background: rgba(14, 14, 18, 0.42);
   color: var(--ok-fg-muted);
   transition: background 120ms ease, color 120ms ease;
 }
-.home-notice-close:hover { background: var(--ok-hover); color: var(--ok-fg); }
+.home-notice-close:hover { background: rgba(255, 255, 255, 0.14); color: var(--ok-fg); }
 
 /* Home page: prominent dotted-ground Hero cards — New canvas, Video editing, and Import local files. */
 .home-hero-cards {

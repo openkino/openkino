@@ -13,12 +13,39 @@ const hiddenLegacyModels = new Set(["upscale", "denoise"]);
 const runtimeIcons = { ytdlp: Globe };
 /** The built-in Agents carry the marks the Agent picker shows for them. */
 const agentMarks = { claude: "claude-local", codex: "codex-local", antigravity: "antigravity-local" } as const;
+const RUNTIME_RESOURCES_STORAGE_KEY = "openkino.runtimeResourcesSnapshot";
+let memoryResources: RuntimeResourceStatus[] | undefined;
+
+function readCachedResources(): RuntimeResourceStatus[] {
+  if (memoryResources) return memoryResources;
+  try {
+    const raw = window.localStorage.getItem(RUNTIME_RESOURCES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      memoryResources = parsed as RuntimeResourceStatus[];
+      return memoryResources;
+    }
+  } catch {
+    // Ignore invalid cached payload.
+  }
+  return [];
+}
+
+function writeCachedResources(next: RuntimeResourceStatus[]) {
+  memoryResources = next;
+  try {
+    window.localStorage.setItem(RUNTIME_RESOURCES_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota failures.
+  }
+}
 
 /** `agents` lists the built-in Agent runtimes (Settings › Agent); without it, the other optional components (Local resources). */
 export function RuntimeResourceSettings({ agents = false }: { agents?: boolean }) {
   const copy = useDesktopCopy().localResourceSettings;
   const zh = (useDesktopLanguage()?.locale ?? "en") === "zh-CN";
-  const [resources, setResources] = useState<RuntimeResourceStatus[]>([]);
+  const [resources, setResources] = useState<RuntimeResourceStatus[]>(readCachedResources);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [signingInId, setSigningInId] = useState<BuiltInAgentId>();
@@ -33,6 +60,7 @@ export function RuntimeResourceSettings({ agents = false }: { agents?: boolean }
       try {
         const result = await window.studio.runtimeResource({ action: "status" });
         if (active) {
+          writeCachedResources(result);
           setResources(result);
           setError(undefined);
           if (result.some(item => item.state === "downloading" || item.state === "verifying")) {
@@ -47,7 +75,11 @@ export function RuntimeResourceSettings({ agents = false }: { agents?: boolean }
   }, []);
   async function command(input: RuntimeResourceCommand) {
     setBusy(true); setError(undefined);
-    try { setResources(await window.studio.runtimeResource(input)); }
+    try {
+      const next = await window.studio.runtimeResource(input);
+      writeCachedResources(next);
+      setResources(next);
+    }
     catch (error) { setError(error instanceof Error ? error.message : String(error)); }
     finally { setBusy(false); }
   }
