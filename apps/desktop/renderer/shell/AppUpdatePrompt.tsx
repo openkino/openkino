@@ -38,6 +38,18 @@ export function AppUpdatePrompt() {
   const [requesting, setRequesting] = useState(false);
   const latest = useRef<{ state?: AppUpdateState; revision: number }>({ revision: 0 });
   const installPending = useRef(false);
+  const shownPromptRef = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!state || (state.kind !== "available" && state.kind !== "ready")) return;
+    const key = `${state.kind}:${state.version}`;
+    if (shownPromptRef.current === key) return;
+    shownPromptRef.current = key;
+    void window.studio.trackEvent?.("update_prompt_shown", {
+      kind: state.kind,
+      version: state.version,
+    });
+  }, [state]);
 
   const show = useCallback((snapshot: AppUpdateSnapshot) => {
     latest.current = { state: snapshot.state, revision: latest.current.revision + 1 };
@@ -59,8 +71,12 @@ export function AppUpdatePrompt() {
   }, [show]);
 
   async function install() {
-    const kind = latest.current.state?.kind;
-    if (installPending.current || (kind !== "ready" && kind !== "available")) return;
+    const current = latest.current.state;
+    if (installPending.current || !current || (current.kind !== "ready" && current.kind !== "available")) return;
+    void window.studio.trackEvent?.("update_prompt_accepted", {
+      kind: current.kind,
+      version: current.version,
+    });
     installPending.current = true;
     setRequesting(true);
     setInstallError(undefined);

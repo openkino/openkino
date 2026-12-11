@@ -164,6 +164,7 @@ import { createFalUploadLogger } from "./generation/fal-upload-log";
 import { GenerationNotifications } from "./generation/generation-notifications";
 import { assertPromptProviderSupport } from "../../../packages/shared/media/prompt-document";
 import { createRuntimeInfo } from "./app/runtime-info";
+import { DesktopTelemetry } from "./app/telemetry";
 import { clearTempCacheDirs, readStorageSummary, runDesktopDiagnostics } from "./app/desktop-diagnostics";
 import { FilmEditorView } from "./editor/film-editor-view";
 import { EditNodes } from "./editor/edit-nodes";
@@ -585,9 +586,31 @@ async function importPaths(paths: unknown): Promise<MediaAsset[]> {
     await throwAfterCleaningUnrecorded(assets, projectId, error);
   }
   const added = await addAssets(assets, projectId);
+  captureMediaImported(added.map(asset => asset.kind));
   const candidate = added.map(asset => deriveProjectNameFromFile(asset.name)).find(Boolean);
   if (candidate) void store.autoRenameIfUntitled(projectId, candidate);
   return added;
+}
+let telemetry: DesktopTelemetry | undefined;
+function captureMediaImported(kinds: string[]): void {
+  if (!telemetry || !kinds.length) return;
+  const counts = new Map<string, number>();
+  for (const kind of kinds) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  for (const [kind, count] of counts) telemetry.capture("media_imported", { kind, count });
+}
+function captureCanvasCommand(command: Command): void {
+  if (!telemetry) return;
+  if (command.type === "batch") {
+    for (const item of command.commands) captureCanvasCommand(item);
+    return;
+  }
+  if (command.type === "create_node") {
+    telemetry.capture("canvas_node_created", { kind: command.node.kind });
+  } else if (command.type === "delete_nodes") {
+    if (command.ids.length > 0) telemetry.capture("canvas_node_deleted", { count: command.ids.length });
+  } else if (command.type === "connect") {
+    telemetry.capture("canvas_edge_connected", { role: command.edge.role });
+  }
 }
 let videoEditor: FilmEditorView | undefined;
 let editNodes: EditNodes | undefined;
@@ -1030,9 +1053,10 @@ async function initialize(): Promise<void> {
       if (!target) throw new Error("Open the requested project in OpenKino to answer this form");
       target.webContents.send("agent:show-chat", projectId, chat);
     },
-    onTurnStarted: (projectId, text) => {
+    onTurnStarted: (projectId, text, meta) => {
       const candidate = deriveProjectNameFromPrompt(text);
       if (candidate) void store.autoRenameIfUntitled(projectId, candidate);
+      if (meta) telemetry?.capture("agent_turn_sent", { runtime: meta.runtime, model: meta.model });
     },
     // A production runs for many minutes; the user who switched away hears when it is done or has stopped on an error.
     onTurnEnded: (() => {
@@ -1201,7 +1225,10 @@ async function initialize(): Promise<void> {
     if (!await nonVideoAuthorization.ensure(confirm)) throw generationNotSubmittedError("已取消非视频 AI 授权");
   };
   let platformLoginWindow:BrowserWindow|undefined;
-  const publishPlatformAccount=()=>{for(const [target] of windows)if(!target.isDestroyed())target.webContents.send('studio:platform-account-changed');};
+  const publishPlatformAccount=()=>{
+    telemetry?.identifyUser(platform.userId, platform.analyticsDistinctId);
+    for(const [target] of windows)if(!target.isDestroyed())target.webContents.send('studio:platform-account-changed');
+  };
   const focusPlatformLogin=()=>{
     publishPlatformAccount();const win=platformLoginWindow;
     if(win&&!win.isDestroyed()){
@@ -1230,6 +1257,16 @@ async function initialize(): Promise<void> {
     (input,init)=>net.fetch(input instanceof URL?input.href:input,init),
     developmentPlatform?{origin:platformOrigin,development:true,openExternal:url=>shell.openExternal(url),onAccountChanged:publishPlatformAccount}:openkinoPlatform?{origin:platformOrigin,openExternal:url=>shell.openExternal(url),onAuthenticated:focusPlatformLogin,onAccountChanged:publishPlatformAccount}:undefined,()=>settings.get().hasFalKey);
   await platform.load(e2eSessionFile);
+  telemetry = new DesktopTelemetry({
+    dataRoot: root,
+    appVersion: app.getVersion(),
+    platformOrigin,
+    isEnabled: () => settings.telemetryEnabled(),
+    isSignedIn: () => platform.signedIn,
+    fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
+  });
+  telemetry.identifyUser(platform.userId, platform.analyticsDistinctId);
+  telemetry.captureStartup();
   const cloudSync = new CloudSync({dataRoot, transport: platform.cloudTransport(), store});
   // createThumbnailFromPath reports the requested box from getSize() and keeps a Retina-scaled bitmap,
   // so re-decode it to read the real pixel size, then scale down to fit the box.
@@ -1359,6 +1396,7 @@ async function initialize(): Promise<void> {
   register('platformAuth',async input=>{
     if(input?.action==='google-start')platformLoginWindow=getWindow();
     const result=await platform.authenticate(input);
+    telemetry?.identifyUser(platform.userId, platform.analyticsDistinctId);
     if(input?.action==='logout'||input?.action==='google-cancel')publishPlatformAccount();
     if(result.authenticated&&input?.action!=='google-poll'){
       const win=getWindow();
@@ -1436,6 +1474,7 @@ async function initialize(): Promise<void> {
           publishPlatformAccount();
         }
       },
+      onTelemetry: (event, properties) => telemetry?.capture(event, properties),
       // The store could not record this task's end, so the canvas cannot show it;
       // the native error box is the one place the user sees the original error.
       onBackgroundFailure: (_projectId, taskId, error) => dialog.showErrorBox(
@@ -1477,7 +1516,11 @@ async function initialize(): Promise<void> {
     language: locale(),
     onStatus: (owner, status) => { if (!owner.isDestroyed()) owner.webContents.send("studio:video-editor-status", status); },
   });
-  editNodes = new EditNodes(store, filmHost, importAsset, { locale, mediaChanged: (projectId, nodeId) => editMediaChanged({ projectId, nodeId }) });
+  editNodes = new EditNodes(store, filmHost, importAsset, {
+    locale,
+    mediaChanged: (projectId, nodeId) => editMediaChanged({ projectId, nodeId }),
+    onExportCompleted: ({ ok, durationMs }) => telemetry?.capture("editor_export_completed", { ok, duration_ms: durationMs }),
+  });
   ipcMain.on("film:back", event => { videoEditor!.ownerOfPage(event.sender).webContents.send("studio:video-editor-back"); });
   ipcMain.on("film:title", event => {
     const origin = videoEditor!.tryOriginOfPage(event.sender);
@@ -1611,6 +1654,7 @@ async function initialize(): Promise<void> {
       for (const [win, selection] of windows) if (!win.isDestroyed() && selection.currentId === projectId)
         win.webContents.send("studio:agent-touched", projectId, nodeIds, surface);
     },
+    onToolCalled: ({ tool, ok, durationMs }) => telemetry?.capture("agent_tool_called", { tool, ok, duration_ms: durationMs }),
     onStepRunsChanged: projectId => {
       for (const [win, selection] of windows) if (!win.isDestroyed() && selection.currentId === projectId)
         win.webContents.send("studio:canvas-step-runs", projectId);
@@ -1964,7 +2008,11 @@ async function initialize(): Promise<void> {
       projects: () => store.list(),
       activeProject: () => primaryWindow ? projectSummary(store.snapshot(windows.get(primaryWindow)!.currentId)) : { projectId: null },
       projectSnapshot: projectId => projectSummary(store.snapshot(projectId)),
-      createProject: name => store.create(name),
+      createProject: async name => {
+        const created = await store.create(name);
+        telemetry?.capture("project_created", { source: "agent" });
+        return created;
+      },
       desktopLanguage: language.command,
       confirm: id => chatConfirmations.approve(id),
       ...(internalScope ? {} : {
@@ -2591,14 +2639,16 @@ async function initialize(): Promise<void> {
   });
   register("importAnnotations", (request: unknown) => annotationImports.execute(request));
   register("annotationImportReceipt", (request: unknown) => annotationImports.get(request));
-  register("selectProject", (id: unknown) => {
+  register("selectProject", async (id: unknown) => {
     if (typeof id !== "string" || id.length > 160)
       throw new Error("项目 ID 无效");
-    return store.select(id);
+    const selected = await store.select(id);
+    telemetry?.capture("project_opened", { source: "select" });
+    return selected;
   });
   register(
     "dispatch",
-    (command: Command, expected?: { projectId: string; revision?: number; unstackId?: string; addToGroup?: { nodeIds: string[]; targetGroupId: string } }) => {
+    async (command: Command, expected?: { projectId: string; revision?: number; unstackId?: string; addToGroup?: { nodeIds: string[]; targetGroupId: string } }) => {
       safeUserCommand(command);
       if (
         expected &&
@@ -2613,7 +2663,7 @@ async function initialize(): Promise<void> {
         throw new Error("拆开堆叠需要明确的容器 ID 和项目版本");
       if (expected?.addToGroup !== undefined && (expected.revision === undefined || expected.unstackId !== undefined))
         throw new Error("加入分组需要项目版本，不能同时拆开堆叠");
-      const dispatched = store.dispatch(
+      const dispatched = await store.dispatch(
         command,
         expected?.projectId ?? store.currentId,
         expected?.revision,
@@ -2622,17 +2672,22 @@ async function initialize(): Promise<void> {
           expected.addToGroup!.nodeIds, expected.addToGroup!.targetGroupId) :
         expected?.unstackId !== undefined ? (project) => assertCanvasUnstackCommand(project, command, expected.unstackId!) : undefined,
       );
+      captureCanvasCommand(command);
       return dispatched;
     },
   );
-  register("newProject", (name: unknown) => {
+  register("newProject", async (name: unknown) => {
     if (typeof name !== "string" || name.length > 200)
       throw new Error("项目名称无效");
-    return store.create(name.trim() || desktopText().untitledProject);
+    const created = await store.create(name.trim() || desktopText().untitledProject);
+    telemetry?.capture("project_created", { source: "manual" });
+    return created;
   });
   register("openProject", async () => {
     const origin = store.currentId;
-    return projectTransfer.open({ validate: () => { if (store.currentId !== origin) throw new Error("画布已切换，请重新选择项目"); } });
+    const opened = await projectTransfer.open({ validate: () => { if (store.currentId !== origin) throw new Error("画布已切换，请重新选择项目"); } });
+    if (opened) telemetry?.capture("project_opened", { source: "import" });
+    return opened;
   });
   register("exportProject", async () => {
     const p = store.current;
@@ -2641,7 +2696,10 @@ async function initialize(): Promise<void> {
   });
   register("cloudStatus", () => cloudCommands.cloudStatus());
   register("cloudSetAutoSync", async (enabled: boolean) => { const status = await cloudCommands.cloudSetAutoSync(enabled); await cloudAutoSync.changed(store.current); return status; });
-  register("cloudSync", () => cloudCommands.cloudSync());
+  register("cloudSync", () => {
+    telemetry?.capture("cloud_backup_triggered");
+    return cloudCommands.cloudSync();
+  });
   register("cloudCancel", () => cloudCommands.cloudCancel());
   register("cloudOperation", () => cloudCommands.cloudOperation());
   register("cloudListProjects", () => cloudCommands.cloudListProjects());
@@ -2649,7 +2707,10 @@ async function initialize(): Promise<void> {
   register("cloudRestore", (id: string) => cloudCommands.cloudRestore(id));
   register("cloudDeleteSnapshot", (id: string) => cloudCommands.cloudDeleteSnapshot(id));
   register("shareStatus", () => cloudCommands.shareStatus());
-  register("sharePublish", async (options?: {nodeIds?: string[];shareId?: string}) => cloudCommands.sharePublish(options));
+  register("sharePublish", async (options?: {nodeIds?: string[];shareId?: string}) => {
+    telemetry?.capture("cloud_share_triggered");
+    return cloudCommands.sharePublish(options);
+  });
   register("shareSetAnonymous", (allow: boolean, shareId?: string) => cloudCommands.shareSetAnonymous(allow, shareId));
   register("shareRevoke", (shareId?: string) => cloudCommands.shareRevoke(shareId));
   register("shareComments", (shareId?: string) => cloudCommands.shareComments(shareId));
@@ -2689,6 +2750,7 @@ async function initialize(): Promise<void> {
       ? await importCanvasFiles(store, request.projectId, importFilesSchema.parse({ operationId: request.operationId, paths: classification.accepted, x: request.x, y: request.y }), randomUUID(), () => requireProject(request.projectId), undefined, undefined, request.parentId)
       : { operationId: request.operationId, projectId: request.projectId, revision: store.get(request.projectId).revision, status: "completed" as const, committed: false, undoable: false, outputs: [], nodeIds: [], assetIds: [], files: [] };
     if (result.committed) {
+      captureMediaImported(result.files.map(file => file.kind));
       const candidate = classification.accepted.map(file => deriveProjectNameFromFile(file)).find(Boolean);
       if (candidate) void store.autoRenameIfUntitled(request.projectId, candidate);
     }
@@ -2751,7 +2813,12 @@ async function initialize(): Promise<void> {
     const result = await showOpenDialog(getWindow(), { title: desktopText().pickImportFiles, properties: ["openFile", "multiSelections"] });
     return result.canceled ? [] : result.filePaths;
   });
-  register("importFiles", homeFileImporter(store, requireProject));
+  const importHomeFiles = homeFileImporter(store, requireProject);
+  register("importFiles", async (input: unknown) => {
+    const result = await importHomeFiles(input);
+    if (result.committed) captureMediaImported(result.files.map(file => file.kind));
+    return result;
+  });
   register("pickFeedbackScreenshots", async () => {
     const result = await showOpenDialog(getWindow(), { properties: ["openFile", "multiSelections"], filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }] });
     return result.canceled ? [] : result.filePaths;
@@ -2883,6 +2950,7 @@ async function initialize(): Promise<void> {
       const result = classification.accepted.length
         ? await importCanvasFiles(store, request.projectId, importFilesSchema.parse({ operationId: request.operationId, paths: classification.accepted, x: request.x, y: request.y }), randomUUID(), () => requireProject(request.projectId), undefined, undefined, request.parentId)
         : { operationId: request.operationId, projectId: request.projectId, revision: store.get(request.projectId).revision, status: "completed" as const, committed: false, undoable: false, outputs: [], nodeIds: [], assetIds: [], files: [] };
+      if (result.committed) captureMediaImported(result.files.map(file => file.kind));
       return { kind: "imported" as const, ...result, rejected: classification.rejected };
     } finally {
       if (resource.kind === "image") await fs.rm(paths[0], { force: true });
@@ -3300,6 +3368,14 @@ async function initialize(): Promise<void> {
     if (!["https:", "http:"].includes(url.protocol) || !url.hostname || url.username || url.password)
       throw new Error("仅支持打开网页链接");
     await shell.openExternal(url.toString());
+  });
+  register("trackEvent", (event: unknown, properties?: unknown) => {
+    telemetry?.captureRendererEvent(
+      event,
+      properties && typeof properties === "object" && !Array.isArray(properties)
+        ? (properties as Record<string, unknown>)
+        : undefined,
+    );
   });
   register("getHomeBanner", async () => {
     const controller = new AbortController();

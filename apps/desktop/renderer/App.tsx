@@ -195,6 +195,13 @@ export function App() {
   /** The edit node shown over the canvas, if any. */
   const [agentView, updateAgentView] = useReducer(agentViewFocus, initialAgentViewFocus);
   const { openEdit } = agentView;
+  const activeView = homeOpen ? "home" : openEdit ? "editor" : "canvas";
+  const lastViewRef = useRef(activeView);
+  useEffect(() => {
+    if (lastViewRef.current === activeView) return;
+    lastViewRef.current = activeView;
+    void window.studio.trackEvent?.("view_switched", { view: activeView });
+  }, [activeView]);
   const setOpenEdit = (nodeId: string | undefined) => {
     if (nodeId !== undefined) setAgentOpen(true);
     updateAgentView(nodeId === undefined ? { type: "close" } : { type: "open", nodeId });

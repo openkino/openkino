@@ -306,8 +306,8 @@ export interface AgentChatServiceOptions {
   onShowChat?(projectId: string, chat: AgentChatState): void;
   /** The number of approval cards and forms that turns are blocked on changed; chatId is the chat whose card or form changed it. */
   onUserWaiting?(count: number, chatId: string, projectId: string): void;
-  /** A chat's turn started with a user prompt; lets the host auto-name an untitled project. */
-  onTurnStarted?(projectId: string, text: string): void;
+  /** A chat's turn started with a user prompt; lets the host auto-name an untitled project and record telemetry. */
+  onTurnStarted?(projectId: string, text: string, meta?: { runtime: AgentSource; model: string }): void;
   /** A chat's turn settled; a long production finishes while the user is elsewhere. */
   onTurnEnded?(outcome: "done" | "failed" | "stopped", chatId: string, projectId: string): void;
 }
@@ -468,11 +468,12 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
   };
   /** The one way a turn starts, from the panel or from outside; `settled` never rejects, the record carries the failure. */
   const beginTurn = async (projectId: string, chatId: string, text: string, attachments: AgentAttachment[], references: AgentUserReference[]) => {
-    if ((await chats.state(projectId, chatId)).model === "external-form") throw new Error("Continue this form in the external Agent that requested it");
+    const chat = await chats.state(projectId, chatId);
+    if (chat.model === "external-form") throw new Error("Continue this form in the external Agent that requested it");
     if (running.has(chatId)) throw new Error(`Agent chat ${chatId} already has a running turn`);
     running.add(chatId);
     chats.publishRunning(projectId, chatId, true);
-    onTurnStarted?.(projectId, text);
+    onTurnStarted?.(projectId, text, { runtime: chat.source, model: chat.model });
     const record: TurnRecord = { turnId: randomUUID(), status: "running", startedAt: Date.now(), settled: Promise.resolve() };
     turns.set(chatId, record);
     record.settled = runTurn(record, chatId, projectId, text, references, attachments)

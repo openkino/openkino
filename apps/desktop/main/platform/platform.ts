@@ -29,7 +29,7 @@ import { byokService } from '../../../../packages/shared/ipc/byok';
 const defaultPlatformOrigin='https://desktop.openkino.app';
 /** Keep a generous submit timeout so synchronous upstream generations finish cleanly. */
 const jobSubmitTimeoutMs=300_000;
-type Session={token:string;userId:string;email:string};
+type Session={token:string;userId:string;email:string;analyticsDistinctId?:string};
 const e2eSessionExpired = 'E2E 会话已过期，请重新取 token';
 /** Transport used by the manual cloud backup core. Kept small so the sync
  * implementation can be tested with an in-memory fake. */
@@ -188,6 +188,8 @@ export class PlatformService {
     return url.href;
   }
   get signedIn(){return Boolean(this.session);}
+  get userId(): string | undefined { return this.session?.userId; }
+  get analyticsDistinctId(): string | undefined { return this.session?.analyticsDistinctId; }
   sessionToken(): string | undefined { return this.session?.token; }
   /** Anthropic-compatible endpoint for the cloud Agent. */
   agentEndpoint():{baseUrl:string;authToken:string}{if(!this.session)throw this.loginRequired();return {baseUrl:this.origin+'/api/account/agent',authToken:this.session.token};}
@@ -198,7 +200,8 @@ export class PlatformService {
       const { access_token: token } = JSON.parse(await fs.readFile(e2eSessionFile, 'utf8'));
       if (typeof token !== 'string' || !token) throw Error('E2E session file must contain access_token');
       const data = await this.api('auth/get-session', undefined, token, true);
-      await this.saveSession({ token, userId: data.user.id, email: data.user.email });
+      const analyticsDistinctId = typeof data?.analyticsDistinctId === 'string' ? data.analyticsDistinctId : typeof data?.user?.analyticsDistinctId === 'string' ? data.user.analyticsDistinctId : undefined;
+      await this.saveSession({ token, userId: data.user.id, email: data.user.email, ...(analyticsDistinctId ? { analyticsDistinctId } : {}) });
       return;
     }
     try{this.session=JSON.parse(this.encryption.decryptString(await fs.readFile(path.join(this.root,'session.bin'))));}catch{this.session=undefined;}
@@ -369,7 +372,8 @@ export class PlatformService {
     if(this.device)throw Error('请使用 Google 登录 OpenKino');
     if(args.action!=='login'&&args.action!=='signup')throw Error('登录操作无效');
     const data=await this.api('auth/'+(args.action==='signup'?'sign-up/email':'sign-in/email'),{email:args.email,password:args.password,...args.action==='signup'?{name:'OpenKino User'}:{}},undefined);
-    const session={token:data.token,userId:data.user.id,email:data.user.email};
+    const analyticsDistinctId=typeof data?.analyticsDistinctId==='string'?data.analyticsDistinctId:typeof data?.user?.analyticsDistinctId==='string'?data.user.analyticsDistinctId:undefined;
+    const session={token:data.token,userId:data.user.id,email:data.user.email,...(analyticsDistinctId?{analyticsDistinctId}:{})};
     if(typeof session.token!=='string'||typeof session.userId!=='string')throw Error('登录响应无效');
     await this.saveSession(session);
     return {authenticated:true,email:session.email};
@@ -388,7 +392,8 @@ export class PlatformService {
         const result=await this.device!.poll(async token=>{
           const data=await this.api('auth/get-session',undefined,token);
           if(this.googleLogin!==login||login.revision!==this.authRevision)throw Error('登录已取消');
-          await this.saveSession({token,userId:data?.user?.id,email:data?.user?.email},()=>{if(this.googleLogin!==login||login.revision!==this.authRevision)throw Error('登录已取消');});
+          const analyticsDistinctId=typeof data?.analyticsDistinctId==='string'?data.analyticsDistinctId:typeof data?.user?.analyticsDistinctId==='string'?data.user.analyticsDistinctId:undefined;
+          await this.saveSession({token,userId:data?.user?.id,email:data?.user?.email,...(analyticsDistinctId?{analyticsDistinctId}:{})},()=>{if(this.googleLogin!==login||login.revision!==this.authRevision)throw Error('登录已取消');});
         });
         if(this.googleLogin!==login||login.revision!==this.authRevision)return;
         login.receipt={...result,...result.authenticated?{email:this.session?.email}:{}};

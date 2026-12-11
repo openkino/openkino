@@ -2181,6 +2181,11 @@ function LocalNodeComposer({
                           else if (!ratios.includes(next.ratio)) next = { ...next, ratio: ratios[0] };
                         }
                         await save(next);
+                        void window.studio.trackEvent?.("generation_model_selected", {
+                          kind: node.kind,
+                          model: next.model,
+                          provider: next.provider,
+                        });
                       } catch (error) {
                         notify(String(error));
                       }
@@ -2197,7 +2202,13 @@ function LocalNodeComposer({
               {!platformCanvas&&<hr className="model-menu-divider" />}
               {MOCK_PROVIDER_ENABLED && <button
                 onClick={() => {
-                  void save(defaultConfig(node.kind,false));
+                  const next = defaultConfig(node.kind, false);
+                  void save(next);
+                  void window.studio.trackEvent?.("generation_model_selected", {
+                    kind: node.kind,
+                    model: next.model,
+                    provider: next.provider,
+                  });
                   setModelOpen(false);
                 }}
               >

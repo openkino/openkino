@@ -307,6 +307,11 @@ function AgentErrorCard({ state, actions, onPlatformSignIn }: { state: AgentChat
     const switchAndRetry = suggested && actions.setConfigOption && (
       <button type="button" className="openkino-agent-error-retry" data-testid="agent-switch-model" disabled={state.running}
         onClick={() => void (async () => {
+          const fromModel = state.config?.options.find(item => item.id === suggested.optionId)?.currentValue ?? state.model ?? "";
+          void window.studio.trackEvent?.("agent_error_upgrade_clicked", {
+            from_model: fromModel,
+            to_model: suggested.value,
+          });
           const switched = await actions.setConfigOption!(suggested.optionId, suggested.value);
           if (switched !== false && failedSend) await Promise.resolve(actions.send(failedSend.text, failedSend.attachments, failedSend.references)).catch(() => undefined);
         })()}>

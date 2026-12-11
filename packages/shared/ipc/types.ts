@@ -361,6 +361,8 @@ export interface ProviderSettings {
   byokCustomBaseUrl?: string;
   /** Model source for the built-in Pi director Agent. */
   agentModelRoute?: import("./byok").AgentModelRoute;
+  /** Anonymous product telemetry preference (default true). */
+  telemetryEnabled?: boolean;
   imageModel: string;
   videoModel: string;
   audioModel?: string;
@@ -419,6 +421,7 @@ export interface NativeAPI {
   fontPreview?(family: string): Promise<import("../media/font-catalog").FontEnsureReceipt>;
   openAgentLink(url: string): Promise<void>;
   getHomeBanner?(): Promise<unknown>;
+  trackEvent?(event: string, properties?: Record<string, string | number | boolean>): Promise<void>;
   /** Local files an Agent turn produced (answer links, exports), resolved against the project's Agent folder; missing or non-media files are left out. */
   agentFiles(projectId: string, paths: string[]): Promise<AgentFile[]>;
   revealAgentFile(projectId: string, path: string): Promise<void>;

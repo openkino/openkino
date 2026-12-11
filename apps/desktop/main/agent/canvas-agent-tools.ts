@@ -728,6 +728,8 @@ interface Options {
   beforeWrite?: (projectId: string, annotationOperationId?: string) => Promise<void>;
   /** A write committed: let the bound canvas glide to the visible nodes it touched. */
   onAgentTouched?: (projectId: string, nodeIds: string[], surface: "canvas" | "editor") => void;
+  /** Optional privacy-safe telemetry callback after each Agent tool invocation. */
+  onToolCalled?: (event: { tool: string; ok: boolean; durationMs: number }) => void;
   headlessCanvasView?: (projectId: string, request: import("../../../../packages/shared/domain/canvas-view").CanvasViewRequest, signal: AbortSignal) => Promise<{ state: import("../../../../packages/shared/domain/canvas-view").CanvasViewState; png: Buffer }>;
 }
 
@@ -938,8 +940,19 @@ export class CanvasAgentTools {
     boundSignal.addEventListener("abort", () => { void this.stagedAssets.release(queryOwner);this.media.releaseCutoutOwner(queryOwner);this.queries.release(queryOwner); this.shortcuts.release(queryOwner); }, { once: true });
     return { projectId: context.projectId, revision: () => this.options.store.get(context.projectId).revision,
       quoteNode: (nodeId: string, fingerprint: string) => this.quoteNode(session, context, boundSignal, nodeId, fingerprint),
-      call: (name: CanvasToolName, input: unknown, requestSignal?: AbortSignal): Promise<Result> => {
-        return this.call(name, input, session, context, viewed, sink, requestSignal ? AbortSignal.any([boundSignal, requestSignal]) : boundSignal, view, queryOwner);
+      call: async (name: CanvasToolName, input: unknown, requestSignal?: AbortSignal): Promise<Result> => {
+        const startedAt = Date.now();
+        const toolName = name === "canvas_video_editor" && input && typeof input === "object" && typeof (input as { tool?: unknown }).tool === "string"
+          ? (input as { tool: string }).tool
+          : name;
+        try {
+          const result = await this.call(name, input, session, context, viewed, sink, requestSignal ? AbortSignal.any([boundSignal, requestSignal]) : boundSignal, view, queryOwner);
+          this.options.onToolCalled?.({ tool: toolName, ok: !result.isError, durationMs: Math.max(0, Date.now() - startedAt) });
+          return result;
+        } catch (error) {
+          this.options.onToolCalled?.({ tool: toolName, ok: false, durationMs: Math.max(0, Date.now() - startedAt) });
+          throw error;
+        }
       },
       ...(session.permissionMode !== "prompt" ? { approvalTools: [...canvasGrantApprovalTools, ...editorToolNames] } : {}),
       dispose: () => {lifetime.abort();void this.stagedAssets.release(queryOwner);} };

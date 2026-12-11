@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import happywanArtwork from "../../../../assets/brand/banner-happywan.webp";
 import magi2Artwork from "../../../../assets/brand/banner-magi-2.webp";
@@ -168,6 +168,16 @@ export function HomeBanner({
   const safeIndex = banners.length > 0 ? activeIndex % banners.length : 0;
   const banner = banners[safeIndex] ?? null;
   const [ticks, setTicks] = useState(() => countdownParts(banner?.expiresAt));
+  const seenBanners = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (!banner || seenBanners.current.has(banner.id)) return;
+    seenBanners.current.add(banner.id);
+    void window.studio.trackEvent?.("home_banner_impression", {
+      banner_id: banner.id,
+      slot_index: safeIndex,
+    });
+  }, [banner, safeIndex]);
 
   useEffect(() => {
     if (readOverride() || !window.studio.getHomeBanner) return;
@@ -236,6 +246,10 @@ export function HomeBanner({
   };
 
   const handleCta = () => {
+    void window.studio.trackEvent?.("home_banner_clicked", {
+      banner_id: banner.id,
+      cta_type: banner.ctaUrl ? "external_url" : "try_model",
+    });
     if (banner.ctaUrl) {
       void window.studio.openAgentLink?.(banner.ctaUrl);
       return;

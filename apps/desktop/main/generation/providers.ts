@@ -118,6 +118,7 @@ export class SettingsStore {
   private byokKeyHints: Partial<Record<ByokServiceId, string>> = {};
   private customBaseUrl?: string;
   private route: AgentModelRoute = "platform";
+  private telemetryOn = true;
   private legacyVertexCredential?: string;
   private xaiKeyRevision = 0;
   private encryptedBytePlusCredential?: string;
@@ -192,6 +193,7 @@ export class SettingsStore {
       this.route = stored.agentModelRoute === "platform" || isByokServiceId(stored.agentModelRoute)
         ? stored.agentModelRoute
         : "platform";
+      this.telemetryOn = stored.telemetryEnabled !== false;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
@@ -220,7 +222,11 @@ export class SettingsStore {
       byokKeyHints,
       ...(this.customBaseUrl ? { byokCustomBaseUrl: this.customBaseUrl } : {}),
       agentModelRoute: this.route,
+      telemetryEnabled: this.telemetryOn,
     };
+  }
+  telemetryEnabled(): boolean {
+    return this.telemetryOn;
   }
   /** The user's standing approvals: what runs without asking each time. */
   generationApprovals(): GenerationApprovals { return { ...this.approvals }; }
@@ -266,6 +272,7 @@ export class SettingsStore {
     const byokKeyHints: Partial<Record<ByokServiceId, string>> = { ...this.byokKeyHints };
     let customBaseUrl = this.customBaseUrl;
     let route = this.route;
+    let telemetryOn = this.telemetryOn;
     if (input.xaiKey !== undefined) {
       if (typeof input.xaiKey !== "string" || input.xaiKey.length > 4096 || /[\r\n]/.test(input.xaiKey)) throw new Error("无效 xAI API Key");
       if (!input.xaiKey.trim()) encryptedXaiKey = undefined;
@@ -348,6 +355,12 @@ export class SettingsStore {
       }
       route = input.agentModelRoute;
     }
+    if (input.telemetryEnabled !== undefined) {
+      if (typeof input.telemetryEnabled !== "boolean") {
+        throw new Error("无效遥测开关");
+      }
+      telemetryOn = input.telemetryEnabled;
+    }
     await atomicWrite(this.file, {
       provider: candidate.provider,
       imageModel: candidate.imageModel,
@@ -364,6 +377,7 @@ export class SettingsStore {
       byokKeyHints,
       byokCustomBaseUrl: customBaseUrl,
       agentModelRoute: route,
+      telemetryEnabled: telemetryOn,
     });
     this.value = candidate;
     this.approvals = approvals;
@@ -384,6 +398,7 @@ export class SettingsStore {
     this.byokKeyHints = byokKeyHints;
     this.customBaseUrl = customBaseUrl;
     this.route = route;
+    this.telemetryOn = telemetryOn;
     return this.get();
   }
   /** This method remains in the native process. Never return it through IPC. */
@@ -473,6 +488,8 @@ export interface GenerationServiceOptions {
   mockStepMs?: number;
   /** Synchronous current authority, checked inside the result commit queue. */
   canApplyAgentResult?: (origin: CanvasAgentTaskOrigin) => boolean;
+  /** Optional privacy-safe telemetry sink for generation lifecycle events. */
+  onTelemetry?: (event: string, properties: Record<string, string | number | boolean>) => void;
 }
 
 /** Native coordinator only. This object must never be accepted from renderer IPC. */
@@ -522,6 +539,7 @@ export class GenerationNotSubmittedError extends Error {
 
 interface GenerationJob {
   projectId: string;
+  startedAt: number;
   controller: AbortController;
   completion: Promise<void>;
   client?: FalTransport;
@@ -1664,6 +1682,16 @@ export class GenerationService {
     return task;
   }
 
+  private emitTelemetry(
+    event: string,
+    properties: Record<string, string | number | boolean>,
+  ): void {
+    try {
+      this.options.onTelemetry?.(event, properties);
+    } catch {
+      /* Telemetry must never affect generation execution. */
+    }
+  }
   private start(
     projectId: string,
     task: GenerationTask,
@@ -1681,6 +1709,7 @@ export class GenerationService {
   ) {
     const job: GenerationJob = {
       projectId,
+      startedAt: Date.now(),
       controller: new AbortController(),
       completion: Promise.resolve(),
       client,
@@ -1693,6 +1722,18 @@ export class GenerationService {
       agentOrigin,
       preparedVideo,
     };
+    if (task.status !== "interrupted") {
+      this.emitTelemetry("generation_submitted", {
+        kind: task.kind,
+        provider: task.config.provider,
+        model: task.config.model,
+        ratio: task.config.ratio,
+        resolution: task.config.resolution,
+        duration: task.config.duration,
+        ref_count: task.referenceAssetIds.length,
+        source: agentOrigin !== undefined ? "agent" : "manual",
+      });
+    }
     const abort = () => job.controller.abort(parentSignal?.reason);
     if (parentSignal?.aborted) abort();
     else parentSignal?.addEventListener("abort", abort, { once: true });
@@ -2187,7 +2228,32 @@ export class GenerationService {
       try {
         this.options.onSuccess?.(projectId, task.id);
       } catch { /* A notification failure cannot change a saved result. */ }
+      this.emitTelemetry("generation_completed", {
+        kind: task.kind,
+        provider: task.config.provider,
+        model: task.config.model,
+        duration_ms: Math.max(0, Date.now() - job.startedAt),
+        output_count: task.kind === "text" ? (resultText ? 1 : 0) : results.length,
+      });
     } catch (error) {
+      if (!signal.aborted) {
+        const errorCode =
+          error instanceof FalError
+            ? error.code
+            : error && typeof error === "object" && "code" in error && typeof (error as { code?: unknown }).code === "string"
+              ? (error as { code: string }).code
+              : error instanceof PromptIssue
+                ? "PROMPT_ISSUE"
+                : error instanceof Error && error.name
+                  ? error.name
+                  : "UNKNOWN_ERROR";
+        this.emitTelemetry("generation_failed", {
+          kind: task.kind,
+          provider: task.config.provider,
+          model: task.config.model,
+          error_code: errorCode,
+        });
+      }
       const shutdown = signal.aborted && signal.reason === "shutdown";
       if (isLocalCliProvider(task.config.provider)) {
         await this.recordTerminalTask(projectId, task.id, {

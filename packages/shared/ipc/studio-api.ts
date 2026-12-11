@@ -95,6 +95,7 @@ export function createStudioApi(transport: StudioTransport, { desktopId, platfor
   },
   openAgentLink: url => invoke("openAgentLink", url),
   getHomeBanner: () => invoke("getHomeBanner"),
+  trackEvent: (event, properties) => invoke("trackEvent", event, properties).catch(() => undefined),
   agentFiles: (projectId, paths) => invoke("agentFiles", projectId, paths),
   revealAgentFile: (projectId, file) => invoke("revealAgentFile", projectId, file),
   takeSkillDraft: () => invoke("takeSkillDraft"),
