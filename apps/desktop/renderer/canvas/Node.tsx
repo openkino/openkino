@@ -16,6 +16,7 @@ import { FalAudioFields } from './FalAudioFields';
 import { AudioNodePlayer } from "../media/AudioNodePlayer";
 import { PromptGenerationStatus } from "../generation/PromptGenerationStatus";
 import { Popover } from "./ui";
+import { Select } from "../shared-ui/Select";
 import {
   useEffect,
   useImperativeHandle,
@@ -64,6 +65,7 @@ import type {
 import { defaultConfig } from "../../../../packages/shared/domain/domain";
 import {canvasLinkScheme} from '../../../../packages/shared/domain/canvas-link';
 import {platformGenerationModels,hostedModel,hostedGenerationConfig,modelParameterFields} from '../../../../packages/shared/ipc/platform-generation';
+import { parseByokModelId } from '../../../../packages/shared/ipc/byok';
 import {refreshHostedCatalog,useHostedCatalog} from './hosted-catalog-client';
 import { DirectVideoFields } from "../generation/DirectVideoFields";
 import type { GenerationSetupIntent } from "../../../../packages/shared/models/generation-ui";
@@ -82,7 +84,6 @@ import { applyCommand } from "../../../../packages/shared/domain/domain";
 import { nodePins, pinColorMessage } from "../../../../packages/shared/domain/pins";
 import {
   FAL_DEFAULT_IMAGE_MODEL,
-  falVeoGrokRatios,
   supportsFalDraft,
   usesFalDraft,
   FAL_GPT_IMAGE_EDIT_MODEL,
@@ -569,7 +570,7 @@ function NodeCardContent({
               onKeyDown={(event) => {
                 if (
                   !(event.metaKey || event.ctrlKey) ||
-                  event.key.toLowerCase() !== "z"
+                  !["z", "y"].includes(event.key.toLowerCase())
                 )
                   event.stopPropagation();
               }}
@@ -763,8 +764,9 @@ function NodeCardContent({
                   first?.focus();
                 }
               }
-              if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z" && !node.locked && !busy && !formattingTextRef.current) {
-                const redo = event.shiftKey;
+              const undoKey = event.key.toLowerCase();
+              if ((event.metaKey || event.ctrlKey) && (undoKey === "z" || (!event.shiftKey && !event.altKey && undoKey === "y")) && !node.locked && !busy && !formattingTextRef.current) {
+                const redo = undoKey === "y" || event.shiftKey;
                 const edits = redo ? formatRedo.current : formatHistory.current;
                 const edit = edits.at(-1);
                 if (edit && text === (redo ? edit.before : edit.after) && textDraft.format === (redo ? edit.beforeFormat : edit.afterFormat)) {
@@ -781,10 +783,10 @@ function NodeCardContent({
               disabled={closingText || formattingText} onClick={() => void closeText()} />
             <div className="text-document-toolbar" role="toolbar" aria-label={t("textDocument.toolbar")}>
               <TextAppearanceControls node={node} projectId={projectId} dispatch={dispatch} />
-              {!transcription && <label>{t("textDocument.format")}<select aria-label={t("textDocument.formatLabel")} value={textDraft.format} disabled={closingText || formattingText || node.locked || Boolean(busy)}
-                onChange={event => void editTextFormat(event.target.value as "plain" | "markdown")}>
-                <option value="plain">{t("textDocument.plainText")}</option><option value="markdown">Markdown</option>
-              </select></label>}
+              {!transcription && <label>{t("textDocument.format")}<Select size="sm" aria-label={t("textDocument.formatLabel")} value={textDraft.format} disabled={closingText || formattingText || node.locked || Boolean(busy)}
+                onChange={next => void editTextFormat(next as "plain" | "markdown")}
+                options={[{ value: "plain", label: t("textDocument.plainText") }, { value: "markdown", label: "Markdown" }]}
+              /></label>}
               {textDraft.format === "markdown" && <>
                 <button type="button" aria-pressed={textPreview} disabled={closingText || formattingText} onClick={() => { if (!composingText.current) setTextPreview(!textPreview); }}>{t(textPreview ? "textDocument.editSource" : "textDocument.preview")}</button>
                 {!textPreview && ([
@@ -1397,7 +1399,20 @@ function LocalNodeComposer({
     submitting || Boolean(preparation) || activeTasks.length > 0;
   const incoming = orderedReferences(project, node.id);
   const hasGenerationPrompt = Boolean(
-    prompt.trim() || ((falV7ForEndpoint(config.model)||isFalV7(hostedModel(config.model)??''))&&incoming.some(r=>r.assetId)) || (config.model.includes('avatar4')&&incoming.some(r=>r.assetId&&project.assets[r.assetId]?.kind==='audio')) || (node.kind === "audio" && config.provider === 'fal') ||
+    prompt.trim() ||
+    ((falV7ForEndpoint(config.model) || isFalV7(hostedModel(config.model) ?? "")) && incoming.some(r => r.assetId)) ||
+    (supportedPreset &&
+      "allowEmptyPromptWithMedia" in supportedPreset &&
+      Boolean(supportedPreset.allowEmptyPromptWithMedia) &&
+      (!("allowEmptyPromptModes" in supportedPreset) ||
+        !Array.isArray(supportedPreset.allowEmptyPromptModes) ||
+        supportedPreset.allowEmptyPromptModes.includes(config.mode)) &&
+      incoming.some(r => r.assetId)) ||
+    (config.model === "openkino/suno" && config.mode === "歌词成曲" && config.parameters?.instrumental === true) ||
+    (config.model.startsWith("openkino/nano-banana-3") && (config.parameters?.task === "upscale" || config.parameters?.task === "svg" || config.parameters?.output_format === "svg") && incoming.some(r => r.assetId)) ||
+    (config.model === "openkino/seedream-5.5" && config.parameters?.layer_decomposition === true && incoming.some(r => r.assetId)) ||
+    (config.model.includes("avatar4") && incoming.some(r => r.assetId && project.assets[r.assetId]?.kind === "audio")) ||
+    (node.kind === "audio" && config.provider === "fal") ||
     (config.provider !== "mock" &&
       supportsFalTextReferences(config.model) &&
       incoming.some((reference) => reference.text?.trim())),
@@ -1406,6 +1421,7 @@ function LocalNodeComposer({
     (reference) =>
       reference.assetId && project.assets[reference.assetId]?.kind === "image",
   ).length;
+  const viduHasFrames = config.model === "openkino/vidu-q3-pro" && referenceImageCount > 0;
   const frameCount = node.kind === "video" ? videoFrameCount(config.mode) : 0;
   // Frame modes cannot take another image once every frame slot is filled;
   // say so in the @ menu instead of failing on pick.
@@ -1467,23 +1483,41 @@ function LocalNodeComposer({
   }, [node.config, node.kind]);
   const save = async (next: GenerationConfig) => {
     try {
-      const ratios = node.kind === "video" ? videoModeRatios(next.model, next.mode) : undefined;
+      const modePreset = node.kind === "video" ? generationModel("video", next.model, next.mode) : undefined;
+      const ratios: readonly string[] | undefined = node.kind === "video" ? (videoModeRatios(next.model, next.mode) ?? modePreset?.ratios) : undefined;
       if (ratios && next.mode !== config.mode && !ratios.includes(next.ratio)) next = { ...next, ratio: ratios[0] };
+      const modeDurations: readonly number[] | undefined = modePreset?.durations;
+      if (node.kind === "video" && next.mode !== config.mode && !usesVideoEditing(next) && modeDurations?.length && !modeDurations.includes(next.duration)) {
+        const sorted = [...modeDurations].sort((a, b) => a - b);
+        next = {
+          ...next,
+          duration: sorted.reduce((best, candidate) =>
+            Math.abs(candidate - next.duration) < Math.abs(best - next.duration) ? candidate : best,
+            sorted[0],
+          ),
+        };
+      }
       if (node.kind === "video") next = videoEditingConfig(project, node.id, next);
       if (node.kind === "image" && (next.model !== config.model || next.provider !== config.provider))
         next = imageModelSelection(config, next, generationModel("image", next.model));
       if(hostedModel(next.model)){
         try{next=await quotedConfig(next);}catch(error){const {platformQuote,...unquoted}=next;next=unquoted;if(!signedOut(error))notify(platformMessage(error));}
       }
-      const command =
-        node.kind === "video" && next.mode !== config.mode
-          ? videoInputCommand(project, node.id, { type: "mode", config: next })
-          : {
-              type: "patch_node" as const,
-              id: node.id,
-              ...(node.kind === "image" ? { expectedConfig: node.config ?? null } : {}),
-              patch: { config: next },
-            };
+      const isVideoModelSwitch =
+        node.kind === "video" &&
+        (next.model !== config.model || next.provider !== config.provider);
+      const canRewriteVideoInputs =
+        node.kind === "video" &&
+        next.mode !== config.mode &&
+        (!isVideoModelSwitch || videoInputModeError(project, node.id, next.mode, next) === undefined);
+      const command = canRewriteVideoInputs
+        ? videoInputCommand(project, node.id, { type: "mode", config: next })
+        : {
+            type: "patch_node" as const,
+            id: node.id,
+            ...(node.kind === "image" ? { expectedConfig: node.config ?? null } : {}),
+            patch: { config: next },
+          };
       const saved = await dispatch(command, {
         projectId: project.id,
         ...(node.kind === "image" ? {} : { revision: project.revision }),
@@ -1506,7 +1540,8 @@ function LocalNodeComposer({
   };
   // A OpenKino build never offers bring-your-own-key models: its menu is the platform catalog plus local CLIs,
   // whatever the node currently uses. hostedCanvas (quotes, blocking) still follows the selected model.
-  const platformCanvas=canvasLinkScheme==='openkino'&&(node.kind==='image'||node.kind==='video'||node.kind==='audio');
+  // OpenKino uses OpenKino API (/v1/* via byok) + BYOK providers + local CLIs, never the legacy /api/account/models catalog.
+  const platformCanvas = false;
   const hostedCanvas=platformCanvas&&!legacyMockIssue&&Boolean(hostedModel(config.model));
   const [platformSignedOut, setPlatformSignedOut] = useState(false);
   const [quoteError, setQuoteError] = useState('');
@@ -1773,7 +1808,7 @@ function LocalNodeComposer({
     config.provider !== "mock" && config.provider !== "local_cli" && supportedPreset && !hostedModel(config.model)
       ? generationBillingSummary(node.kind, config, incoming.length, locale, "canvas")
       : undefined;
-  const estimatedQuote = config.model.startsWith("popshot/seedance-");
+  const estimatedQuote = config.model.startsWith("openkino-cloud/seedance-");
   const quotedPrice = config.platformQuote && copy.credits(config.platformQuote.credits * config.count);
   const hostedBlock = hostedCanvas && (platformSignedOut || !config.platformQuote);
   // A pristine composer (no prompt, no references) shows no blocker; send stays disabled with its reason.
@@ -2047,7 +2082,7 @@ function LocalNodeComposer({
         </p>
       )}
       {!legacyMockIssue && ["image", "video", "audio"].includes(node.kind) && <GenerationPromptPreview project={project} node={{ ...node, prompt, promptDocument: promptDraft.storedDocument, config }} />}
-      {!legacyMockIssue && node.kind === 'audio' && !hostedModel(config.model) && !falAudioPresetMode(config) && <FalAudioFields config={config} onChange={save} disabled={busy}/>}
+      {!legacyMockIssue && node.kind === 'audio' && config.provider === 'fal' && !hostedModel(config.model) && !falAudioPresetMode(config) && <FalAudioFields config={config} onChange={save} disabled={busy}/>}
       {legacyMockIssue && <p className="composer-error" role="alert">{legacyMockIssue}</p>}
       {config.provider !== "mock" && !supportedPreset && (
         <p className="composer-error">
@@ -2145,6 +2180,14 @@ function LocalNodeComposer({
                         if (item.provider === "local_cli") {
                           const status = await window.studio.localCliMediaStatus(localCliOf(item.id)?.cli ?? localTextCliOf(item.id) ?? "codex");
                           if (!status.available) { notify(status.detail); return; }
+                        } else if (item.provider === "byok") {
+                          const parsed = parseByokModelId(item.id);
+                          const hasKey = Boolean(parsed && settings.byokConfigured?.[parsed.service]);
+                          const signedInOpenKino = parsed?.service === "openkino" && Boolean((await window.studio.platformCommand({ action: "account" }).catch(() => ({ authenticated: false }))).authenticated);
+                          if (!hasKey && !signedInOpenKino) {
+                            onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: item.id } : undefined);
+                            return;
+                          }
                         } else if (!hostedModel(item.id)&&(item.provider === "byteplus" ? !settings.hasBytePlusCredential : item.provider === "xai" ? !settings.hasXaiKey : !settings.hasFalKey)) {
                           onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: item.id } : undefined);
                           return;
@@ -2156,19 +2199,58 @@ function LocalNodeComposer({
                             ? { videoModel: item.id }
                             : { imageModel: item.id }),
                         });
-                        // Switching video models keeps the current frame mode when the new model has it
-                        // (the connected frames still fit) and the ratio only when the new model offers it.
-                        const preset = node.kind === "video" ? generationModel("video", next.model) : undefined;
+                        // Switching models keeps compatible settings from the previous model and
+                        // resets/clamps mode, ratio, resolution, duration and count to valid bounds.
+                        const preset = node.kind === "text" ? undefined : generationModel(node.kind, next.model);
                         if (preset) {
                           const modes: readonly string[] = preset.modes;
-                          const frames = project.edges.filter((edge) => edge.target === node.id && (edge.role === "first-frame" || edge.role === "last-frame")).length;
-                          if (modes.includes(config.mode)) next = { ...next, mode: config.mode };
-                          else if (frames === 2 && modes.includes("首尾帧")) next = { ...next, mode: "首尾帧" };
-                          const ratios: readonly string[] = videoModeRatios(next.model, next.mode) ?? preset.ratios;
-                          if (ratios.includes(config.ratio)) next = { ...next, ratio: config.ratio };
-                          else if (!ratios.includes(next.ratio)) next = { ...next, ratio: ratios[0] };
+                          if (node.kind === "video") {
+                            const frames = project.edges.filter((edge) => edge.target === node.id && (edge.role === "first-frame" || edge.role === "last-frame")).length;
+                            if (modes.includes(config.mode)) next = { ...next, mode: config.mode };
+                            else if (frames === 2 && modes.includes("首尾帧")) next = { ...next, mode: "首尾帧" };
+                            else if (frames === 1 && modes.includes("首帧")) next = { ...next, mode: "首帧" };
+                            else if (!modes.includes(next.mode) && modes.length) next = { ...next, mode: modes[0] };
+                          } else if (modes.includes(config.mode)) {
+                            next = { ...next, mode: config.mode };
+                          } else if (!modes.includes(next.mode) && modes.length) {
+                            next = { ...next, mode: modes[0] };
+                          }
+                          const ratios: readonly string[] = (node.kind === "video" ? videoModeRatios(next.model, next.mode) : undefined) ?? preset.ratios;
+                          if (ratios.length) {
+                            if (ratios.includes(config.ratio)) next = { ...next, ratio: config.ratio };
+                            else if (!ratios.includes(next.ratio)) next = { ...next, ratio: ratios[0] };
+                          }
+                          const resolutions: readonly string[] = preset.resolutions;
+                          if (resolutions.length) {
+                            if (resolutions.includes(config.resolution)) next = { ...next, resolution: config.resolution };
+                            else if (!resolutions.includes(next.resolution)) next = { ...next, resolution: resolutions[0] };
+                          }
+                          const durations: readonly number[] = preset.durations;
+                          if (node.kind === "video" && durations.length) {
+                            if (durations.includes(config.duration)) next = { ...next, duration: config.duration };
+                            else {
+                              const sorted = [...durations].sort((a, b) => a - b);
+                              const clamped = sorted.reduce((best, candidate) =>
+                                Math.abs(candidate - config.duration) < Math.abs(best - config.duration) ? candidate : best,
+                                sorted[0],
+                              );
+                              next = { ...next, duration: clamped };
+                            }
+                          } else if (durations.length && !durations.includes(next.duration)) {
+                            next = { ...next, duration: durations[0] };
+                          }
+                          const counts: readonly number[] = preset.counts;
+                          if (counts.length) {
+                            if (counts.includes(config.count)) next = { ...next, count: config.count };
+                            else if (!counts.includes(next.count)) next = { ...next, count: counts[0] };
+                          }
                         }
                         await save(next);
+                        void window.studio.trackEvent?.("generation_model_selected", {
+                          kind: node.kind,
+                          model: next.model,
+                          provider: next.provider,
+                        });
                       } catch (error) {
                         notify(String(error));
                       }
@@ -2185,7 +2267,13 @@ function LocalNodeComposer({
               {!platformCanvas&&<hr className="model-menu-divider" />}
               {MOCK_PROVIDER_ENABLED && <button
                 onClick={() => {
-                  void save(defaultConfig(node.kind,false));
+                  const next = defaultConfig(node.kind, false);
+                  void save(next);
+                  void window.studio.trackEvent?.("generation_model_selected", {
+                    kind: node.kind,
+                    model: next.model,
+                    provider: next.provider,
+                  });
                   setModelOpen(false);
                 }}
               >
@@ -2198,12 +2286,21 @@ function LocalNodeComposer({
                     setModelOpen(false);
                     try {
                       const settings = await window.studio.getSettings();
-                      const configured = generationModel(node.kind, node.kind === "audio" ? settings.audioModel ?? defaultConfig("audio").model : node.kind === "video" ? settings.videoModel : settings.imageModel);
+                      const defaultModelId = node.kind === "audio" ? settings.audioModel ?? defaultConfig("audio").model : node.kind === "video" ? settings.videoModel : settings.imageModel;
+                      const configured = generationModel(node.kind, defaultModelId);
                       if (configured?.provider === "local_cli") {
                         const status = await window.studio.localCliMediaStatus(localCliOf(configured.id)?.cli ?? "codex");
                         if (!status.available) { notify(status.detail); return; }
-                      } else if (configured?.provider === "byteplus" ? !settings.hasBytePlusCredential : configured?.provider === "xai" ? !settings.hasXaiKey : !settings.hasFalKey) {
-                        onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: configured?.id ?? (node.kind === "audio" ? settings.audioModel ?? defaultConfig("audio").model : node.kind === "video" ? settings.videoModel : settings.imageModel) } : undefined);
+                      } else if (configured?.provider === "byok") {
+                        const parsed = parseByokModelId(configured.id);
+                        const hasKey = Boolean(parsed && settings.byokConfigured?.[parsed.service]);
+                        const signedInOpenKino = parsed?.service === "openkino" && Boolean((await window.studio.platformCommand({ action: "account" }).catch(() => ({ authenticated: false }))).authenticated);
+                        if (!hasKey && !signedInOpenKino) {
+                          onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: configured.id } : undefined);
+                          return;
+                        }
+                      } else if (!hostedModel(configured?.id ?? defaultModelId) && (configured?.provider === "byteplus" ? !settings.hasBytePlusCredential : configured?.provider === "xai" ? !settings.hasXaiKey : !settings.hasFalKey)) {
+                        onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: configured?.id ?? defaultModelId } : undefined);
                         return;
                       }
                       await save(
@@ -2253,12 +2350,12 @@ function LocalNodeComposer({
               }}
             >
               {node.kind === "audio" ? composerCopy.option(config.mode) : <>{node.kind === "video" && (config.parameters?.draft_job_id || !catalogLabel.includes(config.mode)) ? (config.parameters?.draft_job_id ? copy.finishDraft : composerCopy.option(config.mode)) + " · " : ""}
-              {config.parameters?.draft_job_id ? composerCopy.draftRatio : frameCount && (!falVeoGrokRatios(config.model) || config.ratio === "原图") &&
+              {config.parameters?.draft_job_id ? composerCopy.draftRatio : viduHasFrames || (frameCount && ((!videoModeRatios(config.model, config.mode) && config.provider !== "byok") || config.ratio === "原图" || config.ratio === "adaptive") &&
               incoming.some(
                 (reference) =>
                   reference.role === "first-frame" ||
                   reference.role === "last-frame",
-              )
+              ))
                 ? composerCopy.adaptive
                 : isLocalCliProvider(config.provider) && config.ratio === "auto" ? composerCopy.autoRatio : composerCopy.option(config.ratio)}{" "}
               · {usesFalDraft(config) ? "Draft · 480p" : composerCopy.option(config.resolution)}
@@ -2303,12 +2400,30 @@ function LocalNodeComposer({
                   <div className="video-mode-options">
                     {(supportedPreset?.modes ?? ["歌词成曲", "描述成曲"]).map(mode => <button key={mode} type="button" aria-pressed={config.mode === mode} disabled={busy || referencePending} onClick={() => void save({ ...config, mode })}>{composerCopy.option(mode)}{config.mode === mode && <Check size={12} />}</button>)}
                   </div>
+                  {config.provider === "byok" && supportedPreset && supportedPreset.resolutions.length > 1 && (
+                    <label className="generation-resolution-field">
+                      {composerCopy.hostedLabel("输出格式", "output_format")}
+                      <Select
+                        size="sm"
+                        aria-label={composerCopy.hostedLabel("输出格式", "output_format")}
+                        value={config.resolution}
+                        onChange={(next) => save({ ...config, resolution: next })}
+                        options={supportedPreset.resolutions.map((r) => ({
+                          value: r,
+                          label: composerCopy.option(r),
+                        }))}
+                      />
+                    </label>
+                  )}
                 </>}
                 {node.kind !== "audio" && <>
+                {!viduHasFrames && <>
                 <label>{composerCopy.aspectRatio}</label>
                 <div className="ratio-options">
                   {(
-                    usesVideoEditing(config) ? ["auto"] : supportedPreset?.ratios ?? [
+                    usesVideoEditing(config)
+                      ? (config.provider === "byok" && supportedPreset?.ratios.length ? supportedPreset.ratios : ["auto"])
+                      : supportedPreset?.ratios ?? [
                       "1:1",
                       "16:9",
                       "9:16",
@@ -2327,29 +2442,46 @@ function LocalNodeComposer({
                     </button>
                   ))}
                 </div>
+                </>}
+                {!(supportedPreset?.resolutions.length === 1 && supportedPreset.resolutions[0] === "auto") && (
                 <label className="generation-resolution-field">
                   {composerCopy.resolution}
-                  <select
+                  <Select
+                    size="sm"
                     aria-label={composerCopy.resolutionControl}
                     disabled={usesFalDraft(config)}
                     value={usesFalDraft(config) ? "480p" : config.resolution}
-                    onChange={(e) =>
-                      save({ ...config, resolution: e.target.value })
-                    }
-                  >
-                    {(
+                    onChange={(next) => save({ ...config, resolution: next })}
+                    options={(
                       supportedPreset?.resolutions ??
                       (node.kind === "video"
                         ? ["480p", "720p", "1080p"]
                         : ["1K", "2K", "4K"])
-                    ).map((r) => (
-                      <option key={r} value={r}>{node.kind === "image" ? imageResolutionLabel(config, r, locale) : composerCopy.option(r)}</option>
-                    ))}
-                  </select>
+                    ).map((r) => ({
+                      value: r,
+                      label: node.kind === "image" ? imageResolutionLabel(config, r, locale) : composerCopy.option(r),
+                    }))}
+                  />
                 </label>
+                )}
                 </>}
                 {node.kind === "image" && <p aria-label={t("image.resolution.details")}>{imageResolutionDescription(config, locale)}</p>}
-                {(hostedModel(config.model)||falV7ForEndpoint(config.model)||falV6ForEndpoint(config.model))&&<HostedParameterFields model={(hostedModel(config.model)||falV7ForEndpoint(config.model)||falV6ForEndpoint(config.model))!} fields={modelParameterFields(config.model)} value={config.parameters??{}} disabled={busy} onChange={parameters=>save({...config,parameters})}/>}
+                {(() => {
+                  const parameterModel =
+                    hostedModel(config.model) ||
+                    falV7ForEndpoint(config.model) ||
+                    falV6ForEndpoint(config.model) ||
+                    (parseByokModelId(config.model)?.service === "openkino" ? config.model : undefined);
+                  return parameterModel ? (
+                    <HostedParameterFields
+                      model={parameterModel}
+                      fields={modelParameterFields(config.model)}
+                      value={config.parameters ?? {}}
+                      disabled={busy}
+                      onChange={parameters => save({ ...config, parameters })}
+                    />
+                  ) : null;
+                })()}
                 {node.kind === "video" && <DirectVideoFields config={config} referenceCount={incoming.filter(r => r.text === undefined).length} disabled={busy} onChange={value => void save(value)} />}
                 {node.kind === "video" && supportsFalDraft(config) && !usesVideoEditing(config) && <>
                   <label><input type="checkbox" aria-label={composerCopy.draftMode} checked={usesFalDraft(config)}
@@ -2373,7 +2505,7 @@ function LocalNodeComposer({
                     : node.kind === "audio" ? composerCopy.audioSettingsHint : node.kind === "image" && supportedPreset
                       ? localCliOf(config.model)
                         ? composerCopy.localImageHint(composerCopy.localRoute(localCliOf(config.model)!.label))
-                        : composerCopy.imageHint(composerCopy.modelName(supportedPreset.label), supportedPreset.references === "none", supportedPreset.resolutions.join("/"))
+                        : composerCopy.imageHint(composerCopy.modelName(supportedPreset.label), supportedPreset.references === "none", supportedPreset.resolutions.map(r => composerCopy.option(r)).join("/"))
                     : config.provider === "local_cli"
                       ? composerCopy.localVideoHint(composerCopy.localRoute(localCliOf(config.model)?.label ?? `${composerCopy.local} CLI`))
                     : config.provider === "byteplus"
@@ -2388,6 +2520,8 @@ function LocalNodeComposer({
                       ? composerCopy.editingHint
                     : supportedPreset?.references === "multimodal"
                       ? composerCopy.multimodalHint
+                    : supportedPreset?.kind === "video" && parseByokModelId(config.model)?.service === "openkino"
+                      ? composerCopy.openkinoVideoHint
                       : supportedPreset?.kind === "video"
                         ? composerCopy.firstFrameHint
                         : composerCopy.textToImageHint}
@@ -2403,21 +2537,19 @@ function LocalNodeComposer({
             {t("generation.card.activeTasks", { count: activeTasks.length })}
           </span>
         )}
-        <select
+        <Select
           className="variation-count"
+          size="sm"
+          align="end"
+          stopPropagation
           aria-label={composerCopy.outputCount}
           disabled={Boolean(config.parameters?.draft_job_id)||(!isMock && !supportedPreset)}
-          value={config.count}
-          onChange={(e) => save({ ...config, count: +e.target.value })}
-        >
-          {((node.kind === "text" || node.kind === "audio") ? [1] : (supportedPreset?.counts ?? [1, 2, 3, 4])).map(
-            (n) => (
-              <option key={n} value={n}>
-                {n}×
-              </option>
-            ),
+          value={String(config.count)}
+          onChange={(next) => save({ ...config, count: +next })}
+          options={((node.kind === "text" || node.kind === "audio") ? [1] : (supportedPreset?.counts ?? [1, 2, 3, 4])).map(
+            (n) => ({ value: String(n), label: `${n}×` }),
           )}
-        </select>
+        />
         {!busy &&
           (node.kind === "video" || node.kind === "image" || node.kind === "audio") &&
           isMock && (
@@ -2466,7 +2598,7 @@ function LocalNodeComposer({
                 ? copy.generateTextShortcut
                 : (node.kind === "video" || node.kind === "image" || node.kind === "audio") && node.assetId && !node.stackId && config.count === 1
                   ? copy.generateUpdateShortcut
-                  : `${copy.generate} ⌘Enter`)
+                  : `${copy.generate} ${window.studio?.platformFeatures?.macChrome === false ? "Ctrl+Enter" : "⌘Enter"}`)
             }
             aria-label={disabledReason ? t("reference.disabledAction", { action: copy.generate, reason: disabledReason }) : copy.generate}
             aria-busy={submitting || Boolean(preparation) || undefined}

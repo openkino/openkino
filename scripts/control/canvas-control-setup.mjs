@@ -49,8 +49,36 @@ export async function diagnoseControl(root, probe, desktopNumber) {
 }
 
 const exec = promisify(execFile);
-const runClaude = args => exec("claude", args, { timeout: 20_000, maxBuffer: 256 * 1024, env: { ...process.env, NO_COLOR: "1" } });
-const runClient = (bin, args, cwd) => exec(bin, args, { cwd, timeout: 20_000, maxBuffer: 256 * 1024, env: { ...process.env, NO_COLOR: "1" } });
+const batchArg = value => `"${String(value).replaceAll('"', '""').replaceAll("%", "%%")}"`;
+function resolveWindowsBin(bin) {
+  if (process.platform !== "win32" || /[\\/]/.test(bin)) return bin;
+  const pathKey = Object.keys(process.env).find(k => k.toUpperCase() === "PATH");
+  const dirs = [
+    ...(pathKey ? (process.env[pathKey] ?? "").split(";") : []),
+    ...(process.env.APPDATA ? [join(process.env.APPDATA, "npm")] : []),
+  ].filter(Boolean);
+  const exts = /\.[a-z0-9]+$/i.test(bin) ? [""] : [".exe", ".cmd", ".bat", ""];
+  for (const dir of dirs) {
+    for (const ext of exts) {
+      const candidate = join(dir, bin + ext);
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  return bin;
+}
+function execCli(bin, args, opts = {}) {
+  const resolved = resolveWindowsBin(bin);
+  const env = { ...process.env, NO_COLOR: "1" };
+  if (process.platform === "win32" && /\.(?:cmd|bat)$/i.test(resolved)) {
+    const commandLine = `""${resolved.replaceAll("%", "%%")}"${args.length ? " " + args.map(batchArg).join(" ") : ""}"`;
+    return exec(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", commandLine], {
+      ...opts, env, windowsHide: true, windowsVerbatimArguments: true,
+    });
+  }
+  return exec(resolved, args, { ...opts, env, windowsHide: true });
+}
+const runClaude = args => execCli("claude", args, { timeout: 20_000, maxBuffer: 256 * 1024 });
+const runClient = (bin, args, cwd) => execCli(bin, args, { cwd, timeout: 20_000, maxBuffer: 256 * 1024 });
 const missingMcp = (output, name) => output.split(/\r?\n/).some(raw => {
   const line = raw.trim();
   return line === `No MCP server found with name: ${name}`
@@ -163,8 +191,12 @@ async function inspectClient(adapter, ready, run) {
   }
   return adapter.parse(output, ready.name);
 }
-// Only an entry naming a OpenKino launcher that no longer exists is ours to replace.
-const launcherOf = entry => (typeof entry === "string" ? entry : JSON.stringify(entry ?? "")).match(/\/[^"'\n]*?\/desktop-control\/openkino-mcp/)?.[0];
+// Only an entry naming an OpenKino launcher that no longer exists is ours to replace.
+const launcherOf = entry => {
+  const raw = typeof entry === "string" ? entry : JSON.stringify(entry ?? "");
+  const matched = raw.match(/(?:[A-Za-z]:)?(?:\\{1,2}|\/)[^"'\n]*?(?:\\{1,2}|\/)desktop-control(?:\\{1,2}|\/)openkino-mcp(?:\.cmd)?/)?.[0];
+  return matched && typeof entry !== "string" ? matched.replaceAll("\\\\", "\\") : matched;
+};
 export const isStaleEntry = (entry, exists = existsSync) => { const launcher = launcherOf(entry); return Boolean(launcher) && !exists(launcher); };
 async function removeEntry(adapter, target, run, settingsPath) {
   if (adapter.unregister) await adapter.unregister(target); else await run(adapter.bin, adapter.remove(target.name));

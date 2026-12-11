@@ -259,4 +259,4 @@ If OpenKino helps you direct, generate, or cut faster, give the repo a ★ — i
 
 Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), and [`SECURITY.md`](SECURITY.md).
 
-Licensed under the [**Apache License 2.0**](LICENSE). See [`NOTICE.md`](NOTICE.md) for third-party attributions and [`TRADEMARK.md`](TRADEMARK.md) for brand guidelines.
+Licensed under the [**Apache License 2.0**](LICENSE). The built-in timeline editor is adapted from [**OpenFilm Studio**](https://github.com/openfilm/openfilm) (MIT License). See [`NOTICE.md`](NOTICE.md) for full third-party attributions and [`TRADEMARK.md`](TRADEMARK.md) for brand guidelines.

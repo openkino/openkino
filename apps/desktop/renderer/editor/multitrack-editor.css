@@ -5,8 +5,8 @@
   display: flex;
   flex-direction: column;
   /* Same colour as the editor page, shown while the native view loads. */
-  background: var(--tn-bg, #151515);
-  color: var(--canvas-text, #dedede);
+  background: var(--ok-canvas);
+  color: var(--ok-fg);
   container-type: inline-size;
 }
 /* Lift only Home above the editor, leaving its title and controls unobstructed. */
@@ -18,25 +18,25 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 12px 8px var(--canvas-native-controls-width, 96px);
+  margin: 0 12px 8px var(--window-controls-space, 96px);
   padding: 6px 8px 6px 12px;
-  border: 1px solid var(--canvas-border, #303030);
-  border-radius: 9px;
-  background: var(--canvas-panel, #131313);
-  font-size: 12px;
+  border: 1px solid var(--ok-border);
+  border-radius: var(--ok-radius-shell-control);
+  background: var(--ok-surface);
+  font-size: var(--ok-font-sm);
 }
-.video-editor-notice > span { flex: 1; color: var(--canvas-secondary, #a8a8a8); }
+.video-editor-notice > span { flex: 1; color: var(--ok-fg-secondary); }
 .video-editor-notice button {
   height: 26px;
   padding: 0 10px;
-  border: 1px solid var(--canvas-border, #303030);
-  border-radius: 6px;
-  background: var(--canvas-surface, #202020);
+  border: 1px solid var(--ok-border);
+  border-radius: var(--ok-radius-control);
+  background: var(--ok-card);
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
-.video-editor-notice button:hover:not(:disabled) { background: var(--canvas-hover, #292929); }
+.video-editor-notice button:hover:not(:disabled) { background: var(--ok-hover); }
 .video-editor-host { position: relative; flex: 1; min-height: 0; }
 /* Until the editor draws its own top bar, the host keeps a close button where the editor's own sits. */
 .video-editor-close {
@@ -54,7 +54,7 @@
   color: inherit;
   cursor: pointer;
 }
-.video-editor-close:hover { background: var(--canvas-hover, #292929); }
+.video-editor-close:hover { background: var(--ok-hover); }
 /* Until the editor page draws its own (draggable) top bar, the host's top strip drags the window. */
 .video-editor-host:has(> .video-editor-state)::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 48px; -webkit-app-region: drag; }
 .video-editor-close { -webkit-app-region: no-drag; }
@@ -134,17 +134,17 @@
 .video-editor-state button {
   height: 30px;
   padding: 0 14px;
-  border: 1px solid var(--canvas-border, #303030);
-  border-radius: 7px;
-  background: var(--canvas-surface, #202020);
+  border: 1px solid var(--ok-border);
+  border-radius: var(--ok-radius-control);
+  background: var(--ok-card);
   color: inherit;
   cursor: pointer;
 }
 @keyframes video-editor-spin { to { transform: rotate(360deg); } }
 
 /* Edit node card on the canvas. */
-.edit-node-body { position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: inherit; overflow: hidden; background: var(--tn-card); }
-.edit-node-cover { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; background: transparent; color: var(--canvas-muted, #828282); }
+.edit-node-body { position: absolute; inset: 0; display: flex; flex-direction: column; border-radius: inherit; overflow: hidden; background: var(--ok-card); }
+.edit-node-cover { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; background: transparent; color: var(--ok-fg-muted); }
 .edit-node-cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* The stack sits on the edit's own dark cover, not the folder's grey tile, so the card stays distinct inside a grey group. */
 .edit-node-media-stack.folder-card-covers { align-self: stretch; width: 100%; margin: 0; border-radius: 0; isolation: isolate; background: transparent; }
@@ -152,26 +152,26 @@
 .edit-node-media-stack.folder-card-covers[data-count="1"] img:nth-child(1) { width: auto; max-width: 78%; }
 .edit-node-unexported { position: absolute; right: 8px; bottom: 8px; padding: 2px 7px; border-radius: 6px; background: #000000b0; font-size: 11px; }
 .edit-node-cover-error { position: absolute; left: 8px; right: 8px; bottom: 8px; padding: 4px 7px; border-radius: 6px; background: #5b1d1dcc; color: #ffd5d5; font-size: 11px; }
-.edit-node-meta { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-top: 1px solid var(--canvas-border, #303030); font-size: 11px; }
-.edit-node-meta strong { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--canvas-text, #dedede); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.edit-node-meta span { color: var(--canvas-secondary, #a8a8a8); }
-.edit-node-meta .edit-node-stale { font-style: normal; color: #e8b65a; }
+.edit-node-meta { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-top: 1px solid var(--ok-border); font-size: var(--ok-font-xs); }
+.edit-node-meta strong { display: flex; align-items: center; gap: 6px; font-size: var(--ok-font-sm); font-weight: 500; color: var(--ok-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.edit-node-meta span { color: var(--ok-fg-secondary); }
+.edit-node-meta .edit-node-stale { font-style: normal; color: var(--ok-playhead); }
 /* An outdated export is not played: the cover stays, with how to get a current one. */
 .edit-node-outdated { position: absolute; inset: auto 0 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 8px 10px; background: rgb(0 0 0 / 0.72); color: #e8b65a; font-size: 12px; }
-.edit-node-outdated button { flex: none; padding: 3px 10px; border: 1px solid rgb(255 255 255 / 0.25); border-radius: 6px; color: #eee; font-size: 12px; }
-.edit-node-meta .edit-node-status { color: var(--canvas-accent, #d7ddbd); }
+  padding: 8px 10px; background: rgb(0 0 0 / 0.72); color: var(--ok-playhead); font-size: var(--ok-font-sm); }
+.edit-node-outdated button { flex: none; padding: 3px 10px; border: 1px solid var(--ok-outline); border-radius: var(--ok-radius-control); color: var(--ok-fg); font-size: var(--ok-font-sm); }
+.edit-node-meta .edit-node-status { color: var(--ok-primary); }
 
 /* 已用在: a source node links to the edit nodes that use it. */
 .node-used-in {
   position: absolute; left: 8px; bottom: 8px; z-index: 3; max-width: calc(100% - 16px);
   display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 0; border-radius: 999px;
-  background: rgb(18 18 18 / 0.72); color: var(--canvas-text, #ececec); font: 11px/18px inherit;
+  background: rgb(18 18 18 / 0.72); color: var(--ok-fg); font: var(--ok-font-xs)/18px inherit;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
 }
-.node-used-in:hover { background: rgb(18 18 18 / 0.9); color: var(--canvas-accent, #d7ddbd); }
+.node-used-in:hover { background: rgb(18 18 18 / 0.9); color: var(--ok-primary); }
 /* An edit node's own lines sit at the bottom; its chip goes on the cover. */
 .edit-node-body ~ .node-used-in, .node-used-in:has(~ .edit-node-body) { bottom: auto; top: 8px; }
 
 /* The browser canvas: the desktop editor page itself, in place of the native view. */
-.multitrack-editor-web { position: absolute; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--tn-fg-secondary); background: var(--tn-canvas); }
+.multitrack-editor-web { position: absolute; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--ok-fg-secondary); background: var(--ok-canvas); }

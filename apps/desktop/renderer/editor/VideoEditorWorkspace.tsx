@@ -130,12 +130,15 @@ function NativeEditorWorkspace({ projectId, node, hidden, agentOpen, agentRunnin
   useEffect(() => window.studio.onVideoEditorBack?.(onClose), [onClose]);
 
   useEffect(() => {
+    if (hidden) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) onClose();
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.repeat || host.current?.hasAttribute("data-covered")) return;
+      event.preventDefault();
+      onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [hidden, onClose]);
 
   useEffect(() => {
     if (status.state !== "ready") return;

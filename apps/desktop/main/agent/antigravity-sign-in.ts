@@ -6,7 +6,7 @@ import { antigravityAcpArgs, antigravityEnvironment } from "./antigravity-execut
 /** agy has no login subcommand; its ACP authenticate opens the Google sign-in in the browser and answers once the
  * user finishes. The login lands in OpenKino's own Gemini directory, which every OpenKino agy run reads. */
 export async function signInAntigravity(executable: string, switchAccount = false, timeoutMs = 10 * 60_000) {
-  const child = spawn(executable, antigravityAcpArgs(), { env: await antigravityEnvironment(executable), stdio: ["pipe", "pipe", "inherit"] });
+  const child = spawn(executable, antigravityAcpArgs(), { env: await antigravityEnvironment(executable), stdio: ["pipe", "pipe", "inherit"], windowsHide: true });
   const exited = new Promise<never>((_, reject) => {
     child.once("error", reject);
     child.once("exit", code => reject(new Error(`Antigravity CLI 登录进程退出（退出码 ${code}）`)));

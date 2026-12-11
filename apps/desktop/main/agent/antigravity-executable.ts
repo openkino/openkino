@@ -3,6 +3,7 @@ import path from "node:path";
 import { discoverExecutable, localCliEnvironment, loginShellPath } from "../app/discover-executable";
 import type { RuntimeResources } from "../app/runtime-resources";
 import { RUNTIME_RESOURCES } from "../../../../packages/shared/ipc/runtime-resources";
+import { platformFeatures } from "../../../../packages/shared/ipc/platform-features";
 
 let resources: RuntimeResources | undefined;
 let home: string | undefined;
@@ -33,7 +34,10 @@ export async function findAntigravityExecutable() {
 
 export async function resolveAntigravityExecutable() {
   const executable = await findAntigravityExecutable();
-  if (!executable) throw new Error(`需要先下载 Antigravity 组件（${(RUNTIME_RESOURCES.antigravity.source.bytes / 1e6).toFixed(0)} MB）才能使用 Antigravity`);
+  if (!executable) {
+    if (!platformFeatures(process.platform).localRuntimes) throw new Error("未找到本机 Antigravity CLI，请先安装 agy 后重试");
+    throw new Error(`需要先下载 Antigravity 组件（${(RUNTIME_RESOURCES.antigravity.source.bytes / 1e6).toFixed(0)} MB）才能使用 Antigravity`);
+  }
   return executable;
 }
 
@@ -42,6 +46,7 @@ export async function resolveAntigravityExecutable() {
 export async function antigravityEnvironment(executable: string): Promise<NodeJS.ProcessEnv> {
   const env = await localCliEnvironment(executable);
   env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE = "1";
-  if (resources && executable === managedExecutable(resources.directory("antigravity"))) env.AGY_CLI_DISABLE_AUTO_UPDATE = "1";
+  const installedDir = resources ? await resources.installed("antigravity") : undefined;
+  if (installedDir && executable === managedExecutable(installedDir)) env.AGY_CLI_DISABLE_AUTO_UPDATE = "1";
   return env;
 }

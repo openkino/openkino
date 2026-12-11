@@ -7,15 +7,16 @@ import { videoUpscalePlan } from "../../../../packages/shared/media/video-upscal
 export async function prepareFalUpscaleReference(file: string, resolution: string, signal?: AbortSignal) {
   signal?.throwIfAborted();
   const mime = ({ ".mp4": "video/mp4", ".mov": "video/quicktime" } as const)[path.extname(file).toLowerCase() as ".mp4" | ".mov"];
-  const stat = await fs.stat(file);
-  if (!mime || !stat.isFile() || !stat.size || stat.size > 200_000_000)
+  const stat = await fs.stat(file, { bigint: true });
+  const size = Number(stat.size);
+  if (!mime || !stat.isFile() || !size || size > 200_000_000)
     throw new Error("视频超分当前支持不超过 200 MB 的 MP4/MOV。");
   const meta = await probe(file, signal);
   signal?.throwIfAborted();
   videoUpscalePlan(meta, resolution);
   const dataUri: FalLocalFileReference = {
-    type: "fal-local-file", path: file, mimeType: mime, size: stat.size,
-    dev: stat.dev, ino: stat.ino, mtimeMs: stat.mtimeMs,
+    type: "fal-local-file", path: file, mimeType: mime, size,
+    dev: stat.dev, ino: stat.ino, mtimeMs: Number(stat.mtimeMs),
     split: () => { throw new Error("视频不能作为图片引用"); },
   };
   return { dataUri, width: meta.width, height: meta.height, duration: meta.duration };
@@ -28,11 +29,12 @@ export async function prepareFalAudioInput(file: string, size: number, signal?: 
   if (!mimeType) throw new Error("连入 fal 音频端点的音频须为 MP3/WAV");
   const meta = await probe(file, signal);
   if (!meta.audio || meta.width) throw new Error("音频引用不是有效的纯音频文件");
-  const stat = await fs.stat(file);
-  if (!stat.isFile() || !stat.size || stat.size !== size) throw new Error("参考媒体已变化，请重新选择后生成");
+  const stat = await fs.stat(file, { bigint: true });
+  const actualSize = Number(stat.size);
+  if (!stat.isFile() || !actualSize || actualSize !== size) throw new Error("参考媒体已变化，请重新选择后生成");
   const source: FalLocalFileReference = {
-    type: "fal-local-file", path: file, mimeType, size: stat.size,
-    dev: stat.dev, ino: stat.ino, mtimeMs: stat.mtimeMs,
+    type: "fal-local-file", path: file, mimeType, size: actualSize,
+    dev: stat.dev, ino: stat.ino, mtimeMs: Number(stat.mtimeMs),
     split: () => { throw new Error("音频不能作为图片参考"); },
   };
   return source;
@@ -98,17 +100,18 @@ export async function prepareFalTimedReference(
       throw new Error("参考视频须为 300–6000 像素、比例 0.4–2.5、24–60 FPS");
   } else if (!passthrough && (!meta.audio || meta.width))
     throw new Error("音频引用不是有效的纯音频文件");
-  const stat = await fs.stat(file);
-  if (!stat.isFile() || !stat.size || stat.size !== size)
+  const stat = await fs.stat(file, { bigint: true });
+  const actualSize = Number(stat.size);
+  if (!stat.isFile() || !actualSize || actualSize !== size)
     throw new Error("参考媒体已变化，请重新选择后生成");
   const source: FalLocalFileReference = {
     type: "fal-local-file",
     path: file,
     mimeType: mime as FalLocalFileReference["mimeType"],
-    size: stat.size,
+    size: actualSize,
     dev: stat.dev,
     ino: stat.ino,
-    mtimeMs: stat.mtimeMs,
+    mtimeMs: Number(stat.mtimeMs),
     split: () => {
       throw new Error("视频或音频不能作为图片参考");
     },

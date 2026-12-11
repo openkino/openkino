@@ -43,7 +43,7 @@
 .text-markdown del { opacity: .6; }
 .text-markdown ul, .text-markdown ol { margin: .6em 0 1em; padding-left: 1.7em; }
 .text-markdown blockquote { margin: 1em 0; padding: 0 0 0 1em; border-left: 2px solid #ffffff40; color: #c5c5cb; }
-.text-markdown code { font: .9em/1.65 ui-monospace, SFMono-Regular, monospace; background: #ffffff0b; padding: .12em .3em; border-radius: 3px; }
+.text-markdown code { font: .9em/1.65 var(--ok-font-mono); background: #ffffff0b; padding: .12em .3em; border-radius: 3px; }
 .text-markdown pre { max-width: 100%; overflow: auto; padding: 12px; background: #0003; border-radius: 6px; white-space: pre; }
 .text-markdown pre code { background: none; padding: 0; }
 .text-markdown hr { margin: 1.5em 0; border: 0; border-top: 1px solid #ffffff26; }
@@ -51,11 +51,11 @@
 .text-preview-excerpt { color: #9a9aa0; font-size: 11px; }
 .text-preview-pages { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; margin-bottom: 12px; background: #0d0d0e; font-size: 11px; color: #9a9aa0; }
 .text-appearance-control { position: relative; }
-.text-appearance-popover { position: absolute; left: 0; top: calc(100% + 8px); z-index: 4; width: 226px; padding: 14px; border: 1px solid #ffffff1f; border-radius: var(--tn-radius-content); background: #161618; color: #ededef; box-shadow: 0 10px 32px #0007; white-space: normal; }
+.text-appearance-popover { position: absolute; left: 0; top: calc(100% + 8px); z-index: 4; width: 226px; padding: 14px; border: 1px solid #ffffff1f; border-radius: var(--ok-radius-content); background: #161618; color: #ededef; box-shadow: 0 10px 32px #0007; white-space: normal; }
 .text-appearance-popover p { margin: 0 0 8px; color: #9a9aa0; font-size: 11px; }
 .text-appearance-popover p:not(:first-child) { margin-top: 14px; }
 .text-theme-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.text-appearance-popover .text-theme-options button, .text-appearance-popover .text-size-options button { display: flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid #ffffff12; padding: 7px 4px; color: #ededef; background: #1c1c1f; border-radius: var(--tn-radius-control); font-size: 11px; }
+.text-appearance-popover .text-theme-options button, .text-appearance-popover .text-size-options button { display: flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid #ffffff12; padding: 7px 4px; color: #ededef; background: #1c1c1f; border-radius: var(--ok-radius-control); font-size: 11px; }
 .text-theme-options i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #ffffff30; }
 .text-appearance-popover button[aria-pressed="true"] { border-color: #ffffff70; }
 .text-size-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }

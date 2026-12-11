@@ -10,16 +10,16 @@
 .add-node-section + .add-node-section {
   margin-top: 14px;
   padding-top: 14px;
-  border-top: 1px solid var(--tn-border-subtle);
+  border-top: 1px solid var(--ok-border-subtle);
 }
 
 .add-node-section-title {
   display: block;
   padding: 0 10px 6px;
-  font-size: var(--tn-font-xs);
+  font-size: var(--ok-font-xs);
   font-weight: 500;
   line-height: 16px;
-  color: var(--tn-fg-muted);
+  color: var(--ok-fg-muted);
 }
 
 .add-node-list {
@@ -36,9 +36,9 @@
   min-height: 46px;
   padding: 7px 10px;
   border: 0;
-  border-radius: var(--tn-radius-shell-item);
+  border-radius: var(--ok-radius-shell-item);
   background: transparent;
-  color: var(--tn-fg);
+  color: var(--ok-fg);
   text-align: left;
   cursor: pointer;
   outline: none;
@@ -47,11 +47,11 @@
 
 .add-node-item:hover,
 .add-node-item:focus-visible {
-  background: var(--tn-hover);
+  background: var(--ok-hover);
 }
 
 .add-node-item:active:not(:disabled) {
-  background: var(--tn-hover-strong);
+  background: var(--ok-hover-strong);
 }
 
 .add-node-item:disabled {
@@ -66,18 +66,18 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--tn-radius-shell-control);
-  background: var(--tn-field);
-  border: 1px solid var(--tn-border-subtle);
-  color: var(--tn-n200);
+  border-radius: var(--ok-radius-shell-control);
+  background: var(--ok-field);
+  border: 1px solid var(--ok-border-subtle);
+  color: var(--ok-n200);
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
 .add-node-item:hover .add-node-item-icon,
 .add-node-item:focus-visible .add-node-item-icon {
-  background: var(--tn-n850);
-  border-color: var(--tn-border-strong);
-  color: var(--tn-fg);
+  background: var(--ok-n850);
+  border-color: var(--ok-border-strong);
+  color: var(--ok-fg);
 }
 
 .add-node-item-text {
@@ -90,10 +90,10 @@
 
 .add-node-item-text strong {
   display: block;
-  font-size: var(--tn-font);
+  font-size: var(--ok-font);
   font-weight: 500;
   line-height: 18px;
-  color: var(--tn-fg);
+  color: var(--ok-fg);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -101,9 +101,9 @@
 
 .add-node-item-text span {
   display: block;
-  font-size: var(--tn-font-xs);
+  font-size: var(--ok-font-xs);
   line-height: 14px;
-  color: var(--tn-fg-muted);
+  color: var(--ok-fg-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

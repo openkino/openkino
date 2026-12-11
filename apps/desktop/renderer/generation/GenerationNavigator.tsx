@@ -128,9 +128,11 @@ const MemoGenerationNavigator = memo(function GenerationNavigatorContent({ proje
   const nextRef = useRef(next);
   nextRef.current = next;
   useEffect(() => {
+    const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
     const shortcut = (event: KeyboardEvent) => {
       const category = shortcutCategory[event.code];
-      if (!category || !event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.isComposing || editable(event.target)) return;
+      const mod = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+      if (!category || !mod || event.altKey || event.shiftKey || event.isComposing || editable(event.target)) return;
       event.preventDefault();
       if (!lock.current) nextRef.current(category);
     };

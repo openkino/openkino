@@ -199,7 +199,10 @@ export async function waitWithReconnect(options, attempt, { now = Date.now, slee
 
 async function main() {
   const activeClients = new Set();
-  const root = currentRoot = resolve(take("--data-dir") ?? process.env.STUDIO_DATA_DIR ?? join(homedir(), "Library", "Application Support", "Canvas Studio"));
+  const defaultDataDir = process.platform === "win32"
+    ? join(process.env.APPDATA || join(homedir(), "AppData", "Roaming"), brand.appName || "OpenKino")
+    : join(homedir(), "Library", "Application Support", brand.appName || "OpenKino");
+  const root = currentRoot = resolve(take("--data-dir") ?? process.env.STUDIO_DATA_DIR ?? defaultDataDir);
   const command = currentCommand = args.shift() ?? "help";
   if (["guide", "skills", "skill"].includes(command)) {
     const skillsRoot = typeof __dirname === "string" ? join(__dirname, "skills") : fileURLToPath(new URL("../../skills", import.meta.url));

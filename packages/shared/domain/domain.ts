@@ -251,17 +251,18 @@ function assertConfig(value: unknown): asserts value is GenerationConfig {
     ["provider", "model", "ratio", "resolution", "duration", "count", "mode", "inpaint", "draft", "platformQuote", "parameters"],
     "config",
   );
-  enumValue(value.provider, ["mock", "fal", "vertex", "byteplus", "local_cli", "xai"], "config.provider");
+  enumValue(value.provider, ["mock", "fal", "vertex", "byteplus", "local_cli", "xai", "byok"], "config.provider");
   nonempty(value.model, "config.model", 300);
   if(value.parameters!==undefined){
-    if(value.provider !== 'vertex' && !validDirectParameters(value.provider,value.model,value.parameters)&&(value.provider!=='fal'||(isFalAudioEndpoint(String(value.model))
+    const validByokParams = value.provider === "byok" && platformParametersSchema.safeParse(value.parameters).success;
+    if(!validByokParams && value.provider !== 'vertex' && !validDirectParameters(value.provider,value.model,value.parameters)&&(value.provider!=='fal'||(isFalAudioEndpoint(String(value.model))
       ? !validFalMusicParameters(String(value.model),value.parameters)
-      : !String(value.model).startsWith('popshot/')||!platformParametersSchema.safeParse(value.parameters).success)))fail('Invalid model parameters');
+      : !String(value.model).startsWith('openkino-cloud/')||!platformParametersSchema.safeParse(value.parameters).success)))fail('Invalid model parameters');
   }
   if(value.platformQuote!==undefined){
     record(value.platformQuote,'platformQuote');keys(value.platformQuote,['credits','priceVersion'],'platformQuote');
     integer(value.platformQuote.credits,'platformQuote.credits',1,1_000_000_000);nonempty(value.platformQuote.priceVersion,'platformQuote.priceVersion',64);
-    if(value.provider!=='fal'||!String(value.model).startsWith('popshot/'))fail('Platform quotes require a hosted model');
+    if(value.provider!=='fal'||!String(value.model).startsWith('openkino-cloud/'))fail('Platform quotes require a hosted model');
   }
   nonempty(value.ratio, "config.ratio", Infinity);
   nonempty(value.resolution, "config.resolution", Infinity);
@@ -400,7 +401,7 @@ function assertNode(value: unknown): asserts value is CanvasNode {
   if (value.locked !== undefined && typeof value.locked !== "boolean")
     fail("node.locked must be boolean");
   if (value.config !== undefined) assertConfig(value.config);
-  if (value.config && (value.config as GenerationConfig).parameters && !(value.config as GenerationConfig).model.startsWith('popshot/') && value.kind !== 'audio' && !(value.kind === 'video' && validDirectParameters((value.config as GenerationConfig).provider, (value.config as GenerationConfig).model, (value.config as GenerationConfig).parameters))) fail('BYO parameters require a supported media node');
+  if (value.config && (value.config as GenerationConfig).parameters && !(value.config as GenerationConfig).model.startsWith('openkino-cloud/') && !((value.config as GenerationConfig).provider === 'byok' && ['image', 'video', 'audio'].includes(value.kind as string)) && value.kind !== 'audio' && !(value.kind === 'video' && validDirectParameters((value.config as GenerationConfig).provider, (value.config as GenerationConfig).model, (value.config as GenerationConfig).parameters))) fail('BYO parameters require a supported media node');
   if ((value.config as GenerationConfig | undefined)?.inpaint && value.kind !== "image") fail("Only image nodes support inpaint");
 }
 
@@ -512,7 +513,7 @@ function assertAsset(value: unknown): asserts value is MediaAsset {
   nonempty(value.url, "asset.url", 100000);
   if (/^\s*(?:javascript|vbscript):/i.test(value.url))
     fail("Executable asset URLs are not allowed");
-  enumValue(value.source, ["import", "mock", "fal", "platform", "vertex", "byteplus", "local_cli", "xai", "edit", "recovered"], "asset.source");
+  enumValue(value.source, ["import", "mock", "fal", "platform", "vertex", "byteplus", "local_cli", "xai", "byok", "edit", "recovered"], "asset.source");
   date(value.createdAt, "asset.createdAt");
   if (value.width !== undefined) finite(value.width, "asset.width", 1, 100000);
   if (value.height !== undefined)
@@ -627,7 +628,7 @@ function assertTask(value: unknown): asserts value is GenerationTask {
       fail("Task prompt text must match its immutable document");
   }
   assertConfig(value.config);
-  if (value.config.parameters && !value.config.model.startsWith('popshot/') && value.kind !== 'audio' && !(value.kind === 'video' && validDirectParameters(value.config.provider, value.config.model, value.config.parameters))) fail('BYO parameters require a supported media task');
+  if (value.config.parameters && !value.config.model.startsWith('openkino-cloud/') && !(value.config.provider === 'byok' && ['image', 'video', 'audio'].includes(value.kind as string)) && value.kind !== 'audio' && !(value.kind === 'video' && validDirectParameters(value.config.provider, value.config.model, value.config.parameters))) fail('BYO parameters require a supported media task');
   enumValue(
     value.status,
     ["queued", "running", "succeeded", "failed", "cancelled", "interrupted"],
@@ -683,7 +684,7 @@ function assertTask(value: unknown): asserts value is GenerationTask {
       /^projects\/[a-z][a-z0-9-]{4,62}\/locations\/us-central1\/publishers\/google\/models\/[a-z][a-z0-9.-]{0,99}\/operations\/[A-Za-z0-9_-]{1,256}$/.test(value.providerRequestId);
     if (!legacyVertex && !/^[A-Za-z0-9_-]{1,256}$/.test(value.providerRequestId))
       fail("task.providerRequestId must be a safe queue identifier");
-    if (!["fal", "byteplus", "local_cli", "xai", "vertex"].includes(String(value.config.provider)))
+    if (!["fal", "byteplus", "local_cli", "xai", "vertex", "byok"].includes(String(value.config.provider)))
       fail("Only remote-provider tasks may have providerRequestId");
   }
   if (value.kind === "text") {
@@ -1114,8 +1115,38 @@ function assertViewport(value: unknown): asserts value is Viewport {
 
 export function defaultConfig(kind: NodeKind, hosted = false): GenerationConfig {
   enumValue(kind, NODE_KINDS, "kind");
-  if ((hosted || !MOCK_PROVIDER_ENABLED) && (kind === "image" || kind === "video" || kind === "audio"))
+  if (hosted && (kind === "image" || kind === "video" || kind === "audio"))
     return hostedGenerationConfig(kind);
+  if (!MOCK_PROVIDER_ENABLED && kind === "image")
+    return {
+      provider: "byok",
+      model: "openkino/nano-banana-3",
+      ratio: "1:1",
+      resolution: "2K",
+      duration: 0,
+      count: 1,
+      mode: "标准",
+    };
+  if (!MOCK_PROVIDER_ENABLED && kind === "video")
+    return {
+      provider: "byok",
+      model: "openkino/magi-2",
+      ratio: "16:9",
+      resolution: "1080p",
+      duration: 5,
+      count: 1,
+      mode: "全能参考",
+    };
+  if (!MOCK_PROVIDER_ENABLED && kind === "audio")
+    return {
+      provider: "byok",
+      model: "openkino/suno",
+      ratio: "原声",
+      resolution: "mp3",
+      duration: 0,
+      count: 1,
+      mode: "描述成曲",
+    };
   if (kind === "text")
     return {
       provider: MOCK_PROVIDER_ENABLED ? "mock" : "local_cli",

@@ -3,11 +3,12 @@ import { desktopCopy, type DesktopCopy } from "../../../../packages/shared/i18n/
 import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, ChevronDown, Download, LogIn, RotateCcw, X } from "lucide-react";
-import { LOCAL_AGENT_NAMES, type AgentChatActions, type AgentChatState, type AgentMessage, type AgentPart } from "../../../../packages/shared/ipc/agent-chat-contract";
+import { LOCAL_AGENT_NAMES, type AgentChatActions, type AgentChatState, type AgentMessage, type AgentPart, type AgentSessionConfig } from "../../../../packages/shared/ipc/agent-chat-contract";
 import type { Project } from "../../../../packages/shared/ipc/types";
 import type { RuntimeResourceStatus } from "../../../../packages/shared/ipc/runtime-resources";
 import { AgentStalledLine, AgentWorkingLine } from "./AgentActivity";
 import { AgentChatFindBar, AgentFindQueryContext, useAgentChatFind } from "./AgentChatFind";
+import { hasReplyWidget } from "../../../../packages/shared/ipc/agent-widget";
 import { AgentLink, AssistantMessage, UserMessage, turnWaitedMs } from "./AgentMessageParts";
 import { distanceFromBottom, geometryOf, nextFollowingEnd, readerGestureLeavesEnd, shouldShowJumpToLatest, type ReaderGesture } from "./autoscroll";
 
@@ -31,6 +32,34 @@ function workingLine(messages: readonly AgentMessage[], copy: DesktopCopy) {
 // The IPC layer wraps the provider's message; the card shows only the message itself.
 const agentErrorText = (error: string) => error.replace(/^Error invoking remote method '[^']*':\s*/, "").replace(/^(\w*Error:\s*)?(Internal error:\s*)?/, "");
 
+const MODEL_ERROR_PATTERN = /INVALID_ARGUMENT|code 400[^.\n]*invalid argument|invalid_request_error|MALFORMED_FUNCTION_CALL|STOP_REASON_CLIENT_STREAM_ERROR|context_length_exceeded|maximum context length|prompt is too long|INTERNAL\s*\(code 500\)|UNAVAILABLE\s*\(code 503\)|overloaded_error/i;
+
+function modelTier(value: string, name: string) {
+  const key = `${value} ${name}`.toLowerCase();
+  if (/\bopus\b/.test(key)) return 100;
+  if (/\bgpt-6\b|\bo3\b|\bo1\b/.test(key) && !/\b(mini|nano|flash)\b/.test(key)) return 90;
+  if (/\bsonnet\b/.test(key)) return 85;
+  if (/\b(fable|max|carbon)\b/.test(key) || (/\bpro\b/.test(key) && !/\borchestrator\b/.test(key))) return 75;
+  if (/\borchestrator\b/.test(key)) return 60;
+  if (/\b(flash|mini|haiku|hydrogen|nano|lite)\b/.test(key)) return 30;
+  return 50;
+}
+
+/** Suggests a stronger (or fallback alternative) model from the active runtime's live catalog when the current model fails a request. */
+export function suggestedUpgradeModel(config: AgentSessionConfig | undefined) {
+  const option = config?.options.find(item => item.category === "model" || item.id === "model");
+  if (!option) return undefined;
+  const current = option.values.find(item => item.value === option.currentValue);
+  const currentTier = current ? modelTier(current.value, current.name) : 50;
+  const candidates = option.values
+    .filter(item => item.value !== option.currentValue && item.value !== "default")
+    .map((item, index) => ({ item, index, tier: modelTier(item.value, item.name) }))
+    .sort((a, b) => b.tier - a.tier || a.index - b.index);
+  const pick = candidates[0];
+  if (!pick) return undefined;
+  return { optionId: option.id, value: pick.item.value, name: pick.item.name.replace(/\s*[(（].*[)）]$/, ""), upgrade: pick.tier > currentTier };
+}
+
 export function agentErrorRecovery(error: string, copy = desktopCopy("zh-CN")) {
   if (/request blocked before it reached Anthropic['’]s API\s*\(HTTP 403\)/i.test(error)) {
     return { kind: "network" as const, action: copy.agentNetworkHint };
@@ -46,6 +75,7 @@ export function agentErrorRecovery(error: string, copy = desktopCopy("zh-CN")) {
   }
   // A bare "token" also names request ids ("token_id=…"), so only an invalid/expired token counts.
   if (/auth|unauthori[sz]ed|登录|凭证|(invalid|expired|revoked)[ _-]?(access[ _-]?)?token|token[ _-]?(invalid|expired|revoked)|401\b/i.test(error)) return { kind: "auth" as const, action: copy.agentAuthExpired };
+  if (MODEL_ERROR_PATTERN.test(error)) return { kind: "modelError" as const, action: copy.agentInvalidRequest };
   if (/crash|崩溃|interrupted|中断|断开|ECONNRESET/i.test(error)) return { kind: "crash" as const, action: copy.agentInterrupted };
   return { kind: "other" as const, action: copy.inspectError };
 }
@@ -134,21 +164,40 @@ function AgentComponentCard({ state, actions }: { state: AgentChatState; actions
     // Poll for download progress; a failed status read is shown as-is and ends polling.
     const read = () => window.studio.runtimeResource({ action: "status" }).then(items => {
       if (!active) return;
-      setResource(items.find(item => item.id === id)!);
-      timer = setTimeout(() => { void read(); }, 1000);
+      const next = items.find(item => item.id === id)!;
+      setResource(next);
+      const fast = next?.state === "downloading" || next?.state === "verifying";
+      timer = setTimeout(() => { void read(); }, fast ? 250 : 1200);
     }, (error: unknown) => { if (active) setFailure(error instanceof Error ? error.message : String(error)); });
     void read(); return () => { active = false; clearTimeout(timer); };
   }, []);
   const command = (action: "download" | "cancel") => { setFailure(undefined); return window.studio.runtimeResource({ action, id }).then(items => setResource(items.find(item => item.id === id)!), (error: unknown) => setFailure(error instanceof Error ? error.message : String(error))); };
   const downloading = resource?.state === "downloading" || resource?.state === "verifying";
-  const percent = resource ? Math.floor(resource.downloadedBytes / resource.totalBytes * 100) : 0;
+  const percent = resource && resource.totalBytes > 0 ? Math.min(100, Math.round(resource.downloadedBytes / resource.totalBytes * 100)) : 0;
+  const indeterminate = resource?.state === "verifying" || (resource?.state === "downloading" && resource.downloadedBytes === 0);
   const size = resource ? `${(resource.totalBytes / 1e6).toFixed(0)} MB` : "";
+  const downloadedLabel = resource ? `${(resource.downloadedBytes / 1e6).toFixed(1)} / ${(resource.totalBytes / 1e6).toFixed(1)} MB` : "";
   return (
     <section className="openkino-agent-error-card" role="alert" data-testid="agent-error-card">
       <div className="openkino-agent-error-text">
-        {resource?.state === "ready" ? copy.componentReady(name) : downloading ? copy.componentDownloading(name, resource!.state === "verifying" ? copy.verifying : `${percent}%`) : copy.componentNeeded(name, size)}
+        {resource?.state === "ready" ? copy.componentReady(name) : downloading ? copy.componentDownloading(name, resource!.state === "verifying" ? copy.verifying : `${percent}% (${downloadedLabel})`) : copy.componentNeeded(name, size)}
         <div className="openkino-agent-error-recovery" data-recovery-kind="component">{failure ?? resource?.error ?? `${resource?.label ?? name} ${resource?.version ?? ""} · ${resource?.license ?? ""} · ${copy.runsLocally}`}</div>
-        {downloading && <progress aria-label={`${name} 组件下载进度`} max={resource!.totalBytes} value={resource!.downloadedBytes} />}
+        {downloading && (
+          <div
+            className="openkino-agent-download-track"
+            role="progressbar"
+            aria-label={`${name} 组件下载进度`}
+            aria-valuemin={0}
+            aria-valuemax={resource!.totalBytes}
+            aria-valuenow={resource!.state === "verifying" ? resource!.totalBytes : resource!.downloadedBytes}
+            data-indeterminate={indeterminate ? "true" : undefined}
+          >
+            <span
+              className="openkino-agent-download-fill"
+              style={indeterminate ? undefined : { width: `${percent}%` }}
+            />
+          </div>
+        )}
       </div>
       {resource && resource.state !== "ready" && (
         <button type="button" className="openkino-agent-error-retry" data-testid="agent-component-download" onClick={() => void command(downloading ? "cancel" : "download")}>
@@ -166,14 +215,14 @@ function AgentErrorCard({ state, actions, onPlatformSignIn }: { state: AgentChat
   const copy = useDesktopCopy();
   const recovery = agentErrorRecovery(state.error!, copy);
   const [signIn, setSignIn] = useState<{ phase: "waiting" } | { phase: "failed"; error: string }>();
-  // A local agent signs in with its own login in Terminal, as in the user's CLI. The failed message is already back in the composer, so the user sends it from there.
+  // The failed message is back in the composer so the user can send it after signing in.
   const localAgent = recovery.kind === "auth" && state.source !== "cloud" ? LOCAL_AGENT_NAMES[state.source] : undefined;
   // A finished login clears the chat's error, which removes this card.
   const startSignIn = (switchAccount = false) => { setSignIn({ phase: "waiting" }); actions.signIn!(switchAccount).catch((error: unknown) => setSignIn({ phase: "failed", error: agentErrorText(error instanceof Error ? error.message : String(error)) })); };
   if (localAgent) return (
     <section className="openkino-agent-error-card" role="alert" data-testid="agent-error-card">
       <div className="openkino-agent-error-text">
-        {signIn?.phase === "waiting" ? (state.source === "antigravity-local" ? copy.finishBrowserSignIn(localAgent) : copy.finishTerminalSignIn(localAgent)) : copy.localAgentSignIn(localAgent)}
+        {signIn?.phase === "waiting" ? copy.finishBrowserSignIn(localAgent) : copy.localAgentSignIn(localAgent)}
         <div className="openkino-agent-error-recovery" data-recovery-kind="auth">{signIn?.phase === "failed" ? signIn.error : agentErrorText(state.error!)}</div>
       </div>
       {signIn?.phase !== "waiting" && (
@@ -209,7 +258,7 @@ function AgentErrorCard({ state, actions, onPlatformSignIn }: { state: AgentChat
   if (recovery.kind === "quota") return (
     <section className="openkino-agent-error-card" role="alert" data-testid="agent-error-card" title={agentErrorText(state.error!)}>
       <div className="openkino-agent-error-text">
-        {signIn?.phase === "waiting" && quotaAgent ? (state.source === "antigravity-local" ? copy.finishBrowserSignIn(quotaAgent) : copy.finishTerminalSignIn(quotaAgent)) : recovery.action}
+        {signIn?.phase === "waiting" && quotaAgent ? copy.finishBrowserSignIn(quotaAgent) : recovery.action}
         <div className="openkino-agent-error-recovery" data-recovery-kind="quota">{signIn?.phase === "failed" ? signIn.error : copy.quotaContinue}</div>
       </div>
       <button type="button" className="openkino-agent-error-retry" data-testid="agent-quota-continue" disabled={state.running}
@@ -250,6 +299,41 @@ function AgentErrorCard({ state, actions, onPlatformSignIn }: { state: AgentChat
       </details>
     </section>
   );
+  if (recovery.kind === "modelError") {
+    const suggested = suggestedUpgradeModel(state.config);
+    const hint = suggested
+      ? (suggested.upgrade ? copy.agentModelUpgradeHint(suggested.name) : copy.agentModelSwitchHint(suggested.name))
+      : recovery.action;
+    const switchAndRetry = suggested && actions.setConfigOption && (
+      <button type="button" className="openkino-agent-error-retry" data-testid="agent-switch-model" disabled={state.running}
+        onClick={() => void (async () => {
+          const fromModel = state.config?.options.find(item => item.id === suggested.optionId)?.currentValue ?? state.model ?? "";
+          void window.studio.trackEvent?.("agent_error_upgrade_clicked", {
+            from_model: fromModel,
+            to_model: suggested.value,
+          });
+          const switched = await actions.setConfigOption!(suggested.optionId, suggested.value);
+          if (switched !== false && failedSend) await Promise.resolve(actions.send(failedSend.text, failedSend.attachments, failedSend.references)).catch(() => undefined);
+        })()}>
+        <RotateCcw aria-hidden="true" />{failedSend ? copy.switchModelAndRetry(suggested.name) : copy.switchToModel(suggested.name)}
+      </button>
+    );
+    return (
+      <section className="openkino-agent-error-card" role="alert" data-testid="agent-error-card">
+        <div className="openkino-agent-error-text">
+          {agentErrorText(state.error!)}
+          <div className="openkino-agent-error-recovery" data-recovery-kind="modelError">{hint}</div>
+        </div>
+        {switchAndRetry}
+        {retry}
+        {state.source !== "cloud" && (
+          <button type="button" className="openkino-agent-error-retry" data-testid="agent-switch-cloud" onClick={() => void actions.selectSource("cloud", "default")}>
+            {copy.cloudAgent}
+          </button>
+        )}
+      </section>
+    );
+  }
   return (
     <section className="openkino-agent-error-card" role="alert" data-testid="agent-error-card">
       <div className="openkino-agent-error-text">{agentErrorText(state.error!)}</div>
@@ -259,7 +343,7 @@ function AgentErrorCard({ state, actions, onPlatformSignIn }: { state: AgentChat
   );
 }
 
-const hasWidget = (message: AgentMessage) => message.parts.some(part => part.type === "text" && part.text.includes("<widget"));
+const hasWidget = (message: AgentMessage) => message.parts.some(part => part.type === "text" && hasReplyWidget(part.text));
 
 const Transcript = memo(function Transcript({ messages, running, actions, project, onLocate }: {
   messages: readonly AgentMessage[];

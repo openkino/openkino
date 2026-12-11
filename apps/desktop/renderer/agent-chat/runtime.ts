@@ -186,13 +186,19 @@ export function useAgentChatIpcRuntime(initialState: AgentChatState, onSelectSou
     // Switching account from the model menu has no card, so the notice carries its progress and failure (a card, when shown, hides the notice).
     signIn: async switchAccount => {
       const name = LOCAL_AGENT_NAMES[state.source as keyof typeof LOCAL_AGENT_NAMES];
-      setState(current => ({ ...current, notice: `${name} 正在${switchAccount ? "切换账号" : "登录"}：请在打开的${state.source === "antigravity-local" ? "浏览器" : "终端"}窗口里完成登录` }));
+      setState(current => ({ ...current, notice: `${name} 正在${switchAccount ? "切换账号" : "登录"}：请在打开的浏览器窗口里完成登录` }));
       try { await invoke({ chatId: state.sessionId, method: "signIn", ...(switchAccount ? { switchAccount } : {}) }); }
       catch (error) { setState(current => ({ ...current, notice: `${name} ${switchAccount ? "切换账号" : "登录"}没有完成：${error instanceof Error ? error.message : String(error)}` })); throw error; }
       setState(current => ({ ...current, error: undefined, notice: `${name} 已登录，发送输入框里的消息即可继续` }));
     },
     setConfigOption: async (id, value) => {
-      await invoke({ chatId: state.sessionId, method: "setConfigOption", id, value }).catch((error: unknown) => setState(current => ({ ...current, error: error instanceof Error ? error.message : String(error) })));
+      try {
+        await invoke({ chatId: state.sessionId, method: "setConfigOption", id, value });
+        return true;
+      } catch (error: unknown) {
+        setState(current => ({ ...current, error: error instanceof Error ? error.message : String(error) }));
+        return false;
+      }
     },
     };
     return { actions, queue };

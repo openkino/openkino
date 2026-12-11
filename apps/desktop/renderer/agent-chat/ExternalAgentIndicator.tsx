@@ -22,7 +22,6 @@ export function useExternalAgentConnectionStatus() {
   }, []);
   return status;
 }
-
 export function useExternalAgentConnections() { return connectedExternalAgents(useExternalAgentConnectionStatus()); }
 
 /** Re-render on a slow clock so idle state appears without any new push. */
@@ -47,15 +46,4 @@ export function AgentBrandGlyph({ brand }: { brand: ReturnType<typeof externalAg
   return brand === "generic" ? <Bot size={16} />
     : brand === "antigravity" ? <img src={antigravityIcon} alt="" />
     : <svg viewBox="0 0 24 24" aria-hidden="true"><path d={(homeSourceIconPaths as Record<string, string>)[brand]} /></svg>;
-}
-
-/** One icon per connected Agent brand; several connections of one brand share it,
- * represented by an active one when there is one. */
-export function distinctAgentBrands(bindings: ExternalAgentBinding[], now = Date.now()): ExternalAgentBinding[] {
-  const seen = new Set<string>();
-  const activeFirst = [...bindings].sort((a, b) => Number(externalAgentIdleMinutes(a, now) !== undefined) - Number(externalAgentIdleMinutes(b, now) !== undefined));
-  return activeFirst.filter(binding => {
-    const brand = externalAgentBrand(binding.clientName);
-    return !seen.has(brand) && !!seen.add(brand);
-  });
 }

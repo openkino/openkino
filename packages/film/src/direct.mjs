@@ -20,7 +20,7 @@ import { readVtt } from './captions.mjs';
 import { clipFade, clipSpan, kindOf, lutsOf, readFilmFile, srcHref } from './film-doc.mjs';
 import { hardwareDecoding } from './encoders.mjs';
 import { ffmpegRate } from './rate.mjs';
-import { ffmpeg, fileOf } from './shared.mjs';
+import { ffmpeg, fileOf, kill } from './shared.mjs';
 
 /**
  * @typedef {{ fps: number, num: number, den: number }} Rate a frame rate as rate.mjs has it
@@ -403,7 +403,7 @@ export async function straight(plan, file, { size, rate, ground, format, picture
   for (const decoding of chip.length ? [chip, []] : [[]]) {
     const { inputs, graph } = straightGraph(plan, { size, rate, ground, decoding, pictures });
     const run = ffmpeg([...inputs, '-filter_complex', `${graph};[film]${format.pix}[out]`, '-map', '[out]', '-r', ffmpegRate(rate), ...format.video, file], { what: 'ffmpeg' });
-    const stop = () => run.proc.kill('SIGKILL');
+    const stop = () => kill(run.proc);
     signal?.addEventListener('abort', stop, { once: true });
     try {
       await run.done;

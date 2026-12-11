@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  BarChart3,
   Download,
   Film,
   FolderCheck,
@@ -16,7 +17,9 @@ import type {
   DiagnosticCheckItem,
   DiagnosticsReport,
 } from "../../../../packages/shared/ipc/desktop-diagnostics";
+import { SettingsRow } from "../canvas/SettingsRow";
 import { useDesktopLanguage } from "../shared-ui/desktop-language";
+import "../canvas/desktop-power.css";
 
 const CHECK_ORDER: readonly DiagnosticCheckId[] = [
   "dataDir",
@@ -60,6 +63,39 @@ export function DiagnosticsSettings() {
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState(false);
   const [exportError, setExportError] = useState<string>();
+  const [telemetryEnabled, setTelemetryEnabled] = useState<boolean>();
+  const [telemetryBusy, setTelemetryBusy] = useState(false);
+  const [telemetryError, setTelemetryError] = useState<string>();
+
+  useEffect(() => {
+    let active = true;
+    void window.studio.getSettings().then(
+      (settings) => {
+        if (active) setTelemetryEnabled(settings.telemetryEnabled !== false);
+      },
+      () => {
+        if (active) setTelemetryEnabled(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const toggleTelemetry = async () => {
+    if (telemetryBusy || telemetryEnabled === undefined) return;
+    const next = !telemetryEnabled;
+    setTelemetryBusy(true);
+    setTelemetryError(undefined);
+    try {
+      const saved = await window.studio.saveSettings({ telemetryEnabled: next });
+      setTelemetryEnabled(saved.telemetryEnabled !== false);
+    } catch (cause) {
+      setTelemetryError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setTelemetryBusy(false);
+    }
+  };
 
   const runChecks = useCallback(async () => {
     setChecking(true);
@@ -116,8 +152,50 @@ export function DiagnosticsSettings() {
       ]
     : [];
 
+  const telemetryTitle = en ? "Anonymous usage telemetry" : "匿名产品体验统计";
+  const telemetryHint = en
+    ? "Send anonymous feature and generation stats to help improve OpenKino. Prompts, files, paths, and API keys are never collected."
+    : "仅发送匿名功能使用与生成统计以帮助改进 OpenKino，绝不收集提示词、文件、路径或密钥。";
+
   return (
     <div className="settings-diagnostics">
+      <section className="settings-provider settings-compact desktop-power-settings" aria-label={telemetryTitle}>
+        <div className="settings-section-heading">
+          <h3>{telemetryTitle}</h3>
+        </div>
+        <SettingsRow
+          icon={BarChart3}
+          name={telemetryTitle}
+          meta={telemetryEnabled === undefined ? (en ? "Reading…" : "读取中…") : undefined}
+          hint={telemetryHint}
+        >
+          <button
+            type="button"
+            className="desktop-power-switch"
+            role="switch"
+            aria-label={telemetryTitle}
+            aria-checked={telemetryEnabled === true}
+            disabled={telemetryBusy || telemetryEnabled === undefined}
+            onClick={() => {
+              void toggleTelemetry();
+            }}
+          >
+            {telemetryBusy ? (
+              <LoaderCircle size={18} className="spin" aria-hidden="true" />
+            ) : (
+              <span className="desktop-power-switch-track" aria-hidden="true">
+                <span />
+              </span>
+            )}
+          </button>
+        </SettingsRow>
+        {telemetryError && (
+          <p className="settings-row-error" role="alert">
+            {telemetryError}
+          </p>
+        )}
+      </section>
+
       <section className="settings-card settings-diag-export" aria-label={en ? "Export diagnostic bundle" : "一键导出诊断包"}>
         <div className="settings-diag-export-copy">
           <h3>{en ? "Export diagnostic bundle" : "一键导出诊断包"}</h3>
@@ -128,7 +206,9 @@ export function DiagnosticsSettings() {
           </p>
           {exported && (
             <p className="settings-diag-exported" role="status">
-              {en ? "Saved and revealed in Finder." : "已导出并在访达中定位。"}
+              {en
+                ? (window.studio.platformFeatures.macChrome ? "Saved and revealed in Finder." : "Saved and revealed in File Explorer.")
+                : (window.studio.platformFeatures.macChrome ? "已导出并在访达中定位。" : "已导出并在文件资源管理器中定位。")}
             </p>
           )}
           {exportError && (

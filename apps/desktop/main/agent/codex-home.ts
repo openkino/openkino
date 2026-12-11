@@ -1,4 +1,4 @@
-import { lstat, mkdir, readdir, readFile, readlink, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, readdir, readFile, readlink, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { parse, stringify } from "smol-toml";
@@ -54,8 +54,21 @@ export async function prepareCodexHome(privateHome: string, userHome = process.e
   if (skills.size) config.skills = { ...table(config.skills), config: [...skills].sort().map(skillPath => ({ path: skillPath, enabled: false })) };
   await writeFile(path.join(privateHome, "config.toml"), stringify(config), { mode: 0o600 });
   // One login for both: a link keeps token refreshes from either side visible to the other.
+  // Standard Windows accounts cannot create symlinks without Admin/Developer Mode (EPERM), so copy auth.json there.
   const auth = path.join(userHome, "auth.json"), link = path.join(privateHome, "auth.json");
-  const current = await readlink(link).catch(error => { if (error.code === "ENOENT" || error.code === "EINVAL") return undefined; throw error; });
-  if (current !== auth) { const temporary = `${link}.${process.pid}.tmp`; await rm(temporary, { force: true }); await symlink(auth, temporary); await rename(temporary, link); }
+  if (process.platform === "win32") {
+    const temporary = `${link}.${process.pid}.tmp`;
+    await rm(temporary, { force: true });
+    try {
+      await copyFile(auth, temporary);
+      await rename(temporary, link);
+    } catch (error) {
+      await rm(temporary, { force: true });
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  } else {
+    const current = await readlink(link).catch(error => { if (error.code === "ENOENT" || error.code === "EINVAL") return undefined; throw error; });
+    if (current !== auth) { const temporary = `${link}.${process.pid}.tmp`; await rm(temporary, { force: true }); await symlink(auth, temporary); await rename(temporary, link); }
+  }
   return privateHome;
 }

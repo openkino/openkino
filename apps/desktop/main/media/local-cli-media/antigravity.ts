@@ -66,7 +66,7 @@ export async function runAntigravityImage(request: LocalCliRunRequest, executabl
   const child = spawn(executable, [
     "acp", "--gemini-dir", geminiDirectory, "--app-data-dir", appDataDirectory,
     "--include-default-customizations=false", "--disable-telemetry", "--sandbox",
-  ], { cwd: workspace, env, signal, stdio: "pipe" });
+  ], { cwd: workspace, env, signal, stdio: "pipe", windowsHide: true });
   let stderr = "";
   const generatorCalls = new Set<string>();
   let response = "";

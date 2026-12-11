@@ -56,7 +56,7 @@ export interface MediaAsset {
   /** Present for media inspected at import; older assets are probed on demand. */
   hasAudio?: boolean;
   createdAt: string;
-  source: "import" | "mock" | "fal" | "platform" | "vertex" | "byteplus" | "local_cli" | "xai" | "edit" | "recovered";
+  source: "import" | "mock" | "fal" | "platform" | "vertex" | "byteplus" | "local_cli" | "xai" | "byok" | "edit" | "recovered";
   sourceAssetId?: string;
 }
 export interface GenerationConfig {
@@ -67,7 +67,7 @@ export interface GenerationConfig {
   /** Seedance draft preview; omitted means enabled on supported endpoints. */
   draft?: boolean;
   inpaint?: { sourceAssetId: string; maskAssetId: string; width: number; height: number };
-  provider: "mock" | "fal" | "vertex" | "byteplus" | "local_cli" | "xai";
+  provider: "mock" | "fal" | "vertex" | "byteplus" | "local_cli" | "xai" | "byok";
   model: string;
   ratio: string;
   resolution: string;
@@ -353,6 +353,16 @@ export interface ProviderSettings {
   hasFalKey: boolean;
   hasXaiKey?: boolean;
   hasBytePlusCredential?: boolean;
+  /** Safe presence flags for BYOK keys; plaintext keys never cross IPC. */
+  byokConfigured?: Partial<Record<import("./byok").ByokServiceId, boolean>>;
+  /** Safe masked suffix hints (e.g. ••••1234) for BYOK keys. */
+  byokKeyHints?: Partial<Record<import("./byok").ByokServiceId, string>>;
+  /** Normalized custom base URL for the collapsible OpenAI-compatible gateway. */
+  byokCustomBaseUrl?: string;
+  /** Model source for the built-in Pi director Agent. */
+  agentModelRoute?: import("./byok").AgentModelRoute;
+  /** Anonymous product telemetry preference (default true). */
+  telemetryEnabled?: boolean;
   imageModel: string;
   videoModel: string;
   audioModel?: string;
@@ -411,6 +421,7 @@ export interface NativeAPI {
   fontPreview?(family: string): Promise<import("../media/font-catalog").FontEnsureReceipt>;
   openAgentLink(url: string): Promise<void>;
   getHomeBanner?(): Promise<unknown>;
+  trackEvent?(event: string, properties?: Record<string, string | number | boolean>): Promise<void>;
   /** Local files an Agent turn produced (answer links, exports), resolved against the project's Agent folder; missing or non-media files are left out. */
   agentFiles(projectId: string, paths: string[]): Promise<AgentFile[]>;
   revealAgentFile(projectId: string, path: string): Promise<void>;
@@ -556,6 +567,8 @@ export interface NativeAPI {
   localAsrModel(input:import("../media/local-asr-model").LocalAsrModelCommand):Promise<import("../media/local-asr-model").LocalAsrModelStatus>;
   canvasTranscription(input: import("../domain/canvas-transcript").CanvasTranscriptionInput): Promise<import("../domain/canvas-transcript").CanvasTranscriptionReceipt>;
   runtimeResource(input:import("./runtime-resources").RuntimeResourceCommand):Promise<import("./runtime-resources").RuntimeResourceStatus[]>;
+  agentUsage?(input?:import("./agent-usage").AgentUsageRequest):Promise<import("./agent-usage").AgentUsageSnapshot>;
+  agentSignIn?(input:import("./agent-usage").AgentSignInRequest):Promise<import("./agent-usage").AgentUsageSnapshot>;
   localMediaEdit(input:import("../media/local-media").DesktopLocalMediaRequest):Promise<import("../media/local-media").DesktopLocalMediaResult>;
   cancelLocalMedia(input:{projectId:string;operationId:string}):Promise<{cancelled:boolean}>;
   localMediaStatus(input:{projectId:string;operationId:string}):Promise<import("../media/local-media").DesktopLocalMediaResult>;
@@ -589,8 +602,18 @@ export interface NativeAPI {
   copyImage(assetId: string, projectId: string): Promise<void>;
   retryTask(selection: HistorySelection): Promise<void>;
   saveSettings(
-    settings: Partial<ProviderSettings> & { falKey?: string; xaiKey?: string; bytePlusCredentialPath?: string },
+    settings: Partial<ProviderSettings> & {
+      falKey?: string;
+      xaiKey?: string;
+      bytePlusCredentialPath?: string;
+      byokKeys?: Partial<Record<import("./byok").ByokServiceId, string | null>>;
+    },
   ): Promise<ProviderSettings>;
+  testByokConnection(input: {
+    service: import("./byok").ByokServiceId;
+    apiKey?: string;
+    baseUrl?: string;
+  }): Promise<{ ok: boolean; models?: string[]; error?: string }>;
   portraitAssetStatus(projectId: string, assetId: string): Promise<import("../models/byteplus").PortraitAssetStatus>;
   registerPortraitAsset(projectId: string, assetId: string): Promise<import("../models/byteplus").PortraitAssetStatus>;
   reconcilePortraitAsset(projectId: string, assetId: string, remoteId: string): Promise<import("../models/byteplus").PortraitAssetStatus>;

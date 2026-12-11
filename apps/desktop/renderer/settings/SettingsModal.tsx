@@ -1,5 +1,5 @@
-import { cloneElement, useEffect, useId, useState, type ReactElement, type ReactNode } from "react";
-import { Activity, Bot, ChevronRight, Globe, HardDriveDownload, Info, Laptop, Plug, Sparkles, User } from "lucide-react";
+import { cloneElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Activity, Bot, Check, ChevronDown, ChevronRight, Globe, HardDriveDownload, Info, Laptop, Plug, Search, Sparkles, User } from "lucide-react";
 import { useDesktopCopy, useDesktopLanguage, useDesktopMessage } from "../shared-ui/desktop-language";
 import { DesktopLanguagePicker } from "../shell/DesktopLanguagePicker";
 import { desktopModelSettingsCopy } from "../../../../packages/shared/i18n/desktop-model-settings-copy";
@@ -14,6 +14,8 @@ import { LOCAL_CLI_MEDIA } from "../../../../packages/shared/media/local-cli-med
 import { canvasLinkScheme } from "../../../../packages/shared/domain/canvas-link";
 import { ExternalAgentPanel } from "../agent-chat/ExternalAgentConnection";
 import { PlatformPanel } from "./PlatformPanel";
+import { AccountSettings } from "./AccountSettings";
+import type { CreditsTab } from "./PlatformCreditsModal";
 import { PortraitAssetsSettings } from "../generation/PortraitAssetsSettings";
 import { SettingsHint } from "../canvas/SettingsHint";
 import { RuntimeResourceSettings } from "./RuntimeResourceSettings";
@@ -27,16 +29,19 @@ import { DesktopPowerSettings } from "./DesktopPowerSettings";
 import { LaunchAtLoginSettings } from "./LaunchAtLoginSettings";
 import { RemoteEditSettings } from "./RemoteEditSettings";
 import { GenerationApprovalSettings } from "./GenerationApprovalSettings";
-import { AgentSourceIcon } from "../agent-chat/AgentModelMenu";
 import { ConnectorSettings } from "./ConnectorSettings";
 import { StorageSettings } from "./StorageSettings";
 import { DiagnosticsSettings } from "./DiagnosticsSettings";
 import { AboutOpenKino } from "./AboutOpenKino";
+import { ByokSettingsPanel } from "./ByokSettingsPanel";
 
 type ProviderRow = "mock" | "platform" | "fal" | "byteplus" | "local_cli" | "xai";
 type ProviderOption = { id: ProviderRow; name: string };
-const modelProvider = (kind: "image" | "video" | "audio", id: string): ProviderRow | undefined =>
-  hostedModel(id) ? "platform" : generationModel(kind, id)?.provider;
+const modelProvider = (kind: "image" | "video" | "audio", id: string): ProviderRow | undefined => {
+  if (hostedModel(id)) return "platform";
+  const provider = generationModel(kind, id)?.provider;
+  return provider === "byok" ? "platform" : provider;
+};
 
 function ModelSelect({ kind, value, providers, onChange }: {
   kind: "image" | "video" | "audio"; value: string; onChange: (value: string) => void;
@@ -44,31 +49,152 @@ function ModelSelect({ kind, value, providers, onChange }: {
 }) {
   const id = useId();
   const copy = useDesktopCopy();
-  const modelCopy = desktopModelSettingsCopy(useDesktopLanguage()?.locale ?? "en");
+  const locale = useDesktopLanguage()?.locale ?? "en";
+  const en = locale === "en";
+  const modelCopy = desktopModelSettingsCopy(locale);
   const options = [...GENERATION_MODELS, ...platformGenerationModels()].filter(model => model.kind === kind);
-  const listed = options.some(model => model.id === value);
-  const [customValue, setCustomValue] = useState<string>();
-  const custom = !listed || customValue === value;
-  return <div className="settings-model-field">
-    <label htmlFor={id}>{copy.defaultModel(kind)}</label>
-    <select id={id} value={custom ? "custom" : value} onChange={event => {
-      const next = event.target.value;
-      setCustomValue(next === "custom" ? value : undefined);
-      if (next !== "custom") onChange(next);
-    }}>
-      {providers.map(provider => {
-        const group = options.filter(model => modelProvider(kind, model.id) === provider.id);
-        return (provider.id === "fal" ? ["Google", "xAI", undefined] : [undefined]).map(family => {
-          const members = provider.id === "fal" ? group.filter(model => falVideoModelGroup(model.id) === family) : group;
-          return members.length ? <optgroup key={`${provider.id}-${family ?? "other"}`} label={family ? `${provider.name} · ${family}` : provider.name}>
-            {members.map(model => <option key={model.id} value={model.id} data-model-group={falVideoModelGroup(model.id)}>{modelCopy.modelLabel(model.label)}</option>)}
-          </optgroup> : null;
+  const listed = options.find(model => model.id === value);
+  const [customMode, setCustomMode] = useState(!listed && Boolean(value));
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const pickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!pickerRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setOpen(false);
+      }
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const normalized = query.trim().toLowerCase();
+  const grouped = providers.flatMap(provider => {
+    const group = options.filter(model => modelProvider(kind, model.id) === provider.id);
+    return (provider.id === "fal" ? ["Google", "xAI", undefined] : [undefined]).flatMap(family => {
+      const members = (provider.id === "fal" ? group.filter(model => falVideoModelGroup(model.id) === family) : group)
+        .filter(model => {
+          if (!normalized) return true;
+          const label = modelCopy.modelLabel(model.label).toLowerCase();
+          return label.includes(normalized) || model.id.toLowerCase().includes(normalized) || provider.name.toLowerCase().includes(normalized);
         });
-      })}
-      <option value="custom">{modelCopy.customModel}</option>
-    </select>
-    {custom && <input aria-label={modelCopy.customModelLabel(kind)} value={value} placeholder={modelCopy.customModelPlaceholder} onChange={event => { setCustomValue(event.target.value); onChange(event.target.value); }} />}
-  </div>;
+      return members.length ? [{ key: `${provider.id}-${family ?? "other"}`, label: family ? `${provider.name} · ${family}` : provider.name, members }] : [];
+    });
+  });
+
+  const displayLabel = customMode || !listed
+    ? (value ? value : modelCopy.customModel)
+    : modelCopy.modelLabel(listed.label);
+
+  return (
+    <div className="settings-row settings-model-row" data-model-select={kind}>
+      <div className="settings-row-main">
+        <span className="settings-row-name">{copy.defaultModel(kind)}</span>
+        {listed && <span className="settings-row-desc">{listed.id}</span>}
+      </div>
+      <div className="settings-row-control settings-model-control" ref={pickerRef}>
+        <button
+          id={id}
+          type="button"
+          className="settings-picker-trigger"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          onClick={() => { setOpen(prev => !prev); setQuery(""); }}
+        >
+          <span className="settings-picker-value" title={displayLabel}>{displayLabel}</span>
+          <ChevronDown size={14} className={open ? "settings-picker-chevron is-open" : "settings-picker-chevron"} aria-hidden="true" />
+        </button>
+
+        {open && (
+          <div className="settings-picker-popover" role="listbox" aria-label={copy.defaultModel(kind)}>
+            <label className="settings-picker-search">
+              <Search size={13} aria-hidden="true" />
+              <input
+                type="search"
+                autoFocus
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                placeholder={en ? "Filter models…" : "搜索模型名称或 ID…"}
+              />
+            </label>
+            <div className="settings-picker-list">
+              {grouped.map(group => (
+                <div key={group.key} className="settings-picker-group">
+                  <div className="settings-picker-group-label">{group.label}</div>
+                  {group.members.map(model => {
+                    const selected = !customMode && model.id === value;
+                    return (
+                      <button
+                        key={model.id}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        className="settings-picker-option"
+                        data-selected={selected || undefined}
+                        onClick={() => {
+                          setCustomMode(false);
+                          onChange(model.id);
+                          setOpen(false);
+                        }}
+                      >
+                        <span className="settings-picker-option-text">
+                          <strong>{modelCopy.modelLabel(model.label)}</strong>
+                          <small>{model.id}</small>
+                        </span>
+                        {selected && <Check size={14} className="settings-picker-check" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+              {grouped.length === 0 && (
+                <div className="settings-picker-empty">{en ? "No matching models" : "未找到匹配模型"}</div>
+              )}
+              <button
+                type="button"
+                role="option"
+                aria-selected={customMode}
+                className="settings-picker-option settings-picker-option-custom"
+                data-selected={customMode || undefined}
+                onClick={() => {
+                  setCustomMode(true);
+                  setOpen(false);
+                }}
+              >
+                <span className="settings-picker-option-text">
+                  <strong>{modelCopy.customModel}</strong>
+                </span>
+                {customMode && <Check size={14} className="settings-picker-check" aria-hidden="true" />}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {(customMode || !listed) && (
+          <input
+            className="settings-picker-custom-input"
+            aria-label={modelCopy.customModelLabel(kind)}
+            value={value}
+            placeholder={modelCopy.customModelPlaceholder}
+            onChange={event => {
+              setCustomMode(true);
+              onChange(event.target.value);
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
 }
 
 function CredentialField({ label, hint, children }: { label: string; hint: ReactNode; children: ReactElement<{ id?: string }> }) {
@@ -82,9 +208,9 @@ function CredentialField({ label, hint, children }: { label: string; hint: React
 
 export type SettingsPage = "general" | "account" | "agent" | "services" | "models" | "resources" | "browser" | "diagnostics" | "about";
 
-export function SettingsModal({ project, initial, intent, initialPage, onClose, onSaved, notify }: {
+export function SettingsModal({ project, initial, intent, initialPage, onClose, onOpenCredits, onSaved, notify }: {
   project: Project; initial?: ProviderSettings; intent?: GenerationSetupIntent; initialPage?: SettingsPage;
-  onClose: () => void; onSaved: (settings: ProviderSettings) => void; notify: (message: string) => void;
+  onClose: () => void; onOpenCredits?: (tab?: CreditsTab) => void; onSaved: (settings: ProviderSettings) => void; notify: (message: string) => void;
 }) {
   const copy = useDesktopCopy();
   const locale = useDesktopLanguage()?.locale ?? "en";
@@ -126,10 +252,14 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
   const [platformReady, setPlatformReady] = useState(false);
   const [saving, setSaving] = useState(false);
   const [development, setDevelopment] = useState(false);
-  const managed = (initial?.platformManaged ?? canvasLinkScheme === "openkino") && !development;
+  const managed = Boolean(initial?.platformManaged) && !development;
   const panelId = useId();
+  const scrollRef = useRef<HTMLDivElement>(null);
   // A model intent (e.g. a missing key) opens straight on model management; otherwise the asked page, else General.
   const [page, setPage] = useState<SettingsPage>(intent ? "models" : initialPage ?? "general");
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [page]);
   const pageLabels = {
     general: t("settingsNav.general"), account: t("settingsNav.account"), agent: t("settingsNav.agent"), services: t("settingsNav.services"),
     models: t("settingsNav.models"), resources: t("settingsNav.resources"), browser: t("settingsNav.browser"), diagnostics: t("settingsNav.diagnostics"), about: t("settingsNav.about"),
@@ -191,7 +321,7 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
         </nav>
         <div className="settings-content">
         <h2 className="settings-page-title">{pageLabels[page]}</h2>
-        <div className="settings-scroll">
+        <div className="settings-scroll" ref={scrollRef}>
       <section hidden={page !== "general"} aria-label={pageLabels.general}>
         <DesktopLanguagePicker />
         <RemoteEditSettings projectId={project.id} projectName={project.name} />
@@ -200,16 +330,13 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
         <LaunchAtLoginSettings />
       </section>
       <section hidden={page !== "account"} aria-label={pageLabels.account}>
-        <div className="settings-account-card">
-          <div className="settings-account-header">
-            <span className="settings-account-mark" aria-hidden="true"><AgentSourceIcon source="cloud" size={24} /></span>
-            <div>
-              <h3>{copy.platformService}</h3>
-              <p>{locale === "en" ? "Sign in to sync cloud credits and hosted AI models." : "登录以同步云端积分并使用托管 AI 模型。"}</p>
-            </div>
-          </div>
-          {(accountVisited || page === "account") && <PlatformPanel projectId={project.id} embedded onClose={onClose} onAccount={account => setPlatformReady(Boolean(account.authenticated))} />}
-        </div>
+        {(accountVisited || page === "account") && (
+          <AccountSettings
+            onAccount={account => setPlatformReady(Boolean(account.authenticated))}
+            onOpenCredits={onOpenCredits}
+            onOpenModels={() => setPage("models")}
+          />
+        )}
       </section>
       <section hidden={page !== "agent"} aria-label={pageLabels.agent}><RuntimeResourceSettings agents /><ExternalAgentPanel /></section>
       <section hidden={page !== "services"} aria-label={pageLabels.services}><ConnectorSettings standalone /></section>
@@ -217,11 +344,27 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
       <section hidden={page !== "resources"} aria-label={pageLabels.resources}><StorageSettings /><RuntimeResourceSettings /></section>
       <section hidden={page !== "diagnostics"} aria-label={pageLabels.diagnostics}>{(diagnosticsVisited || page === "diagnostics") && <DiagnosticsSettings />}</section>
       <section hidden={page !== "about"} aria-label={pageLabels.about}><AboutOpenKino /></section>
-      <section hidden={page !== "models"} aria-label={pageLabels.models}>
-      <div className="settings-section-heading"><h3>{copy.mediaGeneration}</h3>
-      <SettingsHint label={copy.mediaCredentials}>{managed ? copy.managedMedia : modelCopy.localMediaHelp}</SettingsHint>
-      </div>
-      <div className="settings-provider-list">
+      <section hidden={page !== "models"} aria-label={pageLabels.models} className="settings-models-page">
+      <ByokSettingsPanel saved={saved} onSaved={next => { setSaved(next); onSaved(next); }} onOpenCredits={onOpenCredits} notify={notify} />
+      {!managed && (
+        <div className="settings-models-section">
+          <div className="settings-byok-heading">
+            <h3>{locale === "en" ? "Default generation models" : "默认生成模型"}</h3>
+            <p>{locale === "en" ? "Models preselected when creating new image, audio, or video nodes." : "新建图片、音频或视频节点时默认选用的模型。"}</p>
+          </div>
+          <div className="settings-card settings-models-card">
+            <ModelSelect kind="image" value={imageModel} providers={providers} onChange={value => chooseModel("image", value)} />
+            <ModelSelect kind="audio" value={audioModel} providers={providers} onChange={value => chooseModel("audio", value)} />
+            <ModelSelect kind="video" value={videoModel} providers={providers} onChange={value => chooseModel("video", value)} />
+          </div>
+        </div>
+      )}
+      <div className="settings-models-section">
+        <div className="settings-section-heading">
+          <h3>{copy.mediaGeneration}</h3>
+          <SettingsHint label={copy.mediaCredentials}>{managed ? copy.managedMedia : modelCopy.localMediaHelp}</SettingsHint>
+        </div>
+        <div className="settings-card settings-provider-card">
         {providerRows.filter(row => !managed || row.id === "platform").map(row => {
           const open = expanded === row.id;
           const isDefault = managed ? row.id === "platform" : defaults.includes(row.id);
@@ -237,7 +380,7 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
                 <button type="button" className="settings-text-action" disabled={provider === "mock"} onClick={() => setProvider("mock")}>{locale === "en" ? (provider === "mock" ? "Local simulation enabled" : "Use local simulation") : (provider === "mock" ? "已使用本地模拟" : "使用本地模拟")}</button>
                 <SettingsHint label={locale === "en" ? "About local simulation" : "本地模拟说明"}>{locale === "en" ? "Uses no credits. Local simulation tests task flows and interactions with fixed sample assets, not prompt-based results." : "不消耗积分。模拟模式用于验证任务与交互，输出固定测试素材，并不按提示词生成。"}</SettingsHint>
               </div>}
-              {row.id === "platform" && platformVisited && <PlatformPanel projectId={project.id} embedded onClose={() => setExpanded(undefined)} onAccount={account => setPlatformReady(Boolean(account.authenticated))} />}
+              {row.id === "platform" && platformVisited && <PlatformPanel projectId={project.id} embedded onClose={() => setExpanded(undefined)} onOpenCredits={onOpenCredits ? () => onOpenCredits("topup") : undefined} onAccount={account => setPlatformReady(Boolean(account.authenticated))} />}
               {row.id === "fal" && <>
                 <CredentialField label="fal Key" hint={modelCopy.falHelp(falSchnellLabel)}>
                   <input type="password" autoComplete="off" placeholder={saved?.hasFalKey ? modelCopy.savedKey : modelCopy.falKeyPlaceholder} value={key} onChange={event => setKey(event.target.value)} />
@@ -262,12 +405,8 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
             </div>
           </section>;
         })}
+        </div>
       </div>
-      {!managed && <div className="settings-models">
-        <ModelSelect kind="image" value={imageModel} providers={providers} onChange={value => chooseModel("image", value)} />
-        <ModelSelect kind="audio" value={audioModel} providers={providers} onChange={value => chooseModel("audio", value)} />
-        <ModelSelect kind="video" value={videoModel} providers={providers} onChange={value => chooseModel("video", value)} />
-      </div>}
       </section>
       </div>
         {!managed && page === "models" && <footer className="settings-footer"><button className="primary" disabled={saving}>{saving ? copy.saving : copy.save}</button></footer>}

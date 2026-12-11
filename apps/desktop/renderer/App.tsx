@@ -15,6 +15,7 @@ import { homeProjectName, readAgentEntry, saveAgentEntry, type AgentEntryRequest
 import type { SettingsPage } from "./settings/SettingsModal";
 import { CloudPanel, CloudTopActions } from "./settings/CloudPanel";
 import { PlatformAccountDropdown } from './settings/PlatformAccountDropdown';
+import { PlatformCreditsModal, type CreditsTab } from './settings/PlatformCreditsModal';
 import { canvasLinkScheme } from '../../../packages/shared/domain/canvas-link';
 import { useRecentNodes } from "./canvas/use-recent-nodes";
 import { ExternalAgentEntry, copyAgentConnection } from "./agent-chat/ExternalAgentConnection";
@@ -105,6 +106,7 @@ import {
   FAL_DEFAULT_IMAGE_MODEL,
 } from "../../../packages/shared/models/fal-models";
 import { initialReferenceRole } from "../../../packages/shared/domain/references";
+import { videoFrameCount } from "../../../packages/shared/media/video-inputs";
 import {
   flushProjectDrafts,
   prepareProjectDraftsForAgentWrite,
@@ -120,8 +122,6 @@ export type Dispatch = (
 export type DrawerName =
   "search" | "library" | "templates" | "history" | "elements" | "trash" | "favorites" | "edits";
 
-/** The editor keeps its media, preview and inspector columns usable at this width; an open edit narrows the Agent panel to leave it. */
-const EDITOR_MIN_WIDTH = 800;
 const removesDraftOwner = (command: Command): boolean =>
   ["delete_nodes", "undo", "redo"].includes(command.type) ||
   (command.type === "batch" && command.commands.some(removesDraftOwner));
@@ -194,21 +194,23 @@ export function App() {
   /** The edit node shown over the canvas, if any. */
   const [agentView, updateAgentView] = useReducer(agentViewFocus, initialAgentViewFocus);
   const { openEdit } = agentView;
+  const activeView = homeOpen ? "home" : openEdit ? "editor" : "canvas";
+  const lastViewRef = useRef(activeView);
+  useEffect(() => {
+    if (lastViewRef.current === activeView) return;
+    lastViewRef.current = activeView;
+    void window.studio.trackEvent?.("view_switched", { view: activeView });
+  }, [activeView]);
   const setOpenEdit = (nodeId: string | undefined) => {
-    if (nodeId !== undefined) setAgentOpen(true);
     updateAgentView(nodeId === undefined ? { type: "close" } : { type: "open", nodeId });
   };
   useEffect(() => { if (!agentRunning) updateAgentView({ type: "idle" }); }, [agentRunning]);
   const [editIntent, setEditIntent] = useState<{ export?: boolean }>();
-  // Opening an edit opens the Agent panel with it; each turn already carries that edit as context.
-  useEffect(() => { if (openEdit) setAgentOpen(true); }, [openEdit]);
-  /** Back on the canvas, the edit node is selected and in view. */
-  const focusEditRef = useRef<(id: string) => void>(() => {});
   useEffect(() => window.studio.onEditNodeEvent?.(event => {
     if (event.projectId !== projectRef.current?.id) return;
     // open_edit is an explicit request to show the editor; on the home screen it must not resolve invisibly.
-    if (event.type === "open") { setHomeOpen(false); setAgentOpen(true); updateAgentView({ type: "reveal", nodeId: event.nodeId }); }
-    else if (event.type === "close") { setOpenEdit(undefined); if (event.nodeId) focusEditRef.current(event.nodeId); }
+    if (event.type === "open") { setHomeOpen(false); updateAgentView({ type: "reveal", nodeId: event.nodeId }); }
+    else if (event.type === "close") setOpenEdit(undefined);
     else if (event.type === "exported") setNotice({ id: "desktop.exportSaved", values: { version: event.version } });
   }), []);
   // A browser tab opened beside an Agent can connect after its open_edit event went out: ask once the project is here.
@@ -237,6 +239,8 @@ export function App() {
   }>();
   const [settings, setSettings] = useState<ProviderSettings>();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [creditsCenterTab, setCreditsCenterTab] = useState<CreditsTab>();
+  const openCreditsCenter = useCallback((tab: CreditsTab = "topup") => setCreditsCenterTab(tab), []);
   const [settingsPage, setSettingsPage] = useState<SettingsPage>();
   const openSettings = useCallback((page?: SettingsPage) => { setSettingsPage(page); setSettingsOpen(true); }, []);
   const [platformOpen,setPlatformOpen]=useState(false);
@@ -703,7 +707,7 @@ export function App() {
   const activateTab = (id: string) => {
     if (!project) return;
     // The shown project's tab while its editor is open goes back to the canvas, as the editor's back button does.
-    if (id === project.id && !homeOpen && openEdit) { setOpenEdit(undefined); focusEditRef.current(openEdit); }
+    if (id === project.id && !homeOpen && openEdit) setOpenEdit(undefined);
     else if (id === project.id) setHomeOpen(false);
     else void switchProject(() => window.studio.selectProject(id));
   };
@@ -812,7 +816,13 @@ export function App() {
       const autoPlace = centered || sourceIds.length > 0;
       const commands: Command[] = [{ type: "create_node", node: n, ...(autoPlace ? { autoPlace: true } : {}) }];
       if (!["group", "playlist", "stack"].includes(kind))
-        sourceIds.forEach((source) =>
+        sourceIds.forEach((source) => {
+          const sourceNode = projectRef.current?.nodes.find(node => node.id === source);
+          const sourceKind = sourceMemberId && source === sourceIds[0]
+            ? projectRef.current?.nodes.find(node => node.id === sourceMemberId)?.kind
+            : sourceNode && projectRef.current
+              ? effectiveMediaNode(projectRef.current, sourceNode).kind
+              : sourceNode?.kind;
           commands.push({
             type: "connect",
             edge: {
@@ -824,12 +834,13 @@ export function App() {
                 ? { sourceOutputIndex }
                 : {}),
               role:
-                projectRef.current?.nodes.find(node => node.id === source)?.kind === "text" || (kind === "video" && n.config?.mode === "全能参考")
+                sourceKind === "text" ||
+                (kind === "video" && (videoFrameCount(n.config?.mode) === 0 || (sourceKind !== undefined && sourceKind !== "image")))
                   ? "reference"
                   : initialReferenceRole(kind, sourceIds.length),
             },
-          }),
-        );
+          });
+        });
       const current = projectRef.current;
       if (!current || current.id !== projectId) return undefined;
       const saved = await dispatch({ type: "batch", commands: placeCanvasOutputs(current, commands, undefined, n.id) });
@@ -1035,7 +1046,6 @@ export function App() {
       : 0;
     return { width, left };
   };
-  focusEditRef.current = id => focus([id], undefined, true);
   const focus = (ids: string[], snapshot?: Project, animate = false) => {
     if (snapshot && snapshot.id !== projectRef.current?.id) return;
     const allNodes = (snapshot ?? projectRef.current)?.nodes ?? [];
@@ -1897,9 +1907,9 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         onHome={() => void openHome()} onActivate={activateTab} onClose={id => void closeTab(id)} onMove={moveTab}
         onNew={() => void switchProject(() => window.studio.newProject(""))}
         account={canvasLinkScheme === "openkino"
-          ? <PlatformAccountDropdown projectId={project.id} />
+          ? <PlatformAccountDropdown projectId={project.id} onOpenCredits={() => openCreditsCenter("topup")} />
           : <button type="button" className="shell-tab-account" onClick={() => { setPlatformDraft(undefined); setPlatformOpen(true); }}>平台模型</button>} />}
-      {homeOpen && <Home projectId={project.id} section={homeSection} onSection={setHomeSection} onSettings={openSettings} onAccount={browserCanvas ? () => {setPlatformDraft(undefined);setPlatformOpen(true);} : undefined} onModelSetup={() => { setHomeOpen(false); setAgentOpen(true); }} projects={!projectListReady||recentProjects.some(item=>item.id===project.id)?recentProjects:[{id:project.id,name:project.name,updatedAt:project.updatedAt,nodeCount:project.nodes.length},...recentProjects]} ready={projectListReady} error={projectListError} onRefresh={() => setHomeRefresh(n => n + 1)} onSubmit={submitHomeTask}
+      {homeOpen && <Home projectId={project.id} section={homeSection} agentModelRoute={settings?.agentModelRoute} onSection={setHomeSection} onSettings={openSettings} onCredits={() => openCreditsCenter("topup")} onAccount={browserCanvas ? () => {setPlatformDraft(undefined);setPlatformOpen(true);} : undefined} onModelSetup={() => { setHomeOpen(false); setAgentOpen(true); }} projects={!projectListReady||recentProjects.some(item=>item.id===project.id)?recentProjects:[{id:project.id,name:project.name,updatedAt:project.updatedAt,nodeCount:project.nodes.length},...recentProjects]} ready={projectListReady} error={projectListError} onRefresh={() => setHomeRefresh(n => n + 1)} onSubmit={submitHomeTask}
         onNew={() => switchProject(() => window.studio.newProject(""))}
         onNewEdit={window.studio.platformFeatures.videoEditor ? newEdit : undefined}
         onOpen={id => id===project.id ? Promise.resolve(setHomeOpen(false)) : switchProject(() => window.studio.selectProject(id))}
@@ -2051,7 +2061,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           <div className="top-actions-capsule">
             <CloudTopActions project={project} panelOpen={Boolean(cloudOpen)} onOpen={(tab) => { void openCloudPanel(tab); }} />
             {browserCanvas && (canvasLinkScheme==='openkino'
-              ? <PlatformAccountDropdown projectId={project.id}/>
+              ? <PlatformAccountDropdown projectId={project.id} onOpenCredits={() => openCreditsCenter("topup")} />
               : <button onClick={()=>{setPlatformDraft(undefined);setPlatformOpen(true);}}>平台模型</button>)}
           </div>
         </div>
@@ -2102,7 +2112,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           onCreateEmptyEdit={window.studio.platformFeatures.videoEditor ? (x, y) => void createEmptyEdit(x, y) : undefined}
           onAddSubject={(targetNodeId) => setSubjectPicker({ projectId: project.id, targetNodeId })}
           onOpenSettings={() => openSettings()}
-          onSettings={(intent) => { if(canvasLinkScheme==='openkino'){setPlatformDraft(intent);setPlatformOpen(true);}else {setSettingsIntent(intent);setSettingsOpen(true);} }}
+          onSettings={(intent) => { setSettingsIntent(intent); openSettings(intent?.model.startsWith("openkino/") ? "account" : "models"); }}
           onCreateTemplate={(template) =>
             setTemplateDraft({ projectId: project.id, template })
           }
@@ -2161,7 +2171,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         )}
         {drawer === "trash" && <ProjectTrash key={project.id} project={project} dispatch={dispatch} onClose={() => changeDrawer(null)} />}
         {drawer === "edits" && !openEdit && <EditsDrawer key={project.id} edits={canvasEdits} assets={project.assets} projectId={project.id}
-          onOpen={setOpenEdit} onLocate={id => focusEditRef.current(id)} onCreate={createCenteredEdit} onClose={() => void changeDrawer(null)} />}
+          onOpen={setOpenEdit} onLocate={id => focus([id], undefined, true)} onCreate={createCenteredEdit} onClose={() => void changeDrawer(null)} />}
         {drawer && drawer !== "search" && drawer !== "history" && drawer !== "trash" && drawer !== "favorites" && drawer !== "edits" && (
           <Drawer
             key={project.id + drawer}
@@ -2193,7 +2203,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             onSelectCanvas={canvasPicking.pick}
           />
         )}
-        {openEdit && project.nodes.some(node => node.id === openEdit && node.edit) && <VideoEditorWorkspace projectId={project.id} projectName={project.name} node={project.nodes.find(node => node.id === openEdit)!} hidden={homeOpen} agentOpen={agentOpen} agentRunning={agentRunning} onClose={() => { const id = openEdit; setOpenEdit(undefined); focusEditRef.current(id); }} intent={editIntent} onIntentDone={() => setEditIntent(undefined)} />}
+        {openEdit && project.nodes.some(node => node.id === openEdit && node.edit) && <VideoEditorWorkspace projectId={project.id} projectName={project.name} node={project.nodes.find(node => node.id === openEdit)!} hidden={homeOpen} agentOpen={agentOpen} agentRunning={agentRunning} onClose={() => setOpenEdit(undefined)} intent={editIntent} onIntentDone={() => setEditIntent(undefined)} />}
         {webpagePreview && (
           <CanvasHtmlPreview key={JSON.stringify([project.id, webpagePreview.id])} project={project} node={webpagePreview}
             outputs={(webpageOutputs[JSON.stringify([project.id, webpagePreview.id])] ?? []).filter(output =>
@@ -2249,7 +2259,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           style={{ visibility: canvasPicking.active ? "hidden" : undefined }}
         >
           {!browserCanvas && <>
-            <ExternalAgentEntry compact className="icon-button" onOpen={() => openSettings("agent")} />
+            <ExternalAgentEntry onOpen={() => openSettings("agent")} />
             <i className="corner-tools-divider" aria-hidden="true" />
             {/* LibTV-style launcher: the OpenKino mark, named while the panel is closed */}
             <button type="button" className="agent-launcher" data-open={agentOpen || undefined}
@@ -2275,8 +2285,8 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           visible={!homeOpen && agentOpen && !canvasPicking.active && !historyExpanded}
           entryRequest={agentEntry?.projectId === project.id ? agentEntry : undefined}
           homeModel={homeTaskModel}
+          agentModelRoute={settings?.agentModelRoute}
           viewingName={viewingNode?.title}
-          workspaceMinWidth={openEdit ? EDITOR_MIN_WIDTH : undefined}
           project={project}
           selection={viewingNode ? [viewingNode.id, ...selection.filter(id => id !== viewingNode.id)] : selection}
           onLocate={nodeId => { void locateNode(nodeId); }}
@@ -2323,11 +2333,18 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           intent={settingsIntent}
           initialPage={settingsPage}
           onClose={() => { setSettingsOpen(false); setSettingsIntent(undefined); setSettingsPage(undefined); }}
+          onOpenCredits={(tab) => {
+            setSettingsOpen(false);
+            setSettingsIntent(undefined);
+            setSettingsPage(undefined);
+            openCreditsCenter(tab ?? "topup");
+          }}
           onSaved={setSettings}
           notify={notify}
         />
       )}
       {cloudOpen && <CloudPanel project={project} selectedNodeIds={selection} initialTab={cloudOpen} initialConfirm={cloudIntent} onClose={() => setCloudOpen(undefined)} onOpenProject={async (id) => { await switchProject(() => window.studio.selectProject(id)); setCloudOpen(undefined); }} onLogin={() => { setPlatformDraft(undefined); setPlatformOpen(true); }} onLocateNode={(nodeId) => { setCloudLocate(nodeId); setCloudOpen(undefined); }} />}
+      {creditsCenterTab && <PlatformCreditsModal initialTab={creditsCenterTab} onClose={() => setCreditsCenterTab(undefined)} />}
       {platformOpen&&<PlatformPanel key={project.id+':'+(platformDraft?.kind??'all')+':'+(platformDraft?.prompt??'')} projectId={project.id} initialKind={platformDraft?.kind} initialEndpoint={platformDraft?.model} initialPrompt={platformDraft?.prompt} initialReferenceAssetIds={platformDraft?.referenceAssetIds} onLocalSettings={()=>{setSettingsIntent(platformDraft);setPlatformOpen(false);setSettingsOpen(true);}} onClose={()=>setPlatformOpen(false)}/>}
       {musicOpen&&<PlatformPanel key={project.id+':music'} projectId={project.id} initialKind="audio" onClose={()=>setMusicOpen(false)}/>}
       {templateDraft && templateDraft.projectId === project.id && (

@@ -7,6 +7,8 @@ export const WINDOW_DRAG_STRIP_HEIGHT = 45;
 export function WindowDragStrip() {
   const pointer = useRef<number | null>(null);
   const [dragging, setDragging] = useState(false);
+  // Windows/Linux use the native OS titlebar, so rendering a hidden macOS drag strip would show grab cursors over empty chrome.
+  if (!window.studio.platformFeatures.macChrome) return null;
   const send = (action: "start" | "move" | "end" | "toggle-maximize", x = 0, y = 0) => {
     void window.studio.dragWindow(action, x, y).catch(() => { pointer.current = null; setDragging(false); });
   };

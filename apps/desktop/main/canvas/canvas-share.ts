@@ -119,6 +119,7 @@ export class ShareService {
     const media = new Map<string, { hash: string; mime: string; display?: string; displayMime?: string; thumb?: string; poster?: string; tiny?: string }>();
     const displays = new Map<string, CloudBlobEntry>();
     const previews = new Map<string, CloudBlobEntry>();
+    if (this.options.makeDisplay && files.size) await fs.mkdir(this.root, { recursive: true });
     let optimizeDone = 0;
     for (const [id, entry] of files) {
       const asset = sharedProject.assets[id];

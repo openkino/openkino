@@ -14,6 +14,7 @@ export function useDoodleKeyboard(element: RefObject<SVGSVGElement | null>, disa
       const command = event.metaKey || event.ctrlKey;
       const key = event.key.toLowerCase();
       const action = command && !event.altKey && key === "z" ? (event.shiftKey ? actions.redo : actions.undo)
+        : command && !event.altKey && !event.shiftKey && key === "y" ? actions.redo
         : command && !event.altKey && key === "a" ? actions.selectAll
         : !command && !event.altKey && (key === "delete" || key === "backspace") ? actions.remove : undefined;
       if (!action) return;

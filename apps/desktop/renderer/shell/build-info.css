@@ -15,7 +15,7 @@
   list-style: none;
   cursor: pointer;
   padding: 8px 9px 4px;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
 }
 .build-info > summary::-webkit-details-marker {
   display: none;

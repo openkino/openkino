@@ -5,6 +5,8 @@ import {createHash,randomUUID} from "node:crypto";
 import type {MediaAsset} from "../../../../packages/shared/ipc/types";
 import {assetCopier,probe} from "../media/media";
 
+const readonlyMode = process.platform === "win32" ? 0o600 : 0o400;
+const freezeFile = (file: string) => process.platform === "win32" ? Promise.resolve() : fs.chmod(file, 0o400);
 const leaseMs=3600000;
 /** Every lease directory lives under this root, so an agent session can be granted read access to staged inputs up front. */
 export const stageRoot=path.join(os.tmpdir(),"openkino-stage");
@@ -68,19 +70,19 @@ export class CanvasStagedAssets {
       try{
         for(const asset of assets){
           validate();signal.throwIfAborted();const source=await sourceFile(asset.path),destination=path.join(dir,`${files.length}${path.extname(source)}`);
-          await assetCopier.copy(source,destination);await fs.chmod(destination,0o400);
+          await assetCopier.copy(source,destination);await freezeFile(destination);
           const metadata=["audio","video"].includes(asset.kind)?await probe(destination,signal):undefined;
           let renderSource:StageFile["renderSource"];
           if(asset.renderSource){
             const root=path.join(dir,`${files.length}.source`),names=Object.keys(asset.renderSource.files);
             for(const name of names){
               const file=path.join(root,name);await fs.mkdir(path.dirname(file),{recursive:true});
-              await fs.writeFile(file,asset.renderSource.files[name],{flag:"wx",mode:0o400});
+              await fs.writeFile(file,asset.renderSource.files[name],{flag:"wx",mode:readonlyMode});
             }
             const media=Object.entries(asset.renderSource.assets??{});
             for(const [name,id] of media){
               const file=path.join(root,name);await fs.mkdir(path.dirname(file),{recursive:true});
-              await assetCopier.copy(await sourceFile(projectAssets[id].path),file);await fs.chmod(file,0o400);
+              await assetCopier.copy(await sourceFile(projectAssets[id].path),file);await freezeFile(file);
             }
             renderSource={path:root,files:[...names,...media.map(([name])=>name)]};
           }
@@ -89,8 +91,8 @@ export class CanvasStagedAssets {
         for(const resource of data){
           validate();signal.throwIfAborted();const destination=path.join(dir,`${files.length}${resource.mime==="application/json"?".json":".txt"}`);
           if(resource.analysisFile)await fs.copyFile(await sourceFile(resource.analysisFile),destination,constants.COPYFILE_EXCL);
-          else await fs.writeFile(destination,resource.text??"",{flag:"wx",mode:0o400});
-          await fs.chmod(destination,0o400);
+          else await fs.writeFile(destination,resource.text??"",{flag:"wx",mode:readonlyMode});
+          await freezeFile(destination);
           const {text:_text,...metadata}=resource;files.push({...metadata,path:destination,...await fingerprint(destination,signal)});
         }
         validate();signal.throwIfAborted();return files;

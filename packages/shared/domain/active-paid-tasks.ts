@@ -25,6 +25,7 @@ export function activePaidTaskNotice(projects: readonly Pick<Project, "tasks">[]
     if (provider === "vertex") return "Google";
     if (provider === "fal") return "fal";
     if (provider === "xai") return "xAI";
+    if (provider === "byok") return "BYOK";
     return desktopMessage(locale, `native.quit.provider.${provider}`);
   };
   const summary = [...counts].map(([provider, value]) => desktopMessage(locale, "native.quit.providerCount", {
@@ -35,7 +36,7 @@ export function activePaidTaskNotice(projects: readonly Pick<Project, "tasks">[]
     detail: [
       counts.has("vertex") && desktopMessage(locale, "native.quit.vertexDetail"),
       counts.has("local_cli") && desktopMessage(locale, "native.quit.cliDetail"),
-      (counts.has("fal") || counts.has("byteplus")) && desktopMessage(locale, "native.quit.providerDetail"),
+      (counts.has("fal") || counts.has("byteplus") || counts.has("byok")) && desktopMessage(locale, "native.quit.providerDetail"),
       desktopMessage(locale, "native.quit.waitDetail"),
     ].filter(Boolean).join(locale === "zh-CN" ? "" : " "),
   };

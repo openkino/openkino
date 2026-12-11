@@ -86,7 +86,13 @@ export function compositionEncoding(
     quality = request.quality ?? (request.preview ? "preview" : "final");
   const codec =
     request.codec ??
-    (/\bh264_videotoolbox\b/.test(encoders) ? "h264_videotoolbox" : "libx264");
+    (/\bh264_videotoolbox\b/.test(encoders)
+      ? "h264_videotoolbox"
+      : /\blibx264\b/.test(encoders)
+        ? "libx264"
+        : /\bh264_mf\b/.test(encoders)
+          ? "h264_mf"
+          : "libopenh264");
   if (!new RegExp(`\\b${codec}\\b`).test(encoders))
     throw Error(`未安装所选合成编码器：${codec}`);
   const q =
@@ -125,13 +131,28 @@ export function compositionEncoding(
               ? ["-b:v", String(bitrate)]
               : ["-crf", String(Math.round(51 * (1 - q / 100)))]),
           ]
-        : [
-            "-c:v",
-            codec,
-            "-allow_sw",
-            "1",
-            ...(bitrate ? ["-b:v", String(bitrate)] : ["-q:v", String(q)]),
-          ];
+        : codec === "h264_mf"
+          ? [
+              "-c:v",
+              codec,
+              ...(bitrate
+                ? ["-rate_control", "u_vbr", "-b:v", String(bitrate)]
+                : ["-rate_control", "quality", "-quality", String(q)]),
+            ]
+          : codec === "libopenh264"
+            ? [
+                "-c:v",
+                codec,
+                "-b:v",
+                String(bitrate ?? (q >= 85 ? 10_000_000 : q >= 60 ? 6_000_000 : 4_000_000)),
+              ]
+            : [
+                "-c:v",
+                codec,
+                "-allow_sw",
+                "1",
+                ...(bitrate ? ["-b:v", String(bitrate)] : ["-q:v", String(q)]),
+              ];
   return {
     quality,
     codec,

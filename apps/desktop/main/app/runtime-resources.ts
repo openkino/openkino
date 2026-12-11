@@ -52,8 +52,10 @@ export class RuntimeResources {
   }
   /** The installed directory when the current version is complete and verified; never downloads. */
   async installed(id: RuntimeResourceId) {
-    const directory = this.directory(id);
-    return await this.valid(directory, this.build(id).files) ? directory : undefined;
+    const definition = this.definition(id);
+    if (!definition) return undefined;
+    const directory = path.join(this.options.dataRoot, "runtime-resources", id, definition.version);
+    return await this.valid(directory, definition.files) ? directory : undefined;
   }
   async status(): Promise<RuntimeResourceStatus[]> {
     return Promise.all((Object.keys(this.catalog) as RuntimeResourceId[]).filter(id => this.definition(id)).map(async id => {
@@ -68,7 +70,7 @@ export class RuntimeResources {
     this.build(id);
     const previous = this.operations.get(id);
     if (previous && ["downloading", "verifying"].includes(previous.state)) return previous;
-    const operation: Operation = { state: "verifying", downloadedBytes: 0, controller: new AbortController(), task: undefined! };
+    const operation: Operation = { state: "downloading", downloadedBytes: 0, controller: new AbortController(), task: undefined! };
     this.operations.set(id, operation);
     operation.task = this.install(id, operation).then(directory => { operation.state = "ready"; return directory; }, error => {
       operation.state = operation.controller.signal.aborted ? "cancelled" : "error";
@@ -131,7 +133,8 @@ export class RuntimeResources {
   private async untar(archive: string, destination: string, files: FileEntry[], signal: AbortSignal) {
     const extracted = path.join(destination, ".tar");
     await fs.mkdir(extracted);
-    await promisify(execFile)("/usr/bin/tar", ["-xzf", archive, "-C", extracted, ...files.map(file => file.archivePath!)], { signal });
+    const tarCommand = process.platform === "win32" ? "tar.exe" : "/usr/bin/tar";
+    await promisify(execFile)(tarCommand, ["-xzf", archive, "-C", extracted, ...files.map(file => file.archivePath!)], { signal, windowsHide: true });
     for (const file of files) {
       const target = path.join(destination, file.path);
       await fs.mkdir(path.dirname(target), { recursive: true });

@@ -23,7 +23,7 @@ import { DialogClose, DialogIdentity } from './DialogIdentity';
 import { SettingsButton, SettingsField, SettingsLinkButton, settingsError, settingsLink } from './ui';
 
 /** Where a new built-in provider is proposed, and what it needs. */
-const ADDING_PROVIDERS = 'https://github.com/openfilm/openfilm/blob/main/CONTRIBUTING.md#adding-a-media-provider';
+const ADDING_PROVIDERS = 'https://github.com/openkino/openkino/blob/main/CONTRIBUTING.md';
 
 /** Video search: a clip's frame with its play mark, found with a magnifier (as image search finds a picture). */
 const VideoSearch = createLucideIcon('video-search', [

@@ -94,7 +94,7 @@ export function MediaVersions({ project, node, draft, dispatch, fillPrompt, noti
           {asset.imageEnhancement.protectedRegions?.map((region, index) => <p key={region.id}>{t("mediaVersions.region", { index: index + 1, ...region })}</p>)}
         </details>}
         <div className="media-version-actions">
-          {asset.falDraft?.model.startsWith('popshot/')&&<button type="button" disabled={busy||Date.now()>=Date.parse(asset.falDraft.receivedAt)+7*86400000} onClick={()=>void action(id,true,true)}>{t("mediaVersions.prepareFull")}</button>}
+          {asset.falDraft?.model.startsWith('openkino-cloud/')&&<button type="button" disabled={busy||Date.now()>=Date.parse(asset.falDraft.receivedAt)+7*86400000} onClick={()=>void action(id,true,true)}>{t("mediaVersions.prepareFull")}</button>}
           <button type="button" disabled={busy || node.assetId === id} onClick={() => void action(id, false)}>{t("mediaVersions.useVersion")}</button>
           {node.kind === "image" && id !== node.assetId && <button type="button" onClick={() => setComparing(id)}>{t("mediaVersions.compare")}</button>}
           {task && fillPrompt && <button type="button" disabled={pending} onClick={() => fillPrompt(task.promptDocument ?? promptDocumentFromText(task.prompt))}>{t("mediaVersions.restorePrompt")}</button>}

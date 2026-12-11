@@ -259,4 +259,4 @@ tests/         # Vitest 单元测试与集成测试
 
 欢迎提交 PR 与 Issue，详见 [`CONTRIBUTING.md`](CONTRIBUTING.md)、[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) 与 [`SECURITY.md`](SECURITY.md)。
 
-本项目采用 [**Apache License 2.0**](LICENSE) 开源协议。第三方开源致谢见 [`NOTICE.md`](NOTICE.md)，商标使用规范见 [`TRADEMARK.md`](TRADEMARK.md)。
+本项目采用 [**Apache License 2.0**](LICENSE) 开源协议。内置时间线剪辑器基于 MIT 开源项目 [**OpenFilm Studio**](https://github.com/openfilm/openfilm) 裁剪集成，完整第三方开源致谢见 [`NOTICE.md`](NOTICE.md)，商标使用规范见 [`TRADEMARK.md`](TRADEMARK.md)。

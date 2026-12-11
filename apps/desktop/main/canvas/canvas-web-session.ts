@@ -65,9 +65,9 @@ export const decodeWire = (text: string) => JSON.parse(text, (_key, item) => {
 
 /** A save that also wrote siblings (a project export's assets folder) downloads its whole folder as one zip. */
 async function downloadable(file: string): Promise<string> {
-  if (process.platform !== "darwin") throw new Error("Web project archive download is supported on macOS only");
   const folder = path.dirname(file);
   if ((await fsp.readdir(folder)).length === 1) return file;
+  if (process.platform !== "darwin") throw new Error("Web project archive download is supported on macOS only");
   const archive = path.join(`${folder}-zip`, `${path.basename(file).replace(/(\.canvas)?\.[^.]+$/, "")}.zip`);
   await fsp.mkdir(path.dirname(archive), { recursive: true });
   await execFileAsync("/usr/bin/ditto", ["-c", "-k", "--sequesterRsrc", folder, archive]);
@@ -136,12 +136,13 @@ export async function attachWebSession(socket: WebSocket, shadow: BrowserWindow,
         mirrorSend(contents, message.channel, message.args);
         return;
       }
-      const blockedWebChannels = new Set(["studio:saveSettings", "studio:deleteProject", "studio:writeFeedbackBundle", "platformAuth", "connectors:connect", "connectors:disconnect"]);
+      const blockedWebChannels = new Set(["studio:saveSettings", "studio:testByokConnection", "studio:deleteProject", "studio:writeFeedbackBundle", "platformAuth", "connectors:connect", "connectors:disconnect"]);
       if (message.t !== "invoke" || !Number.isSafeInteger(message.id) || blockedWebChannels.has(message.channel)) throw new Error("Invalid invocation");
       void mirrorInvoke(contents, message.channel, message.args).then(
         value => deliver({ t: "result", id: message.id, value }),
         error => deliver({ t: "error", id: message.id, message: error instanceof Error ? error.message : String(error) }))
-        .then(downloadSaved);
+        .then(downloadSaved)
+        .catch(() => {});
     } catch (error) {
       socket.close(1008, String(error instanceof Error ? error.message : error).slice(0, 30));
     }

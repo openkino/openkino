@@ -4,6 +4,7 @@ import { createDecipheriv, createHash, pbkdf2Sync } from "node:crypto";
 import { promisify } from "node:util";
 
 export async function readKey(service: string, account: string): Promise<Buffer> {
+  if (process.platform !== "darwin") throw new Error("暂仅支持在 macOS 上导入系统浏览器 Cookie");
   const { stdout } = await promisify(execFile)("security", ["find-generic-password", "-s", service, "-a", account, "-w"], { timeout: 30_000 });
   return pbkdf2Sync(stdout.trim(), "saltysalt", 1003, 16, "sha1");
 }

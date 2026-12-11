@@ -52,14 +52,19 @@ const making = new Map();
  * @param {string} root @param {string} rel
  */
 async function playableCopy(root, rel) {
+  const withinRoot = (base, candidate) => {
+    const b = process.platform === 'win32' ? base.toLowerCase() : base;
+    const c = process.platform === 'win32' ? candidate.toLowerCase() : candidate;
+    return c !== b && c.startsWith(b.endsWith(sep) ? b : b + sep);
+  };
   const asked = normalize(join(root, rel));
-  if (!asked.startsWith(root + sep)) return null;
+  if (!withinRoot(root, asked)) return null;
   const linked = referenceSource(root, asked);
   const file = linked ?? asked;
   let info;
   try {
     info = statSync(file);
-    if (!linked && !realpathSync(file).startsWith(realpathSync(root) + sep) && !readableLink(root, file)) return null;
+    if (!linked && !withinRoot(realpathSync(root), realpathSync(file)) && !readableLink(root, file)) return null;
   } catch { return null; }
   const name = `${createHash('sha1').update(`${rel}\0${info.size}\0${info.mtimeMs}`).digest('hex').slice(0, 20)}.wav`;
   const out = join(root, PLAYABLE_DIR, name);

@@ -1,18 +1,17 @@
 import { useEffect, useState } from "react";
-import { Bug, Code2, ExternalLink, Globe, Info, Lock, Scale, Shield } from "lucide-react";
+import { Bug, ExternalLink, Globe, Info, Lock, Scale, Shield } from "lucide-react";
 import { SettingsRow } from "../canvas/SettingsRow";
 import { BuildInfo } from "../shell/BuildInfo";
+import { COMMUNITY_URLS, DiscordIcon, GitHubIcon, WeChatGroupDialog, WeChatIcon } from "../shell/community-links";
 import { useDesktopLanguage } from "../shared-ui/desktop-language";
 
-const RELEASES_URL = "https://github.com/openkino/openkino/releases";
-const LICENSE_URL = "https://github.com/openkino/openkino/blob/main/LICENSE";
-
 const POLICY_LINKS = [
-  { id: "website", url: "https://openkino.app", en: "Website", zh: "官方网站", icon: Globe },
-  { id: "github", url: "https://github.com/openkino/openkino", en: "GitHub", zh: "GitHub", icon: Code2 },
-  { id: "privacy", url: "https://openkino.app/privacy/", en: "Privacy Policy", zh: "隐私政策", icon: Lock },
-  { id: "security", url: "https://github.com/openkino/openkino/blob/main/SECURITY.md", en: "Security", zh: "安全政策", icon: Shield },
-  { id: "issues", url: "https://github.com/openkino/openkino/issues", en: "Report an issue", zh: "反馈问题", icon: Bug },
+  { id: "website", url: COMMUNITY_URLS.website, en: "Website", zh: "官方网站", icon: Globe },
+  { id: "discord", url: COMMUNITY_URLS.discord, en: "Discord", zh: "Discord", icon: DiscordIcon },
+  { id: "github", url: COMMUNITY_URLS.github, en: "GitHub", zh: "GitHub", icon: GitHubIcon },
+  { id: "privacy", url: COMMUNITY_URLS.privacy, en: "Privacy Policy", zh: "隐私政策", icon: Lock },
+  { id: "security", url: COMMUNITY_URLS.security, en: "Security", zh: "安全政策", icon: Shield },
+  { id: "issues", url: COMMUNITY_URLS.issues, en: "Report an issue", zh: "反馈问题", icon: Bug },
 ] as const;
 
 export function AboutOpenKino() {
@@ -20,6 +19,7 @@ export function AboutOpenKino() {
   const en = locale === "en";
   const [version, setVersion] = useState<string>();
   const [error, setError] = useState<string>();
+  const [wechatOpen, setWechatOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -58,7 +58,7 @@ export function AboutOpenKino() {
           <button
             type="button"
             className="settings-card-action"
-            onClick={() => openLink(RELEASES_URL)}
+            onClick={() => openLink(COMMUNITY_URLS.releases)}
           >
             <span>{en ? "Check releases" : "检查更新"}</span>
             <ExternalLink size={13} aria-hidden="true" />
@@ -77,7 +77,7 @@ export function AboutOpenKino() {
           <button
             type="button"
             className="settings-card-action"
-            onClick={() => openLink(LICENSE_URL)}
+            onClick={() => openLink(COMMUNITY_URLS.license)}
           >
             <span>{en ? "View license" : "查看许可证"}</span>
             <ExternalLink size={13} aria-hidden="true" />
@@ -104,6 +104,14 @@ export function AboutOpenKino() {
                 </button>
               );
             })}
+            <button
+              type="button"
+              className="settings-about-pill"
+              onClick={() => setWechatOpen(true)}
+            >
+              <WeChatIcon size={13} aria-hidden="true" />
+              <span>{en ? "WeChat / WeCom" : "企业微信群"}</span>
+            </button>
           </div>
         </div>
 
@@ -115,6 +123,7 @@ export function AboutOpenKino() {
       </section>
 
       <BuildInfo />
+      <WeChatGroupDialog open={wechatOpen} english={en} onClose={() => setWechatOpen(false)} />
     </div>
   );
 }

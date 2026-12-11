@@ -16,13 +16,21 @@ import { agent as acpAgent, methods, ndJsonStream, PROTOCOL_VERSION, RequestErro
 import { DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager, createAgentSession, createMcpExtension, type AgentSession } from "@earendil-works/pi-coding-agent";
 import { EnvHttpProxyAgent, setGlobalDispatcher } from "undici";
 import { createOpenKinoToolSearchExtension } from "./pi-tool-search";
+import { redactSecrets } from "../generation/byok-door";
+import type { ByokAuthScheme, ByokServiceId } from "../../../../packages/shared/ipc/byok";
 
 export interface PiAgentModel { id: string; name: string; contextWindow: number; maxOutputTokens: number }
 export interface PiAgentConfig {
   /** pi's own folder (models.json, settings), never the user's ~/.pi. */
   agentDir: string;
-  /** The platform's Agent endpoint root; pi appends /v1/messages. */
+  /** Endpoint root for either OpenKino Cloud (anthropic-messages) or BYOK (openai-completions). */
   baseUrl: string;
+  /** Protocol spoken by the provider; defaults to anthropic-messages for OpenKino Cloud. */
+  api?: "anthropic-messages" | "openai-completions";
+  /** Authorization header scheme; fal.ai uses "key" ("Authorization: Key <token>"). */
+  authScheme?: ByokAuthScheme;
+  /** Present when running via a user-supplied BYOK service. */
+  service?: ByokServiceId;
   models: PiAgentModel[];
   model: string;
   systemPrompt: string;
@@ -51,13 +59,51 @@ const token = await new Promise<string>((resolve, reject) => {
   createReadStream("", { fd: 3 }).on("data", chunk => chunks.push(chunk as Buffer)).on("end", () => resolve(Buffer.concat(chunks).toString("utf8"))).on("error", reject);
 });
 
+const providerApi = config.api ?? "anthropic-messages";
+const providerOrigin = new URL(config.baseUrl).origin;
+const rawFetch = globalThis.fetch.bind(globalThis);
+globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const targetUrl = typeof input === "string"
+    ? input
+    : input instanceof URL
+      ? input.href
+      : input.url;
+  let targetOrigin = "";
+  try {
+    targetOrigin = new URL(targetUrl).origin;
+  } catch {
+    targetOrigin = "";
+  }
+  const headers = new Headers(
+    init?.headers ?? (typeof input !== "string" && !(input instanceof URL) ? input.headers : undefined),
+  );
+  if (targetOrigin === providerOrigin) {
+    if (config.authScheme === "key" && token.trim()) {
+      headers.set("Authorization", `Key ${token.trim()}`);
+    }
+    const response = await rawFetch(input, { ...init, headers, redirect: "manual" });
+    if ((response.status >= 300 && response.status <= 399) || response.type === "opaqueredirect") {
+      await response.body?.cancel().catch(() => undefined);
+      throw new Error("Blocked unexpected HTTP redirect from model provider.");
+    }
+    return response;
+  }
+  // Defense in depth: never allow the provider token to leak to any non-provider origin.
+  const auth = headers.get("Authorization");
+  if (auth && token.trim() && auth.includes(token.trim())) {
+    throw new Error(`Blocked provider token transmission to unexpected origin ${targetOrigin}.`);
+  }
+  return rawFetch(input, init);
+};
+
 await mkdir(config.agentDir, { recursive: true });
 const modelsPath = path.join(config.agentDir, "models.json");
+const useAdaptiveThinking = (modelId: string) => providerApi === "anthropic-messages" && modelId.startsWith("claude-");
 await writeFile(modelsPath, JSON.stringify({ providers: { [PROVIDER]: {
-  baseUrl: config.baseUrl, api: "anthropic-messages",
-  // Current Claude models reject thinking.type "enabled"; they take adaptive thinking plus an effort.
-  models: config.models.map(model => ({ id: model.id, name: model.name, reasoning: model.id.startsWith("claude-"),
-    ...(model.id.startsWith("claude-") && { compat: { forceAdaptiveThinking: true } }), input: ["text", "image"],
+  baseUrl: config.baseUrl, api: providerApi,
+  // Current Claude models on Anthropic Messages reject thinking.type "enabled"; they take adaptive thinking plus an effort.
+  models: config.models.map(model => ({ id: model.id, name: model.name, reasoning: useAdaptiveThinking(model.id),
+    ...(useAdaptiveThinking(model.id) && { compat: { forceAdaptiveThinking: true } }), input: ["text", "image"],
     contextWindow: Math.min(model.contextWindow, COMPACT_WINDOW), maxTokens: model.maxOutputTokens, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } })),
 } } }, null, 2));
 const modelRuntime = await ModelRuntime.create({ authPath: path.join(config.agentDir, "auth.json"), modelsPath });
@@ -74,7 +120,11 @@ async function open(client: any, params: { cwd: string; mcpServers: any[]; sessi
   const sessionDir = path.join(params.cwd, ".openkino", "agent-sessions");
   const sessionManager = params.sessionId ? SessionManager.open(SessionManager.findById(params.cwd, params.sessionId, sessionDir)!, sessionDir) : SessionManager.create(params.cwd, sessionDir);
   const settingsManager = SettingsManager.inMemory({ httpIdleTimeoutMs: WAIT_MS, retry: { enabled: true, maxRetries: 2 } } as never);
-  settingsManager.applyOverrides({ defaultTools: ["+grep", "+find", "+ls"] } as never);
+  // Stock Windows machines have PowerShell, not Git Bash; pi-coding-agent's default bash tool fails without bash.exe.
+  const defaultTools = process.platform === "win32"
+    ? ["-bash", "+powershell", "+grep", "+find", "+ls"]
+    : ["+grep", "+find", "+ls"];
+  settingsManager.applyOverrides({ defaultTools } as never);
   let sessionId = "";
   const send: Send = update => { void client.notify(methods.client.session.update, { sessionId, update }); };
   const resourceLoader = new DefaultResourceLoader({
@@ -101,7 +151,7 @@ async function open(client: any, params: { cwd: string; mcpServers: any[]; sessi
     ],
   } as never);
   await resourceLoader.reload();
-  const { session } = await createAgentSession({ cwd: params.cwd, agentDir: config.agentDir, modelRuntime, model: piModel(config.model), thinkingLevel: config.model.startsWith("claude-") ? "medium" : "off", resourceLoader, sessionManager, settingsManager } as never);
+  const { session } = await createAgentSession({ cwd: params.cwd, agentDir: config.agentDir, modelRuntime, model: piModel(config.model), thinkingLevel: useAdaptiveThinking(config.model) ? "medium" : "off", resourceLoader, sessionManager, settingsManager } as never);
   sessionId = session.sessionId;
   const entry: { session: AgentSession; model: string; turnError?: string } = { session, model: session.model!.id };
   session.subscribe((event: any) => {
@@ -137,10 +187,11 @@ const app = acpAgent({ name: "openkino-pi" })
     const last = [...entry.session.messages].reverse().find((message: any) => message.role === "assistant") as any;
     if (last?.stopReason === "aborted") return { stopReason: "cancelled" };
     if (entry.turnError) {
+      const safeError = redactSecrets(entry.turnError, [token]);
       // The platform refuses an expired sign-in with 401: the panel offers the login, as for the local CLIs.
-      if (/\b401\b/.test(entry.turnError)) throw RequestError.authRequired(undefined, entry.turnError);
-      // A plain Error crosses ACP as a bare "Internal error"; the platform's own text (credits, model refusals) must reach the user.
-      throw RequestError.internalError(undefined, entry.turnError);
+      if (/\b401\b/.test(safeError)) throw RequestError.authRequired(undefined, safeError);
+      // A plain Error crosses ACP as a bare "Internal error"; the provider's own text (credits, model refusals) must reach the user.
+      throw RequestError.internalError(undefined, safeError);
     }
     return { stopReason: last?.stopReason === "length" ? "max_tokens" : "end_turn" };
   })
@@ -149,7 +200,7 @@ const app = acpAgent({ name: "openkino-pi" })
     if (params.configId !== "model") throw new Error(`Cloud Agent has no config option ${params.configId}`);
     const entry = entryOf(params.sessionId);
     await entry.session.setModel(piModel(String(params.value)));
-    entry.session.setThinkingLevel(entry.session.model!.id.startsWith("claude-") ? "medium" : "off");
+    entry.session.setThinkingLevel(useAdaptiveThinking(entry.session.model!.id) ? "medium" : "off");
     entry.model = String(params.value);
     return { configOptions: configOptions(entry.model) };
   })

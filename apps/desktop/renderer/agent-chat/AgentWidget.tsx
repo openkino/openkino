@@ -2,6 +2,7 @@ import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
 import { useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { useDesktopMessage } from "../shared-ui/desktop-language";
+import { Select } from "../shared-ui/Select";
 import type { AgentAttachment, AgentUserReference } from "../../../../packages/shared/ipc/agent-chat-contract";
 import type { MediaAsset, Project } from "../../../../packages/shared/ipc/types";
 import { answerText, formatWidgetAnswers, type ReplyWidget, type WidgetField, type WidgetValue, type WidgetVisualOption } from "../../../../packages/shared/ipc/agent-widget";
@@ -15,6 +16,7 @@ const listOf = (value: WidgetValue) => (Array.isArray(value) ? value : value ? [
 const toggled = (value: WidgetValue, item: string) => { const list = listOf(value); return list.includes(item) ? list.filter(entry => entry !== item) : [...list, item]; };
 
 const OTHER = "\u0000other";
+const optionWidth = (label: string) => [...label].reduce((total, char) => total + (char.charCodeAt(0) > 0x2e7f ? 2 : 1), 0);
 
 /** A card's canvas node: named directly, or the node that holds the named asset. */
 function cardSource(project: Project, option: WidgetVisualOption) {
@@ -36,8 +38,9 @@ function Pills({ field, value, other, disabled, onChange, onOther }: { field: Ex
   const picked = listOf(value);
   const toggle = (item: string) => onChange(current => (field.kind === "single" ? item : toggled(current, item)));
   const options = field.allowOther ? [...field.options, { value: OTHER, label: field.otherLabel || t("agentWidget.other") }] : field.options;
+  const stacked = field.options.some(option => optionWidth(option.label) > 28);
   return <>
-    <div className="openkino-widget-pills" data-kind={field.kind === "single" ? "radio" : "checkbox"} role={field.kind === "single" ? "radiogroup" : "group"}>
+    <div className="openkino-widget-pills" data-kind={field.kind === "single" ? "radio" : "checkbox"} data-layout={stacked ? "stack" : undefined} role={field.kind === "single" ? "radiogroup" : "group"}>
       {options.map(option => (
         <button key={option.value} type="button" className="openkino-widget-pill" disabled={disabled} aria-pressed={picked.includes(option.value)} onClick={() => toggle(option.value)}>{option.label}</button>
       ))}
@@ -72,7 +75,7 @@ function NumberField({ field, value, disabled, onChange }: { field: Extract<Widg
   return (
     <div className="openkino-widget-number">
       {bounded
-        ? <select className="openkino-widget-input" disabled={disabled} value={(value as string) ?? ""} onChange={event => { const next = event.target.value; onChange(() => next); }}><option value="" disabled />{steps.map(step => <option key={step} value={String(step)}>{step}</option>)}</select>
+        ? <Select className="openkino-widget-input" disabled={disabled} value={(value as string) ?? ""} placeholder="—" options={steps.map(step => ({ value: String(step), label: String(step) }))} onChange={next => onChange(() => next)} />
         : <input className="openkino-widget-input" type="number" disabled={disabled} min={field.min} max={field.max} step={field.step} value={(value as string) ?? ""} onChange={event => { const next = event.target.value; onChange(() => next); }} />}
       {field.unit && <span className="openkino-widget-unit">{field.unit}</span>}
     </div>

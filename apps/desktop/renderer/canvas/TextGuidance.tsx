@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { CanvasNode, Project } from "../../../../packages/shared/ipc/types";
 import type { DesktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
 import { useDesktopMessage } from "../shared-ui/desktop-language";
+import { Select } from "../shared-ui/Select";
 import { flushProjectDrafts } from "./draft-registry";
 import type { Dispatch } from "../App";
 import "./text-document.css";
@@ -53,10 +54,10 @@ export function TextGuidance({ project, source, dispatch, create, select, notify
       <p>{t("textGuidance.hint")}</p>
       <button disabled={busy} onClick={() => void run("image")}>{t("textGuidance.imageDraft")}</button>
       <button disabled={busy} onClick={() => void run("video")}>{t("textGuidance.videoDraft")}</button>
-      <label>{t("textGuidance.existingTarget")}<select aria-label={t("textGuidance.targetLabel")} value={targetId} onChange={event => setTargetId(event.target.value)}>
-        <option value="">{t("textGuidance.chooseTarget")}</option>
-        {project.nodes.filter(node => ["image", "video"].includes(node.kind) && !node.stackId).map(node => <option key={node.id} value={node.id}>{node.title} · {t(node.kind === "image" ? "nodeSearch.kind.image" : "nodeSearch.kind.video")}</option>)}
-      </select></label>
+      <label>{t("textGuidance.existingTarget")}<Select aria-label={t("textGuidance.targetLabel")} value={targetId} onChange={setTargetId} options={[
+        { value: "", label: t("textGuidance.chooseTarget") },
+        ...project.nodes.filter(node => ["image", "video"].includes(node.kind) && !node.stackId).map(node => ({ value: node.id, label: `${node.title} · ${t(node.kind === "image" ? "nodeSearch.kind.image" : "nodeSearch.kind.video")}` })),
+      ]} /></label>
       <button disabled={busy || !targetId} onClick={() => void run()}>{t("textGuidance.connect")}</button>
     </div>}
   </div>;

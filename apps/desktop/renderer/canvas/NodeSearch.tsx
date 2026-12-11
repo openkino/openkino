@@ -424,7 +424,7 @@ function NodeSearchSession({
           <button disabled={blocked} onClick={() => setImportingAnnotations(true)}>{t("nodeSearch.importAnnotations")}</button>
           {window.studio.annotationAnalysisConfig && <button disabled={blocked} onClick={() => setAnalyzingAnnotations(true)}>{t("nodeSearch.analyzeMedia")}</button>}
         </>}
-        {window.studio?.nativeIndex && <button disabled={blocked} onClick={() => setNativeIndexOpen(true)}>{t("nativeIndex.title")}</button>}
+        {window.studio?.nativeIndex && window.studio.platformFeatures?.faceInference && <button disabled={blocked} onClick={() => setNativeIndexOpen(true)}>{t("nativeIndex.title")}</button>}
       </div>
       <div className="node-search-summary" role="status" aria-live="polite">
         {pending === "locate"

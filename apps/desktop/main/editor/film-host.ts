@@ -2,7 +2,7 @@
 // it (an agent's edit tool or the editor view), never only when a window opens, so headless runs can edit and export.
 // Host-agnostic: the desktop app forks it with Electron's utilityProcess, the headless npm runtime with child_process.
 // Every change to a film goes through Studio's edit route (its ops.mjs), the same path its editor page writes by.
-import { fork as forkChild } from "node:child_process";
+import { spawn as spawnChild } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { delimiter } from "node:path";
 
@@ -56,9 +56,15 @@ export class FilmHost {
   #options: FilmHostOptions;
   #running: Promise<Running> | null = null;
   #projects = new Map<string, FilmProject>();
+  #byokProxy: { url: string; token: string } | undefined;
 
   constructor(options: FilmHostOptions) {
     this.#options = options;
+  }
+
+  /** Sets the main-process-owned authenticated BYOK proxy; transmitted to Studio over IPC only, never process.env. */
+  setByokProxy(proxy: { url: string; token: string } | undefined): void {
+    this.#byokProxy = proxy;
   }
 
   /** Studio, started on first use. A Studio that exits is started again by the next call. */
@@ -99,7 +105,7 @@ export class FilmHost {
         this.#projects.clear();
         reject(new Error(`剪辑服务已退出（code ${code}）`));
       });
-      child.send({ type: "start", key });
+      child.send({ type: "start", key, ...(this.#byokProxy ? { byokProxy: this.#byokProxy } : {}) });
     });
   }
 
@@ -189,7 +195,7 @@ export class FilmHost {
 
 /** Studio in a Node child process: the headless npm runtime, and tests. */
 export const nodeFork: FilmStudioFork = (entry, env) => {
-  const child = forkChild(entry, [], { env: { ...process.env, ...env }, stdio: ["ignore", "inherit", "inherit", "ipc"] });
+  const child = spawnChild(process.execPath, [entry], { env: { ...process.env, ...env }, stdio: ["ignore", "inherit", "inherit", "ipc"], windowsHide: true });
   return {
     send: (message) => child.send(message as object),
     onMessage: (listener) => child.on("message", listener),

@@ -23,11 +23,13 @@ import { PromptIssue } from "../media/prompt-issue";
 import { assertPromptOrdinals } from "../media/prompt-ordinals";
 import { isLocalTextModel } from "./text-models";
 import { localCliOf } from "../media/local-cli-media";
+import { parseByokModelId } from "../ipc/byok";
+import { openkinoModelSpec } from "./openkino-models";
 
 /** Only these adapters define ordinary Text inputs as additional prompt context.
  * Bound rich-prompt mentions remain subject to their separate protocol guard. */
 export function supportsFalTextReferences(model: string): boolean {
-  if(isLocalTextModel(model) || localCliOf(model) || model.startsWith('popshot/') || model.startsWith("xai/") || model.startsWith("google/veo-3.1-"))return true;
+  if(isLocalTextModel(model) || localCliOf(model) || parseByokModelId(model) || model.startsWith('openkino-cloud/') || model.startsWith("xai/") || model.startsWith("google/veo-3.1-"))return true;
   return isFalVeoGrokVideo(model) || Boolean(falGptImageFamily(model)) || [
     "google/gemini-3-pro-image",
     "google/gemini-nano-banana-2.1",
@@ -66,12 +68,21 @@ export function buildFalPrompt(
     const bindings = new Map<string, string>();
     let imageCount = 0;
     const counts = { image: 0, video: 0, audio: 0 };
-    const multimodal = ['kling/v4/reference-to-video','popshot/kling-v4-reference','kling/v4/flash/reference-to-video','popshot/kling-v4-flash-reference'].includes(model) || model.startsWith('popshot/seedance-') || model==='popshot/kling-o3' || model === FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL || model === FAL_SEEDANCE_25_REFERENCE_MODEL || model === FAL_SEEDANCE_REFERENCE_MODEL || model === "byteplus/seedance-2.5/reference-to-video";
+    const openkinoStyle = openkinoModelSpec(model)?.promptRefStyle;
+    const hasOpenkinoStyle = Boolean(openkinoStyle && openkinoStyle !== "default");
+    const multimodal = hasOpenkinoStyle || ['kling/v4/reference-to-video','openkino-cloud/kling-v4-reference','kling/v4/flash/reference-to-video','openkino-cloud/kling-v4-flash-reference'].includes(model) || model.startsWith('openkino-cloud/seedance-') || model==='openkino-cloud/kling-o3' || model === FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL || model === FAL_SEEDANCE_25_REFERENCE_MODEL || model === FAL_SEEDANCE_REFERENCE_MODEL || model === "byteplus/seedance-2.5/reference-to-video" || (Boolean(parseByokModelId(model)) && references.some(ref => ref.text === undefined && ["video", "audio"].includes(assets[ref.assetId ?? ref.sourceNodeId]?.kind ?? "")));
     const tokens = references.map((reference) => {
       if (!multimodal || reference.text !== undefined) return undefined;
       const kind = assets[reference.assetId ?? reference.sourceNodeId]?.kind;
       if (!kind || kind === "font" || kind === "lut" || kind === "model") throw new PromptIssue("promptIssue.unknownMedia");
-      return `@${{ image: "Image", video: "Video", audio: "Audio" }[kind]}${++counts[kind]}`;
+      const ordinal = ++counts[kind];
+      if (openkinoStyle === "plain-zh") {
+        return `${{ image: "图", video: "视频", audio: "音频" }[kind]}${ordinal}`;
+      }
+      if (openkinoStyle === "at-zh") {
+        return `@${{ image: "图片", video: "视频", audio: "音频" }[kind]}${ordinal}`;
+      }
+      return `@${{ image: "Image", video: "Video", audio: "Audio" }[kind]}${ordinal}`;
     });
     const imagePositions = references.map((reference) =>
       reference.text === undefined ? ++imageCount : undefined,
@@ -86,7 +97,7 @@ export function buildFalPrompt(
           : multimodal
             ? tokens[mention.position - 1]!
             : model === FAL_GROK_15_REFERENCE_MODEL ? `<IMAGE_${imagePositions[mention.position - 1]! - 1}>`
-            : model==='popshot/minimax-h3-reference'?`Image ${imagePositions[mention.position - 1]}`:`参考图${imagePositions[mention.position - 1]}`
+            : model==='openkino-cloud/minimax-h3-reference'?`Image ${imagePositions[mention.position - 1]}`:`参考图${imagePositions[mention.position - 1]}`
           : `参考文本 ${mention.position}`,
       );
     }

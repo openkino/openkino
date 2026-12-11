@@ -208,7 +208,17 @@ export class ChatStore {
       this.writeQueues.delete(chatId);
     });
   }
-  async listChats(projectId: string) { const { readdir } = await import("node:fs/promises"); const root = join(this.dataRoot, "agent", "projects", projectId, "chats"); let names: string[]; try { names = await readdir(root); } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; } return Promise.all(names.map(name => this.state(projectId, name))); }
+  async listChats(projectId: string) {
+    const { readdir } = await import("node:fs/promises");
+    const root = join(this.dataRoot, "agent", "projects", projectId, "chats");
+    let names: string[];
+    try { names = await readdir(root); } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
+    const entries = await Promise.all(names.map(async name => {
+      try { return await this.state(projectId, name); }
+      catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined; throw error; }
+    }));
+    return entries.filter((entry): entry is AgentChatState => entry !== undefined);
+  }
   /** Lightweight metadata list (reads only chat.json, skipping full transcript.jsonl parsing). */
   async listChatSummaries(projectId: string) {
     const { readdir } = await import("node:fs/promises");

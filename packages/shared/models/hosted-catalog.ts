@@ -39,9 +39,14 @@ export function setHostedCatalog(entries: unknown): HostedCatalogModel[] {
 export const hostedCatalog = (): readonly HostedCatalogModel[] => models;
 export function subscribeHostedCatalog(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
 
+export const HOSTED_MODEL_PREFIX = 'openkino-cloud/';
+
 /** Hosted identities never fall back to a local provider key. */
+export function isHostedModel(id: string | undefined): boolean {
+  return Boolean(id?.startsWith(HOSTED_MODEL_PREFIX));
+}
 export function hostedModel(id: string): string | undefined {
-  return id.startsWith('popshot/') ? id.slice(8) : undefined;
+  return id.startsWith(HOSTED_MODEL_PREFIX) ? id.slice(HOSTED_MODEL_PREFIX.length) : undefined;
 }
 /** The catalog entry for a openkino/<id> or bare platform id; undefined when this account is not offered it. */
 export function hostedEntry(id: string): HostedCatalogModel | undefined {

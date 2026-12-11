@@ -193,7 +193,7 @@ async function lookClip(abs, id) {
 /** ffmpeg with these arguments, `input` on its stdin. @param {string[]} args @param {Buffer} [input] */
 function ffmpeg(args, input) {
   return new Promise((done, fail) => {
-    const child = spawn('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: [input ? 'pipe' : 'ignore', 'ignore', 'pipe'] });
+    const child = spawn('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: [input ? 'pipe' : 'ignore', 'ignore', 'pipe'], windowsHide: true });
     let err = '';
     child.stderr?.on('data', (d) => { err += d; });
     child.on('error', fail);

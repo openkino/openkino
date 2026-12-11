@@ -16,7 +16,7 @@
 .video-poster-retry {
   pointer-events: auto;
   border: 1px solid #474747;
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
   padding: 5px 9px;
   color: #ddd;
   background: #242424;

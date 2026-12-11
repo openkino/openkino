@@ -1,18 +1,19 @@
 import { useDesktopLanguage } from '../shared-ui/desktop-language';
+import { Select } from '../shared-ui/Select';
 import { useEffect, useRef, useState } from 'react';
 import { HintTooltip, Modal } from '../canvas/ui';
-import {ArrowUpRight,LogOut,RefreshCw,ChevronDown} from 'lucide-react';
+import {ArrowUpRight,LogOut,RefreshCw,ChevronDown,Gem} from 'lucide-react';
 import { desktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
 import type { DesktopLocale } from '../../../../packages/shared/ipc/desktop-language';
 import type { DesktopMessageId } from '../../../../packages/shared/i18n/locales/desktop.en';
 import type { PlatformJob, PlatformResult,PlatformQuote,PlatformSubscription } from '../../../../packages/shared/ipc/platform';
-import {PLATFORM_PRICING_URL,platformParametersSchema} from '../../../../packages/shared/ipc/platform';
+import {PLATFORM_PRICING_URL,formatPlatformCredits,formatPlatformUsd,platformParametersSchema} from '../../../../packages/shared/ipc/platform';
 import {hostedModel,hostedEntry} from '../../../../packages/shared/models/hosted-catalog';
 import {hostedGenerationConfig} from '../../../../packages/shared/ipc/platform-generation';
 import {falV7ForEndpoint} from '../../../../packages/shared/models/fal-models-v7';
 import {falV6ForEndpoint} from '../../../../packages/shared/models/fal-models-v6';
 /** A hosted id shares its name with the fal endpoint it mirrors. */
-const initialPlatformModel=(endpoint:string|undefined,kind:'image'|'video'|'audio')=>(endpoint&&(hostedModel(endpoint)??falV7ForEndpoint(endpoint)??falV6ForEndpoint(endpoint)))||hostedGenerationConfig(kind).model.slice(8);
+const initialPlatformModel=(endpoint:string|undefined,kind:'image'|'video'|'audio')=>(endpoint&&(hostedModel(endpoint)??falV7ForEndpoint(endpoint)??falV6ForEndpoint(endpoint)))||(hostedModel(hostedGenerationConfig(kind).model)??hostedGenerationConfig(kind).model);
 import {HostedParameterFields} from '../canvas/HostedParameterFields';
 import {refreshHostedCatalog} from '../canvas/hosted-catalog-client';
 import {GENERATION_NOT_SUBMITTED} from '../../../../packages/shared/models/generation-submission';
@@ -87,8 +88,8 @@ function SubscriptionSummary({locale,subscription,wallet,busy,onOpen}:{locale:De
       {active?.status==='canceling'&&<span>{desktopMessage(locale,'platform.canceledExpiresOn',{date:periodEnd})}</span>}
     </div>
     {active?.status==='past_due'&&<p role="alert">{desktopMessage(locale,'platform.renewalFailed')}<button className="platform-link" disabled={busy} onClick={()=>onOpen()}>{desktopMessage(locale,'platform.goToAccount')}<ArrowUpRight size={13}/></button></p>}
-    {active&&<div className="platform-subscription-row"><span>{desktopMessage(locale,'platform.subscriptionCredits')}</span><strong>{wallet.subscriptionAvailable!.toLocaleString(locale)}</strong></div>}
-    <div className="platform-subscription-row"><span>{desktopMessage(locale,'platform.packCredits')}</span><strong>{wallet.packAvailable!.toLocaleString(locale)}</strong></div>
+    {active&&<div className="platform-subscription-row"><span>{desktopMessage(locale,'platform.subscriptionCredits')}</span><strong>{formatPlatformCredits(wallet.subscriptionAvailable!,locale)}</strong></div>}
+    <div className="platform-subscription-row"><span>{desktopMessage(locale,'platform.packCredits')}</span><strong>{formatPlatformCredits(wallet.packAvailable!,locale)}</strong></div>
   </div>;
 }
 
@@ -114,7 +115,7 @@ function jobSummary(locale:DesktopLocale, job:PlatformJob, model:string){
   return summary;
 }
 
-export function PlatformPanel({projectId,onClose,onLocalSettings,initialKind,initialPrompt='',initialReferenceAssetIds=[],initialEndpoint,embedded=false,initialAccount,onAccount}:{projectId:string;onClose:()=>void;onLocalSettings?:()=>void;initialKind?:'image'|'video'|'audio';initialPrompt?:string;initialReferenceAssetIds?:string[];initialEndpoint?:string;embedded?:boolean;initialAccount?:PlatformResult;onAccount?:(account:PlatformResult)=>void}){
+export function PlatformPanel({projectId,onClose,onLocalSettings,onOpenCredits,initialKind,initialPrompt='',initialReferenceAssetIds=[],initialEndpoint,embedded=false,initialAccount,onAccount}:{projectId:string;onClose:()=>void;onLocalSettings?:()=>void;onOpenCredits?:()=>void;initialKind?:'image'|'video'|'audio';initialPrompt?:string;initialReferenceAssetIds?:string[];initialEndpoint?:string;embedded?:boolean;initialAccount?:PlatformResult;onAccount?:(account:PlatformResult)=>void}){
   const locale=useDesktopLanguage()?.locale??'en';
   const accountOnly=!initialKind;
   const [account,setAccount]=useState<PlatformResult|undefined>(initialAccount);
@@ -213,22 +214,24 @@ export function PlatformPanel({projectId,onClose,onLocalSettings,initialKind,ini
           if(!result.deviceLogin){setNotice({id:'platform.error.signInUnavailable'});return;}
           setDeviceLogin(result.deviceLogin);
         })}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.51h3.24c1.89-1.74 2.98-4.31 2.98-7.36ZM12 22c2.7 0 4.96-.9 6.62-2.41l-3.24-2.51c-.9.6-2.05.96-3.38.96-2.61 0-4.82-1.76-5.61-4.12H3.05v2.59A10 10 0 0 0 12 22ZM6.39 13.92a6 6 0 0 1 0-3.84V7.49H3.05a10 10 0 0 0 0 9.02l3.34-2.59ZM12 5.96c1.47 0 2.79.51 3.82 1.51l2.87-2.87A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.95 5.49l3.34 2.59C7.18 7.72 9.39 5.96 12 5.96Z"/></svg>{desktopMessage(locale,'platform.signInWithGoogle')}</button></>}
+      {onOpenCredits&&!deviceLogin&&<button type="button" data-testid="platform-open-credits" onClick={()=>{onClose();onOpenCredits();}}>{locale==='zh-CN'?'积分中心与费率':'Credits & model rates'}</button>}
     </div>:<>
       {accountOnly&&<p className="platform-account-email" title={account.email}>{account.email}</p>}
       <div className="platform-account-bar">
-        <div className="platform-balance"><strong>{availableCredits.toLocaleString(locale)}</strong><span>{desktopMessage(locale,'platform.credits')}</span><PanelHint label={desktopMessage(locale,'platform.creditInfo')} text={desktopMessage(locale,isProduction?'platform.creditHintProduction':'platform.creditHintSandbox',{credits:(account.wallet?.reserved??0).toLocaleString(locale)})}/></div>
+        <div className="platform-balance"><strong>{formatPlatformCredits(availableCredits,locale)}</strong><span>{desktopMessage(locale,'platform.credits')}</span><small style={{opacity:0.65,marginLeft:4}}>{formatPlatformUsd(availableCredits)}</small><PanelHint label={desktopMessage(locale,'platform.creditInfo')} text={desktopMessage(locale,isProduction?'platform.creditHintProduction':'platform.creditHintSandbox',{credits:formatPlatformCredits(account.wallet?.reserved??0,locale)})}/></div>
         {!embedded&&<div className="platform-account-actions">
           <button className="platform-link" disabled={busy} title={desktopMessage(locale,'platform.manageAccountHint')} onClick={()=>void run(async()=>{await window.studio.platformOpenWebsite();})}>{desktopMessage(locale,'platform.manageAccount')}<ArrowUpRight size={13}/></button>
           <details className="platform-account-menu"><summary title={account.email} aria-label={desktopMessage(locale,'platform.accountOptions')}><ChevronDown size={14}/></summary><div className="platform-account-popover"><span title={account.email}>{account.email}</span><button disabled={busy} onClick={()=>void run(refresh)}><RefreshCw size={13}/>{desktopMessage(locale,'platform.refreshBalance')}</button><button disabled={busy} onClick={()=>void run(async()=>{await window.studio.platformAuth({action:'logout'});await refresh();})}><LogOut size={13}/>{desktopMessage(locale,'platform.signOut')}</button></div></details>
         </div>}
       </div>
-      {accountOnly&&account.subscription!==undefined&&<SubscriptionSummary locale={locale} subscription={account.subscription} wallet={account.wallet!} busy={busy} onOpen={url=>void run(async()=>{await window.studio.platformOpenWebsite(url);})}/>}
+      {accountOnly&&account.subscription&&account.subscription.status!=='canceled'&&<SubscriptionSummary locale={locale} subscription={account.subscription} wallet={account.wallet!} busy={busy} onOpen={url=>void run(async()=>{await window.studio.platformOpenWebsite(url);})}/>}
       {embedded&&<div className="platform-account-items">
+        {onOpenCredits&&<button disabled={busy} data-testid="platform-open-credits" onClick={()=>{onClose();onOpenCredits();}}><Gem size={15}/>{locale==='zh-CN'?'积分中心与充值':'Credits & top up'}</button>}
         <button disabled={busy} onClick={()=>void run(async()=>{await window.studio.platformOpenWebsite();})}><ArrowUpRight size={15}/>{desktopMessage(locale,'platform.manageAccount')}</button>
         <button disabled={busy} onClick={()=>void run(refresh)}><RefreshCw size={15}/>{desktopMessage(locale,'platform.refreshBalance')}</button>
         <button disabled={busy} onClick={()=>void run(async()=>{await window.studio.platformAuth({action:'logout'});await refresh();})}><LogOut size={15}/>{desktopMessage(locale,'platform.signOut')}</button>
       </div>}
-      {!!account.wallet?.debt&&<p role="alert">{desktopMessage(locale,'platform.creditDebt',{credits:account.wallet.debt.toLocaleString(locale)})}</p>}
+      {!!account.wallet?.debt&&<p role="alert">{desktopMessage(locale,'platform.creditDebt',{credits:formatPlatformCredits(account.wallet.debt,locale)})}</p>}
       {!accountOnly&&<>
       <form className="form" onSubmit={event=>{event.preventDefault();void run(async()=>{
         if(submissionLocked){setNotice({id:'platform.error.submissionLocked'});return;}
@@ -245,7 +248,7 @@ export function PlatformPanel({projectId,onClose,onLocalSettings,initialKind,ini
         if(result.job&&!['unknown','submitting','reserved'].includes(result.job.status))setUncertainSubmission(undefined);
         await refresh();
       });}}>
-        <div className="platform-field"><div className="platform-field-heading"><label htmlFor="platform-model">{desktopMessage(locale,'platform.model')}</label><PanelHint label={desktopMessage(locale,'platform.modelParameters')} text={selected?.description??desktopMessage(locale,'platform.modelHint')}/></div><select id="platform-model" aria-label={desktopMessage(locale,'platform.modelLabel')} value={model} onChange={e=>{setModel(e.target.value);setParameters({});setParameterQuote(undefined);}}>{models.filter(item=>!initialKind||item.kind===initialKind).map(item=><option key={item.model} value={item.model}>{item.name}</option>)}</select></div>
+        <div className="platform-field"><div className="platform-field-heading"><label htmlFor="platform-model">{desktopMessage(locale,'platform.model')}</label><PanelHint label={desktopMessage(locale,'platform.modelParameters')} text={selected?.description??desktopMessage(locale,'platform.modelHint')}/></div><Select id="platform-model" size="lg" aria-label={desktopMessage(locale,'platform.modelLabel')} value={model} onChange={next=>{setModel(next);setParameters({});setParameterQuote(undefined);}} options={models.filter(item=>!initialKind||item.kind===initialKind).map(item=>({value:item.model,label:item.name}))} /></div>
         <label>{desktopMessage(locale,initialKind==='audio'?'platform.musicDescription':'platform.prompt')}<textarea aria-label={desktopMessage(locale,'platform.promptLabel')} required={!parameters.lyrics} maxLength={2000} value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={desktopMessage(locale,initialKind==='audio'?'platform.musicPlaceholder':'platform.promptPlaceholder')}/></label>
         {!!selected?.maxReferences&&<div className="platform-references" role="group" aria-label={desktopMessage(locale,'platform.referenceImages')}>
           <div className="platform-field-heading">

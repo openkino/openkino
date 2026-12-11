@@ -150,9 +150,11 @@ const newId = () => randomBytes(9).toString('base64url');
 /** Whether two paths are one folder on disk. */
 function sameFolder(/** @type {string} */ a, /** @type {string} */ b) {
   try {
-    const x = statSync(a);
-    const y = statSync(b);
-    return x.dev === y.dev && x.ino === y.ino;
+    const x = statSync(a, { bigint: true });
+    const y = statSync(b, { bigint: true });
+    if (x.ino !== 0n && y.ino !== 0n) return x.dev === y.dev && x.ino === y.ino;
+    if (process.platform === 'win32') return realpathSync.native(a).toLowerCase() === realpathSync.native(b).toLowerCase();
+    return false;
   } catch { return false; }
 }
 
@@ -220,7 +222,8 @@ export async function createProject(name = 'Untitled') {
  * pane keeps them (files.mjs cleanName). Trimmed, no leading dots, at most 120 characters.
  */
 function folderName(/** @type {string} */ name) {
-  const clean = String(name).replace(/\s*[/\\:*?"<>|\u0000-\u001f\u007f]+\s*/g, ' ').trim().replace(/^[.\s]+/, '').slice(0, 120).trimEnd();
+  let clean = String(name).replace(/\s*[/\\:*?"<>|\u0000-\u001f\u007f]+\s*/g, ' ').trim().replace(/^[.\s]+/, '').slice(0, 120).trimEnd().replace(/[. ]+$/, '');
+  if (/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(clean)) clean = `_${clean}`;
   if (!clean) throw new ProjectError('a project needs a name');
   return clean;
 }
@@ -244,9 +247,10 @@ async function rebaseCopyLinks(/** @type {string} */ source, /** @type {string} 
     if (entry.name === TOOL_DIR || (entry.name === FILM_FILE && !staysInside(back))) {
       throw new ProjectError('The project’s editable files must be inside its own folder.', 409);
     }
-    const to = staysInside(back) ? relative(dirname(path), join(copy, back)) || '.' : target;
+    const isDir = (await stat(from).catch(() => null))?.isDirectory();
+    const to = staysInside(back) ? (process.platform === 'win32' && isDir ? resolve(join(copy, back)) : relative(dirname(path), join(copy, back)) || '.') : target;
     if (link === to) continue;
-    const type = process.platform === 'win32' && (await stat(from).catch(() => null))?.isDirectory() ? 'dir' : 'file';
+    const type = process.platform === 'win32' && isDir ? 'junction' : 'file';
     await unlink(path);
     await symlink(to, path, type);
   }

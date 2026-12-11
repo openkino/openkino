@@ -8,7 +8,7 @@ export interface CanvasVideoPlan {
   title: string;
   fingerprint: string;
   credentialVersion: number;
-  provider: "fal" | "mock" | "byteplus" | "local_cli" | "xai" | "vertex";
+  provider: "fal" | "mock" | "byteplus" | "local_cli" | "xai" | "vertex" | "byok";
   endpoint: string;
   prompt: string;
   config: GenerationConfig;

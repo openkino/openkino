@@ -1,11 +1,13 @@
-import { useDesktopCopy } from "../shared-ui/desktop-language";
+import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
 import { useEffect, type MouseEvent } from 'react';
 import { Gem, UserRound } from 'lucide-react';
-import type { PlatformResult } from '../../../../packages/shared/ipc/platform';
+import { formatPlatformCredits, platformDisplayCredits, type PlatformResult } from '../../../../packages/shared/ipc/platform';
 
 export function PlatformCreditsButton({onClick,account,onAccount,expanded}:{onClick:(event:MouseEvent<HTMLButtonElement>)=>void;account?:PlatformResult;onAccount:(account:PlatformResult)=>void;expanded?:boolean}) {
   const copy=useDesktopCopy();
+  const locale=useDesktopLanguage()?.locale;
   const balance=account?.authenticated?account.wallet?.available:undefined;
+  const displayBalance=balance!==undefined?platformDisplayCredits(balance):undefined;
   const signedOut=account?.authenticated===false;
   const Icon=signedOut?UserRound:Gem;
   useEffect(()=>{
@@ -22,8 +24,8 @@ export function PlatformCreditsButton({onClick,account,onAccount,expanded}:{onCl
     const remove=window.studio.onPlatformAccountChanged?.(refresh);
     return()=>{active=false;window.removeEventListener('focus',refresh);remove?.();};
   },[onAccount]);
-  return <button data-popover-anchor onClick={onClick} aria-expanded={expanded} title={balance!==undefined?copy.creditBalance(balance):signedOut?copy.signInForCredits:copy.viewCredits} aria-label={balance!==undefined?copy.creditBalance(balance):signedOut?copy.signIn:copy.viewCredits} style={{display:'inline-flex',alignItems:'center',gap:6,fontVariantNumeric:'tabular-nums'}}>
+  return <button data-popover-anchor onClick={onClick} aria-expanded={expanded} title={displayBalance!==undefined?copy.creditBalance(displayBalance):signedOut?copy.signInForCredits:copy.viewCredits} aria-label={displayBalance!==undefined?copy.creditBalance(displayBalance):signedOut?copy.signIn:copy.viewCredits} style={{display:'inline-flex',alignItems:'center',gap:6,fontVariantNumeric:'tabular-nums'}}>
     <Icon size={15} aria-hidden="true"/>
-    <span>{signedOut?copy.signIn:balance?.toLocaleString()??'—'}</span>
+    <span>{signedOut?copy.signIn:balance!==undefined?formatPlatformCredits(balance,locale):'—'}</span>
   </button>;
 }

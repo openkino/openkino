@@ -3,6 +3,7 @@ import type { CanvasNode, Command } from "../../../../packages/shared/ipc/types"
 import { annotationIdentity, annotationStatus, annotationPayloadSchema,containerAnnotationSnapshot } from "../../../../packages/shared/domain/node-annotation";
 import { Modal } from "./ui";
 import { useDesktopMessage } from "../shared-ui/desktop-language";
+import { Select } from "../shared-ui/Select";
 import "./node-annotation.css";
 export function NodeAnnotationDialog({ node, nodes,projectId, onCommit, onClose }: { node: CanvasNode;nodes:CanvasNode[]; projectId: string; onCommit: (command: Command, projectId: string) => Promise<boolean>; onClose: () => void }) {
   const t = useDesktopMessage();
@@ -34,7 +35,7 @@ export function NodeAnnotationDialog({ node, nodes,projectId, onCommit, onClose 
     <p>{snapshot.title} · {snapshot.id}</p>
     {["group","stack"].includes(snapshot.kind)&&<small>{t("annotation.members", { kind: t(snapshot.kind === "group" ? "reference.kind.group" : "reference.kind.stack"), count: containerAnnotationSnapshot(snapshot, sourceNodes).members.length })}</small>}
     {stale && <label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{t("annotation.reviewed")}</label>}
-    <div className="node-annotation-grid"><label>{t("annotation.category")}<input aria-label={t("annotation.categoryAria")} maxLength={100} value={category} onChange={e=>setCategory(e.target.value)}/></label><label>{t("annotation.status")}<select aria-label={t("annotation.statusAria")} value={usageStatus} onChange={e=>setUsageStatus(e.target.value as typeof usageStatus)}><option value="candidate">{t("annotation.candidate")}</option><option value="active">{t("annotation.active")}</option><option value="disabled">{t("annotation.disabled")}</option></select></label></div>
+    <div className="node-annotation-grid"><label>{t("annotation.category")}<input aria-label={t("annotation.categoryAria")} maxLength={100} value={category} onChange={e=>setCategory(e.target.value)}/></label><label>{t("annotation.status")}<Select aria-label={t("annotation.statusAria")} value={usageStatus} onChange={next=>setUsageStatus(next as typeof usageStatus)} options={[{value:"candidate",label:t("annotation.candidate")},{value:"active",label:t("annotation.active")},{value:"disabled",label:t("annotation.disabled")}]} /></label></div>
     <label>{t("annotation.tags")}<input aria-label={t("annotation.tagsAria")} value={tags} onChange={e=>setTags(e.target.value)}/></label>
     <label>{t("annotation.purpose")}<input aria-label={t("annotation.purposeAria")} maxLength={500} value={purpose} onChange={e=>setPurpose(e.target.value)}/></label>
     <label>{t("annotation.description")}<textarea aria-label={t("annotation.descriptionAria")} rows={5} maxLength={4000} value={description} onChange={e=>setDescription(e.target.value)}/></label>

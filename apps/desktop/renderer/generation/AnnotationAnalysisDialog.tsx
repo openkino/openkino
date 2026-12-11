@@ -5,6 +5,7 @@ import {containerAnnotationSnapshot} from "../../../../packages/shared/domain/no
 import {flushProjectDrafts} from "../canvas/draft-registry";
 import {Modal} from "../canvas/ui";
 import { useDesktopMessage } from "../shared-ui/desktop-language";
+import { Select } from "../shared-ui/Select";
 import "../canvas/node-annotation.css";
 export function AnnotationAnalysisDialog({project,nodeId,onClose}:{project:Project;nodeId?:string;onClose:()=>void}){
   const t = useDesktopMessage();
@@ -19,8 +20,8 @@ export function AnnotationAnalysisDialog({project,nodeId,onClose}:{project:Proje
   <div className="node-annotation-fields">
   <p>{t("annotation.analysisHelp")}</p>
   <label>{t("annotation.provider")}<small>{config?.provider??t("annotation.loadingConfig")}</small></label>
-  <label>{t("annotation.model")}<select aria-label={t("annotation.modelAria")} value={model} disabled={pending||active} onChange={e=>setModel(e.target.value)}>{config?.models.map(m=><option key={m.id} value={m.id}>{m.id === config.defaultModel ? t("annotation.configuredDefault", { model: m.label }) : m.label}</option>)}</select></label>
-  <label>{t("annotation.scope")}<select aria-label={t("annotation.scopeAria")} value={scope} disabled={pending||active} onChange={e=>setScope(e.target.value)}>{node&&<option value="node">{t("annotation.nodeScope")}</option>}<option value="project">{t("annotation.projectScope")}</option></select></label>
+  <label>{t("annotation.model")}<Select aria-label={t("annotation.modelAria")} value={model} disabled={pending||active} onChange={setModel} options={(config?.models??[]).map(m=>({value:m.id,label:m.id === config?.defaultModel ? t("annotation.configuredDefault", { model: m.label }) : m.label}))} /></label>
+  <label>{t("annotation.scope")}<Select aria-label={t("annotation.scopeAria")} value={scope} disabled={pending||active} onChange={setScope} options={[...(node?[{value:"node",label:t("annotation.nodeScope")}]:[]),{value:"project",label:t("annotation.projectScope")}]} /></label>
   <div className="node-annotation-grid"><label>{t("annotation.maxCalls")}<input aria-label={t("annotation.callsAria")} type="number" min={1} max={200} value={calls} disabled={pending||active} onChange={e=>setCalls(Number(e.target.value))}/></label><label>{t("annotation.totalBudget")}<input aria-label={t("annotation.budgetAria")} type="number" min={.01} max={100} step={.01} value={budget} disabled={pending||active} onChange={e=>setBudget(Number(e.target.value))}/></label></div>
   <label>{t("annotation.perCall")}<input aria-label={t("annotation.perCallAria")} type="number" min={.01} max={5} step={.01} value={perCall} disabled={pending||active} onChange={e=>setPerCall(Number(e.target.value))}/></label>
   <label>{t("annotation.sampleTimes")}<input aria-label={t("annotation.timesAria")} value={times} disabled={pending||active} onChange={e=>setTimes(e.target.value)}/></label>

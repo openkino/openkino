@@ -360,7 +360,8 @@ type H264EncoderOptions = {
   profile?: "baseline" | "main" | "high";
   gop?: number; bframes?: number;
 };
-const h264EncoderCache = new Map<string, Promise<"libx264" | "h264_videotoolbox">>();
+type H264Encoder = "libx264" | "h264_videotoolbox" | "h264_mf" | "libopenh264";
+const h264EncoderCache = new Map<string, Promise<H264Encoder>>();
 /** Resolve capabilities per actual executable, sharing concurrent probes and retrying failures. */
 export async function h264EncoderArgs(options: H264EncoderOptions = {}): Promise<string[]> {
   const {crf, preset, pixFmt, tune, x264Params, profile, gop, bframes} = options;
@@ -369,11 +370,21 @@ export async function h264EncoderArgs(options: H264EncoderOptions = {}): Promise
   const binary = await executable("ffmpeg");
   let encoder = h264EncoderCache.get(binary);
   if (!encoder) {
-    encoder = runMedia(binary, ["-hide_banner", "-encoders"]).then(encoders => {
-      if (/\blibx264\b/.test(encoders)) return "libx264" as const;
-      if (/\bh264_videotoolbox\b/.test(encoders)) return "h264_videotoolbox" as const;
+    encoder = (async (): Promise<H264Encoder> => {
+      const encoders = await runMedia(binary, ["-hide_banner", "-encoders"]);
+      if (/\blibx264\b/.test(encoders)) return "libx264";
+      if (/\bh264_videotoolbox\b/.test(encoders)) return "h264_videotoolbox";
+      if (/\bh264_mf\b/.test(encoders)) {
+        // Verify Media Foundation H.264 works on this Windows installation (Windows N / broken drivers lack it).
+        const ok = await runMedia(binary, [
+          "-hide_banner", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=160x96:r=30",
+          "-frames:v", "2", "-c:v", "h264_mf", "-pix_fmt", "yuv420p", "-f", "null", "-",
+        ], { timeoutMs: 15_000 }).then(() => true, () => false);
+        if (ok) return "h264_mf";
+      }
+      if (/\blibopenh264\b/.test(encoders)) return "libopenh264";
       throw new Error("当前 FFmpeg 没有可用的 H.264 编码器，请通过 OPENKINO_MEDIA_BIN 指定支持的运行时");
-    });
+    })();
     h264EncoderCache.set(binary, encoder);
     const pending = encoder;
     void pending.catch(() => { if (h264EncoderCache.get(binary) === pending) h264EncoderCache.delete(binary); });
@@ -385,7 +396,7 @@ export async function h264EncoderArgs(options: H264EncoderOptions = {}): Promise
     if (crf !== undefined) args.push("-crf", String(crf));
     if (tune !== undefined) args.push("-tune", tune);
     if (x264Params !== undefined) args.push("-x264-params", x264Params);
-  } else {
+  } else if (selected === "h264_videotoolbox") {
     if (crf === 0) throw new Error("VideoToolbox 不支持 H.264 无损编码，请使用带 libx264 的 FFmpeg");
     // FFmpeg videotoolboxenc.c maps -q:v 0..100 to kVTCompressionPropertyKey_Quality 0..1:
     // https://github.com/FFmpeg/FFmpeg/blob/n8.0/libavcodec/videotoolboxenc.c
@@ -396,11 +407,19 @@ export async function h264EncoderArgs(options: H264EncoderOptions = {}): Promise
     args.push("-q:v", String(Math.round(100 * (1 - (crf ?? 23) / 51))), "-allow_sw", "1");
     // No x264 preset/tune/private params. Avoid reordered DTS at stream-copy cut boundaries.
     if (bframes === undefined) args.push("-bf", "0");
+  } else if (selected === "h264_mf") {
+    if (crf === 0) throw new Error("MediaFoundation 不支持 H.264 无损编码，请使用带 libx264 的 FFmpeg");
+    const quality = String(Math.round(Math.min(100, Math.max(1, 72 + (18 - (crf ?? 23)) * 1.6))));
+    args.push("-rate_control", "quality", "-quality", quality);
+  } else {
+    if (crf === 0) throw new Error("OpenH264 不支持 H.264 无损编码，请使用带 libx264 的 FFmpeg");
+    const q = crf ?? 23;
+    args.push("-b:v", q <= 18 ? "10M" : q <= 22 ? "6M" : "4M");
   }
   if (pixFmt !== undefined) args.push("-pix_fmt", pixFmt);
-  if (profile !== undefined) args.push("-profile:v", profile);
+  if (profile !== undefined && (selected === "libx264" || selected === "h264_videotoolbox")) args.push("-profile:v", profile);
   if (gop !== undefined) args.push("-g", String(gop));
-  if (bframes !== undefined) args.push("-bf", String(bframes));
+  if (bframes !== undefined && (selected === "libx264" || selected === "h264_videotoolbox")) args.push("-bf", String(bframes));
   return args;
 }
 export function runMedia(
@@ -506,6 +525,11 @@ export async function probe(file: string, signalOrOptions?: AbortSignal | {signa
   const video = value.streams?.find(
     (s: { codec_type: string }) => s.codec_type === "video",
   );
+  const rotationRaw =
+    video?.side_data_list?.find((item: { rotation?: unknown }) => item?.rotation !== undefined)?.rotation ??
+    video?.tags?.rotate;
+  const rotation = Number(rotationRaw);
+  const rotated = Number.isFinite(rotation) && Math.abs(Math.round(rotation)) % 180 === 90;
   return {
     fps: video?.avg_frame_rate
       ? (() => {
@@ -513,8 +537,8 @@ export async function probe(file: string, signalOrOptions?: AbortSignal | {signa
           return d && Number.isFinite(n / d) ? n / d : undefined;
         })()
       : undefined,
-    width: video?.width,
-    height: video?.height,
+    width: rotated ? video?.height : video?.width,
+    height: rotated ? video?.width : video?.height,
     duration: value.format?.format_name === "nut" && video?.codec_name === "rawvideo" &&
       !value.streams.some((stream: {codec_type:string}) => stream.codec_type === "audio")
       ? Number(value.format.duration) + Number(video.avg_frame_rate.split("/")[1]) / Number(video.avg_frame_rate.split("/")[0])
@@ -733,7 +757,7 @@ export async function editImageAsset(
             top = Math.floor((y * height) / grid);
           const file = path.join(
             temporary,
-            `${path.parse(asset.name).name}-${y + 1}-${x + 1}.png`,
+            `tile-${y + 1}-${x + 1}.png`,
           );
           await sharp(source, { limitInputPixels: 100_000_000 })
             .extract({
@@ -750,7 +774,7 @@ export async function editImageAsset(
       let pipeline = sharp(source, { limitInputPixels: 100_000_000 });
       const file = path.join(
         temporary,
-        `${path.parse(asset.name).name}-${input.operation}.${format === "jpeg" ? "jpg" : format}`,
+        `edited-${input.operation}.${format === "jpeg" ? "jpg" : format}`,
       );
       if (input.operation === "doodle") {
         // Reject malformed marks before decoding the entire source image.

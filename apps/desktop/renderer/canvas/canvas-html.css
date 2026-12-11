@@ -46,7 +46,7 @@
   min-height: 32px;
   padding: 5px 9px;
   border: 1px solid var(--border);
-  border-radius: var(--tn-radius-control);
+  border-radius: var(--ok-radius-control);
   background: var(--panel);
   white-space: nowrap;
 }

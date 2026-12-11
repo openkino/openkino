@@ -183,6 +183,9 @@ async function openOffscreenCanvasHtml(input: {
   protectCanvasHtmlSession(partition, () => page, details => {
     if (diagnostics.size < 30) diagnostics.add(`Blocked ${details.resourceType}: ${details.url.slice(0, 512)}`);
   });
+  // On Windows, a hidden non-offscreen BrowserWindow receives no DWM VSync BeginFrame,
+  // which stalls requestAnimationFrame inside captureCanvasHtml / encodeCanvasHtmlVideo.
+  const offscreen = process.platform === "win32";
   const window = new BrowserWindow({
     width, height, useContentSize: true, enableLargerThanScreen: true, show: false, frame: false,
     title: node.title, backgroundColor: "#ffffff",
@@ -190,9 +193,14 @@ async function openOffscreenCanvasHtml(input: {
       session: partition, sandbox: true, contextIsolation: true, nodeIntegration: false,
       webSecurity: true, devTools: false, disableDialogs: true, backgroundThrottling: false,
       autoplayPolicy: "document-user-activation-required",
+      ...(offscreen ? { offscreen: true } : {}),
     },
   });
   const contents = window.webContents;
+  if (offscreen) {
+    contents.setFrameRate(60);
+    contents.on("paint", () => {});
+  }
   protectCanvasHtmlContents(contents);
   const close = () => { if (!window.isDestroyed()) window.destroy(); };
   window.once("closed", () => {

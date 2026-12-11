@@ -4,7 +4,7 @@
 .readonly-canvas * { touch-action: none; }
 .readonly-canvas:active { cursor: grabbing; }
 .readonly-canvas .node { cursor: pointer; }
-.share-comment-badge { margin-left: 6px; border-radius: var(--tn-radius-control); background: #4f46e5; color: #fff; padding: 0 5px; font-size: 10px; line-height: 16px; }
+.share-comment-badge { margin-left: 6px; border-radius: var(--ok-radius-control); background: #4f46e5; color: #fff; padding: 0 5px; font-size: 10px; line-height: 16px; }
 
 /* The desktop's global form-control reset (src/styles.css), scoped to the shared document view. */
 :where(.text-document-editor) textarea { font: inherit; color: inherit; border: 0; background: transparent; min-width: 0; outline: 0; }
