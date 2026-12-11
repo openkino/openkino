@@ -370,14 +370,14 @@
 }
 .history-expanded-shade {
   position: fixed;
-  /* Inert siblings still paint: cover Agent (60), timeline (70) and menus (80). */
-  z-index: 90;
+  /* Inert siblings still paint: cover previews (180), Agent (185) and tabstrip (190). */
+  z-index: 195;
   inset: 0;
   background: #0007;
 }
 .drawer.history-panel-expanded {
   position: fixed;
-  z-index: 91;
+  z-index: 196;
   left: 50%;
   top: 50%;
   width: min(944px, calc(100% - 48px));

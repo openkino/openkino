@@ -2518,7 +2518,8 @@ p {
   display: flex;
   flex-direction: column;
   position: relative;
-  z-index: 60;
+  /* Above canvas-area previews (.media-preview / .text-document-editor at 180), below tabstrip (190) and modals (200+). */
+  z-index: 185;
 }
 /* Every left drawer shares LibTV's geometry: rail-attached, full canvas height, 320px, frosted panel. */
 .drawer, .video-favorites {

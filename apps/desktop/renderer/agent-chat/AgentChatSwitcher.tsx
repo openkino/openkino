@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { ChevronDown, Ellipsis, Pencil, SquarePen, Trash2 } from "lucide-react";
+import { ChevronDown, Pencil, SquarePen, Trash2 } from "lucide-react";
 import type { AgentChatState } from "../../../../packages/shared/ipc/agent-chat-contract";
 import { desktopAgentMenuCopy } from "../../../../packages/shared/i18n/desktop-agent-menu-copy";
 import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
@@ -146,7 +146,7 @@ export function AgentChatSwitcher({ state, list, container }: { state: AgentChat
           </button>
         </Menu.Trigger>
         <Menu.Portal container={container}>
-          <Menu.Content className="openkino-agent-menu openkino-agent-chat-menu" data-testid="agent-chat-list" align="start" sideOffset={4} collisionPadding={8}>
+          <Menu.Content className="openkino-agent-menu openkino-agent-chat-menu" data-testid="agent-chat-list" align="start" sideOffset={4} collisionPadding={8} collisionBoundary={container ?? undefined}>
             <div className="openkino-agent-chat-menu-rows">
               {groups.map(({ age, rows: groupRows }) => {
                 const heading = menuCopy.chatAge[age];
@@ -216,44 +216,39 @@ export function AgentChatSwitcher({ state, list, container }: { state: AgentChat
                             </Menu.Item>
                           )}
                           {!isRenaming && (
-                            <Menu.Sub>
-                              <Menu.SubTrigger
+                            <span className="openkino-agent-chat-row-actions">
+                              <button
+                                type="button"
                                 className="openkino-agent-chat-row-more"
-                                data-testid="agent-chat-row-menu"
+                                data-testid="agent-chat-rename"
                                 data-chat-id={chat.sessionId}
-                                aria-label={menuCopy.chatActions(name)}
+                                title={menuCopy.rename}
+                                aria-label={menuCopy.rename}
+                                onClick={event => {
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                  startRename(chat);
+                                }}
                               >
-                                <Ellipsis aria-hidden="true" />
-                              </Menu.SubTrigger>
-                              <Menu.Portal container={container}>
-                                <Menu.SubContent className="openkino-agent-menu openkino-agent-submenu" sideOffset={4} collisionPadding={8}>
-                                  <Menu.Item
-                                    className="openkino-agent-menu-item"
-                                    data-testid="agent-chat-rename"
-                                    data-chat-id={chat.sessionId}
-                                    onSelect={event => {
-                                      event.preventDefault();
-                                      startRename(chat);
-                                    }}
-                                  >
-                                    <Pencil aria-hidden="true" />
-                                    <span className="openkino-agent-menu-label-text">{menuCopy.rename}</span>
-                                  </Menu.Item>
-                                  <Menu.Item
-                                    className="openkino-agent-menu-item openkino-agent-menu-item-destructive"
-                                    data-testid="agent-chat-delete"
-                                    data-chat-id={chat.sessionId}
-                                    disabled={busy}
-                                    onSelect={() => {
-                                      if (!busy) remove(chat.sessionId);
-                                    }}
-                                  >
-                                    <Trash2 aria-hidden="true" />
-                                    <span className="openkino-agent-menu-label-text">{menuCopy.delete}</span>
-                                  </Menu.Item>
-                                </Menu.SubContent>
-                              </Menu.Portal>
-                            </Menu.Sub>
+                                <Pencil aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                className="openkino-agent-chat-row-more openkino-agent-menu-item-destructive"
+                                data-testid="agent-chat-delete"
+                                data-chat-id={chat.sessionId}
+                                title={menuCopy.delete}
+                                aria-label={menuCopy.delete}
+                                disabled={busy}
+                                onClick={event => {
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                  if (!busy) remove(chat.sessionId);
+                                }}
+                              >
+                                <Trash2 aria-hidden="true" />
+                              </button>
+                            </span>
                           )}
                         </div>
                       );

@@ -1,4 +1,4 @@
-.production-plan-backdrop{position:fixed;inset:0;z-index:180;display:flex;align-items:center;justify-content:center;background:rgb(0 0 0 / 60%);backdrop-filter:blur(3px)}
+.production-plan-backdrop{position:fixed;inset:0;z-index:210;display:flex;align-items:center;justify-content:center;background:rgb(0 0 0 / 60%);backdrop-filter:blur(3px)}
 .production-plan-dialog{width:min(1100px,calc(100vw - 48px));height:min(850px,calc(100vh - 48px));background:var(--ok-surface);color:var(--ok-fg);border:1px solid var(--ok-border-subtle);border-radius:var(--ok-radius-panel);box-shadow:0 24px 80px #0007;display:flex;flex-direction:column;overflow:hidden;outline:none}
 .production-plan-dialog>header{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid #ffffff18}
 .production-plan-dialog small{display:block;color:#aaa;font-size:12px;margin-top:5px;line-height:1.5}

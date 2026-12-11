@@ -63,7 +63,7 @@
 .shell-tabstrip {
   position: absolute;
   inset: 0 0 auto;
-  z-index: 70;
+  z-index: 190;
   height: var(--shell-strip-height);
   display: flex;
   align-items: center;

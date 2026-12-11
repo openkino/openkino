@@ -139,19 +139,23 @@
 .openkino-agent-new-chat:hover { background: var(--openkino-agent-tint); color: var(--openkino-agent-text); }
 .openkino-agent-new-chat svg { width: 16px; height: 16px; }
 
-.openkino-agent-menu { z-index: 60; min-width: 180px; max-width: 320px; padding: var(--ok-menu-padding); border: 1px solid var(--ok-menu-border); border-radius: var(--ok-menu-radius); background: var(--ok-menu-bg); box-shadow: var(--ok-shadow-menu); color: var(--ok-fg); font-size: var(--ok-font-sm); line-height: 18px; outline: none; }
-.openkino-agent-model-menu { width: 320px; max-width: calc(100vw - 16px); max-height: min(560px, calc(var(--radix-dropdown-menu-content-available-height, 70vh) - 12px)); overflow-y: auto; }
+.openkino-agent-menu { z-index: 60; min-width: 180px; max-width: min(320px, var(--radix-dropdown-menu-content-available-width, 100vw)); padding: var(--ok-menu-padding); border: 1px solid var(--ok-menu-border); border-radius: var(--ok-menu-radius); background: var(--ok-menu-bg); box-shadow: var(--ok-shadow-menu); color: var(--ok-fg); font-size: var(--ok-font-sm); line-height: 18px; outline: none; }
+.openkino-agent-model-menu { width: min(320px, var(--radix-dropdown-menu-content-available-width, calc(100vw - 16px))); max-width: min(320px, var(--radix-dropdown-menu-content-available-width, calc(100vw - 16px))); max-height: min(560px, calc(var(--radix-dropdown-menu-content-available-height, 70vh) - 12px)); overflow-y: auto; }
 .openkino-agent-submenu { width: max-content; min-width: 180px; max-width: min(320px, var(--radix-dropdown-menu-content-available-width, 100vw)); max-height: min(440px, calc(var(--radix-dropdown-menu-content-available-height, 70vh) - 12px)); overflow-y: auto; }
-.openkino-agent-submenu .openkino-agent-menu-label-text { white-space: normal; overflow-wrap: anywhere; }
-.openkino-agent-chat-menu { width: var(--radix-dropdown-menu-trigger-width); min-width: 260px; max-width: none; }
+.openkino-agent-submenu .openkino-agent-menu-label-text, .openkino-agent-menu-wrap-item .openkino-agent-menu-label-text { white-space: normal; overflow-wrap: anywhere; }
+.openkino-agent-menu-back { font-weight: 500; color: var(--openkino-agent-text); }
+.openkino-agent-chat-menu { width: min(max(var(--radix-dropdown-menu-trigger-width), 260px), var(--radix-dropdown-menu-content-available-width, calc(100vw - 16px))); min-width: 220px; max-width: var(--radix-dropdown-menu-content-available-width, calc(100vw - 16px)); }
 .openkino-agent-chat-menu-rows { max-height: 320px; overflow-y: auto; }
 .openkino-agent-chat-row { display: flex; align-items: center; gap: 2px; min-height: 32px; padding-right: 4px; border-radius: 6px; }
 .openkino-agent-chat-row[data-active="true"] { background: var(--openkino-agent-tint); font-weight: 500; }
 .openkino-agent-chat-row-item { flex: 1; min-width: 0; min-height: 32px; padding: 0 4px 0 8px; }
 .openkino-agent-chat-row-activity { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; font-size: 12px; font-weight: 400; color: var(--openkino-agent-text-tertiary); }
+.openkino-agent-chat-row-actions { display: inline-flex; flex-shrink: 0; align-items: center; gap: 2px; }
 .openkino-agent-chat-row-more { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: var(--ok-radius-control); color: var(--openkino-agent-text-tertiary); opacity: 0; outline: none; transition: opacity 0.12s, background 0.12s, color 0.12s; }
+.openkino-agent-chat-row-more:disabled { opacity: 0.25; pointer-events: none; }
 .openkino-agent-chat-row:hover .openkino-agent-chat-row-more, .openkino-agent-chat-row:focus-within .openkino-agent-chat-row-more, .openkino-agent-chat-row-more[data-state="open"], .openkino-agent-chat-row-more[data-highlighted] { opacity: 1; }
 .openkino-agent-chat-row-more:hover, .openkino-agent-chat-row-more[data-state="open"], .openkino-agent-chat-row-more[data-highlighted] { background: var(--openkino-agent-tint); color: var(--openkino-agent-text); }
+.openkino-agent-chat-row-more.openkino-agent-menu-item-destructive:hover { color: var(--openkino-agent-destructive); }
 .openkino-agent-chat-row-more svg { width: 14px; height: 14px; }
 .openkino-agent-chat-rename-input { flex: 1; min-width: 0; height: 28px; margin: 2px 4px; padding: 0 8px; border: 1px solid var(--openkino-agent-accent); border-radius: var(--ok-radius-control); background: var(--openkino-agent-sunken); color: var(--openkino-agent-text); font: inherit; font-size: 13px; outline: none; }
 .openkino-agent-menu-item[data-disabled] { opacity: 0.4; pointer-events: none; }
