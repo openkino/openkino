@@ -27,6 +27,7 @@ import {
   dialog,
   ipcMain,
   nativeImage,
+  nativeTheme,
   net,
   ClipboardItem,
   protocol,
@@ -216,6 +217,8 @@ const distribution = desktopDistribution(appMetadata);
 const publicOpenkinoRelease = distribution.openkino && distribution.registerProtocolClient;
 const titleAppName = windowAppName(distribution.appName, process.execPath, app.isPackaged);
 app.setName(distribution.credentialIdentity);
+// Keep native OS chrome (Windows 11 DWM titlebar, context menus, dialogs) aligned with OpenKino's dark UI.
+nativeTheme.themeSource = "dark";
 if (process.platform === "win32") app.setAppUserModelId("app.openkino.desktop");
 useCanvasLinkScheme(distribution.linkScheme);
 const runtimeInfo = createRuntimeInfo({
@@ -474,6 +477,18 @@ async function checkForUpdatesFromMenu(): Promise<void> {
       message: desktopMessage(currentLocale, "native.update.ready", { version: state.version }),
       detail: desktopMessage(currentLocale, "native.update.restartDetail"),
       buttons: [desktopMessage(currentLocale, "native.later"), desktopMessage(currentLocale, "native.update.restart")],
+      defaultId: 1, cancelId: 0, noLink: true });
+    if (response === 1) appUpdates.install();
+    return;
+  }
+  if (state.kind === "available") {
+    const zh = currentLocale === "zh-CN";
+    const { response } = await dialog.showMessageBox({ type: "info",
+      message: zh ? `新版本 v${state.version} 已发布` : `OpenKino ${state.version} is available`,
+      detail: zh
+        ? `当前版本 ${currentVersion}。点击「下载新版」前往浏览器下载最新版本。`
+        : `Current version: ${currentVersion}. Click Download to open the latest installer in your browser.`,
+      buttons: [desktopMessage(currentLocale, "native.later"), zh ? "下载新版" : "Download"],
       defaultId: 1, cancelId: 0, noLink: true });
     if (response === 1) appUpdates.install();
     return;
