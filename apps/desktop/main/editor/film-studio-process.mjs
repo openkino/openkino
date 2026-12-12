@@ -60,32 +60,6 @@ if (process.parentPort) process.parentPort.on('close', () => { void quit(); });
 channel.listen(async (message) => {
   if (message?.type === 'quit') return quit();
   if (message?.type !== 'start') return;
-  if (message.byokProxy && typeof message.byokProxy.url === 'string' && typeof message.byokProxy.token === 'string') {
-    const { url, token } = message.byokProxy;
-    // Keep proxy credentials strictly in process memory (never process.env or disk).
-    Object.defineProperty(globalThis, '__openkinoByokProxy', {
-      configurable: true,
-      enumerable: false,
-      value: Object.freeze({
-        url,
-        fetch(service, subpath, init = {}) {
-          const headers = new Headers(init.headers);
-          headers.set('x-openkino-byok-proxy-token', token);
-          return rawFetch(`${url}/byok/${encodeURIComponent(service)}/${String(subpath).replace(/^\/+/, '')}`, {
-            ...init,
-            headers,
-            redirect: 'manual',
-          });
-        },
-        status() {
-          return rawFetch(`${url}/byok/status`, {
-            headers: { 'x-openkino-byok-proxy-token': token },
-            redirect: 'manual',
-          });
-        },
-      }),
-    });
-  }
   try {
     studio = await startStudio({
       key: message.key,

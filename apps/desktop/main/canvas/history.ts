@@ -17,7 +17,6 @@ import type {
 import {
   HISTORY_PAGE_LIMIT,
   HISTORY_SELECTION_LIMIT,
-  hasUnresolvedFalRequest,
   selectionFromHistory,
   type HistoryAsset,
   type HistoryItem,
@@ -30,9 +29,6 @@ import {
   type HistorySkipReason,
 } from "../../../../packages/shared/domain/history";
 import { mediaURL } from "../media/media";
-import { xaiHandle } from "../generation/xai";
-import { recoverFalHandle } from "../generation/fal";
-import { bytePlusHandle } from "../generation/byteplus";
 import { ProjectStore } from "./storage";
 import { remapPromptDocument } from "../../../../packages/shared/media/prompt-document";
 import { placeMediaGroup } from "../../../../packages/shared/media/media-placement";
@@ -62,33 +58,15 @@ const identity = (
     selection.taskId,
     selection.assetId ?? null,
   ]);
-const canResume = (task: GenerationTask): boolean => {
-  if (
-    !["fal", "byteplus", "local_cli", "xai"].includes(task.config.provider) ||
-    (task.kind !== "image" && task.kind !== "video" && task.kind !== "audio") ||
-    task.status !== "interrupted" ||
-    !task.providerRequestId
-  )
-    return false;
-  try {
-    if (task.config.provider === "local_cli") return /^[A-Za-z0-9_-]{1,256}$/.test(task.providerRequestId);
-    // Pure address validation: unknown but valid fal endpoints remain resumable.
-    // This never constructs a client, accesses credentials or contacts a provider.
-    if (task.config.provider === "byteplus") bytePlusHandle(task.providerRequestId);
-    else if (task.config.provider === "xai") { if (task.kind !== "video") return false; xaiHandle(task.providerRequestId); }
-    else recoverFalHandle(task.config.model, task.providerRequestId);
-    return true;
-  } catch {
-    return false;
-  }
-};
+const canResume = (task: GenerationTask): boolean =>
+  task.config.provider === "local_cli" && task.status === "interrupted" &&
+  Boolean(task.providerRequestId) && ["image", "video", "audio"].includes(task.kind);
 const canRetry = (project: Project, task: GenerationTask): boolean => {
   const node = project.nodes.find(item => item.id === (task.resultNodeId ?? task.nodeId));
   return ["failed", "interrupted"].includes(task.status) &&
-    !hasUnresolvedFalRequest(task) &&
-    !(task.config.provider === "byteplus" && task.status === "interrupted") &&
+    !canResume(task) &&
     (task.kind === "image" || task.kind === "video" || task.kind === "audio") &&
-    task.config.provider !== "mock" &&
+    ["openkino", "local_cli"].includes(task.config.provider) &&
     task.inputReferences !== undefined &&
     node?.kind === task.kind && Boolean(node.config) &&
     !project.tasks.some(item => item.retryOfTaskId === task.id);
@@ -96,18 +74,8 @@ const canRetry = (project: Project, task: GenerationTask): boolean => {
 const statusNote = (task: GenerationTask): HistoryItem["statusNote"] => {
   const { provider } = task.config;
   if (provider === "local_cli" && task.status === "interrupted") return { code: "localInterrupted" };
-  if (hasUnresolvedFalRequest(task)) return {
-    code: "savedRequest",
-    provider: provider === "byteplus" ? "BytePlus" : provider === "xai" ? "xAI" : provider === "vertex" ? "Google" : "fal",
-  };
-  if (provider === "byteplus" && task.status === "interrupted") return { code: "byteplusUnknown" };
   if (task.kind === "text" && task.status === "interrupted")
     return task.error === undefined ? { code: "textUnknown" } : { code: "diagnostic", detail: task.error };
-  // Legacy Vertex tasks stay viewable; keep their billing note even though Vertex is gone.
-  if (provider !== "vertex" || task.status !== "interrupted") return;
-  const definitelyUnsubmitted = task.error === "Google 图片任务仍在排队，应用关闭前未发起模型请求或扣费；不会自动重新提交。" ||
-    (task.error?.startsWith("Google 图片请求未提交：") && task.error.endsWith("。未发起模型请求或扣费。"));
-  return { code: definitelyUnsubmitted ? "googleUnsubmitted" : "googleUnknown" };
 };
 const fingerprint = (
   project: Project,
@@ -308,8 +276,7 @@ export class HistoryService {
         fingerprint(project, task, selected.assetId) !== selected.fingerprint ||
         (selected.assetId !== undefined && !task.resultAssetIds.includes(selected.assetId)))
       throw new Error("历史任务已变化，请刷新后重新确认；未提交新的付费请求");
-    if (hasUnresolvedFalRequest(task))
-      throw new Error("原 fal 请求仍可查询，请先恢复原任务；未提交新的付费请求");
+    if (canResume(task)) throw new Error("请先恢复原任务");
     if (!canRetry(project, task))
       throw new Error("该历史任务不能重试或已有重试记录；未提交新的付费请求");
     return { sourceProjectId: project.id, taskId: task.id };

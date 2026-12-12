@@ -39,7 +39,6 @@ export function planCanvasNodeReferences(project: Project, node: CanvasNode, arg
     if (sourceNodeId === node.id || !["text", "image", "video", "audio", "stack"].includes(source.kind) ||
       (slot.sourceMemberId !== undefined && slot.sourceOutputIndex !== undefined) || (["image", "text"].includes(node.kind) && slot.role !== "reference"))
       throw new Error("无效引用来源、版本或角色");
-    // Audio nodes take audio input only (fal stem separation / voice changer → audio_url).
     if (node.kind === "audio" && (source.kind !== "audio" || slot.role !== "reference" || slot.sourceMemberId || slot.sourceOutputIndex !== undefined))
       throw new Error("音频节点只能连入音频节点作为参考");
     if (slot.sourceMemberId && (source.kind !== "stack" || lookup(slot.sourceMemberId).stackId !== source.id)) throw new Error("固定成员不属于指定堆叠");
