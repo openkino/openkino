@@ -17,7 +17,7 @@
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { clipKind } from '../../src/film-doc.mjs';
 import { colorTagsOf, encoders, h264ColorTags, hardwareEncoder, hardwareOptions, onTheChip, processorH264 } from '../../src/encoders.mjs';
@@ -328,7 +328,7 @@ async function make(abs, out, size, fps, seconds, progress, encoder, decoding, s
     });
     proc.on('close', (code) => {
       if (!stopped && code === 0 && existsSync(part)) {
-        replaceFile(part, out).then(() => done(undefined), (e) => { drop(); fail(e); });
+        replaceFile(part, out, signal).then(() => done(undefined), (e) => { drop(); fail(e); });
         return;
       }
       drop();

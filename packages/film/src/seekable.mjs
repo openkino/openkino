@@ -40,6 +40,10 @@ const probe = (file, args) => new Promise((done, fail) => {
   execFile('ffprobe', ['-v', 'error', ...args, file], { maxBuffer: 16 << 20, windowsHide: true }, (error, stdout) => (error ? fail(error) : done(String(stdout))));
 });
 
+export function streamTag(stream, name) {
+  return Object.entries(stream?.tags ?? {}).find(([key]) => key.toLowerCase() === name)?.[1];
+}
+
 /** What ffprobe is asked of a video stream to tell whether it has an alpha (hasAlpha). */
 const ALPHA_ENTRIES = 'pix_fmt,view_ids_available:stream_tags=alpha_mode';
 
@@ -52,7 +56,7 @@ const ALPHA_ENTRIES = 'pix_fmt,view_ids_available:stream_tags=alpha_mode';
  */
 export function hasAlpha(stream) {
   return /^(yuva|rgba|bgra|argb|abgr|gbrap|ya)/.test(String(stream.pix_fmt))
-    || stream.tags?.alpha_mode === '1'
+    || streamTag(stream, 'alpha_mode') === '1'
     || String(stream.view_ids_available ?? '').includes(',');
 }
 

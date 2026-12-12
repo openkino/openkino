@@ -787,6 +787,7 @@ export const en = {
     alphaHint: 'Only what the film draws is kept; the stage background is removed. If an element paints its own full-screen background, the export will come out opaque — put that background on its own clip.',
     nleFor: 'For',
     nleDraftTitle: '{app} draft',
+    nleHintOtio: 'Export tracks, cuts, markers and media references as an .otio file. Keep copied media beside it.',
     nleHintFinalCut: 'Creates a folder with the FCPXML and a media folder. In Final Cut Pro: File › Import › XML. Final Cut Pro is Mac only: on Windows or Linux, move the folder to a Mac and relink.',
     nleHintPremiere: 'Creates a folder with the XML and a media folder. In Premiere Pro: File › Import. Keep the folder where it is, or relink after moving it.',
     nleHintResolve: 'Creates a folder with the XML and a media folder. In DaVinci Resolve: File › Import › Timeline. Keep the folder where it is, or relink after moving it.',

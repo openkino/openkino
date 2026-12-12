@@ -152,6 +152,25 @@ function objectOffset(position, roomX, roomY) {
 }
 
 /**
+ * A picture's own size for the export: the file's, as ffprobe reads it, and the browser's own size of the clip only
+ * when it is a size of its own. The browser falls back to the stage's shape when it could not read the file's (see
+ * timeline.mjs), and the stage's shape is not the picture's: taking it over the probed size stretched a landscape
+ * clip on a portrait stage, and pushed it off the stage where it sat low (#501).
+ * @param {SourceFacts | null} probed @param {{ w: number | null, h: number | null } | null} seen
+ * @param {{ w: number, h: number }} stage
+ * @returns {{ w: number, h: number } | null}
+ */
+export function ownSize(probed, seen, stage) {
+  const pw = probed?.w ?? 0, ph = probed?.h ?? 0;
+  if (pw > 0 && ph > 0) return { w: pw, h: ph };
+  const w = seen?.w ?? 0, h = seen?.h ?? 0;
+  if (!(w > 0 && h > 0)) return null;
+  /* the stage's shape: the browser's fallback, not the picture's */
+  if (w === stage.w && h === stage.h) return null;
+  return { w, h };
+}
+
+/**
  * A footage or still clip's place (fitted whole inside its `box`, or the stage, or filling it: `fit` contain or cover;
  * where in it `position` says, centered when not said; `r` turns it about its center) as Basic Motion: the source's own
  * pixels × scale %, its center moved from the frame's by a share of the frame's width and height. A fill is cut at its
@@ -700,23 +719,24 @@ export function xmemlDocument(timeline) {
 export function probeSource(path) {
   return new Promise((done) => {
     const proc = spawn('ffprobe', ['-v', 'error', '-show_entries',
-      'format=duration,format_name:format_tags=timecode:stream=codec_type,width,height,avg_frame_rate,r_frame_rate,channels,sample_rate,pix_fmt:stream_tags=alpha_mode,timecode',
+      'format=duration,format_name:format_tags=timecode:stream=codec_type,width,height,avg_frame_rate,r_frame_rate,channels,sample_rate,pix_fmt:stream_disposition=attached_pic:stream_tags=alpha_mode,timecode',
       '-of', 'json', path], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
     let out = '';
     proc.stdout.on('data', (c) => { out += c; });
     proc.on('error', () => done({}));
     proc.on('close', () => {
       try {
-        /** @type {{ format?: { duration?: string, format_name?: string, tags?: Record<string, string> }, streams?: { codec_type?: string, width?: number, height?: number, avg_frame_rate?: string, r_frame_rate?: string, channels?: number, sample_rate?: string, pix_fmt?: string, tags?: Record<string, string> }[] }} */
+        /** @type {{ format?: { duration?: string, format_name?: string, tags?: Record<string, string> }, streams?: { codec_type?: string, width?: number, height?: number, avg_frame_rate?: string, r_frame_rate?: string, channels?: number, sample_rate?: string, pix_fmt?: string, disposition?: { attached_pic?: number }, tags?: Record<string, string> }[] }} */
         const json = JSON.parse(out);
         const streams = json.streams ?? [];
-        const v = streams.find((s) => s.codec_type === 'video');
+        const v = streams.find((s) => s.codec_type === 'video' && !s.disposition?.attached_pic);
         const a = streams.find((s) => s.codec_type === 'audio');
         const sec = Number(json.format?.duration ?? NaN);
         const still = /image|png|mjpeg|jpeg|bmp|tiff/.test(json.format?.format_name ?? '');
         const fr = (/** @type {string | undefined} */ raw) => { const [n, d] = (raw ?? '').split('/').map(Number); return n && d ? n / d : undefined; };
         const fps = fr(v?.avg_frame_rate) ?? fr(v?.r_frame_rate);
-        const tagged = (/** @type {Record<string, string> | undefined} */ tags) => Object.entries(tags ?? {}).find(([key]) => key.toLowerCase() === 'timecode')?.[1];
+        const tag = (/** @type {Record<string, string> | undefined} */ tags, /** @type {string} */ name) => Object.entries(tags ?? {}).find(([key]) => key.toLowerCase() === name)?.[1];
+        const tagged = (/** @type {Record<string, string> | undefined} */ tags) => tag(tags, 'timecode');
         const timecode = sourceTimecode(tagged(v?.tags) ?? tagged(json.format?.tags)
           ?? tagged(streams.find((s) => s.codec_type === 'data' && tagged(s.tags))?.tags), fps);
         done({
@@ -729,7 +749,7 @@ export function probeSource(path) {
           hasAudio: Boolean(a),
           ...(a?.channels ? { channels: a.channels } : {}),
           ...(a?.sample_rate ? { sampleRate: Number(a.sample_rate) } : {}),
-          alpha: v?.tags?.alpha_mode === '1' || /^(yuva|rgba|bgra|argb|abgr|gbrap|ya)/.test(v?.pix_fmt ?? ''),
+          alpha: tag(v?.tags, 'alpha_mode') === '1' || /^(yuva|rgba|bgra|argb|abgr|gbrap|ya)/.test(v?.pix_fmt ?? ''),
         });
       } catch {
         done({});

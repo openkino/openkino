@@ -81,7 +81,7 @@ async function cached(/** @type {string} */ root, /** @type {string} */ kind, /*
  */
 export async function probe(root, rel) {
   const { abs, key } = await source(root, rel);
-  const bytes = await cached(root, 'probe', `${key}.5.json`, async () => {
+  const bytes = await cached(root, 'probe', `${key}.6.json`, async () => {
     const out = JSON.parse((await tool('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', abs])).toString());
     const video = out.streams?.find((/** @type {{ codec_type: string, disposition?: { attached_pic?: number } }} */ s) =>
       s.codec_type === 'video' && !s.disposition?.attached_pic);
@@ -93,6 +93,7 @@ export async function probe(root, rel) {
     return Buffer.from(JSON.stringify({
       ...(Number.isFinite(duration) && duration > 0 && !/image|png|mjpeg/.test(String(out.format?.format_name)) ? { duration } : {}),
       ...(video ? (quarter ? { width: video.height, height: video.width } : { width: video.width, height: video.height }) : {}),
+      ...(video?.duration && d && n ? { lastFrame: Math.max(0, Number(video.duration) - d / n) } : {}),
       ...(d && n ? { fps: Math.round((n / d) * 100) / 100 } : {}),
       ...(video?.codec_name ? { codec: String(video.codec_name), pixfmt: String(video.pix_fmt ?? '') } : {}),
       ...(video?.profile ? { profile: String(video.profile) } : {}),
@@ -135,9 +136,14 @@ export async function frame(/** @type {string} */ root, /** @type {string} */ re
   if (!(Number.isFinite(ms) && ms >= 0)) throw new MediaError('which moment?', 400);
   const w = Math.max(32, Math.min(640, Math.round(width / 2) * 2 || 160));
   const { abs, key } = await source(root, rel);
-  return cached(root, 'frames', `${key}-${Math.round(ms)}-${w}.jpg`, () => tool('ffmpeg', [
-    '-v', 'error', '-ss', String(ms / 1000), '-i', abs, '-frames:v', '1', '-vf', `scale=${w}:-2`, '-f', 'image2pipe', '-vcodec', 'mjpeg', '-q:v', '5', '-',
-  ]));
+  return cached(root, 'frames', `${key}-${Math.round(ms)}-${w}.jpg`, async () => {
+    // The container can continue playing audio after the picture ends.
+    const { lastFrame } = await probe(root, rel);
+    const at = lastFrame === undefined ? ms / 1000 : Math.min(ms / 1000, lastFrame);
+    return tool('ffmpeg', [
+      '-v', 'error', '-ss', at.toFixed(6), '-i', abs, '-frames:v', '1', '-vf', `scale=${w}:-2`, '-f', 'image2pipe', '-vcodec', 'mjpeg', '-q:v', '5', '-',
+    ]);
+  });
 }
 
 /** Peaks per second of waveform: enough to see a word, few enough to send for an hour of sound. */

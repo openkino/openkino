@@ -786,6 +786,7 @@ export const zhCN: Words = {
     alphaHint: '只保留影片绘制的内容，舞台背景会被去除。如果某个元素自己绘制了全屏背景，导出结果将是不透明的——请把该背景放到单独的片段上。',
     nleFor: '用于',
     nleDraftTitle: '{app}草稿',
+    nleHintOtio: '将轨道、剪辑点、标记和素材引用导出为 .otio 文件。请将复制的素材文件夹与它放在一起。',
     nleHintFinalCut: '会生成一个文件夹，内含 FCPXML 和一个媒体文件夹。在 Final Cut Pro 中：文件 › 导入 › XML。Final Cut Pro 只有 Mac 版：在 Windows 或 Linux 上导出的，把文件夹移到 Mac 上再重新链接。',
     nleHintPremiere: '会生成一个文件夹，内含 XML 和一个媒体文件夹。在 Premiere Pro 中：文件 › 导入。请保持文件夹位置不变，移动后需要重新链接。',
     nleHintResolve: '会生成一个文件夹，内含 XML 和一个媒体文件夹。在 DaVinci Resolve 中：文件 › 导入 › 时间线。请保持文件夹位置不变，移动后需要重新链接。',
