@@ -187,11 +187,31 @@ export function Home({
   // Every local agent's options load once in the background, so switching agents in the menu shows them at once.
   useEffect(() => {
     for (const { source: each } of AGENT_SOURCE_OPTIONS)
-      if (!lastHomeStatus.defaults[each]?.config) {
+      if (each !== "codex-local" && !lastHomeStatus.defaults[each]?.config) {
         void (window.studio.agentInvoke!({ method: "agentDefaults", source: each }) as Promise<AgentDefaults>)
           .then(value => keepDefaults(each, value))
           .catch(() => undefined);
       }
+    let active = true;
+    let pending = false;
+    const refreshCodex = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const read = (cachedOnly: boolean) => window.studio.agentInvoke!({ method: "agentDefaults", source: "codex-local", cachedOnly }) as Promise<AgentDefaults>;
+        if (!lastHomeStatus.defaults["codex-local"]?.config) {
+          const cached = await read(true);
+          if (active && cached.config) keepDefaults("codex-local", cached);
+        }
+        const latest = await read(false);
+        if (active) keepDefaults("codex-local", latest);
+      } catch (error) {
+        console.warn("Codex catalog refresh failed", error);
+      } finally { pending = false; }
+    };
+    void refreshCodex();
+    window.addEventListener("focus", refreshCodex);
+    return () => { active = false; window.removeEventListener("focus", refreshCodex); };
   }, []);
   useEffect(() => {
     const routeModels = cloudAgentModelsForRoute(agentModelRoute);
@@ -206,13 +226,13 @@ export function Home({
   const menuActions = {
     selectSource: (next: AgentSource, id: string) => { modelChoiceVersion.current++; lastHomeStatus.explicitModel = { source: next, model: id }; setModel(lastHomeStatus.explicitModel); },
     setConfigOption: async (id: string, value: string) => {
-      const current = defaults[source!]!;
       await window.studio.agentInvoke!({ method: "setDefaultConfig", source: source!, id, value });
+      const current = lastHomeStatus.defaults[source!]!;
       keepDefaults(source!, { ...current, config: { options: current.config!.options.map(option => option.id === id ? { ...option, currentValue: value } : option) } });
     },
     setMode: async (modeId: string) => {
-      const current = defaults[source!]!;
       await window.studio.agentInvoke!({ method: "setDefaultMode", source: source!, modeId });
+      const current = lastHomeStatus.defaults[source!]!;
       keepDefaults(source!, { ...current, modes: { ...current.modes!, currentModeId: modeId } });
     },
   } as AgentChatActions;

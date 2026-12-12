@@ -1,4 +1,3 @@
-import { canvasHtmlContent } from "../../../../packages/shared/domain/canvas-html";
 import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
 import { Activity, Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { nextFrame } from "./next-frame";
@@ -161,7 +160,7 @@ import { orderedReferences } from "../../../../packages/shared/domain/references
 import { videoFrameCount, videoInputCommand } from "../../../../packages/shared/media/video-inputs";
 import "./canvas-organization.css";
 import { calculateAutoLayout } from "./auto-layout";
-import { withoutWorkFiles } from "../../../../packages/shared/domain/auto-layout";
+import { layoutFootprints, measuredWebpageHeight, withoutWorkFiles, type WebpageMeasurement } from "../../../../packages/shared/domain/auto-layout";
 import { organizeSelection } from "../../../../packages/shared/domain/canvas-shortcuts";
 import { effectiveMediaNode, primaryMedia, selectPrimaryCommand } from "../../../../packages/shared/media/media-slot";
 import { avoidMediaOverlap, duplicateOffsetNearSource } from "../../../../packages/shared/media/media-placement";
@@ -1100,14 +1099,12 @@ export function Canvas(props: Props) {
   latestViewFolder.current = viewFolder;
   const folders = useMemo(() => folderProjection(canvasProject.nodes, viewFolder?.id), [canvasProject.nodes, viewFolder?.id]);
   // A closed folder occupies its card on the board; its group frame geometry is kept for when it opens.
-  const [webpageHeights, setWebpageHeights] = useState<Record<string, { content: string; width: number; height: number }>>({});
+  const [webpageHeights, setWebpageHeights] = useState<Record<string, WebpageMeasurement>>({});
   const nodes = useMemo(() => canvasProject.nodes.map((n) => {
     const node = !referencePicker && preview[n.id] ? { ...n, ...preview[n.id] } : n;
     if (folders.hidden.has(node.id)) return node;
-    const webpage = webpageHeights[node.id];
-    if (webpage && node.html && webpage.width === node.width && webpage.height > node.height &&
-      webpage.content === canvasHtmlContent(node.html))
-      return { ...node, height: webpage.height };
+    const height = measuredWebpageHeight(node, webpageHeights[node.id]);
+    if (height !== undefined && height > node.height) return { ...node, height };
     return folderFootprint(node);
   }), [canvasProject.nodes, preview, Boolean(referencePicker), folders.hidden, webpageHeights]);
   const resultBatches = useMemo(() => resultBatchProjection(canvasProject), [canvasProject]);
@@ -1977,6 +1974,15 @@ export function Canvas(props: Props) {
     if (selectedBoundsClippedAfterShrink(bounds, current, before, size) || covered || editorCovered)
       fitVisible([bounds], 100, current.zoom);
   }, [size, selection, project.nodes, expandedStackIds, fitVisible, drawer, suspended]);
+  const layoutProject = (initial: Project, layer?: { parentId?: string }) =>
+    layoutFootprints(layer ? initial : withoutWorkFiles(initial), node => window.studio.measureCanvasHtmlCard({
+      projectId: initial.id, revision: initial.revision, nodeId: node.id,
+    }), webpageHeights, layer);
+  const fitLayoutNodes = (saved: Project, layout: Project, hidden: Set<string>) => {
+    const heights = new globalThis.Map(layout.nodes.filter(n => n.html).map(n => [n.id, n.height]));
+    return withoutWorkFiles(saved).nodes.filter(n => !hidden.has(n.id))
+      .map(n => heights.has(n.id) ? { ...n, height: heights.get(n.id)! } : folderFootprint(n));
+  };
   const arrangeCanvas = async () => {
     if (pendingCommit.current || gesture.current || pickingReference || suspended) return;
     // Inside a folder, arranging means its own contents, packed from the folder's corner (the card does not move).
@@ -1987,7 +1993,8 @@ export function Canvas(props: Props) {
     try {
       const canvasRect = ref.current?.getBoundingClientRect();
       const aspectRatio = canvasRect && canvasRect.height > 0 ? canvasRect.width / canvasRect.height : 1.6;
-      const plan = await calculateAutoLayout(withoutWorkFiles(initial), expandedStackIds, expandedResultBatchId, aspectRatio);
+      const layout = await layoutProject(initial);
+      const plan = await calculateAutoLayout(layout, expandedStackIds, expandedResultBatchId, aspectRatio);
       if (!ref.current || latestProject.current.id !== initial.id || latestSuspended.current || latestPicker.current || latestInputReference.current) return;
       if (latestExpandedStackKey.current !== expandedStackKey || latestExpandedResultBatchId.current !== expandedResultBatchId) {
         notify({ id: "canvasUi.arrangeStackChanged" });
@@ -2006,8 +2013,7 @@ export function Canvas(props: Props) {
       setSelection([]);
       const savedBatches = resultBatchProjection(saved);
       const savedFolders = folderProjection(withoutWorkFiles(saved).nodes);
-      const visibleNodes = withoutWorkFiles(saved).nodes.filter(node => !savedBatches.hidden.has(node.id) && !savedFolders.hidden.has(node.id))
-        .map(folderFootprint);
+      const visibleNodes = fitLayoutNodes(saved, layout, new Set([...savedBatches.hidden, ...savedFolders.hidden]));
       const expandedBatch = expandedResultBatchId
         ? savedBatches.roots.get(expandedResultBatchId) : undefined;
       const placement = expandedBatch
@@ -2030,13 +2036,13 @@ export function Canvas(props: Props) {
     pendingCommit.current = true; setArranging(true);
     const initial = latestProject.current;
     try {
-      const saved = await dispatch(organizeSelection(initial, { action: "organize", scope: "group", groupId: folderId }),
+      const layout = await layoutProject(initial, { parentId: folderId });
+      const saved = await dispatch(organizeSelection(layout, { action: "organize", scope: "group", groupId: folderId }),
         { projectId: initial.id, revision: initial.revision });
       if (!saved || !ref.current || latestProject.current.id !== initial.id) return;
       setSelection([]);
       const shown = folderProjection(withoutWorkFiles(saved).nodes, folderId);
-      fitVisible(canvasFitBounds(withoutWorkFiles(saved).nodes.filter(node => !shown.hidden.has(node.id))
-        .map(folderFootprint), expandedStackIds, true));
+      fitVisible(canvasFitBounds(fitLayoutNodes(saved, layout, shown.hidden), expandedStackIds, true));
       notify({ id: "canvasUi.arrangeFolderSaved" });
     } catch (error) {
       if (ref.current && latestProject.current.id === initial.id) notify(String(error).replace(/^Error: /, ""));
@@ -2051,7 +2057,8 @@ export function Canvas(props: Props) {
     const initial = latestProject.current, ids = [...latestSelection.current];
     try {
       const group = ids.length === 1 && initial.nodes.find(n => n.id === ids[0] && n.kind === "group");
-      const command = organizeSelection(initial, group ? { action: "organize", scope: "group", groupId: group.id }
+      const layout = await layoutProject(initial, { parentId: group ? group.id : initial.nodes.find(n => n.id === ids[0])?.parentId });
+      const command = organizeSelection(layout, group ? { action: "organize", scope: "group", groupId: group.id }
         : { action: "organize", scope: "selection", nodeIds: ids });
       const saved = await dispatch(command, { projectId: initial.id, revision: initial.revision });
       if (saved) notify({ id: "canvasUi.arrangeSelectionSaved" });

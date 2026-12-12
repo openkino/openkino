@@ -20,7 +20,7 @@ import { qualityReportOptionsSchema } from "../../../../packages/shared/media/qu
 import { touchedNodeIds } from "../../../../packages/shared/ipc/agent-follow";
 import { canvasMoveMembers } from "../../../../packages/shared/domain/canvas-layout";
 import { shortcutFields, localShortcut, shortcutRoots } from "../../../../packages/shared/domain/canvas-shortcuts";
-import { createAutoLayout, withoutWorkFiles } from "../../../../packages/shared/domain/auto-layout";
+import { createAutoLayout, layoutFootprints, withoutWorkFiles } from "../../../../packages/shared/domain/auto-layout";
 import ELK from "elkjs/lib/elk.bundled.js";
 import { CanvasShortcutPlans, canvasOutputs } from "../canvas/canvas-shortcut-plans";
 import { outputPlacementSchema, placeCanvasOutputs } from "../../../../packages/shared/domain/canvas-output-placement";
@@ -2090,8 +2090,12 @@ export class CanvasAgentTools {
           if (!roots.length) throw new Error("范围为空，没有可处理节点");
           const sourceIds = roots.flatMap(n => canvasMoveMembers(p, n).map(m => m.id));
           // Full-canvas auto layout uses the same algorithm as the native toolbar.
-          const command = args.action === "organize" && args.scope === "canvas"
-            ? (await createAutoLayout(withoutWorkFiles(p), new ELK())).command : localShortcut(p, args);
+          const full = args.action === "organize" && args.scope === "canvas";
+          const layout = args.action === "organize" ? await layoutFootprints(full ? withoutWorkFiles(p) : p, async node => {
+            const { measureCanvasHtmlCard } = await import("../canvas/canvas-html");
+            return measureCanvasHtmlCard(p, node, this.options.store.assetDirectory, signal);
+          }, {}, full ? undefined : { parentId: roots[0].parentId }) : p;
+          const command = full ? (await createAutoLayout(layout, new ELK())).command : localShortcut(layout, args);
           this.assertBound(context, signal);
           const preview = this.shortcuts.prepare(queryOwner, args.operationId, p, command,
             args.action === "organize" && args.scope === "canvas" ? [] : sourceIds);

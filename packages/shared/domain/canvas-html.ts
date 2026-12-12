@@ -41,6 +41,18 @@ export const CANVAS_HTML_CONTENT_HEIGHT = `(() => {
 /** Message a shared page posts to its card with {@link CANVAS_HTML_CONTENT_HEIGHT}. */
 export const CANVAS_HTML_HEIGHT_MESSAGE = "openkinoWebpageHeight";
 
+/** Live cards and offscreen layout wait for the same fonts and layout frames. */
+export const MEASURE_CANVAS_HTML = `document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(${CANVAS_HTML_CONTENT_HEIGHT})))))`;
+
+export function webpageCardHeight(contentHeight: number) {
+  if (!Number.isFinite(contentHeight)) throw new Error("Invalid webpage content height");
+  return Math.min(100_000, Math.ceil(contentHeight) + 2);
+}
+
+export function animationCardHeight(width: number, stage: NonNullable<CanvasHtml["animation"]>) {
+  return Math.min(100_000, Math.round(width * stage.height / stage.width));
+}
+
 // Like the desktop card (src/CanvasHtmlCard.tsx): measured once loaded and again when the width changes, never on
 // a height change, which the measurement itself causes.
 const REPORT_HEIGHT = `<script>(() => {

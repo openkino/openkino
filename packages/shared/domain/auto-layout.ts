@@ -5,11 +5,33 @@ import type { CanvasNode, Command, Project } from "../ipc/types";
 import { resultBatchProjection } from "./result-batch";
 import { inlineStackFootprint } from "./stack-footprint";
 import { layoutNameFamilies } from "./layout-names";
-import { FOLDER_CARD, isFolder } from "./folders";
+import { FOLDER_CARD, folderProjection, isFolder } from "./folders";
+import { animationCardHeight, canvasHtmlContent } from "./canvas-html";
 
 import { LAYOUT, layoutSubmissionTimes, packBlocks, packCards, simpleGraphLayout } from "./layout-rules";
 
-/** Arrange geometry with stacks as atomic units; preserve membership and content. */
+export type WebpageMeasurement = { content: string; width: number; height: number };
+
+export function measuredWebpageHeight(node: CanvasNode, measurement?: WebpageMeasurement) {
+  if (!node.html) return;
+  if (node.html.animation) return animationCardHeight(node.width, node.html.animation);
+  if (measurement?.width === node.width && measurement.content === canvasHtmlContent(node.html))
+    return measurement.height;
+}
+
+/** Project only the visible card sizes. Persist positions and group frames, never these HTML heights. */
+export async function layoutFootprints(project: Project, measure: (node: CanvasNode) => Promise<number>,
+  measurements: Record<string, WebpageMeasurement> = {}, layer?: { parentId?: string }) {
+  const hidden = layer ? undefined : folderProjection(project.nodes).hidden;
+  const nodes = [...project.nodes];
+  for (const [i, node] of nodes.entries()) {
+    if (!node.html || node.stackId || hidden?.has(node.id) || (layer && node.parentId !== layer.parentId)) continue;
+    const height = measuredWebpageHeight(node, measurements[node.id]) ?? await measure(node);
+    if (height > node.height) nodes[i] = { ...node, height };
+  }
+  return { ...project, nodes };
+}
+
 /** Hidden Agent work files keep their positions; arrange only what the user sees. */
 export function withoutWorkFiles(project: Project): Project {
   const hidden = new Set(project.nodes.filter(node => node.workFile).map(node => node.id));

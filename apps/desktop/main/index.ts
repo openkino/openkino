@@ -7,7 +7,7 @@ import { assertByokUrlAllowed } from "./generation/byok-door";
 import { startByokLocalProxy } from "./generation/byok-proxy";
 import { BYOK_SERVICE_IDS, byokService, isByokServiceId, type ByokServiceId } from "../../../packages/shared/ipc/byok";
 import { hostMessage, setHostLocale } from "./app/host-message";
-import { canvasHtmlScheme, createCanvasHtmlCards, saveCanvasWebpageImage } from "./canvas/canvas-html";
+import { canvasHtmlScheme, createCanvasHtmlCards, measureCanvasHtmlCard, saveCanvasWebpageImage } from "./canvas/canvas-html";
 import { appViewMenuRoles } from "./app/app-menu-roles";
 import { startAppUpdates, type AppUpdates } from "./app/app-update-runtime";
 import { CanvasEditPreparations, CanvasEditPreparationError, assertCanvasEditPrepared } from "./canvas/canvas-edit-preparation";
@@ -124,7 +124,7 @@ import { ProjectTransfer } from "./canvas/project-transfer";
 import { CanvasMediaService } from "./canvas/canvas-media-service";
 import { configureYtDlpResource, downloadUrlMedia } from "./media/yt-dlp-downloader";
 import { AgentUsageService } from "./agent/agent-usage";
-import { resolveCodexExecutable } from "./agent/codex-executable";
+import { codexVersion, resolveCodexExecutable } from "./agent/codex-executable";
 import { resolveClaudeExecutable } from "./agent/claude-launch";
 import { configureAntigravityResource, resolveAntigravityExecutable } from "./agent/antigravity-executable";
 import { ExportDirectories } from "./app/export-directories";
@@ -1107,6 +1107,7 @@ async function initialize(): Promise<void> {
     signIn: async (source, switchAccount) => source === "claude-local" ? signInClaude(await claudeExecutable())
       : source === "antigravity-local" ? signInAntigravity(await resolveAntigravityExecutable(), switchAccount)
       : signInCodex(await codexExecutable(), url => shell.openExternal(url)),
+    readCodexVersion: async () => codexVersion(await codexExecutable()),
     prewarmLocalSessions: true,
   });
   agentIpcHub = new AgentIpcHub(agentChatService.handlers);
@@ -2759,6 +2760,14 @@ async function initialize(): Promise<void> {
     })();
     importReceipts.set(receiptKey, receipt);
     return receipt;
+  });
+  register("measureCanvasHtmlCard", async (request: unknown) => {
+    const { projectId, nodeId, revision } = z.object({ projectId: z.string(), nodeId: z.string(), revision: z.number().int() }).strict().parse(request);
+    requireProject(projectId);
+    const project = store.get(projectId);
+    const node = project.nodes.find(candidate => candidate.id === nodeId);
+    if (!node?.html || project.revision !== revision) throw new Error("画布已更改，请重新整理");
+    return measureCanvasHtmlCard(project, node, store.assetDirectory);
   });
   register("prepareCanvasHtmlCard", async (request: unknown) => {
     const { projectId, nodeId, preview } = z.object({ projectId: z.string(), nodeId: z.string(), preview: z.boolean().optional() }).strict().parse(request);

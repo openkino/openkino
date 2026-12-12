@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import type { CanvasNode, Project } from "../../../../packages/shared/ipc/types";
 import { canvasHtmlRevision, canvasNodeVersion } from "./canvas-node-version";
 import { h264EncoderArgs, mediaResponse, runMedia } from "../media/media";
-import { CANVAS_HTML_BASE_CSS } from "../../../../packages/shared/domain/canvas-html";
+import { CANVAS_HTML_BASE_CSS, MEASURE_CANVAS_HTML, webpageCardHeight } from "../../../../packages/shared/domain/canvas-html";
 
 export const canvasHtmlScheme = "openkino-webpage";
 const origin = `${canvasHtmlScheme}://page`;
@@ -224,6 +224,19 @@ async function openOffscreenCanvasHtml(input: {
     clearTimeout(timer);
   }
   return { window, close, diagnostics, sourceRevision: page.sourceRevision };
+}
+
+export async function measureCanvasHtmlCard(project: Project, node: CanvasNode, assetDirectory: string, signal?: AbortSignal) {
+  const preview = await openOffscreenCanvasHtml({ project, node, assetDirectory, signal,
+    width: Math.round(node.width), height: Math.round(node.height) });
+  const timer = setTimeout(preview.close, 20_000);
+  try {
+    await preview.window.webContents.insertCSS(CANVAS_HTML_BASE_CSS + INFO_WEBPAGE_RESPONSIVE_CSS);
+    return webpageCardHeight(await preview.window.webContents.executeJavaScript(MEASURE_CANVAS_HTML));
+  } finally {
+    clearTimeout(timer);
+    preview.close();
+  }
 }
 
 export async function captureCanvasHtml(input: Parameters<typeof openOffscreenCanvasHtml>[0]) {

@@ -82,6 +82,9 @@ npm run package:desktop    # Package signed desktop app into release/
 
 ## Contribution Rules
 
+- Submit every change to `main` through a pull request from a topic branch. Never push directly to `main`.
+- Write commit messages, pull request titles, descriptions, and review comments in English.
+
 - Keep changes small, focused, and easy to revert.
 - Never commit secrets, personal paths, build artifacts (`dist/`, `dist-electron/`, `release/`), or ad-hoc scratch reports.
 - Run `npm run typecheck`, `npm test`, and `npm run build` before opening a pull request.

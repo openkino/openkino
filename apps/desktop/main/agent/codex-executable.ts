@@ -1,8 +1,17 @@
 import path from "node:path";
-import { discoverExecutable, loginShellPath } from "../app/discover-executable";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { discoverExecutable, localCliEnvironment, loginShellPath } from "../app/discover-executable";
 import type { RuntimeResources } from "../app/runtime-resources";
 import { RUNTIME_RESOURCES } from "../../../../packages/shared/ipc/runtime-resources";
 import { platformFeatures } from "../../../../packages/shared/ipc/platform-features";
+
+export async function codexVersion(executable: string) {
+  const { stdout } = await promisify(execFile)(executable, ["--version"], {
+    env: await localCliEnvironment(executable), windowsHide: true, timeout: 10000,
+  });
+  return stdout.trim();
+}
 
 /** One host-owned choice for chat and login; discovery never downloads. */
 export async function resolveCodexExecutable(resources: RuntimeResources) {

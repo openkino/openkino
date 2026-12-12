@@ -1,6 +1,6 @@
 import { Film, FolderOpen, ImagePlus, LoaderCircle } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { CANVAS_HTML_CONTENT_HEIGHT, canvasHtmlContent } from "../../../../packages/shared/domain/canvas-html";
+import { MEASURE_CANVAS_HTML, animationCardHeight, canvasHtmlContent, webpageCardHeight } from "../../../../packages/shared/domain/canvas-html";
 import type { CanvasNode, Project } from "../../../../packages/shared/ipc/types";
 import { PreviewCloseButton } from "./PreviewCloseButton";
 import { IconButton, Popover } from "./ui";
@@ -11,7 +11,6 @@ import "./canvas-html.css";
 // keeps its picture without a live page.
 const knownSnapshots = new Map<string, { content: string; url: string }>();
 
-const measureContent = `new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(${CANVAS_HTML_CONTENT_HEIGHT}))))`;
 
 export function CanvasHtmlCard({ projectId, node, live = true, onHeight, onPreviewClose }: {
   projectId: string;
@@ -84,15 +83,15 @@ export function CanvasHtmlCard({ projectId, node, live = true, onHeight, onPrevi
       const measure = () => {
         const width = nodeWidth.current;
         if (html.animation) {
-          onHeightRef.current?.(Math.min(100_000, Math.round(width * html.animation.height / html.animation.width)), sourceKey, width);
+          onHeightRef.current?.(animationCardHeight(width, html.animation), sourceKey, width);
           void api.snapshotCanvasHtmlCard({ projectId, nodeId, guestId: guest.getWebContentsId() }).then(snapshot => {
             if (active) { remember(snapshot.url); setReady(true); }
           }, failed);
           return;
         }
-        void guest.executeJavaScript(measureContent).then((height: number) => {
+        void guest.executeJavaScript(MEASURE_CANVAS_HTML).then((height: number) => {
           if (!active || !Number.isFinite(height)) return;
-          onHeightRef.current?.(Math.min(100_000, height + 2), sourceKey, width);
+          onHeightRef.current?.(webpageCardHeight(height), sourceKey, width);
           void api.snapshotCanvasHtmlCard({ projectId, nodeId, guestId: guest.getWebContentsId() }).then(snapshot => {
             if (active) { remember(snapshot.url); setReady(true); }
           }, failed);
