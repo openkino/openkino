@@ -15,8 +15,9 @@ test('a Windows library folder import copies its footage when a link is refused'
   const footage = join(source, 'footage.mp4');
   await copyFile(new URL('../../library/effects/letterbox/preview.mp4', import.meta.url), footage);
   const refused = Object.assign(new Error('link refused'), { code: 'EPERM' });
-  const [landed] = await bringIn(library, 'saved', [source], 'link', {
+  const [landed, file] = await bringIn(library, 'saved', [source, footage], 'link', {
     anywhere: true, platform: 'win32', makeLink: async () => { throw refused; },
   });
+  assert.deepEqual(await readFile(join(library, file)), await readFile(footage));
   assert.deepEqual(await readFile(join(library, landed, 'footage.mp4')), await readFile(footage));
 });
