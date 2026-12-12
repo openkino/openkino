@@ -8,10 +8,9 @@ import { applyCommand, createNode } from "../packages/shared/domain/domain";
 import { ProjectStore } from "../apps/desktop/main/canvas/storage";
 import {
   GenerationService,
-  SettingsStore,
 } from "../apps/desktop/main/generation/providers";
-import { ByokMediaClient } from "../apps/desktop/main/generation/byok-client";
-import { buildByokGenerationRequest } from "../apps/desktop/main/generation/byok-generation-request";
+import { OpenkinoMediaClient } from "../apps/desktop/main/generation/openkino-cloud-client";
+import { buildOpenkinoGenerationRequest } from "../apps/desktop/main/generation/openkino-generation-request";
 import { requestOpenkinoQuote } from "../apps/desktop/main/generation/openkino-quote";
 
 const signal = new AbortController().signal;
@@ -134,11 +133,11 @@ describe("Generation and quote request parity", () => {
         String(url).endsWith("/quotes") ? quote : { task_id: "mock-job" },
       );
     };
-    const request = buildByokGenerationRequest(model, input);
+    const request = buildOpenkinoGenerationRequest(model, input);
     await requestOpenkinoQuote("desktop-session-token", request.body, signal, {
       fetchImpl,
     });
-    await new ByokMediaClient("openkino", "desktop-session-token", undefined, {
+    await new OpenkinoMediaClient("desktop-session-token", {
       fetchImpl,
     }).submit(model, input, signal);
     expect(calls.map((call) => call.url)).toEqual([
@@ -167,7 +166,7 @@ async function preparedService(openkinoQuote: typeof requestOpenkinoQuote) {
   const node = createNode("video");
   node.prompt = "Rain";
   node.config = {
-    provider: "byok",
+    provider: "openkino",
     model: "openkino/happywan",
     mode: "全能参考",
     ratio: "16:9",
@@ -178,15 +177,11 @@ async function preparedService(openkinoQuote: typeof requestOpenkinoQuote) {
   await store.updateDocument(store.current.id, (project) =>
     applyCommand(project, { type: "create_node", node }),
   );
-  const settings = new SettingsStore(path.join(root, "settings.json"), {
-    encryptString: (value) => Buffer.from(value),
-    decryptString: (value) => value.toString(),
-  });
   const generationClient = vi.fn();
-  const service = new GenerationService(store, settings, root, {
+  const service = new GenerationService(store, root, {
     openkinoSessionToken: () => "desktop-session-token",
     openkinoQuote,
-    byokClientFactory: generationClient,
+    openkinoClientFactory: generationClient,
   });
   services.push(service);
   return { root, service, node, store, generationClient };
@@ -214,8 +209,8 @@ describe("Prepared video quote", () => {
     const node = createNode(kind);
     node.prompt = "Rain";
     node.config = kind === "image"
-      ? { provider: "byok", model: "openkino/kling-image-4", mode: "标准", ratio: "1:1", resolution: "2K", duration: 0, count: 2 }
-      : { provider: "byok", model: "openkino/suno", mode: "歌词成曲", ratio: "原声", resolution: "wav", duration: 0, count: 1, parameters: { max_mode: true, style: "ambient", title: "Rain", version: "v6" } };
+      ? { provider: "openkino", model: "openkino/kling-image-4", mode: "标准", ratio: "1:1", resolution: "2K", duration: 0, count: 2 }
+      : { provider: "openkino", model: "openkino/suno", mode: "歌词成曲", ratio: "原声", resolution: "wav", duration: 0, count: 1, parameters: { max_mode: true, style: "ambient", title: "Rain", version: "v6" } };
     await store.updateDocument(store.current.id, project => applyCommand(project, { type: "create_node", node }));
     expect(await service.quoteCanvasGeneration(store.current.id, node.id, signal)).toEqual(quote);
     expect(await service.quoteCanvasNonVideo(store.current.id, node.id, signal)).toEqual(quote);
@@ -298,7 +293,7 @@ it('binary-stages a valid large image so quote JSON stays below the gateway 20 M
   const bytes = await sharp({create:{width:2400,height:2400,channels:3,background:'#356879'}}).png({compressionLevel:0}).toBuffer();
   const input = {_kind:'image',prompt:'Keep the scene',count:1,resolution:'2K',aspect_ratio:'auto',image_urls:[`data:image/png;base64,${bytes.toString('base64')}`]};
   const model = 'openkino/seedream-5.5';
-  const request = buildByokGenerationRequest(model,input);
+  const request = buildOpenkinoGenerationRequest(model,input);
   expect(Buffer.byteLength(JSON.stringify(request.body))).toBeGreaterThan(20*1024*1024);
   const calls: string[] = [];
   const bodies: Record<string,unknown>[] = [];
@@ -317,6 +312,6 @@ it('binary-stages a valid large image so quote JSON stays below the gateway 20 M
   await expect(requestOpenkinoQuote('desktop-session-token',request.body,signal,{fetchImpl})).resolves.toEqual(quote);
   expect(calls).toEqual(['https://desktop.openkino.app/v1/media/upload','https://desktop.openkino.app/v1/quotes']);
   expect(bodies[0].image_urls).toEqual(['https://media.example.com/signed-reference.png']);
-  await new ByokMediaClient('openkino','desktop-session-token',undefined,{fetchImpl}).submit(model,input,signal);
+  await new OpenkinoMediaClient('desktop-session-token', {fetchImpl}).submit(model,input,signal);
   expect(bodies[0]).toEqual(bodies[1]);
 });

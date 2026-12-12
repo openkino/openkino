@@ -8,10 +8,10 @@ import { approveVideoGeneration } from "../apps/desktop/main/generation/video-ge
 function request() {
   const node = createNode("video");
   node.prompt = "Rain";
-  node.config = { provider: "byok", model: "openkino/happywan", mode: "全能参考", ratio: "16:9", resolution: "720P", duration: 10, count: 1 };
+  node.config = { provider: "openkino", model: "openkino/happywan", mode: "全能参考", ratio: "16:9", resolution: "720P", duration: 10, count: 1 };
   const plan: CanvasVideoPlan = {
     planId: "prepared-quote", projectId: "project", nodeId: node.id, title: node.title,
-    fingerprint: "fingerprint", credentialVersion: 1, provider: "byok", endpoint: node.config.model,
+    fingerprint: "fingerprint", credentialVersion: 1, provider: "openkino", endpoint: node.config.model,
     prompt: node.prompt, config: node.config, references: [], generateAudio: true,
     quoteCredits: gatewayQuote.credits,
     cost: "每段 12.3 积分，共 1 段（网关报价，按实际账单结算）；仅本次，不自动重试",

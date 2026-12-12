@@ -281,13 +281,9 @@ describe("DesktopTelemetry", () => {
 
   it("persists telemetryEnabled in SettingsStore with default true", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "openkino-settings-telemetry-"));
-    const secrets = {
-      encryptString: (value: string) => Buffer.from(value, "utf8"),
-      decryptString: (buf: Buffer) => buf.toString("utf8"),
-    };
     try {
       const file = path.join(dir, "settings.json");
-      const store = new SettingsStore(file, secrets);
+      const store = new SettingsStore(file);
       const initial = await store.load();
       expect(initial.telemetryEnabled).toBe(true);
       expect(store.telemetryEnabled()).toBe(true);
@@ -297,10 +293,10 @@ describe("DesktopTelemetry", () => {
       expect(store.telemetryEnabled()).toBe(false);
 
       // Other settings saves preserve telemetryEnabled.
-      const afterOtherSave = await store.save({ imageModel: "fal-ai/flux/schnell" });
+      const afterOtherSave = await store.save({ imageModel: "openkino/nano-banana-3" });
       expect(afterOtherSave.telemetryEnabled).toBe(false);
 
-      const reloaded = new SettingsStore(file, secrets);
+      const reloaded = new SettingsStore(file);
       const loaded = await reloaded.load();
       expect(loaded.telemetryEnabled).toBe(false);
       expect(reloaded.telemetryEnabled()).toBe(false);
