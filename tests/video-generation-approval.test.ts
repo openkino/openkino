@@ -51,14 +51,15 @@ describe("Native video quote confirmation", () => {
     expect(confirm).not.toHaveBeenCalled();
   });
 
-  it("labels a direct BYOK provider and does not request an OpenKino quote", async () => {
+  it("labels a local CLI provider and does not request an OpenKino quote", async () => {
     const { node, plan } = request();
-    node.config!.model = "openrouter/example-video";
+    node.config!.provider = "local_cli";
+    node.config!.model = "codex-cli/video";
     const quote = vi.fn(async () => plan);
     const confirm = vi.fn<Parameters<typeof approveVideoGeneration>[1]>(async () => ({ response: 0 }));
     expect(await approveVideoGeneration(node, confirm, "en", quote)).toBe(false);
     expect(quote).not.toHaveBeenCalled();
-    expect(confirm.mock.calls[0][0].detail).toContain("OpenRouter");
+    expect(confirm.mock.calls[0][0].detail).toContain("local CLI");
     expect(confirm.mock.calls[0][0].detail).not.toContain("undefined");
   });
 });
