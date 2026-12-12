@@ -29,7 +29,22 @@ import { openkinoModelSpec } from '../../../../packages/shared/models/openkino-m
 const defaultPlatformOrigin='https://desktop.openkino.app';
 /** Keep a generous submit timeout so synchronous upstream generations finish cleanly. */
 const jobSubmitTimeoutMs=300_000;
-type Session={token:string;userId:string;email:string;analyticsDistinctId?:string};
+type Session={token:string;userId:string;email:string;name?:string;avatarUrl?:string;analyticsDistinctId?:string};
+function extractUserProfile(user:unknown):{name?:string;avatarUrl?:string}{
+  if(!user||typeof user!=='object')return {};
+  const record=user as Record<string,unknown>;
+  const rawName=typeof record.name==='string'?record.name.trim():'';
+  const name=rawName?rawName.slice(0,120):undefined;
+  const rawAvatar=typeof record.image==='string'?record.image:typeof record.avatarUrl==='string'?record.avatarUrl:typeof record.picture==='string'?record.picture:'';
+  let avatarUrl:string|undefined;
+  if(rawAvatar&&rawAvatar.length<=2048){
+    try{
+      const parsed=new URL(rawAvatar);
+      if(parsed.protocol==='https:'&&!parsed.username&&!parsed.password)avatarUrl=parsed.href;
+    }catch{}
+  }
+  return {...(name?{name}:{}),...(avatarUrl?{avatarUrl}:{})};
+}
 const e2eSessionExpired = 'E2E 会话已过期，请重新取 token';
 /** Transport used by the manual cloud backup core. Kept small so the sync
  * implementation can be tested with an in-memory fake. */
@@ -79,6 +94,11 @@ export class PlatformService {
   private credentialWork:Promise<unknown>=Promise.resolve();
   private checkoutUrls=new Set<string>();
   private jobStates=new Map<string,string>();
+  private profileSyncedForUser?:string;
+  private sessionProfile(){
+    if(!this.session)return {};
+    return {email:this.session.email,...(this.session.name?{name:this.session.name}:{}),...(this.session.avatarUrl?{avatarUrl:this.session.avatarUrl}:{})};
+  }
   trustedCheckoutUrl(value:string){try{const url=new URL(value);return url.protocol==='https:'&&url.hostname==='pancake.waffo.ai'&&!url.username&&!url.password&&this.checkoutUrls.has(url.href);}catch{return false;}}
   private rememberCheckout(value:unknown){if(typeof value!=='string')return;try{const url=new URL(value);if(url.protocol==='https:'&&url.hostname==='pancake.waffo.ai'&&!url.username&&!url.password)this.checkoutUrls.add(url.href);}catch{}}
   constructor(private root:string,private store:ProjectStore,private encryption:{encryptString(s:string):Buffer;decryptString(b:Buffer):string},private request:typeof fetch,private options?:{origin:string;openExternal:(url:string)=>Promise<unknown>;onAuthenticated?:()=>void;onAccountChanged?:()=>void;development?:boolean},private hasFalKey:()=>boolean=()=>false){
@@ -197,7 +217,7 @@ export class PlatformService {
       if (typeof token !== 'string' || !token) throw Error('E2E session file must contain access_token');
       const data = await this.api('auth/get-session', undefined, token, true);
       const analyticsDistinctId = typeof data?.analyticsDistinctId === 'string' ? data.analyticsDistinctId : typeof data?.user?.analyticsDistinctId === 'string' ? data.user.analyticsDistinctId : undefined;
-      await this.saveSession({ token, userId: data.user.id, email: data.user.email, ...(analyticsDistinctId ? { analyticsDistinctId } : {}) });
+      await this.saveSession({ token, userId: data.user.id, email: data.user.email, ...extractUserProfile(data.user), ...(analyticsDistinctId ? { analyticsDistinctId } : {}) });
       return;
     }
     try{this.session=JSON.parse(this.encryption.decryptString(await fs.readFile(path.join(this.root,'session.bin'))));}catch{this.session=undefined;}
@@ -356,16 +376,16 @@ export class PlatformService {
     if(args.action==='google-poll'){
       if(!this.device)throw Error('此版本不支持 Google 登录');
       if(this.googleLogin?.error)throw this.googleLogin.error;
-      return this.googleLogin?.receipt??{authenticated:!!this.session,...this.session?{email:this.session.email}:{}};
+      return this.googleLogin?.receipt??{authenticated:!!this.session,...this.sessionProfile()};
     }
     if(this.device)throw Error('请使用 Google 登录 OpenKino');
     if(args.action!=='login'&&args.action!=='signup')throw Error('登录操作无效');
     const data=await this.api('auth/'+(args.action==='signup'?'sign-up/email':'sign-in/email'),{email:args.email,password:args.password,...args.action==='signup'?{name:'OpenKino User'}:{}},undefined);
     const analyticsDistinctId=typeof data?.analyticsDistinctId==='string'?data.analyticsDistinctId:typeof data?.user?.analyticsDistinctId==='string'?data.user.analyticsDistinctId:undefined;
-    const session={token:data.token,userId:data.user.id,email:data.user.email,...(analyticsDistinctId?{analyticsDistinctId}:{})};
+    const session={token:data.token,userId:data.user.id,email:data.user.email,...extractUserProfile(data.user),...(analyticsDistinctId?{analyticsDistinctId}:{})};
     if(typeof session.token!=='string'||typeof session.userId!=='string')throw Error('登录响应无效');
     await this.saveSession(session);
-    return {authenticated:true,email:session.email};
+    return {authenticated:true,...this.sessionProfile()};
   }
   /** Ephemeral local OAuth waiting only: no cloud task or persistent scheduler. */
   private async waitForGoogle(login:NonNullable<PlatformService['googleLogin']>){
@@ -382,10 +402,10 @@ export class PlatformService {
           const data=await this.api('auth/get-session',undefined,token);
           if(this.googleLogin!==login||login.revision!==this.authRevision)throw Error('登录已取消');
           const analyticsDistinctId=typeof data?.analyticsDistinctId==='string'?data.analyticsDistinctId:typeof data?.user?.analyticsDistinctId==='string'?data.user.analyticsDistinctId:undefined;
-          await this.saveSession({token,userId:data?.user?.id,email:data?.user?.email,...(analyticsDistinctId?{analyticsDistinctId}:{})},()=>{if(this.googleLogin!==login||login.revision!==this.authRevision)throw Error('登录已取消');});
+          await this.saveSession({token,userId:data?.user?.id,email:data?.user?.email,...extractUserProfile(data?.user),...(analyticsDistinctId?{analyticsDistinctId}:{})},()=>{if(this.googleLogin!==login||login.revision!==this.authRevision)throw Error('登录已取消');});
         });
         if(this.googleLogin!==login||login.revision!==this.authRevision)return;
-        login.receipt={...result,...result.authenticated?{email:this.session?.email}:{}};
+        login.receipt={...result,...result.authenticated?this.sessionProfile():{}};
         if(result.authenticated){try{this.options?.onAuthenticated?.();}catch{/* Authentication is saved even if its originating window closed. */}return;}
       }
     }catch(error){if(this.googleLogin===login&&!login.controller.signal.aborted)login.error=error instanceof Error?error:Error('登录未完成，请重试');}
@@ -408,7 +428,7 @@ export class PlatformService {
     this.credentialWork=work.catch(()=>{});await work;
   }
   private async clearSession(token=this.session?.token){
-    const work=this.credentialWork.then(async()=>{if(this.session?.token!==token)return;this.session=undefined;this.checkoutUrls.clear();await fs.rm(path.join(this.root,'session.bin'),{force:true});});
+    const work=this.credentialWork.then(async()=>{if(this.session?.token!==token)return;this.session=undefined;this.profileSyncedForUser=undefined;this.checkoutUrls.clear();await fs.rm(path.join(this.root,'session.bin'),{force:true});});
     this.credentialWork=work.catch(()=>{});await work;
   }
   private intentFile(id:string){return path.join(this.root,'intents',id+'.json');}
@@ -452,12 +472,21 @@ export class PlatformService {
       try{
         const balance=await this.api('account/wallet');
         check();
+        if(!this.session!.avatarUrl&&this.profileSyncedForUser!==owner){
+          this.profileSyncedForUser=owner;
+          const profileData=await this.api('auth/get-session',undefined,this.session!.token).catch(()=>undefined);
+          check();
+          const profile=extractUserProfile(profileData?.user);
+          if((profile.avatarUrl&&profile.avatarUrl!==this.session!.avatarUrl)||(profile.name&&profile.name!==this.session!.name)){
+            await this.saveSession({...this.session!,...profile},check);
+          }
+        }
         // Normal desktop refresh only needs a balance. Full records stay on
         // the web account; explicit Agent/history callers can still inspect them.
-        if(!args.includeHistory)return {authenticated:true,email:this.session!.email,...balance};
+        if(!args.includeHistory)return {authenticated:true,...this.sessionProfile(),...balance};
         const [ledger,orders]=await Promise.all([this.api('account/ledger'),this.api('account/orders')]);
         check();for(const order of orders.orders??[])this.rememberCheckout(order.checkout_url);
-        return {authenticated:true,email:this.session!.email,...balance,...ledger,...orders};
+        return {authenticated:true,...this.sessionProfile(),...balance,...ledger,...orders};
       }
       catch(error){if(!this.session)return {authenticated:false,authMode:this.device?'google':'password'};throw error;}
     }

@@ -1,15 +1,23 @@
 import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
-import { useEffect, type MouseEvent } from 'react';
-import { Gem, UserRound } from 'lucide-react';
+import { useEffect, useState, type MouseEvent } from 'react';
+import { UserRound } from 'lucide-react';
 import { formatPlatformCredits, platformDisplayCredits, type PlatformResult } from '../../../../packages/shared/ipc/platform';
+
+function accountInitial(account?: PlatformResult): string {
+  const source = (account?.name || account?.email || '').trim();
+  return source ? source.charAt(0).toUpperCase() : 'U';
+}
 
 export function PlatformCreditsButton({onClick,account,onAccount,expanded}:{onClick:(event:MouseEvent<HTMLButtonElement>)=>void;account?:PlatformResult;onAccount:(account:PlatformResult)=>void;expanded?:boolean}) {
   const copy=useDesktopCopy();
   const locale=useDesktopLanguage()?.locale;
+  const [brokenAvatar,setBrokenAvatar]=useState<string>();
   const balance=account?.authenticated?account.wallet?.available:undefined;
   const displayBalance=balance!==undefined?platformDisplayCredits(balance):undefined;
   const signedOut=account?.authenticated===false;
-  const Icon=signedOut?UserRound:Gem;
+  const signedIn=account?.authenticated===true;
+  const avatarUrl=signedIn&&account?.avatarUrl&&account.avatarUrl!==brokenAvatar?account.avatarUrl:undefined;
+  useEffect(()=>{setBrokenAvatar(undefined);},[account?.avatarUrl]);
   useEffect(()=>{
     let active=true,sequence=0;
     const refresh=()=>{
@@ -25,7 +33,13 @@ export function PlatformCreditsButton({onClick,account,onAccount,expanded}:{onCl
     return()=>{active=false;window.removeEventListener('focus',refresh);remove?.();};
   },[onAccount]);
   return <button data-popover-anchor onClick={onClick} aria-expanded={expanded} title={displayBalance!==undefined?copy.creditBalance(displayBalance):signedOut?copy.signInForCredits:copy.viewCredits} aria-label={displayBalance!==undefined?copy.creditBalance(displayBalance):signedOut?copy.signIn:copy.viewCredits} style={{display:'inline-flex',alignItems:'center',gap:6,fontVariantNumeric:'tabular-nums'}}>
-    <Icon size={15} aria-hidden="true"/>
+    {signedIn
+      ? <span className="platform-account-avatar" aria-hidden="true">
+          {avatarUrl
+            ? <img src={avatarUrl} alt="" referrerPolicy="no-referrer" onError={()=>setBrokenAvatar(avatarUrl)}/>
+            : <span>{accountInitial(account)}</span>}
+        </span>
+      : <UserRound size={15} aria-hidden="true"/>}
     <span>{signedOut?copy.signIn:balance!==undefined?formatPlatformCredits(balance,locale):'—'}</span>
   </button>;
 }

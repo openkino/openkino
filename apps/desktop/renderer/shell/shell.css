@@ -187,6 +187,30 @@
   font-size: var(--ok-font);
   -webkit-app-region: no-drag;
 }
+.shell-tabstrip .platform-credits-anchor > button:has(.platform-account-avatar) {
+  padding: 0 10px 0 4px;
+}
+.platform-account-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ok-primary) 26%, var(--ok-shell-card));
+  color: var(--ok-fg);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: inset 0 0 0 1px var(--ok-shell-hairline-strong);
+}
+.platform-account-avatar > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 .shell-tabstrip .shell-tab-account { margin-inline: 6px 8px; }
 .shell-tabstrip .platform-credits-anchor > button:hover,
 .shell-tabstrip .platform-credits-anchor > button[aria-expanded="true"],
@@ -302,9 +326,6 @@
 }
 .rail-brand-menu:has(.rail-brand-popover) {
   z-index: 195;
-}
-.workspace:has(> .app-browser) .rail-brand-menu {
-  left: 16px;
 }
 @media (max-height: 760px) {
   .left-toolbar .canvas-layer-group { gap: 6px; }

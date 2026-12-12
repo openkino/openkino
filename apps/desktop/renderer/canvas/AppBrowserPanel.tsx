@@ -220,9 +220,9 @@ export function AppBrowserViewport({ state, open, visible }: {
       {tab.driver && !tab.held && <div className="app-browser-agent" role="status"><span><LoaderCircle size={13} className="spin" />{copy.agentDriving(tab.driver)}</span><button type="button" onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: true })}>{copy.takeOver}</button></div>}
       {tab.held && <div className="app-browser-agent held" role="status"><span>{copy.agentHeld}</span><button type="button" onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: false })}>{copy.handBack}</button></div>}
       <div ref={pageArea} className="app-browser-page" data-page-shown={pageShown || undefined}>{!pageShown && <EmptyPage tab={tab} />}</div>
-      <footer className="app-browser-footer">
-        {downloads.length > 0 && <div className="app-browser-downloads"><Download size={13} />{downloads.slice(-3).map(d => <button type="button" key={d.id} title={d.error ?? d.path ?? d.name} disabled={!d.path} onClick={() => void studio().appBrowser?.({ action: "reveal_download", downloadId: d.id })}><span className="name">{d.name}</span><span className={"state " + d.state}>{d.state === "progressing" ? (d.total ? `${Math.round(d.received / d.total * 100)}%` : copy.downloading) : d.state === "imported" ? copy.imported : d.state === "completed" ? copy.completed : d.state === "failed" ? copy.failed : copy.interrupted}</span></button>)}</div>}
-      </footer>
+      {downloads.length > 0 && <footer className="app-browser-footer">
+        <div className="app-browser-downloads"><Download size={13} />{downloads.slice(-3).map(d => <button type="button" key={d.id} title={d.error ?? d.path ?? d.name} disabled={!d.path} onClick={() => void studio().appBrowser?.({ action: "reveal_download", downloadId: d.id })}><span className="name">{d.name}</span><span className={"state " + d.state}>{d.state === "progressing" ? (d.total ? `${Math.round(d.received / d.total * 100)}%` : copy.downloading) : d.state === "imported" ? copy.imported : d.state === "completed" ? copy.completed : d.state === "failed" ? copy.failed : copy.interrupted}</span></button>)}</div>
+      </footer>}
     </div>
   </section>;
 }
