@@ -1,3 +1,4 @@
+import { gatewayQuote as quote } from "./gateway-quote";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -23,7 +24,6 @@ audio.write("RIFF"); audio.writeUInt32LE(audio.length - 8, 4); audio.write("WAVE
 audio.writeUInt32LE(16, 16); audio.writeUInt16LE(1, 20); audio.writeUInt16LE(1, 22);
 audio.writeUInt32LE(8000, 24); audio.writeUInt32LE(16000, 28); audio.writeUInt16LE(2, 32);
 audio.writeUInt16LE(16, 34); audio.write("data", 36); audio.writeUInt32LE(1600, 40);
-const quote = { credits: 12.345, retail_micro_usd: 1_234_500, resolved: { model: "mock-resolved" } };
 
 beforeAll(async () => {
   images = await Promise.all(["blue", "green"].map(background => sharp({ create: { width: 32, height: 32, channels: 3, background } }).png().toBuffer()));
@@ -127,7 +127,7 @@ for (const kind of ["image", "audio"] as const) describe(`${kind} Agent gateway 
     if (outcome === "quote-error") expect(approvals).toHaveLength(0);
     else {
       expect(approvals).toHaveLength(1);
-      expect(approvals[0].description).toContain("12.345 积分");
+      expect(approvals[0].description).toContain("12.3 积分");
       expect(JSON.parse(approvals[0].detail).quote).toEqual(quote);
     }
     if (outcome === "allow") {
