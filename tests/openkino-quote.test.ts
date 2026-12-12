@@ -1,3 +1,4 @@
+import { gatewayQuote as quote } from "./gateway-quote";
 import sharp from 'sharp';
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import os from "node:os";
@@ -14,16 +15,6 @@ import { buildByokGenerationRequest } from "../apps/desktop/main/generation/byok
 import { requestOpenkinoQuote } from "../apps/desktop/main/generation/openkino-quote";
 
 const signal = new AbortController().signal;
-const quote = {
-  credits: 12.345,
-  retail_micro_usd: 1_234_500,
-  resolved: {
-    model: "happywan",
-    duration: 10,
-    resolution: "720P",
-    generate_audio: true,
-  },
-};
 
 describe("OpenKino quote boundary", () => {
   it("posts the generation body with the signed-in credential and returns the complete gateway quote", async () => {
@@ -49,6 +40,19 @@ describe("OpenKino quote boundary", () => {
     );
     expect(JSON.parse(String(init?.body))).toEqual(body);
     expect(init?.redirect).toBe("manual");
+  });
+
+  it("keeps Kling display credits and the gateway max-input billing breakdown intact", async () => {
+    const response = {
+      credits: 7.5,
+      breakdown: {
+        unit_credits: 0.5, quantity: 5, input_seconds: 10, input_billing: "max_output_input",
+        reference_count: 0, reference_credits: 0, markup_bps: 10_000, internal_units: 75,
+      },
+    };
+    await expect(requestOpenkinoQuote("test-session", { model: "kling-4.0", duration: 5 }, signal, {
+      fetchImpl: async () => Response.json(response),
+    })).resolves.toEqual(response);
   });
 
   it("rejects incomplete contracts instead of inventing a credit estimate", async () => {
@@ -194,7 +198,7 @@ describe("Prepared video quote", () => {
     const openkinoQuote = vi.fn<typeof requestOpenkinoQuote>(async () => quote);
     const { root, service, node, store, generationClient } = await preparedService(openkinoQuote);
     const plan = await service.quoteCanvasVideo(store.current.id, node.id, signal);
-    expect(plan.quoteCredits).toBe(12.345);
+    expect(plan.quoteCredits).toBe(12.3);
     expect(await readdir(path.join(root, "agent-video-prepared"))).toEqual([]);
     expect(generationClient).not.toHaveBeenCalled();
     expect(store.current.tasks).toEqual([]);
@@ -220,7 +224,7 @@ describe("Prepared video quote", () => {
       signal,
     );
     expect(plan.cost).toBe(
-      "每段 12.345 积分，共 2 段（网关报价，按实际账单结算）；仅本次，不自动重试",
+      "每段 12.3 积分，共 2 段（网关报价，按实际账单结算）；仅本次，不自动重试",
     );
     expect(openkinoQuote).toHaveBeenCalledOnce();
     expect(openkinoQuote.mock.calls[0][0]).toBe("desktop-session-token");

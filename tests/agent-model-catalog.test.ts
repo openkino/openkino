@@ -1,3 +1,4 @@
+import { gatewayQuote as quote } from "./gateway-quote";
 import { openkinoCatalog } from '../packages/shared/models/openkino-catalog';
 import { openkinoModelSpec } from '../packages/shared/models/openkino-models';
 import { mkdtemp, rm } from "node:fs/promises";
@@ -221,7 +222,7 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
           kind: "video" as const,
         })),
       }),
-      quoteNonVideo: async () => ({ credits: 12.345, retail_micro_usd: 1_234_500, resolved: {} }),
+      quoteNonVideo: async () => quote,
       generate: async (request) => {
         throw new GenerationNotSubmittedError(request.project.id, request.taskId, new Error("fal API Key 未配置"));
       },

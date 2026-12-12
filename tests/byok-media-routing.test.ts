@@ -1,3 +1,4 @@
+import { gatewayQuote as quote } from "./gateway-quote";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -597,14 +598,14 @@ describe("OpenKino Cloud & BYOK unified media routing & binary upload", () => {
         expect(model).toBe("openkino/happywan");
         expect(input.duration).toBe(10);
         expect(input.resolution).toBe("720P");
-        return { credits: 137, retail_micro_usd: 1_370_000, resolved: { model: "happywan", duration: 10, resolution: "720P" } };
+        return quote;
       },
     );
     try {
       expect(prepared.summary.provider).toBe("byok");
       expect(prepared.summary.endpoint).toBe("openkino/happywan");
       expect(prepared.summary.generateAudio).toBe(true);
-      expect(prepared.summary.cost).toContain("每段 137 积分，共 1 段");
+      expect(prepared.summary.cost).toContain("每段 12.3 积分，共 1 段");
       expect(prepared.input._kind).toBe("video");
       expect(prepared.input.duration).toBe(10);
       expect(prepared.input.resolution).toBe("720P");
@@ -1453,7 +1454,7 @@ describe("OpenKino Cloud & BYOK unified media routing & binary upload", () => {
         "fp-kling",
         1,
         new AbortController().signal,
-        async () => ({ credits: 89, retail_micro_usd: 890_000, resolved: {} }),
+        async () => quote,
       );
       try {
         expect(prepared.summary.generateAudio, model).toBe(true);

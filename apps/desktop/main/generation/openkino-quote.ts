@@ -5,8 +5,16 @@ import { byokFetch, redactSecrets } from "./byok-door";
 
 const quoteSchema = z.object({
   credits: z.number().nonnegative(),
-  retail_micro_usd: z.number().int().nonnegative(),
-  resolved: z.record(z.string(), z.unknown()),
+  breakdown: z.object({
+    unit_credits: z.number(),
+    quantity: z.number(),
+    input_seconds: z.number(),
+    input_billing: z.enum(["input", "max_output_input"]),
+    reference_count: z.number(),
+    reference_credits: z.number(),
+    markup_bps: z.number(),
+    internal_units: z.number(),
+  }),
 });
 
 export type OpenkinoQuote = z.infer<typeof quoteSchema>;
