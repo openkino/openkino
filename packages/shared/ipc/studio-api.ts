@@ -287,6 +287,7 @@ export function createStudioApi(transport: StudioTransport, { desktopId, platfor
   previewHomeFiles: paths => invoke("previewHomeFiles", paths),
   canPasteClipboardResource: () => invoke("canPasteClipboardResource"),
   getPathForFile: (file) => transport.getPathForFile(file),
+  quoteGeneration: (projectId, nodeId) => invoke("quoteGeneration", projectId, nodeId),
   generate: (id, allowPaid, projectId, expectedFingerprint) =>
     invoke("generate", id, allowPaid, projectId, expectedFingerprint),
   generateVariant: (id, allowPaid, projectId, expectedFingerprint) =>

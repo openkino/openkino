@@ -1720,6 +1720,7 @@ async function initialize(): Promise<void> {
     },
     prepareVideo: (projectId, nodeId, signal) => jobs.prepareCanvasVideo(projectId, nodeId, signal),
     quoteNonVideo: (projectId, nodeId, signal) => jobs.quoteCanvasNonVideo(projectId, nodeId, signal),
+    quoteGeneration: (projectId, nodeId, signal) => jobs.quoteCanvasGeneration(projectId, nodeId, signal),
     generateVideo: (request) => jobs.generatePreparedCanvasVideo(request),
     discardVideoPlan: (planId) => jobs.discardCanvasVideoPlan(planId),
     credentialVersion: () => jobs.paidCredentialVersion(),
@@ -2959,6 +2960,10 @@ async function initialize(): Promise<void> {
     })();
     importReceipts.set(receiptKey, receipt);
     return receipt;
+  });
+  register("quoteGeneration", (projectId: string, nodeId: string) => {
+    requireProject(projectId);
+    return jobs.quoteCanvasGeneration(projectId, nodeId, new AbortController().signal);
   });
   register(
     "generate",

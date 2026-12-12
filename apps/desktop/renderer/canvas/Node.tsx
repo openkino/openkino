@@ -1541,6 +1541,26 @@ function LocalNodeComposer({
   const [deviceLogin, setDeviceLogin] = useState<import('../../../../packages/shared/ipc/platform').PlatformResult['deviceLogin']>();
   const submitInputKey = `${node.id}\n${prompt}\n${JSON.stringify(config)}\n${JSON.stringify(incoming)}`;
   useEffect(() => setSubmitError(undefined), [submitInputKey]);
+  const cloudQuoteEnabled = config.provider === "byok" && parseByokModelId(config.model)?.service === "openkino";
+  const quoteInputKey = generationFingerprint(project, node.id);
+  const [cloudQuote, setCloudQuote] = useState<{ key: string; text: string }>();
+  const quoteKey = `${project.id}:${submitInputKey}:${quoteInputKey}`;
+  const quoteLoading = locale === "zh-CN" ? "报价中…" : "Getting quote…";
+  useEffect(() => {
+    if (!cloudQuoteEnabled) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      void (async () => {
+        if (!(await promptDraft.flush())) throw new Error(t("reference.draftUnsaved"));
+        const quote = await window.studio.quoteGeneration(project.id, node.id);
+        if (active) setCloudQuote({ key: quoteKey, text: `≈ ${quote!.credits} ${locale === "zh-CN" ? "积分" : "credits"}` });
+      })().catch(error => {
+        if (active) setCloudQuote({ key: quoteKey, text: platformMessage(generationSubmissionFailure(error).message).replace(/^GenerationNotSubmittedError:\s*/, "") });
+      });
+    }, 350);
+    return () => { active = false; clearTimeout(timer); };
+  }, [cloudQuoteEnabled, quoteKey, locale]);
+
   const login = async () => {
     if (loginPending) return;
     setLoginPending(true);
@@ -1754,7 +1774,9 @@ function LocalNodeComposer({
   const billingSummary =
     (node.kind === "image" || node.kind === "video" || node.kind === "text" || node.kind === "audio") &&
     config.provider !== "mock" && config.provider !== "local_cli" && supportedPreset
-      ? generationBillingSummary(node.kind, config, incoming.length, locale, "canvas")
+      ? cloudQuoteEnabled
+        ? cloudQuote?.key === quoteKey ? cloudQuote.text : quoteLoading
+        : generationBillingSummary(node.kind, config, incoming.length, locale, "canvas")
       : undefined;
   // A pristine composer (no prompt, no references) shows no blocker; send stays disabled with its reason.
   const inputIssue = prompt.trim() || incoming.length ? promptReferenceError || modelInputError?.message : undefined;
