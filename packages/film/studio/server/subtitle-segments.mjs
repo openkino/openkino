@@ -112,7 +112,8 @@ const SPACED_DASH = /\s[-\u2013]+(?:\s|$)/;
 const DOT = /[.\uff0e]/;
 
 /* abbreviations a full stop follows without ending the sentence; the second kind ends it only before a capital */
-const NEVER_ENDS = new Set(['mr', 'mrs', 'ms', 'dr', 'prof', 'sr', 'jr', 'st', 'mt', 'vs', 'e.g', 'i.e', 'cf', 'approx', 'dept', 'gen', 'gov', 'sgt', 'capt', 'lt', 'col', 'rev', 'hon']);
+const NEVER_ENDS = new Set(['mr', 'mrs', 'ms', 'dr', 'prof', 'sr', 'jr', 'st', 'mt', 'vs', 'e.g', 'i.e', 'cf', 'approx', 'dept', 'gen', 'gov', 'sgt', 'capt', 'lt', 'col', 'rev', 'hon',
+  'sra', 'srta', 'dra', 'profa', 'exmo', 'exma']);
 const NUMBERED = new Set(['no', 'nos', 'vol', 'ch', 'p', 'pp', 'fig', 'art', 'sec', 'ep']);
 const ENDS_BEFORE_CAPITAL = new Set(['etc', 'inc', 'ltd', 'co', 'corp', 'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec']);
 
