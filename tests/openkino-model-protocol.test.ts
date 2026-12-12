@@ -1,3 +1,7 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { HostedParameterFields } from '../apps/desktop/renderer/canvas/HostedParameterFields';
+import { modelParameterFields } from '../packages/shared/ipc/platform-generation';
 import { expect, it } from 'vitest';
 import type { GenerationConfig, ProviderSettings } from '../packages/shared/ipc/types';
 import { createNode, applyCommand, createProject } from '../packages/shared/domain/domain';
@@ -40,7 +44,7 @@ it('rejects an incompatible draft resolution and exposes automatic duration', ()
   expect(()=>buildByokMediaInput('video','moving clouds',{...config,resolution:'720p'},[])).toThrow(/480p/);
 });
 it('follows Muse reference composition by omitting the default ratio in both media requests', () => {
-  const settings = {hasFalKey:false,provider:'byok',imageModel:'openkino/muse-image',videoModel:'openkino/muse-video'} as ProviderSettings;
+  const settings = {hasFalKey:false,provider:'fal',imageModel:'openkino/muse-image',videoModel:'openkino/muse-video'} as ProviderSettings;
   for (const kind of ['image','video'] as const) {
     const config = configuredGeneration(kind,settings);
     expect(config.ratio).toBe('auto');
@@ -78,4 +82,19 @@ it('preserves first and last frame roles when switching to keyframes and adding 
   expect(project.edges.find(edge=>edge.source===first.id)!.role).toBe('first-frame');
   expect(project.edges.find(edge=>edge.source===last.id)!.role).toBe('last-frame');
   expect(project.edges.find(edge=>edge.source===middle.id)!.role).toBe('reference');
+});
+
+it('rejects duplicate first or last frame roles instead of discarding an input', () => {
+  for (const role of ['first-frame','last-frame'] as const) {
+    expect(()=>buildByokMediaInput('video','walk',kling,[frame('a',role),frame('b',role),frame('middle')])).toThrow(/一张首帧和一张尾帧/);
+  }
+});
+it('renders the Seedance draft control in advanced settings', () => {
+  const model = 'openkino/seedance-2.5';
+  const markup = renderToStaticMarkup(createElement(HostedParameterFields,{model,fields:modelParameterFields(model),value:{},onChange:()=>{}}));
+  expect(markup).toContain('草稿预演');
+  expect(markup).toContain('draft_task_id');
+});
+it('reports GIF aspect-ratio choices instead of silently changing them to auto', () => {
+  expect(()=>buildByokMediaInput('image','animated lantern',{...image,model:'openkino/gpt-image-2.6-flare',parameters:{output_format:'gif'}},[])).toThrow(/GIF.*auto/);
 });

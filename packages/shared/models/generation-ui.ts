@@ -334,6 +334,7 @@ export function buildByokMediaInput(
 
     if (config.mode === '关键帧') {
       if (!spec?.modes.includes('关键帧')) throw new Error('当前模型不支持关键帧。');
+      if (imageRefs.filter(ref => ref.role === 'first-frame').length > 1 || imageRefs.filter(ref => ref.role === 'last-frame').length > 1) throw new Error('关键帧模式只能指定一张首帧和一张尾帧。');
       const explicitFirst = imageRefs.find(ref => ref.role === 'first-frame')?.dataUri;
       const last = imageRefs.find(ref => ref.role === 'last-frame')?.dataUri;
       const remaining = imageRefs.filter(ref => ref.role !== 'first-frame' && ref.role !== 'last-frame');
@@ -500,11 +501,8 @@ export function buildByokMediaInput(
     config.ratio === "原图" ||
     isGptGif ||
     (config.ratio === "auto" && (isMuseImage || (isGptImage && imageUrls.length > 0)));
-  const explicitSize = isGptGif
-    ? (typeof params?.size === "string" && params.size.trim() ? params.size.trim() : "auto")
-    : typeof params?.size === "string" && params.size.trim()
-      ? params.size.trim()
-      : undefined;
+  if (isGptGif && config.ratio !== 'auto') throw new Error('GIF 输出不支持比例名称，请选择 auto 或显式像素尺寸。');
+  const explicitSize = typeof params?.size === 'string' && params.size.trim() ? params.size.trim() : isGptGif ? config.ratio : undefined;
 
   return {
     _kind: "image",

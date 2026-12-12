@@ -7,7 +7,7 @@ import { Select } from '../shared-ui/Select';
 /** Edits go through the parent shared command/quote flow, never direct provider calls. */
 export function HostedParameterFields({model,fields:all,value,onChange,disabled=false}:{model:string;fields:readonly HostedField[];value:Record<string,unknown>;onChange:(value:Record<string,unknown>)=>void|Promise<void>;disabled?:boolean}){
   const copy=desktopNodeComposerCopy(useDesktopLanguage()?.locale ?? 'zh-CN');
-  const id=useId(),fields=all.filter(field=>field.key!=='draft');
+  const id=useId(),fields=all.filter(field=>field.key!=='draft'||model.startsWith('openkino/'));
   const [draft,setDraft]=useState(value),[applying,setApplying]=useState(false);
   const original=JSON.stringify(value);
   useEffect(()=>setDraft(value),[model,original]);
