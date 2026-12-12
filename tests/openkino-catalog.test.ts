@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { AGENT_SOURCE_OPTIONS } from '../packages/shared/ipc/agent-source-options';
 import { byokService } from '../packages/shared/ipc/byok';
-import { configuredGeneration, generationModel } from '../packages/shared/models/generation-ui';
+import { buildByokMediaInput, configuredGeneration, generationModel, generationPreflightIssue } from '../packages/shared/models/generation-ui';
 import { openkinoModelSpec } from '../packages/shared/models/openkino-models';
 import snapshot from '../packages/shared/models/openkino-catalog.snapshot.json';
 import { openkinoCatalog, setOpenkinoCatalog, type OpenkinoCatalog } from '../packages/shared/models/openkino-catalog';
@@ -33,4 +33,24 @@ it('reads the gateway model contract and updates the shared source', async () =>
 });
 it('surfaces gateway errors without substituting the bundled catalog', async () => {
   await expect(fetchOpenkinoCatalog({apiKey: 'mock-session', fetchImpl: (async () => new Response('catalog rejected', {status: 503})) as typeof fetch})).rejects.toThrow('catalog rejected');
+});
+
+it('uses refreshed reference limits for Agent presets, request preflight and keyframe guidance', () => {
+  const catalog = structuredClone(snapshot) as OpenkinoCatalog;
+  const nb = catalog.data.find(m => m.id === 'nano-banana-3-ext')!.capabilities!;
+  nb.max_document_refs = 1;
+  nb.max_video_refs = 1;
+  catalog.data.find(m => m.id === 'kling-4.0')!.capabilities!.max_keyframes = 1;
+  setOpenkinoCatalog(catalog);
+
+  const config = {provider: 'byok' as const, model: 'openkino/nano-banana-3-ext', mode: '标准', ratio: '1:1', resolution: '2K', duration: 0, count: 1};
+  expect(generationModel('image', config.model)).toMatchObject({maxDocuments: 1, maxVideos: 1});
+  const urls = ['https://example.org/a', 'https://example.org/b'];
+  expect(generationPreflightIssue('image', {...config, parameters: {document_urls: urls}}, 'cover', [], {})).toContain('1 份参考文档');
+  expect(generationPreflightIssue('image', {...config, parameters: {video_url: urls}}, 'cover', [], {})).toContain('1 段参考视频');
+  expect(buildByokMediaInput('image', 'cover', {...config, parameters: {document_urls: [urls[0]]}}, [])).toMatchObject({document_urls: [urls[0]]});
+
+  const kling = {...config, model: 'openkino/kling-4.0', mode: '关键帧', duration: 5, resolution: '720p'};
+  const frames = ['first', 'middle', 'extra'].map(dataUri => ({kind: 'image' as const, dataUri}));
+  expect(() => buildByokMediaInput('video', 'pan', kling, frames)).toThrow('至多 1 张中间帧');
 });
