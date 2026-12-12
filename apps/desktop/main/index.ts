@@ -171,11 +171,12 @@ import { FilmEditorView } from "./editor/film-editor-view";
 import { createAppBrowser, failClosedDialogOptions, type AppBrowser } from "./agent/app-browser";
 import { createAppBrowserAgent, type AppBrowserAgent } from "./agent/app-browser-agent";
 import { driverOf as appBrowserDriverOf } from "./agent/app-browser-drive";
-import { parseCookieFile, setSessionCookies } from "./agent/app-browser-cookies";
+import { clearSessionCookiesForSite, parseCookieFile, readSessionCookies, setSessionCookies } from "./agent/app-browser-cookies";
 import { ownLoopback, ownLoopbackOrigins } from "./app/own-loopback";
 import { appBrowserRequestSchema } from "../../../packages/shared/ipc/app-browser";
 import { screenToWorld } from "../../../packages/shared/domain/geometry";
-import { detectBrowserImportSources, readBrowserImportCookies } from "./agent/browser-cookie-import";
+import { cookieMatchesTargetSite, detectBrowserImportSources, normalizeCookieImportTargetUrl, readBrowserImportCookies } from "./agent/browser-cookie-import";
+import type { EmbeddedBrowserCredentials } from "./agent/agent-browser";
 import { EditNodes } from "./editor/edit-nodes";
 import { type VideoEditorToolHost } from "./editor/video-editor-tool";
 import { isEditNode } from "../../../packages/shared/domain/edit-node";
@@ -629,6 +630,9 @@ let editNodes: EditNodes | undefined;
 async function appBrowserMenu(owner: BrowserWindow, projectId: string, at: { x: number; y: number }): Promise<void> {
   const browser = appBrowser!;
   const zh = locale() === "zh-CN";
+  const currentState = browser.state(projectId);
+  const currentTab = currentState.tabs.find(t => t.id === currentState.active);
+  const currentSite = currentTab?.address.text ? normalizeCookieImportTargetUrl(currentTab.address.text) : null;
   const report = (title: string, result: { imported: number; rejected: number; skipped?: number; undecryptable?: number; firstError?: string }) => dialog.showMessageBox(owner, {
     type: result.imported ? "info" : "warning",
     title,
@@ -640,9 +644,13 @@ async function appBrowserMenu(owner: BrowserWindow, projectId: string, at: { x: 
     ].filter(Boolean).join("\n") || undefined,
   });
   const importFrom = async (source: string, profileDirectory: string) => {
-    const read = await readBrowserImportCookies({ browser: source, profileDirectory });
+    if (!currentSite) {
+      owner.webContents.send("studio:app-browser-open-settings");
+      return;
+    }
+    const read = await readBrowserImportCookies({ browser: source, profileDirectory, targetSite: currentSite });
     const written = await setSessionCookies(browser.session(), read.cookies);
-    await report(zh ? "从浏览器导入登录" : "Import login from browser", { ...written, skipped: read.skipped, undecryptable: read.undecryptable });
+    await report(zh ? `导入 ${currentSite.siteDomain} 登录` : `Import ${currentSite.siteDomain} login`, { ...written, skipped: read.skipped, undecryptable: read.undecryptable });
     browser.reload(projectId, null);
   };
   const importFile = async () => {
@@ -672,10 +680,20 @@ async function appBrowserMenu(owner: BrowserWindow, projectId: string, at: { x: 
   };
   const sources = process.platform === "darwin" ? await detectBrowserImportSources() : [];
   const run = (work: () => Promise<unknown>) => () => { work().catch(error => dialog.showErrorBox(zh ? "内置浏览器" : "Built-in Browser", error instanceof Error ? error.message : String(error))); };
+  const importMenuItem: Electron.MenuItemConstructorOptions[] = sources.length && currentSite
+    ? [{
+        label: zh ? `从浏览器导入 ${currentSite.siteDomain} 登录` : `Import ${currentSite.siteDomain} login from browser`,
+        submenu: sources.flatMap(source => source.profiles.map(profile => ({
+          label: source.profiles.length > 1 ? `${source.label} · ${profile.name}` : source.label,
+          click: run(() => importFrom(source.browser, profile.directory)),
+        }))),
+      }]
+    : [];
   const items: Electron.MenuItemConstructorOptions[] = [
     { label: zh ? "新标签页" : "New tab", click: () => { browser.open(projectId, owner, null); } },
     { type: "separator" },
-    ...(sources.length ? [{ label: zh ? "从浏览器导入登录" : "Import login from browser", submenu: sources.flatMap(source => source.profiles.map(profile => ({ label: source.profiles.length > 1 ? `${source.label} · ${profile.name}` : source.label, click: run(() => importFrom(source.browser, profile.directory)) }))) }] : []),
+    ...importMenuItem,
+    { label: zh ? "管理浏览器登录账号…" : "Manage browser accounts…", click: () => { owner.webContents.send("studio:app-browser-open-settings"); } },
     { label: zh ? "从 Cookie 文件导入…" : "Import from cookie file…", click: run(importFile) },
     { label: zh ? "打开下载文件夹" : "Open Downloads folder", click: () => { void shell.openPath(app.getPath("downloads")); } },
     { type: "separator" },
@@ -1621,7 +1639,7 @@ async function initialize(): Promise<void> {
       pageOf: (projectId, tabId) => browser.pageOf(projectId, tabId),
       isShown: (projectId, tabId) => browser.isShown(projectId, tabId),
       drivenBy: (projectId, tabId, agent) => browser.drivenBy(projectId, tabId, agent),
-      holdPosts: (projectId, tabId, ms, agent) => browser.holdPosts(projectId, tabId, ms, agent),
+      holdPosts: (projectId, tabId, ms, agent, canWriteCanvas) => browser.holdPosts(projectId, tabId, ms, agent, canWriteCanvas),
       allowPosts: (projectId, tabId, ms, action) => browser.allowPosts(projectId, tabId, ms, action),
       askToSend: ask => browser.askToSend(ask),
     },
@@ -1770,12 +1788,42 @@ async function initialize(): Promise<void> {
           if (!target.isDestroyed()) target.webContents.send("studio:edit-node", { type: "open", projectId, nodeId });
       },
   };
+  const embeddedBrowserCredentials: EmbeddedBrowserCredentials = {
+    openLoginTab: (url) => {
+      const targetWin = windowContext.getStore() ?? BrowserWindow.getFocusedWindow() ?? [...windows.keys()].find(win => !win.isDestroyed()) ?? null;
+      const selection = targetWin ? windows.get(targetWin) : undefined;
+      const projectId = selection?.currentId ?? store.list()[0]?.id;
+      if (!projectId) throw new Error("No open project available for the built-in browser.");
+      const tabId = browser.open(projectId, targetWin, url, { front: true });
+      if (!tabId) throw new Error("This project has reached the maximum number of browser tabs (12). Close a tab first.");
+      for (const [win, bound] of windows) {
+        if (bound.currentId === projectId && !win.isDestroyed()) {
+          win.webContents.send("studio:app-browser-open-tab", tabId);
+        }
+      }
+    },
+    importCookies: async (cookies, targetSite) => {
+      const written = await setSessionCookies(browser.session(), cookies);
+      browser.reloadMatching(url => {
+        try { return cookieMatchesTargetSite(new URL(url).hostname, targetSite); } catch { return false; }
+      });
+      return written;
+    },
+    clearSiteCookies: async (targetSite) => {
+      await clearSessionCookiesForSite(browser.session(), targetSite);
+      browser.reloadMatching(url => {
+        try { return cookieMatchesTargetSite(new URL(url).hostname, targetSite); } catch { return false; }
+      });
+    },
+    readCookies: (targetSite) => readSessionCookies(browser.session(), targetSite),
+  };
   const canvasTools = new CanvasAgentTools({ store, library, locale, receiptRoot: path.join(root, "canvas-agent-operations"),
     authorizeNonVideoGeneration,
     videoAutoApproved: () => settings.generationApprovals().video,
     transcriptions: canvasTranscriptions,
     downloadUrl: downloadUrlMedia,
     appBrowserAgent,
+    embeddedBrowserCredentials,
     videoEditor: editorToolHost,
     platformCommand:(input,validate)=>platform.command(input,validate),
     videoPreviewBusy:()=>quitting||closeInProgress||nativeOperations.finishing||nativeOperations.recovering,

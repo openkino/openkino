@@ -66,14 +66,16 @@ const nameOf = (el, role) => {
   return clean(el.title);
 };
 const short = (href) => { try { const u = new URL(href, location.href); return clean(u.origin === location.origin ? u.pathname + u.search + u.hash : u.href, 90); } catch { return ''; } };
+/* a field for a password, a card or a one-time code: the person's to type and read, never an agent's */
+const secret = (el) => !!el && (el.type === 'password' || /\b(cc-|one-time-code|current-password|new-password)/.test(String(el.autocomplete ?? el.getAttribute?.('autocomplete') ?? '')));
 const extras = (el, role) => {
   const out = [];
   if (role === 'heading') out.push('[level=' + (Number(el.getAttribute('aria-level')) || Number(el.localName.slice(1)) || 2) + ']');
   if (role === 'link' && el.getAttribute('href')) out.push('→ ' + short(el.getAttribute('href')));
   if ('value' in el && ['textbox', 'searchbox', 'spinbutton', 'combobox', 'slider'].includes(role) && el.localName !== 'button') {
     const v = el.localName === 'select' ? [...el.selectedOptions].map((o) => o.label).join(', ') : el.value;
-    if (v) out.push('value=' + (el.type === 'password' ? '"••••"' : JSON.stringify(clean(v, 80))));
-  } else if (el.isContentEditable && role === 'textbox' && clean(el.innerText)) out.push('value=' + JSON.stringify(clean(el.innerText, 80)));
+    if (v) out.push('value=' + (secret(el) ? '"••••"' : JSON.stringify(clean(v, 80))));
+  } else if (el.isContentEditable && role === 'textbox' && clean(el.innerText)) out.push('value=' + (secret(el) ? '"••••"' : JSON.stringify(clean(el.innerText, 80))));
   if (el.checked === true || el.getAttribute('aria-checked') === 'true') out.push('[checked]');
   if (el.selected === true || el.getAttribute('aria-selected') === 'true') out.push('[selected]');
   if (el.getAttribute('aria-expanded') === 'true' || (el.localName === 'details' && el.open)) out.push('[expanded]');
@@ -174,8 +176,6 @@ const point = ({ ref }) => {
   const over = mine ? null : describe(top);
   return { x, y, what: describe(el), over, secret: secret(el) };
 };
-/* a field for a password, a card or a one-time code: the person's to type, never an agent's */
-const secret = (el) => !!el && (el.type === 'password' || /\b(cc-|one-time-code|current-password|new-password)/.test(String(el.autocomplete ?? el.getAttribute?.('autocomplete') ?? '')));
 const focusedSecret = () => secret(document.activeElement);
 const at = ({ x, y }) => { const el = document.elementFromPoint(x, y); return el ? { what: describe(el), ref: refOf(el) } : { what: null }; };
 /* what is typed replaces what a field holds */

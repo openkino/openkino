@@ -587,6 +587,7 @@
 .browser-accounts-error { margin: 0; color: #e5736b; font-size: 11px; line-height: 1.6; word-break: break-word; }
 .browser-import { display: flex; flex-direction: column; gap: 12px; padding: 4px 24px 24px; }
 .browser-import select, .browser-import input { width: 100%; min-width: 0; min-height: 38px; padding: 9px 11px; border: 1px solid var(--ok-border-subtle); border-radius: var(--ok-radius-control); background: var(--home-surface-2); color: var(--home-t1); font-size: 12px; }
+.browser-import input:disabled { opacity: .65; cursor: default; }
 .browser-import label { display: flex; flex-direction: column; gap: 9px; font-size: 11px; color: var(--home-t2); }
 
 

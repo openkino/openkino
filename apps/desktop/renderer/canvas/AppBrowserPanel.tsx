@@ -103,7 +103,7 @@ export function useAppBrowserState(projectId: string | undefined, enabled: boole
     });
     return () => { alive = false; off?.(); };
   }, [projectId, enabled]);
-  return state;
+  return state.projectId === (projectId ?? "") ? state : { projectId: projectId ?? "", active: null, tabs: [], downloads: [] };
 }
 
 /** Browser tabs + "+" button embedded inside the canvas titlebar beside the project chip. */

@@ -24,6 +24,44 @@ export function normalizeCookieImportDomain(domain: string): string | null {
   return normalized;
 }
 
+export type CookieImportTargetSite = {
+  /** Normalized http(s) URL stored on the browser account. */
+  url: string;
+  /** Lowercase hostname of the target URL. */
+  host: string;
+  /** Registrable site domain (eTLD+1 via PSL), or host for localhost/IPs. */
+  siteDomain: string;
+};
+
+export function normalizeCookieImportTargetUrl(input: string): CookieImportTargetSite | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(withScheme);
+  } catch {
+    return null;
+  }
+  if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") return null;
+  // Never store or echo URL-embedded credentials in accounts or logs.
+  parsedUrl.username = "";
+  parsedUrl.password = "";
+  const host = normalizeCookieDomain(parsedUrl.hostname);
+  if (!host) return null;
+  if (host !== "localhost" && !normalizeCookieImportDomain(host)) return null;
+  const parsedDomain = parseDomain(host, { allowPrivateDomains: true });
+  if (host !== "localhost" && parsedDomain.isIp !== true && !parsedDomain.domain) return null;
+  const siteDomain = parsedDomain.domain ?? host;
+  return { url: parsedUrl.href, host, siteDomain };
+}
+
+export function cookieMatchesTargetSite(cookieDomain: string, target: CookieImportTargetSite): boolean {
+  const clean = normalizeCookieDomain(cookieDomain);
+  if (!clean) return false;
+  return clean === target.siteDomain || clean.endsWith(`.${target.siteDomain}`);
+}
+
 export function isNonTransplantableCookieDomain(domain: string): boolean {
   const normalized = normalizeCookieDomain(domain);
   return normalized === "google.com" || normalized?.endsWith(".google.com") === true;

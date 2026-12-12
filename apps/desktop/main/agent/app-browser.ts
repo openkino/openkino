@@ -24,7 +24,7 @@ import { join } from "node:path";
 import type { AppBrowserBounds, AppBrowserDownload, AppBrowserState } from "../../../../packages/shared/ipc/app-browser";
 import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
 import type { HeldForm } from "./app-browser-drive";
-import { downloadName, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, shownAddress, siteOf, typedAddress, type SavedProjectTabs } from "./app-browser-policy";
+import { downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, shownAddress, siteOf, typedAddress, type SavedProjectTabs } from "./app-browser-policy";
 
 export const BROWSER_PARTITION = "persist:openkino-browser";
 const MOST_TABS = 12;
@@ -95,7 +95,7 @@ type Tab = {
   host: BrowserWindow | null; shown: boolean;
   refusedHere: Set<string>; driver: { name: string; timer: ReturnType<typeof setTimeout> } | null; held: boolean;
   /** While an Agent acts (`heldUntil`), a form the page sends by POST waits for the person; `allowed` is the one they let through. */
-  posts: { heldUntil: number; by: string; allowed: number; allowedUntil: number; allowedAction: string | null };
+  posts: { heldUntil: number; by: string; allowed: number; allowedUntil: number; allowedAction: string | null; canWriteCanvas: boolean };
 };
 type ProjectTabs = { tabs: Tab[]; active: string | null; may: (tabsNow: number) => boolean; downloads: AppBrowserDownload[] };
 
@@ -135,10 +135,10 @@ export function createAppBrowser(o: AppBrowserOptions) {
       const urls: string[] = [];
       let activeIndex = 0;
       for (const tab of p.tabs) {
-        const addr = addressOf(tab);
-        if (!addr || navigation(addr) !== "load" || addr === "about:blank") continue;
+        const safe = shownAddress(addressOf(tab)).text;
+        if (!safe || navigation(safe) !== "load" || safe === "about:blank") continue;
         if (tab.id === p.active) activeIndex = urls.length;
-        urls.push(addr);
+        urls.push(safe);
       }
       if (urls.length) savedTabs[projectId] = { activeIndex, urls };
       else delete savedTabs[projectId];
@@ -324,9 +324,20 @@ export function createAppBrowser(o: AppBrowserOptions) {
       if ((win ? dialog.showMessageBoxSync(win, options) : dialog.showMessageBoxSync(options)) !== 1) { event.preventDefault(); return; }
     }
     const media = MEDIA.test(name);
-    const folder = media ? join(dir, "downloads", randomUUID()) : app.getPath("downloads");
+    const agentTriggered = entry.tab.posts.heldUntil > Date.now();
+    const canImportToCanvas = media && (!agentTriggered || entry.tab.posts.canWriteCanvas);
+    if (media && agentTriggered && !canImportToCanvas) {
+      event.preventDefault();
+      const p = projectOf(entry.projectId);
+      const row: AppBrowserDownload = { id: randomUUID(), name, state: "failed", received: 0, total: item.getTotalBytes(), path: null, error: "Edit access is required for an Agent to download media onto the canvas." };
+      p.downloads.push(row);
+      if (p.downloads.length > DOWNLOADS_KEPT) p.downloads.shift();
+      tell(entry.projectId);
+      return;
+    }
+    const folder = canImportToCanvas ? join(dir, "downloads", randomUUID()) : app.getPath("downloads");
     mkdirSync(folder, { recursive: true });
-    item.setSavePath(media ? join(folder, name) : uniquePath(folder, name));
+    item.setSavePath(canImportToCanvas ? join(folder, name) : uniquePath(folder, name));
     const p = projectOf(entry.projectId);
     const row: AppBrowserDownload = { id: randomUUID(), name, state: "progressing", received: 0, total: item.getTotalBytes(), path: null };
     p.downloads.push(row);
@@ -339,7 +350,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     item.once("done", (_event, state) => {
       const path = item.getSavePath();
       if (state !== "completed") { update(state); return; }
-      if (!media) { markFromWeb(path, item.getURL(), () => update("completed")); return; }
+      if (!canImportToCanvas) { markFromWeb(path, item.getURL(), () => update("completed")); return; }
       update("completed");
       o.importDownload(entry.projectId, { path, url: item.getURL(), page }).then(
         nodeIds => { row.nodeIds = nodeIds; row.path = null; update("imported"); },
@@ -395,7 +406,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     view.setVisible(false);
     view.setBackgroundColor("#ffffff");
     view.setBounds(lastBounds);
-    const tab: Tab = { id: randomUUID(), view, title: "", loading: false, typed: null, failed: null, crashed: false, host: null, shown: false, refusedHere: new Set(), driver: null, held: false, posts: { heldUntil: 0, by: "", allowed: 0, allowedUntil: 0, allowedAction: null } };
+    const tab: Tab = { id: randomUUID(), view, title: "", loading: false, typed: null, failed: null, crashed: false, host: null, shown: false, refusedHere: new Set(), driver: null, held: false, posts: { heldUntil: 0, by: "", allowed: 0, allowedUntil: 0, allowedAction: null, canWriteCanvas: false } };
     // Attached from the start, out of sight, so an Agent can read and capture it before it is first shown.
     attach(tab, owner);
     const page = view.webContents;
@@ -417,12 +428,25 @@ export function createAppBrowser(o: AppBrowserOptions) {
       if (verdict === "outside") void openOutside(projectId, url, page);
     };
     page.on("will-navigate", (event, url) => guard(event, url));
-    page.on("will-redirect", (event, url, _inPage, isMainFrame) => { if (isMainFrame) guard(event, url); });
+    page.on("will-redirect", (event, url, _inPage, isMainFrame) => {
+      if (!isMainFrame) return;
+      guard(event, url);
+      // Block public web pages from redirecting the main frame onto localhost/LAN services.
+      const fromHost = shownAddress(page.getURL()).host;
+      const toHost = shownAddress(url).host;
+      if (fromHost && !isLocalHost(fromHost) && toHost && isLocalHost(toHost)) {
+        event.preventDefault();
+        tab.typed = null;
+        tab.failed = { code: "refused", text: "refused", address: url };
+        show();
+        changed();
+      }
+    });
     page.on("will-attach-webview", event => event.preventDefault());
     page.on("will-prevent-unload", event => event.preventDefault());
     page.on("select-bluetooth-device", (event, _devices, callback) => { event.preventDefault(); callback(""); });
     page.on("did-start-loading", () => { tab.loading = true; changed(); });
-    page.on("did-stop-loading", () => { tab.loading = false; changed(); });
+    page.on("did-stop-loading", () => { tab.loading = false; tab.typed = null; changed(); });
     page.on("did-start-navigation", details => { if (!details.isMainFrame || details.isSameDocument) return; tab.failed = null; show(); changed(); });
     page.on("did-navigate", () => { tab.typed = null; tab.failed = null; tab.crashed = false; tab.refusedHere.clear(); show(); syncSavedTabs(projectId); changed(); });
     page.on("did-navigate-in-page", (_event, _url, isMainFrame) => { if (isMainFrame) { syncSavedTabs(projectId); changed(); } });
@@ -599,7 +623,23 @@ export function createAppBrowser(o: AppBrowserOptions) {
       if (tab.failed && tab.failed.code !== "refused") load(projectId, tab, tab.failed.address);
       else { tab.crashed = false; tab.view.webContents.reload(); }
     },
-    stop(projectId: string, tabId: string | null) { const page = tabOf(projectId, tabId)?.view.webContents; if (page && !page.isDestroyed()) page.stop(); },
+    /** Reload every open tab across projects whose URL matches `predicate` (e.g. after importing site cookies). */
+    reloadMatching(predicate: (url: string) => boolean) {
+      for (const p of projects.values()) {
+        for (const tab of p.tabs) {
+          if (tab.view.webContents.isDestroyed()) continue;
+          const url = addressOf(tab);
+          if (url && predicate(url)) tab.view.webContents.reload();
+        }
+      }
+    },
+    stop(projectId: string, tabId: string | null) {
+      const tab = tabOf(projectId, tabId);
+      if (!tab || tab.view.webContents.isDestroyed()) return;
+      tab.typed = null;
+      tab.view.webContents.stop();
+      tell(projectId);
+    },
     focus(projectId: string) { const tab = tabOf(projectId, null); if (tab?.shown) tab.view.webContents.focus(); },
     /** Where `win`'s panel shows `projectId`'s front tab (null bounds: hidden or covered). */
     place(win: BrowserWindow, projectId: string, bounds: AppBrowserBounds | null, { raise = false }: { raise?: boolean } = {}) {
@@ -654,34 +694,29 @@ export function createAppBrowser(o: AppBrowserOptions) {
       tell(projectId);
     },
     /** An Agent is about to act on a tab: a form the page sends by POST in the next `ms` waits for the person. */
-    holdPosts(projectId: string, tabId: string, ms: number, agent: string) {
+    holdPosts(projectId: string, tabId: string, ms: number, agent: string, canWriteCanvas = false) {
       const tab = tabOf(projectId, tabId);
       // Each action starts afresh: a yes given to an earlier one lets nothing of this one through.
-      if (tab) tab.posts = { heldUntil: Date.now() + ms, by: String(agent).slice(0, 60), allowed: 0, allowedUntil: 0, allowedAction: null };
+      if (tab) tab.posts = { heldUntil: Date.now() + ms, by: String(agent).slice(0, 60), allowed: 0, allowedUntil: 0, allowedAction: null, canWriteCanvas };
     },
     /** The person said yes to a form: that one destination is let through (within `ms`), and no other. */
     allowPosts(projectId: string, tabId: string, ms: number, action?: string) {
       const tab = tabOf(projectId, tabId);
       if (tab) tab.posts = { ...tab.posts, heldUntil: Math.max(tab.posts.heldUntil, Date.now() + ms), allowed: 1, allowedUntil: Date.now() + ms, allowedAction: action ?? null };
     },
-    /** Ask the person whether a form an Agent's action sends goes (what it sends shown; a password never). No is the default (index 0). */
-    askToSend({ projectId, tabId, agent, address, form }: { projectId: string; tabId: string; agent: string; address: string; form: HeldForm }): Promise<boolean> {
-      const id = `send ${tabId}\n${form.action}`;
-      const open = asking.get(id);
-      if (open) return open.then(a => a.allow);
+    /** Ask the person whether a form an Agent's action sends goes (what it sends shown; a password never). Every submission asks independently; No is the default (index 0). */
+    askToSend({ projectId, agent, address, form }: { projectId: string; tabId: string; agent: string; address: string; form: HeldForm }): Promise<boolean> {
       const w = words();
       const host = shownAddress(address).host || shownAddress(form.action).host || "";
       const to = shownAddress(form.action).text || String(form.action).slice(0, 300);
       const fields = form.fields.filter(f => f.value).slice(0, 12).map(f => `${f.name}: ${f.value}`);
       const detail = [w.sendTo.replace("{address}", to), ...(form.button ? [w.sendButton.replace("{button}", form.button)] : []), ...(fields.length ? ["", w.sendFields, ...fields] : [])].join("\n");
-      const answered = messageBox(projectId, failClosedDialogOptions({
+      return messageBox(projectId, failClosedDialogOptions({
         message: w.send.replaceAll("{agent}", agent || w.agent).replaceAll("{host}", host),
         detail,
         denyLabel: w.sendNo,
         allowLabel: w.sendYes,
-      })).then(({ response }) => ({ allow: response === 1, remember: false })).finally(() => asking.delete(id));
-      asking.set(id, answered);
-      return answered.then(a => a.allow);
+      })).then(({ response }) => response === 1);
     },
     /** Forget everything the browser keeps: logins, storage, cache and the permission answers. */
     async clearData() {

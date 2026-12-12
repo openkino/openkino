@@ -3,9 +3,15 @@ import { DatabaseSync } from "node:sqlite";
 import { browsers, cookiesPath, detectBrowserImportSources, rootPath, safeDirectory } from "./sources";
 import { createSnapshot } from "./snapshot";
 import { decryptValue, readKey } from "./decryption";
-import { isNonTransplantableCookieDomain, normalizeCookieImportDomain } from "./cookie-domain";
+import {
+  cookieMatchesTargetSite,
+  isNonTransplantableCookieDomain,
+  normalizeCookieImportDomain,
+  normalizeCookieImportTargetUrl,
+  type CookieImportTargetSite,
+} from "./cookie-domain";
 
-export { detectBrowserImportSources };
+export { cookieMatchesTargetSite, detectBrowserImportSources, normalizeCookieImportTargetUrl, type CookieImportTargetSite };
 
 export type AgentBrowserCookie = {
   name: string;
@@ -35,7 +41,10 @@ function eligible(row: Row, columns: Set<string>): boolean {
   return expires === -1 || expires > Date.now() / 1000;
 }
 
-export async function readBrowserImportCookies(input: { browser: string; profileDirectory: string }, options: Options = {}): Promise<{ cookies: AgentBrowserCookie[]; skipped: number; undecryptable: number }> {
+export async function readBrowserImportCookies(
+  input: { browser: string; profileDirectory: string; targetSite?: CookieImportTargetSite },
+  options: Options = {},
+): Promise<{ cookies: AgentBrowserCookie[]; skipped: number; undecryptable: number }> {
   const browser = browsers.find((entry) => entry.browser === input.browser);
   if (!browser) throw new Error(`Unknown browser: ${input.browser}`);
   if (!safeDirectory(input.profileDirectory)) throw new Error("Invalid browser profile directory");
@@ -58,11 +67,17 @@ export async function readBrowserImportCookies(input: { browser: string; profile
   } finally {
     snapshot.cleanup();
   }
-  const candidates = rows.filter((row) => eligible(row, columns));
+  const scopedRows = input.targetSite
+    ? rows.filter((row) => typeof row.host_key === "string" && cookieMatchesTargetSite(row.host_key, input.targetSite!))
+    : rows;
+  if (input.targetSite && !scopedRows.length) {
+    throw new Error(`No cookies found for ${input.targetSite.siteDomain} in this browser profile.`);
+  }
+  const candidates = scopedRows.filter((row) => eligible(row, columns));
   const needsKey = candidates.some((row) => row.encrypted_value instanceof Uint8Array && Buffer.from(row.encrypted_value).subarray(0, 3).toString() === "v10");
   const key = needsKey ? await (options.readKey ?? readKey)(browser.service, browser.account) : undefined;
   const cookies: AgentBrowserCookie[] = [];
-  let skipped = rows.length - candidates.length;
+  let skipped = scopedRows.length - candidates.length;
   let undecryptable = 0;
   for (const row of candidates) {
     const encrypted = Buffer.from(row.encrypted_value as Uint8Array);
@@ -91,6 +106,12 @@ export async function readBrowserImportCookies(input: { browser: string; profile
       ...(sameSite === 0 ? { sameSite: "None" as const } : sameSite === 1 ? { sameSite: "Lax" as const } : sameSite === 2 ? { sameSite: "Strict" as const } : {}),
     });
   }
-  if (!cookies.length) throw new Error("No decryptable cookies in browser profile");
+  if (!cookies.length) {
+    throw new Error(
+      input.targetSite
+        ? `No active decryptable cookies found for ${input.targetSite.siteDomain} in this browser profile.`
+        : "No decryptable cookies in browser profile",
+    );
+  }
   return { cookies, skipped, undecryptable };
 }

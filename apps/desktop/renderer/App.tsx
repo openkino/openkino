@@ -254,6 +254,19 @@ export function App() {
   }, []);
   const appBrowserEnabled = !browserCanvas && typeof window.studio.appBrowser === "function";
   const appBrowserState = useAppBrowserState(project?.id, appBrowserEnabled);
+  useEffect(() => {
+    if (!appBrowserEnabled) return;
+    const offOpen = window.studio.onAppBrowserOpenTab?.(() => {
+      setSettingsOpen(false);
+      setHomeOpen(false);
+      setOpenEdit(undefined);
+      setBrowserOpen(true);
+    });
+    const offSettings = window.studio.onAppBrowserOpenSettings?.(() => {
+      openSettings("browser");
+    });
+    return () => { offOpen?.(); offSettings?.(); };
+  }, [appBrowserEnabled, openSettings, setBrowserOpen]);
   const browserActive = appBrowserEnabled && Boolean(browserOpenProjects[project?.id ?? ""]) && appBrowserState.tabs.length > 0 && !homeOpen && !openEdit && !canvasPicking.active;
   const [cloudIntent, setCloudIntent] = useState<"publish-selection">();
   // Locating is blocked while the cloud panel is open, so close it first and locate after it unmounts.

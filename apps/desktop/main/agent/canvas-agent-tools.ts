@@ -50,7 +50,7 @@ import { AnnotationAnalysisCache } from "../generation/annotation-analysis-cache
 import { NativeVisionIndex } from "../media/native-vision-index";
 import { importFilesSchema, importFilesDescription, importCanvasFiles, isTextImportPath } from "../canvas/canvas-import-files";
 import { downloadUrlMedia, type DownloadUrlInput } from "../media/yt-dlp-downloader";
-import { createAgentBrowserRunner } from "./agent-browser";
+import { createAgentBrowserRunner, type EmbeddedBrowserCredentials } from "./agent-browser";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, realpath, stat, rm, writeFile } from "node:fs/promises";
 import { join, relative, isAbsolute,dirname,sep } from "node:path";
@@ -701,6 +701,8 @@ export interface CanvasGenerationRequest { project: Project; nodeId: string; tas
 interface Options {
   /** The built-in browser's tabs as an Agent drives them (canvas_browser with an `action`). */
   appBrowserAgent?: AppBrowserAgent;
+  /** Shared built-in browser session for Browser Accounts sign-in, cookie import, and downloads. */
+  embeddedBrowserCredentials?: EmbeddedBrowserCredentials;
   transcriptions?: CanvasTranscriptions;
   downloadUrl?: (input: DownloadUrlInput, signal: AbortSignal) => Promise<string>;
   videoEditor?: VideoEditorToolHost;
@@ -783,7 +785,7 @@ export class CanvasAgentTools {
     this.library = options.library ?? new LibraryService(options.store);
     this.media = new CanvasMediaService(options.store);
     this.videoFrames = new VideoFrameCache(join(options.store.root, "cache", "video-frames-v1"));
-    this.browser = createAgentBrowserRunner(options.store.root);
+    this.browser = createAgentBrowserRunner(options.store.root, { embeddedBrowser: options.embeddedBrowserCredentials });
     this.stepRuns = new CanvasStepRuns(join(options.receiptRoot, "step-runs"), options.onStepRunsChanged);
     const unsubscribe = options.store.subscribeCommitted(p => { this.queries.committed(p);this.annotationCache.committed(p);this.nativeIndex.committed(p); options.onStepRunsChanged?.(p.id); });
     this.disposeQueries = () => { unsubscribe(); this.taskEvents.dispose(); this.media.cutoutPreviews.dispose();this.queries.dispose(); void this.nativeIndex.dispose(); void this.stepRuns.dispose();void this.stagedAssets.dispose(); };
@@ -1535,7 +1537,7 @@ export class CanvasAgentTools {
         this.checkBinding(context,signal);
         if(!this.options.appBrowserAgent)throw Error('The built-in browser is not available in this runtime.');
         const { action, ...rest } = args;
-        const result = await this.options.appBrowserAgent.call(context.projectId, session.title?.split(" · ")[0] || "Agent", action, rest);
+        const result = await this.options.appBrowserAgent.call(context.projectId, session.title?.split(" · ")[0] || "Agent", action, rest, { canWriteCanvas: context.access === "edit" });
         this.checkBinding(context,signal);
         return result;
       }
@@ -2449,7 +2451,7 @@ export class CanvasAgentTools {
         await mkdir(workDir, { recursive: true });
         // Cookies from a login or captcha just done in this project's browser window count for the download.
         const browserSession = createHash("sha1").update(context.projectId).digest("hex").slice(0, 10);
-        const browserState = await this.browser.downloadState(args.account, browserSession, join(workDir, ".browser-state.json"));
+        const browserState = await this.browser.downloadState(args.account, browserSession, join(workDir, ".browser-state.json"), urls);
         const files: string[] = new Array(urls.length);
         // Any failed URL fails the whole call: the others stop and nothing is imported.
         const batch = new AbortController(), batchSignal = AbortSignal.any([signal, batch.signal]);

@@ -377,8 +377,13 @@ export interface BrowserAccount {
   lastLoginAt: string | null;
 }
 export type BrowserImportSource = { browser: string; label: string; profiles: { directory: string; name: string }[] };
-/** Imports every cookie of one browser profile, into an existing account or a new one named `name`. */
-export type BrowserImportInput = { browser: string; profileDirectory: string } & ({ accountId: string } | { name: string });
+/** Imports cookies for one target website from a browser profile, into an existing account or a new one named `name`. */
+export type BrowserImportInput = {
+  browser: string;
+  profileDirectory: string;
+  /** Target website URL; required for new accounts or existing accounts without a saved URL. */
+  url?: string;
+} & ({ accountId: string } | { name: string });
 export type BrowserImportResult = { account: BrowserAccount; imported: number; skipped: number; undecryptable: number };
 /** The single running long cloud operation, owned by the main process. */
 export interface CloudOperation { kind: "sync" | "restore" | "publish"; projectId: string; startedAt: number; progress?: { phase: string; done: number; total: number; bytes: number } }
@@ -483,6 +488,10 @@ export interface NativeAPI {
   onAppBrowserFocusAddress?(callback: () => void): () => void;
   /** An Agent works in the bound project's built-in browser: notifies the window of the active tab. */
   onAppBrowserShow?(callback: (tabId?: string) => void): () => void;
+  /** Opens a specific built-in browser tab in front for the user (e.g. site sign-in from Browser Accounts). */
+  onAppBrowserOpenTab?(callback: (tabId: string) => void): () => void;
+  /** Opens the Settings modal on the Browser Accounts page from the built-in browser menu. */
+  onAppBrowserOpenSettings?(callback: () => void): () => void;
   onVideoEditorStatus?(callback: (status: import("./video-editor").VideoEditorStatus) => void): () => void;
   /** The editor page's back button: show this canvas again. */
   onVideoEditorBack?(callback: () => void): () => void;

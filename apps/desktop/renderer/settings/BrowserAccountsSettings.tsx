@@ -56,10 +56,18 @@ export function BrowserAccountsSettings() {
         </> : <>
           <span className="browser-account-name">{account.name}</span>
           <span className="browser-account-site">{account.url ? host(account.url) : copy.imported}</span>
-          {pending.has(account.id) ? <>
-            <span className="browser-account-state">{copy.pendingSignIn}</span>
+          {pending.has(account.id) || !account.lastLoginAt ? <>
+            <span className="browser-account-state">{pending.has(account.id) ? copy.pendingSignIn : copy.notSignedIn}</span>
             <button type="button" className="secondary browser-account-done" disabled={busy}
               onClick={() => { void run(async () => { replace(await api.finishLogin(account.id)); markPending(account.id, false); }); }}>{copy.signedIn}</button>
+            <span className="browser-account-actions">
+              {account.url && <button type="button" className="browser-account-action" aria-label={copy.signInAgainFor(account.name)} title={copy.signInAgain} disabled={busy}
+                onClick={() => { void run(async () => { await api.relogin(account.id); markPending(account.id, true); }); }}><RefreshCw size={14} /></button>}
+              <button type="button" className="browser-account-action" aria-label={copy.renameAccount(account.name)} title={copy.rename} disabled={busy}
+                onClick={() => setRenaming({ id: account.id, name: account.name })}><Pencil size={14} /></button>
+              <button type="button" className="browser-account-action" aria-label={copy.removeAccount(account.name)} title={copy.remove} disabled={busy}
+                onClick={() => setRemoving(account)}><Trash2 size={14} /></button>
+            </span>
           </> : <>
             <span className="browser-account-state">{account.lastLoginAt ? copy.lastLogin(elapsed(account.lastLoginAt)) : copy.notSignedIn}</span>
             <span className="browser-account-actions">

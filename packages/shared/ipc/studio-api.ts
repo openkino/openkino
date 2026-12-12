@@ -194,6 +194,16 @@ export function createStudioApi(transport: StudioTransport, { desktopId, platfor
     transport.on("studio:app-browser-show", listener);
     return () => { transport.removeListener("studio:app-browser-show", listener); };
   },
+  onAppBrowserOpenTab: (callback) => {
+    const listener = (_event: unknown, tabId: string) => callback(tabId);
+    transport.on("studio:app-browser-open-tab", listener);
+    return () => { transport.removeListener("studio:app-browser-open-tab", listener); };
+  },
+  onAppBrowserOpenSettings: (callback) => {
+    const listener = () => callback();
+    transport.on("studio:app-browser-open-settings", listener);
+    return () => { transport.removeListener("studio:app-browser-open-settings", listener); };
+  },
   mirroredEdit: () => invoke("mirroredEdit"),
   onEditNodeEvent: (callback) => {
     const listener = (_event: unknown, value: import("./video-editor").EditNodeEvent) => callback(value);

@@ -1,6 +1,6 @@
 import type { Session } from "electron";
-import type { AgentBrowserCookie } from "./browser-cookie-import";
-import { isNonTransplantableCookieDomain, normalizeCookieImportDomain } from "./browser-cookie-import/cookie-domain";
+import type { AgentBrowserCookie, CookieImportTargetSite } from "./browser-cookie-import";
+import { cookieMatchesTargetSite, isNonTransplantableCookieDomain, normalizeCookieImportDomain } from "./browser-cookie-import/cookie-domain";
 
 /**
  * Login cookies into the built-in browser's session. Two sources produce the same cookie shape:
@@ -80,4 +80,41 @@ export async function setSessionCookies(ses: Session, cookies: AgentBrowserCooki
   }
   await ses.cookies.flushStore();
   return { imported, rejected, ...(firstError ? { firstError } : {}) };
+}
+
+/** Remove all cookies belonging to `targetSite` from the built-in browser session, leaving other sites untouched. */
+export async function clearSessionCookiesForSite(ses: Session, targetSite: CookieImportTargetSite): Promise<number> {
+  const all = await ses.cookies.get({});
+  let removed = 0;
+  for (const cookie of all) {
+    if (!cookie.domain || !cookieMatchesTargetSite(cookie.domain, targetSite)) continue;
+    const host = cookie.domain.replace(/^\.+/, "");
+    const url = `${cookie.secure ? "https" : "http"}://${host}${cookie.path?.startsWith("/") ? cookie.path : `/${cookie.path ?? ""}`}`;
+    await ses.cookies.remove(url, cookie.name);
+    removed++;
+  }
+  if (removed) await ses.cookies.flushStore();
+  return removed;
+}
+
+/** Read live cookies from the built-in browser session in the shared Agent/yt-dlp cookie shape. */
+export async function readSessionCookies(ses: Session, targetSite?: CookieImportTargetSite): Promise<AgentBrowserCookie[]> {
+  const all = await ses.cookies.get({});
+  const out: AgentBrowserCookie[] = [];
+  for (const cookie of all) {
+    if (!cookie.domain || !cookie.name) continue;
+    if (targetSite && !cookieMatchesTargetSite(cookie.domain, targetSite)) continue;
+    const sameSite = cookie.sameSite === "strict" ? "Strict" : cookie.sameSite === "lax" ? "Lax" : cookie.sameSite === "no_restriction" ? "None" : undefined;
+    out.push({
+      name: cookie.name,
+      value: cookie.value,
+      domain: cookie.domain,
+      path: cookie.path || "/",
+      expires: typeof cookie.expirationDate === "number" && cookie.expirationDate > 0 ? cookie.expirationDate : -1,
+      httpOnly: Boolean(cookie.httpOnly),
+      secure: Boolean(cookie.secure),
+      ...(sameSite ? { sameSite } : {}),
+    });
+  }
+  return out;
 }

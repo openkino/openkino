@@ -7,7 +7,20 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { BrowserAccount, BrowserImportInput, BrowserImportResult } from "../../../../packages/shared/ipc/types";
 import { h264EncoderArgs, mediaRuntimeInfo } from "../media/media";
-import { detectBrowserImportSources, readBrowserImportCookies } from "./browser-cookie-import";
+import { ownLoopback } from "../app/own-loopback";
+import { cookieMatchesTargetSite, detectBrowserImportSources, normalizeCookieImportTargetUrl, readBrowserImportCookies, type AgentBrowserCookie, type CookieImportTargetSite } from "./browser-cookie-import";
+
+/** Host bridge letting Browser Accounts store and use credentials directly in OpenKino's built-in browser session. */
+export interface EmbeddedBrowserCredentials {
+  /** Open `url` inside OpenKino's built-in browser tab and show it to the user (replaces external Chrome). */
+  openLoginTab: (url: string) => void;
+  /** Write imported site cookies into the built-in browser session and reload matching open tabs. */
+  importCookies: (cookies: AgentBrowserCookie[], targetSite: CookieImportTargetSite) => Promise<{ imported: number; rejected: number; firstError?: string }>;
+  /** Clear one site's cookies from the built-in browser session when its account is removed. */
+  clearSiteCookies: (targetSite: CookieImportTargetSite) => Promise<void>;
+  /** Read live cookies from the built-in browser session for `canvas_download_url` (yt-dlp / direct fetch). */
+  readCookies: (targetSite?: CookieImportTargetSite) => Promise<AgentBrowserCookie[]>;
+}
 
 // Web access for agents: a thin pass-through to the bundled agent-browser CLI attached over CDP to a Google Chrome
 // OpenKino launches itself, one per account, on a persistent profile (browser-accounts/<id>/chrome-profile).
@@ -192,8 +205,9 @@ class Gate {
 
 const alive = (pid: number) => { if (!Number.isInteger(pid) || pid <= 0) return false; try { process.kill(pid, 0); return true; } catch { return false; } };
 
-/** One namespace per data directory and account; one Chrome per account; one tab and agent-browser session per project. */
-export function createAgentBrowserRunner(dataRoot: string) {
+/** One namespace per data directory and account; uses the built-in browser when attached, else external Chrome. */
+export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBrowser?: EmbeddedBrowserCredentials } = {}) {
+  const embedded = options.embeddedBrowser;
   const accountsDir = path.join(dataRoot, "browser-accounts");
   const indexFile = path.join(accountsDir, "index.json");
   const list = (): BrowserAccount[] => existsSync(indexFile) ? JSON.parse(readFileSync(indexFile, "utf8")) : [];
@@ -321,6 +335,7 @@ export function createAgentBrowserRunner(dataRoot: string) {
         const detectedHeadless = process.platform === "darwin"
           ? execFileSync("ps", ["-o", "args=", "-p", String(pid)], { encoding: "utf8" }).includes("--headless")
           : headless;
+        ownLoopback(`http://127.0.0.1:${port}`);
         return { pid, port, headless: detectedHeadless };
       }
       await unlink(portFile);
@@ -338,6 +353,7 @@ export function createAgentBrowserRunner(dataRoot: string) {
     for (let i = 0; i < 150 && !existsSync(portFile); i++) await delay(100);
     if (!existsSync(portFile)) throw new Error(`Google Chrome 未能启动（配置目录 ${profile}）`);
     const port = Number((await readFile(portFile, "utf8")).split("\n")[0]);
+    ownLoopback(`http://127.0.0.1:${port}`);
     return { pid: child.pid!, port, headless };
   };
   const ensureChrome = (accountId: string | undefined, headless = true): Promise<Chrome> => {
@@ -439,14 +455,19 @@ export function createAgentBrowserRunner(dataRoot: string) {
 
   const openLogin = async (account: BrowserAccount, signal?: AbortSignal) => {
     if (!account.url) throw new Error(`浏览器账号 ${account.name} 是从浏览器导入的，没有登录网址；请重新导入`);
+    if (embedded) {
+      embedded.openLoginTab(account.url);
+      return account;
+    }
     if (chromes.get(account.id)?.headless) await relaunchHeaded(account.id);
     await inPage(account.id, "login", ["open", account.url], signal, false);
     return account;
   };
   const saveNew = (account: BrowserAccount) => { validName(account.name); save([...list(), account]); return account; };
   const createAccount = (name: string, url: string) => {
-    if (!/^https?:\/\//i.test(url)) throw new Error("login 只支持 http/https 网址");
-    return saveNew({ id: randomUUID(), name, url, lastLoginAt: null });
+    const site = normalizeCookieImportTargetUrl(url);
+    if (!site) throw new Error("Please enter a valid http/https website URL.");
+    return saveNew({ id: randomUUID(), name, url: site.url, lastLoginAt: null });
   };
   const markLoggedIn = (account: BrowserAccount) => {
     const updated = { ...account, lastLoginAt: new Date().toISOString() };
@@ -456,36 +477,50 @@ export function createAgentBrowserRunner(dataRoot: string) {
   const accounts = {
     async list() { return list(); },
     importSources: detectBrowserImportSources,
-    // Only cookies matching the target site's domain are imported into OpenKino's isolated profile,
-    // preventing unrelated personal browser cookies (banking, email, etc.) from being copied.
+    // Only cookies matching the target site's domain are decrypted and imported into OpenKino's
+    // built-in browser session (or isolated profile when headless-only), preventing unrelated personal cookies from being copied.
     async importCookies(input: BrowserImportInput): Promise<BrowserImportResult> {
       const existing = "accountId" in input ? byId(input.accountId) : undefined;
       let newName: string | undefined;
       if (!("accountId" in input)) { validName(input.name); newName = input.name; }
-      const targetUrl = existing?.url ?? ("url" in input && typeof input.url === "string" ? input.url : undefined);
-      const targetHost = targetUrl ? (() => { try { return new URL(targetUrl).hostname.toLowerCase(); } catch { return ""; } })() : "";
-      if (!targetHost) {
-        throw new Error("Importing browser cookies requires a target website URL so only that site's cookies are copied.");
+      const rawUrl = existing?.url ?? input.url ?? "";
+      const targetSite = normalizeCookieImportTargetUrl(rawUrl);
+      if (!targetSite) {
+        throw new Error("Please enter a valid website URL (for example, https://example.com) so only that site's cookies are copied.");
       }
-      const result = await readBrowserImportCookies({ browser: input.browser, profileDirectory: input.profileDirectory });
-      const domainMatches = (cookieDomain: string) => {
-        const clean = cookieDomain.replace(/^\./, "").toLowerCase();
-        return targetHost === clean || targetHost.endsWith(`.${clean}`);
-      };
-      const scoped = result.cookies.filter(cookie => domainMatches(cookie.domain));
-      const account = existing ?? saveNew({ id: randomUUID(), name: newName!, url: targetUrl, lastLoginAt: null });
-      const cookies = scoped.map(({ expires, ...cookie }) => expires > 0 ? { ...cookie, expires } : cookie);
-      if (cookies.length) await browserCdp((await ensureChrome(account.id)).port, "Storage.setCookies", { cookies });
-      return { account: markLoggedIn(account), imported: scoped.length, skipped: result.skipped + (result.cookies.length - scoped.length), undecryptable: result.undecryptable };
+      const result = await readBrowserImportCookies({ browser: input.browser, profileDirectory: input.profileDirectory, targetSite });
+      if (embedded) {
+        const written = await embedded.importCookies(result.cookies, targetSite);
+        if (written.imported === 0) {
+          throw new Error(written.firstError ? `Failed to import cookies into the built-in browser: ${written.firstError}` : `No cookies for ${targetSite.siteDomain} were accepted by the built-in browser.`);
+        }
+        const account = existing
+          ? (existing.url ? existing : { ...existing, url: targetSite.url })
+          : saveNew({ id: randomUUID(), name: newName!, url: targetSite.url, lastLoginAt: null });
+        return { account: markLoggedIn(account), imported: written.imported, skipped: result.skipped + written.rejected, undecryptable: result.undecryptable };
+      }
+      const account = existing
+        ? (existing.url ? existing : { ...existing, url: targetSite.url })
+        : saveNew({ id: randomUUID(), name: newName!, url: targetSite.url, lastLoginAt: null });
+      const cookies = result.cookies.map(({ expires, ...cookie }) => expires > 0 ? { ...cookie, expires } : cookie);
+      await browserCdp((await ensureChrome(account.id)).port, "Storage.setCookies", { cookies });
+      return { account: markLoggedIn(account), imported: result.cookies.length, skipped: result.skipped, undecryptable: result.undecryptable };
     },
     async add(name: string, url: string) {
+      if (embedded) {
+        validName(name);
+        const site = normalizeCookieImportTargetUrl(url);
+        if (!site) throw new Error("Please enter a valid http/https website URL.");
+        embedded.openLoginTab(site.url);
+        return saveNew({ id: randomUUID(), name, url: site.url, lastLoginAt: null });
+      }
       chromeExecutable();
       return openLogin(createAccount(name, url));
     },
-    // The login already lives in the profile; finishing only closes the login tab and records the time.
+    // The login already lives in the built-in browser session (or profile); finishing records the timestamp.
     async finishLogin(id: string) {
       const account = byId(id);
-      await closePage(id, "login");
+      if (!embedded) await closePage(id, "login");
       return markLoggedIn(account);
     },
     async relogin(id: string) { return openLogin(byId(id)); },
@@ -497,10 +532,18 @@ export function createAgentBrowserRunner(dataRoot: string) {
       return updated;
     },
     async remove(id: string) {
-      byId(id);
-      await gateOf(id).write(() => quitChrome(id));
+      const account = byId(id);
+      const remaining = list().filter(entry => entry.id !== id);
+      if (embedded && account.url) {
+        const targetSite = normalizeCookieImportTargetUrl(account.url);
+        const stillUsed = targetSite && remaining.some(entry => entry.url && normalizeCookieImportTargetUrl(entry.url)?.siteDomain === targetSite.siteDomain);
+        if (targetSite && !stillUsed) await embedded.clearSiteCookies(targetSite);
+      }
+      if (!embedded || chromes.has(keyOf(id)) || starting.has(keyOf(id))) {
+        await gateOf(id).write(() => quitChrome(id));
+      }
       await rm(accountDir(id), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-      save(list().filter(account => account.id !== id));
+      save(remaining);
     },
   };
   const run: BrowserRunner = async ({ args: input, session }, signal) => {
@@ -508,18 +551,22 @@ export function createAgentBrowserRunner(dataRoot: string) {
       const { args, account: name } = accountArgs(input);
       if (args[0] === "accounts") return { output: JSON.stringify(await accounts.list()) };
       if (args[0] === "login") {
-        chromeExecutable();
+        if (!embedded) chromeExecutable();
+        const site = normalizeCookieImportTargetUrl(args[1] ?? "");
+        if (!site) throw new Error("Please enter a valid http/https website URL.");
         const existing = name === undefined ? select() : list().find(account => account.name === name);
         if (existing) {
-          const updated = { ...existing, url: args[1] };
+          const updated = { ...existing, url: site.url };
           save(list().map(account => account.id === existing.id ? updated : account));
           await openLogin(updated, signal);
         }
         else {
           if (name === undefined) throw new Error("login 需要 --account 名称");
-          await accounts.add(name, args[1]);
+          await accounts.add(name, site.url);
         }
-        return { output: `已打开可见登录窗口；用户完成后调用 ["login_done","--account",${JSON.stringify(name ?? existing!.name)}] 记录登录。` };
+        return { output: embedded
+          ? `Opened ${site.url} in OpenKino's built-in browser; once the user signs in, call ["login_done","--account",${JSON.stringify(name ?? existing!.name)}] to record the sign-in.`
+          : `已打开可见登录窗口；用户完成后调用 ["login_done","--account",${JSON.stringify(name ?? existing!.name)}] 记录登录。` };
       }
       const account = select(name);
       if (args[0] === "login_done") {
@@ -584,7 +631,9 @@ export function createAgentBrowserRunner(dataRoot: string) {
       if (args[0] === "visible") return { output: `${await toHeaded(args[1] ? ["open", args[1]] : undefined)}\n已切换到可见浏览器窗口；本会话后续命令都在这个窗口执行，用户可在窗口里登录或过验证，登录会保留在该账号的浏览器里。` };
       if (args[0] === "close") {
         if (!args.includes("--all")) return { output: await closePage(id, session, signal) };
+        if (!embedded || chromes.has(keyOf(id)) || starting.has(keyOf(id))) {
         await gateOf(id).write(() => quitChrome(id));
+      }
         return { output: "已关闭该账号的浏览器" };
       }
       if (args[0] === "open") {
@@ -607,8 +656,27 @@ export function createAgentBrowserRunner(dataRoot: string) {
   return {
     run,
     accounts,
-    /** Cookies for a download, read live from the account's Chrome (a login or captcha just done there counts). */
-    async downloadState(name: string | undefined, _session: string, file: string) {
+    /** Cookies for a download, read live from the built-in browser session (scoped to account or target URLs) or legacy Chrome profile. */
+    async downloadState(name: string | undefined, _session: string, file: string, targetUrls?: string[]) {
+      if (embedded) {
+        const account = name ? select(name) : undefined;
+        let cookies: AgentBrowserCookie[];
+        if (account?.url) {
+          const site = normalizeCookieImportTargetUrl(account.url);
+          cookies = site ? await embedded.readCookies(site) : [];
+        } else if (targetUrls?.length) {
+          const sites = targetUrls.map(u => normalizeCookieImportTargetUrl(u)).filter((s): s is CookieImportTargetSite => Boolean(s));
+          if (!sites.length) return undefined;
+          const all = await embedded.readCookies();
+          cookies = all.filter(c => sites.some(site => cookieMatchesTargetSite(c.domain, site)));
+        } else {
+          return undefined;
+        }
+        if (!cookies.length) return undefined;
+        await writeFile(file, JSON.stringify({ cookies: cookies.map(({ expires, ...c }) => expires > 0 ? { ...c, expires } : c) }), { mode: 0o600 });
+        chmodSync(file, 0o600);
+        return file;
+      }
       const account = select(name);
       if (!chromes.has(keyOf(account?.id)) && !account?.lastLoginAt) return undefined;
       await writeFile(file, JSON.stringify({ cookies: await cookiesOf(account?.id) }), { mode: 0o600 });

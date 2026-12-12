@@ -53,7 +53,7 @@ export type AgentBrowser = {
   pageOf(projectId: string, tabId: string): DrivenContents | null;
   isShown(projectId: string, tabId: string): boolean;
   drivenBy(projectId: string, tabId: string, agent: string): void;
-  holdPosts(projectId: string, tabId: string, ms: number, agent: string): void;
+  holdPosts(projectId: string, tabId: string, ms: number, agent: string, canWriteCanvas?: boolean): void;
   allowPosts(projectId: string, tabId: string, ms: number, action?: string): void;
   askToSend(ask: { projectId: string; tabId: string; agent: string; address: string; form: HeldForm }): Promise<boolean>;
 };
@@ -199,9 +199,9 @@ export function createAppBrowserAgent(o: {
   }
 
   /** An action on a page, with any form it sends by POST put to the person first; then the page waited for. */
-  async function act(projectId: string, agent: string, t: AppBrowserTab, driver: AppBrowserDriver, run: () => Promise<void>, watchDownloads = false) {
+  async function act(projectId: string, agent: string, t: AppBrowserTab, driver: AppBrowserDriver, run: () => Promise<void>, watchDownloads = false, canWriteCanvas = false) {
     const beforeDownloads = watchDownloads ? new Set(stateOf(projectId).downloads.map(download => download.id)) : new Set<string>();
-    o.browser.holdPosts(projectId, t.id, 3000, agent);
+    o.browser.holdPosts(projectId, t.id, 3000, agent, canWriteCanvas);
     const { held } = await driver.act(run);
     let note = "";
     if (held) {
@@ -220,7 +220,7 @@ export function createAppBrowserAgent(o: {
     return note;
   }
 
-  const tools: Record<AppBrowserAction, (projectId: string, agent: string, args: AppBrowserAgentArgs) => Promise<string | Content[]>> = {
+  const tools: Record<AppBrowserAction, (projectId: string, agent: string, args: AppBrowserAgentArgs, canWriteCanvas: boolean) => Promise<string | Content[]>> = {
     async tabs(projectId, agent) {
       const s = stateOf(projectId);
       if (!s.tabs.length) return "This project has no tabs open. Open one with open_tab or navigate.";
@@ -239,10 +239,10 @@ export function createAppBrowserAgent(o: {
       return `Opened a tab (yours from now on).\n${status(projectId, agent, id)}`;
     },
 
-    async navigate(projectId, agent, args) {
+    async navigate(projectId, agent, args, canWriteCanvas) {
       const text = String(args.url ?? "").trim().slice(0, 4000);
       if (!text) throw said('Say where: an address, words to search for, "back" or "forward".');
-      if (!args.tab && !ownTab(projectId, agent)) return tools.open_tab(projectId, agent, { url: text });
+      if (!args.tab && !ownTab(projectId, agent)) return tools.open_tab(projectId, agent, { url: text }, canWriteCanvas);
       const { t } = tabOf(projectId, agent, args.tab, { page: false });
       drive(projectId, t.id, agent);
       if (text === "back" || text === "forward") {
@@ -315,18 +315,18 @@ export function createAppBrowserAgent(o: {
       ];
     },
 
-    async click(projectId, agent, args) {
+    async click(projectId, agent, args, canWriteCanvas) {
       const { t, contents, driver } = tabOf(projectId, agent, args.tab);
       drive(projectId, t.id, agent);
       const at = (await where(driver!, contents!, args))!;
       const mods = args.modifiers ? parseKey(`${args.modifiers}+x`) : { modifiers: 0 };
       if ("error" in mods) throw said(mods.error);
       const button = args.button ?? "left";
-      const note = await act(projectId, agent, t, driver!, () => driver!.click(at.x, at.y, { button, count: args.double ? 2 : 1, modifiers: mods.modifiers }), true);
+      const note = await act(projectId, agent, t, driver!, () => driver!.click(at.x, at.y, { button, count: args.double ? 2 : 1, modifiers: mods.modifiers }), true, canWriteCanvas);
       return `${args.double ? "Double-clicked" : button === "left" ? "Clicked" : `Clicked (${button})`} ${at.what}.${at.over ? ` What is drawn there is ${at.over}, which took the click.` : ""}${note}\n${status(projectId, agent, t.id)}`;
     },
 
-    async type(projectId, agent, args) {
+    async type(projectId, agent, args, canWriteCanvas) {
       const text = String(args.text ?? "");
       if (!text) throw said("Say what to type.");
       if (text.length > 10_000) throw said("That is more than 10,000 characters: type it in parts.");
@@ -341,12 +341,12 @@ export function createAppBrowserAgent(o: {
         if (await driver!.focusedSecret()) throw said(secret);
         if (args.clear) await driver!.selectAll(null);
         await driver!.insertText(text);
-      });
+      }, false, canWriteCanvas);
       const into = at?.what ?? (await driver!.focused()) ?? "the field that has the keyboard";
       return `Typed ${text.length} character${text.length === 1 ? "" : "s"} into ${into}.${note}\n${status(projectId, agent, t.id)}`;
     },
 
-    async press_key(projectId, agent, args) {
+    async press_key(projectId, agent, args, canWriteCanvas) {
       const key = parseKey(String(args.key ?? ""));
       if ("error" in key) throw said(key.error);
       const repeat = Math.min(Math.max(Math.round(Number(args.repeat) || 1), 1), 50);
@@ -355,7 +355,7 @@ export function createAppBrowserAgent(o: {
       if (key.text && key.key !== "Enter" && await driver!.focusedSecret()) {
         throw said("That field takes a password, a card number or a one-time code: the person types it themselves. Tell them to fill it in the browser tab, and wait.");
       }
-      const note = await act(projectId, agent, t, driver!, async () => { for (let i = 0; i < repeat; i++) await driver!.key(key); }, true);
+      const note = await act(projectId, agent, t, driver!, async () => { for (let i = 0; i < repeat; i++) await driver!.key(key); }, true, canWriteCanvas);
       return `Pressed ${String(args.key).slice(0, 40)}${repeat > 1 ? ` ${repeat} times` : ""}.${note}\n${status(projectId, agent, t.id)}`;
     },
 
@@ -388,13 +388,13 @@ export function createAppBrowserAgent(o: {
 
   return {
     /** One Agent call on a project's tabs, as the tool answers it: its content, or its refusal said as the tool's error. */
-    async call(projectId: string, agent: string, action: AppBrowserAction, args: AppBrowserAgentArgs): Promise<AppBrowserAgentResult> {
+    async call(projectId: string, agent: string, action: AppBrowserAction, args: AppBrowserAgentArgs, { canWriteCanvas = false }: { canWriteCanvas?: boolean } = {}): Promise<AppBrowserAgentResult> {
       const job = async (): Promise<AppBrowserAgentResult> => {
         if (ACTS.has(action)) {
           const id = args.tab || ownTab(projectId, agent) || stateOf(projectId).active;
           if (id && now(projectId, id)?.held) throw said("The person took this tab over: they are using it themselves. Leave it to them; open another tab if you need one, or ask them in the chat.");
         }
-        const out = await tools[action](projectId, agent, args);
+        const out = await tools[action](projectId, agent, args, canWriteCanvas);
         return { content: typeof out === "string" ? [{ type: "text", text: out }] : out };
       };
       const before = queues.get(projectId) ?? Promise.resolve();
