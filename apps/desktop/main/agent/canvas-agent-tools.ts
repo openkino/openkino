@@ -161,7 +161,7 @@ const referenceSlots = z.array(z.object({ sourceNodeId: id, role: z.enum(["refer
   sourceMemberId: id.optional(), sourceOutputIndex: z.number().int().min(0).optional(),
 }).strict());
 /** Agents generate on nodes (canvas_generate_media) so the canvas shows progress;
- * detached platform jobs and checkout stay human/UI actions. */
+ * checkout stays a human/UI action. */
 // media_runtime joins the same flat union: an outer z.union hid each action's field errors behind "no matching combination".
 const agentPlatformCommandSchema = z.discriminatedUnion("action", [...platformCommandSchema.options.filter(option => !["generate", "purchase"].includes(option.shape.action.value)),
   z.object({ action: z.literal("media_runtime") }).strict()] as unknown as [typeof platformCommandSchema.options[0], ...typeof platformCommandSchema.options]);
@@ -443,7 +443,6 @@ function flattenTopLevelUnion(schema: JsonSchemaNode): JsonSchemaNode {
 }
 const publicInputSchemas = new Map(Object.entries(publicCanvasToolSchemas).map(([name, schema]) =>
   [name, modelTupleSchema(z.toJSONSchema(schema, { target: "draft-7", io: "input" }) as Tool["inputSchema"]) as JsonSchemaNode]));
-// canvas_platform operationIds name existing platform jobs (refresh/import), never new ones.
 const operationIdTools = new Set([...publicInputSchemas].filter(([name, schema]) => name !== "canvas_platform" && name !== "track_progress" && requiresField(schema, "operationId")).map(([name]) => name));
 // MCP readOnlyHint lets Codex auto-review skip its per-call approval review for pure reads.
 // Only tools that change no project data, files, windows, network or billing; editor tools reuse editorToolWrites.
@@ -1540,11 +1539,7 @@ export class CanvasAgentTools {
       if(name==='canvas_platform'){
         if(args.action==='media_runtime')return json({...await mediaRuntimeInfo(),node:await localNodeRuntime(session.cwd)});
         if(!this.options.platformCommand)throw Error('平台服务不可用');
-        if('projectId' in args&&args.projectId!==context.projectId)throw Error('平台任务必须属于已绑定画布');
-        const mutating=args.action==='import';
-        const validate=()=>{this.assertBound(context,signal);if(mutating)this.authorize(session,context,name,args);};
-        validate();
-        if(mutating)await this.options.beforeWrite?.(context.projectId);
+        const validate=()=>this.assertBound(context,signal);
         validate();
         try{return json(await this.options.platformCommand(args,validate));}
         catch(error){if(error instanceof Error&&error.message.startsWith('请先登录平台账号'))throw new ToolRecoveryError('LOGIN_REQUIRED',error.message);throw error;}

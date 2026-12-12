@@ -810,7 +810,6 @@ function NodeCardContent({
                   {t("textDocument.transcriptionPart", { start: part.start / 1000, end: part.end / 1000, engine: part.engine })}
                 </li>)}</ul>
               </details>}
-              {transcription?.status === "complete" && transcription.fallbackReason && <small role="alert">{t("textDocument.transcriptionFallback", { reason: transcription.fallbackReason })}</small>}
             </div>
             <textarea
               ref={textEditor}
