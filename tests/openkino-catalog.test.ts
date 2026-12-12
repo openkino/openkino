@@ -1,4 +1,8 @@
-import { assertProject, createNode, createProject, normalizeProject } from '../packages/shared/domain/domain';
+import { applyCommand, assertProject, createNode, createProject, normalizeProject } from '../packages/shared/domain/domain';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, expect, it } from 'vitest';
 import { AGENT_SOURCE_OPTIONS } from '../packages/shared/ipc/agent-source-options';
 import { openkinoCloud } from '../packages/shared/ipc/openkino-cloud';
@@ -56,7 +60,7 @@ it('uses refreshed reference limits for Agent presets, request preflight and key
   expect(() => buildOpenkinoMediaInput('video', 'pan', kling, frames)).toThrow('至多 1 张中间帧');
 });
 
-it.each([['byok', 'openkino/nano-banana-3'], ['fal', 'fal-ai/flux/schnell']])('opens a saved %s project and blocks retired submissions', (provider, model) => {
+it.each([['byok', 'openkino/nano-banana-3'], ['fal', 'fal-ai/flux/schnell']])('opens a saved %s project, blocks retired writes/submissions, and preserves non-config edits', (provider, model) => {
   const project = createProject('Legacy');
   const node = createNode('image');
   project.nodes.push(node);
@@ -65,4 +69,49 @@ it.each([['byok', 'openkino/nano-banana-3'], ['fal', 'fal-ai/flux/schnell']])('o
   const loaded = normalizeProject(saved);
   assertProject(loaded);
   expect(generationPreflightIssue('image', loaded.nodes[0].config!, 'test', [], {})).toBe('该模型来源已下线，请重新选择模型');
+
+  // Existing retired node can still be moved without rewriting its config
+  const moved = applyCommand(loaded, { type: 'patch_node', id: loaded.nodes[0].id, patch: { x: 240, y: 180 } });
+  expect(moved.nodes[0].x).toBe(240);
+
+  // Creating a new node or patching config to a retired provider is rejected
+  const freshNode = createNode('image');
+  freshNode.config = { ...freshNode.config!, provider: provider as any, model };
+  expect(() => applyCommand(loaded, { type: 'create_node', node: freshNode })).toThrow('该模型来源已下线，请重新选择模型');
+  expect(() => applyCommand(loaded, { type: 'patch_node', id: loaded.nodes[0].id, patch: { config: { ...loaded.nodes[0].config!, provider: provider as any, model } } }))
+    .toThrow('该模型来源已下线，请重新选择模型');
+});
+
+it('ignores legacy custom services and keys in embedded Film Studio providers.json', async () => {
+  const home = await mkdtemp(path.join(tmpdir(), 'openkino-film-legacy-keys-'));
+  const prevHome = process.env.OPENFILM_HOME;
+  const prevShared = process.env.OPENFILM_SHARED_HOME;
+  process.env.OPENFILM_HOME = home;
+  process.env.OPENFILM_SHARED_HOME = home;
+  try {
+    await writeFile(path.join(home, 'providers.json'), JSON.stringify({
+      keys: { fal: 'sk-legacy-fal', openrouter: 'sk-legacy-or' },
+      use: { video: 'fal', asr: 'local' },
+      custom: [{ id: 'demo', name: 'Demo', url: 'https://demo.invalid/', key: 'sk-secret-custom', auth: '', note: 'legacy' }],
+    }));
+    const keysModUrl = pathToFileURL(path.resolve('packages/film/studio/server/keys.mjs')).href;
+    const { readSettings } = await import(keysModUrl);
+    const settings = await readSettings(path.join(home, 'providers.json'));
+    expect(settings.use).toEqual({ asr: 'local' });
+    expect((settings as Record<string, unknown>).keys).toBeUndefined();
+    expect((settings as Record<string, unknown>).custom).toBeUndefined();
+
+    const getModUrl = pathToFileURL(path.resolve('packages/film/studio/server/get.mjs')).href;
+    const { catalog, runGet } = await import(getModUrl);
+    const all = await catalog();
+    expect(all.verbs.map((v: { verb: string }) => v.verb)).not.toContain('call');
+    expect(JSON.stringify(all)).not.toMatch(/own key|custom service|fal\.ai|openrouter/i);
+    const videoCat = await catalog('video');
+    expect(JSON.stringify(videoCat)).not.toMatch(/own key/i);
+    await expect(runGet(home, 'call', { service: 'demo' })).rejects.toThrow();
+  } finally {
+    if (prevHome === undefined) delete process.env.OPENFILM_HOME; else process.env.OPENFILM_HOME = prevHome;
+    if (prevShared === undefined) delete process.env.OPENFILM_SHARED_HOME; else process.env.OPENFILM_SHARED_HOME = prevShared;
+    await rm(home, { recursive: true, force: true });
+  }
 });

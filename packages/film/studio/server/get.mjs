@@ -42,7 +42,6 @@ import { kindOf, modelFor, providerKey } from './keys.mjs';
 import { chooseProvider, freshProviders, isAudioGeneration, listProviders, providerSettings } from './providers/index.mjs';
 import { noteMade } from './media-made.mjs';
 import { isOutputName, mediaSeconds, translatedLines, translationAsk } from './providers/common.mjs';
-import { CALL_TIMEOUT_SEC, callService, servicesHelp } from './custom-services.mjs';
 import { privateVoiceForSpeech, SAMPLE_INPUT } from './voices.mjs';
 import { voiceFolder } from './voice-store.mjs';
 import { mediaInput } from './media-input.mjs';
@@ -142,44 +141,27 @@ export const VERBS = /** @type {Record<string, VerbSpec>} */ ({
     dir: 'assets/fetch', timeoutSec: 120,
     options: { url: { value: 'url', required: true, repeat: true } },
   },
-  call: {
-    help: 'A request to one of the person\'s own services (below): how to call it is in the person\'s words or the service\'s docs. Studio adds its key as Authorization: Bearer, or where you write {key} (a --header, the --path\'s query), as the docs say; you never see the key. Its answer comes back as it is: text or JSON here, a file saved under assets/<service>/. What it means is yours to read.',
-    timeoutSec: CALL_TIMEOUT_SEC,
-    options: { service: { value: 'id', required: true }, path: { value: '/path', default: '/' },
-      method: { value: 'method', choices: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] }, json: { value: 'json' },
-      form: { value: 'name=value', repeat: true }, file: { value: 'name=path', repeat: true }, body: { value: 'path' },
-      header: { value: 'Name: value', repeat: true }, out: { value: 'name' } },
-  },
 });
 
 /** Listed only for an agent without web tools of its own (see the top). */
 export const WEB_VERBS = ['web-search', 'web-fetch'];
 
-/** Where the person connects a service and picks its models, said the same way everywhere. */
-export const WHERE_TO_CONNECT = 'In Studio, the OpenFilm logo at the top left opens Settings: under Services the person chooses the model '
-  + 'for each kind of media, and connects its service there (signing in, or with their own key).';
+/** Where the person manages local models, said the same way everywhere. */
+export const WHERE_TO_CONNECT = 'Local models (transcription and cutout) are managed in Settings → Services → Local services. Use OpenKino cloud generation on the canvas for cloud models.';
 /** The local services that make `verb`. @param {string} verb */
 const makers = (verb) => {
   const names = listProviders().filter((p) => /** @type {readonly string[]} */ (p.verbs).includes(verb)).map((p) => p.name).sort((a, b) => a.localeCompare(b));
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0] ?? 'no service here makes it yet';
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0] ?? 'no local model here makes it';
 };
 /* Starting another paid take while a matching request is pending is an explicit choice. */
 for (const kind of ['tts', 'sfx', 'music', 'image', 'video', 'cutout', 'asr']) VERBS[kind].options.fresh = {};
 
-/** What is not connected here, which services make each, and where the person connects one. @param {string[]} verbs */
-const notConnected = (verbs) => `Not connected here: ${verbs.map((v) => `${v} (${makers(v)})`).join(', ')}. `
-  + `Each works only once the person connects a service that makes it. ${WHERE_TO_CONNECT}`;
+/** What is not connected here, which local services make each, and where the person enables them. @param {string[]} verbs */
+const notConnected = (verbs) => `Not enabled here: ${verbs.map((v) => `${v} (${makers(v)})`).join(', ')}. ${WHERE_TO_CONNECT}`;
 /** Whether any of the services, connected or not, can make `verb`. */
 const offered = (/** @type {string} */ verb) => listProviders().some((p) => /** @type {readonly string[]} */ (p.verbs).includes(verb));
-/** The whole of `openfilm get` when nothing is connected. */
-const nothing = () => 'Nothing is connected for media here: each kind works only once the person connects a service that makes it (below). '
-  + 'Until then, take what OpenFilm\'s own library has (its verbs are free and need nothing connected), make sound and pictures in code, '
-  + 'or use a service the person has a key for (with its API docs), and save them under assets/. '
-  + `\`openfilm get <what> --help\` shows what one kind takes (${Object.keys(VERBS).filter((v) => !WEB_VERBS.includes(v) && offered(v)).join(', ')}).`;
-
-/** What `call` says when the person has added no service of their own. */
-const NO_OWN_SERVICES = 'The person has added no services of their own. In Studio, the OpenFilm logo at the top left opens Settings: '
-  + 'they add one under Services (its address, its key if it takes one, and what it does).';
+/** The whole of `openfilm get` when no local service is installed yet. */
+const nothing = () => 'No local media service is enabled in Film Studio yet. Use the built-in free library, local models (Settings → Services → Local services), or OpenKino cloud generation on the canvas.';
 
 /** Each kind of media, in words (finding voices is part of voice-over). */
 const WORDS = /** @type {Record<string, string>} */ ({
@@ -307,14 +289,6 @@ export async function runGet(root, verb, given, { via, model, yes = false, ask, 
   const args = await checkArgs(root, verb, given);
   const fresh = args.fresh === true;
   delete args.fresh;
-  if (verb === 'call') {
-    const { custom } = await providerSettings();
-    const service = custom.find((s) => s.id === args.service);
-    if (!service) throw usage(custom.length ? `There is no service ${args.service}: there is ${custom.map((s) => s.id).join(', ')}` : NO_OWN_SERVICES);
-    const { service: _, ...rest } = args;
-    try { return await callService(root, service, /** @type {Parameters<typeof callService>[2]} */ (rest), signal); }
-    catch (e) { throw /** @type {{ status?: number }} */ (e)?.status === 400 ? usage(/** @type {Error} */ (e).message) : e; }
-  }
   if (verb === 'asr' && args.force !== true && await transcriptIsCurrent(root, String(args.src))) {
     return show(await speechReceipt(root, 'asr', String(args.src), { skip: true, note: 'It has a transcript already, made since the file last changed (--force makes it again).' }));
   }
@@ -751,19 +725,17 @@ export async function catalog(only, { web = false } = {}) {
   /* what each service offers now, to name the ones that would make what is not connected */
   await freshProviders();
   const settings = await providerSettings();
-  /* the person's own services: `call`, listed with each of them, whenever there is one */
-  const own = settings.custom;
   const listed = Object.entries(VERBS).filter(([verb]) => (only === undefined
-    ? (verb === 'call' ? own.length > 0 : (web || !WEB_VERBS.includes(verb)) && offered(verb))
+    ? (web || !WEB_VERBS.includes(verb)) && offered(verb)
     : verb === only));
   const all = await Promise.all(listed.map(async ([verb, spec]) => ({
-    verb, help: verb === 'call' && own.length ? `${spec.help} The person's services: ${servicesHelp(own).join('; ')}` : spec.help,
+    verb, help: spec.help,
     ...(spec.dir ? { dir: spec.dir } : {}), options: spec.options,
-    usable: verb === 'call' ? own.length > 0 : Boolean(await chooseProvider(/** @type {Verb} */ (verb), { settings })),
+    usable: Boolean(await chooseProvider(/** @type {Verb} */ (verb), { settings })),
   })));
-  const missing = all.filter((v) => !v.usable && v.verb !== 'call').map((v) => v.verb);
+  const missing = all.filter((v) => !v.usable).map((v) => v.verb);
   if (only === undefined && !all.some((v) => v.usable)) return { verbs: [], note: nothing(), services: services() };
-  const notes = [...(missing.length ? [notConnected(missing)] : []), ...(only === 'call' && !own.length ? [NO_OWN_SERVICES] : [])];
+  const notes = missing.length ? [notConnected(missing)] : [];
   return {
     verbs: all.filter((v) => only !== undefined || v.usable).map(({ usable: _, ...v }) => v),
     note: notes.length ? notes.join(' ') : null,

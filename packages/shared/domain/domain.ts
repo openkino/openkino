@@ -242,8 +242,13 @@ function distinctIds(values: unknown[], label: string) {
   }
 }
 
-// Persisted projects can contain retired providers. Only current models can be submitted.
+// Persisted projects can contain retired providers. Only current models can be written or submitted.
 const retiredProviders = ["fal", "vertex", "byteplus", "xai", "byok"];
+function assertActiveProvider(config: GenerationConfig | undefined): void {
+  if (config && retiredProviders.includes(String(config.provider))) {
+    fail("该模型来源已下线，请重新选择模型");
+  }
+}
 function assertConfig(value: unknown): asserts value is GenerationConfig {
   record(value, "config");
   keys(
@@ -1363,6 +1368,7 @@ function execute(
       const created = structuredClone(command.autoPlace ? placeMediaGroup([node], project.nodes, Infinity,
         { submissionTimes: layoutSubmissionTimes(project.tasks) })[0] : node);
       assertNode(created);
+      assertActiveProvider(created.config);
       if (created.productionPlan) {
         validatePlanLinks(project, created.productionPlan);
         refreshProductionPlanContent(created, created.productionPlan);
@@ -1405,6 +1411,7 @@ function execute(
       }
       retainPromptEditOrigin(project, project.nodes[index], next);
       assertNode(next);
+      if (own(command.patch, "config")) assertActiveProvider(next.config);
       if (JSON.stringify(next) === JSON.stringify(project.nodes[index]))
         return false;
       project.nodes[index] = next;
