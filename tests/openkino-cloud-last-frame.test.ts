@@ -6,8 +6,8 @@ import sharp from "sharp";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { applyCommand, createNode } from "../packages/shared/domain/domain";
 import { ProjectStore } from "../apps/desktop/main/canvas/storage";
-import { ByokMediaClient } from "../apps/desktop/main/generation/byok-client";
-import { GenerationService, SettingsStore } from "../apps/desktop/main/generation/providers";
+import { OpenkinoMediaClient } from "../apps/desktop/main/generation/openkino-cloud-client";
+import { GenerationService } from "../apps/desktop/main/generation/providers";
 import { runMedia } from "../apps/desktop/main/media/media";
 
 const roots: string[] = [];
@@ -47,12 +47,12 @@ function provider(options: { lastFrame: boolean; immediate?: boolean }) {
     if (target === "https://cdn.example.com/last-frame.png") return new Response(Uint8Array.from(image), { headers: { "Content-Type": "image/png" } });
     throw new Error(`Unexpected HTTP request: ${init?.method} ${target}`);
   };
-  return { calls, client: new ByokMediaClient("openkino", "mock-session-token", undefined, {
+  return { calls, client: new OpenkinoMediaClient("mock-session-token", {
     dnsLookup: async () => ["93.184.216.34"], fetchImpl,
   }) };
 }
 
-describe("BYOK returned last frame", () => {
+describe("OpenKino returned last frame", () => {
   it.each([false, true])("downloads video and a typed image for immediate=%s", async immediate => {
     const { client, calls } = provider({ lastFrame: true, immediate });
     const handle = await client.submit("openkino/happywan", { _kind: "video", prompt: "blue", return_last_frame: true });
@@ -89,14 +89,11 @@ describe("BYOK returned last frame", () => {
     await store.initialize();
     const node = createNode("video");
     node.prompt = "blue";
-    node.config = { provider: "byok", model: `openkino/${model}`, mode: "全能参考", ratio: "16:9", resolution: model === "happywan" ? "720P" : "720p", duration: 5, count: 1, parameters: { return_last_frame: true } };
+    node.config = { provider: "openkino", model: `openkino/${model}`, mode: "全能参考", ratio: "16:9", resolution: model === "happywan" ? "720P" : "720p", duration: 5, count: 1, parameters: { return_last_frame: true } };
     await store.updateDocument(store.current.id, project => applyCommand(project, { type: "create_node", node }));
     const { client, calls } = provider({ lastFrame: true });
-    const settings = new SettingsStore(path.join(root, "settings.json"), {
-      encryptString: value => Buffer.from(value), decryptString: value => value.toString(),
-    });
-    const service = new GenerationService(store, settings, root, {
-      openkinoSessionToken: () => "mock-session-token", byokClientFactory: () => client,
+    const service = new GenerationService(store, root, {
+      openkinoSessionToken: () => "mock-session-token", openkinoClientFactory: () => client,
     });
     services.push(service);
     const task = await service.generate(node.id, true);
