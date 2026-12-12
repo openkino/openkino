@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { captionText, filmCaptions } from './captions.mjs';
@@ -13,8 +13,9 @@ test('short Portuguese transcripts preserve um while English hesitations are rem
   const root = await mkdtemp(join(tmpdir(), 'openkino-subtitles-'));
   try {
     await mkdir(join(root, 'assets'));
-    await writeFile(join(root, 'film.html'), filmHtml({ stage: { w: 1920, h: 1080 }, tracks: [{ clips: [{ id: 'vo', src: 'assets/vo.mp3' }] }] }));
+    await copyFile(new URL('../../library/sounds/rain.m4a', import.meta.url), join(root, 'assets/vo.m4a'));
+    await writeFile(join(root, 'film.html'), filmHtml({ stage: { w: 1920, h: 1080 }, tracks: [{ clips: [{ id: 'vo', src: 'assets/vo.m4a' }] }] }));
     await writeFile(join(root, 'assets/vo.vtt'), 'WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nTenho um cachorro e um gato.\n');
-    assert.deepEqual((await filmCaptions(root, { duration: async () => undefined })).cues.map((cue) => cue.text), ['Tenho um cachorro e um gato.']);
+    assert.deepEqual((await filmCaptions(root)).cues.map((cue) => cue.text), ['Tenho um cachorro e um gato.']);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
