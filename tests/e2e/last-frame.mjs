@@ -14,7 +14,7 @@ await withOfflineCanvas(false, async (page, root, capture) => {
     await window.studio.dispatch({type: 'create_node', node: {
       id: 'tail-video', kind: 'video', title: 'HappyWan', createdAt: new Date().toISOString(),
       x: 0, y: 0, width: 420, height: 236, prompt: 'Offline tail frame fixture',
-      config: {provider: 'byok', model: 'openkino/happywan', mode: '全能参考', ratio: '16:9',
+      config: {provider: 'openkino', model: 'openkino/happywan', mode: '全能参考', ratio: '16:9',
         resolution: '720P', duration: 5, count: 1},
     }});
     await window.studio.dispatch({type: 'set_viewport', viewport: {x: 200, y: 165, zoom: 1}});

@@ -29,8 +29,8 @@ try {
   await page.getByTestId('canvas').waitFor();
   await page.evaluate(async () => {
     const base = {createdAt: new Date().toISOString(), x: 0, y: 0, width: 420, height: 236};
-    const video = {provider: 'byok', model: 'openkino/happywan', mode: '全能参考', ratio: '16:9', resolution: '720P', duration: 5, count: 1};
-    const image = {provider: 'byok', model: 'openkino/kling-image-4', mode: '标准', ratio: '1:1', resolution: '2K', duration: 0, count: 2};
+    const video = {provider: 'openkino', model: 'openkino/happywan', mode: '全能参考', ratio: '16:9', resolution: '720P', duration: 5, count: 1};
+    const image = {provider: 'openkino', model: 'openkino/kling-image-4', mode: '标准', ratio: '1:1', resolution: '2K', duration: 0, count: 2};
     for (const node of [
       {...base, id: 'quote-video', kind: 'video', title: 'HappyWan', prompt: 'Offline video quote', config: video},
       {...base, x: 600, id: 'quote-image', kind: 'image', title: 'Kling Image', prompt: 'Offline image quote', config: image},

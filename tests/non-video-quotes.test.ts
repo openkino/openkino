@@ -11,9 +11,9 @@ import { generationNotSubmittedError } from "../packages/shared/models/generatio
 import { CanvasAgentTools, canvasGenerationFingerprint } from "../apps/desktop/main/agent/canvas-agent-tools";
 import { ProjectStore } from "../apps/desktop/main/canvas/storage";
 import { importAsset } from "../apps/desktop/main/media/media";
-import { ByokMediaClient } from "../apps/desktop/main/generation/byok-client";
-import { buildByokGenerationRequest } from "../apps/desktop/main/generation/byok-generation-request";
-import { GenerationService, SettingsStore } from "../apps/desktop/main/generation/providers";
+import { OpenkinoMediaClient } from "../apps/desktop/main/generation/openkino-cloud-client";
+import { buildOpenkinoGenerationRequest } from "../apps/desktop/main/generation/openkino-generation-request";
+import { GenerationService } from "../apps/desktop/main/generation/providers";
 import type { requestOpenkinoQuote } from "../apps/desktop/main/generation/openkino-quote";
 
 const roots: string[] = [], services: GenerationService[] = [];
@@ -43,8 +43,8 @@ async function setup(kind: "image" | "audio", failQuote = false) {
   const node = createNode(kind);
   node.prompt = kind === "image" ? "Use these colors" : "Rain falls over the city";
   node.config = kind === "image"
-    ? { provider: "byok", model: "openkino/kling-image-4", mode: "标准", ratio: "1:1", resolution: "2K", duration: 0, count: 2 }
-    : { provider: "byok", model: "openkino/suno", mode: "歌词成曲", ratio: "原声", resolution: "wav", duration: 0, count: 1, parameters: { max_mode: true, style: "ambient", title: "Rain", version: "v6" } };
+    ? { provider: "openkino", model: "openkino/kling-image-4", mode: "标准", ratio: "1:1", resolution: "2K", duration: 0, count: 2 }
+    : { provider: "openkino", model: "openkino/suno", mode: "歌词成曲", ratio: "原声", resolution: "wav", duration: 0, count: 1, parameters: { max_mode: true, style: "ambient", title: "Rain", version: "v6" } };
   await store.updateDocument(store.current.id, project => applyCommand(project, { type: "create_node", node }));
   if (kind === "image") {
     const file = path.join(root, "reference.png");
@@ -57,7 +57,7 @@ async function setup(kind: "image" | "audio", failQuote = false) {
     ] }));
   }
   const wireBodies: Record<string, unknown>[] = [];
-  const client = new ByokMediaClient("openkino", "mock-session-token", undefined, {
+  const client = new OpenkinoMediaClient("mock-session-token", {
     dnsLookup: async () => ["93.184.216.34"],
     fetchImpl: async url => {
       const target = String(url);
@@ -69,7 +69,7 @@ async function setup(kind: "image" | "audio", failQuote = false) {
   });
   const originalSubmit = client.submit.bind(client);
   const submit = vi.spyOn(client, "submit").mockImplementation(async (model, input, signal) => {
-    wireBodies.push(buildByokGenerationRequest(model, input).body);
+    wireBodies.push(buildOpenkinoGenerationRequest(model, input).body);
     return originalSubmit(model, input, signal);
   });
   const openkinoQuote = vi.fn<typeof requestOpenkinoQuote>(async () => {
@@ -77,18 +77,18 @@ async function setup(kind: "image" | "audio", failQuote = false) {
     return quote;
   });
   const factory = vi.fn(() => client);
-  const settings = new SettingsStore(path.join(root, "settings.json"), { encryptString: value => Buffer.from(value), decryptString: value => value.toString() });
-  const service = new GenerationService(store, settings, root, {
-    openkinoSessionToken: () => "mock-session-token", openkinoQuote, byokClientFactory: factory,
+  const session = { token: "mock-session-token" };
+  const service = new GenerationService(store, root, {
+    openkinoSessionToken: () => session.token, openkinoQuote, openkinoClientFactory: factory,
   });
   services.push(service);
-  return { root, node, store, settings, service, openkinoQuote, submit, factory, wireBodies };
+  return { root, node, store, session, service, openkinoQuote, submit, factory, wireBodies };
 }
 
 for (const kind of ["image", "audio"] as const) describe(`${kind} Agent gateway quote`, () => {
   for (const outcome of ["allow", "deny", "quote-error", "inputs-changed", "credentials-changed"] as const) it(`${outcome} preserves the exact quote and submission boundary`, async () => {
     const fixture = await setup(kind, outcome === "quote-error");
-    const { root, store, node, settings, service, openkinoQuote, submit, factory, wireBodies } = fixture;
+    const { root, store, node, session, service, openkinoQuote, submit, factory, wireBodies } = fixture;
     const approvals: CanvasToolApproval[] = [];
     const generate = vi.fn<ConstructorParameters<typeof CanvasAgentTools>[0]["generate"]>(request => service.generateForRun({
       projectId: request.project.id, nodeId: request.nodeId, taskId: request.taskId,
@@ -111,7 +111,7 @@ for (const kind of ["image", "audio"] as const) describe(`${kind} Agent gateway 
         expect(factory).not.toHaveBeenCalled();
         expect(submit).not.toHaveBeenCalled();
         if (outcome === "inputs-changed") await store.updateDocument(store.current.id, project => applyCommand(project, { type: "patch_node", id: node.id, patch: { prompt: "A newer user prompt" } }));
-        if (outcome === "credentials-changed") await settings.save({ falKey: "changed-key" });
+        if (outcome === "credentials-changed") session.token = "changed-session";
         return { allow: outcome !== "deny" };
       },
     }, new AbortController().signal);

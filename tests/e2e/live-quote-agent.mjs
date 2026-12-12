@@ -1,7 +1,7 @@
 // Bundle for Node and invoke verifyAgent with a disposable profile for a real Agent tool invocation.
 import { ProjectStore } from '../../apps/desktop/main/canvas/storage.ts';
 import { CanvasAgentTools } from '../../apps/desktop/main/agent/canvas-agent-tools.ts';
-import { GenerationService, SettingsStore } from '../../apps/desktop/main/generation/providers.ts';
+import { GenerationService } from '../../apps/desktop/main/generation/providers.ts';
 import { requestOpenkinoQuote } from '../../apps/desktop/main/generation/openkino-quote.ts';
 import { applyCommand, createNode, defaultConfig } from '../../packages/shared/domain/domain.ts';
 import { defaultCanvasGrant } from '../../packages/shared/domain/canvas-agent.ts';
@@ -13,13 +13,10 @@ export async function verifyAgent(root) {
   await store.initialize();
   const node = createNode('video');
   node.prompt = 'Offline agent quote';
-  node.config = {provider: 'byok', model: 'openkino/happywan', mode: '全能参考', ratio: '16:9', resolution: '720P', duration: 5, count: 1};
+  node.config = {provider: 'openkino', model: 'openkino/happywan', mode: '全能参考', ratio: '16:9', resolution: '720P', duration: 5, count: 1};
   await store.updateDocument(store.current.id, project => applyCommand(project, {type: 'create_node', node}));
-  const settings = new SettingsStore(path.join(root, 'agent-settings.json'), {
-    encryptString: value => Buffer.from(value), decryptString: value => value.toString(),
-  });
   const calls = [];
-  const service = new GenerationService(store, settings, root, {
+  const service = new GenerationService(store, root, {
     openkinoSessionToken: () => 'offline-test-token',
     openkinoQuote: (token, body, signal) => requestOpenkinoQuote(token, body, signal, {fetchImpl: async (url, init) => {
       calls.push({url: String(url), body: JSON.parse(init.body)});
@@ -27,7 +24,7 @@ export async function verifyAgent(root) {
       return Response.json({credits: 12.3, breakdown: {unit_credits: 2.46, quantity: 5, input_seconds: 0,
         input_billing: 'input', reference_count: 0, reference_credits: 0, markup_bps: 10000, internal_units: 123}});
     }}),
-    byokClientFactory: () => { throw Error('Forbidden generation'); },
+    openkinoClientFactory: () => { throw Error('Forbidden generation'); },
   });
   const tools = new CanvasAgentTools({store, receiptRoot: path.join(root, 'agent-receipts'),
     imageDefaults: () => defaultConfig('image'), generate: async () => { throw Error('Forbidden generation'); },
