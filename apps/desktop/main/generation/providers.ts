@@ -1819,6 +1819,7 @@ export class GenerationService {
   ): Promise<void> {
     const signal = job.controller.signal;
     const results: MediaAsset[] = [];
+    const lastFrames: MediaAsset[] = [];
     let resultText: string | undefined;
     let temporary: string | undefined;
     let releaseHostedSlot: (() => void) | undefined;
@@ -1935,10 +1936,12 @@ export class GenerationService {
           task.kind as "image" | "video" | "audio",
           signal,
         );
+        const isLastFrame = (output: typeof outputs[number]) => task.config.provider === "byok" && task.kind === "video" && output.kind === "image" && output.role === "last-frame";
+        const primaryOutputs = outputs.filter(output => !isLastFrame(output));
         if (
-          (task.kind !== "text" && task.kind !== 'audio' && !(task.config.model.includes('layerize')&&outputs.length>=1&&outputs.length<=17) && outputs.length !== task.config.count) ||
+          (task.kind !== "text" && task.kind !== 'audio' && !(task.config.model.includes('layerize')&&outputs.length>=1&&outputs.length<=17) && primaryOutputs.length !== task.config.count) ||
           (task.kind === 'audio' && (outputs.length < 1 || outputs.length > 100)) ||
-          outputs.some((o) => o.kind !== task.kind)
+          primaryOutputs.some((o) => o.kind !== task.kind)
         )
           throw new Error(
             "fal 返回的媒体数量或类型不匹配；不会将不完整结果标记为成功。",
@@ -1996,8 +1999,9 @@ export class GenerationService {
           );
           if (task.falDraft) asset.falDraft = structuredClone(task.falDraft);
           if (audioMetadata) asset.audioMetadata = audioMetadata;
-          results.push(asset);
-          if (asset.kind !== task.kind)
+          if (isLastFrame(output)) lastFrames.push(asset);
+          else results.push(asset);
+          if (asset.kind !== output.kind)
             throw new Error("下载的媒体类型与任务不匹配");
         }
       } else {
@@ -2051,27 +2055,41 @@ export class GenerationService {
         if (signal.aborted) throw new Error("cancelled");
         if (current.status === "cancelled") return p;
         let next = p;
-        for (const asset of results)
+        const resultAssets = [...results, ...lastFrames];
+        for (const asset of resultAssets)
           next = applyCommand(next, { type: "add_asset", asset: {
             ...asset,
             ...(["image", "video", "audio"].includes(task.kind) ? { generationPrompt: promptSnapshot(task) } : {}),
           } });
         const resultNodeIds: string[] = [];
         let detachedBatchResultId: string | undefined;
-        const finishTask = () => applyCommand(next, {
-          type: "set_task",
-          task: {
-            ...current,
-            ...(detachedBatchResultId ? { resultNodeIds: [detachedBatchResultId] } : {}),
-            resultAssetIds: results.map((asset) => asset.id),
-            ...((task.kind === "image" || task.kind === 'audio') && results.length > 1 &&
-              resultNodeIds.length === results.length ? { resultNodeIds } : {}),
-            ...(resultText === undefined ? {} : { resultText }),
-            status: "succeeded",
-            progress: 100,
-            updatedAt: new Date().toISOString(),
-          },
-        });
+        const finishTask = () => {
+          if (live && !hasLockedAncestor(next, live) && this.canApplyAgentResult(job.agentOrigin)) {
+            for (const asset of lastFrames) {
+              const output = { ...createNode("image"), title: `${live.title} · Last frame`, assetId: asset.id,
+                ...(live.parentId ? { parentId: live.parentId } : {}) };
+              Object.assign(output, imageNodeFit(output, asset));
+              next = applyCommand(next, { type: "batch", commands: [
+                ...placeGeneratedOutput(next, live, output).commands,
+                { type: "connect", edge: { id: randomUUID(), source: live.id, target: output.id, role: "derived" } },
+              ] });
+            }
+          }
+          return applyCommand(next, {
+            type: "set_task",
+            task: {
+              ...current,
+              ...(detachedBatchResultId ? { resultNodeIds: [detachedBatchResultId] } : {}),
+              resultAssetIds: results.map((asset) => asset.id),
+              ...((task.kind === "image" || task.kind === 'audio') && results.length > 1 &&
+                resultNodeIds.length === results.length ? { resultNodeIds } : {}),
+              ...(resultText === undefined ? {} : { resultText }),
+              status: "succeeded",
+              progress: 100,
+              updatedAt: new Date().toISOString(),
+            },
+          });
+        };
         const live = next.nodes.find(
           (n) => n.id === (task.resultNodeId ?? task.nodeId),
         );
@@ -2392,7 +2410,7 @@ export class GenerationService {
           .catch(() => undefined);
       // Failed or cancelled partial downloads are not project assets. Remove only these owned files.
       const persisted = this.store.get(projectId).assets;
-      for (const asset of results) {
+      for (const asset of [...results, ...lastFrames]) {
         if (
           !persisted[asset.id] &&
           path.dirname(asset.path) === this.store.assetDirectory
