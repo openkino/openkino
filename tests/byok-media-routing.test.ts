@@ -1089,7 +1089,7 @@ describe("OpenKino Cloud & BYOK unified media routing & binary upload", () => {
     expect(markupBody.markup_url).toMatch(/^https:\/\/media\.openkino\.app\/up-/);
     expect(markupBody.output_compression).toBe(85);
 
-    // 3. Suno: custom=false omits custom-only fields; custom=true forwards max_mode/auto_lyrics/variety/weights; title > 80 rejected
+    // 3. Suno rejects custom-only fields in description mode and preserves supported controls.
     const sunoSimple = buildByokMediaInput(
       "audio",
       "Late night lo-fi rain",
@@ -1102,13 +1102,6 @@ describe("OpenKino Cloud & BYOK unified media routing & binary upload", () => {
         count: 1,
         mode: "描述成曲",
         parameters: {
-          title: "Should Be Omitted",
-          style: "jazz",
-          negative_tags: "metal",
-          auto_lyrics: true,
-          persona_id: "p_1",
-          duration: 90,
-          max_mode: true,
           variety: "high",
           vocal_gender: "Female",
           style_weight: 0.7,

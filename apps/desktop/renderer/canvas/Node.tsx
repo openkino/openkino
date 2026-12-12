@@ -10,6 +10,7 @@ import { generationSubmissionFailure, generationSubmissionMessage, generationSub
 import { generationStageLabel } from "../../../../packages/shared/models/generation-stage";
 import { useCommittedCallbacks } from "./use-committed-callbacks";
 import { falV6ForEndpoint } from '../../../../packages/shared/models/fal-models-v6';
+import { sunoModeParameters } from '../../../../packages/shared/models/suno-parameters';
 import { HostedParameterFields } from './HostedParameterFields';
 import { FalAudioFields } from './FalAudioFields';
 import { AudioNodePlayer } from "../media/AudioNodePlayer";
@@ -1482,6 +1483,7 @@ function LocalNodeComposer({
   }, [node.config, node.kind]);
   const save = async (next: GenerationConfig) => {
     try {
+      if (next.model === 'openkino/suno' && next.mode !== config.mode && next.parameters) next = {...next,parameters:sunoModeParameters(next.mode,next.parameters)};
       const modePreset = node.kind === "video" ? generationModel("video", next.model, next.mode) : undefined;
       const ratios: readonly string[] | undefined = node.kind === "video" ? (videoModeRatios(next.model, next.mode) ?? modePreset?.ratios) : undefined;
       if (ratios && next.mode !== config.mode && !ratios.includes(next.ratio)) next = { ...next, ratio: ratios[0] };
@@ -2406,6 +2408,7 @@ function LocalNodeComposer({
                   return parameterModel ? (
                     <HostedParameterFields
                       model={parameterModel}
+                      mode={config.mode}
                       fields={modelParameterFields(config.model)}
                       value={config.parameters ?? {}}
                       disabled={busy}
