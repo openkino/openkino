@@ -168,6 +168,14 @@ import { createRuntimeInfo } from "./app/runtime-info";
 import { DesktopTelemetry } from "./app/telemetry";
 import { clearTempCacheDirs, readStorageSummary, runDesktopDiagnostics } from "./app/desktop-diagnostics";
 import { FilmEditorView } from "./editor/film-editor-view";
+import { createAppBrowser, failClosedDialogOptions, type AppBrowser } from "./agent/app-browser";
+import { createAppBrowserAgent, type AppBrowserAgent } from "./agent/app-browser-agent";
+import { driverOf as appBrowserDriverOf } from "./agent/app-browser-drive";
+import { parseCookieFile, setSessionCookies } from "./agent/app-browser-cookies";
+import { ownLoopback, ownLoopbackOrigins } from "./app/own-loopback";
+import { appBrowserRequestSchema } from "../../../packages/shared/ipc/app-browser";
+import { screenToWorld } from "../../../packages/shared/domain/geometry";
+import { detectBrowserImportSources, readBrowserImportCookies } from "./agent/browser-cookie-import";
 import { EditNodes } from "./editor/edit-nodes";
 import { type VideoEditorToolHost } from "./editor/video-editor-tool";
 import { isEditNode } from "../../../packages/shared/domain/edit-node";
@@ -614,7 +622,67 @@ function captureCanvasCommand(command: Command): void {
   }
 }
 let videoEditor: FilmEditorView | undefined;
+let appBrowser: AppBrowser | undefined;
+let appBrowserAgent: AppBrowserAgent | undefined;
 let editNodes: EditNodes | undefined;
+/** The browser panel's ⋯ menu, native so it shows above the web page. */
+async function appBrowserMenu(owner: BrowserWindow, projectId: string, at: { x: number; y: number }): Promise<void> {
+  const browser = appBrowser!;
+  const zh = locale() === "zh-CN";
+  const report = (title: string, result: { imported: number; rejected: number; skipped?: number; undecryptable?: number; firstError?: string }) => dialog.showMessageBox(owner, {
+    type: result.imported ? "info" : "warning",
+    title,
+    message: zh ? `已导入 ${result.imported} 条登录信息` : `Imported ${result.imported} login cookies`,
+    detail: [
+      result.skipped ? (zh ? `跳过 ${result.skipped} 条（已过期或不可迁移）` : `Skipped ${result.skipped} (expired or non-transferable)`) : "",
+      result.undecryptable ? (zh ? `${result.undecryptable} 条无法解密` : `${result.undecryptable} could not be decrypted`) : "",
+      result.rejected ? (zh ? `浏览器拒收 ${result.rejected} 条：${result.firstError}` : `Browser rejected ${result.rejected}: ${result.firstError}`) : "",
+    ].filter(Boolean).join("\n") || undefined,
+  });
+  const importFrom = async (source: string, profileDirectory: string) => {
+    const read = await readBrowserImportCookies({ browser: source, profileDirectory });
+    const written = await setSessionCookies(browser.session(), read.cookies);
+    await report(zh ? "从浏览器导入登录" : "Import login from browser", { ...written, skipped: read.skipped, undecryptable: read.undecryptable });
+    browser.reload(projectId, null);
+  };
+  const importFile = async () => {
+    const picked = await dialog.showOpenDialog(owner, {
+      title: zh ? "选择导出的 Cookie 文件" : "Choose exported cookie file",
+      properties: ["openFile"],
+      filters: [{ name: "Cookie", extensions: ["json", "txt"] }],
+    });
+    if (picked.canceled) return;
+    const parsed = parseCookieFile(await fs.readFile(picked.filePaths[0], "utf8"));
+    const written = await setSessionCookies(browser.session(), parsed.cookies);
+    await report(zh ? "从 Cookie 文件导入" : "Import from cookie file", { ...written, skipped: parsed.skipped });
+    browser.reload(projectId, null);
+  };
+  const clearData = async () => {
+    const { response } = await dialog.showMessageBox(owner, failClosedDialogOptions({
+      type: "warning",
+      title: zh ? "清除浏览数据" : "Clear browsing data",
+      message: zh ? "清除内置浏览器的全部登录、Cookie、缓存和网站权限？" : "Clear all logins, cookies, cache and site permissions in the built-in browser?",
+      detail: zh ? "所有项目的标签页都会退出登录。" : "Tabs across all projects will be signed out.",
+      denyLabel: zh ? "取消" : "Cancel",
+      allowLabel: zh ? "清除" : "Clear",
+    }));
+    if (response !== 1) return;
+    await browser.clearData();
+    browser.reload(projectId, null);
+  };
+  const sources = process.platform === "darwin" ? await detectBrowserImportSources() : [];
+  const run = (work: () => Promise<unknown>) => () => { work().catch(error => dialog.showErrorBox(zh ? "内置浏览器" : "Built-in Browser", error instanceof Error ? error.message : String(error))); };
+  const items: Electron.MenuItemConstructorOptions[] = [
+    { label: zh ? "新标签页" : "New tab", click: () => { browser.open(projectId, owner, null); } },
+    { type: "separator" },
+    ...(sources.length ? [{ label: zh ? "从浏览器导入登录" : "Import login from browser", submenu: sources.flatMap(source => source.profiles.map(profile => ({ label: source.profiles.length > 1 ? `${source.label} · ${profile.name}` : source.label, click: run(() => importFrom(source.browser, profile.directory)) }))) }] : []),
+    { label: zh ? "从 Cookie 文件导入…" : "Import from cookie file…", click: run(importFile) },
+    { label: zh ? "打开下载文件夹" : "Open Downloads folder", click: () => { void shell.openPath(app.getPath("downloads")); } },
+    { type: "separator" },
+    { label: zh ? "清除浏览数据…" : "Clear browsing data…", click: run(clearData) },
+  ];
+  Menu.buildFromTemplate(items).popup({ window: owner, x: Math.round(at.x), y: Math.round(at.y) });
+}
 function hideWindowEditor(owner: BrowserWindow): void {
   const editor = videoEditor!;
   const shown = editor.visibleProject(owner);
@@ -849,7 +917,7 @@ async function createStudioWindowForProject(projectId: string, deferRenderer: bo
   target.on("minimize", notifyWindowInactive);
   target.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   target.on("page-title-updated", event => event.preventDefault());
-  target.once("closed", () => videoEditor?.disposeWindow(target));
+  target.once("closed", () => { videoEditor?.disposeWindow(target); appBrowser?.disposeWindow(target); });
   target.webContents.on("did-finish-load", publishDesktops);
   target.webContents.on("will-navigate", (event) => event.preventDefault());
 
@@ -1210,6 +1278,7 @@ async function initialize(): Promise<void> {
     getActiveSecrets: () => resolveActiveSecrets(),
     fetchImpl: (url, init) => net.fetch(url as string, init as Parameters<typeof net.fetch>[1]),
   });
+  ownLoopback(byokProxy.url);
   filmHost.setByokProxy({ url: byokProxy.url, token: byokProxy.token });
   app.once("will-quit", () => { void byokProxy.close().catch(() => undefined); });
   const nonVideoAuthorization = new NonVideoAuthorization(settings, async () => {
@@ -1523,6 +1592,43 @@ async function initialize(): Promise<void> {
     mediaChanged: (projectId, nodeId) => editMediaChanged({ projectId, nodeId }),
     onExportCompleted: ({ ok, durationMs }) => telemetry?.capture("editor_export_completed", { ok, duration_ms: durationMs }),
   });
+  appBrowser = createAppBrowser({
+    dataDir: dataRoot,
+    locale,
+    ownOrigins: () => [...(process.env.VITE_DEV_SERVER_URL ? [new URL(process.env.VITE_DEV_SERVER_URL).origin] : []), ...ownLoopbackOrigins],
+    tell: (projectId, state) => { for (const [win, selection] of windows) if (selection.currentId === projectId && !win.isDestroyed()) win.webContents.send("studio:app-browser", state); },
+    importDownload: async (projectId, file) => {
+      // Near the middle of what the canvas shows now.
+      const at = screenToWorld({ x: 640, y: 400 }, store.snapshot(projectId).viewport);
+      const placed = await importCanvasFiles(store, projectId, importFilesSchema.parse({ operationId: randomUUID(), paths: [file.path], x: at.x, y: at.y }), randomUUID(), () => undefined, { webSource: { url: file.url, page: file.page } });
+      // The project keeps its own copy; the browser's download folder is only a staging place.
+      await fs.rm(path.dirname(file.path), { recursive: true, force: true });
+      return placed.nodeIds;
+    },
+    focusAddress: projectId => { for (const [win, selection] of windows) if (selection.currentId === projectId && !win.isDestroyed()) win.webContents.send("studio:app-browser-focus-address"); },
+    log: line => console.warn(line),
+  });
+  const browser = appBrowser;
+  appBrowserAgent = createAppBrowserAgent({
+    browser: {
+      state: projectId => browser.state(projectId),
+      open: (projectId, text) => browser.open(projectId, null, text),
+      close: (projectId, tabId) => browser.close(projectId, tabId),
+      select: (projectId, tabId) => browser.select(projectId, tabId),
+      go: (projectId, tabId, text) => { browser.go(projectId, null, tabId, text); },
+      back: (projectId, tabId) => browser.back(projectId, tabId),
+      forward: (projectId, tabId) => browser.forward(projectId, tabId),
+      pageOf: (projectId, tabId) => browser.pageOf(projectId, tabId),
+      isShown: (projectId, tabId) => browser.isShown(projectId, tabId),
+      drivenBy: (projectId, tabId, agent) => browser.drivenBy(projectId, tabId, agent),
+      holdPosts: (projectId, tabId, ms, agent) => browser.holdPosts(projectId, tabId, ms, agent),
+      allowPosts: (projectId, tabId, ms, action) => browser.allowPosts(projectId, tabId, ms, action),
+      askToSend: ask => browser.askToSend(ask),
+    },
+    driverOf: contents => appBrowserDriverOf(contents),
+    show: (projectId, tabId) => { for (const [win, selection] of windows) if (selection.currentId === projectId && !win.isDestroyed()) win.webContents.send("studio:app-browser-show", tabId); },
+    log: line => console.warn(line),
+  });
   ipcMain.on("film:back", event => { videoEditor!.ownerOfPage(event.sender).webContents.send("studio:video-editor-back"); });
   ipcMain.on("film:title", event => {
     const origin = videoEditor!.tryOriginOfPage(event.sender);
@@ -1571,6 +1677,30 @@ async function initialize(): Promise<void> {
     if (!selection || !webShadows.has(view)) return null;
     const nodeId = editIntent.get(editIntentKey(selection));
     return nodeId && store.snapshot(selection.currentId).nodes.some(node => node.id === nodeId) ? { nodeId } : null;
+  });
+  register("appBrowser", async (input: unknown) => {
+    const request = appBrowserRequestSchema.parse(input);
+    const owner = getWindow();
+    const projectId = windows.get(owner)!.currentId;
+    const browser = appBrowser!;
+    if (request.action === "state") return browser.state(projectId);
+    if (request.action === "open") return browser.open(projectId, owner, request.text ?? null);
+    if (request.action === "close") return browser.close(projectId, request.tabId);
+    if (request.action === "select") return browser.select(projectId, request.tabId);
+    if (request.action === "go") return browser.go(projectId, owner, request.tabId ?? null, request.text);
+    if (request.action === "back") return browser.back(projectId, request.tabId ?? null);
+    if (request.action === "forward") return browser.forward(projectId, request.tabId ?? null);
+    if (request.action === "reload") return browser.reload(projectId, request.tabId ?? null);
+    if (request.action === "stop") return browser.stop(projectId, request.tabId ?? null);
+    if (request.action === "focus") return browser.focus(projectId);
+    if (request.action === "place") return browser.place(owner, projectId, request.bounds, { raise: request.raise });
+    if (request.action === "take_over") return browser.takeOver(projectId, request.tabId, request.held);
+    if (request.action === "reveal_download") {
+      const download = browser.download(projectId, request.downloadId);
+      if (download?.path) shell.showItemInFolder(download.path);
+      return;
+    }
+    if (request.action === "menu") return appBrowserMenu(owner, projectId, request);
   });
   register("videoEditor", async (input: unknown) => {
     const request = videoEditorRequestSchema.parse(input);
@@ -1645,6 +1775,7 @@ async function initialize(): Promise<void> {
     videoAutoApproved: () => settings.generationApprovals().video,
     transcriptions: canvasTranscriptions,
     downloadUrl: downloadUrlMedia,
+    appBrowserAgent,
     videoEditor: editorToolHost,
     platformCommand:(input,validate)=>platform.command(input,validate),
     videoPreviewBusy:()=>quitting||closeInProgress||nativeOperations.finishing||nativeOperations.recovering,
@@ -2633,6 +2764,7 @@ async function initialize(): Promise<void> {
       else await store.create(desktopText().untitledProject);
       await syncDesktopProject(selection);
     } : undefined);
+    if (deleted && typeof id === "string") appBrowser?.closeProject(id);
     return deleted;
   });
   register("restoreProject", (id: unknown) => {
@@ -3540,7 +3672,7 @@ function onDesktopWindowsClosed() {
   for (const projectId of projects) void createStudioWindow(projectId, false, undefined, true);
 }
 app.on("window-all-closed", onDesktopWindowsClosed);
-app.on("will-quit", () => videoPosters?.dispose());
+app.on("will-quit", () => { appBrowser?.closeAll(); videoPosters?.dispose(); });
 // Dock click brings back the window kept hidden for a bound external Agent.
 async function showStudioWindow() {
   await rendererReady;

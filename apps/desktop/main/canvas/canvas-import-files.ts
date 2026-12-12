@@ -138,7 +138,7 @@ async function convertHeic(file: string): Promise<{ path: string; name?: string;
 }
 
 export async function importCanvasFiles(store: ProjectStore, projectId: string, input: z.infer<typeof importFilesSchema>, stableId: string,
-  validateInput: (project: Project) => void, metadata?:Partial<Pick<MediaAsset,'name'|'generationPrompt'|'source'|'audioMetadata'>> | ((index:number)=>Partial<Pick<MediaAsset,'name'|'generationPrompt'|'source'|'audioMetadata'>>),textContents?:ReadonlyMap<string,string>,
+  validateInput: (project: Project) => void, metadata?:Partial<Pick<MediaAsset,'name'|'generationPrompt'|'source'|'audioMetadata'|'webSource'>> | ((index:number)=>Partial<Pick<MediaAsset,'name'|'generationPrompt'|'source'|'audioMetadata'|'webSource'>>),textContents?:ReadonlyMap<string,string>,
   /** The folder the user pasted into; the new nodes belong to it. */
   parentId?: string) {
   const validate=(project:Project)=>{

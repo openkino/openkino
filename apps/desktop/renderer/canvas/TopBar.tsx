@@ -16,10 +16,13 @@ type CanvasTitle = {
   menuRef: RefObject<HTMLDivElement | null>;
   inactive?: boolean;
   hidden?: boolean;
+  /** When a built-in browser tab is active, clicking the project name returns to the canvas. */
+  browserActive?: boolean;
+  onReturnToCanvas?: () => void;
 };
 
 /** One titlebar owns the native drag area, logo geometry and typography on both pages. */
-export function TopBar({ canvas, children }: { canvas?: CanvasTitle; children?: ReactNode }) {
+export function TopBar({ canvas, afterChip, children }: { canvas?: CanvasTitle; afterChip?: ReactNode; children?: ReactNode }) {
   const copy = useDesktopCopy();
   const menuOpen = canvas?.open;
   const menuRef = canvas?.menuRef;
@@ -45,8 +48,12 @@ export function TopBar({ canvas, children }: { canvas?: CanvasTitle; children?: 
       <span className="titlebar-separator" aria-hidden="true">/</span>
       <button type="button" className="project-name" aria-label={copy.projectMenu} aria-haspopup="dialog"
         data-popover-anchor
+        data-canvas-active={canvas.browserActive ? "false" : "true"}
         aria-expanded={canvas.open} aria-controls={canvas.open ? "titlebar-project-menu" : undefined}
-        onClick={event => canvas.onToggle(event.currentTarget)}
+        onClick={event => {
+          if (canvas.browserActive && canvas.onReturnToCanvas) { canvas.onReturnToCanvas(); return; }
+          canvas.onToggle(event.currentTarget);
+        }}
         onKeyDown={event => {
           if (event.key === "ArrowDown" && !canvas.open) { event.preventDefault(); focusMenuOnOpen.current = true; canvas.onToggle(event.currentTarget); }
         }}>
@@ -61,5 +68,6 @@ export function TopBar({ canvas, children }: { canvas?: CanvasTitle; children?: 
       <DesktopSwitcher mode="badge" />
       {children}
     </div> : <><div className="home-brand"><img src={openkinoMark} alt="" /><strong>OpenKino</strong></div>{children}</>}
+    {canvas && afterChip}
   </header>;
 }

@@ -1,0 +1,268 @@
+/* Header browser tabs inside the canvas titlebar (beside .project-chip). */
+.app-browser-tabs {
+  position: relative;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: calc(100% - 360px);
+  height: 28px;
+  padding: 0 3px;
+  border-radius: var(--ok-radius-control);
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+.app-browser-tab-list {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+.app-browser-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 168px;
+  min-width: 64px;
+  height: 26px;
+  padding: 0 4px 0 8px;
+  border-radius: var(--ok-radius-control);
+  color: var(--ok-n400);
+  font-size: 12px;
+  cursor: pointer;
+}
+.app-browser-tab:hover {
+  background: var(--ok-hover);
+  color: var(--ok-fg);
+}
+.app-browser-tab[aria-selected="true"] {
+  background: var(--ok-field);
+  color: var(--ok-fg);
+}
+.app-browser-tab .title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.app-browser-tab button,
+.app-browser-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ok-radius-control);
+  background: transparent;
+  color: var(--ok-n400);
+  cursor: pointer;
+}
+.app-browser-tab button {
+  width: 18px;
+  height: 18px;
+  color: var(--ok-n500);
+}
+.app-browser-tab button:hover,
+.app-browser-icon:hover:not(:disabled) {
+  background: var(--ok-hover-strong);
+  color: var(--ok-fg);
+}
+.app-browser-icon:disabled {
+  color: var(--ok-n700);
+  cursor: default;
+}
+.app-browser-driven {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: var(--ok-radius-chrome);
+  background: var(--ok-primary);
+}
+
+/* Full-workspace browser viewport (only mounted while a browser tab is active). */
+.app-browser {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--ok-fg);
+  font-size: 12px;
+  background: var(--ok-canvas);
+}
+.app-browser-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding-top: var(--titlebar-height, calc(var(--canvas-header-top) + var(--canvas-header-height) + 8px));
+}
+.app-browser-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 38px;
+  padding: 0 6px;
+  border-top: 1px solid var(--ok-border);
+  border-bottom: 1px solid var(--ok-border);
+  background: var(--ok-card);
+}
+.app-browser-address {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  margin-left: 4px;
+  padding: 0 10px;
+  border-radius: var(--ok-radius-chrome);
+  background: var(--ok-field);
+  color: var(--ok-n450);
+}
+.app-browser-address:focus-within {
+  outline: 1px solid var(--ok-outline);
+}
+.app-browser-address input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ok-fg);
+  font: inherit;
+  font-size: 12px;
+}
+.app-browser-insecure {
+  flex: none;
+  color: var(--ok-destructive);
+  font-size: 11px;
+}
+.app-browser-agent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--ok-primary-tint);
+  color: var(--ok-primary-text);
+}
+.app-browser-agent span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.app-browser-agent.held {
+  background: var(--ok-hover);
+  color: var(--ok-n200);
+}
+.app-browser-agent button {
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--ok-radius-chrome);
+  background: var(--ok-primary);
+  color: var(--ok-primary-fg);
+  font-size: 12px;
+  cursor: pointer;
+}
+.app-browser-agent.held button {
+  background: var(--ok-field);
+  color: var(--ok-fg);
+}
+.app-browser-page {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--ok-canvas);
+}
+.app-browser-page[data-page-shown] {
+  background: var(--ok-n025);
+}
+.app-browser-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  color: var(--ok-n400);
+  text-align: center;
+}
+.app-browser-empty strong {
+  color: var(--ok-fg);
+  font-size: 14px;
+  font-weight: 500;
+}
+.app-browser-empty p {
+  max-width: 420px;
+  margin: 0;
+  line-height: 1.6;
+  word-break: break-all;
+}
+.app-browser-empty .detail {
+  color: var(--ok-n550);
+}
+.app-browser-empty button {
+  height: 28px;
+  padding: 0 14px;
+  border: 1px solid var(--ok-border-strong);
+  border-radius: var(--ok-radius-chrome);
+  background: var(--ok-field);
+  color: var(--ok-fg);
+  cursor: pointer;
+}
+.app-browser-downloads {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-top: 1px solid var(--ok-border);
+  background: var(--ok-card);
+  color: var(--ok-n450);
+}
+.app-browser-downloads button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 240px;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--ok-radius-control);
+  background: var(--ok-field);
+  color: var(--ok-n200);
+  font-size: 11px;
+  cursor: pointer;
+}
+.app-browser-downloads .name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.app-browser-downloads .state {
+  flex: none;
+  color: var(--ok-n500);
+}
+.app-browser-downloads .state.imported {
+  color: var(--ok-primary-text);
+}
+.app-browser-downloads .state.failed,
+.app-browser-downloads .state.interrupted {
+  color: var(--ok-destructive);
+}

@@ -178,6 +178,22 @@ export function createStudioApi(transport: StudioTransport, { desktopId, platfor
   getLoginItem: () => invoke("getLoginItem"),
   setLoginItem: (openAtLogin: boolean) => invoke("setLoginItem", openAtLogin),
   videoEditor: request => invoke("videoEditor", request),
+  appBrowser: request => invoke("appBrowser", request),
+  onAppBrowser: (callback) => {
+    const listener = (_event: unknown, state: import("./app-browser").AppBrowserState) => callback(state);
+    transport.on("studio:app-browser", listener);
+    return () => { transport.removeListener("studio:app-browser", listener); };
+  },
+  onAppBrowserFocusAddress: (callback) => {
+    const listener = () => callback();
+    transport.on("studio:app-browser-focus-address", listener);
+    return () => { transport.removeListener("studio:app-browser-focus-address", listener); };
+  },
+  onAppBrowserShow: (callback) => {
+    const listener = (_event: unknown, tabId?: string) => callback(tabId);
+    transport.on("studio:app-browser-show", listener);
+    return () => { transport.removeListener("studio:app-browser-show", listener); };
+  },
   mirroredEdit: () => invoke("mirroredEdit"),
   onEditNodeEvent: (callback) => {
     const listener = (_event: unknown, value: import("./video-editor").EditNodeEvent) => callback(value);

@@ -58,6 +58,8 @@ export interface MediaAsset {
   createdAt: string;
   source: "import" | "mock" | "fal" | "platform" | "vertex" | "byteplus" | "local_cli" | "xai" | "byok" | "edit" | "recovered";
   sourceAssetId?: string;
+  /** Where the built-in browser downloaded it from: the file address and the page it was on. */
+  webSource?: { url: string; page?: string };
 }
 export interface GenerationConfig {
   /** Hosted controls or raw BYO fal audio input; validated by the known endpoint schema before submission. */
@@ -476,6 +478,11 @@ export interface NativeAPI {
   revealNodeInFinder?(request: { projectId: string; nodeId: string }): Promise<void>;
   revealAssetInFinder(request: { projectId: string; assetId: string; editNodeId?: string }): Promise<void>;
   videoEditor?(request: import("./video-editor").VideoEditorRequest): Promise<unknown>;
+  appBrowser?(request: import("./app-browser").AppBrowserRequest): Promise<unknown>;
+  onAppBrowser?(callback: (state: import("./app-browser").AppBrowserState) => void): () => void;
+  onAppBrowserFocusAddress?(callback: () => void): () => void;
+  /** An Agent works in the bound project's built-in browser: notifies the window of the active tab. */
+  onAppBrowserShow?(callback: (tabId?: string) => void): () => void;
   onVideoEditorStatus?(callback: (status: import("./video-editor").VideoEditorStatus) => void): () => void;
   /** The editor page's back button: show this canvas again. */
   onVideoEditorBack?(callback: () => void): () => void;

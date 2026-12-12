@@ -1,0 +1,241 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Download, Globe, LoaderCircle, Lock, MoreHorizontal, Plus, RotateCw, X } from "lucide-react";
+import type { AppBrowserState, AppBrowserTab } from "../../../../packages/shared/ipc/app-browser";
+import { useDesktopLanguage } from "../shared-ui/desktop-language";
+import "./AppBrowserPanel.css";
+
+const studio = () => window.studio;
+
+const COPY = {
+  en: {
+    ariaBrowser: "Built-in browser",
+    newTab: "New tab",
+    closeTab: "Close tab",
+    back: "Back",
+    forward: "Forward",
+    stop: "Stop",
+    reload: "Reload",
+    secure: "Secure connection",
+    insecure: "Not secure",
+    addressLabel: "Address",
+    addressPlaceholder: "Enter URL or search",
+    more: "More",
+    agentDriving: (name: string) => `${name} is using this tab`,
+    agentActive: "Agent active",
+    takeOver: "Take over",
+    agentHeld: "You took over — Agent paused on this tab",
+    handBack: "Hand back to Agent",
+    downloading: "Downloading",
+    imported: "Added to canvas",
+    completed: "Downloaded",
+    failed: "Import failed",
+    interrupted: "Interrupted",
+    refusedTitle: "This address cannot open in the built-in browser",
+    failedTitle: "Page failed to load",
+    retry: "Retry",
+    crashedTitle: "Page crashed",
+    emptyTitle: "Enter a URL or search term above",
+    emptyHint: "Logins are shared across tabs in all projects. Downloaded images, videos and audio land directly on the canvas.",
+  },
+  "zh-CN": {
+    ariaBrowser: "内置浏览器",
+    newTab: "新标签页",
+    closeTab: "关闭标签页",
+    back: "后退",
+    forward: "前进",
+    stop: "停止",
+    reload: "重新加载",
+    secure: "安全连接",
+    insecure: "不安全",
+    addressLabel: "地址",
+    addressPlaceholder: "输入网址或搜索",
+    more: "更多",
+    agentDriving: (name: string) => `${name} 正在操作这个标签页`,
+    agentActive: "Agent 操作中",
+    takeOver: "我来接管",
+    agentHeld: "你已接管，Agent 暂停操作这个标签页",
+    handBack: "交还 Agent",
+    downloading: "下载中",
+    imported: "已放到画布",
+    completed: "已下载",
+    failed: "导入失败",
+    interrupted: "已中断",
+    refusedTitle: "这个地址不能在内置浏览器里打开",
+    failedTitle: "页面打不开",
+    retry: "重试",
+    crashedTitle: "页面崩溃了",
+    emptyTitle: "在地址栏输入网址或搜索词",
+    emptyHint: "登录信息在所有项目的标签页之间共享。图片、视频和音频下载后会直接放到画布上。",
+  },
+};
+
+function useBrowserCopy() {
+  return COPY[useDesktopLanguage()?.locale === "zh-CN" ? "zh-CN" : "en"];
+}
+
+function pageBounds(element: HTMLElement) {
+  const rect = element.getBoundingClientRect();
+  return { x: Math.round(rect.left), y: Math.round(rect.top), width: Math.round(rect.width), height: Math.round(rect.height) };
+}
+
+function covered(area: HTMLElement): boolean {
+  const box = area.getBoundingClientRect();
+  return [...document.querySelectorAll<HTMLElement>('[aria-modal="true"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], dialog[open], [data-video-approval]')].some(other => {
+    if (other.closest(".app-browser") || other.closest('[hidden], [aria-hidden="true"]')) return false;
+    if (other.dataset.videoApproval !== undefined) return true;
+    const r = other.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
+  });
+}
+
+/** Subscribes to the project's built-in browser tab state (single source of truth in main process). */
+export function useAppBrowserState(projectId: string | undefined, enabled: boolean): AppBrowserState {
+  const [state, setState] = useState<AppBrowserState>({ projectId: projectId ?? "", active: null, tabs: [], downloads: [] });
+  useEffect(() => {
+    if (!enabled || !projectId || typeof studio().appBrowser !== "function") {
+      setState({ projectId: projectId ?? "", active: null, tabs: [], downloads: [] });
+      return;
+    }
+    let alive = true;
+    const off = studio().onAppBrowser?.(next => { if (alive && next.projectId === projectId) setState(next); });
+    void studio().appBrowser?.({ action: "state" }).then(next => {
+      if (alive && next) setState(next as AppBrowserState);
+    });
+    return () => { alive = false; off?.(); };
+  }, [projectId, enabled]);
+  return state;
+}
+
+/** Browser tabs + "+" button embedded inside the canvas titlebar beside the project chip. */
+export function AppBrowserHeaderTabs({ state, browserOpen, onBrowserOpenChange }: {
+  state: AppBrowserState;
+  browserOpen: boolean;
+  onBrowserOpenChange: (open: boolean) => void;
+}) {
+  const copy = useBrowserCopy();
+  const select = (tabId: string) => {
+    onBrowserOpenChange(true);
+    void studio().appBrowser?.({ action: "select", tabId });
+  };
+  const open = () => {
+    void studio().appBrowser?.({ action: "open" }).then(tabId => {
+      if (typeof tabId === "string" && tabId) onBrowserOpenChange(true);
+    });
+  };
+  const close = (tabId: string) => {
+    const remaining = state.tabs.filter(item => item.id !== tabId);
+    void studio().appBrowser?.({ action: "close", tabId });
+    if (!remaining.length) onBrowserOpenChange(false);
+  };
+  return <div className="app-browser-tabs" role="tablist" aria-label={copy.ariaBrowser}>
+    <div className="app-browser-tab-list">
+      {state.tabs.map(item => <TabChip key={item.id} tab={item} active={browserOpen && item.id === state.active} onSelect={select} onClose={close} />)}
+    </div>
+    <button type="button" className="app-browser-icon app-browser-new-tab" title={copy.newTab} aria-label={copy.newTab} onClick={open}><Plus size={14} /></button>
+  </div>;
+}
+
+/** Full-workspace browser viewport shown only when the browser is open (single source of truth: main's state.active). */
+export function AppBrowserViewport({ state, open, visible }: {
+  state: AppBrowserState;
+  open: boolean;
+  visible: boolean;
+}) {
+  const copy = useBrowserCopy();
+  const [typed, setTyped] = useState<string | null>(null);
+  const pageArea = useRef<HTMLDivElement>(null);
+  const address = useRef<HTMLInputElement>(null);
+  const hiddenByCover = useRef(false);
+  const tab = open ? state.tabs.find(t => t.id === state.active) ?? null : null;
+  const shown = visible && open && Boolean(tab);
+  const pageShown = Boolean(shown && tab && !tab.failed && !tab.crashed && tab.address.state !== "none");
+
+  useEffect(() => {
+    if (!shown) return;
+    const offFocus = studio().onAppBrowserFocusAddress?.(() => { address.current?.focus(); address.current?.select(); });
+    return () => { offFocus?.(); };
+  }, [shown]);
+
+  // Reset draft address and auto-focus when switching to a fresh empty tab.
+  useEffect(() => {
+    setTyped(null);
+    if (shown && tab && tab.address.state === "none") {
+      requestAnimationFrame(() => { address.current?.focus(); });
+    }
+  }, [tab?.id, shown, tab?.address.state]);
+
+  const place = useCallback(() => {
+    const area = pageArea.current;
+    if (!shown || !area || !tab) {
+      void studio().appBrowser?.({ action: "place", bounds: null });
+      return;
+    }
+    hiddenByCover.current = covered(area);
+    void studio().appBrowser?.({ action: "place", bounds: hiddenByCover.current ? null : pageBounds(area), raise: true });
+  }, [shown, tab]);
+
+  useLayoutEffect(() => {
+    if (!shown || !pageArea.current) {
+      void studio().appBrowser?.({ action: "place", bounds: null });
+      return;
+    }
+    place();
+    const area = pageArea.current;
+    const observer = new ResizeObserver(place);
+    observer.observe(area);
+    const mutations = new MutationObserver(() => { if (covered(area) !== hiddenByCover.current) place(); });
+    mutations.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-modal", "aria-hidden", "role", "hidden", "open", "style", "class"] });
+    return () => { observer.disconnect(); mutations.disconnect(); void studio().appBrowser?.({ action: "place", bounds: null }); };
+  }, [shown, place]);
+
+  if (!shown || !tab) return null;
+
+  const go = (text: string) => {
+    if (!text.trim()) return;
+    setTyped(null);
+    void studio().appBrowser?.({ action: "go", tabId: tab.id, text }).then(() => studio().appBrowser?.({ action: "focus" }));
+  };
+  const menu = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const r = event.currentTarget.getBoundingClientRect();
+    void studio().appBrowser?.({ action: "menu", x: r.left, y: r.bottom + 4 });
+  };
+  const shownText = typed ?? tab.address.text ?? "";
+  const downloads = state.downloads.filter(d => d.state !== "cancelled");
+
+  return <section className="app-browser" aria-label={copy.ariaBrowser}>
+    <div className="app-browser-body">
+      <div className="app-browser-bar">
+        <button type="button" className="app-browser-icon" aria-label={copy.back} disabled={!tab.back} onClick={() => void studio().appBrowser?.({ action: "back", tabId: tab.id })}><ArrowLeft size={15} /></button>
+        <button type="button" className="app-browser-icon" aria-label={copy.forward} disabled={!tab.forward} onClick={() => void studio().appBrowser?.({ action: "forward", tabId: tab.id })}><ArrowRight size={15} /></button>
+        <button type="button" className="app-browser-icon" aria-label={tab.loading ? copy.stop : copy.reload} onClick={() => void studio().appBrowser?.({ action: tab.loading ? "stop" : "reload", tabId: tab.id })}>{tab.loading ? <X size={15} /> : <RotateCw size={14} />}</button>
+        <form className="app-browser-address" data-state={tab.address.state ?? "none"} onSubmit={event => { event.preventDefault(); go(shownText); }}>
+          {tab.address.state === "secure" && <Lock size={12} aria-label={copy.secure} />}
+          {tab.address.state === "insecure" && <span className="app-browser-insecure">{copy.insecure}</span>}
+          <input ref={address} value={shownText} placeholder={copy.addressPlaceholder} spellCheck={false} aria-label={copy.addressLabel} onChange={event => setTyped(event.target.value)} onFocus={event => event.target.select()} onKeyDown={event => { if (event.key === "Escape") { setTyped(null); event.currentTarget.blur(); } }} />
+        </form>
+        <button type="button" className="app-browser-icon" title={copy.more} aria-label={copy.more} onClick={menu}><MoreHorizontal size={15} /></button>
+      </div>
+      {tab.driver && !tab.held && <div className="app-browser-agent" role="status"><span><LoaderCircle size={13} className="spin" />{copy.agentDriving(tab.driver)}</span><button type="button" onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: true })}>{copy.takeOver}</button></div>}
+      {tab.held && <div className="app-browser-agent held" role="status"><span>{copy.agentHeld}</span><button type="button" onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: false })}>{copy.handBack}</button></div>}
+      <div ref={pageArea} className="app-browser-page" data-page-shown={pageShown || undefined}>{!pageShown && <EmptyPage tab={tab} />}</div>
+      {downloads.length > 0 && <footer className="app-browser-downloads"><Download size={13} />{downloads.slice(-3).map(d => <button type="button" key={d.id} title={d.error ?? d.path ?? d.name} disabled={!d.path} onClick={() => void studio().appBrowser?.({ action: "reveal_download", downloadId: d.id })}><span className="name">{d.name}</span><span className={"state " + d.state}>{d.state === "progressing" ? (d.total ? `${Math.round(d.received / d.total * 100)}%` : copy.downloading) : d.state === "imported" ? copy.imported : d.state === "completed" ? copy.completed : d.state === "failed" ? copy.failed : copy.interrupted}</span></button>)}</footer>}
+    </div>
+  </section>;
+}
+
+function TabChip({ tab, active, onSelect, onClose }: { tab: AppBrowserTab; active: boolean; onSelect: (id: string) => void; onClose: (id: string) => void }) {
+  const copy = useBrowserCopy();
+  const title = tab.title || tab.address.host || copy.newTab;
+  return <div className="app-browser-tab" role="tab" aria-selected={active} title={title} onClick={() => onSelect(tab.id)} onAuxClick={event => { if (event.button === 1) onClose(tab.id); }}>
+    {tab.loading ? <LoaderCircle size={12} className="spin" /> : tab.driver ? <span className="app-browser-driven" aria-label={copy.agentActive} /> : <Globe size={12} />}
+    <span className="title">{title}</span>
+    <button type="button" aria-label={copy.closeTab} onClick={event => { event.stopPropagation(); onClose(tab.id); }}><X size={12} /></button>
+  </div>;
+}
+
+function EmptyPage({ tab }: { tab: AppBrowserTab }) {
+  const copy = useBrowserCopy();
+  if (tab.failed) return <div className="app-browser-empty"><strong>{tab.failed.code === "refused" ? copy.refusedTitle : copy.failedTitle}</strong><p>{tab.failed.address}</p>{tab.failed.code !== "refused" && <><p className="detail">{tab.failed.text} ({tab.failed.code})</p><button type="button" onClick={() => void studio().appBrowser?.({ action: "reload", tabId: tab.id })}>{copy.retry}</button></>}</div>;
+  if (tab.crashed) return <div className="app-browser-empty"><strong>{copy.crashedTitle}</strong><button type="button" onClick={() => void studio().appBrowser?.({ action: "reload", tabId: tab.id })}>{copy.reload}</button></div>;
+  return <div className="app-browser-empty"><Globe size={28} /><strong>{copy.emptyTitle}</strong><p>{copy.emptyHint}</p></div>;
+}

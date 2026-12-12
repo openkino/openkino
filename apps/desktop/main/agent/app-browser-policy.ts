@@ -1,0 +1,188 @@
+/**
+ * What the app's built-in browser (app-browser.ts) lets a web page do. Pure rules: no Electron import, so tests run them
+ * directly. Adapted from MIT-licensed upstream code; see NOTICE.md (built-in browser).
+ *
+ * A web page is never trusted. It gets no way into the app (no preload, no IPC), none to this computer's files, and
+ * none to what this computer or its network serves unless the person went there themselves:
+ *
+ *   · an address      http and https load; mail, phone and other apps' links are opened outside after asking;
+ *                     files, the app's own links and every other scheme are refused (`navigation`).
+ *   · a request       the app's own loopback servers are never reached from the browser; another address on this
+ *                     computer or its network only by going there, or from a page already there (`request`).
+ *   · a permission    refused unless listed; camera, microphone, notifications and clipboard reads are asked of the
+ *                     person site by site (`permission`). Location is refused.
+ *   · a download      a file that can run is flagged first (`riskyDownload`).
+ */
+
+import type { ShownAddress } from "../../../../packages/shared/ipc/app-browser";
+
+const LOADED = new Set(["http:", "https:"]);
+const OUTSIDE = new Set(["mailto:", "tel:", "sms:", "facetime:", "facetime-audio:", "maps:", "itms-apps:", "macappstore:", "ms-windows-store:", "zoommtg:", "msteams:", "slack:", "tg:", "weixin:", "spotify:", "vscode:", "cursor:", "figma:", "notion:", "magnet:"]);
+
+function parse(text: string): URL | null {
+  try { return new URL(text); } catch { return null; }
+}
+
+/** Whether a host is this computer or its network (loopback, private, link-local, CGNAT, single-label names). */
+export function isLocalHost(hostname: string): boolean {
+  const host = String(hostname ?? "").toLowerCase().replace(/\.$/, "");
+  if (!host) return true;
+  if (host === "localhost" || /\.(localhost|local|internal|lan|home|home\.arpa|localdomain|intranet|corp)$/.test(host)) return true;
+  if (!host.includes(".") && !host.includes(":") && !host.startsWith("[")) return true;
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (v4) return localV4(v4.slice(1).map(Number));
+  if (host.startsWith("[") && host.endsWith("]")) return localV6(host.slice(1, -1));
+  return false;
+}
+
+function localV4([a, b]: number[]): boolean {
+  return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
+    || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+}
+
+function localV6(address: string): boolean {
+  if (address === "::" || address === "::1") return true;
+  const dotted = /:(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(address);
+  if (dotted) return localV4(dotted.slice(1).map(Number));
+  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(address);
+  if (mapped) { const hi = parseInt(mapped[1], 16), lo = parseInt(mapped[2], 16); return localV4([hi >> 8, hi & 255, lo >> 8, lo & 255]); }
+  const first = parseInt(address.split(":")[0] || "0", 16);
+  return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80;
+}
+
+/** What is done with an address a tab is sent to: `load` it, open it `outside` the app after asking, or `refuse`. */
+export function navigation(address: string): "load" | "outside" | "refuse" {
+  const url = parse(address);
+  if (!url) return "refuse";
+  if (LOADED.has(url.protocol)) return url.hostname ? "load" : "refuse";
+  if (address === "about:blank") return "load";
+  return OUTSIDE.has(url.protocol) ? "outside" : "refuse";
+}
+
+/** The address typed text means: an address, a host (https, or http on the local network), else a search. */
+export function typedAddress(text: string, { search = searchAddress }: { search?: (query: string) => string } = {}): string | null {
+  const typed = String(text ?? "").trim();
+  if (!typed) return null;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) || /^(about|mailto|tel):/i.test(typed)) {
+    const url = parse(typed);
+    return url && navigation(url.href) !== "refuse" ? url.href : null;
+  }
+  if (!/\s/.test(typed) && /^(localhost|\[[0-9a-f:.]+\]|[^/?#:]+\.[^/?#:]+|[^/?#:]+:\d{1,5})(:\d{1,5})?([/?#].*)?$/i.test(typed)) {
+    const host = parse(`http://${typed}`);
+    if (host?.hostname && !/[^\x21-\x7e]/.test(host.hostname)) return parse(`${isLocalHost(host.hostname) ? "http" : "https"}://${typed}`)?.href ?? null;
+  }
+  return search(typed);
+}
+
+export function searchAddress(query: string): string {
+  return `https://www.bing.com/search?q=${encodeURIComponent(query)}`;
+}
+
+/** The site permissions are kept by: the origin, or null. */
+export function siteOf(address: string): string | null {
+  const url = parse(address);
+  return url && LOADED.has(url.protocol) && url.hostname ? url.origin : null;
+}
+
+/** The address as shown: never any userinfo, host always in its encoded (punycode) form. */
+export function shownAddress(address: string): ShownAddress {
+  const url = parse(address);
+  if (!url || !LOADED.has(url.protocol)) return { text: "", host: "", state: "none" };
+  const state = url.protocol === "https:" ? "secure" : isLocalHost(url.hostname) ? "local" : "insecure";
+  return { text: `${url.protocol}//${url.host}${url.pathname}${url.search}${url.hash}`, host: url.hostname, state };
+}
+
+/**
+ * Whether a browser request goes out. `own`: origins of the app's own loopback servers, never reached from here.
+ * `type`: Electron's resourceType (`mainFrame` = the tab navigating); `top`: the tab's current page.
+ */
+export function request({ url: address, type = "other", top = null, own = [] }: { url: string; type?: string; top?: string | null; own?: Iterable<string> }): "allow" | "block" {
+  const url = parse(address);
+  if (!url) return "block";
+  const web = ({ "ws:": "http:", "wss:": "https:" } as Record<string, string>)[url.protocol] ?? url.protocol;
+  if (!LOADED.has(web)) return ["data:", "blob:", "about:"].includes(url.protocol) ? "allow" : "block";
+  if (!url.hostname) return "block";
+  const port = (u: URL) => u.port || (u.protocol === "https:" || u.protocol === "wss:" ? "443" : "80");
+  for (const origin of own) {
+    const mine = parse(origin);
+    if (mine && port(mine) === port(url) && isLocalHost(url.hostname)) return "block";
+  }
+  if (!isLocalHost(url.hostname)) return "allow";
+  if (type === "mainFrame") return "allow";
+  const page = top ? parse(top) : null;
+  return page && LOADED.has(page.protocol) && isLocalHost(page.hostname) ? "allow" : "block";
+}
+
+const ALLOWED = new Set(["clipboard-sanitized-write", "pointerLock", "background-sync", "sensors", "screen-wake-lock", "mediaKeySystem", "speaker-selection"]);
+const ASKED = new Set(["media", "notifications", "clipboard-read"]);
+
+/** What a page may do, by Electron's permission name: `allow`, `ask` the person (site by site), or `deny`. */
+export function permission(name: string, { site, mainFrame = true, secure = false }: { site: string | null; mainFrame?: boolean; secure?: boolean }): "allow" | "ask" | "deny" {
+  if (!site) return "deny";
+  if (ALLOWED.has(name)) return "allow";
+  if (!ASKED.has(name)) return "deny";
+  return mainFrame && secure ? "ask" : "deny";
+}
+
+export type PermissionKey = "camera" | "microphone" | "notifications" | "clipboard-read";
+
+/** The kept answers one request needs (camera and microphone kept apart). */
+export function permissionKeys(name: string, details: { mediaTypes?: string[]; mediaType?: string } = {}): string[] {
+  if (name !== "media") return [name];
+  const types = details.mediaTypes ?? (details.mediaType ? [details.mediaType] : []);
+  const keys = [...(types.includes("video") ? ["camera"] : []), ...(types.includes("audio") ? ["microphone"] : [])];
+  return keys.length ? keys : ["camera", "microphone"];
+}
+
+export type PermissionAnswers = Record<string, Record<string, "allow" | "deny">>;
+
+/** The person's answers as kept on disk: only what is a well-formed answer is read back. */
+export function readAnswers(raw: unknown): PermissionAnswers {
+  const out: PermissionAnswers = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [site, answers] of Object.entries(raw).slice(0, 2000)) {
+    if (siteOf(site) !== site || !answers || typeof answers !== "object") continue;
+    for (const [key, answer] of Object.entries(answers as Record<string, unknown>)) {
+      if (!["camera", "microphone", "notifications", "clipboard-read"].includes(key)) continue;
+      if (answer === "allow" || answer === "deny") (out[site] ??= {})[key] = answer;
+    }
+  }
+  return out;
+}
+
+const RUNS = new Set(["app", "apk", "appimage", "bat", "cmd", "com", "command", "cpl", "deb", "dll", "dmg", "exe", "hta", "jar", "js", "jse", "lnk", "mpkg", "msi", "msix", "msp", "pif", "pkg", "ps1", "reg", "rpm", "scr", "sh", "vb", "vbe", "vbs", "workflow", "wsf", "zsh", "terminal", "action", "scpt", "iso", "img"]);
+
+/** Whether a downloaded file of this name runs or installs when opened. */
+export function riskyDownload(name: string): boolean {
+  const ext = /\.([a-z0-9]{1,10})$/i.exec(String(name ?? "").trim())?.[1]?.toLowerCase();
+  return Boolean(ext && RUNS.has(ext));
+}
+
+/** A download's name as a safe file name: no folders, no reserved characters, no leading dot, ≤200 chars, type kept. */
+export function downloadName(name: string): string {
+  // eslint-disable-next-line no-control-regex
+  let clean = String(name ?? "").replace(/[\u0000-\u001f\u007f<>:"/\\|?*\u202a-\u202e\u2066-\u2069]/g, "_").replace(/^[.\s]+/, "").replace(/[.\s]+$/, "");
+  if (!clean) clean = "download";
+  if (clean.length > 200) {
+    const ext = /\.[a-z0-9]{1,10}$/i.exec(clean)?.[0] ?? "";
+    clean = `${clean.slice(0, 200 - ext.length)}${ext}`;
+  }
+  return clean;
+}
+
+/** Windows a page opens become tabs, at most `burst` within `withinMs` and none past `most` tabs. */
+export function popupGate({ burst = 3, withinMs = 10_000, most = 12, now = Date.now }: { burst?: number; withinMs?: number; most?: number; now?: () => number } = {}): (tabsNow: number) => boolean {
+  let opened: number[] = [];
+  return (tabsNow) => {
+    const at = now();
+    opened = opened.filter(t => at - t < withinMs);
+    if (tabsNow >= most || opened.length >= burst) return false;
+    opened.push(at);
+    return true;
+  };
+}
+
+/** The user agent without the app's and Electron's names: sites serve what they serve Chrome. */
+export function plainUserAgent(userAgent: string): string {
+  return String(userAgent).replace(/\s(?!Chrome\/|Safari\/|Mozilla\/|AppleWebKit\/|Edg\/)[A-Za-z][\w.-]*\/[\w.+-]+(?=\s(?:Chrome|Safari)\/)/g, "").replace(/\sElectron\/[\w.+-]+/g, "");
+}

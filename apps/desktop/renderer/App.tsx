@@ -7,6 +7,7 @@ import { readWindowNavigation, saveWindowNavigation } from "./canvas/window-navi
 import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { agentViewFocus, initialAgentViewFocus } from "./agent-chat/agent-view-focus";
 import { TopBar } from "./canvas/TopBar";
+import { AppBrowserHeaderTabs, AppBrowserViewport, useAppBrowserState } from "./canvas/AppBrowserPanel";
 import { Home } from "./home/Home";
 import { TabStrip } from "./shell/TabStrip";
 import { DeletedProjects } from "./canvas/DeletedProjects";
@@ -245,6 +246,15 @@ export function App() {
   const openSettings = useCallback((page?: SettingsPage) => { setSettingsPage(page); setSettingsOpen(true); }, []);
   const [platformOpen,setPlatformOpen]=useState(false);
   const [cloudOpen, setCloudOpen] = useState<"backup" | "share" | undefined>();
+  const [browserOpenProjects, setBrowserOpenProjects] = useState<Record<string, boolean>>({});
+  const setBrowserOpen = useCallback((open: boolean) => {
+    const id = projectRef.current?.id;
+    if (!id) return;
+    setBrowserOpenProjects(current => current[id] === open ? current : { ...current, [id]: open });
+  }, []);
+  const appBrowserEnabled = !browserCanvas && typeof window.studio.appBrowser === "function";
+  const appBrowserState = useAppBrowserState(project?.id, appBrowserEnabled);
+  const browserActive = appBrowserEnabled && Boolean(browserOpenProjects[project?.id ?? ""]) && appBrowserState.tabs.length > 0 && !homeOpen && !openEdit && !canvasPicking.active;
   const [cloudIntent, setCloudIntent] = useState<"publish-selection">();
   // Locating is blocked while the cloud panel is open, so close it first and locate after it unmounts.
   const [cloudLocate, setCloudLocate] = useState<string>();
@@ -1947,7 +1957,11 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         <TopBar canvas={{ name: project.name, open: projectMenu, onToggle: toggleProjectMenu,
           onHome: () => void openHome(), menuRef: projectMenuContainer,
           onCopyConnection: () => void copyAgentConnection(notify, language?.locale),
-          inactive: canvasPicking.active || historyExpanded, hidden: canvasPicking.active }}>
+          inactive: canvasPicking.active || historyExpanded, hidden: canvasPicking.active,
+          browserActive, onReturnToCanvas: () => setBrowserOpen(false) }}
+          afterChip={appBrowserEnabled && !openEdit && !canvasPicking.active && !historyExpanded
+            ? <AppBrowserHeaderTabs state={appBrowserState} browserOpen={browserActive} onBrowserOpenChange={setBrowserOpen} />
+            : undefined}>
           {projectMenu && (
             <div id="titlebar-project-menu" style={{ display: "contents" }}>
             <Popover label={copy.projectDesktop} className={"project-popover" + (showAllProjects ? " all-projects" : "")} onClose={() => setProjectMenu(false)}>
@@ -2065,6 +2079,14 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
               : <button onClick={()=>{setPlatformDraft(undefined);setPlatformOpen(true);}}>平台模型</button>)}
           </div>
         </div>
+        {appBrowserEnabled && (
+          <AppBrowserViewport
+            key={`browser-${project.id}`}
+            state={appBrowserState}
+            open={browserActive}
+            visible={!homeOpen && !openEdit && !canvasPicking.active}
+          />
+        )}
         <ExternalAgentActivity key={project.id} projectId={project.id} onLocate={locateNode}>
         <Canvas
           key={project.id}
@@ -2122,7 +2144,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           displayed={!homeOpen}
           onShowBoundProject={homeOpen ? showBoundProjectCanvas : undefined}
           suspended={
-            Boolean(webpagePreview) || nodeDeletion.pending || historyExpanded || productionPlan?.projectId === project.id ||
+            browserActive || Boolean(webpagePreview) || nodeDeletion.pending || historyExpanded || productionPlan?.projectId === project.id ||
             (Boolean(subjectPicker?.projectId === project.id) && !canvasPicking.active) ||
             (edit?.operation === "crop" && Boolean(editNode?.assetId))
           }
