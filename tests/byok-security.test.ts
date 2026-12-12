@@ -10,6 +10,8 @@ import {
   validateSafeBaseUrl,
   byokService,
 } from "../packages/shared/ipc/byok";
+import { openkinoCatalog } from "../packages/shared/models/openkino-catalog";
+import { openkinoModelSpec } from "../packages/shared/models/openkino-models";
 import { AGENT_SOURCE_OPTIONS } from "../packages/shared/ipc/agent-source-options";
 import {
   PLATFORM_TOPUP_PACKS,
@@ -443,11 +445,11 @@ describe("Phase 2 main-process authenticated BYOK local proxy", () => {
     expect(calls.find((c) => c.url === "https://cdn.openkino.app/out.png")?.auth).toBeNull();
   });
 
-  it("exposes all 20 flagship OpenKino LLMs consistently in BYOK catalog and cloud agent picker", () => {
+  it("exposes gateway chat models consistently in the BYOK catalog and Agent picker", () => {
     const openkinoModels = byokService("openkino").defaultChatModels;
     const cloudOption = AGENT_SOURCE_OPTIONS.find(o => o.source === "cloud");
-    expect(openkinoModels).toHaveLength(20);
-    expect(new Set(openkinoModels.map(m => m.id)).size).toBe(20);
+    expect(openkinoModels).toHaveLength(openkinoCatalog().data.filter(model=>model.kind === "chat").length);
+    expect(new Set(openkinoModels.map(m => m.id)).size).toBe(openkinoModels.length);
     expect(cloudOption?.models).toEqual(openkinoModels.map(m => ({ id: m.id, label: m.name })));
     expect(cloudOption?.models.some(m => m.id === "default")).toBe(false);
     expect(cloudOption?.models.map(m => m.id)).toContain("claude-sonnet-5-5");
@@ -456,28 +458,24 @@ describe("Phase 2 main-process authenticated BYOK local proxy", () => {
     expect(cloudOption?.models.map(m => m.id)).toContain("deepseek-v4.1-flash");
     expect(cloudOption?.models.map(m => m.id)).toContain("minimax-m4");
     for (const llm of openkinoModels) {
-      expect(llm.vendor).toBeTruthy();
-      expect(llm.inputUsdPerMillion).toBeGreaterThan(0);
-      expect(llm.outputUsdPerMillion).toBeGreaterThan(0);
-      expect(llm.cacheReadUsdPerMillion).toBeGreaterThan(0);
-      expect(llm.officialDiscountRatio).toBeGreaterThan(0);
-      expect(llm.officialDiscountRatio).toBeLessThanOrEqual(1);
+      expect(llm.contextWindow).toBeGreaterThan(0);
+      expect(llm.maxOutputTokens).toBeGreaterThan(0);
     }
     const svc = byokService("openkino");
     expect(svc.defaultAudioModels).toHaveLength(1);
-    expect(svc.defaultAudioModels![0].listUsdPerTrack).toBeGreaterThan(0);
+    expect(svc.defaultAudioModels![0].creditsPerTrack).toBeGreaterThan(0);
   });
 
-  it("exposes all 8 OpenKino image and 8 video models across BYOK catalog and canvas generation registry", () => {
+  it("exposes all gateway image and video models in the canvas generation registry", () => {
     const svc = byokService("openkino");
-    expect(svc.defaultImageModels).toHaveLength(8);
+    expect(svc.defaultImageModels).toHaveLength(9);
     expect(svc.defaultVideoModels).toHaveLength(8);
     for (const img of svc.defaultImageModels!) {
       const preset = generationModel("image", img.id);
       expect(preset?.provider).toBe("byok");
       expect(preset?.label).toBe(img.name);
       expect(GENERATION_MODELS.some(m => m.id === img.id && m.kind === "image")).toBe(true);
-      const cfg = { provider: "byok" as const, model: img.id, ratio: "1:1", resolution: "1K", duration: 0, count: 1, mode: "标准" };
+      const cfg = { provider: "byok" as const, model: img.id, ratio: openkinoModelSpec(img.id)!.defaultRatio!, resolution: openkinoModelSpec(img.id)!.defaultResolution, duration: 0, count: 1, mode: "标准" };
       expect(providerRequestPlan("image", cfg)).toEqual({ requests: 1, outputsPerRequest: 1 });
       expect(generationPreflightIssue("image", cfg, "cinematic alley", [], {})).toBeUndefined();
     }
@@ -486,7 +484,7 @@ describe("Phase 2 main-process authenticated BYOK local proxy", () => {
       expect(preset?.provider).toBe("byok");
       expect(preset?.label).toBe(vid.name);
       expect(GENERATION_MODELS.some(m => m.id === vid.id && m.kind === "video")).toBe(true);
-      const cfg = { provider: "byok" as const, model: vid.id, ratio: "16:9", resolution: "720p", duration: vid.defaultDuration, count: 1, mode: "标准" };
+      const cfg = { provider: "byok" as const, model: vid.id, ratio: openkinoModelSpec(vid.id)!.defaultRatio!, resolution: openkinoModelSpec(vid.id)!.defaultResolution, duration: vid.defaultDuration, count: 1, mode: preset!.modes[0] };
       expect(providerRequestPlan("video", cfg)).toEqual({ requests: 1, outputsPerRequest: 1 });
       expect(generationPreflightIssue("video", cfg, "dolly push-in", [], {})).toBeUndefined();
     }

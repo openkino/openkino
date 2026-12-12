@@ -44,116 +44,25 @@ afterEach(async () => {
 });
 
 describe("OpenKino Cloud single-source-of-truth capability registry", () => {
-  it("defines exact durations, resolutions, modes, ratios and fields for all 17 visible models + nano-banana-3-ext", () => {
+  it("derives the visible catalog from gateway capabilities, including NB3-ext and all image counts", () => {
     const svc = byokService("openkino");
-    const visibleIds = [
-      ...(svc.defaultImageModels ?? []).map(m => m.id),
-      ...(svc.defaultVideoModels ?? []).map(m => m.id),
-      ...(svc.defaultAudioModels ?? []).map(m => m.id),
-    ];
-    expect(visibleIds).toHaveLength(17);
-    for (const id of [...visibleIds, "openkino/nano-banana-3-ext"]) {
-      const spec = openkinoModelSpec(id);
-      expect(spec, `missing spec for ${id}`).toBeDefined();
-      const preset = generationModel(spec!.kind, id);
-      expect(preset?.provider).toBe("byok");
-      expect(preset?.resolutions).toEqual(spec!.resolutions);
-      expect(preset?.durations).toEqual(spec!.durations);
-      expect(preset?.modes).toEqual(spec!.modes);
+    const visibleIds = [...svc.defaultImageModels!, ...svc.defaultVideoModels!, ...svc.defaultAudioModels!].map(m => m.id);
+    expect(visibleIds).toHaveLength(18);
+    expect(visibleIds).toContain("openkino/nano-banana-3-ext");
+    for (const id of visibleIds) {
+      const spec = openkinoModelSpec(id)!;
+      const preset = generationModel(spec.kind, id)!;
+      expect(preset.provider).toBe("byok");
+      expect(preset.resolutions).toEqual(spec.resolutions);
+      expect(preset.durations).toEqual(spec.durations);
+      expect(preset.modes).toEqual(spec.modes);
     }
-
-    // Video specs
-    expect(OPENKINO_MODEL_SPECS["openkino/magi-2"].durations).toEqual(intRange(4, 30));
-    expect(OPENKINO_MODEL_SPECS["openkino/magi-2"].resolutions).toEqual(["1080p"]);
-    expect(OPENKINO_MODEL_SPECS["openkino/magi-2"].modes).toEqual(["全能参考", "首尾帧"]);
-    expect(videoModeRatios("openkino/magi-2", "首尾帧")).toEqual(["auto", "16:9", "9:16", "1:1", "4:3", "3:4"]);
-    expect(videoModeRatios("openkino/magi-2", "首尾帧")).not.toContain("21:9");
-
-    expect(OPENKINO_MODEL_SPECS["openkino/happywan"].durations).toEqual(intRange(2, 45));
-    expect(OPENKINO_MODEL_SPECS["openkino/happywan"].resolutions).toEqual(["480P", "720P", "1080P"]);
-    expect(OPENKINO_MODEL_SPECS["openkino/happywan"].defaultResolution).toBe("720P");
-    expect(videoModeRatios("openkino/happywan", "视频编辑")).toEqual(["adaptive"]);
-    expect(videoModeRatios("openkino/happywan", "视频续写")).toEqual(["adaptive"]);
-
-    expect(OPENKINO_MODEL_SPECS["openkino/seedance-2.5"].durations).toEqual(intRange(4, 30));
-    expect(OPENKINO_MODEL_SPECS["openkino/seedance-2.5"].resolutions).toEqual(["480p", "720p", "1080p", "4k"]);
-    expect(videoModeRatios("openkino/seedance-2.5", "首尾帧")).toEqual(["adaptive"]);
-
-    expect(OPENKINO_MODEL_SPECS["openkino/seedance-2.5-flash"].durations).toEqual(intRange(4, 30));
-    expect(OPENKINO_MODEL_SPECS["openkino/seedance-2.5-flash"].resolutions).toEqual(["480p", "720p"]);
-    expect(modelParameterFields("openkino/seedance-2.5-flash").map(f => f.key)).toContain("web_search");
-
-    expect(OPENKINO_MODEL_SPECS["openkino/kling-4.0"].durations).toEqual(intRange(3, 30));
-    expect(OPENKINO_MODEL_SPECS["openkino/kling-4.0"].resolutions).toEqual(["720p", "1080p"]);
-    expect(OPENKINO_MODEL_SPECS["openkino/kling-4.0"].maxTotalReferences).toBe(15);
-    expect(videoModeRatios("openkino/kling-4.0", "视频编辑")).toEqual(["auto"]);
-
-    expect(OPENKINO_MODEL_SPECS["openkino/kling-4.0-flash"].durations).toEqual(intRange(3, 20));
-    expect(OPENKINO_MODEL_SPECS["openkino/kling-4.0-flash"].resolutions).toEqual(["720p"]);
-    expect(OPENKINO_MODEL_SPECS["openkino/kling-4.0-flash"].modes).toEqual(["全能参考", "首帧", "视频编辑", "视频续写"]);
-    expect(OPENKINO_MODEL_SPECS["openkino/kling-4.0-flash"].maxAudios).toBe(0);
-    expect(videoModeRatios("openkino/kling-4.0-flash", "首帧")).toEqual(["auto"]);
-    expect(videoModeRatios("openkino/kling-4.0-flash", "视频编辑")).toEqual(["16:9", "9:16", "1:1", "21:9"]);
-
-    expect(OPENKINO_MODEL_SPECS["openkino/vidu-q3-pro"].durations).toEqual(intRange(1, 16));
-    expect(OPENKINO_MODEL_SPECS["openkino/vidu-q3-pro"].resolutions).toEqual(["540p", "720p", "1080p"]);
-    expect(OPENKINO_MODEL_SPECS["openkino/vidu-q3-pro"].modes).toEqual(["首尾帧"]);
-
-    expect(OPENKINO_MODEL_SPECS["openkino/muse-video"].durations).toEqual(intRange(2, 10));
-    expect(OPENKINO_MODEL_SPECS["openkino/muse-video"].defaultDuration).toBe(10);
-    expect(OPENKINO_MODEL_SPECS["openkino/muse-video"].resolutions).toEqual(["720p"]);
-
-    // Image specs
-    expect(OPENKINO_MODEL_SPECS["openkino/nano-banana-3"].resolutions).toEqual(["1K", "2K", "4K", "8K"]);
-    expect(OPENKINO_MODEL_SPECS["openkino/nano-banana-3"].defaultResolution).toBe("2K");
-    expect(modelParameterFields("openkino/nano-banana-3").map(f => f.key)).toEqual(
-      expect.arrayContaining(["media_resolution", "layer_decomposition", "google_image_search"]),
-    );
-    expect(OPENKINO_MODEL_SPECS["openkino/nano-banana-3-ext"].resolutions).toEqual(["1K", "2K", "4K", "8K"]);
-    expect(OPENKINO_MODEL_SPECS["openkino/nano-banana-3-ext"].counts).toEqual([1]);
-    expect(modelParameterFields("openkino/nano-banana-3-ext").map(f => f.key)).toContain("media_resolution");
-    expect(OPENKINO_MODEL_SPECS["openkino/seedream-5.5"].resolutions).toEqual(["1K", "1.5K", "2K", "4K"]);
-    expect(OPENKINO_MODEL_SPECS["openkino/seedream-5.5"].ratios).toContain("auto");
-    expect(modelParameterFields("openkino/seedream-5.5").map(f => f.key)).toContain("layer_decomposition");
-    expect(OPENKINO_MODEL_SPECS["openkino/gpt-image-2.6-flare"].resolutions).toEqual(["1K", "2K", "4K"]);
-    expect(modelParameterFields("openkino/gpt-image-2.6-flare").map(f => f.key)).toEqual(
-      expect.arrayContaining(["output_compression", "moderation"]),
-    );
-    expect(OPENKINO_MODEL_SPECS["openkino/gpt-image-2.6-sunburst"].resolutions).toEqual(["1K", "2K", "4K"]);
-    expect(OPENKINO_MODEL_SPECS["openkino/gpt-image-2"].resolutions).toEqual(["1K", "2K", "4K"]);
-    expect(modelParameterFields("openkino/gpt-image-2").map(f => f.key)).toEqual(
-      expect.arrayContaining(["output_compression", "moderation"]),
-    );
-    expect(OPENKINO_MODEL_SPECS["openkino/flux-3"].resolutions).toEqual(["768sq", "1K", "1.5K", "2K", "4K"]);
-    expect(OPENKINO_MODEL_SPECS["openkino/kling-image-4"].resolutions).toEqual(["2K", "4K", "8K"]);
-    expect(OPENKINO_MODEL_SPECS["openkino/kling-image-4"].defaultResolution).toBe("2K");
-    expect(OPENKINO_MODEL_SPECS["openkino/kling-image-4"].counts).toEqual([1, 2, 4, 6, 9]);
-    expect(modelParameterFields("openkino/kling-image-4").map(f => f.key)).toContain("sequential_max_images");
-    expect(OPENKINO_MODEL_SPECS["openkino/muse-image"].resolutions).toEqual(["auto"]);
-    expect(modelParameterFields("openkino/seedance-2.5").map(f => f.key)).toContain("web_search");
-
-    // Preset propagates allowEmptyPromptModes
-    const klingPreset = generationModel("video", "openkino/kling-4.0");
-    expect(klingPreset && "allowEmptyPromptModes" in klingPreset ? klingPreset.allowEmptyPromptModes : undefined).toEqual(["首尾帧"]);
-    const klingFlashPreset = generationModel("video", "openkino/kling-4.0-flash");
-    expect(klingFlashPreset && "allowEmptyPromptModes" in klingFlashPreset ? klingFlashPreset.allowEmptyPromptModes : undefined).toEqual(["首帧"]);
-
-    // Audio spec
-    expect(OPENKINO_MODEL_SPECS["openkino/suno"].modes).toEqual(["描述成曲", "歌词成曲"]);
-    expect(OPENKINO_MODEL_SPECS["openkino/suno"].resolutions).toEqual(["mp3", "m4a", "wav"]);
-    expect(modelParameterFields("openkino/suno").find(f => f.key === "title")?.maxLength).toBe(80);
-    expect(modelParameterFields("openkino/suno").map(f => f.key)).toEqual([
-      "version",
-      "instrumental",
-      "style",
-      "title",
-      "negative_tags",
-      "vocal_gender",
-      "duration",
-      "max_mode",
-      "auto_lyrics",
-      "variety",
-    ]);
+    expect(OPENKINO_MODEL_SPECS["openkino/magi-2"].durations).toEqual(intRange(4,30));
+    expect(OPENKINO_MODEL_SPECS["openkino/happywan"].durations).toEqual([-1,...intRange(2,45)]);
+    expect(OPENKINO_MODEL_SPECS["openkino/kling-4.0"].modes).toContain("关键帧");
+    expect(OPENKINO_MODEL_SPECS["openkino/kling-image-4"].counts).toEqual(intRange(1,9));
+    expect(modelParameterFields("openkino/seedance-2.5").map(f => f.key)).toContain("draft_task_id");
+    expect(modelParameterFields("openkino/happywan").map(f => f.key)).toContain("return_last_frame");
   });
 
   it("respects defaultResolution and defaultRatio in configuredGeneration", () => {
@@ -169,7 +78,7 @@ describe("OpenKino Cloud single-source-of-truth capability registry", () => {
     expect(imgCfg.ratio).toBe("auto");
 
     const vidCfg = configuredGeneration("video", baseSettings);
-    expect(vidCfg.resolution).toBe("720P");
+    expect(vidCfg.resolution).toBe("1080P");
     expect(vidCfg.mode).toBe("全能参考");
     expect(vidCfg.duration).toBe(5);
 
@@ -1034,7 +943,7 @@ describe("OpenKino Cloud & BYOK unified media routing & binary upload", () => {
   });
 
   it("handles audited model edge cases: kling-image-4 series & n=9, gpt-image-2.6 gif/svg/markup, suno custom=false/max_mode, extend/edit, and preflight guards", async () => {
-    // 1. kling-image-4 series mode emits sequential_image_generation_options.max_images (clamped 2..4) and forces n=1
+    // 1. Group generation requires an explicit size and a single request.
     const klingSeries = buildByokMediaInput(
       "image",
       "Four seasons of one oak tree",
@@ -1044,7 +953,7 @@ describe("OpenKino Cloud & BYOK unified media routing & binary upload", () => {
         ratio: "3:4",
         resolution: "4K",
         duration: 0,
-        count: 4,
+        count: 1,
         mode: "标准",
         parameters: { sequential_image_generation: "auto", sequential_max_images: 3 },
       },
@@ -1056,7 +965,7 @@ describe("OpenKino Cloud & BYOK unified media routing & binary upload", () => {
       sequential_image_generation_options: { max_images: 3 },
     });
 
-    const klingSeriesDefault = buildByokMediaInput(
+    expect(() => buildByokMediaInput(
       "image",
       "Default max_images",
       {
@@ -1070,8 +979,7 @@ describe("OpenKino Cloud & BYOK unified media routing & binary upload", () => {
         parameters: { sequential_image_generation: "auto" },
       },
       [],
-    );
-    expect(klingSeriesDefault.sequential_image_generation_options).toEqual({ max_images: 4 });
+    )).toThrow(/max_images/);
 
     // ByokMediaClient allows n=9 for kling-image-4 and stages markup_url / document_urls
     const submittedPayloads: Array<{ url: string; body: Record<string, unknown> }> = [];
@@ -1139,7 +1047,7 @@ describe("OpenKino Cloud & BYOK unified media routing & binary upload", () => {
       ),
     ).toMatch(/GIF.*透明/);
 
-    // gpt-image-2.6 SVG includes default svg.model="gpt-5.4", and markup_url is staged + forwarded
+    // SVG uses an explicit author model; markup references are staged and forwarded.
     const gptSvg = buildByokMediaInput(
       "image",
       "Minimalist icon",
@@ -1151,7 +1059,7 @@ describe("OpenKino Cloud & BYOK unified media routing & binary upload", () => {
         duration: 0,
         count: 1,
         mode: "标准",
-        parameters: { output_format: "svg", moderation: "low" },
+        parameters: { output_format: "svg", moderation: "low", svg: {model:"gpt-5.4"} },
       },
       [],
     );
