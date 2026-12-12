@@ -1,5 +1,5 @@
 // Cross-packages OpenKino for Windows x64 on macOS (also runnable on Windows 11 ARM via Prism):
-// canvas, built-in Pi Agent + BYOK, local CLIs, and Film Studio with its Windows headless browser.
+// canvas, built-in Pi Agent + OpenKino Cloud, local CLIs, and Film Studio with its Windows headless browser.
 // Unsigned portable zip: extract and launch OpenKino.exe.
 //
 // Usage:

@@ -16,7 +16,7 @@ apps/
       editor/                  # FilmHost, FilmEditorView (prewarmed SPA), EditNodes, timeline tools
       agent/                   # ACP local CLI runtimes, pi-agent, chat-store, MCP server, browser, skills
       media/                   # FFmpeg, offline Whisper ASR, cutout/matting, vision, denoise, fonts, posters
-      generation/              # BYOK providers (fal, xAI, BytePlus, local CLI), jobs, approvals, composition
+      generation/              # OpenKino Cloud and local CLI models, jobs, approvals, composition
       platform/                # Optional cloud gateway auth, sync, and billing adapters
     renderer/                  # React 19 + TypeScript UI (zero Node/secret access)
       main.tsx / App.tsx       # Root window & workspace shell
@@ -25,7 +25,7 @@ apps/
       canvas/                  # Infinite 2D canvas, nodes, edges, drawers, minimap, readonly share
       editor/                  # Multitrack editor host, image/audio/video editors, production plans
       agent-chat/              # Docked Agent chat panel, composer, model menu, live cursors
-      settings/                # Settings modal, provider keys, browser accounts, approvals
+      settings/                # Settings modal, model preferences, browser accounts, approvals
       generation/              # Prompt composer, references, annotations, comparisons, favorites
       media/                   # Media preview lightbox, versions, audio players
       shared-ui/               # Design tokens, base styles, reusable primitives

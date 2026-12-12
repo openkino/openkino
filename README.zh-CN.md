@@ -10,7 +10,7 @@
 
 <h1 align="center">OpenKino：开源 AI 视频创作工作室 &amp; 本地优先桌面剪辑器</h1>
 
-> ✨ **[36 款最新旗舰模型直连 — 随充随用、无需订阅](https://openkino.app/zh/pricing/)** — 在 OpenKino 桌面端登录即可免 Key 直接调用 **MAGI-2、Seedance 2.5、Nano Banana 3、Kling 4.0、Seedream 5.5、GPT Image 2.6、Claude 5.5、GPT-6.2、Gemini 4 与 Suno v5**，低至**官方原价 4–8 折**（`100 Credits = $10`，余额永不过期、失败 100% 自动退款），也永久免费支持自带 API 密钥（BYOK）。
+> ✨ **[36 款最新旗舰模型直连 — 随充随用、无需订阅](https://openkino.app/zh/pricing/)** — 在 OpenKino 桌面端登录即可免 Key 直接调用 **MAGI-2、Seedance 2.5、Nano Banana 3、Kling 4.0、Seedream 5.5、GPT Image 2.6、Claude 5.5、GPT-6.2、Gemini 4 与 Suno v5**，低至**官方原价 4–8 折**（`100 Credits = $10`，余额永不过期、失败 100% 自动退款）。
 
 <p align="center">
   <a href="https://openkino.app/zh/">
@@ -53,7 +53,7 @@
 
 ## 最新旗舰模型一站直连
 
-桌面端本地剪辑与自带密钥（BYOK）永久免费；登录 OpenKino 账号即可免 Key 随充随用全部 **36 款主流模型**（`100 Credits = $10`，无月租订阅门槛、余额永不过期）。
+桌面端本地剪辑免费。登录 OpenKino 账号即可免 Key 随充随用全部 **36 款主流模型**（`100 Credits = $10`，无月租订阅门槛、余额永不过期）。
 
 <table>
 <tr>
@@ -92,7 +92,7 @@
 - 🎬 **无限 2D 画布 → 可精剪时间线。** 把剧本、角色设定、参考静帧、多版生成镜头、动效字卡与音轨平铺在同一张本地画布上，满意后直接送入内置多轨时间线完成精剪。
 - 🤖 **人机能力对等（MCP 原生）。** 所有画布与时间线编辑均通过同一套强校验命令层；人类创作者与内置 **pi Agent**、**Claude Code**、**Codex**、**Antigravity** 及外部 MCP 客户端安全协作编辑同一份实时工程。
 - 🖥️ **100% 离线免费本地媒体引擎。** 本地 Whisper 词级字幕、智能拆镜头、人脸追踪重构图、人像视频抠像、音视频降噪、节拍检测与本机 FFmpeg 导出全部离线运行，**零水印、免排队**。
-- 🔑 **无供应商锁定：BYOK 或免 Key 随充随用。** 可自带 `fal.ai`、`xAI`、`BytePlus` 或本地 CLI 适配器（密钥仅存在系统安全存储，绝不写入工程 JSON）；也可登录 OpenKino 账号按量使用，每次付费生成前强制弹出原生费用确认。
+- **云端与本机模型。** 登录 OpenKino 即可按量使用云端模型，也可以选择已登录的本机 CLI。
 - 📁 **开放的 `.canvas.json` 工程格式。** 所有项目以可读 JSON + 本地 `.assets/` 文件夹存在你自己的硬盘上，随时在 macOS 和 Windows 之间备份与迁移。
 - 🛡️ **Apache-2.0 彻底开源。** 不强制登录、不上报提示词遥测、架构清晰，支持从源码完整构建。
 
