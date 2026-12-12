@@ -2,6 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { filmHtml } from '../../src/film-doc.mjs';
@@ -69,7 +70,7 @@ test('a clip placed with a width but no height is exported at the picture\'s own
   mkdirSync(root);
 
   /* a landscape picture: 1920×1080. ffprobe reads its size of, and no length of it. */
-  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=red:size=1920x1080:rate=1',
+  execFileSync('ffmpeg', ['-v', 'error', '-i', fileURLToPath(new URL('../../library/effects/letterbox/preview.mp4', import.meta.url)), '-vf', 'scale=1920:1080',
     '-frames:v', '1', '-y', join(root, 'landscape.png')]);
 
   /* a portrait stage, and the clip placed with a width but no height */
