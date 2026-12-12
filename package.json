@@ -19,7 +19,7 @@
     "control": "node scripts/control/canvas-control.mjs",
     "start:control": "electron . --external-control",
     "dev": "node scripts/dev.mjs",
-    "build": "tsc --noEmit && vite build && node scripts/build/build-electron.mjs && node scripts/build/assert-no-dev-mock-provider.mjs",
+    "build": "tsc --noEmit && vite build && npm --prefix packages/film run build:ui && node --test tests/film-build.test.mjs && node scripts/build/build-electron.mjs && node scripts/build/assert-no-dev-mock-provider.mjs",
     "start": "electron .",
     "prepare:asr": "node scripts/prepare/prepare-local-asr.mjs",
     "prepare:deep-filter": "node scripts/prepare/prepare-deep-filter.mjs",
