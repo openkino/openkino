@@ -30,6 +30,7 @@ export interface FalHandle {
   cancelUrl: string;
 }
 export interface FalOutput {
+  role?: "last-frame";
   draftId?: string;
   seed?: number;
   url: string;

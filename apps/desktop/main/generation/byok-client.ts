@@ -675,6 +675,9 @@ export class ByokMediaClient implements FalTransport {
         for (const source of directSources) {
           outputs.push(await this.fetchUnauthenticatedMedia(source, "video", signal));
         }
+        if (typeof response.last_frame_url === "string" && response.last_frame_url.trim()) {
+          outputs.push({ ...await this.fetchUnauthenticatedMedia({ url: response.last_frame_url }, "image", signal), role: "last-frame" });
+        }
         this.outputs.set(handle.requestId, outputs);
         return handle;
       }
@@ -850,6 +853,9 @@ export class ByokMediaClient implements FalTransport {
     for (const source of sources) {
       outputs.push(await this.fetchUnauthenticatedMedia(source, pending.kind, signal));
     }
+    if (pending.kind === "video" && typeof response.last_frame_url === "string" && response.last_frame_url.trim()) {
+      outputs.push({ ...await this.fetchUnauthenticatedMedia({ url: response.last_frame_url }, "image", signal), role: "last-frame" });
+    }
     this.outputs.set(handle.requestId, outputs);
     this.pendingTasks.delete(handle.requestId);
     return { status: "COMPLETED" as const };
@@ -858,7 +864,7 @@ export class ByokMediaClient implements FalTransport {
   async result(handle: FalHandle, kind: FalOutput["kind"], signal?: AbortSignal): Promise<FalOutput[]> {
     if (!this.outputs.has(handle.requestId)) await this.status(handle, signal);
     const outputs = this.outputs.get(handle.requestId);
-    if (!outputs?.length || outputs.some(o => o.kind !== kind)) {
+    if (!outputs?.some(o => o.kind === kind) || outputs.some(o => o.kind !== kind && !(kind === "video" && o.kind === "image" && o.role === "last-frame"))) {
       throw new FalError("BYOK result is unavailable; will not resubmit.", "PROTOCOL");
     }
     return outputs;
