@@ -54,7 +54,7 @@ export interface AgentIpcHandlers {
   listChats(): unknown[] | Promise<unknown[]>;
   listChatSummaries?(): unknown[] | Promise<unknown[]>;
   /** What a new chat of this source starts with (Home picks these before any chat exists). */
-  agentDefaults?(source: AgentSource): Partial<AgentCatalog> | Promise<Partial<AgentCatalog>>;
+  agentDefaults?(source: AgentSource, cachedOnly?: boolean): Partial<AgentCatalog> | Promise<Partial<AgentCatalog>>;
   setDefaultMode?(source: AgentSource, modeId: string): void | Promise<void>;
   setDefaultConfig?(source: AgentSource, id: string, value: string): void | Promise<void>;
 }
@@ -81,7 +81,7 @@ export type AgentIpcRequest =
   | { method: "createChat"; source: AgentSource; model: string }
   | { method: "listChats" }
   | { method: "listChatSummaries" }
-  | { method: "agentDefaults"; source: AgentSource }
+  | { method: "agentDefaults"; source: AgentSource; cachedOnly?: boolean }
   | { method: "setDefaultMode"; source: AgentSource; modeId: string }
   | { method: "setDefaultConfig"; source: AgentSource; id: string; value: string };
 
@@ -280,7 +280,7 @@ export class AgentIpcHub {
       case "listChatSummaries":
         return this.handlers.listChatSummaries ? this.handlers.listChatSummaries() : this.handlers.listChats();
       case "agentDefaults":
-        return this.handlers.agentDefaults!(requestOrChatId.source);
+        return this.handlers.agentDefaults!(requestOrChatId.source, requestOrChatId.cachedOnly);
       case "setDefaultMode":
         return this.handlers.setDefaultMode!(requestOrChatId.source, requestOrChatId.modeId);
       case "setDefaultConfig":
@@ -300,6 +300,7 @@ export interface AgentChatServiceOptions {
   turnContext(projectId: string, references: readonly AgentUserReference[], chatId: string): Promise<RuntimeContext>;
   /** Runs the local agent's own login; the chat's next send starts a fresh adapter that reads it. */
   signIn?(source: Exclude<AgentSource, "cloud">, switchAccount?: boolean): Promise<void>;
+  readCodexVersion?(): Promise<string>;
   prewarmLocalSessions?: boolean;
   replyForms?: AgentReplyForms;
   /** Open a chat that something other than the panel started (an external form or task) in the project's window. */
@@ -320,7 +321,7 @@ export type ExternalTurnState = { chatId: string; status: AgentTurnStatus | "wai
 const REPLY_LIMIT = 16_000;
 const textOf = (message: AgentChatState["messages"][number]) => message.parts.flatMap(part => part.type === "text" ? [part.text] : []).join("\n");
 
-export function createAgentChatService({ chats, currentProjectId, createRuntime, turnContext, signIn, prewarmLocalSessions = false, replyForms, onShowChat, onUserWaiting, onTurnStarted, onTurnEnded }: AgentChatServiceOptions) {
+export function createAgentChatService({ chats, currentProjectId, createRuntime, turnContext, signIn, readCodexVersion, prewarmLocalSessions = false, replyForms, onShowChat, onUserWaiting, onTurnStarted, onTurnEnded }: AgentChatServiceOptions) {
   // The last turn of each chat, memory only like the turn itself; external callers wait on it.
   const turns = new Map<string, TurnRecord>();
   // Fires a chat's id when its turn ends or a card/form starts or stops waiting on the user; the version lets a
@@ -426,7 +427,8 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
     if (runtimes.get(chatId) !== runtime) return;
     await trackRuntimeCall(chatId, current => current.prepare!(chatId, context));
   };
-  // An agent never started in this version has no catalog yet: start its adapter once on a throwaway chat (a session, no prompt,
+  let refreshedCodexVersion: string | undefined;
+  // Refresh the catalog on a throwaway chat (a session, no prompt,
   // so no model call) to record what a new chat offers, then remove that chat.
   // Keep probe chats in a dedicated internal slot rather than the active project's chats/ directory so concurrent
   // listChats() calls never see phantom probe chats or hit ENOENT when the probe deletes its throwaway folder.
@@ -564,10 +566,15 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
       approvals.cancelChat(chatId, new ApprovalCancelled("Agent chat deleted"));
       await chats.delete(currentProjectId(), chatId);
     },
-    agentDefaults: async source => {
+    agentDefaults: async (source, cachedOnly) => {
       const kind = acpKind(source);
       if (!kind) return {};
-      if (!Object.keys(await chats.defaults(kind)).length) await probeCatalog(source, kind);
+      const cached = await chats.defaults(kind);
+      if (cachedOnly) return cached;
+      const version = kind === "codex" ? await readCodexVersion?.() : undefined;
+      if (Object.keys(cached).length && (kind !== "codex" || version === refreshedCodexVersion)) return cached;
+      await probeCatalog(source, kind);
+      if (kind === "codex") refreshedCodexVersion = version;
       return chats.defaults(kind);
     },
     setDefaultMode: (source, modeId) => chats.setPreferredMode(acpKind(source)!, modeId),
