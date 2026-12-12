@@ -32,8 +32,14 @@ jobs:
       - run: pnpm run build
       - run: pnpm test
 
+  # GitHub-hosted macOS runners are not available to this private repository on
+  # the organization's current plan, and a job that requests one cancels the
+  # whole run. The job therefore stays skipped until a runner is provided
+  # through the OPENKINO_MACOS_RUNNER repository variable, for example
+  # "macos-14" or "self-hosted". Unset it again to keep CI on Ubuntu only.
   macos:
-    runs-on: macos-14
+    if: vars.OPENKINO_MACOS_RUNNER != ''
+    runs-on: ${{ vars.OPENKINO_MACOS_RUNNER }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
