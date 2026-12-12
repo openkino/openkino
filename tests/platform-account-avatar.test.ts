@@ -96,4 +96,168 @@ describe("PlatformService user profile & avatarUrl", () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it("preserves session identity & checkout URLs across profile enrichment, retries after 503, and sanitizes load/wallet (P1-10, P2-12, P2-14)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "openkino-platform-p1-10-"));
+    try {
+      let releaseLink!: () => void;
+      const linkGate = new Promise<void>(resolve => { releaseLink = resolve; });
+      let getSessionCalls = 0;
+
+      const fakeFetch = (async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (url.endsWith("/api/auth/sign-in/email")) {
+          return new Response(JSON.stringify({
+            token: "tok-10",
+            user: { id: "user-10", email: "user10@openkino.app", name: "User 10" },
+          }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url.endsWith("/api/auth/desktop-account/link")) {
+          await linkGate;
+          return new Response(JSON.stringify({
+            url: `http://127.0.0.1:4321/account#desktop_link=${"a".repeat(64)}`,
+          }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url.endsWith("/api/account/wallet")) {
+          // Include a spoofed avatarUrl in wallet payload to verify allowlisting (P2-14)
+          return new Response(JSON.stringify({
+            wallet: { available: 900, reserved: 0 },
+            avatarUrl: "data:image/png;base64,spoofed",
+          }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url.endsWith("/api/account/ledger")) {
+          return new Response(JSON.stringify({ entries: [] }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url.endsWith("/api/account/orders")) {
+          return new Response(JSON.stringify({
+            orders: [{ id: "ord-1", status: "pending", credits: 100, checkout_url: "https://pancake.waffo.ai/pay/123", created_at: 1 }],
+          }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url.endsWith("/api/auth/get-session")) {
+          getSessionCalls++;
+          // P2-12: first call returns transient 503; second call succeeds with HTTPS avatar
+          if (getSessionCalls === 1) {
+            return new Response(JSON.stringify({ error: "temporarily unavailable" }), { status: 503, headers: { "Content-Type": "application/json" } });
+          }
+          return new Response(JSON.stringify({
+            user: {
+              id: "user-10",
+              email: "user10@openkino.app",
+              name: "User 10",
+              image: "https://lh3.googleusercontent.com/a/enriched=s96-c",
+            },
+          }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
+      }) as typeof fetch;
+
+      const svc = new PlatformService(dir, {} as never, passThroughCipher, fakeFetch, {
+        origin: "http://127.0.0.1:4321",
+        development: true,
+        openExternal: async () => {},
+      });
+      await svc.authenticate({ action: "login", email: "user10@openkino.app", password: "password12345" });
+
+      // First account call gets 503 on get-session, still records checkout URL from orders
+      const first = await svc.command({ action: "account", includeHistory: true });
+      expect(first.avatarUrl).toBeUndefined();
+      expect(svc.trustedCheckoutUrl("https://pancake.waffo.ai/pay/123")).toBe(true);
+
+      // P1-10: start accountWebsiteUrl(), then enrich avatar concurrently; link must NOT fail with 账号已切换 and checkout URL must remain trusted
+      const linkPromise = svc.accountWebsiteUrl();
+      const [secondA, secondB] = await Promise.all([
+        svc.command({ action: "account" }),
+        svc.command({ action: "account" }),
+      ]);
+      expect(secondA.avatarUrl).toBe("https://lh3.googleusercontent.com/a/enriched=s96-c");
+      expect(secondB.avatarUrl).toBe("https://lh3.googleusercontent.com/a/enriched=s96-c");
+      expect(getSessionCalls).toBe(2); // P2-12: coalesced overlapping refreshes into one retry!
+      expect(svc.trustedCheckoutUrl("https://pancake.waffo.ai/pay/123")).toBe(true);
+      releaseLink();
+      await expect(linkPromise).resolves.toBe(`http://127.0.0.1:4321/account#desktop_link=${"a".repeat(64)}`);
+
+      // P2-14: tampered session.bin with http:// avatar is sanitized on load()
+      const { writeFile } = await import("node:fs/promises");
+      await writeFile(
+        join(dir, "session.bin"),
+        passThroughCipher.encryptString(JSON.stringify({
+          token: "tok-10",
+          userId: "user-10",
+          email: "user10@openkino.app",
+          name: "User 10",
+          avatarUrl: "http://insecure.example/avatar.png",
+        })),
+      );
+      const reloaded = new PlatformService(dir, {} as never, passThroughCipher, fakeFetch, {
+        origin: "http://127.0.0.1:4321",
+        development: true,
+        openExternal: async () => {},
+      });
+      await reloaded.load();
+      const loadedAcc = await reloaded.command({ action: "account" });
+      expect(loadedAcc.avatarUrl).toBe("https://lh3.googleusercontent.com/a/enriched=s96-c");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("invalidates completed google-poll receipt after session expires on 401 (P2-13)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "openkino-platform-p2-13-"));
+    const { vi } = await import("vitest");
+    vi.useFakeTimers();
+    try {
+      const fakeFetch = (async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (url.endsWith("/api/auth/device/code")) {
+          return new Response(JSON.stringify({
+            device_code: "dev-code-1",
+            user_code: "ABCD-1234",
+            verification_uri_complete: "https://desktop.openkino.app/device?user_code=ABCD-1234",
+            expires_in: 300,
+            interval: 5,
+          }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url.endsWith("/api/auth/device/token")) {
+          return new Response(JSON.stringify({ access_token: "google-tok-1" }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url.endsWith("/api/auth/get-session")) {
+          return new Response(JSON.stringify({
+            user: { id: "g-user-1", email: "g@openkino.app", name: "Google User", image: "https://lh3.googleusercontent.com/a/g=s96-c" },
+          }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url.endsWith("/api/account/wallet")) {
+          return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } });
+        }
+        return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
+      }) as typeof fetch;
+
+      const svc = new PlatformService(dir, {} as never, passThroughCipher, fakeFetch, {
+        origin: "https://desktop.openkino.app",
+        openExternal: async () => {},
+      });
+      await svc.authenticate({ action: "google-start", openBrowser: false });
+      await vi.advanceTimersByTimeAsync(5000);
+      vi.useRealTimers();
+      let polledBefore401 = await svc.authenticate({ action: "google-poll" });
+      for (let i = 0; i < 20 && !polledBefore401.authenticated; i++) {
+        await new Promise(resolve => setTimeout(resolve, 10));
+        polledBefore401 = await svc.authenticate({ action: "google-poll" });
+      }
+      expect(polledBefore401.authenticated).toBe(true);
+      expect(polledBefore401.avatarUrl).toBe("https://lh3.googleusercontent.com/a/g=s96-c");
+
+      // Session expires with HTTP 401 on wallet refresh
+      const after401 = await svc.command({ action: "account" });
+      expect(after401.authenticated).toBe(false);
+      expect(svc.signedIn).toBe(false);
+
+      // P2-13: subsequent google-poll must NOT return stale authenticated:true receipt
+      const polledAfter401 = await svc.authenticate({ action: "google-poll" });
+      expect(polledAfter401.authenticated).toBe(false);
+      expect(polledAfter401.avatarUrl).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });

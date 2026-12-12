@@ -208,7 +208,7 @@ export function readSavedTabs(raw: unknown, { most = 12 }: { most?: number } = {
   return out;
 }
 
-const RASTER_DATA_FAVICON = /^data:image\/(png|x-icon|vnd\.microsoft\.icon|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const RASTER_DATA_FAVICON = /^data:image\/(png|x-icon|vnd\.microsoft\.icon|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/i;
 const RASTER_FAVICON_MIME: Record<string, string> = {
   "image/png": "image/png",
   "image/x-icon": "image/x-icon",
@@ -246,6 +246,20 @@ export function sniffRasterFaviconMime(bytes: Uint8Array): string | null {
   return null;
 }
 
+/** Decode and sniff an inline base64 raster favicon data URL, returning a canonicalized data URL or null if invalid/oversized. */
+export function sanitizeInlineFaviconDataUrl(raw: string, maxBytes = 65_536): string | null {
+  const match = RASTER_DATA_FAVICON.exec(raw.trim());
+  if (!match) return null;
+  const payload = match[2].replace(/\s+/g, "");
+  const maxBase64Len = Math.ceil(maxBytes / 3) * 4 + 4;
+  if (!payload || payload.length > maxBase64Len || payload.length % 4 === 1) return null;
+  const buf = Buffer.from(payload, "base64");
+  if (buf.byteLength === 0 || buf.byteLength > maxBytes) return null;
+  const sniffed = sniffRasterFaviconMime(buf);
+  if (!sniffed) return null;
+  return `data:${sniffed};base64,${buf.toString("base64")}`;
+}
+
 /** Ordered list of safe favicon URLs allowed for main-process fetching (non-SVG candidates prioritized, never local/app-owned). */
 export function safeFaviconUrls(urls: readonly string[], own: Iterable<string> = []): string[] {
   const ownOrigins = new Set<string>();
@@ -261,8 +275,8 @@ export function safeFaviconUrls(urls: readonly string[], own: Iterable<string> =
     const trimmed = raw.trim();
     if (!trimmed) continue;
     let clean: string | null = null;
-    if (trimmed.length <= 16_384 && RASTER_DATA_FAVICON.test(trimmed)) {
-      clean = trimmed;
+    if (trimmed.startsWith("data:")) {
+      if (trimmed.length <= 90_000) clean = sanitizeInlineFaviconDataUrl(trimmed);
     } else if (trimmed.length <= 2048) {
       const parsed = parse(trimmed);
       if (parsed && parsed.protocol === "https:" && parsed.hostname && !isLocalHost(parsed.hostname)

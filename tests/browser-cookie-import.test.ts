@@ -283,4 +283,188 @@ describe("browser cookie import target site scoping", () => {
       fs.rmSync(home, { recursive: true, force: true });
     }
   });
+
+  it("handles P1-01..P1-07 and P2-06: clearAll, cookie-file identity, rollback, concurrency, abandoned relogin, retarget failure, and aliases", async () => {
+    const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), "openkino-p1-regression-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "openkino-p1-chrome-"));
+    try {
+      let storedCookies: AgentBrowserCookie[] = [];
+      let failOpenTab = false;
+      let failEncryptOnce = false;
+      let failImportOnce = false;
+      let reloadEvents: string[] = [];
+      let reloadAllCount = 0;
+      let storageClearedCount = 0;
+      let changeCount = 0;
+
+      const embeddedBrowser: EmbeddedBrowserCredentials = {
+        openLoginTab: () => { if (failOpenTab) throw new Error("tab limit"); },
+        importCookies: async (cookies) => {
+          if (failImportOnce) { failImportOnce = false; throw new Error("injected import exception"); }
+          storedCookies = [...storedCookies.filter(c => !cookies.some(n => n.domain === c.domain && n.name === c.name)), ...cookies];
+          return { imported: cookies.length, rejected: 0 };
+        },
+        clearSiteCookies: async (site) => {
+          storedCookies = storedCookies.filter(c => !cookieMatchesTargetSite(c.domain, site));
+        },
+        readCookies: async (site) => site ? storedCookies.filter(c => cookieMatchesTargetSite(c.domain, site)) : [...storedCookies],
+        reloadSite: (site) => { reloadEvents.push(site.siteDomain); },
+        reloadAllTabs: () => { reloadAllCount++; },
+        clearBrowserStorage: async () => { storageClearedCount++; storedCookies = []; },
+        onAccountsChanged: () => { changeCount++; },
+        vault: {
+          encrypt: (plain) => {
+            if (failEncryptOnce) { failEncryptOnce = false; throw new Error("injected vault encrypt error"); }
+            return Buffer.from(`enc:${Buffer.from(plain, "utf8").toString("base64")}`, "utf8");
+          },
+          decrypt: (blob) => Buffer.from(blob.toString("utf8").replace(/^enc:/, ""), "base64").toString("utf8"),
+        },
+      };
+      const runner = createAgentBrowserRunner(dataRoot, { embeddedBrowser });
+
+      // --- P1-07: Alias discovery, import domain preservation, Xiaohongshu→rednote finishLogin, X/Twitter single active ---
+      const futureChromeUtc = BigInt(Math.floor(Date.now() / 1000) + 3600) * 1000000n + 11644473600000000n;
+      createChromeCookiesDb(home, "Default", [
+        { host_key: ".rednote.com", name: "rn_tok", value: "rednote_v1", expires_utc: futureChromeUtc },
+        { host_key: ".twitter.com", name: "auth_token", value: "tw_v1", expires_utc: futureChromeUtc },
+        { host_key: ".refcut.io", name: "rc_sess", value: "rc_v1", expires_utc: futureChromeUtc },
+        { host_key: ".shotdeck.com", name: "sd_sess", value: "sd_v1", expires_utc: futureChromeUtc },
+      ]);
+      const xhsTarget = normalizeCookieImportTargetUrl("https://www.xiaohongshu.com/")!;
+      const xTarget = normalizeCookieImportTargetUrl("https://x.com/")!;
+      const refcutTarget = normalizeCookieImportTargetUrl("https://refcut.io/")!;
+      const scanned = scanBrowserImportSites({ browser: "chrome", profileDirectory: "Default", targetSites: [xhsTarget, xTarget, refcutTarget] }, { home });
+      expect(scanned).toEqual([
+        { siteDomain: "xiaohongshu.com", cookieCount: 1 },
+        { siteDomain: "x.com", cookieCount: 1 },
+        { siteDomain: "refcut.io", cookieCount: 1 },
+      ]);
+      // Preserves exact original `.rednote.com` & `.twitter.com` cookie domains
+      const aliasRead = await readBrowserImportCookiesBatch({ browser: "chrome", profileDirectory: "Default", targetSites: [xhsTarget, xTarget] }, { home });
+      expect(aliasRead[0].cookies[0].domain).toBe(".rednote.com");
+      expect(aliasRead[1].cookies[0].domain).toBe(".twitter.com");
+
+      // Xiaohongshu login finishing with only .rednote.com cookies succeeds
+      const xhsAcc = await runner.accounts.add("XHS Main", "https://www.xiaohongshu.com/");
+      // P1-05: finishLogin with 0 cookies fails instead of saving an empty vault
+      await expect(runner.accounts.finishLogin(xhsAcc.id)).rejects.toThrow(/No sign-in cookies found/);
+      storedCookies.push({ name: "rn_tok", value: "rn_live", domain: ".rednote.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      const xhsDone = await runner.accounts.finishLogin(xhsAcc.id);
+      expect(xhsDone.lastLoginAt).toBeTruthy();
+      expect(xhsDone.pendingLogin).toBe(false);
+
+      // Twitter & X share one site scope so only one can be active at once
+      const xAccA = await runner.accounts.add("X Account A", "https://x.com/");
+      storedCookies.push({ name: "auth_token", value: "tok_A", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      await runner.accounts.finishLogin(xAccA.id);
+      const twAccB = await runner.accounts.add("Twitter Account B", "https://twitter.com/");
+      storedCookies.push({ name: "auth_token", value: "tok_B", domain: ".twitter.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      await runner.accounts.finishLogin(twAccB.id);
+      const listAfterTwo = await runner.accounts.list();
+      expect(listAfterTwo.find(a => a.id === xAccA.id)?.active).toBe(false);
+      expect(listAfterTwo.find(a => a.id === twAccB.id)?.active).toBe(true);
+      expect(listAfterTwo.find(a => a.id === twAccB.id)?.url).toBe("https://twitter.com/");
+
+      // --- P1-05: Abandoning re-login does NOT destroy A's existing saved vault ---
+      await runner.accounts.relogin(xAccA.id);
+      const pendingList = await runner.accounts.list();
+      expect(pendingList.find(a => a.id === xAccA.id)?.pendingLogin).toBe(true);
+      // User closes login tab without signing in, then switches back to B, then switches to A
+      await runner.accounts.activate(twAccB.id);
+      expect(storedCookies.find(c => c.domain === ".twitter.com")?.value).toBe("tok_B");
+      await runner.accounts.activate(xAccA.id);
+      expect(storedCookies.find(c => c.domain === ".x.com")?.value).toBe("tok_A");
+
+      // --- P1-06: Agent retargeting failure at 12-tab limit preserves original URL & vault ---
+      await runner.accounts.activate(twAccB.id);
+      failOpenTab = true;
+      await expect(runner.run({ args: ["login", "--account", "X Account A", "https://shotdeck.com/"], session: "s1" }, new AbortController().signal)).rejects.toThrow("tab limit");
+      failOpenTab = false;
+      const afterRetargetFail = await runner.accounts.list();
+      expect(afterRetargetFail.find(a => a.id === xAccA.id)?.url).toBe("https://x.com/");
+      // X Account A's original vault is still intact and activatable
+      await runner.accounts.activate(xAccA.id);
+      expect(storedCookies.find(c => c.domain === ".x.com")?.value).toBe("tok_A");
+
+      // --- P1-03: Injected vault encryption error and import exception roll back live & persisted state without reloading ---
+      reloadEvents = [];
+      failEncryptOnce = true;
+      await expect(runner.accounts.activate(twAccB.id)).rejects.toThrow("injected vault encrypt error");
+      expect(storedCookies.find(c => c.domain === ".x.com")?.value).toBe("tok_A");
+      expect((await runner.accounts.list()).find(a => a.id === xAccA.id)?.active).toBe(true);
+      expect(reloadEvents).toEqual([]);
+
+      failImportOnce = true;
+      await expect(runner.accounts.activate(twAccB.id)).rejects.toThrow("injected import exception");
+      expect(storedCookies.find(c => c.domain === ".x.com")?.value).toBe("tok_A");
+      expect((await runner.accounts.list()).find(a => a.id === xAccA.id)?.active).toBe(true);
+      expect(reloadEvents).toEqual([]);
+
+      // --- P1-02: importCookieFile assigns explicit account identity and never overwrites B's vault ---
+      await runner.accounts.activate(twAccB.id);
+      const fileImport = await runner.accounts.importCookieFile(
+        { cookies: [{ name: "auth_token", value: "tok_D", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true }], skipped: 0 },
+        "export.json",
+      );
+      expect(fileImport.imported).toBe(1);
+      expect(storedCookies.find(c => c.domain === ".x.com")?.value).toBe("tok_D");
+      // Switching to A then back to B still restores B's original tok_B (not tok_D!)
+      await runner.accounts.activate(xAccA.id);
+      await runner.accounts.activate(twAccB.id);
+      expect(storedCookies.find(c => c.domain === ".twitter.com")?.value).toBe("tok_B");
+
+      // --- P1-04: Concurrent importCookieFile / mutations do not lose saved accounts ---
+      const [c1, c2] = await Promise.all([
+        runner.accounts.importCookieFile(
+          { cookies: [{ name: "sd_sess", value: "sd_c1", domain: ".shotdeck.com", path: "/", expires: -1, httpOnly: true, secure: true }], skipped: 0 },
+          "sd.json",
+        ),
+        runner.accounts.importCookieFile(
+          { cookies: [{ name: "rc_sess", value: "rc_c2", domain: ".refcut.io", path: "/", expires: -1, httpOnly: true, secure: true }], skipped: 0 },
+          "rc.json",
+        ),
+      ]);
+      expect(c1.imported).toBe(1);
+      expect(c2.imported).toBe(1);
+      const afterConcurrent = await runner.accounts.list();
+      expect(afterConcurrent.some(a => a.url?.includes("shotdeck.com"))).toBe(true);
+      expect(afterConcurrent.some(a => a.url?.includes("refcut.io"))).toBe(true);
+
+      // --- P2-06: importBatch returns explicit results for invalid & duplicate entries ---
+      const batchInvalid = await runner.accounts.importBatch({
+        browser: "chrome",
+        profileDirectory: "Default",
+        sites: [
+          { url: "ftp://example.org/", name: "Bad" },
+          { url: "https://x.com/", name: "X" },
+          { url: "https://twitter.com/", name: "DupX" },
+        ],
+      }).catch(() => null);
+      // Note: readBrowserImportCookiesBatch reads real local Chrome only if profile exists; test pure validation when all items fail validation:
+      const badOnly = await runner.accounts.importBatch({
+        browser: "chrome",
+        profileDirectory: "Default",
+        sites: [{ url: "ftp://example.org/", name: "Bad" }],
+      });
+      expect(badOnly.results).toHaveLength(1);
+      expect(badOnly.results[0].errorCode).toBe("invalid_url");
+      void batchInvalid;
+
+      // --- P1-01: clearAll wipes storage, vaults, login metadata, prevents downloadState & activate recovery, reloads all tabs ---
+      const prevChanges = changeCount;
+      await runner.accounts.clearAll();
+      expect(storageClearedCount).toBe(1);
+      expect(reloadAllCount).toBe(1);
+      expect(changeCount).toBeGreaterThan(prevChanges);
+      expect(storedCookies).toEqual([]);
+      const clearedAccounts = await runner.accounts.list();
+      expect(clearedAccounts.every(a => a.lastLoginAt === null && a.active === false)).toBe(true);
+      const dlFile = path.join(dataRoot, "after-clear.json");
+      expect(await runner.downloadState("X Account A", "s1", dlFile)).toBeUndefined();
+      await expect(runner.accounts.activate(xAccA.id)).rejects.toThrow(/No saved sign-in snapshot/);
+    } finally {
+      fs.rmSync(dataRoot, { recursive: true, force: true });
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
 });

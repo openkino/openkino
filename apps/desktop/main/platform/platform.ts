@@ -95,9 +95,22 @@ export class PlatformService {
   private checkoutUrls=new Set<string>();
   private jobStates=new Map<string,string>();
   private profileSyncedForUser?:string;
+  private profileSyncInFlight?:{session:Session;promise:Promise<void>};
   private sessionProfile(){
     if(!this.session)return {};
     return {email:this.session.email,...(this.session.name?{name:this.session.name}:{}),...(this.session.avatarUrl?{avatarUrl:this.session.avatarUrl}:{})};
+  }
+  private pickAccountFields(balance:Record<string,unknown>,ledger?:Record<string,unknown>,orders?:Record<string,unknown>):Partial<PlatformResult>{
+    const out:Partial<PlatformResult>={};
+    if(balance.environment==='test'||balance.environment==='prod')out.environment=balance.environment;
+    if(typeof balance.purchaseEnabled==='boolean')out.purchaseEnabled=balance.purchaseEnabled;
+    if(balance.pack&&typeof balance.pack==='object')out.pack=balance.pack as PlatformResult['pack'];
+    if(Array.isArray(balance.packs))out.packs=balance.packs as PlatformResult['packs'];
+    if(balance.wallet&&typeof balance.wallet==='object')out.wallet=balance.wallet as PlatformResult['wallet'];
+    if(balance.subscription===null||(balance.subscription&&typeof balance.subscription==='object'))out.subscription=balance.subscription as PlatformResult['subscription'];
+    if(ledger&&Array.isArray(ledger.entries))out.entries=ledger.entries as PlatformResult['entries'];
+    if(orders&&Array.isArray(orders.orders))out.orders=orders.orders as PlatformResult['orders'];
+    return out;
   }
   trustedCheckoutUrl(value:string){try{const url=new URL(value);return url.protocol==='https:'&&url.hostname==='pancake.waffo.ai'&&!url.username&&!url.password&&this.checkoutUrls.has(url.href);}catch{return false;}}
   private rememberCheckout(value:unknown){if(typeof value!=='string')return;try{const url=new URL(value);if(url.protocol==='https:'&&url.hostname==='pancake.waffo.ai'&&!url.username&&!url.password)this.checkoutUrls.add(url.href);}catch{}}
@@ -220,7 +233,21 @@ export class PlatformService {
       await this.saveSession({ token, userId: data.user.id, email: data.user.email, ...extractUserProfile(data.user), ...(analyticsDistinctId ? { analyticsDistinctId } : {}) });
       return;
     }
-    try{this.session=JSON.parse(this.encryption.decryptString(await fs.readFile(path.join(this.root,'session.bin'))));}catch{this.session=undefined;}
+    try{
+      const raw=JSON.parse(this.encryption.decryptString(await fs.readFile(path.join(this.root,'session.bin')))) as Partial<Session>;
+      if(typeof raw?.token==='string'&&typeof raw?.userId==='string'&&typeof raw?.email==='string'){
+        const cleanProfile=extractUserProfile({name:raw.name,avatarUrl:raw.avatarUrl});
+        this.session={
+          token:raw.token,
+          userId:raw.userId,
+          email:raw.email,
+          ...cleanProfile,
+          ...(typeof raw.analyticsDistinctId==='string'?{analyticsDistinctId:raw.analyticsDistinctId}:{}),
+        };
+      }else{
+        this.session=undefined;
+      }
+    }catch{this.session=undefined;}
     // The last catalog this platform served; every models command (menu, Agent) refreshes it.
     const cached=await fs.readFile(this.catalogFile,'utf8').catch((error:NodeJS.ErrnoException)=>{if(error.code==='ENOENT')return undefined;throw error;});
     if(cached!==undefined)setHostedCatalog(JSON.parse(cached));
@@ -423,12 +450,39 @@ export class PlatformService {
         else await fs.rm(file,{force:true});
         throw error;
       }
-      this.checkoutUrls.clear();this.session=session;
+      this.checkoutUrls.clear();this.profileSyncInFlight=undefined;this.session=session;
+    });
+    this.credentialWork=work.catch(()=>{});await work;
+  }
+  /** Persist profile-only updates (name/avatar) in place without replacing session object identity or clearing checkout URLs. */
+  private async persistSessionProfile(session:Session,profile:{name?:string;avatarUrl?:string},validate:()=>void=()=>{}){
+    const work=this.credentialWork.then(async()=>{
+      validate();
+      if(this.session!==session)return;
+      const next:Session={...session,...profile};
+      await fs.mkdir(this.root,{recursive:true,mode:0o700});
+      const file=path.join(this.root,'session.bin');
+      await fs.writeFile(file+'.tmp',this.encryption.encryptString(JSON.stringify(next)),{mode:0o600});
+      try{validate();if(this.session!==session)throw Error('账号已切换');}catch(error){await fs.rm(file+'.tmp',{force:true});throw error;}
+      await fs.rename(file+'.tmp',file);
+      if(profile.name!==undefined)session.name=profile.name;
+      if(profile.avatarUrl!==undefined)session.avatarUrl=profile.avatarUrl;
     });
     this.credentialWork=work.catch(()=>{});await work;
   }
   private async clearSession(token=this.session?.token){
-    const work=this.credentialWork.then(async()=>{if(this.session?.token!==token)return;this.session=undefined;this.profileSyncedForUser=undefined;this.checkoutUrls.clear();await fs.rm(path.join(this.root,'session.bin'),{force:true});});
+    const work=this.credentialWork.then(async()=>{
+      if(this.session?.token!==token)return;
+      this.session=undefined;
+      this.profileSyncedForUser=undefined;
+      this.profileSyncInFlight=undefined;
+      if(this.googleLogin?.receipt.authenticated){
+        this.googleLogin.controller.abort();
+        this.googleLogin=undefined;
+      }
+      this.checkoutUrls.clear();
+      await fs.rm(path.join(this.root,'session.bin'),{force:true});
+    });
     this.credentialWork=work.catch(()=>{});await work;
   }
   private intentFile(id:string){return path.join(this.root,'intents',id+'.json');}
@@ -469,24 +523,36 @@ export class PlatformService {
     const owner=this.session.userId;
     const check=()=>{validate();if(this.session?.userId!==owner)throw Error('账号已切换，请重新操作');};
     if(args.action==='account'){
+      const currentSession=this.session!;
       try{
         const balance=await this.api('account/wallet');
         check();
-        if(!this.session!.avatarUrl&&this.profileSyncedForUser!==owner){
-          this.profileSyncedForUser=owner;
-          const profileData=await this.api('auth/get-session',undefined,this.session!.token).catch(()=>undefined);
-          check();
-          const profile=extractUserProfile(profileData?.user);
-          if((profile.avatarUrl&&profile.avatarUrl!==this.session!.avatarUrl)||(profile.name&&profile.name!==this.session!.name)){
-            await this.saveSession({...this.session!,...profile},check);
+        if(!currentSession.avatarUrl&&this.profileSyncedForUser!==owner&&this.session===currentSession){
+          if(!this.profileSyncInFlight||this.profileSyncInFlight.session!==currentSession){
+            const syncPromise=(async()=>{
+              const profileData=await this.api('auth/get-session',undefined,currentSession.token);
+              if(this.session!==currentSession)return;
+              const profile=extractUserProfile(profileData?.user);
+              if((profile.avatarUrl&&profile.avatarUrl!==currentSession.avatarUrl)||(profile.name&&profile.name!==currentSession.name)){
+                await this.persistSessionProfile(currentSession,profile,()=>{if(this.session!==currentSession)throw Error('账号已切换，请重新操作');});
+              }
+              if(this.session===currentSession)this.profileSyncedForUser=owner;
+            })().catch(()=>{/* Retry on next account refresh after transient profile endpoint errors. */}).finally(()=>{
+              if(this.profileSyncInFlight?.session===currentSession&&this.profileSyncInFlight.promise===syncPromise){
+                this.profileSyncInFlight=undefined;
+              }
+            });
+            this.profileSyncInFlight={session:currentSession,promise:syncPromise};
           }
+          await this.profileSyncInFlight.promise;
+          check();
         }
         // Normal desktop refresh only needs a balance. Full records stay on
         // the web account; explicit Agent/history callers can still inspect them.
-        if(!args.includeHistory)return {authenticated:true,...this.sessionProfile(),...balance};
+        if(!args.includeHistory)return {authenticated:true,...this.pickAccountFields(balance),...this.sessionProfile()};
         const [ledger,orders]=await Promise.all([this.api('account/ledger'),this.api('account/orders')]);
         check();for(const order of orders.orders??[])this.rememberCheckout(order.checkout_url);
-        return {authenticated:true,...this.sessionProfile(),...balance,...ledger,...orders};
+        return {authenticated:true,...this.pickAccountFields(balance,ledger,orders),...this.sessionProfile()};
       }
       catch(error){if(!this.session)return {authenticated:false,authMode:this.device?'google':'password'};throw error;}
     }

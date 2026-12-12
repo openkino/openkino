@@ -175,7 +175,7 @@ import { clearSessionCookiesForSite, parseCookieFile, readSessionCookies, setSes
 import { ownLoopback, ownLoopbackOrigins } from "./app/own-loopback";
 import { appBrowserRequestSchema } from "../../../packages/shared/ipc/app-browser";
 import { screenToWorld } from "../../../packages/shared/domain/geometry";
-import { cookieMatchesTargetSite, detectBrowserImportSources, normalizeCookieImportTargetUrl, readBrowserImportCookies } from "./agent/browser-cookie-import";
+import { cookieMatchesTargetSite, detectBrowserImportSources, normalizeCookieImportTargetUrl } from "./agent/browser-cookie-import";
 import type { EmbeddedBrowserCredentials } from "./agent/agent-browser";
 import { EditNodes } from "./editor/edit-nodes";
 import { type VideoEditorToolHost } from "./editor/video-editor-tool";
@@ -626,8 +626,9 @@ let videoEditor: FilmEditorView | undefined;
 let appBrowser: AppBrowser | undefined;
 let appBrowserAgent: AppBrowserAgent | undefined;
 let editNodes: EditNodes | undefined;
+type BrowserAccountsController = ReturnType<typeof import("./agent/agent-browser").createAgentBrowserRunner>["accounts"];
 /** The browser panel's ⋯ menu, native so it shows above the web page. */
-async function appBrowserMenu(owner: BrowserWindow, projectId: string, at: { x: number; y: number }): Promise<void> {
+async function appBrowserMenu(owner: BrowserWindow, projectId: string, at: { x: number; y: number }, browserAccounts: BrowserAccountsController): Promise<void> {
   const browser = appBrowser!;
   const zh = locale() === "zh-CN";
   const currentState = browser.state(projectId);
@@ -636,22 +637,35 @@ async function appBrowserMenu(owner: BrowserWindow, projectId: string, at: { x: 
   const report = (title: string, result: { imported: number; rejected: number; skipped?: number; undecryptable?: number; firstError?: string }) => dialog.showMessageBox(owner, {
     type: result.imported ? "info" : "warning",
     title,
-    message: zh ? `已导入 ${result.imported} 条登录信息` : `Imported ${result.imported} login cookies`,
+    message: zh ? `已导入 ${result.imported} 条站点 Cookie` : `Imported ${result.imported} site cookies`,
     detail: [
       result.skipped ? (zh ? `跳过 ${result.skipped} 条（已过期或不可迁移）` : `Skipped ${result.skipped} (expired or non-transferable)`) : "",
       result.undecryptable ? (zh ? `${result.undecryptable} 条无法解密` : `${result.undecryptable} could not be decrypted`) : "",
       result.rejected ? (zh ? `浏览器拒收 ${result.rejected} 条：${result.firstError}` : `Browser rejected ${result.rejected}: ${result.firstError}`) : "",
+      !result.imported && !result.rejected && result.firstError ? result.firstError : "",
     ].filter(Boolean).join("\n") || undefined,
   });
-  const importFrom = async (source: string, profileDirectory: string) => {
+  const importFrom = async (source: string, profileDirectory: string, profileName: string) => {
     if (!currentSite) {
       owner.webContents.send("studio:app-browser-open-settings");
       return;
     }
-    const read = await readBrowserImportCookies({ browser: source, profileDirectory, targetSite: currentSite });
-    const written = await setSessionCookies(browser.session(), read.cookies);
-    await report(zh ? `导入 ${currentSite.siteDomain} 登录` : `Import ${currentSite.siteDomain} login`, { ...written, skipped: read.skipped, undecryptable: read.undecryptable });
-    browser.reload(projectId, null);
+    const batch = await browserAccounts.importBatch({
+      browser: source,
+      profileDirectory,
+      sites: [{ url: currentSite.url, name: `${currentSite.siteDomain} · ${profileName}` }],
+    });
+    const item = batch.results[0];
+    await report(
+      zh ? `导入 ${currentSite.siteDomain} Cookie` : `Import ${currentSite.siteDomain} cookies`,
+      {
+        imported: item?.imported ?? 0,
+        rejected: item?.error && !item.imported ? 1 : 0,
+        skipped: item?.skipped ?? 0,
+        undecryptable: item?.undecryptable ?? 0,
+        ...(item?.error ? { firstError: item.error } : {}),
+      },
+    );
   };
   const importFile = async () => {
     const picked = await dialog.showOpenDialog(owner, {
@@ -660,23 +674,22 @@ async function appBrowserMenu(owner: BrowserWindow, projectId: string, at: { x: 
       filters: [{ name: "Cookie", extensions: ["json", "txt"] }],
     });
     if (picked.canceled) return;
-    const parsed = parseCookieFile(await fs.readFile(picked.filePaths[0], "utf8"));
-    const written = await setSessionCookies(browser.session(), parsed.cookies);
-    await report(zh ? "从 Cookie 文件导入" : "Import from cookie file", { ...written, skipped: parsed.skipped });
-    browser.reload(projectId, null);
+    const filePath = picked.filePaths[0];
+    const parsed = parseCookieFile(await fs.readFile(filePath, "utf8"));
+    const result = await browserAccounts.importCookieFile(parsed, path.basename(filePath));
+    await report(zh ? "从 Cookie 文件导入" : "Import from cookie file", result);
   };
   const clearData = async () => {
     const { response } = await dialog.showMessageBox(owner, failClosedDialogOptions({
       type: "warning",
       title: zh ? "清除浏览数据" : "Clear browsing data",
       message: zh ? "清除内置浏览器的全部登录、Cookie、缓存和网站权限？" : "Clear all logins, cookies, cache and site permissions in the built-in browser?",
-      detail: zh ? "所有项目的标签页都会退出登录。" : "Tabs across all projects will be signed out.",
+      detail: zh ? "所有项目的标签页和已保存的浏览器账号登录态都会被清除。" : "Tabs across all projects and all saved browser account logins will be cleared.",
       denyLabel: zh ? "取消" : "Cancel",
       allowLabel: zh ? "清除" : "Clear",
     }));
     if (response !== 1) return;
-    await browser.clearData();
-    browser.reload(projectId, null);
+    await browserAccounts.clearAll();
   };
   const sources = process.platform === "darwin" ? await detectBrowserImportSources() : [];
   const run = (work: () => Promise<unknown>) => () => { work().catch(error => dialog.showErrorBox(zh ? "内置浏览器" : "Built-in Browser", error instanceof Error ? error.message : String(error))); };
@@ -685,7 +698,7 @@ async function appBrowserMenu(owner: BrowserWindow, projectId: string, at: { x: 
         label: zh ? `从浏览器导入 ${currentSite.siteDomain} 登录` : `Import ${currentSite.siteDomain} login from browser`,
         submenu: sources.flatMap(source => source.profiles.map(profile => ({
           label: source.profiles.length > 1 ? `${source.label} · ${profile.name}` : source.label,
-          click: run(() => importFrom(source.browser, profile.directory)),
+          click: run(() => importFrom(source.browser, profile.directory, profile.name)),
         }))),
       }]
     : [];
@@ -934,6 +947,9 @@ async function createStudioWindowForProject(projectId: string, deferRenderer: bo
   target.on("hide", notifyWindowInactive);
   target.on("minimize", notifyWindowInactive);
   target.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  target.webContents.on("before-input-event", (event, input) => {
+    if (appBrowser?.handleHostShortcut(target, input)) event.preventDefault();
+  });
   target.on("page-title-updated", event => event.preventDefault());
   target.once("closed", () => { videoEditor?.disposeWindow(target); appBrowser?.disposeWindow(target); });
   target.webContents.on("did-finish-load", publishDesktops);
@@ -1718,7 +1734,7 @@ async function initialize(): Promise<void> {
       if (download?.path) shell.showItemInFolder(download.path);
       return;
     }
-    if (request.action === "menu") return appBrowserMenu(owner, projectId, request);
+    if (request.action === "menu") return appBrowserMenu(owner, projectId, request, canvasTools.browser.accounts);
   });
   register("videoEditor", async (input: unknown) => {
     const request = videoEditorRequestSchema.parse(input);
@@ -1802,11 +1818,13 @@ async function initialize(): Promise<void> {
         }
       }
     },
-    importCookies: async (cookies, targetSite) => {
+    importCookies: async (cookies, targetSite, options) => {
       const written = await setSessionCookies(browser.session(), cookies);
-      browser.reloadMatching(url => {
-        try { return cookieMatchesTargetSite(new URL(url).hostname, targetSite); } catch { return false; }
-      });
+      if (options?.reload === true) {
+        browser.reloadMatching(url => {
+          try { return cookieMatchesTargetSite(new URL(url).hostname, targetSite); } catch { return false; }
+        });
+      }
       return written;
     },
     clearSiteCookies: async (targetSite, options) => {
@@ -1818,6 +1836,20 @@ async function initialize(): Promise<void> {
       }
     },
     readCookies: (targetSite) => readSessionCookies(browser.session(), targetSite),
+    reloadSite: (targetSite) => {
+      browser.reloadMatching(url => {
+        try { return cookieMatchesTargetSite(new URL(url).hostname, targetSite); } catch { return false; }
+      });
+    },
+    reloadAllTabs: () => {
+      browser.reloadMatching(() => true);
+    },
+    clearBrowserStorage: () => browser.clearData(),
+    onAccountsChanged: () => {
+      for (const win of windows.keys()) {
+        if (!win.isDestroyed()) win.webContents.send("studio:browser-accounts-changed");
+      }
+    },
     vault: {
       encrypt: (plaintext) => {
         if (!safeStorage.isEncryptionAvailable()) throw new Error("System keychain encryption is unavailable for saving browser account snapshots.");
@@ -1999,6 +2031,7 @@ async function initialize(): Promise<void> {
   register("browserAccounts:importBatch", (input: BrowserBatchImportInput) => canvasTools.browser.accounts.importBatch(input));
   register("browserAccounts:add", (name: string, url: string) => canvasTools.browser.accounts.add(name, url));
   register("browserAccounts:finishLogin", (id: string) => canvasTools.browser.accounts.finishLogin(id));
+  register("browserAccounts:cancelLogin", (id: string) => canvasTools.browser.accounts.cancelLogin(id));
   register("browserAccounts:relogin", (id: string) => canvasTools.browser.accounts.relogin(id));
   register("browserAccounts:activate", (id: string) => canvasTools.browser.accounts.activate(id));
   register("browserAccounts:openUrl", (url: string) => canvasTools.browser.accounts.openUrl(url));

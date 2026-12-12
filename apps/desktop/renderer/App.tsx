@@ -267,6 +267,16 @@ export function App() {
   }, [setBrowserOpen]);
   const appBrowserEnabled = !browserCanvas && typeof window.studio.appBrowser === "function";
   const appBrowserState = useAppBrowserState(project?.id, appBrowserEnabled);
+  const prevBrowserTabCountRef = useRef<{ projectId: string; count: number }>({ projectId: "", count: 0 });
+  useEffect(() => {
+    const pid = project?.id ?? "";
+    if (!pid || appBrowserState.projectId !== pid) return;
+    const prev = prevBrowserTabCountRef.current;
+    if (prev.projectId === pid && prev.count > 0 && appBrowserState.tabs.length === 0) {
+      setBrowserOpenProjects(current => current[pid] ? { ...current, [pid]: false } : current);
+    }
+    prevBrowserTabCountRef.current = { projectId: pid, count: appBrowserState.tabs.length };
+  }, [project?.id, appBrowserState.projectId, appBrowserState.tabs.length]);
   useEffect(() => {
     if (!appBrowserEnabled) return;
     const offOpen = window.studio.onAppBrowserOpenTab?.(() => {
@@ -2125,6 +2135,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             open={browserActive}
             visible={!homeOpen && !openEdit && !canvasPicking.active}
             onOpenBrowserAccounts={() => openSettings("browser")}
+            onLocateDownloadNode={nodeId => { setBrowserOpen(false); void locateNode(nodeId); }}
           />
         )}
         <ExternalAgentActivity key={project.id} projectId={project.id} onLocate={locateNode}>

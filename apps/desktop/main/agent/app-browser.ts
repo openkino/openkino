@@ -19,18 +19,16 @@
 import { BrowserWindow, Menu, WebContentsView, app, clipboard, dialog, session, shell, systemPreferences, type DownloadItem, type Session, type WebContents } from "electron";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { lookup as dnsLookup } from "node:dns/promises";
 import { existsSync, mkdirSync, readFileSync, writeFile, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AppBrowserBounds, AppBrowserDownload, AppBrowserState } from "../../../../packages/shared/ipc/app-browser";
 import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
 import type { HeldForm } from "./app-browser-drive";
-import { downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconMime, safeFaviconUrls, shownAddress, siteOf, sniffRasterFaviconMime, typedAddress, type SavedProjectTabs } from "./app-browser-policy";
+import { fetchSafeFaviconDataUrl } from "./app-browser-favicon";
+import { downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconUrls, shownAddress, siteOf, typedAddress, type SavedProjectTabs } from "./app-browser-policy";
 
 export const BROWSER_PARTITION = "persist:openkino-browser";
 const MOST_TABS = 12;
-const FAVICON_MAX_BYTES = 65_536;
-const FAVICON_MAX_REDIRECTS = 3;
 const DOWNLOADS_KEPT = 8;
 const DRIVEN_MS = 12_000;
 const FIRST_BOUNDS = { x: 0, y: 0, width: 1280, height: 800 };
@@ -92,7 +90,7 @@ export function failClosedDialogOptions(o: {
 }
 
 type Tab = {
-  id: string; view: WebContentsView; title: string; favicon: string | null; faviconSite: string | null; faviconSeq: number; loading: boolean; typed: string | null;
+  id: string; view: WebContentsView; title: string; favicon: string | null; faviconSite: string | null; faviconSeq: number; docGeneration: number; loading: boolean; typed: string | null;
   failed: { code: number | "refused"; text: string; address: string } | null; crashed: boolean;
   /** The window the view is attached to now, and whether it is visible there. */
   host: BrowserWindow | null; shown: boolean;
@@ -348,8 +346,9 @@ export function createAppBrowser(o: AppBrowserOptions) {
     const row: AppBrowserDownload = { id: randomUUID(), name, state: "progressing", received: 0, total: item.getTotalBytes(), path: null };
     p.downloads.push(row);
     if (p.downloads.length > DOWNLOADS_KEPT) p.downloads.shift();
-    const update = (state: AppBrowserDownload["state"]) => {
-      Object.assign(row, { state, received: item.getReceivedBytes(), total: item.getTotalBytes(), path: item.getSavePath() || null });
+    const update = (state: AppBrowserDownload["state"], pathOverride?: string | null) => {
+      const nextPath = pathOverride !== undefined ? pathOverride : (item.getSavePath() || null);
+      Object.assign(row, { state, received: item.getReceivedBytes(), total: item.getTotalBytes(), path: nextPath });
       tell(entry.projectId);
     };
     item.on("updated", (_event, state) => update(state === "interrupted" ? "interrupted" : "progressing"));
@@ -359,8 +358,8 @@ export function createAppBrowser(o: AppBrowserOptions) {
       if (!canImportToCanvas) { markFromWeb(path, item.getURL(), () => update("completed")); return; }
       update("completed");
       o.importDownload(entry.projectId, { path, url: item.getURL(), page }).then(
-        nodeIds => { row.nodeIds = nodeIds; row.path = null; update("imported"); },
-        error => { row.error = error instanceof Error ? error.message : String(error); update("failed"); },
+        nodeIds => { row.nodeIds = nodeIds; update("imported", null); },
+        error => { row.error = error instanceof Error ? error.message : String(error); update("failed", null); },
       );
     });
     tell(entry.projectId);
@@ -406,51 +405,8 @@ export function createAppBrowser(o: AppBrowserOptions) {
     tab.favicon = null;
     tab.faviconSite = null;
   };
-  async function fetchFaviconDataUrl(startUrl: string): Promise<string | null> {
-    let current = startUrl;
-    const own = o.ownOrigins();
-    for (let hop = 0; hop <= FAVICON_MAX_REDIRECTS; hop++) {
-      const checked = safeFaviconUrls([current], own)[0] ?? null;
-      if (!checked) return null;
-      if (checked.startsWith("data:")) return checked;
-      const host = new URL(checked).hostname;
-      let resolved: { address: string; family: number }[];
-      try { resolved = await dnsLookup(host, { all: true }); } catch { return null; }
-      if (!resolved.length || resolved.some(entry => isLocalHost(entry.family === 6 ? `[${entry.address}]` : entry.address))) return null;
-      const res = await theSession().fetch(checked, { redirect: "manual", credentials: "omit", signal: AbortSignal.timeout(5000) });
-      if (res.status >= 300 && res.status < 400) {
-        const loc = res.headers.get("location");
-        if (!loc) return null;
-        try { current = new URL(loc, checked).href; } catch { return null; }
-        continue;
-      }
-      if (!res.ok) return null;
-      const rawContentType = (res.headers.get("content-type") ?? "").split(";", 1)[0]?.trim().toLowerCase() ?? "";
-      const headerMime = safeFaviconMime(rawContentType);
-      // Reject explicitly non-raster image types (e.g. image/svg+xml) or text/html upfront before reading body.
-      if (!headerMime && rawContentType && rawContentType !== "application/octet-stream" && rawContentType !== "binary/octet-stream") return null;
-      const contentLength = Number(res.headers.get("content-length") ?? "0");
-      if (contentLength > FAVICON_MAX_BYTES) return null;
-      const reader = res.body?.getReader();
-      if (!reader) return null;
-      const chunks: Uint8Array[] = [];
-      let total = 0;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (!value) continue;
-        total += value.byteLength;
-        if (total > FAVICON_MAX_BYTES) { await reader.cancel().catch(() => {}); return null; }
-        chunks.push(value);
-      }
-      if (total === 0) return null;
-      const buf = Buffer.concat(chunks, total);
-      const sniffed = sniffRasterFaviconMime(buf);
-      if (!sniffed) return null;
-      return `data:${sniffed};base64,${buf.toString("base64")}`;
-    }
-    return null;
-  }
+  const fetchFaviconDataUrl = (startUrl: string): Promise<string | null> =>
+    fetchSafeFaviconDataUrl(startUrl, { ownOrigins: o.ownOrigins() });
 
   function makeTab(projectId: string, owner: BrowserWindow | null): Tab {
     const view = new WebContentsView({
@@ -463,7 +419,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     view.setVisible(false);
     view.setBackgroundColor("#ffffff");
     view.setBounds(lastBounds);
-    const tab: Tab = { id: randomUUID(), view, title: "", favicon: null, faviconSite: null, faviconSeq: 0, loading: false, typed: null, failed: null, crashed: false, host: null, shown: false, refusedHere: new Set(), driver: null, held: false, lastActor: { kind: "human" }, posts: { heldUntil: 0, by: "", allowed: 0, allowedUntil: 0, allowedAction: null, canWriteCanvas: false } };
+    const tab: Tab = { id: randomUUID(), view, title: "", favicon: null, faviconSite: null, faviconSeq: 0, docGeneration: 0, loading: false, typed: null, failed: null, crashed: false, host: null, shown: false, refusedHere: new Set(), driver: null, held: false, lastActor: { kind: "human" }, posts: { heldUntil: 0, by: "", allowed: 0, allowedUntil: 0, allowedAction: null, canWriteCanvas: false } };
     // Attached from the start, out of sight, so an Agent can read and capture it before it is first shown.
     attach(tab, owner);
     const page = view.webContents;
@@ -508,6 +464,9 @@ export function createAppBrowser(o: AppBrowserOptions) {
     page.on("did-stop-loading", () => { tab.loading = false; tab.typed = null; changed(); });
     page.on("did-start-navigation", details => { if (!details.isMainFrame || details.isSameDocument) return; tab.failed = null; show(); changed(); });
     page.on("did-navigate", (_event, url) => {
+      tab.docGeneration += 1;
+      // Invalidate any in-flight favicon fetch on every main-document navigation (even same-origin).
+      tab.faviconSeq += 1;
       if (siteOf(url) !== tab.faviconSite) resetFavicon(tab);
       tab.typed = null; tab.failed = null; tab.crashed = false; tab.refusedHere.clear(); show(); syncSavedTabs(projectId); changed();
     });
@@ -515,15 +474,17 @@ export function createAppBrowser(o: AppBrowserOptions) {
     page.on("page-title-updated", (_event, title) => { tab.title = String(title).slice(0, 300); changed(); });
     page.on("page-favicon-updated", (_event, favicons) => {
       if (tab.failed || tab.crashed || page.isDestroyed()) return;
+      // Always advance sequence so even empty or rejected candidate lists cancel stale earlier fetches.
+      const seq = ++tab.faviconSeq;
+      const gen = tab.docGeneration;
       const candidates = safeFaviconUrls(favicons, o.ownOrigins()).slice(0, 4);
       if (!candidates.length) return;
       const pageSite = siteOf(page.getURL());
-      const seq = ++tab.faviconSeq;
       void (async () => {
         for (const candidate of candidates) {
-          if (tab.faviconSeq !== seq || tab.failed || tab.crashed || page.isDestroyed()) return;
+          if (tab.faviconSeq !== seq || tab.docGeneration !== gen || tab.failed || tab.crashed || page.isDestroyed()) return;
           const dataUrl = candidate.startsWith("data:") ? candidate : await fetchFaviconDataUrl(candidate).catch(() => null);
-          if (tab.faviconSeq !== seq || tab.failed || tab.crashed || page.isDestroyed()) return;
+          if (tab.faviconSeq !== seq || tab.docGeneration !== gen || tab.failed || tab.crashed || page.isDestroyed()) return;
           if (dataUrl) {
             if (dataUrl !== tab.favicon) { tab.favicon = dataUrl; tab.faviconSite = pageSite; changed(); }
             return;
@@ -593,7 +554,8 @@ export function createAppBrowser(o: AppBrowserOptions) {
     }
     for (const p of projects.values()) for (const tab of p.tabs) {
       const at = front.get(tab);
-      const on = at && !tab.failed && !tab.crashed && !tab.view.webContents.isDestroyed() && tab.view.webContents.getURL() !== "";
+      const currentUrl = tab.view.webContents.isDestroyed() ? "" : tab.view.webContents.getURL();
+      const on = at && !tab.failed && !tab.crashed && shownAddress(currentUrl).state !== "none";
       if (on) {
         const moved = tab.host !== at.win;
         attach(tab, at.win);
@@ -809,6 +771,24 @@ export function createAppBrowser(o: AppBrowserOptions) {
         denyLabel: w.sendNo,
         allowLabel: w.sendYes,
       })).then(({ response }) => response === 1);
+    },
+    /** Intercept window-level menu shortcuts (Cmd/Ctrl+W, Cmd/Ctrl+R) while the built-in browser is visibly open in `win`. */
+    handleHostShortcut(win: BrowserWindow, input: Electron.Input): boolean {
+      if (input.type !== "keyDown" || !(mac ? input.meta : input.control) || input.alt || input.shift) return false;
+      const placed = placements.get(win);
+      if (!placed?.bounds) return false;
+      const tab = tabOf(placed.projectId, null);
+      if (!tab) return false;
+      const key = input.key.toLowerCase();
+      if (key === "w") {
+        api.close(placed.projectId, tab.id);
+        return true;
+      }
+      if (key === "r") {
+        api.reload(placed.projectId, tab.id);
+        return true;
+      }
+      return false;
     },
     /** Forget everything the browser keeps: logins, storage, cache and the permission answers. */
     async clearData() {

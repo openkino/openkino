@@ -1,5 +1,6 @@
 // Adapted from Orca. Copyright (c) 2026 Lovecast Inc. MIT; see third_party/orca/LICENSE.
 import { parse as parseDomain } from "tldts";
+import { canonicalSiteScopeDomain, siteScopeDomainsFor } from "../../../../../packages/shared/domain/browser-sites";
 
 export function normalizeCookieDomain(domain: string): string | null {
   const candidate = domain.trim().replace(/^\.+/, "");
@@ -58,13 +59,21 @@ export function normalizeCookieImportTargetUrl(input: string): CookieImportTarge
   return { url: parsedUrl.href, host, siteDomain };
 }
 
+export function targetSiteScopeDomain(target: Pick<CookieImportTargetSite, "siteDomain">): string {
+  return canonicalSiteScopeDomain(target.siteDomain);
+}
+
+export function targetSiteDomains(target: Pick<CookieImportTargetSite, "siteDomain">): readonly string[] {
+  return siteScopeDomainsFor(target.siteDomain);
+}
+
 export function cookieMatchesTargetSite(cookieDomain: string, target: CookieImportTargetSite): boolean {
   const clean = normalizeCookieDomain(cookieDomain);
   if (!clean) return false;
-  if (clean !== target.siteDomain && !clean.endsWith(`.${target.siteDomain}`)) return false;
   const parsed = parseDomain(clean, { allowPrivateDomains: true });
   const cookieSiteDomain = parsed.domain ?? clean;
-  return cookieSiteDomain === target.siteDomain;
+  const allowed = targetSiteDomains(target);
+  return allowed.some(domain => (clean === domain || clean.endsWith(`.${domain}`)) && cookieSiteDomain === domain);
 }
 
 export function isNonTransplantableCookieDomain(domain: string): boolean {

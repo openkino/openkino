@@ -143,37 +143,53 @@ export function AppBrowserHeaderTabs({ state, browserOpen, onBrowserOpenChange }
 }
 
 /** Full-workspace browser viewport shown only when the browser is open (single source of truth: main's state.active). */
-export function AppBrowserViewport({ state, open, visible, onOpenBrowserAccounts }: {
+export function AppBrowserViewport({ state, open, visible, onOpenBrowserAccounts, onLocateDownloadNode }: {
   state: AppBrowserState;
   open: boolean;
   visible: boolean;
   onOpenBrowserAccounts?: () => void;
+  onLocateDownloadNode?: (nodeId: string) => void;
 }) {
   const copy = useBrowserCopy();
   const zh = useDesktopLanguage()?.locale === "zh-CN";
   const [typed, setTyped] = useState<string | null>(null);
   const [connectedSiteIds, setConnectedSiteIds] = useState<Set<string>>(new Set());
+  const [siteOpenUrls, setSiteOpenUrls] = useState<Map<string, string>>(new Map());
   const pageArea = useRef<HTMLDivElement>(null);
   const address = useRef<HTMLInputElement>(null);
   const hiddenByCover = useRef(false);
   const tab = open ? state.tabs.find(t => t.id === state.active) ?? null : null;
+  const tabId = tab?.id ?? null;
   const shown = visible && open && Boolean(tab);
   const pageShown = Boolean(shown && tab && !tab.failed && !tab.crashed && tab.address.state !== "none");
+  const tabRef = useRef<AppBrowserTab | null>(tab);
+  tabRef.current = tab;
 
   useEffect(() => {
     if (!shown || pageShown) return;
     let alive = true;
-    void studio().browserAccounts?.list().then(accounts => {
-      if (!alive || !Array.isArray(accounts)) return;
-      const ids = new Set<string>();
-      for (const account of accounts) {
-        if (!account.lastLoginAt) continue;
-        const matched = matchSupportedBrowserSite(account.url);
-        if (matched) ids.add(matched.id);
-      }
-      setConnectedSiteIds(ids);
-    }).catch(() => undefined);
-    return () => { alive = false; };
+    const refreshAccounts = () => {
+      void studio().browserAccounts?.list().then(accounts => {
+        if (!alive || !Array.isArray(accounts)) return;
+        const ids = new Set<string>();
+        const urls = new Map<string, string>();
+        for (const account of accounts) {
+          const matched = matchSupportedBrowserSite(account.url);
+          if (!matched) continue;
+          if (account.active === true && Boolean(account.lastLoginAt) && !account.pendingLogin) {
+            ids.add(matched.id);
+            if (account.url) urls.set(matched.id, account.url);
+          } else if (!urls.has(matched.id) && account.url && Boolean(account.lastLoginAt)) {
+            urls.set(matched.id, account.url);
+          }
+        }
+        setConnectedSiteIds(ids);
+        setSiteOpenUrls(urls);
+      }).catch(() => undefined);
+    };
+    refreshAccounts();
+    const offChanged = studio().browserAccounts?.onChange?.(refreshAccounts);
+    return () => { alive = false; offChanged?.(); };
   }, [shown, pageShown]);
 
   useEffect(() => {
@@ -182,23 +198,72 @@ export function AppBrowserViewport({ state, open, visible, onOpenBrowserAccounts
     return () => { offFocus?.(); };
   }, [shown]);
 
+  // Shared browser shortcuts when host chrome (New Tab / address bar) has focus.
+  useEffect(() => {
+    if (!shown) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.defaultPrevented || event.altKey || event.shiftKey) return;
+      const isMac = /mac/i.test(navigator.platform || "");
+      const primary = isMac
+        ? (event.metaKey && !event.ctrlKey)
+        : ((event.metaKey || event.ctrlKey) && !(event.metaKey && event.ctrlKey));
+      if (!primary) return;
+      if (document.querySelector('[aria-modal="true"], [role="dialog"], [role="alertdialog"], dialog[open]')) return;
+      const activeEl = document.activeElement;
+      if (activeEl?.closest('.agent-panel, .openkino-agent-chat, [data-testid="agent-panel"]')) return;
+      const currentTab = tabRef.current;
+      if (!currentTab) return;
+      const key = event.key.toLowerCase();
+      if (key === "l") {
+        event.preventDefault();
+        event.stopPropagation();
+        address.current?.focus();
+        address.current?.select();
+      } else if (key === "r") {
+        event.preventDefault();
+        event.stopPropagation();
+        void studio().appBrowser?.({ action: "reload", tabId: currentTab.id });
+      } else if (key === "w") {
+        event.preventDefault();
+        event.stopPropagation();
+        void studio().appBrowser?.({ action: "close", tabId: currentTab.id });
+      } else if (key === "t") {
+        event.preventDefault();
+        event.stopPropagation();
+        void studio().appBrowser?.({ action: "open" });
+        requestAnimationFrame(() => { address.current?.focus(); address.current?.select(); });
+      } else if (key === "[") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (currentTab.back) void studio().appBrowser?.({ action: "back", tabId: currentTab.id });
+      } else if (key === "]") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (currentTab.forward) void studio().appBrowser?.({ action: "forward", tabId: currentTab.id });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [shown]);
+
   // Reset draft address and auto-focus when switching to a fresh empty tab.
   useEffect(() => {
     setTyped(null);
-    if (shown && tab && tab.address.state === "none") {
+    if (shown && tabId && tabRef.current?.address.state === "none") {
       requestAnimationFrame(() => { address.current?.focus(); });
     }
-  }, [tab?.id, shown, tab?.address.state]);
+  }, [tabId, shown, tab?.address.state]);
 
+  // Keep placement lifecycle bound only to stable tab identity & visibility (never title/favicon/download updates).
   const place = useCallback(() => {
     const area = pageArea.current;
-    if (!shown || !area || !tab) {
+    if (!shown || !area || !tabId) {
       void studio().appBrowser?.({ action: "place", bounds: null });
       return;
     }
     hiddenByCover.current = covered(area);
     void studio().appBrowser?.({ action: "place", bounds: hiddenByCover.current ? null : pageBounds(area), raise: true });
-  }, [shown, tab]);
+  }, [shown, tabId]);
 
   useLayoutEffect(() => {
     if (!shown || !pageArea.current) {
@@ -245,10 +310,17 @@ export function AppBrowserViewport({ state, open, visible, onOpenBrowserAccounts
       {tab.driver && !tab.held && <div className="app-browser-agent" role="status"><span><LoaderCircle size={13} className="spin" />{copy.agentDriving(tab.driver)}</span><button type="button" onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: true })}>{copy.takeOver}</button></div>}
       {tab.held && <div className="app-browser-agent held" role="status"><span>{copy.agentHeld}</span><button type="button" onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: false })}>{copy.handBack}</button></div>}
       <div ref={pageArea} className="app-browser-page" data-page-shown={pageShown || undefined}>
-        {!pageShown && <EmptyPage tab={tab} zh={zh} connectedSiteIds={connectedSiteIds} onNavigate={go} onOpenBrowserAccounts={onOpenBrowserAccounts} />}
+        {!pageShown && <EmptyPage tab={tab} zh={zh} connectedSiteIds={connectedSiteIds} siteOpenUrls={siteOpenUrls} onNavigate={go} onOpenBrowserAccounts={onOpenBrowserAccounts} />}
       </div>
       {downloads.length > 0 && <footer className="app-browser-footer">
-        <div className="app-browser-downloads"><Download size={13} />{downloads.slice(-3).map(d => <button type="button" key={d.id} title={d.error ?? d.path ?? d.name} disabled={!d.path} onClick={() => void studio().appBrowser?.({ action: "reveal_download", downloadId: d.id })}><span className="name">{d.name}</span><span className={"state " + d.state}>{d.state === "progressing" ? (d.total ? `${Math.round(d.received / d.total * 100)}%` : copy.downloading) : d.state === "imported" ? copy.imported : d.state === "completed" ? copy.completed : d.state === "failed" ? copy.failed : copy.interrupted}</span></button>)}</div>
+        <div className="app-browser-downloads"><Download size={13} />{downloads.slice(-3).map(d => {
+          const locateId = d.state === "imported" && onLocateDownloadNode ? d.nodeIds?.[0] : undefined;
+          const canClick = Boolean(d.path || locateId);
+          return <button type="button" key={d.id} title={d.error ?? d.path ?? d.name} disabled={!canClick} onClick={() => {
+            if (d.path) void studio().appBrowser?.({ action: "reveal_download", downloadId: d.id });
+            else if (locateId) onLocateDownloadNode?.(locateId);
+          }}><span className="name">{d.name}</span><span className={"state " + d.state}>{d.state === "progressing" ? (d.total ? `${Math.round(d.received / d.total * 100)}%` : copy.downloading) : d.state === "imported" ? copy.imported : d.state === "completed" ? copy.completed : d.state === "failed" ? copy.failed : copy.interrupted}</span></button>;
+        })}</div>
       </footer>}
     </div>
   </section>;
@@ -280,12 +352,14 @@ function EmptyPage({
   tab,
   zh,
   connectedSiteIds,
+  siteOpenUrls,
   onNavigate,
   onOpenBrowserAccounts,
 }: {
   tab: AppBrowserTab;
   zh: boolean;
   connectedSiteIds: Set<string>;
+  siteOpenUrls: Map<string, string>;
   onNavigate: (url: string) => void;
   onOpenBrowserAccounts?: () => void;
 }) {
@@ -301,13 +375,14 @@ function EmptyPage({
       <div className="app-browser-quick-sites" role="region" aria-label={copy.quickSitesTitle}>
         {SUPPORTED_BROWSER_SITES.map(site => {
           const connected = connectedSiteIds.has(site.id);
+          const targetUrl = siteOpenUrls.get(site.id) ?? site.url;
           return (
             <button
               key={site.id}
               type="button"
               className="app-browser-quick-site"
               title={`${zh ? site.nameZh : site.name} · ${site.siteDomain}`}
-              onClick={() => onNavigate(site.url)}
+              onClick={() => onNavigate(targetUrl)}
             >
               <span className="app-browser-quick-site-icon">
                 <BrowserSiteLogo siteId={site.id} size="md" />

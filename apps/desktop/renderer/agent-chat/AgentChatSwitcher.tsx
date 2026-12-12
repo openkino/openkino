@@ -108,6 +108,10 @@ export function AgentChatSwitcher({ state, list, container }: { state: AgentChat
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat || !trigger.current!.checkVisibility()) return;
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "t") {
+        // Yield Cmd/Ctrl+T to the active built-in browser unless focus is explicitly inside the Agent panel.
+        const browserVisible = Boolean(document.querySelector(".app-browser"));
+        const inAgentPanel = Boolean(document.activeElement?.closest('.agent-panel, .openkino-agent-chat, [data-testid="agent-panel"]'));
+        if (browserVisible && !inAgentPanel) return;
         event.preventDefault();
         create();
         return;

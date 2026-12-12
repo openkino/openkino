@@ -5,7 +5,9 @@ import { formatPlatformCredits, platformDisplayCredits, type PlatformResult } fr
 
 function accountInitial(account?: PlatformResult): string {
   const source = (account?.name || account?.email || '').trim();
-  return source ? source.charAt(0).toUpperCase() : 'U';
+  if (!source) return 'U';
+  const first = Array.from(source)[0];
+  return first ? first.toUpperCase() : 'U';
 }
 
 export function PlatformCreditsButton({onClick,account,onAccount,expanded}:{onClick:(event:MouseEvent<HTMLButtonElement>)=>void;account?:PlatformResult;onAccount:(account:PlatformResult)=>void;expanded?:boolean}) {

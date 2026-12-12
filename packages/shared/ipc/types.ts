@@ -377,6 +377,10 @@ export interface BrowserAccount {
   lastLoginAt: string | null;
   /** True when this account is currently active in the built-in browser session for its site. */
   active?: boolean;
+  /** True while an interactive sign-in or re-login is still awaiting confirmation in the built-in browser. */
+  pendingLogin?: boolean;
+  /** Whether the stored credentials came from interactive sign-in or cookie import. */
+  credentialSource?: "signin" | "imported";
 }
 export type BrowserImportSource = { browser: string; label: string; profiles: { directory: string; name: string }[] };
 export type BrowserImportScanInput = { browser: string; profileDirectory: string };
@@ -394,6 +398,7 @@ export type BrowserBatchImportInput = {
   profileDirectory: string;
   sites: { url: string; name: string }[];
 };
+export type BrowserBatchImportErrorCode = "invalid_url" | "duplicate_site" | "no_cookies" | "rejected" | "unknown";
 export type BrowserBatchImportSiteResult = {
   url: string;
   siteDomain: string;
@@ -402,6 +407,7 @@ export type BrowserBatchImportSiteResult = {
   skipped: number;
   undecryptable: number;
   error?: string;
+  errorCode?: BrowserBatchImportErrorCode;
 };
 export type BrowserBatchImportResult = {
   results: BrowserBatchImportSiteResult[];
@@ -435,6 +441,7 @@ export interface NativeAPI {
     list(): Promise<BrowserAccount[]>;
     add(name: string, url: string): Promise<BrowserAccount>;
     finishLogin(id: string): Promise<BrowserAccount>;
+    cancelLogin(id: string): Promise<BrowserAccount[]>;
     relogin(id: string): Promise<BrowserAccount>;
     activate(id: string): Promise<BrowserAccount[]>;
     openUrl(url: string): Promise<void>;
@@ -444,6 +451,7 @@ export interface NativeAPI {
     scanImportSources(input: BrowserImportScanInput): Promise<BrowserImportScanResult>;
     importCookies(input: BrowserImportInput): Promise<BrowserImportResult>;
     importBatch(input: BrowserBatchImportInput): Promise<BrowserBatchImportResult>;
+    onChange?(callback: () => void): () => void;
   };
   agentInvoke?(request: import("./agent-ipc").AgentIpcRequest): Promise<unknown>;
   onAgentEvent?(chatId: string, callback: (event: import("./agent-ipc").SequencedAgentIpcEvent) => void): () => void;

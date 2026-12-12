@@ -8,10 +8,19 @@ import {
   isNonTransplantableCookieDomain,
   normalizeCookieImportDomain,
   normalizeCookieImportTargetUrl,
+  targetSiteDomains,
+  targetSiteScopeDomain,
   type CookieImportTargetSite,
 } from "./cookie-domain";
 
-export { cookieMatchesTargetSite, detectBrowserImportSources, normalizeCookieImportTargetUrl, type CookieImportTargetSite };
+export {
+  cookieMatchesTargetSite,
+  detectBrowserImportSources,
+  normalizeCookieImportTargetUrl,
+  targetSiteDomains,
+  targetSiteScopeDomain,
+  type CookieImportTargetSite,
+};
 
 export type AgentBrowserCookie = {
   name: string;

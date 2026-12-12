@@ -15,7 +15,22 @@ const elapsed = (iso: string) => {
   if (minutes < 60 * 24) return [Math.floor(minutes / 60), "hour"] as const;
   return [Math.floor(minutes / 1440), "day"] as const;
 };
-const message = (error: unknown) => error instanceof Error ? error.message : String(error);
+const rawMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
+
+function formatAccountError(error: unknown, zh: boolean): string {
+  const msg = rawMessage(error).replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/i, "");
+  if (!zh) return msg;
+  const dup = /^Account name already exists:\s*(.+)$/.exec(msg);
+  if (dup) return `浏览器账号名称已存在：${dup[1]}`;
+  if (/^Account name cannot be empty/.test(msg)) return "浏览器账号名称不能为空。";
+  if (/^Please enter a valid http\/https website URL/.test(msg)) return "请输入有效的 http 或 https 网站网址。";
+  const noCookies = /^No sign-in cookies found for ([^\s]+) yet/.exec(msg);
+  if (noCookies) return `尚未检测到 ${noCookies[1]} 的登录 Cookie，请先在内置浏览器标签页里完成登录再点「已登录」。`;
+  const noSnap = /^No saved sign-in snapshot for "([^"]+)"/.exec(msg);
+  if (noSnap) return `「${noSnap[1]}」还没有已保存的登录快照，请点「重新登录」或从浏览器导入。`;
+  if (/maximum number of browser tabs/i.test(msg)) return "当前项目的内置浏览器标签页已达上限（12 个），请先关闭一个标签页。";
+  return msg;
+}
 
 function hostOf(url?: string): string {
   if (!url) return "";
@@ -30,7 +45,6 @@ export function BrowserAccountsSettings() {
   const api = window.studio.browserAccounts;
 
   const [accounts, setAccounts] = useState<BrowserAccount[]>();
-  const [pending, setPending] = useState<Set<string>>(new Set());
   const [addingCustom, setAddingCustom] = useState(false);
   const [addingForSite, setAddingForSite] = useState<SupportedBrowserSite>();
   const [name, setName] = useState("");
@@ -42,22 +56,25 @@ export function BrowserAccountsSettings() {
   const [error, setError] = useState<string>();
 
   useEffect(() => {
-    api.list().then(setAccounts, err => setError(message(err)));
-  }, [api]);
+    let alive = true;
+    const load = () => {
+      api.list().then(
+        next => { if (alive) setAccounts(next); },
+        err => { if (alive) setError(formatAccountError(err, zh)); },
+      );
+    };
+    load();
+    const offChanged = api.onChange?.(load);
+    return () => { alive = false; offChanged?.(); };
+  }, [api, zh]);
 
   const run = async (task: () => Promise<void>) => {
     setBusy(true);
     setError(undefined);
-    try { await task(); } catch (err) { setError(message(err)); } finally { setBusy(false); }
+    try { await task(); } catch (err) { setError(formatAccountError(err, zh)); } finally { setBusy(false); }
   };
 
   const replace = (next: BrowserAccount) => setAccounts(list => list?.map(item => item.id === next.id ? next : item));
-  const markPending = (id: string, on: boolean) => setPending(set => {
-    const next = new Set(set);
-    if (on) next.add(id);
-    else next.delete(id);
-    return next;
-  });
 
   const list = accounts ?? [];
 
@@ -101,8 +118,8 @@ export function BrowserAccountsSettings() {
   };
 
   const renderAccountRow = (account: BrowserAccount, siteAccountCount: number) => {
-    const isPending = pending.has(account.id) || !account.lastLoginAt;
-    const isActive = account.active === true;
+    const isPending = Boolean(account.pendingLogin) || !account.lastLoginAt;
+    const isActiveConfirmed = account.active === true && Boolean(account.lastLoginAt) && !account.pendingLogin;
     return (
       <li key={account.id} className="browser-site-account-row">
         {renaming?.id === account.id ? (
@@ -132,34 +149,51 @@ export function BrowserAccountsSettings() {
           </>
         ) : (
           <>
-            <span className="browser-site-account-dot" data-active={isActive || undefined} aria-hidden="true" />
+            <span className="browser-site-account-dot" data-active={isActiveConfirmed || undefined} aria-hidden="true" />
             <span className="browser-site-account-name">{account.name}</span>
-            {isActive && (
+            {isActiveConfirmed && (
               <span className="browser-site-account-badge active">{zh ? "当前使用" : "Active"}</span>
             )}
             <span className="browser-site-account-meta">
               {isPending
-                ? (pending.has(account.id) ? copy.pendingSignIn : copy.notSignedIn)
-                : copy.lastLogin(elapsed(account.lastLoginAt!))}
+                ? (account.pendingLogin ? copy.pendingSignIn : copy.notSignedIn)
+                : account.credentialSource === "imported"
+                  ? (zh ? `已导入 Cookie · ${copy.lastLogin(elapsed(account.lastLoginAt!))}` : `Cookies imported · ${copy.lastLogin(elapsed(account.lastLoginAt!))}`)
+                  : copy.lastLogin(elapsed(account.lastLoginAt!))}
             </span>
             <span className="browser-site-account-controls">
               {isPending && (
-                <button
-                  type="button"
-                  className="secondary browser-account-done"
-                  disabled={busy}
-                  onClick={() => {
-                    void run(async () => {
-                      await api.finishLogin(account.id);
-                      setAccounts(await api.list());
-                      markPending(account.id, false);
-                    });
-                  }}
-                >
-                  {copy.signedIn}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="secondary browser-account-done"
+                    disabled={busy}
+                    onClick={() => {
+                      void run(async () => {
+                        await api.finishLogin(account.id);
+                        setAccounts(await api.list());
+                      });
+                    }}
+                  >
+                    {copy.signedIn}
+                  </button>
+                  {account.pendingLogin && typeof api.cancelLogin === "function" && (
+                    <button
+                      type="button"
+                      className="secondary browser-account-done"
+                      disabled={busy}
+                      onClick={() => {
+                        void run(async () => {
+                          setAccounts(await api.cancelLogin(account.id));
+                        });
+                      }}
+                    >
+                      {cancel}
+                    </button>
+                  )}
+                </>
               )}
-              {!isActive && !isPending && (
+              {!isActiveConfirmed && !isPending && (
                 <button
                   type="button"
                   className="secondary browser-account-switch"
@@ -186,7 +220,6 @@ export function BrowserAccountsSettings() {
                     onClick={() => {
                       void run(async () => {
                         await api.relogin(account.id);
-                        markPending(account.id, true);
                         setAccounts(await api.list());
                       });
                     }}
@@ -290,9 +323,8 @@ export function BrowserAccountsSettings() {
               disabled={busy || !name.trim() || !url.trim()}
               onClick={() => {
                 void run(async () => {
-                  const account = await api.add(name.trim(), url.trim());
+                  await api.add(name.trim(), url.trim());
                   setAccounts(await api.list());
-                  markPending(account.id, true);
                   setAddingCustom(false);
                   setAddingForSite(undefined);
                   setName("");
@@ -318,8 +350,30 @@ export function BrowserAccountsSettings() {
       <div className="settings-card settings-services-card browser-sites-card">
         {orderedSites.map(site => {
           const siteAccounts = accountsBySiteId.get(site.id) ?? [];
-          const connected = siteAccounts.length > 0;
+          const hasAccounts = siteAccounts.length > 0;
+          const confirmedAccounts = siteAccounts.filter(a => Boolean(a.lastLoginAt) && !a.pendingLogin);
+          const activeConfirmed = confirmedAccounts.find(a => a.active === true);
+          const connected = Boolean(activeConfirmed);
+          const openTargetUrl = activeConfirmed?.url ?? confirmedAccounts[0]?.url ?? siteAccounts[0]?.url ?? site.url;
           const siteTitle = zh ? site.nameZh : site.name;
+          const allImported = confirmedAccounts.length > 0 && confirmedAccounts.every(a => a.credentialSource === "imported");
+          const statusText = !hasAccounts
+            ? (zh ? site.summaryZh : site.summaryEn)
+            : confirmedAccounts.length === 0
+              ? (zh
+                ? `等待完成登录 · ${siteAccounts.length} 个账号 · ${site.siteDomain}`
+                : `Pending sign-in · ${siteAccounts.length} account${siteAccounts.length > 1 ? "s" : ""} · ${site.siteDomain}`)
+              : connected
+                ? (allImported
+                  ? (zh
+                    ? `已导入 Cookie · ${siteAccounts.length} 个账号 · ${site.siteDomain}`
+                    : `Cookies imported · ${siteAccounts.length} account${siteAccounts.length > 1 ? "s" : ""} · ${site.siteDomain}`)
+                  : (zh
+                    ? `已连接 · ${siteAccounts.length} 个账号 · ${site.siteDomain}`
+                    : `Connected · ${siteAccounts.length} account${siteAccounts.length > 1 ? "s" : ""} · ${site.siteDomain}`))
+                : (zh
+                  ? `已保存 · ${siteAccounts.length} 个账号（未启用） · ${site.siteDomain}`
+                  : `Saved · ${siteAccounts.length} account${siteAccounts.length > 1 ? "s" : ""} (inactive) · ${site.siteDomain}`);
           return (
             <div key={site.id} className="browser-site-entry" data-connected={connected || undefined}>
               <div className="settings-row settings-service-row browser-site-row">
@@ -334,21 +388,17 @@ export function BrowserAccountsSettings() {
                     </span>
                   </div>
                   <span className="settings-row-desc settings-service-status" data-state={connected ? "connected" : undefined}>
-                    {connected
-                      ? (zh
-                        ? `已导入 · ${siteAccounts.length} 个账号 · ${site.siteDomain}`
-                        : `Connected · ${siteAccounts.length} account${siteAccounts.length > 1 ? "s" : ""} · ${site.siteDomain}`)
-                      : (zh ? site.summaryZh : site.summaryEn)}
+                    {statusText}
                   </span>
                 </div>
                 <div className="settings-row-control browser-site-row-actions">
-                  {connected ? (
+                  {hasAccounts ? (
                     <>
                       <button
                         type="button"
                         className="secondary browser-site-secondary-btn"
                         disabled={busy}
-                        onClick={() => { void run(async () => { await api.openUrl(site.url); }); }}
+                        onClick={() => { void run(async () => { await api.openUrl(openTargetUrl); }); }}
                       >
                         <ExternalLink size={13} />
                         <span>{zh ? "打开" : "Open"}</span>

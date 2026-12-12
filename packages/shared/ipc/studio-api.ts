@@ -40,11 +40,17 @@ export function createStudioApi(transport: StudioTransport, { desktopId, platfor
     importBatch: input => invoke("browserAccounts:importBatch", input),
     add: (name, url) => invoke("browserAccounts:add", name, url),
     finishLogin: id => invoke("browserAccounts:finishLogin", id),
+    cancelLogin: id => invoke("browserAccounts:cancelLogin", id),
     relogin: id => invoke("browserAccounts:relogin", id),
     activate: id => invoke("browserAccounts:activate", id),
     openUrl: url => invoke("browserAccounts:openUrl", url),
     rename: (id, name) => invoke("browserAccounts:rename", id, name),
     remove: id => invoke("browserAccounts:remove", id),
+    onChange: callback => {
+      const listener = () => callback();
+      transport.on("studio:browser-accounts-changed", listener);
+      return () => transport.removeListener("studio:browser-accounts-changed", listener);
+    },
   },
   agentInvoke: request => transport.invoke("agent:invoke", request),
   onAgentShowChat: callback => {

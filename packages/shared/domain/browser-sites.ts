@@ -165,7 +165,7 @@ export const SUPPORTED_BROWSER_SITES: readonly SupportedBrowserSite[] = [
   },
 ];
 
-/** Matches a URL or hostname to a curated supported site by registrable domain. */
+/** Matches a URL or hostname to a curated supported site by registrable domain (including aliases). */
 export function matchSupportedBrowserSite(urlOrHost: string | undefined): SupportedBrowserSite | undefined {
   if (!urlOrHost) return undefined;
   let host = urlOrHost.trim().toLowerCase();
@@ -179,7 +179,25 @@ export function matchSupportedBrowserSite(urlOrHost: string | undefined): Suppor
   }
   host = host.replace(/^\.+/, "");
   return SUPPORTED_BROWSER_SITES.find(site => {
-    const domains = site.aliases ? [site.siteDomain, ...site.aliases] : [site.siteDomain];
+    const domains = supportedSiteDomains(site);
     return domains.some(domain => host === domain || host.endsWith(`.${domain}`));
   });
+}
+
+/** All registrable domains belonging to a curated site (canonical domain + aliases). */
+export function supportedSiteDomains(site: SupportedBrowserSite): readonly string[] {
+  return site.aliases?.length ? [site.siteDomain, ...site.aliases] : [site.siteDomain];
+}
+
+/** Canonical scope domain for grouping/deduping accounts (maps aliases like rednote.com → xiaohongshu.com, twitter.com → x.com). */
+export function canonicalSiteScopeDomain(siteDomain: string): string {
+  const clean = siteDomain.trim().toLowerCase().replace(/^\.+/, "");
+  return matchSupportedBrowserSite(clean)?.siteDomain ?? clean;
+}
+
+/** All registrable domains included in a target site's scope (expands curated aliases without crossing unrelated sites). */
+export function siteScopeDomainsFor(siteDomain: string): readonly string[] {
+  const clean = siteDomain.trim().toLowerCase().replace(/^\.+/, "");
+  const matched = matchSupportedBrowserSite(clean);
+  return matched ? supportedSiteDomains(matched) : [clean];
 }

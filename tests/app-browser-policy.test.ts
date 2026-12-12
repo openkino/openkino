@@ -1,6 +1,9 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconMime, safeFaviconUrl, safeFaviconUrls, shownAddress, siteOf, sniffRasterFaviconMime, typedAddress } from '../apps/desktop/main/agent/app-browser-policy';
+import { EventEmitter } from 'node:events';
+import type { ClientRequest, IncomingMessage } from 'node:http';
+import { downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconMime, safeFaviconUrl, safeFaviconUrls, sanitizeInlineFaviconDataUrl, shownAddress, siteOf, sniffRasterFaviconMime, typedAddress } from '../apps/desktop/main/agent/app-browser-policy';
+import { FAVICON_MAX_BYTES, fetchSafeFaviconDataUrl, type FaviconHttpsRequest } from '../apps/desktop/main/agent/app-browser-favicon';
 
 const hostOf = (address: string) => new URL(address).hostname;
 
@@ -168,4 +171,94 @@ test('favicons accept only public https or safe raster data URLs, block own orig
   assert.equal(sniffRasterFaviconMime(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), 'image/jpeg');
   assert.equal(sniffRasterFaviconMime(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>')), null);
   assert.equal(sniffRasterFaviconMime(new TextEncoder().encode('<html><body>oops</body></html>')), null);
+  // P2-02: inline data URLs are decoded, magic-byte sniffed, and canonicalized; spoofed text falls through to next valid candidate
+  const fakeTextData = `data:image/png;base64,${Buffer.from('not-a-png-text').toString('base64')}`;
+  const validPngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+  const mislabeledPng = `data:image/jpeg;base64,${validPngBytes.toString('base64')}`;
+  assert.equal(sanitizeInlineFaviconDataUrl(fakeTextData), null);
+  assert.equal(sanitizeInlineFaviconDataUrl(mislabeledPng), `data:image/png;base64,${validPngBytes.toString('base64')}`);
+  assert.equal(safeFaviconUrl([fakeTextData, mislabeledPng], own), `data:image/png;base64,${validPngBytes.toString('base64')}`);
+});
+
+test('fetchSafeFaviconDataUrl pins DNS to socket, handles 3 redirects, and enforces size & raster sniffing (P1-08, P2-01)', async () => {
+  const validPng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02]);
+  const seenConnections: Array<{ host: string; servername: string; pinnedIp: string }> = [];
+
+  function makeMockHttps(handler: (url: string) => { status: number; headers: Record<string, string | undefined>; chunks?: Buffer[] }): FaviconHttpsRequest {
+    return ((opts, cb) => {
+      const req = Object.assign(new EventEmitter(), {
+        destroy: () => req,
+        end: () => {
+          const lookupFn = opts.lookup as (h: string, o: unknown, done: (e: null, addr: string, fam: number) => void) => void;
+          lookupFn(String(opts.hostname), {}, (_err, pinnedIp) => {
+            const headersObj = (opts.headers && !Array.isArray(opts.headers) ? opts.headers : {}) as Record<string, unknown>;
+            seenConnections.push({ host: String(headersObj.Host ?? ''), servername: String(opts.servername ?? ''), pinnedIp });
+            const url = `https://${opts.hostname}${opts.path}`;
+            const reply = handler(url);
+            const res = Object.assign(new EventEmitter(), {
+              statusCode: reply.status,
+              headers: reply.headers,
+              resume: () => res,
+              destroy: () => res,
+            });
+            cb(res as unknown as IncomingMessage);
+            queueMicrotask(() => {
+              for (const chunk of reply.chunks ?? []) res.emit('data', chunk);
+              res.emit('end');
+            });
+          });
+          return req;
+        },
+      });
+      return req as unknown as ClientRequest;
+    }) as FaviconHttpsRequest;
+  }
+
+  // 1. Pins DNS lookup result directly to socket while preserving SNI + Host, and follows 3 redirects
+  const redirected = await fetchSafeFaviconDataUrl('https://cdn1.example.com/a.png', {
+    lookup: async host => [{ address: host === 'cdn4.example.com' ? '93.184.216.34' : '93.184.216.35', family: 4 }],
+    httpsRequest: makeMockHttps(url => {
+      if (url.includes('cdn1')) return { status: 302, headers: { location: 'https://cdn2.example.com/b.png' } };
+      if (url.includes('cdn2')) return { status: 302, headers: { location: 'https://cdn3.example.com/c.png' } };
+      if (url.includes('cdn3')) return { status: 301, headers: { location: 'https://cdn4.example.com/d.png' } };
+      return { status: 200, headers: { 'content-type': 'image/png' }, chunks: [validPng] };
+    }),
+  });
+  assert.equal(redirected, `data:image/png;base64,${validPng.toString('base64')}`);
+  assert.equal(seenConnections.length, 4);
+  assert.deepEqual(seenConnections[3], { host: 'cdn4.example.com', servername: 'cdn4.example.com', pinnedIp: '93.184.216.34' });
+
+  // 2. Rejects 4th redirect hop
+  const tooManyRedirects = await fetchSafeFaviconDataUrl('https://r1.example.com/a.png', {
+    lookup: async () => [{ address: '93.184.216.34', family: 4 }],
+    httpsRequest: makeMockHttps(url => {
+      const m = /r(\d)/.exec(url);
+      const next = Number(m?.[1] ?? 1) + 1;
+      return { status: 302, headers: { location: `https://r${next}.example.com/a.png` } };
+    }),
+  });
+  assert.equal(tooManyRedirects, null);
+
+  // 3. Rejects DNS resolving to private/loopback IP (including mixed public + private)
+  let calledHttps = false;
+  const blockedLocalDns = await fetchSafeFaviconDataUrl('https://rebind.example.com/icon.png', {
+    lookup: async () => [{ address: '93.184.216.34', family: 4 }, { address: '127.0.0.1', family: 4 }],
+    httpsRequest: makeMockHttps(() => { calledHttps = true; return { status: 200, headers: { 'content-type': 'image/png' }, chunks: [validPng] }; }),
+  });
+  assert.equal(blockedLocalDns, null);
+  assert.equal(calledHttps, false);
+
+  // 4. Accepts exact 65,536 bytes and rejects 65,537 streamed bytes
+  const exactMax = Buffer.concat([validPng, Buffer.alloc(FAVICON_MAX_BYTES - validPng.length, 1)]);
+  const exactOk = await fetchSafeFaviconDataUrl('https://exact.example.com/icon.png', {
+    lookup: async () => [{ address: '93.184.216.34', family: 4 }],
+    httpsRequest: makeMockHttps(() => ({ status: 200, headers: { 'content-type': 'image/png' }, chunks: [exactMax] })),
+  });
+  assert.ok(exactOk?.startsWith('data:image/png;base64,'));
+
+  const overMax = await fetchSafeFaviconDataUrl('https://over.example.com/icon.png', {
+    lookup: async () => [{ address: '93.184.216.34', family: 4 }],
+    httpsRequest: makeMockHttps(() => ({ status: 200, headers: { 'content-type': 'image/png' }, chunks: [exactMax, Buffer.from([1])] })),
+  });
+  assert.equal(overMax, null);
 });
