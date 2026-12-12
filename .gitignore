@@ -43,3 +43,6 @@ docs/visual-checkpoints/
 *MIGRATION_PLAN*.md
 *OPEN_SOURCE_BOUNDARY*.md
 *SCRATCH*.md
+
+.pnpm-store/
+

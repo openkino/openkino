@@ -6,20 +6,50 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  typecheck-and-build:
+  build-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "12.29.0"
+          run_install: false
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
+          cache: pnpm
           cache-dependency-path: |
-            package-lock.json
-            packages/film/package-lock.json
-      - run: npm ci --ignore-scripts --include=optional
-      - run: npm ci --prefix packages/film --ignore-scripts
-      - run: npm run typecheck
-      - run: npm test
-      - run: npx vite build
+            pnpm-lock.yaml
+            packages/film/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm prepare:film
+      - run: pnpm run build
+      - run: pnpm test
+
+  macos:
+    runs-on: macos-14
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "12.29.0"
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            packages/film/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm prepare:film
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: OPENKINO_FAST_BUILD=1 pnpm run build
