@@ -4,6 +4,8 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 const root=new URL('../..',import.meta.url).pathname,source=path.join(root,'release/asr-whisper-cpp'),out=path.join(root,'release/asr');
+// Retry a dropped TLS handshake (curl exit 35) instead of failing the prepare.
+const curlArgs=(url,file,seconds)=>['-L','--fail','--silent','--show-error','--retry','5','--retry-all-errors','--retry-delay','2','--max-time',String(seconds),url,'-o',file];
 if(process.platform!=='darwin'||process.arch!=='arm64')throw Error('Local ASR packaging currently verified only on macOS arm64');
 // Optional model-only preparation leaves the default engine/package recipe intact.
 if(process.argv.length>2){
@@ -16,7 +18,7 @@ if(process.argv.length>2){
  if(await fs.access(file).then(()=>true).catch(()=>false)){
   if(!await verify(file))throw Error('本地模型校验失败，请检查已有文件：'+file);
  }else try{
-  execFileSync('curl',['-L','--fail','--silent','--show-error','https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-'+name+'.bin','-o',partial],{cwd:root,stdio:'inherit'});
+  execFileSync('curl',curlArgs('https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-'+name+'.bin',partial,180),{cwd:root,stdio:'inherit'});
   if(!await verify(partial))throw Error('下载的模型校验失败');
   await fs.rename(partial,file);
  }finally{await fs.rm(partial,{force:true});}
@@ -46,7 +48,7 @@ run('cmake',['--build',path.join(buildSource,'build'),'--target','whisper-cli','
 const model=path.join(source,'models/ggml-base.bin');
 try{await fs.access(model);}catch{
   const partial=model+'.download';
-  try{run('curl',['-L','--fail','--silent','--show-error','--max-time','180','https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin','-o',partial]);
+  try{run('curl',curlArgs('https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin',partial,180));
     if(createHash('sha1').update(await fs.readFile(partial)).digest('hex')!=='465707469ff3a37a2b9b8d8f89f2f99de7299dac')throw Error('Model checksum mismatch');
     await fs.rename(partial,model);
   }finally{await fs.rm(partial,{force:true});}
@@ -57,7 +59,7 @@ try{await fs.access(vad);}catch{
   const partial=vad+'.download';
   try{
     // Reuse a complete pending download only after verifying the pinned public model hash.
-    if(await fs.readFile(partial).then(b=>createHash('sha256').update(b).digest('hex')===vadHash).catch(()=>false)){}else run('curl',['-L','--fail','--silent','--show-error','--max-time','90','https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin','-o',partial]);
+    if(await fs.readFile(partial).then(b=>createHash('sha256').update(b).digest('hex')===vadHash).catch(()=>false)){}else run('curl',curlArgs('https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin',partial,180));
     if(createHash('sha256').update(await fs.readFile(partial)).digest('hex')!==vadHash)throw Error('VAD model checksum mismatch');
     await fs.rename(partial,vad);
   }finally{await fs.rm(partial,{force:true});}
