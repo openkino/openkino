@@ -301,6 +301,25 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     atomicWriteFileSync(vaultFile(id), bytes);
   };
   const readVaultRaw = (id: string): Buffer | null => existsSync(vaultFile(id)) ? readFileSync(vaultFile(id)) : null;
+  const resolveImportedAccountUrl = (targetSite: CookieImportTargetSite, cookies: AgentBrowserCookie[]): string => {
+    const ownMatches = cookies.some(c => {
+      const host = c.domain.replace(/^\.+/, "").toLowerCase();
+      return host === targetSite.siteDomain || host.endsWith(`.${targetSite.siteDomain}`);
+    });
+    if (ownMatches || !cookies.length) return targetSite.url;
+    const aliasDomains = new Set<string>();
+    for (const c of cookies) {
+      const parsed = normalizeCookieImportTargetUrl(c.domain.replace(/^\.+/, ""));
+      if (parsed && targetSiteScopeDomain(parsed) === targetSiteScopeDomain(targetSite)) {
+        aliasDomains.add(parsed.siteDomain);
+      }
+    }
+    if (aliasDomains.size === 1) {
+      const [onlyAlias] = aliasDomains;
+      return `https://${onlyAlias}/`;
+    }
+    return targetSite.url;
+  };
   const clearVault = (id: string) => {
     rmSync(vaultFile(id), { force: true });
   };
@@ -744,9 +763,10 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
           const scopeDomain = targetSiteScopeDomain(targetSite);
           const now = new Date().toISOString();
           const accountId = existing?.id ?? randomUUID();
+          const savedUrl = resolveImportedAccountUrl(targetSite, result.cookies);
           const savedAccount: StoredBrowserAccount = existing
-            ? { ...clearPendingFields(existing), url: existing.url ?? targetSite.url, lastLoginAt: now, active: true, credentialSource: "imported" }
-            : { id: accountId, name: newName!, url: targetSite.url, lastLoginAt: now, active: true, credentialSource: "imported" };
+            ? { ...clearPendingFields(existing), url: existing.url ?? savedUrl, lastLoginAt: now, active: true, credentialSource: "imported" }
+            : { id: accountId, name: newName!, url: savedUrl, lastLoginAt: now, active: true, credentialSource: "imported" };
           const written = await commitEmbeddedSiteCookies({
             targetSite,
             cookies: result.cookies,
@@ -844,10 +864,11 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
             if (embedded) {
               const now = new Date().toISOString();
               const accountId = randomUUID();
+              const savedUrl = resolveImportedAccountUrl(targetSite, batch.cookies);
               const savedAccount: StoredBrowserAccount = {
                 id: accountId,
                 name: finalName,
-                url: targetSite.url,
+                url: savedUrl,
                 lastLoginAt: now,
                 active: true,
                 credentialSource: "imported",
@@ -1264,6 +1285,13 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
         const current = listRaw();
         for (const entry of current) {
           clearVault(entry.id);
+        }
+        // Also remove any orphaned cookies.vault files left behind in browser-accounts subdirectories.
+        if (existsSync(accountsDir)) {
+          for (const dirent of readdirSync(accountsDir, { withFileTypes: true })) {
+            if (!dirent.isDirectory()) continue;
+            rmSync(path.join(accountsDir, dirent.name, "cookies.vault"), { force: true });
+          }
         }
         const cleared: StoredBrowserAccount[] = current.map(entry => {
           const { pendingRestoreAccountId: _r, pendingLoginUrl: _u, credentialSource: _cs, ...rest } = entry;

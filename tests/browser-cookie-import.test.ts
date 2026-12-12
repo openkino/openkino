@@ -450,9 +450,13 @@ describe("browser cookie import target site scoping", () => {
       expect(badOnly.results[0].errorCode).toBe("invalid_url");
       void batchInvalid;
 
-      // --- P1-01: clearAll wipes storage, vaults, login metadata, prevents downloadState & activate recovery, reloads all tabs ---
+      // --- P1-01: clearAll wipes storage, vaults (including orphaned vaults), login metadata, prevents recovery, reloads all tabs ---
+      const orphanVault = path.join(dataRoot, "browser-accounts", "orphaned-old-account", "cookies.vault");
+      fs.mkdirSync(path.dirname(orphanVault), { recursive: true });
+      fs.writeFileSync(orphanVault, "stale-vault-bytes");
       const prevChanges = changeCount;
       await runner.accounts.clearAll();
+      expect(fs.existsSync(orphanVault)).toBe(false);
       expect(storageClearedCount).toBe(1);
       expect(reloadAllCount).toBe(1);
       expect(changeCount).toBeGreaterThan(prevChanges);

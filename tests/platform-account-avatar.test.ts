@@ -226,7 +226,8 @@ describe("PlatformService user profile & avatarUrl", () => {
           }), { status: 200, headers: { "Content-Type": "application/json" } });
         }
         if (url.endsWith("/api/account/wallet")) {
-          return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "Content-Type": "application/json" } });
+          // Empty / non-JSON 401 response must still clear session and invalidate google-poll receipt
+          return new Response("Unauthorized", { status: 401, headers: { "Content-Type": "text/plain" } });
         }
         return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
       }) as typeof fetch;

@@ -138,11 +138,13 @@ export function Modal({
   onClose,
   children,
   wide,
+  closeDisabled,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  closeDisabled?: boolean;
 }) {
   const copy = useDesktopCopy();
   const dialog = useRef<HTMLElement>(null);
@@ -159,7 +161,7 @@ export function Modal({
     <div
       className="modal-shade"
       onPointerDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (!closeDisabled && e.target === e.currentTarget) onClose();
       }}
     >
       <section
@@ -172,14 +174,14 @@ export function Modal({
         onKeyDown={(event) => {
           if (event.key !== "Escape") return;
           event.stopPropagation();
-          if (event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229) return;
+          if (closeDisabled || event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229) return;
           event.preventDefault();
           onClose();
         }}
       >
         <header>
           <h2>{title}</h2>
-          <IconButton label={copy.close} onClick={onClose}>
+          <IconButton label={copy.close} disabled={closeDisabled} onClick={() => { if (!closeDisabled) onClose(); }}>
             <X size={18} />
           </IconButton>
         </header>

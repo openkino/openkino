@@ -656,14 +656,18 @@ async function appBrowserMenu(owner: BrowserWindow, projectId: string, at: { x: 
       sites: [{ url: currentSite.url, name: `${currentSite.siteDomain} · ${profileName}` }],
     });
     const item = batch.results[0];
+    const noCookies = item?.errorCode === "no_cookies";
+    const detailError = noCookies
+      ? (zh ? `该浏览器配置中未找到 ${currentSite.siteDomain} 可解密的有效 Cookie。` : `No active decryptable cookies found for ${currentSite.siteDomain}.`)
+      : item?.error;
     await report(
       zh ? `导入 ${currentSite.siteDomain} Cookie` : `Import ${currentSite.siteDomain} cookies`,
       {
         imported: item?.imported ?? 0,
-        rejected: item?.error && !item.imported ? 1 : 0,
+        rejected: item?.error && !item.imported && !noCookies ? 1 : 0,
         skipped: item?.skipped ?? 0,
         undecryptable: item?.undecryptable ?? 0,
-        ...(item?.error ? { firstError: item.error } : {}),
+        ...(detailError ? { firstError: detailError } : {}),
       },
     );
   };

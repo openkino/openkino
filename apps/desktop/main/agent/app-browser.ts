@@ -509,7 +509,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       changed();
     });
     page.on("before-input-event", (event, input) => {
-      if (input.type !== "keyDown" || !(mac ? input.meta : input.control) || input.alt || input.shift) return;
+      if (input.type !== "keyDown" || input.isAutoRepeat || !(mac ? input.meta : input.control) || input.alt || input.shift) return;
       const act = ({
         l: () => o.focusAddress?.(projectId),
         r: () => api.reload(projectId, tab.id),
@@ -774,7 +774,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     },
     /** Intercept window-level menu shortcuts (Cmd/Ctrl+W, Cmd/Ctrl+R) while the built-in browser is visibly open in `win`. */
     handleHostShortcut(win: BrowserWindow, input: Electron.Input): boolean {
-      if (input.type !== "keyDown" || !(mac ? input.meta : input.control) || input.alt || input.shift) return false;
+      if (input.type !== "keyDown" || input.isAutoRepeat || !(mac ? input.meta : input.control) || input.alt || input.shift) return false;
       const placed = placements.get(win);
       if (!placed?.bounds) return false;
       const tab = tabOf(placed.projectId, null);

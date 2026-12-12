@@ -28,6 +28,8 @@ function formatAccountError(error: unknown, zh: boolean): string {
   if (noCookies) return `尚未检测到 ${noCookies[1]} 的登录 Cookie，请先在内置浏览器标签页里完成登录再点「已登录」。`;
   const noSnap = /^No saved sign-in snapshot for "([^"]+)"/.exec(msg);
   if (noSnap) return `「${noSnap[1]}」还没有已保存的登录快照，请点「重新登录」或从浏览器导入。`;
+  const notActive = /^"([^"]+)" is no longer the active sign-in tab for ([^;]+);/.exec(msg);
+  if (notActive) return `「${notActive[1]}」已不是 ${notActive[2]} 的当前登录标签页，请先点「重新登录」再确认。`;
   if (/maximum number of browser tabs/i.test(msg)) return "当前项目的内置浏览器标签页已达上限（12 个），请先关闭一个标签页。";
   return msg;
 }
@@ -356,7 +358,7 @@ export function BrowserAccountsSettings() {
           const connected = Boolean(activeConfirmed);
           const openTargetUrl = activeConfirmed?.url ?? confirmedAccounts[0]?.url ?? siteAccounts[0]?.url ?? site.url;
           const siteTitle = zh ? site.nameZh : site.name;
-          const allImported = confirmedAccounts.length > 0 && confirmedAccounts.every(a => a.credentialSource === "imported");
+          const activeImported = activeConfirmed?.credentialSource === "imported";
           const statusText = !hasAccounts
             ? (zh ? site.summaryZh : site.summaryEn)
             : confirmedAccounts.length === 0
@@ -364,7 +366,7 @@ export function BrowserAccountsSettings() {
                 ? `等待完成登录 · ${siteAccounts.length} 个账号 · ${site.siteDomain}`
                 : `Pending sign-in · ${siteAccounts.length} account${siteAccounts.length > 1 ? "s" : ""} · ${site.siteDomain}`)
               : connected
-                ? (allImported
+                ? (activeImported
                   ? (zh
                     ? `已导入 Cookie · ${siteAccounts.length} 个账号 · ${site.siteDomain}`
                     : `Cookies imported · ${siteAccounts.length} account${siteAccounts.length > 1 ? "s" : ""} · ${site.siteDomain}`)
@@ -460,25 +462,35 @@ export function BrowserAccountsSettings() {
         <div className="browser-custom-sites-section">
           <h4 className="browser-custom-sites-heading">{zh ? "其他已添加网站" : "Other websites"}</h4>
           <div className="settings-card settings-services-card browser-sites-card">
-            {customGroups.map(([domain, group]) => (
-              <div key={domain} className="browser-site-entry" data-connected="true">
+            {customGroups.map(([domain, group]) => {
+              const confirmed = group.filter(a => Boolean(a.lastLoginAt) && !a.pendingLogin);
+              const activeConfirmed = confirmed.find(a => a.active === true);
+              const connected = Boolean(activeConfirmed);
+              const openUrl = activeConfirmed?.url ?? confirmed[0]?.url ?? group[0]?.url;
+              const customStatus = confirmed.length === 0
+                ? (zh ? `等待完成登录 · ${group.length} 个账号` : `Pending sign-in · ${group.length} account${group.length > 1 ? "s" : ""}`)
+                : connected
+                  ? (activeConfirmed?.credentialSource === "imported"
+                    ? (zh ? `已导入 Cookie · ${group.length} 个账号` : `Cookies imported · ${group.length} account${group.length > 1 ? "s" : ""}`)
+                    : (zh ? `已连接 · ${group.length} 个账号` : `Connected · ${group.length} account${group.length > 1 ? "s" : ""}`))
+                  : (zh ? `已保存 ${group.length} 个账号（未启用）` : `${group.length} saved account${group.length > 1 ? "s" : ""} (inactive)`);
+              return (
+              <div key={domain} className="browser-site-entry" data-connected={connected || undefined}>
                 <div className="settings-row settings-service-row browser-site-row">
                   <BrowserSiteLogo size="md" />
                   <div className="settings-row-main">
                     <span className="settings-row-name">{domain}</span>
-                    <span className="settings-row-desc settings-service-status" data-state="connected">
-                      {zh
-                        ? `已保存 ${group.length} 个账号`
-                        : `${group.length} saved account${group.length > 1 ? "s" : ""}`}
+                    <span className="settings-row-desc settings-service-status" data-state={connected ? "connected" : undefined}>
+                      {customStatus}
                     </span>
                   </div>
                   <div className="settings-row-control browser-site-row-actions">
-                    {group[0]?.url && (
+                    {openUrl && (
                       <button
                         type="button"
                         className="secondary browser-site-secondary-btn"
                         disabled={busy}
-                        onClick={() => { void run(async () => { await api.openUrl(group[0].url!); }); }}
+                        onClick={() => { void run(async () => { await api.openUrl(openUrl); }); }}
                       >
                         <ExternalLink size={13} />
                         <span>{zh ? "打开" : "Open"}</span>
@@ -490,7 +502,8 @@ export function BrowserAccountsSettings() {
                   {group.map(account => renderAccountRow(account, group.length))}
                 </ul>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

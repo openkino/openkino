@@ -269,12 +269,13 @@ export class PlatformService {
       if(!readOnly||attempt>=4||response.status<500||!/^error code: \d+/.test(text.trim()))break;
       await new Promise(resolve=>setTimeout(resolve,this.edgeRetryMs*2**attempt));
     }
-    let data:any;
-    try{data=JSON.parse(text);}catch{throw Object.assign(Error(`平台暂时不可用（HTTP ${response.status}）：${text.slice(0,120)}`),{code:'upstream_unavailable',status:response.status});}
     const environment=response.headers.get('X-OpenKino-Payment-Environment');
     if(environment==='test'||environment==='prod')this.paymentEnvironment=environment;
-    if (e2eSession && (response.status === 401 || (response.ok && data === null))) throw Error(e2eSessionExpired);
+    if (e2eSession && response.status === 401) throw Error(e2eSessionExpired);
     if(response.status===401){await this.clearSession(token);throw Error('登录已过期，请重新登录');}
+    let data:any;
+    try{data=JSON.parse(text);}catch{throw Object.assign(Error(`平台暂时不可用（HTTP ${response.status}）：${text.slice(0,120)}`),{code:'upstream_unavailable',status:response.status});}
+    if (e2eSession && response.ok && data === null) throw Error(e2eSessionExpired);
     if(!response.ok)throw Object.assign(Error(data.message||data.error||'平台请求失败'),{code:data.error,status:response.status});
     if(data.job&&token===this.session?.token){
       const key=this.session!.userId+':'+data.job.id,state=JSON.stringify([data.job.status,data.job.reservedCredits,data.job.chargedCredits]);

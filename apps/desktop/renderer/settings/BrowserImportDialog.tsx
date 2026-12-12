@@ -241,6 +241,7 @@ export function BrowserImportDialog({
     <Modal
       title={zh ? "从本地浏览器导入站点 Cookie" : "Import site cookies from browser"}
       onClose={() => { if (!busy) onClose(); }}
+      closeDisabled={busy}
       wide
     >
       <div className="browser-import browser-import-batch">
