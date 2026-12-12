@@ -136,6 +136,8 @@ const FILLERS = new Set(['\u5443', '\u55ef', '\u989d', 'uh', 'um', 'erm', 'mm', 
    "den", "mit" are left out: they are English words too) */
 const UM_IS_A_WORD_IN = new Set(['n\u00e3o', '\u00e9', 'em', 'com', 'uma', 'isso', 'esse', 'essa', 'est\u00e1',
   's\u00e3o', 'voc\u00ea', 'ele', 'ela', 'eu', 'muito', 'tamb\u00e9m', 'das', 'ao', 'pelo', 'pela', 'num', 'numa',
+  'voc\u00eas', 'n\u00f3s', 'eles', 'elas', 'meu', 'minha', 'seu', 'sua', 'nosso', 'nossa', 'tenho', 'tem', 'foi', 'vou', 'vai',
+  'quero', 'estou', 'pra', 'mais', 'hoje', 'j\u00e1', 's\u00f3', 'at\u00e9', 'tudo', 'ent\u00e3o', 'obrigado', 'obrigada',
   'und', 'der', 'ist', 'nicht', 'ich', 'zu', 'sich', 'ein', 'eine', 'einen', 'auf', 'wir', 'sie', 'auch', 'dem', 'uhr']);
 
 /**
