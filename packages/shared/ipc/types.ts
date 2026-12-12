@@ -527,6 +527,7 @@ export interface NativeAPI {
   cloudOperation(): Promise<CloudOperation | null>;
   onCloudOperation(callback: (operation: CloudOperation | null) => void): () => void;
   importMedia(kind?: "image" | "video"): Promise<MediaAsset[]>;
+  measureCanvasHtmlCard(request: { projectId: string; nodeId: string; revision: number }): Promise<number>;
   prepareCanvasHtmlCard(request: { projectId: string; nodeId: string; preview?: boolean }): Promise<{ id: string; url: string; partition: string; sourceRevision?: string; snapshotUrl?: string }>;
   captureCanvasHtmlCard(request: { projectId: string; nodeId: string; guestId: number }): Promise<Awaited<ReturnType<typeof import("../../../apps/desktop/main/canvas/canvas-html").saveCanvasWebpageImage>>>;
   snapshotCanvasHtmlCard(request: { projectId: string; nodeId: string; guestId: number }): Promise<{ url: string; sourceRevision: string }>;
