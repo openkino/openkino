@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { byokService } from "../../../../packages/shared/ipc/byok";
-import { ByokMediaClient } from "./byok-client";
-import { byokFetch, redactSecrets } from "./byok-door";
+import { openkinoCloud } from "../../../../packages/shared/ipc/openkino-cloud";
+import { OpenkinoMediaClient } from "./openkino-cloud-client";
+import { openkinoFetch, redactSecrets } from "./openkino-cloud-request";
 
 const quoteSchema = z.object({
   credits: z.number().nonnegative(),
@@ -34,12 +34,11 @@ export async function requestOpenkinoQuote(
 ): Promise<OpenkinoQuote> {
   const fetchImpl = options.fetchImpl ?? (await electronFetch());
   const secrets = [sessionToken, ...(options.activeSecrets ?? [])];
-  const client = new ByokMediaClient('openkino', sessionToken, undefined, {fetchImpl, activeSecrets:secrets});
+  const client = new OpenkinoMediaClient(sessionToken, {fetchImpl, activeSecrets:secrets});
   const payload = await client.stagePayloadMedia(body, signal);
-  const response = await byokFetch({
-    service: "openkino",
-    url: `${byokService("openkino").defaultBaseUrl.replace(/\/$/, "")}/quotes`,
-    apiKey: sessionToken,
+  const response = await openkinoFetch({
+    url: `${openkinoCloud.defaultBaseUrl.replace(/\/$/, "")}/quotes`,
+    sessionToken,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),

@@ -1,8 +1,8 @@
-import { parseByokModelId } from "../../../../packages/shared/ipc/byok";
-import { FalError } from "./fal";
+import { parseOpenkinoModelId } from "../../../../packages/shared/ipc/openkino-cloud";
+import { CloudError } from "./cloud-transport";
 
 /** Shared wire request for generation and the gateway's free quote endpoint. */
-export function buildByokGenerationRequest(
+export function buildOpenkinoGenerationRequest(
   model: string,
   input: Record<string, unknown>,
 ): {
@@ -10,8 +10,8 @@ export function buildByokGenerationRequest(
   path: string;
   body: Record<string, unknown>;
 } {
-  const parsed = parseByokModelId(model);
-  if (!parsed) throw new FalError(`Invalid BYOK model: ${model}`, "INPUT");
+  const parsed = parseOpenkinoModelId(model);
+  if (!parsed) throw new CloudError(`Invalid OpenKino model: ${model}`, "INPUT");
   const kind =
     input._kind === "video"
       ? "video"
@@ -192,34 +192,6 @@ export function buildByokGenerationRequest(
     };
     return { kind, path: "/videos/generations", body: rawBody };
   }
-  if (parsed.service === "openrouter") {
-    const openrouterImages = Array.isArray(input.image_urls)
-      ? input.image_urls.filter(
-          (u): u is string => typeof u === "string" && u.length > 0,
-        )
-      : typeof input.image_url === "string" && input.image_url.length > 0
-        ? [input.image_url]
-        : [];
-    const content: unknown =
-      openrouterImages.length > 0
-        ? [
-            { type: "text", text: prompt },
-            ...openrouterImages.map((url) => ({
-              type: "image_url",
-              image_url: { url },
-            })),
-          ]
-        : prompt;
-    return {
-      kind,
-      path: "/chat/completions",
-      body: {
-        model: parsed.upstreamModel,
-        messages: [{ role: "user", content }],
-        modalities: ["image", "text"],
-      },
-    };
-  }
   const imageUrls = Array.isArray(input.image_urls)
     ? input.image_urls.filter(
         (u): u is string => typeof u === "string" && u.length > 0,
@@ -248,7 +220,7 @@ export function buildByokGenerationRequest(
       ? { size: input.size.trim() }
       : aspectRatioStr
         ? aspectRatioStr.toLowerCase() === "auto"
-          ? parsed.service === "openkino" && imageUrls.length > 0
+          ? imageUrls.length > 0
             ? {}
             : { aspect_ratio: "auto" }
           : { size: aspectRatioStr, aspect_ratio: aspectRatioStr }

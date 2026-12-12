@@ -2,14 +2,12 @@ import { desktopCopy } from "../../../../packages/shared/i18n/desktop-copy";
 import { desktopNodeComposerCopy } from "../../../../packages/shared/i18n/desktop-node-composer-copy";
 import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
 import type { CanvasVideoPlan } from "../../../../packages/shared/domain/canvas-generation-plan";
-import { byokService, parseByokModelId } from "../../../../packages/shared/ipc/byok";
+import { openkinoCloud } from "../../../../packages/shared/ipc/openkino-cloud";
 import type { CanvasNode } from "../../../../packages/shared/ipc/types";
 import { localCliOf } from "../../../../packages/shared/media/local-cli-media";
 import { paymentItem } from "../../../../packages/shared/ipc/payment-approval";
 import { generationNotSubmittedError } from "../../../../packages/shared/models/generation-submission";
 import { generationOperation, isVideoOperation } from "../../../../packages/shared/models/generation-authorization";
-
-const RECIPIENTS = { byteplus: "BytePlus", xai: "xAI", vertex: "Google Cloud" } as const;
 
 /** A paid video from the canvas Generate button asks once, natively, before submission (callers skip it when the Settings switch approves video). */
 export async function approveVideoGeneration(node: Pick<CanvasNode, "id" | "title" | "kind" | "config" | "prompt">, confirm: (options: {
@@ -19,10 +17,11 @@ export async function approveVideoGeneration(node: Pick<CanvasNode, "id" | "titl
   const copy = desktopCopy(locale);
   const { config } = node;
   const item = paymentItem({ nodeId: node.id, title: node.title, kind: "video", config, prompt: node.prompt }, locale);
-  const byok = config.provider === "byok" ? parseByokModelId(config.model)! : undefined;
-  const recipient = byok ? byokService(byok.service).label : config.provider === "local_cli" ? desktopNodeComposerCopy(locale).localRoute(localCliOf(config.model)?.label ?? copy.localCli) : config.provider === "fal" ? copy.falKey : RECIPIENTS[config.provider as keyof typeof RECIPIENTS];
+  const recipient = config.provider === "local_cli"
+    ? desktopNodeComposerCopy(locale).localRoute(localCliOf(config.model)?.label ?? copy.localCli)
+    : openkinoCloud.label;
   let prepared: CanvasVideoPlan | undefined;
-  if (byok?.service === "openkino") {
+  if (config.provider === "openkino") {
     try { prepared = await quote!(); }
     catch (error) { throw generationNotSubmittedError(error); }
   }

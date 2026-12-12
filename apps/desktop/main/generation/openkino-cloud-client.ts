@@ -1,18 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
-import {
-  byokService,
-  isPrivateOrReservedIp,
-  normalizeCustomBaseUrl,
-  parseByokModelId,
-  validateSafeBaseUrl,
-  type ByokServiceId,
-} from "../../../../packages/shared/ipc/byok";
-import { byokFetch, redactSecrets, type DnsLookup } from "./byok-door";
-import { FalError, type FalHandle, type FalOutput, type FalTransport } from "./fal";
-import { buildByokGenerationRequest } from "./byok-generation-request";
+import { openkinoCloud } from "../../../../packages/shared/ipc/openkino-cloud";
+import { isPrivateOrReservedIp, validateSafeBaseUrl } from "./media-url";
+import { openkinoFetch, redactSecrets, type DnsLookup } from "./openkino-cloud-request";
+import { CloudError, type CloudHandle, type CloudOutput, type CloudTransport } from "./cloud-transport";
+import { buildOpenkinoGenerationRequest } from "./openkino-generation-request";
 
-const TEST_TIMEOUT_MS = 15_000;
 const GENERATE_TIMEOUT_MS = 8 * 60_000;
 const MAX_MEDIA_REDIRECTS = 3;
 /** Smaller base64 stubs (e.g. 2-byte dummy fixtures) cannot be valid media files; real images/video/audio are always >= 8 bytes. */
@@ -155,144 +148,42 @@ function detectMediaExtension(
   return ".jpg";
 }
 
-export interface ByokConnectionTestResult {
-  ok: boolean;
-  models?: string[];
-  error?: string;
-}
-
-function resolveServiceBaseUrl(service: ByokServiceId, customBaseUrl?: string): string {
-  if (service !== "openai-compatible") return byokService(service).defaultBaseUrl;
-  const normalized = normalizeCustomBaseUrl(customBaseUrl ?? "");
-  if (!normalized) throw new Error("Custom OpenAI-compatible gateway requires a base URL.");
-  return normalized;
-}
-
-function extractModelIds(payload: unknown): string[] {
-  if (!payload || typeof payload !== "object") return [];
-  const data = (payload as { data?: unknown; models?: unknown }).data ?? (payload as { models?: unknown }).models;
-  if (!Array.isArray(data)) return [];
-  const ids: string[] = [];
-  for (const item of data) {
-    if (typeof item === "string" && item.trim()) ids.push(item.trim());
-    else if (item && typeof item === "object" && typeof (item as { id?: unknown }).id === "string") {
-      const id = ((item as { id: string }).id).trim();
-      if (id) ids.push(id);
-    }
-  }
-  return ids;
-}
-
-/**
- * Zero-cost connectivity and API-key check routed exclusively through byokFetch.
- * Uses free metadata/auth endpoints (never submits billable generations).
- */
-export async function testByokConnection(opts: {
-  service: ByokServiceId;
-  apiKey: string;
-  baseUrl?: string;
-  fetchImpl?: typeof fetch;
-  dnsLookup?: DnsLookup;
-  activeSecrets?: Iterable<string>;
-  signal?: AbortSignal;
-}): Promise<ByokConnectionTestResult> {
-  const secrets = [opts.apiKey, ...(opts.activeSecrets ?? [])];
-  try {
-    const baseUrl = resolveServiceBaseUrl(opts.service, opts.baseUrl);
-    // OpenRouter's /models is public even without a valid key; /auth/key validates credentials for free.
-    const probeUrl = opts.service === "openrouter"
-      ? `${baseUrl}/auth/key`
-      : `${baseUrl}/models`;
-    const signal = opts.signal
-      ? AbortSignal.any([opts.signal, AbortSignal.timeout(TEST_TIMEOUT_MS)])
-      : AbortSignal.timeout(TEST_TIMEOUT_MS);
-
-    const response = await byokFetch({
-      service: opts.service,
-      url: probeUrl,
-      apiKey: opts.apiKey,
-      customBaseUrl: opts.service === "openai-compatible" ? baseUrl : undefined,
-      method: "GET",
-      signal,
-      fetchImpl: opts.fetchImpl,
-      dnsLookup: opts.dnsLookup,
-      activeSecrets: secrets,
-    });
-
-    const raw = await response.text();
-    if (!response.ok) {
-      let detail = `HTTP ${response.status}`;
-      try {
-        const parsed = JSON.parse(raw) as { error?: { message?: string } | string; message?: string };
-        const msg = typeof parsed.error === "string" ? parsed.error : parsed.error?.message ?? parsed.message;
-        if (msg) detail = `${detail}: ${msg}`;
-      } catch {
-        if (raw.trim()) detail = `${detail}: ${raw.trim().slice(0, 160)}`;
-      }
-      return { ok: false, error: redactSecrets(detail, secrets) };
-    }
-
-    let payload: unknown;
-    try {
-      payload = JSON.parse(raw);
-    } catch {
-      payload = undefined;
-    }
-
-    const models = extractModelIds(payload);
-    if (opts.service === "openrouter" && models.length === 0) {
-      return { ok: true, models: byokService("openrouter").defaultChatModels.map(m => m.id) };
-    }
-    return { ok: true, models };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { ok: false, error: redactSecrets(message, secrets) };
-  }
-}
-
-export function byokHandle(service: ByokServiceId, requestId: string, statusUrl = ""): FalHandle {
+export function openkinoHandle(requestId: string, statusUrl = ""): CloudHandle {
   if (!/^[A-Za-z0-9_-]{1,256}$/.test(requestId)) {
-    throw new FalError("Invalid BYOK request ID", "INPUT");
+    throw new CloudError("Invalid OpenKino request ID", "INPUT");
   }
   return {
     requestId,
-    statusUrl: statusUrl || `byok://${service}/status/${requestId}`,
-    responseUrl: statusUrl || `byok://${service}/result/${requestId}`,
+    statusUrl: statusUrl || `openkino://status/${requestId}`,
+    responseUrl: statusUrl || `openkino://result/${requestId}`,
     cancelUrl: "",
   };
 }
 
-/**
- * Unified BYOK media generation client for OpenKino API, OpenRouter, and custom OpenAI-compatible gateways.
- * All authenticated upstream requests flow through byokFetch; returned media URLs are fetched
- * without attaching the user's API key.
- */
-export class ByokMediaClient implements FalTransport {
-  private outputs = new Map<string, FalOutput[]>();
+export class OpenkinoMediaClient implements CloudTransport {
+  private outputs = new Map<string, CloudOutput[]>();
   private bytes = new Map<string, Buffer>();
   private pendingTasks = new Map<string, { statusUrl: string; kind: "image" | "video" | "audio" }>();
 
   constructor(
-    private readonly service: ByokServiceId,
-    private readonly apiKey: string,
-    private readonly customBaseUrl?: string,
+    private readonly sessionToken: string,
     private readonly options: {
       fetchImpl?: typeof fetch;
       dnsLookup?: DnsLookup;
       activeSecrets?: Iterable<string>;
     } = {},
   ) {
-    if (!apiKey.trim() || /[\r\n]/.test(apiKey)) {
-      throw new FalError(`Invalid API key for ${service}`, "AUTH");
+    if (!sessionToken.trim() || /[\r\n]/.test(sessionToken)) {
+      throw new CloudError("Invalid OpenKino session token", "AUTH");
     }
   }
 
   private get secrets(): string[] {
-    return [this.apiKey, ...(this.options.activeSecrets ?? [])];
+    return [this.sessionToken, ...(this.options.activeSecrets ?? [])];
   }
 
   private get baseUrl(): string {
-    return resolveServiceBaseUrl(this.service, this.customBaseUrl);
+    return openkinoCloud.defaultBaseUrl;
   }
 
   private async resolveFetch(): Promise<typeof fetch> {
@@ -310,17 +201,14 @@ export class ByokMediaClient implements FalTransport {
     const activeSignal = signal
       ? AbortSignal.any([signal, AbortSignal.timeout(GENERATE_TIMEOUT_MS)])
       : AbortSignal.timeout(GENERATE_TIMEOUT_MS);
-    const response = await byokFetch({
-      service: this.service,
+    const response = await openkinoFetch({
       url,
-      apiKey: this.apiKey,
-      customBaseUrl: this.service === "openai-compatible" ? this.baseUrl : undefined,
+      sessionToken: this.sessionToken,
       method: body ? "POST" : "GET",
       headers: { "Content-Type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
       signal: activeSignal,
       fetchImpl,
-      dnsLookup: this.options.dnsLookup,
       activeSecrets: this.secrets,
     });
     const raw = await response.text();
@@ -339,14 +227,14 @@ export class ByokMediaClient implements FalTransport {
           ?? (raw.trim().slice(0, 240) || `HTTP ${response.status}`);
       const isDefiniteClientError = response.status >= 400 && response.status < 500 && response.status !== 408;
       const retryable = Boolean(body) && !isDefiniteClientError && (response.status >= 500 || response.status === 408);
-      throw new FalError(
+      throw new CloudError(
         redactSecrets(msg, this.secrets),
         isDefiniteClientError ? "PROVIDER" : `HTTP_${response.status}`,
         retryable,
       );
     }
     if (!parsed) {
-      throw new FalError(
+      throw new CloudError(
         redactSecrets(raw.slice(0, 240) || `Upstream HTTP ${response.status}`, this.secrets),
         "PROTOCOL",
         Boolean(body),
@@ -360,10 +248,10 @@ export class ByokMediaClient implements FalTransport {
    * and returns the signed HTTPS URL so generation JSON payloads stay compact.
    */
   private async uploadDataUri(dataUri: string, signal?: AbortSignal): Promise<string> {
-    if (this.service !== "openkino" || !dataUri.startsWith("data:")) return dataUri;
+    if (!dataUri.startsWith("data:")) return dataUri;
     const match = /^data:([^;,]+);base64,(.+)$/i.exec(dataUri);
     if (!match) {
-      throw new FalError("Invalid inline media data URI", "INPUT");
+      throw new CloudError("Invalid inline media data URI", "INPUT");
     }
     const mimeType = match[1].trim().toLowerCase();
     const bytes = Buffer.from(match[2], "base64");
@@ -374,16 +262,14 @@ export class ByokMediaClient implements FalTransport {
     const activeSignal = signal
       ? AbortSignal.any([signal, AbortSignal.timeout(GENERATE_TIMEOUT_MS)])
       : AbortSignal.timeout(GENERATE_TIMEOUT_MS);
-    const response = await byokFetch({
-      service: this.service,
+    const response = await openkinoFetch({
       url: `${this.baseUrl}/media/upload`,
-      apiKey: this.apiKey,
+      sessionToken: this.sessionToken,
       method: "POST",
       headers: { "Content-Type": mimeType },
       body: Uint8Array.from(bytes),
       signal: activeSignal,
       fetchImpl,
-      dnsLookup: this.options.dnsLookup,
       activeSecrets: this.secrets,
     });
     const raw = await response.text();
@@ -401,7 +287,7 @@ export class ByokMediaClient implements FalTransport {
           ?? (typeof parsed?.message === "string" ? parsed.message : undefined)
           ?? (raw.trim().slice(0, 240) || `Media upload failed (HTTP ${response.status})`);
       const isDefiniteClientError = response.status >= 400 && response.status < 500 && response.status !== 408;
-      throw new FalError(
+      throw new CloudError(
         redactSecrets(msg, this.secrets),
         isDefiniteClientError ? "PROVIDER" : `HTTP_${response.status}`,
         !isDefiniteClientError && (response.status >= 500 || response.status === 408),
@@ -413,7 +299,7 @@ export class ByokMediaClient implements FalTransport {
         ? ((parsed!.data as { url: string }).url).trim()
         : "";
     if (!uploadedUrl) {
-      throw new FalError("Media upload succeeded without returning a URL", "PROTOCOL");
+      throw new CloudError("Media upload succeeded without returning a URL", "PROTOCOL");
     }
     return uploadedUrl;
   }
@@ -423,7 +309,6 @@ export class ByokMediaClient implements FalTransport {
     payload: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<Record<string, unknown>> {
-    if (this.service !== "openkino") return payload;
     const cache = new Map<string, string>();
     const stageOne = async (value: string): Promise<string> => {
       if (!value.startsWith("data:")) return value;
@@ -484,7 +369,7 @@ export class ByokMediaClient implements FalTransport {
     source: { url?: string; b64_json?: string },
     kind: "image" | "video" | "audio",
     signal?: AbortSignal,
-  ): Promise<FalOutput> {
+  ): Promise<CloudOutput> {
     let bytes: Buffer | undefined;
     let contentType = kind === "video" ? "video/mp4" : kind === "audio" ? "audio/mpeg" : "image/png";
     let finalUrl = source.url;
@@ -493,7 +378,7 @@ export class ByokMediaClient implements FalTransport {
       bytes = Buffer.from(source.b64_json, "base64");
     } else if (typeof source.url === "string" && source.url.startsWith("data:")) {
       const match = /^data:([^;,]+);base64,(.+)$/i.exec(source.url);
-      if (!match) throw new FalError("Invalid data URI returned by provider", "PROTOCOL");
+      if (!match) throw new CloudError("Invalid data URI returned by provider", "PROTOCOL");
       contentType = match[1];
       bytes = Buffer.from(match[2], "base64");
     } else if (typeof source.url === "string" && source.url.trim()) {
@@ -502,15 +387,15 @@ export class ByokMediaClient implements FalTransport {
       for (let hop = 0; hop <= MAX_MEDIA_REDIRECTS; hop++) {
         const checked = validateSafeBaseUrl(currentUrl);
         if (!checked.ok) {
-          throw new FalError(`Blocked unsafe media URL: ${checked.reason}`, "UNSAFE_URL");
+          throw new CloudError(`Blocked unsafe media URL: ${checked.reason}`, "UNSAFE_URL");
         }
         if (hop > 0 && checked.url.protocol !== "https:") {
-          throw new FalError("Blocked non-HTTPS redirect on media download", "UNSAFE_URL");
+          throw new CloudError("Blocked non-HTTPS redirect on media download", "UNSAFE_URL");
         }
         if (!checked.isLoopback && this.options.dnsLookup) {
           const ips = await this.options.dnsLookup(checked.url.hostname);
           if (ips.some(isPrivateOrReservedIp)) {
-            throw new FalError("Blocked media URL resolving to private IP", "UNSAFE_URL");
+            throw new CloudError("Blocked media URL resolving to private IP", "UNSAFE_URL");
           }
         }
         // Deliberately omit Authorization header when downloading from external media CDNs.
@@ -521,28 +406,28 @@ export class ByokMediaClient implements FalTransport {
         });
         if (response.type === "opaqueredirect") {
           await response.body?.cancel().catch(() => undefined);
-          throw new FalError("Blocked redirect on media download", "UNSAFE_URL");
+          throw new CloudError("Blocked redirect on media download", "UNSAFE_URL");
         }
         if (response.status >= 300 && response.status <= 399) {
           await response.body?.cancel().catch(() => undefined);
           const location = response.headers.get("location");
           if (!location || hop === MAX_MEDIA_REDIRECTS) {
-            throw new FalError("Blocked redirect on media download", "UNSAFE_URL");
+            throw new CloudError("Blocked redirect on media download", "UNSAFE_URL");
           }
           let nextUrl: URL;
           try {
             nextUrl = new URL(location, checked.url);
           } catch {
-            throw new FalError("Blocked invalid redirect URL on media download", "UNSAFE_URL");
+            throw new CloudError("Blocked invalid redirect URL on media download", "UNSAFE_URL");
           }
           if (nextUrl.protocol !== "https:") {
-            throw new FalError("Blocked non-HTTPS redirect on media download", "UNSAFE_URL");
+            throw new CloudError("Blocked non-HTTPS redirect on media download", "UNSAFE_URL");
           }
           currentUrl = nextUrl.toString();
           continue;
         }
         if (!response.ok) {
-          throw new FalError(`Media download failed (HTTP ${response.status})`, "DOWNLOAD");
+          throw new CloudError(`Media download failed (HTTP ${response.status})`, "DOWNLOAD");
         }
         finalUrl = checked.url.toString();
         contentType = response.headers.get("content-type") ?? contentType;
@@ -550,23 +435,18 @@ export class ByokMediaClient implements FalTransport {
         break;
       }
     } else {
-      throw new FalError("Provider response contained no media payload", "PROTOCOL");
+      throw new CloudError("Provider response contained no media payload", "PROTOCOL");
     }
 
-    if (!bytes || !bytes.length) throw new FalError("Provider returned empty media", "PROTOCOL");
+    if (!bytes || !bytes.length) throw new CloudError("Provider returned empty media", "PROTOCOL");
     const token = randomUUID();
     this.bytes.set(token, bytes);
     const extension = detectMediaExtension(kind, bytes, contentType, finalUrl);
     return { url: token, kind, extension };
   }
 
-  async submit(model: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<FalHandle> {
-    const parsed = parseByokModelId(model);
-    if (!parsed || parsed.service !== this.service) {
-      throw new FalError(`Model ${model} does not belong to BYOK service ${this.service}`, "INPUT");
-    }
-    const kind = input._kind === "video" ? "video" : input._kind === "audio" ? "audio" : "image";
-    const request = buildByokGenerationRequest(model, input);
+  async submit(model: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<CloudHandle> {
+    const request = buildOpenkinoGenerationRequest(model, input);
 
     if (kind === "audio") {
       const response = await this.requestJson(`${this.baseUrl}${request.path}`, request.body, signal);
@@ -577,8 +457,8 @@ export class ByokMediaClient implements FalTransport {
           : undefined;
       const directSources = extractMediaSources(response, "audio");
       if (directSources.length > 0) {
-        const handle = byokHandle(this.service, `audio-${randomUUID()}`);
-        const outputs: FalOutput[] = [];
+        const handle = openkinoHandle(`audio-${randomUUID()}`);
+        const outputs: CloudOutput[] = [];
         for (const source of directSources) {
           outputs.push(await this.fetchUnauthenticatedMedia(source, "audio", signal));
         }
@@ -586,11 +466,11 @@ export class ByokMediaClient implements FalTransport {
         return handle;
       }
       if (!taskId) {
-        throw new FalError("Provider did not return an audio URL or task ID; will not auto-resubmit.", "PROTOCOL", true);
+        throw new CloudError("Provider did not return an audio URL or task ID; will not auto-resubmit.", "PROTOCOL", true);
       }
       const safeId = taskId.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 240);
       const statusUrl = `${this.baseUrl}/music/tasks/${encodeURIComponent(taskId)}`;
-      const handle = byokHandle(this.service, safeId, statusUrl);
+      const handle = openkinoHandle(safeId, statusUrl);
       this.pendingTasks.set(handle.requestId, { statusUrl, kind: "audio" });
       return handle;
     }
@@ -605,8 +485,8 @@ export class ByokMediaClient implements FalTransport {
           : undefined;
       const directSources = extractMediaSources(response, "video");
       if (directSources.length > 0) {
-        const handle = byokHandle(this.service, `video-${randomUUID()}`);
-        const outputs: FalOutput[] = [];
+        const handle = openkinoHandle(`video-${randomUUID()}`);
+        const outputs: CloudOutput[] = [];
         for (const source of directSources) {
           outputs.push(await this.fetchUnauthenticatedMedia(source, "video", signal));
         }
@@ -617,31 +497,12 @@ export class ByokMediaClient implements FalTransport {
         return handle;
       }
       if (!taskId) {
-        throw new FalError("Provider did not return a video URL or task ID; will not auto-resubmit.", "PROTOCOL", true);
+        throw new CloudError("Provider did not return a video URL or task ID; will not auto-resubmit.", "PROTOCOL", true);
       }
       const safeId = taskId.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 240);
       const statusUrl = `${this.baseUrl}/videos/generations/${encodeURIComponent(taskId)}`;
-      const handle = byokHandle(this.service, safeId, statusUrl);
+      const handle = openkinoHandle(safeId, statusUrl);
       this.pendingTasks.set(handle.requestId, { statusUrl, kind: "video" });
-      return handle;
-    }
-
-    // Image generation: OpenRouter uses /chat/completions with image modalities; OpenKino API & custom use /images/generations.
-    if (this.service === "openrouter") {
-      const response = await this.requestJson(`${this.baseUrl}${request.path}`, request.body, signal);
-      const choices = Array.isArray(response.choices) ? response.choices : [];
-      const firstMsg = (choices[0] as { message?: { images?: Array<{ image_url?: { url?: string }; url?: string }> } } | undefined)?.message;
-      const images = Array.isArray(firstMsg?.images) ? firstMsg.images : [];
-      if (!images.length) {
-        throw new FalError("OpenRouter response contained no generated images", "PROVIDER");
-      }
-      const handle = byokHandle(this.service, `image-${randomUUID()}`);
-      const outputs: FalOutput[] = [];
-      for (const img of images) {
-        const url = img.image_url?.url ?? img.url;
-        outputs.push(await this.fetchUnauthenticatedMedia({ url }, "image", signal));
-      }
-      this.outputs.set(handle.requestId, outputs);
       return handle;
     }
 
@@ -649,8 +510,8 @@ export class ByokMediaClient implements FalTransport {
     const response = await this.requestJson(`${this.baseUrl}${request.path}`, body, signal);
     const directItems = extractMediaSources(response, "image");
     if (directItems.length) {
-      const handle = byokHandle(this.service, `image-${randomUUID()}`);
-      const outputs: FalOutput[] = [];
+      const handle = openkinoHandle(`image-${randomUUID()}`);
+      const outputs: CloudOutput[] = [];
       for (const item of directItems) {
         outputs.push(await this.fetchUnauthenticatedMedia(item, "image", signal));
       }
@@ -665,17 +526,17 @@ export class ByokMediaClient implements FalTransport {
     if (taskId) {
       const safeId = taskId.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 240);
       const statusUrl = `${this.baseUrl}/tasks/${encodeURIComponent(taskId)}`;
-      const handle = byokHandle(this.service, safeId, statusUrl);
+      const handle = openkinoHandle(safeId, statusUrl);
       this.pendingTasks.set(handle.requestId, { statusUrl, kind: "image" });
       return handle;
     }
-    throw new FalError("Provider response contained no image data", "PROVIDER");
+    throw new CloudError("Provider response contained no image data", "PROVIDER");
   }
 
-  async status(handle: FalHandle, signal?: AbortSignal) {
+  async status(handle: CloudHandle, signal?: AbortSignal) {
     if (this.outputs.has(handle.requestId)) return { status: "COMPLETED" as const };
     const pending = this.pendingTasks.get(handle.requestId);
-    if (!pending) throw new FalError("BYOK task status is unavailable; will not resubmit.", "PROTOCOL");
+    if (!pending) throw new CloudError("OpenKino task status is unavailable; will not resubmit.", "PROTOCOL");
     const response = await this.requestJson(pending.statusUrl, undefined, signal);
     const state = String(response.status ?? "").toLowerCase();
     if (state === "queued" || state === "pending" || state === "submitted" || state === "in_progress" || state === "processing" || state === "running") {
@@ -686,11 +547,11 @@ export class ByokMediaClient implements FalTransport {
       const msg = typeof errObj === "string"
         ? errObj
         : errObj?.message ?? (typeof response.message === "string" ? response.message : "Upstream generation failed");
-      throw new FalError(redactSecrets(msg, this.secrets), "PROVIDER");
+      throw new CloudError(redactSecrets(msg, this.secrets), "PROVIDER");
     }
     const sources = extractMediaSources(response, pending.kind);
-    if (!sources.length) throw new FalError("Provider completed without a media URL", "PROTOCOL");
-    const outputs: FalOutput[] = [];
+    if (!sources.length) throw new CloudError("Provider completed without a media URL", "PROTOCOL");
+    const outputs: CloudOutput[] = [];
     for (const source of sources) {
       outputs.push(await this.fetchUnauthenticatedMedia(source, pending.kind, signal));
     }
@@ -702,24 +563,24 @@ export class ByokMediaClient implements FalTransport {
     return { status: "COMPLETED" as const };
   }
 
-  async result(handle: FalHandle, kind: FalOutput["kind"], signal?: AbortSignal): Promise<FalOutput[]> {
+  async result(handle: CloudHandle, kind: CloudOutput["kind"], signal?: AbortSignal): Promise<CloudOutput[]> {
     if (!this.outputs.has(handle.requestId)) await this.status(handle, signal);
     const outputs = this.outputs.get(handle.requestId);
     if (!outputs?.some(o => o.kind === kind) || outputs.some(o => o.kind !== kind && !(kind === "video" && o.kind === "image" && o.role === "last-frame"))) {
-      throw new FalError("BYOK result is unavailable; will not resubmit.", "PROTOCOL");
+      throw new CloudError("OpenKino result is unavailable; will not resubmit.", "PROTOCOL");
     }
     return outputs;
   }
 
-  async download(output: FalOutput, destination: string, signal?: AbortSignal) {
+  async download(output: CloudOutput, destination: string, signal?: AbortSignal) {
     signal?.throwIfAborted();
     const bytes = this.bytes.get(output.url);
-    if (!bytes) throw new FalError("BYOK media buffer is no longer available", "DOWNLOAD");
+    if (!bytes) throw new CloudError("OpenKino media buffer is no longer available", "DOWNLOAD");
     await fs.writeFile(destination, bytes, { signal });
     this.bytes.delete(output.url);
   }
 
   async cancel(): Promise<never> {
-    throw new FalError("BYOK provider does not expose a cancel endpoint; stopped waiting locally.", "CANCEL_UNSUPPORTED");
+    throw new CloudError("OpenKino provider does not expose a cancel endpoint; stopped waiting locally.", "CANCEL_UNSUPPORTED");
   }
 }
