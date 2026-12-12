@@ -713,10 +713,10 @@ export async function bringIn(root, into, paths, mode, { anywhere = false, platf
         if (platform !== 'win32' || !['UNKNOWN', 'EPERM', 'EACCES', 'ENOTSUP', 'EOPNOTSUPP', 'EINVAL', 'ENOSYS', 'EXDEV'].includes(code ?? '')) throw e;
         if (rel.startsWith('assets/')) {
           changeMediaReferences(root, (entries) => [...entries, { name: rel, to: from, directory: info.isDirectory(), added: Date.now() }]);
-        } else if (!info.isDirectory()) {
-          await copyFile(from, at);
+        } else if (info.isDirectory()) {
+          await cp(from, at, { recursive: true, mode: constants.COPYFILE_FICLONE, filter: (src) => !basename(src).startsWith('.') });
         } else {
-          throw e;
+          await copyFile(from, at);
         }
       }
       return rel;
