@@ -1,7 +1,6 @@
 import type { HostedField } from "./capability";
-
+import { openkinoCatalog, onOpenkinoCatalogChanged, type OpenkinoCatalogModel } from './openkino-catalog';
 export type OpenkinoPromptRefStyle = "at-en" | "at-zh" | "plain-zh" | "default";
-
 export const OPENKINO_MEDIA_UPLOAD_MAX_BYTES = 64 * 1024 * 1024;
 export const MUSE_COMBINED_REF_MAX_BYTES = 11 * 1024 * 1024;
 
@@ -37,503 +36,65 @@ export function intRange(min: number, max: number): readonly number[] {
   return Array.from({ length: max - min + 1 }, (_, index) => min + index);
 }
 
-const GPT_IMAGE_RATIOS: readonly string[] = [
-  "auto",
-  "1:1",
-  "16:9",
-  "9:16",
-  "4:3",
-  "3:4",
-  "3:2",
-  "2:3",
-  "5:4",
-  "4:5",
-  "2:1",
-  "1:2",
-  "21:9",
-  "9:21",
-  "3:1",
-  "1:3",
-];
-
-const NANO_BANANA_3_SPEC_BASE: Omit<OpenkinoModelSpec, "id"> = {
-  kind: "image",
-  modes: ["标准"],
-  ratios: [
-    "auto",
-    "1:1",
-    "16:9",
-    "9:16",
-    "4:3",
-    "3:4",
-    "3:2",
-    "2:3",
-    "4:5",
-    "5:4",
-    "21:9",
-    "1:4",
-    "4:1",
-    "1:8",
-    "8:1",
-  ],
-  defaultRatio: "1:1",
-  resolutions: ["1K", "2K", "4K", "8K"],
-  defaultResolution: "2K",
-  durations: [0],
-  defaultDuration: 0,
-  counts: [1, 2, 4],
-  references: "images",
-  maxImages: 14,
-  maxVideos: 0,
-  maxAudios: 0,
-  promptRefStyle: "default",
-  fields: [
-    { key: "background", label: "背景", type: "select", options: ["auto", "opaque", "transparent"] },
-    { key: "thinking_level", label: "思考深度", type: "select", options: ["minimal", "medium", "high"] },
-    { key: "output_format", label: "输出格式", type: "select", options: ["png", "jpeg", "svg"] },
-    { key: "task", label: "专项任务", type: "select", options: ["upscale", "svg"] },
-    { key: "media_resolution", label: "参考图解析度", type: "select", options: ["low", "medium", "high", "ultra_high"] },
-    { key: "google_search", label: "Google 搜索", type: "boolean" },
-  ],
-};
-
-const GPT_IMAGE_26_SPEC_BASE: Omit<OpenkinoModelSpec, "id"> = {
-  kind: "image",
-  modes: ["标准"],
-  ratios: GPT_IMAGE_RATIOS,
-  defaultRatio: "auto",
-  resolutions: ["1K", "2K", "4K"],
-  defaultResolution: "1K",
-  durations: [0],
-  defaultDuration: 0,
-  counts: [1, 2, 4],
-  references: "images",
-  maxImages: 16,
-  maxVideos: 0,
-  maxAudios: 0,
-  promptRefStyle: "default",
-  fields: [
-    { key: "quality", label: "画质", type: "select", options: ["auto", "low", "medium", "high", "xhigh", "max"] },
-    { key: "output_format", label: "输出格式", type: "select", options: ["png", "jpeg", "webp", "gif", "svg"] },
-    { key: "output_compression", label: "压缩质量", type: "number", min: 0, max: 100 },
-    { key: "background", label: "背景", type: "select", options: ["auto", "opaque", "transparent"] },
-    { key: "moderation", label: "审核级别", type: "select", options: ["auto", "low"] },
-    { key: "complexity", label: "复杂度", type: "select", options: ["low", "medium", "high"] },
-  ],
-};
-
-/**
- * Single source of truth for all OpenKino Cloud media model capabilities,
- * reference limits, prompt mention styles, and vendor parameter fields.
- */
-export const OPENKINO_MODEL_SPECS: Readonly<Record<string, OpenkinoModelSpec>> = {
-  // Video models (8)
-  "openkino/magi-2": {
-    id: "openkino/magi-2",
-    kind: "video",
-    modes: ["全能参考", "首尾帧"],
-    resolutions: ["1080p"],
-    defaultResolution: "1080p",
-    durations: intRange(4, 30),
-    defaultDuration: 5,
-    ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
-    modeRatios: {
-      "首尾帧": ["auto", "16:9", "9:16", "1:1", "4:3", "3:4"],
-    },
-    counts: [1],
-    references: "multimodal",
-    maxImages: 10,
-    maxVideos: 5,
-    maxAudios: 5,
-    maxVideoRefSeconds: 30,
-    maxAudioRefSeconds: 30,
-    minAudioClipSeconds: 2,
-    maxAudioClipSeconds: 30,
-    promptRefStyle: "at-en",
-    fields: [
-      { key: "generate_audio", label: "生成音频", type: "boolean" },
-      { key: "enhance_prompt", label: "提示词优化", type: "boolean" },
-      { key: "seed", label: "随机种子", type: "number", min: 0, max: 2147483647 },
-    ],
-  },
-  "openkino/happywan": {
-    id: "openkino/happywan",
-    kind: "video",
-    modes: ["全能参考", "首尾帧", "视频编辑", "视频续写"],
-    resolutions: ["480P", "720P", "1080P"],
-    defaultResolution: "720P",
-    durations: intRange(2, 45),
-    defaultDuration: 5,
-    ratios: ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
-    modeRatios: {
-      "视频编辑": ["adaptive"],
-      "视频续写": ["adaptive"],
-    },
-    counts: [1],
-    references: "multimodal",
-    maxImages: 50,
-    maxVideos: 10,
-    maxAudios: 10,
-    maxVideoRefSeconds: 45,
-    maxAudioRefSeconds: 45,
-    minAudioClipSeconds: 2,
-    maxAudioClipSeconds: 45,
-    allowEmptyPromptWithMedia: true,
-    promptRefStyle: "plain-zh",
-    fields: [
-      { key: "generate_audio", label: "生成音频", type: "boolean" },
-      { key: "return_last_frame", label: "返回尾帧", type: "boolean" },
-      { key: "watermark", label: "水印", type: "boolean" },
-    ],
-  },
-  "openkino/seedance-2.5": {
-    id: "openkino/seedance-2.5",
-    kind: "video",
-    modes: ["全能参考", "首尾帧", "视频编辑", "视频续写"],
-    resolutions: ["480p", "720p", "1080p", "4k"],
-    defaultResolution: "720p",
-    durations: intRange(4, 30),
-    defaultDuration: 5,
-    ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "adaptive"],
-    modeRatios: {
-      "首尾帧": ["adaptive"],
-      "视频编辑": ["adaptive"],
-      "视频续写": ["adaptive"],
-    },
-    counts: [1],
-    references: "multimodal",
-    maxImages: 30,
-    maxVideos: 10,
-    maxAudios: 10,
-    maxVideoRefSeconds: 30,
-    maxAudioRefSeconds: 30,
-    minAudioClipSeconds: 2,
-    maxAudioClipSeconds: 30,
-    promptRefStyle: "at-zh",
-    fields: [
-      { key: "generate_audio", label: "生成音频", type: "boolean" },
-      { key: "output_format", label: "输出格式", type: "select", options: ["mp4", "mov"] },
-      { key: "seed", label: "随机种子", type: "number", min: 0, max: 2147483647 },
-      { key: "return_last_frame", label: "返回尾帧", type: "boolean" },
-      { key: "web_search", label: "联网搜索", type: "boolean" },
-      { key: "watermark", label: "水印", type: "boolean" },
-    ],
-  },
-  "openkino/seedance-2.5-flash": {
-    id: "openkino/seedance-2.5-flash",
-    kind: "video",
-    modes: ["全能参考", "首尾帧", "视频编辑", "视频续写"],
-    resolutions: ["480p", "720p"],
-    defaultResolution: "720p",
-    durations: intRange(4, 30),
-    defaultDuration: 5,
-    ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "adaptive"],
-    modeRatios: {
-      "首尾帧": ["adaptive"],
-      "视频编辑": ["adaptive"],
-      "视频续写": ["adaptive"],
-    },
-    counts: [1],
-    references: "multimodal",
-    maxImages: 10,
-    maxVideos: 5,
-    maxAudios: 5,
-    maxVideoRefSeconds: 30,
-    maxAudioRefSeconds: 30,
-    minAudioClipSeconds: 2,
-    maxAudioClipSeconds: 30,
-    promptRefStyle: "at-zh",
-    fields: [
-      { key: "generate_audio", label: "生成音频", type: "boolean" },
-      { key: "output_format", label: "输出格式", type: "select", options: ["mp4", "mov"] },
-      { key: "seed", label: "随机种子", type: "number", min: 0, max: 2147483647 },
-      { key: "return_last_frame", label: "返回尾帧", type: "boolean" },
-      { key: "web_search", label: "联网搜索", type: "boolean" },
-      { key: "watermark", label: "水印", type: "boolean" },
-    ],
-  },
-  "openkino/kling-4.0": {
-    id: "openkino/kling-4.0",
-    kind: "video",
-    modes: ["全能参考", "首尾帧", "视频编辑", "视频续写"],
-    resolutions: ["720p", "1080p"],
-    defaultResolution: "720p",
-    durations: intRange(3, 30),
-    defaultDuration: 5,
-    ratios: ["auto", "16:9", "9:16", "1:1", "21:9"],
-    modeRatios: {
-      "首尾帧": ["auto", "16:9", "9:16", "1:1", "21:9"],
-      "视频编辑": ["auto"],
-      "视频续写": ["auto"],
-    },
-    counts: [1],
-    references: "multimodal",
-    maxImages: 10,
-    maxVideos: 5,
-    maxAudios: 3,
-    maxTotalReferences: 15,
-    maxVideoRefSeconds: 30,
-    minAudioClipSeconds: 5,
-    maxAudioClipSeconds: 30,
-    allowEmptyPromptWithMedia: true,
-    allowEmptyPromptModes: ["首尾帧"],
-    promptRefStyle: "at-en",
-    fields: [
-      { key: "audio_setting", label: "音频设置", type: "select", options: ["auto", "origin"] },
-    ],
-  },
-  "openkino/kling-4.0-flash": {
-    id: "openkino/kling-4.0-flash",
-    kind: "video",
-    modes: ["全能参考", "首帧", "视频编辑", "视频续写"],
-    resolutions: ["720p"],
-    defaultResolution: "720p",
-    durations: intRange(3, 20),
-    defaultDuration: 5,
-    ratios: ["auto", "16:9", "9:16", "1:1", "21:9"],
-    modeRatios: {
-      "首帧": ["auto"],
-      "视频续写": ["auto"],
-      "视频编辑": ["16:9", "9:16", "1:1", "21:9"],
-    },
-    counts: [1],
-    references: "multimodal",
-    maxImages: 10,
-    maxVideos: 5,
-    maxAudios: 0,
-    maxTotalReferences: 15,
-    maxVideoRefSeconds: 20,
-    allowEmptyPromptWithMedia: true,
-    allowEmptyPromptModes: ["首帧"],
-    promptRefStyle: "at-en",
-    fields: [
-      { key: "audio_setting", label: "音频设置", type: "select", options: ["auto", "origin"] },
-    ],
-  },
-  "openkino/vidu-q3-pro": {
-    id: "openkino/vidu-q3-pro",
-    kind: "video",
-    modes: ["首尾帧"],
-    resolutions: ["540p", "720p", "1080p"],
-    defaultResolution: "720p",
-    durations: intRange(1, 16),
-    defaultDuration: 5,
-    ratios: ["16:9", "9:16", "4:3", "3:4", "1:1"],
-    counts: [1],
-    references: "images",
-    maxImages: 2,
-    maxVideos: 0,
-    maxAudios: 0,
-    allowEmptyPromptWithMedia: true,
-    promptRefStyle: "default",
-    fields: [
-      { key: "generate_audio", label: "生成音频", type: "boolean" },
-      { key: "seed", label: "随机种子", type: "number", min: -1, max: 4294967295 },
-    ],
-  },
-  "openkino/muse-video": {
-    id: "openkino/muse-video",
-    kind: "video",
-    modes: ["全能参考"],
-    resolutions: ["720p"],
-    defaultResolution: "720p",
-    durations: intRange(2, 10),
-    defaultDuration: 10,
-    ratios: ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3"],
-    counts: [1],
-    references: "images",
-    maxImages: 9,
-    maxVideos: 0,
-    maxAudios: 0,
-    maxCombinedRefBytes: MUSE_COMBINED_REF_MAX_BYTES,
-    promptRefStyle: "default",
-    fields: [],
-  },
-
-  // Image models (8 visible + nano-banana-3-ext)
-  "openkino/nano-banana-3": {
-    id: "openkino/nano-banana-3",
-    ...NANO_BANANA_3_SPEC_BASE,
-    fields: [
-      ...NANO_BANANA_3_SPEC_BASE.fields,
-      { key: "layer_decomposition", label: "图层拆解", type: "boolean" },
-      { key: "google_image_search", label: "Google 图片搜索", type: "boolean" },
-    ],
-  },
-  "openkino/nano-banana-3-ext": {
-    id: "openkino/nano-banana-3-ext",
-    ...NANO_BANANA_3_SPEC_BASE,
-    counts: [1],
-  },
-  "openkino/seedream-5.5": {
-    id: "openkino/seedream-5.5",
-    kind: "image",
-    modes: ["标准"],
-    ratios: ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "2:1", "1:2"],
-    defaultRatio: "1:1",
-    resolutions: ["1K", "1.5K", "2K", "4K"],
-    defaultResolution: "2K",
-    durations: [0],
-    defaultDuration: 0,
-    counts: [1],
-    references: "images",
-    maxImages: 10,
-    maxVideos: 0,
-    maxAudios: 0,
-    promptRefStyle: "default",
-    fields: [
-      { key: "output_format", label: "输出格式", type: "select", options: ["png", "jpeg"] },
-      { key: "background", label: "背景", type: "select", options: ["auto", "opaque", "transparent"] },
-      { key: "layer_decomposition", label: "图层拆解", type: "boolean" },
-      { key: "watermark", label: "水印", type: "boolean" },
-    ],
-  },
-  "openkino/gpt-image-2.6-flare": {
-    id: "openkino/gpt-image-2.6-flare",
-    ...GPT_IMAGE_26_SPEC_BASE,
-  },
-  "openkino/gpt-image-2.6-sunburst": {
-    id: "openkino/gpt-image-2.6-sunburst",
-    ...GPT_IMAGE_26_SPEC_BASE,
-  },
-  "openkino/gpt-image-2": {
-    id: "openkino/gpt-image-2",
-    kind: "image",
-    modes: ["标准"],
-    ratios: GPT_IMAGE_RATIOS,
-    defaultRatio: "auto",
-    resolutions: ["1K", "2K", "4K"],
-    defaultResolution: "1K",
-    durations: [0],
-    defaultDuration: 0,
-    counts: [1, 2, 4],
-    references: "images",
-    maxImages: 16,
-    maxVideos: 0,
-    maxAudios: 0,
-    promptRefStyle: "default",
-    fields: [
-      { key: "quality", label: "画质", type: "select", options: ["auto", "low", "medium", "high"] },
-      { key: "output_format", label: "输出格式", type: "select", options: ["png", "jpeg", "webp"] },
-      { key: "output_compression", label: "压缩质量", type: "number", min: 0, max: 100 },
-      { key: "moderation", label: "审核级别", type: "select", options: ["auto", "low"] },
-    ],
-  },
-  "openkino/flux-3": {
-    id: "openkino/flux-3",
-    kind: "image",
-    modes: ["标准"],
-    ratios: [
-      "auto",
-      "1:1",
-      "16:9",
-      "9:16",
-      "4:3",
-      "3:4",
-      "3:2",
-      "2:3",
-      "5:4",
-      "4:5",
-      "7:5",
-      "5:7",
-      "2:1",
-      "1:2",
-      "21:9",
-      "9:21",
-    ],
-    defaultRatio: "auto",
-    resolutions: ["768sq", "1K", "1.5K", "2K", "4K"],
-    defaultResolution: "1K",
-    durations: [0],
-    defaultDuration: 0,
-    counts: [1],
-    references: "images",
-    maxImages: 10,
-    maxVideos: 0,
-    maxAudios: 0,
-    promptRefStyle: "default",
-    fields: [
-      { key: "grounding", label: "联网增强", type: "boolean" },
-      { key: "safety_tolerance", label: "安全容忍度", type: "number", min: 0, max: 4 },
-    ],
-  },
-  "openkino/kling-image-4": {
-    id: "openkino/kling-image-4",
-    kind: "image",
-    modes: ["标准"],
-    ratios: ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"],
-    defaultRatio: "auto",
-    resolutions: ["2K", "4K", "8K"],
-    defaultResolution: "2K",
-    durations: [0],
-    defaultDuration: 0,
-    counts: [1, 2, 4, 6, 9],
-    references: "images",
-    maxImages: 10,
-    maxVideos: 0,
-    maxAudios: 0,
-    promptRefStyle: "at-en",
-    fields: [
-      { key: "sequential_image_generation", label: "连续组图", type: "select", options: ["disabled", "auto"] },
-      { key: "sequential_max_images", label: "组图张数", type: "number", min: 2, max: 4 },
-    ],
-  },
-  "openkino/muse-image": {
-    id: "openkino/muse-image",
-    kind: "image",
-    modes: ["标准"],
-    ratios: ["auto", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"],
-    defaultRatio: "1:1",
-    resolutions: ["auto"],
-    defaultResolution: "auto",
-    durations: [0],
-    defaultDuration: 0,
-    counts: [1],
-    references: "images",
-    maxImages: 9,
-    maxVideos: 0,
-    maxAudios: 0,
-    maxCombinedRefBytes: MUSE_COMBINED_REF_MAX_BYTES,
-    promptRefStyle: "default",
-    fields: [],
-  },
-
-  // Audio model (1)
-  "openkino/suno": {
-    id: "openkino/suno",
-    kind: "audio",
-    modes: ["描述成曲", "歌词成曲"],
-    ratios: ["原声"],
-    defaultRatio: "原声",
-    resolutions: ["mp3", "m4a", "wav"],
-    defaultResolution: "mp3",
-    durations: [0],
-    defaultDuration: 0,
-    counts: [1],
-    references: "none",
-    maxImages: 0,
-    maxVideos: 0,
-    maxAudios: 0,
-    allowEmptyPromptWithMedia: false,
-    promptRefStyle: "default",
-    fields: [
-      { key: "version", label: "版本", type: "select", options: ["v6", "v6-wild", "v6-mini"] },
-      { key: "instrumental", label: "纯音乐", type: "boolean" },
-      { key: "style", label: "音乐风格", type: "text", maxLength: 1000 },
-      { key: "title", label: "歌名", type: "text", maxLength: 80 },
-      { key: "negative_tags", label: "排除风格", type: "text", maxLength: 1000 },
-      { key: "vocal_gender", label: "人声性别", type: "select", options: ["Male", "Female"] },
-      { key: "duration", label: "时长（秒）", type: "number", min: 10, max: 360 },
-      { key: "max_mode", label: "Max 模式", type: "boolean" },
-      { key: "auto_lyrics", label: "自动改写歌词", type: "boolean" },
-      { key: "variety", label: "风格变化", type: "select", options: ["off", "normal", "high", "extra", "max"] },
-    ],
-  },
-};
-
+// Reference token spelling and media-file admission follow each upstream wire protocol.
+// These constraints are not yet published by the gateway's capabilities contract.
+function referenceProtocol(id: string): Partial<OpenkinoModelSpec> & Pick<OpenkinoModelSpec, 'promptRefStyle'> {
+  if (id === 'happywan') return {promptRefStyle:'plain-zh',maxVideoRefSeconds:45,maxAudioRefSeconds:45,minAudioClipSeconds:2,maxAudioClipSeconds:45,allowEmptyPromptWithMedia:true};
+  if (id.startsWith('seedance-')) return {promptRefStyle:'at-zh',maxVideoRefSeconds:30,maxAudioRefSeconds:30,minAudioClipSeconds:2,maxAudioClipSeconds:30};
+  if (id === 'magi-2') return {promptRefStyle:'at-en',maxVideoRefSeconds:30,maxAudioRefSeconds:30,minAudioClipSeconds:2,maxAudioClipSeconds:30};
+  if (id === 'kling-4.0') return {promptRefStyle:'at-en',maxVideoRefSeconds:30,minAudioClipSeconds:5,maxAudioClipSeconds:30,allowEmptyPromptWithMedia:true,allowEmptyPromptModes:['首尾帧','关键帧']};
+  if (id === 'kling-4.0-flash') return {promptRefStyle:'at-en',maxVideoRefSeconds:20,allowEmptyPromptWithMedia:true,allowEmptyPromptModes:['首帧']};
+  if (id === 'kling-image-4') return {promptRefStyle:'at-en'};
+  if (id.startsWith('muse-')) return {promptRefStyle:'default',maxCombinedRefBytes:MUSE_COMBINED_REF_MAX_BYTES};
+  if (id === 'vidu-q3-pro') return {promptRefStyle:'default',allowEmptyPromptWithMedia:true};
+  return {promptRefStyle:'default'};
+}
+/** Translate wire operations into the existing composer vocabulary. No model capability table. */
+function specFromCatalog(model: OpenkinoCatalogModel): OpenkinoModelSpec {
+  const c = model.capabilities!;
+  const video = model.kind === 'video';
+  const audio = model.kind === 'audio';
+  const modes = video ? [
+    ...(c.modes.includes('reference') ? ['全能参考'] : ['标准']),
+    ...(c.supports_first_frame ? [c.supports_last_frame ? '首尾帧' : '首帧'] : []),
+    ...(c.supports_keyframes ? ['关键帧'] : []),
+    ...(c.modes.includes('edit') ? ['视频编辑'] : []),
+    ...(c.modes.includes('extend') ? ['视频续写'] : []),
+  ] : audio ? ['描述成曲', ...(c.modes.includes('custom') ? ['歌词成曲'] : [])] : ['标准'];
+  const fields: HostedField[] = [];
+  if (c.supports_audio_toggle) fields.push({key:'generate_audio',label:'生成音频',type:'boolean'});
+  if (c.supports_return_last_frame) fields.push({key:'return_last_frame',label:'返回尾帧',type:'boolean'});
+  if (c.supports_draft) fields.push({key:'draft',label:'草稿预演',type:'boolean'},{key:'draft_task_id',label:'草稿任务 ID → 成片',type:'text'});
+  if (c.output_formats) fields.push({key:'output_format',label:'输出格式',type:'select',options:c.output_formats});
+  if (c.versions) fields.push({key:'version',label:'版本',type:'select',options:c.versions});
+  const tasks = [...(c.modes.includes('upscale') ? ['upscale'] : []), ...(c.modes.some(mode => mode === 'svg' || mode === 'svg_layering') && !c.supports_markup ? ['svg'] : [])];
+  if (tasks.length) fields.push({key:'task',label:'专项任务',type:'select',options:tasks});
+  if (c.modes.includes('layer_decomposition')) fields.push({key:'layer_decomposition',label:'图层拆解',type:'boolean'});
+  if (c.modes.includes('instrumental')) fields.push({key:'instrumental',label:'纯音乐',type:'boolean'});
+  if (c.modes.includes('max_mode')) fields.push({key:'max_mode',label:'Max 模式',type:'boolean'});
+  if (audio && c.modes.includes('custom')) fields.push({key:'style',label:'音乐风格',type:'text'},{key:'title',label:'歌名',type:'text'});
+  const wireRatios = c.aspect_ratios ?? [];
+  // auto is the composer's omission choice: it does not invent an upstream ratio.
+  const ratios = audio ? ['原声'] : wireRatios.includes('auto') || wireRatios.includes('adaptive') ? [...wireRatios] : ['auto', ...wireRatios];
+  const resolutions = audio ? [...c.output_formats!] : c.resolutions!.length ? [...c.resolutions!] : ['auto'];
+  return {
+    id: `openkino/${model.id}`, kind: model.kind as OpenkinoModelSpec['kind'], modes, ratios,
+    defaultRatio: audio ? '原声' : ratios[0],
+    resolutions, defaultResolution: audio ? c.output_formats![0] : c.default_resolution === null ? 'auto' : c.default_resolution!,
+    durations: video ? [...(c.supports_auto_duration ? [-1] : []), ...intRange(c.min_duration_sec!, c.max_duration_sec!)] : [0],
+    defaultDuration: video ? c.default_duration_sec! : 0,
+    counts: intRange(1, c.max_n!),
+    references: c.max_video_refs || c.max_audio_refs ? 'multimodal' : c.max_image_refs ? 'images' : 'none',
+    maxImages: c.max_image_refs, maxVideos: c.max_video_refs, maxAudios: c.max_audio_refs,
+    maxTotalReferences: c.max_total_refs,
+    ...referenceProtocol(model.id), fields,
+  };
+}
+function specsFromCatalog(): Record<string, OpenkinoModelSpec> {
+  return Object.fromEntries(openkinoCatalog().data.filter(model => model.kind !== 'chat').map(model => {const spec = specFromCatalog(model);return [spec.id, spec];}));
+}
+export let OPENKINO_MODEL_SPECS: Readonly<Record<string, OpenkinoModelSpec>> = specsFromCatalog();
+onOpenkinoCatalogChanged(() => { OPENKINO_MODEL_SPECS = specsFromCatalog(); });
 export function openkinoModelSpec(modelId: string): OpenkinoModelSpec | undefined {
-  const key = modelId.trim();
-  return Object.prototype.hasOwnProperty.call(OPENKINO_MODEL_SPECS, key)
-    ? OPENKINO_MODEL_SPECS[key]
-    : undefined;
+  return OPENKINO_MODEL_SPECS[modelId];
 }

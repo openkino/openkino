@@ -15,6 +15,7 @@ import type { DesktopLocale } from '../ipc/desktop-language';
 import { desktopMessage } from '../i18n/desktop-i18n';
 import { desktopNodeComposerCopy } from '../i18n/desktop-node-composer-copy';
 import { byokService, parseByokModelId } from "../ipc/byok";
+import { onOpenkinoCatalogChanged } from "./openkino-catalog";
 import { OPENKINO_MEDIA_UPLOAD_MAX_BYTES, openkinoModelSpec, type OpenkinoModelSpec } from "./openkino-models";
 import {
   buildFalInput,
@@ -34,7 +35,7 @@ import { PromptIssue } from "../media/prompt-issue";
 import { orderedReferences } from "../domain/references";
 import { BYTEPLUS_VIDEO_PRESET } from "./byteplus";
 import { FAL_VIDEO_UPSCALE_MODEL } from "../media/video-upscale";
-import { platformGenerationModels,hostedGenerationConfig,hostedModel,hostedEntry } from '../ipc/platform-generation';
+import { hostedGenerationConfig } from '../ipc/platform-generation';
 import { LOCAL_CLI_PRESETS, isLocalCliProvider, localCliOf } from '../media/local-cli-media';
 import { LOCAL_TEXT_MODELS, isLocalTextModel, localTextModel } from './text-models';
 
@@ -76,7 +77,7 @@ function requireOpenkinoSpec(modelId: string): OpenkinoModelSpec {
   return spec;
 }
 
-const OPENKINO_API_MEDIA_MODELS = [
+function openkinoMediaPresets() { return [
   ...(byokService("openkino").defaultImageModels ?? []).map(model =>
     openkinoPresetFromSpec(model.id, model.name, "image", requireOpenkinoSpec(model.id)),
   ),
@@ -86,11 +87,11 @@ const OPENKINO_API_MEDIA_MODELS = [
   ...(byokService("openkino").defaultAudioModels ?? []).map(model =>
     openkinoPresetFromSpec(model.id, model.name, "audio", requireOpenkinoSpec(model.id)),
   ),
-];
+]; }
 
 /** UI count and provider request count are different for videos. */
-export const GENERATION_MODELS = [
-  ...OPENKINO_API_MEDIA_MODELS,
+function allGenerationModels() { return [
+  ...openkinoMediaPresets(),
   ...DIRECT_MEDIA_MODELS.map(model => ({ ...model, batchMode: "per-output" as const })),
   ...LOCAL_CLI_PRESETS.map(preset => ({ ...preset, batchMode: "per-output" as const })),
   ...LOCAL_TEXT_MODELS.map(model => ({ ...model, batchMode: "single-request" as const })),
@@ -103,7 +104,9 @@ export const GENERATION_MODELS = [
       | "per-output"
       | "single-request",
   })),
-];
+]; }
+export let GENERATION_MODELS = allGenerationModels();
+onOpenkinoCatalogChanged(() => { GENERATION_MODELS = allGenerationModels(); });
 
 /** Ratios that depend on the video mode (frame images fix the output shape). */
 export function videoModeRatios(model: string, mode?: string): string[] | undefined {
@@ -123,6 +126,7 @@ function byokFallbackModel(kind: NodeKind, modelId: string) {
   if (spec && spec.kind === kind) {
     return openkinoPresetFromSpec(modelId, parsed.upstreamModel, kind, spec);
   }
+  if (parsed.service === "openkino") return undefined;
   const service = byokService(parsed.service);
   if (!service.capabilities.includes(kind)) return undefined;
   return {
@@ -572,11 +576,10 @@ export function normalizeGenerationConfigProvider<T extends { provider?: Generat
 }
 
 export function generationModel(kind: NodeKind, modelId: string, mode?: string) {
-  const hosted = hostedModel(modelId);
-  const preset = [...GENERATION_MODELS,...platformGenerationModels()].find(
+  const preset = GENERATION_MODELS.find(
     (model) =>
       model.kind === kind &&
-      (model.id === (hosted ? 'openkino-cloud/' + hosted : modelId) || model.aliases.some((id) => id === modelId)),
+      (model.id === modelId || model.aliases.some((id) => id === modelId)),
   );
   const ratios = kind === "video" ? videoModeRatios(modelId, mode) : undefined;
   return preset && ratios ? { ...preset, ratios, ...(modelId !== preset.id ? { modes: [falVeoGrokMode(modelId)!] } : {}) }
@@ -672,7 +675,7 @@ export function generationPreflightFailure(
       if (falAudioInputEndpoint(kind, config) && !falV7ForEndpoint(config.model)) {
         if (asset.kind !== "audio") throw new Error("fal 音频端点只接受连入的音频。");
       } else if (
-        config.provider !== "byok" && !hostedModel(config.model) && !isMultimodalReferenceModel(config.model) && config.model !== FAL_VIDEO_UPSCALE_MODEL
+        config.provider !== "byok" && !isMultimodalReferenceModel(config.model) && config.model !== FAL_VIDEO_UPSCALE_MODEL
       )
         if (asset.kind !== "image")
           throw new Error("当前模型只接受图片参考，请移除视频或音频引用。");
@@ -688,11 +691,6 @@ export function generationPreflightFailure(
             : "data:image/png;base64,YQ==",
       };
     });
-    const hosted = hostedModel(config.model);
-    const videoSeconds = hosted && hostedEntry(hosted)?.capabilities.referenceVideoSeconds;
-    if (videoSeconds) for (const reference of prepared)
-      if (reference.kind === "video" && !(reference.duration! >= videoSeconds.min && reference.duration! <= videoSeconds.max))
-        throw new Error(`${generationModel(kind, config.model)!.label} 的参考视频时长需在 ${videoSeconds.min}–${videoSeconds.max} 秒之间，当前为 ${reference.duration!.toFixed(2)} 秒。请换一段或延长参考视频。`);
     const requestPrompt = buildFalPrompt(
       prompt,
       references,
@@ -834,7 +832,7 @@ export function generationPreflightFailure(
         }
 
         if (kind === "video" && !isEditMode && !spec.durations.includes(config.duration)) {
-          const minDur = spec.durations[0];
+          const minDur = spec.durations.find(duration => duration > 0);
           const maxDur = spec.durations[spec.durations.length - 1];
           throw new Error(`${modelLabel} 视频时长需在 ${minDur}–${maxDur} 秒之间，当前为 ${config.duration} 秒。`);
         }
@@ -951,7 +949,6 @@ export function generationBillingSummary(
 ) {
   if (MOCK_PROVIDER_ENABLED && config.provider === "mock") return "Mock · 0";
   if (kind === 'audio' && config.provider === 'fal' && isFalAudioEndpoint(config.model) && !falAudioPresetMode(config)) return falMusicBilling(config, locale);
-  if(config.model.startsWith('openkino-cloud/'))return config.platformQuote?`平台模型 · 预留 ${config.platformQuote.credits*config.count} 积分 · ${kind==='audio'?config.count+' 条 · '+config.mode:config.resolution}${kind==='video'?((config.model.includes('avatar4')||falV7UsesSourceDuration(config.model))?' · 时长随输入':' · '+config.duration+' 秒'):''} · 按确认报价结算`:'平台模型 · 参数报价不可用，请检查提示后重试';
   if (isLocalCliProvider(config.provider)) return localCliOf(config.model)?.billingText(config, referenceCount) ?? "本机 CLI 额度";
   const byokParsed = config.provider === "byok" ? parseByokModelId(config.model) : null;
   const payer = config.provider === "byok" ? (byokParsed ? byokService(byokParsed.service).label : "BYOK")
@@ -995,7 +992,7 @@ export function configuredGeneration(
   if(settings.platformManaged&&(kind==='image'||kind==='video'||kind==='audio')){
     const selected=kind==='audio'?(settings.audioModel??''):kind==='image'?settings.imageModel:settings.videoModel;
     const hostedDefault = hostedGenerationConfig(kind);
-    if (selected === hostedDefault.model || (!hostedModel(selected) && !isLocalCliProvider(generationModel(kind, selected)?.provider)))
+    if (selected === hostedDefault.model || (!openkinoModelSpec(selected) && !isLocalCliProvider(generationModel(kind, selected)?.provider)))
       return hostedDefault;
   }
   const modelId = kind === "audio" ? settings.audioModel ?? defaultConfig("audio").model : kind === "video" ? settings.videoModel : settings.imageModel;

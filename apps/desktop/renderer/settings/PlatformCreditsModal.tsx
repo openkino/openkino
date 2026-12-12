@@ -771,7 +771,7 @@ export function PlatformCreditsModal({
                       </thead>
                       <tbody>
                         {filteredVideoModels.map((model) => {
-                          const usd = model.listUsdPerSecond ?? model.creditsPerSecond / 100;
+                          const usd = model.listUsdPerSecond ?? model.creditsPerSecond / 10;
                           const official = model.officialUsdPerSecond;
                           const { savePct, parity } = computeOfficialSave(usd, official);
                           const note = zh ? model.officialNoteZh : model.officialNoteEn;
@@ -842,7 +842,7 @@ export function PlatformCreditsModal({
                       </thead>
                       <tbody>
                         {filteredImageModels.map((model) => {
-                          const usd = model.listUsdPerImage ?? model.creditsPerImage / 100;
+                          const usd = model.listUsdPerImage ?? model.creditsPerImage / 10;
                           const official = model.officialUsdPerImage;
                           const { savePct, parity } = computeOfficialSave(usd, official);
                           const note = zh ? model.officialNoteZh : model.officialNoteEn;
@@ -982,7 +982,7 @@ export function PlatformCreditsModal({
                       </thead>
                       <tbody>
                         {filteredAudioModels.map((model) => {
-                          const usd = model.listUsdPerTrack ?? model.creditsPerTrack / 100;
+                          const usd = model.listUsdPerTrack ?? model.creditsPerTrack / 10;
                           const official = model.officialUsdPerTrack;
                           const { savePct, parity } = computeOfficialSave(usd, official);
                           const note = zh ? model.officialNoteZh : model.officialNoteEn;
