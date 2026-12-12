@@ -1542,24 +1542,24 @@ function LocalNodeComposer({
   const submitInputKey = `${node.id}\n${prompt}\n${JSON.stringify(config)}\n${JSON.stringify(incoming)}`;
   useEffect(() => setSubmitError(undefined), [submitInputKey]);
   const cloudQuoteEnabled = config.provider === "byok" && parseByokModelId(config.model)?.service === "openkino";
-  const quoteInputKey = generationFingerprint(project, node.id);
-  const [cloudQuote, setCloudQuote] = useState<{ key: string; text: string }>();
-  const quoteKey = `${project.id}:${submitInputKey}:${quoteInputKey}`;
+  const quoteKey = JSON.stringify([project.id, node.id, node.kind, config,
+    incoming.map(({ edgeId, assetId, role }) => [edgeId, assetId, role])]);
+  const [cloudQuote, setCloudQuote] = useState<{ key: string; value: number | string }>();
   const quoteLoading = locale === "zh-CN" ? "报价中…" : "Getting quote…";
   useEffect(() => {
     if (!cloudQuoteEnabled) return;
     let active = true;
     const timer = setTimeout(() => {
-      void (async () => {
-        if (!(await promptDraft.flush())) throw new Error(t("reference.draftUnsaved"));
-        const quote = await window.studio.quoteGeneration(project.id, node.id);
-        if (active) setCloudQuote({ key: quoteKey, text: `≈ ${quote!.credits} ${locale === "zh-CN" ? "积分" : "credits"}` });
-      })().catch(error => {
-        if (active) setCloudQuote({ key: quoteKey, text: platformMessage(generationSubmissionFailure(error).message).replace(/^GenerationNotSubmittedError:\s*/, "") });
+      void window.studio.quoteGeneration(project.id, node.id).then(quote => {
+        if (active) setCloudQuote({ key: quoteKey, value: quote!.credits });
+      }, error => {
+        if (active) setCloudQuote({ key: quoteKey, value: platformMessage(generationSubmissionFailure(error).message).replace(/^GenerationNotSubmittedError:\s*/, "") });
       });
     }, 350);
     return () => { active = false; clearTimeout(timer); };
-  }, [cloudQuoteEnabled, quoteKey, locale]);
+  }, [cloudQuoteEnabled, quoteKey]);
+  const quoteValue = cloudQuote?.key === quoteKey ? cloudQuote.value : quoteLoading;
+  const quoteText = typeof quoteValue === "number" ? `≈ ${quoteValue} ${locale === "zh-CN" ? "积分" : "credits"}` : quoteValue;
 
   const login = async () => {
     if (loginPending) return;
@@ -1775,7 +1775,7 @@ function LocalNodeComposer({
     (node.kind === "image" || node.kind === "video" || node.kind === "text" || node.kind === "audio") &&
     config.provider !== "mock" && config.provider !== "local_cli" && supportedPreset
       ? cloudQuoteEnabled
-        ? cloudQuote?.key === quoteKey ? cloudQuote.text : quoteLoading
+        ? quoteText
         : generationBillingSummary(node.kind, config, incoming.length, locale, "canvas")
       : undefined;
   // A pristine composer (no prompt, no references) shows no blocker; send stays disabled with its reason.
