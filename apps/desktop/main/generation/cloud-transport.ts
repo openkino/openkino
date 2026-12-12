@@ -5,7 +5,6 @@ export class CloudError extends Error {
     message: string,
     readonly code: string,
     readonly submissionUncertain = false,
-    readonly requestId?: string,
   ) {
     super(message);
     this.name = "CloudError";
@@ -13,13 +12,10 @@ export class CloudError extends Error {
 }
 export interface CloudHandle {
   requestId: string;
-  statusUrl: string;
-  responseUrl: string;
-  cancelUrl: string;
+  statusUrl?: string;
 }
 export interface CloudOutput {
   role?: "last-frame";
-  seed?: number;
   url: string;
   kind: "image" | "video" | "audio";
   audioMetadata?: PlatformAudioMetadata;
@@ -27,19 +23,8 @@ export interface CloudOutput {
 }
 export interface CloudStatus {
   status: "IN_QUEUE" | "IN_PROGRESS" | "COMPLETED";
-  queuePosition?: number;
 }
-export type CloudCancellation =
-  "CANCELLATION_REQUESTED" | "ALREADY_COMPLETED" | "NOT_FOUND";
 export interface CloudTransport {
-  /** Hosted jobs know their idempotency identity before POST. Persist it first. */
-  preparedHandle?: CloudHandle;
-  textResult?(signal?: AbortSignal): Promise<string>;
-  prepareInput?(
-    input: Record<string, unknown>,
-    signal?: AbortSignal,
-    onProgress?: (message: string) => Promise<void>,
-  ): Promise<Record<string, unknown>>;
   submit(
     model: string,
     input: Record<string, unknown>,
@@ -51,7 +36,6 @@ export interface CloudTransport {
     kind: "image" | "video" | "audio",
     signal?: AbortSignal,
   ): Promise<CloudOutput[]>;
-  cancel(handle: CloudHandle, signal?: AbortSignal): Promise<CloudCancellation>;
   download(
     output: CloudOutput,
     destination: string,

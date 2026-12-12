@@ -61,8 +61,6 @@ interface OpenkinoCloud {
     officialNoteZh?: string;
     officialDiscountRatio?: number;
   }[];
-  readonly defaultImageModel?: string;
-  readonly defaultVideoModel?: string;
 }
 
 export const openkinoCloud: OpenkinoCloud = {
@@ -73,8 +71,6 @@ export const openkinoCloud: OpenkinoCloud = {
   get defaultImageModels() { return openkinoCatalog().data.filter(m => m.kind === 'image').map(m => ({id:`openkino/${m.id}`,name:m.name,specEn:openkinoCatalogDescription(m),specZh:openkinoCatalogDescription(m),creditsPerImage:m.credits_per_image!})); },
   get defaultVideoModels() { return openkinoCatalog().data.filter(m => m.kind === 'video').map(m => ({id:`openkino/${m.id}`,name:m.name,specEn:openkinoCatalogDescription(m),specZh:openkinoCatalogDescription(m),defaultDuration:m.capabilities!.default_duration_sec!,maxDuration:m.capabilities!.max_duration_sec!,creditsPerSecond:m.credits_per_second!})); },
   get defaultAudioModels() { return openkinoCatalog().data.filter(m => m.kind === 'audio').map(m => ({id:`openkino/${m.id}`,name:m.name,specEn:openkinoCatalogDescription(m),specZh:openkinoCatalogDescription(m),creditsPerTrack:m.credits_per_generation!})); },
-  defaultImageModel: "openkino/nano-banana-3",
-  defaultVideoModel: "openkino/magi-2",
 };
 
 export function parseOpenkinoModelId(model: string): { upstreamModel: string } | null {
