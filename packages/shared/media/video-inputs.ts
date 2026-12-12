@@ -1,4 +1,3 @@
-import {falV7ForModel} from '../models/fal-models-v7';
 import { defaultConfig } from "../domain/domain";
 import { effectiveMediaNode } from "./media-slot";
 import { videoEditingConfig } from "./video-editing-config";
@@ -127,7 +126,7 @@ export function videoInputModeError(
     const { inputs, kindOf, config: currentConfig } = context(project, nodeId);
     const config = overrideConfig ?? currentConfig;
     videoEditingConfig(project, nodeId, { ...config, mode: mode ?? config.mode });
-    frameInputs(inputs, kindOf, videoFrameCount(mode), mode === currentConfig.mode, falV7ForModel(config.model)?.startsWith('minimax-h3-max')??false, (mode ?? config.mode) === '关键帧');
+    frameInputs(inputs, kindOf, videoFrameCount(mode), mode === currentConfig.mode, config.model.startsWith('openkino/minimax-h3-max'), (mode ?? config.mode) === '关键帧');
     return undefined;
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
@@ -144,7 +143,7 @@ export function videoInputCommand(
   const nextConfig =
     action.type === "mode" ? { ...action.config } : { ...config };
   const count = videoFrameCount(nextConfig.mode);
-  const allowAudio=falV7ForModel(nextConfig.model)?.startsWith('minimax-h3-max')??false;
+  const allowAudio=nextConfig.model.startsWith('openkino/minimax-h3-max');
   let next: CanvasEdge[];
   if (action.type === "mode") {
     next = frameInputs(inputs, kindOf, count, config.mode === nextConfig.mode,allowAudio, nextConfig.mode === '关键帧');

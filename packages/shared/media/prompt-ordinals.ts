@@ -1,6 +1,5 @@
 import { PromptIssue } from "./prompt-issue";
 import type { GenerationReference, MediaAsset } from "../ipc/types";
-import { FAL_KLING_O3_REFERENCE_MODEL } from "../models/fal-models";
 
 export type PromptMediaKind = "image" | "video" | "audio";
 const kinds = { Image: "image", Video: "video", Audio: "audio" } as const;
@@ -26,7 +25,6 @@ export function promptMediaSlots(
     const kind = assets[reference.assetId ?? ""]?.kind;
     if (kind && kind !== "font" && kind !== "lut" && kind !== "model") slots[kind].push(reference);
   }
-  if (model === FAL_KLING_O3_REFERENCE_MODEL && /@Element\d+/.test(prompt)) slots.image.shift();
   return slots;
 }
 

@@ -1,5 +1,3 @@
-import {falV7ForEndpoint,falV7UsesSourceDuration} from './fal-models-v7';
-import { DIRECT_MEDIA_MODELS, buildXaiInput } from "../media/direct-media";
 import type {
   GenerationConfig,
   GenerationReference,
@@ -10,32 +8,27 @@ import type {
 } from "../ipc/types";
 import { defaultConfig } from "../domain/domain";
 import { assertMockProviderAvailable, mockProviderIssue, MOCK_PROVIDER_ENABLED } from "./mock-provider";
-import { isFalAudioEndpoint, falMusicBilling, falAudioPreset } from './fal-music';
 import type { DesktopLocale } from '../ipc/desktop-language';
 import { desktopMessage } from '../i18n/desktop-i18n';
 import { desktopNodeComposerCopy } from '../i18n/desktop-node-composer-copy';
-import { byokService, parseByokModelId } from "../ipc/byok";
+import { openkinoCloud, parseOpenkinoModelId } from "../ipc/openkino-cloud";
 import { SUNO_CUSTOM_PARAMETERS } from "./suno-parameters";
 import { onOpenkinoCatalogChanged } from "./openkino-catalog";
 import { OPENKINO_MEDIA_UPLOAD_MAX_BYTES, openkinoModelSpec, type OpenkinoModelSpec } from "./openkino-models";
-import {
-  buildFalInput,
-  falVeoGrokMode,
-  falVeoGrokRatios,
-  falVideoModelGroup,
-  falAudioPresetMode,
-  falAudioInputEndpoint,
-  usesFalDraft,
-  FAL_MODELS as FAL_ONLY_MODELS,
-  isMultimodalReferenceModel,
-  type FalReference,
-} from "./fal-models";
-import { buildFalPrompt } from "./fal-prompt";
+import { buildGenerationPrompt } from "./generation-prompt";
 import { assertPromptProviderSupport, type PromptDocument } from "../media/prompt-document";
 import { PromptIssue } from "../media/prompt-issue";
 import { orderedReferences } from "../domain/references";
-import { BYTEPLUS_VIDEO_PRESET } from "./byteplus";
-import { FAL_VIDEO_UPSCALE_MODEL } from "../media/video-upscale";
+export interface MediaReference {
+  kind?: "image" | "video" | "audio";
+  role?: GenerationReference["role"];
+  width?: number;
+  height?: number;
+  duration?: number;
+  sizeBytes?: number;
+  mimeType?: string;
+  dataUri: string;
+}
 import { hostedGenerationConfig } from '../ipc/platform-generation';
 import { LOCAL_CLI_PRESETS, isLocalCliProvider, localCliOf } from '../media/local-cli-media';
 import { LOCAL_TEXT_MODELS, isLocalTextModel, localTextModel } from './text-models';
@@ -51,7 +44,7 @@ function openkinoPresetFromSpec<K extends "image" | "video" | "audio">(
     id,
     label,
     kind,
-    provider: "byok" as const,
+    provider: "openkino" as const,
     aliases: [] as readonly string[],
     ratios: spec.ratios,
     ...(spec.defaultRatio ? { defaultRatio: spec.defaultRatio } : {}),
@@ -81,13 +74,13 @@ function requireOpenkinoSpec(modelId: string): OpenkinoModelSpec {
 }
 
 function openkinoMediaPresets() { return [
-  ...(byokService("openkino").defaultImageModels ?? []).map(model =>
+  ...(openkinoCloud.defaultImageModels ?? []).map(model =>
     openkinoPresetFromSpec(model.id, model.name, "image", requireOpenkinoSpec(model.id)),
   ),
-  ...(byokService("openkino").defaultVideoModels ?? []).map(model =>
+  ...(openkinoCloud.defaultVideoModels ?? []).map(model =>
     openkinoPresetFromSpec(model.id, model.name, "video", requireOpenkinoSpec(model.id)),
   ),
-  ...(byokService("openkino").defaultAudioModels ?? []).map(model =>
+  ...(openkinoCloud.defaultAudioModels ?? []).map(model =>
     openkinoPresetFromSpec(model.id, model.name, "audio", requireOpenkinoSpec(model.id)),
   ),
 ]; }
@@ -95,18 +88,8 @@ function openkinoMediaPresets() { return [
 /** UI count and provider request count are different for videos. */
 function allGenerationModels() { return [
   ...openkinoMediaPresets(),
-  ...DIRECT_MEDIA_MODELS.map(model => ({ ...model, batchMode: "per-output" as const })),
   ...LOCAL_CLI_PRESETS.map(preset => ({ ...preset, batchMode: "per-output" as const })),
   ...LOCAL_TEXT_MODELS.map(model => ({ ...model, batchMode: "single-request" as const })),
-  { ...BYTEPLUS_VIDEO_PRESET, provider: "byteplus" as const, batchMode: "per-output" as const },
-  ...FAL_ONLY_MODELS.map((model) => ({
-    ...model,
-    group: falVideoModelGroup(model.id),
-    provider: "fal" as const,
-    batchMode: "per-output" as
-      | "per-output"
-      | "single-request",
-  })),
 ]; }
 export let GENERATION_MODELS = allGenerationModels();
 onOpenkinoCatalogChanged(() => { GENERATION_MODELS = allGenerationModels(); });
@@ -119,47 +102,17 @@ export function videoModeRatios(model: string, mode?: string): string[] | undefi
     if (modeSpecific) return [...modeSpecific];
     return [...spec.ratios];
   }
-  return falVeoGrokRatios(model, mode);
 }
-function byokFallbackModel(kind: NodeKind, modelId: string) {
-  if (kind !== "image" && kind !== "video" && kind !== "audio") return undefined;
-  const parsed = parseByokModelId(modelId);
-  if (!parsed) return undefined;
-  const spec = openkinoModelSpec(modelId);
-  if (spec && spec.kind === kind) {
-    return openkinoPresetFromSpec(modelId, parsed.upstreamModel, kind, spec);
-  }
-  if (parsed.service === "openkino") return undefined;
-  const service = byokService(parsed.service);
-  if (!service.capabilities.includes(kind)) return undefined;
-  return {
-    id: modelId,
-    label: parsed.upstreamModel,
-    kind,
-    provider: "byok" as const,
-    aliases: [] as readonly string[],
-    ratios: kind === "audio" ? (["1:1"] as readonly string[]) : (["16:9", "9:16", "1:1", "4:3", "3:4"] as readonly string[]),
-    resolutions: kind === "video" ? (["720p", "1080p"] as readonly string[]) : kind === "audio" ? (["standard"] as readonly string[]) : (["1K", "2K", "4K"] as readonly string[]),
-    durations: kind === "video" ? ([5, 10] as readonly number[]) : ([0] as readonly number[]),
-    counts: kind === "image" ? ([1, 2, 4] as readonly number[]) : ([1] as readonly number[]),
-    modes: ["标准"] as readonly string[],
-    references: kind === "audio" ? ("none" as const) : ("images" as const),
-    minReferences: 0,
-    batchMode: "per-output" as const,
-  };
-}
-
 function canonicalOpenkinoResolution(raw: string, spec?: OpenkinoModelSpec): string {
   const trimmed = raw.trim();
   return spec?.resolutions.find(candidate => candidate.toLowerCase() === trimmed.toLowerCase()) ?? trimmed;
 }
 
-/** Shared BYOK / OpenKino Cloud media request payload builder used by both UI generation and Agent video preparation. */
-export function buildByokMediaInput(
+export function buildOpenkinoMediaInput(
   kind: "image" | "video" | "audio",
   prompt: string,
   config: GenerationConfig,
-  prepared: ReadonlyArray<{ kind?: "image" | "video" | "audio"; role?: FalReference["role"]; dataUri: unknown }>,
+  prepared: ReadonlyArray<{ kind?: "image" | "video" | "audio"; role?: MediaReference["role"]; dataUri: unknown }>,
 ): Record<string, unknown> {
   const imageRefs = prepared
     .filter(item => (item.kind === "image" || !item.kind) && typeof item.dataUri === "string" && item.dataUri.length > 0)
@@ -173,7 +126,7 @@ export function buildByokMediaInput(
     .map(item => item.dataUri as string);
   const params = config.parameters && typeof config.parameters === "object" ? config.parameters : undefined;
   const spec = openkinoModelSpec(config.model);
-  const upstreamModel = parseByokModelId(config.model)?.upstreamModel ?? config.model;
+  const upstreamModel = parseOpenkinoModelId(config.model)?.upstreamModel ?? config.model;
   const resolvedRes = canonicalOpenkinoResolution(config.resolution, spec);
 
   if (kind === "audio") {
@@ -587,23 +540,14 @@ export function buildByokMediaInput(
   };
 }
 
-/** Resolves the canonical provider for a model ID so `<service>/<model>` (e.g. `openkino/happywan`) always routes to `byok` instead of failing with a provider/model mismatch. */
 export function normalizeGenerationConfigProvider<T extends { provider?: GenerationConfig["provider"]; model: string }>(
   kind: NodeKind,
   config: T,
 ): T & { provider: GenerationConfig["provider"] } {
   if (config.provider === "mock") return config as T & { provider: GenerationConfig["provider"] };
-  const byokParsed = parseByokModelId(config.model);
-  if (byokParsed && (kind === "image" || kind === "video" || kind === "audio")) {
-    return { ...config, provider: "byok" };
-  }
   const preset = generationModel(kind, config.model);
-  if (!config.provider) {
-    return { ...config, provider: (preset?.provider ?? "fal") as GenerationConfig["provider"] };
-  }
-  if (preset && preset.provider !== config.provider && !isLocalCliProvider(config.provider)) {
-    return { ...config, provider: preset.provider as GenerationConfig["provider"] };
-  }
+  if (preset) return { ...config, provider: preset.provider };
+  if (!config.provider) throw new Error("该模型来源已下线，请重新选择模型");
   return config as T & { provider: GenerationConfig["provider"] };
 }
 
@@ -614,8 +558,7 @@ export function generationModel(kind: NodeKind, modelId: string, mode?: string) 
       (model.id === modelId || model.aliases.some((id) => id === modelId)),
   );
   const ratios = kind === "video" ? videoModeRatios(modelId, mode) : undefined;
-  return preset && ratios ? { ...preset, ratios, ...(modelId !== preset.id ? { modes: [falVeoGrokMode(modelId)!] } : {}) }
-    : preset ?? (kind === 'audio' && isFalAudioEndpoint(modelId) ? falAudioPreset(modelId) : byokFallbackModel(kind, modelId));
+  return preset && ratios ? { ...preset, ratios } : preset;
 }
 
 /** An unsupported provider/model pair fails before a real client is created. */
@@ -623,6 +566,8 @@ export function providerRequestPlan(kind: NodeKind, config: GenerationConfig) {
   assertMockProviderAvailable(config.provider);
   if (config.provider === "mock")
     return { requests: 1, outputsPerRequest: config.count };
+  if (config.provider !== "openkino" && config.provider !== "local_cli")
+    throw new Error("该模型来源已下线，请重新选择模型");
   if (kind === "text" && config.provider === "local_cli") {
     if (!isLocalTextModel(config.model))
       throw new Error("文本节点需要有效本机 CLI 文本模型；不会提交或扣费。");
@@ -667,50 +612,23 @@ export function generationPreflightFailure(
       throw new Error("真实生成目前只支持图片、视频、音频和文本。");
     const plan = providerRequestPlan(kind, config);
     if (kind === "text") {
-      if (config.provider === "vertex") throw new Error("Vertex 文本模型已停止支持；旧任务仍可查看。");
-      if (config.provider === "local_cli") {
-        const textModel = localTextModel(config.model);
-        if (!textModel) throw new Error("文本节点需要有效本机 CLI 文本模型；不会提交或扣费。");
-        for (const reference of references) {
-          if (reference.text !== undefined) continue;
-          const asset = reference.assetId && assets[reference.assetId];
-          if (!asset) throw new Error("引用的素材尚未生成或已丢失，请先补齐引用。");
-          throw new Error(`本机 ${textModel.label} 文本生成只接受文本引用，请移除${asset.kind === "image" ? "图片" : asset.kind === "video" ? "视频" : asset.kind === "audio" ? "音频" : "该素材"}引用。`);
-        }
-        buildFalPrompt(prompt, references, config.model, promptDocument, assets);
-        return undefined;
-      }
-      if (config.provider !== "fal") throw new Error("文本节点需要有效文本模型。");
-      assertPromptProviderSupport(config.provider, promptDocument, config.model);
+      const textModel = localTextModel(config.model);
+      if (!textModel) throw new Error("文本节点需要有效本机 CLI 文本模型；不会提交或扣费。");
       for (const reference of references) {
         if (reference.text !== undefined) continue;
-        if (!reference.assetId || !assets[reference.assetId]) throw new Error("引用的素材尚未生成或已丢失，请先补齐引用。");
+        const asset = reference.assetId && assets[reference.assetId];
+        if (!asset) throw new Error("引用的素材尚未生成或已丢失，请先补齐引用。");
+        throw new Error(`本机 ${textModel.label} 文本生成只接受文本引用，请移除${asset.kind === "image" ? "图片" : asset.kind === "video" ? "视频" : asset.kind === "audio" ? "音频" : "该素材"}引用。`);
       }
-      buildFalPrompt(prompt, references, config.model, promptDocument, assets);
-      return undefined;
-    }
-    if (config.provider === "byteplus") {
-      const media = references.filter(r => r.text === undefined);
-      if (kind !== "video" || media.some(r => !r.assetId || assets[r.assetId]?.kind !== "image"))
-        throw new Error("BytePlus 需要有效视频节点与已登记参考素材");
-      assertPromptProviderSupport(config.provider, promptDocument, config.model);
-      buildFalPrompt(prompt, references, config.model, promptDocument, assets);
+      buildGenerationPrompt(prompt, references, config.model, promptDocument, assets);
       return undefined;
     }
     assertPromptProviderSupport(config.provider, promptDocument, config.model);
     const media = references.filter((reference) => reference.text === undefined);
-    if (config.inpaint && (kind !== "image" || config.provider !== "fal" || !["openai/gpt-image-2", "openai/gpt-image-2/edit"].includes(config.model) || media[0]?.assetId !== config.inpaint.sourceAssetId || !assets[config.inpaint.maskAssetId]))
-      throw new Error("局部遮罩修改需要 GPT Image 2、原图为首个参考及有效遮罩");
-    const prepared: FalReference[] = media.map((reference) => {
+    if (config.inpaint) throw new Error("当前模型不支持局部遮罩修改。");
+    const prepared: MediaReference[] = media.map((reference) => {
       const asset = reference.assetId && assets[reference.assetId];
       if (!asset || asset.kind === "font" || asset.kind === "lut" || asset.kind === "model") throw new Error("引用的素材尚未生成、已丢失或类型不支持。");
-      if (falAudioInputEndpoint(kind, config) && !falV7ForEndpoint(config.model)) {
-        if (asset.kind !== "audio") throw new Error("fal 音频端点只接受连入的音频。");
-      } else if (
-        config.provider !== "byok" && !isMultimodalReferenceModel(config.model) && config.model !== FAL_VIDEO_UPSCALE_MODEL
-      )
-        if (asset.kind !== "image")
-          throw new Error("当前模型只接受图片参考，请移除视频或音频引用。");
       return {
         role: reference.role,
         kind: asset.kind,
@@ -723,11 +641,11 @@ export function generationPreflightFailure(
             : "data:image/png;base64,YQ==",
       };
     });
-    if (kind === 'video' && config.provider === 'byok' && config.parameters?.draft_task_id !== undefined) {
-      buildByokMediaInput('video',prompt,config,prepared);
+    if (kind === 'video' && config.provider === 'openkino' && config.parameters?.draft_task_id !== undefined) {
+      buildOpenkinoMediaInput('video',prompt,config,prepared);
       return undefined;
     }
-    const requestPrompt = buildFalPrompt(
+    const requestPrompt = buildGenerationPrompt(
       prompt,
       references,
       config.model,
@@ -740,234 +658,220 @@ export function generationPreflightFailure(
       cli.assertInput(kind, {...config,count:plan.outputsPerRequest}, requestPrompt, references);
       return undefined;
     }
-    if (config.provider === "xai") {
-      buildXaiInput(kind, requestPrompt, {...config,count:plan.outputsPerRequest}, prepared);
-      return undefined;
+    const spec = requireOpenkinoSpec(config.model);
+    const modelLabel = generationModel(kind, config.model)?.label ?? config.model;
+    const imgRefs = prepared.filter(r => r.kind === "image");
+    const vidRefs = prepared.filter(r => r.kind === "video");
+    const audRefs = prepared.filter(r => r.kind === "audio");
+    const totalRefs = prepared.length;
+
+    if (spec.references === "none" && totalRefs > 0) {
+      throw new Error(`${modelLabel} 不支持参考素材输入，请移除参考连接。`);
     }
-    if (config.provider === "byok") {
-      if (!parseByokModelId(config.model)) throw new Error("BYOK 模型格式应为 <service>/<model-id>");
-      const spec = openkinoModelSpec(config.model);
-      if (spec) {
-        const modelLabel = generationModel(kind, config.model)?.label ?? config.model;
-        const imgRefs = prepared.filter(r => r.kind === "image");
-        const vidRefs = prepared.filter(r => r.kind === "video");
-        const audRefs = prepared.filter(r => r.kind === "audio");
-        const totalRefs = prepared.length;
+    if (vidRefs.length > 0 && spec.maxVideos === 0) {
+      throw new Error(`${modelLabel} 不支持视频参考，请移除视频引用。`);
+    }
+    if (audRefs.length > 0 && spec.maxAudios === 0) {
+      throw new Error(`${modelLabel} 不支持音频参考，请移除音频引用。`);
+    }
+    if (imgRefs.length > 0 && spec.maxImages === 0) {
+      throw new Error(`${modelLabel} 不支持图片参考，请移除图片引用。`);
+    }
 
-        if (spec.references === "none" && totalRefs > 0) {
-          throw new Error(`${modelLabel} 不支持参考素材输入，请移除参考连接。`);
-        }
-        if (vidRefs.length > 0 && spec.maxVideos === 0) {
-          throw new Error(`${modelLabel} 不支持视频参考，请移除视频引用。`);
-        }
-        if (audRefs.length > 0 && spec.maxAudios === 0) {
-          throw new Error(`${modelLabel} 不支持音频参考，请移除音频引用。`);
-        }
-        if (imgRefs.length > 0 && spec.maxImages === 0) {
-          throw new Error(`${modelLabel} 不支持图片参考，请移除图片引用。`);
-        }
+    const isEditMode = kind === "video" && config.mode === "视频编辑";
+    const isExtendMode = kind === "video" && config.mode === "视频续写";
+    const isFirstFrameMode = kind === "video" && config.mode === "首帧";
+    const isFirstLastFrameMode = kind === "video" && config.mode === "首尾帧";
 
-        const isEditMode = kind === "video" && config.mode === "视频编辑";
-        const isExtendMode = kind === "video" && config.mode === "视频续写";
-        const isFirstFrameMode = kind === "video" && config.mode === "首帧";
-        const isFirstLastFrameMode = kind === "video" && config.mode === "首尾帧";
-
-        if (isFirstFrameMode) {
-          if (imgRefs.length > 1) {
-            throw new Error(`${modelLabel} 首帧模式最多支持 1 张图片，当前有 ${imgRefs.length} 张。`);
-          }
-          if (vidRefs.length > 0 || audRefs.length > 0) {
-            throw new Error(`${modelLabel} 首帧模式仅支持图片参考，请移除视频或音频引用。`);
-          }
-        }
-        if (isFirstLastFrameMode) {
-          if (imgRefs.length > 2) {
-            throw new Error(`${modelLabel} 首尾帧模式最多支持 2 张图片，当前有 ${imgRefs.length} 张。`);
-          }
-          if (vidRefs.length > 0 || audRefs.length > 0) {
-            throw new Error(`${modelLabel} 首尾帧模式仅支持图片参考，请移除视频或音频引用。`);
-          }
-          const hasExplicitFirst = imgRefs.some(r => r.role === "first-frame");
-          const hasExplicitLast = imgRefs.some(r => r.role === "last-frame");
-          const hasUntaggedImg = imgRefs.some(r => r.role !== "first-frame" && r.role !== "last-frame");
-          if (hasExplicitLast && !hasExplicitFirst && !hasUntaggedImg && config.model !== "openkino/happywan") {
-            throw new Error(`${modelLabel} 首尾帧模式不能仅设置尾帧，请先提供首帧图片。`);
-          }
-        }
-        if (isEditMode && vidRefs.length === 0) {
-          throw new Error(`${modelLabel} 视频编辑模式至少需要 1 段参考视频。`);
-        }
-        if (isExtendMode) {
-          if (vidRefs.length === 0) {
-            throw new Error(`${modelLabel} 视频续写模式至少需要 1 段参考视频。`);
-          }
-          if (audRefs.length > 0) {
-            throw new Error(`${modelLabel} 视频续写模式不支持音频参考，请移除音频引用。`);
-          }
-          if (config.model === "openkino/kling-4.0-flash" && imgRefs.length > 0) {
-            throw new Error(`${modelLabel} 视频续写模式不支持图片参考，请移除图片引用。`);
-          }
-          if (config.model === "openkino/kling-4.0" && imgRefs.length > 1) {
-            throw new Error(`${modelLabel} 视频续写模式最多支持 1 张尾帧图片。`);
-          }
-        }
-
-        if (imgRefs.length > spec.maxImages) {
-          throw new Error(`${modelLabel} 最多支持 ${spec.maxImages} 张参考图片，当前有 ${imgRefs.length} 张。`);
-        }
-        if (vidRefs.length > spec.maxVideos) {
-          throw new Error(`${modelLabel} 最多支持 ${spec.maxVideos} 段参考视频，当前有 ${vidRefs.length} 段。`);
-        }
-        if (audRefs.length > spec.maxAudios) {
-          throw new Error(`${modelLabel} 最多支持 ${spec.maxAudios} 段参考音频，当前有 ${audRefs.length} 段。`);
-        }
-        if (spec.maxTotalReferences !== undefined && totalRefs > spec.maxTotalReferences) {
-          throw new Error(`${modelLabel} 最多支持 ${spec.maxTotalReferences} 个参考素材，当前有 ${totalRefs} 个。`);
-        }
-        if (spec.maxVideoRefSeconds !== undefined && vidRefs.length > 0) {
-          const totalVideoSec = vidRefs.reduce((sum, ref) => sum + (ref.duration ?? 0), 0);
-          if (totalVideoSec > spec.maxVideoRefSeconds + 0.2) {
-            throw new Error(`${modelLabel} 的参考视频总时长不能超过 ${spec.maxVideoRefSeconds} 秒，当前为 ${totalVideoSec.toFixed(1)} 秒。`);
-          }
-        }
-        if (audRefs.length > 0) {
-          for (const ref of audRefs) {
-            if (typeof ref.duration === "number" && ref.duration > 0) {
-              if (spec.minAudioClipSeconds !== undefined && ref.duration < spec.minAudioClipSeconds - 0.05) {
-                throw new Error(`${modelLabel} 单段参考音频时长需至少 ${spec.minAudioClipSeconds} 秒，当前为 ${ref.duration.toFixed(1)} 秒。`);
-              }
-              if (spec.maxAudioClipSeconds !== undefined && ref.duration > spec.maxAudioClipSeconds + 0.2) {
-                throw new Error(`${modelLabel} 单段参考音频时长不能超过 ${spec.maxAudioClipSeconds} 秒，当前为 ${ref.duration.toFixed(1)} 秒。`);
-              }
-            }
-          }
-          if (spec.maxAudioRefSeconds !== undefined) {
-            const totalAudioSec = audRefs.reduce((sum, ref) => sum + (ref.duration ?? 0), 0);
-            if (totalAudioSec > spec.maxAudioRefSeconds + 0.2) {
-              throw new Error(`${modelLabel} 的参考音频总时长不能超过 ${spec.maxAudioRefSeconds} 秒，当前为 ${totalAudioSec.toFixed(1)} 秒。`);
-            }
-          }
-        }
-        for (const ref of prepared) {
-          if (typeof ref.sizeBytes === "number" && ref.sizeBytes > OPENKINO_MEDIA_UPLOAD_MAX_BYTES) {
-            throw new Error(`${modelLabel} 单个参考素材不能超过 64 MiB。`);
-          }
-        }
-        if (spec.maxCombinedRefBytes !== undefined) {
-          const totalRefBytes = prepared.reduce((sum, ref) => sum + (typeof ref.sizeBytes === "number" ? ref.sizeBytes : 0), 0);
-          if (totalRefBytes > spec.maxCombinedRefBytes) {
-            const limitMiB = Math.round(spec.maxCombinedRefBytes / (1024 * 1024));
-            throw new Error(`${modelLabel} 参考素材总大小不能超过 ${limitMiB} MiB。`);
-          }
-        }
-
-        if (!spec.modes.includes(config.mode)) throw new Error(`${modelLabel} 不支持模式 ${config.mode}。`);
-        if (!spec.ratios.includes(config.ratio)) throw new Error(`${modelLabel} 不支持比例 ${config.ratio}。`);
-        if (!spec.counts.includes(plan.outputsPerRequest)) throw new Error(`${modelLabel} 不支持生成数量 ${config.count}。`);
-        const resLower = (config.resolution ?? "").trim().toLowerCase();
-        const resMatches = spec.resolutions.some(candidate => candidate.toLowerCase() === resLower);
-        if (!resMatches) {
-          throw new Error(`${modelLabel} 不支持分辨率 ${config.resolution}，可选：${spec.resolutions.join(" / ")}。`);
-        }
-
-        if (kind === "video" && !(isEditMode && spec.durations.includes(-1)) && !spec.durations.includes(config.duration)) {
-          const minDur = spec.durations.find(duration => duration > 0);
-          const maxDur = spec.durations[spec.durations.length - 1];
-          throw new Error(`${modelLabel} 视频时长需在 ${minDur}–${maxDur} 秒之间，当前为 ${config.duration} 秒。`);
-        }
-
-        const params = config.parameters && typeof config.parameters === "object" ? config.parameters : undefined;
-        if (kind === "video" && params?.audio_setting === "origin") {
-          if (vidRefs.length === 0) {
-            throw new Error(`${modelLabel} 保留原视频音频（audio_setting=origin）需要连接参考视频。`);
-          }
-          if (
-            isExtendMode ||
-            isFirstFrameMode ||
-            isFirstLastFrameMode ||
-            (config.model === "openkino/kling-4.0-flash" && isEditMode)
-          ) {
-            throw new Error(`${modelLabel} 当前模式不支持 audio_setting=origin。`);
-          }
-        }
-
-        const effectiveResUpper = (canonicalOpenkinoResolution(config.resolution, spec) ?? "").toUpperCase();
-        const taskVal = typeof params?.task === "string" ? params.task.trim() : undefined;
-        const genTypeVal = typeof params?.generation_type === "string" ? params.generation_type.trim() : undefined;
-        const outFmtVal = typeof params?.output_format === "string" ? params.output_format.trim().toLowerCase() : undefined;
-        const bgVal = typeof params?.background === "string" ? params.background.trim().toLowerCase() : undefined;
-
-        const isNb3 = config.model === "openkino/nano-banana-3" || config.model === "openkino/nano-banana-3-ext";
-        const isNb3Upscale = isNb3 && (taskVal === "upscale" || genTypeVal === "upscale");
-        const isNb3Svg = isNb3 && (taskVal === "svg" || taskVal === "svg_layering" || genTypeVal === "svg_layering" || outFmtVal === "svg");
-        if (isNb3Upscale) {
-          if (effectiveResUpper === "1K") {
-            throw new Error(`${modelLabel} 超分任务不支持 1K，请选择 2K / 4K / 8K。`);
-          }
-          if (imgRefs.length === 0) {
-            throw new Error(`${modelLabel} 超分任务需要至少 1 张参考图片。`);
-          }
-        }
-        if (isNb3Svg) {
-          if (effectiveResUpper === "4K" || effectiveResUpper === "8K") {
-            throw new Error(`${modelLabel} SVG 分层模式仅支持 1K 或 2K，不支持 ${effectiveResUpper}。`);
-          }
-          if (bgVal === "transparent" || bgVal === "opaque") {
-            throw new Error(`${modelLabel} SVG 分层模式不支持 background=${bgVal}，请留空或设为 auto。`);
-          }
-        }
-        if (config.model === "openkino/nano-banana-3" && params?.google_image_search === true && params?.google_search !== true) {
-          throw new Error(`${modelLabel} 开启 Google 图片搜索时必须同时开启 Google 搜索。`);
-        }
-
-        const isGptImage26 = config.model === "openkino/gpt-image-2.6-flare" || config.model === "openkino/gpt-image-2.6-sunburst";
-        const isGptImage = isGptImage26 || config.model === "openkino/gpt-image-2";
-        if (isGptImage26 && outFmtVal === "gif" && bgVal === "transparent") {
-          throw new Error(`${modelLabel} GIF 输出不支持透明背景（background=transparent）。`);
-        }
-        if (isGptImage26 && outFmtVal === "svg" && config.count > 1) {
-          throw new Error(`${modelLabel} SVG 输出仅支持生成 1 张（count=1）。`);
-        }
-        if (isGptImage && params?.output_compression !== undefined) {
-          if (outFmtVal !== "jpeg" && outFmtVal !== "jpg" && outFmtVal !== "webp") {
-            throw new Error(`${modelLabel} output_compression 仅支持 jpeg 或 webp 输出格式。`);
-          }
-          if (typeof params.output_compression !== "number" || !Number.isInteger(params.output_compression) || params.output_compression < 0 || params.output_compression > 100) {
-            throw new Error(`${modelLabel} output_compression 需为 0–100 之间的整数。`);
-          }
-        }
-
-        if (config.model === "openkino/suno") {
-          const isSunoCustom = config.mode === "歌词成曲";
-          if (isSunoCustom && typeof params?.title === "string" && params.title.trim().length > 80) {
-            throw new Error("Suno 歌名不能超过 80 个字符。");
-          }
-
-        }
-
-        const allowsEmptyByMedia = Boolean(spec.allowEmptyPromptWithMedia)
-          && totalRefs > 0
-          && (!spec.allowEmptyPromptModes
-            || spec.allowEmptyPromptModes.includes(config.mode)
-            || (config.mode === "标准" && spec.allowEmptyPromptModes.includes(spec.modes[0])));
-        const allowsEmptySunoInstrumental = config.model === "openkino/suno"
-          && config.mode === "歌词成曲"
-          && params?.instrumental === true;
-        const allowsEmptyBananaTask = isNb3Upscale || (isNb3Svg && imgRefs.length > 0);
-        const allowsEmptySeedreamDecomp = config.model === "openkino/seedream-5.5"
-          && params?.layer_decomposition === true
-          && imgRefs.length === 1;
-        if (!requestPrompt.trim() && !allowsEmptyByMedia && !allowsEmptySunoInstrumental && !allowsEmptyBananaTask && !allowsEmptySeedreamDecomp) {
-          throw new Error("请填写提示词");
-        }
-        buildByokMediaInput(kind,requestPrompt,{...config,count:plan.outputsPerRequest},prepared);
-        return undefined;
+    if (isFirstFrameMode) {
+      if (imgRefs.length > 1) {
+        throw new Error(`${modelLabel} 首帧模式最多支持 1 张图片，当前有 ${imgRefs.length} 张。`);
       }
-      if (!requestPrompt.trim()) throw new Error("请填写提示词");
-      return undefined;
+      if (vidRefs.length > 0 || audRefs.length > 0) {
+        throw new Error(`${modelLabel} 首帧模式仅支持图片参考，请移除视频或音频引用。`);
+      }
     }
-    if (config.provider === "vertex") throw new Error("Vertex 媒体模型已停止支持；旧任务仍可查看。");
-    buildFalInput(kind, requestPrompt, { ...config, count: plan.outputsPerRequest }, prepared);
+    if (isFirstLastFrameMode) {
+      if (imgRefs.length > 2) {
+        throw new Error(`${modelLabel} 首尾帧模式最多支持 2 张图片，当前有 ${imgRefs.length} 张。`);
+      }
+      if (vidRefs.length > 0 || audRefs.length > 0) {
+        throw new Error(`${modelLabel} 首尾帧模式仅支持图片参考，请移除视频或音频引用。`);
+      }
+      const hasExplicitFirst = imgRefs.some(r => r.role === "first-frame");
+      const hasExplicitLast = imgRefs.some(r => r.role === "last-frame");
+      const hasUntaggedImg = imgRefs.some(r => r.role !== "first-frame" && r.role !== "last-frame");
+      if (hasExplicitLast && !hasExplicitFirst && !hasUntaggedImg && config.model !== "openkino/happywan") {
+        throw new Error(`${modelLabel} 首尾帧模式不能仅设置尾帧，请先提供首帧图片。`);
+      }
+    }
+    if (isEditMode && vidRefs.length === 0) {
+      throw new Error(`${modelLabel} 视频编辑模式至少需要 1 段参考视频。`);
+    }
+    if (isExtendMode) {
+      if (vidRefs.length === 0) {
+        throw new Error(`${modelLabel} 视频续写模式至少需要 1 段参考视频。`);
+      }
+      if (audRefs.length > 0) {
+        throw new Error(`${modelLabel} 视频续写模式不支持音频参考，请移除音频引用。`);
+      }
+      if (config.model === "openkino/kling-4.0-flash" && imgRefs.length > 0) {
+        throw new Error(`${modelLabel} 视频续写模式不支持图片参考，请移除图片引用。`);
+      }
+      if (config.model === "openkino/kling-4.0" && imgRefs.length > 1) {
+        throw new Error(`${modelLabel} 视频续写模式最多支持 1 张尾帧图片。`);
+      }
+    }
+
+    if (imgRefs.length > spec.maxImages) {
+      throw new Error(`${modelLabel} 最多支持 ${spec.maxImages} 张参考图片，当前有 ${imgRefs.length} 张。`);
+    }
+    if (vidRefs.length > spec.maxVideos) {
+      throw new Error(`${modelLabel} 最多支持 ${spec.maxVideos} 段参考视频，当前有 ${vidRefs.length} 段。`);
+    }
+    if (audRefs.length > spec.maxAudios) {
+      throw new Error(`${modelLabel} 最多支持 ${spec.maxAudios} 段参考音频，当前有 ${audRefs.length} 段。`);
+    }
+    if (spec.maxTotalReferences !== undefined && totalRefs > spec.maxTotalReferences) {
+      throw new Error(`${modelLabel} 最多支持 ${spec.maxTotalReferences} 个参考素材，当前有 ${totalRefs} 个。`);
+    }
+    if (spec.maxVideoRefSeconds !== undefined && vidRefs.length > 0) {
+      const totalVideoSec = vidRefs.reduce((sum, ref) => sum + (ref.duration ?? 0), 0);
+      if (totalVideoSec > spec.maxVideoRefSeconds + 0.2) {
+        throw new Error(`${modelLabel} 的参考视频总时长不能超过 ${spec.maxVideoRefSeconds} 秒，当前为 ${totalVideoSec.toFixed(1)} 秒。`);
+      }
+    }
+    if (audRefs.length > 0) {
+      for (const ref of audRefs) {
+        if (typeof ref.duration === "number" && ref.duration > 0) {
+          if (spec.minAudioClipSeconds !== undefined && ref.duration < spec.minAudioClipSeconds - 0.05) {
+            throw new Error(`${modelLabel} 单段参考音频时长需至少 ${spec.minAudioClipSeconds} 秒，当前为 ${ref.duration.toFixed(1)} 秒。`);
+          }
+          if (spec.maxAudioClipSeconds !== undefined && ref.duration > spec.maxAudioClipSeconds + 0.2) {
+            throw new Error(`${modelLabel} 单段参考音频时长不能超过 ${spec.maxAudioClipSeconds} 秒，当前为 ${ref.duration.toFixed(1)} 秒。`);
+          }
+        }
+      }
+      if (spec.maxAudioRefSeconds !== undefined) {
+        const totalAudioSec = audRefs.reduce((sum, ref) => sum + (ref.duration ?? 0), 0);
+        if (totalAudioSec > spec.maxAudioRefSeconds + 0.2) {
+          throw new Error(`${modelLabel} 的参考音频总时长不能超过 ${spec.maxAudioRefSeconds} 秒，当前为 ${totalAudioSec.toFixed(1)} 秒。`);
+        }
+      }
+    }
+    for (const ref of prepared) {
+      if (typeof ref.sizeBytes === "number" && ref.sizeBytes > OPENKINO_MEDIA_UPLOAD_MAX_BYTES) {
+        throw new Error(`${modelLabel} 单个参考素材不能超过 64 MiB。`);
+      }
+    }
+    if (spec.maxCombinedRefBytes !== undefined) {
+      const totalRefBytes = prepared.reduce((sum, ref) => sum + (typeof ref.sizeBytes === "number" ? ref.sizeBytes : 0), 0);
+      if (totalRefBytes > spec.maxCombinedRefBytes) {
+        const limitMiB = Math.round(spec.maxCombinedRefBytes / (1024 * 1024));
+        throw new Error(`${modelLabel} 参考素材总大小不能超过 ${limitMiB} MiB。`);
+      }
+    }
+
+    if (!spec.modes.includes(config.mode)) throw new Error(`${modelLabel} 不支持模式 ${config.mode}。`);
+    if (!spec.ratios.includes(config.ratio)) throw new Error(`${modelLabel} 不支持比例 ${config.ratio}。`);
+    if (!spec.counts.includes(plan.outputsPerRequest)) throw new Error(`${modelLabel} 不支持生成数量 ${config.count}。`);
+    const resLower = (config.resolution ?? "").trim().toLowerCase();
+    const resMatches = spec.resolutions.some(candidate => candidate.toLowerCase() === resLower);
+    if (!resMatches) {
+      throw new Error(`${modelLabel} 不支持分辨率 ${config.resolution}，可选：${spec.resolutions.join(" / ")}。`);
+    }
+
+    if (kind === "video" && !(isEditMode && spec.durations.includes(-1)) && !spec.durations.includes(config.duration)) {
+      const minDur = spec.durations.find(duration => duration > 0);
+      const maxDur = spec.durations[spec.durations.length - 1];
+      throw new Error(`${modelLabel} 视频时长需在 ${minDur}–${maxDur} 秒之间，当前为 ${config.duration} 秒。`);
+    }
+
+    const params = config.parameters && typeof config.parameters === "object" ? config.parameters : undefined;
+    if (kind === "video" && params?.audio_setting === "origin") {
+      if (vidRefs.length === 0) {
+        throw new Error(`${modelLabel} 保留原视频音频（audio_setting=origin）需要连接参考视频。`);
+      }
+      if (
+        isExtendMode ||
+        isFirstFrameMode ||
+        isFirstLastFrameMode ||
+        (config.model === "openkino/kling-4.0-flash" && isEditMode)
+      ) {
+        throw new Error(`${modelLabel} 当前模式不支持 audio_setting=origin。`);
+      }
+    }
+
+    const effectiveResUpper = (canonicalOpenkinoResolution(config.resolution, spec) ?? "").toUpperCase();
+    const taskVal = typeof params?.task === "string" ? params.task.trim() : undefined;
+    const genTypeVal = typeof params?.generation_type === "string" ? params.generation_type.trim() : undefined;
+    const outFmtVal = typeof params?.output_format === "string" ? params.output_format.trim().toLowerCase() : undefined;
+    const bgVal = typeof params?.background === "string" ? params.background.trim().toLowerCase() : undefined;
+
+    const isNb3 = config.model === "openkino/nano-banana-3" || config.model === "openkino/nano-banana-3-ext";
+    const isNb3Upscale = isNb3 && (taskVal === "upscale" || genTypeVal === "upscale");
+    const isNb3Svg = isNb3 && (taskVal === "svg" || taskVal === "svg_layering" || genTypeVal === "svg_layering" || outFmtVal === "svg");
+    if (isNb3Upscale) {
+      if (effectiveResUpper === "1K") {
+        throw new Error(`${modelLabel} 超分任务不支持 1K，请选择 2K / 4K / 8K。`);
+      }
+      if (imgRefs.length === 0) {
+        throw new Error(`${modelLabel} 超分任务需要至少 1 张参考图片。`);
+      }
+    }
+    if (isNb3Svg) {
+      if (effectiveResUpper === "4K" || effectiveResUpper === "8K") {
+        throw new Error(`${modelLabel} SVG 分层模式仅支持 1K 或 2K，不支持 ${effectiveResUpper}。`);
+      }
+      if (bgVal === "transparent" || bgVal === "opaque") {
+        throw new Error(`${modelLabel} SVG 分层模式不支持 background=${bgVal}，请留空或设为 auto。`);
+      }
+    }
+    if (config.model === "openkino/nano-banana-3" && params?.google_image_search === true && params?.google_search !== true) {
+      throw new Error(`${modelLabel} 开启 Google 图片搜索时必须同时开启 Google 搜索。`);
+    }
+
+    const isGptImage26 = config.model === "openkino/gpt-image-2.6-flare" || config.model === "openkino/gpt-image-2.6-sunburst";
+    const isGptImage = isGptImage26 || config.model === "openkino/gpt-image-2";
+    if (isGptImage26 && outFmtVal === "gif" && bgVal === "transparent") {
+      throw new Error(`${modelLabel} GIF 输出不支持透明背景（background=transparent）。`);
+    }
+    if (isGptImage26 && outFmtVal === "svg" && config.count > 1) {
+      throw new Error(`${modelLabel} SVG 输出仅支持生成 1 张（count=1）。`);
+    }
+    if (isGptImage && params?.output_compression !== undefined) {
+      if (outFmtVal !== "jpeg" && outFmtVal !== "jpg" && outFmtVal !== "webp") {
+        throw new Error(`${modelLabel} output_compression 仅支持 jpeg 或 webp 输出格式。`);
+      }
+      if (typeof params.output_compression !== "number" || !Number.isInteger(params.output_compression) || params.output_compression < 0 || params.output_compression > 100) {
+        throw new Error(`${modelLabel} output_compression 需为 0–100 之间的整数。`);
+      }
+    }
+
+    if (config.model === "openkino/suno") {
+      const isSunoCustom = config.mode === "歌词成曲";
+      if (isSunoCustom && typeof params?.title === "string" && params.title.trim().length > 80) {
+        throw new Error("Suno 歌名不能超过 80 个字符。");
+      }
+
+    }
+
+    const allowsEmptyByMedia = Boolean(spec.allowEmptyPromptWithMedia)
+      && totalRefs > 0
+      && (!spec.allowEmptyPromptModes
+        || spec.allowEmptyPromptModes.includes(config.mode)
+        || (config.mode === "标准" && spec.allowEmptyPromptModes.includes(spec.modes[0])));
+    const allowsEmptySunoInstrumental = config.model === "openkino/suno"
+      && config.mode === "歌词成曲"
+      && params?.instrumental === true;
+    const allowsEmptyBananaTask = isNb3Upscale || (isNb3Svg && imgRefs.length > 0);
+    const allowsEmptySeedreamDecomp = config.model === "openkino/seedream-5.5"
+      && params?.layer_decomposition === true
+      && imgRefs.length === 1;
+    if (!requestPrompt.trim() && !allowsEmptyByMedia && !allowsEmptySunoInstrumental && !allowsEmptyBananaTask && !allowsEmptySeedreamDecomp) {
+      throw new Error("请填写提示词");
+    }
+    buildOpenkinoMediaInput(kind,requestPrompt,{...config,count:plan.outputsPerRequest},prepared);
     return undefined;
   } catch (error) {
     if (error instanceof PromptIssue) return { message: desktopMessage(locale, error.copy.id, error.copy.values) };
@@ -984,38 +888,30 @@ export function generationBillingSummary(
   presentation: "full" | "canvas" = "full",
 ) {
   if (MOCK_PROVIDER_ENABLED && config.provider === "mock") return "Mock · 0";
-  if (kind === 'audio' && config.provider === 'fal' && isFalAudioEndpoint(config.model) && !falAudioPresetMode(config)) return falMusicBilling(config, locale);
   if (isLocalCliProvider(config.provider)) return localCliOf(config.model)?.billingText(config, referenceCount) ?? "本机 CLI 额度";
-  const byokParsed = config.provider === "byok" ? parseByokModelId(config.model) : null;
-  const payer = config.provider === "byok" ? (byokParsed ? byokService(byokParsed.service).label : "BYOK")
-    : config.provider === "byteplus" ? "BytePlus" : config.provider === "xai" ? "xAI"
-    : config.provider === "vertex" ? desktopMessage(locale, "generation.billing.legacyGoogle") : "fal";
-  const compactFal = presentation === "canvas" && config.provider === "fal";
+  const payer = "OpenKino";
   const parts = [
-    desktopMessage(locale, compactFal ? "generation.billing.account" : "generation.billing.payer", { payer }),
+    desktopMessage(locale, "generation.billing.payer", { payer }),
     desktopMessage(locale, "generation.billing.references", { count: referenceCount }),
   ];
   if (kind === "text") parts.push(desktopMessage(locale, "generation.billing.text"));
   else {
-    if (!(compactFal && kind === "video")) {
       const output = kind === "audio" ? "generation.billing.tracks"
         : kind === "video" ? "generation.billing.videos" : "generation.billing.images";
       parts.push(desktopMessage(locale, output, { count: config.count }));
-    }
     if (kind === "video") {
-      parts.push(config.model.includes("avatar4") || falV7UsesSourceDuration(config.model)
+      parts.push(config.model.includes("avatar4")
         ? desktopMessage(locale, "generation.billing.inputDuration")
         : desktopMessage(locale, "desktop.duration", { seconds: config.duration }));
     }
     const spec = kind === "audio" ? desktopNodeComposerCopy(locale).option(config.mode)
-      : usesFalDraft(config) ? compactFal && kind === "video" ? "480p" : "Draft · 480p" : config.resolution;
+      : config.resolution;
     parts.push(spec);
   }
-  if (!compactFal) parts.push(desktopMessage(locale, "generation.billing.unknownAmount"));
+  parts.push(desktopMessage(locale, "generation.billing.unknownAmount"));
   return parts.join(" · ");
 }
 
-/** A requested model only pre-fills the native-owned settings form; it does not save credentials. */
 export type GenerationSetupIntent = { kind: "image" | "video" | "audio"; model: string; prompt?: string;referenceAssetIds?:string[] };
 
 /** Pick only capabilities actually sent by the selected adapter. */
@@ -1024,18 +920,13 @@ export function configuredGeneration(
   settings: ProviderSettings,
 ): GenerationConfig {
   if (kind === "text") return defaultConfig("text");
-  // Local CLI models run on the user's own CLI login, so a platform-managed build keeps them instead of falling back to the hosted default.
-  if(settings.platformManaged&&(kind==='image'||kind==='video'||kind==='audio')){
-    const selected=kind==='audio'?(settings.audioModel??''):kind==='image'?settings.imageModel:settings.videoModel;
-    const hostedDefault = hostedGenerationConfig(kind);
-    if (selected === hostedDefault.model || (!openkinoModelSpec(selected) && !isLocalCliProvider(generationModel(kind, selected)?.provider)))
-      return hostedDefault;
-  }
   const modelId = kind === "audio" ? settings.audioModel ?? defaultConfig("audio").model : kind === "video" ? settings.videoModel : settings.imageModel;
   const preset = generationModel(kind, modelId);
+  if (!preset && settings.provider !== "mock" && (kind === "image" || kind === "audio" || kind === "video"))
+    return hostedGenerationConfig(kind);
   const config = {
     ...defaultConfig(kind),
-    provider: MOCK_PROVIDER_ENABLED && settings.provider === "mock" ? "mock" as const : (preset?.provider ?? "fal"),
+    provider: MOCK_PROVIDER_ENABLED && settings.provider === "mock" ? "mock" as const : preset!.provider,
     model: modelId,
   };
   if (config.provider === "mock")
@@ -1043,7 +934,7 @@ export function configuredGeneration(
       ? { ...config, mode: "全能参考", ratio: "16:9" }
       : config;
   if (preset) {
-    const mode = falVeoGrokMode(modelId) ?? (falV7ForEndpoint(config.model)&&config.model.endsWith('/precision')&&(preset.modes as readonly string[]).includes('precision')?'precision':preset.modes[0]);
+    const mode = preset.modes[0];
     const ratios: readonly string[] = (kind === "video" ? videoModeRatios(modelId, mode) : undefined) ?? preset.ratios;
     const defaultRatio = "defaultRatio" in preset && typeof preset.defaultRatio === "string" && ratios.includes(preset.defaultRatio)
       ? preset.defaultRatio

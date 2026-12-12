@@ -10,13 +10,6 @@ import type { PromptDocument } from "../media/prompt-document";
 
 export const HISTORY_PAGE_LIMIT = 100;
 export const HISTORY_SELECTION_LIMIT = 100;
-/** A saved fal request may still finish remotely; query it before any new paid submission. */
-export const hasUnresolvedFalRequest = (
-  task: Pick<GenerationTask, "config" | "status" | "providerRequestId">,
-): boolean =>
-  ["fal", "byteplus", "local_cli", "xai", "vertex"].includes(task.config.provider) &&
-  task.status === "interrupted" &&
-  Boolean(task.providerRequestId);
 export const HISTORY_SKIP_REASONS = [
   "no-result",
   "missing-source",
@@ -49,8 +42,7 @@ export type HistoryAsset = Pick<
   "id" | "name" | "kind" | "url" | "width" | "height" | "duration"
 >;
 export type HistoryStatusNote =
-  | { code: "localInterrupted" | "byteplusUnknown" | "textUnknown" | "googleUnsubmitted" | "googleUnknown" }
-  | { code: "savedRequest"; provider: "fal" | "xAI" | "BytePlus" | "Google" }
+  | { code: "localInterrupted" | "textUnknown" }
   | { code: "diagnostic"; detail: string };
 export type HistoryRestoreWarning = "referencesChanged";
 

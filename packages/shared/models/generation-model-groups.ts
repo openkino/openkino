@@ -1,5 +1,4 @@
-import { byokService, parseByokModelId } from "../ipc/byok";
-import { falV7, falV7ForEndpoint } from "./fal-models-v7";
+import { openkinoModelSpec } from "./openkino-models";
 import { localCliOf } from "../media/local-cli-media";
 import { localTextOwner } from "./text-models";
 // Menu organisation for the node composer's model picker: use-case groups,
@@ -41,12 +40,11 @@ export function modelUseGroup(kind: string, id: string): string {
 }
 
 const VENDORS: [RegExp, GenerationVendor][] = [
-  [/seedvr|omnihuman|seedance|seedream|bytedance|byteplus/, { key: "bytedance", name: "字节跳动" }],
+  [/seedvr|omnihuman|seedance|seedream|bytedance/, { key: "bytedance", name: "字节跳动" }],
   [/google|veo|gemini|nano-banana|^local\/antigravity\//, { key: "google", name: "Google" }],
   [/kling/, { key: "kling", name: "可灵" }],
   [/minimax/, { key: "minimax", name: "MiniMax" }],
   [/^local\/claude\//, { key: "anthropic", name: "Anthropic" }],
-  [/xai|grok/, { key: "xai", name: "xAI" }],
   [/openai|gpt-image|codex/, { key: "openai", name: "OpenAI" }],
   [/heygen/, { key: "heygen", name: "HeyGen" }],
   [/elevenlabs/, { key: "elevenlabs", name: "ElevenLabs" }],
@@ -69,27 +67,20 @@ export function modelVendor(id: string, label = ""): GenerationVendor | undefine
   return VENDORS.find(([pattern]) => pattern.test(v))?.[1] ?? VENDORS.find(([pattern]) => pattern.test(label.toLowerCase()))?.[1];
 }
 
-/** Channel the request goes through; hosted (openkino/) rows need no tag. */
 export function modelRoute(provider: string, id: string): string | undefined {
   if (provider === "local_cli") return localCliOf(id)?.label ?? localTextOwner(id);
-  if (provider === "byok") {
-    const parsed = parseByokModelId(id);
-    if (parsed?.service === "openkino") return "OpenKino";
-    return parsed ? byokService(parsed.service).label : "BYOK";
-  }
-  return provider === "vertex" ? "Vertex" : provider === "byteplus" ? "BytePlus" : provider === "xai" ? "xAI" : provider === "fal" ? "fal" : undefined;
+  return provider === "openkino" ? "OpenKino" : undefined;
 }
 
 /** Drops channel/vendor affixes from catalog labels; keeps the capability note. */
 export function modelDisplayName(label: string): string {
   return label
-    .replace(/^(Google|xAI|Gemini) · /, "")
-    .replace(/ · (Vertex|xAI|Google)$/, "")
-    .replace(/BytePlus /, "")
+    .replace(/^(Google|Gemini) · /, "")
+    .replace(/ · (Google)$/, "")
     .trim() || label;
 }
 
-const VENDOR_ORDER: GenerationVendorKey[] = ["bytedance", "google", "kling", "minimax", "xai", "openai", "anthropic"];
+const VENDOR_ORDER: GenerationVendorKey[] = ["bytedance", "google", "kling", "minimax", "openai", "anthropic"];
 
 export function groupGenerationModels<T extends MenuModel>(items: readonly T[]): { group: string; items: T[] }[] {
   const kind = (items[0]?.kind ?? "text") as GenerationMenuKind;
@@ -123,17 +114,13 @@ export function groupGenerationModels<T extends MenuModel>(items: readonly T[]):
 export interface ModelCapabilityChips { resolution?: string; duration?: string; audio?: boolean }
 
 export function modelReferenceRequirement(id: string): { references: "images" | "multimodal" | "none"; minReferences: number } | undefined {
-  const falId = falV7ForEndpoint(id);
-  if (!falId) return undefined;
-  const capability = falV7[falId].capability;
-  const references = capability.maxReferences === 0 ? "none" : /(?:reference|edit|omnihuman)/.test(falId) ? "multimodal" : "images";
-  return { references, minReferences: capability.minReferences };
+  const spec = openkinoModelSpec(id);
+  if (spec) return { references: spec.references, minReferences: 0 };
 }
 
 /** Presentation-only capability summary from catalog metadata; unknown values are omitted. */
 export function modelCapabilityChips(item: { id?: string; kind?: string; resolutions?: readonly unknown[]; durations?: readonly unknown[]; capability?: { resolutions?: readonly unknown[]; durations?: readonly unknown[]; fields?: readonly { key?: string; label?: string }[] }; input?: Record<string, unknown> }): ModelCapabilityChips {
-  const fallback = item.id ? (() => { const id = falV7ForEndpoint(item.id); return id ? falV7[id].capability : undefined; })() : undefined;
-  const source: { resolutions?: readonly unknown[]; durations?: readonly unknown[]; fields?: readonly { key?: string; label?: string }[] } = (item as any).capability ?? fallback ?? item;
+  const source: { resolutions?: readonly unknown[]; durations?: readonly unknown[]; fields?: readonly { key?: string; label?: string }[] } = item.capability ?? item;
   const resolutions = (source.resolutions ?? []).filter((value): value is string => typeof value === "string")
     .map(value => value.trim()).filter(value => /^(?:\d+(?:\.\d+)?)(?:k|p)$/i.test(value));
   const resolution = resolutions.length ? resolutions.sort((a, b) => {
