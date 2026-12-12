@@ -1407,6 +1407,9 @@ const nestedFilm = (src) => /(^|\/)film\.html$/.test(src.replace(/[#?].*$/, ''))
  * the film: each of its sounds, cut to the part of it the clip plays, where that part sits here, as loud as it is
  * there times the clip's volume; the clip's fades go on the ones at its edges.
  */
+/** The mix sample rate from sound-engine.mjs, which the page cannot import. */
+const MIX_RATE = 48000;
+
 function hear() {
   sounds.length = 0;
   for (const c of clips) {
@@ -1415,7 +1418,7 @@ function hear() {
       for (const s of c.inner) {
         const end = s.at + (s.to - s.from) / s.speed;
         const lo = Math.max(s.at, from), hi = Math.min(end, to);
-        if (!(hi > lo)) continue;
+        if (!(hi - lo >= 1 / MIX_RATE)) continue;
         const fade = s.fade ? [Math.max(0, s.fade[0] - (lo - s.at)), Math.max(0, s.fade[1] - (end - hi))] : [0, 0];
         if (c.fade && lo === from) fade[0] = Math.max(fade[0], c.fade[0]);
         if (c.fade && hi === to) fade[1] = Math.max(fade[1], c.fade[1]);

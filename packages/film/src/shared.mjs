@@ -252,7 +252,7 @@ function soundSources(root, entry, clips, from) {
     const fade = Array.isArray(c.fade) && c.to != null && (c.fade[0] > 0 || c.fade[1] > 0)
       ? { in: c.fade[0], out: c.fade[1], length: (c.to - (c.from ?? 0)) / speed, skip } : undefined;
     return { file: fileOf(root, entry, c.src), at, from: start, to: c.to, volume: c.volume ?? 1, speed, ...(fade ? { fade } : {}) };
-  }).filter((c) => (c.to == null || c.to > c.from) && existsSync(c.file));
+  }).filter((c) => (c.to == null || (c.to - c.from) / c.speed >= 1 / RATE) && existsSync(c.file));
 }
 
 /**
@@ -382,7 +382,7 @@ export async function mix(clips, duration, file, codec = ['-c:a', 'aac', '-b:a',
 function chainClip(c) {
   const speed = c.speed && c.speed !== 1 ? `,${tempo(c.speed)}` : '';
   const mono = c.channels === 1 ? ',pan=stereo|c0=c0|c1=c0' : '';
-  const args = [...(c.from > 0 ? ['-ss', String(c.from)] : []), ...(c.to != null ? ['-t', String(c.to - c.from)] : []), '-vn', '-i', c.file,
+  const args = [...(c.from > 0 ? ['-ss', ffmpegTime(c.from)] : []), ...(c.to != null ? ['-t', ffmpegTime(c.to - c.from)] : []), '-vn', '-i', c.file,
     '-af', `asetpts=PTS-STARTPTS${speed}${mono},aresample=${RATE},aformat=channel_layouts=stereo`];
   const fade = c.fade;
   const ramp = (/** @type {number} */ u) => {
@@ -397,6 +397,9 @@ function chainClip(c) {
 
 /** How long a mix's command may be before its graph goes in a file: well under Windows' limit, with room for the rest. */
 export const COMMAND_ROOM = 24_000;
+
+/** ffmpeg takes times to microsecond precision and rejects scientific notation. */
+const ffmpegTime = (/** @type {number} */ seconds) => seconds.toFixed(6);
 
 /**
  * The inputs and the filter graph of a mix. A file used by one sound is an input that seeks to its part (-ss/-t: a
@@ -415,14 +418,14 @@ export function mixGraph(clips, duration) {
     const n = inputs.filter((a) => a === '-i').length;
     if (at.length === 1) {
       const c = clips[at[0]];
-      inputs.push(...(c.from > 0 ? ['-ss', String(c.from)] : []), ...(c.to != null ? ['-t', String(c.to - c.from)] : []), '-vn', '-i', path);
+      inputs.push(...(c.from > 0 ? ['-ss', ffmpegTime(c.from)] : []), ...(c.to != null ? ['-t', ffmpegTime(c.to - c.from)] : []), '-vn', '-i', path);
       source[at[0]] = `[${n}:a]`;
     } else {
       inputs.push('-vn', '-i', path);
       splits.push(`[${n}:a]asplit=${at.length}${at.map((i) => `[s${i}]`).join('')}`);
       for (const i of at) {
         const c = clips[i];
-        const cut = c.from > 0 || c.to != null ? `atrim=${c.from > 0 ? `start=${c.from}` : ''}${c.from > 0 && c.to != null ? ':' : ''}${c.to != null ? `end=${c.to}` : ''},` : '';
+        const cut = c.from > 0 || c.to != null ? `atrim=${c.from > 0 ? `start=${ffmpegTime(c.from)}` : ''}${c.from > 0 && c.to != null ? ':' : ''}${c.to != null ? `end=${ffmpegTime(c.to)}` : ''},` : '';
         source[i] = `[s${i}]${cut}`;
       }
     }
