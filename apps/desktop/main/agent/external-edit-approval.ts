@@ -65,7 +65,7 @@ export function externalEditApprovalOptions(clientName: string | undefined, proj
   return {
     type: "question",
     message: `允许 ${clientName || "外部 MCP / CLI"} 编辑当前项目 ${projectName}？`,
-    detail: `桌面：${desktopName}\n允许此客户端读取、编辑当前项目的节点和本地作品；可在连接管理中撤销。\n\n图片、音乐、配音、音效、云转写和人声分离等非视频 AI 操作默认每次单独确认（可能收费），设置里打开自动允许后不再询问；生成视频、口型、数字人和视频翻译仍须逐次确认。`,
+    detail: `桌面：${desktopName}\n允许此客户端读取、编辑当前项目的节点和本地作品；可在连接管理中撤销。\n\n图片、音乐、配音、音效和人声分离等非视频 AI 操作默认每次单独确认（可能收费），设置里打开自动允许后不再询问；生成视频、口型、数字人和视频翻译仍须逐次确认。`,
     buttons: ["取消", "允许编辑"], defaultId: 0, cancelId: 0, noLink: true,
   };
 }

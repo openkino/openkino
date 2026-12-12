@@ -1,6 +1,6 @@
 export class TranscriptionConsentDeclined extends DOMException {
   constructor() {
-    super("用户取消云端转写；未上传或扣费", "AbortError");
+    super("用户取消本地转写", "AbortError");
   }
 }
 
