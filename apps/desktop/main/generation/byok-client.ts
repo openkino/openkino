@@ -418,8 +418,8 @@ export class ByokMediaClient implements FalTransport {
     return uploadedUrl;
   }
 
-  /** Pre-stages all inline `data:` URIs in a generation payload via binary upload (deduplicated per call). */
-  private async stagePayloadMedia(
+  /** Shared binary reference staging for quotes and generation (deduplicated per call). */
+  async stagePayloadMedia(
     payload: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<Record<string, unknown>> {

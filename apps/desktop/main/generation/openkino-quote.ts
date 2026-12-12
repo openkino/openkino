@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { byokService } from "../../../../packages/shared/ipc/byok";
+import { ByokMediaClient } from "./byok-client";
 import { byokFetch, redactSecrets } from "./byok-door";
 
 const quoteSchema = z.object({
@@ -15,8 +16,8 @@ export type QuoteGeneration = (
   signal: AbortSignal,
 ) => Promise<OpenkinoQuote>;
 
-/** Main-process only. The gateway receives the generation body, including any
- * inline references; quoting never creates a job or reserves credits. */
+/** Main-process only. Binary references use the same upload stage as generation,
+ * keeping quote JSON within the gateway body limit. No job or credits are reserved. */
 export async function requestOpenkinoQuote(
   sessionToken: string,
   body: Record<string, unknown>,
@@ -25,13 +26,15 @@ export async function requestOpenkinoQuote(
 ): Promise<OpenkinoQuote> {
   const fetchImpl = options.fetchImpl ?? (await electronFetch());
   const secrets = [sessionToken, ...(options.activeSecrets ?? [])];
+  const client = new ByokMediaClient('openkino', sessionToken, undefined, {fetchImpl, activeSecrets:secrets});
+  const payload = await client.stagePayloadMedia(body, signal);
   const response = await byokFetch({
     service: "openkino",
     url: `${byokService("openkino").defaultBaseUrl.replace(/\/$/, "")}/quotes`,
     apiKey: sessionToken,
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify(payload),
     signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
     fetchImpl,
     activeSecrets: secrets,
