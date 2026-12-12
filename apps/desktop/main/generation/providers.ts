@@ -2089,6 +2089,7 @@ export class GenerationService {
             for (const asset of lastFrames) {
               const output = { ...createNode("image"), title: `${live.title} · Last frame`, assetId: asset.id,
                 ...(live.parentId ? { parentId: live.parentId } : {}) };
+              output.promptResultOrigin = { assetId: asset.id, ...promptSnapshot(output) };
               Object.assign(output, imageNodeFit(output, asset));
               next = applyCommand(next, { type: "batch", commands: [
                 ...placeGeneratedOutput(next, live, output).commands,
