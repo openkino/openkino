@@ -30,8 +30,8 @@ const sleep = (ms: number) => new Promise(done => setTimeout(done, ms));
 
 export const APP_BROWSER_ACTIONS = ["tabs", "open_tab", "navigate", "select_tab", "close_tab", "wait_for_load", "get_page_text", "read_page", "find", "screenshot", "click", "type", "press_key", "scroll", "hover"] as const;
 export type AppBrowserAction = typeof APP_BROWSER_ACTIONS[number];
-/** the actions that act on a tab: refused on one the person took over */
-const ACTS = new Set<AppBrowserAction>(["navigate", "close_tab", "click", "type", "press_key", "scroll", "hover"]);
+/** the actions that act on or capture a tab: refused on one the person took over */
+const ACTS = new Set<AppBrowserAction>(["navigate", "close_tab", "click", "type", "press_key", "scroll", "hover", "screenshot"]);
 
 export type AppBrowserAgentArgs = {
   tab?: string; url?: string; ref?: string; x?: number; y?: number; text?: string; clear?: boolean; key?: string; repeat?: number;
@@ -47,12 +47,12 @@ export type AgentBrowser = {
   open(projectId: string, text: string | null): string | null;
   close(projectId: string, tabId: string): void;
   select(projectId: string, tabId: string): void;
-  go(projectId: string, tabId: string, text: string): void;
+  go(projectId: string, tabId: string, text: string, canWriteCanvas?: boolean): void;
   back(projectId: string, tabId: string): void;
   forward(projectId: string, tabId: string): void;
   pageOf(projectId: string, tabId: string): DrivenContents | null;
   isShown(projectId: string, tabId: string): boolean;
-  drivenBy(projectId: string, tabId: string, agent: string): void;
+  drivenBy(projectId: string, tabId: string, agent: string, canWriteCanvas?: boolean): void;
   holdPosts(projectId: string, tabId: string, ms: number, agent: string, canWriteCanvas?: boolean): void;
   allowPosts(projectId: string, tabId: string, ms: number, action?: string): void;
   askToSend(ask: { projectId: string; tabId: string; agent: string; address: string; form: HeldForm }): Promise<boolean>;
@@ -168,10 +168,10 @@ export function createAppBrowserAgent(o: {
   }).join("");
 
   /** The tab an Agent works in: in front of its project, marked as driven, and activity notified. */
-  function drive(projectId: string, tabId: string, agent: string, { act = true } = {}) {
+  function drive(projectId: string, tabId: string, agent: string, { act = true, canWriteCanvas = false } = {}) {
     if (stateOf(projectId).active !== tabId) o.browser.select(projectId, tabId);
     if (!act) return;
-    o.browser.drivenBy(projectId, tabId, agent);
+    o.browser.drivenBy(projectId, tabId, agent, canWriteCanvas);
     const last = shown.get(projectId);
     if (last?.tabId === tabId && Date.now() - last.at < SHOW_EVERY_MS) return;
     shown.set(projectId, { tabId, at: Date.now() });
@@ -228,13 +228,16 @@ export function createAppBrowserAgent(o: {
       return `This project's tabs (titles are the pages' own):\n${s.tabs.map(t => `${line(t, s.active, mine)}${t.title ? ` · ${JSON.stringify(t.title.slice(0, 120))}` : ""}`).join("\n")}`;
     },
 
-    async open_tab(projectId, agent, { url }) {
+    async open_tab(projectId, agent, { url }, canWriteCanvas) {
       const text = url?.trim() ? url.trim().slice(0, 4000) : null;
-      const id = o.browser.open(projectId, text);
+      const id = o.browser.open(projectId, null);
       if (!id) throw said("This project has as many tabs as it may: close one first (close_tab).");
       own.set(ownKey(projectId, agent), id);
-      drive(projectId, id, agent);
-      if (text) await settle(projectId, id, loadMs, { starts: true });
+      drive(projectId, id, agent, { canWriteCanvas });
+      if (text) {
+        o.browser.go(projectId, id, text, canWriteCanvas);
+        await settle(projectId, id, loadMs, { starts: true });
+      }
       if (now(projectId, id)?.failed?.code === "refused") throw said(`The built-in browser does not open that address: only http and https pages open here, not files, the app's own pages or other apps' links.\n${status(projectId, agent, id)}`);
       return `Opened a tab (yours from now on).\n${status(projectId, agent, id)}`;
     },
@@ -244,11 +247,11 @@ export function createAppBrowserAgent(o: {
       if (!text) throw said('Say where: an address, words to search for, "back" or "forward".');
       if (!args.tab && !ownTab(projectId, agent)) return tools.open_tab(projectId, agent, { url: text }, canWriteCanvas);
       const { t } = tabOf(projectId, agent, args.tab, { page: false });
-      drive(projectId, t.id, agent);
+      drive(projectId, t.id, agent, { canWriteCanvas });
       if (text === "back" || text === "forward") {
         if (!t[text]) throw said(`The tab has nowhere to go ${text}.`);
         o.browser[text](projectId, t.id);
-      } else o.browser.go(projectId, t.id, text);
+      } else o.browser.go(projectId, t.id, text, canWriteCanvas);
       await settle(projectId, t.id, loadMs, { starts: true });
       if (now(projectId, t.id)?.failed?.code === "refused") throw said(`The built-in browser does not open that address: only http and https pages open here, not files, the app's own pages or other apps' links.\n${status(projectId, agent, t.id)}`);
       return status(projectId, agent, t.id);

@@ -94,6 +94,8 @@ type Tab = {
   /** The window the view is attached to now, and whether it is visible there. */
   host: BrowserWindow | null; shown: boolean;
   refusedHere: Set<string>; driver: { name: string; timer: ReturnType<typeof setTimeout> } | null; held: boolean;
+  /** Who last acted on this tab (human vs Agent and whether that Agent has canvas edit access). */
+  lastActor: { kind: "human" } | { kind: "agent"; canWriteCanvas: boolean };
   /** While an Agent acts (`heldUntil`), a form the page sends by POST waits for the person; `allowed` is the one they let through. */
   posts: { heldUntil: number; by: string; allowed: number; allowedUntil: number; allowedAction: string | null; canWriteCanvas: boolean };
 };
@@ -324,8 +326,9 @@ export function createAppBrowser(o: AppBrowserOptions) {
       if ((win ? dialog.showMessageBoxSync(win, options) : dialog.showMessageBoxSync(options)) !== 1) { event.preventDefault(); return; }
     }
     const media = MEDIA.test(name);
-    const agentTriggered = entry.tab.posts.heldUntil > Date.now();
-    const canImportToCanvas = media && (!agentTriggered || entry.tab.posts.canWriteCanvas);
+    const agentTriggered = entry.tab.lastActor.kind === "agent" || entry.tab.posts.heldUntil > Date.now();
+    const agentCanWrite = entry.tab.lastActor.kind === "agent" ? entry.tab.lastActor.canWriteCanvas : entry.tab.posts.canWriteCanvas;
+    const canImportToCanvas = media && (!agentTriggered || agentCanWrite);
     if (media && agentTriggered && !canImportToCanvas) {
       event.preventDefault();
       const p = projectOf(entry.projectId);
@@ -406,7 +409,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     view.setVisible(false);
     view.setBackgroundColor("#ffffff");
     view.setBounds(lastBounds);
-    const tab: Tab = { id: randomUUID(), view, title: "", loading: false, typed: null, failed: null, crashed: false, host: null, shown: false, refusedHere: new Set(), driver: null, held: false, posts: { heldUntil: 0, by: "", allowed: 0, allowedUntil: 0, allowedAction: null, canWriteCanvas: false } };
+    const tab: Tab = { id: randomUUID(), view, title: "", loading: false, typed: null, failed: null, crashed: false, host: null, shown: false, refusedHere: new Set(), driver: null, held: false, lastActor: { kind: "human" }, posts: { heldUntil: 0, by: "", allowed: 0, allowedUntil: 0, allowedAction: null, canWriteCanvas: false } };
     // Attached from the start, out of sight, so an Agent can read and capture it before it is first shown.
     attach(tab, owner);
     const page = view.webContents;
@@ -414,7 +417,13 @@ export function createAppBrowser(o: AppBrowserOptions) {
     page.setWebRTCIPHandlingPolicy("default_public_interface_only");
     const changed = () => tell(projectId);
 
+    const blocksPublicToLocal = (targetUrl: string) => {
+      const fromHost = shownAddress(page.getURL()).host;
+      const toHost = shownAddress(targetUrl).host;
+      return Boolean(fromHost && !isLocalHost(fromHost) && toHost && isLocalHost(toHost));
+    };
     page.setWindowOpenHandler(({ url, disposition }) => {
+      if (blocksPublicToLocal(url)) return { action: "deny" };
       const verdict = navigation(url);
       const p = projectOf(projectId);
       if (verdict === "load" && p.may(p.tabs.length)) setImmediate(() => { api.open(projectId, tab.host, url, { front: disposition !== "background-tab" }); });
@@ -422,26 +431,21 @@ export function createAppBrowser(o: AppBrowserOptions) {
       return { action: "deny" };
     });
     const guard = (event: { preventDefault: () => void }, url: string) => {
+      if (blocksPublicToLocal(url)) {
+        event.preventDefault();
+        tab.typed = null;
+        tab.failed = { code: "refused", text: "refused", address: url };
+        show();
+        changed();
+        return;
+      }
       const verdict = navigation(url);
       if (verdict === "load") return;
       event.preventDefault();
       if (verdict === "outside") void openOutside(projectId, url, page);
     };
     page.on("will-navigate", (event, url) => guard(event, url));
-    page.on("will-redirect", (event, url, _inPage, isMainFrame) => {
-      if (!isMainFrame) return;
-      guard(event, url);
-      // Block public web pages from redirecting the main frame onto localhost/LAN services.
-      const fromHost = shownAddress(page.getURL()).host;
-      const toHost = shownAddress(url).host;
-      if (fromHost && !isLocalHost(fromHost) && toHost && isLocalHost(toHost)) {
-        event.preventDefault();
-        tab.typed = null;
-        tab.failed = { code: "refused", text: "refused", address: url };
-        show();
-        changed();
-      }
-    });
+    page.on("will-redirect", (event, url, _inPage, isMainFrame) => { if (isMainFrame) guard(event, url); });
     page.on("will-attach-webview", event => event.preventDefault());
     page.on("will-prevent-unload", event => event.preventDefault());
     page.on("select-bluetooth-device", (event, _devices, callback) => { event.preventDefault(); callback(""); });
@@ -603,7 +607,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       syncSavedTabs(projectId);
       tell(projectId);
     },
-    go(projectId: string, owner: BrowserWindow | null, tabId: string | null, text: string) {
+    go(projectId: string, owner: BrowserWindow | null, tabId: string | null, text: string, actor: Tab["lastActor"] = { kind: "human" }) {
       const tab = tabOf(projectId, tabId);
       const address = typedAddress(text);
       if (!tab) {
@@ -611,6 +615,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
         if (tabId) return null;
         return address ? api.open(projectId, owner, text) : null;
       }
+      tab.lastActor = actor;
       if (!address) { tab.typed = null; tab.failed = { code: "refused", text: "refused", address: String(text).slice(0, 300) }; show(); tell(projectId); return tab.id; }
       load(projectId, tab, address);
       return tab.id;
@@ -677,9 +682,10 @@ export function createAppBrowser(o: AppBrowserOptions) {
     pageOf: (projectId: string, tabId: string | null = null) => tabOf(projectId, tabId)?.view.webContents ?? null,
     isShown: (projectId: string, tabId: string) => Boolean(tabOf(projectId, tabId)?.shown),
     download: (projectId: string, downloadId: string) => projects.get(projectId)?.downloads.find(d => d.id === downloadId) ?? null,
-    drivenBy(projectId: string, tabId: string, name: string) {
+    drivenBy(projectId: string, tabId: string, name: string, canWriteCanvas = false) {
       const tab = tabOf(projectId, tabId);
       if (!tab) return;
+      tab.lastActor = { kind: "agent", canWriteCanvas };
       const was = tab.driver?.name;
       if (tab.driver) clearTimeout(tab.driver.timer);
       tab.driver = { name: String(name).slice(0, 60), timer: setTimeout(() => { tab.driver = null; tell(projectId); }, DRIVEN_MS) };
@@ -690,14 +696,20 @@ export function createAppBrowser(o: AppBrowserOptions) {
       const tab = tabOf(projectId, tabId);
       if (!tab) return;
       tab.held = held;
-      if (held && tab.driver) { clearTimeout(tab.driver.timer); tab.driver = null; }
+      if (held) {
+        tab.lastActor = { kind: "human" };
+        if (tab.driver) { clearTimeout(tab.driver.timer); tab.driver = null; }
+      }
       tell(projectId);
     },
     /** An Agent is about to act on a tab: a form the page sends by POST in the next `ms` waits for the person. */
     holdPosts(projectId: string, tabId: string, ms: number, agent: string, canWriteCanvas = false) {
       const tab = tabOf(projectId, tabId);
       // Each action starts afresh: a yes given to an earlier one lets nothing of this one through.
-      if (tab) tab.posts = { heldUntil: Date.now() + ms, by: String(agent).slice(0, 60), allowed: 0, allowedUntil: 0, allowedAction: null, canWriteCanvas };
+      if (tab) {
+        tab.lastActor = { kind: "agent", canWriteCanvas };
+        tab.posts = { heldUntil: Date.now() + ms, by: String(agent).slice(0, 60), allowed: 0, allowedUntil: 0, allowedAction: null, canWriteCanvas };
+      }
     },
     /** The person said yes to a form: that one destination is let through (within `ms`), and no other. */
     allowPosts(projectId: string, tabId: string, ms: number, action?: string) {

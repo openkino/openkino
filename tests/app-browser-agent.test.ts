@@ -179,7 +179,7 @@ describe("built-in browser driven by an Agent", () => {
     await t.call("open_tab", { url: "https://example.com/" });
     const tab = t.browser.state("film-a").active!;
     t.browser.hold("film-a", tab);
-    for (const [name, args] of [["click", { ref: "e2" }], ["type", { text: "x" }], ["navigate", { url: "example.org" }], ["press_key", { key: "Enter" }], ["close_tab", { tab }]] as const) {
+    for (const [name, args] of [["click", { ref: "e2" }], ["type", { text: "x" }], ["navigate", { url: "example.org" }], ["press_key", { key: "Enter" }], ["close_tab", { tab }], ["screenshot", {}]] as const) {
       const result = await t.call(name, args);
       expect(result.isError, name).toBe(true);
       expect(words(result), name).toMatch(/took this tab over/);

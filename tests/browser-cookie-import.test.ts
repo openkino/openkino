@@ -205,11 +205,9 @@ describe("browser cookie import target site scoping", () => {
       // Unnamed downloadState without target URLs does not dump everything
       expect(await runner.downloadState(undefined, "sess-1", outFile)).toBeUndefined();
 
-      // Two accounts on the same site: removing one preserves cookies until the last account for that site is removed
-      const second = await runner.accounts.add("XHS 2", "www.xiaohongshu.com");
+      // Duplicate same-site account is rejected in the single-session built-in browser; removing clears site cookies
+      await expect(runner.accounts.add("XHS 2", "www.xiaohongshu.com")).rejects.toThrow(/already exists/i);
       await runner.accounts.remove(added.id);
-      expect(clearedSites).toEqual([]);
-      await runner.accounts.remove(second.id);
       expect(clearedSites).toEqual(["xiaohongshu.com"]);
       expect(await runner.accounts.list()).toEqual([]);
     } finally {

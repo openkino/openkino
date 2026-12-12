@@ -210,7 +210,12 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
   const embedded = options.embeddedBrowser;
   const accountsDir = path.join(dataRoot, "browser-accounts");
   const indexFile = path.join(accountsDir, "index.json");
-  const list = (): BrowserAccount[] => existsSync(indexFile) ? JSON.parse(readFileSync(indexFile, "utf8")) : [];
+  const sanitizeAccount = (account: BrowserAccount): BrowserAccount => {
+    if (!account.url) return account;
+    const clean = normalizeCookieImportTargetUrl(account.url)?.url;
+    return clean && clean !== account.url ? { ...account, url: clean } : account;
+  };
+  const list = (): BrowserAccount[] => existsSync(indexFile) ? (JSON.parse(readFileSync(indexFile, "utf8")) as BrowserAccount[]).map(sanitizeAccount) : [];
   const save = (accounts: BrowserAccount[]) => {
     mkdirSync(accountsDir, { recursive: true, mode: 0o700 });
     writeFileSync(indexFile, JSON.stringify(accounts), { mode: 0o600 });
@@ -490,6 +495,12 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
       }
       const result = await readBrowserImportCookies({ browser: input.browser, profileDirectory: input.profileDirectory, targetSite });
       if (embedded) {
+        if (!existing) {
+          const duplicate = list().find(entry => entry.url && normalizeCookieImportTargetUrl(entry.url)?.siteDomain === targetSite.siteDomain);
+          if (duplicate) {
+            throw new Error(`An account for ${targetSite.siteDomain} ("${duplicate.name}") already exists in the built-in browser; import into that account instead.`);
+          }
+        }
         const written = await embedded.importCookies(result.cookies, targetSite);
         if (written.imported === 0) {
           throw new Error(written.firstError ? `Failed to import cookies into the built-in browser: ${written.firstError}` : `No cookies for ${targetSite.siteDomain} were accepted by the built-in browser.`);
@@ -511,6 +522,10 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
         validName(name);
         const site = normalizeCookieImportTargetUrl(url);
         if (!site) throw new Error("Please enter a valid http/https website URL.");
+        const duplicate = list().find(entry => entry.url && normalizeCookieImportTargetUrl(entry.url)?.siteDomain === site.siteDomain);
+        if (duplicate) {
+          throw new Error(`An account for ${site.siteDomain} ("${duplicate.name}") already exists in the built-in browser; use "Sign in again" on that account instead.`);
+        }
         embedded.openLoginTab(site.url);
         return saveNew({ id: randomUUID(), name, url: site.url, lastLoginAt: null });
       }
