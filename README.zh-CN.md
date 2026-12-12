@@ -172,29 +172,41 @@ OpenKino 开箱内置开源 **pi Agent**，同时在本机回环地址提供**�
 
 ### 🧑‍💻 从源码运行与开发
 
-环境要求：**Node.js `>=22.23.0`**（推荐 macOS Apple Silicon 以启用原生 Swift 视觉与抠像辅助组件）。
+环境要求：**Node.js `>=22.23.0`**、**pnpm `12.29.0`**（Node 22 自带 Corepack）与 **CMake `>=3.5`**。`pnpm prepare:asr` 会用 CMake 编译本地 Whisper 字幕引擎。推荐 macOS Apple Silicon，以启用原生 Swift 视觉与抠像辅助组件。
+
+根项目**只使用 pnpm**：`pnpm-lock.yaml` 是唯一锁文件，pnpm 版本由 `package.json` 的 `packageManager` 固定。仓库内置的 `packages/film` 上游包由 `pnpm prepare:film` 使用其自带的 pnpm 锁文件安装。
+
+在 macOS 上用 Homebrew 安装 CMake：
+
+```bash
+brew install cmake
+```
 
 ```bash
 git clone https://github.com/openkino/openkino.git
 cd openkino
 
-npm install
-npm run prepare:media
-npm run prepare:asr
-npm run prepare:node-runtime
-npm run prepare:agent-browser
+corepack enable
+corepack prepare pnpm@12.29.0 --activate   # 或：npm install -g pnpm@12.29.0
 
-npm run dev
+pnpm install
+pnpm prepare:film
+pnpm prepare:media
+pnpm prepare:asr
+pnpm prepare:node-runtime
+pnpm prepare:agent-browser
+
+pnpm dev
 ```
 
 ### 📦 类型检查、测试与本地打包
 
 ```bash
-npm run typecheck
-npm test
-npm run build
-npm run package:desktop   # macOS
-npm run package:windows   # Windows x64
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm package:desktop   # macOS
+pnpm package:windows   # Windows x64
 ```
 
 ---

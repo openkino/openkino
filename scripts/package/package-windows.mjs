@@ -8,12 +8,13 @@ import { packager } from "@electron/packager";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { lstat, mkdir, mkdtemp, open, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, mkdtemp, open, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { buildElectron } from "../build/build-electron.mjs";
+import { pruneStagedNodeModules, stageProductionNodeModules } from "./stage-node-modules.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const { values: args } = parseArgs({
@@ -195,6 +196,18 @@ for (const member of ["node.exe", "LICENSE"]) {
 execFileSync(process.execPath, [join(root, "scripts/prepare/stage-film.mjs")], { cwd: root, stdio: "inherit" });
 execFileSync(process.execPath, [join(root, "scripts/prepare/stage-film-browser.mjs"), "--platform", "win32", "--arch", "x64"], { cwd: root, stdio: "inherit" });
 
+// The repo installs with pnpm's isolated linker; the packager gets a throwaway flat production tree.
+const stagedRuntime = await stageProductionNodeModules({ platform: "win32", arch: "x64" });
+await pruneStagedNodeModules(stagedRuntime.nodeModules, [
+  /^\/node_modules\/@openai\/codex(?:-[^/]+)?(?:\/|$)/,
+  /^\/node_modules\/pdfjs-dist\/(?:build|web)(?:\/|$)/,
+  /^\/node_modules\/@modelcontextprotocol\/sdk\/dist\/(?:esm|cjs)\/examples(?:\/|$)/,
+  /^\/node_modules\/@stablelib\/[^/]+\/(?:lib\/)?[^/]+\.test\.[jt]s$/,
+  /\/node_modules\/(?:@[^/]+\/)?[^/]*(?:darwin|linux)[^/]*(?:\/|$)/,
+  /\/node_modules\/fsevents(?:\/|$)/,
+  /\/node_modules\/@earendil-works\/pi-tui\/native\/(?:darwin|linux)(?:\/|$)/,
+]);
+
 await mkdir(out, { recursive: true });
 const [appDir] = await packager({
   dir: root,
@@ -208,7 +221,7 @@ const [appDir] = await packager({
   out,
   overwrite: true,
   asar: false,
-  prune: true,
+  prune: false,
   appCopyright: "OpenKino Contributors",
   win32metadata: {
     CompanyName: "OpenKino",
@@ -232,6 +245,7 @@ const [appDir] = await packager({
       metadata.canvasStudioBuildTime = new Date().toISOString();
       metadata.canvasStudioBuildCommit = execFileSync("git", ["rev-parse", "--short=7", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
       await writeFile(metadataPath, JSON.stringify(metadata, null, 2) + "\n");
+      await cp(stagedRuntime.nodeModules, join(buildPath, "node_modules"), { recursive: true });
       for (const entry of nativePackages) {
         const target = join(buildPath, entry.into);
         await mkdir(target, { recursive: true });
@@ -240,16 +254,8 @@ const [appDir] = await packager({
     },
   ],
   ignore: [
-    /^\/(?!dist(?:\/|$)|dist-electron(?:\/|$)|node_modules(?:\/|$)|assets(?:\/|$)|package\.json$|package-lock\.json$).+/,
+    /^\/(?!dist(?:\/|$)|dist-electron(?:\/|$)|assets(?:\/|$)|package\.json$).+/,
     /^\/assets\/(?!brand(?:\/|$)|fonts(?:\/|$)).+/,
-    /^\/node_modules\/(?:\.cache|\.vite|\.vite-temp)($|\/)/,
-    /^\/node_modules\/@openai\/codex(?:-[^/]+)?(?:\/|$)/,
-    /^\/node_modules\/pdfjs-dist\/(?:build|web)(?:\/|$)/,
-    /^\/node_modules\/@modelcontextprotocol\/sdk\/dist\/(?:esm|cjs)\/examples(?:\/|$)/,
-    /^\/node_modules\/@stablelib\/[^/]+\/(?:lib\/)?[^/]+\.test\.[jt]s$/,
-    /\/node_modules\/(?:@[^/]+\/)?[^/]*(?:darwin|linux)[^/]*(?:\/|$)/,
-    /\/node_modules\/fsevents(?:\/|$)/,
-    /\/node_modules\/@earendil-works\/pi-tui\/native\/(?:darwin|linux)(?:\/|$)/,
     /^\/dist-electron\/native(?:\/|$)/,
   ],
 });
@@ -323,4 +329,5 @@ if (process.platform === "darwin") {
   execFileSync(process.execPath, [join(root, "scripts/prepare/stage-film-browser.mjs")], { cwd: root, stdio: "inherit" });
 }
 
+await stagedRuntime.cleanup();
 console.log(JSON.stringify({ appDir, zip: zipPath, sha256: await sha256(zipPath), size: (await lstat(zipPath)).size, scan: report.pe }, null, 2));

@@ -1,0 +1,118 @@
+name: Bug report
+description: Something in OpenKino Desktop does not work as expected
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+
+        Please **do not paste API keys, session tokens, private media, or personal file paths** into this issue, and redact them from logs. Security and privacy reports belong in [SECURITY.md](https://github.com/openkino/openkino/blob/main/SECURITY.md), not in a public issue.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior, including any error message or crash.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Minimal steps, ideally on a fresh project.
+      placeholder: |
+        1. Open OpenKino
+        2. Create a project with ...
+        3. Click ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: OpenKino version
+      description: Shown in the app's Settings / update dialog, or in `package.json` when built from source.
+      placeholder: "0.1.1"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install OpenKino?
+      options:
+        - Official signed build (macOS DMG)
+        - Official Windows zip
+        - Built from source
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows (x64)
+        - Windows (ARM via Prism)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: os-version
+    attributes:
+      label: OS version
+      placeholder: "macOS 15.2 / Windows 11 24H2"
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Canvas
+        - Timeline editor
+        - Agent chat / ACP
+        - Generation / model providers
+        - Local media (FFmpeg, ASR, matting, denoise)
+        - Project open / save / import / export
+        - Settings
+        - Updates
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and diagnostics
+      description: |
+        Attach relevant log lines if available. The in-app feedback dialog can export a redacted diagnostic bundle; `startup.log` and `app-update.log` live in the app's logs folder. Remove tokens, account identifiers, and personal paths first.
+      render: text
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Screenshots, screen recordings, provider/model used, and whether the issue reproduces with a fresh project.
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: I removed API keys, tokens, account identifiers, personal paths, and private media from this report.
+          required: true

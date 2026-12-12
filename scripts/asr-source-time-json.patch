@@ -1,0 +1,90 @@
+--- a/examples/cli/cli.cpp
++++ b/examples/cli/cli.cpp
+@@ -735,6 +735,17 @@
+         start_obj("result");
+             value_s("language", whisper_lang_str(whisper_full_lang_id(ctx)), true);
+         end_obj(false);
++        // JSON offsets are milliseconds on the original audio timeline.
++        // OpenKino refuses to treat VAD-processed times as source times without this marker.
++        value_s("token_time_space", "original-source", false);
++        start_arr("vad_segments");
++            const int n_vad = whisper_full_n_vad_segments(ctx);
++            for (int v = 0; v < n_vad; ++v) {
++                start_obj(nullptr);
++                    times_o(whisper_full_get_vad_segment_t0(ctx, v), whisper_full_get_vad_segment_t1(ctx, v), true);
++                end_obj(v == n_vad - 1);
++            }
++        end_arr(false);
+         start_arr("transcription");
+ 
+             const int n_segments = whisper_full_n_segments(ctx);
+@@ -760,19 +771,22 @@
+                         struct merged_token {
+                             std::string        text;
+                             whisper_token_data data;
++                            int                t0_index;
++                            int                t1_index;
+                             int64_t            t1;
+                         };
+                         std::vector<merged_token> merged;
+                         merged.reserve(n);
+                         for (int j = 0; j < n; ) {
+                             auto tok = whisper_full_get_token_data(ctx, i, j);
+-                            merged_token m{ whisper_token_to_str(ctx, tok.id), tok, tok.t1 };
++                            merged_token m{ whisper_token_to_str(ctx, tok.id), tok, j, j, tok.t1 };
+                             ++j;
+                             while (j < n && utf8_trailing_bytes_needed(m.text) > 0) {
+                                 auto tok_next = whisper_full_get_token_data(ctx, i, j);
+                                 m.text += whisper_token_to_str(ctx, tok_next.id);
+                                 if (tok_next.t1 > -1) {
+                                     m.t1 = tok_next.t1;
++                                    m.t1_index = j;
+                                 }
+                                 ++j;
+                             }
+@@ -785,12 +799,12 @@
+                             start_obj(nullptr);
+                                 value_s("text", mt.text.c_str(), false);
+                                 if (mt.data.t0 > -1 && mt.t1 > -1) {
+-                                    // If we have per-token timestamps, write them out
+-                                    times_o(mt.data.t0, mt.t1, false);
++                                    // Token data stays on the VAD-processed timeline. Write the mapped source times.
++                                    times_o(whisper_full_get_token_t0(ctx, i, mt.t0_index), whisper_full_get_token_t1(ctx, i, mt.t1_index), false);
+                                 }
+                                 value_i("id", mt.data.id, false);
+                                 value_f("p", mt.data.p, false);
+-                                value_f("t_dtw", mt.data.t_dtw, true);
++                                value_f("t_dtw", whisper_full_map_token_time(ctx, mt.data.t_dtw), true);
+                             end_obj(j == (nm - 1));
+                         }
+                         end_arr(!params.diarize && !params.tinydiarize);
+--- a/include/whisper.h
++++ b/include/whisper.h
+@@ -677,6 +677,11 @@
+     WHISPER_API int64_t whisper_full_get_token_t1           (struct whisper_context * ctx, int i_segment, int i_token);
+     WHISPER_API int64_t whisper_full_get_token_t1_from_state(struct whisper_state * state, int i_segment, int i_token);
+ 
++    // Map one centisecond timestamp from the VAD-processed timeline onto the original
++    // audio. Negative values (unset DTW) are returned unchanged. Without VAD the time
++    // is returned unchanged.
++    WHISPER_API int64_t whisper_full_map_token_time(struct whisper_context * ctx, int64_t t);
++
+     // Get the probability of the specified token in the specified segment
+     WHISPER_API float whisper_full_get_token_p           (struct whisper_context * ctx, int i_segment, int i_token);
+     WHISPER_API float whisper_full_get_token_p_from_state(struct whisper_state * state, int i_segment, int i_token);
+--- a/src/whisper.cpp
++++ b/src/whisper.cpp
+@@ -8258,6 +8258,13 @@
+     return whisper_full_get_token_t1_from_state(ctx->state, i_segment, i_token);
+ }
+ 
++int64_t whisper_full_map_token_time(struct whisper_context * ctx, int64_t t) {
++    if (t < 0 || !ctx->state->has_vad_segments || ctx->state->vad_segments.empty()) {
++        return t;
++    }
++    return whisper_map_token_time_segment_aware(t, ctx->state->vad_segments);
++}
++
+ int whisper_full_n_vad_segments_from_state(struct whisper_state * state) {
+     return (int) state->vad_segments.size();
+ }

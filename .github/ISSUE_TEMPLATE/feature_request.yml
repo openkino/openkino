@@ -1,0 +1,86 @@
+name: Feature request
+description: Suggest a product improvement or a new capability
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. For a quick discussion before writing a large proposal, the community Discord is a good place: https://discord.gg/FJP4RZpuNu
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the workflow that is currently slow, impossible, or confusing.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should OpenKino do? Keep it concrete (UI, command, canvas behavior, or editor behavior).
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Current workarounds, other tools, or other designs you thought about.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Canvas
+        - Timeline editor
+        - Agent / automation
+        - Generation / model providers
+        - Local media tools
+        - Project format / import / export
+        - Settings / onboarding
+        - Platforms / packaging
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: audience
+    attributes:
+      label: Who is this mainly for?
+      options:
+        - Human editor
+        - Built-in Agent
+        - External MCP / ACP clients
+        - All of the above
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: parity
+    attributes:
+      label: Command parity
+      options:
+        - label: If this changes canvas or timeline behavior, humans, the built-in Agent, and external MCP clients can share the same validated command.
+
+  - type: textarea
+    id: mockups
+    attributes:
+      label: Mockups / references (optional)
+      description: Screenshots, sketches, or links to comparable implementations.
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Frequency, scale of the workflow, and anything else that helps judge priority.
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
