@@ -62,8 +62,6 @@ export interface MediaAsset {
 export interface GenerationConfig {
   /** Hosted controls or raw BYO fal audio input; validated by the known endpoint schema before submission. */
   parameters?: Record<string, unknown>;
-  /** Public server quote, bound to this exact model and request fingerprint. */
-  platformQuote?: { credits:number; priceVersion:string };
   /** Seedance draft preview; omitted means enabled on supported endpoints. */
   draft?: boolean;
   inpaint?: { sourceAssetId: string; maskAssetId: string; width: number; height: number };

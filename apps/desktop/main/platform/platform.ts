@@ -1,34 +1,17 @@
-import { hostedReferenceMetadata } from '../generation/hosted-reference-metadata';
-import { hostedReferenceDescriptor } from '../../../../packages/shared/ipc/platform-generation-input';
-import {isFalV7} from '../../../../packages/shared/models/fal-models-v7';
+import { fetchOpenkinoCatalog } from '../generation/openkino-catalog';
+import { openkinoCatalog } from '../../../../packages/shared/models/openkino-catalog';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createWriteStream } from 'node:fs';
-import { atomicWrite, type ProjectStore } from '../canvas/storage';
-import { importCanvasFiles, importFilesSchema } from '../canvas/canvas-import-files';
-import { platformAuthSchema, platformCommandSchema, type PlatformResult, type PlatformJob } from '../../../../packages/shared/ipc/platform';
+import { type ProjectStore } from '../canvas/storage';
+import { platformAuthSchema, platformCommandSchema, type PlatformResult } from '../../../../packages/shared/ipc/platform';
 import { PlatformDeviceLogin } from './platform-device-login';
-import type {GenerationConfig} from '../../../../packages/shared/ipc/types';
-import {hostedModel,hostedCatalog,setHostedCatalog} from '../../../../packages/shared/models/hosted-catalog';
-import {FalError,type FalTransport,type FalHandle} from '../generation/fal';
-import {platformNotSubmittedErrors} from '../../../../packages/shared/ipc/platform-errors';
-import {generationNotSubmittedError} from '../../../../packages/shared/models/generation-submission';
 import {developmentPlatformOrigin} from '../../../../packages/shared/ipc/platform-development';
-import {falUpstreamDetails} from '../../../../packages/shared/models/fal-diagnostics';
-import {orderedReferences} from '../../../../packages/shared/domain/references';
-import {buildFalPrompt} from '../../../../packages/shared/models/fal-prompt';
-import os from 'node:os';
-import {probe,runMedia} from '../media/media';
-import { TranscriptionConsentDeclined } from '../editor/editor-node-transcription';
-import { byokService } from '../../../../packages/shared/ipc/byok';
-import { openkinoModelSpec } from '../../../../packages/shared/models/openkino-models';
 
 const defaultPlatformOrigin='https://desktop.openkino.app';
-/** Keep a generous submit timeout so synchronous upstream generations finish cleanly. */
-const jobSubmitTimeoutMs=300_000;
 type Session={token:string;userId:string;email:string;analyticsDistinctId?:string};
 const e2eSessionExpired = 'E2E 会话已过期，请重新取 token';
 /** Transport used by the manual cloud backup core. Kept small so the sync
@@ -49,36 +32,19 @@ export interface CloudTransport {
   /** Streams a signed URL to `file` and returns the sha256 of what was written. */
   downloadTo(url:string, file:string, signal?:AbortSignal):Promise<string>;
 }
-/** Platform jobs are keyed by UUID. Canvas Agent tasks use a stable
- * `canvas-<40 hex>` id, so derive a deterministic UUID that stays identical
- * across restarts and recovery (query-only, never a new submission). */
-export function platformOperationId(taskId:string):string|undefined{
-  if(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(taskId))return taskId;
-  if(!/^canvas-[a-f0-9]{40}$/.test(taskId))return;
-  const h=createHash('sha256').update('openkino-platform-operation:'+taskId).digest('hex');
-  return `${h.slice(0,8)}-${h.slice(8,12)}-4${h.slice(13,16)}-${(8|parseInt(h[16],16)&3).toString(16)}${h.slice(17,20)}-${h.slice(20,32)}`;
-}
-type Intent={projectId:string;userId:string;operationId:string;model:string;prompt:string;environment?:'prod';quote?:{credits:number;priceVersion:string};parameters?:unknown;references?:unknown;referenceIds?:string[];phase?:'prepared'|'submitted'};
 // A dropped local connection (Electron net::ERR_*, socket resets, DNS hiccups) says nothing about the request.
 const networkBlip=(error:unknown)=>error instanceof Error&&error.name!=='TimeoutError'&&error.name!=='AbortError'&&
   /net::ERR_|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|fetch failed/i.test(error.message+' '+String((error as {cause?:unknown}).cause??''));
-const transientPlatformRead=(error:unknown)=>{
-  const {code,status}=error as {code?:string;status?:number};
-  return code==='upstream_unavailable'||(typeof status==='number'&&status>=500)||(error instanceof TypeError&&/fetch/i.test(error.message))||networkBlip(error);
-};
 export class PlatformService {
   /** Base backoff for retrying read-only requests after a Cloudflare edge error; tests set it to 0. */
   edgeRetryMs=400;
   private session?:Session;
-  private paymentEnvironment:'test'|'prod'='test';
-  private imports=new Map<string,Promise<PlatformResult>>();
   private device?:PlatformDeviceLogin;
   private authRevision=0;
   private googleLogin?:{revision:number;controller:AbortController;receipt:PlatformResult;error?:Error};
   private authWork:Promise<unknown>=Promise.resolve();
   private credentialWork:Promise<unknown>=Promise.resolve();
   private checkoutUrls=new Set<string>();
-  private jobStates=new Map<string,string>();
   trustedCheckoutUrl(value:string){try{const url=new URL(value);return url.protocol==='https:'&&url.hostname==='pancake.waffo.ai'&&!url.username&&!url.password&&this.checkoutUrls.has(url.href);}catch{return false;}}
   private rememberCheckout(value:unknown){if(typeof value!=='string')return;try{const url=new URL(value);if(url.protocol==='https:'&&url.hostname==='pancake.waffo.ai'&&!url.username&&!url.password)this.checkoutUrls.add(url.href);}catch{}}
   constructor(private root:string,private store:ProjectStore,private encryption:{encryptString(s:string):Buffer;decryptString(b:Buffer):string},private request:typeof fetch,private options?:{origin:string;openExternal:(url:string)=>Promise<unknown>;onAuthenticated?:()=>void;onAccountChanged?:()=>void;development?:boolean},private hasFalKey:()=>boolean=()=>false){
@@ -87,38 +53,6 @@ export class PlatformService {
       else {if(options.origin!=='https://desktop.openkino.app')throw Error('Invalid platform origin');this.device=new PlatformDeviceLogin(options.origin,request,options.openExternal);}
     }
   }
-  async transcribeEditorCloud(input:{file:string;language?:string;signal:AbortSignal;confirm:(quote:{credits:number;priceVersion:string},duration:number)=>Promise<boolean>}):Promise<import('../media/local-asr').WhisperWords>{
-    const session=this.session;if(!session)throw this.loginRequired();
-    const check=()=>{input.signal.throwIfAborted();if(this.session!==session)throw Error('平台账号已切换，请重新登录后重试');};check();
-    const source=await fs.realpath(input.file);
-    const info=await probe(source,{signal:input.signal,timeoutMs:30000});if(!info.audio||!info.duration||info.duration>1200)throw Error('云端转写仅支持有声音且不超过 20 分钟的素材（fal Scribe V2 上限 1200 秒）');
-    // Speech needs no more than 16 kHz mono (fits cleanly within the 15 MB audio upload cap).
-    // The bundled ffmpeg has no libmp3lame, so use its native AAC encoder.
-    // The upload deadline scales with size (floor 16 KB/s): a fixed 60 s failed a 4.4 MB part on a ~70 KB/s uplink.
-    const directory=await fs.mkdtemp(path.join(os.tmpdir(),'cloud-asr-'));let bytes:Buffer;
-    try{const m4a=path.join(directory,'speech.m4a');await runMedia('ffmpeg',['-v','error','-nostdin','-i',source,'-vn','-ar','16000','-ac','1','-c:a','aac','-b:a','32k','-movflags','+faststart',m4a],{signal:input.signal,timeoutMs:Math.max(180000,info.duration*1000)});bytes=await fs.readFile(m4a);}
-    finally{await fs.rm(directory,{recursive:true,force:true});}
-    if(bytes.length>15_000_000)throw Error(`云端转写音频 ${bytes.length} 字节，超过平台 15 MB 上限`);
-    const hash=createHash('sha256').update(bytes).digest('hex'),operationId=platformOperationId('canvas-'+hash.slice(0,40))!,mime='audio/mp4',stat={size:bytes.length};
-    const parameters={...(input.language?{language_code:input.language}:{}),diarize:false,tag_audio_events:false},reference={kind:'audio',duration:info.duration,sizeBytes:stat.size,mimeType:mime};
-    const intentPath=this.intentFile(operationId);let existing:Intent|undefined;try{existing=JSON.parse(await fs.readFile(intentPath,'utf8'));}catch{}
-    if(existing&&existing.userId!==session.userId)throw Error('该素材已有其他平台账号的云端转写任务，请切换回原账号查询');
-    if(!existing||existing.phase==='prepared'){
-      const quoteResult=await this.api('account/quotes',{model:'elevenlabs-scribe',prompt:'',parameters,references:[reference],referenceIds:[hash]},session.token);check();const quote=quoteResult.quote;if(!quote)throw Error('云端转写报价不可用');
-      if(!await input.confirm(quote,info.duration))throw new TranscriptionConsentDeclined();
-      check();
-      await fs.mkdir(path.dirname(intentPath),{recursive:true,mode:0o700});await fs.writeFile(intentPath,JSON.stringify({userId:session.userId,operationId,model:'elevenlabs-scribe',prompt:'',quote,parameters,phase:'prepared'}),{flag:'wx',mode:0o600}).catch(error=>{if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;});
-      check();const uploaded=await this.request(this.origin+'/api/account/references/'+hash,{method:'PUT',headers:{Authorization:'Bearer '+session.token,'Content-Type':mime,'X-OpenKino-Billing-Protocol':'2'},body:new Uint8Array(bytes),signal:AbortSignal.any([input.signal,AbortSignal.timeout(Math.max(60000,Math.ceil(bytes.length/16)))])});if(!uploaded.ok)throw Error('云端音频上传失败：'+await uploaded.text());
-      check();const saved=JSON.parse(await fs.readFile(intentPath,'utf8'));await atomicWrite(intentPath,{...saved,phase:'submitted'});
-    }
-    // A submitted intent is reconciled by reading the original job, never by replaying a paid POST.
-    if(!existing||existing.phase==='prepared'){
-      check();const saved=JSON.parse(await fs.readFile(intentPath,'utf8'));await this.api('account/jobs',{operationId,model:'elevenlabs-scribe',prompt:'',parameters,references:[reference],referenceIds:[hash],quote:{credits:saved.quote.credits,priceVersion:saved.quote.priceVersion}},session.token);
-    }
-    const deadline=Date.now()+Math.max(1800000,info.duration*10000);for(;;){check();if(Date.now()>deadline)throw Error('云端转写超时，请稍后用相同素材重试');const result=await this.api('account/jobs/'+operationId,undefined,session.token);const job=result.job as PlatformJob & {result?:{transcript?:unknown}};if(['failed','cancelled','rejected'].includes(job?.status))throw Error(job.diagnostic||'平台云端转写任务失败');if(job?.status==='succeeded'||job?.deliveryStatus==='ready'){const transcript=job.result?.transcript;if(!transcript)throw Error('云端转写结果缺少 transcript');return (await import('../editor/video-editor-asr')).cloudTranscriptWords(transcript as any);}await new Promise(resolve=>setTimeout(resolve,2000));}
-  }
-  /** Poll interval for editor-side platform jobs (cloud ASR); tests set it to 0. */
-  editorPollMs=2000;
   private get origin(){return this.options?.origin??defaultPlatformOrigin;}
   /** Resolve a platform-owned media path for renderer consumers. */
   mediaUrl(value:string):string{return new URL(value,this.origin).href;}
@@ -201,18 +135,14 @@ export class PlatformService {
       return;
     }
     try{this.session=JSON.parse(this.encryption.decryptString(await fs.readFile(path.join(this.root,'session.bin'))));}catch{this.session=undefined;}
-    // The last catalog this platform served; every models command (menu, Agent) refreshes it.
-    const cached=await fs.readFile(this.catalogFile,'utf8').catch((error:NodeJS.ErrnoException)=>{if(error.code==='ENOENT')return undefined;throw error;});
-    if(cached!==undefined)setHostedCatalog(JSON.parse(cached));
   }
-  private get catalogFile(){return path.join(this.root,'hosted-catalog.json');}
   private async api(route:string,body?:unknown,token=this.session?.token,e2eSession=false){
-    // Reads (and the read-only quote POST) retry Cloudflare edge failures such as "error code: 1102"
+    // Reads retry Cloudflare edge failures such as "error code: 1102"
     // (CPU limit); anything that can reserve or charge is sent exactly once.
-    const readOnly=body===undefined||route==='account/quotes';
+    const readOnly=body===undefined;
     let response!:Response,text='';
     for(let attempt=0;;attempt++){
-      try{response=await this.request(this.origin+'/api/'+route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-OpenKino-Billing-Protocol':'2','X-OpenKino-Model-Catalog':'7',Origin:this.origin,...token?{Authorization:'Bearer '+token}:{}},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(body!==undefined&&route==='account/jobs'?jobSubmitTimeoutMs:90000)});}
+      try{response=await this.request(this.origin+'/api/'+route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-OpenKino-Billing-Protocol':'2','X-OpenKino-Model-Catalog':'7',Origin:this.origin,...token?{Authorization:'Bearer '+token}:{}},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(90000)});}
       catch(error){
         // Read-only requests survive a dropped local connection; a charging request is never re-sent.
         if(!readOnly||attempt>=4||!networkBlip(error))throw error;
@@ -224,109 +154,10 @@ export class PlatformService {
     }
     let data:any;
     try{data=JSON.parse(text);}catch{throw Object.assign(Error(`平台暂时不可用（HTTP ${response.status}）：${text.slice(0,120)}`),{code:'upstream_unavailable',status:response.status});}
-    const environment=response.headers.get('X-OpenKino-Payment-Environment');
-    if(environment==='test'||environment==='prod')this.paymentEnvironment=environment;
     if (e2eSession && (response.status === 401 || (response.ok && data === null))) throw Error(e2eSessionExpired);
     if(response.status===401){await this.clearSession(token);throw Error('登录已过期，请重新登录');}
     if(!response.ok)throw Object.assign(Error(data.message||data.error||'平台请求失败'),{code:data.error,status:response.status});
-    if(data.job&&token===this.session?.token){
-      const key=this.session!.userId+':'+data.job.id,state=JSON.stringify([data.job.status,data.job.reservedCredits,data.job.chargedCredits]);
-      if(this.jobStates.get(key)!==state){
-        this.jobStates.set(key,state);if(this.jobStates.size>200)this.jobStates.delete(this.jobStates.keys().next().value!);
-        this.options?.onAccountChanged?.();
-      }
-    }
     return data;
-  }
-  /** The normal canvas pipeline owns media persistence and result placement. */
-  generationClient(config:GenerationConfig,taskId:string):FalTransport {
-    const model=hostedModel(config.model),session=this.session,operationId=platformOperationId(taskId);
-    if(!model||config.provider!=='fal'||!operationId)throw Error('平台模型或任务标识无效');
-    if(!session)throw Error('请先登录 OpenKino 账号');
-    const check=()=>{if(this.session!==session)throw Error('平台账号已切换，请恢复原账号后查询任务');};
-    const file=path.join(this.root,'native-intents',operationId+'.json');
-    const handle:FalHandle={requestId:operationId,statusUrl:'',responseUrl:'',cancelUrl:''};
-    const api=async(route:string,body?:unknown)=>{check();const result=await this.api(route,body,session.token);check();return result;};
-    const identity=async()=>{
-      check();const saved=JSON.parse(await fs.readFile(file,'utf8'));
-      if(saved.userId!==session.userId||saved.model!==model)throw Error('任务不属于当前平台账号或模型');
-      return saved;
-    };
-    const receipt=async(h:FalHandle)=>{
-      if(h.requestId!==operationId)throw Error('平台任务标识不一致');
-      const saved=await identity();
-      const result=await api('account/jobs/'+operationId);
-      if(saved.environment!==this.paymentEnvironment)throw Error('任务属于另一支付环境，不会重新提交');
-      if(!result.job||result.job.id!==operationId||result.job.model!==model)throw Error('平台任务回执不一致');
-      return result.job as PlatformJob;
-    };
-    return {
-      preparedHandle:handle,
-      prepareInput:async(input,signal,onProgress)=>{
-        signal?.throwIfAborted();check();
-        if(!config.platformQuote)throw Error('尚未取得平台积分报价，请重新选择模型');
-        const wallet=await api('account/wallet');
-        const images=input.images;
-        if(!Array.isArray(images)||typeof input.prompt!=='string')throw Error('平台输入无效');
-        const refs=[];
-        for(const image of images){
-          signal?.throwIfAborted();check();
-          const match=typeof image==='string'&&/^data:((?:image|video|audio)\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(image);
-          if(!match)throw Error('平台参考素材编码无效');
-          const bytes=Buffer.from(match[2],'base64');
-          refs.push({id:createHash('sha256').update(bytes).digest('hex'),bytes,mimeType:match[1]});
-        }
-        const {quote:price}=await api('account/quotes',{model,prompt:input.prompt,parameters:input.parameters,references:input.references,referenceIds:refs.map(r=>r.id)});
-        if(!price||price.credits!==config.platformQuote.credits||price.priceVersion!==config.platformQuote.priceVersion)throw Error('模型报价已更新，请重新选择模型确认积分');
-        if(wallet.wallet?.available<price.credits)throw Error(`积分不足，需要 ${price.credits} 积分；请在账户页面充值`);
-        const intent={userId:session.userId,model,environment:this.paymentEnvironment,prompt:input.prompt,referenceIds:refs.map(r=>r.id),quote:config.platformQuote,parameters:input.parameters,references:input.references};
-        await fs.mkdir(path.dirname(file),{recursive:true,mode:0o700});
-        // A saved identity is query-only after restart; never POST it again.
-        await fs.writeFile(file,JSON.stringify(intent),{flag:'wx',mode:0o600});
-        for(const ref of refs){
-          signal?.throwIfAborted();check();await onProgress?.('上传平台参考图片');
-          const response=await this.request(this.origin+'/api/account/references/'+ref.id,{method:'PUT',headers:{Authorization:'Bearer '+session.token,'Content-Type':ref.mimeType,'X-OpenKino-Billing-Protocol':'2'},body:new Uint8Array(ref.bytes),signal});
-          check();if(!response.ok)throw Error('参考素材上传失败，尚未提交生成\n供应商原始错误：\n'+falUpstreamDetails(await response.text(),[session.token]));
-        }
-        return {operationId,model,prompt:intent.prompt,referenceIds:intent.referenceIds,quote:intent.quote,parameters:intent.parameters,references:intent.references};
-      },
-      submit:async(_model,input,signal)=>{
-        signal?.throwIfAborted();check();await identity();
-        try{await api('account/jobs',input);return handle;}
-        catch(error){
-          const code=(error as {code?:string}).code;
-          if(code&&platformNotSubmittedErrors.has(code))throw new FalError((error as Error).message,'HTTP_422');
-          throw new FalError((error as Error).message,'NETWORK',true,operationId);
-        }
-      },
-      status:async(h,signal)=>{
-        signal?.throwIfAborted();
-        // A failed status read says nothing about the paid job: keep polling until the deadline instead of interrupting it.
-        let job:PlatformJob;
-        try{job=await receipt(h);}
-        catch(error){if(!signal?.aborted&&transientPlatformRead(error))return {status:'IN_PROGRESS'};throw error;}
-        if(['failed','cancelled','rejected'].includes(job.status))throw new FalError('平台任务失败，请查看积分释放记录\n'+(job.diagnostic??''),'PROVIDER');
-        return {status:job.status==='succeeded'||job.deliveryStatus==='ready'?'COMPLETED':job.status==='queued'?'IN_QUEUE':'IN_PROGRESS'};
-      },
-      result:async(h,kind)=>{
-        const job=await receipt(h);if((job.status!=='succeeded'&&job.deliveryStatus!=='ready')||job.result?.kind!==kind)throw Error('平台结果尚未就绪');
-        const outputs=job.result.outputs??[{...job.result,path:'/api/account/jobs/'+operationId+'/media'}];
-        return outputs.map(output=>{
-          if((output.kind!==undefined&&output.kind!==kind)||!['png','jpg','jpeg','webp','mp4','mov','mp3','wav','m4a'].includes(output.extension)||!new RegExp('^/api/account/jobs/'+operationId+'/media(?:/\\d{1,2}|\\?index=\\d{1,2})?$').test(output.path))throw Error('平台结果格式无效');
-          return {url:this.origin+output.path,kind,extension:'.'+output.extension,...job.result?.draftId?{draftId:job.result.draftId,seed:job.result.seed}:{}};
-        });
-      },
-      cancel:async()=>{throw Error('平台任务暂不支持取消，可停止等待并恢复原请求');},
-      download:async(output,destination,signal)=>{
-        check();await identity();
-        const parsed=new URL(output.url);
-        if(parsed.origin!==this.origin||(parsed.search&&!/^\?index=\d{1,2}$/.test(parsed.search))||parsed.username||parsed.password||parsed.hash||!new RegExp('^/api/account/jobs/'+operationId+'/media(?:/\\d{1,2}|\\?index=\\d{1,2})?$').test(parsed.pathname))throw Error('平台媒体地址不一致');
-        const expected=parsed.href;
-        const response=await this.request(expected,{headers:{Authorization:'Bearer '+session.token,'X-OpenKino-Billing-Protocol':'2'},redirect:'error',signal});
-        check();if(!response.ok||!response.body)throw Error('平台结果下载失败，可恢复原请求');
-        await pipeline(Readable.fromWeb(response.body as any),createWriteStream(destination,{mode:0o600}),{signal});check();
-      },
-    };
   }
   authenticate(input:unknown){
     const args=platformAuthSchema.parse(input);
@@ -411,40 +242,14 @@ export class PlatformService {
     const work=this.credentialWork.then(async()=>{if(this.session?.token!==token)return;this.session=undefined;this.checkoutUrls.clear();await fs.rm(path.join(this.root,'session.bin'),{force:true});});
     this.credentialWork=work.catch(()=>{});await work;
   }
-  private intentFile(id:string){return path.join(this.root,'intents',id+'.json');}
-  private async intent(id:string,projectId:string){
-    const value=JSON.parse(await fs.readFile(this.intentFile(id),'utf8')) as Intent;
-    if(value.userId!==this.session?.userId||value.projectId!==projectId)throw Error('任务不属于当前账号或画布');return value;
-  }
-  /** A local intent is provenance only. After its files are lost (new data
-   * directory, reboot cleanup) the account-owned server job remains the
-   * authority for query/import; nothing is ever resubmitted or recharged. */
-  private async localIntent(id:string):Promise<Intent|undefined>{
-    let value:Intent;
-    try{value=JSON.parse(await fs.readFile(this.intentFile(id),'utf8')) as Intent;}
-    catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')return;throw error;}
-    return value.userId===this.session?.userId?value:undefined;
-  }
-  private assertIntentEnvironment(intent:Intent|undefined){
-    if(intent&&(intent.environment??'test')!==this.paymentEnvironment)throw Error('此任务属于另一支付环境，原记录已保留，请勿重复生成。');
-  }
-  private async readReferences(projectId:string,ids:string[],check:()=>void){
-    return Promise.all(ids.map(async id=>{
-      const asset=this.store.get(projectId).assets[id];
-      if(!asset)throw Error('参考素材必须属于当前画布');
-      const [file,folder]=await Promise.all([fs.realpath(asset.path),fs.realpath(this.store.assetDirectory)]);
-      const relative=path.relative(folder,file);if(relative.startsWith('..')||path.isAbsolute(relative))throw Error('参考素材不在项目素材目录');
-      const stat=await fs.stat(file);if(!stat.isFile()||!stat.size)throw Error('参考素材文件无效');
-      const bytes=await fs.readFile(file),extension=path.extname(file).toLowerCase();
-      const metadata=await hostedReferenceMetadata(bytes,asset.kind as 'image'|'video'|'audio',extension,asset);
-      check();return {...metadata,id:createHash('sha256').update(bytes).digest('hex'),bytes,kind:asset.kind};
-    }));
-  }
   async command(input:unknown,validate:()=>void=()=>{}):Promise<PlatformResult>{
     const args=platformCommandSchema.parse(input);validate();
     if(args.action==='account'&&!this.session)return {authenticated:false,authMode:this.device?'google':'password',...this.googleLogin&&!this.googleLogin.error&&this.googleLogin.receipt.deviceLogin?{deviceLogin:this.googleLogin.receipt.deviceLogin}:{}};
-    // The cached catalog needs no session: menus show it before sign-in completes.
-    if(args.action==='catalog')return {catalog:[...hostedCatalog()]};
+    if(args.action==='models'){
+      const apiKey=this.session?.token;
+      const gatewayCatalog=apiKey?await fetchOpenkinoCatalog({apiKey,fetchImpl:this.request}):openkinoCatalog();
+      return {gatewayCatalog:args.kind?{...gatewayCatalog,data:gatewayCatalog.data.filter(model=>model.kind===args.kind)}:gatewayCatalog};
+    }
     if(!this.session)throw this.loginRequired();
     const owner=this.session.userId;
     const check=()=>{validate();if(this.session?.userId!==owner)throw Error('账号已切换，请重新操作');};
@@ -461,158 +266,10 @@ export class PlatformService {
       }
       catch(error){if(!this.session)return {authenticated:false,authMode:this.device?'google':'password'};throw error;}
     }
-    if(args.action==='models'){
-      check();
-      const svc = byokService('openkino');
-      const specFields = (id: string) => {
-        const spec = openkinoModelSpec(id);
-        if (!spec) return {};
-        const positiveDurations = spec.durations.filter(d => d > 0);
-        return {
-          modes: spec.modes,
-          resolutions: spec.resolutions,
-          defaultResolution: spec.defaultResolution,
-          ratios: spec.ratios,
-          ...(spec.modeRatios ? { modeRatios: spec.modeRatios } : {}),
-          ...(positiveDurations.length ? { minDuration: positiveDurations[0], maxDuration: positiveDurations[positiveDurations.length - 1], defaultDuration: spec.defaultDuration } : {}),
-          references: spec.references,
-          maxReferences: spec.maxTotalReferences ?? (spec.maxImages + spec.maxVideos + spec.maxAudios),
-          maxImages: spec.maxImages,
-          maxVideos: spec.maxVideos,
-          maxAudios: spec.maxAudios,
-          ...(spec.maxVideoRefSeconds !== undefined ? { maxVideoRefSeconds: spec.maxVideoRefSeconds } : {}),
-          ...(spec.maxAudioRefSeconds !== undefined ? { maxAudioRefSeconds: spec.maxAudioRefSeconds } : {}),
-          ...(spec.minAudioClipSeconds !== undefined ? { minAudioClipSeconds: spec.minAudioClipSeconds } : {}),
-          ...(spec.maxAudioClipSeconds !== undefined ? { maxAudioClipSeconds: spec.maxAudioClipSeconds } : {}),
-          promptRefStyle: spec.promptRefStyle,
-          fields: spec.fields,
-        };
-      };
-      const all = [
-        ...(svc.defaultImageModels ?? []).map(m => ({
-          model: m.id, name: m.name, kind: 'image' as const, provider: 'byok' as const,
-          credits: m.creditsPerImage, description: m.specEn, vendor: m.vendor, creditsPerImage: m.creditsPerImage,
-          ...specFields(m.id),
-        })),
-        ...(svc.defaultVideoModels ?? []).map(m => ({
-          model: m.id, name: m.name, kind: 'video' as const, provider: 'byok' as const,
-          credits: m.creditsPerSecond * m.defaultDuration, description: m.specEn, vendor: m.vendor, defaultDuration: m.defaultDuration, maxDuration: m.maxDuration, creditsPerSecond: m.creditsPerSecond,
-          ...specFields(m.id),
-        })),
-        ...(svc.defaultAudioModels ?? []).map(m => ({
-          model: m.id, name: m.name, kind: 'audio' as const, provider: 'byok' as const,
-          credits: m.creditsPerTrack, description: m.specEn, vendor: m.vendor, creditsPerTrack: m.creditsPerTrack, capabilities: ['music'] as const,
-          ...specFields(m.id),
-        })),
-      ];
-      return {
-        models: all.filter(item =>
-          (!args.kind || item.kind === args.kind) &&
-          (!args.capability || ('capabilities' in item && (item.capabilities as readonly string[]).includes(args.capability))),
-        ),
-      };
-    }
     if(args.action==='purchase'){
       const {order}=await this.api('account/orders',{operationId:args.operationId,...args.packId?{packId:args.packId}:{}});check();
       this.rememberCheckout(order.checkout_url);if(!this.trustedCheckoutUrl(order.checkout_url))throw Error('收银台地址无效');return {checkoutUrl:new URL(order.checkout_url).href};
     }
-    this.store.get(args.projectId);
-    if(args.action==='quote'){
-      const project=this.store.get(args.projectId),node=args.nodeId?project.nodes.find(n=>n.id===args.nodeId):undefined;
-      if(args.nodeId&&!node)throw Error('报价节点不存在');
-      const ordered=node?orderedReferences(project,node.id):[];
-      const refs=await this.readReferences(args.projectId,node?ordered.flatMap(r=>r.text===undefined&&r.assetId?[r.assetId]:[]):args.referenceAssetIds??[],check);
-      const media=ordered.filter(r=>r.text===undefined);
-      const prompt=node?buildFalPrompt(node.prompt??'',ordered,'openkino-cloud/'+args.model,node.promptDocument,project.assets):args.prompt;
-      check();return this.api('account/quotes',{model:args.model,prompt,parameters:args.parameters,referenceIds:refs.map(r=>r.id),references:refs.map((r,i)=>hostedReferenceDescriptor(r,node?media[i]?.role:args.references?.[i]?.role))});
-    }
-    if(args.action==='jobs'){
-      const names=await fs.readdir(path.join(this.root,'intents')).catch(()=>[]);
-      const intents=await Promise.all(names.filter(n=>/^[a-f0-9-]{36}\.json$/.test(n)).map(async n=>{try{return await this.intent(n.slice(0,-5),args.projectId);}catch{return null;}}));
-      const {jobs}=await this.api('account/jobs');check();
-      const ownedIntents=intents.filter((i):i is Intent=>!!i&&(i.environment??'test')===this.paymentEnvironment);
-      // List every recent job of this account, so results whose local intent
-      // was lost (or that belong to another canvas) can still be imported.
-      const visibleJobs:PlatformJob[]=[...jobs];
-      // A lost POST response can leave no remote row. Keep its durable local
-      // receipt visible after remount/restart instead of silently allowing replay.
-      for(const intent of ownedIntents){
-        if(intent.phase!=='prepared'&&!visibleJobs.some(job=>job.id===intent.operationId))visibleJobs.push({id:intent.operationId,model:intent.model,status:'unknown',reservedCredits:intent.quote?.credits??0,chargedCredits:null,result:null});
-      }
-      const project=this.store.get(args.projectId);
-      return {jobs:visibleJobs.map((job:PlatformJob)=>{
-        const prefix='platform-'+createHash('sha256').update(args.projectId+':'+job.id).digest('hex').slice(0,24)+'-';
-        const nodeIds=project.nodes.filter(n=>n.id.startsWith(prefix)&&/^\d+$/.test(n.id.slice(prefix.length))).map(n=>n.id);
-        return {...job,...nodeIds.length?{nodeIds}:{}};
-      })};
-    }
-    if(args.action==='generate'){
-      let submissionMayExist=false;
-      try{
-      // Observe the current ledger before persisting the local intent. Agents
-      // can invoke generate directly without first opening the account panel.
-      await this.api('account/wallet');check();
-      const references=await this.readReferences(args.projectId,args.referenceAssetIds??[],check);
-      const intent:Intent={projectId:args.projectId,userId:owner,operationId:args.operationId,model:args.model,prompt:args.prompt,...references.length?{referenceIds:references.map(r=>r.id)}:{},parameters:args.parameters,references:references.map((r,i)=>hostedReferenceDescriptor(r,args.references?.[i]?.role)),...this.paymentEnvironment==='prod'?{environment:'prod' as const}:{},...args.quote?{quote:args.quote}:{}};
-      await fs.mkdir(path.dirname(this.intentFile(args.operationId)),{recursive:true,mode:0o700});
-      try{await fs.writeFile(this.intentFile(args.operationId),JSON.stringify({...intent,phase:'prepared'}),{flag:'wx',mode:0o600});}
-      catch(error){
-        if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;
-        const previous=await this.intent(args.operationId,args.projectId),{phase,...terms}=previous;
-        if(JSON.stringify(terms)!==JSON.stringify(intent))throw Error('操作 ID 已用于不同请求');
-        if(phase!=='prepared'){submissionMayExist=true;return await this.command({action:'refresh',projectId:args.projectId,operationId:args.operationId},check);}
-      }
-      for(const reference of references){
-        check();const response=await this.request(this.origin+'/api/account/references/'+reference.id,{method:'PUT',headers:{Authorization:'Bearer '+this.session!.token,'Content-Type':reference.mimeType,'X-OpenKino-Billing-Protocol':'2'},body:new Uint8Array(reference.bytes),signal:AbortSignal.timeout(60000)});
-        if(!response.ok)throw Error('参考图片上传失败，未提交生成；请查看当前任务，不要重复点击。\n原始错误：\n'+falUpstreamDetails(await response.text(),[this.session!.token]));
-      }
-      check();await atomicWrite(this.intentFile(args.operationId),{...intent,phase:'submitted'});submissionMayExist=true;check();
-      try{return await this.api('account/jobs',{operationId:args.operationId,model:args.model,prompt:args.prompt,parameters:intent.parameters,references:intent.references,...intent.referenceIds?{referenceIds:intent.referenceIds}:{},...args.quote?{quote:args.quote}:{}});}
-      catch(error){
-        // Only an explicit rejection before model submission permits the same
-        // saved intent to be resumed by another user action. Network ambiguity
-        // remains submitted and can only query its existing receipt.
-        if(platformNotSubmittedErrors.has((error as {code?:string}).code??'')){
-          await atomicWrite(this.intentFile(args.operationId),{...intent,phase:'prepared'});
-          throw generationNotSubmittedError(error);
-        }
-        throw error;
-      }
-      }catch(error){if(!submissionMayExist)throw generationNotSubmittedError(error);throw error;}
-    }
-    const known=await this.localIntent(args.operationId);check();this.assertIntentEnvironment(known);
-    if(args.action==='refresh'){
-      const result=await this.api('account/jobs/'+args.operationId);check();
-      this.assertIntentEnvironment(await this.localIntent(args.operationId));
-      return result;
-    }
-    const key=args.projectId+':'+args.operationId;
-    const current=this.imports.get(key);if(current)return current;
-    const pending=this.importResult(args.projectId,args.operationId,check).finally(()=>this.imports.delete(key));this.imports.set(key,pending);return pending;
-  }
-  private async importResult(projectId:string,id:string,check:()=>void):Promise<PlatformResult>{
-    const intent=await this.localIntent(id);check();
-    const nodeId='platform-'+createHash('sha256').update(projectId+':'+id).digest('hex').slice(0,24);
-    const existing=this.store.get(projectId).nodes.filter(n=>n.id.startsWith(nodeId+'-')&&/^\d+$/.test(n.id.slice(nodeId.length+1)));
-    if(existing.length)return {nodeIds:existing.map(n=>n.id)};
-    const {job}=await this.api('account/jobs/'+id) as {job:PlatformJob};check();
-    if(!job||job.id!==id)throw Error('平台任务回执不一致，未导入');
-    this.assertIntentEnvironment(intent);
-    const model=intent?.model??job.model,prompt=intent?.prompt;
-    if((job.status!=='succeeded'&&job.deliveryStatus!=='ready')||!job.result)throw Error('结果尚未就绪，请刷新任务，不要重新生成');
-    const folder=path.join(this.root,'downloads');await fs.mkdir(folder,{recursive:true,mode:0o700});
-    const outputs=job.result.outputs??[{...job.result,path:'/api/account/jobs/'+id+'/media'}];
-    if(outputs.length>20)throw Error('平台输出数量超出导入限制，请联系支持');
-    const paths:string[]=[];
-    for(const [index,output] of outputs.entries()){
-      if(!['png','jpg','jpeg','webp','mp4','mov','mp3','wav','m4a'].includes(output.extension)||!new RegExp('^/api/account/jobs/'+id+'/media(?:/\\d{1,2}|\\?index=\\d{1,2})?$').test(output.path))throw Error('平台结果地址或格式无效');
-      check();const response=await this.request(this.origin+output.path,{headers:{Authorization:'Bearer '+this.session!.token,'X-OpenKino-Billing-Protocol':'2'},signal:AbortSignal.timeout(120000),redirect:'error'});
-      if(!response.ok||!response.body)throw Error('下载失败，可以重试下载，不会重新生成或扣费');
-      const file=path.join(folder,id+'-'+index+'.'+output.extension);
-      await pipeline(Readable.fromWeb(response.body as any),createWriteStream(file+'.part',{mode:0o600}));check();await fs.rename(file+'.part',file);paths.push(file);
-    }
-    const receipt=await importCanvasFiles(this.store,projectId,importFilesSchema.parse({operationId:id,paths}),nodeId,()=>check(),
-      index=>{const audioMetadata=outputs[index].audioMetadata??(outputs.length===1?job.result?.audioMetadata:undefined);return {source:'platform',...prompt!==undefined?{generationPrompt:{prompt}}:{},name:model+' · '+(prompt!==undefined?prompt.slice(0,48):id.slice(0,8)),...(audioMetadata?{audioMetadata}:{})};});
-    await atomicWrite(path.join(folder,id+'.receipt.json'),{...receipt,outputs});return {nodeIds:receipt.nodeIds};
+    throw Error('Unknown platform command');
   }
 }

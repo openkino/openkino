@@ -6,7 +6,6 @@ import { desktopModelSettingsCopy } from "../../../../packages/shared/i18n/deskt
 import type { Project, ProviderSettings } from "../../../../packages/shared/ipc/types";
 import { MOCK_PROVIDER_ENABLED } from "../../../../packages/shared/models/mock-provider";
 import { GENERATION_MODELS, generationModel, type GenerationSetupIntent } from "../../../../packages/shared/models/generation-ui";
-import { platformGenerationModels, hostedModel } from "../../../../packages/shared/ipc/platform-generation";
 import { FAL_DEFAULT_IMAGE_MODEL, FAL_IMAGE_MODEL, FAL_MODELS, FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL, falVideoModelGroup } from "../../../../packages/shared/models/fal-models";
 import { CODEX_IMAGE_MODEL } from "../../../../packages/shared/models/codex-image";
 import { ANTIGRAVITY_IMAGE_MODEL } from "../../../../packages/shared/models/antigravity-image";
@@ -38,7 +37,6 @@ import { ByokSettingsPanel } from "./ByokSettingsPanel";
 type ProviderRow = "mock" | "platform" | "fal" | "byteplus" | "local_cli" | "xai";
 type ProviderOption = { id: ProviderRow; name: string };
 const modelProvider = (kind: "image" | "video" | "audio", id: string): ProviderRow | undefined => {
-  if (hostedModel(id)) return "platform";
   const provider = generationModel(kind, id)?.provider;
   return provider === "byok" ? "platform" : provider;
 };
@@ -52,7 +50,7 @@ function ModelSelect({ kind, value, providers, onChange }: {
   const locale = useDesktopLanguage()?.locale ?? "en";
   const en = locale === "en";
   const modelCopy = desktopModelSettingsCopy(locale);
-  const options = [...GENERATION_MODELS, ...platformGenerationModels()].filter(model => model.kind === kind);
+  const options = GENERATION_MODELS.filter(model => model.kind === kind);
   const listed = options.find(model => model.id === value);
   const [customMode, setCustomMode] = useState(!listed && Boolean(value));
   const [open, setOpen] = useState(false);

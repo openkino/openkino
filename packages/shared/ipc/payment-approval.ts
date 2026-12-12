@@ -6,7 +6,6 @@ import type { GenerationConfig } from "./types";
 import { buildFalInput, usesFalDraft } from "../models/fal-models";
 import { generationModel } from "../models/generation-ui";
 import { assertMockProviderAvailable, MOCK_PROVIDER_ENABLED } from "../models/mock-provider";
-import { hostedModel, hostedEntry } from "./platform-generation";
 
 /** One paid output group shown on the Agent payment card. Display only. */
 export interface PaymentApprovalItem {
@@ -45,9 +44,6 @@ export interface PaymentApproval {
 }
 
 function videoHasAudio(config: GenerationConfig, prompt: string) {
-  const hosted = hostedModel(config.model);
-  // Models with an audio toggle default to sound; MiniMax H3 always renders it.
-  if (hosted) return config.parameters?.generate_audio === false ? false : Boolean(hostedEntry(config.model)?.capabilities.fields.some(field => field.key === "generate_audio")) || /^openkino-cloud\/minimax-/.test(config.model);
   if (config.provider === "xai") return config.parameters?.generate_audio !== false;
   if (config.provider === "byteplus") return config.parameters?.generate_audio !== false;
   if (config.provider === "mock") return true;
@@ -75,11 +71,9 @@ export function paymentItem(input: { nodeId: string; title: string; kind: "image
     // Seedance 2.5 defaults to a 480p Draft; never show the selected resolution as if it were the output.
     usesFalDraft(config) ? copy.draftResolution : kind !== "audio" && config.resolution && config.resolution !== "模型默认" ? composer.option(config.resolution) : undefined,
   ].filter(Boolean).join(" · ");
-  const credits = config.provider !== "mock" && hostedModel(config.model) && config.platformQuote
-    ? config.platformQuote.credits * config.count : undefined;
   return { nodeId: input.nodeId, title: input.title, kind, model, endpoint: config.model, effect, parameters,
     count: config.count, ...(kind === "video" ? { duration: config.duration } : {}),
-    ...(kind !== "audio" ? { resolution: config.resolution } : {}), ...(credits !== undefined ? { credits } : {}), ...(config.provider === "mock" ? { mock: true } : {}) };
+    ...(kind !== "audio" ? { resolution: config.resolution } : {}), ...(config.provider === "mock" ? { mock: true } : {}) };
 }
 
 export function paymentApproval(input: { projectId: string; anchorNodeId: string; heading: string;

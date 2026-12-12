@@ -949,14 +949,8 @@ async function initialize(): Promise<void> {
     canvasTranscriptions.isRunning(projectId, nodeId) });
   const annotationImports = new AnnotationImportOperations(store);
   await store.initialize(desktopText().firstProject);
-  /** One transcription asks once ("ask every time" = per transcription), however many technical parts it is cut into. */
-  const cloudTranscriber = () => {
-    const confirm = askOnce(() => nonVideoAuthorization.ensure());
-    return (input: { file: string; language?: string; signal: AbortSignal }) => platform.transcribeEditorCloud({ ...input, confirm });
-  };
   const canvasTranscriptions = new CanvasTranscriptions(store, input => transcribeForEditor({
     ...input, dataRoot, runtimeRoot: asrRuntimeRoot,
-    cloud: platform.signedIn ? cloudTranscriber() : undefined,
   }));
   await canvasTranscriptions.recoverInterrupted();
   const editMediaChanged = ({ projectId, nodeId }: { projectId: string; nodeId: string }) => {
@@ -1457,7 +1451,6 @@ async function initialize(): Promise<void> {
     path.join(app.getAppPath(), "public", "fixtures"),
     {
         portraitAssets: portraits,
-      ...(brand.protocolScheme==='openkino'?{platformClientFactory:(config:import('../../../packages/shared/ipc/types').GenerationConfig,taskId:string)=>platform.generationClient(config,taskId)}:{}),
       openkinoSessionToken: () => platform.sessionToken(),
       bytePlusClientFactory: () => new BytePlusClient(settings.bytePlusCredential(), bytePlusFetch),
       // Node fetch does not automatically use macOS system proxy/PAC settings.

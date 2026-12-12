@@ -9,7 +9,6 @@ import { mediaVersionIds, adoptMediaVersionCommand } from "../../../../packages/
 import { useDesktopLanguage, useDesktopMessage } from "../shared-ui/desktop-language";
 import { desktopNodeComposerCopy } from "../../../../packages/shared/i18n/desktop-node-composer-copy";
 import { ImageComparison } from "../canvas/ImageComparison";
-import {draftCompletionConfig} from '../../../../packages/shared/domain/draft-completion';
 
 export function MediaVersions({ project, node, draft, dispatch, fillPrompt, notify, defaultOpen = false }: {
   project: Project; node: CanvasNode; draft: string; dispatch: Dispatch;
@@ -32,7 +31,7 @@ export function MediaVersions({ project, node, draft, dispatch, fillPrompt, noti
   if (!node.assetId || !["image", "video", "audio"].includes(node.kind)) return null;
   const ids = mediaVersionIds(project, node);
   const busy = pending || activeTasksForMediaNode(project, node).length > 0;
-  const action = async (id: string, copy: boolean, completeDraft=false) => {
+  const action = async (id: string, copy: boolean) => {
     setPending(true);
     try {
       const current = await window.studio.loadProject();
@@ -42,17 +41,15 @@ export function MediaVersions({ project, node, draft, dispatch, fillPrompt, noti
       const asset = current.assets[id];
       if (!asset || !ids.includes(id)) throw new Error(t("mediaVersions.unavailable"));
       const task = current.tasks.find(item => item.resultAssetIds.includes(id));
-      const completion=completeDraft?draftCompletionConfig(asset,task?.config??live.config!):undefined;
       const created = createNode(node.kind, live.x + live.width + 80, live.y);
       while (current.nodes.some(item => created.x < item.x + item.width + 32 && created.x + created.width + 32 > item.x &&
         created.y < item.y + item.height + 32 && created.y + created.height + 32 > item.y)) created.y += created.height + 80;
       const saved = await dispatch(copy ? { type: "create_node", node: {
-        ...created, title: `${live.title} · ${t(completion ? "mediaVersions.fullVersion" : "mediaVersions.historicalVersion")}`, ...(completion?{}:{assetId:id}),
-        prompt: task?.prompt ?? (completion?"沿用原草稿的提示词与参考素材":""), ...(task ? { config: structuredClone(task.config) } : {}),
-        ...imageNodeFit(created, asset),...(completion?{config:completion}:{}),
+        ...created, title: `${live.title} · ${t("mediaVersions.historicalVersion")}`, assetId:id,
+        prompt: task?.prompt ?? "", ...(task ? { config: structuredClone(task.config) } : {}),
+        ...imageNodeFit(created, asset),
       } } : adoptMediaVersionCommand(current, live.id, id, node.assetId!), { projectId: current.id, revision: current.revision });
       if (!saved) throw new Error(t("mediaVersions.saveFailed"));
-      if(completion)notify(t("mediaVersions.draftPrepared"));
     } catch (error) { notify(String(error).replace(/^Error: /, "")); }
     finally { setPending(false); }
   };
@@ -94,7 +91,6 @@ export function MediaVersions({ project, node, draft, dispatch, fillPrompt, noti
           {asset.imageEnhancement.protectedRegions?.map((region, index) => <p key={region.id}>{t("mediaVersions.region", { index: index + 1, ...region })}</p>)}
         </details>}
         <div className="media-version-actions">
-          {asset.falDraft?.model.startsWith('openkino-cloud/')&&<button type="button" disabled={busy||Date.now()>=Date.parse(asset.falDraft.receivedAt)+7*86400000} onClick={()=>void action(id,true,true)}>{t("mediaVersions.prepareFull")}</button>}
           <button type="button" disabled={busy || node.assetId === id} onClick={() => void action(id, false)}>{t("mediaVersions.useVersion")}</button>
           {node.kind === "image" && id !== node.assetId && <button type="button" onClick={() => setComparing(id)}>{t("mediaVersions.compare")}</button>}
           {task && fillPrompt && <button type="button" disabled={pending} onClick={() => fillPrompt(task.promptDocument ?? promptDocumentFromText(task.prompt))}>{t("mediaVersions.restorePrompt")}</button>}

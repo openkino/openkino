@@ -1,4 +1,3 @@
-import {hostedModel} from './hosted-catalog';
 import {falV7VideoGen, falV7VideoGenInput} from './fal-models-v7-video-gen';
 import {falV7VideoTools, falV7VideoToolsInput, falV7VideoToolsEndpoint} from './fal-models-v7-video-tools';
 import {falV7Image, falV7ImageInput, falV7ImageEndpoint, falV7ImageForEditEndpoint} from './fal-models-v7-image';
@@ -16,8 +15,7 @@ export type FalV7Reference<T=unknown>={kind?:string;role?:string;duration?:numbe
 export const falV7Ids=Object.keys(falV7) as FalV7Model[];
 export const isFalV7=(id:string):id is FalV7Model=>Object.hasOwn(falV7,id);
 export function falV7ForModel(model:string):FalV7Model|undefined {
-  const id=hostedModel(model);
-  return id&&isFalV7(id)?id:falV7ForEndpoint(model);
+  return falV7ForEndpoint(model);
 }
 export function falV7UsesSourceDuration(model:string):boolean {
   const id=falV7ForModel(model);

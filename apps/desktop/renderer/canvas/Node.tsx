@@ -1,7 +1,7 @@
 import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
 import { isLocalCliProvider, localCliOf } from "../../../../packages/shared/media/local-cli-media";
 import { localTextCliOf } from "../../../../packages/shared/models/text-models";
-import {falV7,falV7ForEndpoint,falV7ForModel,falV7UsesSourceDuration,isFalV7} from '../../../../packages/shared/models/fal-models-v7';
+import {falV7,falV7ForEndpoint,falV7ForModel,falV7UsesSourceDuration} from '../../../../packages/shared/models/fal-models-v7';
 import { desktopMessage, type DesktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
 import { productionPlanText } from "../../../../packages/shared/domain/production-plan";
 import { useDesktopCopy, useDesktopLanguage, useDesktopMessage } from "../shared-ui/desktop-language";
@@ -10,7 +10,6 @@ import { generationSubmissionFailure, generationSubmissionMessage, generationSub
 import { generationStageLabel } from "../../../../packages/shared/models/generation-stage";
 import { useCommittedCallbacks } from "./use-committed-callbacks";
 import { falV6ForEndpoint } from '../../../../packages/shared/models/fal-models-v6';
-import { hostedParameters } from '../../../../packages/shared/ipc/platform-generation-input';
 import { HostedParameterFields } from './HostedParameterFields';
 import { FalAudioFields } from './FalAudioFields';
 import { AudioNodePlayer } from "../media/AudioNodePlayer";
@@ -64,9 +63,8 @@ import type {
 } from "../../../../packages/shared/ipc/types";
 import { defaultConfig } from "../../../../packages/shared/domain/domain";
 import {canvasLinkScheme} from '../../../../packages/shared/domain/canvas-link';
-import {platformGenerationModels,hostedModel,hostedGenerationConfig,modelParameterFields} from '../../../../packages/shared/ipc/platform-generation';
+import {modelParameterFields} from '../../../../packages/shared/ipc/platform-generation';
 import { parseByokModelId } from '../../../../packages/shared/ipc/byok';
-import {refreshHostedCatalog,useHostedCatalog} from './hosted-catalog-client';
 import { DirectVideoFields } from "../generation/DirectVideoFields";
 import type { GenerationSetupIntent } from "../../../../packages/shared/models/generation-ui";
 import { MOCK_PROVIDER_ENABLED, mockProviderIssue } from "../../../../packages/shared/models/mock-provider";
@@ -1400,7 +1398,7 @@ function LocalNodeComposer({
   const incoming = orderedReferences(project, node.id);
   const hasGenerationPrompt = Boolean(
     prompt.trim() ||
-    ((falV7ForEndpoint(config.model) || isFalV7(hostedModel(config.model) ?? "")) && incoming.some(r => r.assetId)) ||
+    (falV7ForEndpoint(config.model) && incoming.some(r => r.assetId)) ||
     (supportedPreset &&
       "allowEmptyPromptWithMedia" in supportedPreset &&
       Boolean(supportedPreset.allowEmptyPromptWithMedia) &&
@@ -1500,9 +1498,6 @@ function LocalNodeComposer({
       if (node.kind === "video") next = videoEditingConfig(project, node.id, next);
       if (node.kind === "image" && (next.model !== config.model || next.provider !== config.provider))
         next = imageModelSelection(config, next, generationModel("image", next.model));
-      if(hostedModel(next.model)){
-        try{next=await quotedConfig(next);}catch(error){const {platformQuote,...unquoted}=next;next=unquoted;if(!signedOut(error))notify(platformMessage(error));}
-      }
       const isVideoModelSwitch =
         node.kind === "video" &&
         (next.model !== config.model || next.provider !== config.provider);
@@ -1532,49 +1527,26 @@ function LocalNodeComposer({
     }
   };
   // Signed out is a normal state: browsing and editing stay quiet; generating asks for login.
-  const signedOut=(error:unknown)=>/请先登录平台账号/.test(String(error));
   const platformMessage=(error:unknown)=>{
     const message=String(error).replace(/^Error: /,'').replace(/^Error invoking remote method '[^']+':\s*/,'').replace(/^(Error:\s*)+/,'');
-    // Some models (e.g. GPT Image 2) cannot be priced without a prompt.
-    return /invalid_provider_parameter:parameters\.prompt/.test(message)?copy.quoteNeeded:message;
+    return message;
   };
-  // A OpenKino build never offers bring-your-own-key models: its menu is the platform catalog plus local CLIs,
-  // whatever the node currently uses. hostedCanvas (quotes, blocking) still follows the selected model.
-  // OpenKino uses OpenKino API (/v1/* via byok) + BYOK providers + local CLIs, never the legacy /api/account/models catalog.
-  const platformCanvas = false;
-  const hostedCanvas=platformCanvas&&!legacyMockIssue&&Boolean(hostedModel(config.model));
-  const [platformSignedOut, setPlatformSignedOut] = useState(false);
-  const [quoteError, setQuoteError] = useState('');
+  const [loginError, setLoginError] = useState('');
   // A rejected submission stays visible in the editor; toasts alone vanish.
   const [submitError, setSubmitError] = useState<ReturnType<typeof generationSubmissionFailure> & { paidAttempted: boolean }>();
-  const [platformRefresh, setPlatformRefresh] = useState(0);
   const [loginPending, setLoginPending] = useState(false);
   const [deviceLogin, setDeviceLogin] = useState<import('../../../../packages/shared/ipc/platform').PlatformResult['deviceLogin']>();
-  // The hosted menu is the catalog store: cached from the last session at boot, refreshed when the menu opens.
-  const hostedCatalogModels=useHostedCatalog();
-  const platformModels=useMemo(()=>platformGenerationModels(),[hostedCatalogModels]);
-  const [catalogSettled,setCatalogSettled]=useState(false);
-  const catalogReady=catalogSettled||hostedCatalogModels.length>0;
-  const hasAvailableHostedModel = platformModels.some(item => item.kind === node.kind);
-  useEffect(()=>{
-    if(!platformCanvas||!modelOpen)return;
-    let active=true;
-    void refreshHostedCatalog().then(()=>{if(active)setCatalogSettled(true);})
-      .catch(error=>{if(active){setCatalogSettled(true);if(signedOut(error))setPlatformSignedOut(true);}});
-    return()=>{active=false;};
-  },[platformCanvas,modelOpen,platformRefresh,platformSignedOut]);
   const submitInputKey = `${node.id}\n${prompt}\n${JSON.stringify(config)}\n${JSON.stringify(incoming)}`;
   useEffect(() => setSubmitError(undefined), [submitInputKey]);
   const login = async () => {
     if (loginPending) return;
     setLoginPending(true);
-    setQuoteError('');
+    setLoginError('');
     try {
       const result = await window.studio.platformAuth({action:'google-start'});
       if (!result.authenticated && !result.deviceLogin) throw Error('登录暂时不可用，请重试');
       setDeviceLogin(result.deviceLogin);
-      if (result.authenticated) { setPlatformSignedOut(false); setPlatformRefresh(value=>value+1); }
-    } catch(error) { setQuoteError(platformMessage(error)); }
+    } catch(error) { setLoginError(platformMessage(error)); }
     finally { setLoginPending(false); }
   };
   useEffect(()=>{
@@ -1582,41 +1554,15 @@ function LocalNodeComposer({
     let active=true, polling=false;
     const timer=setInterval(()=>{
       if(polling)return;polling=true;
-      if(Date.now()>=deviceLogin.expiresAt){setDeviceLogin(undefined);setQuoteError('登录已过期，请重新登录');polling=false;return;}
+      if(Date.now()>=deviceLogin.expiresAt){setDeviceLogin(undefined);setLoginError('登录已过期，请重新登录');polling=false;return;}
       void window.studio.platformAuth({action:'google-poll'}).then(result=>{
         if(!active)return;
-        if(result.authenticated){setDeviceLogin(undefined);setPlatformSignedOut(false);setPlatformRefresh(value=>value+1);}
+        if(result.authenticated){setDeviceLogin(undefined);}
         else if(result.deviceLogin)setDeviceLogin(result.deviceLogin);
-      }).catch(error=>{if(active){setDeviceLogin(undefined);setQuoteError(platformMessage(error));}}).finally(()=>{polling=false;});
+      }).catch(error=>{if(active){setDeviceLogin(undefined);setLoginError(platformMessage(error));}}).finally(()=>{polling=false;});
     },deviceLogin.intervalMs);
     return()=>{active=false;clearInterval(timer);};
   },[deviceLogin]);
-  const quotedConfig=async(next:GenerationConfig)=>{
-    const model=hostedModel(next.model);if(!model)return next;
-    const normalized=supportsFalDraft(next)?{...next,draft:usesFalDraft(next)}:next;
-    const parameters=hostedParameters({...normalized,count:1});
-    const {quote}=await window.studio.platformCommand({action:'quote',projectId:project.id,nodeId:node.id,model,prompt:node.prompt??'',parameters});
-    if(!quote?.priceVersion)throw Error(copy.quoteFailed);
-    return {...normalized,platformQuote:{credits:quote.credits,priceVersion:quote.priceVersion}};
-  };
-  useEffect(()=>{
-    if(!hostedCanvas||!hostedModel(config.model)||busy)return;
-    let active=true;
-    const refreshQuote=()=>void quotedConfig(config).then(async next=>{
-      if(!active)return;
-      setPlatformSignedOut(false);setQuoteError('');setDeviceLogin(undefined);
-      if(JSON.stringify(next.platformQuote)===JSON.stringify(config.platformQuote))return;
-      await dispatch({type:'patch_node',id:node.id,expectedConfig:node.config??null,patch:{config:next}},{projectId:project.id});
-    }).catch(error=>{
-      if(!active)return;
-      if(signedOut(error)){setPlatformSignedOut(true);return;}
-      setQuoteError(platformMessage(error));
-      // A transient platform outage says nothing about the price; keep the quote (submission re-checks it) so a queued run is not failed.
-      if(config.platformQuote&&!/平台暂时不可用|HTTP 5\d\d|fetch failed|error code: 1\d{3}/.test(String(error))){const {platformQuote,...unquoted}=config;void dispatch({type:'patch_node',id:node.id,expectedConfig:node.config??null,patch:{config:unquoted}},{projectId:project.id}).catch(()=>{});}
-    });
-    refreshQuote();const remove=window.studio.onPlatformAccountChanged?.(refreshQuote);
-    return()=>{active=false;remove?.();};
-  },[hostedCanvas,node.id,node.config,node.prompt,node.promptDocument,JSON.stringify(incoming),config.model,config.platformQuote,project.id,modelOpen,busy,platformRefresh,hostedCatalogModels]);
   const removeReference = async (reference: GenerationReference) => {
     if (!(await promptDraft.flush())) {
       notify(t("reference.removeUnsaved"));
@@ -1677,7 +1623,6 @@ function LocalNodeComposer({
     }
     if (
       !hasGenerationPrompt ||
-      (hostedCanvas && (platformSignedOut || !config.platformQuote)) ||
       modelInputError ||
       (busy && node.kind !== "image") ||
       submissionPending.current ||
@@ -1805,17 +1750,13 @@ function LocalNodeComposer({
   const triggerVendor = config.provider === "mock" ? undefined : modelVendor(config.model, supportedPreset?.label);
   const billingSummary =
     (node.kind === "image" || node.kind === "video" || node.kind === "text" || node.kind === "audio") &&
-    config.provider !== "mock" && config.provider !== "local_cli" && supportedPreset && !hostedModel(config.model)
+    config.provider !== "mock" && config.provider !== "local_cli" && supportedPreset
       ? generationBillingSummary(node.kind, config, incoming.length, locale, "canvas")
       : undefined;
-  const estimatedQuote = config.model.startsWith("openkino-cloud/seedance-");
-  const quotedPrice = config.platformQuote && copy.credits(config.platformQuote.credits * config.count);
-  const hostedBlock = hostedCanvas && (platformSignedOut || !config.platformQuote);
   // A pristine composer (no prompt, no references) shows no blocker; send stays disabled with its reason.
   const inputIssue = prompt.trim() || incoming.length ? promptReferenceError || modelInputError?.message : undefined;
   const missingReference = Boolean(inputIssue && /至少|缺少|需要.*(?:图|视频|音频|参考)|首帧|尾帧|不可用的引用|引用.*(?:丢失|补齐|未生成)/.test(inputIssue));
   const disabledReason = legacyMockIssue || (submitting ? copy.preparingGeneration : referencePending ? copy.savingReferences
-    : hostedBlock ? platformSignedOut ? copy.signInToOpenKinoAccount : copy.quoteUnavailable
     : inputIssue || (!hasGenerationPrompt ? copy.enterPrompt : config.provider !== 'mock' && !supportedPreset ? t("composer.admission.modelUnavailable") : ''));
   return (
     <div
@@ -2082,7 +2023,7 @@ function LocalNodeComposer({
         </p>
       )}
       {!legacyMockIssue && ["image", "video", "audio"].includes(node.kind) && <GenerationPromptPreview project={project} node={{ ...node, prompt, promptDocument: promptDraft.storedDocument, config }} />}
-      {!legacyMockIssue && node.kind === 'audio' && config.provider === 'fal' && !hostedModel(config.model) && !falAudioPresetMode(config) && <FalAudioFields config={config} onChange={save} disabled={busy}/>}
+      {!legacyMockIssue && node.kind === 'audio' && config.provider === 'fal' && !falAudioPresetMode(config) && <FalAudioFields config={config} onChange={save} disabled={busy}/>}
       {legacyMockIssue && <p className="composer-error" role="alert">{legacyMockIssue}</p>}
       {config.provider !== "mock" && !supportedPreset && (
         <p className="composer-error">
@@ -2106,18 +2047,16 @@ function LocalNodeComposer({
           onSettings({ kind: node.kind, model: config.model });
         else onSettings();
       }} />}
-      {!legacyMockIssue && (hostedBlock || inputIssue) && <div className="composer-blocker" role="status">
-        <span>{hostedBlock ? platformSignedOut ? copy.signInForQuote : quoteError || copy.quoteLoading : inputIssue}</span>
-        {hostedBlock ? platformSignedOut
-          ? <button type="button" disabled={loginPending || Boolean(deviceLogin)} onClick={()=>void login()}>{deviceLogin || loginPending ? copy.signingIn : copy.signIn}</button>
-          : <button type="button" onClick={()=>setPlatformRefresh(value=>value+1)}>{copy.refreshQuote}</button>
-          : missingReference
-            ? <button type="button" disabled={!onStartReferencePick || referencePending || Boolean(referenceSelection)} onClick={()=>onStartReferencePick?.(frameCount ? frameCount > 1 && incoming.some(reference=>reference.role==='first-frame') ? 1 : 0 : undefined)}>{composerCopy.pickReference}</button>
-            : <button type="button" onClick={()=>{setSpecOpen(true);setModelOpen(false);}}>{copy.checkGenerationSettings}</button>}
+      {!legacyMockIssue && inputIssue && <div className="composer-blocker" role="status">
+        <span>{inputIssue}</span>
+        {missingReference
+          ? <button type="button" disabled={!onStartReferencePick || referencePending || Boolean(referenceSelection)} onClick={()=>onStartReferencePick?.(frameCount ? frameCount > 1 && incoming.some(reference=>reference.role==='first-frame') ? 1 : 0 : undefined)}>{composerCopy.pickReference}</button>
+          : <button type="button" onClick={()=>{setSpecOpen(true);setModelOpen(false);}}>{copy.checkGenerationSettings}</button>}
       </div>}
+      {loginError && <p role="alert">{loginError}</p>}
       {deviceLogin && <div className="composer-login-status" role="status">{copy.confirmBrowserCode(deviceLogin.userCode)}
         <button type="button" onClick={()=>void window.studio.copyText(deviceLogin.verificationUrl).then(()=>notify(copy.copiedSignInLink)).catch(error=>notify(platformMessage(error)))}>{copy.copySignInLink}</button>
-        <button type="button" onClick={()=>void window.studio.platformAuth({action:'google-cancel'}).then(()=>setDeviceLogin(undefined)).catch(error=>setQuoteError(platformMessage(error)))}>{copy.cancelSignIn}</button>
+        <button type="button" onClick={()=>void window.studio.platformAuth({action:'google-cancel'}).then(()=>setDeviceLogin(undefined)).catch(error=>setLoginError(platformMessage(error)))}>{copy.cancelSignIn}</button>
       </div>}
       {billingSummary && (
         <div className="generation-billing" role="note" title={billingSummary}>
@@ -2142,17 +2081,9 @@ function LocalNodeComposer({
           {modelOpen && (
             <Popover label={copy.generationModel} className="model-menu" onClose={() => setModelOpen(false)}>
               <small>{copy.generationModel}</small>
-              
-              {platformCanvas&&!catalogReady&&<div className="model-skeleton" role="status" aria-label={composerCopy.loadingModels}>
-                {[0,1,2,3,4].map(index=><span key={index}><i/><b/><em/></span>)}
-              </div>}
-              {platformCanvas&&catalogReady&&!hasAvailableHostedModel&&<><small>{platformSignedOut ? composerCopy.signInForModels : composerCopy.noModels}</small>
-                {platformSignedOut&&<button type="button" disabled={loginPending || Boolean(deviceLogin)} onClick={()=>void login()}>{composerCopy.signIn}</button>}
-                <button type="button" onClick={()=>setPlatformRefresh(value=>value+1)}>{composerCopy.reloadModels}</button>
-              </>}
+
               {groupGenerationModels([
-                // Local CLI models use the user's own CLI login, so they stay selectable on the hosted canvas even when signed out.
-                ...(platformCanvas?platformModels:GENERATION_MODELS.filter(item=>!isLocalCliProvider(item.provider))),
+                ...GENERATION_MODELS.filter(item=>!isLocalCliProvider(item.provider)),
                 ...GENERATION_MODELS.filter(item=>isLocalCliProvider(item.provider)),
               ].filter((item) => item.kind === node.kind)).map(({ group, items }) => (
                 <Fragment key={group}>
@@ -2188,7 +2119,7 @@ function LocalNodeComposer({
                             onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: item.id } : undefined);
                             return;
                           }
-                        } else if (!hostedModel(item.id)&&(item.provider === "byteplus" ? !settings.hasBytePlusCredential : item.provider === "xai" ? !settings.hasXaiKey : !settings.hasFalKey)) {
+                        } else if ((item.provider === "byteplus" ? !settings.hasBytePlusCredential : item.provider === "xai" ? !settings.hasXaiKey : !settings.hasFalKey)) {
                           onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: item.id } : undefined);
                           return;
                         }
@@ -2264,7 +2195,7 @@ function LocalNodeComposer({
                 })}
                 </Fragment>
               ))}
-              {!platformCanvas&&<hr className="model-menu-divider" />}
+              <hr className="model-menu-divider" />
               {MOCK_PROVIDER_ENABLED && <button
                 onClick={() => {
                   const next = defaultConfig(node.kind, false);
@@ -2280,7 +2211,7 @@ function LocalNodeComposer({
                 {locale === "en" ? "Mock · Local simulation" : "Mock · 本地模拟"}
                 {config.provider === "mock" && <Check size={13} />}
               </button>}
-              {node.kind !== "text" && !platformCanvas && (
+              {node.kind !== "text" && (
                 <button
                   onClick={async () => {
                     setModelOpen(false);
@@ -2299,7 +2230,7 @@ function LocalNodeComposer({
                           onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: configured.id } : undefined);
                           return;
                         }
-                      } else if (!hostedModel(configured?.id ?? defaultModelId) && (configured?.provider === "byteplus" ? !settings.hasBytePlusCredential : configured?.provider === "xai" ? !settings.hasXaiKey : !settings.hasFalKey)) {
+                      } else if ((configured?.provider === "byteplus" ? !settings.hasBytePlusCredential : configured?.provider === "xai" ? !settings.hasXaiKey : !settings.hasFalKey)) {
                         onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: configured?.id ?? defaultModelId } : undefined);
                         return;
                       }
@@ -2317,7 +2248,7 @@ function LocalNodeComposer({
                   {composerCopy.useDefault}
                 </button>
               )}
-              {node.kind !== "text" && !platformCanvas && (
+              {node.kind !== "text" && (
                 <button
                   onClick={() => {
                     onSettings();
@@ -2333,7 +2264,7 @@ function LocalNodeComposer({
                   ? MOCK_PROVIDER_ENABLED && isMock
                     ? locale === "en" ? "Mock returns sample text without calling a model." : "Mock 返回固定示例文本，不调用真实模型。"
                     : composerCopy.localTextHint
-                  : hostedCanvas ? copy.quoteTerms : composerCopy.providerTerms}
+                  : composerCopy.providerTerms}
               </p>
             </Popover>
           )}
@@ -2468,7 +2399,6 @@ function LocalNodeComposer({
                 {node.kind === "image" && <p aria-label={t("image.resolution.details")}>{imageResolutionDescription(config, locale)}</p>}
                 {(() => {
                   const parameterModel =
-                    hostedModel(config.model) ||
                     falV7ForEndpoint(config.model) ||
                     falV6ForEndpoint(config.model) ||
                     (parseByokModelId(config.model)?.service === "openkino" ? config.model : undefined);
@@ -2555,7 +2485,6 @@ function LocalNodeComposer({
           isMock && (
             <span className="generation-cost">0</span>
           )}
-        {!busy && hostedModel(config.model) && <span className="generation-cost" title={!config.platformQuote ? copy.quoteUnavailable : estimatedQuote ? copy.creditEstimate : copy.creditQuote}>{quotedPrice ? estimatedQuote ? copy.estimate(quotedPrice) : quotedPrice : "—"}</span>}
         {(node.kind === "image" || node.kind === "video" || node.kind === "audio") && (
           <button
             className="generate-new-node"

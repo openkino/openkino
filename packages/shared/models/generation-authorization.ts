@@ -1,5 +1,4 @@
 import type { GenerationConfig } from "../ipc/types";
-import { hostedModel } from "./hosted-catalog";
 import { falV7ForEndpoint } from "./fal-models-v7";
 
 export type GenerationOperation = "image" | "audio" | "transcription" | "isolation" | "cutout" | "analysis" | "processing" | "video" | "lipsync" | "digital-human" | "video-translation";
@@ -9,7 +8,7 @@ const existingVideoProcessing = new Set(["topaz-video-upscale", "topaz-video-int
 /** Output container kind does not determine consent: these models process an existing performance. */
 export function generationOperation(kind: string, config: Pick<GenerationConfig, "model">): GenerationOperation {
   if (kind !== "video") return kind as GenerationOperation;
-  const model = hostedModel(config.model) ?? falV7ForEndpoint(config.model);
+  const model = falV7ForEndpoint(config.model);
   return model && existingVideoProcessing.has(model) ? "processing" : "video";
 }
 
