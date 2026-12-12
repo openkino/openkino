@@ -264,6 +264,7 @@ export function createStudioApi(transport: StudioTransport, { desktopId, platfor
   restoreProject: (id) => invoke("restoreProject", id),
   selectProject: (id) => invoke("selectProject", id),
   importMedia: (kind) => invoke("importMedia", kind),
+  measureCanvasHtmlCard: request => invoke("measureCanvasHtmlCard", request),
   prepareCanvasHtmlCard: request => invoke("prepareCanvasHtmlCard", request),
   captureCanvasHtmlCard: request => invoke("captureCanvasHtmlCard", request),
   snapshotCanvasHtmlCard: request => invoke("snapshotCanvasHtmlCard", request),

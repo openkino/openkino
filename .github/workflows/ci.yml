@@ -15,7 +15,11 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
-      - run: npm ci --ignore-scripts
+          cache-dependency-path: |
+            package-lock.json
+            packages/film/package-lock.json
+      - run: npm ci --ignore-scripts --include=optional
+      - run: npm ci --prefix packages/film --ignore-scripts
       - run: npm run typecheck
-      - run: npx vitest run
+      - run: npm test
       - run: npx vite build
