@@ -148,16 +148,11 @@ function detectMediaExtension(
   return ".jpg";
 }
 
-export function openkinoHandle(requestId: string, statusUrl = ""): CloudHandle {
+function openkinoHandle(requestId: string, statusUrl?: string): CloudHandle {
   if (!/^[A-Za-z0-9_-]{1,256}$/.test(requestId)) {
     throw new CloudError("Invalid OpenKino request ID", "INPUT");
   }
-  return {
-    requestId,
-    statusUrl: statusUrl || `openkino://status/${requestId}`,
-    responseUrl: statusUrl || `openkino://result/${requestId}`,
-    cancelUrl: "",
-  };
+  return { requestId, statusUrl };
 }
 
 export class OpenkinoMediaClient implements CloudTransport {
@@ -578,9 +573,5 @@ export class OpenkinoMediaClient implements CloudTransport {
     if (!bytes) throw new CloudError("OpenKino media buffer is no longer available", "DOWNLOAD");
     await fs.writeFile(destination, bytes, { signal });
     this.bytes.delete(output.url);
-  }
-
-  async cancel(): Promise<never> {
-    throw new CloudError("OpenKino provider does not expose a cancel endpoint; stopped waiting locally.", "CANCEL_UNSUPPORTED");
   }
 }

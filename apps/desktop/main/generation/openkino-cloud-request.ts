@@ -43,7 +43,6 @@ export async function openkinoFetch(opts: {
   const headers = new Headers(opts.headers);
   headers.set("Authorization", `Bearer ${token}`);
 
-
   const fetchFn = opts.fetchImpl ?? globalThis.fetch;
   let response: Response;
   try {

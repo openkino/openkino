@@ -36,7 +36,7 @@ import { imageNodeFit } from "../../../../packages/shared/media/image-node-fit";
 import { CloudError, type CloudHandle, type CloudTransport } from "./cloud-transport";
 import { buildGenerationPrompt } from "../../../../packages/shared/models/generation-prompt";
 import { OPENKINO_MEDIA_UPLOAD_MAX_BYTES, openkinoModelSpec } from "../../../../packages/shared/models/openkino-models";
-import { type MediaReference, buildOpenkinoMediaInput, generationPreflightIssue, providerRequestPlan } from "../../../../packages/shared/models/generation-ui";
+import { type MediaReference, buildOpenkinoMediaInput, generationModel, generationPreflightIssue, providerRequestPlan } from "../../../../packages/shared/models/generation-ui";
 import { detachedImageResult } from "../../../../packages/shared/models/detached-image-result";
 import { growGeneratedOutputGroups, placeGeneratedOutput } from "../../../../packages/shared/domain/canvas-output-placement";
 import { textNodeHeight } from "../../../../packages/shared/media/text-layout";
@@ -58,9 +58,9 @@ import {
 
 const defaults: ProviderSettings = {
   provider: MOCK_PROVIDER_ENABLED ? "mock" : "openkino",
-  imageModel: defaultConfig("image").model,
-  videoModel: defaultConfig("video").model,
-  audioModel: defaultConfig("audio").model,
+  imageModel: defaultConfig("image", true).model,
+  videoModel: defaultConfig("video", true).model,
+  audioModel: defaultConfig("audio", true).model,
 };
 export class SettingsStore {
   private approvals: GenerationApprovals = { nonVideo: false, video: false };
@@ -77,16 +77,12 @@ export class SettingsStore {
       this.value = {
         ...defaults,
         provider: stored.provider === "openkino" ? "openkino" : defaults.provider,
-        imageModel:
-          typeof stored.imageModel === "string"
-            ? stored.imageModel
-            : defaults.imageModel,
-        audioModel: typeof stored.audioModel === "string" ? stored.audioModel : defaults.audioModel,
-        videoModel:
-          typeof stored.videoModel === "string"
-            ? stored.videoModel
-            : defaults.videoModel,
       };
+      for (const kind of ["image", "video", "audio"] as const) {
+        const key = `${kind}Model` as const;
+        if (typeof stored[key] === "string" && generationModel(kind, stored[key]))
+          this.value[key] = stored[key];
+      }
       this.telemetryOn = stored.telemetryEnabled !== false;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
@@ -126,17 +122,14 @@ export class SettingsStore {
       throw new Error("无效供应商");
     const candidate = { ...this.value };
     let telemetryOn = this.telemetryOn;
-    for (const key of ["imageModel", "videoModel", "audioModel"] as const)
-      if (input[key] !== undefined) {
-        if (
-          typeof input[key] !== "string" ||
-          !/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_.-]+)+$/.test(input[key]!) ||
-          input[key]!.includes("..") ||
-          input[key]!.length > 200
-        )
-          throw new Error("模型 ID 应为 openkino/model-name 格式");
-        candidate[key] = input[key]!;
-      }
+    for (const kind of ["image", "video", "audio"] as const) {
+      const key = `${kind}Model` as const;
+      const model = input[key];
+      if (model === undefined) continue;
+      if (typeof model !== "string" || !generationModel(kind, model))
+        throw new Error("该模型来源已下线，请重新选择模型");
+      candidate[key] = model;
+    }
     if (input.provider) candidate.provider = input.provider;
     if (input.telemetryEnabled !== undefined) {
       if (typeof input.telemetryEnabled !== "boolean") {
@@ -700,7 +693,7 @@ export class GenerationService {
     )
       if (!(node.config.provider === "local_cli" && localTextCliOf(node.config.model)))
         throw new Error(MOCK_PROVIDER_ENABLED
-          ? "文本生成仅支持手动 Mock Text、Gemini 4 Argon 或本机 CLI，每次一个结果。"
+          ? "文本生成仅支持手动 Mock Text 或本机 CLI，每次一个结果。"
           : "文本生成请选择本机 CLI 文本模型，每次一个结果。");
     if (
       project.tasks.some(
@@ -1419,12 +1412,7 @@ export class GenerationService {
           await wait(this.options.pollIntervalMs ?? 2000, signal);
         }
         await this.updateTask(projectId, task.id, { stage: generationStages.readingResult });
-        if (task.kind === "text") {
-          if (!job.client.textResult) throw new Error("供应商未提供文本结果读取接口；不会重新提交。");
-          resultText = await job.client.textResult(signal);
-          if (!resultText.trim()) throw new Error("供应商返回的文本结果为空。");
-        }
-        const outputs = task.kind === "text" ? [] : await job.client.result(
+        const outputs = await job.client.result(
           job.handle,
           task.kind as "image" | "video" | "audio",
           signal,
