@@ -108,17 +108,19 @@ function formatUsdMinor(amountMinor: number): string {
   return formatUsdAmount(amountMinor / 100);
 }
 
-function formatUsdRate(usd: number, decimals = 4): string {
+function formatUsdRate(usd: number | undefined, decimals = 4): string {
+  if (usd === undefined) return "—";
   return `$${usd.toFixed(decimals).replace(/0+$/, "").replace(/\.$/, "")}`;
 }
 
-function formatCreditsRate(usd: number, locale: string): string {
+function formatCreditsRate(usd: number | undefined, locale: string): string {
+  if (usd === undefined) return "—";
   const credits = Number((usd * 10).toFixed(4));
   return credits.toLocaleString(locale, { maximumFractionDigits: 4 });
 }
 
-function computeOfficialSave(listUsd: number, officialUsd?: number | null): { savePct: number; parity: boolean } {
-  if (officialUsd == null || !Number.isFinite(officialUsd) || officialUsd <= 0) {
+function computeOfficialSave(listUsd: number | undefined, officialUsd?: number | null): { savePct: number; parity: boolean } {
+  if (listUsd === undefined || officialUsd == null || !Number.isFinite(officialUsd) || officialUsd <= 0) {
     return { savePct: 0, parity: false };
   }
   if (Math.abs(officialUsd - listUsd) < 1e-6) {
@@ -911,9 +913,9 @@ export function PlatformCreditsModal({
                       </thead>
                       <tbody>
                         {filteredChatModels.map((model) => {
-                          const inputUsd = model.inputUsdPerMillion ?? 0;
-                          const outputUsd = model.outputUsdPerMillion ?? 0;
-                          const cacheUsd = model.cacheReadUsdPerMillion ?? 0;
+                          const inputUsd = model.inputUsdPerMillion;
+                          const outputUsd = model.outputUsdPerMillion;
+                          const cacheUsd = model.cacheReadUsdPerMillion;
                           const officialInput = model.officialInputUsdPerMillion;
                           const officialOutput = model.officialOutputUsdPerMillion;
                           const { savePct, parity } = computeOfficialSave(inputUsd, officialInput);
@@ -931,14 +933,14 @@ export function PlatformCreditsModal({
                                 <strong>{formatUsdRate(inputUsd)}</strong>
                                 <small>
                                   {formatCreditsRate(inputUsd, locale)} Credits
-                                  {officialInput != null && officialInput > inputUsd && <> · <s>{formatUsdRate(officialInput)}</s></>}
+                                  {inputUsd !== undefined && officialInput != null && officialInput > inputUsd && <> · <s>{formatUsdRate(officialInput)}</s></>}
                                 </small>
                               </td>
                               <td className="is-right credits-table-num">
                                 <strong>{formatUsdRate(outputUsd)}</strong>
                                 <small>
                                   {formatCreditsRate(outputUsd, locale)} Credits
-                                  {officialOutput != null && officialOutput > outputUsd && <> · <s>{formatUsdRate(officialOutput)}</s></>}
+                                  {outputUsd !== undefined && officialOutput != null && officialOutput > outputUsd && <> · <s>{formatUsdRate(officialOutput)}</s></>}
                                 </small>
                               </td>
                               <td className="is-right credits-table-num">
