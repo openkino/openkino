@@ -123,3 +123,13 @@ it('preserves a custom Suno duration and rejects rounding it', () => {
   expect(buildByokMediaInput('audio','lyrics',config,[])).toMatchObject({custom:true,duration:90,max_mode:true,audio_format:'wav'});
   expect(()=>buildByokMediaInput('audio','lyrics',{...config,parameters:{duration:90.5}},[])).toThrow(/整数/);
 });
+
+it('reports unsupported frame and extension inputs instead of changing or dropping them', () => {
+  expect(()=>buildByokMediaInput('video','transition',{...kling,model:'openkino/magi-2',mode:'首尾帧',ratio:'21:9'},[frame('first','first-frame')])).toThrow(/21:9/);
+  expect(()=>buildByokMediaInput('video','transition',{...kling,model:'openkino/seedance-2.5',mode:'首尾帧',ratio:'16:9'},[frame('first','first-frame')])).toThrow(/adaptive/);
+  const editing = {...kling,model:'openkino/happywan',mode:'视频编辑',ratio:'16:9'};
+  expect(videoEditingConfig(createProject('adaptive editing'),'node',editing).ratio).toBe('16:9');
+  expect(()=>buildByokMediaInput('video','edit',editing,[{kind:'video',dataUri:'video'}])).toThrow(/adaptive/);
+  expect(()=>buildByokMediaInput('video','continue',{...kling,mode:'视频续写'},[{kind:'video',dataUri:'video'}])).toThrow(/auto/);
+  expect(()=>buildByokMediaInput('video','continue',{...kling,mode:'视频续写',ratio:'auto'},[{kind:'video',dataUri:'video'},{kind:'audio',dataUri:'audio'}])).toThrow(/audio_urls/);
+});

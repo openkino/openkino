@@ -13,7 +13,7 @@ export const videoEditingUsesSourceDuration = (config: GenerationConfig) =>
 /** Provider decides input compatibility; the first video's duration is for local display/billing only. */
 export function videoEditingConfig(project: Project, nodeId: string, config: GenerationConfig): GenerationConfig {
   if (!videoEditingUsesSourceDuration(config)) return config;
-  if (config.provider === 'byok') return {...config,ratio:'adaptive',duration:-1};
+  if (config.provider === 'byok') return {...config,duration:-1};
   const references = orderedReferences(project, nodeId).filter(reference => reference.text === undefined);
   const asset = references.map(reference => reference.assetId ? project.assets[reference.assetId] : undefined)
     .find(asset => asset?.kind === "video");

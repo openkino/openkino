@@ -317,14 +317,14 @@ describe("OpenKino Cloud prompt mention styles & payload builder", () => {
       seed: 7,
     });
 
-    // 2. First/last frame on MAGI-2: emits image_with_roles + first_frame_image/last_frame_image, omits 21:9, NO omni_reference_task_type
+    // 2. Valid MAGI-2 first/last frames keep the requested ratio and frame roles.
     const magiFrame = buildByokMediaInput(
       "video",
       "Smooth dolly transition",
       {
         provider: "byok",
         model: "openkino/magi-2",
-        ratio: "21:9",
+        ratio: "9:16",
         resolution: "1080p",
         duration: 6,
         count: 1,
@@ -338,7 +338,7 @@ describe("OpenKino Cloud prompt mention styles & payload builder", () => {
     expect(magiFrame).not.toHaveProperty("image_url");
     expect(magiFrame).not.toHaveProperty("image_urls");
     expect(magiFrame).not.toHaveProperty("omni_reference_task_type");
-    expect(magiFrame).not.toHaveProperty("aspect_ratio");
+    expect(magiFrame.aspect_ratio).toBe("9:16");
     expect(magiFrame).toMatchObject({
       first_frame_image: SAMPLE_PNG_URI,
       last_frame_image: SAMPLE_PNG_2_URI,
@@ -348,14 +348,14 @@ describe("OpenKino Cloud prompt mention styles & payload builder", () => {
       ],
     });
 
-    // 3. Seedance 2.5 frame mode forces aspect_ratio: "adaptive"
+    // 3. Seedance frame mode receives an explicit adaptive ratio.
     const seedanceFrame = buildByokMediaInput(
       "video",
       "Ocean swell",
       {
         provider: "byok",
         model: "openkino/seedance-2.5",
-        ratio: "16:9",
+        ratio: "adaptive",
         resolution: "4k",
         duration: 8,
         count: 1,
@@ -397,7 +397,7 @@ describe("OpenKino Cloud prompt mention styles & payload builder", () => {
     const happyEdit = buildByokMediaInput(
       "video",
       "把背景换成雪夜",
-      { provider: "byok", model: "openkino/happywan", ratio: "16:9", resolution: "1080P", duration: 5, count: 1, mode: "视频编辑" },
+      { provider: "byok", model: "openkino/happywan", ratio: "adaptive", resolution: "1080P", duration: 5, count: 1, mode: "视频编辑" },
       [{ kind: "video", role: "reference", dataUri: SAMPLE_MP4_URI }],
     );
     expect(happyEdit).toMatchObject({
@@ -407,22 +407,20 @@ describe("OpenKino Cloud prompt mention styles & payload builder", () => {
       video_urls: [SAMPLE_MP4_URI],
     });
 
-    // 7. Kling 4.0 video extend omits audio_urls & aspect_ratio, keeps last_frame_image
+    // 7. Kling extension uses the source ratio, an optional last frame, and no audio override.
     const klingExtend = buildByokMediaInput(
       "video",
       "Continue smoothly",
-      { provider: "byok", model: "openkino/kling-4.0", ratio: "16:9", resolution: "1080p", duration: 5, count: 1, mode: "视频续写", parameters: { audio_setting: "origin" } },
+      { provider: "byok", model: "openkino/kling-4.0", ratio: "auto", resolution: "1080p", duration: 5, count: 1, mode: "视频续写" },
       [
         { kind: "video", role: "reference", dataUri: SAMPLE_MP4_URI },
         { kind: "image", role: "last-frame", dataUri: SAMPLE_PNG_URI },
-        { kind: "audio", role: "reference", dataUri: SAMPLE_MP3_URI },
       ],
     );
     expect(klingExtend).toMatchObject({
       omni_reference_task_type: "extend",
       video_urls: [SAMPLE_MP4_URI],
       last_frame_image: SAMPLE_PNG_URI,
-      audio_setting: "origin",
     });
     expect(klingExtend).not.toHaveProperty("audio_urls");
     expect(klingExtend).not.toHaveProperty("aspect_ratio");

@@ -302,6 +302,7 @@ export function buildByokMediaInput(
     };
 
     if (isEditMode) {
+      if ((isHappywan || isSeedance) && config.ratio !== 'adaptive') throw new Error('该视频编辑模式只支持 adaptive 比例，请显式选择跟随参考。');
       return {
         _kind: "video",
         prompt,
@@ -319,6 +320,9 @@ export function buildByokMediaInput(
     }
 
     if (isExtendMode) {
+      if (audioUrls.length || params?.audio_setting !== undefined) throw new Error('视频续写不支持 audio_urls/audio_setting，请移除对应输入。');
+      if ((isHappywan || isSeedance) && config.ratio !== 'adaptive') throw new Error('该视频续写模式只支持 adaptive 比例。');
+      if (isKling && config.ratio !== 'auto') throw new Error('Kling 视频续写不支持指定比例，请选择 auto 跟随输入视频。');
       const extendLastFrame = isKling && !isKlingFlash
         ? (imageRefs.find(ref => ref.role === "last-frame")?.dataUri ?? imageRefs[0]?.dataUri)
         : undefined;
@@ -371,6 +375,9 @@ export function buildByokMediaInput(
 
       let aspectRatio: string | undefined;
       if (hasFrames) {
+        if (isMagi && config.ratio === '21:9') throw new Error('MAGI-2 首尾帧模式不支持 21:9 比例。');
+        if (isSeedance && config.ratio !== 'adaptive') throw new Error('Seedance 首尾帧模式只支持 adaptive 比例。');
+        if (isKlingFlash && config.ratio !== 'auto') throw new Error('Kling Flash 首帧模式不支持指定比例，请选择 auto。');
         if (isKlingFlash || isVidu) {
           aspectRatio = undefined;
         } else if (isSeedance) {
