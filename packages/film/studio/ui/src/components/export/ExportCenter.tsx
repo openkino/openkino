@@ -88,10 +88,11 @@ const DESTS: readonly { id: Dest; icon: React.ReactNode }[] = [
   { id: 'project', icon: <FolderArchive size={16} /> },
 ];
 
-/** XML destinations: names are not translated; formats and help stay with their editor. */
+/** Editing destinations: names are not translated; formats and help stay with their editor. */
 const NLE_APPS = {
   premiere: { name: 'Premiere Pro', format: 'xml', hint: 'exportCenter.nleHintPremiere' },
   resolve: { name: 'DaVinci Resolve', format: 'xml', hint: 'exportCenter.nleHintResolve' },
+  otio: { name: 'OpenTimelineIO', format: 'otio', hint: 'exportCenter.nleHintOtio' },
   finalcut: { name: 'Final Cut Pro', format: 'fcpxml', hint: 'exportCenter.nleHintFinalCut' },
 } as const;
 const DRAFT_APP_NAME = { jianying: '剪映', capcut: 'CapCut' } as const;
@@ -536,7 +537,7 @@ export function ExportCenter(props: ExportCenterProps) {
       case 'nle':
         return [{
           kind: 'nle', format: nleApp === 'draft' ? draftApp : NLE_APPS[nleApp].format, fps: s.nle.fps === 'source' ? (nleSourceFps ?? projectFps) : s.nle.fps, audio: s.nle.audio, media: s.nle.media, alpha: nleAlpha,
-          label: nleApp === 'draft' ? tApp('exportCenter.nleDraftTitle') : `${NLE_APPS[nleApp].name} XML`,
+          label: nleApp === 'draft' ? tApp('exportCenter.nleDraftTitle') : nleApp === 'otio' ? NLE_APPS.otio.name : `${NLE_APPS[nleApp].name} XML`,
         }];
       case 'subtitles':
         return [{ kind: 'subtitles', format: s.subtitles.format, label: s.subtitles.format === 'txt' ? t('exportCenter.transcript') : s.subtitles.format.toUpperCase() }];
@@ -1081,6 +1082,7 @@ export function ExportCenter(props: ExportCenterProps) {
                         { value: 'premiere', label: NLE_APPS.premiere.name },
                         { value: 'resolve', label: NLE_APPS.resolve.name },
                         { value: 'finalcut', label: NLE_APPS.finalcut.name },
+                        { value: 'otio', label: NLE_APPS.otio.name },
                       ]}
                       onChange={(app) => patch('nle', { app })}
                     />
