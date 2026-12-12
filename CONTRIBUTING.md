@@ -12,10 +12,17 @@ Thank you for contributing to OpenKino.
 - `native/` — First-party macOS Swift utilities (Vision, Cutout, VideoToolbox, Power) and C pixel kernels.
 - `skills/` — Built-in creative workflow skills for agents.
 
+## Pull Request Workflow
+
+Create a topic branch and open a pull request against `main` for every change. Merge through GitHub and never push directly to `main`.
+
+Use English for commit messages, pull request titles, descriptions, and review comments. Explain what changed, why it matters, and how you verified it.
+
 ## Local Verification Before Opening a PR
 
 ```bash
 npm run typecheck
+npm test
 npm run build
 ```
 
