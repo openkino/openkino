@@ -172,7 +172,9 @@ Direct installers served from [**openkino.app/download/**](https://openkino.app/
 
 ### 🧑‍💻 Run &amp; Build from Source
 
-Requirements: **Node.js `>=22.23.0`** and **CMake `>=3.5`**. `npm run prepare:asr` uses CMake to build the local Whisper caption engine. macOS Apple Silicon is recommended for native Swift vision &amp; matting helpers.
+Requirements: **Node.js `>=22.23.0`**, **pnpm `12.29.0`** (Corepack ships with Node 22) and **CMake `>=3.5`**. `pnpm prepare:asr` uses CMake to build the local Whisper caption engine. macOS Apple Silicon is recommended for native Swift vision &amp; matting helpers.
+
+The root project is **pnpm-only**: `pnpm-lock.yaml` is the lockfile and the pnpm version is pinned in `package.json` (`packageManager`). The vendored `packages/film` upstream package is installed by `pnpm prepare:film` with its own committed pnpm lockfile.
 
 On macOS, install CMake with Homebrew:
 
@@ -184,23 +186,27 @@ brew install cmake
 git clone https://github.com/openkino/openkino.git
 cd openkino
 
-npm install
-npm run prepare:media
-npm run prepare:asr
-npm run prepare:node-runtime
-npm run prepare:agent-browser
+corepack enable
+corepack prepare pnpm@12.29.0 --activate   # or: npm install -g pnpm@12.29.0
 
-npm run dev
+pnpm install
+pnpm prepare:film
+pnpm prepare:media
+pnpm prepare:asr
+pnpm prepare:node-runtime
+pnpm prepare:agent-browser
+
+pnpm dev
 ```
 
 ### 📦 Typecheck, Test &amp; Package
 
 ```bash
-npm run typecheck
-npm test
-npm run build
-npm run package:desktop   # macOS
-npm run package:windows   # Windows x64
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm package:desktop   # macOS
+pnpm package:windows   # Windows x64
 ```
 
 ---

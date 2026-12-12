@@ -72,12 +72,14 @@ tests/                         # Vitest unit & integration tests
 ## Essential Commands
 
 ```bash
-npm run typecheck          # Strict TypeScript check across apps/, packages/shared/, tests/
-npm test                   # Run Vitest unit & integration tests
-npm run dev                # Start Vite dev server + Electron desktop app
-OPENKINO_FAST_BUILD=1 npm run build   # Fast production bundle (skips recompiling Swift helpers)
-npm run build              # Full production build (tsc + Vite + Electron + Swift native helpers)
-npm run package:desktop    # Package signed desktop app into release/
+pnpm install               # Install root dependencies (pnpm 12.29.0 is pinned by packageManager)
+pnpm prepare:film          # Install the vendored packages/film runtime (own pnpm lockfile)
+pnpm typecheck             # Strict TypeScript check across apps/, packages/shared/, tests/
+pnpm test                  # Run Vitest unit & integration tests
+pnpm dev                   # Start Vite dev server + Electron desktop app
+OPENKINO_FAST_BUILD=1 pnpm run build   # Fast production bundle (skips recompiling Swift helpers)
+pnpm run build             # Full production build (tsc + Vite + Electron + Swift native helpers)
+pnpm package:desktop       # Package signed desktop app into release/
 ```
 
 ## Contribution Rules
@@ -87,4 +89,4 @@ npm run package:desktop    # Package signed desktop app into release/
 
 - Keep changes small, focused, and easy to revert.
 - Never commit secrets, personal paths, build artifacts (`dist/`, `dist-electron/`, `release/`), or ad-hoc scratch reports.
-- Run `npm run typecheck`, `npm test`, and `npm run build` before opening a pull request.
+- Run `pnpm typecheck`, `pnpm test`, and `pnpm build` before opening a pull request.
