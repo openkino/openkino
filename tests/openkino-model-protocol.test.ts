@@ -1,3 +1,4 @@
+import { sunoModeParameters } from '../packages/shared/models/suno-parameters';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { HostedParameterFields } from '../apps/desktop/renderer/canvas/HostedParameterFields';
@@ -91,10 +92,34 @@ it('rejects duplicate first or last frame roles instead of discarding an input',
 });
 it('renders the Seedance draft control in advanced settings', () => {
   const model = 'openkino/seedance-2.5';
-  const markup = renderToStaticMarkup(createElement(HostedParameterFields,{model,fields:modelParameterFields(model),value:{},onChange:()=>{}}));
+  const markup = renderToStaticMarkup(createElement(HostedParameterFields,{model,mode:'全能参考',fields:modelParameterFields(model),value:{},onChange:()=>{}}));
   expect(markup).toContain('草稿预演');
   expect(markup).toContain('draft_task_id');
 });
 it('reports GIF aspect-ratio choices instead of silently changing them to auto', () => {
   expect(()=>buildByokMediaInput('image','animated lantern',{...image,model:'openkino/gpt-image-2.6-flare',parameters:{output_format:'gif'}},[])).toThrow(/GIF.*auto/);
+});
+
+it('shows Suno custom-only controls only in lyrics mode', () => {
+  const model = 'openkino/suno', fields = modelParameterFields(model);
+  const plain = renderToStaticMarkup(createElement(HostedParameterFields,{model,mode:'描述成曲',fields,value:{},onChange:()=>{}}));
+  const custom = renderToStaticMarkup(createElement(HostedParameterFields,{model,mode:'歌词成曲',fields,value:{},onChange:()=>{}}));
+  expect(plain).not.toContain('max_mode');
+  expect(plain).not.toContain('音乐风格');
+  expect(plain).not.toContain('duration');
+  expect(custom).toContain('max_mode');
+  expect(custom).toContain('duration');
+  expect(custom).toContain('min="10"');
+  expect(custom).toContain('max="360"');
+});
+it('rejects Suno custom-only inputs in description mode instead of omitting them', () => {
+  const config = {...image,model:'openkino/suno',mode:'描述成曲',ratio:'原声',resolution:'mp3',parameters:{title:'Do not discard',style:'jazz',duration:90,max_mode:true}};
+  expect(()=>buildByokMediaInput('audio','inspiration',config,[])).toThrow(/custom=true/);
+  const parameters = sunoModeParameters('描述成曲',{...config.parameters,version:'v6',instrumental:true});
+  expect(buildByokMediaInput('audio','inspiration',{...config,parameters},[])).toMatchObject({custom:false,version:'v6',instrumental:true});
+});
+it('preserves a custom Suno duration and rejects rounding it', () => {
+  const config = {...image,model:'openkino/suno',mode:'歌词成曲',ratio:'原声',resolution:'wav',parameters:{duration:90,max_mode:true}};
+  expect(buildByokMediaInput('audio','lyrics',config,[])).toMatchObject({custom:true,duration:90,max_mode:true,audio_format:'wav'});
+  expect(()=>buildByokMediaInput('audio','lyrics',{...config,parameters:{duration:90.5}},[])).toThrow(/整数/);
 });

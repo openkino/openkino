@@ -75,7 +75,7 @@ function specFromCatalog(model: OpenkinoCatalogModel): OpenkinoModelSpec {
   if (c.modes.includes('layer_decomposition')) fields.push({key:'layer_decomposition',label:'图层拆解',type:'boolean'});
   if (c.modes.includes('instrumental')) fields.push({key:'instrumental',label:'纯音乐',type:'boolean'});
   if (c.modes.includes('max_mode')) fields.push({key:'max_mode',label:'Max 模式',type:'boolean'});
-  if (audio && c.modes.includes('custom')) fields.push({key:'style',label:'音乐风格',type:'text'},{key:'title',label:'歌名',type:'text'});
+  if (audio && c.modes.includes('custom')) fields.push({key:'style',label:'音乐风格',type:'text'},{key:'title',label:'歌名',type:'text'},{key:'duration',label:'时长（秒）',type:'number',min:c.min_duration_sec,max:c.max_duration_sec});
   const wireRatios = c.aspect_ratios ?? [];
   // auto is the composer's omission choice: it does not invent an upstream ratio.
   const ratios = audio ? ['原声'] : wireRatios.includes('auto') || wireRatios.includes('adaptive') ? [...wireRatios] : ['auto', ...wireRatios];

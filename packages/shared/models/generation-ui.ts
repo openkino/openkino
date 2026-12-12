@@ -15,6 +15,7 @@ import type { DesktopLocale } from '../ipc/desktop-language';
 import { desktopMessage } from '../i18n/desktop-i18n';
 import { desktopNodeComposerCopy } from '../i18n/desktop-node-composer-copy';
 import { byokService, parseByokModelId } from "../ipc/byok";
+import { SUNO_CUSTOM_PARAMETERS } from "./suno-parameters";
 import { onOpenkinoCatalogChanged } from "./openkino-catalog";
 import { OPENKINO_MEDIA_UPLOAD_MAX_BYTES, openkinoModelSpec, type OpenkinoModelSpec } from "./openkino-models";
 import {
@@ -186,7 +187,7 @@ export function buildByokMediaInput(
       ? params.persona_id.trim()
       : undefined;
     const customDuration = custom && typeof params?.duration === "number" && Number.isFinite(params.duration) && params.duration > 0
-      ? Math.round(params.duration)
+      ? params.duration
       : undefined;
     const weirdnessConstraint = typeof params?.weirdness_constraint === "number" && Number.isFinite(params.weirdness_constraint)
       ? params.weirdness_constraint
@@ -194,6 +195,15 @@ export function buildByokMediaInput(
         ? params.weirdness
         : undefined;
     if (isSuno) {
+      if (!custom && params) {
+        const customOnly = Object.keys(params).filter(key => SUNO_CUSTOM_PARAMETERS.has(key));
+        if (customOnly.length) throw new Error(`Suno ${customOnly.join(', ')} 仅支持歌词成曲（custom=true），请切换模式或移除参数。`);
+      }
+      if (custom && params?.duration !== undefined) {
+        const field = spec!.fields.find(field => field.key === 'duration')!;
+        if (typeof params.duration !== 'number' || !Number.isInteger(params.duration) || params.duration < field.min! || params.duration > field.max!) throw new Error(`Suno 自定义时长需为 ${field.min}–${field.max} 秒之间的整数。`);
+      }
+      if (customModelId && (params?.version !== undefined || params?.persona_id !== undefined)) throw new Error('Suno custom_model_id 与 version/persona_id 不能同时设置。');
       return {
         _kind: "audio",
         prompt,
@@ -917,11 +927,7 @@ export function generationPreflightFailure(
           if (isSunoCustom && typeof params?.title === "string" && params.title.trim().length > 80) {
             throw new Error("Suno 歌名不能超过 80 个字符。");
           }
-          if (params?.duration !== undefined) {
-            if (typeof params.duration !== "number" || !Number.isFinite(params.duration) || params.duration < 10 || params.duration > 360) {
-              throw new Error("Suno 自定义时长需在 10–360 秒之间。");
-            }
-          }
+
         }
 
         const allowsEmptyByMedia = Boolean(spec.allowEmptyPromptWithMedia)

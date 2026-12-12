@@ -1,3 +1,4 @@
+import { SUNO_CUSTOM_PARAMETERS } from '../../../../packages/shared/models/suno-parameters';
 import { useEffect, useId, useState } from 'react';
 import type { HostedField } from '../../../../packages/shared/models/capability';
 import { desktopNodeComposerCopy } from '../../../../packages/shared/i18n/desktop-node-composer-copy';
@@ -5,12 +6,12 @@ import { useDesktopLanguage } from '../shared-ui/desktop-language';
 import { Select } from '../shared-ui/Select';
 
 /** Edits go through the parent shared command/quote flow, never direct provider calls. */
-export function HostedParameterFields({model,fields:all,value,onChange,disabled=false}:{model:string;fields:readonly HostedField[];value:Record<string,unknown>;onChange:(value:Record<string,unknown>)=>void|Promise<void>;disabled?:boolean}){
+export function HostedParameterFields({model,mode,fields:all,value,onChange,disabled=false}:{model:string;mode:string;fields:readonly HostedField[];value:Record<string,unknown>;onChange:(value:Record<string,unknown>)=>void|Promise<void>;disabled?:boolean}){
   const copy=desktopNodeComposerCopy(useDesktopLanguage()?.locale ?? 'zh-CN');
-  const id=useId(),fields=all.filter(field=>field.key!=='draft'||model.startsWith('openkino/'));
+  const id=useId(),fields=all.filter(field=>(field.key!=='draft'||model.startsWith('openkino/')) && (model!=='openkino/suno'||mode==='歌词成曲'||!SUNO_CUSTOM_PARAMETERS.has(field.key)));
   const [draft,setDraft]=useState(value),[applying,setApplying]=useState(false);
   const original=JSON.stringify(value);
-  useEffect(()=>setDraft(value),[model,original]);
+  useEffect(()=>setDraft(value),[model,mode,original]);
   const dirty=JSON.stringify(draft)!==original;
   const set=(key:string,next:unknown)=>{setDraft(previous=>{const copy={...previous};if(next===undefined)delete copy[key];else copy[key]=next;return copy;});};
   disabled=disabled||applying;
