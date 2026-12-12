@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -247,4 +248,31 @@ describe("Prepared video quote", () => {
     expect(generationClient).not.toHaveBeenCalled();
     expect(store.current.tasks).toEqual([]);
   });
+});
+
+it('binary-stages a valid large image so quote JSON stays below the gateway 20 MiB limit', async () => {
+  const bytes = await sharp({create:{width:2400,height:2400,channels:3,background:'#356879'}}).png({compressionLevel:0}).toBuffer();
+  const input = {_kind:'image',prompt:'Keep the scene',count:1,resolution:'2K',aspect_ratio:'auto',image_urls:[`data:image/png;base64,${bytes.toString('base64')}`]};
+  const model = 'openkino/seedream-5.5';
+  const request = buildByokGenerationRequest(model,input);
+  expect(Buffer.byteLength(JSON.stringify(request.body))).toBeGreaterThan(20*1024*1024);
+  const calls: string[] = [];
+  const bodies: Record<string,unknown>[] = [];
+  const fetchImpl: typeof fetch = async (url,init) => {
+    const target = String(url); calls.push(target);
+    if (target.endsWith('/media/upload')) {
+      expect(new Headers(init?.headers).get('Content-Type')).toBe('image/png');
+      expect((init!.body as Uint8Array).byteLength).toBe(bytes.byteLength);
+      return Response.json({url:'https://media.example.com/signed-reference.png'});
+    }
+    const raw = String(init?.body);
+    if (Buffer.byteLength(raw)>20*1024*1024) return new Response('Content Too Large',{status:413});
+    bodies.push(JSON.parse(raw));
+    return Response.json(target.endsWith('/quotes') ? quote : {task_id:'image-task'});
+  };
+  await expect(requestOpenkinoQuote('desktop-session-token',request.body,signal,{fetchImpl})).resolves.toEqual(quote);
+  expect(calls).toEqual(['https://desktop.openkino.app/v1/media/upload','https://desktop.openkino.app/v1/quotes']);
+  expect(bodies[0].image_urls).toEqual(['https://media.example.com/signed-reference.png']);
+  await new ByokMediaClient('openkino','desktop-session-token',undefined,{fetchImpl}).submit(model,input,signal);
+  expect(bodies[0]).toEqual(bodies[1]);
 });
