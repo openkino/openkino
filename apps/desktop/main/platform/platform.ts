@@ -47,7 +47,7 @@ export class PlatformService {
   private checkoutUrls=new Set<string>();
   trustedCheckoutUrl(value:string){try{const url=new URL(value);return url.protocol==='https:'&&url.hostname==='pancake.waffo.ai'&&!url.username&&!url.password&&this.checkoutUrls.has(url.href);}catch{return false;}}
   private rememberCheckout(value:unknown){if(typeof value!=='string')return;try{const url=new URL(value);if(url.protocol==='https:'&&url.hostname==='pancake.waffo.ai'&&!url.username&&!url.password)this.checkoutUrls.add(url.href);}catch{}}
-  constructor(private root:string,private store:ProjectStore,private encryption:{encryptString(s:string):Buffer;decryptString(b:Buffer):string},private request:typeof fetch,private options?:{origin:string;openExternal:(url:string)=>Promise<unknown>;onAuthenticated?:()=>void;onAccountChanged?:()=>void;development?:boolean},private hasFalKey:()=>boolean=()=>false){
+  constructor(private root:string,private store:ProjectStore,private encryption:{encryptString(s:string):Buffer;decryptString(b:Buffer):string},private request:typeof fetch,private options?:{origin:string;openExternal:(url:string)=>Promise<unknown>;onAuthenticated?:()=>void;onAccountChanged?:()=>void;development?:boolean}){
     if(options){
       if(options.development)developmentPlatformOrigin(options.origin);
       else {if(options.origin!=='https://desktop.openkino.app')throw Error('Invalid platform origin');this.device=new PlatformDeviceLogin(options.origin,request,options.openExternal);}
@@ -111,7 +111,7 @@ export class PlatformService {
       },
     };
   }
-  private loginRequired(){return Error('请先登录平台账号'+(this.hasFalKey()?'。已配置 fal 密钥：可创建音频节点，provider=fal，model 填写 fal 音频 endpoint（例如 mureka/api/generate/song 或 mureka/api/generate/instrumental），通过 canvas_generate_media kind=audio 生成；无需登录 OpenKino，按所选供应商账户计费，首次非视频授权后免逐次确认。':''));}
+  private loginRequired(){return Error('请先登录 OpenKino 账号。')}
   async accountWebsiteUrl(){
     const session=this.session,revision=this.authRevision;
     if(!session)throw Error('请先登录平台账号');
