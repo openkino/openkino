@@ -172,7 +172,13 @@ Direct installers served from [**openkino.app/download/**](https://openkino.app/
 
 ### 🧑‍💻 Run &amp; Build from Source
 
-Requirements: **Node.js `>=22.23.0`** (macOS Apple Silicon recommended for native Swift vision &amp; matting helpers).
+Requirements: **Node.js `>=22.23.0`** and **CMake `>=3.5`**. `npm run prepare:asr` uses CMake to build the local Whisper caption engine. macOS Apple Silicon is recommended for native Swift vision &amp; matting helpers.
+
+On macOS, install CMake with Homebrew:
+
+```bash
+brew install cmake
+```
 
 ```bash
 git clone https://github.com/openkino/openkino.git

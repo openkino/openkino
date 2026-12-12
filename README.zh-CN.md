@@ -172,7 +172,13 @@ OpenKino 开箱内置开源 **pi Agent**，同时在本机回环地址提供**�
 
 ### 🧑‍💻 从源码运行与开发
 
-环境要求：**Node.js `>=22.23.0`**（推荐 macOS Apple Silicon 以启用原生 Swift 视觉与抠像辅助组件）。
+环境要求：**Node.js `>=22.23.0`** 与 **CMake `>=3.5`**。`npm run prepare:asr` 会用 CMake 编译本地 Whisper 字幕引擎。推荐 macOS Apple Silicon，以启用原生 Swift 视觉与抠像辅助组件。
+
+在 macOS 上用 Homebrew 安装 CMake：
+
+```bash
+brew install cmake
+```
 
 ```bash
 git clone https://github.com/openkino/openkino.git
