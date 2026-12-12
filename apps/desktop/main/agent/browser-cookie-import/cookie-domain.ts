@@ -44,9 +44,11 @@ export function normalizeCookieImportTargetUrl(input: string): CookieImportTarge
     return null;
   }
   if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") return null;
-  // Never store or echo URL-embedded credentials in accounts or logs.
+  // Never store or echo URL-embedded credentials, query tokens, or fragments in accounts or logs.
   parsedUrl.username = "";
   parsedUrl.password = "";
+  parsedUrl.search = "";
+  parsedUrl.hash = "";
   const host = normalizeCookieDomain(parsedUrl.hostname);
   if (!host) return null;
   if (host !== "localhost" && !normalizeCookieImportDomain(host)) return null;
@@ -59,7 +61,10 @@ export function normalizeCookieImportTargetUrl(input: string): CookieImportTarge
 export function cookieMatchesTargetSite(cookieDomain: string, target: CookieImportTargetSite): boolean {
   const clean = normalizeCookieDomain(cookieDomain);
   if (!clean) return false;
-  return clean === target.siteDomain || clean.endsWith(`.${target.siteDomain}`);
+  if (clean !== target.siteDomain && !clean.endsWith(`.${target.siteDomain}`)) return false;
+  const parsed = parseDomain(clean, { allowPrivateDomains: true });
+  const cookieSiteDomain = parsed.domain ?? clean;
+  return cookieSiteDomain === target.siteDomain;
 }
 
 export function isNonTransplantableCookieDomain(domain: string): boolean {

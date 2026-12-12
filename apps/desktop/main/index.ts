@@ -215,7 +215,7 @@ import { CloudSync } from "./platform/cloud-sync";
 import { CloudAutoSync } from "./platform/cloud-auto-sync";
 import { ShareService } from "./canvas/canvas-share";
 import { CloudCommands } from "./platform/cloud-commands";
-import type { BrowserImportInput, Command, GenerationTask, MediaAsset, Project } from "../../../packages/shared/ipc/types";
+import type { BrowserBatchImportInput, BrowserImportInput, BrowserImportScanInput, Command, GenerationTask, MediaAsset, Project } from "../../../packages/shared/ipc/types";
 import { platformFeatures } from "../../../packages/shared/ipc/platform-features";
 
 // The launching terminal or harness may close stdout/stderr while the app keeps running; a log line must not
@@ -1809,13 +1809,25 @@ async function initialize(): Promise<void> {
       });
       return written;
     },
-    clearSiteCookies: async (targetSite) => {
+    clearSiteCookies: async (targetSite, options) => {
       await clearSessionCookiesForSite(browser.session(), targetSite);
-      browser.reloadMatching(url => {
-        try { return cookieMatchesTargetSite(new URL(url).hostname, targetSite); } catch { return false; }
-      });
+      if (options?.reload !== false) {
+        browser.reloadMatching(url => {
+          try { return cookieMatchesTargetSite(new URL(url).hostname, targetSite); } catch { return false; }
+        });
+      }
     },
     readCookies: (targetSite) => readSessionCookies(browser.session(), targetSite),
+    vault: {
+      encrypt: (plaintext) => {
+        if (!safeStorage.isEncryptionAvailable()) throw new Error("System keychain encryption is unavailable for saving browser account snapshots.");
+        return safeStorage.encryptString(plaintext);
+      },
+      decrypt: (ciphertext) => {
+        if (!safeStorage.isEncryptionAvailable()) throw new Error("System keychain encryption is unavailable for reading browser account snapshots.");
+        return safeStorage.decryptString(ciphertext);
+      },
+    },
   };
   const canvasTools = new CanvasAgentTools({ store, library, locale, receiptRoot: path.join(root, "canvas-agent-operations"),
     authorizeNonVideoGeneration,
@@ -1982,10 +1994,14 @@ async function initialize(): Promise<void> {
   const canvasViews = new CanvasViewBridge();
   register("browserAccounts:list", () => canvasTools.browser.accounts.list());
   register("browserAccounts:importSources", () => canvasTools.browser.accounts.importSources());
+  register("browserAccounts:scanImportSources", (input: BrowserImportScanInput) => canvasTools.browser.accounts.scanImportSources(input));
   register("browserAccounts:importCookies", (input: BrowserImportInput) => canvasTools.browser.accounts.importCookies(input));
+  register("browserAccounts:importBatch", (input: BrowserBatchImportInput) => canvasTools.browser.accounts.importBatch(input));
   register("browserAccounts:add", (name: string, url: string) => canvasTools.browser.accounts.add(name, url));
   register("browserAccounts:finishLogin", (id: string) => canvasTools.browser.accounts.finishLogin(id));
   register("browserAccounts:relogin", (id: string) => canvasTools.browser.accounts.relogin(id));
+  register("browserAccounts:activate", (id: string) => canvasTools.browser.accounts.activate(id));
+  register("browserAccounts:openUrl", (url: string) => canvasTools.browser.accounts.openUrl(url));
   register("browserAccounts:rename", (id: string, name: string) => canvasTools.browser.accounts.rename(id, name));
   register("browserAccounts:remove", (id: string) => canvasTools.browser.accounts.remove(id));
   register("canvasStepRuns", input => canvasTools.desktopStepRuns(input));

@@ -7,7 +7,7 @@ import {
   cookieMatchesTargetSite,
   normalizeCookieImportTargetUrl,
 } from "../apps/desktop/main/agent/browser-cookie-import/cookie-domain";
-import { readBrowserImportCookies } from "../apps/desktop/main/agent/browser-cookie-import";
+import { readBrowserImportCookies, readBrowserImportCookiesBatch, scanBrowserImportSites, type AgentBrowserCookie } from "../apps/desktop/main/agent/browser-cookie-import";
 import { createAgentBrowserRunner, type EmbeddedBrowserCredentials } from "../apps/desktop/main/agent/agent-browser";
 import { browsers, rootPath } from "../apps/desktop/main/agent/browser-cookie-import/sources";
 
@@ -92,7 +92,7 @@ describe("browser cookie import target site scoping", () => {
       siteDomain: "localhost",
     });
 
-    expect(normalizeCookieImportTargetUrl("https://user:secret@shotdeck.com/login")).toEqual({
+    expect(normalizeCookieImportTargetUrl("https://user:secret@shotdeck.com/login?token=abc#frag")).toEqual({
       url: "https://shotdeck.com/login",
       host: "shotdeck.com",
       siteDomain: "shotdeck.com",
@@ -117,6 +117,11 @@ describe("browser cookie import target site scoping", () => {
     expect(cookieMatchesTargetSite("my-app.github.io", ghPages)).toBe(true);
     expect(cookieMatchesTargetSite("other-app.github.io", ghPages)).toBe(false);
     expect(cookieMatchesTargetSite("github.io", ghPages)).toBe(false);
+
+    // Private PSL tenants must not leak into their parent domain
+    const aws = normalizeCookieImportTargetUrl("https://amazonaws.com")!;
+    expect(cookieMatchesTargetSite("demo.s3.amazonaws.com", aws)).toBe(false);
+    expect(cookieMatchesTargetSite("amazonaws.com", aws)).toBe(true);
   });
 
   it("filters cookies by targetSite before Keychain decryption and excludes unrelated domains", async () => {
@@ -162,22 +167,33 @@ describe("browser cookie import target site scoping", () => {
     try {
       const openedUrls: string[] = [];
       const clearedSites: string[] = [];
-      const storedCookies = [
-        { name: "web_session", value: "tok123", domain: ".xiaohongshu.com", path: "/", expires: -1, httpOnly: true, secure: true },
+      let storedCookies: AgentBrowserCookie[] = [
+        { name: "web_session", value: "tok_acc_1", domain: ".xiaohongshu.com", path: "/", expires: -1, httpOnly: true, secure: true },
         { name: "bank_tok", value: "secret999", domain: ".bank.example.com", path: "/", expires: -1, httpOnly: true, secure: true },
       ];
       let failOpenTab = false;
       const embeddedBrowser: EmbeddedBrowserCredentials = {
         openLoginTab: (url) => { if (failOpenTab) throw new Error("tab limit"); openedUrls.push(url); },
-        importCookies: async (cookies) => ({ imported: cookies.length, rejected: 0 }),
-        clearSiteCookies: async (site) => { clearedSites.push(site.siteDomain); },
+        importCookies: async (cookies) => {
+          storedCookies = [...storedCookies.filter(c => !cookies.some(n => n.domain === c.domain && n.name === c.name)), ...cookies];
+          return { imported: cookies.length, rejected: 0 };
+        },
+        clearSiteCookies: async (site) => {
+          clearedSites.push(site.siteDomain);
+          storedCookies = storedCookies.filter(c => !cookieMatchesTargetSite(c.domain, site));
+        },
         readCookies: async (site) => site ? storedCookies.filter(c => cookieMatchesTargetSite(c.domain, site)) : storedCookies,
+        vault: {
+          encrypt: (plain) => Buffer.from(`enc:${Buffer.from(plain, "utf8").toString("base64")}`, "utf8"),
+          decrypt: (blob) => Buffer.from(blob.toString("utf8").replace(/^enc:/, ""), "base64").toString("utf8"),
+        },
       };
       const runner = createAgentBrowserRunner(dataRoot, { embeddedBrowser });
 
       // Adding an account strips URL-embedded passwords and opens a tab inside the built-in browser
       const added = await runner.accounts.add("XHS", "https://u:pw@xiaohongshu.com");
       expect(added.url).toBe("https://xiaohongshu.com/");
+      expect(added.active).toBe(true);
       expect(openedUrls).toEqual(["https://xiaohongshu.com/"]);
 
       // Hitting the 12-tab limit does not leave an orphan saved account
@@ -186,7 +202,7 @@ describe("browser cookie import target site scoping", () => {
       expect((await runner.accounts.list()).map(a => a.name)).toEqual(["XHS"]);
       failOpenTab = false;
 
-      // Finishing login stamps lastLoginAt without touching external Chrome
+      // Finishing login stamps lastLoginAt and snapshots live cookies to encrypted vault
       const finished = await runner.accounts.finishLogin(added.id);
       expect(finished.lastLoginAt).toBeTruthy();
 
@@ -200,18 +216,71 @@ describe("browser cookie import target site scoping", () => {
       expect(exported).toBe(outFile);
       const parsed = JSON.parse(fs.readFileSync(outFile, "utf8"));
       expect(parsed.cookies).toEqual([
-        { name: "web_session", value: "tok123", domain: ".xiaohongshu.com", path: "/", httpOnly: true, secure: true },
+        { name: "web_session", value: "tok_acc_1", domain: ".xiaohongshu.com", path: "/", httpOnly: true, secure: true },
       ]);
       // Unnamed downloadState without target URLs does not dump everything
       expect(await runner.downloadState(undefined, "sess-1", outFile)).toBeUndefined();
 
-      // Duplicate same-site account is rejected in the single-session built-in browser; removing clears site cookies
-      await expect(runner.accounts.add("XHS 2", "www.xiaohongshu.com")).rejects.toThrow(/already exists/i);
-      await runner.accounts.remove(added.id);
+      // Adding a 2nd account for the SAME site snapshots account 1, clears live cookies for fresh login, and supports 1-click switching!
+      const second = await runner.accounts.add("XHS 2", "www.xiaohongshu.com");
       expect(clearedSites).toEqual(["xiaohongshu.com"]);
-      expect(await runner.accounts.list()).toEqual([]);
+      expect(second.active).toBe(true);
+      // Simulate user signing in as account 2 in the built-in browser
+      storedCookies.push({ name: "web_session", value: "tok_acc_2", domain: ".xiaohongshu.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      await runner.accounts.finishLogin(second.id);
+
+      // Switching back to account 1 restores tok_acc_1 into the live session and marks account 2 inactive
+      const afterSwitch = await runner.accounts.activate(added.id);
+      expect(afterSwitch.find(a => a.id === added.id)?.active).toBe(true);
+      expect(afterSwitch.find(a => a.id === second.id)?.active).toBe(false);
+      expect(storedCookies.find(c => c.domain === ".xiaohongshu.com")?.value).toBe("tok_acc_1");
+
+      // Named downloadState for inactive account 2 reads from its encrypted vault without disturbing active account 1
+      const outFile2 = path.join(dataRoot, "cookies-acc2.json");
+      expect(await runner.downloadState("XHS 2", "sess-1", outFile2)).toBe(outFile2);
+      expect(JSON.parse(fs.readFileSync(outFile2, "utf8")).cookies[0].value).toBe("tok_acc_2");
+
+      // Removing active account 1 clears live site cookies
+      await runner.accounts.remove(added.id);
+      expect(storedCookies.some(c => c.domain === ".xiaohongshu.com")).toBe(false);
+      expect((await runner.accounts.list()).map(a => a.name)).toEqual(["XHS 2"]);
     } finally {
       fs.rmSync(dataRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("scans curated sites without reading Keychain and batch-imports only user-selected sites in one Keychain read", async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "openkino-cookie-batch-"));
+    try {
+      const futureChromeUtc = BigInt(Math.floor(Date.now() / 1000) + 3600) * 1000000n + 11644473600000000n;
+      createChromeCookiesDb(home, "Default", [
+        { host_key: ".shotdeck.com", name: "sd_sess", value: "sd1", expires_utc: futureChromeUtc },
+        { host_key: ".xiaohongshu.com", name: "web_session", value: "xhs1", expires_utc: futureChromeUtc },
+        { host_key: ".bank.example.com", name: "bank_auth", encrypted_value: Buffer.from("v10bank_secret"), expires_utc: futureChromeUtc },
+      ]);
+      const sd = normalizeCookieImportTargetUrl("https://shotdeck.com/")!;
+      const xhs = normalizeCookieImportTargetUrl("https://www.xiaohongshu.com/")!;
+      const pin = normalizeCookieImportTargetUrl("https://www.pinterest.com/")!;
+
+      const scanned = scanBrowserImportSites({ browser: "chrome", profileDirectory: "Default", targetSites: [sd, xhs, pin] }, { home });
+      expect(scanned).toEqual([
+        { siteDomain: "shotdeck.com", cookieCount: 1 },
+        { siteDomain: "xiaohongshu.com", cookieCount: 1 },
+        { siteDomain: "pinterest.com", cookieCount: 0 },
+      ]);
+
+      const readKey = vi.fn(async () => Buffer.alloc(16, 1));
+      const batches = await readBrowserImportCookiesBatch(
+        { browser: "chrome", profileDirectory: "Default", targetSites: [sd, xhs] },
+        { home, readKey },
+      );
+      expect(readKey).not.toHaveBeenCalled();
+      expect(batches.map(b => [b.targetSite.siteDomain, b.cookies.map(c => c.name)])).toEqual([
+        ["shotdeck.com", ["sd_sess"]],
+        ["xiaohongshu.com", ["web_session"]],
+      ]);
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
     }
   });
 });

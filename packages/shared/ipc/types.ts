@@ -375,8 +375,12 @@ export interface BrowserAccount {
   /** Login page; accounts imported from a browser profile have none. */
   url?: string;
   lastLoginAt: string | null;
+  /** True when this account is currently active in the built-in browser session for its site. */
+  active?: boolean;
 }
 export type BrowserImportSource = { browser: string; label: string; profiles: { directory: string; name: string }[] };
+export type BrowserImportScanInput = { browser: string; profileDirectory: string };
+export type BrowserImportScanResult = { sites: { siteId: string; siteDomain: string; cookieCount: number }[] };
 /** Imports cookies for one target website from a browser profile, into an existing account or a new one named `name`. */
 export type BrowserImportInput = {
   browser: string;
@@ -385,6 +389,24 @@ export type BrowserImportInput = {
   url?: string;
 } & ({ accountId: string } | { name: string });
 export type BrowserImportResult = { account: BrowserAccount; imported: number; skipped: number; undecryptable: number };
+export type BrowserBatchImportInput = {
+  browser: string;
+  profileDirectory: string;
+  sites: { url: string; name: string }[];
+};
+export type BrowserBatchImportSiteResult = {
+  url: string;
+  siteDomain: string;
+  account?: BrowserAccount;
+  imported: number;
+  skipped: number;
+  undecryptable: number;
+  error?: string;
+};
+export type BrowserBatchImportResult = {
+  results: BrowserBatchImportSiteResult[];
+  accounts: BrowserAccount[];
+};
 /** The single running long cloud operation, owned by the main process. */
 export interface CloudOperation { kind: "sync" | "restore" | "publish"; projectId: string; startedAt: number; progress?: { phase: string; done: number; total: number; bytes: number } }
 
@@ -414,10 +436,14 @@ export interface NativeAPI {
     add(name: string, url: string): Promise<BrowserAccount>;
     finishLogin(id: string): Promise<BrowserAccount>;
     relogin(id: string): Promise<BrowserAccount>;
+    activate(id: string): Promise<BrowserAccount[]>;
+    openUrl(url: string): Promise<void>;
     rename(id: string, name: string): Promise<BrowserAccount>;
     remove(id: string): Promise<void>;
     importSources(): Promise<BrowserImportSource[]>;
+    scanImportSources(input: BrowserImportScanInput): Promise<BrowserImportScanResult>;
     importCookies(input: BrowserImportInput): Promise<BrowserImportResult>;
+    importBatch(input: BrowserBatchImportInput): Promise<BrowserBatchImportResult>;
   };
   agentInvoke?(request: import("./agent-ipc").AgentIpcRequest): Promise<unknown>;
   onAgentEvent?(chatId: string, callback: (event: import("./agent-ipc").SequencedAgentIpcEvent) => void): () => void;

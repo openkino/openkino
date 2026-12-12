@@ -1,14 +1,15 @@
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, readlinkSync, mkdirSync, writeFileSync, chmodSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, readlinkSync, mkdirSync, writeFileSync, chmodSync, rmSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import { access, mkdir, mkdtemp, readFile, readdir, rm, unlink, writeFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { BrowserAccount, BrowserImportInput, BrowserImportResult } from "../../../../packages/shared/ipc/types";
+import type { BrowserAccount, BrowserBatchImportInput, BrowserBatchImportResult, BrowserBatchImportSiteResult, BrowserImportInput, BrowserImportResult, BrowserImportScanInput, BrowserImportScanResult } from "../../../../packages/shared/ipc/types";
+import { SUPPORTED_BROWSER_SITES } from "../../../../packages/shared/domain/browser-sites";
 import { h264EncoderArgs, mediaRuntimeInfo } from "../media/media";
 import { ownLoopback } from "../app/own-loopback";
-import { cookieMatchesTargetSite, detectBrowserImportSources, normalizeCookieImportTargetUrl, readBrowserImportCookies, type AgentBrowserCookie, type CookieImportTargetSite } from "./browser-cookie-import";
+import { cookieMatchesTargetSite, detectBrowserImportSources, normalizeCookieImportTargetUrl, readBrowserImportCookies, readBrowserImportCookiesBatch, scanBrowserImportSites, type AgentBrowserCookie, type CookieImportTargetSite } from "./browser-cookie-import";
 
 /** Host bridge letting Browser Accounts store and use credentials directly in OpenKino's built-in browser session. */
 export interface EmbeddedBrowserCredentials {
@@ -16,10 +17,15 @@ export interface EmbeddedBrowserCredentials {
   openLoginTab: (url: string) => void;
   /** Write imported site cookies into the built-in browser session and reload matching open tabs. */
   importCookies: (cookies: AgentBrowserCookie[], targetSite: CookieImportTargetSite) => Promise<{ imported: number; rejected: number; firstError?: string }>;
-  /** Clear one site's cookies from the built-in browser session when its account is removed. */
-  clearSiteCookies: (targetSite: CookieImportTargetSite) => Promise<void>;
-  /** Read live cookies from the built-in browser session for `canvas_download_url` (yt-dlp / direct fetch). */
+  /** Clear one site's cookies from the built-in browser session when its account is removed or switched. */
+  clearSiteCookies: (targetSite: CookieImportTargetSite, options?: { reload?: boolean }) => Promise<void>;
+  /** Read live cookies from the built-in browser session for `canvas_download_url` (yt-dlp / direct fetch) and vault snapshots. */
   readCookies: (targetSite?: CookieImportTargetSite) => Promise<AgentBrowserCookie[]>;
+  /** OS-backed encryption for multi-account cookie snapshots stored on disk. */
+  vault?: {
+    encrypt: (plaintext: string) => Buffer;
+    decrypt: (ciphertext: Buffer) => string;
+  };
 }
 
 // Web access for agents: a thin pass-through to the bundled agent-browser CLI attached over CDP to a Google Chrome
@@ -242,6 +248,72 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
   // Browsing without an account uses its own persistent profile, so a captcha passed there is also remembered.
   const accountDir = (id?: string) => path.join(accountsDir, id ?? "anonymous");
   const profileDir = (id?: string) => path.join(accountDir(id), "chrome-profile");
+  const vaultFile = (id: string) => path.join(accountDir(id), "cookies.vault");
+  const siteDomainOf = (url?: string) => url ? normalizeCookieImportTargetUrl(url)?.siteDomain : undefined;
+  const writeVault = (id: string, siteDomain: string, cookies: AgentBrowserCookie[]) => {
+    if (!embedded?.vault) return;
+    mkdirSync(accountDir(id), { recursive: true, mode: 0o700 });
+    writeFileSync(vaultFile(id), embedded.vault.encrypt(JSON.stringify({ siteDomain, cookies })), { mode: 0o600 });
+  };
+  const clearVault = (id: string) => {
+    rmSync(vaultFile(id), { force: true });
+  };
+  const readVault = (id: string, expectedSite: CookieImportTargetSite): AgentBrowserCookie[] | null => {
+    if (!embedded?.vault || !existsSync(vaultFile(id))) return null;
+    const raw = JSON.parse(embedded.vault.decrypt(readFileSync(vaultFile(id)))) as unknown;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const payload = raw as { siteDomain?: unknown; cookies?: unknown };
+    if (payload.siteDomain !== expectedSite.siteDomain || !Array.isArray(payload.cookies)) return null;
+    return (payload.cookies as AgentBrowserCookie[]).filter(c => c && typeof c.domain === "string" && cookieMatchesTargetSite(c.domain, expectedSite));
+  };
+  const setSiteActive = (accountsList: BrowserAccount[], activeId: string, siteDomain: string): BrowserAccount[] =>
+    accountsList.map(entry => {
+      if (entry.id === activeId) return { ...entry, active: true };
+      if (siteDomainOf(entry.url) === siteDomain) return { ...entry, active: false };
+      return entry;
+    });
+  const activeSiblingForSite = (siteDomain: string, excludeId?: string): BrowserAccount | undefined => {
+    const siblings = list().filter(entry => entry.id !== excludeId && siteDomainOf(entry.url) === siteDomain);
+    return siblings.find(entry => entry.active === true) ?? (siblings.length === 1 && siblings[0].active !== false ? siblings[0] : undefined);
+  };
+  const snapshotActiveSibling = async (targetSite: CookieImportTargetSite, excludeId?: string): Promise<AgentBrowserCookie[]> => {
+    if (!embedded) return [];
+    const live = await embedded.readCookies(targetSite);
+    const sibling = activeSiblingForSite(targetSite.siteDomain, excludeId);
+    if (sibling) writeVault(sibling.id, targetSite.siteDomain, live);
+    return live;
+  };
+  const restoreLiveCookies = async (targetSite: CookieImportTargetSite, previousLive: AgentBrowserCookie[]) => {
+    if (!embedded) return;
+    await embedded.clearSiteCookies(targetSite, { reload: false });
+    if (previousLive.length > 0) await embedded.importCookies(previousLive, targetSite).catch(() => {});
+  };
+  const uniqueAccountName = (desired: string, existingNames: Set<string>): string => {
+    const base = desired.trim() || "Account";
+    if (!existingNames.has(base)) return base;
+    for (let i = 2; i < 100; i++) {
+      const next = `${base} (${i})`;
+      if (!existingNames.has(next)) return next;
+    }
+    return `${base} (${Date.now()})`;
+  };
+  const normalizeActiveFlags = (accountsList: BrowserAccount[]): BrowserAccount[] => {
+    const bySite = new Map<string, BrowserAccount[]>();
+    for (const item of accountsList) {
+      const domain = siteDomainOf(item.url);
+      if (domain) {
+        const group = bySite.get(domain) ?? [];
+        group.push(item);
+        bySite.set(domain, group);
+      }
+    }
+    const inferredActive = new Set<string>();
+    for (const group of bySite.values()) {
+      if (group.some(item => item.active === true)) continue;
+      if (group.length === 1 && group[0].active !== false) inferredActive.add(group[0].id);
+    }
+    return accountsList.map(item => inferredActive.has(item.id) ? { ...item, active: true } : item);
+  };
   const namespace = "ps" + createHash("sha1").update(dataRoot).digest("hex").slice(0, 8);
   const accountNamespace = (id?: string) => id ? `${namespace}-${id}` : namespace;
   // Unix socket paths are capped at 103 bytes, so the socket dir must stay short.
@@ -480,8 +552,27 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     return updated;
   };
   const accounts = {
-    async list() { return list(); },
+    async list() { return normalizeActiveFlags(list()); },
     importSources: detectBrowserImportSources,
+    async scanImportSources(input: BrowserImportScanInput): Promise<BrowserImportScanResult> {
+      const targetPairs = SUPPORTED_BROWSER_SITES.map(site => ({
+        site,
+        target: normalizeCookieImportTargetUrl(site.url)!,
+      }));
+      const scanned = scanBrowserImportSites({
+        browser: input.browser,
+        profileDirectory: input.profileDirectory,
+        targetSites: targetPairs.map(item => item.target),
+      });
+      const countByDomain = new Map(scanned.map(item => [item.siteDomain, item.cookieCount]));
+      return {
+        sites: targetPairs.map(({ site, target }) => ({
+          siteId: site.id,
+          siteDomain: target.siteDomain,
+          cookieCount: countByDomain.get(target.siteDomain) ?? 0,
+        })),
+      };
+    },
     // Only cookies matching the target site's domain are decrypted and imported into OpenKino's
     // built-in browser session (or isolated profile when headless-only), preventing unrelated personal cookies from being copied.
     async importCookies(input: BrowserImportInput): Promise<BrowserImportResult> {
@@ -495,20 +586,24 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
       }
       const result = await readBrowserImportCookies({ browser: input.browser, profileDirectory: input.profileDirectory, targetSite });
       if (embedded) {
-        if (!existing) {
-          const duplicate = list().find(entry => entry.url && normalizeCookieImportTargetUrl(entry.url)?.siteDomain === targetSite.siteDomain);
-          if (duplicate) {
-            throw new Error(`An account for ${targetSite.siteDomain} ("${duplicate.name}") already exists in the built-in browser; import into that account instead.`);
-          }
-        }
+        const previousLive = await snapshotActiveSibling(targetSite, existing?.id);
+        await embedded.clearSiteCookies(targetSite, { reload: false });
         const written = await embedded.importCookies(result.cookies, targetSite);
         if (written.imported === 0) {
+          await restoreLiveCookies(targetSite, previousLive);
           throw new Error(written.firstError ? `Failed to import cookies into the built-in browser: ${written.firstError}` : `No cookies for ${targetSite.siteDomain} were accepted by the built-in browser.`);
         }
-        const account = existing
-          ? (existing.url ? existing : { ...existing, url: targetSite.url })
-          : saveNew({ id: randomUUID(), name: newName!, url: targetSite.url, lastLoginAt: null });
-        return { account: markLoggedIn(account), imported: written.imported, skipped: result.skipped + written.rejected, undecryptable: result.undecryptable };
+        const now = new Date().toISOString();
+        const accountId = existing?.id ?? randomUUID();
+        const savedAccount: BrowserAccount = existing
+          ? { ...existing, url: existing.url ?? targetSite.url, lastLoginAt: now, active: true }
+          : { id: accountId, name: newName!, url: targetSite.url, lastLoginAt: now, active: true };
+        writeVault(accountId, targetSite.siteDomain, result.cookies);
+        const updatedList = existing
+          ? list().map(entry => entry.id === existing.id ? savedAccount : entry)
+          : [...list(), savedAccount];
+        save(setSiteActive(updatedList, accountId, targetSite.siteDomain));
+        return { account: savedAccount, imported: written.imported, skipped: result.skipped + written.rejected, undecryptable: result.undecryptable };
       }
       const account = existing
         ? (existing.url ? existing : { ...existing, url: targetSite.url })
@@ -517,28 +612,188 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
       await browserCdp((await ensureChrome(account.id)).port, "Storage.setCookies", { cookies });
       return { account: markLoggedIn(account), imported: result.cookies.length, skipped: result.skipped, undecryptable: result.undecryptable };
     },
+    /** Batch-import multiple user-checked sites from one browser profile with a single Keychain read. */
+    async importBatch(input: BrowserBatchImportInput): Promise<BrowserBatchImportResult> {
+      if (!Array.isArray(input.sites) || input.sites.length === 0) {
+        throw new Error("Please select at least one website to import.");
+      }
+      const seenDomains = new Set<string>();
+      const targets: { targetSite: CookieImportTargetSite; name: string }[] = [];
+      for (const item of input.sites.slice(0, 30)) {
+        const targetSite = normalizeCookieImportTargetUrl(item.url);
+        if (!targetSite || seenDomains.has(targetSite.siteDomain)) continue;
+        seenDomains.add(targetSite.siteDomain);
+        targets.push({ targetSite, name: item.name.trim() || targetSite.siteDomain });
+      }
+      if (!targets.length) throw new Error("Please select at least one valid http/https website URL.");
+      const batches = await readBrowserImportCookiesBatch({
+        browser: input.browser,
+        profileDirectory: input.profileDirectory,
+        targetSites: targets.map(t => t.targetSite),
+      });
+      const results: BrowserBatchImportSiteResult[] = [];
+      for (let i = 0; i < targets.length; i++) {
+        const { targetSite, name } = targets[i];
+        const batch = batches[i];
+        if (!batch.cookies.length) {
+          results.push({
+            url: targetSite.url,
+            siteDomain: targetSite.siteDomain,
+            imported: 0,
+            skipped: batch.skipped,
+            undecryptable: batch.undecryptable,
+            error: `No active decryptable cookies found for ${targetSite.siteDomain}.`,
+          });
+          continue;
+        }
+        try {
+          const current = list();
+          const existingNames = new Set(current.map(entry => entry.name));
+          const finalName = uniqueAccountName(name, existingNames);
+          if (embedded) {
+            const previousLive = await snapshotActiveSibling(targetSite);
+            await embedded.clearSiteCookies(targetSite, { reload: false });
+            const written = await embedded.importCookies(batch.cookies, targetSite);
+            if (written.imported === 0) {
+              await restoreLiveCookies(targetSite, previousLive);
+              results.push({
+                url: targetSite.url,
+                siteDomain: targetSite.siteDomain,
+                imported: 0,
+                skipped: batch.skipped + written.rejected,
+                undecryptable: batch.undecryptable,
+                error: written.firstError ?? `No cookies for ${targetSite.siteDomain} were accepted.`,
+              });
+              continue;
+            }
+            const now = new Date().toISOString();
+            const accountId = randomUUID();
+            const savedAccount: BrowserAccount = { id: accountId, name: finalName, url: targetSite.url, lastLoginAt: now, active: true };
+            writeVault(accountId, targetSite.siteDomain, batch.cookies);
+            save(setSiteActive([...current, savedAccount], accountId, targetSite.siteDomain));
+            results.push({
+              url: targetSite.url,
+              siteDomain: targetSite.siteDomain,
+              account: savedAccount,
+              imported: written.imported,
+              skipped: batch.skipped + written.rejected,
+              undecryptable: batch.undecryptable,
+            });
+          } else {
+            const account = saveNew({ id: randomUUID(), name: finalName, url: targetSite.url, lastLoginAt: null });
+            const cookies = batch.cookies.map(({ expires, ...cookie }) => expires > 0 ? { ...cookie, expires } : cookie);
+            await browserCdp((await ensureChrome(account.id)).port, "Storage.setCookies", { cookies });
+            results.push({
+              url: targetSite.url,
+              siteDomain: targetSite.siteDomain,
+              account: markLoggedIn(account),
+              imported: batch.cookies.length,
+              skipped: batch.skipped,
+              undecryptable: batch.undecryptable,
+            });
+          }
+        } catch (error) {
+          results.push({
+            url: targetSite.url,
+            siteDomain: targetSite.siteDomain,
+            imported: 0,
+            skipped: batch.skipped,
+            undecryptable: batch.undecryptable,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+      return { results, accounts: normalizeActiveFlags(list()) };
+    },
     async add(name: string, url: string) {
       if (embedded) {
         validName(name);
         const site = normalizeCookieImportTargetUrl(url);
         if (!site) throw new Error("Please enter a valid http/https website URL.");
-        const duplicate = list().find(entry => entry.url && normalizeCookieImportTargetUrl(entry.url)?.siteDomain === site.siteDomain);
-        if (duplicate) {
-          throw new Error(`An account for ${site.siteDomain} ("${duplicate.name}") already exists in the built-in browser; use "Sign in again" on that account instead.`);
+        const sibling = activeSiblingForSite(site.siteDomain);
+        const previousLive = await snapshotActiveSibling(site);
+        if (sibling) await embedded.clearSiteCookies(site, { reload: false });
+        try {
+          embedded.openLoginTab(site.url);
+        } catch (error) {
+          if (sibling) await restoreLiveCookies(site, previousLive);
+          throw error;
         }
-        embedded.openLoginTab(site.url);
-        return saveNew({ id: randomUUID(), name, url: site.url, lastLoginAt: null });
+        const created: BrowserAccount = { id: randomUUID(), name, url: site.url, lastLoginAt: null, active: true };
+        save(setSiteActive([...list(), created], created.id, site.siteDomain));
+        return created;
       }
       chromeExecutable();
       return openLogin(createAccount(name, url));
     },
-    // The login already lives in the built-in browser session (or profile); finishing records the timestamp.
+    // The login already lives in the built-in browser session (or profile); finishing snapshots it and records the timestamp.
     async finishLogin(id: string) {
-      const account = byId(id);
+      const normalized = normalizeActiveFlags(list());
+      const account = normalized.find(entry => entry.id === id) ?? byId(id);
+      if (embedded && account.url) {
+        const site = normalizeCookieImportTargetUrl(account.url);
+        if (site) {
+          if (account.active !== true) {
+            throw new Error(`"${account.name}" is no longer the active sign-in tab for ${site.siteDomain}; click "Sign in again" before confirming.`);
+          }
+          const live = await embedded.readCookies(site);
+          writeVault(account.id, site.siteDomain, live);
+          const updated: BrowserAccount = { ...account, lastLoginAt: new Date().toISOString(), active: true };
+          save(setSiteActive(list().map(entry => entry.id === account.id ? updated : entry), account.id, site.siteDomain));
+          return updated;
+        }
+      }
       if (!embedded) await closePage(id, "login");
       return markLoggedIn(account);
     },
-    async relogin(id: string) { return openLogin(byId(id)); },
+    async relogin(id: string) {
+      const account = byId(id);
+      if (embedded && account.url) {
+        const site = normalizeCookieImportTargetUrl(account.url);
+        if (site) {
+          const sibling = activeSiblingForSite(site.siteDomain, account.id);
+          const previousLive = sibling ? await snapshotActiveSibling(site, account.id) : [];
+          if (sibling) await embedded.clearSiteCookies(site, { reload: false });
+          try {
+            embedded.openLoginTab(site.url);
+          } catch (error) {
+            if (sibling) await restoreLiveCookies(site, previousLive);
+            throw error;
+          }
+          save(setSiteActive(list(), account.id, site.siteDomain));
+          return account;
+        }
+      }
+      return openLogin(account);
+    },
+    /** Switch the built-in browser session for this account's website to this saved account's encrypted cookie snapshot. */
+    async activate(id: string): Promise<BrowserAccount[]> {
+      const normalized = normalizeActiveFlags(list());
+      const account = normalized.find(entry => entry.id === id) ?? byId(id);
+      if (!embedded) return normalized;
+      const site = account.url ? normalizeCookieImportTargetUrl(account.url) : null;
+      if (!site) throw new Error(`Account "${account.name}" has no saved website URL.`);
+      if (account.active === true) return normalized;
+      const savedCookies = readVault(account.id, site);
+      if (!savedCookies?.length) {
+        throw new Error(`No saved sign-in snapshot for "${account.name}" yet; click "Sign in again" or re-import from Chrome.`);
+      }
+      const previousLive = await snapshotActiveSibling(site, account.id);
+      await embedded.clearSiteCookies(site, { reload: false });
+      const written = await embedded.importCookies(savedCookies, site);
+      if (written.imported === 0) {
+        await restoreLiveCookies(site, previousLive);
+        throw new Error(written.firstError ?? `Could not restore sign-in cookies for "${account.name}".`);
+      }
+      save(setSiteActive(list(), account.id, site.siteDomain));
+      return normalizeActiveFlags(list());
+    },
+    async openUrl(url: string) {
+      const site = normalizeCookieImportTargetUrl(url);
+      if (!site) throw new Error("Please provide a valid http/https website URL.");
+      if (!embedded) throw new Error("Built-in browser is not available.");
+      embedded.openLoginTab(site.url);
+    },
     async rename(id: string, name: string) {
       const account = byId(id);
       validName(name, id);
@@ -551,8 +806,8 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
       const remaining = list().filter(entry => entry.id !== id);
       if (embedded && account.url) {
         const targetSite = normalizeCookieImportTargetUrl(account.url);
-        const stillUsed = targetSite && remaining.some(entry => entry.url && normalizeCookieImportTargetUrl(entry.url)?.siteDomain === targetSite.siteDomain);
-        if (targetSite && !stillUsed) await embedded.clearSiteCookies(targetSite);
+        const wasActive = account.active === true || (account.active !== false && !remaining.some(entry => siteDomainOf(entry.url) === targetSite?.siteDomain && entry.active === true));
+        if (targetSite && wasActive) await embedded.clearSiteCookies(targetSite);
       }
       if (!embedded || chromes.has(keyOf(id)) || starting.has(keyOf(id))) {
         await gateOf(id).write(() => quitChrome(id));
@@ -571,9 +826,10 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
         if (!site) throw new Error("Please enter a valid http/https website URL.");
         const existing = name === undefined ? select() : list().find(account => account.name === name);
         if (existing) {
+          if (siteDomainOf(existing.url) !== site.siteDomain) clearVault(existing.id);
           const updated = { ...existing, url: site.url };
           save(list().map(account => account.id === existing.id ? updated : account));
-          await openLogin(updated, signal);
+          await accounts.relogin(existing.id);
         }
         else {
           if (name === undefined) throw new Error("login 需要 --account 名称");
@@ -678,7 +934,11 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
         let cookies: AgentBrowserCookie[];
         if (account?.url) {
           const site = normalizeCookieImportTargetUrl(account.url);
-          cookies = site ? await embedded.readCookies(site) : [];
+          if (account.active === false) {
+            cookies = site ? (readVault(account.id, site) ?? []) : [];
+          } else {
+            cookies = site ? await embedded.readCookies(site) : [];
+          }
         } else if (targetUrls?.length) {
           const sites = targetUrls.map(u => normalizeCookieImportTargetUrl(u)).filter((s): s is CookieImportTargetSite => Boolean(s));
           if (!sites.length) return undefined;
