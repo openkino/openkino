@@ -137,7 +137,7 @@ async function open(client: any, params: { cwd: string; mcpServers: any[]; sessi
     ],
   } as never);
   await resourceLoader.reload();
-  const { session } = await createAgentSession({ cwd: params.cwd, agentDir: config.agentDir, modelRuntime, model: piModel(config.model), thinkingLevel: useAdaptiveThinking(config.model) ? "medium" : "off", resourceLoader, sessionManager, settingsManager } as never);
+  const { session } = await createAgentSession({ cwd: params.cwd, agentDir: config.agentDir, modelRuntime, model: piModel(config.model), thinkingLevel: "off", resourceLoader, sessionManager, settingsManager } as never);
   sessionId = session.sessionId;
   const entry: { session: AgentSession; model: string; turnError?: string } = { session, model: session.model!.id };
   session.subscribe((event: any) => {
@@ -186,7 +186,7 @@ const app = acpAgent({ name: "openkino-pi" })
     if (params.configId !== "model") throw new Error(`Cloud Agent has no config option ${params.configId}`);
     const entry = entryOf(params.sessionId);
     await entry.session.setModel(piModel(String(params.value)));
-    entry.session.setThinkingLevel(useAdaptiveThinking(entry.session.model!.id) ? "medium" : "off");
+    entry.session.setThinkingLevel("off");
     entry.model = String(params.value);
     return { configOptions: configOptions(entry.model) };
   })
