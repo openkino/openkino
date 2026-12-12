@@ -231,6 +231,7 @@
           "8K"
         ],
         "default_resolution": "1K",
+        "upscale_default_resolution": "2K",
         "aspect_ratios": [
           "auto",
           "1:1",
@@ -288,6 +289,7 @@
           "8K"
         ],
         "default_resolution": "1K",
+        "upscale_default_resolution": "2K",
         "aspect_ratios": [
           "auto",
           "1:1",

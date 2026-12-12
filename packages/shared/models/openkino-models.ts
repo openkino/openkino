@@ -82,7 +82,7 @@ function specFromCatalog(model: OpenkinoCatalogModel): OpenkinoModelSpec {
   const resolutions = audio ? [...c.output_formats!] : c.resolutions!.length ? [...c.resolutions!] : ['auto'];
   return {
     id: `openkino/${model.id}`, kind: model.kind as OpenkinoModelSpec['kind'], modes, ratios,
-    defaultRatio: audio ? '原声' : ratios[0],
+    defaultRatio: audio ? '原声' : c.default_aspect_ratio == null ? 'auto' : c.default_aspect_ratio,
     resolutions, defaultResolution: audio ? c.output_formats![0] : c.default_resolution === null ? 'auto' : c.default_resolution!,
     durations: video ? [...(c.supports_auto_duration ? [-1] : []), ...intRange(c.min_duration_sec!, c.max_duration_sec!)] : [0],
     defaultDuration: video ? c.default_duration_sec! : 0,

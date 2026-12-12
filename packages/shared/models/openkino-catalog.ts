@@ -10,6 +10,10 @@ export interface ModelCapabilities {
   max_keyframes?: number;
   resolutions?: readonly string[];
   default_resolution?: string | null;
+  upscale_default_resolution?: string;
+  default_aspect_ratio?: string | null;
+  default_n?: number;
+  default_audio?: boolean;
   aspect_ratios?: readonly string[];
   max_n?: number;
   max_image_refs: number;
