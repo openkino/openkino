@@ -1,0 +1,229 @@
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { applyCommand, createNode } from "../packages/shared/domain/domain";
+import { ProjectStore } from "../apps/desktop/main/canvas/storage";
+import {
+  GenerationService,
+  SettingsStore,
+} from "../apps/desktop/main/generation/providers";
+import { ByokMediaClient } from "../apps/desktop/main/generation/byok-client";
+import { buildByokGenerationRequest } from "../apps/desktop/main/generation/byok-generation-request";
+import { requestOpenkinoQuote } from "../apps/desktop/main/generation/openkino-quote";
+
+const signal = new AbortController().signal;
+const quote = {
+  credits: 137,
+  retail_micro_usd: 1_370_000,
+  resolved: {
+    model: "happywan",
+    duration: 10,
+    resolution: "720P",
+    generate_audio: true,
+  },
+};
+
+describe("OpenKino quote boundary", () => {
+  it("posts the generation body with the signed-in credential and returns the complete gateway quote", async () => {
+    const body = {
+      model: "happywan",
+      prompt: "Rain",
+      duration: 10,
+      resolution: "720P",
+      generate_audio: true,
+    };
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(quote));
+    await expect(
+      requestOpenkinoQuote("desktop-session-token", body, signal, {
+        fetchImpl,
+      }),
+    ).resolves.toEqual(quote);
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(url).toBe("https://desktop.openkino.app/v1/quotes");
+    expect(init?.method).toBe("POST");
+    expect(new Headers(init?.headers).get("Authorization")).toBe(
+      "Bearer desktop-session-token",
+    );
+    expect(JSON.parse(String(init?.body))).toEqual(body);
+    expect(init?.redirect).toBe("manual");
+  });
+
+  it("rejects incomplete contracts instead of inventing a credit estimate", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () =>
+      Response.json({ credits: 137 }),
+    );
+    await expect(
+      requestOpenkinoQuote(
+        "desktop-session-token",
+        { model: "happywan" },
+        signal,
+        { fetchImpl },
+      ),
+    ).rejects.toThrow();
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
+  it("propagates the gateway failure with secrets redacted and without retrying", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(
+      async () =>
+        new Response("unsupported resolution desktop-session-token", {
+          status: 400,
+        }),
+    );
+    await expect(
+      requestOpenkinoQuote(
+        "desktop-session-token",
+        { model: "happywan" },
+        signal,
+        { fetchImpl },
+      ),
+    ).rejects.toThrow("Quote HTTP 400: unsupported resolution [REDACTED]");
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Generation and quote request parity", () => {
+  it.each([
+    {
+      model: "openkino/happywan",
+      input: {
+        _kind: "video",
+        prompt: "Rain",
+        duration: -1,
+        resolution: "720P",
+        video_urls: ["https://cdn.example.com/source.mp4"],
+        generation_type: "edit",
+        return_last_frame: true,
+      },
+    },
+    {
+      model: "openkino/nano-banana-3",
+      input: {
+        _kind: "image",
+        prompt: "Rain",
+        count: 2,
+        resolution: "4K",
+        aspect_ratio: "16:9",
+        google_search: true,
+      },
+    },
+    {
+      model: "openkino/suno",
+      input: {
+        _kind: "audio",
+        prompt: "Rain",
+        custom: true,
+        instrumental: false,
+        duration: 30,
+        version: "v5",
+        style: "ambient",
+      },
+    },
+  ])("uses the same wire body for $model", async ({ model, input }) => {
+    const calls: Array<{ url: string; body: unknown }> = [];
+    const fetchImpl: typeof fetch = async (url, init) => {
+      calls.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+      return Response.json(
+        String(url).endsWith("/quotes") ? quote : { task_id: "mock-job" },
+      );
+    };
+    const request = buildByokGenerationRequest(model, input);
+    await requestOpenkinoQuote("desktop-session-token", request.body, signal, {
+      fetchImpl,
+    });
+    await new ByokMediaClient("openkino", "desktop-session-token", undefined, {
+      fetchImpl,
+    }).submit(model, input, signal);
+    expect(calls.map((call) => call.url)).toEqual([
+      "https://desktop.openkino.app/v1/quotes",
+      `https://desktop.openkino.app/v1${request.path}`,
+    ]);
+    expect(calls[0].body).toEqual(calls[1].body);
+    expect(calls[0].body).not.toHaveProperty("_kind");
+    expect(calls[0].body).not.toHaveProperty("kind");
+  });
+});
+
+const roots: string[] = [];
+const services: GenerationService[] = [];
+afterEach(async () => {
+  for (const service of services.splice(0)) await service.dispose();
+  for (const root of roots.splice(0))
+    await rm(root, { recursive: true, force: true });
+});
+
+async function preparedService(openkinoQuote: typeof requestOpenkinoQuote) {
+  const root = await mkdtemp(path.join(os.tmpdir(), "openkino-quote-plan-"));
+  roots.push(root);
+  const store = new ProjectStore(root);
+  await store.initialize();
+  const node = createNode("video");
+  node.prompt = "Rain";
+  node.config = {
+    provider: "byok",
+    model: "openkino/happywan",
+    mode: "全能参考",
+    ratio: "16:9",
+    resolution: "720P",
+    duration: 10,
+    count: 2,
+  };
+  await store.updateDocument(store.current.id, (project) =>
+    applyCommand(project, { type: "create_node", node }),
+  );
+  const settings = new SettingsStore(path.join(root, "settings.json"), {
+    encryptString: (value) => Buffer.from(value),
+    decryptString: (value) => value.toString(),
+  });
+  const generationClient = vi.fn();
+  const service = new GenerationService(store, settings, root, {
+    openkinoSessionToken: () => "desktop-session-token",
+    openkinoQuote,
+    byokClientFactory: generationClient,
+  });
+  services.push(service);
+  return { root, service, node, store, generationClient };
+}
+
+describe("Prepared video quote", () => {
+  it("shows the gateway's exact per-job credits and request count before approval", async () => {
+    const openkinoQuote = vi.fn<typeof requestOpenkinoQuote>(async () => quote);
+    const { service, node, store, generationClient } =
+      await preparedService(openkinoQuote);
+    const plan = await service.prepareCanvasVideo(
+      store.current.id,
+      node.id,
+      signal,
+    );
+    expect(plan.cost).toBe(
+      "每段 137 积分，共 2 段（网关报价，按实际账单结算）；仅本次，不自动重试",
+    );
+    expect(openkinoQuote).toHaveBeenCalledOnce();
+    expect(openkinoQuote.mock.calls[0][0]).toBe("desktop-session-token");
+    expect(openkinoQuote.mock.calls[0][1]).toMatchObject({
+      model: "happywan",
+      duration: 10,
+      resolution: "720P",
+      prompt: "Rain",
+    });
+    expect(openkinoQuote.mock.calls[0][1]).not.toHaveProperty("n");
+    expect(JSON.stringify(plan)).not.toContain("desktop-session-token");
+    expect(generationClient).not.toHaveBeenCalled();
+  });
+
+  it("propagates a failed quote and removes the unapproved preparation", async () => {
+    const openkinoQuote = vi.fn<typeof requestOpenkinoQuote>(async () => {
+      throw new Error("Unsupported resolution");
+    });
+    const { root, service, node, store, generationClient } =
+      await preparedService(openkinoQuote);
+    await expect(
+      service.prepareCanvasVideo(store.current.id, node.id, signal),
+    ).rejects.toThrow("Unsupported resolution");
+    expect(await readdir(path.join(root, "agent-video-prepared"))).toEqual([]);
+    expect(generationClient).not.toHaveBeenCalled();
+    expect(store.current.tasks).toEqual([]);
+  });
+});

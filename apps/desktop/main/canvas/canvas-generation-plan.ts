@@ -13,14 +13,14 @@ import { assertMockProviderAvailable, MOCK_PROVIDER_ENABLED } from "../../../../
 import { buildFalInput, resolveFalModel, falImageReferenceMaxBytes, FAL_SEEDANCE_25_REFERENCE_MODEL, FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL, FAL_KLING_O3_REFERENCE_MODEL, type FalReference } from "../../../../packages/shared/models/fal-models";
 import { buildByokMediaInput, generationPreflightIssue, generationModel } from "../../../../packages/shared/models/generation-ui";
 import { OPENKINO_MEDIA_UPLOAD_MAX_BYTES, openkinoModelSpec } from "../../../../packages/shared/models/openkino-models";
-import { byokService, parseByokModelId } from "../../../../packages/shared/ipc/byok";
+import { parseByokModelId } from "../../../../packages/shared/ipc/byok";
 import { promptDocumentText } from "../../../../packages/shared/media/prompt-document";
 import { obsoleteReferenceEdges } from "../../../../packages/shared/domain/obsolete-references";
 import { prepareFalTimedReference, prepareFalUpscaleReference } from "../generation/fal-reference-media";
 import { FAL_VIDEO_UPSCALE_MODEL } from "../../../../packages/shared/media/video-upscale";
-import {platformGenerationModels} from '../../../../packages/shared/ipc/platform-generation';
 import { videoEditingConfig } from '../../../../packages/shared/media/video-editing-config';
 import { isLocalCliProvider, localCliOf } from '../../../../packages/shared/media/local-cli-media';
+import type { QuoteGeneration } from "../generation/openkino-quote";
 
 export interface PreparedCanvasVideo {
   summary: CanvasVideoPlan;
@@ -84,7 +84,8 @@ async function digest(file: string, signal: AbortSignal) {
   return hash.digest("hex");
 }
 
-/** Local-only preparation; the first remote upload happens after native approval. */
+/** A free gateway quote receives the prepared generation body, including
+ * reference bytes. Paid generation starts only after native approval. */
 export async function prepareCanvasVideoFiles(
   project: Project,
   nodeId: string,
@@ -93,18 +94,17 @@ export async function prepareCanvasVideoFiles(
   fingerprint: string,
   credentialVersion: number,
   signal: AbortSignal,
+  quoteGeneration: QuoteGeneration,
 ): Promise<PreparedCanvasVideo> {
   const node = project.nodes.find(item => item.id === nodeId);
   if (node?.kind !== "video" || !node.config) throw new Error("请选择配置完整的视频节点");
   const config = videoEditingConfig(project, nodeId, structuredClone(node.config));
   assertMockProviderAvailable(config.provider);
-  const hosted=platformGenerationModels().find(model=>model.id===config.model&&model.kind==='video');
   const upscale = config.model === FAL_VIDEO_UPSCALE_MODEL;
   const editing=config.model===FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL&&config.mode==="视频编辑";
   const registered=generationModel("video",config.model);
   if(config.provider!=="mock"&&(!registered || (isLocalCliProvider(config.provider) ? !localCliOf(config.model) : registered.provider!==config.provider) || !["fal","byteplus","local_cli","xai","byok"].includes(config.provider)))
     throw new Error("视频供应商与已接入模型不匹配");
-  if(hosted&&!config.platformQuote)throw Error('请先读取平台报价并保存 platformQuote，再准备本次视频');
   const references = orderedReferences(project, nodeId);
   const model = config.provider==="mock"?FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL:["byteplus","local_cli","xai","byok"].includes(config.provider)?config.model:resolveFalModel("video",config,references);
   if (obsoleteReferenceEdges(project, nodeId, node.promptDocument).length)
@@ -164,7 +164,7 @@ export async function prepareCanvasVideoFiles(
       const stat = await fs.stat(identity.staged);
       let media = decoded.get(asset.id);
       if (!media) {
-        if(hosted || config.provider === "byok"){
+        if(config.provider === "byok"){
           const bytes=await fs.readFile(identity.staged);
           const metadata=await hostedReferenceMetadata(bytes,asset.kind,path.extname(identity.staged).toLowerCase(),asset);
           media={...metadata,dataUri:`data:${metadata.mimeType};base64,${bytes.toString('base64')}`};
@@ -182,7 +182,7 @@ export async function prepareCanvasVideoFiles(
         }
         decoded.set(asset.id, media);
       }
-      if (asset.kind !== "image" && !upscale && !hosted && !editing) {
+      if (asset.kind !== "image" && !upscale && !editing) {
         const okSpec = openkinoModelSpec(config.model);
         if (asset.kind === "video") {
           timed.video += media.duration ?? 0;
@@ -222,27 +222,22 @@ export async function prepareCanvasVideoFiles(
           : config.provider === "byteplus" || config.provider === "mock"
             ? { prompt, generate_audio: true }
             : buildFalInput("video", prompt, { ...config, provider: "fal", model, count: 1 }, prepared);
-    const openkinoVideoSpec = config.provider === "byok" && parseByokModelId(model)?.service === "openkino"
-      ? byokService("openkino").defaultVideoModels?.find(item => item.id === model)
+    const quote = config.provider === "byok" && parseByokModelId(model)?.service === "openkino"
+      ? await quoteGeneration(model, input, signal)
       : undefined;
     const summary: CanvasVideoPlan = {
       planId: randomUUID(), projectId: project.id, nodeId, title: node.title, fingerprint,
       credentialVersion, provider: config.provider as CanvasVideoPlan["provider"], endpoint: config.provider === "mock" ? "mock" : model,
       prompt, config, references: details,
-      generateAudio: hosted
-        ? config.parameters?.generate_audio !== false && /^openkino-cloud\/(seedance|minimax)-/.test(model)
-        : config.provider === "byok"
+      generateAudio: config.provider === "byok"
           ? config.parameters?.generate_audio !== false && /^openkino\/(happywan|magi-2|seedance-|muse-video|kling-4\.0|vidu-q3-pro)/.test(model)
           : input.generate_audio === true || FAL_GROK_15_MODELS.includes(model),
       cost: MOCK_PROVIDER_ENABLED && config.provider === "mock"
         ? "Mock，不调用付费模型"
-        : openkinoVideoSpec
-          ? (config.mode === "视频编辑"
-              ? `预计按源视频时长计费（${openkinoVideoSpec.name} · ${config.resolution}）；仅本次，不自动重试`
-              : `预计 ${Math.round(openkinoVideoSpec.creditsPerSecond * config.duration * config.count)} 积分（${openkinoVideoSpec.name} · ${config.count} 段 × ${config.duration} 秒 · ${config.resolution}）；仅本次，不自动重试`)
+        : quote
+          ? `每段 ${quote.credits} 积分，共 ${config.count} 段（网关报价，按实际账单结算）；仅本次，不自动重试`
           : `金额未知；本次批准 ${config.count} 段视频，每段 ${config.duration} 秒、${config.resolution}，不自动重试`,
     };
-    if(hosted)summary.cost=`预留 ${config.platformQuote!.credits*config.count} 积分，按实际账单结算；仅本次，不自动重试`;
     return {
       summary, baseline: structuredClone(project), input, cleanup,
       validateFiles: async (active) => {

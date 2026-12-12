@@ -18,6 +18,8 @@ import { generationNodeTitle } from "../../../../packages/shared/media/prompt-no
 import { promptSnapshot } from "../../../../packages/shared/media/prompt-generation-state";
 import { XaiVideoClient, xaiHandle } from "./xai";
 import { ByokMediaClient, byokHandle } from "./byok-client";
+import { buildByokGenerationRequest } from "./byok-generation-request";
+import { requestOpenkinoQuote } from "./openkino-quote";
 import { redactSecrets } from "./byok-door";
 import {
   BYOK_SERVICE_IDS,
@@ -480,6 +482,8 @@ export interface GenerationServiceOptions {
   xaiClientFactory?: () => FalTransport;
   bytePlusClientFactory?: () => FalTransport;
   byokClientFactory?: (service: ByokServiceId, apiKey: string, customBaseUrl?: string) => FalTransport;
+  /** Free quote transport injection; production uses the authenticated gateway. */
+  openkinoQuote?: typeof requestOpenkinoQuote;
   /** Logged-in OpenKino desktop session token so openkino/* works keyless without a manual API key. */
   openkinoSessionToken?: () => string | undefined;
   portraitAssets?: Pick<PortraitAssets, "reference">;
@@ -643,11 +647,13 @@ export class GenerationService {
       const project = this.store.get(projectId);
       const node = project.nodes.find(item => item.id === nodeId);
       if (!node || hasLockedAncestor(project, node)) throw new Error("视频节点不存在或已锁定");
+      let openkinoSessionToken: string | undefined;
       if (node.config?.provider === "byteplus") this.settings.bytePlusCredential();
       if (node.config?.provider === "byok") {
         const parsed = parseByokModelId(node.config.model);
         if (!parsed) throw new Error("BYOK 模型格式应为 <service>/<model-id>");
-        const apiKey = parsed.service === "openkino" ? this.options.openkinoSessionToken?.() : this.settings.byokKey(parsed.service);
+        openkinoSessionToken = parsed.service === "openkino" ? this.options.openkinoSessionToken?.() : undefined;
+        const apiKey = parsed.service === "openkino" ? openkinoSessionToken : this.settings.byokKey(parsed.service);
         if (!apiKey) {
           throw new Error(
             parsed.service === "openkino"
@@ -659,7 +665,11 @@ export class GenerationService {
       const fingerprint = targetFingerprint(project, nodeId);
       const credentialVersion = this.paidCredentialVersion();
       prepared = await prepareCanvasVideoFiles(project, nodeId, this.store.assetDirectory,
-        path.join(this.store.root, "agent-video-prepared"), fingerprint, credentialVersion, signal);
+        path.join(this.store.root, "agent-video-prepared"), fingerprint, credentialVersion, signal,
+        (model, input, activeSignal) => (this.options.openkinoQuote ?? requestOpenkinoQuote)(
+          openkinoSessionToken!, buildByokGenerationRequest(model, input).body, activeSignal,
+          { activeSecrets: this.settings.activeSecrets() },
+        ));
       signal.throwIfAborted();
       if (this.shuttingDown || targetFingerprint(this.store.get(projectId), nodeId) !== fingerprint || this.paidCredentialVersion() !== credentialVersion)
         throw new Error("准备期间输入或凭据已变化，请重新读取后准备");
