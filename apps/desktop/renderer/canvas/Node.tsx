@@ -1360,6 +1360,7 @@ function LocalNodeComposer({
   useEffect(() => {
     if (!specOpen) return;
     const dismissOutside = (event: globalThis.PointerEvent) => {
+      if ((event.target as Element).closest("[data-popover-anchor]")) return;
       if (event.target instanceof globalThis.Node && !specContainer.current?.contains(event.target))
         setSpecOpen(false);
     };

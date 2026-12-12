@@ -87,6 +87,7 @@ export function Select({
 
       <DropdownMenu.Portal>
         <DropdownMenu.Content
+          data-popover-anchor=""
           className={contentClass}
           align={align}
           sideOffset={5}
