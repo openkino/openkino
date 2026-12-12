@@ -1017,7 +1017,7 @@ describe("OpenKino Cloud & BYOK unified media routing & binary upload", () => {
       {
         provider: "byok",
         model: "openkino/gpt-image-2.6-flare",
-        ratio: "1:1",
+        ratio: "auto",
         resolution: "1K",
         duration: 0,
         count: 1,
