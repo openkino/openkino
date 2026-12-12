@@ -4,7 +4,7 @@ import { constants, promises as fs } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import sharp from "sharp";
-import type { Project } from "../../../../packages/shared/ipc/types";
+import type { GenerationConfig, GenerationReference, Project } from "../../../../packages/shared/ipc/types";
 import type { CanvasVideoPlan } from "../../../../packages/shared/domain/canvas-generation-plan";
 import { orderedReferences } from "../../../../packages/shared/domain/references";
 import { buildFalPrompt } from "../../../../packages/shared/models/fal-prompt";
@@ -21,6 +21,13 @@ import { FAL_VIDEO_UPSCALE_MODEL } from "../../../../packages/shared/media/video
 import { videoEditingConfig } from '../../../../packages/shared/media/video-editing-config';
 import { isLocalCliProvider, localCliOf } from '../../../../packages/shared/media/local-cli-media';
 import type { QuoteGeneration } from "../generation/openkino-quote";
+
+export interface CanvasVideoInputSnapshot {
+  prompt: string;
+  promptDocument?: Project["nodes"][number]["promptDocument"];
+  config: GenerationConfig;
+  references: GenerationReference[];
+}
 
 export interface PreparedCanvasVideo {
   summary: CanvasVideoPlan;
@@ -95,25 +102,28 @@ export async function prepareCanvasVideoFiles(
   credentialVersion: number,
   signal: AbortSignal,
   quoteGeneration: QuoteGeneration,
+  snapshot?: CanvasVideoInputSnapshot,
 ): Promise<PreparedCanvasVideo> {
   const node = project.nodes.find(item => item.id === nodeId);
   if (node?.kind !== "video" || !node.config) throw new Error("请选择配置完整的视频节点");
-  const config = videoEditingConfig(project, nodeId, structuredClone(node.config));
+  const config = snapshot ? structuredClone(snapshot.config) : videoEditingConfig(project, nodeId, structuredClone(node.config));
+  const promptDocument = snapshot ? snapshot.promptDocument : node.promptDocument;
+  const sourcePrompt = snapshot ? snapshot.prompt : node.prompt ?? "";
   assertMockProviderAvailable(config.provider);
   const upscale = config.model === FAL_VIDEO_UPSCALE_MODEL;
   const editing=config.model===FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL&&config.mode==="视频编辑";
   const registered=generationModel("video",config.model);
   if(config.provider!=="mock"&&(!registered || (isLocalCliProvider(config.provider) ? !localCliOf(config.model) : registered.provider!==config.provider) || !["fal","byteplus","local_cli","xai","byok"].includes(config.provider)))
     throw new Error("视频供应商与已接入模型不匹配");
-  const references = orderedReferences(project, nodeId);
+  const references = snapshot ? structuredClone(snapshot.references) : orderedReferences(project, nodeId);
   const model = config.provider==="mock"?FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL:["byteplus","local_cli","xai","byok"].includes(config.provider)?config.model:resolveFalModel("video",config,references);
-  if (obsoleteReferenceEdges(project, nodeId, node.promptDocument).length)
+  if (!snapshot && obsoleteReferenceEdges(project, nodeId, promptDocument).length)
     throw new Error("提示词存在失效的历史引用，请先修正");
-  if (node.promptDocument && promptDocumentText(node.promptDocument) !== (node.prompt ?? ""))
+  if (promptDocument && promptDocumentText(promptDocument) !== sourcePrompt)
     throw new Error("提示词正文与引用文档不一致");
-  const issue = generationPreflightIssue("video", { ...config, model }, node.prompt ?? "", references, project.assets, node.promptDocument);
+  const issue = generationPreflightIssue("video", { ...config, model }, sourcePrompt, references, project.assets, promptDocument);
   if (issue) throw new Error(issue);
-  const prompt = buildFalPrompt(node.prompt ?? "", references, model, node.promptDocument, project.assets);
+  const prompt = buildFalPrompt(sourcePrompt, references, model, promptDocument, project.assets);
   signal.throwIfAborted();
   const root = await fs.realpath(assetDirectory);
   await fs.mkdir(preparationRoot, { recursive: true, mode: 0o700 });
@@ -229,6 +239,7 @@ export async function prepareCanvasVideoFiles(
       planId: randomUUID(), projectId: project.id, nodeId, title: node.title, fingerprint,
       credentialVersion, provider: config.provider as CanvasVideoPlan["provider"], endpoint: config.provider === "mock" ? "mock" : model,
       prompt, config, references: details,
+      ...(quote ? { quoteCredits: quote.credits } : {}),
       generateAudio: config.provider === "byok"
           ? config.parameters?.generate_audio !== false && /^openkino\/(happywan|magi-2|seedance-|muse-video|kling-4\.0|vidu-q3-pro)/.test(model)
           : input.generate_audio === true || FAL_GROK_15_MODELS.includes(model),

@@ -3,7 +3,7 @@ import { byokService } from "../../../../packages/shared/ipc/byok";
 import { byokFetch, redactSecrets } from "./byok-door";
 
 const quoteSchema = z.object({
-  credits: z.number().int().nonnegative(),
+  credits: z.number().nonnegative(),
   retail_micro_usd: z.number().int().nonnegative(),
   resolved: z.record(z.string(), z.unknown()),
 });

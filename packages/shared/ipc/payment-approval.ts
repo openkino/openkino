@@ -87,6 +87,7 @@ export function paymentApproval(input: { projectId: string; anchorNodeId: string
 export function videoPaymentApproval(plan: CanvasVideoPlan, locale: DesktopLocale = "zh-CN"): PaymentApproval {
   const copy = desktopCopy(locale);
   const item = paymentItem({ nodeId: plan.nodeId, title: plan.title, kind: "video", config: plan.config, prompt: plan.prompt, generateAudio: plan.generateAudio }, locale);
+  if (plan.quoteCredits !== undefined) item.credits = plan.quoteCredits * plan.config.count;
   const note = locale === "zh-CN" ? plan.cost : item.credits === undefined ? copy.unknownVideoCost : copy.reservedVideoCost(item.credits);
   return paymentApproval({ projectId: plan.projectId, anchorNodeId: plan.nodeId, heading: copy.videoConfirmation,
     items: [item], note, video: plan });
@@ -99,12 +100,12 @@ export function displayPaymentApproval(card: PaymentApproval, locale: DesktopLoc
     item.nodeId === card.video!.nodeId ? { ...item, model: localized.items[0].model, effect: localized.items[0].effect, parameters: localized.items[0].parameters } : item) };
 }
 
-/** Credit ceiling text. 100 credits / USD is OpenKino's customer denomination. */
+/** Display the gateway quote directly, without a local currency conversion. */
 export function paymentCostLabel(card: PaymentApproval, locale: DesktopLocale = "zh-CN") {
   const copy = desktopCopy(locale);
   if (MOCK_PROVIDER_ENABLED && !card.unpricedCount && card.totalCredits === undefined) return locale === "en" ? "Mock · No charge" : "Mock · 不收费";
   const credits = card.totalCredits !== undefined
-    ? copy.costApprox(copy.credits(card.totalCredits), (card.totalCredits / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 3 }))
+    ? copy.credits(card.totalCredits)
     : undefined;
   if (!card.unpricedCount) return credits!;
   return credits ? copy.plusProviderBilled(credits, card.unpricedCount) : copy.providerBilled;

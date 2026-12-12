@@ -2993,7 +2993,8 @@ async function initialize(): Promise<void> {
       try {
         if (node.kind === "video" && generationNeedsNativeConfirmation(node.kind, node.config, settings.generationApprovals().video)) {
           const credentialVersion = jobs.paidCredentialVersion();
-          if (!await approveVideoGeneration(node, options => confirmGeneration(options), locale()))
+          if (!await approveVideoGeneration(node, options => confirmGeneration(options), locale(),
+            () => jobs.quoteCanvasVideo(projectId ?? store.currentId, id, new AbortController().signal)))
             throw videoGenerationCancelledError();
           requireProject(projectId);
           if (credentialVersion !== jobs.paidCredentialVersion() || generationFingerprint(store.current, id) !== expectedFingerprint)
@@ -3037,7 +3038,8 @@ async function initialize(): Promise<void> {
     try {
       if (source.kind === "video" && generationNeedsNativeConfirmation(source.kind, source.config!, settings.generationApprovals().video)) {
         const credentialVersion = jobs.paidCredentialVersion();
-        if (!await approveVideoGeneration(source, options => confirmGeneration(options), locale()))
+        if (!await approveVideoGeneration(source, options => confirmGeneration(options), locale(),
+          () => jobs.quoteCanvasVideo(projectId, sourceId, new AbortController().signal)))
           throw videoGenerationCancelledError();
         requireProject(projectId);
         if (credentialVersion !== jobs.paidCredentialVersion() || generationFingerprint(store.current, sourceId) !== expectedFingerprint)
@@ -3087,7 +3089,13 @@ async function initialize(): Promise<void> {
       const credentialVersion = jobs.paidCredentialVersion();
       if (nativeOperations.finishing) throw new Error("应用正在退出，未提交重试。");
       if (task.kind === "video") {
-        if (!await approveVideoGeneration({ id: task.nodeId, title: desktopText().video, kind: "video", config: task.config, prompt: task.prompt }, options => confirmGeneration(options), locale()))
+        if (!await approveVideoGeneration({ id: task.nodeId, title: desktopText().video, kind: "video", config: { ...task.config, count: 1 }, prompt: task.prompt }, options => confirmGeneration(options), locale(), () => {
+          if (!task.inputReferences) throw new Error("旧任务缺少完整输入快照，请手动核对素材后生成");
+          return jobs.quoteCanvasVideo(projectId, task.resultNodeId ?? task.nodeId, new AbortController().signal, {
+            config: { ...task.config, count: 1 }, prompt: task.prompt, promptDocument: task.promptDocument,
+            references: task.inputReferences,
+          });
+        }))
           throw videoGenerationCancelledError();
         history.validateRetry(selection);
         requireProject(projectId);
