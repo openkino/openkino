@@ -21,6 +21,15 @@ import { alike, captionsAlone, layersOf, settle, straight, straightPlan, straigh
 const BT709 = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'];
 const TAG_709 = ['-bsf:v', 'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0'];
 
+/** Stop waiting for a browser operation when its render is aborted. */
+function abortable(pending, signal) {
+  if (!signal) return pending;
+  signal.throwIfAborted();
+  let abort;
+  const cancelled = new Promise((_, reject) => { abort = () => reject(new Error('cancelled')); signal.addEventListener('abort', abort, { once: true }); });
+  return Promise.race([pending, cancelled]).finally(() => signal.removeEventListener('abort', abort));
+}
+
 /** Output formats: picture codec, pixel format, sound codec. Transparency needs .webm or .mov. An MP4's picture: the
     processor's H.264 at CRF 16 (mp4Video). */
 const FORMATS = {
@@ -481,10 +490,10 @@ export async function render(args, opts = {}) {
             /* the captions over it: each set of cues drawn once, alone, the first time it is on */
             for (const over of plan.overlays) {
               if (pictures.has(over.key)) continue;
-              const alone = await captionPage(scale);
-              await alone.seek(Math.min(over.at / fps, end - 1e-4));
+              const alone = await abortable(captionPage(scale), stop.signal);
+              await abortable(alone.seek(Math.min(over.at / fps, end - 1e-4)), stop.signal);
               const picture = join(work, `captions-${pictures.size}.png`);
-              writeFileSync(picture, await alone.capture({ format: 'png' }));
+              writeFileSync(picture, await abortable(alone.capture({ format: 'png' }), stop.signal));
               pictures.set(over.key, picture);
             }
             await straight(plan, store.drawing(c), { size, rate, ground: /** @type {import('./direct.mjs').Layers} */ (footage).ground, format: f, pictures, signal: stop.signal });
@@ -510,11 +519,13 @@ export async function render(args, opts = {}) {
             copies = new Map([...copies, ...await browserCopies(browser, site.url, root, late, { signal: opts.signal, slow: true, fine: !!opts.fine, failed: () => {} })]);
           }
           left.push(...refused);
-          await unlessCancelled(Promise.all(pages.map((film) => draw(film)())));
+          const redraw = pages.map((film) => draw(film)());
+          runs.push(...redraw);
+          await unlessCancelled(Promise.all(redraw));
         }
       } catch (e) {
         stop.abort();
-        if (e !== gone) await Promise.allSettled(runs);
+        await Promise.allSettled(runs);
         throw e === gone ? e : outOfMemory(e, pages.length);
       } finally {
         opts.signal?.removeEventListener('abort', quit);
@@ -765,8 +776,8 @@ async function encode({ film, a, b, file }, { fps, rate, samples, shutter, alpha
        two are taken and thrown away first, of the two frames before this part (of its first frame for the render's
        first part), so a frame is the same however many browsers share the render */
     for (const f of [a - 2, a - 1].map((n) => Math.max(first, n))) {
-      await film.seek(Math.min(Math.max(0, sourceFrame(f) / fps), duration - 1e-4));
-      await film.capture(still === 'png' ? { format: 'png' } : { format: 'jpeg', quality: 95 });
+      await abortable(film.seek(Math.min(Math.max(0, sourceFrame(f) / fps), duration - 1e-4)), signal);
+      await abortable(film.capture(still === 'png' ? { format: 'png' } : { format: 'jpeg', quality: 95 }), signal);
     }
     for (let f = a; f < b; f++) {
       if (signal?.aborted) {
@@ -781,8 +792,8 @@ async function encode({ film, a, b, file }, { fps, rate, samples, shutter, alpha
         const t = (sourceFrame(f) + (samples > 1 ? (k / samples - 0.5) * shutter : 0)) / fps;
         let frame = previous;
         if (!frame || !frameHolds || frameHolds.has(sourceFrame(f))) {
-          await film.seek(Math.min(Math.max(0, t), duration - 1e-4));
-          frame = await film.capture(still === 'png' ? { format: 'png' } : { format: 'jpeg', quality: 95 });
+          await abortable(film.seek(Math.min(Math.max(0, t), duration - 1e-4)), signal);
+          frame = await abortable(film.capture(still === 'png' ? { format: 'png' } : { format: 'jpeg', quality: 95 }), signal);
           previous = frame;
         } else held++;
         await wait(Promise.race([write(enc.proc.stdin, frame), ended]));
