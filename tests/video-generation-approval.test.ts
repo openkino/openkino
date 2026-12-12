@@ -30,11 +30,11 @@ describe("Native video quote confirmation", () => {
     expect(confirm.mock.calls[0][0].detail).not.toContain("undefined");
   });
 
-  it("propagates a quote failure before showing approval", async () => {
+  it("marks a rejected quote as not submitted before showing approval", async () => {
     const { node } = request();
     const confirm = vi.fn<Parameters<typeof approveVideoGeneration>[1]>(async () => ({ response: 1 }));
     await expect(approveVideoGeneration(node, confirm, "en", async () => { throw new Error("Unsupported resolution"); }))
-      .rejects.toThrow("Unsupported resolution");
+      .rejects.toThrow("GENERATION_NOT_SUBMITTED: Unsupported resolution");
     expect(confirm).not.toHaveBeenCalled();
   });
 
