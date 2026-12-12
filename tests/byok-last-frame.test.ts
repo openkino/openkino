@@ -1,3 +1,4 @@
+import { indexPromptSources, promptGenerationState } from "../packages/shared/media/prompt-generation-state";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -117,7 +118,10 @@ describe("BYOK returned last frame", () => {
     const reopened = new ProjectStore(root);
     await reopened.initialize();
     expect(reopened.current.assets[assets[1].id].kind).toBe("image");
-    expect(reopened.current.nodes.find(item => item.id === frameNode.id)?.kind).toBe("image");
+    const savedFrame = reopened.current.nodes.find(item => item.id === frameNode.id)!;
+    expect(savedFrame.kind).toBe("image");
+    expect(promptGenerationState(savedFrame, indexPromptSources(reopened.current))).toBe("clean");
+    expect(reopened.current.assets[assets[1].id].generationPrompt?.prompt).toBe("blue");
     expect(calls.filter(call => call.init?.method === "POST")).toHaveLength(1);
   });
 });

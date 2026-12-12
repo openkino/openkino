@@ -1,6 +1,8 @@
 // Launch the production bundle in a disposable profile without contacting providers or local CLIs.
 const { app, BrowserWindow, ipcMain, net, safeStorage } = require('electron');
 const path = require('node:path');
+const {readFileSync, writeFileSync} = require('node:fs');
+const assert = require('node:assert/strict');
 const root = process.env.STUDIO_DATA_DIR;
 app.setAppPath(process.cwd());
 app.setPath('appData', root);
@@ -10,11 +12,37 @@ safeStorage.isEncryptionAvailable = () => false;
 app.whenReady().then(() => require('electron').session.defaultSession.webRequest.onBeforeRequest(
   {urls: ['http://*/*', 'https://*/*']}, (_, done) => done({cancel: true})));
 const catalog = require('../../packages/shared/models/openkino-catalog.snapshot.json');
-net.fetch = globalThis.fetch = async url => {
+// A synthetic confirmation only for the named fixture in this offline process.
+let quoted;
+require('electron').dialog.showMessageBox = async (_, options) => {
+  assert.equal(quoted.model, 'happywan');
+  assert.equal(quoted.return_last_frame, true);
+  assert.match(options.detail, /12[.]3 credits/);
+  writeFileSync(path.join(root, 'mock-confirmation.json'), JSON.stringify({options, mockResponse: 1}));
+  return {response: 1};
+};
+net.fetch = globalThis.fetch = async (url, init) => {
   switch (new URL(url).pathname) {
     case '/api/auth/get-session': return Response.json({user: {id: 'local-test', email: 'test@example.invalid'}});
     case '/api/account/wallet': return Response.json({wallet: {available: 1000, reserved: 0, debt: 0}, subscription: null});
     case '/v1/models': return Response.json(catalog);
+    case '/v1/quotes': {
+      quoted = JSON.parse(init.body);
+      assert.equal(quoted.prompt, 'Offline tail frame fixture');
+      return Response.json({credits: 12.3, breakdown: {
+        unit_credits: 2.46, quantity: 5, input_seconds: 0, input_billing: 'input',
+        reference_count: 0, reference_credits: 0, markup_bps: 10000, internal_units: 123,
+      }});
+    }
+    case '/v1/videos/generations': {
+      assert.deepEqual(JSON.parse(init.body), quoted);
+      const result = {status: 'completed', data: [{url: 'https://cdn.example.com/clip.mp4'}],
+        last_frame_url: 'https://cdn.example.com/tail.png'};
+      writeFileSync(path.join(root, 'mock-result.json'), JSON.stringify({quoted, result}));
+      return Response.json(result);
+    }
+    case '/clip.mp4': return new Response(readFileSync(path.join(root, 'clip.mp4')), {headers: {'Content-Type': 'video/mp4'}});
+    case '/tail.png': return new Response(readFileSync(path.join(root, 'tail.png')), {headers: {'Content-Type': 'image/png'}});
     default: throw Error('Unexpected offline request: ' + url);
   }
 };
