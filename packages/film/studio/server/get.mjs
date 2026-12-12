@@ -41,7 +41,6 @@ import { HttpError, json, readJson } from './http.mjs';
 import { kindOf, modelFor, providerKey } from './keys.mjs';
 import { chooseProvider, freshProviders, isAudioGeneration, listProviders, providerSettings } from './providers/index.mjs';
 import { noteMade } from './media-made.mjs';
-import { addedDir } from './providers/added.mjs';
 import { isOutputName, mediaSeconds, translatedLines, translationAsk } from './providers/common.mjs';
 import { CALL_TIMEOUT_SEC, callService, servicesHelp } from './custom-services.mjs';
 import { privateVoiceForSpeech, SAMPLE_INPUT } from './voices.mjs';
@@ -124,7 +123,7 @@ export const VERBS = /** @type {Record<string, VerbSpec>} */ ({
       frames: { value: 'n', min: 2, max: 16, integer: true, default: 9 }, 'frame-ms': { value: 'ms', min: 20, max: 2000, integer: true, default: 200 } },
   },
   video: {
-    help: 'Make one video clip. --resolution 480p to 4K, as the model makes them (720p, or its nearest, when not asked): a bigger one costs more. Returns src, dur, its size and preview frames. It spends a lot: the person confirms it in Studio first (--yes when they already agreed). The same request again returns the same clip; --force makes a new one. A person who speaks on screen speaks in the clip, the voice and the lips made together, never a voice laid over a clip made without it: write the words in the prompt, in quotes, and keep the clip\'s own sound (--voice gives a recording of whose voice it is, the same across clips); or give a recording with --audio and the lips follow it word for word (at fal: omnihuman-v2 or kling-avatar-v2 from a picture of the person, --first-frame; sync-3 for a clip, --video). --video makes it from a clip in the project, trimmed to the part to make again (references/ is the place for another\'s footage); what it keeps is the model\'s way, chosen with --model: at fal, kling-o3-edit changes what the prompt names and keeps the rest; kling-o3-reference makes a new clip with its camera and motion; seedance-2.0 takes it as a reference (@Video1 in the prompt); luma-ray-3.2 redraws it, its performance kept; minimax-h3-max-recast puts the people of --input-reference in place of its own, one picture each; at OpenRouter, Seedance and HeyGen Video take it as a reference too, given a web address (OpenFilm\'s service gives one; your own key cannot); at Google and OpenRouter, gemini-omni-1.2-flash edits it as the prompt says, or continues it when the prompt asks (a clip of 15 s at most to edit, 30 s in all once continued; --duration: the 3 to 10 s a continuation adds, else the clip\'s own length).',
+    help: 'Make one video clip via OpenKino cloud generation on the canvas.',
     dir: 'assets/video', timeoutSec: 1200,
     options: { out, prompt, force: {}, duration: { value: 'seconds', min: 1, max: 30, integer: true, default: 5 },
       resolution: { value: 'size', choices: ['360p', '480p', '720p', '768p', '1080p', '2K', '4K'] },
@@ -159,7 +158,7 @@ export const WEB_VERBS = ['web-search', 'web-fetch'];
 /** Where the person connects a service and picks its models, said the same way everywhere. */
 export const WHERE_TO_CONNECT = 'In Studio, the OpenFilm logo at the top left opens Settings: under Services the person chooses the model '
   + 'for each kind of media, and connects its service there (signing in, or with their own key).';
-/** The services that make `verb`, by name: "fal.ai, Google or OpenAI". @param {string} verb */
+/** The local services that make `verb`. @param {string} verb */
 const makers = (verb) => {
   const names = listProviders().filter((p) => /** @type {readonly string[]} */ (p.verbs).includes(verb)).map((p) => p.name).sort((a, b) => a.localeCompare(b));
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0] ?? 'no service here makes it yet';
@@ -187,18 +186,10 @@ const WORDS = /** @type {Record<string, string>} */ ({
   tts: 'voice-over', music: 'music', sfx: 'sound effects', asr: 'transcripts', cutout: 'backgrounds taken out', image: 'images', 'image-search': 'image search', 'video-search': 'video search',
   video: 'video', translate: 'subtitle translation', 'web-search': 'web search',
 });
-/** The media services `get` can use, by name (none comes first), what each makes, and where the person connects them. */
-export const services = () => `Media services, each used with the person's own key: ${listProviders()
+export const services = () => `Local services: ${listProviders()
   .map((p) => ({ name: p.name, makes: p.verbs.filter((v) => WORDS[v]).map((v) => WORDS[v]).join(', ') }))
-  /* Local services, with no model installed, make nothing yet */
   .filter((p) => p.makes)
-  .sort((a, b) => a.name.localeCompare(b.name)).map((p) => `${p.name} (${p.makes})`).join(', ')}. ${WHERE_TO_CONNECT} ${ADD_ONE()}`;
-
-/** How a service that is not built in is added: a provider module of its own, read like the built-in ones. */
-const ADD_ONE = () => `A service not listed is added as a provider: ${join(addedDir(), '<id>', 'provider.mjs')}, whose default export follows `
-  + `${fileURLToPath(new URL('./providers/contract.mjs', import.meta.url))} (as ${fileURLToPath(new URL('./providers/openrouter.mjs', import.meta.url))} does), `
-  + 'written from the service\'s API docs; once the person adds its key in Settings → Services, it makes media like the others, on the canvas too. '
-  + 'Try it with `openfilm get <verb> --via <id>`.';
+  .sort((a, b) => a.name.localeCompare(b.name)).map((p) => `${p.name} (${p.makes})`).join(', ') || 'none installed'}. Use OpenKino cloud generation on the canvas for cloud models.`;
 
 /** How long the person has to answer a question about spending. */
 const ASK_WAIT_MS = 15 * 60_000;
@@ -413,8 +404,7 @@ export async function runGet(root, verb, given, { via, model, yes = false, ask, 
       return { bytes, size: bytes.byteLength, version: createHash('sha256').update(bytes).digest('hex'), stream: () => new Blob([bytes]).stream() };
     } } : {}),
   };
-  /* a job a provider takes on the person's own key (fal, OpenRouter, Volcengine) is kept as it is taken, and waited for
-     again when the same run starts again after a restart: never submitted and paid twice (media-transfer.mjs) */
+  /* Resumable provider jobs are tracked in the project journal when applicable. */
   let journal = null;
   let previousAudio = false;
   let submittedAudio = false;
@@ -531,8 +521,8 @@ export async function recoverRuns(root, { made, signal } = {}) {
   return { recovered, failed };
 }
 
-/** The providers that take a job on the person's own key and can be given it back (`resume`) after a restart. */
-const RESUMABLE = new Set(['fal', 'openrouter', 'volcengine']);
+/** Providers that support resuming an in-flight job after a restart. */
+const RESUMABLE = new Set(/** @type {string[]} */ ([]));
 
 /** A key's short, one-way tag: a record is the key's, without the key written anywhere. @param {string} key */
 const keyTag = (key) => createHash('sha256').update(key).digest('hex').slice(0, 16);

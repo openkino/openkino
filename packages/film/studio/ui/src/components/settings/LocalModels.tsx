@@ -7,11 +7,37 @@
  * (install, turn on or off, uninstall).
  */
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, Captions, ChevronRight, Cpu, ExternalLink, Scissors } from 'lucide-react';
 import { useT } from '@/i18n';
 import { LOCAL_KINDS, sizeText, type LocalKind, type LocalModel, type LocalModelsHook } from '@/lib/local-models';
-import { Card } from './ProvidersSection';
+import { DialogClose } from './DialogIdentity';
 import { SettingsButton, SettingsSwitch, settingsError } from './ui';
+
+function Card({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+  const t = useT();
+  const close = React.useRef(onClose);
+  close.current = onClose;
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || (e.target as HTMLElement | null)?.closest?.('input, textarea')) return;
+      e.preventDefault();
+      close.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+  return createPortal(
+    <div className="fixed inset-0 z-[10070] grid place-items-center bg-black/45 p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-modal="true" aria-label={label}
+        className="relative flex max-h-[86dvh] w-[640px] max-w-full flex-col overflow-y-auto rounded-[16px] border border-[var(--border)] bg-[var(--bg-raised)] p-7 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.5)]">
+        <DialogClose label={t('settings.done')} onClose={onClose} />
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
+}
 
 const KIND_ICON: Record<LocalKind, React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>> = { asr: Captions, cutout: Scissors };
 

@@ -35,13 +35,13 @@ export function AgentModelMenu({ agent }: { agent: HostAgent }) {
   return <section className="mb-6 border-b border-[var(--border)] pb-5" aria-label={t('settings.agents.openfilmModels')}>
     <div className="mb-2 flex items-center justify-between gap-3">
       <h4 className="font-medium text-[var(--text)]">{t('settings.agents.openfilmModels')}</h4>
-      {host.refreshModels && agent.id !== 'byok' ? <SettingsButton variant="quiet" disabled={catalog?.refreshing || agent.status !== 'ready'}
+      {host.refreshModels ? <SettingsButton variant="quiet" disabled={catalog?.refreshing || agent.status !== 'ready'}
         onClick={() => void host.refreshModels!(agent.id, { fresh: true })}>
         <RefreshCw size={14} className={catalog?.refreshing ? 'animate-spin' : ''} />{t('settings.agents.modelsRefresh')}
       </SettingsButton> : null}
     </div>
     <p className="mb-2 text-[13px]">{t('settings.agents.openfilmModelsHint')}</p>
-    <p className="mb-2 text-[12px] text-[var(--text-faint)]">{t(agent.id === 'byok' ? 'settings.agents.modelsOwnKeyHint' : 'settings.agents.modelsBackgroundHint')}</p>
+    <p className="mb-2 text-[12px] text-[var(--text-faint)]">{t('settings.agents.modelsBackgroundHint')}</p>
     {!models.length ? <p role="status" className="py-3 text-[13px]">{t(catalog?.refreshing ? 'settings.agents.modelsUpdating' : 'settings.agents.modelsEmpty')}</p> : null}
     <ReorderList items={models} onChange={change} label={t('settings.agents.openfilmModels')} itemAttribute="data-model-id"
       dragLabel={(m) => t('settings.agents.openfilmModelDrag').replace('{name}', m.name)} disabled={busy}>
