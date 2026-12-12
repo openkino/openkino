@@ -8,17 +8,20 @@ export function DurationInput({ value, allowed, onChange }: {
   allowed: readonly number[];
   onChange(value: number): void;
 }) {
-  const copy = desktopNodeComposerCopy(useDesktopLanguage()?.locale ?? "en");
+  const locale = useDesktopLanguage()?.locale ?? "en";
+  const copy = desktopNodeComposerCopy(locale);
   const [draft, setDraft] = useState(String(value));
   useEffect(() => setDraft(String(value)), [value]);
   const valid = draft.trim() !== "" && Number.isFinite(Number(draft));
   const options = [...new Set(allowed)].sort((a,b)=>a-b);
   const current = valid ? Number(draft) : value;
   const index = Math.max(0, options.indexOf(current));
+  const label = current === -1 ? (locale === 'zh-CN' ? '自动时长' : 'Auto duration') : copy.durationValue(current);
   return <span className="duration-control">
+    {allowed.includes(-1) && <button type="button" aria-pressed={value === -1} onClick={() => onChange(-1)}>{locale === 'zh-CN' ? '自动时长' : 'Auto duration'}</button>}
     <input className="duration-slider" type="range" aria-label={copy.durationSlider}
       min={0} max={Math.max(0, options.length-1)} step={1} value={index}
-      disabled={options.length<2} aria-valuetext={copy.durationValue(current)} title={copy.durationValue(current)}
+      disabled={options.length<2} aria-valuetext={label} title={label}
       style={{background:`linear-gradient(to right, #2389ce ${options.length>1?index/(options.length-1)*100:0}%, #484848 0)`}}
       onKeyDown={event=>event.stopPropagation()}
       onChange={event=>{const next=options[Number(event.target.value)];if(next!==undefined){setDraft(String(next));onChange(next);}}} />

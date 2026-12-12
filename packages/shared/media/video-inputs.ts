@@ -60,15 +60,18 @@ function frameInputs(
   kindOf: (edge: Pick<CanvasEdge, "source" | "sourceMemberId">) => NodeKind | undefined,
   count: 0 | 1 | 2,
   preserveSlots: boolean,
-  allowAudio=false,
+  allowAudio: boolean,
+  keyframes: boolean,
 ): CanvasEdge[] {
   for (const edge of edges) {
     const kind = kindOf(edge);
     if (!kind || !["image", "video", "audio", "text"].includes(kind))
       throw new Error("输入来源不存在或不是图片、视频、音频、文本。");
+    if (keyframes && kind !== "image" && kind !== "text") throw new Error("关键帧模式只接受图片和文本。");
     if (count && kind !== "image" && kind !== "text" && !(allowAudio&&kind==="audio"))
       throw new Error("首尾帧模式只接受图片和文本，请先移除视频或音频引用。");
   }
+  if (!count && keyframes) return edges.map(edge => ({...edge}));
   if (!count) {
     const ordinary = edges.map((edge) => ({
       ...edge,
@@ -124,7 +127,7 @@ export function videoInputModeError(
     const { inputs, kindOf, config: currentConfig } = context(project, nodeId);
     const config = overrideConfig ?? currentConfig;
     videoEditingConfig(project, nodeId, { ...config, mode: mode ?? config.mode });
-    frameInputs(inputs, kindOf, videoFrameCount(mode), mode === currentConfig.mode, falV7ForModel(config.model)?.startsWith('minimax-h3-max')??false);
+    frameInputs(inputs, kindOf, videoFrameCount(mode), mode === currentConfig.mode, falV7ForModel(config.model)?.startsWith('minimax-h3-max')??false, (mode ?? config.mode) === '关键帧');
     return undefined;
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
@@ -144,17 +147,17 @@ export function videoInputCommand(
   const allowAudio=falV7ForModel(nextConfig.model)?.startsWith('minimax-h3-max')??false;
   let next: CanvasEdge[];
   if (action.type === "mode") {
-    next = frameInputs(inputs, kindOf, count, config.mode === nextConfig.mode,allowAudio);
+    next = frameInputs(inputs, kindOf, count, config.mode === nextConfig.mode,allowAudio, nextConfig.mode === '关键帧');
   } else if (action.type === "remove") {
     const removed = inputs.find((edge) => edge.id === action.edgeId);
     if (!removed) throw new Error("待移除的输入不存在。");
     next = inputs.filter((edge) => edge.id !== action.edgeId);
     // Removing Text must not move a lone tail into the empty first slot.
     if (count && kindOf(removed) === "image")
-      next = frameInputs(next, kindOf, count, false,allowAudio);
+      next = frameInputs(next, kindOf, count, false,allowAudio, nextConfig.mode === '关键帧');
   } else if (action.type === "swap") {
     if (count !== 2) throw new Error("只有首尾帧模式可以交换帧槽。");
-    next = frameInputs(inputs, kindOf, count, true,allowAudio);
+    next = frameInputs(inputs, kindOf, count, true,allowAudio, nextConfig.mode === '关键帧');
     if (
       !next.some((edge) => edge.role === "first-frame") ||
       !next.some((edge) => edge.role === "last-frame")
@@ -169,7 +172,7 @@ export function videoInputCommand(
             ? ("first-frame" as const)
             : edge.role,
     }));
-    next = frameInputs(next, kindOf, count, true,allowAudio);
+    next = frameInputs(next, kindOf, count, true,allowAudio, nextConfig.mode === '关键帧');
   } else {
     const kind = kindOf({ source: action.sourceId, sourceMemberId: action.sourceMemberId });
     if (
@@ -183,7 +186,7 @@ export function videoInputCommand(
       (!count || kind !== "image" || action.slot >= count)
     )
       throw new Error("该帧槽不可用；帧槽只接受图片。");
-    next = frameInputs(inputs, kindOf, count, true,allowAudio);
+    next = frameInputs(inputs, kindOf, count, true,allowAudio, nextConfig.mode === '关键帧');
     let role: CanvasEdge["role"] = "reference";
     if (count && kind === "image") {
       const available = Array.from({ length: count }, (_, slot) => slot).filter(
@@ -207,7 +210,7 @@ export function videoInputCommand(
       ...(action.sourceMemberId ? { sourceMemberId: action.sourceMemberId } : {}),
       ...(action.sourceOutputIndex !== undefined ? { sourceOutputIndex: action.sourceOutputIndex } : {}),
     });
-    next = frameInputs(next, kindOf, count, true,allowAudio);
+    next = frameInputs(next, kindOf, count, true,allowAudio, nextConfig.mode === '关键帧');
   }
   uniqueConnections(next);
   const commands: Command[] = [];
