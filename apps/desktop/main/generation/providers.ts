@@ -18,7 +18,7 @@ import { promptSnapshot } from "../../../../packages/shared/media/prompt-generat
 import { XaiVideoClient, xaiHandle } from "./xai";
 import { ByokMediaClient, byokHandle } from "./byok-client";
 import { buildByokGenerationRequest } from "./byok-generation-request";
-import { requestOpenkinoQuote } from "./openkino-quote";
+import { requestOpenkinoQuote, type OpenkinoQuote } from "./openkino-quote";
 import { redactSecrets } from "./byok-door";
 import {
   BYOK_SERVICE_IDS,
@@ -681,6 +681,32 @@ export class GenerationService {
     await this.discardCanvasVideoPlan(plan.planId);
     return plan;
   }
+  /** The quote and submit use the same reference bytes and provider body builder. */
+  async quoteCanvasNonVideo(projectId: string, nodeId: string, signal: AbortSignal): Promise<OpenkinoQuote> {
+    try {
+      signal.throwIfAborted();
+      const project = this.store.get(projectId);
+      const node = project.nodes.find(item => item.id === nodeId);
+      if (!node?.config || !["image", "audio"].includes(node.kind) || node.config.provider !== "byok" || parseByokModelId(node.config.model)?.service !== "openkino")
+        throw new Error("积分报价需要 OpenKino 图片或音频节点");
+      const sessionToken = this.options.openkinoSessionToken?.();
+      if (!sessionToken) throw new Error("请先登录 OpenKino 账号");
+      const config = structuredClone(node.config);
+      const references = orderedReferences(project, nodeId);
+      const prompt = node.prompt ?? "";
+      if (node.promptDocument && promptDocumentText(node.promptDocument) !== prompt) throw new Error("提示词正文与引用文档不一致，未提交生成。");
+      const issue = generationPreflightIssue(node.kind, config, prompt, references, project.assets, node.promptDocument);
+      if (issue) throw new Error(issue);
+      const fingerprint = targetFingerprint(project, nodeId), credentialVersion = this.paidCredentialVersion();
+      const input = await this.prepareProviderInput(project, node.kind, config, prompt, node.promptDocument, references);
+      const quote = await (this.options.openkinoQuote ?? requestOpenkinoQuote)(sessionToken,
+        buildByokGenerationRequest(config.model, input).body, signal, { activeSecrets: this.settings.activeSecrets() });
+      signal.throwIfAborted();
+      if (targetFingerprint(this.store.get(projectId), nodeId) !== fingerprint || this.paidCredentialVersion() !== credentialVersion)
+        throw new Error("报价期间生成输入或凭据已变化，请重新确认；未提交生成。");
+      return quote;
+    } catch (error) { throw new GenerationNotSubmittedError(projectId, nodeId, error); }
+  }
   async discardCanvasVideoPlan(planId: string): Promise<void> {
     const entry = this.canvasVideoPlans.get(planId);
     if (!entry) return;
@@ -918,6 +944,132 @@ export class GenerationService {
     return structuredClone(task);
   }
 
+  /** Shared local preparation for provider submission and free account quotes. */
+  private async prepareProviderInput(project: Project, kind: CanvasNode["kind"], config: GenerationConfig,
+    prompt: string, promptDocument: PromptDocument | undefined, references: GenerationReference[], inpaintMask?: Buffer): Promise<Record<string, unknown>> {
+    let requestPrompt = buildFalPrompt(
+      prompt,
+      references,
+      config.model,
+      promptDocument,
+      project.assets,
+    );
+    const root = await fs.realpath(this.store.assetDirectory);
+    const prepared: FalReference[] = [];
+    const timedDuration = { video: 0, audio: 0 };
+    let videoBytes = 0;
+    const isOpenkinoCloud = config.provider === "byok" && parseByokModelId(config.model)?.service === "openkino";
+    const okSpec = isOpenkinoCloud ? openkinoModelSpec(config.model) : undefined;
+    let openkinoTotalRefBytes = 0;
+    for (const reference of references) {
+      if (reference.text !== undefined) continue;
+      const asset = reference.assetId && project.assets[reference.assetId];
+      const audioInput = falAudioInputEndpoint(kind, config);
+      if (
+        !asset ||
+        (audioInput ? asset.kind !== "audio" : asset.kind !== "image" &&
+          config.provider !== "byok" && !isMultimodalReferenceModel(config.model) && config.model !== FAL_VIDEO_UPSCALE_MODEL)
+      )
+        throw new Error(
+          "此 fal 模型仅接受已导入的图片参考；请移除空节点或非图片连线。",
+        );
+      const file = await fs.realpath(asset.path);
+      if (!file.startsWith(`${root}${path.sep}`))
+        throw new Error("参考图必须是当前应用管理的本地资源");
+      const stat = await fs.stat(file);
+      if (isOpenkinoCloud) {
+        if (!stat.isFile() || !stat.size || stat.size > OPENKINO_MEDIA_UPLOAD_MAX_BYTES) {
+          throw new Error("参考素材超过 OpenKino 云端 64 MiB 上传限制或不是有效文件");
+        }
+        openkinoTotalRefBytes += stat.size;
+        if (okSpec?.maxCombinedRefBytes !== undefined && openkinoTotalRefBytes > okSpec.maxCombinedRefBytes) {
+          throw new Error(`参考素材总大小不能超过 ${Math.round(okSpec.maxCombinedRefBytes / (1024 * 1024))} MiB`);
+        }
+      }
+      if(falV7ForEndpoint(config.model)&&stat.size>32*1024*1024)throw Error("当前接入参考素材须不超过32MB");
+      if (config.model === FAL_VIDEO_UPSCALE_MODEL && config.mode==='超分') {
+        if (asset.kind !== "video") throw new Error("超分来源必须为视频");
+        prepared.push({ ...await prepareFalUpscaleReference(file, config.resolution), role: reference.role, kind: "video" as const });
+        continue;
+      }
+      if (audioInput) {
+        prepared.push({ dataUri: await prepareFalAudioInput(file, stat.size), role: reference.role, kind: "audio" as const });
+        continue;
+      }
+      if (asset.kind === "video" || asset.kind === "audio") {
+        if (!stat.isFile() || !stat.size) throw new Error("参考媒体文件无效");
+        if(config.provider === "byok" || falV7ForEndpoint(config.model)){
+          const bytes=await fs.readFile(file);
+          const metadata=await hostedReferenceMetadata(bytes,asset.kind,path.extname(file).toLowerCase(),asset);
+          prepared.push({...metadata,dataUri:`data:${metadata.mimeType};base64,${bytes.toString('base64')}`,role:reference.role,kind:asset.kind});
+          continue;
+        }
+        if(['fal-ai/heygen/avatar4/image-to-video','kling/v4/reference-to-video'].includes(config.model)){
+          const preparedMedia=await prepareFalV6Reference(file,asset.kind,stat.size,config.model.includes('avatar4'));
+          prepared.push({...preparedMedia,role:reference.role,kind:asset.kind});continue;
+        }
+        const preparedMedia = await prepareFalTimedReference(
+          file,
+          asset.kind,
+          stat.size,
+          config.model === FAL_SEEDANCE_REFERENCE_MODEL,
+          undefined,
+          usesVideoEditing(config),
+        );
+        timedDuration[asset.kind] += preparedMedia.duration ?? 0;
+        const maxDuration = config.model === FAL_SEEDANCE_REFERENCE_MODEL ? 15 : 30.2;
+        if (!usesVideoEditing(config) && timedDuration[asset.kind] > maxDuration)
+          throw new Error(`参考视频或音频各自总时长不能超过 ${maxDuration} 秒`);
+        if (asset.kind === "video") videoBytes += stat.size;
+        if (config.model === FAL_SEEDANCE_REFERENCE_MODEL && videoBytes >= 50 * 1024 ** 2)
+          throw new Error("Seedance 2.0 参考视频总大小须小于 50 MB");
+        prepared.push({
+          dataUri: preparedMedia.dataUri,
+          role: reference.role,
+          kind: asset.kind,
+          duration: preparedMedia.duration,
+        });
+        continue;
+      }
+      if (
+        !stat.isFile() ||
+        stat.size === 0 ||
+        stat.size > falImageReferenceMaxBytes(config.model)
+      )
+        throw new Error(`fal 参考图超过当前模型的 ${falImageReferenceMaxBytes(config.model)} 字节限制`);
+      // Read only application-owned assets; preserve the user's original bytes.
+      const bytes: Buffer = await fs.readFile(file);
+      const metadata=await sharp(bytes,{limitInputPixels:100_000_000}).metadata();
+      const mimeType=metadata.format==='jpeg'?'image/jpeg':'image/'+metadata.format;
+      if (bytes.length > falImageReferenceMaxBytes(config.model))
+        throw new Error(`fal 参考图转换后的 PNG 超过当前模型的 ${falImageReferenceMaxBytes(config.model)} 字节限制`);
+      prepared.push({
+        dataUri: `data:${mimeType};base64,${bytes.toString("base64")}`,
+        role: reference.role,
+        ...(config.provider === "byok" || falV7ForEndpoint(config.model)?{kind:'image' as const,width:metadata.width,height:metadata.height,sizeBytes:bytes.length,mimeType}:{}),
+      });
+    }
+    const input = config.provider === "byok"
+      ? buildByokMediaInput(kind as "image" | "video" | "audio", requestPrompt, config, prepared)
+      : config.provider === "xai"
+        ? buildXaiInput(kind, requestPrompt, config, prepared)
+        : buildFalInput(
+            kind as "image" | "video" | "audio",
+            requestPrompt,
+            config,
+            prepared,
+          );
+    if (inpaintMask) {
+      const files = await inpaintFiles(project, config.inpaint!, this.store.assetDirectory);
+      input.prompt = await inpaintInstruction(files.mask, config.inpaint!) + String(input.prompt ?? "");
+      input.mask_url = `data:image/png;base64,${inpaintMask.toString("base64")}`;
+      input.image_size = "auto";
+    }
+    // Reference files are uploaded by prepareInput before queue submission.
+    // The queue JSON size limit applies to the resulting URLs, not the sum
+    // of the local Base64 references. Keep individual media validation above.
+    return input;
+  }
   private async generateNative(
     nodeId: string,
     allowPaid: boolean,
@@ -1223,127 +1375,7 @@ export class GenerationService {
       }
       input = buildBytePlusInput(buildFalPrompt(prompt, references, config.model, promptDocument, project.assets), config, urls,roles);
     } else if (client) {
-      let requestPrompt = buildFalPrompt(
-        prompt,
-        references,
-        config.model,
-        promptDocument,
-        project.assets,
-      );
-      const root = await fs.realpath(this.store.assetDirectory);
-      const prepared: FalReference[] = [];
-      const timedDuration = { video: 0, audio: 0 };
-      let videoBytes = 0;
-      const isOpenkinoCloud = config.provider === "byok" && parseByokModelId(config.model)?.service === "openkino";
-      const okSpec = isOpenkinoCloud ? openkinoModelSpec(config.model) : undefined;
-      let openkinoTotalRefBytes = 0;
-      for (const reference of references) {
-        if (reference.text !== undefined) continue;
-        const asset = reference.assetId && project.assets[reference.assetId];
-        const audioInput = falAudioInputEndpoint(node.kind, config);
-        if (
-          !asset ||
-          (audioInput ? asset.kind !== "audio" : asset.kind !== "image" &&
-            config.provider !== "byok" && !isMultimodalReferenceModel(config.model) && config.model !== FAL_VIDEO_UPSCALE_MODEL)
-        )
-          throw new Error(
-            "此 fal 模型仅接受已导入的图片参考；请移除空节点或非图片连线。",
-          );
-        const file = await fs.realpath(asset.path);
-        if (!file.startsWith(`${root}${path.sep}`))
-          throw new Error("参考图必须是当前应用管理的本地资源");
-        const stat = await fs.stat(file);
-        if (isOpenkinoCloud) {
-          if (!stat.isFile() || !stat.size || stat.size > OPENKINO_MEDIA_UPLOAD_MAX_BYTES) {
-            throw new Error("参考素材超过 OpenKino 云端 64 MiB 上传限制或不是有效文件");
-          }
-          openkinoTotalRefBytes += stat.size;
-          if (okSpec?.maxCombinedRefBytes !== undefined && openkinoTotalRefBytes > okSpec.maxCombinedRefBytes) {
-            throw new Error(`参考素材总大小不能超过 ${Math.round(okSpec.maxCombinedRefBytes / (1024 * 1024))} MiB`);
-          }
-        }
-        if(falV7ForEndpoint(config.model)&&stat.size>32*1024*1024)throw Error("当前接入参考素材须不超过32MB");
-        if (config.model === FAL_VIDEO_UPSCALE_MODEL && config.mode==='超分') {
-          if (asset.kind !== "video") throw new Error("超分来源必须为视频");
-          prepared.push({ ...await prepareFalUpscaleReference(file, config.resolution), role: reference.role, kind: "video" as const });
-          continue;
-        }
-        if (audioInput) {
-          prepared.push({ dataUri: await prepareFalAudioInput(file, stat.size), role: reference.role, kind: "audio" as const });
-          continue;
-        }
-        if (asset.kind === "video" || asset.kind === "audio") {
-          if (!stat.isFile() || !stat.size) throw new Error("参考媒体文件无效");
-          if(config.provider === "byok" || falV7ForEndpoint(config.model)){
-            const bytes=await fs.readFile(file);
-            const metadata=await hostedReferenceMetadata(bytes,asset.kind,path.extname(file).toLowerCase(),asset);
-            prepared.push({...metadata,dataUri:`data:${metadata.mimeType};base64,${bytes.toString('base64')}`,role:reference.role,kind:asset.kind});
-            continue;
-          }
-          if(['fal-ai/heygen/avatar4/image-to-video','kling/v4/reference-to-video'].includes(config.model)){
-            const preparedMedia=await prepareFalV6Reference(file,asset.kind,stat.size,config.model.includes('avatar4'));
-            prepared.push({...preparedMedia,role:reference.role,kind:asset.kind});continue;
-          }
-          const preparedMedia = await prepareFalTimedReference(
-            file,
-            asset.kind,
-            stat.size,
-            config.model === FAL_SEEDANCE_REFERENCE_MODEL,
-            undefined,
-            usesVideoEditing(config),
-          );
-          timedDuration[asset.kind] += preparedMedia.duration ?? 0;
-          const maxDuration = config.model === FAL_SEEDANCE_REFERENCE_MODEL ? 15 : 30.2;
-          if (!usesVideoEditing(config) && timedDuration[asset.kind] > maxDuration)
-            throw new Error(`参考视频或音频各自总时长不能超过 ${maxDuration} 秒`);
-          if (asset.kind === "video") videoBytes += stat.size;
-          if (config.model === FAL_SEEDANCE_REFERENCE_MODEL && videoBytes >= 50 * 1024 ** 2)
-            throw new Error("Seedance 2.0 参考视频总大小须小于 50 MB");
-          prepared.push({
-            dataUri: preparedMedia.dataUri,
-            role: reference.role,
-            kind: asset.kind,
-            duration: preparedMedia.duration,
-          });
-          continue;
-        }
-        if (
-          !stat.isFile() ||
-          stat.size === 0 ||
-          stat.size > falImageReferenceMaxBytes(config.model)
-        )
-          throw new Error(`fal 参考图超过当前模型的 ${falImageReferenceMaxBytes(config.model)} 字节限制`);
-        // Read only application-owned assets; preserve the user's original bytes.
-        const bytes: Buffer = await fs.readFile(file);
-        const metadata=await sharp(bytes,{limitInputPixels:100_000_000}).metadata();
-        const mimeType=metadata.format==='jpeg'?'image/jpeg':'image/'+metadata.format;
-        if (bytes.length > falImageReferenceMaxBytes(config.model))
-          throw new Error(`fal 参考图转换后的 PNG 超过当前模型的 ${falImageReferenceMaxBytes(config.model)} 字节限制`);
-        prepared.push({
-          dataUri: `data:${mimeType};base64,${bytes.toString("base64")}`,
-          role: reference.role,
-          ...(config.provider === "byok" || falV7ForEndpoint(config.model)?{kind:'image' as const,width:metadata.width,height:metadata.height,sizeBytes:bytes.length,mimeType}:{}),
-        });
-      }
-      input = config.provider === "byok"
-        ? buildByokMediaInput(node.kind as "image" | "video" | "audio", requestPrompt, config, prepared)
-        : config.provider === "xai"
-          ? buildXaiInput(node.kind, requestPrompt, config, prepared)
-          : buildFalInput(
-              node.kind as "image" | "video" | "audio",
-              requestPrompt,
-              config,
-              prepared,
-            );
-      if (inpaintMask) {
-        const files = await inpaintFiles(project, config.inpaint!, this.store.assetDirectory);
-        input.prompt = await inpaintInstruction(files.mask, config.inpaint!) + String(input.prompt ?? "");
-        input.mask_url = `data:image/png;base64,${inpaintMask.toString("base64")}`;
-        input.image_size = "auto";
-      }
-      // Reference files are uploaded by prepareInput before queue submission.
-      // The queue JSON size limit applies to the resulting URLs, not the sum
-      // of the local Base64 references. Keep individual media validation above.
+      input = await this.prepareProviderInput(project, node.kind, config, prompt, promptDocument, references, inpaintMask);
     }
     assertCredentialUnchanged();
     const agentOrigin = request?.canvasAgent

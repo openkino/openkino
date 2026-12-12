@@ -1,3 +1,5 @@
+import { generationNotSubmittedError, generationSubmissionFailure } from "../../../../packages/shared/models/generation-submission";
+import type { OpenkinoQuote } from "../generation/openkino-quote";
 import { canvasHtmlSchema } from "../../../../packages/shared/domain/canvas-html";
 import { CanvasEditPreparationError } from "../canvas/canvas-edit-preparation";
 import { folderPath } from "../../../../packages/shared/domain/folders";
@@ -349,7 +351,7 @@ const { canvas_view_image: imageInspection, canvas_view_video: videoInspection, 
   ...commonSchemas } = canvasToolSchemas;
 /** Native evidence (GenerationService) that no provider request was started. */
 function generationNotSubmitted(error: unknown): error is Error {
-  return error instanceof Error && error.name === "GenerationNotSubmittedError";
+  return error instanceof Error && (error.name === "GenerationNotSubmittedError" || generationSubmissionFailure(error).notSubmitted);
 }
 export const publicCanvasToolSchemas = {
   load_skill: z.object({ skillId: z.string().regex(/^openkino-[a-z0-9-]+$/),
@@ -709,6 +711,7 @@ interface Options {
   videoAutoApproved?: () => boolean;
   generate: (request: CanvasGenerationRequest) => Promise<GenerationTask>;
   prepareVideo?: (projectId: string, nodeId: string, signal: AbortSignal) => Promise<CanvasVideoPlan>;
+  quoteNonVideo?: (projectId: string, nodeId: string, signal: AbortSignal) => Promise<OpenkinoQuote>;
   generateVideo?: (request: { planId: string; taskId: string; origin: { sessionId: string; projectId: string }; allowPaid: boolean;
     paidCredentialVersion?: number; signal: AbortSignal; validateProject: (project: Project) => void }) => Promise<GenerationTask>;
   discardVideoPlan?: (planId: string) => Promise<void>;
@@ -2156,7 +2159,6 @@ export class CanvasAgentTools {
         let approvalIntentWritten = false;
         // Persist the approval intent before waiting. A denial, crash or disconnect
         // must never cause another confirmation/submission on replay.
-        const audioApproval = name === 'canvas_generate_media' && args.kind === 'audio' && paid;
         if (paid && nonVideoGrantAuthorized) {
           await atomicWrite(file, { signature, state: "pending", approvalId, grantRevision });
           approvalIntentWritten = true;
@@ -2164,9 +2166,13 @@ export class CanvasAgentTools {
         try {
         if (paid && nonVideoGrantAuthorized) {
           const node = this.node(current, args.nodeId), config = node.config!;
+          const quote = config.provider === "byok" && parseByokModelId(config.model)?.service === "openkino"
+            ? await this.options.quoteNonVideo!(context.projectId, args.nodeId, signal) : undefined;
+          this.authorize(session, context, name, args, grantRevision);
+          if (canvasGenerationFingerprint(this.project(context, signal), args.nodeId) !== args.expectedFingerprint) throw generationNotSubmittedError("报价期间生成输入已变化，请重新读取；未提交生成。");
           await this.authorizeNonVideo(session, sink, { id: approvalId, title: `批准${args.kind === "audio" ? "音频" : "图片"}生成（可能产生费用）`,
-            description: `${config.model} · ${config.count ?? 1} 个结果${node.prompt ? ` · ${node.prompt.slice(0, 200)}` : ""}\n只授权这一次；拒绝不会提交，也不扣费。`,
-            detail: JSON.stringify({ project: current.name, tool: name, model: config.model, provider: config.provider, count: config.count, prompt: node.prompt }) });
+            description: `${config.model} · ${config.count ?? 1} 个结果${quote ? ` · 网关报价 ${quote.credits} 积分` : ""}${node.prompt ? ` · ${node.prompt.slice(0, 200)}` : ""}\n只授权这一次；拒绝不会提交，也不扣费。`,
+            detail: JSON.stringify({ project: current.name, tool: name, model: config.model, provider: config.provider, count: config.count, prompt: node.prompt, ...(quote ? { quote } : {}) }) });
         }
         if (name === "canvas_generate_media" && args.kind === "video") {
           if (!this.options.prepareVideo || !this.options.generateVideo) throw new Error("视频生成服务尚未接入");
@@ -2209,8 +2215,8 @@ export class CanvasAgentTools {
         await this.options.beforeWrite?.(context.projectId, this.nativeAnnotationOperations.get(session));
         current = this.project(context, signal);
         this.authorize(session, context, name, args, grantRevision);
-        if (paid && this.options.credentialVersion?.() !== credentialVersion) throw new Error("生成凭据已变化，请重新确认；未提交请求");
-        if (audioApproval && canvasGenerationFingerprint(current,args.nodeId) !== args.expectedFingerprint) throw new Error('音频生成输入已变化，请重新确认；未提交请求');
+        if (paid && this.options.credentialVersion?.() !== credentialVersion) throw generationNotSubmittedError("生成凭据已变化，请重新确认；未提交请求");
+        if (paid && nonVideoGrantAuthorized && canvasGenerationFingerprint(current,args.nodeId) !== args.expectedFingerprint) throw generationNotSubmittedError('生成输入已变化，请重新确认；未提交请求');
         beforeGeneration?.(current);
         if (args.expectedVersion) this.checked(current, args);
         this.validateWriteInput(name, args, current, viewed, groupId, context);

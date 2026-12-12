@@ -1720,6 +1720,7 @@ async function initialize(): Promise<void> {
       return grant;
     },
     prepareVideo: (projectId, nodeId, signal) => jobs.prepareCanvasVideo(projectId, nodeId, signal),
+    quoteNonVideo: (projectId, nodeId, signal) => jobs.quoteCanvasNonVideo(projectId, nodeId, signal),
     generateVideo: (request) => jobs.generatePreparedCanvasVideo(request),
     discardVideoPlan: (planId) => jobs.discardCanvasVideoPlan(planId),
     credentialVersion: () => jobs.paidCredentialVersion(),
