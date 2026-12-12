@@ -83,11 +83,10 @@ function SubscriptionSummary({locale,subscription,wallet,busy,onOpen}:{locale:De
   </div>;
 }
 
-export function PlatformPanel({projectId,onClose,onLocalSettings,onOpenCredits,embedded=false,initialAccount,onAccount}:{projectId:string;onClose:()=>void;onLocalSettings?:()=>void;onOpenCredits?:()=>void;embedded?:boolean;initialAccount?:PlatformResult;onAccount?:(account:PlatformResult)=>void}){
+export function PlatformPanel({projectId,onClose,onOpenCredits,embedded=false,initialAccount,onAccount}:{projectId:string;onClose:()=>void;onOpenCredits?:()=>void;embedded?:boolean;initialAccount?:PlatformResult;onAccount?:(account:PlatformResult)=>void}){
   const locale=useDesktopLanguage()?.locale??'en';
   const [account,setAccount]=useState<PlatformResult|undefined>(initialAccount);
   const [deviceLogin,setDeviceLogin]=useState<PlatformResult['deviceLogin']>(initialAccount?.deviceLogin);
-  const [developmentSettings,setDevelopmentSettings]=useState(false);
   const [busy,setBusy]=useState(false),[notice,setNotice]=useState<PlatformNotice>();
   const message=notice&&('id' in notice ? desktopMessage(locale,notice.id) : platformUiMessage(notice.error,locale,notice.fromTaskPoll));
   const refreshSequence=useRef(0),runningAction=useRef(false);
@@ -101,11 +100,6 @@ export function PlatformPanel({projectId,onClose,onLocalSettings,onOpenCredits,e
   }
   async function run(action:()=>Promise<void>){if(runningAction.current)return;runningAction.current=true;setBusy(true);setNotice(undefined);try{await action();}catch(error){setNotice({error});}finally{runningAction.current=false;setBusy(false);}}
   useEffect(()=>{void refresh().catch(error=>setNotice({error}));},[projectId]);
-  useEffect(()=>{
-    let active=true;
-    void window.studio.getRuntimeInfo?.().then(info=>{if(active)setDevelopmentSettings(info.mode==='development');}).catch(()=>{});
-    return()=>{active=false;};
-  },[]);
   useEffect(()=>{
     if(!deviceLogin)return;
     let active=true,polling=false;
@@ -166,7 +160,6 @@ export function PlatformPanel({projectId,onClose,onLocalSettings,onOpenCredits,e
       {!!account.wallet?.debt&&<p role="alert">{desktopMessage(locale,'platform.creditDebt',{credits:formatPlatformCredits(account.wallet.debt,locale)})}</p>}
     </>}
     {(message||busy&&!embedded)&&<p className="platform-status" role="status">{busy&&!embedded?desktopMessage(locale,'platform.working'):message}</p>}
-    {developmentSettings&&onLocalSettings&&<button type="button" disabled={busy} onClick={onLocalSettings}>{desktopMessage(locale,'platform.localApiSettings')}</button>}
     </div>;
   const title='platform.accountAndCredits';
   return embedded?panel:<Modal title={desktopMessage(locale,title)} onClose={onClose}>{panel}</Modal>;

@@ -2338,7 +2338,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
       )}
       {cloudOpen && <CloudPanel project={project} selectedNodeIds={selection} initialTab={cloudOpen} initialConfirm={cloudIntent} onClose={() => setCloudOpen(undefined)} onOpenProject={async (id) => { await switchProject(() => window.studio.selectProject(id)); setCloudOpen(undefined); }} onLogin={() => {  setPlatformOpen(true); }} onLocateNode={(nodeId) => { setCloudLocate(nodeId); setCloudOpen(undefined); }} />}
       {creditsCenterTab && <PlatformCreditsModal initialTab={creditsCenterTab} onClose={() => setCreditsCenterTab(undefined)} />}
-      {platformOpen&&<PlatformPanel projectId={project.id} onLocalSettings={()=>{setSettingsIntent(undefined);setPlatformOpen(false);setSettingsOpen(true);}} onClose={()=>setPlatformOpen(false)}/>}
+      {platformOpen&&<PlatformPanel projectId={project.id} onClose={()=>setPlatformOpen(false)}/>}
       {templateDraft && templateDraft.projectId === project.id && (
         <TemplateEditor
           initial={templateDraft.template}

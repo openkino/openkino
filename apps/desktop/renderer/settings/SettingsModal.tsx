@@ -166,7 +166,7 @@ export function SettingsModal({ project, initial, intent, initialPage, onClose, 
   const [videoModel, setVideoModel] = useState(intent?.kind === "video" ? intent.model : initial?.videoModel ?? hostedGenerationConfig("video").model);
   const [saving, setSaving] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [page, setPage] = useState<SettingsPage>(intent ? "models" : initialPage ?? "general");
+  const [page, setPage] = useState<SettingsPage>(initialPage ?? (intent ? "models" : "general"));
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
   }, [page]);

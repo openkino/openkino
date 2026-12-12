@@ -149,8 +149,8 @@ export function AccountSettings({
                 </div>
                 <p>
                   {zh
-                    ? `OpenKino 账号 · 桌面端免 Key 直连 ${totalModels} 款主力模型`
-                    : `OpenKino account · Keyless access to ${totalModels} flagship models`}
+                    ? `OpenKino 账号 · 可使用 ${totalModels} 款主力模型`
+                    : `OpenKino account · Access to ${totalModels} flagship models`}
                 </p>
               </div>
               <div className="account-top-actions">
@@ -376,7 +376,7 @@ export function AccountSettings({
         <div className="account-benefit-card">
           <div className="account-benefit-head">
             <Sparkles size={15} aria-hidden="true" />
-            <span>{zh ? "桌面端免 Key 直连" : "Keyless desktop access"}</span>
+            <span>{zh ? "OpenKino 云端模型" : "OpenKino Cloud models"}</span>
             <span className="account-benefit-state" data-ready={account?.authenticated ? "true" : undefined}>
               {account?.authenticated ? (zh ? "已就绪" : "Ready") : zh ? "登录后启用" : "Sign in"}
             </span>

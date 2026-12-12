@@ -2037,7 +2037,6 @@ function LocalNodeComposer({
       {!submitError && task?.error && !busy && <GenerationError compact projectId={project.id} node={node} task={task} onAction={action => {
         if (action === "login") void login();
         else if (action === "references") onStartReferencePick?.();
-        // Credential errors open this model's key setup directly, not the account hub.
         else if (action === "settings" && (node.kind === "image" || node.kind === "video" || node.kind === "audio"))
           onSettings({ kind: node.kind, model: config.model });
         else onSettings();
@@ -2377,7 +2376,7 @@ function LocalNodeComposer({
                       onChange={parameters => save({ ...config, parameters })}
                     />
                 )}
-                {node.kind === "video" && videoEditingUsesSourceDuration(config) && <p>{composerCopy.editingDuration(config.duration)}</p>}
+                {node.kind === "video" && videoEditingUsesSourceDuration(config) && <p>{composerCopy.editingDuration}</p>}
                 {(node.kind === "video" || (node.kind === "audio" && supportedPreset?.durations.some(d => d > 0))) && !videoEditingUsesSourceDuration(config) && (
                   <label>
                     {composerCopy.duration}
