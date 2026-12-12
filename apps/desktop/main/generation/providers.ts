@@ -51,7 +51,7 @@ import { discardPublishedAsset, importAsset, probe } from "../media/media";
 import { usesVideoEditing, videoEditingConfig } from "../../../../packages/shared/media/video-editing-config";
 import { prepareFalAudioInput, prepareFalTimedReference, prepareFalUpscaleReference } from "./fal-reference-media";
 import { FAL_VIDEO_UPSCALE_MODEL, videoUpscalePlan } from "../../../../packages/shared/media/video-upscale";
-import { cleanupAbandonedCanvasVideoPlans, prepareCanvasVideoFiles, type PreparedCanvasVideo } from "../canvas/canvas-generation-plan";
+import { cleanupAbandonedCanvasVideoPlans, prepareCanvasVideoFiles, type PreparedCanvasVideo, type CanvasVideoInputSnapshot } from "../canvas/canvas-generation-plan";
 import type { CanvasAgentTaskOrigin, CanvasVideoPlan } from "../../../../packages/shared/domain/canvas-generation-plan";
 import { imageNodeFit } from "../../../../packages/shared/media/image-node-fit";
 import {
@@ -629,7 +629,7 @@ export class GenerationService {
   paidCredentialVersion(): number {
     return this.settings.credentialVersion();
   }
-  async prepareCanvasVideo(projectId: string, nodeId: string, signal: AbortSignal): Promise<CanvasVideoPlan> {
+  async prepareCanvasVideo(projectId: string, nodeId: string, signal: AbortSignal, snapshot?: CanvasVideoInputSnapshot): Promise<CanvasVideoPlan> {
     if (this.shuttingDown) throw new Error("应用正在关闭");
     await (this.preparationCleanup ??= cleanupAbandonedCanvasVideoPlans(path.join(this.store.root, "agent-video-prepared")));
     signal.throwIfAborted();
@@ -643,10 +643,11 @@ export class GenerationService {
       const project = this.store.get(projectId);
       const node = project.nodes.find(item => item.id === nodeId);
       if (!node || hasLockedAncestor(project, node)) throw new Error("视频节点不存在或已锁定");
+      const config = snapshot?.config ?? node.config;
       let openkinoSessionToken: string | undefined;
-      if (node.config?.provider === "byteplus") this.settings.bytePlusCredential();
-      if (node.config?.provider === "byok") {
-        const parsed = parseByokModelId(node.config.model);
+      if (config?.provider === "byteplus") this.settings.bytePlusCredential();
+      if (config?.provider === "byok") {
+        const parsed = parseByokModelId(config.model);
         if (!parsed) throw new Error("BYOK 模型格式应为 <service>/<model-id>");
         openkinoSessionToken = parsed.service === "openkino" ? this.options.openkinoSessionToken?.() : undefined;
         const apiKey = parsed.service === "openkino" ? openkinoSessionToken : this.settings.byokKey(parsed.service);
@@ -665,7 +666,7 @@ export class GenerationService {
         (model, input, activeSignal) => (this.options.openkinoQuote ?? requestOpenkinoQuote)(
           openkinoSessionToken!, buildByokGenerationRequest(model, input).body, activeSignal,
           { activeSecrets: this.settings.activeSecrets() },
-        ));
+        ), snapshot);
       signal.throwIfAborted();
       if (this.shuttingDown || targetFingerprint(this.store.get(projectId), nodeId) !== fingerprint || this.paidCredentialVersion() !== credentialVersion)
         throw new Error("准备期间输入或凭据已变化，请重新读取后准备");
@@ -673,6 +674,12 @@ export class GenerationService {
       return structuredClone(prepared.summary);
     } catch (error) { await prepared?.cleanup().catch(() => {}); throw error; }
     finally { this.preparingVideos--; }
+  }
+  /** Free preflight for native GUI confirmation; no generation is submitted. */
+  async quoteCanvasVideo(projectId: string, nodeId: string, signal: AbortSignal, snapshot?: CanvasVideoInputSnapshot): Promise<CanvasVideoPlan> {
+    const plan = await this.prepareCanvasVideo(projectId, nodeId, signal, snapshot);
+    await this.discardCanvasVideoPlan(plan.planId);
+    return plan;
   }
   async discardCanvasVideoPlan(planId: string): Promise<void> {
     const entry = this.canvasVideoPlans.get(planId);

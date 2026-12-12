@@ -14,8 +14,8 @@ import { requestOpenkinoQuote } from "../apps/desktop/main/generation/openkino-q
 
 const signal = new AbortController().signal;
 const quote = {
-  credits: 137,
-  retail_micro_usd: 1_370_000,
+  credits: 12.345,
+  retail_micro_usd: 1_234_500,
   resolved: {
     model: "happywan",
     duration: 10,
@@ -188,6 +188,27 @@ async function preparedService(openkinoQuote: typeof requestOpenkinoQuote) {
 }
 
 describe("Prepared video quote", () => {
+
+  it("quotes a native GUI request and releases its preparation without generation", async () => {
+    const openkinoQuote = vi.fn<typeof requestOpenkinoQuote>(async () => quote);
+    const { root, service, node, store, generationClient } = await preparedService(openkinoQuote);
+    const plan = await service.quoteCanvasVideo(store.current.id, node.id, signal);
+    expect(plan.quoteCredits).toBe(12.345);
+    expect(await readdir(path.join(root, "agent-video-prepared"))).toEqual([]);
+    expect(generationClient).not.toHaveBeenCalled();
+    expect(store.current.tasks).toEqual([]);
+  });
+
+  it("quotes the historical retry snapshot rather than current node inputs", async () => {
+    const openkinoQuote = vi.fn<typeof requestOpenkinoQuote>(async () => quote);
+    const { service, node, store, generationClient } = await preparedService(openkinoQuote);
+    const historical = { config: { ...node.config!, duration: 5, count: 1 }, prompt: "Historical rain", references: [] };
+    const plan = await service.quoteCanvasVideo(store.current.id, node.id, signal, historical);
+    expect(plan.config.count).toBe(1);
+    expect(openkinoQuote.mock.calls[0][1]).toMatchObject({ prompt: "Historical rain", duration: 5 });
+    expect(generationClient).not.toHaveBeenCalled();
+    expect(store.current.nodes.find(item => item.id === node.id)?.prompt).toBe("Rain");
+  });
   it("shows the gateway's exact per-job credits and request count before approval", async () => {
     const openkinoQuote = vi.fn<typeof requestOpenkinoQuote>(async () => quote);
     const { service, node, store, generationClient } =
@@ -198,7 +219,7 @@ describe("Prepared video quote", () => {
       signal,
     );
     expect(plan.cost).toBe(
-      "每段 137 积分，共 2 段（网关报价，按实际账单结算）；仅本次，不自动重试",
+      "每段 12.345 积分，共 2 段（网关报价，按实际账单结算）；仅本次，不自动重试",
     );
     expect(openkinoQuote).toHaveBeenCalledOnce();
     expect(openkinoQuote.mock.calls[0][0]).toBe("desktop-session-token");

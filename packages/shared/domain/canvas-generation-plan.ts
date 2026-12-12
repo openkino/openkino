@@ -22,6 +22,8 @@ export interface CanvasVideoPlan {
     contentHash?: string;
   }>;
   generateAudio: boolean;
+  /** Exact gateway quote for one generation request, before any batch sum. */
+  quoteCredits?: number;
   cost: string;
 }
 
