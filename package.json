@@ -75,6 +75,9 @@
     "zod": "4.6.5"
   },
   "overrides": {
+    "cross-spawn": "7.1.2",
+    "minimatch": "11.0.10",
+    "ws": "8.23.1",
     "@agentclientprotocol/claude-agent-acp": {
       "@anthropic-ai/claude-agent-sdk": "$@anthropic-ai/claude-agent-sdk"
     }
