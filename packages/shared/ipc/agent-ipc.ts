@@ -16,7 +16,7 @@ export type AgentIpcRequest =
   | { method: "createChat"; source: AgentSource; model: string }
   | { method: "listChats" }
   | { method: "listChatSummaries" }
-  | { method: "agentDefaults"; source: AgentSource }
+  | { method: "agentDefaults"; source: AgentSource; cachedOnly?: boolean }
   | { method: "setDefaultMode"; source: AgentSource; modeId: string }
   | { method: "setDefaultConfig"; source: AgentSource; id: string; value: string };
 export type SequencedAgentIpcEvent = Record<string, unknown> & { seq: number };

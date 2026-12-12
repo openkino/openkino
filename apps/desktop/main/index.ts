@@ -124,7 +124,7 @@ import { ProjectTransfer } from "./canvas/project-transfer";
 import { CanvasMediaService } from "./canvas/canvas-media-service";
 import { configureYtDlpResource, downloadUrlMedia } from "./media/yt-dlp-downloader";
 import { AgentUsageService } from "./agent/agent-usage";
-import { resolveCodexExecutable } from "./agent/codex-executable";
+import { codexVersion, resolveCodexExecutable } from "./agent/codex-executable";
 import { resolveClaudeExecutable } from "./agent/claude-launch";
 import { configureAntigravityResource, resolveAntigravityExecutable } from "./agent/antigravity-executable";
 import { ExportDirectories } from "./app/export-directories";
@@ -1107,6 +1107,7 @@ async function initialize(): Promise<void> {
     signIn: async (source, switchAccount) => source === "claude-local" ? signInClaude(await claudeExecutable())
       : source === "antigravity-local" ? signInAntigravity(await resolveAntigravityExecutable(), switchAccount)
       : signInCodex(await codexExecutable(), url => shell.openExternal(url)),
+    readCodexVersion: async () => codexVersion(await codexExecutable()),
     prewarmLocalSessions: true,
   });
   agentIpcHub = new AgentIpcHub(agentChatService.handlers);
