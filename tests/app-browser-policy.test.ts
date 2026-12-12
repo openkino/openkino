@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconMime, safeFaviconUrl, shownAddress, siteOf, typedAddress } from '../apps/desktop/main/agent/app-browser-policy';
+import { downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconMime, safeFaviconUrl, safeFaviconUrls, shownAddress, siteOf, sniffRasterFaviconMime, typedAddress } from '../apps/desktop/main/agent/app-browser-policy';
 
 const hostOf = (address: string) => new URL(address).hostname;
 
@@ -157,4 +157,15 @@ test('favicons accept only public https or safe raster data URLs, block own orig
   assert.equal(safeFaviconMime('image/vnd.microsoft.icon'), 'image/x-icon');
   assert.equal(safeFaviconMime('image/svg+xml'), null);
   assert.equal(safeFaviconMime('text/html'), null);
+  // Prioritizes raster candidates before .svg candidates so a leading SVG does not shadow a valid .ico/.png
+  assert.deepEqual(
+    safeFaviconUrls(['https://example.com/icon.svg', 'https://example.com/favicon.ico', 'https://example.com/icon.png'], own),
+    ['https://example.com/favicon.ico', 'https://example.com/icon.png', 'https://example.com/icon.svg'],
+  );
+  // Sniffs exact raster binary headers and rejects SVG/HTML payloads even with spoofed headers
+  assert.equal(sniffRasterFaviconMime(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), 'image/png');
+  assert.equal(sniffRasterFaviconMime(new Uint8Array([0x00, 0x00, 0x01, 0x00, 0x01, 0x00])), 'image/x-icon');
+  assert.equal(sniffRasterFaviconMime(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), 'image/jpeg');
+  assert.equal(sniffRasterFaviconMime(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>')), null);
+  assert.equal(sniffRasterFaviconMime(new TextEncoder().encode('<html><body>oops</body></html>')), null);
 });

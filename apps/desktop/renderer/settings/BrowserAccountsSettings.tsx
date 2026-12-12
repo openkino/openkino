@@ -4,7 +4,7 @@ import { SUPPORTED_BROWSER_SITES, matchSupportedBrowserSite, type SupportedBrows
 import { desktopHostSettingsCopy } from "../../../../packages/shared/i18n/desktop-host-settings-copy";
 import type { BrowserAccount } from "../../../../packages/shared/ipc/types";
 import { BrowserImportDialog } from "./BrowserImportDialog";
-import { BrowserSiteLogo } from "./BrowserSiteLogo";
+import { BrowserSiteLogo, BrowserSourceIcon } from "./BrowserSiteLogo";
 import { SettingsHint } from "../canvas/SettingsHint";
 import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
 import { Modal } from "../canvas/ui";
@@ -242,8 +242,8 @@ export function BrowserAccountsSettings() {
             className="settings-service-primary"
             onClick={() => setImportDialog({ open: true })}
           >
-            <Download size={14} />
-            <span>{zh ? "从 Chrome 扫描导入" : "Import from Chrome"}</span>
+            <BrowserSourceIcon browser="chrome" size="xs" />
+            <span>{zh ? "从浏览器扫描导入" : "Import from browser"}</span>
           </button>
           <button
             type="button"

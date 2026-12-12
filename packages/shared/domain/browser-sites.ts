@@ -10,6 +10,7 @@ export interface SupportedBrowserSite {
   nameZh: string;
   url: string;
   siteDomain: string;
+  aliases?: readonly string[];
   category: "reference" | "social";
   importMode: BrowserSiteImportMode;
   summaryEn: string;
@@ -32,8 +33,8 @@ export const SUPPORTED_BROWSER_SITES: readonly SupportedBrowserSite[] = [
     id: "refcut",
     name: "RefCut",
     nameZh: "RefCut",
-    url: "https://refcut.co/",
-    siteDomain: "refcut.co",
+    url: "https://refcut.io/",
+    siteDomain: "refcut.io",
     category: "reference",
     importMode: "cookie",
     summaryEn: "Video editing & motion references · One-click Chrome import supported",
@@ -89,6 +90,7 @@ export const SUPPORTED_BROWSER_SITES: readonly SupportedBrowserSite[] = [
     nameZh: "小红书",
     url: "https://www.xiaohongshu.com/",
     siteDomain: "xiaohongshu.com",
+    aliases: ["rednote.com"],
     category: "social",
     importMode: "cookie",
     summaryEn: "Visual notes & trending clips · One-click Chrome import supported",
@@ -100,6 +102,7 @@ export const SUPPORTED_BROWSER_SITES: readonly SupportedBrowserSite[] = [
     nameZh: "X (Twitter)",
     url: "https://x.com/",
     siteDomain: "x.com",
+    aliases: ["twitter.com"],
     category: "social",
     importMode: "cookie",
     summaryEn: "Creative demos & AI clips · One-click Chrome import supported",
@@ -175,5 +178,8 @@ export function matchSupportedBrowserSite(urlOrHost: string | undefined): Suppor
     }
   }
   host = host.replace(/^\.+/, "");
-  return SUPPORTED_BROWSER_SITES.find(site => host === site.siteDomain || host.endsWith(`.${site.siteDomain}`));
+  return SUPPORTED_BROWSER_SITES.find(site => {
+    const domains = site.aliases ? [site.siteDomain, ...site.aliases] : [site.siteDomain];
+    return domains.some(domain => host === domain || host.endsWith(`.${domain}`));
+  });
 }

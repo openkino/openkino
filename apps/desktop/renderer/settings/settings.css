@@ -616,18 +616,6 @@
   color: #f6c478;
 }
 .browser-site-row-actions { gap: 8px; }
-.browser-site-logo {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  border-radius: 10px;
-  overflow: hidden;
-  user-select: none;
-}
-.browser-site-logo-md { width: 40px; height: 40px; }
-.browser-site-logo-md > svg { width: 22px; height: 22px; }
-.browser-site-logo-sm { width: 28px; height: 28px; border-radius: 7px; }
-.browser-site-logo-sm > svg { width: 16px; height: 16px; }
 .browser-site-logo-text { line-height: 1; }
 .browser-site-accounts-list {
   margin: 0 0 12px 54px;
@@ -725,6 +713,8 @@
 /* Batch browser import dialog */
 .browser-import { display: flex; flex-direction: column; gap: 14px; padding: 4px 24px 24px; }
 .browser-import-profile-label { display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: var(--home-t2); }
+.browser-import-profile-picker { display: flex; align-items: center; gap: 10px; }
+.browser-import-profile-picker > :last-child { flex: 1; min-width: 0; }
 .browser-import-checklist-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .browser-import-checklist-title { display: flex; flex-direction: column; gap: 2px; }
 .browser-import-checklist-title strong { font-size: 13px; font-weight: 600; color: var(--home-t1); }

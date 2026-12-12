@@ -358,7 +358,7 @@ export class PlatformService {
     });
     this.authWork=result.catch(()=>{});return result;
   }
-  private async authenticateNow(input:unknown){
+  private async authenticateNow(input:unknown):Promise<PlatformResult>{
     const args=platformAuthSchema.parse(input);
     if(args.action==='logout'){
       try{if(this.session)await this.api('auth/sign-out',{});}

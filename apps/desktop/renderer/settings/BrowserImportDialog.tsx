@@ -5,7 +5,7 @@ import type { BrowserAccount, BrowserBatchImportResult, BrowserImportScanResult,
 import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
 import { Modal } from "../canvas/ui";
 import { Select } from "../shared-ui/Select";
-import { BrowserSiteLogo } from "./BrowserSiteLogo";
+import { BrowserSiteLogo, BrowserSourceIcon } from "./BrowserSiteLogo";
 
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 
@@ -185,15 +185,18 @@ export function BrowserImportDialog({
           <>
             <label className="browser-import-profile-label">
               <span>{zh ? "选择浏览器账号（Profile）" : "Browser and profile"}</span>
-              <Select
-                aria-label={zh ? "选择浏览器账号" : "Browser and profile"}
-                value={String(profileIndex)}
-                onChange={next => { setProfileIndex(Number(next)); setError(undefined); }}
-                options={choices.map((item, index) => ({
-                  value: String(index),
-                  label: `${item.label} · ${item.name}`,
-                }))}
-              />
+              <div className="browser-import-profile-picker">
+                <BrowserSourceIcon browser={choice?.browser} size="sm" />
+                <Select
+                  aria-label={zh ? "选择浏览器账号" : "Browser and profile"}
+                  value={String(profileIndex)}
+                  onChange={next => { setProfileIndex(Number(next)); setError(undefined); }}
+                  options={choices.map((item, index) => ({
+                    value: String(index),
+                    label: `${item.label} · ${item.name}`,
+                  }))}
+                />
+              </div>
             </label>
 
             <div className="browser-import-checklist-head">
@@ -252,7 +255,7 @@ export function BrowserImportDialog({
                           ? (zh ? "该配置未登录" : "Not signed in")
                           : site.importMode === "signin_recommended"
                             ? (zh ? `已检测 (${count}) · 建议扫码登录` : `Detected (${count}) · Sign-in recommended`)
-                            : (zh ? `已检测到登录态 (${count})` : `Detected (${count} cookies)`)}
+                            : (zh ? `已检测到登录态 (${count})` : `Detected (${count} ${count === 1 ? "cookie" : "cookies"})`)}
                       </span>
                     </label>
                   );

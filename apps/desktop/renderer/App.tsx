@@ -2124,6 +2124,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             state={appBrowserState}
             open={browserActive}
             visible={!homeOpen && !openEdit && !canvasPicking.active}
+            onOpenBrowserAccounts={() => openSettings("browser")}
           />
         )}
         <ExternalAgentActivity key={project.id} projectId={project.id} onLocate={locateNode}>

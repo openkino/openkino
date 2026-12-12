@@ -25,7 +25,7 @@ import { join } from "node:path";
 import type { AppBrowserBounds, AppBrowserDownload, AppBrowserState } from "../../../../packages/shared/ipc/app-browser";
 import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
 import type { HeldForm } from "./app-browser-drive";
-import { downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconMime, safeFaviconUrl, shownAddress, siteOf, typedAddress, type SavedProjectTabs } from "./app-browser-policy";
+import { downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconMime, safeFaviconUrls, shownAddress, siteOf, sniffRasterFaviconMime, typedAddress, type SavedProjectTabs } from "./app-browser-policy";
 
 export const BROWSER_PARTITION = "persist:openkino-browser";
 const MOST_TABS = 12;
@@ -410,7 +410,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     let current = startUrl;
     const own = o.ownOrigins();
     for (let hop = 0; hop <= FAVICON_MAX_REDIRECTS; hop++) {
-      const checked = safeFaviconUrl([current], own);
+      const checked = safeFaviconUrls([current], own)[0] ?? null;
       if (!checked) return null;
       if (checked.startsWith("data:")) return checked;
       const host = new URL(checked).hostname;
@@ -425,8 +425,10 @@ export function createAppBrowser(o: AppBrowserOptions) {
         continue;
       }
       if (!res.ok) return null;
-      const mime = safeFaviconMime(res.headers.get("content-type"));
-      if (!mime) return null;
+      const rawContentType = (res.headers.get("content-type") ?? "").split(";", 1)[0]?.trim().toLowerCase() ?? "";
+      const headerMime = safeFaviconMime(rawContentType);
+      // Reject explicitly non-raster image types (e.g. image/svg+xml) or text/html upfront before reading body.
+      if (!headerMime && rawContentType && rawContentType !== "application/octet-stream" && rawContentType !== "binary/octet-stream") return null;
       const contentLength = Number(res.headers.get("content-length") ?? "0");
       if (contentLength > FAVICON_MAX_BYTES) return null;
       const reader = res.body?.getReader();
@@ -442,7 +444,10 @@ export function createAppBrowser(o: AppBrowserOptions) {
         chunks.push(value);
       }
       if (total === 0) return null;
-      return `data:${mime};base64,${Buffer.concat(chunks, total).toString("base64")}`;
+      const buf = Buffer.concat(chunks, total);
+      const sniffed = sniffRasterFaviconMime(buf);
+      if (!sniffed) return null;
+      return `data:${sniffed};base64,${buf.toString("base64")}`;
     }
     return null;
   }
@@ -510,19 +515,21 @@ export function createAppBrowser(o: AppBrowserOptions) {
     page.on("page-title-updated", (_event, title) => { tab.title = String(title).slice(0, 300); changed(); });
     page.on("page-favicon-updated", (_event, favicons) => {
       if (tab.failed || tab.crashed || page.isDestroyed()) return;
-      const candidate = safeFaviconUrl(favicons, o.ownOrigins());
-      if (!candidate) return;
+      const candidates = safeFaviconUrls(favicons, o.ownOrigins()).slice(0, 4);
+      if (!candidates.length) return;
       const pageSite = siteOf(page.getURL());
-      if (candidate.startsWith("data:")) {
-        tab.faviconSeq += 1;
-        if (candidate !== tab.favicon) { tab.favicon = candidate; tab.faviconSite = pageSite; changed(); }
-        return;
-      }
       const seq = ++tab.faviconSeq;
-      void fetchFaviconDataUrl(candidate).then(dataUrl => {
-        if (!dataUrl || tab.faviconSeq !== seq || tab.failed || tab.crashed || page.isDestroyed()) return;
-        if (dataUrl !== tab.favicon) { tab.favicon = dataUrl; tab.faviconSite = pageSite; changed(); }
-      }, () => undefined);
+      void (async () => {
+        for (const candidate of candidates) {
+          if (tab.faviconSeq !== seq || tab.failed || tab.crashed || page.isDestroyed()) return;
+          const dataUrl = candidate.startsWith("data:") ? candidate : await fetchFaviconDataUrl(candidate).catch(() => null);
+          if (tab.faviconSeq !== seq || tab.failed || tab.crashed || page.isDestroyed()) return;
+          if (dataUrl) {
+            if (dataUrl !== tab.favicon) { tab.favicon = dataUrl; tab.faviconSite = pageSite; changed(); }
+            return;
+          }
+        }
+      })();
     });
     page.on("did-fail-load", (_event, code, text, address, isMainFrame) => {
       if (!isMainFrame || code === -3) return;

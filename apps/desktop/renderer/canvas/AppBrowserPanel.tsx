@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Download, Globe, LoaderCircle, Lock, MoreHorizontal, Plus, RotateCw, X } from "lucide-react";
+import { SUPPORTED_BROWSER_SITES, matchSupportedBrowserSite } from "../../../../packages/shared/domain/browser-sites";
 import type { AppBrowserState, AppBrowserTab } from "../../../../packages/shared/ipc/app-browser";
+import { BrowserSiteLogo, BrowserSourceIcon } from "../settings/BrowserSiteLogo";
 import { useDesktopLanguage } from "../shared-ui/desktop-language";
 import "./AppBrowserPanel.css";
 
@@ -36,6 +38,8 @@ const COPY = {
     crashedTitle: "Page crashed",
     emptyTitle: "Enter a URL or search term above",
     emptyHint: "Logins are shared across tabs in all projects. Downloaded images, videos and audio land directly on the canvas.",
+    quickSitesTitle: "Creative & social references",
+    manageLogins: "Manage & import browser logins",
   },
   "zh-CN": {
     ariaBrowser: "内置浏览器",
@@ -66,6 +70,8 @@ const COPY = {
     crashedTitle: "页面崩溃了",
     emptyTitle: "在地址栏输入网址或搜索词",
     emptyHint: "登录信息在所有项目的标签页之间共享。图片、视频和音频下载后会直接放到画布上。",
+    quickSitesTitle: "常用创作与素材网站",
+    manageLogins: "管理与导入网站登录态",
   },
 };
 
@@ -137,19 +143,38 @@ export function AppBrowserHeaderTabs({ state, browserOpen, onBrowserOpenChange }
 }
 
 /** Full-workspace browser viewport shown only when the browser is open (single source of truth: main's state.active). */
-export function AppBrowserViewport({ state, open, visible }: {
+export function AppBrowserViewport({ state, open, visible, onOpenBrowserAccounts }: {
   state: AppBrowserState;
   open: boolean;
   visible: boolean;
+  onOpenBrowserAccounts?: () => void;
 }) {
   const copy = useBrowserCopy();
+  const zh = useDesktopLanguage()?.locale === "zh-CN";
   const [typed, setTyped] = useState<string | null>(null);
+  const [connectedSiteIds, setConnectedSiteIds] = useState<Set<string>>(new Set());
   const pageArea = useRef<HTMLDivElement>(null);
   const address = useRef<HTMLInputElement>(null);
   const hiddenByCover = useRef(false);
   const tab = open ? state.tabs.find(t => t.id === state.active) ?? null : null;
   const shown = visible && open && Boolean(tab);
   const pageShown = Boolean(shown && tab && !tab.failed && !tab.crashed && tab.address.state !== "none");
+
+  useEffect(() => {
+    if (!shown || pageShown) return;
+    let alive = true;
+    void studio().browserAccounts?.list().then(accounts => {
+      if (!alive || !Array.isArray(accounts)) return;
+      const ids = new Set<string>();
+      for (const account of accounts) {
+        if (!account.lastLoginAt) continue;
+        const matched = matchSupportedBrowserSite(account.url);
+        if (matched) ids.add(matched.id);
+      }
+      setConnectedSiteIds(ids);
+    }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [shown, pageShown]);
 
   useEffect(() => {
     if (!shown) return;
@@ -206,7 +231,7 @@ export function AppBrowserViewport({ state, open, visible }: {
 
   return <section className="app-browser" aria-label={copy.ariaBrowser}>
     <div className="app-browser-body">
-      <div className="app-browser-bar">
+      <div className="app-browser-bar" data-loading={tab.loading || undefined}>
         <button type="button" className="app-browser-icon" aria-label={copy.back} disabled={!tab.back} onClick={() => void studio().appBrowser?.({ action: "back", tabId: tab.id })}><ArrowLeft size={15} /></button>
         <button type="button" className="app-browser-icon" aria-label={copy.forward} disabled={!tab.forward} onClick={() => void studio().appBrowser?.({ action: "forward", tabId: tab.id })}><ArrowRight size={15} /></button>
         <button type="button" className="app-browser-icon" aria-label={tab.loading ? copy.stop : copy.reload} onClick={() => void studio().appBrowser?.({ action: tab.loading ? "stop" : "reload", tabId: tab.id })}>{tab.loading ? <X size={15} /> : <RotateCw size={14} />}</button>
@@ -219,7 +244,9 @@ export function AppBrowserViewport({ state, open, visible }: {
       </div>
       {tab.driver && !tab.held && <div className="app-browser-agent" role="status"><span><LoaderCircle size={13} className="spin" />{copy.agentDriving(tab.driver)}</span><button type="button" onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: true })}>{copy.takeOver}</button></div>}
       {tab.held && <div className="app-browser-agent held" role="status"><span>{copy.agentHeld}</span><button type="button" onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: false })}>{copy.handBack}</button></div>}
-      <div ref={pageArea} className="app-browser-page" data-page-shown={pageShown || undefined}>{!pageShown && <EmptyPage tab={tab} />}</div>
+      <div ref={pageArea} className="app-browser-page" data-page-shown={pageShown || undefined}>
+        {!pageShown && <EmptyPage tab={tab} zh={zh} connectedSiteIds={connectedSiteIds} onNavigate={go} onOpenBrowserAccounts={onOpenBrowserAccounts} />}
+      </div>
       {downloads.length > 0 && <footer className="app-browser-footer">
         <div className="app-browser-downloads"><Download size={13} />{downloads.slice(-3).map(d => <button type="button" key={d.id} title={d.error ?? d.path ?? d.name} disabled={!d.path} onClick={() => void studio().appBrowser?.({ action: "reveal_download", downloadId: d.id })}><span className="name">{d.name}</span><span className={"state " + d.state}>{d.state === "progressing" ? (d.total ? `${Math.round(d.received / d.total * 100)}%` : copy.downloading) : d.state === "imported" ? copy.imported : d.state === "completed" ? copy.completed : d.state === "failed" ? copy.failed : copy.interrupted}</span></button>)}</div>
       </footer>}
@@ -233,6 +260,7 @@ function TabChip({ tab, active, onSelect, onClose }: { tab: AppBrowserTab; activ
   useEffect(() => { setBrokenFavicon(null); }, [tab.favicon]);
   const title = tab.title || tab.address.host || copy.newTab;
   const favicon = tab.favicon && tab.favicon !== brokenFavicon ? tab.favicon : null;
+  const matchedSite = matchSupportedBrowserSite(tab.address.host);
   return <div className="app-browser-tab" role="tab" aria-selected={active} title={title} onClick={() => onSelect(tab.id)} onAuxClick={event => { if (event.button === 1) onClose(tab.id); }}>
     {tab.loading
       ? <LoaderCircle size={12} className="spin" />
@@ -240,15 +268,62 @@ function TabChip({ tab, active, onSelect, onClose }: { tab: AppBrowserTab; activ
         ? <span className="app-browser-driven" aria-label={copy.agentActive} />
         : favicon
           ? <img className="app-browser-favicon" src={favicon} alt="" referrerPolicy="no-referrer" onError={() => setBrokenFavicon(favicon)} />
-          : <Globe size={12} />}
+          : matchedSite
+            ? <BrowserSiteLogo siteId={matchedSite.id} size="xs" />
+            : <Globe size={12} />}
     <span className="title">{title}</span>
     <button type="button" aria-label={copy.closeTab} onClick={event => { event.stopPropagation(); onClose(tab.id); }}><X size={12} /></button>
   </div>;
 }
 
-function EmptyPage({ tab }: { tab: AppBrowserTab }) {
+function EmptyPage({
+  tab,
+  zh,
+  connectedSiteIds,
+  onNavigate,
+  onOpenBrowserAccounts,
+}: {
+  tab: AppBrowserTab;
+  zh: boolean;
+  connectedSiteIds: Set<string>;
+  onNavigate: (url: string) => void;
+  onOpenBrowserAccounts?: () => void;
+}) {
   const copy = useBrowserCopy();
   if (tab.failed) return <div className="app-browser-empty"><strong>{tab.failed.code === "refused" ? copy.refusedTitle : copy.failedTitle}</strong><p>{tab.failed.address}</p>{tab.failed.code !== "refused" && <><p className="detail">{tab.failed.text} ({tab.failed.code})</p><button type="button" onClick={() => void studio().appBrowser?.({ action: "reload", tabId: tab.id })}>{copy.retry}</button></>}</div>;
   if (tab.crashed) return <div className="app-browser-empty"><strong>{copy.crashedTitle}</strong><button type="button" onClick={() => void studio().appBrowser?.({ action: "reload", tabId: tab.id })}>{copy.reload}</button></div>;
-  return <div className="app-browser-empty"><span className="app-browser-empty-icon" aria-hidden="true"><Globe size={22} /></span><strong>{copy.emptyTitle}</strong><p>{copy.emptyHint}</p></div>;
+  return (
+    <div className="app-browser-empty app-browser-newtab">
+      <div className="app-browser-newtab-head">
+        <strong>{copy.emptyTitle}</strong>
+        <p>{copy.emptyHint}</p>
+      </div>
+      <div className="app-browser-quick-sites" role="region" aria-label={copy.quickSitesTitle}>
+        {SUPPORTED_BROWSER_SITES.map(site => {
+          const connected = connectedSiteIds.has(site.id);
+          return (
+            <button
+              key={site.id}
+              type="button"
+              className="app-browser-quick-site"
+              title={`${zh ? site.nameZh : site.name} · ${site.siteDomain}`}
+              onClick={() => onNavigate(site.url)}
+            >
+              <span className="app-browser-quick-site-icon">
+                <BrowserSiteLogo siteId={site.id} size="md" />
+                {connected && <i className="app-browser-quick-site-dot" aria-hidden="true" />}
+              </span>
+              <span className="app-browser-quick-site-name">{zh ? site.nameZh : site.name}</span>
+            </button>
+          );
+        })}
+      </div>
+      {onOpenBrowserAccounts && (
+        <button type="button" className="app-browser-newtab-manage" onClick={onOpenBrowserAccounts}>
+          <BrowserSourceIcon browser="chrome" size="xs" />
+          <span>{copy.manageLogins}</span>
+        </button>
+      )}
+    </div>
+  );
 }
