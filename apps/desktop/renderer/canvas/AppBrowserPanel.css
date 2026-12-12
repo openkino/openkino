@@ -2,16 +2,25 @@
 .app-browser-tabs {
   position: relative;
   z-index: 11;
+  align-self: flex-start;
+  margin-top: var(--canvas-header-top);
   display: flex;
   align-items: center;
   gap: 2px;
   min-width: 0;
   max-width: calc(100% - 360px);
-  height: 28px;
+  height: var(--canvas-header-height, 34px);
   padding: 0 3px;
-  border-radius: var(--ok-radius-control);
+  border-radius: var(--ok-radius-content);
   pointer-events: auto;
   -webkit-app-region: no-drag;
+}
+.canvas-titlebar .project-chip:has(.project-name[data-canvas-active="false"]) {
+  opacity: 0.72;
+  transition: opacity 0.14s ease;
+}
+.canvas-titlebar .project-chip:has(.project-name[data-canvas-active="false"]):hover {
+  opacity: 1;
 }
 .app-browser-tab-list {
   display: flex;
@@ -140,6 +149,9 @@
   color: var(--ok-fg);
   font: inherit;
   font-size: 12px;
+}
+.app-browser-address input:focus-visible {
+  outline: 0;
 }
 .app-browser-insecure {
   flex: none;

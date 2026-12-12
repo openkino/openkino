@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, request, riskyDownload, shownAddress, siteOf, typedAddress } from '../apps/desktop/main/agent/app-browser-policy';
+import { downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, shownAddress, siteOf, typedAddress } from '../apps/desktop/main/agent/app-browser-policy';
 
 const hostOf = (address: string) => new URL(address).hostname;
 
@@ -133,4 +133,16 @@ test('sites are told Chrome, not the app or Electron', () => {
   const ua = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) OpenKino/0.1.1 Chrome/152.0.0.0 Electron/44.9.3 Safari/537.36';
   assert.equal(plainUserAgent(ua), 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36');
   assert.equal(plainUserAgent(ua.replace('OpenKino/0.1.1', 'OpenKinoDev/0.1.1-beta.2')), plainUserAgent(ua));
+});
+
+test('saved project tabs keep only loadable web URLs and a valid active index', () => {
+  assert.deepEqual(readSavedTabs({
+    'proj-1': { activeIndex: 1, urls: ['https://a.example/', 'file:///etc/passwd', 'http://localhost:3000/', 'about:blank', 'javascript:alert(1)'] },
+    'proj-2': { activeIndex: 99, urls: ['https://b.example/'] },
+    'proj-empty': { activeIndex: 0, urls: ['file:///x'] },
+  }), {
+    'proj-1': { activeIndex: 1, urls: ['https://a.example/', 'http://localhost:3000/'] },
+    'proj-2': { activeIndex: 0, urls: ['https://b.example/'] },
+  });
+  assert.deepEqual(readSavedTabs(null), {});
 });

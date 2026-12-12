@@ -24,7 +24,7 @@ import { join } from "node:path";
 import type { AppBrowserBounds, AppBrowserDownload, AppBrowserState } from "../../../../packages/shared/ipc/app-browser";
 import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
 import type { HeldForm } from "./app-browser-drive";
-import { downloadName, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, request, riskyDownload, shownAddress, siteOf, typedAddress } from "./app-browser-policy";
+import { downloadName, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, shownAddress, siteOf, typedAddress, type SavedProjectTabs } from "./app-browser-policy";
 
 export const BROWSER_PARTITION = "persist:openkino-browser";
 const MOST_TABS = 12;
@@ -116,8 +116,38 @@ export function createAppBrowser(o: AppBrowserOptions) {
   const words = () => COPY[o.locale?.() === "zh-CN" ? "zh-CN" : "en"];
   const dir = join(o.dataDir, "browser");
   const answersFile = join(dir, "permissions.json");
+  const tabsFile = join(dir, "tabs.json");
   let answers = readAnswers((() => { try { return JSON.parse(readFileSync(answersFile, "utf8")); } catch { return null; } })());
+  const savedTabs: Record<string, SavedProjectTabs> = readSavedTabs((() => { try { return JSON.parse(readFileSync(tabsFile, "utf8")); } catch { return null; } })(), { most: MOST_TABS });
+  const restored = new Set<string>();
   const keepAnswers = () => { mkdirSync(dir, { recursive: true }); writeFileSync(answersFile, `${JSON.stringify(answers, null, 1)}\n`); };
+  let saveTabsTimer: ReturnType<typeof setTimeout> | null = null;
+  const writeSavedTabsNow = () => {
+    if (saveTabsTimer) { clearTimeout(saveTabsTimer); saveTabsTimer = null; }
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(tabsFile, `${JSON.stringify(savedTabs, null, 1)}\n`);
+  };
+  const syncSavedTabs = (projectId: string, immediate = false) => {
+    const p = projects.get(projectId);
+    if (!p) {
+      delete savedTabs[projectId];
+    } else {
+      const urls: string[] = [];
+      let activeIndex = 0;
+      for (const tab of p.tabs) {
+        const addr = addressOf(tab);
+        if (!addr || navigation(addr) !== "load" || addr === "about:blank") continue;
+        if (tab.id === p.active) activeIndex = urls.length;
+        urls.push(addr);
+      }
+      if (urls.length) savedTabs[projectId] = { activeIndex, urls };
+      else delete savedTabs[projectId];
+    }
+    if (immediate) { writeSavedTabsNow(); return; }
+    if (saveTabsTimer) clearTimeout(saveTabsTimer);
+    saveTabsTimer = setTimeout(writeSavedTabsNow, 300);
+    saveTabsTimer.unref?.();
+  };
 
   const projects = new Map<string, ProjectTabs>();
   const byContents = new Map<number, { projectId: string; tab: Tab }>();
@@ -130,6 +160,22 @@ export function createAppBrowser(o: AppBrowserOptions) {
     let p = projects.get(projectId);
     if (!p) projects.set(projectId, p = { tabs: [], active: null, may: popupGate({ most: MOST_TABS }), downloads: [] });
     return p;
+  };
+  /** Lazily restores persisted tabs for `projectId` the first time the project is touched in this app run. */
+  const restoreProject = (projectId: string, owner: BrowserWindow | null = null) => {
+    if (restored.has(projectId)) return;
+    restored.add(projectId);
+    const saved = savedTabs[projectId];
+    if (!saved?.urls.length) return;
+    const p = projectOf(projectId);
+    if (p.tabs.length) return;
+    const host = owner ?? windowFor(projectId);
+    for (const url of saved.urls.slice(0, MOST_TABS)) {
+      const tab = makeTab(projectId, host);
+      p.tabs.push(tab);
+      load(projectId, tab, url);
+    }
+    p.active = p.tabs[saved.activeIndex]?.id ?? p.tabs[0]?.id ?? null;
   };
   const tabOf = (projectId: string, tabId?: string | null) => {
     const p = projects.get(projectId);
@@ -378,8 +424,8 @@ export function createAppBrowser(o: AppBrowserOptions) {
     page.on("did-start-loading", () => { tab.loading = true; changed(); });
     page.on("did-stop-loading", () => { tab.loading = false; changed(); });
     page.on("did-start-navigation", details => { if (!details.isMainFrame || details.isSameDocument) return; tab.failed = null; show(); changed(); });
-    page.on("did-navigate", () => { tab.typed = null; tab.failed = null; tab.crashed = false; tab.refusedHere.clear(); show(); changed(); });
-    page.on("did-navigate-in-page", (_event, _url, isMainFrame) => { if (isMainFrame) changed(); });
+    page.on("did-navigate", () => { tab.typed = null; tab.failed = null; tab.crashed = false; tab.refusedHere.clear(); show(); syncSavedTabs(projectId); changed(); });
+    page.on("did-navigate-in-page", (_event, _url, isMainFrame) => { if (isMainFrame) { syncSavedTabs(projectId); changed(); } });
     page.on("page-title-updated", (_event, title) => { tab.title = String(title).slice(0, 300); changed(); });
     page.on("did-fail-load", (_event, code, text, address, isMainFrame) => {
       if (!isMainFrame || code === -3) return;
@@ -479,6 +525,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
   const api = {
     session: theSession,
     state(projectId: string): AppBrowserState {
+      restoreProject(projectId);
       const p = projects.get(projectId);
       return {
         projectId,
@@ -499,6 +546,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     },
     /** A new tab at `text` (an address or a search; null: empty). → its id, or null at the tab limit. */
     open(projectId: string, owner: BrowserWindow | null, text: string | null = null, { front = true }: { front?: boolean } = {}) {
+      restoreProject(projectId, owner);
       const p = projectOf(projectId);
       if (p.tabs.length >= MOST_TABS) return null;
       const tab = makeTab(projectId, owner ?? windowFor(projectId));
@@ -508,6 +556,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       if (address) load(projectId, tab, address);
       else if (text) tab.failed = { code: "refused", text: "refused", address: String(text).slice(0, 300) };
       show();
+      syncSavedTabs(projectId);
       tell(projectId);
       return tab.id;
     },
@@ -519,6 +568,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       if (p.active === tabId) p.active = p.tabs[Math.min(at, p.tabs.length - 1)]?.id ?? null;
       destroy(gone);
       show();
+      syncSavedTabs(projectId);
       tell(projectId);
     },
     select(projectId: string, tabId: string) {
@@ -526,6 +576,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       if (!p?.tabs.some(t => t.id === tabId)) return;
       p.active = tabId;
       show();
+      syncSavedTabs(projectId);
       tell(projectId);
     },
     go(projectId: string, owner: BrowserWindow | null, tabId: string | null, text: string) {
@@ -565,14 +616,23 @@ export function createAppBrowser(o: AppBrowserOptions) {
       for (const p of projects.values()) for (const tab of p.tabs) if (tab.host === win) { tab.host = null; tab.shown = false; }
       show();
     },
-    closeProject(projectId: string) {
+    closeProject(projectId: string, { forget = true }: { forget?: boolean } = {}) {
       const p = projects.get(projectId);
-      if (!p) return;
-      projects.delete(projectId);
-      for (const tab of p.tabs) destroy(tab);
-      for (const [win, placed] of placements) if (placed.projectId === projectId) placements.delete(win);
+      if (p) {
+        projects.delete(projectId);
+        for (const tab of p.tabs) destroy(tab);
+        for (const [win, placed] of placements) if (placed.projectId === projectId) placements.delete(win);
+      }
+      if (forget) {
+        restored.delete(projectId);
+        delete savedTabs[projectId];
+        writeSavedTabsNow();
+      }
     },
-    closeAll() { for (const id of [...projects.keys()]) api.closeProject(id); },
+    closeAll() {
+      writeSavedTabsNow();
+      for (const id of [...projects.keys()]) api.closeProject(id, { forget: false });
+    },
     owns: (contents: WebContents) => byContents.has(contents.id),
     pageOf: (projectId: string, tabId: string | null = null) => tabOf(projectId, tabId)?.view.webContents ?? null,
     isShown: (projectId: string, tabId: string) => Boolean(tabOf(projectId, tabId)?.shown),

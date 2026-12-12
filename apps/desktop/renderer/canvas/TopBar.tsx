@@ -1,4 +1,4 @@
-import { useDesktopCopy } from "../shared-ui/desktop-language";
+import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { ChevronDown, Link2 } from "lucide-react";
 import openkinoMark from "../../../../assets/brand/openkino-mark.svg";
@@ -24,6 +24,7 @@ type CanvasTitle = {
 /** One titlebar owns the native drag area, logo geometry and typography on both pages. */
 export function TopBar({ canvas, afterChip, children }: { canvas?: CanvasTitle; afterChip?: ReactNode; children?: ReactNode }) {
   const copy = useDesktopCopy();
+  const zh = useDesktopLanguage()?.locale === "zh-CN";
   const menuOpen = canvas?.open;
   const menuRef = canvas?.menuRef;
   const focusMenuOnOpen = useRef(false);
@@ -46,7 +47,8 @@ export function TopBar({ canvas, afterChip, children }: { canvas?: CanvasTitle; 
         <img src={openkinoMark} alt="" aria-hidden="true" />
       </button>
       <span className="titlebar-separator" aria-hidden="true">/</span>
-      <button type="button" className="project-name" aria-label={copy.projectMenu} aria-haspopup="dialog"
+      <button type="button" className="project-name" aria-label={canvas.browserActive ? (zh ? "返回画布" : "Return to canvas") : copy.projectMenu} aria-haspopup="dialog"
+        title={canvas.browserActive ? (zh ? "返回画布" : "Return to canvas") : undefined}
         data-popover-anchor
         data-canvas-active={canvas.browserActive ? "false" : "true"}
         aria-expanded={canvas.open} aria-controls={canvas.open ? "titlebar-project-menu" : undefined}

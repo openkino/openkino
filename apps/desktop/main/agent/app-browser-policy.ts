@@ -186,3 +186,24 @@ export function popupGate({ burst = 3, withinMs = 10_000, most = 12, now = Date.
 export function plainUserAgent(userAgent: string): string {
   return String(userAgent).replace(/\s(?!Chrome\/|Safari\/|Mozilla\/|AppleWebKit\/|Edg\/)[A-Za-z][\w.-]*\/[\w.+-]+(?=\s(?:Chrome|Safari)\/)/g, "").replace(/\sElectron\/[\w.+-]+/g, "");
 }
+
+export type SavedProjectTabs = { activeIndex: number; urls: string[] };
+
+/** Saved per-project tab URLs read back from disk: keeps only loadable http/https URLs up to `most` per project. */
+export function readSavedTabs(raw: unknown, { most = 12 }: { most?: number } = {}): Record<string, SavedProjectTabs> {
+  const out: Record<string, SavedProjectTabs> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [projectId, value] of Object.entries(raw).slice(0, 500)) {
+    if (!projectId || !value || typeof value !== "object" || Array.isArray(value)) continue;
+    const rawUrls = (value as { urls?: unknown }).urls;
+    if (!Array.isArray(rawUrls)) continue;
+    const urls = rawUrls
+      .filter((u): u is string => typeof u === "string" && u.length <= 4096 && navigation(u) === "load" && u !== "about:blank")
+      .slice(0, most);
+    if (!urls.length) continue;
+    const rawIndex = Number((value as { activeIndex?: unknown }).activeIndex);
+    const activeIndex = Number.isInteger(rawIndex) && rawIndex >= 0 && rawIndex < urls.length ? rawIndex : 0;
+    out[projectId] = { activeIndex, urls };
+  }
+  return out;
+}
