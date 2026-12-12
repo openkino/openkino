@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { AGENT_SOURCE_OPTIONS } from '../packages/shared/ipc/agent-source-options';
 import { byokService } from '../packages/shared/ipc/byok';
-import { generationModel } from '../packages/shared/models/generation-ui';
+import { configuredGeneration, generationModel } from '../packages/shared/models/generation-ui';
 import { openkinoModelSpec } from '../packages/shared/models/openkino-models';
 import snapshot from '../packages/shared/models/openkino-catalog.snapshot.json';
 import { openkinoCatalog, setOpenkinoCatalog, type OpenkinoCatalog } from '../packages/shared/models/openkino-catalog';
@@ -17,6 +17,7 @@ it('ships gateway capabilities including NB3-ext and the audited duration ranges
 it('reads the gateway model contract and updates the shared source', async () => {
   const catalog = structuredClone(snapshot) as OpenkinoCatalog;
   catalog.data.find(m => m.id === 'magi-2')!.capabilities!.max_duration_sec = 29;
+  catalog.data.find(m => m.id === 'magi-2')!.capabilities!.default_aspect_ratio = '4:3';
   catalog.data.find(m => m.kind === 'chat')!.name = 'Gateway renamed chat model';
   await fetchOpenkinoCatalog({ apiKey: 'mock-session', fetchImpl: (async (url, init) => {
     expect(url).toBe('https://desktop.openkino.app/v1/models');
@@ -24,6 +25,7 @@ it('reads the gateway model contract and updates the shared source', async () =>
     return Response.json(catalog);
   }) as typeof fetch });
   expect(openkinoCatalog()).toEqual(catalog);
+  expect(configuredGeneration('video',{provider:'fal',hasFalKey:false,imageModel:'openkino/nano-banana-3',videoModel:'openkino/magi-2'}).ratio).toBe('4:3');
   expect(AGENT_SOURCE_OPTIONS[0].models[0].label).toBe("Gateway renamed chat model");
   expect(openkinoModelSpec('openkino/magi-2')!.durations.at(-1)).toBe(29);
   expect(generationModel('video','openkino/magi-2')!.durations.at(-1)).toBe(29);
