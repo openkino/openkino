@@ -3,7 +3,6 @@ import type { DesktopLocale } from "./desktop-language";
 import { desktopNodeComposerCopy } from "../i18n/desktop-node-composer-copy";
 import type { CanvasVideoPlan } from "../domain/canvas-generation-plan";
 import type { GenerationConfig } from "./types";
-import { buildFalInput, usesFalDraft } from "../models/fal-models";
 import { generationModel } from "../models/generation-ui";
 import { assertMockProviderAvailable, MOCK_PROVIDER_ENABLED } from "../models/mock-provider";
 
@@ -43,12 +42,9 @@ export interface PaymentApproval {
   video?: CanvasVideoPlan;
 }
 
-function videoHasAudio(config: GenerationConfig, prompt: string) {
-  if (config.provider === "xai") return config.parameters?.generate_audio !== false;
-  if (config.provider === "byteplus") return config.parameters?.generate_audio !== false;
-  if (config.provider === "mock") return true;
-  try { return buildFalInput("video", prompt, { ...config, provider: "fal", count: 1 }, []).generate_audio === true; }
-  catch { return config.parameters?.generate_audio === true ? true : undefined; }
+function videoHasAudio(config: GenerationConfig) {
+  return config.provider === "mock" || config.parameters?.generate_audio;
+}
 }
 
 export function paymentItem(input: { nodeId: string; title: string; kind: "image" | "video" | "audio";
@@ -59,7 +55,7 @@ export function paymentItem(input: { nodeId: string; title: string; kind: "image
   assertMockProviderAvailable(config.provider);
   const preset = generationModel(kind, config.model);
   const model = MOCK_PROVIDER_ENABLED && config.provider === "mock" ? `Mock ${kind[0].toUpperCase()}${kind.slice(1)}` : preset ? composer.modelName(preset.label) : copy.kindModel(kind);
-  const sound = kind === "video" ? input.generateAudio ?? videoHasAudio(config, input.prompt ?? "") : undefined;
+  const sound = kind === "video" ? input.generateAudio ?? videoHasAudio(config) : undefined;
   const effect = kind === "image" ? copy.staticImage
     : kind === "audio" ? `${copy.audio}: ${config.mode ? composer.option(config.mode) : copy.audioDefault}`
       : sound === true ? copy.videoSoundEffect : sound === false ? copy.videoSilentEffect : copy.defaultVideoSound;
@@ -69,7 +65,7 @@ export function paymentItem(input: { nodeId: string; title: string; kind: "image
     kind === "audio" ? undefined : composer.option(config.ratio),
     kind === "video" ? sound === undefined ? undefined : sound ? copy.videoSound : copy.videoSilent : undefined,
     // Seedance 2.5 defaults to a 480p Draft; never show the selected resolution as if it were the output.
-    usesFalDraft(config) ? copy.draftResolution : kind !== "audio" && config.resolution && config.resolution !== "模型默认" ? composer.option(config.resolution) : undefined,
+    kind !== "audio" && config.resolution && config.resolution !== "模型默认" ? composer.option(config.resolution) : undefined,
   ].filter(Boolean).join(" · ");
   return { nodeId: input.nodeId, title: input.title, kind, model, endpoint: config.model, effect, parameters,
     count: config.count, ...(kind === "video" ? { duration: config.duration } : {}),

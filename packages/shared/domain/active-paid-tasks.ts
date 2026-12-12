@@ -22,10 +22,7 @@ export function activePaidTaskNotice(projects: readonly Pick<Project, "tasks">[]
       counts.set(task.config.provider, (counts.get(task.config.provider) ?? 0) + 1);
   const count = [...counts.values()].reduce((sum, value) => sum + value, 0);
   const name = (provider: GenerationTask["config"]["provider"]) => {
-    if (provider === "vertex") return "Google";
-    if (provider === "fal") return "fal";
-    if (provider === "xai") return "xAI";
-    if (provider === "byok") return "BYOK";
+    if (provider === "openkino") return "OpenKino";
     return desktopMessage(locale, `native.quit.provider.${provider}`);
   };
   const summary = [...counts].map(([provider, value]) => desktopMessage(locale, "native.quit.providerCount", {
@@ -34,9 +31,8 @@ export function activePaidTaskNotice(projects: readonly Pick<Project, "tasks">[]
   return {
     count, message: desktopMessage(locale, count === 1 ? "native.quit.pendingTask" : "native.quit.pendingTasks", { count, summary }),
     detail: [
-      counts.has("vertex") && desktopMessage(locale, "native.quit.vertexDetail"),
       counts.has("local_cli") && desktopMessage(locale, "native.quit.cliDetail"),
-      (counts.has("fal") || counts.has("byteplus") || counts.has("byok")) && desktopMessage(locale, "native.quit.providerDetail"),
+      counts.has("openkino") && desktopMessage(locale, "native.quit.providerDetail"),
       desktopMessage(locale, "native.quit.waitDetail"),
     ].filter(Boolean).join(locale === "zh-CN" ? "" : " "),
   };
