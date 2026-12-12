@@ -65,9 +65,8 @@ export function MediaVersions({ project, node, draft, dispatch, fillPrompt, noti
       return <section key={id} aria-label={t("mediaVersions.row", { index })}>
         <strong>{t(node.assetId === id ? "mediaVersions.selectedVersion" : "mediaVersions.version", { index })}</strong>
         <small>{new Date(asset.createdAt).toLocaleString(locale)}</small>
-        {asset.falDraft && <p>{t("mediaVersions.draftDeadline", { date: new Date(Date.parse(asset.falDraft.receivedAt) + 7 * 86400000).toLocaleString(locale) })}</p>}
         {task ? <>
-          {task.config.provider === 'byok' && task.config.parameters?.draft === true && <p>{locale === 'zh-CN' ? '草稿任务 ID：' : 'Draft task ID: '}<code>{task.providerRequestId}</code></p>}
+          {task.config.provider === 'openkino' && task.config.parameters?.draft === true && <p>{locale === 'zh-CN' ? '草稿任务 ID：' : 'Draft task ID: '}<code>{task.providerRequestId}</code></p>}
           <p className="media-version-prompt">{task.prompt}</p>
           <small>{task.config.model} · {task.config.resolution} · {task.config.ratio}</small>
           <details><summary>{t("mediaVersions.parameters")}</summary>

@@ -470,7 +470,6 @@ export function HistoryPanel(props: HistoryPanelProps) {
         }
         const staleRetry = type === "retry" && /历史任务已变化/.test(String(error));
         const alreadyRetried = type === "retry" && /已有重试记录/.test(String(error));
-        const unresolvedFal = type === "retry" && /原 fal 请求仍可查询/.test(String(error));
         if (type === "retry") setRefresh(value => value + 1);
         setOperationError(
           type === "resume"
@@ -482,8 +481,6 @@ export function HistoryPanel(props: HistoryPanelProps) {
                   ? { id: "history.retryStale" }
                   : alreadyRetried
                     ? { id: "history.retryDuplicate" }
-                    : unresolvedFal
-                      ? { id: "history.retryRecoverFirst" }
                     : { id: "history.retryUnconfirmed" }
               : { id: "history.locateFailed" },
         );
@@ -639,7 +636,6 @@ export function HistoryPanel(props: HistoryPanelProps) {
               Boolean(props.onFocusSource);
             const canResume =
               item.canResume &&
-              ["fal", "local_cli", "byteplus", "xai"].includes(item.config.provider) &&
               ["interrupted", "failed"].includes(item.status);
             const title = item.title ?? (item.kind === "text" && item.resultText !== undefined
               ? t("history.textResultTitle")
@@ -757,7 +753,7 @@ export function HistoryPanel(props: HistoryPanelProps) {
                     <span data-status={item.status}>{statusLabel}</span>
                     {item.statusNote && <p className="error-text history-status-note">{item.statusNote.code === "diagnostic"
                       ? item.statusNote.detail
-                      : desktopMessage(locale, `history.note.${item.statusNote.code}`, item.statusNote.code === "savedRequest" ? { provider: item.statusNote.provider } : undefined)}</p>}
+                      : desktopMessage(locale, `history.note.${item.statusNote.code}`)}</p>}
                     {item.resultText !== undefined && (
                       <pre
                         aria-label={t("history.resultText", { title: title })}
