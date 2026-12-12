@@ -88,6 +88,44 @@ describe("Windows playback, launcher, encoder, and chat-store fixes", () => {
     expect(listed.map(c => c.sessionId)).toEqual([saved.sessionId]);
   });
 
+  it("refreshes stale Codex models once per launch and CLI change without losing a selected model", async () => {
+    const chats = new ChatStore(await makeTempDir("openkino-codex-catalog-"));
+    const catalog = (...ids: string[]) => ({ config: { options: [{
+      id: "model", name: "Model", currentValue: ids[0]!, values: ids.map(value => ({ name: value, value })),
+    }] } });
+    const sol = "gpt-6.2-sol", astra = "gpt-6.3-astra";
+    await chats.setCatalog("codex", catalog(sol));
+    await chats.setPreferredConfig("codex", "model", sol);
+    let version = "0.177.3", probes = 0;
+    const service = createAgentChatService({
+      chats, currentProjectId: () => "user-proj", turnContext: async () => ({}),
+      readCodexVersion: async () => version,
+      createRuntime: (_projectId, source) => ({
+        source, prepare: async () => {
+          probes++;
+          if (version === "broken") throw new Error("CLI failed");
+          await chats.setCatalog("codex", catalog(astra, sol));
+        },
+        startTurn: async () => { throw new Error("Unexpected prompt"); },
+        cancel: async () => {}, dispose: async () => {},
+      }),
+    });
+    const read = (cachedOnly = false) => service.handlers.agentDefaults!("codex-local", cachedOnly);
+    expect(await read(true)).toEqual(catalog(sol));
+    expect(probes).toBe(0);
+    const updated = catalog(astra, sol);
+    updated.config.options[0]!.currentValue = sol;
+    expect(await read()).toEqual(updated);
+    expect(await read()).toEqual(updated);
+    expect(probes).toBe(1);
+    version = "broken";
+    await expect(read()).rejects.toThrow("CLI failed");
+    expect(await read(true)).toEqual(updated);
+    version = "0.177.4";
+    expect(await read()).toEqual(updated);
+    expect(probes).toBe(3);
+  });
+
   it("isolates agentDefaults catalog probing from user project chat listings", async () => {
     const root = await makeTempDir("openkino-probe-iso-");
     const chats = new ChatStore(root);
