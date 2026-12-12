@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Copy, CreditCard, Layers, LogOut, Receipt, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import openkinoMark from "../../../../assets/brand/openkino-mark.svg";
 import { desktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
-import { byokService } from "../../../../packages/shared/ipc/byok";
+import { openkinoCloud } from "../../../../packages/shared/ipc/openkino-cloud";
 import { formatPlatformCredits, formatPlatformUsd, type PlatformResult } from "../../../../packages/shared/ipc/platform";
 import { useDesktopLanguage } from "../shared-ui/desktop-language";
 import type { CreditsTab } from "./PlatformCreditsModal";
@@ -100,12 +100,11 @@ export function AccountSettings({
     }
   };
 
-  const openkinoService = byokService("openkino");
   const totalModels =
-    openkinoService.defaultChatModels.length +
-    (openkinoService.defaultImageModels?.length ?? 0) +
-    (openkinoService.defaultVideoModels?.length ?? 0) +
-    (openkinoService.defaultAudioModels?.length ?? 0);
+    openkinoCloud.defaultChatModels.length +
+    (openkinoCloud.defaultImageModels?.length ?? 0) +
+    (openkinoCloud.defaultVideoModels?.length ?? 0) +
+    (openkinoCloud.defaultAudioModels?.length ?? 0);
 
   const availableUnits = account?.wallet?.available ?? 0;
   const reservedUnits = account?.wallet?.reserved ?? 0;
@@ -269,8 +268,8 @@ export function AccountSettings({
                 </div>
                 <p>
                   {zh
-                    ? `登录后免配置 API Key 直连 ${totalModels} 款主力对话与音视频模型，余额随充随用、永不过期。`
-                    : `Sign in for keyless access to ${totalModels} flagship chat, image and video models with pay-as-you-go credits.`}
+                    ? `登录后可使用 ${totalModels} 款主力对话与音视频模型，余额随充随用、永不过期。`
+                    : `Sign in to access ${totalModels} flagship chat, image and video models with pay-as-you-go credits.`}
                 </p>
               </div>
             </div>
@@ -384,8 +383,8 @@ export function AccountSettings({
           </div>
           <p>
             {zh
-              ? `包含 ${openkinoService.defaultChatModels.length} 款主力 LLM 与图像/视频模型，无需单独配置密钥即可直接使用。`
-              : `Includes ${openkinoService.defaultChatModels.length} flagship LLMs plus image and video models without managing separate keys.`}
+              ? `包含 ${openkinoCloud.defaultChatModels.length} 款主力 LLM 与图像/视频模型。`
+              : `Includes ${openkinoCloud.defaultChatModels.length} flagship LLMs plus image and video models.`}
           </p>
           {onOpenModels && (
             <button type="button" className="account-benefit-link" onClick={onOpenModels}>
@@ -402,8 +401,8 @@ export function AccountSettings({
           </div>
           <p>
             {zh
-              ? "无月费门槛，积分永不过期、生成失败自动全额退还；也可在「模型管理」随时切换自有第三方 BYOK 密钥。"
-              : "No monthly subscription. Credits never expire and failed runs refund automatically. Switch to third-party BYOK keys anytime in Models."}
+              ? "无月费门槛，积分永不过期、生成失败自动全额退还。"
+              : "No monthly subscription. Credits never expire and failed runs refund automatically."}
           </p>
           <button
             type="button"

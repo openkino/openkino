@@ -13,7 +13,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { byokService } from "../../../../packages/shared/ipc/byok";
+import { openkinoCloud } from "../../../../packages/shared/ipc/openkino-cloud";
 import {
   PLATFORM_TOPUP_PACKS,
   formatPlatformCredits,
@@ -305,11 +305,10 @@ export function PlatformCreditsModal({
   const availableUnits = account?.wallet?.available ?? 0;
   const reservedUnits = account?.wallet?.reserved ?? 0;
   const debtUnits = account?.wallet?.debt ?? 0;
-  const openkinoService = byokService("openkino");
-  const imageModels = openkinoService.defaultImageModels ?? [];
-  const videoModels = openkinoService.defaultVideoModels ?? [];
-  const chatModels = openkinoService.defaultChatModels;
-  const audioModels = openkinoService.defaultAudioModels ?? [];
+  const imageModels = openkinoCloud.defaultImageModels ?? [];
+  const videoModels = openkinoCloud.defaultVideoModels ?? [];
+  const chatModels = openkinoCloud.defaultChatModels;
+  const audioModels = openkinoCloud.defaultAudioModels ?? [];
   const totalModelCount = imageModels.length + videoModels.length + chatModels.length + audioModels.length;
 
   const normalizedQuery = rateQuery.trim().toLowerCase();
