@@ -19,6 +19,13 @@ describe("asr source-time JSON patch", () => {
     expect(text).toContain("vad_segments");
   });
 
+  it("ships the Silero VAD license that prepare:asr copies into the runtime", () => {
+    const license = "apps/desktop/renderer/shared-ui/vendor/silero/LICENSE";
+    const prepare = fs.readFileSync("scripts/prepare/prepare-local-asr.mjs", "utf8");
+    expect(prepare).toContain("apps/desktop/renderer/shared-ui/vendor/silero/LICENSE");
+    expect(fs.readFileSync(license, "utf8")).toMatch(/^MIT License\n\nCopyright \(c\) 2020-present Silero Team\n/);
+  });
+
   it("applies onto the pinned whisper.cpp checkout when that checkout is present", () => {
     const source = "release/asr-whisper-cpp";
     if (!fs.existsSync(path.join(source, "examples/cli/cli.cpp"))) return;
