@@ -1,5 +1,5 @@
 /**
- * The person's own keys for media services and who makes each kind of media, with which model ("fal.ai · Seedance 2.0"), as Settings → Services shows them.
+ * Local services and who makes each kind of local media, as Settings → Services shows them.
  *
  * Studio's server keeps the keys (studio/server/keys.mjs): this page sends a key once, when it is added, and only ever
  * gets back where a key comes from and its last four characters.
@@ -75,7 +75,7 @@ export interface ProvidersState {
 }
 
 /** The providers Settings › Services shows first, in this order: OpenFilm's own, then the large media services. */
-export const RECOMMENDED_PROVIDERS = ['openfilm', 'openai', 'google', 'azure', 'elevenlabs', 'openrouter'];
+export const RECOMMENDED_PROVIDERS = ['local'];
 
 /**
  * The providers in the order Services lists them: the connected ones first, then the others; within each, the
@@ -119,10 +119,7 @@ export const SERVICE_VERBS: ProviderVerb[] = ['tts', 'music', 'sfx', 'asr', 'cut
 
 /** Each provider's website, as its card links it. */
 export const PROVIDER_SITES: Readonly<Record<string, string>> = {
-  openfilm: 'openfilm.dev', openai: 'openai.com', google: 'ai.google.dev', azure: 'azure.microsoft.com', elevenlabs: 'elevenlabs.io',
-  inworld: 'inworld.ai', cartesia: 'cartesia.ai', openrouter: 'openrouter.ai', fal: 'fal.ai', groq: 'groq.com', mimo: 'platform.xiaomimimo.com',
-  doubao: 'volcengine.com', volcengine: 'volcengine.com', pexels: 'pexels.com', pixabay: 'pixabay.com',
-  brave: 'brave.com/search/api', tavily: 'tavily.com', keenable: 'keenable.ai',
+  openfilm: 'openkino.app',
 };
 
 async function call<T = ProvidersState>(path: string, init?: { method?: string; json?: unknown; signal?: AbortSignal }): Promise<T> {

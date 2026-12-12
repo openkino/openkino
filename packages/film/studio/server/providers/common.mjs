@@ -120,7 +120,7 @@ export function outOfBalance(status, text) {
  */
 export const noBalance = (service) => Object.assign(new Error(`${service} doesn't have enough balance for this.`), { code: 'balance' });
 
-/** A key that reached the spending limit set on the key itself (OpenRouter: "Key limit exceeded"), money left or not. */
+/** A key that reached the spending limit set on the key itself, money left or not. */
 const KEY_LIMIT = /key limit exceeded/i;
 
 /**

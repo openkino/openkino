@@ -28,7 +28,7 @@ export function AgentConnectionHelp({ agent, status, report, checking, hint, err
   connectionStatus?: React.ReactNode;
 }) {
   const t = useT();
-  const agentName = agent.id === 'byok' ? t('settings.agents.byokName') : agent.name;
+  const agentName = agent.name;
   const dialog = React.useRef<HTMLDialogElement>(null);
   React.useLayoutEffect(() => {
     const node = dialog.current;
@@ -67,7 +67,6 @@ export function AgentConnectionHelp({ agent, status, report, checking, hint, err
       <div className="min-h-0 overflow-y-auto overscroll-contain px-7 py-5 text-[14px] leading-relaxed text-[var(--text-muted)]">
         <AgentUpdateDetails agent={agent} />
         <AgentModelMenu agent={agent} />
-        {agent.id !== 'byok' ? <>
         <section>
           <h4 className="mb-2 font-medium text-[var(--text)]">{words('helpConnect')}</h4>
           <ol className="ml-5 list-decimal space-y-2">
@@ -99,7 +98,6 @@ export function AgentConnectionHelp({ agent, status, report, checking, hint, err
             <SettingsButton variant="quiet" onClick={onCopy}>{copied ? <Check size={14} /> : <Copy size={14} />}{words(copied ? 'copied' : 'copyReport')}</SettingsButton>
           </div> : null}
         </section>
-        </> : null}
       </div>
       <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-[var(--border)] px-7 py-4">
         {agent.install ? <SettingsLinkButton href={agent.install}>{words('helpOfficial')}</SettingsLinkButton> : <span />}

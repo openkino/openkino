@@ -181,12 +181,6 @@ export interface StudioHost {
     /** Use the desktop process to copy what it knows, even while Studio is disconnected. */
     copyReport?: (options?: { offline?: boolean }) => Promise<{ ok: boolean }>;
     /**
-     * One of the person's own models set up (no `id`) or changed: checked before it is kept. A key left empty keeps its
-     * own, or takes the one of another model on the same address.
-     */
-    saveOwnModel: (config: HostOwnModelConfig) => Promise<{ ok: true; id: string } | { ok: false; error: string; code?: string; url?: string; status?: number; reason?: string }>;
-    removeOwnModel: (id: string) => Promise<unknown>;
-    /**
      * The MCP servers the person added to an agent themselves (its maker's not among them), each let into the app or
      * not: hidden there until let in. `filtered` false: the agent cannot be told, and has them all.
      */
@@ -315,7 +309,7 @@ export interface HostUpdateState {
 /** An update of the app, ready to install or installing; `waiting`: why the last Restart did not go ahead. */
 export type HostUpdate = { status: 'ready' | 'installing'; version: string; waiting?: 'agent-busy' | 'exporting' | 'install-failed' | null };
 
-export type HostAgentId = 'openfilm' | 'codex' | 'claude' | 'antigravity' | 'copilot' | 'cursor' | 'opencode' | 'codebuddy' | 'qwen' | 'kimi' | 'minimax' | 'deepseek' | 'byok';
+export type HostAgentId = 'openfilm' | 'codex' | 'claude' | 'antigravity' | 'copilot' | 'cursor' | 'opencode' | 'codebuddy' | 'qwen' | 'kimi' | 'minimax' | 'deepseek';
 /**
  * What was searched for an agent (`agents.diagnose`): the report to copy, the program's name, where it was found, and
  * when it was not, why: chosen-missing (the program chosen is gone) · wsl (only inside WSL, which the app cannot use) ·
@@ -331,9 +325,6 @@ export interface HostAgentUpdate {
   error?: string | null;
   action?: { kind: 'command' | 'link' | 'desktop'; command?: string; url?: string; managed?: boolean } | null;
 }
-
-/** The API a person's own key is for: OpenAI's Responses or Chat Completions, or Anthropic's Messages. */
-export type HostByokFormat = 'responses' | 'chat' | 'anthropic';
 
 /**
  * One agent as the app has it. `status`: ready · off (disconnected in the app; its own sign-in is kept) · sign-in (its
@@ -370,8 +361,6 @@ export interface HostAgent {
   account?: HostAgentAccount;
   /** It signs out with its own command, so the app can switch its account (`agents.switchAccount`); else that is done in the agent itself. */
   signOut?: boolean;
-  /** The own key's models, each set up on its own; the first is the one a conversation starts on. */
-  byok?: { models: HostOwnModel[] };
   openfilm?: { order: string[]; hidden: string[]; defaultOrder: string[]; model?: string; models: HostOpenFilmModel[] };
   catalog?: HostAgentCatalog;
 }
@@ -392,24 +381,6 @@ export interface HostAgentCatalog {
 }
 
 export interface HostOpenFilmModel { id: string; name: string; shown: boolean; available: boolean; levels?: string[]; effort?: string }
-
-/**
- * One of the person's own models: its `id` (the app's), the `name` the chat's menu shows, its service (API `format`
- * and `baseUrl`), the `model` asked for there, its efforts, its `context` length in tokens (none: 128K), and the last
- * four characters of its key.
- */
-export interface HostOwnModel extends HostByokEffort { id: string; name: string; format: HostByokFormat; baseUrl: string; model: string; context?: number; last4: string }
-
-/** What setting up one of the person's own models sends: `id` to change one, no `key` to keep its key, no `context` for 128K. */
-export interface HostOwnModelConfig { id?: string; name?: string; format: HostByokFormat; baseUrl: string; model: string; key?: string; levels: HostByokEffortLevel[]; effort: HostByokEffortLevel; context?: number }
-
-/**
- * The reasoning efforts a model of the person's own key offers, in this order (`auto`: none is sent, the service decides),
- * and the one a conversation starts on. A model given none offers `auto` alone.
- */
-export const BYOK_EFFORTS = ['auto', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
-export type HostByokEffortLevel = (typeof BYOK_EFFORTS)[number];
-export interface HostByokEffort { levels: HostByokEffortLevel[]; effort: HostByokEffortLevel }
 
 /**
  * What is left of an agent's plan: each window's share used (0–100), how long it is (minutes) and when it resets (ms);
