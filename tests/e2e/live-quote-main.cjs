@@ -38,6 +38,7 @@ net.fetch = globalThis.fetch = async (url, init) => {
 const register = ipcMain.handle.bind(ipcMain);
 ipcMain.handle = (channel, handler) => register(channel, (event, ...args) => {
   const [request] = args;
+  if (channel === 'studio:quoteGeneration') appendFileSync(path.join(root, 'quote-ipc.log'), args[1] + '\n');
   if (channel === 'studio:videoEditor' && request.action === 'warm') return {ok: true};
   if (channel === 'agent:invoke' && request.method === 'agentDefaults' && request.source !== 'cloud') return {};
   return handler(event, ...args);

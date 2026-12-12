@@ -57,6 +57,29 @@ try {
     await expect(page.locator('.generation-billing')).toHaveText(expected, {timeout: 20000});
     await capture(file);
     steps.push(`| ${steps.length + 1} | ${id} | ${expected} | ${await page.locator('.generation-billing').innerText()} | ${file} | PASS |`);
+    if (id === 'quote-video') {
+      const quoteCount = async () => (await readFile(path.join(root, 'quote-ipc.log'), 'utf8')).trim().split('\n').length;
+      expect(await quoteCount()).toBe(1);
+      const editor = page.locator('.node-composer .prompt-editor');
+      for (const prompt of ['Rain', 'Rain at dawn', 'Rain at dawn in Paris']) {
+        await editor.fill(prompt);
+        await expect.poll(() => page.evaluate(async () => (await window.studio.loadProject()).nodes.find(n => n.id === 'quote-video').prompt)).toBe(prompt);
+        // Let both draft autosave and the subsequent quote debounce expire.
+        await page.waitForTimeout(500);
+        expect(await quoteCount()).toBe(1);
+      }
+      for (const [patch, count] of [[{duration: 10}, 2], [{resolution: '1080P'}, 3]]) {
+        await page.evaluate(async patch => {
+          const node = (await window.studio.loadProject()).nodes.find(n => n.id === 'quote-video');
+          await window.studio.dispatch({type: 'patch_node', id: node.id, patch: {config: {...node.config, ...patch}}});
+        }, patch);
+        await expect.poll(quoteCount).toBe(count);
+        await expect(page.locator('.generation-billing')).toHaveText(expected);
+        await page.waitForTimeout(500);
+        expect(await quoteCount()).toBe(count);
+      }
+      console.log('PASS: three saved prompt edits +0 quotes, duration +1, resolution +1');
+    }
   }
   const project = await page.evaluate(() => window.studio.loadProject());
   expect(project.tasks).toEqual([]);
