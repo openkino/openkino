@@ -3,8 +3,6 @@ import { falV6, falV6ForEndpoint, falV6Input } from './fal-models-v6';
 import { falV6Capability } from './capability';
 import type { GenerationConfig } from "../ipc/types";
 import { isFalAudioEndpoint, falMusicInput } from './fal-music';
-import { hostedInput } from '../ipc/platform-generation-input';
-import { hostedModel } from './hosted-catalog';
 import { explicitImageSize } from "../media/image-size";
 import { falGptImageFamily, FAL_GPT_IMAGE_25_FLARE_MODEL, FAL_GPT_IMAGE_25_FLARE_EDIT_MODEL, FAL_GPT_IMAGE_25_SUNBURST_MODEL, FAL_GPT_IMAGE_25_SUNBURST_EDIT_MODEL } from "./gpt-image-models";
 export * from "./gpt-image-models";
@@ -46,12 +44,11 @@ export const FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL =
   "bytedance/seedance-2.5/reference-to-video";
 
 export function supportsFalDraft(config: GenerationConfig): boolean {
-  return config.provider === "fal" && [FAL_SEEDANCE_25_IMAGE_MODEL, FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL,'openkino-cloud/seedance-25','openkino-cloud/seedance-25-image'].includes(config.model);
+  return config.provider === "fal" && [FAL_SEEDANCE_25_IMAGE_MODEL, FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL].includes(config.model);
 }
 export function usesFalDraft(config: GenerationConfig): boolean {
   if (config.model === FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL && config.mode === "视频编辑") return false;
-  // Hosted presets default to draft:false (hostedGenerationConfig); an omitted flag must not turn an Agent's node into a 480p draft.
-  return supportsFalDraft(config) && (config.model.startsWith("openkino-cloud/") ? config.draft === true : config.draft !== false);
+  return supportsFalDraft(config) && config.draft !== false;
 }
 export const FAL_SEEDANCE_REFERENCE_MODEL =
   "bytedance/seedance-2.0/reference-to-video";
@@ -369,7 +366,6 @@ export function resolveFalModel(
   config: GenerationConfig,
   references: FalReferenceSlot[] = [],
 ): string {
-  if(hostedModel(config.model))return config.model;
   const v7=config.model===FAL_VIDEO_UPSCALE_MODEL&&config.mode==='超分'?undefined:falV7ForEndpoint(config.model);
   if(v7){if(config.model.endsWith('/edit')&&!references.length)throw Error('编辑端点需要源图片');if(falV7[v7].kind!==kind)throw Error('模型与节点类型不匹配');return falV7Endpoint(v7,{...config.parameters,mode:config.mode},references);}
   const v6=falV6ForEndpoint(config.model);
@@ -584,15 +580,11 @@ export function buildFalInput(
   }
   // Preset modes (歌词成曲/描述成曲/纯音乐/HeyGen voice) build their input below;
   // any other fal audio endpoint or raw mode passes config.parameters verbatim.
-  if (kind === 'audio' && !config.model.startsWith('openkino-cloud/') && !falAudioPresetMode(config)) {
+  if (kind === 'audio' && !falAudioPresetMode(config)) {
     if (FAL_MODELS.some(model=>model.kind!=='audio'&&(model.id===config.model||(model.aliases as readonly string[]).includes(config.model))))
       throw Error('此端点是已知的图片或视频模型，请选择 fal 音频 endpoint');
     return falMusicInput(prompt, config, references);
   }
-  if(config.model.startsWith('openkino-cloud/'))return hostedInput(kind,prompt,config,references.map(ref=>{
-    if(typeof ref.dataUri!=='string')throw Error('平台模型当前仅支持图片参考');
-    return {...ref,dataUri:ref.dataUri};
-  }));
   if(typeof prompt!=="string")throw new Error("fal 提示词必须为字符串");
   if (config.provider !== "fal") throw new Error("任务不是 fal 供应商");
   if (!Number.isSafeInteger(config.count)||config.count<1)throw new Error("生成数量必须为正整数");

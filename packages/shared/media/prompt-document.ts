@@ -232,7 +232,7 @@ export function supportsPromptProviderReferences(
   model?: string,
 ): boolean {
   return (
-    (provider === 'fal' && (Boolean(model?.startsWith('openkino-cloud/'))||model==='kling/v4/reference-to-video' || isFalVeoGrokVideo(model ?? ""))) ||
+    (provider === 'fal' && (model==='kling/v4/reference-to-video' || isFalVeoGrokVideo(model ?? ""))) ||
     provider === "byok" ||
     Boolean(model && parseByokModelId(model)) ||
     provider === "mock" ||

@@ -15,14 +15,12 @@ const soundAnnotation = /^(?:\[[^\[\]]*\]|\([^()]*\)|（[^（）]*）|【[^【�
  * Traditional. A Simplified prompt fixes that but hurts other languages, so the
  * language is detected on a short sample first.
  */
-export type TranscriptionEngine = "auto" | "cloud" | "local";
-export type TranscriptionProvider = "platform-scribe" | "local";
-export type RoutedWhisperWords = WhisperWords & { metadata?: { engine: "cloud" | "local"; provider: TranscriptionProvider; fallbackReason?: string }; parts?: TranscriptionPart[] };
+export type TranscriptionEngine = "local";
+export type TranscriptionProvider = "local";
+export type RoutedWhisperWords = WhisperWords & { metadata?: { engine: "local"; provider: TranscriptionProvider }; parts?: TranscriptionPart[] };
 
-function recognizedPart(result: RoutedWhisperWords, start: number, end: number): TranscriptionPart {
-  const provider = result.metadata!.provider;
-  const engines = { local: "local:whisper", "platform-scribe": "cloud:scribe-v2" } as const;
-  return { start: Math.round(start * 1000), end: Math.round(end * 1000), engine: engines[provider] };
+function recognizedPart(start: number, end: number): TranscriptionPart {
+  return { start: Math.round(start * 1000), end: Math.round(end * 1000), engine: "local:whisper" };
 }
 
 async function calibrate(file: string, result: WhisperWords, signal: AbortSignal): Promise<WhisperWords> {
@@ -44,7 +42,7 @@ async function calibrate(file: string, result: WhisperWords, signal: AbortSignal
   }
 }
 
-/** fal Scribe V2 rejects audio over 1200 s (audio_duration_too_long); parts stay a minute under so encoder padding never crosses it. */
+/** Bound local recognition work and retain source-aligned chunk metadata. */
 export const TRANSCRIPTION_PART_SECONDS = 1140;
 
 // The real ten-minute Whisper run returned a 600.640 s tail for a 600.000 s
@@ -63,22 +61,20 @@ export async function transcribeForEditor(input: Parameters<typeof transcribeOnc
   if (!info.duration) throw new Error("转写素材时长无效");
   if (info.duration <= TRANSCRIPTION_PART_SECONDS) {
     const result = sourceDuration(await transcribeOnce(input), info.duration);
-    return { ...result, parts: [recognizedPart(result, 0, info.duration)] };
+    return { ...result, parts: [recognizedPart(0, info.duration)] };
   }
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "editor-asr-parts-"));
   try {
     const parts: TranscriptionPart[] = [];
     const merged: RoutedWhisperWords = { language: input.language ?? "", model: "", words: [], segments: [], parts };
-    let engine = input.engine;
     for (let start = 0; start < info.duration; start += TRANSCRIPTION_PART_SECONDS) {
       const part = path.join(directory, `part-${start}.m4a`);
       await runMedia("ffmpeg", ["-v", "error", "-nostdin", "-ss", String(start), "-t", String(TRANSCRIPTION_PART_SECONDS), "-i", input.file, "-vn", "-ar", "16000", "-ac", "1", "-c:a", "aac", "-b:a", "64k", part], { signal: input.signal, timeoutMs: 600000 });
       const end = Math.min(start + TRANSCRIPTION_PART_SECONDS, info.duration);
-      const result = sourceDuration(await transcribeOnce({ ...input, engine, file: part }), end - start);
-      parts.push(recognizedPart(result, start, end));
-      if (result.metadata!.engine === "local") engine = "local";
+      const result = sourceDuration(await transcribeOnce({ ...input, file: part }), end - start);
+      parts.push(recognizedPart(start, end));
       merged.language ||= result.language; merged.model = result.model;
-      merged.metadata = { ...result.metadata!, ...(merged.metadata?.fallbackReason ? { fallbackReason: merged.metadata.fallbackReason } : {}) };
+      merged.metadata = result.metadata;
       merged.words.push(...result.words.map(word => ({ ...word, start: word.start + start, end: word.end + start })));
       merged.segments.push(...result.segments.map(segment => ({ ...segment, start: segment.start + start, end: segment.end + start })));
     }
@@ -88,37 +84,9 @@ export async function transcribeForEditor(input: Parameters<typeof transcribeOnc
   }
 }
 
-async function transcribeOnce(input: { file: string; language?: string; engine?: TranscriptionEngine; runtimeRoot: string; dataRoot: string; signal: AbortSignal; cloud?: (input: { file: string; language?: string; signal: AbortSignal }) => Promise<WhisperWords> }): Promise<RoutedWhisperWords> {
+async function transcribeOnce(input: { file: string; language?: string; engine?: TranscriptionEngine; runtimeRoot: string; dataRoot: string; signal: AbortSignal }): Promise<RoutedWhisperWords> {
   const { file, runtimeRoot, dataRoot, signal } = input;
-  const engine = input.engine ?? "auto";
   signal.throwIfAborted();
-  if (!input.cloud && engine === "cloud") throw new Error("云端转写不可用：请先登录平台账号");
-  const cloudInput = { file, language: input.language, signal };
-  const mark = (result: WhisperWords, selected: "cloud" | "local", fallbackReason?: string): RoutedWhisperWords => ({
-    ...result,
-    segments: splitTranscriptSegments(result.words, result.segments),
-    metadata: { engine: selected, provider: selected === "local" ? "local" : "platform-scribe", ...(fallbackReason ? { fallbackReason } : {}) },
-  });
-  if (engine !== "local" && input.cloud) {
-    try { return mark(await calibrate(file, await input.cloud(cloudInput), signal), "cloud"); }
-    catch (cloudError) {
-      if (signal.aborted || (cloudError instanceof Error && cloudError.name === "AbortError")) throw cloudError;
-      if (engine === "cloud") throw cloudError;
-      // auto intentionally falls back for auth, billing, network and timeout errors.
-      // The local attempt below also handles malformed/unsupported cloud responses.
-      const reason = cloudError instanceof Error ? cloudError.message : String(cloudError);
-      console.error("云端转写失败，改用本地识别", cloudError);
-      try { return await transcribeLocal({ ...input, engine: "local" }, reason); }
-      catch (localError) {
-        const local = localError instanceof Error ? localError.message : String(localError);
-        throw new Error(`本地转写失败：${local}\n云端转写失败：${reason}\n请检查登录状态、网络和素材后重试。`);
-      }
-    }
-  }
-  return transcribeLocal(input, undefined);
-
-  async function transcribeLocal(localInput: typeof input, fallbackReason?: string): Promise<RoutedWhisperWords> {
-    const { signal } = localInput;
   const common = { signal, vad: false, preserveTimeline: true, runtimeRoot, dataRoot };
   let language = input.language;
   if (!language) {
@@ -127,38 +95,13 @@ async function transcribeOnce(input: { file: string; language?: string; engine?:
       const sample = path.join(directory, "sample.wav");
       await runMedia("ffmpeg", ["-v", "error", "-nostdin", "-t", String(LANGUAGE_SAMPLE_SECONDS), "-i", file, "-vn", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", sample], { signal });
       ({ language } = await transcribeWords({ ...common, source: sample, model: "base" }));
-    } catch (error) {
-      throw error;
     } finally {
       await fs.rm(directory, { recursive: true, force: true });
     }
   }
-  try {
-    const result = await transcribeWords({ ...common, source: file, ...(language === "zh" ? { language, prompt: "以下是普通话的句子。" } : language ? { language } : {}) });
-    return mark(await calibrate(file, withChinesePunctuation(withoutSoundAnnotations(result)), signal), "local", fallbackReason);
-  } catch (localError) {
-    throw localError;
-  }
-  }
-}
-
-export function cloudTranscriptWords(transcript: { text?: unknown; language_code?: unknown; words?: unknown[] }): WhisperWords {
-  // ElevenLabs answers ISO 639-3 ("zho", "cmn"); the editor keys on 639-1.
-  const code = typeof transcript.language_code === "string" ? transcript.language_code.toLowerCase() : "";
-  const language = ({ zho: "zh", cmn: "zh", yue: "zh", eng: "en", jpn: "ja", kor: "ko" } as Record<string, string>)[code] ?? (code || "en");
-  // Spaces come back as separate "spacing" items; carry them as a leading space on the next word, as Whisper does.
-  const words: WhisperWords["words"] = [];
-  let spaced = false;
-  for (const item of transcript.words ?? []) {
-    const row = item as { text?: unknown; start?: unknown; end?: unknown; type?: unknown };
-    if (row.type === "spacing") { spaced = words.length > 0; continue; }
-    if (row.type === "word" && typeof row.text === "string" && typeof row.start === "number" && typeof row.end === "number" && row.end >= row.start) {
-      words.push({ text: (spaced ? " " : "") + row.text, start: row.start, end: row.end, p: 1 });
-      spaced = false;
-    }
-  }
-  const punctuated = withChinesePunctuation({ language, model: "openkino-cloud/elevenlabs-scribe", words, segments: [] });
-  return { ...punctuated, segments: splitTranscriptSegments(punctuated.words) };
+  const result = await transcribeWords({ ...common, source: file, ...(language === "zh" ? { language, prompt: "以下是普通话的句子。" } : language ? { language } : {}) });
+  const calibrated = await calibrate(file, withChinesePunctuation(withoutSoundAnnotations(result)), signal);
+  return { ...calibrated, segments: splitTranscriptSegments(calibrated.words, calibrated.segments), metadata: { engine: "local", provider: "local" } };
 }
 
 type TranscriptWord = WhisperWords["words"][number];
@@ -263,7 +206,7 @@ function splitRawSegmentText(text: string): string[] {
 
 /**
  * Splits transcript words (or raw segments when word timing is unavailable) into
- * short subtitle cues shared by both local Whisper and cloud ASR.
+ * short subtitle cues for local Whisper.
  */
 export function splitTranscriptSegments(
   words: readonly TranscriptWord[],

@@ -1,3 +1,5 @@
+import { openkinoCatalog } from '../packages/shared/models/openkino-catalog';
+import { openkinoModelSpec } from '../packages/shared/models/openkino-models';
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -13,7 +15,6 @@ import { directoryDescription } from "../packages/shared/ipc/agent-tool-director
 import { byokService } from "../packages/shared/ipc/byok";
 import { hostedGenerationConfig } from "../packages/shared/ipc/platform-generation";
 import { configuredGeneration } from "../packages/shared/models/generation-ui";
-import { setHostedCatalog } from "../packages/shared/models/hosted-catalog";
 import {
   CanvasAgentTools,
   canvasGenerationFingerprint,
@@ -26,7 +27,6 @@ import { PlatformService } from "../apps/desktop/main/platform/platform";
 const tempDirs: string[] = [];
 
 afterEach(async () => {
-  setHostedCatalog([]);
   while (tempDirs.length) {
     const dir = tempDirs.pop()!;
     await rm(dir, { recursive: true, force: true });
@@ -35,7 +35,6 @@ afterEach(async () => {
 
 describe("OpenKino defaults, Agent catalog deduplication, batch normalization & BYOK picker routes", () => {
   it("produces valid OpenKino Cloud defaults from defaultConfig (production mode & hosted) and hostedGenerationConfig without openkino-cloud/*", async () => {
-    setHostedCatalog([]);
 
     // Production builds set MOCK_PROVIDER_ENABLED = false (import.meta.env.DEV === false).
     // Verify real defaultConfig("image" | "video" | "audio") under MOCK_PROVIDER_ENABLED = false.
@@ -53,7 +52,6 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
       expect(imgDefault).toMatchObject({
         provider: "byok",
         model: "openkino/nano-banana-3",
-        resolution: "2K",
         mode: "标准",
       });
       expect(vidDefault).toMatchObject({
@@ -76,6 +74,7 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
     for (const kind of ["image", "video", "audio"] as const) {
       const hosted = hostedGenerationConfig(kind);
       expect(hosted.provider).toBe("byok");
+      expect(hosted.resolution).toBe(openkinoModelSpec(hosted.model)!.defaultResolution);
       expect(hosted.model).not.toContain("openkino-cloud/");
       expect(hosted.model.startsWith("openkino/")).toBe(true);
       expect(defaultConfig(kind, true)).toEqual(hosted);
@@ -89,7 +88,6 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
     expect(hostedGenerationConfig("image")).toMatchObject({
       provider: "byok",
       model: "openkino/nano-banana-3",
-      resolution: "2K",
       mode: "标准",
     });
     expect(hostedGenerationConfig("audio")).toMatchObject({
@@ -139,7 +137,7 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
     expect(orOptions.length).toBe(AGENT_SOURCE_OPTIONS.length);
   });
 
-  it("returns unified OpenKino Cloud models from PlatformService action=models without calling dead /api/account/models", async () => {
+  it("returns unified OpenKino Cloud models from PlatformService action=models through the gateway /v1/models", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "openkino-platform-models-"));
     tempDirs.push(root);
     const store = new ProjectStore(root);
@@ -155,6 +153,7 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
+      if (target.endsWith("/v1/models")) return Response.json(openkinoCatalog());
       throw new Error(`Unexpected network call: ${target}`);
     };
     const noopCipher = {
@@ -175,13 +174,11 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
     requestedUrls.length = 0;
 
     const allModels = await platform.command({ action: "models" });
-    expect(requestedUrls).toEqual([]);
-    expect(allModels.models?.length).toBe(17);
-    expect(allModels.models?.some(m => m.model === "openkino/magi-2")).toBe(true);
-    expect(allModels.models?.some(m => m.model === "openkino/suno")).toBe(true);
+    expect(requestedUrls).toEqual(["https://desktop.openkino.app/v1/models"]);
+    expect(allModels.gatewayCatalog?.data.some(m => m.id === "magi-2")).toBe(true);
+    expect(allModels.gatewayCatalog?.data.some(m => m.id === "suno")).toBe(true);
+    await expect(platform.command({ action: "models", capability: "music" })).rejects.toThrow();
 
-    const musicModels = await platform.command({ action: "models", capability: "music" });
-    expect(musicModels.models?.map(m => m.model)).toEqual(["openkino/suno"]);
   });
 
   it("deduplicates openkino/* in canvas_get_context detail=full, normalizes canvas_batch_edit items, and uses provider=byok in fal-key recovery", async () => {

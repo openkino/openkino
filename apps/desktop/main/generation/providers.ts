@@ -5,7 +5,6 @@ import {falV7ForEndpoint} from '../../../../packages/shared/models/fal-models-v7
 import { promises as fs } from "node:fs";
 import {isFalAudioEndpoint} from '../../../../packages/shared/models/fal-music';
 import { prepareFalV6Reference } from './fal-v6-reference';
-import {hostedModel} from '../../../../packages/shared/models/hosted-catalog';
 import {platformAudioMetadataSchema} from '../../../../packages/shared/ipc/platform-audio';
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
@@ -467,7 +466,6 @@ export class SettingsStore {
 }
 
 export interface GenerationServiceOptions {
-  platformClientFactory?: (config:GenerationConfig,taskId:string) => FalTransport;
   /** Test injection for local CLI adapters; production uses electron/local-cli-media. */
   localCliAdapters?: Partial<Record<LocalCli, LocalCliAdapter>>;
   onSuccess?: (projectId: string, taskId: string) => void;
@@ -619,10 +617,8 @@ export class GenerationService {
   private preparationCleanup?: Promise<void>;
   private recoveryAttempts = new Map<string, { count: number; after: number }>();
   private jobs = new Map<string, GenerationJob>();
-  private hostedActive = 0;
-  private hostedWaiters: Array<{ signal: AbortSignal; resolve: (release: () => void) => void; reject: (error: Error) => void; onAbort: () => void }> = [];
   /** One in-flight invocation per local CLI: each CLI shares one account quota. */
-  private localCliSlots = new Map<LocalCli | LocalTextCli, { active: boolean; waiters: GenerationService["hostedWaiters"] }>();
+  private localCliSlots = new Map<LocalCli | LocalTextCli, { active: boolean; waiters: Array<{ signal: AbortSignal; resolve: (release: () => void) => void; reject: (error: Error) => void; onAbort: () => void }> }>();
   private shuttingDown = false;
   constructor(
     private readonly store: ProjectStore,
@@ -794,24 +790,6 @@ export class GenerationService {
     if (!cli) throw new Error(`未知的本机文本 CLI 模型：${model}`);
     return { cli, run: (request: Parameters<typeof runLocalText>[1]) => runLocalText(cli, request), readResult: readLocalTextResult };
   }
-  /** A canvas batch keeps its requested count while respecting the account's
-   * existing two-active-job guard. Waiting children have not submitted. */
-  private async acquireHostedSlot(signal:AbortSignal):Promise<()=>void>{
-    signal.throwIfAborted();
-    if(this.hostedActive<2){this.hostedActive++;return this.releaseHostedSlot.bind(this);}
-    return new Promise<()=>void>((resolve,reject)=>{
-      const waiter={signal,resolve,reject,onAbort:()=>{
-        const index=this.hostedWaiters.indexOf(waiter);if(index!==-1)this.hostedWaiters.splice(index,1);
-        reject(Error('cancelled'));
-      }};
-      this.hostedWaiters.push(waiter);signal.addEventListener('abort',waiter.onAbort,{once:true});
-    });
-  }
-  private releaseHostedSlot(){
-    const next=this.hostedWaiters.shift();
-    if(next){next.signal.removeEventListener('abort',next.onAbort);next.resolve(this.releaseHostedSlot.bind(this));}
-    else this.hostedActive--;
-  }
   async generate(nodeId: string, allowPaid = false): Promise<GenerationTask> {
     const projectId = this.store.current.id;
     const previousTasks = new Set(this.store.current.tasks.map(task => task.id));
@@ -837,7 +815,7 @@ export class GenerationService {
       for(const project of this.store.readOnlyProjects()) for(const task of project.tasks) {
         if(candidates.length + this.jobs.size >= 4) break;
         if(task.config.provider !== "fal" || task.status !== "interrupted" || task.autoRecoveryDisabled || !task.providerRequestId || this.jobs.has(task.id)) continue;
-        if(!task.config.model.startsWith('openkino-cloud/')&&!this.settings.get().hasFalKey)continue;
+        if(!this.settings.get().hasFalKey)continue;
         const previous = this.recoveryAttempts.get(task.id);
         if(previous && (previous.count >= 3 || now < previous.after)) continue;
         candidates.push({ projectId: project.id, taskId: task.id });
@@ -1081,9 +1059,6 @@ export class GenerationService {
         request.paidCredentialVersion !== this.paidCredentialVersion()
       )
         throw new Error("fal 账户凭据已变化，请重新确认分组；尚未提交或扣费。");
-      if (config.model.startsWith('openkino-cloud/')) {
-        if(!this.options.platformClientFactory)throw Error('此版本未启用平台模型');
-      } else {
       if (!this.settings.get().hasFalKey)
         throw new Error(
           "尚未设置 fal API Key。",
@@ -1091,7 +1066,6 @@ export class GenerationService {
       const key = this.settings.key();
       if (!key) throw new Error("无法读取 fal API Key");
       client = this.options.falClientFactory?.(key) ?? new FalClient(key);
-      }
     }
     const credentialVersion =
       config.provider === "fal" || config.provider === "byteplus" || config.provider === "xai" || config.provider === "byok"
@@ -1108,7 +1082,7 @@ export class GenerationService {
       node.kind === "audio" &&
       config.provider !== "mock" &&
       !(config.provider === "byok" && Boolean(parseByokModelId(config.model))) &&
-      !(config.provider === "fal" && (isFalAudioEndpoint(config.model) || hostedModel(config.model)))
+      !(config.provider === "fal" && isFalAudioEndpoint(config.model))
     )
       throw new Error("音频生成请选择 OpenKino 音频模型、BYOK 音频模型或 fal 音频 endpoint；也可导入本地音频。");
     const now = new Date().toISOString();
@@ -1177,7 +1151,6 @@ export class GenerationService {
       ...(config.provider === "byok" ? { autoRecoveryDisabled: true } : {}),
       ...(request?.retryOfTaskId ? { retryOfTaskId: request.retryOfTaskId } : {}),
     };
-    if(config.provider==='fal'&&config.model.startsWith('openkino-cloud/'))client=this.options.platformClientFactory!(config,task.id);
     let inpaintMask: Buffer | undefined;
     if (config.inpaint) {
       if (node.kind !== "image" || config.count !== 1 || (config.provider !== "mock" && (config.provider !== "fal" || !["openai/gpt-image-2", "openai/gpt-image-2/edit"].includes(config.model))) || references.filter(reference => reference.assetId)[0]?.assetId !== config.inpaint.sourceAssetId) throw new Error("局部修改必须以指定原图为首个参考，并使用 GPT Image 2 单张生成");
@@ -1264,7 +1237,7 @@ export class GenerationService {
         if (
           !asset ||
           (audioInput ? asset.kind !== "audio" : asset.kind !== "image" &&
-            config.provider !== "byok" && !config.model.startsWith('openkino-cloud/') && !isMultimodalReferenceModel(config.model) && config.model !== FAL_VIDEO_UPSCALE_MODEL)
+            config.provider !== "byok" && !isMultimodalReferenceModel(config.model) && config.model !== FAL_VIDEO_UPSCALE_MODEL)
         )
           throw new Error(
             "此 fal 模型仅接受已导入的图片参考；请移除空节点或非图片连线。",
@@ -1294,7 +1267,7 @@ export class GenerationService {
         }
         if (asset.kind === "video" || asset.kind === "audio") {
           if (!stat.isFile() || !stat.size) throw new Error("参考媒体文件无效");
-          if(config.provider === "byok" || config.model.startsWith('openkino-cloud/')||falV7ForEndpoint(config.model)){
+          if(config.provider === "byok" || falV7ForEndpoint(config.model)){
             const bytes=await fs.readFile(file);
             const metadata=await hostedReferenceMetadata(bytes,asset.kind,path.extname(file).toLowerCase(),asset);
             prepared.push({...metadata,dataUri:`data:${metadata.mimeType};base64,${bytes.toString('base64')}`,role:reference.role,kind:asset.kind});
@@ -1342,7 +1315,7 @@ export class GenerationService {
         prepared.push({
           dataUri: `data:${mimeType};base64,${bytes.toString("base64")}`,
           role: reference.role,
-          ...(config.provider === "byok" || config.model.startsWith('openkino-cloud/')||falV7ForEndpoint(config.model)?{kind:'image' as const,width:metadata.width,height:metadata.height,sizeBytes:bytes.length,mimeType}:{}),
+          ...(config.provider === "byok" || falV7ForEndpoint(config.model)?{kind:'image' as const,width:metadata.width,height:metadata.height,sizeBytes:bytes.length,mimeType}:{}),
         });
       }
       input = config.provider === "byok"
@@ -1597,9 +1570,7 @@ export class GenerationService {
             project.id,
             child.task,
             child.node,
-            config.provider==='fal'&&config.model.startsWith('openkino-cloud/')
-              ? this.options.platformClientFactory!(child.task.config,child.task.id)
-              : config.provider === "xai" && child !== videoBatch[0]
+            config.provider === "xai" && child !== videoBatch[0]
               ? this.options.xaiClientFactory?.() ?? new XaiVideoClient(this.settings.xaiKey())
               : client,
             input,
@@ -1666,11 +1637,9 @@ export class GenerationService {
         "仅能恢复已保存供应商请求 ID 的中断任务；不会重新提交付费请求。",
       );
     if (this.jobs.has(taskId)) throw new Error("任务仍在退出，请稍后再恢复");
-    const hosted=task.config.provider==='fal'&&task.config.model.startsWith('openkino-cloud/');
-    if(hosted&&!this.options.platformClientFactory)throw Error('此版本未启用平台模型');
-    const key = task.config.provider === "fal"&&!hosted ? this.settings.key() : undefined;
-    if (task.config.provider === "fal" && !hosted&&!key) throw new Error("请先设置原 fal 账户的 API Key");
-    const client = task.config.provider === "xai" ? (this.options.xaiClientFactory?.() ?? new XaiVideoClient(this.settings.xaiKey())) : hosted?this.options.platformClientFactory!(task.config,task.id):isLocalCliProvider(task.config.provider) ? undefined : task.config.provider === "byteplus" ? (this.options.bytePlusClientFactory?.() ?? new BytePlusClient(this.settings.bytePlusCredential())) : (this.options.falClientFactory?.(key!) ?? new FalClient(key!));
+    const key = task.config.provider === "fal" ? this.settings.key() : undefined;
+    if (task.config.provider === "fal"&&!key) throw new Error("请先设置原 fal 账户的 API Key");
+    const client = task.config.provider === "xai" ? (this.options.xaiClientFactory?.() ?? new XaiVideoClient(this.settings.xaiKey())) : isLocalCliProvider(task.config.provider) ? undefined : task.config.provider === "byteplus" ? (this.options.bytePlusClientFactory?.() ?? new BytePlusClient(this.settings.bytePlusCredential())) : (this.options.falClientFactory?.(key!) ?? new FalClient(key!));
     const handle = task.config.provider === "xai" ? xaiHandle(task.providerRequestId) : isLocalCliProvider(task.config.provider) ? undefined : task.config.provider === "byteplus" ? bytePlusHandle(task.providerRequestId) : recoverFalHandle(task.config.model, task.providerRequestId);
     const agentOrigin = await this.readAgentOrigin(projectId, task.id);
     if (this.shuttingDown) throw new Error("应用正在关闭，不能恢复任务");
@@ -1832,13 +1801,10 @@ export class GenerationService {
     const lastFrames: MediaAsset[] = [];
     let resultText: string | undefined;
     let temporary: string | undefined;
-    let releaseHostedSlot: (() => void) | undefined;
     let releaseLocalCliSlot: (() => void) | undefined;
     try {
       if (isLocalCliProvider(task.config.provider))
         releaseLocalCliSlot = await this.acquireLocalCliSlot(task.kind === "text" ? this.localCliTextAdapter(task.config.model).cli : this.localCliAdapter(task.config.model).cli, signal);
-      if(task.config.provider==='fal'&&task.config.model.startsWith('openkino-cloud/'))
-        releaseHostedSlot=await this.acquireHostedSlot(signal);
       await this.updateTask(projectId, task.id, {
         status: "running",
         error: undefined,
@@ -2412,7 +2378,6 @@ export class GenerationService {
       });
     } finally {
       releaseLocalCliSlot?.();
-      releaseHostedSlot?.();
       if(task.batchId) await this.finishImageBatch(projectId,task.batchId).catch(error=>console.warn("Image batch stacking failed",error));
       if (temporary)
         await fs

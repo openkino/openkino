@@ -27,7 +27,7 @@ export type CanvasTranscript = z.infer<typeof canvasTranscriptSchema>;
 export type TranscriptCue = z.infer<typeof timedText>;
 export const canvasTranscriptionRequest = z.object({
   projectId: identifier, nodeId: identifier, assetId: identifier, operationId: identifier,
-  engine: z.enum(["auto", "cloud", "local"]).default("auto"),
+  engine: z.literal("local").default("local"),
 }).strict();
 export type CanvasTranscriptionInput = z.input<typeof canvasTranscriptionRequest>;
 export type CanvasTranscriptionReceipt = {
