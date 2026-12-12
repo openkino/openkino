@@ -34,7 +34,7 @@
       "owned_by": "openkino",
       "name": "GPT-6.2 Sol",
       "kind": "chat",
-      "context_window": 272000,
+      "context_window": 922000,
       "max_output_tokens": 32000
     },
     {
@@ -43,7 +43,7 @@
       "owned_by": "openkino",
       "name": "GPT-6.2 Astra",
       "kind": "chat",
-      "context_window": 272000,
+      "context_window": 922000,
       "max_output_tokens": 32000
     },
     {
@@ -52,7 +52,7 @@
       "owned_by": "openkino",
       "name": "GPT-6.1 Terra",
       "kind": "chat",
-      "context_window": 272000,
+      "context_window": 922000,
       "max_output_tokens": 12800
     },
     {
@@ -61,7 +61,7 @@
       "owned_by": "openkino",
       "name": "GPT-6 Luna",
       "kind": "chat",
-      "context_window": 272000,
+      "context_window": 922000,
       "max_output_tokens": 16000
     },
     {
@@ -198,15 +198,6 @@
       "kind": "chat",
       "context_window": 128000,
       "max_output_tokens": 16384
-    },
-    {
-      "id": "gemini-2.5-pro",
-      "object": "model",
-      "owned_by": "openkino",
-      "name": "Gemini 2.5 Pro",
-      "kind": "chat",
-      "context_window": 1000000,
-      "max_output_tokens": 65536
     },
     {
       "id": "gpt-5-mini",
