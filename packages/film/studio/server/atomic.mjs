@@ -14,8 +14,9 @@ const BUSY = new Set(['EPERM', 'EBUSY', 'EACCES']);
 export const tempPath = (/** @type {string} */ path) => `${path}.${randomBytes(6).toString('hex')}.tmp`;
 
 /** A file operation retried for about five seconds while a Windows sharing violation is transient. */
-async function whenFree(/** @type {() => Promise<void>} */ operation) {
+async function whenFree(/** @type {() => Promise<void>} */ operation, /** @type {AbortSignal | undefined} */ signal = undefined) {
   for (let attempt = 0; ; attempt++) {
+    signal?.throwIfAborted();
     try { return await operation(); }
     catch (e) {
       const code = /** @type {NodeJS.ErrnoException} */ (e).code ?? '';
@@ -26,7 +27,8 @@ async function whenFree(/** @type {() => Promise<void>} */ operation) {
 }
 
 /** Rename `from` over `to`, trying again while Windows says the file is busy. */
-export const replaceFile = (/** @type {string} */ from, /** @type {string} */ to) => whenFree(() => rename(from, to));
+export const replaceFile = (/** @type {string} */ from, /** @type {string} */ to, /** @type {AbortSignal | undefined} */ signal = undefined) =>
+  whenFree(() => rename(from, to), signal);
 
 /** Remove a staging file or folder with the same bounded wait as publishing it. */
 export const removeFile = (/** @type {string} */ path, /** @type {import('node:fs').RmOptions} */ options) => whenFree(() => rm(path, options));
