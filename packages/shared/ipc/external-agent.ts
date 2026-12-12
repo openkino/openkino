@@ -67,7 +67,7 @@ export function connectedExternalAgents(status?: ExternalAgentConnections): Exte
 }
 export function externalAgentBrand(name = ""): "claude" | "openai" | "antigravity" | "grok" | "generic" {
   return /claude|anthropic/i.test(name) ? "claude" : /codex|chatgpt|openai/i.test(name) ? "openai"
-    : /antigravity|\bagy\b/i.test(name) ? "antigravity" : /grok|xai/i.test(name) ? "grok" : "generic";
+    : /antigravity|\bagy\b/i.test(name) ? "antigravity" : /grok/i.test(name) ? "grok" : "generic";
 }
 /** OpenKino cannot see an Agent exit (CLI calls are one-shot processes), so a
  * binding with no request for this long is shown as idle, never removed. */
