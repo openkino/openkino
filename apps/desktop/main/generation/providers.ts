@@ -1888,7 +1888,7 @@ export class GenerationService {
           );
           job.submitting = false;
           // Persist even when a cancellation arrives together with the submit response.
-          if(task.config.provider === "fal" || task.config.provider === "byteplus" || task.kind === "video" && task.config.provider === "xai")
+          if(task.config.provider === "fal" || task.config.provider === "byteplus" || task.kind === "video" && task.config.provider === "xai" || task.config.provider === "byok" && task.config.parameters?.draft === true)
             await this.updateTask(projectId, task.id, {
               providerRequestId: job.handle.requestId,
             });
@@ -1921,8 +1921,14 @@ export class GenerationService {
         );
         const isLastFrame = (output: typeof outputs[number]) => task.config.provider === "byok" && task.kind === "video" && output.kind === "image" && output.role === "last-frame";
         const primaryOutputs = outputs.filter(output => !isLastFrame(output));
+        const seriesMax = task.config.model === "openkino/kling-image-4" && input?.sequential_image_generation === "auto"
+          ? (input.sequential_image_generation_options as { max_images: number }).max_images
+          : undefined;
+        const validOutputCount = seriesMax === undefined
+          ? primaryOutputs.length === task.config.count
+          : primaryOutputs.length >= 1 && primaryOutputs.length <= seriesMax;
         if (
-          (task.kind !== "text" && task.kind !== 'audio' && !(task.config.model.includes('layerize')&&outputs.length>=1&&outputs.length<=17) && primaryOutputs.length !== task.config.count) ||
+          (task.kind !== "text" && task.kind !== 'audio' && !(task.config.model.includes('layerize')&&outputs.length>=1&&outputs.length<=17) && !validOutputCount) ||
           (task.kind === 'audio' && (outputs.length < 1 || outputs.length > 100)) ||
           primaryOutputs.some((o) => o.kind !== task.kind)
         )
