@@ -9,11 +9,10 @@ import sharp from "sharp";
 import { discoverExecutable, localCliEnvironment } from "../app/discover-executable";
 import { atomicWrite } from "../canvas/storage";
 import type { CodexImageStatus } from "../../../../packages/shared/models/codex-image";
-import {falUpstreamDetails} from "../../../../packages/shared/models/fal-diagnostics";
 
 const MAX_IMAGE_BYTES = 32 * 1024 * 1024;
 const MAX_FRAME = 48 * 1024 * 1024;
-const cleanError = (error: unknown) => (falUpstreamDetails(error instanceof Error?error.message:error)??String(error))
+const cleanError = (error: unknown) => (error instanceof Error ? error.message : String(error))
   .replace(/(?:sk-[A-Za-z0-9_-]+|Bearer\s+\S+|(?:api[_-]?key|token|password)\s*[=:]\s*\S+)/gi, "[REDACTED]");
 const within = (root: string, file: string) => file.startsWith(root + path.sep);
 
