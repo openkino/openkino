@@ -20,7 +20,7 @@ OpenKino is a local-first desktop AI film studio built with **Electron**, **Reac
 │  apps/desktop/main/                                                          │
 │  ┌───────────┐ ┌──────────┐ ┌──────────┐ ┌────────────┐ ┌─────────────────┐ │
 │  │  canvas/  │ │  agent/  │ │  media/  │ │ generation/│ │    editor/      │ │
-│  │ Project   │ │ ACP CLI  │ │ FFmpeg   │ │ BYOK APIs  │ │ FilmHost        │ │
+│  │ Project   │ │ ACP CLI  │ │ FFmpeg   │ │ OpenKino   │ │ FilmHost        │ │
 │  │ Store &   │ │ pi-agent │ │ Whisper  │ │ Approvals  │ │ FilmEditorView  │ │
 │  │ History   │ │ MCP Hub  │ │ Cutout   │ │ Workers    │ │ EditNodes       │ │
 │  └─────┬─────┘ └────┬─────┘ └────┬─────┘ └─────┬──────┘ └────────┬────────┘ │
@@ -48,7 +48,7 @@ Owns all privileged state and external boundaries:
 - **`editor/`** — `FilmHost` manages the bundled standalone Node Studio server (`packages/film`) on loopback `127.0.0.1`; `FilmEditorView` embeds Studio in a sandboxed `WebContentsView`, prewarming it on Home and switching projects via in-page SPA navigation.
 - **`agent/`** — Unified chat store (`PersistentAgentChatStore`) and `AgentIpcHub` driving local CLI agents (Claude Code, Codex, Antigravity via ACP), cloud `pi-agent`, external MCP clients (`canvas-agent-mcp`, `desktop-control`), and isolated headless browser sessions.
 - **`media/`** — Bundled FFmpeg/FFprobe, offline Whisper ASR (`whisper-cli` + Silero VAD), RNNoise audio denoising, native macOS Vision/Cutout/VideoToolbox helpers (`native/`), font management, and video poster generation.
-- **`generation/`** — Provider adapters (`fal.ai`, `xAI`, `BytePlus`, local CLI), polling job manager, native paid-generation confirmation gates, and composition rendering.
+- **`generation/`** — OpenKino Cloud and local CLI adapters, polling job manager, native paid-generation confirmation gates, and composition rendering.
 - **`platform/`** — Optional cloud gateway integration (auth, cloud sync, share publishing).
 
 ### 3. Renderer Process (`apps/desktop/renderer/`)
