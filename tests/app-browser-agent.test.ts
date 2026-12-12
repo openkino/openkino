@@ -21,7 +21,7 @@ function standIn(o: { send?: boolean; download?: "imported" | "progressing" | "f
   const browser: AgentBrowser & { hold(projectId: string, tabId: string): void; person(projectId: string, text: string): string } = {
     state(projectId) {
       const p = projects.get(projectId) ?? { tabs: [], active: null, downloads: [] };
-      return { projectId, active: p.active, downloads: p.downloads, tabs: p.tabs.map(t => ({ id: t.id, title: t.page.title, loading: false, crashed: false,
+      return { projectId, active: p.active, downloads: p.downloads, tabs: p.tabs.map(t => ({ id: t.id, title: t.page.title, favicon: null, loading: false, crashed: false,
         address: { text: t.page.address, host: t.page.address ? new URL(t.page.address).hostname : "", state: t.page.address ? "secure" as const : "none" as const },
         failed: null, back: t.history.length > 1, forward: false, driver: null, held: Boolean(t.held) })) };
     },

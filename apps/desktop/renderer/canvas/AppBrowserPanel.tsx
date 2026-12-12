@@ -110,22 +110,23 @@ export function useAppBrowserState(projectId: string | undefined, enabled: boole
 export function AppBrowserHeaderTabs({ state, browserOpen, onBrowserOpenChange }: {
   state: AppBrowserState;
   browserOpen: boolean;
-  onBrowserOpenChange: (open: boolean) => void;
+  onBrowserOpenChange: (open: boolean) => boolean | Promise<boolean> | void;
 }) {
   const copy = useBrowserCopy();
-  const select = (tabId: string) => {
-    onBrowserOpenChange(true);
+  const select = async (tabId: string) => {
+    if ((await onBrowserOpenChange(true)) === false) return;
     void studio().appBrowser?.({ action: "select", tabId });
   };
-  const open = () => {
-    void studio().appBrowser?.({ action: "open" }).then(tabId => {
-      if (typeof tabId === "string" && tabId) onBrowserOpenChange(true);
-    });
+  const open = async () => {
+    const wasOpen = browserOpen;
+    if ((await onBrowserOpenChange(true)) === false) return;
+    const tabId = await studio().appBrowser?.({ action: "open" });
+    if (!tabId && !wasOpen) void onBrowserOpenChange(false);
   };
   const close = (tabId: string) => {
     const remaining = state.tabs.filter(item => item.id !== tabId);
     void studio().appBrowser?.({ action: "close", tabId });
-    if (!remaining.length) onBrowserOpenChange(false);
+    if (!remaining.length) void onBrowserOpenChange(false);
   };
   return <div className="app-browser-tabs" role="tablist" aria-label={copy.ariaBrowser}>
     <div className="app-browser-tab-list">
@@ -183,9 +184,10 @@ export function AppBrowserViewport({ state, open, visible }: {
     const area = pageArea.current;
     const observer = new ResizeObserver(place);
     observer.observe(area);
+    window.addEventListener("resize", place);
     const mutations = new MutationObserver(() => { if (covered(area) !== hiddenByCover.current) place(); });
     mutations.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-modal", "aria-hidden", "role", "hidden", "open", "style", "class"] });
-    return () => { observer.disconnect(); mutations.disconnect(); void studio().appBrowser?.({ action: "place", bounds: null }); };
+    return () => { observer.disconnect(); window.removeEventListener("resize", place); mutations.disconnect(); void studio().appBrowser?.({ action: "place", bounds: null }); };
   }, [shown, place]);
 
   if (!shown || !tab) return null;
@@ -218,16 +220,27 @@ export function AppBrowserViewport({ state, open, visible }: {
       {tab.driver && !tab.held && <div className="app-browser-agent" role="status"><span><LoaderCircle size={13} className="spin" />{copy.agentDriving(tab.driver)}</span><button type="button" onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: true })}>{copy.takeOver}</button></div>}
       {tab.held && <div className="app-browser-agent held" role="status"><span>{copy.agentHeld}</span><button type="button" onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: false })}>{copy.handBack}</button></div>}
       <div ref={pageArea} className="app-browser-page" data-page-shown={pageShown || undefined}>{!pageShown && <EmptyPage tab={tab} />}</div>
-      {downloads.length > 0 && <footer className="app-browser-downloads"><Download size={13} />{downloads.slice(-3).map(d => <button type="button" key={d.id} title={d.error ?? d.path ?? d.name} disabled={!d.path} onClick={() => void studio().appBrowser?.({ action: "reveal_download", downloadId: d.id })}><span className="name">{d.name}</span><span className={"state " + d.state}>{d.state === "progressing" ? (d.total ? `${Math.round(d.received / d.total * 100)}%` : copy.downloading) : d.state === "imported" ? copy.imported : d.state === "completed" ? copy.completed : d.state === "failed" ? copy.failed : copy.interrupted}</span></button>)}</footer>}
+      <footer className="app-browser-footer">
+        {downloads.length > 0 && <div className="app-browser-downloads"><Download size={13} />{downloads.slice(-3).map(d => <button type="button" key={d.id} title={d.error ?? d.path ?? d.name} disabled={!d.path} onClick={() => void studio().appBrowser?.({ action: "reveal_download", downloadId: d.id })}><span className="name">{d.name}</span><span className={"state " + d.state}>{d.state === "progressing" ? (d.total ? `${Math.round(d.received / d.total * 100)}%` : copy.downloading) : d.state === "imported" ? copy.imported : d.state === "completed" ? copy.completed : d.state === "failed" ? copy.failed : copy.interrupted}</span></button>)}</div>}
+      </footer>
     </div>
   </section>;
 }
 
 function TabChip({ tab, active, onSelect, onClose }: { tab: AppBrowserTab; active: boolean; onSelect: (id: string) => void; onClose: (id: string) => void }) {
   const copy = useBrowserCopy();
+  const [brokenFavicon, setBrokenFavicon] = useState<string | null>(null);
+  useEffect(() => { setBrokenFavicon(null); }, [tab.favicon]);
   const title = tab.title || tab.address.host || copy.newTab;
+  const favicon = tab.favicon && tab.favicon !== brokenFavicon ? tab.favicon : null;
   return <div className="app-browser-tab" role="tab" aria-selected={active} title={title} onClick={() => onSelect(tab.id)} onAuxClick={event => { if (event.button === 1) onClose(tab.id); }}>
-    {tab.loading ? <LoaderCircle size={12} className="spin" /> : tab.driver ? <span className="app-browser-driven" aria-label={copy.agentActive} /> : <Globe size={12} />}
+    {tab.loading
+      ? <LoaderCircle size={12} className="spin" />
+      : tab.driver
+        ? <span className="app-browser-driven" aria-label={copy.agentActive} />
+        : favicon
+          ? <img className="app-browser-favicon" src={favicon} alt="" referrerPolicy="no-referrer" onError={() => setBrokenFavicon(favicon)} />
+          : <Globe size={12} />}
     <span className="title">{title}</span>
     <button type="button" aria-label={copy.closeTab} onClick={event => { event.stopPropagation(); onClose(tab.id); }}><X size={12} /></button>
   </div>;
@@ -237,5 +250,5 @@ function EmptyPage({ tab }: { tab: AppBrowserTab }) {
   const copy = useBrowserCopy();
   if (tab.failed) return <div className="app-browser-empty"><strong>{tab.failed.code === "refused" ? copy.refusedTitle : copy.failedTitle}</strong><p>{tab.failed.address}</p>{tab.failed.code !== "refused" && <><p className="detail">{tab.failed.text} ({tab.failed.code})</p><button type="button" onClick={() => void studio().appBrowser?.({ action: "reload", tabId: tab.id })}>{copy.retry}</button></>}</div>;
   if (tab.crashed) return <div className="app-browser-empty"><strong>{copy.crashedTitle}</strong><button type="button" onClick={() => void studio().appBrowser?.({ action: "reload", tabId: tab.id })}>{copy.reload}</button></div>;
-  return <div className="app-browser-empty"><Globe size={28} /><strong>{copy.emptyTitle}</strong><p>{copy.emptyHint}</p></div>;
+  return <div className="app-browser-empty"><span className="app-browser-empty-icon" aria-hidden="true"><Globe size={22} /></span><strong>{copy.emptyTitle}</strong><p>{copy.emptyHint}</p></div>;
 }

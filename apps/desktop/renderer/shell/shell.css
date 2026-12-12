@@ -285,3 +285,148 @@
 .undo-tools .agent-launcher[data-open] { width: 32px; padding: 0; justify-content: center; }
 .undo-tools .agent-launcher:hover { color: var(--ok-fg); background: var(--ok-hover); }
 .undo-tools .agent-launcher img { width: 24px; height: 24px; border-radius: 7px; }
+
+/* LibTV-style top-left logo that morphs into a menu trigger on hover and stays reachable over both canvas and browser. */
+.app:has(> .shell-tabstrip) .left-toolbar {
+  padding-top: calc(var(--canvas-surface-top, 0px) + 52px);
+}
+.rail-brand-menu {
+  position: absolute;
+  left: 10px;
+  top: calc(var(--canvas-surface-top, 4px) + 7px);
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  -webkit-app-region: no-drag;
+}
+.rail-brand-menu:has(.rail-brand-popover) {
+  z-index: 195;
+}
+.workspace:has(> .app-browser) .rail-brand-menu {
+  left: 16px;
+}
+@media (max-height: 760px) {
+  .left-toolbar .canvas-layer-group { gap: 6px; }
+  .left-toolbar .canvas-layer-group + .canvas-layer-group { margin-top: 8px; }
+  .left-toolbar .icon-button > svg { width: 34px; height: 34px; padding: 8px; }
+}
+.rail-brand-trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ok-radius-shell-item);
+  background: transparent;
+  color: var(--ok-fg);
+  cursor: pointer;
+}
+.rail-brand-trigger:hover,
+.rail-brand-trigger[data-open] {
+  background: var(--ok-hover);
+}
+.rail-brand-logo,
+.rail-brand-hamburger {
+  position: absolute;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+.rail-brand-logo {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  opacity: 1;
+  transform: scale(1);
+}
+.rail-brand-hamburger {
+  opacity: 0;
+  transform: scale(0.84);
+}
+.rail-brand-menu:hover .rail-brand-logo,
+.rail-brand-trigger:focus-visible .rail-brand-logo,
+.rail-brand-trigger[data-open] .rail-brand-logo {
+  opacity: 0;
+  transform: scale(0.84);
+}
+.rail-brand-menu:hover .rail-brand-hamburger,
+.rail-brand-trigger:focus-visible .rail-brand-hamburger,
+.rail-brand-trigger[data-open] .rail-brand-hamburger {
+  opacity: 1;
+  transform: scale(1);
+}
+.rail-brand-popover-wrap {
+  position: absolute;
+  left: 0;
+  top: 36px;
+  padding-top: 6px;
+  z-index: 210;
+}
+.rail-brand-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 248px;
+  max-width: min(292px, calc(100vw - 24px));
+  max-height: calc(100vh - 108px);
+  overflow-y: auto;
+  padding: var(--ok-menu-padding);
+  box-sizing: border-box;
+  border: 1px solid var(--ok-menu-border);
+  border-radius: var(--ok-menu-radius);
+  background: var(--ok-menu-bg);
+  box-shadow: var(--ok-shadow-menu);
+}
+.rail-brand-popover > button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--ok-menu-row-height);
+  padding: 0 var(--ok-menu-item-x);
+  border: 0;
+  border-radius: var(--ok-menu-item-radius);
+  background: transparent;
+  color: var(--ok-fg);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rail-brand-popover > button:hover,
+.rail-brand-popover > button:focus-visible {
+  background: var(--ok-hover);
+  outline: none;
+}
+.rail-brand-popover > button.danger-item {
+  color: var(--ok-destructive);
+}
+.rail-brand-popover > button.danger-item:hover,
+.rail-brand-popover > button.danger-item:focus-visible {
+  background: rgb(255 97 99 / 12%);
+}
+.rail-brand-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--ok-border);
+}
+.rail-brand-desktops {
+  padding: 4px 4px 2px;
+}
+.rail-brand-desktops .desktop-section .desktop-row > span {
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+  margin: 0;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ok-fg);
+}
+.rail-brand-desktops .desktop-section .desktop-row small {
+  padding: 0;
+  margin: 0;
+}
+.rail-brand-desktops .desktop-section .desktop-dot {
+  margin: 0;
+}

@@ -218,7 +218,7 @@ const productionMessages = {
   "cloudPanel.loading": ["正在读取云端状态…"],
   "cloudPanel.loadingFailed": ["无法读取云端状态。"],
   "cloudPanel.refresh": ["刷新"],
-  "cloudPanel.sync": ["同步"],
+  "cloudPanel.sync": ["发布与分享"],
   "cloudPanel.restoreCloud": ["从云端恢复"],
   "cloudPanel.lastSynced": ["上次同步 ", ["date"]],
   "cloudPanel.syncedAt": ["已同步 · ", ["date"]],

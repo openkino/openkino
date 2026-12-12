@@ -217,7 +217,7 @@ const productionMessages = {
   "cloudPanel.loading": ["Loading cloud status…"],
   "cloudPanel.loadingFailed": ["Could not load cloud status."],
   "cloudPanel.refresh": ["Refresh"],
-  "cloudPanel.sync": ["Sync"],
+  "cloudPanel.sync": ["Publish & Share"],
   "cloudPanel.restoreCloud": ["Restore from cloud"],
   "cloudPanel.lastSynced": ["Last synced ", ["date"]],
   "cloudPanel.syncedAt": ["Synced · ", ["date"]],

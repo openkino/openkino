@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, shownAddress, siteOf, typedAddress } from '../apps/desktop/main/agent/app-browser-policy';
+import { downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconMime, safeFaviconUrl, shownAddress, siteOf, typedAddress } from '../apps/desktop/main/agent/app-browser-policy';
 
 const hostOf = (address: string) => new URL(address).hostname;
 
@@ -145,4 +145,16 @@ test('saved project tabs keep only loadable web URLs and a valid active index', 
     'proj-2': { activeIndex: 0, urls: ['https://b.example/'] },
   });
   assert.deepEqual(readSavedTabs(null), {});
+});
+
+test('favicons accept only public https or safe raster data URLs, block own origins, and reject SVG MIME', () => {
+  const own = ['http://127.0.0.1:4848', 'https://internal.openkino.test'];
+  assert.equal(safeFaviconUrl(['https://www.xiaohongshu.com/favicon.ico'], own), 'https://www.xiaohongshu.com/favicon.ico');
+  assert.equal(safeFaviconUrl(['https://user:pass@cdn.example.com/icon.png?v=2'], own), 'https://cdn.example.com/icon.png?v=2');
+  assert.equal(safeFaviconUrl(['https://internal.openkino.test/favicon.ico', 'http://127.0.0.1:4848/fav.ico', 'http://192.168.1.1/fav.ico', 'https://localhost/fav.ico', 'file:///etc/passwd', 'javascript:alert(1)', 'data:image/svg+xml;base64,PHN2Zz4='], own), null);
+  assert.equal(safeFaviconUrl(['http://insecure.example/fav.ico', 'data:image/png;base64,iVBORw0KGgo='], own), 'data:image/png;base64,iVBORw0KGgo=');
+  assert.equal(safeFaviconMime('image/png; charset=utf-8'), 'image/png');
+  assert.equal(safeFaviconMime('image/vnd.microsoft.icon'), 'image/x-icon');
+  assert.equal(safeFaviconMime('image/svg+xml'), null);
+  assert.equal(safeFaviconMime('text/html'), null);
 });

@@ -207,3 +207,43 @@ export function readSavedTabs(raw: unknown, { most = 12 }: { most?: number } = {
   }
   return out;
 }
+
+const RASTER_DATA_FAVICON = /^data:image\/(png|x-icon|vnd\.microsoft\.icon|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const RASTER_FAVICON_MIME: Record<string, string> = {
+  "image/png": "image/png",
+  "image/x-icon": "image/x-icon",
+  "image/vnd.microsoft.icon": "image/x-icon",
+  "image/jpeg": "image/jpeg",
+  "image/jpg": "image/jpeg",
+  "image/webp": "image/webp",
+  "image/gif": "image/gif",
+};
+
+/** Canonical raster image MIME allowed for favicons (excludes SVG and non-image responses). */
+export function safeFaviconMime(contentType: string | null | undefined): string | null {
+  if (typeof contentType !== "string") return null;
+  const mime = contentType.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+  return RASTER_FAVICON_MIME[mime] ?? null;
+}
+
+/** First safe favicon URL allowed for main-process fetching inside the browser session (never local or app-owned origins). */
+export function safeFaviconUrl(urls: readonly string[], own: Iterable<string> = []): string | null {
+  const ownOrigins = new Set<string>();
+  for (const origin of own) {
+    const parsedOwn = parse(origin);
+    if (parsedOwn) ownOrigins.add(parsedOwn.origin);
+  }
+  for (const raw of urls) {
+    if (typeof raw !== "string") continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    if (trimmed.length <= 16_384 && RASTER_DATA_FAVICON.test(trimmed)) return trimmed;
+    if (trimmed.length > 2048) continue;
+    const parsed = parse(trimmed);
+    if (!parsed || parsed.protocol !== "https:" || !parsed.hostname || isLocalHost(parsed.hostname)) continue;
+    if (ownOrigins.has(parsed.origin)) continue;
+    if (request({ url: parsed.href, type: "image", top: parsed.origin, own }) !== "allow") continue;
+    return `${parsed.protocol}//${parsed.host}${parsed.pathname}${parsed.search}`;
+  }
+  return null;
+}

@@ -6,6 +6,7 @@ export type ShownAddress = { text: string; host: string; state: "secure" | "loca
 export type AppBrowserTab = {
   id: string;
   title: string;
+  favicon: string | null;
   loading: boolean;
   crashed: boolean;
   address: ShownAddress;

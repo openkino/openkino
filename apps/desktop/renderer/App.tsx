@@ -7,6 +7,7 @@ import { readWindowNavigation, saveWindowNavigation } from "./canvas/window-navi
 import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { agentViewFocus, initialAgentViewFocus } from "./agent-chat/agent-view-focus";
 import { TopBar } from "./canvas/TopBar";
+import { RailBrandMenu } from "./canvas/RailBrandMenu";
 import { AppBrowserHeaderTabs, AppBrowserViewport, useAppBrowserState } from "./canvas/AppBrowserPanel";
 import { Home } from "./home/Home";
 import { TabStrip } from "./shell/TabStrip";
@@ -246,12 +247,24 @@ export function App() {
   const openSettings = useCallback((page?: SettingsPage) => { setSettingsPage(page); setSettingsOpen(true); }, []);
   const [platformOpen,setPlatformOpen]=useState(false);
   const [cloudOpen, setCloudOpen] = useState<"backup" | "share" | undefined>();
+  const drawerRef = useRef(drawer);
+  drawerRef.current = drawer;
+  const closeDrawerRef = useRef<() => Promise<boolean>>(async () => true);
   const [browserOpenProjects, setBrowserOpenProjects] = useState<Record<string, boolean>>({});
   const setBrowserOpen = useCallback((open: boolean) => {
     const id = projectRef.current?.id;
     if (!id) return;
     setBrowserOpenProjects(current => current[id] === open ? current : { ...current, [id]: open });
   }, []);
+  const requestBrowserOpen = useCallback(async (open: boolean): Promise<boolean> => {
+    if (!open) { setBrowserOpen(false); return true; }
+    if (drawerRef.current) {
+      const ok = await closeDrawerRef.current();
+      if (!ok) return false;
+    }
+    setBrowserOpen(true);
+    return true;
+  }, [setBrowserOpen]);
   const appBrowserEnabled = !browserCanvas && typeof window.studio.appBrowser === "function";
   const appBrowserState = useAppBrowserState(project?.id, appBrowserEnabled);
   useEffect(() => {
@@ -260,14 +273,14 @@ export function App() {
       setSettingsOpen(false);
       setHomeOpen(false);
       setOpenEdit(undefined);
-      setBrowserOpen(true);
+      requestBrowserOpen(true);
     });
     const offSettings = window.studio.onAppBrowserOpenSettings?.(() => {
       openSettings("browser");
     });
     return () => { offOpen?.(); offSettings?.(); };
-  }, [appBrowserEnabled, openSettings, setBrowserOpen]);
-  const browserActive = appBrowserEnabled && Boolean(browserOpenProjects[project?.id ?? ""]) && appBrowserState.tabs.length > 0 && !homeOpen && !openEdit && !canvasPicking.active;
+  }, [appBrowserEnabled, openSettings, requestBrowserOpen]);
+  const browserActive = appBrowserEnabled && Boolean(browserOpenProjects[project?.id ?? ""]) && appBrowserState.tabs.length > 0 && !homeOpen && !openEdit && !canvasPicking.active && !drawer;
   const [cloudIntent, setCloudIntent] = useState<"publish-selection">();
   // Locating is blocked while the cloud panel is open, so close it first and locate after it unmounts.
   const [cloudLocate, setCloudLocate] = useState<string>();
@@ -689,7 +702,10 @@ export function App() {
         if (projectRef.current?.id !== projectId) return false;
         signal?.throwIfAborted();
         // A successful panel transition is also used by Agent view readback.
-        flushSync(() => setDrawer(next));
+        flushSync(() => {
+          if (next !== null) setBrowserOpen(false);
+          setDrawer(next);
+        });
         return true;
       })();
       drawerChangeInFlight.current = operation;
@@ -698,8 +714,9 @@ export function App() {
         if (drawerChangeInFlight.current === operation) drawerChangeInFlight.current = undefined;
       }
     },
-    [notify, drawer],
+    [notify, drawer, setBrowserOpen],
   );
+  closeDrawerRef.current = () => changeDrawer(null);
   useDrawerEscape(Boolean(drawer) && !homeOpen && !canvasPicking.active && !preparingClose,
     () => changeDrawer(null));
   const switchProject = async (operation: () => Promise<Project | null>, entry?: () => AgentEntryRequest | undefined) => {
@@ -1973,7 +1990,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           inactive: canvasPicking.active || historyExpanded, hidden: canvasPicking.active,
           browserActive, onReturnToCanvas: () => setBrowserOpen(false) }}
           afterChip={appBrowserEnabled && !openEdit && !canvasPicking.active && !historyExpanded
-            ? <AppBrowserHeaderTabs state={appBrowserState} browserOpen={browserActive} onBrowserOpenChange={setBrowserOpen} />
+            ? <AppBrowserHeaderTabs state={appBrowserState} browserOpen={browserActive} onBrowserOpenChange={requestBrowserOpen} />
             : undefined}>
           {projectMenu && (
             <div id="titlebar-project-menu" style={{ display: "contents" }}>
@@ -2070,8 +2087,6 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
               </button>
               <BuildInfo />
               </details>
-              <div className="divider" />
-              <DesktopSwitcher mode="section" />
               <CanvasStepRunActivity projectId={project.id} />
                 </>
               )}
@@ -2092,6 +2107,17 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
               : <button onClick={()=>{setPlatformDraft(undefined);setPlatformOpen(true);}}>平台模型</button>)}
           </div>
         </div>
+        {!browserCanvas && !openEdit && !canvasPicking.active && !historyExpanded && (
+          <RailBrandMenu
+            onHome={() => void openHome()}
+            onAllProjects={() => { setShowAllProjects(true); setProjectMenu(true); }}
+            onNewProject={() => { setProjectMenu(false); setNameDialog("new"); }}
+            onRenameProject={() => { setProjectMenu(false); setNameDialog("rename"); }}
+            onExportProject={() => { setProjectMenu(false); void exportProject(); }}
+            onDeleteProject={() => { setProjectMenu(false); void deleteProject(project.id, "home"); }}
+            desktops={<DesktopSwitcher mode="section" />}
+          />
+        )}
         {appBrowserEnabled && (
           <AppBrowserViewport
             key={`browser-${project.id}`}
