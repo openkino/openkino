@@ -7,22 +7,14 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultConfig } from "../packages/shared/domain/domain";
 import { defaultCanvasGrant } from "../packages/shared/domain/canvas-agent";
-import {
-  AGENT_SOURCE_OPTIONS,
-  agentSourceOptionsForRoute,
-  cloudAgentModelsForRoute,
-} from "../packages/shared/ipc/agent-source-options";
-import { directoryDescription } from "../packages/shared/ipc/agent-tool-directory";
-import { byokService } from "../packages/shared/ipc/byok";
+import { AGENT_SOURCE_OPTIONS } from "../packages/shared/ipc/agent-source-options";
+import { openkinoCloud } from "../packages/shared/ipc/openkino-cloud";
 import { hostedGenerationConfig } from "../packages/shared/ipc/platform-generation";
-import { configuredGeneration } from "../packages/shared/models/generation-ui";
 import {
   CanvasAgentTools,
-  canvasGenerationFingerprint,
-  canvasToolDescriptions,
+  publicCanvasToolCatalog,
 } from "../apps/desktop/main/agent/canvas-agent-tools";
 import { ProjectStore } from "../apps/desktop/main/canvas/storage";
-import { GenerationNotSubmittedError } from "../apps/desktop/main/generation/providers";
 import { PlatformService } from "../apps/desktop/main/platform/platform";
 
 const tempDirs: string[] = [];
@@ -34,7 +26,7 @@ afterEach(async () => {
   }
 });
 
-describe("OpenKino defaults, Agent catalog deduplication, batch normalization & BYOK picker routes", () => {
+describe("OpenKino defaults, Agent catalog and batch normalization", () => {
   it("produces valid OpenKino Cloud defaults from defaultConfig (production mode & hosted) and hostedGenerationConfig without openkino-cloud/*", async () => {
 
     // Production builds set MOCK_PROVIDER_ENABLED = false (import.meta.env.DEV === false).
@@ -51,18 +43,18 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
       const audDefault = prodDomain.defaultConfig("audio");
 
       expect(imgDefault).toMatchObject({
-        provider: "byok",
+        provider: "openkino",
         model: "openkino/nano-banana-3",
         mode: "标准",
       });
       expect(vidDefault).toMatchObject({
-        provider: "byok",
+        provider: "openkino",
         model: "openkino/magi-2",
         resolution: "1080p",
         mode: "全能参考",
       });
       expect(audDefault).toMatchObject({
-        provider: "byok",
+        provider: "openkino",
         model: "openkino/suno",
         resolution: "mp3",
         mode: "描述成曲",
@@ -74,25 +66,25 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
 
     for (const kind of ["image", "video", "audio"] as const) {
       const hosted = hostedGenerationConfig(kind);
-      expect(hosted.provider).toBe("byok");
+      expect(hosted.provider).toBe("openkino");
       expect(hosted.resolution).toBe(openkinoModelSpec(hosted.model)!.defaultResolution);
       expect(hosted.model).not.toContain("openkino-cloud/");
       expect(hosted.model.startsWith("openkino/")).toBe(true);
       expect(defaultConfig(kind, true)).toEqual(hosted);
     }
     expect(hostedGenerationConfig("video")).toMatchObject({
-      provider: "byok",
+      provider: "openkino",
       model: "openkino/magi-2",
       resolution: "1080p",
       mode: "全能参考",
     });
     expect(hostedGenerationConfig("image")).toMatchObject({
-      provider: "byok",
+      provider: "openkino",
       model: "openkino/nano-banana-3",
       mode: "标准",
     });
     expect(hostedGenerationConfig("audio")).toMatchObject({
-      provider: "byok",
+      provider: "openkino",
       model: "openkino/suno",
       resolution: "mp3",
       mode: "描述成曲",
@@ -100,11 +92,12 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
   });
 
   it("keeps tool descriptions free of hardcoded OpenKino model lists and updates claude-opus-5-5 context/output limits", () => {
-    const generateDesc = directoryDescription("canvas_generate_media", "");
-    const platformDesc = canvasToolDescriptions.canvas_platform;
-
-    for (const desc of [generateDesc, platformDesc]) {
-      expect(desc).toContain("config.provider='byok'");
+    const tools = publicCanvasToolCatalog();
+    for (const name of ["canvas_generate_media", "canvas_platform"]) {
+      const tool = tools.find(t => t.name === name)!;
+      const desc = tool.description;
+      expect(JSON.stringify(tool)).not.toMatch(/byok|openrouter|\bfal\b|byteplus|xai/i);
+      expect(desc).toContain("config.provider='openkino'");
       expect(desc).toContain("openkino/<id>");
       expect(desc).not.toContain("openkino/happywan");
       expect(desc).not.toContain("openkino/magi-2");
@@ -113,29 +106,16 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
       expect(desc).not.toContain("openkino/seedance-2.5");
     }
 
-    const opus = byokService("openkino").defaultChatModels.find(m => m.id === "claude-opus-5-5");
+    const opus = openkinoCloud.defaultChatModels.find(m => m.id === "claude-opus-5-5");
     expect(opus).toMatchObject({
       contextWindow: 1_000_000,
       maxOutputTokens: 128_000,
     });
   });
 
-  it("returns route-specific chat models from cloudAgentModelsForRoute and agentSourceOptionsForRoute", () => {
-    const openkinoIds = byokService("openkino").defaultChatModels.map(m => m.id);
-    const openrouterIds = byokService("openrouter").defaultChatModels.map(m => m.id);
-    const falIds = byokService("fal").defaultChatModels.map(m => m.id);
-    const customIds = byokService("openai-compatible").defaultChatModels.map(m => m.id);
-
-    expect(cloudAgentModelsForRoute(undefined).map(m => m.id)).toEqual(openkinoIds);
-    expect(cloudAgentModelsForRoute("platform").map(m => m.id)).toEqual(openkinoIds);
-    expect(cloudAgentModelsForRoute("openkino").map(m => m.id)).toEqual(openkinoIds);
-    expect(cloudAgentModelsForRoute("openrouter").map(m => m.id)).toEqual(openrouterIds);
-    expect(cloudAgentModelsForRoute("fal").map(m => m.id)).toEqual(falIds);
-    expect(cloudAgentModelsForRoute("openai-compatible").map(m => m.id)).toEqual(customIds);
-
-    const orOptions = agentSourceOptionsForRoute("openrouter");
-    expect(orOptions.find(o => o.source === "cloud")?.models.map(m => m.id)).toEqual(openrouterIds);
-    expect(orOptions.length).toBe(AGENT_SOURCE_OPTIONS.length);
+  it("lists only gateway chat models in the cloud Agent picker", () => {
+    const cloud = AGENT_SOURCE_OPTIONS.find(option => option.source === "cloud")!;
+    expect(cloud.models).toEqual(openkinoCatalog().data.filter(m => m.kind === "chat").map(m => ({ id: m.id, label: m.name })));
   });
 
   it("returns unified OpenKino Cloud models from PlatformService action=models through the gateway /v1/models", async () => {
@@ -182,50 +162,27 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
 
   });
 
-  it("deduplicates openkino/* in canvas_get_context detail=full, normalizes canvas_batch_edit items, and uses provider=byok in fal-key recovery", async () => {
+  it("exposes public models through both Agent tools, normalizes batch edits and previews a free gateway quote", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "openkino-agent-tools-"));
     tempDirs.push(root);
     const store = new ProjectStore(root);
     const project = await store.create("Agent Catalog Test");
-    const openkinoSvc = byokService("openkino");
+    const generate = vi.fn(async () => { throw new Error("Unexpected submission"); });
 
     const tools = new CanvasAgentTools({
       store,
       receiptRoot: path.join(root, "receipts"),
-      imageDefaults: () => defaultConfig("image"),
-      videoDefaults: () => defaultConfig("video"),
-      audioDefaults: () => defaultConfig("audio"),
-      byokCatalog: () => ({
-        configured: ["openkino", "openrouter"],
-        agentModelRoute: "openrouter",
-        imageModels: [
-          ...(openkinoSvc.defaultImageModels ?? []).map(m => ({
-            id: m.id,
-            provider: "byok" as const,
-            service: "openkino" as const,
-            label: `OpenKino Cloud · ${m.name}`,
-            kind: "image" as const,
-          })),
-          {
-            id: "openrouter/openai/gpt-image-1",
-            provider: "byok" as const,
-            service: "openrouter" as const,
-            label: "OpenRouter · openai/gpt-image-1",
-            kind: "image" as const,
-          },
-        ],
-        videoModels: (openkinoSvc.defaultVideoModels ?? []).map(m => ({
-          id: m.id,
-          provider: "byok" as const,
-          service: "openkino" as const,
-          label: `OpenKino Cloud · ${m.name}`,
-          kind: "video" as const,
-        })),
+      imageDefaults: () => hostedGenerationConfig("image"),
+      videoDefaults: () => hostedGenerationConfig("video"),
+      audioDefaults: () => hostedGenerationConfig("audio"),
+      platformCommand: async () => ({
+        gatewayCatalog: {
+          object: "list",
+          data: openkinoCatalog().data.map(model => ({ ...model, provider: "upstream-only" })),
+        },
       }),
-      quoteNonVideo: async () => quote,
-      generate: async (request) => {
-        throw new GenerationNotSubmittedError(request.project.id, request.taskId, new Error("fal API Key 未配置"));
-      },
+      quoteGeneration: async () => quote,
+      generate,
     });
 
     const grant = defaultCanvasGrant(project.id);
@@ -254,9 +211,12 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
         imageModels: Array<{ id: string }>;
         videoModels: Array<{ id: string }>;
         audioModels: Array<{ id: string }>;
-        byok?: { agentModelRoute: string };
       };
-      expect(ctx.byok?.agentModelRoute).toBe("openrouter");
+      expect(JSON.stringify(ctx)).not.toMatch(/byok|openrouter|\bfal\b|byteplus|xai/i);
+      const platform = await bound.call("canvas_platform", { action: "models" });
+      expect(platform.isError).toBeFalsy();
+      expect(platform.structuredContent).toMatchObject({ gatewayCatalog: { data: expect.arrayContaining([expect.objectContaining({ id: "magi-2" })]) } });
+      expect(JSON.stringify(platform.structuredContent)).not.toMatch(/upstream-only|byok|openrouter|\bfal\b|byteplus|xai/i);
 
       const imageIds = ctx.imageModels.map(m => m.id);
       const videoIds = ctx.videoModels.map(m => m.id);
@@ -265,15 +225,17 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
       expect(new Set(videoIds).size).toBe(videoIds.length);
       expect(new Set(audioIds).size).toBe(audioIds.length);
 
-      for (const m of openkinoSvc.defaultImageModels ?? []) {
+      for (const m of openkinoCloud.defaultImageModels) {
         expect(imageIds.filter(id => id === m.id)).toHaveLength(1);
       }
-      for (const m of openkinoSvc.defaultVideoModels ?? []) {
+      for (const m of openkinoCloud.defaultVideoModels) {
         expect(videoIds.filter(id => id === m.id)).toHaveLength(1);
       }
-      expect(imageIds).toContain("openrouter/openai/gpt-image-1");
+      for (const m of openkinoCloud.defaultAudioModels) {
+        expect(audioIds.filter(id => id === m.id)).toHaveLength(1);
+      }
 
-      // 2. Create an image node and a video node, then batch-edit them with mismatched provider="fal" + openkino/* model
+      // Batch edits infer the provider from each catalog model.
       const createdImg = await bound.call("canvas_create_node", {
         operationId: "op-create-img",
         kind: "image",
@@ -281,12 +243,7 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
         x: 0,
         y: 0,
         prompt: "A red lantern",
-        config: configuredGeneration("image", {
-          provider: "fal",
-          hasFalKey: false,
-          imageModel: "openkino/nano-banana-3",
-          videoModel: "openkino/magi-2",
-        }),
+        config: hostedGenerationConfig("image"),
       });
       const imgNodeId = (createdImg.structuredContent as { nodeId: string }).nodeId;
 
@@ -307,7 +264,6 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
             nodeId: imgNodeId,
             patch: {
               config: {
-                provider: "fal",
                 model: "openkino/kling-image-4",
                 ratio: "16:9",
                 resolution: "4K",
@@ -321,7 +277,6 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
             nodeId: vidNodeId,
             patch: {
               config: {
-                provider: "fal",
                 model: "openkino/happywan",
                 ratio: "16:9",
                 resolution: "720P",
@@ -335,27 +290,15 @@ describe("OpenKino defaults, Agent catalog deduplication, batch normalization & 
       });
       expect(batchRes.isError).toBeFalsy();
       const updated = store.get(project.id);
-      expect(updated.nodes.find(n => n.id === imgNodeId)?.config?.provider).toBe("byok");
+      expect(updated.nodes.find(n => n.id === imgNodeId)?.config?.provider).toBe("openkino");
       expect(updated.nodes.find(n => n.id === imgNodeId)?.config?.model).toBe("openkino/kling-image-4");
-      expect(updated.nodes.find(n => n.id === vidNodeId)?.config?.provider).toBe("byok");
+      expect(updated.nodes.find(n => n.id === vidNodeId)?.config?.provider).toBe("openkino");
       expect(updated.nodes.find(n => n.id === vidNodeId)?.config?.model).toBe("openkino/happywan");
 
-      // 3. fal API Key missing recovery directs Agent to provider="byok" and never mentions "it quotes the node itself"
-      const fp = canvasGenerationFingerprint(updated, imgNodeId);
-      const genRes = await bound.call("canvas_generate_media", {
-        operationId: "op-gen-fal-missing",
-        kind: "image",
-        nodeId: imgNodeId,
-        expectedFingerprint: fp,
-      });
-      expect(genRes.isError).toBe(true);
-      const errText = genRes.content.filter(c => c.type === "text").map(c => c.text).join("");
-      const errPayload = JSON.parse(errText) as { code: string; nextAction?: { recovery?: string } };
-      expect(errPayload.code).toBe("GENERATION_NOT_SUBMITTED");
-      expect(errPayload.nextAction?.recovery).toContain('config.provider="byok"');
-      expect(errPayload.nextAction?.recovery).toContain('config.model="openkino/<model>"');
-      expect(errPayload.nextAction?.recovery).not.toContain("config.provider=fal");
-      expect(errPayload.nextAction?.recovery).not.toContain("it quotes the node itself");
+      const preview = await bound.call("canvas_preview_generation", { nodeId: vidNodeId });
+      expect(preview.isError).toBeFalsy();
+      expect(preview.structuredContent).toMatchObject(quote);
+      expect(generate).not.toHaveBeenCalled();
     } finally {
       bound.dispose();
       tools.disposeQueries();
