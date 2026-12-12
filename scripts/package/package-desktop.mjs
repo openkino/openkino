@@ -1,7 +1,7 @@
 import { sealPackagedCreativeSkills } from "../build/build-creative-skills.mjs";
 import { packager } from "@electron/packager";
 import { createReadStream } from "node:fs";
-import { access, copyFile, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { access, copyFile, cp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -97,6 +97,9 @@ const outputs = await packager({
   },
   afterCopy: [
     async ({ buildPath }) => {
+      for (const directory of ["dist", "dist-electron"]) {
+        await cp(join(packageSource, directory), join(buildPath, directory), { recursive: true });
+      }
       const metadataPath = join(buildPath, "package.json");
       const metadata = JSON.parse(await readFile(metadataPath, "utf8"));
       metadata.canvasStudioDistribution = "openkino";
@@ -125,7 +128,7 @@ const outputs = await packager({
     "assets/local-audio-denoise",
   ],
   ignore: [
-    /^\/(?!dist(?:\/|$)|dist-electron(?:\/|$)|node_modules(?:\/|$)|assets(?:\/|$)|package\.json$|package-lock\.json$).+/,
+    /^\/(?!node_modules(?:\/|$)|assets(?:\/|$)|package\.json$|package-lock\.json$).+/,
     /^\/assets\/(?!brand(?:\/|$)|fonts(?:\/|$)).+/,
     /^\/node_modules\/(?:\.cache|\.vite|\.vite-temp)($|\/)/,
     /^\/node_modules\/@openai\/codex(?:-darwin-(?:arm64|x64))?(?:\/|$)/,
