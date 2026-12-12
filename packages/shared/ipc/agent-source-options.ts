@@ -27,8 +27,8 @@ export const AGENT_SOURCE_OPTIONS: readonly AgentSourceOption[] = [
     source: "cloud",
     label: "OpenKino Cloud",
     badge: "Cloud",
-    // Derived from the single OpenKino API catalog (20 flagship LLMs) so picker and pi-agent stay aligned.
-    models: cloudAgentModelsForRoute("openkino"),
+    // Read the active gateway catalog whenever the picker is rendered.
+    get models() { return cloudAgentModelsForRoute("openkino"); },
   },
   {
     source: "claude-local",

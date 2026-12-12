@@ -100,7 +100,7 @@ import {
   videoModeRatios,
 } from "../../../../packages/shared/models/generation-ui";
 import { configuredGeneration, rememberGeneration } from "../generation/generation-preferences";
-import { usesVideoEditing, videoEditingConfig } from "../../../../packages/shared/media/video-editing-config";
+import { usesVideoEditing, videoEditingConfig, videoEditingUsesSourceDuration } from "../../../../packages/shared/media/video-editing-config";
 import { orderedReferences, canvasMentionReferences } from "../../../../packages/shared/domain/references";
 import {
   videoFrameCount,
@@ -1398,6 +1398,7 @@ function LocalNodeComposer({
   const incoming = orderedReferences(project, node.id);
   const hasGenerationPrompt = Boolean(
     prompt.trim() ||
+    (config.model === "openkino/seedance-2.5" && Boolean(config.parameters?.draft_task_id)) ||
     (falV7ForEndpoint(config.model) && incoming.some(r => r.assetId)) ||
     (supportedPreset &&
       "allowEmptyPromptWithMedia" in supportedPreset &&
@@ -2418,8 +2419,8 @@ function LocalNodeComposer({
                     onChange={event => void save({ ...config, draft: event.target.checked })} />{composerCopy.draftMode}</label>
                   <p>{composerCopy.draftModeHint}</p>
                 </>}
-                {node.kind === "video" && usesVideoEditing(config) && <p>{composerCopy.editingDuration(config.duration)}</p>}
-                {((node.kind === "video" && !config.model.includes("avatar4") && !falV7UsesSourceDuration(config.model)) || config.model.includes("minimax-music-3") || config.model==="minimax/music-3" || config.model.includes("elevenlabs-sfx") || config.model.includes("sound-effects/v2") || (node.kind==="audio" && !!falV7ForModel(config.model) && falV7[falV7ForModel(config.model)!].capability.durations.some(d=>d>0))) && !usesVideoEditing(config) && config.model !== "topaz/upscale/video/precision" && (
+                {node.kind === "video" && videoEditingUsesSourceDuration(config) && <p>{composerCopy.editingDuration(config.duration)}</p>}
+                {((node.kind === "video" && !config.model.includes("avatar4") && !falV7UsesSourceDuration(config.model)) || config.model.includes("minimax-music-3") || config.model==="minimax/music-3" || config.model.includes("elevenlabs-sfx") || config.model.includes("sound-effects/v2") || (node.kind==="audio" && !!falV7ForModel(config.model) && falV7[falV7ForModel(config.model)!].capability.durations.some(d=>d>0))) && !videoEditingUsesSourceDuration(config) && config.model !== "topaz/upscale/video/precision" && (
                   <label>
                     {composerCopy.duration}
                     <DurationInput

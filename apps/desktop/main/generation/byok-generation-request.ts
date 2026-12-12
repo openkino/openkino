@@ -107,7 +107,7 @@ export function buildByokGenerationRequest(
       : [];
     const rawBody: Record<string, unknown> = {
       model: parsed.upstreamModel,
-      prompt,
+      ...(typeof input.prompt === "string" ? { prompt } : {}),
       ...(typeof input.duration === "number" &&
       (input.duration > 0 || input.duration === -1)
         ? { duration: input.duration }

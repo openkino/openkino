@@ -78,7 +78,7 @@ const zhOptions = new Map(Object.entries({
 const englishOptions = new Map(Object.entries({
   auto: "Auto", adaptive: desktopMessage("en", "desktop.node.composer.adaptive"),
   "768sq": "768px (0.5K)", "1.5K": "1.5K", "480P": "480p", "720P": "720p", "1080P": "1080p", "4k": "4K", "8K": "8K",
-  参考生视频: "Reference to video", 视频续写: "Video extension", 音频驱动: "Audio-driven", 歌曲: "Song", 纯音乐: "Instrumental",
+  关键帧: "Keyframes", 参考生视频: "Reference to video", 视频续写: "Video extension", 音频驱动: "Audio-driven", 歌曲: "Song", 纯音乐: "Instrumental",
   歌词成曲: "Lyrics to song", 描述成曲: "Description to song",
   mp3: "MP3", m4a: "M4A", wav: "WAV", png: "PNG", jpeg: "JPEG", webp: "WebP", gif: "GIF", svg: "SVG", mp4: "MP4", mov: "MOV",
   standard: "Standard", transparent: "Transparent", opaque: "Opaque", origin: "Original",
@@ -104,6 +104,7 @@ const englishBlockers = new Map(Object.entries({
 }));
 
 const zhHostedLabels = new Map(Object.entries({
+  draft:"草稿预演（480p）",draft_task_id:"草稿 ID → 成片（清空提示与参考）",svg_model:"SVG 作者模型",
   seed: "随机种子", generate_audio: "生成音频", negative_prompt: "负面提示词",
   enhance_prompt: "提示词优化", return_last_frame: "返回尾帧", watermark: "添加水印",
   web_search: "联网搜索", audio_setting: "音频设置", thinking_level: "思考级别",
@@ -119,6 +120,7 @@ const zhHostedLabels = new Map(Object.entries({
 }));
 
 const englishHostedLabels = new Map(Object.entries({
+  draft:"Draft preview (480p)",draft_task_id:"Draft task ID to final video (clear prompt and references)",svg_model:"SVG author model",
   seed: "Random seed", generate_audio: "Generate audio", negative_prompt: "Negative prompt",
   enhance_prompt: "Enhance prompt", return_last_frame: "Return last frame", watermark: "Watermark",
   web_search: "Web search", audio_setting: "Audio setting", thinking_level: "Thinking level",

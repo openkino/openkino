@@ -14,9 +14,12 @@ function CatalogApp() {
   useSyncExternalStore(onOpenkinoCatalogChanged, openkinoCatalog);
   const [catalogError, setCatalogError] = useState<string>();
   useEffect(() => {
-    void window.studio.platformCommand({action:'models'}).then(result => {
+    const refresh = () => { void window.studio.platformCommand({action:'models'}).then(result => {
       setOpenkinoCatalog(result.gatewayCatalog!);
-    }, error => setCatalogError(String(error)));
+      setCatalogError(undefined);
+    }, error => setCatalogError(String(error))); };
+    refresh();
+    return window.studio.onPlatformAccountChanged?.(refresh);
   }, []);
   return <>
     {catalogError && <div role="alert">{catalogError}</div>}

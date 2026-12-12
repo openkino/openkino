@@ -21,6 +21,7 @@ export interface OpenkinoModelSpec {
   readonly maxVideos: number;
   readonly maxAudios: number;
   readonly maxTotalReferences?: number;
+  readonly maxKeyframes?: number;
   readonly maxVideoRefSeconds?: number;
   readonly maxAudioRefSeconds?: number;
   readonly minAudioClipSeconds?: number;
@@ -55,7 +56,8 @@ function specFromCatalog(model: OpenkinoCatalogModel): OpenkinoModelSpec {
   const video = model.kind === 'video';
   const audio = model.kind === 'audio';
   const modes = video ? [
-    ...(c.modes.includes('reference') ? ['全能参考'] : ['标准']),
+    ...(c.modes.includes('reference') ? ['全能参考'] : []),
+    ...(c.modes.includes('text_to_video') ? ['标准'] : []),
     ...(c.supports_first_frame ? [c.supports_last_frame ? '首尾帧' : '首帧'] : []),
     ...(c.supports_keyframes ? ['关键帧'] : []),
     ...(c.modes.includes('edit') ? ['视频编辑'] : []),
@@ -65,7 +67,8 @@ function specFromCatalog(model: OpenkinoCatalogModel): OpenkinoModelSpec {
   if (c.supports_audio_toggle) fields.push({key:'generate_audio',label:'生成音频',type:'boolean'});
   if (c.supports_return_last_frame) fields.push({key:'return_last_frame',label:'返回尾帧',type:'boolean'});
   if (c.supports_draft) fields.push({key:'draft',label:'草稿预演',type:'boolean'},{key:'draft_task_id',label:'草稿任务 ID → 成片',type:'text'});
-  if (c.output_formats) fields.push({key:'output_format',label:'输出格式',type:'select',options:c.output_formats});
+  if (c.output_formats && !audio) fields.push({key:'output_format',label:'输出格式',type:'select',options:c.output_formats});
+  if (c.output_formats?.includes('svg') && c.supports_markup) fields.push({key:'svg_model',label:'SVG 作者模型',type:'text'});
   if (c.versions) fields.push({key:'version',label:'版本',type:'select',options:c.versions});
   const tasks = [...(c.modes.includes('upscale') ? ['upscale'] : []), ...(c.modes.some(mode => mode === 'svg' || mode === 'svg_layering') && !c.supports_markup ? ['svg'] : [])];
   if (tasks.length) fields.push({key:'task',label:'专项任务',type:'select',options:tasks});
@@ -86,7 +89,7 @@ function specFromCatalog(model: OpenkinoCatalogModel): OpenkinoModelSpec {
     counts: intRange(1, c.max_n!),
     references: c.max_video_refs || c.max_audio_refs ? 'multimodal' : c.max_image_refs ? 'images' : 'none',
     maxImages: c.max_image_refs, maxVideos: c.max_video_refs, maxAudios: c.max_audio_refs,
-    maxTotalReferences: c.max_total_refs,
+    maxTotalReferences: c.max_total_refs, maxKeyframes:c.max_keyframes,
     ...referenceProtocol(model.id), fields,
   };
 }

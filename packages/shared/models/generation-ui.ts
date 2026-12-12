@@ -65,7 +65,7 @@ function openkinoPresetFromSpec<K extends "image" | "video" | "audio">(
     maxReferences,
     ...(spec.allowEmptyPromptWithMedia ? { allowEmptyPromptWithMedia: true as const } : {}),
     ...(spec.allowEmptyPromptModes ? { allowEmptyPromptModes: spec.allowEmptyPromptModes } : {}),
-    batchMode: "per-output" as const,
+    batchMode: kind === "image" ? "single-request" as const : "per-output" as const,
   };
 }
 
@@ -114,7 +114,7 @@ export function videoModeRatios(model: string, mode?: string): string[] | undefi
   if (spec && spec.kind === "video") {
     const modeSpecific = mode && spec.modeRatios?.[mode];
     if (modeSpecific) return [...modeSpecific];
-    if (spec.modeRatios) return [...spec.ratios];
+    return [...spec.ratios];
   }
   return falVeoGrokRatios(model, mode);
 }
@@ -146,23 +146,9 @@ function byokFallbackModel(kind: NodeKind, modelId: string) {
   };
 }
 
-function isLegacyDefaultResolution(rawLower: string, spec: OpenkinoModelSpec): boolean {
-  return (
-    (spec.kind === "video" && rawLower === "720p" && spec.resolutions.length === 1) ||
-    (spec.kind === "image" && rawLower === "1k" && (spec.defaultResolution === "2K" || spec.defaultResolution === "auto")) ||
-    (spec.kind === "audio" && rawLower === "standard")
-  );
-}
-
-function canonicalOpenkinoResolution(raw: string | undefined, spec?: OpenkinoModelSpec): string | undefined {
-  const trimmed = raw?.trim() ?? "";
-  if (!spec) return trimmed || undefined;
-  if (!trimmed) return spec.defaultResolution;
-  const lower = trimmed.toLowerCase();
-  const matched = spec.resolutions.find(candidate => candidate.toLowerCase() === lower);
-  if (matched) return matched;
-  if (isLegacyDefaultResolution(lower, spec)) return spec.defaultResolution;
-  return trimmed;
+function canonicalOpenkinoResolution(raw: string, spec?: OpenkinoModelSpec): string {
+  const trimmed = raw.trim();
+  return spec?.resolutions.find(candidate => candidate.toLowerCase() === trimmed.toLowerCase()) ?? trimmed;
 }
 
 /** Shared BYOK / OpenKino Cloud media request payload builder used by both UI generation and Agent video preparation. */
@@ -252,6 +238,18 @@ export function buildByokMediaInput(
   }
 
   if (kind === "video") {
+    if (params?.draft_task_id !== undefined) {
+      if (!spec?.fields.some(field => field.key === 'draft_task_id')) throw new Error('当前模型不支持草稿成片。');
+      if (typeof params.draft_task_id !== 'string' || !params.draft_task_id.trim()) throw new Error('draft_task_id 不能为空。');
+      if (params.draft === true || prompt.trim() || prepared.length) throw new Error('草稿成片继承提示词和参考素材；请清空提示词和参考连接，不要同时开启 draft。');
+      for (const key of Object.keys(params)) if (!['draft_task_id','draft','output_format','return_last_frame','watermark'].includes(key)) throw new Error(`草稿成片不接受继承参数 ${key}。`);
+      if (resolvedRes !== '1080p' && resolvedRes !== '4k') throw new Error('草稿成片仅支持 1080p / 4k。');
+      return {_kind:'video',count:config.count,draft_task_id:params.draft_task_id.trim(),resolution:resolvedRes,
+        ...(typeof params.output_format === 'string' ? {output_format:params.output_format} : {}),
+        ...(typeof params.return_last_frame === 'boolean' ? {return_last_frame:params.return_last_frame} : {}),
+        ...(typeof params.watermark === 'boolean' ? {watermark:params.watermark} : {})};
+    }
+    if (params?.draft === true && resolvedRes !== '480p') throw new Error('草稿预演仅支持 480p。');
     const isHappywan = upstreamModel === "happywan";
     const isSeedanceBase = upstreamModel === "seedance-2.5";
     const isSeedanceFlash = upstreamModel === "seedance-2.5-flash";
@@ -289,7 +287,6 @@ export function buildByokMediaInput(
       ...(!isSeedanceBase && typeof params?.web_search === "boolean" ? { web_search: params.web_search } : {}),
       ...(videoTools.length > 0 ? { tools: videoTools } : {}),
       ...(isSeedanceBase && typeof params?.draft === "boolean" ? { draft: params.draft } : {}),
-      ...(isSeedanceBase && typeof params?.draft_task_id === "string" && params.draft_task_id.trim() ? { draft_task_id: params.draft_task_id.trim() } : {}),
       ...(typeof params?.audio_setting === "string" && params.audio_setting.trim() ? { audio_setting: params.audio_setting.trim() } : {}),
       ...(typeof params?.nsfw_check === "boolean" ? { nsfw_check: params.nsfw_check } : {}),
     };
@@ -303,7 +300,7 @@ export function buildByokMediaInput(
         ...(resolvedRes ? { resolution: resolvedRes } : {}),
         ...(isHappywan || isSeedance
           ? { duration: -1, aspect_ratio: "adaptive" }
-          : { ...(config.ratio && config.ratio !== "auto" ? { aspect_ratio: config.ratio } : {}) }),
+          : { duration:config.duration, ...(config.ratio && config.ratio !== "auto" ? { aspect_ratio: config.ratio } : {}) }),
         ...(videoUrls.length > 0 ? { video_urls: videoUrls } : {}),
         ...(imageUrls.length > 0 ? { image_urls: imageUrls } : {}),
         ...(audioUrls.length > 0 && (spec?.maxAudios ?? 1) > 0 ? { audio_urls: audioUrls } : {}),
@@ -333,6 +330,19 @@ export function buildByokMediaInput(
         ...(extendRefImages ? { image_urls: extendRefImages, ...(isHappywan ? { generation_type: "reference" } : {}) } : {}),
         ...videoVendorParams,
       };
+    }
+
+    if (config.mode === '关键帧') {
+      if (!spec?.modes.includes('关键帧')) throw new Error('当前模型不支持关键帧。');
+      const explicitFirst = imageRefs.find(ref => ref.role === 'first-frame')?.dataUri;
+      const last = imageRefs.find(ref => ref.role === 'last-frame')?.dataUri;
+      const remaining = imageRefs.filter(ref => ref.role !== 'first-frame' && ref.role !== 'last-frame');
+      const first = explicitFirst ?? remaining[0]?.dataUri;
+      const keyframes = remaining.slice(explicitFirst ? 0 : 1);
+      if (!first || keyframes.length > spec.maxKeyframes! || imageRefs.length > spec.maxImages || videoUrls.length || audioUrls.length) throw new Error('关键帧模式需要首帧、至多 8 张中间帧和可选尾帧，不接受音视频参考。');
+      return {_kind:'video',prompt,count:config.count,duration:config.duration,resolution:resolvedRes,
+        ...(config.ratio !== 'auto' ? {aspect_ratio:config.ratio} : {}),
+        image_with_roles:[{url:first,role:'first_frame'},...keyframes.map(ref => ({url:ref.dataUri,role:'keyframe'})),...(last ? [{url:last,role:'last_frame'}] : [])],...videoVendorParams};
     }
 
     if (isFrameMode) {
@@ -465,19 +475,18 @@ export function buildByokMediaInput(
         const nestedMax = rawNested && typeof rawNested === "object" && !Array.isArray(rawNested)
           ? (rawNested as { max_images?: unknown }).max_images
           : undefined;
-        const rawMax = typeof params?.sequential_max_images === "number" && Number.isFinite(params.sequential_max_images)
-          ? params.sequential_max_images
-          : typeof nestedMax === "number" && Number.isFinite(nestedMax)
-            ? nestedMax
-            : 4;
-        return { max_images: Math.max(2, Math.min(4, Math.round(rawMax))) };
+        const rawMax = params?.sequential_max_images ?? nestedMax;
+        if (typeof rawMax !== 'number' || !Number.isInteger(rawMax) || rawMax < 2 || rawMax > 4) throw new Error('Kling 组图必须显式设置 max_images 为 2–4 的整数。');
+        if (config.count !== 1) throw new Error('Kling 组图仅支持 count=1；max_images 决定组图数量。');
+        return {max_images:rawMax};
       })()
     : undefined;
   const gptSvgConfig = isGptSvg
     ? (params?.svg && typeof params.svg === "object" && !Array.isArray(params.svg)
         ? params.svg
-        : { model: "gpt-5.4" })
+        : typeof params?.svg_model === "string" && params.svg_model.trim() ? {model:params.svg_model.trim()} : undefined)
     : undefined;
+  if (isGptSvg && (!gptSvgConfig || typeof (gptSvgConfig as Record<string, unknown>).model !== 'string')) throw new Error('SVG 输出必须显式指定 svg.model（SVG 作者模型）。');
   const paramVideoUrls = Array.isArray(params?.video_urls)
     ? params.video_urls.filter((u): u is string => typeof u === "string" && u.trim().length > 0)
     : [];
@@ -691,6 +700,10 @@ export function generationPreflightFailure(
             : "data:image/png;base64,YQ==",
       };
     });
+    if (kind === 'video' && config.provider === 'byok' && config.parameters?.draft_task_id !== undefined) {
+      buildByokMediaInput('video',prompt,config,prepared);
+      return undefined;
+    }
     const requestPrompt = buildFalPrompt(
       prompt,
       references,
@@ -825,13 +838,16 @@ export function generationPreflightFailure(
           }
         }
 
+        if (!spec.modes.includes(config.mode)) throw new Error(`${modelLabel} 不支持模式 ${config.mode}。`);
+        if (!spec.ratios.includes(config.ratio)) throw new Error(`${modelLabel} 不支持比例 ${config.ratio}。`);
+        if (!spec.counts.includes(plan.outputsPerRequest)) throw new Error(`${modelLabel} 不支持生成数量 ${config.count}。`);
         const resLower = (config.resolution ?? "").trim().toLowerCase();
         const resMatches = spec.resolutions.some(candidate => candidate.toLowerCase() === resLower);
-        if (!resMatches && !isLegacyDefaultResolution(resLower, spec)) {
+        if (!resMatches) {
           throw new Error(`${modelLabel} 不支持分辨率 ${config.resolution}，可选：${spec.resolutions.join(" / ")}。`);
         }
 
-        if (kind === "video" && !isEditMode && !spec.durations.includes(config.duration)) {
+        if (kind === "video" && !(isEditMode && spec.durations.includes(-1)) && !spec.durations.includes(config.duration)) {
           const minDur = spec.durations.find(duration => duration > 0);
           const maxDur = spec.durations[spec.durations.length - 1];
           throw new Error(`${modelLabel} 视频时长需在 ${minDur}–${maxDur} 秒之间，当前为 ${config.duration} 秒。`);
@@ -925,6 +941,7 @@ export function generationPreflightFailure(
         if (!requestPrompt.trim() && !allowsEmptyByMedia && !allowsEmptySunoInstrumental && !allowsEmptyBananaTask && !allowsEmptySeedreamDecomp) {
           throw new Error("请填写提示词");
         }
+        buildByokMediaInput(kind,requestPrompt,{...config,count:plan.outputsPerRequest},prepared);
         return undefined;
       }
       if (!requestPrompt.trim()) throw new Error("请填写提示词");
@@ -939,7 +956,7 @@ export function generationPreflightFailure(
   }
 }
 
-/** BYOK has no trustworthy in-app price quote; show ownership and uncertainty. */
+/** Composer summary; gateway prices are fetched when preparing an approval. */
 export function generationBillingSummary(
   kind: NodeKind,
   config: GenerationConfig,
