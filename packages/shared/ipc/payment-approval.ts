@@ -45,7 +45,6 @@ export interface PaymentApproval {
 function videoHasAudio(config: GenerationConfig) {
   return config.provider === "mock" || config.parameters?.generate_audio;
 }
-}
 
 export function paymentItem(input: { nodeId: string; title: string; kind: "image" | "video" | "audio";
   config: GenerationConfig; prompt?: string; generateAudio?: boolean }, locale: DesktopLocale = "zh-CN"): PaymentApprovalItem {

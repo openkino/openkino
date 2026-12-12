@@ -443,7 +443,7 @@ export class OpenkinoMediaClient implements CloudTransport {
   async submit(model: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<CloudHandle> {
     const request = buildOpenkinoGenerationRequest(model, input);
 
-    if (kind === "audio") {
+    if (request.kind === "audio") {
       const response = await this.requestJson(`${this.baseUrl}${request.path}`, request.body, signal);
       const taskId = typeof response.task_id === "string"
         ? response.task_id
@@ -470,7 +470,7 @@ export class OpenkinoMediaClient implements CloudTransport {
       return handle;
     }
 
-    if (kind === "video") {
+    if (request.kind === "video") {
       const body = await this.stagePayloadMedia(request.body, signal);
       const response = await this.requestJson(`${this.baseUrl}${request.path}`, body, signal);
       const taskId = typeof response.task_id === "string"
