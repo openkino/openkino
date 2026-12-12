@@ -102,8 +102,8 @@ export const BYOK_SERVICES: readonly ByokServiceDefinition[] = [
     get defaultAudioModels() { return openkinoCatalog().data.filter(m => m.kind === 'audio').map(m => ({id:`openkino/${m.id}`,name:m.name,specEn:openkinoCatalogDescription(m),specZh:openkinoCatalogDescription(m),creditsPerTrack:m.credits_per_generation!})); },
     defaultImageModel: "openkino/nano-banana-3",
     defaultVideoModel: "openkino/magi-2",
-    noteEn: "Sign in once with Google OAuth to use all 20 LLMs, 8 image, 8 video & Suno music models directly in OpenKino Desktop — no API key required.",
-    noteZh: "使用 Google 授权登录 OpenKino 账号，即可免 Key 直接在桌面端使用全部 20 款大模型、8 款图模型、8 款视频模型与 Suno 音乐模型。",
+    noteEn: "Sign in once with Google OAuth to use the available chat, image, video and music models directly in OpenKino Desktop — no API key required.",
+    noteZh: "使用 Google 授权登录 OpenKino 账号，即可免 Key 直接在桌面端使用当前可用的对话、图片、视频和音乐模型。",
   },
   {
     id: "fal",

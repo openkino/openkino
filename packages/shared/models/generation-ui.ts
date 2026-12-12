@@ -64,6 +64,8 @@ function openkinoPresetFromSpec<K extends "image" | "video" | "audio">(
     references: spec.references,
     minReferences: 0,
     maxReferences,
+    maxImages: spec.maxImages, maxVideos: spec.maxVideos, maxAudios: spec.maxAudios,
+    maxDocuments: spec.maxDocuments, maxKeyframes: spec.maxKeyframes,
     ...(spec.allowEmptyPromptWithMedia ? { allowEmptyPromptWithMedia: true as const } : {}),
     ...(spec.allowEmptyPromptModes ? { allowEmptyPromptModes: spec.allowEmptyPromptModes } : {}),
     batchMode: kind === "image" ? "single-request" as const : "per-output" as const,
@@ -354,7 +356,7 @@ export function buildByokMediaInput(
       const remaining = imageRefs.filter(ref => ref.role !== 'first-frame' && ref.role !== 'last-frame');
       const first = explicitFirst ?? remaining[0]?.dataUri;
       const keyframes = remaining.slice(explicitFirst ? 0 : 1);
-      if (!first || keyframes.length > spec.maxKeyframes! || imageRefs.length > spec.maxImages || videoUrls.length || audioUrls.length) throw new Error('关键帧模式需要首帧、至多 8 张中间帧和可选尾帧，不接受音视频参考。');
+      if (!first || keyframes.length > spec.maxKeyframes! || imageRefs.length > spec.maxImages || videoUrls.length || audioUrls.length) throw new Error(`关键帧模式需要首帧、至多 ${spec.maxKeyframes} 张中间帧和可选尾帧，不接受音视频参考。`);
       return {_kind:'video',prompt,count:config.count,duration:config.duration,resolution:resolvedRes,
         ...(config.ratio !== 'auto' ? {aspect_ratio:config.ratio} : {}),
         image_with_roles:[{url:first,role:'first_frame'},...keyframes.map(ref => ({url:ref.dataUri,role:'keyframe'})),...(last ? [{url:last,role:'last_frame'}] : [])],...videoVendorParams};
@@ -505,13 +507,23 @@ export function buildByokMediaInput(
         : typeof params?.svg_model === "string" && params.svg_model.trim() ? {model:params.svg_model.trim()} : undefined)
     : undefined;
   if (isGptSvg && (!gptSvgConfig || typeof (gptSvgConfig as Record<string, unknown>).model !== 'string')) throw new Error('SVG 输出必须显式指定 svg.model（SVG 作者模型）。');
-  const paramVideoUrls = Array.isArray(params?.video_urls)
-    ? params.video_urls.filter((u): u is string => typeof u === "string" && u.trim().length > 0)
+  const urlList = (value: unknown) => Array.isArray(value)
+    ? value.filter((url): url is string => typeof url === 'string' && url.trim().length > 0)
     : [];
-  const mergedImageVideoUrls = videoUrls.length > 0 ? videoUrls : paramVideoUrls;
-  const paramDocumentUrls = Array.isArray(params?.document_urls)
-    ? params.document_urls.filter((u): u is string => typeof u === "string" && u.trim().length > 0)
-    : [];
+  const paramVideoUrls = urlList(params?.video_urls);
+  const videoUrl = typeof params?.video_url === 'string' ? params.video_url.trim() : urlList(params?.video_url);
+  const mergedImageVideoUrls = videoUrls.length ? videoUrls : paramVideoUrls;
+  const paramDocumentUrls = urlList(params?.document_urls);
+  if (spec) {
+    if ((videoUrls.length && paramVideoUrls.length) || (mergedImageVideoUrls.length && videoUrl.length))
+      throw new Error('请只使用一种视频参考来源：画布连接、video_urls 或 video_url。');
+    const videoCount = typeof videoUrl === 'string' ? Number(Boolean(videoUrl)) : videoUrl.length;
+    if (mergedImageVideoUrls.length + videoCount > spec.maxVideos) throw new Error(`最多支持 ${spec.maxVideos} 段参考视频。`);
+    if (paramDocumentUrls.length) {
+      if (spec.maxDocuments === undefined) throw new Error('当前模型不支持 document_urls。');
+      if (paramDocumentUrls.length > spec.maxDocuments) throw new Error(`最多支持 ${spec.maxDocuments} 份参考文档。`);
+    }
+  }
   const omitResolution = isMuseImage || !resolvedRes || resolvedRes.toLowerCase() === "auto";
   const omitAspectRatio =
     !config.ratio ||
@@ -529,11 +541,7 @@ export function buildByokMediaInput(
     ...(!omitResolution ? { resolution: resolvedRes } : {}),
     ...(imageUrls.length > 0 ? { image_urls: imageUrls } : {}),
     ...(mergedImageVideoUrls.length > 0 ? { video_urls: mergedImageVideoUrls } : {}),
-    ...(typeof params?.video_url === "string" && params.video_url.trim()
-      ? { video_url: params.video_url.trim() }
-      : Array.isArray(params?.video_url) && params.video_url.length > 0
-        ? { video_url: params.video_url.filter((u): u is string => typeof u === "string" && u.trim().length > 0) }
-        : {}),
+    ...(videoUrl.length ? { video_url: videoUrl } : {}),
     ...(paramDocumentUrls.length > 0 ? { document_urls: paramDocumentUrls } : {}),
     ...(typeof params?.quality === "string" && params.quality.trim() ? { quality: params.quality.trim() } : {}),
     ...(outputFormat ? { output_format: outputFormat } : {}),

@@ -20,6 +20,7 @@ export interface OpenkinoModelSpec {
   readonly maxImages: number;
   readonly maxVideos: number;
   readonly maxAudios: number;
+  readonly maxDocuments?: number;
   readonly maxTotalReferences?: number;
   readonly maxKeyframes?: number;
   readonly maxVideoRefSeconds?: number;
@@ -88,7 +89,7 @@ function specFromCatalog(model: OpenkinoCatalogModel): OpenkinoModelSpec {
     defaultDuration: video ? c.default_duration_sec! : 0,
     counts: intRange(1, c.max_n!),
     references: c.max_video_refs || c.max_audio_refs ? 'multimodal' : c.max_image_refs ? 'images' : 'none',
-    maxImages: c.max_image_refs, maxVideos: c.max_video_refs, maxAudios: c.max_audio_refs,
+    maxImages: c.max_image_refs, maxVideos: c.max_video_refs, maxAudios: c.max_audio_refs, maxDocuments: c.max_document_refs,
     maxTotalReferences: c.max_total_refs, maxKeyframes:c.max_keyframes,
     ...referenceProtocol(model.id), fields,
   };
