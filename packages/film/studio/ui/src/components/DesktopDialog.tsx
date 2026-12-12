@@ -157,7 +157,6 @@ export function DesktopDialog({ open, onClose }: { open: boolean; onClose: () =>
                 </Tooltip>
               ))}
             </div>
-            <div className="mt-2.5 text-[12px] text-[var(--text-muted)]">{t('desktop.orOwnKey')}</div>
           </div>
         </div>
 

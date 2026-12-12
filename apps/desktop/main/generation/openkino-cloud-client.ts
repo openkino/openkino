@@ -356,7 +356,7 @@ export class OpenkinoMediaClient implements CloudTransport {
   }
 
   /**
-   * Downloads media from an external CDN URL WITHOUT sending the user's API key.
+   * Downloads media from an external CDN URL WITHOUT sending the user's session token.
    * Enforces safe URL checks (HTTPS or loopback, no private IP literal) and safely follows
    * up to 3 HTTPS redirects, re-validating every hop (URL + DNS private IP check).
    */
