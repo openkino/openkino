@@ -433,7 +433,7 @@ async function lookMedia(target, at, range, opts, moments = []) {
   const file = resolve(target);
   if (!existsSync(file) || !statSync(file).isFile()) throw new UsageError(`${target}: no such file`);
   const dir = outDir(homeFor(dirname(file)), 'look');
-  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate:stream_disposition=attached_pic:stream_tags=alpha_mode', '-of', 'json', file], { encoding: 'utf8', windowsHide: true });
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate,duration:stream_disposition=attached_pic:stream_tags=alpha_mode', '-of', 'json', file], { encoding: 'utf8', windowsHide: true });
   let info;
   try { info = JSON.parse(probe.stdout); } catch { return { ok: false, lines: [`✗ ${target}: ffprobe cannot read it`], files: [] }; }
   const video = (info.streams ?? []).find((x) => x.codec_type === 'video' && !x.disposition?.attached_pic);
@@ -467,7 +467,9 @@ async function lookMedia(target, at, range, opts, moments = []) {
     writeFileSync(out, frame.data); files.push(out);
   } else {
     /* ffmpeg has no frame at the file's own end: the last one a sheet can draw is two frames before it */
-    const lastFrame = Math.max(0, dur - (fps ? 2 / fps : 0.04));
+    const videoDuration = Number(video?.duration);
+    const pictureEnd = videoDuration > 0 ? Math.min(dur, videoDuration) : dur;
+    const lastFrame = Math.max(0, pictureEnd - (fps ? 2 / fps : 0.04));
     /* several moments: each time once and each range MOMENT_FRAMES frames across it (--count frames), in their order */
     const picked = several ? momentTimes(moments, Math.max(1, Math.round(opts.count ?? MOMENT_FRAMES))).map((t) => Math.min(Math.max(0, t), lastFrame)) : [];
     const [from, to] = several ? [Math.min(...picked), Math.max(...picked, Math.min(...picked) + 0.04)]
