@@ -1997,8 +1997,7 @@ async function initialize(): Promise<void> {
   const firstWindow = headlessStartup ? undefined : await createStudioWindow(savedDesktop?.projectId ?? store.currentId, true, savedDesktop?.id);
   // Local MCP is available by default; explicit opt-out wins over legacy opt-in.
   const externalControlEnabled = process.env.STUDIO_EXTERNAL_CONTROL !== "0" && !process.argv.includes("--no-external-control");
-  if (externalControlEnabled) {
-    try {
+  try {
     // External edit approvals per clientId+project, kept while the app runs so a
     // binding resuming on another window of the same project is not re-asked.
     // Explicit user revocation or desktop_release ends this authorization.
@@ -2234,11 +2233,10 @@ async function initialize(): Promise<void> {
     externalStatus = { state: "ready", detail: "本机连接服务已就绪。项目编辑需在此应用确认。", launcherPath, instructions: externalAgentInstructions(launcherPath, root, undefined, publicOpenkinoRelease, { locale: locale() }) };
     }
     app.once("will-quit", () => { externalControlLifetime.abort(); externalGrants.clear(); });
-    } catch (error) {
-      externalControlLifetime.abort();
-      console.error("OpenKino local Agent service failed to start", error);
-      externalStatus = { state: "error", detail: "外部 Agent 服务启动失败。请检查应用安装和数据目录权限，重启后再次诊断。" };
-    }
+  } catch (error) {
+    externalControlLifetime.abort();
+    console.error("OpenKino local Agent service failed to start", error);
+    externalStatus = { state: "error", detail: "外部 Agent 服务启动失败。请检查应用安装和数据目录权限，重启后再次诊断。" };
   }
   register("externalAgentStatus", () => {
     const target = getWindow();
