@@ -240,7 +240,6 @@ const claudeExecutable = () => resolveClaudeExecutable(runtimeResources);
 configureAntigravityResource(runtimeResources, dataRoot);
 configureYtDlpResource(signal => runtimeResources.ensure("ytdlp", signal));
 process.env.OPENKINO_NATIVE_FONT_HOME = path.join(dataRoot, "pop-storage", "font-home");
-let prepareInternalCanvasConnection: ((projectId: string, chatId: string) => Promise<{ url: string; token: string }>) | undefined;
 /** The node a window has open over its canvas (preview, text document or edit), or undefined when its canvas is not mounted on that project. */
 let viewedCanvasNode: ((owner: BrowserWindow, projectId: string) => Promise<string | undefined>) | undefined;
 // UI acceptance uses an isolated data root and never steals the user's window.
@@ -1082,7 +1081,7 @@ async function initialize(): Promise<void> {
       };
     })(),
     turnContext: async (projectId, references, chatId) => {
-      const connection = await prepareInternalCanvasConnection!(projectId, chatId);
+      const connection = await prepareInternalCanvasConnection(projectId, chatId);
       // References come only from explicit @ mentions; the canvas selection is never attached.
       // The edit node open in this window travels with each turn, read from the host at send time.
       const owner = windowContext.getStore();
@@ -1991,14 +1990,12 @@ async function initialize(): Promise<void> {
   const firstWindow = headlessStartup ? undefined : await createStudioWindow(savedDesktop?.projectId ?? store.currentId, true, savedDesktop?.id);
   // Local MCP is available by default; explicit opt-out wins over legacy opt-in.
   const externalControlEnabled = process.env.STUDIO_EXTERNAL_CONTROL !== "0" && !process.argv.includes("--no-external-control");
-  if (externalControlEnabled) {
-    try {
-    // External edit approvals per clientId+project, kept while the app runs so a
-    // binding resuming on another window of the same project is not re-asked.
-    // Explicit user revocation or desktop_release ends this authorization.
-    const approvedEdits = new Set<string>();
-    const pairedClient = (clientName?: string) => isPairedClient(root, clientName);
-    const createControl = (internalScope?: { projectId: string; chatId: string }) => createDesktopControl({
+  // External edit approvals per clientId+project, kept while the app runs so a
+  // binding resuming on another window of the same project is not re-asked.
+  // Explicit user revocation or desktop_release ends this authorization.
+  const approvedEdits = new Set<string>();
+  const pairedClient = (clientName?: string) => isPairedClient(root, clientName);
+  const createControl = (internalScope?: { projectId: string; chatId: string }) => createDesktopControl({
       headless: headlessStartup,
       ...(internalScope ? { implicit: { projectId: internalScope.projectId, clientId: randomUUID() } } : {}),
       projects: () => store.list(),
@@ -2196,38 +2193,38 @@ async function initialize(): Promise<void> {
         };
       },
     });
-    // A distinct host-owned loopback capability, never inferred from a client name.
-    // External MCP keeps its existing approval flow. One bridge per chat for
-    // the app's lifetime: an Agent conversation outlives any single window, so
-    // its endpoint must too. Bindings behind it resume on whichever window
-    // shows the project.
-    const internalConnections = new Map<string, Promise<Awaited<ReturnType<typeof startLocalMcpBridge>>>>();
-    prepareInternalCanvasConnection = async (projectId, chatId) => {
-      let bridge = internalConnections.get(chatId);
-      if (!bridge) {
-        const service = createControl({ projectId, chatId });
-        bridge = startLocalMcpBridge(service, externalControlLifetime.signal);
-        internalConnections.set(chatId, bridge);
-        bridge.catch(() => { if (internalConnections.get(chatId) === bridge) internalConnections.delete(chatId); });
-      }
-      const { url, token } = await bridge;
-      return { url, token };
-    };
-    if (externalControlEnabled) {
-    const service = createControl();
-    externalControl = service;
-    const bridge = await startLocalMcpBridge(service, externalControlLifetime.signal);
-    const controlDirectory = path.join(root, "desktop-control");
-    await fs.mkdir(controlDirectory, { recursive: true, mode: 0o700 });
-    await fs.chmod(controlDirectory, 0o700);
-    const descriptor = path.join(controlDirectory, "connection.json");
-    const temporary = `${descriptor}.${randomUUID()}.tmp`;
-    await fs.writeFile(temporary, JSON.stringify({ version: 1, pid: process.pid, url: bridge.url, token: bridge.token }), { mode: 0o600, flag: "wx" });
-    await fs.rename(temporary, descriptor);
-    const launcherPath = await installExternalAgentLauncher(root, process.execPath, path.join(__dirname, "canvas-control.cjs"), app.isPackaged);
-    externalStatus = { state: "ready", detail: "本机连接服务已就绪。项目编辑需在此应用确认。", launcherPath, instructions: externalAgentInstructions(launcherPath, root, undefined, publicOpenkinoRelease, { locale: locale() }) };
+  // A distinct host-owned loopback capability, never inferred from a client name.
+  // External MCP keeps its existing approval flow. One bridge per chat for
+  // the app's lifetime: an Agent conversation outlives any single window, so
+  // its endpoint must too. Bindings behind it resume on whichever window
+  // shows the project.
+  const internalConnections = new Map<string, Promise<Awaited<ReturnType<typeof startLocalMcpBridge>>>>();
+  const prepareInternalCanvasConnection = async (projectId: string, chatId: string) => {
+    let bridge = internalConnections.get(chatId);
+    if (!bridge) {
+      const service = createControl({ projectId, chatId });
+      bridge = startLocalMcpBridge(service, externalControlLifetime.signal);
+      internalConnections.set(chatId, bridge);
+      bridge.catch(() => { if (internalConnections.get(chatId) === bridge) internalConnections.delete(chatId); });
     }
-    app.once("will-quit", () => { externalControlLifetime.abort(); externalGrants.clear(); });
+    const { url, token } = await bridge;
+    return { url, token };
+  };
+  app.once("will-quit", () => { externalControlLifetime.abort(); externalGrants.clear(); });
+  if (externalControlEnabled) {
+    try {
+      const service = createControl();
+      externalControl = service;
+      const bridge = await startLocalMcpBridge(service, externalControlLifetime.signal);
+      const controlDirectory = path.join(root, "desktop-control");
+      await fs.mkdir(controlDirectory, { recursive: true, mode: 0o700 });
+      await fs.chmod(controlDirectory, 0o700);
+      const descriptor = path.join(controlDirectory, "connection.json");
+      const temporary = `${descriptor}.${randomUUID()}.tmp`;
+      await fs.writeFile(temporary, JSON.stringify({ version: 1, pid: process.pid, url: bridge.url, token: bridge.token }), { mode: 0o600, flag: "wx" });
+      await fs.rename(temporary, descriptor);
+      const launcherPath = await installExternalAgentLauncher(root, process.execPath, path.join(__dirname, "canvas-control.cjs"), app.isPackaged);
+      externalStatus = { state: "ready", detail: "本机连接服务已就绪。项目编辑需在此应用确认。", launcherPath, instructions: externalAgentInstructions(launcherPath, root, undefined, publicOpenkinoRelease, { locale: locale() }) };
     } catch (error) {
       externalControlLifetime.abort();
       console.error("OpenKino local Agent service failed to start", error);
