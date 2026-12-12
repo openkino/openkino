@@ -194,6 +194,46 @@ async function preparedService(openkinoQuote: typeof requestOpenkinoQuote) {
 
 describe("Prepared video quote", () => {
 
+  it("returns the complete preview quote using the same request as approval", async () => {
+    const openkinoQuote = vi.fn<typeof requestOpenkinoQuote>(async () => quote);
+    const { root, service, node, store, generationClient } = await preparedService(openkinoQuote);
+    expect(await service.quoteCanvasGeneration(store.current.id, node.id, signal)).toEqual(quote);
+    const plan = await service.prepareCanvasVideo(store.current.id, node.id, signal);
+    expect(plan.quoteCredits).toBe(quote.credits);
+    expect(plan.quote).toEqual(quote);
+    expect(openkinoQuote.mock.calls[0][1]).toEqual(openkinoQuote.mock.calls[1][1]);
+    await service.discardCanvasVideoPlan(plan.planId);
+    expect(await readdir(path.join(root, "agent-video-prepared"))).toEqual([]);
+    expect(generationClient).not.toHaveBeenCalled();
+    expect(store.current.tasks).toEqual([]);
+  });
+
+  it.each(["image", "audio"] as const)("uses the approval quote path for %s preview", async kind => {
+    const openkinoQuote = vi.fn<typeof requestOpenkinoQuote>(async () => quote);
+    const { service, store, generationClient } = await preparedService(openkinoQuote);
+    const node = createNode(kind);
+    node.prompt = "Rain";
+    node.config = kind === "image"
+      ? { provider: "byok", model: "openkino/kling-image-4", mode: "标准", ratio: "1:1", resolution: "2K", duration: 0, count: 2 }
+      : { provider: "byok", model: "openkino/suno", mode: "歌词成曲", ratio: "原声", resolution: "wav", duration: 0, count: 1, parameters: { max_mode: true, style: "ambient", title: "Rain", version: "v6" } };
+    await store.updateDocument(store.current.id, project => applyCommand(project, { type: "create_node", node }));
+    expect(await service.quoteCanvasGeneration(store.current.id, node.id, signal)).toEqual(quote);
+    expect(await service.quoteCanvasNonVideo(store.current.id, node.id, signal)).toEqual(quote);
+    expect(openkinoQuote.mock.calls[0][1]).toEqual(openkinoQuote.mock.calls[1][1]);
+    expect(generationClient).not.toHaveBeenCalled();
+    expect(store.current.tasks).toEqual([]);
+  });
+
+  it("does not request an OpenKino quote for another provider", async () => {
+    const openkinoQuote = vi.fn<typeof requestOpenkinoQuote>(async () => quote);
+    const { service, store, generationClient } = await preparedService(openkinoQuote);
+    const node = createNode("image");
+    await store.updateDocument(store.current.id, project => applyCommand(project, { type: "create_node", node }));
+    expect(await service.quoteCanvasGeneration(store.current.id, node.id, signal)).toBeUndefined();
+    expect(openkinoQuote).not.toHaveBeenCalled();
+    expect(generationClient).not.toHaveBeenCalled();
+  });
+
   it("quotes a native GUI request and releases its preparation without generation", async () => {
     const openkinoQuote = vi.fn<typeof requestOpenkinoQuote>(async () => quote);
     const { root, service, node, store, generationClient } = await preparedService(openkinoQuote);

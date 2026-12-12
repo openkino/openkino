@@ -59,6 +59,20 @@ export interface MediaAsset {
   source: "import" | "mock" | "fal" | "platform" | "vertex" | "byteplus" | "local_cli" | "xai" | "byok" | "edit" | "recovered";
   sourceAssetId?: string;
 }
+export interface GenerationQuote {
+  credits: number;
+  breakdown: {
+    unit_credits: number;
+    quantity: number;
+    input_seconds: number;
+    input_billing: "input" | "max_output_input";
+    reference_count: number;
+    reference_credits: number;
+    markup_bps: number;
+    internal_units: number;
+  };
+}
+
 export interface GenerationConfig {
   /** Hosted controls or raw BYO fal audio input; validated by the known endpoint schema before submission. */
   parameters?: Record<string, unknown>;
@@ -546,6 +560,7 @@ export interface NativeAPI {
   previewHomeFiles(paths: string[]): Promise<HomeFilePreview[]>;
   canPasteClipboardResource(): Promise<boolean>;
   getPathForFile(file: File): string | Promise<string>;
+  quoteGeneration(projectId: string, nodeId: string): Promise<GenerationQuote | undefined>;
   generate(
     nodeId: string,
     allowPaid?: boolean,

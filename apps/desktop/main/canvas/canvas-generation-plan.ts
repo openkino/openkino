@@ -239,7 +239,7 @@ export async function prepareCanvasVideoFiles(
       planId: randomUUID(), projectId: project.id, nodeId, title: node.title, fingerprint,
       credentialVersion, provider: config.provider as CanvasVideoPlan["provider"], endpoint: config.provider === "mock" ? "mock" : model,
       prompt, config, references: details,
-      ...(quote ? { quoteCredits: quote.credits } : {}),
+      ...(quote ? { quote, quoteCredits: quote.credits } : {}),
       generateAudio: config.provider === "byok"
           ? config.parameters?.generate_audio !== false && /^openkino\/(happywan|magi-2|seedance-|muse-video|kling-4\.0|vidu-q3-pro)/.test(model)
           : input.generate_audio === true || FAL_GROK_15_MODELS.includes(model),

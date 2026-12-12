@@ -629,6 +629,10 @@ export class GenerationService {
   paidCredentialVersion(): number {
     return this.settings.credentialVersion();
   }
+  private requestCanvasOpenkinoQuote(sessionToken: string, model: string, input: Record<string, unknown>, signal: AbortSignal): Promise<OpenkinoQuote> {
+    return (this.options.openkinoQuote ?? requestOpenkinoQuote)(sessionToken,
+      buildByokGenerationRequest(model, input).body, signal, { activeSecrets: this.settings.activeSecrets() });
+  }
   async prepareCanvasVideo(projectId: string, nodeId: string, signal: AbortSignal, snapshot?: CanvasVideoInputSnapshot): Promise<CanvasVideoPlan> {
     if (this.shuttingDown) throw new Error("应用正在关闭");
     await (this.preparationCleanup ??= cleanupAbandonedCanvasVideoPlans(path.join(this.store.root, "agent-video-prepared")));
@@ -663,10 +667,7 @@ export class GenerationService {
       const credentialVersion = this.paidCredentialVersion();
       prepared = await prepareCanvasVideoFiles(project, nodeId, this.store.assetDirectory,
         path.join(this.store.root, "agent-video-prepared"), fingerprint, credentialVersion, signal,
-        (model, input, activeSignal) => (this.options.openkinoQuote ?? requestOpenkinoQuote)(
-          openkinoSessionToken!, buildByokGenerationRequest(model, input).body, activeSignal,
-          { activeSecrets: this.settings.activeSecrets() },
-        ), snapshot);
+        (model, input, activeSignal) => this.requestCanvasOpenkinoQuote(openkinoSessionToken!, model, input, activeSignal), snapshot);
       signal.throwIfAborted();
       if (this.shuttingDown || targetFingerprint(this.store.get(projectId), nodeId) !== fingerprint || this.paidCredentialVersion() !== credentialVersion)
         throw new Error("准备期间输入或凭据已变化，请重新读取后准备");
@@ -680,6 +681,12 @@ export class GenerationService {
     const plan = await this.prepareCanvasVideo(projectId, nodeId, signal, snapshot);
     await this.discardCanvasVideoPlan(plan.planId);
     return plan;
+  }
+  async quoteCanvasGeneration(projectId: string, nodeId: string, signal: AbortSignal): Promise<OpenkinoQuote | undefined> {
+    const node = this.store.get(projectId).nodes.find(item => item.id === nodeId);
+    if (!node?.config || node.config.provider !== "byok" || parseByokModelId(node.config.model)?.service !== "openkino") return undefined;
+    if (node.kind !== "video") return this.quoteCanvasNonVideo(projectId, nodeId, signal);
+    return (await this.quoteCanvasVideo(projectId, nodeId, signal)).quote;
   }
   /** The quote and submit use the same reference bytes and provider body builder. */
   async quoteCanvasNonVideo(projectId: string, nodeId: string, signal: AbortSignal): Promise<OpenkinoQuote> {
@@ -699,8 +706,7 @@ export class GenerationService {
       if (issue) throw new Error(issue);
       const fingerprint = targetFingerprint(project, nodeId), credentialVersion = this.paidCredentialVersion();
       const input = await this.prepareProviderInput(project, node.kind, config, prompt, node.promptDocument, references);
-      const quote = await (this.options.openkinoQuote ?? requestOpenkinoQuote)(sessionToken,
-        buildByokGenerationRequest(config.model, input).body, signal, { activeSecrets: this.settings.activeSecrets() });
+      const quote = await this.requestCanvasOpenkinoQuote(sessionToken, config.model, input, signal);
       signal.throwIfAborted();
       if (targetFingerprint(this.store.get(projectId), nodeId) !== fingerprint || this.paidCredentialVersion() !== credentialVersion)
         throw new Error("报价期间生成输入或凭据已变化，请重新确认；未提交生成。");

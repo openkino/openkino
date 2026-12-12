@@ -146,3 +146,24 @@ for (const kind of ["image", "audio"] as const) describe(`${kind} Agent gateway 
     }
   });
 });
+
+for (const kind of ["image", "audio"] as const) it(`${kind} Agent preview exposes the same fractional quote as approval without submitting`, async () => {
+  const { root, node, store, service, submit } = await setup(kind);
+  const tools = new CanvasAgentTools({
+    store, receiptRoot: path.join(root, "preview-receipts"), imageDefaults: () => defaultConfig("image"),
+    generate: async () => { throw new Error("Preview must not generate"); },
+    quoteGeneration: (projectId, nodeId, signal) => service.quoteCanvasGeneration(projectId, nodeId, signal),
+  });
+  toolsToDispose.push(tools);
+  const bound = tools.bind({ id: `preview-${kind}`, permissionMode: "acceptEdits", canvasContext: {
+    projectId: store.current.id, access: "read", selectedNodeIds: [], grant: defaultCanvasGrant(store.current.id),
+  } }, { approve: async () => { throw new Error("Preview must not ask for approval"); } }, new AbortController().signal);
+  bindings.push(bound);
+  const result = await bound.call("canvas_preview_generation", { nodeId: node.id });
+  expect(result.isError, JSON.stringify(result)).toBeFalsy();
+  const preview = JSON.parse(result.content.find(item => item.type === "text")!.text);
+  const approved = await service.quoteCanvasNonVideo(store.current.id, node.id, new AbortController().signal);
+  expect(preview).toMatchObject({ credits: 12.3, breakdown: approved.breakdown, cost: approved });
+  expect(submit).not.toHaveBeenCalled();
+  expect(store.current.tasks).toEqual([]);
+});
