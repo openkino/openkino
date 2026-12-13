@@ -108,7 +108,6 @@
 .canvas-titlebar .titlebar-logo { height: 26px; }
 .canvas-titlebar .project-name { height: 26px; padding: 0 6px; gap: 6px; font-size: 12px; font-weight: 500; border-radius: var(--ok-radius-control); }
 .canvas-titlebar .project-name:hover, .canvas-titlebar .project-name[aria-expanded="true"] { background: var(--ok-hover); }
-.canvas-titlebar .desktop-badge { padding: 0 8px 0 4px; }
 .canvas-titlebar .project-chip button:focus-visible { outline: 1px solid var(--ok-n350); outline-offset: -1px; }
 .app-titlebar .titlebar-copy-connection:hover { color: var(--home-t1); background: rgba(255,255,255,.08); }
 .app-titlebar button:focus-visible { outline: 2px solid var(--home-t2); outline-offset: 3px; }
@@ -119,10 +118,6 @@
 .project-more-actions > summary:focus-visible { outline: 2px solid var(--home-t2); outline-offset: -2px; }
 .project-more-actions > button { display: flex; align-items: center; gap: 9px; text-align: left; width: 100%; min-height: 32px; padding: 8px 10px; font-size: 11px; border-radius: var(--ok-radius-control); }
 .project-more-actions > button:hover { background: #393939; }
-.desktop-badge { display: flex; flex: none; align-items: center; gap: 6px; color: var(--home-t2); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.app-titlebar .desktop-section .desktop-row > span { display: flex; align-items: baseline; gap: 0; margin: 0; min-width: 0; font-size: 12px; color: var(--home-t1); }
-.app-titlebar .desktop-section .desktop-row small { padding: 0; margin: 0; }
-.app-titlebar .desktop-section .desktop-dot { margin: 0; }
 .home-header nav {
   margin-left: auto;
   display: flex;

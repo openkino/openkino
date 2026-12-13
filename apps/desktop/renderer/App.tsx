@@ -20,7 +20,6 @@ import { canvasLinkScheme } from '../../../packages/shared/domain/canvas-link';
 import { useRecentNodes } from "./canvas/use-recent-nodes";
 import { ExternalAgentEntry, copyAgentConnection } from "./agent-chat/ExternalAgentConnection";
 import { ExternalAgentActivity } from "./agent-chat/ExternalAgentActivity";
-import { DesktopSwitcher } from "./shell/DesktopSwitcher";
 import { CanvasStepRunActivity } from "./canvas/CanvasStepRunActivity";
 import type { LocalMediaDialogOperation } from "./settings/LocalMediaDialog";
 import { flushSync } from "react-dom";
@@ -465,7 +464,11 @@ export function App() {
       observedEvents++;
       if (active) {
         receive(p);
-        if (navigation) nativeNavigation.current(p, navigation.focusNodeId);
+        if (navigation && "showCanvas" in navigation) {
+          setHomeOpen(false);
+          setOpenEdit(undefined);
+          setProjectMenu(false);
+        } else if (navigation) nativeNavigation.current(p, navigation.focusNodeId);
       }
     });
     window.studio
@@ -2046,7 +2049,6 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
               <BuildInfo />
               </details>
               <div className="divider" />
-              <DesktopSwitcher mode="section" />
               <CanvasStepRunActivity projectId={project.id} />
                 </>
               )}
