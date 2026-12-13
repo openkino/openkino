@@ -12,6 +12,7 @@ import { CONNECTORS, type ConnectorId, type ConnectorStatus } from "../../../../
 import type { PermissionApprovalPayload } from "../../../../packages/shared/ipc/agent-chat-contract";
 import type { ApprovalDecision } from "./approval-bridge";
 import type { RuntimeMcpServer } from "./runtime";
+import { ownLoopback } from "../app/own-loopback";
 
 type Connector = { readonly id: ConnectorId; readonly name: string; readonly url: string; readonly homepage: string };
 /** What one authorization leaves behind: the dynamically registered client, its tokens and the discovered servers. */
@@ -256,7 +257,7 @@ export function createConnectorService(options: ConnectorServiceOptions) {
       });
     });
     server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => { host = `127.0.0.1:${(server.address() as { port: number }).port}`; resolve({ server, host }); });
+    server.listen(0, "127.0.0.1", () => { host = `127.0.0.1:${(server.address() as { port: number }).port}`; ownLoopback(`http://${host}`); resolve({ server, host }); });
   });
 
   /** Opens the provider's authorization in the browser and waits for its loopback callback. */
@@ -272,6 +273,7 @@ export function createConnectorService(options: ConnectorServiceOptions) {
     const callbackServer = createServer();
     await new Promise<void>((resolve, reject) => { callbackServer.once("error", reject); callbackServer.listen(0, "127.0.0.1", resolve); });
     const redirectUrl = `http://127.0.0.1:${(callbackServer.address() as { port: number }).port}/oauth/callback`;
+    ownLoopback(redirectUrl);
     try {
       const code = new Promise<string>((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error(`${item.name} 授权超时：浏览器里没有完成授权`)), options.authorizationTimeoutMs ?? 600_000);

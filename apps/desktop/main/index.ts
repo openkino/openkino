@@ -83,7 +83,7 @@ import { isPairedClient } from "./agent/paired-clients";
 import { createDesktopControl } from "./agent/desktop-control";
 import { createCanvasLocalView } from "./canvas/canvas-local-view";
 import { installIpcMirror } from "./app/ipc-mirror";
-import { askWebDialog, attachWebSession, projectViews, unpackWebZip, webSavePath } from "./canvas/canvas-web-session";
+import { askWebDialog, attachWebSession, desktopBrowserChannel, projectViews, unpackWebZip, webSavePath } from "./canvas/canvas-web-session";
 import { showVideoApproval } from "./generation/video-approval";
 import { externalEditApprovalOptions, ExternalEditApprovals } from "./agent/external-edit-approval";
 import { AgentResultAuthority } from "./agent/agent-result-authority";
@@ -161,6 +161,15 @@ import { createRuntimeInfo } from "./app/runtime-info";
 import { DesktopTelemetry } from "./app/telemetry";
 import { clearTempCacheDirs, readStorageSummary, runDesktopDiagnostics } from "./app/desktop-diagnostics";
 import { FilmEditorView } from "./editor/film-editor-view";
+import { createAppBrowser, failClosedDialogOptions, type AppBrowser } from "./agent/app-browser";
+import { createAppBrowserAgent, type AppBrowserAgent } from "./agent/app-browser-agent";
+import { driverOf as appBrowserDriverOf } from "./agent/app-browser-drive";
+import { clearSessionCookiesForSite, parseCookieFile, readSessionCookies, setSessionCookies } from "./agent/app-browser-cookies";
+import { ownLoopbackOrigins } from "./app/own-loopback";
+import { appBrowserRequestSchema } from "../../../packages/shared/ipc/app-browser";
+import { screenToWorld } from "../../../packages/shared/domain/geometry";
+import { cookieMatchesTargetSite, detectBrowserImportSources, normalizeCookieImportTargetUrl } from "./agent/browser-cookie-import";
+import type { EmbeddedBrowserCredentials } from "./agent/agent-browser";
 import { EditNodes } from "./editor/edit-nodes";
 import { type VideoEditorToolHost } from "./editor/video-editor-tool";
 import { isEditNode } from "../../../packages/shared/domain/edit-node";
@@ -199,7 +208,7 @@ import { CloudSync } from "./platform/cloud-sync";
 import { CloudAutoSync } from "./platform/cloud-auto-sync";
 import { ShareService } from "./canvas/canvas-share";
 import { CloudCommands } from "./platform/cloud-commands";
-import type { BrowserImportInput, Command, GenerationTask, MediaAsset, Project } from "../../../packages/shared/ipc/types";
+import type { BrowserBatchImportInput, BrowserImportInput, BrowserImportScanInput, Command, GenerationTask, MediaAsset, Project } from "../../../packages/shared/ipc/types";
 import { platformFeatures } from "../../../packages/shared/ipc/platform-features";
 
 // The launching terminal or harness may close stdout/stderr while the app keeps running; a log line must not
@@ -606,7 +615,132 @@ function captureCanvasCommand(command: Command): void {
   }
 }
 let videoEditor: FilmEditorView | undefined;
+let appBrowser: AppBrowser | undefined;
+let appBrowserAgent: AppBrowserAgent | undefined;
 let editNodes: EditNodes | undefined;
+type BrowserAccountsController = ReturnType<typeof import("./agent/agent-browser").createAgentBrowserRunner>["accounts"];
+/** Builds a crisp circular 16pt (@2x = 32px) NativeImage for macOS/Windows native menus. */
+function circularMenuAvatarIcon(dataUrl?: string): Electron.NativeImage | undefined {
+  if (!dataUrl || !dataUrl.startsWith("data:image/")) return undefined;
+  try {
+    const raw = nativeImage.createFromDataURL(dataUrl);
+    if (raw.isEmpty()) return undefined;
+    const size = 32;
+    const resized = raw.resize({ width: size, height: size, quality: "best" });
+    const bitmap = Buffer.from(resized.toBitmap());
+    const half = (size - 1) / 2;
+    const radius = size / 2;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const dist = Math.hypot(x - half, y - half);
+        if (dist > radius) {
+          bitmap[(y * size + x) * 4 + 3] = 0;
+        } else if (dist > radius - 1) {
+          const idx = (y * size + x) * 4 + 3;
+          bitmap[idx] = Math.round(bitmap[idx]! * (radius - dist));
+        }
+      }
+    }
+    return nativeImage.createFromBitmap(bitmap, { width: size, height: size, scaleFactor: 2 });
+  } catch {
+    return undefined;
+  }
+}
+/** The browser panel's ⋯ menu, native so it shows above the web page. */
+async function appBrowserMenu(owner: BrowserWindow, projectId: string, at: { x: number; y: number }, browserAccounts: BrowserAccountsController): Promise<void> {
+  const browser = appBrowser!;
+  const zh = locale() === "zh-CN";
+  const currentState = browser.state(projectId);
+  const currentTab = currentState.tabs.find(t => t.id === currentState.active);
+  const currentSite = currentTab?.address.text ? normalizeCookieImportTargetUrl(currentTab.address.text) : null;
+  const report = (title: string, result: { imported: number; rejected: number; skipped?: number; undecryptable?: number; firstError?: string }) => dialog.showMessageBox(owner, {
+    type: result.imported ? "info" : "warning",
+    title,
+    message: zh ? `已导入 ${result.imported} 条站点 Cookie` : `Imported ${result.imported} site cookies`,
+    detail: [
+      result.skipped ? (zh ? `跳过 ${result.skipped} 条（已过期或不可迁移）` : `Skipped ${result.skipped} (expired or non-transferable)`) : "",
+      result.undecryptable ? (zh ? `${result.undecryptable} 条无法解密` : `${result.undecryptable} could not be decrypted`) : "",
+      result.rejected ? (zh ? `浏览器拒收 ${result.rejected} 条：${result.firstError}` : `Browser rejected ${result.rejected}: ${result.firstError}`) : "",
+      !result.imported && !result.rejected && result.firstError ? result.firstError : "",
+    ].filter(Boolean).join("\n") || undefined,
+  });
+  const importFrom = async (source: string, profileDirectory: string, profileName: string) => {
+    if (!currentSite) {
+      owner.webContents.send("studio:app-browser-open-settings");
+      return;
+    }
+    const batch = await browserAccounts.importBatch({
+      browser: source,
+      profileDirectory,
+      sites: [{ url: currentSite.url, name: `${currentSite.siteDomain} · ${profileName}` }],
+    });
+    const item = batch.results[0];
+    const noCookies = item?.errorCode === "no_cookies";
+    const detailError = noCookies
+      ? (zh ? `该浏览器配置中未找到 ${currentSite.siteDomain} 可解密的有效 Cookie。` : `No active decryptable cookies found for ${currentSite.siteDomain}.`)
+      : item?.error;
+    await report(
+      zh ? `导入 ${currentSite.siteDomain} Cookie` : `Import ${currentSite.siteDomain} cookies`,
+      {
+        imported: item?.imported ?? 0,
+        rejected: item?.error && !item.imported && !noCookies ? 1 : 0,
+        skipped: item?.skipped ?? 0,
+        undecryptable: item?.undecryptable ?? 0,
+        ...(detailError ? { firstError: detailError } : {}),
+      },
+    );
+  };
+  const importFile = async () => {
+    const picked = await dialog.showOpenDialog(owner, {
+      title: zh ? "选择导出的 Cookie 文件" : "Choose exported cookie file",
+      properties: ["openFile"],
+      filters: [{ name: "Cookie", extensions: ["json", "txt"] }],
+    });
+    if (picked.canceled) return;
+    const filePath = picked.filePaths[0];
+    const parsed = parseCookieFile(await fs.readFile(filePath, "utf8"));
+    const result = await browserAccounts.importCookieFile(parsed, path.basename(filePath));
+    await report(zh ? "从 Cookie 文件导入" : "Import from cookie file", result);
+  };
+  const clearData = async () => {
+    const { response } = await dialog.showMessageBox(owner, failClosedDialogOptions({
+      type: "warning",
+      title: zh ? "清除浏览数据" : "Clear browsing data",
+      message: zh ? "清除内置浏览器的全部登录、Cookie、缓存和网站权限？" : "Clear all logins, cookies, cache and site permissions in the built-in browser?",
+      detail: zh ? "所有项目的标签页和已保存的浏览器账号登录态都会被清除。" : "Tabs across all projects and all saved browser account logins will be cleared.",
+      denyLabel: zh ? "取消" : "Cancel",
+      allowLabel: zh ? "清除" : "Clear",
+    }));
+    if (response !== 1) return;
+    await browserAccounts.clearAll();
+  };
+  const sources = process.platform === "darwin" ? await detectBrowserImportSources() : [];
+  const run = (work: () => Promise<unknown>) => () => { work().catch(error => dialog.showErrorBox(zh ? "内置浏览器" : "Built-in Browser", error instanceof Error ? error.message : String(error))); };
+  const importMenuItem: Electron.MenuItemConstructorOptions[] = sources.length && currentSite
+    ? [{
+        label: zh ? `从浏览器导入 ${currentSite.siteDomain} 登录` : `Import ${currentSite.siteDomain} login from browser`,
+        submenu: sources.flatMap(source => source.profiles.map(profile => {
+          const icon = circularMenuAvatarIcon(profile.avatarDataUrl);
+          return {
+            label: (source.profiles.length > 1 ? `${source.label} · ${profile.name}` : source.label).replaceAll("&", "&&"),
+            ...(icon ? { icon } : {}),
+            click: run(() => importFrom(source.browser, profile.directory, profile.name)),
+          };
+        })),
+      }]
+    : [];
+  const items: Electron.MenuItemConstructorOptions[] = [
+    { label: zh ? "新标签页" : "New tab", click: () => { browser.open(projectId, owner, null); } },
+    { type: "separator" },
+    ...importMenuItem,
+    { label: zh ? "管理浏览器登录账号…" : "Manage browser accounts…", click: () => { owner.webContents.send("studio:app-browser-open-settings"); } },
+    { label: zh ? "从 Cookie 文件导入…" : "Import from cookie file…", click: run(importFile) },
+    { label: zh ? "打开下载文件夹" : "Open Downloads folder", click: () => { void shell.openPath(app.getPath("downloads")); } },
+    { type: "separator" },
+    { label: zh ? "清除浏览数据…" : "Clear browsing data…", click: run(clearData) },
+  ];
+  Menu.buildFromTemplate(items).popup({ window: owner, x: Math.round(at.x), y: Math.round(at.y) });
+}
 function hideWindowEditor(owner: BrowserWindow): void {
   const editor = videoEditor!;
   const shown = editor.visibleProject(owner);
@@ -635,6 +769,7 @@ function register(name: string, handler: (...args: any[]) => unknown): void {
     const selection = target && windows.get(target);
     if (
       !target || !selection ||
+      (webShadows.has(target) && desktopBrowserChannel(`studio:${name}`)) ||
       event.senderFrame !== target.webContents.mainFrame
     )
       throw new Error("不受信任的 IPC 来源");
@@ -840,8 +975,11 @@ async function createStudioWindowForProject(projectId: string, deferRenderer: bo
   target.on("hide", notifyWindowInactive);
   target.on("minimize", notifyWindowInactive);
   target.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  target.webContents.on("before-input-event", (event, input) => {
+    if (appBrowser?.handleHostShortcut(target, input)) event.preventDefault();
+  });
   target.on("page-title-updated", event => event.preventDefault());
-  target.once("closed", () => videoEditor?.disposeWindow(target));
+  target.once("closed", () => { videoEditor?.disposeWindow(target); appBrowser?.disposeWindow(target); });
   target.webContents.on("did-finish-load", publishDesktops);
   target.webContents.on("will-navigate", (event) => event.preventDefault());
 
@@ -1438,6 +1576,47 @@ async function initialize(): Promise<void> {
     mediaChanged: (projectId, nodeId) => editMediaChanged({ projectId, nodeId }),
     onExportCompleted: ({ ok, durationMs }) => telemetry?.capture("editor_export_completed", { ok, duration_ms: durationMs }),
   });
+  appBrowser = createAppBrowser({
+    dataDir: dataRoot,
+    locale,
+    ownOrigins: () => [...(process.env.VITE_DEV_SERVER_URL ? [new URL(process.env.VITE_DEV_SERVER_URL).origin] : []), ...ownLoopbackOrigins],
+    tell: (projectId, state) => { for (const [win, selection] of windows) if (selection.currentId === projectId && !win.isDestroyed()) win.webContents.send("studio:app-browser", state); },
+    importDownload: async (projectId, file, validate) => {
+      // Near the middle of what the canvas shows now.
+      const at = screenToWorld({ x: 640, y: 400 }, store.snapshot(projectId).viewport);
+      const placed = await importCanvasFiles(store, projectId, importFilesSchema.parse({ operationId: randomUUID(), paths: [file.path], x: at.x, y: at.y }), randomUUID(), validate, { webSource: { url: file.url, page: file.page } });
+      // The project keeps its own copy; the browser's download folder is only a staging place.
+      await fs.rm(path.dirname(file.path), { recursive: true, force: true });
+      return placed.nodeIds;
+    },
+    focusAddress: projectId => { for (const [win, selection] of windows) if (selection.currentId === projectId && !win.isDestroyed()) win.webContents.send("studio:app-browser-focus-address"); },
+    toggleAgentPanel: win => { if (!win.isDestroyed()) win.webContents.send("studio:toggle-agent-panel"); },
+    openBrowserSettings: win => { if (!win.isDestroyed()) win.webContents.send("studio:app-browser-open-settings"); },
+    log: line => console.warn(line),
+  });
+  const browser = appBrowser;
+  appBrowserAgent = createAppBrowserAgent({
+    browser: {
+      state: projectId => browser.state(projectId),
+      open: (projectId, text) => browser.open(projectId, null, text),
+      close: (projectId, tabId) => browser.close(projectId, tabId),
+      select: (projectId, tabId) => browser.select(projectId, tabId),
+      go: (projectId, tabId, text, canWriteCanvas) => { browser.go(projectId, null, tabId, text, { kind: "agent", canWriteCanvas }); },
+      back: (projectId, tabId) => browser.back(projectId, tabId),
+      forward: (projectId, tabId) => browser.forward(projectId, tabId),
+      pageOf: (projectId, tabId) => browser.pageOf(projectId, tabId),
+      isShown: (projectId, tabId) => browser.isShown(projectId, tabId),
+      drivenBy: (projectId, tabId, agent, canWriteCanvas) => browser.drivenBy(projectId, tabId, agent, canWriteCanvas),
+      holdPosts: (projectId, tabId, ms, agent, canWriteCanvas) => browser.holdPosts(projectId, tabId, ms, agent, canWriteCanvas),
+      allowPosts: (projectId, tabId, ms, action) => browser.allowPosts(projectId, tabId, ms, action),
+      askToSend: ask => browser.askToSend(ask),
+      showCursor: (projectId, tabId, event) => browser.showCursor(projectId, tabId, event),
+    },
+    driverOf: contents => appBrowserDriverOf(contents),
+    show: (projectId, tabId) => { for (const [win, selection] of windows) if (selection.currentId === projectId && !win.isDestroyed()) win.webContents.send("studio:app-browser-show", tabId); },
+    paceMs: 380,
+    log: line => console.warn(line),
+  });
   ipcMain.on("film:back", event => { videoEditor!.ownerOfPage(event.sender).webContents.send("studio:video-editor-back"); });
   ipcMain.on("film:title", event => {
     const origin = videoEditor!.tryOriginOfPage(event.sender);
@@ -1486,6 +1665,84 @@ async function initialize(): Promise<void> {
     if (!selection || !webShadows.has(view)) return null;
     const nodeId = editIntent.get(editIntentKey(selection));
     return nodeId && store.snapshot(selection.currentId).nodes.some(node => node.id === nodeId) ? { nodeId } : null;
+  });
+  register("appBrowser", async (input: unknown) => {
+    const request = appBrowserRequestSchema.parse(input);
+    const owner = getWindow();
+    const projectId = windows.get(owner)!.currentId;
+    const browser = appBrowser!;
+    if (request.action === "state") return browser.state(projectId);
+    if (request.action === "open") return browser.open(projectId, owner, request.text ?? null);
+    if (request.action === "close") return browser.close(projectId, request.tabId);
+    if (request.action === "select") return browser.select(projectId, request.tabId);
+    if (request.action === "reorder") return browser.reorder(projectId, request.tabId, request.toIndex);
+    if (request.action === "go") return browser.go(projectId, owner, request.tabId ?? null, request.text);
+    if (request.action === "back") return browser.back(projectId, request.tabId ?? null);
+    if (request.action === "forward") return browser.forward(projectId, request.tabId ?? null);
+    if (request.action === "reload") return browser.reload(projectId, request.tabId ?? null);
+    if (request.action === "stop") return browser.stop(projectId, request.tabId ?? null);
+    if (request.action === "focus") return browser.focus(projectId);
+    if (request.action === "place") return browser.place(owner, projectId, request.bounds, { raise: request.raise, floatingAgentDock: request.floatingAgentDock });
+    if (request.action === "snapshot") return browser.snapshot(projectId);
+    if (request.action === "focus_scope") return browser.setHostFocusScope(owner, request.scope);
+    if (request.action === "take_over") return browser.takeOver(projectId, request.tabId, request.held);
+    if (request.action === "reveal_download") {
+      const download = browser.download(projectId, request.downloadId);
+      if (download?.path) shell.showItemInFolder(download.path);
+      return;
+    }
+    if (request.action === "menu") return appBrowserMenu(owner, projectId, request, canvasTools.browser.accounts);
+    if (request.action === "profile_menu") {
+      const zh = locale() === "zh-CN";
+      const summary = platform.accountSummary;
+      const items: Electron.MenuItemConstructorOptions[] = [];
+      const currentState = browser.state(projectId);
+      const currentTab = currentState.tabs.find(t => t.id === currentState.active);
+      const currentSite = currentTab?.address.text ? normalizeCookieImportTargetUrl(currentTab.address.text) : null;
+      if (currentSite) {
+        const allAccounts = await canvasTools.browser.accounts.list().catch(() => []);
+        const siteAccounts = allAccounts.filter(acct => {
+          const norm = acct.url ? normalizeCookieImportTargetUrl(acct.url) : null;
+          return norm?.siteDomain === currentSite.siteDomain && Boolean(acct.lastLoginAt) && !acct.pendingLogin;
+        });
+        if (siteAccounts.length > 0) {
+          items.push({ label: zh ? `${currentSite.siteDomain} 浏览器账号` : `${currentSite.siteDomain} browser accounts`, enabled: false });
+          for (const acct of siteAccounts) {
+            const icon = circularMenuAvatarIcon(acct.avatarDataUrl);
+            items.push({
+              label: acct.name.replaceAll("&", "&&"),
+              type: "radio",
+              checked: acct.active === true,
+              ...(icon ? { icon } : {}),
+              click: () => {
+                void canvasTools.browser.accounts.activate(acct.id).catch((error: unknown) => {
+                  dialog.showErrorBox(zh ? "内置浏览器" : "Built-in Browser", error instanceof Error ? error.message : String(error));
+                });
+              },
+            });
+          }
+          items.push({ type: "separator" });
+        }
+      }
+      if (summary) {
+        const platformIcon = circularMenuAvatarIcon(summary.avatarDataUrl);
+        items.push(
+          { label: (summary.name ? `${summary.name} · ${summary.email}` : summary.email).replaceAll("&", "&&"), enabled: false, ...(platformIcon ? { icon: platformIcon } : {}) },
+          { label: zh ? "账号与积分…" : "Account && credits…", click: () => { if (!owner.isDestroyed()) owner.webContents.send("studio:open-platform-account"); } },
+        );
+      } else {
+        items.push(
+          { label: zh ? "游客（未登录）" : "Guest (not signed in)", enabled: false },
+          { label: zh ? "使用 Google 登录 OpenKino…" : "Sign in with Google…", click: () => { if (!owner.isDestroyed()) owner.webContents.send("studio:open-platform-account"); } },
+        );
+      }
+      items.push(
+        { type: "separator" },
+        { label: zh ? "管理与导入网站登录态…" : "Manage && import browser logins…", click: () => { if (!owner.isDestroyed()) owner.webContents.send("studio:app-browser-open-settings"); } },
+      );
+      Menu.buildFromTemplate(items).popup({ window: owner, x: Math.round(request.x), y: Math.round(request.y) });
+      return;
+    }
   });
   register("videoEditor", async (input: unknown) => {
     const request = videoEditorRequestSchema.parse(input);
@@ -1555,11 +1812,70 @@ async function initialize(): Promise<void> {
           if (!target.isDestroyed()) target.webContents.send("studio:edit-node", { type: "open", projectId, nodeId });
       },
   };
+  const embeddedBrowserCredentials: EmbeddedBrowserCredentials = {
+    openLoginTab: (url) => {
+      const targetWin = windowContext.getStore() ?? BrowserWindow.getFocusedWindow() ?? [...windows.keys()].find(win => !win.isDestroyed()) ?? null;
+      const selection = targetWin ? windows.get(targetWin) : undefined;
+      const projectId = selection?.currentId ?? store.list()[0]?.id;
+      if (!projectId) throw new Error("No open project available for the built-in browser.");
+      const tabId = browser.open(projectId, targetWin, url, { front: true });
+      if (!tabId) throw new Error("This project has reached the maximum number of browser tabs (12). Close a tab first.");
+      for (const [win, bound] of windows) {
+        if (bound.currentId === projectId && !win.isDestroyed()) {
+          win.webContents.send("studio:app-browser-open-tab", tabId);
+        }
+      }
+    },
+    importCookies: async (cookies, targetSite, options) => {
+      const written = await setSessionCookies(browser.session(), cookies);
+      if (options?.reload === true) {
+        browser.reloadMatching(url => {
+          try { return cookieMatchesTargetSite(new URL(url).hostname, targetSite); } catch { return false; }
+        });
+      }
+      return written;
+    },
+    clearSiteCookies: async (targetSite, options) => {
+      await clearSessionCookiesForSite(browser.session(), targetSite);
+      if (options?.reload !== false) {
+        browser.reloadMatching(url => {
+          try { return cookieMatchesTargetSite(new URL(url).hostname, targetSite); } catch { return false; }
+        });
+      }
+    },
+    readCookies: (targetSite) => readSessionCookies(browser.session(), targetSite),
+    reloadSite: (targetSite) => {
+      browser.reloadMatching(url => {
+        try { return cookieMatchesTargetSite(new URL(url).hostname, targetSite); } catch { return false; }
+      });
+    },
+    reloadAllTabs: () => {
+      browser.reloadMatching(() => true);
+    },
+    clearBrowserStorage: () => browser.clearData(),
+    onAccountsChanged: () => {
+      for (const win of windows.keys()) {
+        if (!win.isDestroyed()) win.webContents.send("studio:browser-accounts-changed");
+      }
+    },
+    vault: {
+      encrypt: (plaintext) => {
+        if (!safeStorage.isEncryptionAvailable()) throw new Error("System keychain encryption is unavailable for saving browser account snapshots.");
+        return safeStorage.encryptString(plaintext);
+      },
+      decrypt: (ciphertext) => {
+        if (!safeStorage.isEncryptionAvailable()) throw new Error("System keychain encryption is unavailable for reading browser account snapshots.");
+        return safeStorage.decryptString(ciphertext);
+      },
+    },
+  };
   const canvasTools = new CanvasAgentTools({ store, library, locale, receiptRoot: path.join(root, "canvas-agent-operations"),
     authorizeNonVideoGeneration,
     videoAutoApproved: () => settings.generationApprovals().video,
     transcriptions: canvasTranscriptions,
     downloadUrl: downloadUrlMedia,
+    appBrowserAgent,
+    embeddedBrowserCredentials,
     videoEditor: editorToolHost,
     platformCommand:(input,validate)=>platform.command(input,validate),
     videoPreviewBusy:()=>quitting||closeInProgress||nativeOperations.finishing||nativeOperations.recovering,
@@ -1666,10 +1982,15 @@ async function initialize(): Promise<void> {
   const canvasViews = new CanvasViewBridge();
   register("browserAccounts:list", () => canvasTools.browser.accounts.list());
   register("browserAccounts:importSources", () => canvasTools.browser.accounts.importSources());
+  register("browserAccounts:scanImportSources", (input: BrowserImportScanInput) => canvasTools.browser.accounts.scanImportSources(input));
   register("browserAccounts:importCookies", (input: BrowserImportInput) => canvasTools.browser.accounts.importCookies(input));
+  register("browserAccounts:importBatch", (input: BrowserBatchImportInput) => canvasTools.browser.accounts.importBatch(input));
   register("browserAccounts:add", (name: string, url: string) => canvasTools.browser.accounts.add(name, url));
   register("browserAccounts:finishLogin", (id: string) => canvasTools.browser.accounts.finishLogin(id));
+  register("browserAccounts:cancelLogin", (id: string) => canvasTools.browser.accounts.cancelLogin(id));
   register("browserAccounts:relogin", (id: string) => canvasTools.browser.accounts.relogin(id));
+  register("browserAccounts:activate", (id: string) => canvasTools.browser.accounts.activate(id));
+  register("browserAccounts:openUrl", (url: string) => canvasTools.browser.accounts.openUrl(url));
   register("browserAccounts:rename", (id: string, name: string) => canvasTools.browser.accounts.rename(id, name));
   register("browserAccounts:remove", (id: string) => canvasTools.browser.accounts.remove(id));
   register("canvasStepRuns", input => canvasTools.desktopStepRuns(input));
@@ -2494,6 +2815,7 @@ async function initialize(): Promise<void> {
       else await store.create(desktopText().untitledProject);
       await syncDesktopProject(selection);
     } : undefined);
+    if (deleted && typeof id === "string") appBrowser?.closeProject(id);
     return deleted;
   });
   register("restoreProject", (id: unknown) => {
@@ -3372,7 +3694,7 @@ function onDesktopWindowsClosed() {
   for (const projectId of projects) void createStudioWindow(projectId, false, undefined, true);
 }
 app.on("window-all-closed", onDesktopWindowsClosed);
-app.on("will-quit", () => videoPosters?.dispose());
+app.on("will-quit", () => { appBrowser?.closeAll(); videoPosters?.dispose(); });
 // Dock click brings back the window kept hidden for a bound external Agent.
 async function showStudioWindow() {
   await rendererReady;

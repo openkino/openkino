@@ -50,6 +50,10 @@ export function projectViews<W>(windows: Map<W, { currentId: string; desktopId: 
   return [...windows].filter(([, selection]) => selection.currentId === projectId && (!group || selection.desktopId === group.desktopId)).map(([win]) => win);
 }
 
+export function desktopBrowserChannel(channel: string) {
+  return channel === "studio:appBrowser" || channel.startsWith("studio:browserAccounts:");
+}
+
 const webSendChannels = new Set(["agent:subscribe", "agent:shown", "agent:hidden", "studio:home-traffic-lights"]);
 
 export const encodeWire = (value: unknown) => JSON.stringify(value, (_key, item) =>
@@ -99,7 +103,10 @@ export async function attachWebSession(socket: WebSocket, shadow: BrowserWindow,
   if (socket.readyState !== socket.OPEN) { shadow.destroy(); return; }
   const contents = shadow.webContents;
   const deliver = (message: unknown) => { if (socket.readyState === socket.OPEN) socket.send(encodeWire(message)); };
-  contents.send = (channel: string, ...args: unknown[]) => { deliver({ t: "event", channel, args }); };
+  contents.send = (channel: string, ...args: unknown[]) => {
+    if (channel.startsWith("studio:app-browser") || channel === "studio:browser-accounts-changed") return;
+    deliver({ t: "event", channel, args });
+  };
   const answers = new Map<number, (value: unknown) => void>();
   const saved = new Set<string>();
   let nextDialog = 0;
@@ -137,7 +144,7 @@ export async function attachWebSession(socket: WebSocket, shadow: BrowserWindow,
         return;
       }
       const blockedWebChannels = new Set(["studio:saveSettings", "studio:deleteProject", "studio:writeFeedbackBundle", "platformAuth", "connectors:connect", "connectors:disconnect"]);
-      if (message.t !== "invoke" || !Number.isSafeInteger(message.id) || blockedWebChannels.has(message.channel)) throw new Error("Invalid invocation");
+      if (message.t !== "invoke" || !Number.isSafeInteger(message.id) || blockedWebChannels.has(message.channel) || desktopBrowserChannel(message.channel)) throw new Error("Invalid invocation");
       void mirrorInvoke(contents, message.channel, message.args).then(
         value => deliver({ t: "result", id: message.id, value }),
         error => deliver({ t: "error", id: message.id, message: error instanceof Error ? error.message : String(error) }))

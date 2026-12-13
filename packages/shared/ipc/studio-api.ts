@@ -35,12 +35,22 @@ export function createStudioApi(transport: StudioTransport, { desktopId, platfor
   browserAccounts: {
     list: () => invoke("browserAccounts:list"),
     importSources: () => invoke("browserAccounts:importSources"),
+    scanImportSources: input => invoke("browserAccounts:scanImportSources", input),
     importCookies: input => invoke("browserAccounts:importCookies", input),
+    importBatch: input => invoke("browserAccounts:importBatch", input),
     add: (name, url) => invoke("browserAccounts:add", name, url),
     finishLogin: id => invoke("browserAccounts:finishLogin", id),
+    cancelLogin: id => invoke("browserAccounts:cancelLogin", id),
     relogin: id => invoke("browserAccounts:relogin", id),
+    activate: id => invoke("browserAccounts:activate", id),
+    openUrl: url => invoke("browserAccounts:openUrl", url),
     rename: (id, name) => invoke("browserAccounts:rename", id, name),
     remove: id => invoke("browserAccounts:remove", id),
+    onChange: callback => {
+      const listener = () => callback();
+      transport.on("studio:browser-accounts-changed", listener);
+      return () => transport.removeListener("studio:browser-accounts-changed", listener);
+    },
   },
   agentInvoke: request => transport.invoke("agent:invoke", request),
   onAgentShowChat: callback => {
@@ -178,6 +188,32 @@ export function createStudioApi(transport: StudioTransport, { desktopId, platfor
   getLoginItem: () => invoke("getLoginItem"),
   setLoginItem: (openAtLogin: boolean) => invoke("setLoginItem", openAtLogin),
   videoEditor: request => invoke("videoEditor", request),
+  appBrowser: request => invoke("appBrowser", request),
+  onAppBrowser: (callback) => {
+    const listener = (_event: unknown, state: import("./app-browser").AppBrowserState) => callback(state);
+    transport.on("studio:app-browser", listener);
+    return () => { transport.removeListener("studio:app-browser", listener); };
+  },
+  onAppBrowserFocusAddress: (callback) => {
+    const listener = () => callback();
+    transport.on("studio:app-browser-focus-address", listener);
+    return () => { transport.removeListener("studio:app-browser-focus-address", listener); };
+  },
+  onAppBrowserShow: (callback) => {
+    const listener = (_event: unknown, tabId?: string) => callback(tabId);
+    transport.on("studio:app-browser-show", listener);
+    return () => { transport.removeListener("studio:app-browser-show", listener); };
+  },
+  onAppBrowserOpenTab: (callback) => {
+    const listener = (_event: unknown, tabId: string) => callback(tabId);
+    transport.on("studio:app-browser-open-tab", listener);
+    return () => { transport.removeListener("studio:app-browser-open-tab", listener); };
+  },
+  onAppBrowserOpenSettings: (callback) => {
+    const listener = () => callback();
+    transport.on("studio:app-browser-open-settings", listener);
+    return () => { transport.removeListener("studio:app-browser-open-settings", listener); };
+  },
   mirroredEdit: () => invoke("mirroredEdit"),
   onEditNodeEvent: (callback) => {
     const listener = (_event: unknown, value: import("./video-editor").EditNodeEvent) => callback(value);

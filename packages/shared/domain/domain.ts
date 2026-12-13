@@ -473,6 +473,7 @@ function assertAsset(value: unknown): asserts value is MediaAsset {
       "generationPrompt",
       "renderSource",
       "model",
+      "webSource",
     ],
     "asset",
   );
@@ -492,6 +493,10 @@ function assertAsset(value: unknown): asserts value is MediaAsset {
   if(value.imageEnhancement!==undefined && (!imageEnhancementSchema.safeParse(value.imageEnhancement).success || value.kind!=="image" || !value.sourceAssetId || value.doodleLayer || value.cutoutLayer))fail("Invalid image enhancement recipe");
   if (value.generationPrompt !== undefined) assertPromptSnapshot(value.generationPrompt);
   if (value.falDraft !== undefined) assertFalDraft(value.falDraft);
+  if (value.webSource !== undefined) {
+    record(value.webSource, "asset.webSource"); keys(value.webSource, ["url", "page"], "asset.webSource");
+    if (typeof value.webSource.url !== "string" || (value.webSource.page !== undefined && typeof value.webSource.page !== "string")) fail("Invalid web source");
+  }
   if (value.renderSource !== undefined) {
     record(value.renderSource, "asset.renderSource"); keys(value.renderSource, ["files", "assets"], "asset.renderSource");
     record(value.renderSource.files, "asset.renderSource.files");

@@ -7,6 +7,8 @@ import { readWindowNavigation, saveWindowNavigation } from "./canvas/window-navi
 import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { agentViewFocus, initialAgentViewFocus } from "./agent-chat/agent-view-focus";
 import { TopBar } from "./canvas/TopBar";
+import { RailBrandMenu } from "./canvas/RailBrandMenu";
+import { AppBrowserHeaderTabs, AppBrowserViewport, useAppBrowserState } from "./canvas/AppBrowserPanel";
 import { Home } from "./home/Home";
 import { TabStrip } from "./shell/TabStrip";
 import { DeletedProjects } from "./canvas/DeletedProjects";
@@ -244,6 +246,50 @@ export function App() {
   const openSettings = useCallback((page?: SettingsPage) => { setSettingsPage(page); setSettingsOpen(true); }, []);
   const [platformOpen,setPlatformOpen]=useState(false);
   const [cloudOpen, setCloudOpen] = useState<"backup" | "share" | undefined>();
+  const drawerRef = useRef(drawer);
+  drawerRef.current = drawer;
+  const closeDrawerRef = useRef<() => Promise<boolean>>(async () => true);
+  const [browserOpenProjects, setBrowserOpenProjects] = useState<Record<string, boolean>>({});
+  const setBrowserOpen = useCallback((open: boolean) => {
+    const id = projectRef.current?.id;
+    if (!id) return;
+    setBrowserOpenProjects(current => current[id] === open ? current : { ...current, [id]: open });
+  }, []);
+  const requestBrowserOpen = useCallback(async (open: boolean): Promise<boolean> => {
+    if (!open) { setBrowserOpen(false); return true; }
+    if (drawerRef.current) {
+      const ok = await closeDrawerRef.current();
+      if (!ok) return false;
+    }
+    setBrowserOpen(true);
+    return true;
+  }, [setBrowserOpen]);
+  const appBrowserEnabled = !browserCanvas && typeof window.studio.appBrowser === "function";
+  const appBrowserState = useAppBrowserState(project?.id, appBrowserEnabled);
+  const prevBrowserTabCountRef = useRef<{ projectId: string; count: number }>({ projectId: "", count: 0 });
+  useEffect(() => {
+    const pid = project?.id ?? "";
+    if (!pid || appBrowserState.projectId !== pid) return;
+    const prev = prevBrowserTabCountRef.current;
+    if (prev.projectId === pid && prev.count > 0 && appBrowserState.tabs.length === 0) {
+      setBrowserOpenProjects(current => current[pid] ? { ...current, [pid]: false } : current);
+    }
+    prevBrowserTabCountRef.current = { projectId: pid, count: appBrowserState.tabs.length };
+  }, [project?.id, appBrowserState.projectId, appBrowserState.tabs.length]);
+  useEffect(() => {
+    if (!appBrowserEnabled) return;
+    const offOpen = window.studio.onAppBrowserOpenTab?.(() => {
+      setSettingsOpen(false);
+      setHomeOpen(false);
+      setOpenEdit(undefined);
+      requestBrowserOpen(true);
+    });
+    const offSettings = window.studio.onAppBrowserOpenSettings?.(() => {
+      openSettings("browser");
+    });
+    return () => { offOpen?.(); offSettings?.(); };
+  }, [appBrowserEnabled, openSettings, requestBrowserOpen]);
+  const browserActive = appBrowserEnabled && Boolean(browserOpenProjects[project?.id ?? ""]) && appBrowserState.tabs.length > 0 && !homeOpen && !openEdit && !canvasPicking.active && !drawer;
   const [cloudIntent, setCloudIntent] = useState<"publish-selection">();
   // Locating is blocked while the cloud panel is open, so close it first and locate after it unmounts.
   const [cloudLocate, setCloudLocate] = useState<string>();
@@ -666,6 +712,7 @@ export function App() {
         signal?.throwIfAborted();
         // A successful panel transition is also used by Agent view readback.
         flushSync(() => {
+          if (next !== null) setBrowserOpen(false);
           if (next !== "assets") setAssetsInitialTab("canvas");
           setDrawer(next);
         });
@@ -677,8 +724,9 @@ export function App() {
         if (drawerChangeInFlight.current === operation) drawerChangeInFlight.current = undefined;
       }
     },
-    [notify, drawer],
+    [notify, drawer, setBrowserOpen],
   );
+  closeDrawerRef.current = () => changeDrawer(null);
   useDrawerEscape(Boolean(drawer) && !homeOpen && !canvasPicking.active && !preparingClose,
     () => changeDrawer(null));
   const switchProject = async (operation: () => Promise<Project | null>, entry?: () => AgentEntryRequest | undefined) => {
@@ -1959,7 +2007,11 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         <TopBar canvas={{ name: project.name, open: projectMenu, onToggle: toggleProjectMenu,
           onHome: () => void openHome(), menuRef: projectMenuContainer,
           onCopyConnection: () => void copyAgentConnection(notify, language?.locale),
-          inactive: canvasPicking.active || historyExpanded, hidden: canvasPicking.active }}>
+          inactive: canvasPicking.active || historyExpanded, hidden: canvasPicking.active,
+          browserActive, onReturnToCanvas: () => setBrowserOpen(false) }}
+          afterChip={appBrowserEnabled && !openEdit && !canvasPicking.active && !historyExpanded
+            ? <AppBrowserHeaderTabs state={appBrowserState} browserOpen={browserActive} onBrowserOpenChange={requestBrowserOpen} />
+            : undefined}>
           {projectMenu && (
             <div id="titlebar-project-menu" style={{ display: "contents" }}>
             <Popover label={copy.projectDesktop} className={"project-popover" + (showAllProjects ? " all-projects" : "")} onClose={() => setProjectMenu(false)}>
@@ -2055,8 +2107,6 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
               </button>
               <BuildInfo />
               </details>
-              <div className="divider" />
-              <DesktopSwitcher mode="section" />
               <CanvasStepRunActivity projectId={project.id} />
                 </>
               )}
@@ -2077,6 +2127,28 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
               : <button onClick={()=>{setPlatformOpen(true);}}>平台模型</button>)}
           </div>
         </div>
+        {!browserCanvas && !openEdit && !canvasPicking.active && !historyExpanded && (
+          <RailBrandMenu
+            onHome={() => void openHome()}
+            onAllProjects={() => { setShowAllProjects(true); setProjectMenu(true); }}
+            onNewProject={() => { setProjectMenu(false); setNameDialog("new"); }}
+            onRenameProject={() => { setProjectMenu(false); setNameDialog("rename"); }}
+            onExportProject={() => { setProjectMenu(false); void exportProject(); }}
+            onDeleteProject={() => { setProjectMenu(false); void deleteProject(project.id, "home"); }}
+            desktops={<DesktopSwitcher mode="section" />}
+          />
+        )}
+        {appBrowserEnabled && (
+          <AppBrowserViewport
+            key={`browser-${project.id}`}
+            state={appBrowserState}
+            open={browserActive}
+            visible={!homeOpen && !openEdit && !canvasPicking.active}
+            agentOpen={agentOpen && !canvasPicking.active}
+            onOpenBrowserAccounts={() => openSettings("browser")}
+            onLocateDownloadNode={nodeId => { setBrowserOpen(false); void locateNode(nodeId); }}
+          />
+        )}
         <ExternalAgentActivity key={project.id} projectId={project.id} onLocate={locateNode}>
         <Canvas
           key={project.id}
@@ -2134,7 +2206,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           displayed={!homeOpen}
           onShowBoundProject={homeOpen ? showBoundProjectCanvas : undefined}
           suspended={
-            Boolean(webpagePreview) || nodeDeletion.pending || historyExpanded || productionPlan?.projectId === project.id ||
+            browserActive || Boolean(webpagePreview) || nodeDeletion.pending || historyExpanded || productionPlan?.projectId === project.id ||
             (Boolean(subjectPicker?.projectId === project.id) && !canvasPicking.active) ||
             (edit?.operation === "crop" && Boolean(editNode?.assetId))
           }
@@ -2273,7 +2345,17 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           style={{ visibility: canvasPicking.active ? "hidden" : undefined }}
         >
           {!browserCanvas && <>
-            <ExternalAgentEntry onOpen={() => openSettings("agent")} />
+            {browserActive
+              ? <button
+                  type="button"
+                  className="icon-button browser-dock-settings"
+                  aria-label={language?.locale === "zh-CN" ? "浏览器设置与登录态" : "Browser settings & logins"}
+                  title={language?.locale === "zh-CN" ? "浏览器设置与登录态" : "Browser settings & logins"}
+                  onClick={() => openSettings("browser")}
+                >
+                  <Settings2 size={16} aria-hidden="true" />
+                </button>
+              : <ExternalAgentEntry onOpen={() => openSettings("agent")} />}
             <i className="corner-tools-divider" aria-hidden="true" />
             {/* LibTV-style launcher: the OpenKino mark, named while the panel is closed */}
             <button type="button" className="agent-launcher" data-open={agentOpen || undefined}

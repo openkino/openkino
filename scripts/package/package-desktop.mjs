@@ -90,6 +90,11 @@ await pruneStagedNodeModules(stagedRuntime.nodeModules, [
   /^\/node_modules\/@modelcontextprotocol\/sdk\/dist\/(?:esm|cjs)\/examples(?:\/|$)/,
   /^\/node_modules\/@stablelib\/[^/]+\/(?:lib\/)?[^/]+\.test\.[jt]s$/,
 ]);
+for (const requiredModule of ["openai/package.json", "openai/index.mjs", "@earendil-works/pi-ai/dist/api/openai-completions.js"]) {
+  await access(join(stagedRuntime.nodeModules, requiredModule)).catch(() => {
+    throw new Error(`Missing required cloud Agent runtime module after staging/pruning: node_modules/${requiredModule}`);
+  });
+}
 
 const outputs = await packager({
   dir: packageSource,

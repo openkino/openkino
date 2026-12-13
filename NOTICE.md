@@ -4,6 +4,7 @@ OpenKino is licensed under the Apache License, Version 2.0.
 This project incorporates and adapts the following open-source components:
 
 - **OpenFilm Studio** (`packages/film/`): MIT License. Retained with original `packages/film/LICENSE` and `packages/film/THIRD_PARTY_NOTICES.md`.
+- **OpenFilm Built-in Browser** (`apps/desktop/main/agent/app-browser*.ts`, `tests/app-browser-*.test.ts`, adapted from `github.com/openfilm/openfilm` commit `a097e44`): MIT License (`third_party/openfilm/LICENSE`).
 - **pi-coding-agent** (`@earendil-works/pi-coding-agent`): MIT License.
 - **Agent Client Protocol SDK** (`@agentclientprotocol/sdk`, `claude-agent-acp`, `codex-acp`): Apache License 2.0.
 - **Orca** (`electron/browser-cookie-import/`, `src/agent-chat/autoscroll*`): MIT License.

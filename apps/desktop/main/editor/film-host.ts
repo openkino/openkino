@@ -5,6 +5,7 @@
 import { spawn as spawnChild } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { delimiter } from "node:path";
+import { ownLoopback } from "../app/own-loopback";
 
 /** Default OpenKino self-hosted CC0 audio/music CDN (Cloudflare R2). Set OPENFILM_LIBRARY_URL="" to disable. */
 export const DEFAULT_OPENKINO_LIBRARY_URL = "https://library.popshot.ai";
@@ -91,7 +92,7 @@ export class FilmHost {
       child.onMessage((message) => {
         if (message?.type === "browser" && message.state === "ready") browserReady();
         if (message?.type === "browser" && message.state === "failed") browserFailed(new Error(`剪辑导出所需的浏览器内核不可用：${message.message}`));
-        if (message?.type === "ready") resolve({ child, origin: message.origin, filmOrigin: message.filmOrigin, key, browser });
+        if (message?.type === "ready") { ownLoopback(message.origin); ownLoopback(message.filmOrigin); resolve({ child, origin: message.origin, filmOrigin: message.filmOrigin, key, browser }); }
         if (message?.type === "failed") reject(new Error(`剪辑服务启动失败：${message.message}`));
       });
       child.onExit((code) => {
