@@ -5,13 +5,17 @@ export async function agentNetworkEnvironment(
   inherited: NodeJS.ProcessEnv = process.env,
 ): Promise<NodeJS.ProcessEnv> {
   const env = { ...inherited };
-  // Explicit CLI configuration wins over the desktop/system configuration.
-  if (["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"].some((key) => env[key])) return env;
-  const first = (await resolveProxy(endpoint)).split(";")[0].trim();
-  if (first === "DIRECT" || !first) return env;
-  const match = /^(PROXY|HTTPS)\s+([^\s/]+:\d+)$/.exec(first);
-  if (!match) throw new Error("当前系统代理类型无法用于 Claude CLI；请为应用配置 HTTP 或 HTTPS 代理");
-  env.HTTPS_PROXY = `${match[1] === "HTTPS" ? "https" : "http"}://${match[2]}`;
+  // Explicit HTTP(S) proxy configuration wins over the desktop/system configuration.
+  // Do not let ALL_PROXY (often socks5://) suppress HTTP proxy resolution: undici's EnvHttpProxyAgent only honors HTTP(S)_PROXY.
+  if (["HTTPS_PROXY", "https_proxy"].some((key) => env[key])) return env;
+  const entries = (await resolveProxy(endpoint)).split(";").map(entry => entry.trim()).filter(Boolean);
+  if (!entries.length || entries.every(entry => entry === "DIRECT")) return env;
+  const httpEntry = entries.map(entry => /^(PROXY|HTTPS)\s+([^\s/]+:\d+)$/.exec(entry)).find(Boolean);
+  if (!httpEntry) {
+    if (env.ALL_PROXY || env.all_proxy) return env;
+    throw new Error("当前系统代理类型无法用于 Claude CLI；请为应用配置 HTTP 或 HTTPS 代理");
+  }
+  env.HTTPS_PROXY = `${httpEntry[1] === "HTTPS" ? "https" : "http"}://${httpEntry[2]}`;
   return env;
 }
 
@@ -26,8 +30,11 @@ export async function embeddedAgentNetworkEnvironment(
   const keys = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
     "http_proxy", "https_proxy", "all_proxy", "no_proxy"];
   const selected = Object.fromEntries(keys.filter(key => inherited[key]).map(key => [key, inherited[key]]));
-  const env = await agentNetworkEnvironment("https://api.anthropic.com", resolveProxy, selected);
-  // Bun/Claude use HTTPS_PROXY for external APIs; HTTP_PROXY also covers tools
+  let env = await agentNetworkEnvironment("https://api.anthropic.com", resolveProxy, selected);
+  if (!env.HTTPS_PROXY && !env.https_proxy) {
+    env = await agentNetworkEnvironment("https://desktop.openkino.app", resolveProxy, env);
+  }
+  // Bun/Claude/undici use HTTPS_PROXY for external APIs; HTTP_PROXY also covers tools
   // fetching ordinary HTTP URLs. Keep any explicit protocol-specific value.
   const proxy = env.https_proxy || env.HTTPS_PROXY;
   if (proxy && !env.http_proxy && !env.HTTP_PROXY) env.HTTP_PROXY = proxy;

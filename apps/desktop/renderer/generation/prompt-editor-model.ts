@@ -28,7 +28,7 @@ export const promptNodeKindMessages: Record<NodeKind, DesktopMessage["id"]> = {
  * reference tokens. Thumbnail decorations and provider context are excluded. */
 /** A standalone "@" left in prompt text means a reference pick never landed. */
 export function hasDanglingPromptMention(document: PromptDocument): boolean {
-  return document.parts.some(part => part.type === "text" && /(?:^|\s)@(?=\s|$)/u.test(part.text));
+  return document.parts.some(part => part.type === "text" && /(?:^|\s)[@＠](?=\s|$)/u.test(part.text));
 }
 
 export function countPromptCharacters(text: string): number {
@@ -94,7 +94,8 @@ export function promptMentionQuery(
       safe.focus <= offset + length
     ) {
       const before = part.text.slice(0, safe.focus - offset);
-      const start = before.lastIndexOf("@");
+      // Accept both ASCII "@" and full-width "＠" produced by Chinese IMEs.
+      const start = Math.max(before.lastIndexOf("@"), before.lastIndexOf("＠"));
       if (start < 0) return;
       // Agent messages often contain email addresses; typing one must not turn
       // its domain into a selected node. Chinese inline mentions remain valid.

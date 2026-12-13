@@ -41,6 +41,7 @@ import { videoPosterURL } from "../../../../packages/shared/media/video-posters"
 import type { ComponentProps, CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import {
   ArrowUp,
+  AtSign,
   AudioLines,
   Clipboard,
   Gauge,
@@ -271,6 +272,7 @@ interface Props {
   onAgent: () => void;
   agentOpen: boolean;
   onAgentTask?: (text: string, submit?: boolean) => void;
+  onReferenceToAgent?: (nodeIds: string[]) => void;
   notify: (message: string | DesktopMessage) => void;
   onWebpageOutput?: (nodeId: string, output: WebpageOutput) => void;
   /** 剪成片: a new edit node from the selected media. */
@@ -3321,11 +3323,22 @@ export function Canvas(props: Props) {
   const composerTask = composerNodeForLayout && latestTaskForMediaNode(project, composerNodeForLayout.id);
   const composerShowsFailure = Boolean(composerTask?.error &&
     (composerTask.status === "failed" || composerTask.status === "interrupted"));
+  const composerIsImportedMedia = Boolean(
+    composerNodeForLayout &&
+    (composerNodeForLayout.kind === "image" || composerNodeForLayout.kind === "video") &&
+    (composerNodeForLayout.mediaOrigin === "upload" || (
+      composerNodeForLayout.assetId &&
+      project.assets[composerNodeForLayout.assetId]?.source === "import" &&
+      !composerNodeForLayout.prompt?.trim() &&
+      !(composerNodeForLayout.promptDocument?.parts.length) &&
+      !composerTask
+    )),
+  );
   const composerLayout =
     !props.imageEditing && !referencePicker && composerActive && composerScreenBounds &&
     composerPositionOnCanvas && composerNodeForLayout && !composerNodeForLayout.productionPlan && !composerNodeForLayout.transcription &&
     ["image", "video", "audio", "text"].includes(composerNodeForLayout.kind) &&
-    (composerActive.kind === "stack" || composerNodeForLayout.mediaOrigin !== "upload")
+    (composerActive.kind === "stack" || !composerIsImportedMedia)
       ? expandedComposerStack
         ? stackComposerPosition(composerScreenBounds, size,
             composerNodeForLayout.kind === "video" ? 512
@@ -4547,6 +4560,7 @@ export function Canvas(props: Props) {
               maxRight={menuVisibleRight}
               top={activeToolbarTop(mediaToolbarAboveTop, mediaToolbarHeight)}
               onAction={(a) => mediaNodeAction(active, a)}
+              onReferenceToAgent={props.onReferenceToAgent ? () => props.onReferenceToAgent!([active.id]) : undefined}
               onPin={
                 props.onPin
                   ? (color) => props.onPin!(active.id, color)
@@ -4572,6 +4586,15 @@ export function Canvas(props: Props) {
               onKeyDown={(event) => event.stopPropagation()}
             >
               {!active.html && <FavoriteButton node={active} onAction={action => onAction(active, action)} />}
+              {props.onReferenceToAgent && (
+                <IconButton
+                  label={t("nodeAction.referenceInChat")}
+                  data-testid="node-reference-in-chat"
+                  onClick={() => props.onReferenceToAgent!([active.id])}
+                >
+                  <AtSign size={14} />
+                </IconButton>
+              )}
               {props.onPin && (
                 <PinButton
                   key={project.id + ":" + active.id}
@@ -4724,6 +4747,15 @@ export function Canvas(props: Props) {
             onPointerDown={(e) => e.stopPropagation()}
           >
             <span>{t("canvasUi.nodeCount", { count: selected.length })}</span>
+            {props.onReferenceToAgent && (
+              <IconButton
+                label={t("nodeAction.referenceInChat")}
+                data-testid="selection-reference-in-chat"
+                onClick={() => props.onReferenceToAgent!([...latestSelection.current])}
+              >
+                <AtSign size={16} />
+              </IconButton>
+            )}
             <IconButton
               label={t("canvasUi.deleteSelection")}
               disabled={deletingNodes || grouping || ungrouping || capturingTemplate}
@@ -5260,6 +5292,18 @@ export function Canvas(props: Props) {
         >
           {menu.context && selection.length > 0 && (
             <>
+              {props.onReferenceToAgent && (
+                <button
+                  disabled={creatingFromMenu}
+                  data-testid="context-reference-in-chat"
+                  onClick={() => {
+                    props.onReferenceToAgent!(contextStackMember ? [contextStackMember.id] : [...selection]);
+                    setMenu(undefined);
+                  }}
+                >
+                  <AtSign size={17} />{t("nodeAction.referenceInChat")}
+                </button>
+              )}
               {selectedContextNode?.html?.source && <button onClick={() => { onAction(selectedContextNode, "open-webpage"); setMenu(undefined); }}>
                 <Play size={17} />{t("nodeAction.openWebpage")}
               </button>}
@@ -5468,6 +5512,7 @@ export function NodeToolbarContent({
   maxRight,
   top,
   onAction,
+  onReferenceToAgent,
   onPin,
 }: {
   projectId: string;
@@ -5478,6 +5523,7 @@ export function NodeToolbarContent({
   maxRight?: number;
   top: number;
   onAction: (action: string) => void;
+  onReferenceToAgent?: () => void;
   onPin?: (color: string | null) => Promise<boolean>;
 }) {
   const [more, setMore] = useState(false);
@@ -5507,8 +5553,13 @@ export function NodeToolbarContent({
           disabledReason: action.disabledReason,
         }));
   // LibTV-style: the first tools show their names, the rest join the overflow under 「更多」.
+  // When the canvas is narrower (e.g. Agent panel open), trim inline named items so toolbar controls never clip off-screen.
+  const availableToolbarWidth = maxRight !== undefined && minLeft !== undefined ? maxRight - minLeft - 16 : undefined;
+  const maxNamed = availableToolbarWidth !== undefined && availableToolbarWidth < 920
+    ? (availableToolbarWidth < 680 ? 1 : 2)
+    : 4;
   // Loudness opens its own popover, so it always stays on the bar.
-  const shown = items.filter((item, index) => index < 4 || item.action === "loudness");
+  const shown = items.filter((item, index) => index < maxNamed || item.action === "loudness");
   const moreItems = [
     ...items.filter(item => !shown.includes(item)).map(item => ({ id: item.action, label: item.label, disabledReason: item.disabledReason, icon: item.icon })),
     ...overflow.map(action => ({ id: action.id, label: action.label, disabledReason: action.disabledReason, icon: nodeActionIcons[action.id] })),
@@ -5530,6 +5581,15 @@ export function NodeToolbarContent({
       onPointerDown={(e) => e.stopPropagation()}
     >
       <FavoriteButton node={node} onAction={onAction} />
+      {onReferenceToAgent && (
+        <IconButton
+          label={t("nodeAction.referenceInChat")}
+          data-testid="node-reference-in-chat"
+          onClick={onReferenceToAgent}
+        >
+          <AtSign size={16} />
+        </IconButton>
+      )}
       {shown.map((item) => item.action === "loudness" ? <LoudnessPopover key={`${projectId}:${node.id}:loudness`} projectId={projectId} node={node} disabledReason={item.disabledReason} /> : (
         <IconButton
           key={item.action}

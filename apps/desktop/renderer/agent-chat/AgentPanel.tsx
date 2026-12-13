@@ -10,7 +10,7 @@ import { AGENT_SOURCE_OPTIONS, resolveDefaultAgentSelection } from "../../../../
 import { AgentPanelResizer } from "./AgentPanelResizer";
 import type { HomeAgentModel } from "../home/home-models";
 
-export interface AgentCreationRequest { id: string; projectId: string; title: string; prompt: string; submit?: boolean; nodeIds?: string[] }
+export interface AgentCreationRequest { id: string; projectId: string; title: string; prompt: string; submit?: boolean; append?: boolean; nodeIds?: string[] }
 
 const lastActivity = (chat: AgentChatState) => chat.messages.at(-1)?.createdAt ?? chat.createdAt ?? 0;
 const listChats = async () => (await window.studio.agentInvoke!({ method: "listChats" }) as AgentChatState[]).sort((a, b) => lastActivity(b) - lastActivity(a));
@@ -75,7 +75,7 @@ export function AgentPanel({ project, settings, selection, visible = true, entry
     return () => { active = false; };
   }, [project.id, retryCount]);
   const request: AgentComposerRequest | undefined = !visible ? undefined
-    : creation ? { id: creation.id, text: creation.prompt, submit: creation.submit === true, references: creation.nodeIds?.map(nodeId => ({ nodeId })) }
+    : creation ? { id: creation.id, text: creation.prompt, submit: creation.submit === true, append: creation.append, references: creation.nodeIds?.map(nodeId => ({ nodeId })) }
     : entry && { id: entry.id, text: entry.text, submit: entry.submit };
   const handoff: AgentRequestHandoff | undefined = request && {
     request,

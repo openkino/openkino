@@ -182,7 +182,9 @@
 .openkino-agent-menu-item svg { flex-shrink: 0; width: 14px; height: 14px; color: var(--openkino-agent-text-tertiary); }
 .openkino-agent-menu-icon-frame svg { width: 16px; height: 16px; }
 .openkino-agent-menu-label-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.openkino-agent-menu-value { flex-shrink: 0; max-width: 168px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; font-size: 12px; line-height: 16px; color: var(--openkino-agent-text-tertiary); }
+.openkino-agent-menu-value { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; max-width: 168px; font: inherit; font-size: 12px; line-height: 16px; color: var(--openkino-agent-text-tertiary); }
+.openkino-agent-menu-value-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.openkino-agent-menu-icon-frame .vendor-icon, .openkino-agent-menu-value .vendor-icon { flex-shrink: 0; }
 .openkino-agent-menu-choice { min-height: 44px; padding-block: 6px; }
 .openkino-agent-menu-choice-text { display: flex; flex: 1; min-width: 0; flex-direction: column; }
 .openkino-agent-menu-hint { font-size: 12px; line-height: 16px; color: var(--openkino-agent-text-tertiary); white-space: normal; }
