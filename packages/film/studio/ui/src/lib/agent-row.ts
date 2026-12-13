@@ -17,7 +17,7 @@ export function missingActions(agent: Pick<HostAgent, 'setupRequired' | 'install
  * and for one not connected.
  */
 export function switchOffer(agent: Pick<HostAgent, 'id' | 'status' | 'signOut'>, host: { switchAccount: boolean }): 'here' | 'elsewhere' | null {
-  if (agent.id === 'byok' || agent.status !== 'ready') return null;
+  if (agent.status !== 'ready') return null;
   return agent.signOut && host.switchAccount ? 'here' : 'elsewhere';
 }
 

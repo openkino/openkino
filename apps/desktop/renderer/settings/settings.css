@@ -38,17 +38,6 @@
 .settings-section-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin-bottom: 10px; }
 .settings-provider-list { border-block: 1px solid var(--home-line); }
 .settings-provider + .settings-provider { border-top: 1px solid var(--home-line); }
-.settings-provider-row { display: flex; align-items: center; width: 100%; min-height: 51px; padding: 0 4px; gap: 14px; text-align: left; border-radius: 6px; }
-.settings-provider-row:hover { background: var(--home-surface-2); }
-.settings-provider-name { flex: 1; font-size: 13px; font-weight: 500; }
-.settings-provider-status { color: var(--home-t2); font-size: 11px; }
-.settings-provider-status[data-default="true"] { color: var(--home-t2); }
-.settings-provider-action { display: flex; align-items: center; justify-content: flex-end; gap: 8px; color: var(--home-t2); font-size: 11px; }
-.settings-provider-action svg { transition: transform .15s; }
-.settings-provider-row[aria-expanded="true"] .settings-provider-action svg { transform: rotate(90deg); }
-.settings-provider-panel { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 12px 4px 22px; }
-.settings-provider-panel[hidden] { display: none; }
-.settings-credential-field { display: flex; flex-direction: column; gap: 9px; }
 .settings-field-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
 .settings-field-heading .settings-hint-trigger { margin-block: -3px; }
 .form.settings-form label { display: flex; flex-direction: column; gap: 9px; font-size: 11px; color: var(--home-t2); }
@@ -110,15 +99,6 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.settings-portrait { padding-top: 4px; }
-.settings-portrait summary { color: var(--home-t2); font-size: 12px; cursor: pointer; }
-.settings-portrait section { display: flex; flex-direction: column; gap: 12px; padding-top: 18px; }
-.settings-portrait section p { margin: 0; color: var(--home-t2); font-size: 11px; line-height: 1.7; }
-.settings-portrait section .row button { border: 1px solid var(--ok-border-subtle); border-radius: 6px; padding: 7px 10px; font-size: 11px; }
-.settings-provider-panel .platform-panel { padding: 0; }
-.settings-provider-panel .platform-panel .form { padding: 0; }
-.settings-form .settings-provider-panel .platform-google-login { min-height: 0; }
-.settings-provider-panel .platform-panel.platform-account-only { min-height: 0; }
 .account-page {
   display: flex;
   flex-direction: column;
@@ -564,9 +544,7 @@
   .settings-sidebar { width: 190px; padding-inline: 10px; }
   .settings-scroll, .settings-footer, .modal:has(form.settings-form) .settings-page-title { padding-inline: 22px; }
   .settings-models { grid-template-columns: minmax(0, 1fr); }
-  .settings-provider-row { gap: 10px; }
 }
-@media (prefers-reduced-motion: reduce) { .settings-provider-action svg { transition: none; } }
 .browser-accounts { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; }
 .browser-accounts-note, .browser-accounts-empty { margin: 0; color: var(--home-t2); font-size: 11px; line-height: 1.7; }
 .browser-accounts-empty { color: var(--home-t3); }
@@ -895,67 +873,8 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
   white-space: nowrap;
 }
 
-/* BYOK Model Management panel */
-.settings-byok { display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; }
-.settings-byok-heading h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--home-t1); }
-.settings-byok-heading p { margin: 4px 0 0; font-size: 12px; color: var(--home-t2); line-height: 1.55; }
-.settings-byok-card { padding: 4px 16px; margin-bottom: 0; }
-.settings-byok-item + .settings-byok-item { border-top: 1px solid var(--home-line); }
-.settings-byok-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  min-height: 60px;
-  padding: 12px 0;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  color: var(--home-t1);
-  cursor: pointer;
-}
-.settings-byok-row .settings-row-icon { margin-right: 0; width: 34px; height: 34px; border-radius: 9px; }
-.settings-byok-row-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
-.settings-byok-row-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.settings-byok-row-title strong { font-size: 14px; font-weight: 500; color: var(--home-t1); }
-.settings-byok-caps { font-size: 11px; color: var(--home-t2); }
-.settings-byok-row-sub { font-size: 12px; color: var(--home-t3); }
-.settings-byok-row-right { display: flex; align-items: center; gap: 8px; flex: none; color: var(--home-t2); }
-.settings-byok-body { display: flex; flex-direction: column; gap: 12px; padding: 2px 0 16px 48px; }
-.settings-byok-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--home-t2); }
-.settings-byok-field input {
-  width: 100%;
-  min-height: 36px;
-  padding: 8px 11px;
-  border: 1px solid var(--ok-border-subtle);
-  border-radius: 8px;
-  background: var(--home-surface-2);
-  color: var(--home-t1);
-  font-size: 12px;
-  box-sizing: border-box;
-}
-.settings-byok-note { margin: 0; font-size: 11px; color: var(--home-t2); line-height: 1.5; }
-.settings-byok-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.settings-byok-actions .settings-service-primary { gap: 6px; padding: 0 14px; font-size: 12px; }
-.settings-byok-clear { color: #fca5a5; }
-.settings-byok-status[data-status="ok"] { margin: 0; font-size: 12px; color: #6ee7b7; }
-.settings-byok-custom-wrap { display: flex; flex-direction: column; gap: 8px; }
-.settings-byok-disclosure {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  padding: 4px 2px;
-  border: 0;
-  background: transparent;
-  color: var(--home-t2);
-  font-size: 12px;
-  cursor: pointer;
-}
-.settings-byok-disclosure:hover { color: var(--home-t1); }
-.settings-byok-route-card { padding: 4px 16px; margin-bottom: 0; }
-.settings-byok-route-row { min-height: 60px; padding: 14px 0; gap: 16px; flex-wrap: wrap; }
-.settings-byok-route-row select { max-width: 280px; }
+.settings-models-heading h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--home-t1); }
+.settings-models-heading p { margin: 4px 0 0; font-size: 12px; color: var(--home-t2); line-height: 1.55; }
 
 /* Unified Models page layout — matches Account / Creative services / General */
 .settings-models-page {
@@ -964,20 +883,14 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
   gap: 20px;
   padding-bottom: 28px;
 }
-.settings-models-page .settings-byok { margin-bottom: 0; }
 .settings-models-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.settings-models-card,
-.settings-provider-card {
+.settings-models-card {
   padding: 4px 16px;
   margin-bottom: 0;
-}
-.settings-provider-card .settings-provider-row {
-  padding: 0 2px;
-  min-height: 54px;
 }
 .settings-oauth-card {
   padding: 4px 16px;

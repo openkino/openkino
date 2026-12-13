@@ -202,12 +202,7 @@
   width: 100%;
 }
 
-.spec-menu label > .ok-select-trigger {
-  width: auto;
-  min-width: 92px;
-  max-width: 150px;
-}
-
+.spec-menu label > .ok-select-trigger,
 .spec-menu .generation-resolution-field > .ok-select-trigger,
 .hosted-parameters label > .ok-select-trigger {
   width: 100%;

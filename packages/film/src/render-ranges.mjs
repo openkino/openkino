@@ -1,3 +1,5 @@
+import { RATE } from './sound-engine.mjs';
+
 /** Selected stretches in their chosen order, snapped exactly as a single render snaps its endpoints. */
 export function renderSelection(ranges, fps, duration = Infinity) {
   if (!Array.isArray(ranges) || !ranges.length || ranges.length > 100) throw new Error('ranges: choose 1 to 100 time ranges');
@@ -33,7 +35,7 @@ export function selectionClips(clips, ranges) {
       const speed = clip.speed ?? 1;
       const start = Math.max(from, clip.at);
       const end = Math.min(to, clip.at + ((clip.to ?? Infinity) - clip.from) / speed);
-      if (end <= start) return [];
+      if (end - start < 1 / RATE) return [];
       const skip = start - clip.at;
       return [{ ...clip, at: at + start - from, from: clip.from + skip * speed, to: clip.from + (end - clip.at) * speed,
         ...(clip.fade ? { fade: { ...clip.fade, skip: clip.fade.skip + skip } } : {}) }];

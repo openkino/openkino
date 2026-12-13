@@ -2,8 +2,8 @@ import { desktopMessage } from "./desktop-i18n";
 import type { DesktopLocale } from "../ipc/desktop-language";
 import { externalAgentConnectionLabel, externalAgentIdleMinutes, type ExternalAgentBinding, type ExternalAgentSetupResult, type ExternalAgentStatus } from "../ipc/external-agent";
 
-const enGeneration = "Non-video AI actions (image generation, music, voiceover, sound effects, cloud transcription, voice isolation) ask for approval each time and may incur charges, unless auto-allow is turned on in Settings. Video generation, lip sync, avatars, and video translation require approval every time.";
-const zhGeneration = "图片、音乐、配音、音效、云转写和人声分离等非视频 AI 操作默认每次单独确认（可能收费），设置里打开自动允许后不再询问；视频、口型、数字人和视频翻译逐次确认。";
+const enGeneration = "Non-video AI actions (image generation, music, voiceover, sound effects, voice isolation) ask for approval each time and may incur charges, unless auto-allow is turned on in Settings. Video generation, lip sync, avatars, and video translation require approval every time.";
+const zhGeneration = "图片、音乐、配音、音效和人声分离等非视频 AI 操作默认每次单独确认（可能收费），设置里打开自动允许后不再询问；视频、口型、数字人和视频翻译逐次确认。";
 
 const en = {
   title: desktopMessage("en", "desktop.external.agent.title"),

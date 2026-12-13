@@ -5,7 +5,7 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { FrameError, launch, SOFTWARE_GL } from './host.mjs';
 import { LOUDNESS_SLACK, TRUE_PEAK } from './loudness.mjs';
-import { hasAlpha } from './seekable.mjs';
+import { hasAlpha, streamTag } from './seekable.mjs';
 import { blockDiff, checkSound, cutText, fileOf, ffmpeg, filmSound, fmt, hash, homeFor, locate, mix, open, outDir, parseTarget, SAME_LIMIT, shown, shuffled, spread, UsageError } from './shared.mjs';
 import { MOMENT_FRAMES, momentTimes, sheetTimes } from './samples.mjs';
 import { watch } from './watch.mjs';
@@ -433,10 +433,10 @@ async function lookMedia(target, at, range, opts, moments = []) {
   const file = resolve(target);
   if (!existsSync(file) || !statSync(file).isFile()) throw new UsageError(`${target}: no such file`);
   const dir = outDir(homeFor(dirname(file)), 'look');
-  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate:stream_tags=alpha_mode', '-of', 'json', file], { encoding: 'utf8', windowsHide: true });
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate,duration:stream_disposition=attached_pic:stream_tags=alpha_mode', '-of', 'json', file], { encoding: 'utf8', windowsHide: true });
   let info;
   try { info = JSON.parse(probe.stdout); } catch { return { ok: false, lines: [`✗ ${target}: ffprobe cannot read it`], files: [] }; }
-  const video = (info.streams ?? []).find((x) => x.codec_type === 'video');
+  const video = (info.streams ?? []).find((x) => x.codec_type === 'video' && !x.disposition?.attached_pic);
   const audio = (info.streams ?? []).some((x) => x.codec_type === 'audio');
   const still = /\.(png|jpe?g|webp|gif)$/i.test(file);
   const dur = still ? 0 : Number(info.format?.duration ?? 0);
@@ -446,7 +446,7 @@ async function lookMedia(target, at, range, opts, moments = []) {
   const fps = video ? rate(video.avg_frame_rate) ?? rate(video.r_frame_rate) : null;
   const name = basename(file, extname(file));
   const head = `${basename(file)}  ${video ? `${w}×${h}` : 'sound only'}${dur ? ` · ${fmt(dur)}` : ''}${fps && !still ? ` · ${Number(fps.toFixed(3))} fps` : ''}${audio ? ' · with sound' : ''}`;
-  const libvpx = video?.tags?.alpha_mode === '1' && LIBVPX[video.codec_name];
+  const libvpx = streamTag(video, 'alpha_mode') === '1' && LIBVPX[video.codec_name];
   const decode = libvpx && hasDecoder(libvpx) ? ['-c:v', libvpx] : [];
   const grab = (t, thumbnail = false) => {
     const out = join(dir, `.${name}-${fmt(t)}.png`);
@@ -467,7 +467,9 @@ async function lookMedia(target, at, range, opts, moments = []) {
     writeFileSync(out, frame.data); files.push(out);
   } else {
     /* ffmpeg has no frame at the file's own end: the last one a sheet can draw is two frames before it */
-    const lastFrame = Math.max(0, dur - (fps ? 2 / fps : 0.04));
+    const videoDuration = Number(video?.duration);
+    const pictureEnd = videoDuration > 0 ? Math.min(dur, videoDuration) : dur;
+    const lastFrame = Math.max(0, pictureEnd - (fps ? 2 / fps : 0.04));
     /* several moments: each time once and each range MOMENT_FRAMES frames across it (--count frames), in their order */
     const picked = several ? momentTimes(moments, Math.max(1, Math.round(opts.count ?? MOMENT_FRAMES))).map((t) => Math.min(Math.max(0, t), lastFrame)) : [];
     const [from, to] = several ? [Math.min(...picked), Math.max(...picked, Math.min(...picked) + 0.04)]

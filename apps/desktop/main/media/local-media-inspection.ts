@@ -118,7 +118,7 @@ async function audioEvidence(input:LocalMediaInspectionInput,source:string,signa
           segments:result.segments.slice(0,300).map(s=>({...s,start:s.start+start,end:s.end+start})),
           truncated:result.words.length>1500||result.segments.length>300,
           note:'本地 Whisper 识别与时间戳可能有误，非人工核验。'};
-      }catch(error){signal.throwIfAborted();transcript={available:false,code:'LOCAL_ASR_UNAVAILABLE',reason:error instanceof Error?error.message:String(error),note:'这里只做短区间本地分析。整段转写（含云端识别）请先用 canvas_import_files 把文件存成画布节点，再对该节点用 canvas_transcription engine=auto。'};}
+      }catch(error){signal.throwIfAborted();transcript={available:false,code:'LOCAL_ASR_UNAVAILABLE',reason:error instanceof Error?error.message:String(error),note:'这里只做短区间本地分析。整段本地转写请先用 canvas_import_files 把文件存成画布节点，再对该节点用 canvas_transcription engine=auto。'};}
     }
     return {available:true,metadata,range:{in:start,out:end},coverage:{complete:start===0&&end>=duration,truncated:end<(input.range?.out??duration),maxSeconds:MAX_SECONDS},
       measurements,loudness,beats:{bpm:beats.bpm,confidence:beats.confidence,beats:beats.beats.map(t=>t+start),downbeats:beats.downbeats.map(t=>t+start),note:'节奏候选，不是人工确认的节拍或乐谱'},transcript};

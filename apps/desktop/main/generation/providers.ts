@@ -1,36 +1,18 @@
 import { hostMessage } from "../app/host-message";
 import { PromptIssue } from "../../../../packages/shared/media/prompt-issue";
 import { hostedReferenceMetadata } from "./hosted-reference-metadata";
-import {falV7ForEndpoint} from '../../../../packages/shared/models/fal-models-v7';
 import { promises as fs } from "node:fs";
-import {isFalAudioEndpoint} from '../../../../packages/shared/models/fal-music';
-import { prepareFalV6Reference } from './fal-v6-reference';
-import {hostedModel} from '../../../../packages/shared/models/hosted-catalog';
 import {platformAudioMetadataSchema} from '../../../../packages/shared/ipc/platform-audio';
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
-import { BytePlusClient, bytePlusHandle, parseBytePlusCredential, buildBytePlusInput } from "./byteplus";
-import type { PortraitAssets } from "../media/portrait-assets";
 import { inpaintFiles, inpaintInstruction, prepareInpaintMask, restoreInpaint } from "../canvas/inpaint";
 import { createStackCommand } from "../../../../packages/shared/domain/stacks";
 import { generationNodeTitle } from "../../../../packages/shared/media/prompt-node-title";
 import { promptSnapshot } from "../../../../packages/shared/media/prompt-generation-state";
-import { XaiVideoClient, xaiHandle } from "./xai";
-import { ByokMediaClient, byokHandle } from "./byok-client";
-import { redactSecrets } from "./byok-door";
-import {
-  BYOK_SERVICE_IDS,
-  byokService,
-  isByokServiceId,
-  maskApiKeyHint,
-  normalizeCustomBaseUrl,
-  parseByokModelId,
-  validateSafeBaseUrl,
-  type AgentModelRoute,
-  type ByokServiceId,
-} from "../../../../packages/shared/ipc/byok";
-import { buildXaiInput } from "../../../../packages/shared/media/direct-media";
+import { OpenkinoMediaClient } from "./openkino-cloud-client";
+import { buildOpenkinoGenerationRequest } from "./openkino-generation-request";
+import { requestOpenkinoQuote, type OpenkinoQuote } from "./openkino-quote";
 import { generationNotSubmittedError, generationNeedsNativeConfirmation, LOCAL_GENERATION_RECOVERY_STAGE } from "../../../../packages/shared/models/generation-submission";
 import { generationStages } from "../../../../packages/shared/models/generation-stage";
 import { applyCommand, createNode, defaultConfig } from "../../../../packages/shared/domain/domain";
@@ -47,38 +29,14 @@ import type {
 } from "../../../../packages/shared/ipc/types";
 import { atomicWrite, ProjectStore } from "../canvas/storage";
 import { discardPublishedAsset, importAsset, probe } from "../media/media";
-import { usesVideoEditing, videoEditingConfig } from "../../../../packages/shared/media/video-editing-config";
-import { prepareFalAudioInput, prepareFalTimedReference, prepareFalUpscaleReference } from "./fal-reference-media";
-import { FAL_VIDEO_UPSCALE_MODEL, videoUpscalePlan } from "../../../../packages/shared/media/video-upscale";
-import { cleanupAbandonedCanvasVideoPlans, prepareCanvasVideoFiles, type PreparedCanvasVideo } from "../canvas/canvas-generation-plan";
+import { videoEditingConfig } from "../../../../packages/shared/media/video-editing-config";
+import { cleanupAbandonedCanvasVideoPlans, prepareCanvasVideoFiles, type PreparedCanvasVideo, type CanvasVideoInputSnapshot } from "../canvas/canvas-generation-plan";
 import type { CanvasAgentTaskOrigin, CanvasVideoPlan } from "../../../../packages/shared/domain/canvas-generation-plan";
 import { imageNodeFit } from "../../../../packages/shared/media/image-node-fit";
-import {
-  FalClient,
-  FalError,
-  recoverFalHandle,
-  type FalHandle,
-  type FalTransport,
-} from "./fal";
-import {
-  buildFalInput,
-  falAudioInputEndpoint,
-  supportsFalDraft,
-  usesFalDraft,
-  FAL_DEFAULT_IMAGE_MODEL,
-  FAL_DEFAULT_VIDEO_MODEL,
-  FAL_SEEDANCE_25_IMAGE_MODEL,
-  FAL_SEEDANCE_25_REFERENCE_MODEL,
-  FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL,
-  falImageReferenceMaxBytes,
-  resolveFalModel,
-  isMultimodalReferenceModel,
-  FAL_SEEDANCE_REFERENCE_MODEL,
-  type FalReference,
-} from "../../../../packages/shared/models/fal-models";
-import { buildFalPrompt } from "../../../../packages/shared/models/fal-prompt";
+import { CloudError, type CloudHandle, type CloudTransport } from "./cloud-transport";
+import { buildGenerationPrompt } from "../../../../packages/shared/models/generation-prompt";
 import { OPENKINO_MEDIA_UPLOAD_MAX_BYTES, openkinoModelSpec } from "../../../../packages/shared/models/openkino-models";
-import { buildByokMediaInput, generationPreflightIssue, providerRequestPlan } from "../../../../packages/shared/models/generation-ui";
+import { type MediaReference, buildOpenkinoMediaInput, generationModel, generationPreflightIssue, providerRequestPlan } from "../../../../packages/shared/models/generation-ui";
 import { detachedImageResult } from "../../../../packages/shared/models/detached-image-result";
 import { growGeneratedOutputGroups, placeGeneratedOutput } from "../../../../packages/shared/domain/canvas-output-placement";
 import { textNodeHeight } from "../../../../packages/shared/media/text-layout";
@@ -86,7 +44,6 @@ import { adapterFor, type LocalCliAdapter } from "../media/local-cli-media";
 import { isLocalCliProvider, localCliOf, type LocalCli } from "../../../../packages/shared/media/local-cli-media";
 import { runLocalText, readLocalTextResult } from "./local-text";
 import { localTextCliOf, localTextOwner, type LocalTextCli } from "../../../../packages/shared/models/text-models";
-import { hasUnresolvedFalRequest } from "../../../../packages/shared/domain/history";
 import { orderedReferences } from "../../../../packages/shared/domain/references";
 import type { GenerationApprovals } from "../../../../packages/shared/models/generation-authorization";
 import { obsoleteReferenceEdges } from "../../../../packages/shared/domain/obsolete-references";
@@ -99,132 +56,41 @@ import {
   type PromptDocument,
 } from "../../../../packages/shared/media/prompt-document";
 
-interface SecretStorage {
-  encryptString(value: string): Buffer;
-  decryptString(value: Buffer): string;
-}
 const defaults: ProviderSettings = {
-  provider: MOCK_PROVIDER_ENABLED ? "mock" : "fal",
-  hasFalKey: false,
-  imageModel: MOCK_PROVIDER_ENABLED ? FAL_DEFAULT_IMAGE_MODEL : defaultConfig("image").model,
-  videoModel: MOCK_PROVIDER_ENABLED ? FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL : defaultConfig("video").model,
-  audioModel: defaultConfig("audio").model,
+  provider: MOCK_PROVIDER_ENABLED ? "mock" : "openkino",
+  imageModel: defaultConfig("image", true).model,
+  videoModel: defaultConfig("video", true).model,
+  audioModel: defaultConfig("audio", true).model,
 };
 export class SettingsStore {
   private approvals: GenerationApprovals = { nonVideo: false, video: false };
   private value: ProviderSettings = { ...defaults };
-  private encryptedKey?: string;
-  private encryptedXaiKey?: string;
-  private encryptedByokKeys: Partial<Record<ByokServiceId, string>> = {};
-  private byokKeyHints: Partial<Record<ByokServiceId, string>> = {};
-  private customBaseUrl?: string;
-  private route: AgentModelRoute = "platform";
   private telemetryOn = true;
-  private legacyVertexCredential?: string;
-  private xaiKeyRevision = 0;
-  private encryptedBytePlusCredential?: string;
-  private bytePlusCredentialRevision = 0;
-  private byokKeyRevision = 0;
-  private keyRevision = 0;
-  private falKeyRevision = 0;
   private saveQueue: Promise<unknown> = Promise.resolve();
   constructor(
     private readonly file: string,
-    private readonly secrets: SecretStorage,
   ) {}
   async load(): Promise<ProviderSettings> {
-    let upgradeVideoDefault = false;
     try {
       const stored = JSON.parse(await fs.readFile(this.file, "utf8"));
       this.approvals = { nonVideo: stored.nonVideoGenerationAuthorized === true, video: stored.videoGenerationAutoApproved === true };
-      upgradeVideoDefault =
-        (stored.videoDefaultsVersion !== 2 && stored.videoModel === FAL_SEEDANCE_25_REFERENCE_MODEL) ||
-        (stored.videoDefaultsVersion == null &&
-          [FAL_DEFAULT_VIDEO_MODEL, FAL_SEEDANCE_25_IMAGE_MODEL].includes(stored.videoModel));
       this.value = {
         ...defaults,
-        provider: stored.provider === "fal" ? "fal" : defaults.provider,
-        imageModel:
-          typeof stored.imageModel === "string"
-            ? stored.imageModel
-            : defaults.imageModel,
-        audioModel: typeof stored.audioModel === "string" ? stored.audioModel : defaults.audioModel,
-        videoModel:
-          typeof stored.videoModel === "string"
-            ? stored.videoModel
-            : defaults.videoModel,
+        provider: stored.provider === "openkino" ? "openkino" : defaults.provider,
       };
-      if (this.encryptedKey !== stored.encryptedKey) {
-        this.keyRevision++;
-        this.falKeyRevision++;
+      for (const kind of ["image", "video", "audio"] as const) {
+        const key = `${kind}Model` as const;
+        if (typeof stored[key] === "string" && generationModel(kind, stored[key]))
+          this.value[key] = stored[key];
       }
-      this.encryptedKey = stored.encryptedKey;
-      if (this.encryptedXaiKey !== stored.encryptedXaiKey) { this.keyRevision++; this.xaiKeyRevision++; }
-      this.encryptedXaiKey = stored.encryptedXaiKey;
-      this.legacyVertexCredential = typeof stored.encryptedVertexCredential === "string" ? stored.encryptedVertexCredential : undefined;
-      if (this.encryptedBytePlusCredential !== stored.encryptedBytePlusCredential) { this.keyRevision++; this.bytePlusCredentialRevision++; }
-      this.encryptedBytePlusCredential = stored.encryptedBytePlusCredential;
-      const nextByokKeys: Partial<Record<ByokServiceId, string>> = {};
-      if (stored.encryptedByokKeys && typeof stored.encryptedByokKeys === "object") {
-        for (const id of BYOK_SERVICE_IDS) {
-          const enc = stored.encryptedByokKeys[id];
-          if (typeof enc === "string" && enc) nextByokKeys[id] = enc;
-        }
-      }
-      // Backward-compatible migration: legacy encryptedKey seamlessly surfaces under BYOK fal.
-      if (!nextByokKeys.fal && typeof stored.encryptedKey === "string" && stored.encryptedKey) {
-        nextByokKeys.fal = stored.encryptedKey;
-      }
-      if (JSON.stringify(this.encryptedByokKeys) !== JSON.stringify(nextByokKeys)) {
-        this.keyRevision++;
-        this.byokKeyRevision++;
-      }
-      this.encryptedByokKeys = nextByokKeys;
-      const nextHints: Partial<Record<ByokServiceId, string>> = {};
-      if (stored.byokKeyHints && typeof stored.byokKeyHints === "object") {
-        for (const id of BYOK_SERVICE_IDS) {
-          const hint = stored.byokKeyHints[id];
-          if (typeof hint === "string" && hint) nextHints[id] = hint;
-        }
-      }
-      this.byokKeyHints = nextHints;
-      this.customBaseUrl = typeof stored.byokCustomBaseUrl === "string" && stored.byokCustomBaseUrl.trim()
-        ? stored.byokCustomBaseUrl.trim()
-        : undefined;
-      this.route = stored.agentModelRoute === "platform" || isByokServiceId(stored.agentModelRoute)
-        ? stored.agentModelRoute
-        : "platform";
       this.telemetryOn = stored.telemetryEnabled !== false;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
-    // One-time default change requested for the desktop. Existing node/task
-    // configs are untouched; later explicit model choices persist unchanged.
-    if (upgradeVideoDefault)
-      await this.save({ videoModel: FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL });
     return this.get();
   }
   get(): ProviderSettings {
-    const byokConfigured: Partial<Record<ByokServiceId, boolean>> = {};
-    const byokKeyHints: Partial<Record<ByokServiceId, string>> = {};
-    for (const id of BYOK_SERVICE_IDS) {
-      const configured = Boolean(this.encryptedByokKeys[id] || (id === "fal" && this.encryptedKey));
-      if (configured) {
-        byokConfigured[id] = true;
-        if (this.byokKeyHints[id]) byokKeyHints[id] = this.byokKeyHints[id];
-      }
-    }
-    return {
-      ...this.value,
-      hasFalKey: Boolean(this.encryptedKey || this.encryptedByokKeys.fal),
-      hasXaiKey: Boolean(this.encryptedXaiKey),
-      hasBytePlusCredential: Boolean(this.encryptedBytePlusCredential),
-      byokConfigured,
-      byokKeyHints,
-      ...(this.customBaseUrl ? { byokCustomBaseUrl: this.customBaseUrl } : {}),
-      agentModelRoute: this.route,
-      telemetryEnabled: this.telemetryOn,
-    };
+    return { ...this.value, telemetryEnabled: this.telemetryOn };
   }
   telemetryEnabled(): boolean {
     return this.telemetryOn;
@@ -238,124 +104,33 @@ export class SettingsStore {
     this.saveQueue = next;
     return next.then(() => this.generationApprovals());
   }
-  save(
-    input: Partial<ProviderSettings> & {
-      falKey?: string;
-      xaiKey?: string;
-      bytePlusCredentialPath?: string;
-      byokKeys?: Partial<Record<ByokServiceId, string | null>>;
-    },
-  ): Promise<ProviderSettings> {
+  save(input: Partial<ProviderSettings>): Promise<ProviderSettings> {
     const save = () => this.saveNow(input);
     const next = this.saveQueue.then(save, save);
     this.saveQueue = next;
     return next;
   }
   private async saveNow(
-    input: Partial<ProviderSettings> & {
-      falKey?: string;
-      xaiKey?: string;
-      bytePlusCredentialPath?: string;
-      byokKeys?: Partial<Record<ByokServiceId, string | null>>;
-    },
+    input: Partial<ProviderSettings>,
     approvals: GenerationApprovals = this.approvals,
   ): Promise<ProviderSettings> {
     assertMockProviderAvailable(input.provider);
     if (
       input.provider !== undefined &&
-      !["mock", "fal"].includes(input.provider)
+      !["mock", "openkino"].includes(input.provider)
     )
       throw new Error("无效供应商");
     const candidate = { ...this.value };
-    let encryptedKey = this.encryptedKey;
-    let encryptedXaiKey = this.encryptedXaiKey;
-    const encryptedByokKeys: Partial<Record<ByokServiceId, string>> = { ...this.encryptedByokKeys };
-    const byokKeyHints: Partial<Record<ByokServiceId, string>> = { ...this.byokKeyHints };
-    let customBaseUrl = this.customBaseUrl;
-    let route = this.route;
     let telemetryOn = this.telemetryOn;
-    if (input.xaiKey !== undefined) {
-      if (typeof input.xaiKey !== "string" || input.xaiKey.length > 4096 || /[\r\n]/.test(input.xaiKey)) throw new Error("无效 xAI API Key");
-      if (!input.xaiKey.trim()) encryptedXaiKey = undefined;
-      else {
-        encryptedXaiKey = this.secrets.encryptString(input.xaiKey.trim()).toString("base64");
-      }
+    for (const kind of ["image", "video", "audio"] as const) {
+      const key = `${kind}Model` as const;
+      const model = input[key];
+      if (model === undefined) continue;
+      if (typeof model !== "string" || !generationModel(kind, model))
+        throw new Error("该模型来源已下线，请重新选择模型");
+      candidate[key] = model;
     }
-    let encryptedBytePlusCredential = this.encryptedBytePlusCredential;
-    if (input.bytePlusCredentialPath) {
-      if (typeof input.bytePlusCredentialPath !== "string" || !path.isAbsolute(input.bytePlusCredentialPath)) throw new Error("BytePlus 凭证需要绝对文件路径");
-      const stat = await fs.stat(input.bytePlusCredentialPath);
-      if (!stat.isFile() || stat.size > 65536) throw new Error("无效 BytePlus 凭证文件");
-      const credential = parseBytePlusCredential(await fs.readFile(input.bytePlusCredentialPath, "utf8"));
-      encryptedBytePlusCredential = this.secrets.encryptString(JSON.stringify(credential)).toString("base64");
-    }
-    for (const key of ["imageModel", "videoModel", "audioModel"] as const)
-      if (input[key] !== undefined) {
-        if (
-          typeof input[key] !== "string" ||
-          !/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_.-]+)+$/.test(input[key]!) ||
-          input[key]!.includes("..") ||
-          input[key]!.length > 200
-        )
-          throw new Error("模型 ID 应为 fal-ai/model-name 格式");
-        candidate[key] = input[key]!;
-      }
     if (input.provider) candidate.provider = input.provider;
-    if (input.falKey !== undefined) {
-      if (typeof input.falKey !== "string" || input.falKey.length > 4096 || /[\r\n]/.test(input.falKey))
-        throw new Error("无效 API Key");
-      const trimmed = input.falKey.trim();
-      if (!trimmed) {
-        encryptedKey = undefined;
-        delete encryptedByokKeys.fal;
-        delete byokKeyHints.fal;
-      } else {
-        encryptedKey = this.secrets.encryptString(trimmed).toString("base64");
-        encryptedByokKeys.fal = encryptedKey;
-        byokKeyHints.fal = maskApiKeyHint(trimmed);
-      }
-    }
-    if (input.byokKeys !== undefined) {
-      if (!input.byokKeys || typeof input.byokKeys !== "object") throw new Error("无效 BYOK 密钥输入");
-      for (const [service, rawValue] of Object.entries(input.byokKeys)) {
-        if (!isByokServiceId(service)) throw new Error(`未知 BYOK 服务：${service}`);
-        if (rawValue === undefined) continue;
-        if (rawValue === null || (typeof rawValue === "string" && !rawValue.trim())) {
-          delete encryptedByokKeys[service];
-          delete byokKeyHints[service];
-          if (service === "fal") encryptedKey = undefined;
-          continue;
-        }
-        if (typeof rawValue !== "string" || rawValue.length > 4096 || /[\r\n]/.test(rawValue)) {
-          throw new Error(`无效 ${byokService(service).label} API Key`);
-        }
-        const trimmed = rawValue.trim();
-        const sealed = this.secrets.encryptString(trimmed).toString("base64");
-        encryptedByokKeys[service] = sealed;
-        byokKeyHints[service] = maskApiKeyHint(trimmed);
-        // Keep legacy encryptedKey synced so rolling back to pre-byok-v1 preserves the user's fal key.
-        if (service === "fal") encryptedKey = sealed;
-      }
-    }
-    if (input.byokCustomBaseUrl !== undefined) {
-      if (typeof input.byokCustomBaseUrl !== "string" || input.byokCustomBaseUrl.length > 1024) {
-        throw new Error("无效自定义接口地址");
-      }
-      const normalized = normalizeCustomBaseUrl(input.byokCustomBaseUrl);
-      if (!normalized) {
-        customBaseUrl = undefined;
-      } else {
-        const check = validateSafeBaseUrl(normalized);
-        if (!check.ok) throw new Error(check.reason);
-        customBaseUrl = normalized;
-      }
-    }
-    if (input.agentModelRoute !== undefined) {
-      if (input.agentModelRoute !== "platform" && !isByokServiceId(input.agentModelRoute)) {
-        throw new Error("无效 Agent 模型路由");
-      }
-      route = input.agentModelRoute;
-    }
     if (input.telemetryEnabled !== undefined) {
       if (typeof input.telemetryEnabled !== "boolean") {
         throw new Error("无效遥测开关");
@@ -367,105 +142,18 @@ export class SettingsStore {
       imageModel: candidate.imageModel,
       videoModel: candidate.videoModel,
       audioModel: candidate.audioModel,
-      videoDefaultsVersion: 2,
       nonVideoGenerationAuthorized: approvals.nonVideo,
       videoGenerationAutoApproved: approvals.video,
-      encryptedKey,
-      encryptedXaiKey,
-      encryptedVertexCredential: this.legacyVertexCredential,
-      encryptedBytePlusCredential,
-      encryptedByokKeys,
-      byokKeyHints,
-      byokCustomBaseUrl: customBaseUrl,
-      agentModelRoute: route,
       telemetryEnabled: telemetryOn,
     });
     this.value = candidate;
     this.approvals = approvals;
-    if (this.encryptedKey !== encryptedKey) {
-      this.keyRevision++;
-      this.falKeyRevision++;
-    }
-    this.encryptedKey = encryptedKey;
-    if (this.encryptedXaiKey !== encryptedXaiKey) { this.keyRevision++; this.xaiKeyRevision++; }
-    this.encryptedXaiKey = encryptedXaiKey;
-    if (this.encryptedBytePlusCredential !== encryptedBytePlusCredential) { this.keyRevision++; this.bytePlusCredentialRevision++; }
-    this.encryptedBytePlusCredential = encryptedBytePlusCredential;
-    if (JSON.stringify(this.encryptedByokKeys) !== JSON.stringify(encryptedByokKeys) || this.customBaseUrl !== customBaseUrl) {
-      this.keyRevision++;
-      this.byokKeyRevision++;
-    }
-    this.encryptedByokKeys = encryptedByokKeys;
-    this.byokKeyHints = byokKeyHints;
-    this.customBaseUrl = customBaseUrl;
-    this.route = route;
     this.telemetryOn = telemetryOn;
     return this.get();
-  }
-  /** This method remains in the native process. Never return it through IPC. */
-  private decryptCredential(value: string, label: string, recovery: string): string {
-    try {
-      return this.secrets.decryptString(Buffer.from(value, "base64"));
-    } catch {
-      // Never include the ciphertext, plaintext or a provider's raw exception.
-      throw new Error(`${label}无法解密；请在「模型与本机 Agent」设置中${recovery}。已保存的凭据未被删除`);
-    }
-  }
-  key(): string | undefined {
-    const sealed = this.encryptedKey ?? this.encryptedByokKeys.fal;
-    if (!sealed) return undefined;
-    return this.decryptCredential(sealed, "fal Key", "重新填写 fal Key 并保存");
-  }
-  /** Main-process only. Decrypts one BYOK service key; never return through IPC. */
-  byokKey(service: ByokServiceId): string | undefined {
-    const sealed = this.encryptedByokKeys[service] ?? (service === "fal" ? this.encryptedKey : undefined);
-    if (!sealed) return undefined;
-    const label = `${byokService(service).label} Key`;
-    return this.decryptCredential(sealed, label, `重新填写 ${label} 并保存`);
-  }
-  byokCustomBaseUrl(): string | undefined {
-    return this.customBaseUrl;
-  }
-  agentModelRoute(): AgentModelRoute {
-    return this.route;
-  }
-  /** Collects active decrypted secrets for redaction in logs/errors/feedback bundles only. */
-  activeSecrets(): string[] {
-    const out: string[] = [];
-    const tryAdd = (sealed?: string) => {
-      if (!sealed) return;
-      try {
-        const plain = this.secrets.decryptString(Buffer.from(sealed, "base64")).trim();
-        if (plain) out.push(plain);
-      } catch {
-        /* Ignore unreadable credentials during redaction collection. */
-      }
-    };
-    tryAdd(this.encryptedKey);
-    tryAdd(this.encryptedXaiKey);
-    for (const id of BYOK_SERVICE_IDS) tryAdd(this.encryptedByokKeys[id]);
-    return [...new Set(out)];
-  }
-  /** Native permission identity only; not a key, hash or persistent account ID. */
-  credentialVersion(provider?: "fal" | "byteplus" | "xai" | "byok"): number {
-    if (provider === "xai") return this.xaiKeyRevision;
-    if (provider === "byok") return this.byokKeyRevision;
-    return provider === "fal"
-      ? this.falKeyRevision
-      : provider === "byteplus" ? this.bytePlusCredentialRevision : this.keyRevision;
-  }
-  xaiKey(): string {
-    if (!this.encryptedXaiKey) throw new Error("请先配置 xAI API Key");
-    return this.decryptCredential(this.encryptedXaiKey, "xAI Key", "重新填写 xAI Key 并保存");
-  }
-  bytePlusCredential() {
-    if (!this.encryptedBytePlusCredential) throw new Error("请先配置 BytePlus 资产库凭证及权限");
-    return parseBytePlusCredential(this.decryptCredential(this.encryptedBytePlusCredential, "BytePlus 凭据", "重新填写 BytePlus 凭证路径并保存"));
   }
 }
 
 export interface GenerationServiceOptions {
-  platformClientFactory?: (config:GenerationConfig,taskId:string) => FalTransport;
   /** Test injection for local CLI adapters; production uses electron/local-cli-media. */
   localCliAdapters?: Partial<Record<LocalCli, LocalCliAdapter>>;
   onSuccess?: (projectId: string, taskId: string) => void;
@@ -476,13 +164,10 @@ export interface GenerationServiceOptions {
    */
   onBackgroundFailure?: (projectId: string, taskId: string, error: unknown) => void;
   /** Native-only injection; tests use an in-memory transport, never paid APIs. */
-  falClientFactory?: (key: string) => FalTransport;
-  xaiClientFactory?: () => FalTransport;
-  bytePlusClientFactory?: () => FalTransport;
-  byokClientFactory?: (service: ByokServiceId, apiKey: string, customBaseUrl?: string) => FalTransport;
-  /** Logged-in OpenKino desktop session token so openkino/* works keyless without a manual API key. */
+  openkinoClientFactory?: (sessionToken: string) => CloudTransport;
+  /** Free quote transport injection; production uses the authenticated gateway. */
+  openkinoQuote?: typeof requestOpenkinoQuote;
   openkinoSessionToken?: () => string | undefined;
-  portraitAssets?: Pick<PortraitAssets, "reference">;
   pollIntervalMs?: number;
   maxPollMs?: number;
   /** Mock progress interval for local tests. */
@@ -543,8 +228,8 @@ interface GenerationJob {
   startedAt: number;
   controller: AbortController;
   completion: Promise<void>;
-  client?: FalTransport;
-  handle?: FalHandle;
+  client?: CloudTransport;
+  handle?: CloudHandle;
   submitting: boolean;
   /** Manual generation only; replay outputs retain their existing receipts. */
   inheritInputEdges: boolean;
@@ -613,23 +298,30 @@ export class GenerationService {
   private canvasVideoPlans = new Map<string, { prepared: PreparedCanvasVideo; expires: number }>();
   private preparingVideos = 0;
   private preparationCleanup?: Promise<void>;
-  private recoveryAttempts = new Map<string, { count: number; after: number }>();
   private jobs = new Map<string, GenerationJob>();
-  private hostedActive = 0;
-  private hostedWaiters: Array<{ signal: AbortSignal; resolve: (release: () => void) => void; reject: (error: Error) => void; onAbort: () => void }> = [];
   /** One in-flight invocation per local CLI: each CLI shares one account quota. */
-  private localCliSlots = new Map<LocalCli | LocalTextCli, { active: boolean; waiters: GenerationService["hostedWaiters"] }>();
+  private localCliSlots = new Map<LocalCli | LocalTextCli, { active: boolean; waiters: Array<{ signal: AbortSignal; resolve: (release: () => void) => void; reject: (error: Error) => void; onAbort: () => void }> }>();
   private shuttingDown = false;
   constructor(
     private readonly store: ProjectStore,
-    private readonly settings: SettingsStore,
     private readonly fixtureDirectory: string,
     private readonly options: GenerationServiceOptions = {},
   ) {}
+  private sessionToken?: string;
+  private sessionRevision = 0;
   paidCredentialVersion(): number {
-    return this.settings.credentialVersion();
+    const token = this.options.openkinoSessionToken?.();
+    if (this.sessionToken !== token) {
+      this.sessionToken = token;
+      this.sessionRevision++;
+    }
+    return this.sessionRevision;
   }
-  async prepareCanvasVideo(projectId: string, nodeId: string, signal: AbortSignal): Promise<CanvasVideoPlan> {
+  private requestCanvasOpenkinoQuote(sessionToken: string, model: string, input: Record<string, unknown>, signal: AbortSignal): Promise<OpenkinoQuote> {
+    return (this.options.openkinoQuote ?? requestOpenkinoQuote)(sessionToken,
+      buildOpenkinoGenerationRequest(model, input).body, signal);
+  }
+  async prepareCanvasVideo(projectId: string, nodeId: string, signal: AbortSignal, snapshot?: CanvasVideoInputSnapshot): Promise<CanvasVideoPlan> {
     if (this.shuttingDown) throw new Error("应用正在关闭");
     await (this.preparationCleanup ??= cleanupAbandonedCanvasVideoPlans(path.join(this.store.root, "agent-video-prepared")));
     signal.throwIfAborted();
@@ -643,23 +335,15 @@ export class GenerationService {
       const project = this.store.get(projectId);
       const node = project.nodes.find(item => item.id === nodeId);
       if (!node || hasLockedAncestor(project, node)) throw new Error("视频节点不存在或已锁定");
-      if (node.config?.provider === "byteplus") this.settings.bytePlusCredential();
-      if (node.config?.provider === "byok") {
-        const parsed = parseByokModelId(node.config.model);
-        if (!parsed) throw new Error("BYOK 模型格式应为 <service>/<model-id>");
-        const apiKey = parsed.service === "openkino" ? this.options.openkinoSessionToken?.() : this.settings.byokKey(parsed.service);
-        if (!apiKey) {
-          throw new Error(
-            parsed.service === "openkino"
-              ? "请先在设置 → 模型管理中通过 Google 授权登录 OpenKino 账号。"
-              : `尚未配置 ${byokService(parsed.service).label} API Key。`,
-          );
-        }
-      }
+      const config = snapshot?.config ?? node.config;
+      const openkinoSessionToken = this.options.openkinoSessionToken?.();
+      if (config?.provider === "openkino" && !openkinoSessionToken)
+        throw new Error("请先登录 OpenKino 账号");
       const fingerprint = targetFingerprint(project, nodeId);
       const credentialVersion = this.paidCredentialVersion();
       prepared = await prepareCanvasVideoFiles(project, nodeId, this.store.assetDirectory,
-        path.join(this.store.root, "agent-video-prepared"), fingerprint, credentialVersion, signal);
+        path.join(this.store.root, "agent-video-prepared"), fingerprint, credentialVersion, signal,
+        (model, input, activeSignal) => this.requestCanvasOpenkinoQuote(openkinoSessionToken!, model, input, activeSignal), snapshot);
       signal.throwIfAborted();
       if (this.shuttingDown || targetFingerprint(this.store.get(projectId), nodeId) !== fingerprint || this.paidCredentialVersion() !== credentialVersion)
         throw new Error("准备期间输入或凭据已变化，请重新读取后准备");
@@ -667,6 +351,43 @@ export class GenerationService {
       return structuredClone(prepared.summary);
     } catch (error) { await prepared?.cleanup().catch(() => {}); throw error; }
     finally { this.preparingVideos--; }
+  }
+  /** Free preflight for native GUI confirmation; no generation is submitted. */
+  async quoteCanvasVideo(projectId: string, nodeId: string, signal: AbortSignal, snapshot?: CanvasVideoInputSnapshot): Promise<CanvasVideoPlan> {
+    const plan = await this.prepareCanvasVideo(projectId, nodeId, signal, snapshot);
+    await this.discardCanvasVideoPlan(plan.planId);
+    return plan;
+  }
+  async quoteCanvasGeneration(projectId: string, nodeId: string, signal: AbortSignal): Promise<OpenkinoQuote | undefined> {
+    const node = this.store.get(projectId).nodes.find(item => item.id === nodeId);
+    if (!node?.config || node.config.provider !== "openkino") return undefined;
+    if (node.kind !== "video") return this.quoteCanvasNonVideo(projectId, nodeId, signal);
+    return (await this.quoteCanvasVideo(projectId, nodeId, signal)).quote;
+  }
+  /** The quote and submit use the same reference bytes and provider body builder. */
+  async quoteCanvasNonVideo(projectId: string, nodeId: string, signal: AbortSignal): Promise<OpenkinoQuote> {
+    try {
+      signal.throwIfAborted();
+      const project = this.store.get(projectId);
+      const node = project.nodes.find(item => item.id === nodeId);
+      if (!node?.config || !["image", "audio"].includes(node.kind) || node.config.provider !== "openkino")
+        throw new Error("积分报价需要 OpenKino 图片或音频节点");
+      const sessionToken = this.options.openkinoSessionToken?.();
+      if (!sessionToken) throw new Error("请先登录 OpenKino 账号");
+      const config = structuredClone(node.config);
+      const references = orderedReferences(project, nodeId);
+      const prompt = node.prompt ?? "";
+      if (node.promptDocument && promptDocumentText(node.promptDocument) !== prompt) throw new Error("提示词正文与引用文档不一致，未提交生成。");
+      const issue = generationPreflightIssue(node.kind, config, prompt, references, project.assets, node.promptDocument);
+      if (issue) throw new Error(issue);
+      const fingerprint = targetFingerprint(project, nodeId), credentialVersion = this.paidCredentialVersion();
+      const input = await this.prepareProviderInput(project, node.kind, config, prompt, node.promptDocument, references);
+      const quote = await this.requestCanvasOpenkinoQuote(sessionToken, config.model, input, signal);
+      signal.throwIfAborted();
+      if (targetFingerprint(this.store.get(projectId), nodeId) !== fingerprint || this.paidCredentialVersion() !== credentialVersion)
+        throw new Error("报价期间生成输入或凭据已变化，请重新确认；未提交生成。");
+      return quote;
+    } catch (error) { throw new GenerationNotSubmittedError(projectId, nodeId, error); }
   }
   async discardCanvasVideoPlan(planId: string): Promise<void> {
     const entry = this.canvasVideoPlans.get(planId);
@@ -784,24 +505,6 @@ export class GenerationService {
     if (!cli) throw new Error(`未知的本机文本 CLI 模型：${model}`);
     return { cli, run: (request: Parameters<typeof runLocalText>[1]) => runLocalText(cli, request), readResult: readLocalTextResult };
   }
-  /** A canvas batch keeps its requested count while respecting the account's
-   * existing two-active-job guard. Waiting children have not submitted. */
-  private async acquireHostedSlot(signal:AbortSignal):Promise<()=>void>{
-    signal.throwIfAborted();
-    if(this.hostedActive<2){this.hostedActive++;return this.releaseHostedSlot.bind(this);}
-    return new Promise<()=>void>((resolve,reject)=>{
-      const waiter={signal,resolve,reject,onAbort:()=>{
-        const index=this.hostedWaiters.indexOf(waiter);if(index!==-1)this.hostedWaiters.splice(index,1);
-        reject(Error('cancelled'));
-      }};
-      this.hostedWaiters.push(waiter);signal.addEventListener('abort',waiter.onAbort,{once:true});
-    });
-  }
-  private releaseHostedSlot(){
-    const next=this.hostedWaiters.shift();
-    if(next){next.signal.removeEventListener('abort',next.onAbort);next.resolve(this.releaseHostedSlot.bind(this));}
-    else this.hostedActive--;
-  }
   async generate(nodeId: string, allowPaid = false): Promise<GenerationTask> {
     const projectId = this.store.current.id;
     const previousTasks = new Set(this.store.current.tasks.map(task => task.id));
@@ -817,41 +520,12 @@ export class GenerationService {
     }
   }
 
-  private recoveringInterrupted = false;
-  /** Automatic GET-only recovery, bounded per app session; never submits generation. */
-  async recoverInterrupted(now = Date.now()): Promise<void> {
-    if(this.shuttingDown || this.recoveringInterrupted) return;
-    this.recoveringInterrupted = true;
-    try {
-      const candidates: { projectId: string; taskId: string }[] = [];
-      for(const project of this.store.readOnlyProjects()) for(const task of project.tasks) {
-        if(candidates.length + this.jobs.size >= 4) break;
-        if(task.config.provider !== "fal" || task.status !== "interrupted" || task.autoRecoveryDisabled || !task.providerRequestId || this.jobs.has(task.id)) continue;
-        if(!task.config.model.startsWith('openkino-cloud/')&&!this.settings.get().hasFalKey)continue;
-        const previous = this.recoveryAttempts.get(task.id);
-        if(previous && (previous.count >= 3 || now < previous.after)) continue;
-        candidates.push({ projectId: project.id, taskId: task.id });
-      }
-      for (const { projectId, taskId } of candidates) {
-        if (this.shuttingDown || this.jobs.size >= 4) return;
-        const previous = this.recoveryAttempts.get(taskId);
-        const count = (previous?.count ?? 0) + 1;
-        this.recoveryAttempts.set(taskId, { count, after: now + 30_000 * 2 ** (count - 1) });
-        try { await this.resume(taskId, projectId); } catch { /* Manual recovery remains available. */ }
-      }
-    } finally {
-      this.recoveringInterrupted = false;
-    }
-  }
-
   async retryOne(taskId: string, projectId: string, credentialVersion: number): Promise<GenerationTask> {
     if(credentialVersion !== this.paidCredentialVersion()) throw new Error("凭证已改变，请重新确认重试");
     const project = structuredClone(this.store.get(projectId));
     const original = project.tasks.find(t=>t.id===taskId);
     if(!original || !["failed","interrupted"].includes(original.status) || !["image","video","audio"].includes(original.kind) || original.config.provider === "mock")
       throw new Error("只能重试失败或中断的图片／视频／音频任务");
-    if (hasUnresolvedFalRequest(original))
-      throw new Error("原 fal 请求仍可查询，请先恢复原任务；未提交新的付费请求");
     if (project.tasks.some(task => task.retryOfTaskId === taskId))
       throw new Error("此历史任务已有重试记录，请查看新任务；未重复提交付费请求");
     if(!original.inputReferences) throw new Error("旧任务缺少完整输入快照，请手动核对素材后生成");
@@ -923,6 +597,60 @@ export class GenerationService {
     return structuredClone(task);
   }
 
+  /** Shared local preparation for provider submission and free account quotes. */
+  private async prepareProviderInput(project: Project, kind: CanvasNode["kind"], config: GenerationConfig,
+    prompt: string, promptDocument: PromptDocument | undefined, references: GenerationReference[], inpaintMask?: Buffer): Promise<Record<string, unknown>> {
+    const requestPrompt = buildGenerationPrompt(
+      prompt,
+      references,
+      config.model,
+      promptDocument,
+      project.assets,
+    );
+    const root = await fs.realpath(this.store.assetDirectory);
+    const prepared: MediaReference[] = [];
+    const okSpec = openkinoModelSpec(config.model);
+    let openkinoTotalRefBytes = 0;
+    for (const reference of references) {
+      if (reference.text !== undefined) continue;
+      const asset = reference.assetId && project.assets[reference.assetId];
+      if (!asset) throw new Error("参考素材已丢失，未提交生成。");
+      const file = await fs.realpath(asset.path);
+      if (!file.startsWith(`${root}${path.sep}`))
+        throw new Error("参考图必须是当前应用管理的本地资源");
+      const stat = await fs.stat(file);
+      if (!stat.isFile() || !stat.size || stat.size > OPENKINO_MEDIA_UPLOAD_MAX_BYTES) {
+        throw new Error("参考素材超过 OpenKino 云端 64 MiB 上传限制或不是有效文件");
+      }
+      openkinoTotalRefBytes += stat.size;
+      if (okSpec?.maxCombinedRefBytes !== undefined && openkinoTotalRefBytes > okSpec.maxCombinedRefBytes) {
+        throw new Error(`参考素材总大小不能超过 ${Math.round(okSpec.maxCombinedRefBytes / (1024 * 1024))} MiB`);
+      }
+      if (asset.kind === "video" || asset.kind === "audio") {
+        const bytes=await fs.readFile(file);
+        const metadata=await hostedReferenceMetadata(bytes,asset.kind,path.extname(file).toLowerCase(),asset);
+        prepared.push({...metadata,dataUri:`data:${metadata.mimeType};base64,${bytes.toString('base64')}`,role:reference.role,kind:asset.kind});
+        continue;
+      }
+      // Read only application-owned assets; preserve the user's original bytes.
+      const bytes: Buffer = await fs.readFile(file);
+      const metadata=await sharp(bytes,{limitInputPixels:100_000_000}).metadata();
+      const mimeType=metadata.format==='jpeg'?'image/jpeg':'image/'+metadata.format;
+      prepared.push({
+        dataUri: `data:${mimeType};base64,${bytes.toString("base64")}`,
+        role: reference.role,
+        kind: "image", width: metadata.width, height: metadata.height, sizeBytes: bytes.length, mimeType,
+      });
+    }
+    const input = buildOpenkinoMediaInput(kind as "image" | "video" | "audio", requestPrompt, config, prepared);
+    if (inpaintMask) {
+      const files = await inpaintFiles(project, config.inpaint!, this.store.assetDirectory);
+      input.prompt = await inpaintInstruction(files.mask, config.inpaint!) + String(input.prompt ?? "");
+      input.mask_url = `data:image/png;base64,${inpaintMask.toString("base64")}`;
+      input.image_size = "auto";
+    }
+    return input;
+  }
   private async generateNative(
     nodeId: string,
     allowPaid: boolean,
@@ -965,7 +693,7 @@ export class GenerationService {
     )
       if (!(node.config.provider === "local_cli" && localTextCliOf(node.config.model)))
         throw new Error(MOCK_PROVIDER_ENABLED
-          ? "文本生成仅支持手动 Mock Text、Gemini 4 Argon 或本机 CLI，每次一个结果。"
+          ? "文本生成仅支持手动 Mock Text 或本机 CLI，每次一个结果。"
           : "文本生成请选择本机 CLI 文本模型，每次一个结果。");
     if (
       project.tasks.some(
@@ -989,16 +717,10 @@ export class GenerationService {
       if (allowPaid !== true) throw new Error(hostMessage("localCli.needsApproval", { cli: localCliOf(config.model)?.label ?? hostMessage("localCli.localCli") }));
     }
     // Reject an unapproved paid request before model lookup or any task write.
-    if (config.provider === "fal" && allowPaid !== true)
-      throw new Error("真实 fal 生成需要本次付费确认；尚未提交或扣费。");
-    if (config.provider === "xai" && allowPaid !== true)
-      throw new Error("xAI 生成需要本次付费确认；尚未提交或扣费。");
-    if (config.provider === "byok" && allowPaid !== true)
-      throw new Error("BYOK 生成需要本次付费确认；尚未提交或扣费。");
-    if ((config.provider === "local_cli" && node.kind === "video" || config.provider === "xai" || config.provider === "byok") && project.tasks.some(t => t.nodeId === nodeId && t.config.provider === config.provider && t.status === "interrupted"))
-      throw new Error("此节点有未核对的直连请求；请先取回原请求或核对供应商用量，不会直接重新提交。");
-    if (config.provider === "byteplus" && allowPaid !== true)
-      throw new Error("BytePlus 视频生成需要本次付费确认；尚未提交或扣费。");
+    if (config.provider === "openkino" && allowPaid !== true)
+      throw new Error("OpenKino 生成需要本次付费确认；尚未提交或扣费。");
+    if ((config.provider === "local_cli" && node.kind === "video" || config.provider === "openkino") && project.tasks.some(t => t.nodeId === nodeId && t.config.provider === config.provider && t.status === "interrupted"))
+      throw new Error("此节点有未核对的生成请求；请先取回原请求或核对用量，不会直接重新提交。");
     const fanoutCount = providerRequestPlan(node.kind, config).requests;
     if (
       !Number.isInteger(fanoutCount) ||
@@ -1012,95 +734,25 @@ export class GenerationService {
       : node.promptDocument;
     if (promptDocument && promptDocumentText(promptDocument) !== prompt)
       throw new Error("提示词正文与引用文档不一致，未提交生成。");
-    // Refuse unsupported rich semantics before reading a Key or making a client.
     assertPromptProviderSupport(config.provider, promptDocument, config.model);
     for (const mention of resolvePromptReferences(
       promptDocument,
       snapshot?.references ?? orderedReferences(project, node.id),
     ))
       if (mention.status === "unresolved") throw new PromptIssue(mention.issue);
-    if (
-      request && !request.singleTaskRetry &&
-      config.provider === "fal" &&
-      project.tasks.some(
-        (task) =>
-          task.nodeId === nodeId &&
-          task.config.provider === "fal" &&
-          task.status === "interrupted",
-      )
-    )
-      throw new Error(
-        "此节点有未核对的 fal 中断请求，请先核对原请求，分组不会再次提交。",
-      );
-    let client: FalTransport | undefined;
-    if (config.provider === "byteplus") {
-      if (node.kind !== "video") throw new Error("BytePlus 需要视频节点");
-      if (request && request.paidCredentialVersion !== this.paidCredentialVersion()) throw new Error("BytePlus 凭据已变化，请重新确认；尚未提交或扣费");
-      if (project.tasks.some(t => t.nodeId === nodeId && t.config.provider === "byteplus" && t.status === "interrupted")) throw new Error("此节点有未核对的 BytePlus 请求，请先恢复原请求，不能直接再次生成");
-      client = this.options.bytePlusClientFactory?.() ?? new BytePlusClient(this.settings.bytePlusCredential());
+    let client: CloudTransport | undefined;
+    const credentialVersion = config.provider === "openkino" ? this.paidCredentialVersion() : undefined;
+    if (config.provider === "openkino") {
+      if (request && request.paidCredentialVersion !== credentialVersion)
+        throw new Error("OpenKino 账号已变化，请重新确认；尚未提交或扣费。");
+      const token = this.sessionToken;
+      if (!token) throw new Error("请先登录 OpenKino 账号");
+      client = this.options.openkinoClientFactory?.(token) ?? new OpenkinoMediaClient(token);
     }
-    if (config.provider === "xai") {
-      if (request && request.paidCredentialVersion !== this.paidCredentialVersion()) throw new Error("xAI 凭据已变化，请重新确认；尚未提交或扣费。");
-      client = this.options.xaiClientFactory?.() ?? new XaiVideoClient(this.settings.xaiKey());
-    }
-    if (config.provider === "byok") {
-      if (request && request.paidCredentialVersion !== this.paidCredentialVersion()) throw new Error("BYOK 凭据已变化，请重新确认；尚未提交或扣费。");
-      const parsed = parseByokModelId(config.model);
-      if (!parsed) throw new Error("BYOK 模型格式应为 <service>/<model-id>");
-      const sessionTok = parsed.service === "openkino" ? this.options.openkinoSessionToken?.() : undefined;
-      const apiKey = parsed.service === "openkino" ? sessionTok : this.settings.byokKey(parsed.service);
-      if (!apiKey) {
-        throw new Error(
-          parsed.service === "openkino"
-            ? "请先在设置 → 模型管理中通过 Google 授权登录 OpenKino 账号。"
-            : `尚未配置 ${byokService(parsed.service).label} API Key。`,
-        );
-      }
-      const customBaseUrl = parsed.service === "openai-compatible" ? this.settings.byokCustomBaseUrl() : undefined;
-      const secrets = sessionTok ? [...this.settings.activeSecrets(), sessionTok] : this.settings.activeSecrets();
-      client = this.options.byokClientFactory?.(parsed.service, apiKey, customBaseUrl)
-        ?? (parsed.service === "fal"
-          ? (this.options.falClientFactory?.(apiKey) ?? new FalClient(apiKey))
-          : new ByokMediaClient(parsed.service, apiKey, customBaseUrl, { activeSecrets: secrets }));
-    }
-    if (config.provider === "fal") {
-      if (allowPaid !== true)
-        throw new Error("真实 fal 生成需要本次付费确认；尚未提交或扣费。");
-      if (
-        request &&
-        request.paidCredentialVersion !== this.paidCredentialVersion()
-      )
-        throw new Error("fal 账户凭据已变化，请重新确认分组；尚未提交或扣费。");
-      if (config.model.startsWith('openkino-cloud/')) {
-        if(!this.options.platformClientFactory)throw Error('此版本未启用平台模型');
-      } else {
-      if (!this.settings.get().hasFalKey)
-        throw new Error(
-          "尚未设置 fal API Key。",
-        );
-      const key = this.settings.key();
-      if (!key) throw new Error("无法读取 fal API Key");
-      client = this.options.falClientFactory?.(key) ?? new FalClient(key);
-      }
-    }
-    const credentialVersion =
-      config.provider === "fal" || config.provider === "byteplus" || config.provider === "xai" || config.provider === "byok"
-        ? this.settings.credentialVersion(config.provider)
-        : undefined;
     const assertCredentialUnchanged = () => {
-      if (
-        credentialVersion !== undefined &&
-        this.settings.credentialVersion(config.provider as "fal" | "byteplus" | "xai" | "byok") !== credentialVersion
-      )
-        throw new Error("供应商凭据已变化，本次模型请求未提交；请重新确认后生成。");
+      if (credentialVersion !== undefined && this.paidCredentialVersion() !== credentialVersion)
+        throw new Error("OpenKino 账号已变化，本次模型请求未提交，请重新确认后生成。");
     };
-    if (
-      node.kind === "audio" &&
-      config.provider !== "mock" &&
-      !(config.provider === "byok" && Boolean(parseByokModelId(config.model))) &&
-      !(config.provider === "fal" && (isFalAudioEndpoint(config.model) || hostedModel(config.model)))
-    )
-      throw new Error("音频生成请选择 OpenKino 音频模型、BYOK 音频模型或 fal 音频 endpoint；也可导入本地音频。");
     const now = new Date().toISOString();
     // Derived edges record provenance, not a model input. Never upload them implicitly.
     const originalReferences = orderedReferences(project, node.id);
@@ -1134,13 +786,6 @@ export class GenerationService {
       promptDocument,
     );
     if (inputIssue) throw new Error(inputIssue);
-    if (config.provider === "fal")
-      config.model = resolveFalModel(
-        node.kind as "image" | "video" | "audio",
-        config,
-        references,
-      );
-    if (supportsFalDraft(config)) config.draft = usesFalDraft(config);
     const task: GenerationTask = {
       id: request?.taskId ?? randomUUID(),
       nodeId,
@@ -1164,13 +809,12 @@ export class GenerationService {
       createdAt: now,
       updatedAt: now,
       resultAssetIds: [],
-      ...(config.provider === "byok" ? { autoRecoveryDisabled: true } : {}),
+      ...(config.provider === "openkino" ? { autoRecoveryDisabled: true } : {}),
       ...(request?.retryOfTaskId ? { retryOfTaskId: request.retryOfTaskId } : {}),
     };
-    if(config.provider==='fal'&&config.model.startsWith('openkino-cloud/'))client=this.options.platformClientFactory!(config,task.id);
     let inpaintMask: Buffer | undefined;
     if (config.inpaint) {
-      if (node.kind !== "image" || config.count !== 1 || (config.provider !== "mock" && (config.provider !== "fal" || !["openai/gpt-image-2", "openai/gpt-image-2/edit"].includes(config.model))) || references.filter(reference => reference.assetId)[0]?.assetId !== config.inpaint.sourceAssetId) throw new Error("局部修改必须以指定原图为首个参考，并使用 GPT Image 2 单张生成");
+      if (node.kind !== "image" || config.count !== 1 || (config.provider !== "mock" && config.model !== "openkino/gpt-image-2") || references.filter(reference => reference.assetId)[0]?.assetId !== config.inpaint.sourceAssetId) throw new Error("局部修改必须以指定原图为首个参考，并使用 GPT Image 2 单张生成");
       const files = await inpaintFiles(project, config.inpaint, this.store.assetDirectory);
       inpaintMask = await prepareInpaintMask(files.source, files.mask, config.inpaint);
     }
@@ -1218,142 +862,11 @@ export class GenerationService {
       }
     }
     let input: Record<string, unknown> | undefined;
-    if (preparedVideo && config.provider!=="byteplus") {
+    if (preparedVideo) {
       if (!request?.canvasAgent || node.kind !== "video") throw new Error("视频准备方案只能用于本次 Agent 视频任务");
       input = preparedVideo.input;
-    } else if (config.provider === "byteplus") {
-      if (!this.options.portraitAssets) throw new Error("BytePlus 资产库服务未初始化");
-      const urls: string[] = [];
-      const roles:string[]=[];
-      for (const reference of references) {
-        if (reference.text !== undefined) continue;
-        if (!reference.assetId) throw new Error("BytePlus 需要已登记的参考素材");
-        urls.push(await this.options.portraitAssets.reference(project.id, reference.assetId));
-        roles.push(reference.role);
-      }
-      input = buildBytePlusInput(buildFalPrompt(prompt, references, config.model, promptDocument, project.assets), config, urls,roles);
     } else if (client) {
-      let requestPrompt = buildFalPrompt(
-        prompt,
-        references,
-        config.model,
-        promptDocument,
-        project.assets,
-      );
-      const root = await fs.realpath(this.store.assetDirectory);
-      const prepared: FalReference[] = [];
-      const timedDuration = { video: 0, audio: 0 };
-      let videoBytes = 0;
-      const isOpenkinoCloud = config.provider === "byok" && parseByokModelId(config.model)?.service === "openkino";
-      const okSpec = isOpenkinoCloud ? openkinoModelSpec(config.model) : undefined;
-      let openkinoTotalRefBytes = 0;
-      for (const reference of references) {
-        if (reference.text !== undefined) continue;
-        const asset = reference.assetId && project.assets[reference.assetId];
-        const audioInput = falAudioInputEndpoint(node.kind, config);
-        if (
-          !asset ||
-          (audioInput ? asset.kind !== "audio" : asset.kind !== "image" &&
-            config.provider !== "byok" && !config.model.startsWith('openkino-cloud/') && !isMultimodalReferenceModel(config.model) && config.model !== FAL_VIDEO_UPSCALE_MODEL)
-        )
-          throw new Error(
-            "此 fal 模型仅接受已导入的图片参考；请移除空节点或非图片连线。",
-          );
-        const file = await fs.realpath(asset.path);
-        if (!file.startsWith(`${root}${path.sep}`))
-          throw new Error("参考图必须是当前应用管理的本地资源");
-        const stat = await fs.stat(file);
-        if (isOpenkinoCloud) {
-          if (!stat.isFile() || !stat.size || stat.size > OPENKINO_MEDIA_UPLOAD_MAX_BYTES) {
-            throw new Error("参考素材超过 OpenKino 云端 64 MiB 上传限制或不是有效文件");
-          }
-          openkinoTotalRefBytes += stat.size;
-          if (okSpec?.maxCombinedRefBytes !== undefined && openkinoTotalRefBytes > okSpec.maxCombinedRefBytes) {
-            throw new Error(`参考素材总大小不能超过 ${Math.round(okSpec.maxCombinedRefBytes / (1024 * 1024))} MiB`);
-          }
-        }
-        if(falV7ForEndpoint(config.model)&&stat.size>32*1024*1024)throw Error("当前接入参考素材须不超过32MB");
-        if (config.model === FAL_VIDEO_UPSCALE_MODEL && config.mode==='超分') {
-          if (asset.kind !== "video") throw new Error("超分来源必须为视频");
-          prepared.push({ ...await prepareFalUpscaleReference(file, config.resolution), role: reference.role, kind: "video" as const });
-          continue;
-        }
-        if (audioInput) {
-          prepared.push({ dataUri: await prepareFalAudioInput(file, stat.size), role: reference.role, kind: "audio" as const });
-          continue;
-        }
-        if (asset.kind === "video" || asset.kind === "audio") {
-          if (!stat.isFile() || !stat.size) throw new Error("参考媒体文件无效");
-          if(config.provider === "byok" || config.model.startsWith('openkino-cloud/')||falV7ForEndpoint(config.model)){
-            const bytes=await fs.readFile(file);
-            const metadata=await hostedReferenceMetadata(bytes,asset.kind,path.extname(file).toLowerCase(),asset);
-            prepared.push({...metadata,dataUri:`data:${metadata.mimeType};base64,${bytes.toString('base64')}`,role:reference.role,kind:asset.kind});
-            continue;
-          }
-          if(['fal-ai/heygen/avatar4/image-to-video','kling/v4/reference-to-video'].includes(config.model)){
-            const preparedMedia=await prepareFalV6Reference(file,asset.kind,stat.size,config.model.includes('avatar4'));
-            prepared.push({...preparedMedia,role:reference.role,kind:asset.kind});continue;
-          }
-          const preparedMedia = await prepareFalTimedReference(
-            file,
-            asset.kind,
-            stat.size,
-            config.model === FAL_SEEDANCE_REFERENCE_MODEL,
-            undefined,
-            usesVideoEditing(config),
-          );
-          timedDuration[asset.kind] += preparedMedia.duration ?? 0;
-          const maxDuration = config.model === FAL_SEEDANCE_REFERENCE_MODEL ? 15 : 30.2;
-          if (!usesVideoEditing(config) && timedDuration[asset.kind] > maxDuration)
-            throw new Error(`参考视频或音频各自总时长不能超过 ${maxDuration} 秒`);
-          if (asset.kind === "video") videoBytes += stat.size;
-          if (config.model === FAL_SEEDANCE_REFERENCE_MODEL && videoBytes >= 50 * 1024 ** 2)
-            throw new Error("Seedance 2.0 参考视频总大小须小于 50 MB");
-          prepared.push({
-            dataUri: preparedMedia.dataUri,
-            role: reference.role,
-            kind: asset.kind,
-            duration: preparedMedia.duration,
-          });
-          continue;
-        }
-        if (
-          !stat.isFile() ||
-          stat.size === 0 ||
-          stat.size > falImageReferenceMaxBytes(config.model)
-        )
-          throw new Error(`fal 参考图超过当前模型的 ${falImageReferenceMaxBytes(config.model)} 字节限制`);
-        // Read only application-owned assets; preserve the user's original bytes.
-        const bytes: Buffer = await fs.readFile(file);
-        const metadata=await sharp(bytes,{limitInputPixels:100_000_000}).metadata();
-        const mimeType=metadata.format==='jpeg'?'image/jpeg':'image/'+metadata.format;
-        if (bytes.length > falImageReferenceMaxBytes(config.model))
-          throw new Error(`fal 参考图转换后的 PNG 超过当前模型的 ${falImageReferenceMaxBytes(config.model)} 字节限制`);
-        prepared.push({
-          dataUri: `data:${mimeType};base64,${bytes.toString("base64")}`,
-          role: reference.role,
-          ...(config.provider === "byok" || config.model.startsWith('openkino-cloud/')||falV7ForEndpoint(config.model)?{kind:'image' as const,width:metadata.width,height:metadata.height,sizeBytes:bytes.length,mimeType}:{}),
-        });
-      }
-      input = config.provider === "byok"
-        ? buildByokMediaInput(node.kind as "image" | "video" | "audio", requestPrompt, config, prepared)
-        : config.provider === "xai"
-          ? buildXaiInput(node.kind, requestPrompt, config, prepared)
-          : buildFalInput(
-              node.kind as "image" | "video" | "audio",
-              requestPrompt,
-              config,
-              prepared,
-            );
-      if (inpaintMask) {
-        const files = await inpaintFiles(project, config.inpaint!, this.store.assetDirectory);
-        input.prompt = await inpaintInstruction(files.mask, config.inpaint!) + String(input.prompt ?? "");
-        input.mask_url = `data:image/png;base64,${inpaintMask.toString("base64")}`;
-        input.image_size = "auto";
-      }
-      // Reference files are uploaded by prepareInput before queue submission.
-      // The queue JSON size limit applies to the resulting URLs, not the sum
-      // of the local Base64 references. Keep individual media validation above.
+      input = await this.prepareProviderInput(project, node.kind, config, prompt, promptDocument, references, inpaintMask);
     }
     assertCredentialUnchanged();
     const agentOrigin = request?.canvasAgent
@@ -1552,11 +1065,6 @@ export class GenerationService {
     const validateBeforeSubmit = () => {
       assertCredentialUnchanged();
       if (!request) return;
-      if (
-        config.provider === "fal" &&
-        request.paidCredentialVersion !== this.paidCredentialVersion()
-      )
-        throw new Error("fal 账户凭据已变化，本次请求未提交。");
       const current = this.store.get(project.id);
       request.validateProject(current);
       if (
@@ -1587,11 +1095,7 @@ export class GenerationService {
             project.id,
             child.task,
             child.node,
-            config.provider==='fal'&&config.model.startsWith('openkino-cloud/')
-              ? this.options.platformClientFactory!(child.task.config,child.task.id)
-              : config.provider === "xai" && child !== videoBatch[0]
-              ? this.options.xaiClientFactory?.() ?? new XaiVideoClient(this.settings.xaiKey())
-              : client,
+            client,
             input,
             undefined,
             child.signature,
@@ -1646,8 +1150,7 @@ export class GenerationService {
     const task = project.tasks.find((t) => t.id === taskId);
     if (
       !task ||
-      !(isLocalCliProvider(task.config.provider) || ["fal", "byteplus", "xai"].includes(task.config.provider)) ||
-      (task.config.provider === "xai" && task.kind !== "video") ||
+      !isLocalCliProvider(task.config.provider) ||
       !["image", "video", "audio", "text"].includes(task.kind) ||
       task.status !== "interrupted" ||
       !task.providerRequestId
@@ -1656,12 +1159,6 @@ export class GenerationService {
         "仅能恢复已保存供应商请求 ID 的中断任务；不会重新提交付费请求。",
       );
     if (this.jobs.has(taskId)) throw new Error("任务仍在退出，请稍后再恢复");
-    const hosted=task.config.provider==='fal'&&task.config.model.startsWith('openkino-cloud/');
-    if(hosted&&!this.options.platformClientFactory)throw Error('此版本未启用平台模型');
-    const key = task.config.provider === "fal"&&!hosted ? this.settings.key() : undefined;
-    if (task.config.provider === "fal" && !hosted&&!key) throw new Error("请先设置原 fal 账户的 API Key");
-    const client = task.config.provider === "xai" ? (this.options.xaiClientFactory?.() ?? new XaiVideoClient(this.settings.xaiKey())) : hosted?this.options.platformClientFactory!(task.config,task.id):isLocalCliProvider(task.config.provider) ? undefined : task.config.provider === "byteplus" ? (this.options.bytePlusClientFactory?.() ?? new BytePlusClient(this.settings.bytePlusCredential())) : (this.options.falClientFactory?.(key!) ?? new FalClient(key!));
-    const handle = task.config.provider === "xai" ? xaiHandle(task.providerRequestId) : isLocalCliProvider(task.config.provider) ? undefined : task.config.provider === "byteplus" ? bytePlusHandle(task.providerRequestId) : recoverFalHandle(task.config.model, task.providerRequestId);
     const agentOrigin = await this.readAgentOrigin(projectId, task.id);
     if (this.shuttingDown) throw new Error("应用正在关闭，不能恢复任务");
     validate?.();
@@ -1684,9 +1181,7 @@ export class GenerationService {
       project.id,
       task,
       baseline,
-      client,
-      undefined,
-      handle,
+      undefined, undefined, undefined,
       baseline
         ? JSON.stringify(orderedReferences(project, baseline.id))
         : undefined,
@@ -1709,9 +1204,9 @@ export class GenerationService {
     projectId: string,
     task: GenerationTask,
     baseline?: CanvasNode,
-    client?: FalTransport,
+    client?: CloudTransport,
     input?: Record<string, unknown>,
-    handle?: FalHandle,
+    handle?: CloudHandle,
     referenceSignature?: string,
     parentSignal?: AbortSignal,
     validateRequest?: () => void,
@@ -1819,15 +1314,13 @@ export class GenerationService {
   ): Promise<void> {
     const signal = job.controller.signal;
     const results: MediaAsset[] = [];
+    const lastFrames: MediaAsset[] = [];
     let resultText: string | undefined;
     let temporary: string | undefined;
-    let releaseHostedSlot: (() => void) | undefined;
     let releaseLocalCliSlot: (() => void) | undefined;
     try {
       if (isLocalCliProvider(task.config.provider))
         releaseLocalCliSlot = await this.acquireLocalCliSlot(task.kind === "text" ? this.localCliTextAdapter(task.config.model).cli : this.localCliAdapter(task.config.model).cli, signal);
-      if(task.config.provider==='fal'&&task.config.model.startsWith('openkino-cloud/'))
-        releaseHostedSlot=await this.acquireHostedSlot(signal);
       await this.updateTask(projectId, task.id, {
         status: "running",
         error: undefined,
@@ -1842,7 +1335,7 @@ export class GenerationService {
         await fs.mkdir(path.dirname(directory), { recursive: true, mode: 0o700 });
         if (task.kind === "text" && textRoute) {
           const saved = task.status === "interrupted" ? await textRoute.readResult(directory) : await textRoute.run({ taskId: task.id, directory, signal,
-            prompt: buildFalPrompt(task.prompt, task.inputReferences ?? [], task.config.model, task.promptDocument, this.store.get(projectId).assets),
+            prompt: buildGenerationPrompt(task.prompt, task.inputReferences ?? [], task.config.model, task.promptDocument, this.store.get(projectId).assets),
             onStage: async stage => { await this.updateTask(projectId, task.id, { stage }); }, onIdentity: async requestId => { task.providerRequestId = requestId; await this.updateTask(projectId, task.id, { providerRequestId: requestId }); },
             beforeSubmit: () => { signal.throwIfAborted(); job.validateRequest?.(); } });
           if (task.providerRequestId && saved.requestId !== task.providerRequestId) throw new Error(`${owner} 结果与原请求身份不匹配`);
@@ -1854,7 +1347,7 @@ export class GenerationService {
           ? await adapter.readResult(directory)
           : await adapter.run({
               taskId: task.id, directory, assetDirectory: this.store.assetDirectory, kind: task.kind, config: task.config,
-              prompt: buildFalPrompt(task.prompt, task.inputReferences ?? [], task.config.model, task.promptDocument, this.store.get(projectId).assets),
+              prompt: buildGenerationPrompt(task.prompt, task.inputReferences ?? [], task.config.model, task.promptDocument, this.store.get(projectId).assets),
               references: (task.inputReferences ?? []).filter(reference => reference.text === undefined).map(reference => {
                 const asset = reference.assetId && this.store.get(projectId).assets[reference.assetId];
                 if (!asset || asset.kind !== "image") throw new Error(`${owner} 参考图片已丢失`);
@@ -1880,12 +1373,7 @@ export class GenerationService {
         }
       } else if (job.client) {
         if (!job.handle) {
-          if (!input) throw new Error("fal 请求输入丢失；不会提交");
-          if (job.client.prepareInput)
-            input = await job.client.prepareInput(input, signal, async stage => {
-              signal.throwIfAborted();
-              await this.updateTask(projectId, task.id, { stage });
-            });
+          if (!input) throw new Error("OpenKino 请求输入丢失；不会提交");
           await job.preparedVideo?.validateFiles(signal);
           signal.throwIfAborted();
           // Uploading references or waiting for a provider slot may outlive the
@@ -1894,7 +1382,6 @@ export class GenerationService {
           await this.updateTask(projectId, task.id, { stage: generationStages.submitting });
           signal.throwIfAborted();
           job.validateRequest?.();
-          if(job.client.preparedHandle)await this.updateTask(projectId,task.id,{providerRequestId:job.client.preparedHandle.requestId});
           job.submitting = true;
           // Exactly one POST. Do not retry this call, including on timeouts or process shutdown.
           job.handle = await job.client.submit(
@@ -1904,7 +1391,7 @@ export class GenerationService {
           );
           job.submitting = false;
           // Persist even when a cancellation arrives together with the submit response.
-          if(task.config.provider === "fal" || task.config.provider === "byteplus" || task.kind === "video" && task.config.provider === "xai")
+          if (task.config.parameters?.draft === true)
             await this.updateTask(projectId, task.id, {
               providerRequestId: job.handle.requestId,
             });
@@ -1920,41 +1407,35 @@ export class GenerationService {
           });
           if (Date.now() >= deadline)
             throw new Error(
-              "等待 fal 结果超时，可稍后恢复同一请求。不会自动重新提交。",
+              "等待 OpenKino 结果超时，请核对用量。不会自动重新提交。",
             );
           await wait(this.options.pollIntervalMs ?? 2000, signal);
         }
         await this.updateTask(projectId, task.id, { stage: generationStages.readingResult });
-        if (task.kind === "text") {
-          if (!job.client.textResult) throw new Error("供应商未提供文本结果读取接口；不会重新提交。");
-          resultText = await job.client.textResult(signal);
-          if (!resultText.trim()) throw new Error("供应商返回的文本结果为空。");
-        }
-        const outputs = task.kind === "text" ? [] : await job.client.result(
+        const outputs = await job.client.result(
           job.handle,
           task.kind as "image" | "video" | "audio",
           signal,
         );
+        const isLastFrame = (output: typeof outputs[number]) => task.config.provider === "openkino" && task.kind === "video" && output.kind === "image" && output.role === "last-frame";
+        const primaryOutputs = outputs.filter(output => !isLastFrame(output));
+        const seriesMax = task.config.model === "openkino/kling-image-4" && input?.sequential_image_generation === "auto"
+          ? (input.sequential_image_generation_options as { max_images: number }).max_images
+          : undefined;
+        const validOutputCount = seriesMax === undefined
+          ? primaryOutputs.length === task.config.count
+          : primaryOutputs.length >= 1 && primaryOutputs.length <= seriesMax;
         if (
-          (task.kind !== "text" && task.kind !== 'audio' && !(task.config.model.includes('layerize')&&outputs.length>=1&&outputs.length<=17) && outputs.length !== task.config.count) ||
+          (task.kind !== "text" && task.kind !== 'audio' && !(task.config.model.includes('layerize')&&outputs.length>=1&&outputs.length<=17) && !validOutputCount) ||
           (task.kind === 'audio' && (outputs.length < 1 || outputs.length > 100)) ||
-          outputs.some((o) => o.kind !== task.kind)
+          primaryOutputs.some((o) => o.kind !== task.kind)
         )
           throw new Error(
-            "fal 返回的媒体数量或类型不匹配；不会将不完整结果标记为成功。",
+            "OpenKino 返回的媒体数量或类型不匹配；不会将不完整结果标记为成功。",
           );
         await this.updateTask(projectId, task.id, { progress: 90, stage: generationStages.saving });
-        const draftOutput = outputs.find(output => output.draftId);
-        if (task.config.draft === true && usesFalDraft(task.config) && !draftOutput)
-          throw new Error("fal Draft 结果缺少草稿标识，请恢复同一请求以重新读取结果；不会自动重新提交。");
-        if (task.config.provider === "fal" && supportsFalDraft(task.config) && draftOutput?.draftId) {
-          task.falDraft = { id: draftOutput.draftId, model: task.config.model,
-            requestId: job.handle.requestId, receivedAt: task.falDraft?.receivedAt ?? new Date().toISOString(),
-            ...(draftOutput.seed !== undefined ? { seed: draftOutput.seed } : {}) };
-          await this.updateTask(projectId, task.id, { falDraft: task.falDraft });
-        }
         temporary = await fs.mkdtemp(
-          path.join(this.store.root, "fal-download-"),
+          path.join(this.store.root, "openkino-download-"),
         );
         for (const [index, output] of outputs.entries()) {
           if (signal.aborted) throw new Error("cancelled");
@@ -1964,7 +1445,7 @@ export class GenerationService {
               output.extension,
             )
           )
-            throw new Error("fal 返回了不支持的媒体扩展名");
+            throw new Error("OpenKino 返回了不支持的媒体扩展名");
           const file = path.join(
             temporary,
             `result-${index}${output.extension}`,
@@ -1977,27 +1458,16 @@ export class GenerationService {
             resultFile = path.join(temporary, `inpaint-${index}.png`);
             await restoreInpaint(files.source, files.mask, file, resultFile, task.config.inpaint);
           }
-          if (task.config.model === FAL_VIDEO_UPSCALE_MODEL && task.config.mode==='超分') {
-            const sourceId = task.inputReferences?.[0]?.assetId;
-            const source = sourceId && this.store.get(projectId).assets[sourceId];
-            if (!source) throw new Error("超分来源素材已丢失");
-            const expected = videoUpscalePlan(source, task.config.resolution);
-            const actual = await probe(resultFile, signal);
-            if (!actual.width || !actual.height || !actual.duration ||
-                Math.abs(actual.width - expected.width) > 2 || Math.abs(actual.height - expected.height) > 2 ||
-                Math.abs(actual.duration - expected.duration) > 0.25)
-              throw new Error("超分结果尺寸或时长与请求不符，请检查 fal 任务；不会自动重提。");
-          }
           const asset = await importAsset(
             resultFile,
             this.store.assetDirectory,
-            task.config.provider === "byok" ? "byok" : task.config.provider === "xai" ? "xai" : task.config.provider === "byteplus" ? "byteplus" : "fal",
-            task.config.inpaint?.sourceAssetId ?? (task.config.model === FAL_VIDEO_UPSCALE_MODEL ? task.inputReferences?.[0]?.assetId : undefined),
+            "openkino",
+            task.config.inpaint?.sourceAssetId,
           );
-          if (task.falDraft) asset.falDraft = structuredClone(task.falDraft);
           if (audioMetadata) asset.audioMetadata = audioMetadata;
-          results.push(asset);
-          if (asset.kind !== task.kind)
+          if (isLastFrame(output)) lastFrames.push(asset);
+          else results.push(asset);
+          if (asset.kind !== output.kind)
             throw new Error("下载的媒体类型与任务不匹配");
         }
       } else {
@@ -2051,27 +1521,42 @@ export class GenerationService {
         if (signal.aborted) throw new Error("cancelled");
         if (current.status === "cancelled") return p;
         let next = p;
-        for (const asset of results)
+        const resultAssets = [...results, ...lastFrames];
+        for (const asset of resultAssets)
           next = applyCommand(next, { type: "add_asset", asset: {
             ...asset,
             ...(["image", "video", "audio"].includes(task.kind) ? { generationPrompt: promptSnapshot(task) } : {}),
           } });
         const resultNodeIds: string[] = [];
         let detachedBatchResultId: string | undefined;
-        const finishTask = () => applyCommand(next, {
-          type: "set_task",
-          task: {
-            ...current,
-            ...(detachedBatchResultId ? { resultNodeIds: [detachedBatchResultId] } : {}),
-            resultAssetIds: results.map((asset) => asset.id),
-            ...((task.kind === "image" || task.kind === 'audio') && results.length > 1 &&
-              resultNodeIds.length === results.length ? { resultNodeIds } : {}),
-            ...(resultText === undefined ? {} : { resultText }),
-            status: "succeeded",
-            progress: 100,
-            updatedAt: new Date().toISOString(),
-          },
-        });
+        const finishTask = () => {
+          if (live && !hasLockedAncestor(next, live) && this.canApplyAgentResult(job.agentOrigin)) {
+            for (const asset of lastFrames) {
+              const output = { ...createNode("image"), title: `${live.title} · Last frame`, assetId: asset.id,
+                ...(live.parentId ? { parentId: live.parentId } : {}) };
+              output.promptResultOrigin = { assetId: asset.id, ...promptSnapshot(output) };
+              Object.assign(output, imageNodeFit(output, asset));
+              next = applyCommand(next, { type: "batch", commands: [
+                ...placeGeneratedOutput(next, live, output).commands,
+                { type: "connect", edge: { id: randomUUID(), source: live.id, target: output.id, role: "derived" } },
+              ] });
+            }
+          }
+          return applyCommand(next, {
+            type: "set_task",
+            task: {
+              ...current,
+              ...(detachedBatchResultId ? { resultNodeIds: [detachedBatchResultId] } : {}),
+              resultAssetIds: results.map((asset) => asset.id),
+              ...((task.kind === "image" || task.kind === 'audio') && results.length > 1 &&
+                resultNodeIds.length === results.length ? { resultNodeIds } : {}),
+              ...(resultText === undefined ? {} : { resultText }),
+              status: "succeeded",
+              progress: 100,
+              updatedAt: new Date().toISOString(),
+            },
+          });
+        };
         const live = next.nodes.find(
           (n) => n.id === (task.resultNodeId ?? task.nodeId),
         );
@@ -2251,7 +1736,7 @@ export class GenerationService {
     } catch (error) {
       if (!signal.aborted) {
         const errorCode =
-          error instanceof FalError
+          error instanceof CloudError
             ? error.code
             : error && typeof error === "object" && "code" in error && typeof (error as { code?: unknown }).code === "string"
               ? (error as { code: string }).code
@@ -2276,84 +1761,29 @@ export class GenerationService {
         });
         return;
       }
-      if(task.config.provider === "xai" && task.kind === "image") {
-        const providerLabel = "xAI";
-        const outputKind = "图片";
-        const notSubmitted = !job.submitting && !job.handle;
-        const cancelledBeforeSubmit = signal.aborted && !shutdown && notSubmitted;
-        const reason = signal.aborted
-          ? shutdown ? "应用关闭中断" : "用户已取消"
-          : error instanceof Error ? error.message : "未知错误";
-        await this.recordTerminalTask(projectId, task.id, {
-          status: cancelledBeforeSubmit ? "cancelled" : signal.aborted ? "interrupted" : "failed",
-          error: notSubmitted
-            ? `${providerLabel} ${outputKind}请求未提交：${reason}。未发起模型请求或扣费。`
-            : `${providerLabel} ${outputKind}请求未完成：${reason}。不会自动重新提交；网络中断或取消仍可能产生费用，请核对供应商用量。`,
-        });
-        return;
-      }
       if (job.client) {
-        // A valid ID can survive a malformed submit URL response. Recover only canonical
-        // queue URLs; never reuse the rejected URLs or repeat the paid POST.
-        if (
-          !job.handle &&
-          error instanceof FalError &&
-          "requestId" in error &&
-          typeof error.requestId === "string"
-        ) {
-          try {
-            job.handle = task.config.provider === "byok"
-              ? byokHandle(parseByokModelId(task.config.model)?.service ?? "openkino", error.requestId)
-              : task.config.provider === "xai" ? xaiHandle(error.requestId) : task.config.provider === "byteplus" ? bytePlusHandle(error.requestId) : recoverFalHandle(task.config.model, error.requestId);
-          } catch {
-            /* Invalid IDs remain uncertain and cannot be recovered automatically. */
-          }
-        }
         const uncertain =
           job.submitting &&
-          (!(error instanceof FalError) || error.submissionUncertain);
+          (!(error instanceof CloudError) || error.submissionUncertain);
         let explanation =
-          error instanceof Error ? error.message : "fal 任务失败";
+          error instanceof Error ? error.message : "OpenKino 任务失败";
         if (shutdown)
           explanation = job.handle
-            ? "应用已停止等待，远端任务未自动取消。可恢复此请求，不会重新提交或重复扣费。"
+            ? "应用已停止等待，远端任务未自动取消。不会重新提交或重复扣费。"
             : job.submitting
-              ? "应用关闭时提交结果未知，远端可能已经扣费。请在 fal 控制台核对，不要直接重新生成。"
-              : "任务在提交前被中断，未发起 fal 生成请求。";
-        else if (signal.aborted && job.handle) {
-          try {
-            const outcome = await job.client.cancel(
-              job.handle,
-              AbortSignal.timeout(10_000),
-            );
-            explanation =
-              outcome === "CANCELLATION_REQUESTED"
-                ? "本地等待已停止，并已请求远端取消；运行中的请求可能仍完成，不能保证退款。可恢复查询原请求。"
-                : outcome === "ALREADY_COMPLETED"
-                  ? "停止等待时远端任务已完成；可恢复查询并下载结果，不会重新提交。"
-                  : "本地等待已停止，远端未找到此请求。请在 fal 控制台核对任务与账单。";
-          } catch {
-            explanation =
-              "本地等待已停止，但无法确认远端取消；任务可能继续并计费。可恢复查询原请求。";
-          }
-        } else if (uncertain)
-          explanation = job.handle
-            ? "fal 提交响应不完整，已保存有效请求 ID。可恢复查询原请求；不会重新提交。"
-            : `fal 提交结果未知（${error instanceof FalError ? error.code : "NETWORK"}），远端可能已接受并计费，且未取得请求 ID。请在 fal 控制台核对，不要直接重新生成。`;
+              ? "应用关闭时提交结果未知，远端可能已经扣费。请核对 OpenKino 用量，不要直接重新生成。"
+              : "任务在提交前被中断，未发起 OpenKino 生成请求。";
+        else if (signal.aborted && job.handle)
+          explanation = "本地等待已停止，远端任务可能继续并计费，请核对 OpenKino 用量。";
+        else if (uncertain)
+          explanation = `OpenKino 提交结果未知（${error instanceof CloudError ? error.code : "NETWORK"}），远端可能已接受并计费，请核对用量，不要直接重新生成。`;
         else if (signal.aborted)
-          explanation = "任务在提交前已取消，未发起 fal 生成请求。";
+          explanation = "任务在提交前已取消，未发起 OpenKino 生成请求。";
         if (uncertain && !signal.aborted && error instanceof Error)
           explanation += `\n${error.message}`;
-        if (task.config.provider === "byteplus") explanation = explanation.replaceAll("fal", "BytePlus");
-        if (task.config.provider === "xai") explanation = explanation.replaceAll("fal", "xAI");
-        if (task.config.provider === "byok") {
-          const svc = parseByokModelId(task.config.model)?.service;
-          explanation = explanation.replaceAll("fal", svc ? byokService(svc).label : "BYOK");
-        }
-        explanation = redactSecrets(explanation, this.settings.activeSecrets());
         const authoritativeFailure =
           !signal.aborted &&
-          error instanceof FalError &&
+          error instanceof CloudError &&
           ["PROVIDER", "HTTP_422"].includes(error.code);
         const recoverable =
           !authoritativeFailure &&
@@ -2384,7 +1814,6 @@ export class GenerationService {
       });
     } finally {
       releaseLocalCliSlot?.();
-      releaseHostedSlot?.();
       if(task.batchId) await this.finishImageBatch(projectId,task.batchId).catch(error=>console.warn("Image batch stacking failed",error));
       if (temporary)
         await fs
@@ -2392,7 +1821,7 @@ export class GenerationService {
           .catch(() => undefined);
       // Failed or cancelled partial downloads are not project assets. Remove only these owned files.
       const persisted = this.store.get(projectId).assets;
-      for (const asset of results) {
+      for (const asset of [...results, ...lastFrames]) {
         if (
           !persisted[asset.id] &&
           path.dirname(asset.path) === this.store.assetDirectory

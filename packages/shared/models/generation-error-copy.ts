@@ -16,8 +16,7 @@ export interface GenerationErrorDescription {
 
 function providerName(text: string, provider: string | undefined, unnamed: string): string {
   const names: Array<[RegExp, string]> = [
-    [/\bfal(?:\.ai)?\b/i, "fal"], [/\bxai\b|\bx\.ai\b/i, "xAI"],
-    [/\bgoogle\b|\bgemini\b|\bvertex\b/i, "Google"], [/\bbyteplus\b|火山|字节/i, "BytePlus"], [/\bopenkino\b/i, "OpenKino"],
+    [/\bopenkino\b/i, "OpenKino"],
   ];
   return names.find(([pattern]) => pattern.test(text))?.[1]
     ?? names.find(([pattern]) => pattern.test(provider ?? ""))?.[1] ?? unnamed;

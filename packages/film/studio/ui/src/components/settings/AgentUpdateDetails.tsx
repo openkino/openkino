@@ -9,7 +9,7 @@ export function AgentUpdateDetails({ agent }: { agent: HostAgent }) {
   const t = useT(), host = studioHost?.agents;
   const [error, setError] = React.useState<string | null>(null);
   const [asking, setAsking] = React.useState(false);
-  const internal = agent.id === 'openfilm' || agent.id === 'byok';
+  const internal = agent.id === 'openfilm';
   if (!host?.checkUpdates || !internal && !agent.path) return null;
   const info = agent.update, status = info?.status ?? 'unchecked';
   const busy = asking || ['checking', 'updating', 'queued'].includes(status);

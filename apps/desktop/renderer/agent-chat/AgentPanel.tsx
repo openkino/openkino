@@ -6,8 +6,7 @@ import type { AgentChatState } from "../../../../packages/shared/ipc/agent-chat-
 import type { AgentChatList } from "./AgentChatSwitcher";
 import type { AgentComposerRequest, AgentRequestHandoff } from "./AgentComposer";
 import { useAgentChatIpcRuntime } from "./runtime";
-import { AGENT_SOURCE_OPTIONS, agentSourceOptionsForRoute, cloudAgentModelsForRoute } from "../../../../packages/shared/ipc/agent-source-options";
-import type { AgentModelRoute } from "../../../../packages/shared/ipc/byok";
+import { AGENT_SOURCE_OPTIONS } from "../../../../packages/shared/ipc/agent-source-options";
 import { AgentPanelResizer } from "./AgentPanelResizer";
 import type { HomeAgentModel } from "../home/home-models";
 
@@ -23,24 +22,23 @@ const defaultSource = AGENT_SOURCE_OPTIONS[0]!;
 /** A home task opens its own chat with the home-selected model; otherwise the
  * project's most recent chat, and a project without chats gets a new OpenKino Cloud chat
  * (matching Home's default so Windows & fresh installs never error on a missing local CLI). */
-async function openChat(model?: HomeAgentModel, agentModelRoute?: AgentModelRoute): Promise<{ current: AgentChatState; all: AgentChatState[] }> {
+async function openChat(model?: HomeAgentModel): Promise<{ current: AgentChatState; all: AgentChatState[] }> {
   if (model) {
     const created = await createChat(model.source, model.model);
     return { current: created, all: await listChats() };
   }
   const all = await listChats();
   if (all[0]) return { current: all[0], all };
-  const defaultCloudModel = cloudAgentModelsForRoute(agentModelRoute)[0]?.id ?? defaultSource.models[0]!.id;
+  const defaultCloudModel = defaultSource.models[0]!.id;
   const created = await createChat(defaultSource.source, defaultCloudModel);
   return { current: created, all: [created] };
 }
 
-export function AgentPanel({ project, selection, visible = true, entryRequest, homeModel, agentModelRoute, creationRequest, onCreationPrepared, onLocate, viewingName, focusRequest, onCollapse, onPlatformSignIn, onRunningChange }: {
+export function AgentPanel({ project, selection, visible = true, entryRequest, homeModel, creationRequest, onCreationPrepared, onLocate, viewingName, focusRequest, onCollapse, onPlatformSignIn, onRunningChange }: {
   project: Project; selection: string[]; visible?: boolean;
   entryRequest?: AgentEntryRequest; creationRequest?: AgentCreationRequest;
   /** Set while a home task creates its project, which can mount this panel before its entry arrives. */
   homeModel?: HomeAgentModel;
-  agentModelRoute?: AgentModelRoute;
   onCreationPrepared?: (id: string) => void;
   viewingName?: string;
   focusRequest?: number;
@@ -70,7 +68,7 @@ export function AgentPanel({ project, selection, visible = true, entryRequest, h
     let active = true;
     setChat(undefined);
     setLoadError(undefined);
-    void openChat(entry?.model ?? homeModel, agentModelRoute).then(
+    void openChat(entry?.model ?? homeModel).then(
       ({ current, all }) => { if (active) { setChat(current); setChats(all); } },
       error => { if (active) setLoadError(error instanceof Error ? error.message : String(error)); },
     );
@@ -128,7 +126,7 @@ export function AgentPanel({ project, selection, visible = true, entryRequest, h
   return <div className="agent-panel" style={visible ? undefined : { display: "none" }}>
     <AgentPanelResizer />
     {/* A switch keeps the chat and its history but changes the agent behind it: a fresh mount drops the old agent's modes and settings. */}
-    {chat && <ConnectedAgentChat key={`${chat.sessionId}:${chat.source}:${chat.model}`} initialState={chat} onSelectSource={setChat} project={project} selection={selection} agentModelRoute={agentModelRoute} chatList={chatList} handoff={handoff} onLocate={onLocate} viewingName={viewingName} focusRequest={focusRequest} onCollapse={onCollapse} onPlatformSignIn={onPlatformSignIn} onRunningChange={onRunningChange} />}
+    {chat && <ConnectedAgentChat key={`${chat.sessionId}:${chat.source}:${chat.model}`} initialState={chat} onSelectSource={setChat} project={project} selection={selection} chatList={chatList} handoff={handoff} onLocate={onLocate} viewingName={viewingName} focusRequest={focusRequest} onCollapse={onCollapse} onPlatformSignIn={onPlatformSignIn} onRunningChange={onRunningChange} />}
     {!chat && loadError && (
       <div className="openkino-agent-chat" data-testid="agent-panel" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, padding: 24, textAlign: "center" }}>
         <p style={{ margin: 0, opacity: 0.85, fontSize: 13 }}>Agent 面板加载失败：{loadError}</p>
@@ -138,10 +136,10 @@ export function AgentPanel({ project, selection, visible = true, entryRequest, h
   </div>;
 }
 
-function ConnectedAgentChat({ initialState, onSelectSource, project, selection, agentModelRoute, chatList, handoff, onLocate, viewingName, focusRequest, onCollapse, onPlatformSignIn, onRunningChange }: { initialState: AgentChatState; onSelectSource: (chat: AgentChatState) => void; project: Project; selection: string[]; agentModelRoute?: AgentModelRoute; chatList: AgentChatList; handoff?: AgentRequestHandoff; onLocate?: (nodeId: string) => void; viewingName?: string; focusRequest?: number; onCollapse?: () => void; onPlatformSignIn?: () => void; onRunningChange?: (running: boolean) => void }) {
+function ConnectedAgentChat({ initialState, onSelectSource, project, selection, chatList, handoff, onLocate, viewingName, focusRequest, onCollapse, onPlatformSignIn, onRunningChange }: { initialState: AgentChatState; onSelectSource: (chat: AgentChatState) => void; project: Project; selection: string[]; chatList: AgentChatList; handoff?: AgentRequestHandoff; onLocate?: (nodeId: string) => void; viewingName?: string; focusRequest?: number; onCollapse?: () => void; onPlatformSignIn?: () => void; onRunningChange?: (running: boolean) => void }) {
   const { state, actions, queue } = useAgentChatIpcRuntime(initialState, onSelectSource);
   useEffect(() => { onRunningChange?.(state.running); }, [state.running]);
   useEffect(() => () => onRunningChange?.(false), []);
   const mergedState = initialState.title !== undefined && initialState.title !== state.title ? { ...state, title: initialState.title } : state;
-  return <AgentChatPanel state={mergedState} actions={actions} queue={queue} project={project} selection={selection} sourceOptions={agentSourceOptionsForRoute(agentModelRoute)} agentModelRoute={agentModelRoute} chatList={chatList} handoff={handoff} onLocate={onLocate} viewingName={viewingName} focusRequest={focusRequest} onCollapse={onCollapse} onPlatformSignIn={onPlatformSignIn} />;
+  return <AgentChatPanel state={mergedState} actions={actions} queue={queue} project={project} selection={selection} chatList={chatList} handoff={handoff} onLocate={onLocate} viewingName={viewingName} focusRequest={focusRequest} onCollapse={onCollapse} onPlatformSignIn={onPlatformSignIn} />;
 }

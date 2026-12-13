@@ -1,0 +1,1077 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "claude-sonnet-5-5",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Claude Sonnet 5.5",
+      "kind": "chat",
+      "context_window": 1000000,
+      "max_output_tokens": 128000
+    },
+    {
+      "id": "claude-opus-5-5",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Claude Opus 5.5",
+      "kind": "chat",
+      "context_window": 1000000,
+      "max_output_tokens": 128000
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Claude Haiku 5.5",
+      "kind": "chat",
+      "context_window": 1000000,
+      "max_output_tokens": 128000
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "GPT-6.2 Sol",
+      "kind": "chat",
+      "context_window": 922000,
+      "max_output_tokens": 32000
+    },
+    {
+      "id": "gpt-6.2-astra",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "GPT-6.2 Astra",
+      "kind": "chat",
+      "context_window": 922000,
+      "max_output_tokens": 32000
+    },
+    {
+      "id": "gpt-6.1-terra",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "GPT-6.1 Terra",
+      "kind": "chat",
+      "context_window": 922000,
+      "max_output_tokens": 12800
+    },
+    {
+      "id": "gpt-6-luna",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "GPT-6 Luna",
+      "kind": "chat",
+      "context_window": 922000,
+      "max_output_tokens": 16000
+    },
+    {
+      "id": "gpt-5.3-codex",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "GPT-5.3 Codex",
+      "kind": "chat",
+      "context_window": 272000,
+      "max_output_tokens": 32000
+    },
+    {
+      "id": "gemini-4-carbon",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Gemini 4 Carbon",
+      "kind": "chat",
+      "context_window": 1000000,
+      "max_output_tokens": 65536
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Gemini 4 Hydrogen",
+      "kind": "chat",
+      "context_window": 1000000,
+      "max_output_tokens": 65536
+    },
+    {
+      "id": "gemini-3.8-flash",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Gemini 3.8 Flash",
+      "kind": "chat",
+      "context_window": 1000000,
+      "max_output_tokens": 65536
+    },
+    {
+      "id": "deepseek-v4.1-flash",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "DeepSeek V4.1 Flash",
+      "kind": "chat",
+      "context_window": 1000000,
+      "max_output_tokens": 32000
+    },
+    {
+      "id": "deepseek-v4-pro",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "DeepSeek V4 Pro",
+      "kind": "chat",
+      "context_window": 128000,
+      "max_output_tokens": 32000
+    },
+    {
+      "id": "qwen4-max",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Qwen 4 Max",
+      "kind": "chat",
+      "context_window": 256000,
+      "max_output_tokens": 32000
+    },
+    {
+      "id": "qwen3.8-flash",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Qwen 3.8 Flash",
+      "kind": "chat",
+      "context_window": 1000000,
+      "max_output_tokens": 32000
+    },
+    {
+      "id": "grok-4.7",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Grok 4.7",
+      "kind": "chat",
+      "context_window": 256000,
+      "max_output_tokens": 32000
+    },
+    {
+      "id": "kimi-k3",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Kimi K3",
+      "kind": "chat",
+      "context_window": 256000,
+      "max_output_tokens": 32000
+    },
+    {
+      "id": "kimi-k2.7-code",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Kimi K2.7 Code",
+      "kind": "chat",
+      "context_window": 256000,
+      "max_output_tokens": 32000
+    },
+    {
+      "id": "glm-5.3",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "GLM 5.3",
+      "kind": "chat",
+      "context_window": 200000,
+      "max_output_tokens": 32000
+    },
+    {
+      "id": "minimax-m4",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "MiniMax M4",
+      "kind": "chat",
+      "context_window": 256000,
+      "max_output_tokens": 32000
+    },
+    {
+      "id": "claude-sonnet-4-5",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Claude Sonnet 4.5",
+      "kind": "chat",
+      "context_window": 200000,
+      "max_output_tokens": 16384
+    },
+    {
+      "id": "gpt-4o",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "GPT-4o",
+      "kind": "chat",
+      "context_window": 128000,
+      "max_output_tokens": 16384
+    },
+    {
+      "id": "gpt-5-mini",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "GPT-5 mini",
+      "kind": "chat",
+      "context_window": 128000,
+      "max_output_tokens": 16000
+    },
+    {
+      "id": "nano-banana-3",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Nano Banana 3",
+      "kind": "image",
+      "capabilities": {
+        "resolutions": [
+          "1K",
+          "2K",
+          "4K",
+          "8K"
+        ],
+        "default_resolution": "1K",
+        "upscale_default_resolution": "2K",
+        "aspect_ratios": [
+          "auto",
+          "1:1",
+          "1:4",
+          "1:8",
+          "2:3",
+          "3:2",
+          "3:4",
+          "4:1",
+          "4:3",
+          "4:5",
+          "5:4",
+          "8:1",
+          "9:16",
+          "16:9",
+          "21:9"
+        ],
+        "default_aspect_ratio": "auto",
+        "default_n": 1,
+        "max_n": 4,
+        "max_image_refs": 14,
+        "max_video_refs": 10,
+        "max_audio_refs": 0,
+        "max_document_refs": 10,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "supports_mask": true,
+        "output_formats": [
+          "png",
+          "jpeg",
+          "svg"
+        ],
+        "modes": [
+          "text_to_image",
+          "image_edit",
+          "inpaint_mask",
+          "upscale",
+          "layer_decomposition",
+          "svg"
+        ]
+      },
+      "credits_per_image": 0.8
+    },
+    {
+      "id": "nano-banana-3-ext",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Nano Banana 3 Extended",
+      "kind": "image",
+      "capabilities": {
+        "resolutions": [
+          "1K",
+          "2K",
+          "4K",
+          "8K"
+        ],
+        "default_resolution": "1K",
+        "upscale_default_resolution": "2K",
+        "aspect_ratios": [
+          "auto",
+          "1:1",
+          "1:4",
+          "1:8",
+          "2:3",
+          "3:2",
+          "3:4",
+          "4:1",
+          "4:3",
+          "4:5",
+          "5:4",
+          "8:1",
+          "9:16",
+          "16:9",
+          "21:9"
+        ],
+        "default_aspect_ratio": "auto",
+        "default_n": 1,
+        "max_n": 1,
+        "max_image_refs": 14,
+        "max_video_refs": 10,
+        "max_audio_refs": 0,
+        "max_document_refs": 10,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "supports_mask": false,
+        "output_formats": [
+          "png",
+          "jpeg",
+          "svg"
+        ],
+        "modes": [
+          "text_to_image",
+          "image_edit",
+          "upscale",
+          "svg_layering"
+        ]
+      },
+      "credits_per_image": 0.8
+    },
+    {
+      "id": "seedream-5.5",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Seedream 5.5",
+      "kind": "image",
+      "capabilities": {
+        "resolutions": [
+          "1K",
+          "1.5K",
+          "2K",
+          "4K"
+        ],
+        "default_resolution": "2K",
+        "aspect_ratios": [
+          "auto",
+          "1:1",
+          "4:3",
+          "3:4",
+          "16:9",
+          "9:16",
+          "3:2",
+          "2:3",
+          "21:9",
+          "2:1",
+          "1:2"
+        ],
+        "default_aspect_ratio": "auto",
+        "default_n": 1,
+        "max_n": 1,
+        "max_image_refs": 10,
+        "max_video_refs": 0,
+        "max_audio_refs": 0,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "supports_mask": false,
+        "supports_exact_pixels": true,
+        "output_formats": [
+          "png",
+          "jpeg"
+        ],
+        "modes": [
+          "text_to_image",
+          "image_edit",
+          "layer_decomposition"
+        ]
+      },
+      "credits_per_image": 0.336
+    },
+    {
+      "id": "gpt-image-2.6-flare",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "GPT Image 2.6 Flare",
+      "kind": "image",
+      "capabilities": {
+        "resolutions": [
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "default_resolution": "1k",
+        "aspect_ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "default_aspect_ratio": "auto",
+        "default_n": 1,
+        "max_n": 4,
+        "max_image_refs": 16,
+        "max_video_refs": 0,
+        "max_audio_refs": 0,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "supports_mask": true,
+        "supports_markup": true,
+        "supports_exact_pixels": true,
+        "output_formats": [
+          "png",
+          "jpeg",
+          "webp",
+          "gif",
+          "svg"
+        ],
+        "modes": [
+          "text_to_image",
+          "image_edit",
+          "inpaint_mask",
+          "markup_edit",
+          "gif",
+          "svg"
+        ]
+      },
+      "credits_per_image": 2.02292
+    },
+    {
+      "id": "gpt-image-2.6-sunburst",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "GPT Image 2.6 Sunburst",
+      "kind": "image",
+      "capabilities": {
+        "resolutions": [
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "default_resolution": "1k",
+        "aspect_ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "default_aspect_ratio": "auto",
+        "default_n": 1,
+        "max_n": 4,
+        "max_image_refs": 16,
+        "max_video_refs": 0,
+        "max_audio_refs": 0,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "supports_mask": true,
+        "supports_markup": true,
+        "supports_exact_pixels": true,
+        "output_formats": [
+          "png",
+          "jpeg",
+          "webp",
+          "gif",
+          "svg"
+        ],
+        "modes": [
+          "text_to_image",
+          "image_edit",
+          "inpaint_mask",
+          "markup_edit",
+          "gif",
+          "svg"
+        ]
+      },
+      "credits_per_image": 2.02292
+    },
+    {
+      "id": "gpt-image-2",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "GPT Image 2",
+      "kind": "image",
+      "capabilities": {
+        "resolutions": [
+          "1k",
+          "2k",
+          "4k"
+        ],
+        "default_resolution": "1k",
+        "aspect_ratios": [
+          "auto",
+          "1:1",
+          "3:2",
+          "2:3",
+          "4:3",
+          "3:4",
+          "5:4",
+          "4:5",
+          "16:9",
+          "9:16",
+          "2:1",
+          "1:2",
+          "21:9",
+          "9:21",
+          "3:1",
+          "1:3"
+        ],
+        "default_aspect_ratio": "1:1",
+        "default_n": 1,
+        "max_n": 4,
+        "max_image_refs": 16,
+        "max_video_refs": 0,
+        "max_audio_refs": 0,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "supports_mask": true,
+        "supports_exact_pixels": true,
+        "output_formats": [
+          "png",
+          "jpeg",
+          "webp"
+        ],
+        "modes": [
+          "text_to_image",
+          "image_edit",
+          "inpaint_mask"
+        ]
+      },
+      "credits_per_image": 0.8
+    },
+    {
+      "id": "flux-3",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "FLUX 3 Image",
+      "kind": "image",
+      "capabilities": {
+        "resolutions": [
+          "768sq",
+          "1k",
+          "1.5k",
+          "2k",
+          "4k"
+        ],
+        "default_resolution": "1k",
+        "aspect_ratios": [
+          "auto",
+          "21:9",
+          "2:1",
+          "16:9",
+          "3:2",
+          "7:5",
+          "4:3",
+          "5:4",
+          "1:1",
+          "4:5",
+          "3:4",
+          "5:7",
+          "2:3",
+          "9:16",
+          "1:2",
+          "9:21"
+        ],
+        "default_aspect_ratio": "auto",
+        "default_n": 1,
+        "max_n": 1,
+        "max_image_refs": 10,
+        "max_video_refs": 0,
+        "max_audio_refs": 0,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "supports_mask": false,
+        "modes": [
+          "text_to_image",
+          "image_edit"
+        ]
+      },
+      "credits_per_image": 0.576
+    },
+    {
+      "id": "kling-image-4",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Kling Image 4.0",
+      "kind": "image",
+      "capabilities": {
+        "resolutions": [
+          "2K",
+          "4K",
+          "8K"
+        ],
+        "default_resolution": "2K",
+        "aspect_ratios": [
+          "auto",
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:3",
+          "3:4",
+          "3:2",
+          "2:3",
+          "21:9"
+        ],
+        "default_aspect_ratio": "auto",
+        "default_n": 1,
+        "max_n": 9,
+        "max_image_refs": 10,
+        "max_video_refs": 0,
+        "max_audio_refs": 0,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "supports_mask": false,
+        "output_formats": [
+          "png"
+        ],
+        "modes": [
+          "text_to_image",
+          "image_edit",
+          "series"
+        ]
+      },
+      "credits_per_image": 0.68572
+    },
+    {
+      "id": "muse-image",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Muse Image",
+      "kind": "image",
+      "capabilities": {
+        "resolutions": [],
+        "default_resolution": null,
+        "aspect_ratios": [
+          "1:1",
+          "16:9",
+          "9:16",
+          "4:3",
+          "3:4",
+          "3:2",
+          "2:3"
+        ],
+        "default_aspect_ratio": null,
+        "default_n": 1,
+        "max_n": 1,
+        "max_image_refs": 9,
+        "max_video_refs": 0,
+        "max_audio_refs": 0,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "supports_mask": false,
+        "output_formats": [
+          "webp"
+        ],
+        "modes": [
+          "text_to_image",
+          "image_edit"
+        ]
+      },
+      "credits_per_image": 0.0576
+    },
+    {
+      "id": "magi-2",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "MAGI-2",
+      "kind": "video",
+      "capabilities": {
+        "min_duration_sec": 4,
+        "default_duration_sec": 5,
+        "max_duration_sec": 30,
+        "resolutions": [
+          "1080p"
+        ],
+        "default_resolution": "1080p",
+        "aspect_ratios": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:3",
+          "3:4",
+          "21:9"
+        ],
+        "default_n": 1,
+        "max_n": 1,
+        "max_image_refs": 10,
+        "max_video_refs": 5,
+        "max_audio_refs": 5,
+        "supports_first_frame": true,
+        "supports_last_frame": true,
+        "supports_keyframes": false,
+        "supports_draft": false,
+        "supports_audio_toggle": true,
+        "default_audio": true,
+        "modes": [
+          "text_to_video",
+          "image_to_video",
+          "reference"
+        ]
+      },
+      "credits_per_second": 0.96
+    },
+    {
+      "id": "seedance-2.5",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Seedance 2.5",
+      "kind": "video",
+      "capabilities": {
+        "min_duration_sec": 4,
+        "default_duration_sec": 5,
+        "max_duration_sec": 30,
+        "supports_auto_duration": true,
+        "resolutions": [
+          "480p",
+          "720p",
+          "1080p",
+          "4k"
+        ],
+        "default_resolution": "720p",
+        "aspect_ratios": [
+          "adaptive",
+          "16:9",
+          "4:3",
+          "1:1",
+          "3:4",
+          "9:16",
+          "21:9"
+        ],
+        "default_aspect_ratio": "adaptive",
+        "default_n": 1,
+        "max_n": 1,
+        "max_image_refs": 30,
+        "max_video_refs": 10,
+        "max_audio_refs": 10,
+        "supports_first_frame": true,
+        "supports_last_frame": true,
+        "supports_keyframes": false,
+        "supports_return_last_frame": true,
+        "supports_draft": true,
+        "supports_audio_toggle": true,
+        "default_audio": true,
+        "output_formats": [
+          "mp4",
+          "mov"
+        ],
+        "modes": [
+          "text_to_video",
+          "image_to_video",
+          "reference",
+          "edit",
+          "extend",
+          "draft"
+        ]
+      },
+      "credits_per_second": 2.592
+    },
+    {
+      "id": "seedance-2.5-flash",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Seedance 2.5 Flash",
+      "kind": "video",
+      "capabilities": {
+        "min_duration_sec": 4,
+        "default_duration_sec": 5,
+        "max_duration_sec": 30,
+        "supports_auto_duration": true,
+        "resolutions": [
+          "480p",
+          "720p"
+        ],
+        "default_resolution": "720p",
+        "aspect_ratios": [
+          "adaptive",
+          "16:9",
+          "4:3",
+          "1:1",
+          "3:4",
+          "9:16",
+          "21:9"
+        ],
+        "default_aspect_ratio": "adaptive",
+        "default_n": 1,
+        "max_n": 1,
+        "max_image_refs": 10,
+        "max_video_refs": 5,
+        "max_audio_refs": 5,
+        "supports_first_frame": true,
+        "supports_last_frame": true,
+        "supports_keyframes": false,
+        "supports_draft": false,
+        "supports_return_last_frame": true,
+        "supports_audio_toggle": true,
+        "default_audio": true,
+        "output_formats": [
+          "mp4",
+          "mov"
+        ],
+        "modes": [
+          "text_to_video",
+          "image_to_video",
+          "reference",
+          "edit",
+          "extend"
+        ]
+      },
+      "credits_per_second": 1.70304
+    },
+    {
+      "id": "kling-4.0",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Kling 4.0",
+      "kind": "video",
+      "capabilities": {
+        "min_duration_sec": 3,
+        "default_duration_sec": 5,
+        "max_duration_sec": 30,
+        "resolutions": [
+          "720p",
+          "1080p"
+        ],
+        "default_resolution": "720p",
+        "aspect_ratios": [
+          "auto",
+          "16:9",
+          "9:16",
+          "1:1",
+          "21:9"
+        ],
+        "default_n": 1,
+        "max_n": 1,
+        "max_image_refs": 10,
+        "max_video_refs": 5,
+        "max_audio_refs": 3,
+        "max_total_refs": 15,
+        "supports_first_frame": true,
+        "supports_last_frame": true,
+        "supports_keyframes": true,
+        "max_keyframes": 8,
+        "supports_draft": false,
+        "modes": [
+          "text_to_video",
+          "image_to_video",
+          "reference",
+          "edit",
+          "extend"
+        ]
+      },
+      "credits_per_second": 1.68
+    },
+    {
+      "id": "kling-4.0-flash",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Kling 4.0 Flash",
+      "kind": "video",
+      "capabilities": {
+        "min_duration_sec": 3,
+        "default_duration_sec": 5,
+        "max_duration_sec": 20,
+        "resolutions": [
+          "720p"
+        ],
+        "default_resolution": "720p",
+        "aspect_ratios": [
+          "auto",
+          "16:9",
+          "9:16",
+          "1:1",
+          "21:9"
+        ],
+        "default_n": 1,
+        "max_n": 1,
+        "max_image_refs": 10,
+        "max_video_refs": 5,
+        "max_audio_refs": 0,
+        "supports_first_frame": true,
+        "supports_last_frame": false,
+        "supports_keyframes": false,
+        "supports_draft": false,
+        "modes": [
+          "text_to_video",
+          "image_to_video",
+          "reference",
+          "edit",
+          "extend"
+        ]
+      },
+      "credits_per_second": 1.02858
+    },
+    {
+      "id": "happywan",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "HappyWan",
+      "kind": "video",
+      "capabilities": {
+        "min_duration_sec": 2,
+        "default_duration_sec": 5,
+        "max_duration_sec": 45,
+        "supports_auto_duration": true,
+        "resolutions": [
+          "480P",
+          "720P",
+          "1080P"
+        ],
+        "default_resolution": "1080P",
+        "aspect_ratios": [
+          "adaptive",
+          "21:9",
+          "16:9",
+          "4:3",
+          "1:1",
+          "3:4",
+          "9:16"
+        ],
+        "default_aspect_ratio": "adaptive",
+        "default_n": 1,
+        "max_n": 1,
+        "max_image_refs": 50,
+        "max_video_refs": 10,
+        "max_audio_refs": 10,
+        "supports_first_frame": true,
+        "supports_last_frame": true,
+        "supports_keyframes": false,
+        "supports_draft": false,
+        "supports_return_last_frame": true,
+        "supports_audio_toggle": true,
+        "default_audio": true,
+        "modes": [
+          "text_to_video",
+          "image_to_video",
+          "reference",
+          "edit",
+          "extend"
+        ]
+      },
+      "credits_per_second": 2.05715
+    },
+    {
+      "id": "vidu-q3-pro",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Vidu Q3 Pro",
+      "kind": "video",
+      "capabilities": {
+        "min_duration_sec": 1,
+        "default_duration_sec": 5,
+        "max_duration_sec": 16,
+        "resolutions": [
+          "540p",
+          "720p",
+          "1080p"
+        ],
+        "default_resolution": "720p",
+        "aspect_ratios": [
+          "16:9",
+          "9:16",
+          "4:3",
+          "3:4",
+          "1:1"
+        ],
+        "default_aspect_ratio": "16:9",
+        "default_n": 1,
+        "max_n": 1,
+        "max_image_refs": 2,
+        "max_video_refs": 0,
+        "max_audio_refs": 0,
+        "supports_first_frame": true,
+        "supports_last_frame": true,
+        "supports_keyframes": false,
+        "supports_draft": false,
+        "supports_audio_toggle": true,
+        "default_audio": true,
+        "modes": [
+          "text_to_video",
+          "image_to_video"
+        ]
+      },
+      "credits_per_second": 1.44
+    },
+    {
+      "id": "muse-video",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Muse Video",
+      "kind": "video",
+      "capabilities": {
+        "min_duration_sec": 2,
+        "default_duration_sec": 10,
+        "max_duration_sec": 10,
+        "resolutions": [
+          "720p"
+        ],
+        "default_resolution": "720p",
+        "aspect_ratios": [
+          "1:1",
+          "16:9",
+          "9:16",
+          "4:3",
+          "3:4",
+          "3:2",
+          "2:3"
+        ],
+        "default_aspect_ratio": null,
+        "default_n": 1,
+        "max_n": 1,
+        "max_image_refs": 9,
+        "max_video_refs": 0,
+        "max_audio_refs": 0,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "supports_keyframes": false,
+        "supports_draft": false,
+        "modes": [
+          "text_to_video",
+          "reference"
+        ]
+      },
+      "credits_per_second": 0.144
+    },
+    {
+      "id": "suno",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Suno Music",
+      "kind": "audio",
+      "capabilities": {
+        "min_duration_sec": 10,
+        "default_duration_sec": null,
+        "max_duration_sec": 360,
+        "max_n": 1,
+        "max_image_refs": 0,
+        "max_video_refs": 0,
+        "max_audio_refs": 0,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "output_formats": [
+          "mp3",
+          "m4a",
+          "wav"
+        ],
+        "versions": [
+          "v6",
+          "v6-wild",
+          "v6-mini"
+        ],
+        "default_version": "v6",
+        "modes": [
+          "inspiration",
+          "custom",
+          "instrumental",
+          "max_mode"
+        ]
+      },
+      "credits_per_generation": 0.816
+    }
+  ]
+}

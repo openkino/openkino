@@ -154,8 +154,8 @@ export function DiagnosticsSettings() {
 
   const telemetryTitle = en ? "Anonymous usage telemetry" : "匿名产品体验统计";
   const telemetryHint = en
-    ? "Send anonymous feature and generation stats to help improve OpenKino. Prompts, files, paths, and API keys are never collected."
-    : "仅发送匿名功能使用与生成统计以帮助改进 OpenKino，绝不收集提示词、文件、路径或密钥。";
+    ? "Send anonymous feature and generation stats to help improve OpenKino. Prompts, files, paths, and credentials are never collected."
+    : "仅发送匿名功能使用与生成统计以帮助改进 OpenKino，绝不收集提示词、文件、路径或登录凭据。";
 
   return (
     <div className="settings-diagnostics">
@@ -201,8 +201,8 @@ export function DiagnosticsSettings() {
           <h3>{en ? "Export diagnostic bundle" : "一键导出诊断包"}</h3>
           <p>
             {en
-              ? "Bundles recent redacted logs and environment metadata. API keys, cookies, local user paths, and media files are never included."
-              : "打包近期脱敏日志与运行环境信息，绝不包含 API 密钥、Cookie、本机用户路径或媒体文件。"}
+              ? "Bundles recent redacted logs and environment metadata. credentials, cookies, local user paths, and media files are never included."
+              : "打包近期脱敏日志与运行环境信息，绝不包含 登录凭据、Cookie、本机用户路径或媒体文件。"}
           </p>
           {exported && (
             <p className="settings-diag-exported" role="status">

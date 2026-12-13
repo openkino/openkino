@@ -27,7 +27,7 @@ const recovery = {
   VERSION_CONFLICT: "Read the affected node versions or project revision again and replan against current content. Do not reconnect or overwrite newer edits.",
   PERMISSION_DENIED: "Keep using read tools, or obtain the required OpenKino project/generation authorization if the user requested that action. Repeating this write cannot grant permission.",
   PERMISSION_CHANGED: "Read the current authorization and request again only within the user's authorized scope; the earlier approval is no longer valid.",
-  LOGIN_REQUIRED: "Nothing was submitted or charged. Ask the user to sign in to OpenKino in the platform panel (sign-in is human-only), then repeat this read. Switching to a fal key bills the user's own fal account, so do it only if the user explicitly agrees.",
+  LOGIN_REQUIRED: "Nothing was submitted or charged. Ask the user to sign in to OpenKino in the platform panel (sign-in is human-only), then repeat this read.",
 };
 type SchemaIssue = { code?: string; path?: PropertyKey[]; message?: string; expected?: unknown; keys?: string[]; minimum?: unknown; maximum?: unknown; values?: unknown[]; origin?: string; format?: string; pattern?: string };
 const issueText = (issue: SchemaIssue, locale: DesktopLocale) => {

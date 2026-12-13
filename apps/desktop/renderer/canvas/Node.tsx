@@ -1,7 +1,6 @@
 import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
 import { isLocalCliProvider, localCliOf } from "../../../../packages/shared/media/local-cli-media";
 import { localTextCliOf } from "../../../../packages/shared/models/text-models";
-import {falV7,falV7ForEndpoint,falV7ForModel,falV7UsesSourceDuration,isFalV7} from '../../../../packages/shared/models/fal-models-v7';
 import { desktopMessage, type DesktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
 import { productionPlanText } from "../../../../packages/shared/domain/production-plan";
 import { useDesktopCopy, useDesktopLanguage, useDesktopMessage } from "../shared-ui/desktop-language";
@@ -9,10 +8,8 @@ import { desktopNodeComposerCopy } from "../../../../packages/shared/i18n/deskto
 import { generationSubmissionFailure, generationSubmissionMessage, generationSubmissionStage } from "../../../../packages/shared/models/generation-submission";
 import { generationStageLabel } from "../../../../packages/shared/models/generation-stage";
 import { useCommittedCallbacks } from "./use-committed-callbacks";
-import { falV6ForEndpoint } from '../../../../packages/shared/models/fal-models-v6';
-import { hostedParameters } from '../../../../packages/shared/ipc/platform-generation-input';
+import { sunoModeParameters } from '../../../../packages/shared/models/suno-parameters';
 import { HostedParameterFields } from './HostedParameterFields';
-import { FalAudioFields } from './FalAudioFields';
 import { AudioNodePlayer } from "../media/AudioNodePlayer";
 import { PromptGenerationStatus } from "../generation/PromptGenerationStatus";
 import { Popover } from "./ui";
@@ -64,10 +61,7 @@ import type {
 } from "../../../../packages/shared/ipc/types";
 import { defaultConfig } from "../../../../packages/shared/domain/domain";
 import {canvasLinkScheme} from '../../../../packages/shared/domain/canvas-link';
-import {platformGenerationModels,hostedModel,hostedGenerationConfig,modelParameterFields} from '../../../../packages/shared/ipc/platform-generation';
-import { parseByokModelId } from '../../../../packages/shared/ipc/byok';
-import {refreshHostedCatalog,useHostedCatalog} from './hosted-catalog-client';
-import { DirectVideoFields } from "../generation/DirectVideoFields";
+import {modelParameterFields} from '../../../../packages/shared/ipc/platform-generation';
 import type { GenerationSetupIntent } from "../../../../packages/shared/models/generation-ui";
 import { MOCK_PROVIDER_ENABLED, mockProviderIssue } from "../../../../packages/shared/models/mock-provider";
 import { createGenerationCopy } from "../../../../packages/shared/models/generate-new-node";
@@ -82,27 +76,16 @@ import { replaceReferenceCommand } from "../../../../packages/shared/domain/repl
 import { derivedMediaCommand } from "../../../../packages/shared/media/media-edits";
 import { applyCommand } from "../../../../packages/shared/domain/domain";
 import { nodePins, pinColorMessage } from "../../../../packages/shared/domain/pins";
-import {
-  FAL_DEFAULT_IMAGE_MODEL,
-  supportsFalDraft,
-  usesFalDraft,
-  FAL_GPT_IMAGE_EDIT_MODEL,
-  FAL_KLING_O3_REFERENCE_MODEL,
-  FAL_SEEDANCE_25_REFERENCE_MODEL,
-  FAL_SEEDANCE_REFERENCE_MODEL,
-  falAudioPresetMode,
-} from "../../../../packages/shared/models/fal-models";
-import { supportsFalTextReferences } from "../../../../packages/shared/models/fal-prompt";
+import { supportsTextReferences } from "../../../../packages/shared/models/generation-prompt";
 import {
   GENERATION_MODELS,
-  generationBillingSummary,
   generationFingerprint,
   generationModel,
   generationPreflightFailure,
   videoModeRatios,
 } from "../../../../packages/shared/models/generation-ui";
 import { configuredGeneration, rememberGeneration } from "../generation/generation-preferences";
-import { usesVideoEditing, videoEditingConfig } from "../../../../packages/shared/media/video-editing-config";
+import { usesVideoEditing, videoEditingConfig, videoEditingUsesSourceDuration } from "../../../../packages/shared/media/video-editing-config";
 import { orderedReferences, canvasMentionReferences } from "../../../../packages/shared/domain/references";
 import {
   videoFrameCount,
@@ -811,7 +794,6 @@ function NodeCardContent({
                   {t("textDocument.transcriptionPart", { start: part.start / 1000, end: part.end / 1000, engine: part.engine })}
                 </li>)}</ul>
               </details>}
-              {transcription?.status === "complete" && transcription.fallbackReason && <small role="alert">{t("textDocument.transcriptionFallback", { reason: transcription.fallbackReason })}</small>}
             </div>
             <textarea
               ref={textEditor}
@@ -1334,20 +1316,38 @@ function LocalNodeComposer({
       if (!menu || !trigger) return;
       const rect = trigger.getBoundingClientRect();
       // Keep menus clear of the window title band and the bottom canvas controls.
-      const margin = 8, gap = 6, topInset = 56, bottomInset = 12;
+      const margin = 12, gap = 8, topInset = 56, bottomInset = 12;
       const below = Math.max(0, window.innerHeight - rect.bottom - bottomInset - gap);
       const above = Math.max(0, rect.top - topInset - gap);
-      const flip = below < Math.min(menu.scrollHeight, 280) && above > below;
-      const available = flip ? above : below;
-      Object.assign(menu.style, { position: 'fixed', zIndex: '100', overflowY: 'auto',
-        maxHeight: `${available}px`, bottom: 'auto', right: 'auto',
-        left: `${Math.max(margin, Math.min(rect.left, window.innerWidth - menu.offsetWidth - margin))}px`,
-        top: `${flip ? Math.max(topInset, rect.top - gap - Math.min(menu.scrollHeight, available)) : rect.bottom + gap}px` });
+      const naturalHeight = menu.scrollHeight || 420;
+      const flip = specOpen ? (above >= naturalHeight || above > below) : (below < Math.min(naturalHeight, 320) && above > below);
+      const available = Math.max(180, flip ? above : below);
+      const menuWidth = menu.offsetWidth || (specOpen ? 368 : 292);
+      const preferredLeft = specOpen ? rect.left + rect.width / 2 - menuWidth / 2 : rect.left;
+      const left = Math.max(margin, Math.min(preferredLeft, window.innerWidth - menuWidth - margin));
+      Object.assign(menu.style, {
+        position: 'fixed',
+        zIndex: '100',
+        overflowX: 'hidden',
+        overflowY: 'auto',
+        maxHeight: `${Math.round(available)}px`,
+        right: 'auto',
+        left: `${Math.round(left)}px`,
+        top: flip ? 'auto' : `${Math.round(rect.bottom + gap)}px`,
+        bottom: flip ? `${Math.round(window.innerHeight - rect.top + gap)}px` : 'auto',
+      });
     };
     position();
+    const menu = panel.current?.querySelector<HTMLElement>(modelOpen ? '.model-menu' : '.spec-menu');
+    const observer = typeof ResizeObserver !== 'undefined' && menu ? new ResizeObserver(position) : undefined;
+    if (menu) observer?.observe(menu);
     window.addEventListener('resize', position);
     window.addEventListener('scroll', position, true);
-    return () => { window.removeEventListener('resize', position); window.removeEventListener('scroll', position, true); };
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', position);
+      window.removeEventListener('scroll', position, true);
+    };
   });
   useEffect(() => {
     if (!modelOpen) return;
@@ -1361,6 +1361,7 @@ function LocalNodeComposer({
   useEffect(() => {
     if (!specOpen) return;
     const dismissOutside = (event: globalThis.PointerEvent) => {
+      if ((event.target as Element).closest("[data-popover-anchor]")) return;
       if (event.target instanceof globalThis.Node && !specContainer.current?.contains(event.target))
         setSpecOpen(false);
     };
@@ -1400,7 +1401,7 @@ function LocalNodeComposer({
   const incoming = orderedReferences(project, node.id);
   const hasGenerationPrompt = Boolean(
     prompt.trim() ||
-    ((falV7ForEndpoint(config.model) || isFalV7(hostedModel(config.model) ?? "")) && incoming.some(r => r.assetId)) ||
+    (config.model === "openkino/seedance-2.5" && Boolean(config.parameters?.draft_task_id)) ||
     (supportedPreset &&
       "allowEmptyPromptWithMedia" in supportedPreset &&
       Boolean(supportedPreset.allowEmptyPromptWithMedia) &&
@@ -1411,10 +1412,8 @@ function LocalNodeComposer({
     (config.model === "openkino/suno" && config.mode === "歌词成曲" && config.parameters?.instrumental === true) ||
     (config.model.startsWith("openkino/nano-banana-3") && (config.parameters?.task === "upscale" || config.parameters?.task === "svg" || config.parameters?.output_format === "svg") && incoming.some(r => r.assetId)) ||
     (config.model === "openkino/seedream-5.5" && config.parameters?.layer_decomposition === true && incoming.some(r => r.assetId)) ||
-    (config.model.includes("avatar4") && incoming.some(r => r.assetId && project.assets[r.assetId]?.kind === "audio")) ||
-    (node.kind === "audio" && config.provider === "fal") ||
     (config.provider !== "mock" &&
-      supportsFalTextReferences(config.model) &&
+      supportsTextReferences(config.model) &&
       incoming.some((reference) => reference.text?.trim())),
   );
   const referenceImageCount = incoming.filter(
@@ -1483,6 +1482,7 @@ function LocalNodeComposer({
   }, [node.config, node.kind]);
   const save = async (next: GenerationConfig) => {
     try {
+      if (next.model === 'openkino/suno' && next.mode !== config.mode && next.parameters) next = {...next,parameters:sunoModeParameters(next.mode,next.parameters)};
       const modePreset = node.kind === "video" ? generationModel("video", next.model, next.mode) : undefined;
       const ratios: readonly string[] | undefined = node.kind === "video" ? (videoModeRatios(next.model, next.mode) ?? modePreset?.ratios) : undefined;
       if (ratios && next.mode !== config.mode && !ratios.includes(next.ratio)) next = { ...next, ratio: ratios[0] };
@@ -1500,9 +1500,6 @@ function LocalNodeComposer({
       if (node.kind === "video") next = videoEditingConfig(project, node.id, next);
       if (node.kind === "image" && (next.model !== config.model || next.provider !== config.provider))
         next = imageModelSelection(config, next, generationModel("image", next.model));
-      if(hostedModel(next.model)){
-        try{next=await quotedConfig(next);}catch(error){const {platformQuote,...unquoted}=next;next=unquoted;if(!signedOut(error))notify(platformMessage(error));}
-      }
       const isVideoModelSwitch =
         node.kind === "video" &&
         (next.model !== config.model || next.provider !== config.provider);
@@ -1532,49 +1529,47 @@ function LocalNodeComposer({
     }
   };
   // Signed out is a normal state: browsing and editing stay quiet; generating asks for login.
-  const signedOut=(error:unknown)=>/请先登录平台账号/.test(String(error));
   const platformMessage=(error:unknown)=>{
-    const message=String(error).replace(/^Error: /,'').replace(/^Error invoking remote method '[^']+':\s*/,'').replace(/^(Error:\s*)+/,'');
-    // Some models (e.g. GPT Image 2) cannot be priced without a prompt.
-    return /invalid_provider_parameter:parameters\.prompt/.test(message)?copy.quoteNeeded:message;
+    const message=String(error).replace(/^Error:\s*/,'').replace(/^Error invoking remote method '[^']+':\s*/,'').replace(/^(?:(?:Error|GenerationNotSubmittedError):\s*)+/,'').trim();
+    if (/^请先登录 OpenKino 账号[。.]?$/.test(message)) return copy.signInToOpenKinoAccount;
+    return message;
   };
-  // A OpenKino build never offers bring-your-own-key models: its menu is the platform catalog plus local CLIs,
-  // whatever the node currently uses. hostedCanvas (quotes, blocking) still follows the selected model.
-  // OpenKino uses OpenKino API (/v1/* via byok) + BYOK providers + local CLIs, never the legacy /api/account/models catalog.
-  const platformCanvas = false;
-  const hostedCanvas=platformCanvas&&!legacyMockIssue&&Boolean(hostedModel(config.model));
-  const [platformSignedOut, setPlatformSignedOut] = useState(false);
-  const [quoteError, setQuoteError] = useState('');
+  const [loginError, setLoginError] = useState('');
   // A rejected submission stays visible in the editor; toasts alone vanish.
   const [submitError, setSubmitError] = useState<ReturnType<typeof generationSubmissionFailure> & { paidAttempted: boolean }>();
-  const [platformRefresh, setPlatformRefresh] = useState(0);
   const [loginPending, setLoginPending] = useState(false);
   const [deviceLogin, setDeviceLogin] = useState<import('../../../../packages/shared/ipc/platform').PlatformResult['deviceLogin']>();
-  // The hosted menu is the catalog store: cached from the last session at boot, refreshed when the menu opens.
-  const hostedCatalogModels=useHostedCatalog();
-  const platformModels=useMemo(()=>platformGenerationModels(),[hostedCatalogModels]);
-  const [catalogSettled,setCatalogSettled]=useState(false);
-  const catalogReady=catalogSettled||hostedCatalogModels.length>0;
-  const hasAvailableHostedModel = platformModels.some(item => item.kind === node.kind);
-  useEffect(()=>{
-    if(!platformCanvas||!modelOpen)return;
-    let active=true;
-    void refreshHostedCatalog().then(()=>{if(active)setCatalogSettled(true);})
-      .catch(error=>{if(active){setCatalogSettled(true);if(signedOut(error))setPlatformSignedOut(true);}});
-    return()=>{active=false;};
-  },[platformCanvas,modelOpen,platformRefresh,platformSignedOut]);
   const submitInputKey = `${node.id}\n${prompt}\n${JSON.stringify(config)}\n${JSON.stringify(incoming)}`;
   useEffect(() => setSubmitError(undefined), [submitInputKey]);
+  const cloudQuoteEnabled = config.provider === "openkino" && Boolean(supportedPreset);
+  const quoteKey = JSON.stringify([project.id, node.id, node.kind, config,
+    incoming.map(({ edgeId, assetId, role }) => [edgeId, assetId, role])]);
+  const [cloudQuote, setCloudQuote] = useState<{ key: string; value: number | string }>();
+  const quoteLoading = locale === "zh-CN" ? "报价中…" : "Getting quote…";
+  useEffect(() => {
+    if (!cloudQuoteEnabled) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      void window.studio.quoteGeneration(project.id, node.id).then(quote => {
+        if (active) setCloudQuote({ key: quoteKey, value: quote!.credits });
+      }, error => {
+        if (active) setCloudQuote({ key: quoteKey, value: platformMessage(generationSubmissionFailure(error).message) });
+      });
+    }, 350);
+    return () => { active = false; clearTimeout(timer); };
+  }, [cloudQuoteEnabled, quoteKey]);
+  const quoteValue = cloudQuote?.key === quoteKey ? cloudQuote.value : quoteLoading;
+  const quoteText = typeof quoteValue === "number" ? `≈ ${quoteValue} ${locale === "zh-CN" ? "积分" : "credits"}` : quoteValue;
+
   const login = async () => {
     if (loginPending) return;
     setLoginPending(true);
-    setQuoteError('');
+    setLoginError('');
     try {
       const result = await window.studio.platformAuth({action:'google-start'});
-      if (!result.authenticated && !result.deviceLogin) throw Error('登录暂时不可用，请重试');
+      if (!result.authenticated && !result.deviceLogin) throw Error(locale === "zh-CN" ? '登录暂时不可用，请重试' : 'Sign-in is temporarily unavailable. Please try again.');
       setDeviceLogin(result.deviceLogin);
-      if (result.authenticated) { setPlatformSignedOut(false); setPlatformRefresh(value=>value+1); }
-    } catch(error) { setQuoteError(platformMessage(error)); }
+    } catch(error) { setLoginError(platformMessage(error)); }
     finally { setLoginPending(false); }
   };
   useEffect(()=>{
@@ -1582,41 +1577,15 @@ function LocalNodeComposer({
     let active=true, polling=false;
     const timer=setInterval(()=>{
       if(polling)return;polling=true;
-      if(Date.now()>=deviceLogin.expiresAt){setDeviceLogin(undefined);setQuoteError('登录已过期，请重新登录');polling=false;return;}
+      if(Date.now()>=deviceLogin.expiresAt){setDeviceLogin(undefined);setLoginError(locale === "zh-CN" ? '登录已过期，请重新登录' : 'Sign-in expired. Please sign in again.');polling=false;return;}
       void window.studio.platformAuth({action:'google-poll'}).then(result=>{
         if(!active)return;
-        if(result.authenticated){setDeviceLogin(undefined);setPlatformSignedOut(false);setPlatformRefresh(value=>value+1);}
+        if(result.authenticated){setDeviceLogin(undefined);}
         else if(result.deviceLogin)setDeviceLogin(result.deviceLogin);
-      }).catch(error=>{if(active){setDeviceLogin(undefined);setQuoteError(platformMessage(error));}}).finally(()=>{polling=false;});
+      }).catch(error=>{if(active){setDeviceLogin(undefined);setLoginError(platformMessage(error));}}).finally(()=>{polling=false;});
     },deviceLogin.intervalMs);
     return()=>{active=false;clearInterval(timer);};
   },[deviceLogin]);
-  const quotedConfig=async(next:GenerationConfig)=>{
-    const model=hostedModel(next.model);if(!model)return next;
-    const normalized=supportsFalDraft(next)?{...next,draft:usesFalDraft(next)}:next;
-    const parameters=hostedParameters({...normalized,count:1});
-    const {quote}=await window.studio.platformCommand({action:'quote',projectId:project.id,nodeId:node.id,model,prompt:node.prompt??'',parameters});
-    if(!quote?.priceVersion)throw Error(copy.quoteFailed);
-    return {...normalized,platformQuote:{credits:quote.credits,priceVersion:quote.priceVersion}};
-  };
-  useEffect(()=>{
-    if(!hostedCanvas||!hostedModel(config.model)||busy)return;
-    let active=true;
-    const refreshQuote=()=>void quotedConfig(config).then(async next=>{
-      if(!active)return;
-      setPlatformSignedOut(false);setQuoteError('');setDeviceLogin(undefined);
-      if(JSON.stringify(next.platformQuote)===JSON.stringify(config.platformQuote))return;
-      await dispatch({type:'patch_node',id:node.id,expectedConfig:node.config??null,patch:{config:next}},{projectId:project.id});
-    }).catch(error=>{
-      if(!active)return;
-      if(signedOut(error)){setPlatformSignedOut(true);return;}
-      setQuoteError(platformMessage(error));
-      // A transient platform outage says nothing about the price; keep the quote (submission re-checks it) so a queued run is not failed.
-      if(config.platformQuote&&!/平台暂时不可用|HTTP 5\d\d|fetch failed|error code: 1\d{3}/.test(String(error))){const {platformQuote,...unquoted}=config;void dispatch({type:'patch_node',id:node.id,expectedConfig:node.config??null,patch:{config:unquoted}},{projectId:project.id}).catch(()=>{});}
-    });
-    refreshQuote();const remove=window.studio.onPlatformAccountChanged?.(refreshQuote);
-    return()=>{active=false;remove?.();};
-  },[hostedCanvas,node.id,node.config,node.prompt,node.promptDocument,JSON.stringify(incoming),config.model,config.platformQuote,project.id,modelOpen,busy,platformRefresh,hostedCatalogModels]);
   const removeReference = async (reference: GenerationReference) => {
     if (!(await promptDraft.flush())) {
       notify(t("reference.removeUnsaved"));
@@ -1677,7 +1646,6 @@ function LocalNodeComposer({
     }
     if (
       !hasGenerationPrompt ||
-      (hostedCanvas && (platformSignedOut || !config.platformQuote)) ||
       modelInputError ||
       (busy && node.kind !== "image") ||
       submissionPending.current ||
@@ -1801,21 +1769,13 @@ function LocalNodeComposer({
           : node.kind === "text"
             ? "Mock Text"
             : "Mock Image"
-      : legacyMockIssue ? composerCopy.changeModel : supportedPreset ? composerCopy.modelName(catalogLabel) + (config.provider === "local_cli" ? ` · ${composerCopy.local}` : "") : config.model;
-  const triggerVendor = config.provider === "mock" ? undefined : modelVendor(config.model, supportedPreset?.label);
-  const billingSummary =
-    (node.kind === "image" || node.kind === "video" || node.kind === "text" || node.kind === "audio") &&
-    config.provider !== "mock" && config.provider !== "local_cli" && supportedPreset && !hostedModel(config.model)
-      ? generationBillingSummary(node.kind, config, incoming.length, locale, "canvas")
-      : undefined;
-  const estimatedQuote = config.model.startsWith("openkino-cloud/seedance-");
-  const quotedPrice = config.platformQuote && copy.credits(config.platformQuote.credits * config.count);
-  const hostedBlock = hostedCanvas && (platformSignedOut || !config.platformQuote);
+      : supportedPreset ? composerCopy.modelName(catalogLabel) + (config.provider === "local_cli" ? ` · ${composerCopy.local}` : "") : composerCopy.changeModel;
+  const triggerVendor = supportedPreset && modelVendor(config.model, supportedPreset.label);
+  const billingSummary = cloudQuoteEnabled ? quoteText : undefined;
   // A pristine composer (no prompt, no references) shows no blocker; send stays disabled with its reason.
   const inputIssue = prompt.trim() || incoming.length ? promptReferenceError || modelInputError?.message : undefined;
   const missingReference = Boolean(inputIssue && /至少|缺少|需要.*(?:图|视频|音频|参考)|首帧|尾帧|不可用的引用|引用.*(?:丢失|补齐|未生成)/.test(inputIssue));
   const disabledReason = legacyMockIssue || (submitting ? copy.preparingGeneration : referencePending ? copy.savingReferences
-    : hostedBlock ? platformSignedOut ? copy.signInToOpenKinoAccount : copy.quoteUnavailable
     : inputIssue || (!hasGenerationPrompt ? copy.enterPrompt : config.provider !== 'mock' && !supportedPreset ? t("composer.admission.modelUnavailable") : ''));
   return (
     <div
@@ -1831,7 +1791,7 @@ function LocalNodeComposer({
       onPointerDown={(e) => e.stopPropagation()}
     >
       <div className="references">
-        {!config.parameters?.draft_job_id && !frameCount && node.kind !== "text" && (
+        {!frameCount && node.kind !== "text" && (
           <button
             type="button"
             className="subject-add"
@@ -1849,7 +1809,7 @@ function LocalNodeComposer({
           nodeId={node.id}
           dispatch={dispatch}
           notify={notify}
-          disabled={Boolean(config.parameters?.draft_job_id)||(busy && node.kind !== "image") || submitting}
+          disabled={(busy && node.kind !== "image") || submitting}
           onPendingChange={(value) => {
             referencePendingRef.current = value;
             setReferencePending(value);
@@ -1873,10 +1833,7 @@ function LocalNodeComposer({
               : undefined
           }
         />
-        {incoming.length === 0 && node.kind !== "text" && !frameCount && Boolean(config.parameters?.draft_job_id) && (
-          <span className="reference-hint">{desktopMessage(locale, "desktop.node.composer.draftReferenceHint")}</span>
-        )}
-        {!config.parameters?.draft_job_id && !frameCount && (
+        {!frameCount && (
           <IconButton
             label={desktopMessage(locale, "desktop.node.composer.addReference")}
             className="reference-add"
@@ -1957,7 +1914,6 @@ function LocalNodeComposer({
         </output>}
       </div>
       <PromptEditor
-        disabled={Boolean(config.parameters?.draft_job_id)}
         referenceModel={config.model}
         ref={promptEditor}
         submitOnEnter={node.kind === "text"}
@@ -2082,12 +2038,11 @@ function LocalNodeComposer({
         </p>
       )}
       {!legacyMockIssue && ["image", "video", "audio"].includes(node.kind) && <GenerationPromptPreview project={project} node={{ ...node, prompt, promptDocument: promptDraft.storedDocument, config }} />}
-      {!legacyMockIssue && node.kind === 'audio' && config.provider === 'fal' && !hostedModel(config.model) && !falAudioPresetMode(config) && <FalAudioFields config={config} onChange={save} disabled={busy}/>}
       {legacyMockIssue && <p className="composer-error" role="alert">{legacyMockIssue}</p>}
       {config.provider !== "mock" && !supportedPreset && (
         <p className="composer-error">
-          此模型尚无输入适配器，不能生成。
-          <button onClick={() => onSettings()}>选择已支持模型</button>
+          {t("composer.admission.modelUnavailable")}
+          <button onClick={() => setModelOpen(true)}>{composerCopy.changeModel}</button>
         </p>
       )}
       </div>
@@ -2101,23 +2056,20 @@ function LocalNodeComposer({
       {!submitError && task?.error && !busy && <GenerationError compact projectId={project.id} node={node} task={task} onAction={action => {
         if (action === "login") void login();
         else if (action === "references") onStartReferencePick?.();
-        // Credential errors open this model's key setup directly, not the account hub.
         else if (action === "settings" && (node.kind === "image" || node.kind === "video" || node.kind === "audio"))
           onSettings({ kind: node.kind, model: config.model });
         else onSettings();
       }} />}
-      {!legacyMockIssue && (hostedBlock || inputIssue) && <div className="composer-blocker" role="status">
-        <span>{hostedBlock ? platformSignedOut ? copy.signInForQuote : quoteError || copy.quoteLoading : inputIssue}</span>
-        {hostedBlock ? platformSignedOut
-          ? <button type="button" disabled={loginPending || Boolean(deviceLogin)} onClick={()=>void login()}>{deviceLogin || loginPending ? copy.signingIn : copy.signIn}</button>
-          : <button type="button" onClick={()=>setPlatformRefresh(value=>value+1)}>{copy.refreshQuote}</button>
-          : missingReference
-            ? <button type="button" disabled={!onStartReferencePick || referencePending || Boolean(referenceSelection)} onClick={()=>onStartReferencePick?.(frameCount ? frameCount > 1 && incoming.some(reference=>reference.role==='first-frame') ? 1 : 0 : undefined)}>{composerCopy.pickReference}</button>
-            : <button type="button" onClick={()=>{setSpecOpen(true);setModelOpen(false);}}>{copy.checkGenerationSettings}</button>}
+      {!legacyMockIssue && inputIssue && <div className="composer-blocker" role="status">
+        <span>{inputIssue}</span>
+        {missingReference
+          ? <button type="button" disabled={!onStartReferencePick || referencePending || Boolean(referenceSelection)} onClick={()=>onStartReferencePick?.(frameCount ? frameCount > 1 && incoming.some(reference=>reference.role==='first-frame') ? 1 : 0 : undefined)}>{composerCopy.pickReference}</button>
+          : <button type="button" onClick={()=>{setSpecOpen(true);setModelOpen(false);}}>{copy.checkGenerationSettings}</button>}
       </div>}
+      {loginError && <p role="alert">{loginError}</p>}
       {deviceLogin && <div className="composer-login-status" role="status">{copy.confirmBrowserCode(deviceLogin.userCode)}
         <button type="button" onClick={()=>void window.studio.copyText(deviceLogin.verificationUrl).then(()=>notify(copy.copiedSignInLink)).catch(error=>notify(platformMessage(error)))}>{copy.copySignInLink}</button>
-        <button type="button" onClick={()=>void window.studio.platformAuth({action:'google-cancel'}).then(()=>setDeviceLogin(undefined)).catch(error=>setQuoteError(platformMessage(error)))}>{copy.cancelSignIn}</button>
+        <button type="button" onClick={()=>void window.studio.platformAuth({action:'google-cancel'}).then(()=>setDeviceLogin(undefined)).catch(error=>setLoginError(platformMessage(error)))}>{copy.cancelSignIn}</button>
       </div>}
       {billingSummary && (
         <div className="generation-billing" role="note" title={billingSummary}>
@@ -2129,7 +2081,6 @@ function LocalNodeComposer({
           <button
             className="model-trigger"
             data-popover-anchor="true"
-            disabled={Boolean(config.parameters?.draft_job_id)}
             onClick={() => {
               setModelOpen(!modelOpen);
               setSpecOpen(false);
@@ -2142,17 +2093,9 @@ function LocalNodeComposer({
           {modelOpen && (
             <Popover label={copy.generationModel} className="model-menu" onClose={() => setModelOpen(false)}>
               <small>{copy.generationModel}</small>
-              
-              {platformCanvas&&!catalogReady&&<div className="model-skeleton" role="status" aria-label={composerCopy.loadingModels}>
-                {[0,1,2,3,4].map(index=><span key={index}><i/><b/><em/></span>)}
-              </div>}
-              {platformCanvas&&catalogReady&&!hasAvailableHostedModel&&<><small>{platformSignedOut ? composerCopy.signInForModels : composerCopy.noModels}</small>
-                {platformSignedOut&&<button type="button" disabled={loginPending || Boolean(deviceLogin)} onClick={()=>void login()}>{composerCopy.signIn}</button>}
-                <button type="button" onClick={()=>setPlatformRefresh(value=>value+1)}>{composerCopy.reloadModels}</button>
-              </>}
+
               {groupGenerationModels([
-                // Local CLI models use the user's own CLI login, so they stay selectable on the hosted canvas even when signed out.
-                ...(platformCanvas?platformModels:GENERATION_MODELS.filter(item=>!isLocalCliProvider(item.provider))),
+                ...GENERATION_MODELS.filter(item=>!isLocalCliProvider(item.provider)),
                 ...GENERATION_MODELS.filter(item=>isLocalCliProvider(item.provider)),
               ].filter((item) => item.kind === node.kind)).map(({ group, items }) => (
                 <Fragment key={group}>
@@ -2180,21 +2123,10 @@ function LocalNodeComposer({
                         if (item.provider === "local_cli") {
                           const status = await window.studio.localCliMediaStatus(localCliOf(item.id)?.cli ?? localTextCliOf(item.id) ?? "codex");
                           if (!status.available) { notify(status.detail); return; }
-                        } else if (item.provider === "byok") {
-                          const parsed = parseByokModelId(item.id);
-                          const hasKey = Boolean(parsed && settings.byokConfigured?.[parsed.service]);
-                          const signedInOpenKino = parsed?.service === "openkino" && Boolean((await window.studio.platformCommand({ action: "account" }).catch(() => ({ authenticated: false }))).authenticated);
-                          if (!hasKey && !signedInOpenKino) {
-                            onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: item.id } : undefined);
-                            return;
-                          }
-                        } else if (!hostedModel(item.id)&&(item.provider === "byteplus" ? !settings.hasBytePlusCredential : item.provider === "xai" ? !settings.hasXaiKey : !settings.hasFalKey)) {
-                          onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: item.id } : undefined);
-                          return;
                         }
                         let next = node.kind === "text" ? { ...defaultConfig("text"), provider: item.provider, model: item.id } : configuredGeneration(node.kind, {
                           ...settings,
-                          provider: "fal",
+                          provider: "openkino",
                           ...(node.kind === "audio" ? { audioModel: item.id } : node.kind === "video"
                             ? { videoModel: item.id }
                             : { imageModel: item.id }),
@@ -2264,7 +2196,7 @@ function LocalNodeComposer({
                 })}
                 </Fragment>
               ))}
-              {!platformCanvas&&<hr className="model-menu-divider" />}
+              <hr className="model-menu-divider" />
               {MOCK_PROVIDER_ENABLED && <button
                 onClick={() => {
                   const next = defaultConfig(node.kind, false);
@@ -2280,7 +2212,7 @@ function LocalNodeComposer({
                 {locale === "en" ? "Mock · Local simulation" : "Mock · 本地模拟"}
                 {config.provider === "mock" && <Check size={13} />}
               </button>}
-              {node.kind !== "text" && !platformCanvas && (
+              {node.kind !== "text" && (
                 <button
                   onClick={async () => {
                     setModelOpen(false);
@@ -2291,22 +2223,11 @@ function LocalNodeComposer({
                       if (configured?.provider === "local_cli") {
                         const status = await window.studio.localCliMediaStatus(localCliOf(configured.id)?.cli ?? "codex");
                         if (!status.available) { notify(status.detail); return; }
-                      } else if (configured?.provider === "byok") {
-                        const parsed = parseByokModelId(configured.id);
-                        const hasKey = Boolean(parsed && settings.byokConfigured?.[parsed.service]);
-                        const signedInOpenKino = parsed?.service === "openkino" && Boolean((await window.studio.platformCommand({ action: "account" }).catch(() => ({ authenticated: false }))).authenticated);
-                        if (!hasKey && !signedInOpenKino) {
-                          onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: configured.id } : undefined);
-                          return;
-                        }
-                      } else if (!hostedModel(configured?.id ?? defaultModelId) && (configured?.provider === "byteplus" ? !settings.hasBytePlusCredential : configured?.provider === "xai" ? !settings.hasXaiKey : !settings.hasFalKey)) {
-                        onSettings(node.kind === "image" || node.kind === "video" || node.kind === "audio" ? { kind: node.kind, model: configured?.id ?? defaultModelId } : undefined);
-                        return;
                       }
                       await save(
                         configuredGeneration(node.kind, {
                           ...settings,
-                          provider: "fal",
+                          provider: "openkino",
                         }),
                       );
                     } catch (e) {
@@ -2317,7 +2238,7 @@ function LocalNodeComposer({
                   {composerCopy.useDefault}
                 </button>
               )}
-              {node.kind !== "text" && !platformCanvas && (
+              {node.kind !== "text" && (
                 <button
                   onClick={() => {
                     onSettings();
@@ -2333,7 +2254,7 @@ function LocalNodeComposer({
                   ? MOCK_PROVIDER_ENABLED && isMock
                     ? locale === "en" ? "Mock returns sample text without calling a model." : "Mock 返回固定示例文本，不调用真实模型。"
                     : composerCopy.localTextHint
-                  : hostedCanvas ? copy.quoteTerms : composerCopy.providerTerms}
+                  : composerCopy.providerTerms}
               </p>
             </Popover>
           )}
@@ -2349,8 +2270,8 @@ function LocalNodeComposer({
                 setModelOpen(false);
               }}
             >
-              {node.kind === "audio" ? composerCopy.option(config.mode) : <>{node.kind === "video" && (config.parameters?.draft_job_id || !catalogLabel.includes(config.mode)) ? (config.parameters?.draft_job_id ? copy.finishDraft : composerCopy.option(config.mode)) + " · " : ""}
-              {config.parameters?.draft_job_id ? composerCopy.draftRatio : viduHasFrames || (frameCount && ((!videoModeRatios(config.model, config.mode) && config.provider !== "byok") || config.ratio === "原图" || config.ratio === "adaptive") &&
+              {node.kind === "audio" ? composerCopy.option(config.mode) : <>{node.kind === "video" && !catalogLabel.includes(config.mode) ? composerCopy.option(config.mode) + " · " : ""}
+              {viduHasFrames || (frameCount && ((!videoModeRatios(config.model, config.mode) && config.provider !== "openkino") || config.ratio === "原图" || config.ratio === "adaptive") &&
               incoming.some(
                 (reference) =>
                   reference.role === "first-frame" ||
@@ -2358,17 +2279,16 @@ function LocalNodeComposer({
               ))
                 ? composerCopy.adaptive
                 : isLocalCliProvider(config.provider) && config.ratio === "auto" ? composerCopy.autoRatio : composerCopy.option(config.ratio)}{" "}
-              · {usesFalDraft(config) ? "Draft · 480p" : composerCopy.option(config.resolution)}
-              {node.kind === "video" && !config.parameters?.draft_job_id ? (config.model.includes('avatar4')||falV7UsesSourceDuration(config.model))? ` · ${composerCopy.sourceDuration}` : " · " + config.duration + "s" : ""}</>}
+              · {composerCopy.option(config.resolution)}
+              {node.kind === "video" && ` · ${videoEditingUsesSourceDuration(config) ? composerCopy.sourceDuration : config.duration === -1 ? (locale === "zh-CN" ? "自动" : "Auto") : config.duration + "s"}`}</>}
               <ChevronDown size={10} />
             </button>
             {specOpen && (isMock || supportedPreset) && (
               <Popover label={copy.generationSettings} className="spec-menu" onClose={() => setSpecOpen(false)}>
                 <small>{copy.generationSettings}</small>
-                {config.parameters?.draft_job_id ? <p>{composerCopy.completeDraft}</p> : <>
                 {node.kind === "video" && (
-                  <>
-                    <label>{composerCopy.generationMode}</label>
+                  <div className="spec-section">
+                    <div className="spec-section-head"><span>{composerCopy.generationMode}</span></div>
                     <div className="video-mode-options">
                       {(supportedPreset?.modes ?? ["首尾帧", "全能参考"]).map((mode) => {
                         const error = videoInputModeError(
@@ -2393,14 +2313,16 @@ function LocalNodeComposer({
                         );
                       })}
                     </div>
-                  </>
+                  </div>
                 )}
                 {node.kind === "audio" && <>
-                  <label>{/heygen-voice|elevenlabs-v4|eleven-v4|minimax-speech|speech-2.8/.test(config.model) ? composerCopy.voice : composerCopy.mode}</label>
-                  <div className="video-mode-options">
-                    {(supportedPreset?.modes ?? ["歌词成曲", "描述成曲"]).map(mode => <button key={mode} type="button" aria-pressed={config.mode === mode} disabled={busy || referencePending} onClick={() => void save({ ...config, mode })}>{composerCopy.option(mode)}{config.mode === mode && <Check size={12} />}</button>)}
+                  <div className="spec-section">
+                    <div className="spec-section-head"><span>{/heygen-voice|elevenlabs-v4|eleven-v4|minimax-speech|speech-2.8/.test(config.model) ? composerCopy.voice : composerCopy.mode}</span></div>
+                    <div className="video-mode-options">
+                      {(supportedPreset?.modes ?? ["歌词成曲", "描述成曲"]).map(mode => <button key={mode} type="button" aria-pressed={config.mode === mode} disabled={busy || referencePending} onClick={() => void save({ ...config, mode })}>{composerCopy.option(mode)}{config.mode === mode && <Check size={12} />}</button>)}
+                    </div>
                   </div>
-                  {config.provider === "byok" && supportedPreset && supportedPreset.resolutions.length > 1 && (
+                  {config.provider === "openkino" && supportedPreset && supportedPreset.resolutions.length > 1 && (
                     <label className="generation-resolution-field">
                       {composerCopy.hostedLabel("输出格式", "output_format")}
                       <Select
@@ -2418,88 +2340,117 @@ function LocalNodeComposer({
                 </>}
                 {node.kind !== "audio" && <>
                 {!viduHasFrames && <>
-                <label>{composerCopy.aspectRatio}</label>
-                <div className="ratio-options">
-                  {(
-                    usesVideoEditing(config)
-                      ? (config.provider === "byok" && supportedPreset?.ratios.length ? supportedPreset.ratios : ["auto"])
-                      : supportedPreset?.ratios ?? [
-                      "1:1",
-                      "16:9",
-                      "9:16",
-                      "4:3",
-                      "3:4",
-                      "3:2",
-                      "2:3",
-                    ]
-                  ).map((ratio) => (
-                    <button
-                      key={ratio}
-                      className={config.ratio === ratio ? "chosen" : ""}
-                      onClick={() => save({ ...config, ratio })}
-                    >
-                      {composerCopy.option(ratio)}
-                    </button>
-                  ))}
+                <div className="spec-section">
+                  <div className="spec-section-head"><span>{composerCopy.aspectRatio}</span></div>
+                  <div className="ratio-options">
+                    {(
+                      usesVideoEditing(config)
+                        ? (config.provider === "openkino" && supportedPreset?.ratios.length ? supportedPreset.ratios : ["auto"])
+                        : supportedPreset?.ratios ?? [
+                        "1:1",
+                        "16:9",
+                        "9:16",
+                        "4:3",
+                        "3:4",
+                        "3:2",
+                        "2:3",
+                      ]
+                    ).map((ratio) => {
+                      const ratioDims = (() => {
+                        const m = /^(\d+):(\d+)$/.exec(ratio);
+                        if (!m) return null;
+                        const rw = Number(m[1]), rh = Number(m[2]);
+                        const max = 14;
+                        return rw >= rh ? { width: max, height: Math.max(6, Math.round(max * rh / rw)) } : { width: Math.max(6, Math.round(max * rw / rh)), height: max };
+                      })();
+                      return (
+                        <button
+                          key={ratio}
+                          type="button"
+                          className={config.ratio === ratio ? "chosen" : ""}
+                          onClick={() => save({ ...config, ratio })}
+                        >
+                          <span className="ratio-glyph" aria-hidden="true">
+                            {ratioDims
+                              ? <i className="ratio-glyph-box" style={ratioDims} />
+                              : <i className="ratio-glyph-box is-auto" />}
+                          </span>
+                          <span className="ratio-label">{composerCopy.option(ratio)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
                 </>}
-                {!(supportedPreset?.resolutions.length === 1 && supportedPreset.resolutions[0] === "auto") && (
-                <label className="generation-resolution-field">
-                  {composerCopy.resolution}
-                  <Select
-                    size="sm"
-                    aria-label={composerCopy.resolutionControl}
-                    disabled={usesFalDraft(config)}
-                    value={usesFalDraft(config) ? "480p" : config.resolution}
-                    onChange={(next) => save({ ...config, resolution: next })}
-                    options={(
-                      supportedPreset?.resolutions ??
-                      (node.kind === "video"
-                        ? ["480p", "720p", "1080p"]
-                        : ["1K", "2K", "4K"])
-                    ).map((r) => ({
-                      value: r,
-                      label: node.kind === "image" ? imageResolutionLabel(config, r, locale) : composerCopy.option(r),
-                    }))}
-                  />
-                </label>
-                )}
-                </>}
-                {node.kind === "image" && <p aria-label={t("image.resolution.details")}>{imageResolutionDescription(config, locale)}</p>}
-                {(() => {
-                  const parameterModel =
-                    hostedModel(config.model) ||
-                    falV7ForEndpoint(config.model) ||
-                    falV6ForEndpoint(config.model) ||
-                    (parseByokModelId(config.model)?.service === "openkino" ? config.model : undefined);
-                  return parameterModel ? (
-                    <HostedParameterFields
-                      model={parameterModel}
-                      fields={modelParameterFields(config.model)}
-                      value={config.parameters ?? {}}
-                      disabled={busy}
-                      onChange={parameters => save({ ...config, parameters })}
-                    />
-                  ) : null;
+                {!(supportedPreset?.resolutions.length === 1 && supportedPreset.resolutions[0] === "auto") && (() => {
+                  const resolutionOptions = (
+                    supportedPreset?.resolutions ??
+                    (node.kind === "video"
+                      ? ["480p", "720p", "1080p"]
+                      : ["1K", "2K", "4K"])
+                  ).map((r) => ({
+                    value: r,
+                    label: node.kind === "image" ? imageResolutionLabel(config, r, locale) : composerCopy.option(r),
+                  }));
+                  const useSegmented = resolutionOptions.length <= 5 && resolutionOptions.every(opt => opt.label.length <= 12);
+                  return useSegmented ? (
+                    <div className="spec-section">
+                      <div className="spec-section-head"><span>{composerCopy.resolution}</span></div>
+                      <div className="spec-segmented" role="radiogroup" aria-label={composerCopy.resolutionControl}>
+                        {resolutionOptions.map(opt => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={config.resolution === opt.value}
+                            className={config.resolution === opt.value ? "chosen" : ""}
+                            onClick={() => save({ ...config, resolution: opt.value })}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <label className="generation-resolution-field">
+                      {composerCopy.resolution}
+                      <Select
+                        size="sm"
+                        aria-label={composerCopy.resolutionControl}
+                        value={config.resolution}
+                        onChange={(next) => save({ ...config, resolution: next })}
+                        options={resolutionOptions}
+                      />
+                    </label>
+                  );
                 })()}
-                {node.kind === "video" && <DirectVideoFields config={config} referenceCount={incoming.filter(r => r.text === undefined).length} disabled={busy} onChange={value => void save(value)} />}
-                {node.kind === "video" && supportsFalDraft(config) && !usesVideoEditing(config) && <>
-                  <label><input type="checkbox" aria-label={composerCopy.draftMode} checked={usesFalDraft(config)}
-                    onChange={event => void save({ ...config, draft: event.target.checked })} />{composerCopy.draftMode}</label>
-                  <p>{composerCopy.draftModeHint}</p>
                 </>}
-                {node.kind === "video" && usesVideoEditing(config) && <p>{composerCopy.editingDuration(config.duration)}</p>}
-                {((node.kind === "video" && !config.model.includes("avatar4") && !falV7UsesSourceDuration(config.model)) || config.model.includes("minimax-music-3") || config.model==="minimax/music-3" || config.model.includes("elevenlabs-sfx") || config.model.includes("sound-effects/v2") || (node.kind==="audio" && !!falV7ForModel(config.model) && falV7[falV7ForModel(config.model)!].capability.durations.some(d=>d>0))) && !usesVideoEditing(config) && config.model !== "topaz/upscale/video/precision" && (
-                  <label>
-                    {composerCopy.duration}
+                {node.kind === "image" && <p className="spec-hint" aria-label={t("image.resolution.details")}>{imageResolutionDescription(config, locale)}</p>}
+                {(node.kind === "video" || (node.kind === "audio" && supportedPreset?.durations.some(d => d > 0))) && !videoEditingUsesSourceDuration(config) && (
+                  <div className="spec-section spec-duration-section">
+                    <div className="spec-section-head">
+                      <span>{composerCopy.duration}</span>
+                      <span className="spec-section-value">{config.duration === -1 ? (locale === "zh-CN" ? "自动" : "Auto") : `${config.duration}s`}</span>
+                    </div>
                     <DurationInput
                       value={config.duration}
                       allowed={supportedPreset?.durations ?? [5, 10, 15]}
                       onChange={duration => void save({ ...config, duration })}
                     />
-                  </label>
+                  </div>
                 )}
-                <p>
+                {node.kind === "video" && videoEditingUsesSourceDuration(config) && <p className="spec-hint">{composerCopy.editingDuration}</p>}
+                {config.provider === "openkino" && (
+                    <HostedParameterFields
+                      model={config.model}
+                      mode={config.mode}
+                      fields={modelParameterFields(config.model)}
+                      value={config.parameters ?? {}}
+                      disabled={busy}
+                      onChange={parameters => save({ ...config, parameters })}
+                    />
+                )}
+                <p className="spec-hint">
                   {MOCK_PROVIDER_ENABLED && isMock
                     ? locale === "en" ? "Mock uses fixed test media. Check the media info for its actual properties." : "Mock 输出为固定测试素材；实际规格以素材信息为准。"
                     : node.kind === "audio" ? composerCopy.audioSettingsHint : node.kind === "image" && supportedPreset
@@ -2508,25 +2459,12 @@ function LocalNodeComposer({
                         : composerCopy.imageHint(composerCopy.modelName(supportedPreset.label), supportedPreset.references === "none", supportedPreset.resolutions.map(r => composerCopy.option(r)).join("/"))
                     : config.provider === "local_cli"
                       ? composerCopy.localVideoHint(composerCopy.localRoute(localCliOf(config.model)?.label ?? `${composerCopy.local} CLI`))
-                    : config.provider === "byteplus"
-                      ? composerCopy.bytePlusHint
-                    : config.model === FAL_KLING_O3_REFERENCE_MODEL
-                      ? composerCopy.klingHint
-                    : config.model === FAL_SEEDANCE_REFERENCE_MODEL
-                      ? composerCopy.seedanceHint
-                    : config.model === FAL_SEEDANCE_25_REFERENCE_MODEL
-                      ? composerCopy.seedanceUsHint
                     : usesVideoEditing(config)
                       ? composerCopy.editingHint
                     : supportedPreset?.references === "multimodal"
                       ? composerCopy.multimodalHint
-                    : supportedPreset?.kind === "video" && parseByokModelId(config.model)?.service === "openkino"
-                      ? composerCopy.openkinoVideoHint
-                      : supportedPreset?.kind === "video"
-                        ? composerCopy.firstFrameHint
-                        : composerCopy.textToImageHint}
+                    : supportedPreset?.kind === "video" ? composerCopy.openkinoVideoHint : ""}
                 </p>
-                </>}
               </Popover>
             )}
           </div>
@@ -2543,7 +2481,7 @@ function LocalNodeComposer({
           align="end"
           stopPropagation
           aria-label={composerCopy.outputCount}
-          disabled={Boolean(config.parameters?.draft_job_id)||(!isMock && !supportedPreset)}
+          disabled={(!isMock && !supportedPreset)}
           value={String(config.count)}
           onChange={(next) => save({ ...config, count: +next })}
           options={((node.kind === "text" || node.kind === "audio") ? [1] : (supportedPreset?.counts ?? [1, 2, 3, 4])).map(
@@ -2555,7 +2493,6 @@ function LocalNodeComposer({
           isMock && (
             <span className="generation-cost">0</span>
           )}
-        {!busy && hostedModel(config.model) && <span className="generation-cost" title={!config.platformQuote ? copy.quoteUnavailable : estimatedQuote ? copy.creditEstimate : copy.creditQuote}>{quotedPrice ? estimatedQuote ? copy.estimate(quotedPrice) : quotedPrice : "—"}</span>}
         {(node.kind === "image" || node.kind === "video" || node.kind === "audio") && (
           <button
             className="generate-new-node"

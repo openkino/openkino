@@ -1,4 +1,4 @@
-import type { GenerationConfig, GenerationReference } from "../ipc/types";
+import type { GenerationConfig, GenerationQuote, GenerationReference } from "../ipc/types";
 
 /** Display-only native preparation receipt. Contains no paths, credentials or media bytes. */
 export interface CanvasVideoPlan {
@@ -8,7 +8,7 @@ export interface CanvasVideoPlan {
   title: string;
   fingerprint: string;
   credentialVersion: number;
-  provider: "fal" | "mock" | "byteplus" | "local_cli" | "xai" | "vertex" | "byok";
+  provider: GenerationConfig["provider"];
   endpoint: string;
   prompt: string;
   config: GenerationConfig;
@@ -22,6 +22,9 @@ export interface CanvasVideoPlan {
     contentHash?: string;
   }>;
   generateAudio: boolean;
+  /** Exact gateway quote for one generation request, before any batch sum. */
+  quoteCredits?: number;
+  quote?: GenerationQuote;
   cost: string;
 }
 

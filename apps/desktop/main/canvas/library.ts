@@ -5,7 +5,7 @@ import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-lang
 import { isDeepStrictEqual } from "node:util";
 import { applyCommand, createNode, createProject, duplicateNodes } from "../../../../packages/shared/domain/domain";
 import { generationFingerprint, generationModel } from "../../../../packages/shared/models/generation-ui";
-import { isMultimodalReferenceModel } from "../../../../packages/shared/models/fal-models";
+import { openkinoModelSpec } from "../../../../packages/shared/models/openkino-models";
 import {
   elementReferences,
   projectLibraryEntries,
@@ -906,7 +906,7 @@ export class LibraryService {
         throw new Error("图片生成只接受图片主体参考");
       if (target.kind === "video" &&
           target.config!.provider !== "mock" &&
-          !isMultimodalReferenceModel(target.config!.model) &&
+          openkinoModelSpec(target.config!.model)?.references !== "multimodal" &&
           asset.kind !== "image")
         throw new Error("当前视频模型只接受图片参考，请切换全能参考模型");
     }

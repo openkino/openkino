@@ -87,8 +87,8 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
         <input type="checkbox" checked={includeLogs} disabled={busy} onChange={event => setIncludeLogs(event.target.checked)} />
         <span>
           {english
-            ? "Attach redacted diagnostic logs (local usernames and API keys are stripped automatically)"
-            : "附带脱敏后的本机运行日志（自动剔除路径用户名与密钥，仅用于排查问题）"}
+            ? "Attach redacted diagnostic logs (local usernames and credentials are stripped automatically)"
+            : "附带脱敏后的本机运行日志（自动剔除路径用户名与登录凭据，仅用于排查问题）"}
         </span>
       </label>
       {state.kind === "sent" && (

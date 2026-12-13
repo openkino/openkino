@@ -13,7 +13,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { byokService } from "../../../../packages/shared/ipc/byok";
+import { openkinoCloud } from "../../../../packages/shared/ipc/openkino-cloud";
 import {
   PLATFORM_TOPUP_PACKS,
   formatPlatformCredits,
@@ -108,17 +108,19 @@ function formatUsdMinor(amountMinor: number): string {
   return formatUsdAmount(amountMinor / 100);
 }
 
-function formatUsdRate(usd: number, decimals = 4): string {
+function formatUsdRate(usd: number | undefined, decimals = 4): string {
+  if (usd === undefined) return "—";
   return `$${usd.toFixed(decimals).replace(/0+$/, "").replace(/\.$/, "")}`;
 }
 
-function formatCreditsRate(usd: number, locale: string): string {
+function formatCreditsRate(usd: number | undefined, locale: string): string {
+  if (usd === undefined) return "—";
   const credits = Number((usd * 10).toFixed(4));
   return credits.toLocaleString(locale, { maximumFractionDigits: 4 });
 }
 
-function computeOfficialSave(listUsd: number, officialUsd?: number | null): { savePct: number; parity: boolean } {
-  if (officialUsd == null || !Number.isFinite(officialUsd) || officialUsd <= 0) {
+function computeOfficialSave(listUsd: number | undefined, officialUsd?: number | null): { savePct: number; parity: boolean } {
+  if (listUsd === undefined || officialUsd == null || !Number.isFinite(officialUsd) || officialUsd <= 0) {
     return { savePct: 0, parity: false };
   }
   if (Math.abs(officialUsd - listUsd) < 1e-6) {
@@ -303,11 +305,10 @@ export function PlatformCreditsModal({
   const availableUnits = account?.wallet?.available ?? 0;
   const reservedUnits = account?.wallet?.reserved ?? 0;
   const debtUnits = account?.wallet?.debt ?? 0;
-  const openkinoService = byokService("openkino");
-  const imageModels = openkinoService.defaultImageModels ?? [];
-  const videoModels = openkinoService.defaultVideoModels ?? [];
-  const chatModels = openkinoService.defaultChatModels;
-  const audioModels = openkinoService.defaultAudioModels ?? [];
+  const imageModels = openkinoCloud.defaultImageModels ?? [];
+  const videoModels = openkinoCloud.defaultVideoModels ?? [];
+  const chatModels = openkinoCloud.defaultChatModels;
+  const audioModels = openkinoCloud.defaultAudioModels ?? [];
   const totalModelCount = imageModels.length + videoModels.length + chatModels.length + audioModels.length;
 
   const normalizedQuery = rateQuery.trim().toLowerCase();
@@ -771,7 +772,7 @@ export function PlatformCreditsModal({
                       </thead>
                       <tbody>
                         {filteredVideoModels.map((model) => {
-                          const usd = model.listUsdPerSecond ?? model.creditsPerSecond / 100;
+                          const usd = model.listUsdPerSecond ?? model.creditsPerSecond / 10;
                           const official = model.officialUsdPerSecond;
                           const { savePct, parity } = computeOfficialSave(usd, official);
                           const note = zh ? model.officialNoteZh : model.officialNoteEn;
@@ -842,7 +843,7 @@ export function PlatformCreditsModal({
                       </thead>
                       <tbody>
                         {filteredImageModels.map((model) => {
-                          const usd = model.listUsdPerImage ?? model.creditsPerImage / 100;
+                          const usd = model.listUsdPerImage ?? model.creditsPerImage / 10;
                           const official = model.officialUsdPerImage;
                           const { savePct, parity } = computeOfficialSave(usd, official);
                           const note = zh ? model.officialNoteZh : model.officialNoteEn;
@@ -911,9 +912,9 @@ export function PlatformCreditsModal({
                       </thead>
                       <tbody>
                         {filteredChatModels.map((model) => {
-                          const inputUsd = model.inputUsdPerMillion ?? 0;
-                          const outputUsd = model.outputUsdPerMillion ?? 0;
-                          const cacheUsd = model.cacheReadUsdPerMillion ?? 0;
+                          const inputUsd = model.inputUsdPerMillion;
+                          const outputUsd = model.outputUsdPerMillion;
+                          const cacheUsd = model.cacheReadUsdPerMillion;
                           const officialInput = model.officialInputUsdPerMillion;
                           const officialOutput = model.officialOutputUsdPerMillion;
                           const { savePct, parity } = computeOfficialSave(inputUsd, officialInput);
@@ -931,14 +932,14 @@ export function PlatformCreditsModal({
                                 <strong>{formatUsdRate(inputUsd)}</strong>
                                 <small>
                                   {formatCreditsRate(inputUsd, locale)} Credits
-                                  {officialInput != null && officialInput > inputUsd && <> · <s>{formatUsdRate(officialInput)}</s></>}
+                                  {inputUsd !== undefined && officialInput != null && officialInput > inputUsd && <> · <s>{formatUsdRate(officialInput)}</s></>}
                                 </small>
                               </td>
                               <td className="is-right credits-table-num">
                                 <strong>{formatUsdRate(outputUsd)}</strong>
                                 <small>
                                   {formatCreditsRate(outputUsd, locale)} Credits
-                                  {officialOutput != null && officialOutput > outputUsd && <> · <s>{formatUsdRate(officialOutput)}</s></>}
+                                  {outputUsd !== undefined && officialOutput != null && officialOutput > outputUsd && <> · <s>{formatUsdRate(officialOutput)}</s></>}
                                 </small>
                               </td>
                               <td className="is-right credits-table-num">
@@ -982,7 +983,7 @@ export function PlatformCreditsModal({
                       </thead>
                       <tbody>
                         {filteredAudioModels.map((model) => {
-                          const usd = model.listUsdPerTrack ?? model.creditsPerTrack / 100;
+                          const usd = model.listUsdPerTrack ?? model.creditsPerTrack / 10;
                           const official = model.officialUsdPerTrack;
                           const { savePct, parity } = computeOfficialSave(usd, official);
                           const note = zh ? model.officialNoteZh : model.officialNoteEn;

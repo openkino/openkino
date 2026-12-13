@@ -20,7 +20,7 @@ import { readVtt } from './captions.mjs';
 import { clipFade, clipSpan, kindOf, lutsOf, readFilmFile, srcHref } from './film-doc.mjs';
 import { hardwareDecoding } from './encoders.mjs';
 import { ffmpegRate } from './rate.mjs';
-import { ffmpeg, fileOf, kill } from './shared.mjs';
+import { ffmpeg, fileOf } from './shared.mjs';
 
 /**
  * @typedef {{ fps: number, num: number, den: number }} Rate a frame rate as rate.mjs has it
@@ -401,10 +401,9 @@ export async function straight(plan, file, { size, rate, ground, format, picture
   /** @type {unknown} */
   let failure = null;
   for (const decoding of chip.length ? [chip, []] : [[]]) {
+    signal?.throwIfAborted();
     const { inputs, graph } = straightGraph(plan, { size, rate, ground, decoding, pictures });
-    const run = ffmpeg([...inputs, '-filter_complex', `${graph};[film]${format.pix}[out]`, '-map', '[out]', '-r', ffmpegRate(rate), ...format.video, file], { what: 'ffmpeg' });
-    const stop = () => kill(run.proc);
-    signal?.addEventListener('abort', stop, { once: true });
+    const run = ffmpeg([...inputs, '-filter_complex', `${graph};[film]${format.pix}[out]`, '-map', '[out]', '-r', ffmpegRate(rate), ...format.video, file], { what: 'ffmpeg', signal });
     try {
       await run.done;
       const frames = await framesIn(file);
@@ -413,8 +412,6 @@ export async function straight(plan, file, { size, rate, ground, format, picture
     } catch (e) {
       if (signal?.aborted) throw new Error('cancelled');
       failure = e;
-    } finally {
-      signal?.removeEventListener('abort', stop);
     }
   }
   throw failure;

@@ -102,9 +102,6 @@ import { placeCanvasOutputs } from "../../../packages/shared/domain/canvas-outpu
 import { resultBatchProjection } from "../../../packages/shared/domain/result-batch";
 import { visibleSelectionBounds } from "./canvas/canvas-spatial";
 import { generationModel, generationFingerprint } from "../../../packages/shared/models/generation-ui";
-import {
-  FAL_DEFAULT_IMAGE_MODEL,
-} from "../../../packages/shared/models/fal-models";
 import { initialReferenceRole } from "../../../packages/shared/domain/references";
 import { videoFrameCount } from "../../../packages/shared/media/video-inputs";
 import {
@@ -253,9 +250,7 @@ export function App() {
     setCloudLocate(undefined);
     void locateNode(cloudLocate);
   }, [cloudOpen, cloudLocate]);
-  const [musicOpen,setMusicOpen]=useState(false);
   useEffect(()=>window.studio.onOpenPlatformAccount?.(()=>setPlatformOpen(true)),[]);
-  const [platformDraft,setPlatformDraft]=useState<GenerationSetupIntent>();
   const [settingsIntent, setSettingsIntent] = useState<GenerationSetupIntent>();
   const [projectMenu, setProjectMenu] = useState(false);
   const [showAllProjects, setShowAllProjects] = useState(false);
@@ -1908,8 +1903,8 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         onNew={() => void switchProject(() => window.studio.newProject(""))}
         account={canvasLinkScheme === "openkino"
           ? <PlatformAccountDropdown projectId={project.id} onOpenCredits={() => openCreditsCenter("topup")} />
-          : <button type="button" className="shell-tab-account" onClick={() => { setPlatformDraft(undefined); setPlatformOpen(true); }}>平台模型</button>} />}
-      {homeOpen && <Home projectId={project.id} section={homeSection} agentModelRoute={settings?.agentModelRoute} onSection={setHomeSection} onSettings={openSettings} onCredits={() => openCreditsCenter("topup")} onAccount={browserCanvas ? () => {setPlatformDraft(undefined);setPlatformOpen(true);} : undefined} onModelSetup={() => { setHomeOpen(false); setAgentOpen(true); }} projects={!projectListReady||recentProjects.some(item=>item.id===project.id)?recentProjects:[{id:project.id,name:project.name,updatedAt:project.updatedAt,nodeCount:project.nodes.length},...recentProjects]} ready={projectListReady} error={projectListError} onRefresh={() => setHomeRefresh(n => n + 1)} onSubmit={submitHomeTask}
+          : <button type="button" className="shell-tab-account" onClick={() => {  setPlatformOpen(true); }}>平台模型</button>} />}
+      {homeOpen && <Home projectId={project.id} section={homeSection} onSection={setHomeSection} onSettings={openSettings} onCredits={() => openCreditsCenter("topup")} onAccount={browserCanvas ? () => {setPlatformOpen(true);} : undefined} onModelSetup={() => { setHomeOpen(false); setAgentOpen(true); }} projects={!projectListReady||recentProjects.some(item=>item.id===project.id)?recentProjects:[{id:project.id,name:project.name,updatedAt:project.updatedAt,nodeCount:project.nodes.length},...recentProjects]} ready={projectListReady} error={projectListError} onRefresh={() => setHomeRefresh(n => n + 1)} onSubmit={submitHomeTask}
         onNew={() => switchProject(() => window.studio.newProject(""))}
         onNewEdit={window.studio.platformFeatures.videoEditor ? newEdit : undefined}
         onOpen={id => id===project.id ? Promise.resolve(setHomeOpen(false)) : switchProject(() => window.studio.selectProject(id))}
@@ -2062,7 +2057,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             <CloudTopActions project={project} panelOpen={Boolean(cloudOpen)} onOpen={(tab) => { void openCloudPanel(tab); }} />
             {browserCanvas && (canvasLinkScheme==='openkino'
               ? <PlatformAccountDropdown projectId={project.id} onOpenCredits={() => openCreditsCenter("topup")} />
-              : <button onClick={()=>{setPlatformDraft(undefined);setPlatformOpen(true);}}>平台模型</button>)}
+              : <button onClick={()=>{setPlatformOpen(true);}}>平台模型</button>)}
           </div>
         </div>
         <ExternalAgentActivity key={project.id} projectId={project.id} onLocate={locateNode}>
@@ -2082,9 +2077,8 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           onShareSelection={() => { void openCloudPanel("share", "publish-selection"); }}
           onMusic={canvasLinkScheme==='openkino'?()=>{void (async()=>{
             const projectId=project.id;
-            const [account,providerSettings]=await Promise.all([window.studio.platformCommand({action:'account'}),window.studio.getSettings()]);
+            const providerSettings=await window.studio.getSettings();
             if(projectRef.current?.id!==projectId)return;
-            if(account.authenticated||!providerSettings.hasFalKey){setMusicOpen(true);return;}
             const node=createNode('audio');node.config=configuredGeneration('audio',providerSettings);
             const saved=await dispatch({type:'create_node',node,autoPlace:true},{projectId});
             if(saved&&projectRef.current?.id===projectId)focus([node.id],saved);
@@ -2285,13 +2279,12 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           visible={!homeOpen && agentOpen && !canvasPicking.active && !historyExpanded}
           entryRequest={agentEntry?.projectId === project.id ? agentEntry : undefined}
           homeModel={homeTaskModel}
-          agentModelRoute={settings?.agentModelRoute}
           viewingName={viewingNode?.title}
           project={project}
           selection={viewingNode ? [viewingNode.id, ...selection.filter(id => id !== viewingNode.id)] : selection}
           onLocate={nodeId => { void locateNode(nodeId); }}
           onCollapse={() => setAgentOpen(false)}
-          onPlatformSignIn={() => { setPlatformDraft(undefined); setPlatformOpen(true); }}
+          onPlatformSignIn={() => {  setPlatformOpen(true); }}
           onRunningChange={setAgentRunning}
         />
       </div>
@@ -2343,10 +2336,9 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           notify={notify}
         />
       )}
-      {cloudOpen && <CloudPanel project={project} selectedNodeIds={selection} initialTab={cloudOpen} initialConfirm={cloudIntent} onClose={() => setCloudOpen(undefined)} onOpenProject={async (id) => { await switchProject(() => window.studio.selectProject(id)); setCloudOpen(undefined); }} onLogin={() => { setPlatformDraft(undefined); setPlatformOpen(true); }} onLocateNode={(nodeId) => { setCloudLocate(nodeId); setCloudOpen(undefined); }} />}
+      {cloudOpen && <CloudPanel project={project} selectedNodeIds={selection} initialTab={cloudOpen} initialConfirm={cloudIntent} onClose={() => setCloudOpen(undefined)} onOpenProject={async (id) => { await switchProject(() => window.studio.selectProject(id)); setCloudOpen(undefined); }} onLogin={() => {  setPlatformOpen(true); }} onLocateNode={(nodeId) => { setCloudLocate(nodeId); setCloudOpen(undefined); }} />}
       {creditsCenterTab && <PlatformCreditsModal initialTab={creditsCenterTab} onClose={() => setCreditsCenterTab(undefined)} />}
-      {platformOpen&&<PlatformPanel key={project.id+':'+(platformDraft?.kind??'all')+':'+(platformDraft?.prompt??'')} projectId={project.id} initialKind={platformDraft?.kind} initialEndpoint={platformDraft?.model} initialPrompt={platformDraft?.prompt} initialReferenceAssetIds={platformDraft?.referenceAssetIds} onLocalSettings={()=>{setSettingsIntent(platformDraft);setPlatformOpen(false);setSettingsOpen(true);}} onClose={()=>setPlatformOpen(false)}/>}
-      {musicOpen&&<PlatformPanel key={project.id+':music'} projectId={project.id} initialKind="audio" onClose={()=>setMusicOpen(false)}/>}
+      {platformOpen&&<PlatformPanel projectId={project.id} onClose={()=>setPlatformOpen(false)}/>}
       {templateDraft && templateDraft.projectId === project.id && (
         <TemplateEditor
           initial={templateDraft.template}

@@ -21,14 +21,11 @@ import { openkinoSubagents } from "./subagents";
 import { openkinoAgentPrompt, openkinoAntigravityPrompt, openkinoCodexPrompt } from "./system-prompt";
 import type { PiAgentConfig, PiAgentModel } from "./pi-agent";
 
-/** The platform or BYOK endpoint driving the built-in Pi Agent: base URL, fd-3 token, protocol, and model list. */
+/** OpenKino Cloud endpoint, fd-3 session token and gateway models for Pi. */
 export interface PiCloud {
   baseUrl: string;
   authToken: string;
   models: PiAgentModel[];
-  api?: "anthropic-messages" | "openai-completions";
-  authScheme?: import("../../../../packages/shared/ipc/byok").ByokAuthScheme;
-  service?: import("../../../../packages/shared/ipc/byok").ByokServiceId;
 }
 /** openkino_desktop tools the cloud Agent sees on every request; tool_search finds the rest. canvas_update_node and edit_item
  *  stay deferred: their schemas are ~90K characters, more than everything else in the first request together. */
@@ -360,9 +357,6 @@ export class AcpRuntime implements AgentRuntime {
         Object.assign(env, { PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", PI_TELEMETRY: "0", OPENKINO_PI: JSON.stringify({
           agentDir: path.join(context.dataRoot!, "pi-agent"),
           baseUrl: cloud.baseUrl,
-          ...(cloud.api ? { api: cloud.api } : {}),
-          ...(cloud.authScheme ? { authScheme: cloud.authScheme } : {}),
-          ...(cloud.service ? { service: cloud.service } : {}),
           models,
           model: initialModel,
           systemPrompt: openkinoCodexPrompt,
