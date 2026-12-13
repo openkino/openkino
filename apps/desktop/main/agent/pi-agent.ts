@@ -16,6 +16,7 @@ import { agent as acpAgent, methods, ndJsonStream, PROTOCOL_VERSION, RequestErro
 import { DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager, createAgentSession, createMcpExtension, type AgentSession } from "@earendil-works/pi-coding-agent";
 import { EnvHttpProxyAgent, setGlobalDispatcher } from "undici";
 import { createOpenKinoToolSearchExtension } from "./pi-tool-search";
+import { createPiProviderFetch } from "./pi-network";
 import { redactSecrets } from "../generation/openkino-cloud-request";
 
 export interface PiAgentModel { id: string; name: string; contextWindow: number; maxOutputTokens: number }
@@ -42,7 +43,14 @@ const WAIT_MS = 10 * 60_000;
 // stdout is the protocol's.
 console.log = console.info = console.warn = console.debug = (...args: unknown[]) => process.stderr.write(`${args.map(String).join(" ")}\n`);
 // Node's fetch ignores HTTP(S)_PROXY and gives up on a silent stream after 5 minutes.
-setGlobalDispatcher(new EnvHttpProxyAgent({ headersTimeout: WAIT_MS, bodyTimeout: WAIT_MS }));
+// Keep idle pooled connections shorter than common local proxy timeouts (30-60s) to avoid stale TLS ECONNRESET.
+setGlobalDispatcher(new EnvHttpProxyAgent({
+  headersTimeout: WAIT_MS,
+  bodyTimeout: WAIT_MS,
+  connectTimeout: 30_000,
+  keepAliveTimeout: 15_000,
+  keepAliveMaxTimeout: 30_000,
+}));
 
 const config = JSON.parse(process.env.OPENKINO_PI!) as PiAgentConfig;
 delete process.env.OPENKINO_PI;
@@ -53,36 +61,7 @@ const token = await new Promise<string>((resolve, reject) => {
 
 const providerOrigin = new URL(config.baseUrl).origin;
 const rawFetch = globalThis.fetch.bind(globalThis);
-globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-  const targetUrl = typeof input === "string"
-    ? input
-    : input instanceof URL
-      ? input.href
-      : input.url;
-  let targetOrigin = "";
-  try {
-    targetOrigin = new URL(targetUrl).origin;
-  } catch {
-    targetOrigin = "";
-  }
-  const headers = new Headers(
-    init?.headers ?? (typeof input !== "string" && !(input instanceof URL) ? input.headers : undefined),
-  );
-  if (targetOrigin === providerOrigin) {
-    const response = await rawFetch(input, { ...init, headers, redirect: "manual" });
-    if ((response.status >= 300 && response.status <= 399) || response.type === "opaqueredirect") {
-      await response.body?.cancel().catch(() => undefined);
-      throw new Error("Blocked unexpected HTTP redirect from model provider.");
-    }
-    return response;
-  }
-  // Defense in depth: never allow the provider token to leak to any non-provider origin.
-  const auth = headers.get("Authorization");
-  if (auth && token.trim() && auth.includes(token.trim())) {
-    throw new Error(`Blocked provider token transmission to unexpected origin ${targetOrigin}.`);
-  }
-  return rawFetch(input, init);
-};
+globalThis.fetch = createPiProviderFetch({ providerOrigin, token, rawFetch });
 
 await mkdir(config.agentDir, { recursive: true });
 const modelsPath = path.join(config.agentDir, "models.json");
@@ -105,7 +84,7 @@ const textOf = (result: any) => (result?.content ?? []).filter((block: any) => b
 async function open(client: any, params: { cwd: string; mcpServers: any[]; sessionId?: string }) {
   const sessionDir = path.join(params.cwd, ".openkino", "agent-sessions");
   const sessionManager = params.sessionId ? SessionManager.open(SessionManager.findById(params.cwd, params.sessionId, sessionDir)!, sessionDir) : SessionManager.create(params.cwd, sessionDir);
-  const settingsManager = SettingsManager.inMemory({ httpIdleTimeoutMs: WAIT_MS, retry: { enabled: true, maxRetries: 2 } } as never);
+  const settingsManager = SettingsManager.inMemory({ httpIdleTimeoutMs: WAIT_MS, retry: { enabled: true, maxRetries: 2, provider: { maxRetries: 3 } } } as never);
   // Stock Windows machines have PowerShell, not Git Bash; pi-coding-agent's default bash tool fails without bash.exe.
   const defaultTools = process.platform === "win32"
     ? ["-bash", "+powershell", "+grep", "+find", "+ls"]
