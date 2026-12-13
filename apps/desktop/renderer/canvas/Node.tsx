@@ -1,6 +1,7 @@
 import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
 import { isLocalCliProvider, localCliOf } from "../../../../packages/shared/media/local-cli-media";
 import { localTextCliOf } from "../../../../packages/shared/models/text-models";
+import { openkinoCatalog } from "../../../../packages/shared/models/openkino-catalog";
 import { desktopMessage, type DesktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
 import { productionPlanText } from "../../../../packages/shared/domain/production-plan";
 import { useDesktopCopy, useDesktopLanguage, useDesktopMessage } from "../shared-ui/desktop-language";
@@ -1542,8 +1543,12 @@ function LocalNodeComposer({
   const submitInputKey = `${node.id}\n${prompt}\n${JSON.stringify(config)}\n${JSON.stringify(incoming)}`;
   useEffect(() => setSubmitError(undefined), [submitInputKey]);
   const cloudQuoteEnabled = config.provider === "openkino" && Boolean(supportedPreset);
+  // Saved prompt edits only re-quote when the price depends on them: an empty prompt is rejected,
+  // and character-priced models (voiceover) bill by prompt length.
+  const charPriced = openkinoCatalog().data.some(m => `openkino/${m.id}` === config.model && m.credits_per_1k_chars !== undefined);
   const quoteKey = JSON.stringify([project.id, node.id, node.kind, config,
-    incoming.map(({ edgeId, assetId, role }) => [edgeId, assetId, role])]);
+    incoming.map(({ edgeId, assetId, role }) => [edgeId, assetId, role]),
+    charPriced ? (node.prompt ?? "").trim().length : !(node.prompt ?? "").trim()]);
   const [cloudQuote, setCloudQuote] = useState<{ key: string; value: number | string }>();
   const quoteLoading = locale === "zh-CN" ? "报价中…" : "Getting quote…";
   useEffect(() => {

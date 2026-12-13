@@ -105,6 +105,7 @@ const zhHostedLabels = new Map(Object.entries({
 
 const englishHostedLabels = new Map(Object.entries({
   draft:"Draft preview (480p)",draft_task_id:"Draft task ID to final video (clear prompt and references)",svg_model:"SVG author model",
+  voice_id: "Voice", speed: "Speed", emotion: "Emotion", language_boost: "Language boost", type: "Sound type", bpm: "BPM",
   seed: "Random seed", generate_audio: "Generate audio", negative_prompt: "Negative prompt",
   enhance_prompt: "Enhance prompt", return_last_frame: "Return last frame", watermark: "Watermark",
   web_search: "Web search", audio_setting: "Audio setting", thinking_level: "Thinking level",
