@@ -211,8 +211,8 @@ export async function importCanvasFiles(store: ProjectStore, projectId: string, 
         // Keep authored text aligned with it instead of showing a false edit.
         if (asset.generationPrompt) Object.assign(node, asset.generationPrompt);
       }
-      // Generated platform assets retain their generation provenance.
-      if (asset.kind === "image" && !asset.generationPrompt) node.mediaOrigin = "upload";
+      // Generated platform assets retain their generation provenance; plain imported images and videos stay media-only.
+      if ((asset.kind === "image" || asset.kind === "video") && !asset.generationPrompt) node.mediaOrigin = "upload";
       node.x = left; node.y = input.y;
       node.id = `${stableId}-${index}`; node.title = asset.kind === "model" ? asset.name.replace(/\.(glb|gltf)$/i, "") || asset.name : asset.name;
       if (input.workFile) node.workFile = true;

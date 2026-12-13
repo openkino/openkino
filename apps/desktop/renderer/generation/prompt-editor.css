@@ -92,17 +92,16 @@
   box-shadow: 0 6px 24px #0006;
   overscroll-behavior: contain;
 }
-.prompt-reference-options-shell {
+.popover.prompt-reference-options-shell,
+.prompt-reference-options-shell.prompt-reference-options {
   position: fixed;
+  z-index: 1000;
+  overflow: visible;
   padding: 0;
   border: 0;
   background: transparent;
   box-shadow: none;
   animation: none;
-}
-.prompt-reference-options-shell.prompt-reference-options {
-  position: fixed;
-  overflow: visible;
 }
 .prompt-reference-options-shell > .prompt-reference-content {
   animation: popover-in 120ms ease-out;

@@ -828,6 +828,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, Props>(
         focus() { if (!latest.current.disabled) element.current?.focus({ preventScroll: true }); },
         openMentions() {
           if (latest.current.disabled || composing.current) return;
+          element.current?.focus({ preventScroll: true });
           operations.current.rememberSelection();
           const caret = Math.min(selectionRef.current.anchor, selectionRef.current.focus);
           const before = promptSelectionText(documentRef.current, { anchor: Math.max(0, caret - 1), focus: caret });
@@ -1210,7 +1211,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, Props>(
         {mention &&
           createPortal(
             <Popover label={mentionLabel} className="prompt-reference-options prompt-reference-options-shell" onClose={() => operations.current.closeMention(true)}>
-            <div ref={list} className={`prompt-reference-content${props.canvasElements ? " prompt-reference-options-agent" : ""}`} style={{ left: mention.left, top: mention.top, bottom: mention.bottom, width: mention.width, maxHeight: mention.maxHeight }} onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); }} onMouseDown={(event) => event.preventDefault()}>
+            <div ref={list} className={`prompt-reference-content${props.canvasElements ? " prompt-reference-content-agent prompt-reference-options-agent" : ""}`} style={{ left: mention.left, top: mention.top, bottom: mention.bottom, width: mention.width, maxHeight: mention.maxHeight }} onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); }} onMouseDown={(event) => event.preventDefault()}>
               {!props.canvasElements && <div className="prompt-reference-filters" role="group" aria-label={t("reference.filter")}>
                 {mentionFilters.map(([value, label]) => (
                   <button type="button" key={value} aria-pressed={mentionFilter === value} onClick={event => {
@@ -1251,7 +1252,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, Props>(
                       chooseReference(candidate);
                     }}
                   >
-                    {!props.canvasElements && (candidate.frame || props.project.assets[candidate.reference.assetId ?? ""]?.kind === "video") ? (
+                    {candidate.frame || props.project.assets[candidate.reference.assetId ?? ""]?.kind === "video" ? (
                       <VideoMentionThumbnail id={candidate.reference.assetId!} url={props.project.assets[candidate.reference.assetId!]!.url} frame={candidate.frame ?? "first"} />
                     ) : candidate.thumbnail ? (
                       <img src={candidate.thumbnail} alt="" draggable={false} />
