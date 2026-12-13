@@ -16,10 +16,18 @@ function formatImportError(error: unknown, zh: boolean): string {
   if (/^Unknown browser:/i.test(msg)) return "不支持的浏览器类型。";
   if (/^Invalid browser profile directory/i.test(msg)) return "浏览器配置目录无效。";
   if (/Chromium cookies database does not exist/i.test(msg)) return "该浏览器配置中不存在 Cookie 数据库。";
+  if (/database changed while creating a snapshot/i.test(msg)) return "创建快照时本地浏览器正在写入 Cookie 数据库，请稍后重试。";
+  if (/No handler registered/i.test(msg)) return "浏览器导入服务暂不可用，请重启应用后重试。";
   if (/Please select at least one website/i.test(msg)) return "请至少选择一个要导入的网站。";
+  if (/No active decryptable cookies|No decryptable cookies/i.test(msg)) return "该配置中没有可解密的有效 Cookie。";
+  if (/No cookies found for/i.test(msg)) return "该配置中未找到该网站的 Cookie。";
   if (/keychain|decrypt|safeStorage/i.test(msg)) return "无法访问系统钥匙串以解密 Cookie，请确认已允许钥匙串授权后重试。";
   if (/database is locked|SQLITE_BUSY/i.test(msg)) return "浏览器 Cookie 数据库正被占用，请稍后重试。";
+  if (/unable to open database|not a database|SQLITE/i.test(msg)) return "无法打开本地浏览器 Cookie 数据库，请关闭该浏览器或稍后重试。";
   if (/EPERM|EACCES|Operation not permitted/i.test(msg)) return "没有读取本地浏览器配置目录的权限，请检查系统隐私权限。";
+  if (/ENOENT|no such file or directory/i.test(msg)) return "未找到本地浏览器配置文件，请确认该配置仍存在。";
+  // Never leak raw English-only operational errors in Chinese UI.
+  if (!/[\u4e00-\u9fff]/.test(msg)) return "读取或导入本地浏览器 Cookie 失败，请稍后重试。";
   return msg;
 }
 

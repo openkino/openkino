@@ -630,12 +630,48 @@ describe("browser cookie import target site scoping", () => {
         expect(JSON.parse(fs.readFileSync(dlA, "utf8")).cookies.map((c: AgentBrowserCookie) => c.value)).toEqual(["A"]);
         expect(JSON.parse(fs.readFileSync(dlB, "utf8")).cookies.map((c: AgentBrowserCookie) => c.value)).toEqual(["B"]);
 
-        // Removing displayed-inactive LegA must NOT clear LegB's live login
+        // Removing displayed-inactive LegA must NOT clear LegB's live login OR leave legacy A cookies in live session
         await legacyRunner.accounts.remove("leg-a");
-        expect(storedCookies.some(c => c.value === "B")).toBe(true);
+        const reopenedLegacy = createAgentBrowserRunner(legacyDir, { embeddedBrowser });
+        const dlBAfterRemove = path.join(legacyDir, "b-after-remove.json");
+        await reopenedLegacy.downloadState("LegB", "s", dlBAfterRemove);
+        expect(JSON.parse(fs.readFileSync(dlBAfterRemove, "utf8")).cookies.map((c: AgentBrowserCookie) => c.value)).toEqual(["B"]);
+
+        // Importing unrelated ShotDeck leaves LegB pure ["B"]
+        await reopenedLegacy.accounts.importCookieFile(
+          { cookies: [{ name: "sd", value: "SD", domain: ".shotdeck.com", path: "/", expires: -1, httpOnly: true, secure: true }], skipped: 0 },
+          "sd.json",
+        );
+        const dlBAfterOther = path.join(legacyDir, "b-after-other.json");
+        await reopenedLegacy.downloadState("LegB", "s", dlBAfterOther);
+        expect(JSON.parse(fs.readFileSync(dlBAfterOther, "utf8")).cookies.map((c: AgentBrowserCookie) => c.value)).toEqual(["B"]);
+
+        // Importing C into X scope must preserve LegB's vault as pure ["B"]
+        await reopenedLegacy.accounts.importCookieFile(
+          { cookies: [{ name: "tok", value: "C", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true }], skipped: 0 },
+          "c.json",
+        );
+        await reopenedLegacy.accounts.activate("leg-b");
+        expect(storedCookies.filter(c => cookieMatchesTargetSite(c.domain, normalizeCookieImportTargetUrl("https://x.com/")!)).map(c => c.value)).toEqual(["B"]);
       } finally {
         fs.rmSync(legacyDir, { recursive: true, force: true });
       }
+
+      // P1-06: Incomplete restoration (1/2 cookies) during remove/cancel of pending retargeted account must fail without committing
+      await runner.accounts.activate(accB.id);
+      const sdRetargetAcc = await runner.accounts.add("SD Pending", "https://shotdeck.com/");
+      storedCookies.push({ name: "sd_tok", value: "SD1", domain: ".shotdeck.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      await runner.accounts.finishLogin(sdRetargetAcc.id);
+      await runner.accounts.relogin(sdRetargetAcc.id, "https://x.com/");
+      // Trying to cancel when restore accepts only 1 of B's 2 cookies must throw and NOT overwrite B's 2-cookie vault
+      rejectSecondOnRestore = true;
+      await expect(runner.accounts.cancelLogin(sdRetargetAcc.id)).rejects.toThrow(/rejected 2nd cookie/);
+      // Trying to remove when restore accepts only 1 of B's 2 cookies must throw and keep account intact
+      rejectSecondOnRestore = true;
+      await expect(runner.accounts.remove(sdRetargetAcc.id)).rejects.toThrow(/rejected 2nd cookie/);
+      // Clean cancel restores BOTH of B's cookies intact
+      await runner.accounts.cancelLogin(sdRetargetAcc.id);
+      expect(storedCookies.filter(c => c.domain === ".x.com").map(c => c.value).sort()).toEqual(["B1", "B2"]);
     } finally {
       fs.rmSync(dataRoot, { recursive: true, force: true });
     }

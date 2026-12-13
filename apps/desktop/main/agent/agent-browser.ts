@@ -380,22 +380,16 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     excludeSiblingId?: string;
     buildNextList: (previousList: StoredBrowserAccount[]) => StoredBrowserAccount[];
     notify?: boolean;
+    requireComplete?: boolean;
   }): Promise<{ imported: number; rejected: number; firstError?: string }> => {
     if (!embedded) throw new Error("Built-in browser is not available.");
-    const { targetSite, cookies, targetAccountId, excludeSiblingId, buildNextList, notify = true } = params;
+    const { targetSite, cookies, targetAccountId, excludeSiblingId, buildNextList, notify = true, requireComplete = false } = params;
     const scopeDomain = targetSiteScopeDomain(targetSite);
     const rawPreviousList = listRaw();
-    const previousList = normalizeActiveFlagsRaw(rawPreviousList);
-    const hasLegacyMultiActive = rawPreviousList.filter(entry => scopeDomainOf(entry.url) === scopeDomain && entry.active === true).length > 1;
+    const previousList = await reconcileLegacyMultiActive(rawPreviousList);
     const sibling = activeSiblingForSite(previousList, scopeDomain, excludeSiblingId);
     const previousLive = await embedded.readCookies(targetSite);
-    // Avoid overwriting an already-clean vault with mixed live cookies from a legacy multi-active alias store.
-    const shouldSnapshotSibling = Boolean(
-      sibling
-      && !sibling.pendingLogin
-      && !(hasLegacyMultiActive && readVaultRaw(sibling.id))
-      && (previousLive.length > 0 || !readVaultRaw(sibling.id)),
-    );
+    const shouldSnapshotSibling = Boolean(sibling && !sibling.pendingLogin && (previousLive.length > 0 || !readVaultRaw(sibling.id)));
     // Encrypt candidate vaults BEFORE mutating live cookies so encryption failures leave all state untouched.
     const targetVaultBuf = encryptVaultPayload(scopeDomain, cookies);
     const siblingVaultBuf = shouldSnapshotSibling && sibling ? encryptVaultPayload(scopeDomain, previousLive) : null;
@@ -411,8 +405,12 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
       liveMutated = true;
       await embedded.clearSiteCookies(targetSite, { reload: false });
       const written = await embedded.importCookies(cookies, targetSite, { reload: false });
-      if (written.imported === 0) {
-        throw new Error(written.firstError ? `Failed to import cookies into the built-in browser: ${written.firstError}` : `No cookies for ${targetSite.siteDomain} were accepted by the built-in browser.`);
+      if (written.imported === 0 || (requireComplete && (written.imported !== cookies.length || written.rejected > 0))) {
+        throw new Error(written.firstError
+          ? `Failed to import cookies into the built-in browser: ${written.firstError}`
+          : requireComplete
+            ? `Incomplete cookie restoration for ${targetSite.siteDomain} (${written.imported}/${cookies.length} restored).`
+            : `No cookies for ${targetSite.siteDomain} were accepted by the built-in browser.`);
       }
       if (siblingVaultBuf && sibling) {
         writeVaultBytes(sibling.id, siblingVaultBuf);
@@ -430,7 +428,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     } catch (error) {
       const rollbackErrors: string[] = [];
       if (indexWritten) {
-        try { save(rawPreviousList); } catch (e) { rollbackErrors.push(`index restore failed: ${e instanceof Error ? e.message : String(e)}`); }
+        try { save(previousList); } catch (e) { rollbackErrors.push(`index restore failed: ${e instanceof Error ? e.message : String(e)}`); }
       }
       if (targetVaultWritten) {
         try { restoreVaultRaw(targetAccountId, prevTargetVault); } catch (e) { rollbackErrors.push(`vault restore failed: ${e instanceof Error ? e.message : String(e)}`); }
@@ -447,6 +445,39 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
       }
       throw error;
     }
+  };
+  /**
+   * Reconcile legacy stores where alias accounts (e.g. x.com + twitter.com) were both saved active:
+   * restores live browser cookies for each conflicted scope to the single normalized winner's vault
+   * BEFORE persisting normalized single-active flags, preventing cross-account contamination.
+   */
+  const reconcileLegacyMultiActive = async (rawList: StoredBrowserAccount[]): Promise<StoredBrowserAccount[]> => {
+    const normalized = normalizeActiveFlagsRaw(rawList);
+    if (!embedded) return normalized;
+    const activeCountByScope = new Map<string, number>();
+    for (const entry of rawList) {
+      if (entry.active !== true) continue;
+      const scope = scopeDomainOf(entry.url);
+      if (scope) activeCountByScope.set(scope, (activeCountByScope.get(scope) ?? 0) + 1);
+    }
+    const legacyScopes = [...activeCountByScope.entries()].filter(([, count]) => count > 1).map(([scope]) => scope);
+    if (!legacyScopes.length) return normalized;
+    for (const scope of legacyScopes) {
+      const winner = normalized.find(entry => scopeDomainOf(entry.url) === scope && entry.active === true);
+      const winnerSite = winner?.url ? normalizeCookieImportTargetUrl(winner.url) : null;
+      if (!winner || !winnerSite) continue;
+      const winnerVault = readVault(winner.id, winnerSite);
+      await embedded.clearSiteCookies(winnerSite, { reload: false });
+      if (winnerVault?.length) {
+        const restored = await embedded.importCookies(winnerVault, winnerSite, { reload: false });
+        if (restored.imported !== winnerVault.length || restored.rejected > 0) {
+          throw new Error(restored.firstError ?? `Failed to reconcile legacy cookies for ${winnerSite.siteDomain}.`);
+        }
+      }
+      embedded.reloadSite?.(winnerSite);
+    }
+    save(normalized);
+    return normalized;
   };
   const uniqueAccountName = (desired: string, existingNames: Set<string>): string => {
     const base = desired.trim() || "Account";
@@ -734,7 +765,9 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     return toPublicAccount(updated);
   };
   const accounts = {
-    async list() { return normalizeActiveFlags(listRaw()); },
+    async list() {
+      return withAccountStoreLock(async () => (await reconcileLegacyMultiActive(listRaw())).map(toPublicAccount));
+    },
     importSources: detectBrowserImportSources,
     async scanImportSources(input: BrowserImportScanInput): Promise<BrowserImportScanResult> {
       const targetPairs = SUPPORTED_BROWSER_SITES.map(site => ({
@@ -1006,21 +1039,14 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     async add(name: string, url: string) {
       return withAccountStoreLock(async () => {
         if (embedded) {
-          const rawPreviousList = listRaw();
-          const previousList = normalizeActiveFlagsRaw(rawPreviousList);
+          const previousList = await reconcileLegacyMultiActive(listRaw());
           validName(previousList, name);
           const site = normalizeCookieImportTargetUrl(url);
           if (!site) throw new Error("Please enter a valid http/https website URL.");
           const scopeDomain = targetSiteScopeDomain(site);
-          const hasLegacyMultiActive = rawPreviousList.filter(entry => scopeDomainOf(entry.url) === scopeDomain && entry.active === true).length > 1;
           const sibling = activeSiblingForSite(previousList, scopeDomain);
           const previousLive = await embedded.readCookies(site);
-          const shouldSnapshotSibling = Boolean(
-            sibling
-            && !sibling.pendingLogin
-            && !(hasLegacyMultiActive && readVaultRaw(sibling.id))
-            && (previousLive.length > 0 || !readVaultRaw(sibling.id)),
-          );
+          const shouldSnapshotSibling = Boolean(sibling && !sibling.pendingLogin && (previousLive.length > 0 || !readVaultRaw(sibling.id)));
           const siblingVaultBuf = shouldSnapshotSibling && sibling ? encryptVaultPayload(scopeDomain, previousLive) : null;
           const prevSiblingVault = shouldSnapshotSibling && sibling ? readVaultRaw(sibling.id) : null;
           let siblingVaultWritten = false;
@@ -1068,7 +1094,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     // The login already lives in the built-in browser session (or profile); finishing snapshots it and records the timestamp.
     async finishLogin(id: string) {
       return withAccountStoreLock(async () => {
-        const previousList = normalizeActiveFlagsRaw(listRaw());
+        const previousList = await reconcileLegacyMultiActive(listRaw());
         const account = byIdRaw(previousList, id);
         const effectiveUrl = account.pendingLoginUrl ?? account.url;
         if (embedded && effectiveUrl) {
@@ -1112,7 +1138,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     },
     async cancelLogin(id: string): Promise<BrowserAccount[]> {
       return withAccountStoreLock(async () => {
-        const previousList = normalizeActiveFlagsRaw(listRaw());
+        const previousList = await reconcileLegacyMultiActive(listRaw());
         const account = byIdRaw(previousList, id);
         if (!account.pendingLogin) return previousList.map(toPublicAccount);
         const targetUrl = account.pendingLoginUrl ?? account.url;
@@ -1129,6 +1155,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
                 cookies: saved,
                 targetAccountId: restoreTarget.id,
                 excludeSiblingId: restoreTarget.id,
+                requireComplete: true,
                 buildNextList: prev => setSiteActive(
                   prev.map(entry => entry.id === account.id ? { ...clearPendingFields(entry), active: Boolean(account.pendingLoginUrl) ? entry.active : false } : entry),
                   restoreTarget.id,
@@ -1145,6 +1172,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
                 cookies: ownSaved,
                 targetAccountId: account.id,
                 excludeSiblingId: account.id,
+                requireComplete: true,
                 buildNextList: prev => setSiteActive(
                   prev.map(entry => entry.id === account.id ? clearPendingFields(entry) : entry),
                   account.id,
@@ -1171,8 +1199,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     },
     async relogin(id: string, overrideUrl?: string) {
       return withAccountStoreLock(async () => {
-        const rawPreviousList = listRaw();
-        const previousList = normalizeActiveFlagsRaw(rawPreviousList);
+        const previousList = await reconcileLegacyMultiActive(listRaw());
         const account = byIdRaw(previousList, id);
         const targetUrl = overrideUrl ?? account.url;
         if (embedded && targetUrl) {
@@ -1181,14 +1208,12 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
             const targetScope = targetSiteScopeDomain(site);
             const oldScope = scopeDomainOf(account.url);
             const isRetarget = Boolean(overrideUrl && oldScope && oldScope !== targetScope);
-            const hasLegacyMultiActive = rawPreviousList.filter(entry => scopeDomainOf(entry.url) === targetScope && entry.active === true).length > 1;
             // Prepare old-site vault snapshot in memory only; write it AFTER openLoginTab succeeds so tab-limit errors leave the original vault untouched.
             let oldVaultBuf: Buffer | null = null;
             let prevAccountVault: Buffer | null = null;
             if (isRetarget && account.active === true && !account.pendingLogin && account.url) {
               const oldSite = normalizeCookieImportTargetUrl(account.url);
-              const oldLegacyMultiActive = oldScope ? rawPreviousList.filter(entry => scopeDomainOf(entry.url) === oldScope && entry.active === true).length > 1 : false;
-              if (oldSite && oldScope && !(oldLegacyMultiActive && readVaultRaw(account.id))) {
+              if (oldSite && oldScope) {
                 const oldLive = await embedded.readCookies(oldSite);
                 if (oldLive.length > 0) {
                   oldVaultBuf = encryptVaultPayload(oldScope, oldLive);
@@ -1198,12 +1223,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
             }
             const sibling = activeSiblingForSite(previousList, targetScope, account.id);
             const previousLive = sibling ? await embedded.readCookies(site) : [];
-            const shouldSnapshotSibling = Boolean(
-              sibling
-              && !sibling.pendingLogin
-              && !(hasLegacyMultiActive && readVaultRaw(sibling.id))
-              && (previousLive.length > 0 || !readVaultRaw(sibling.id)),
-            );
+            const shouldSnapshotSibling = Boolean(sibling && !sibling.pendingLogin && (previousLive.length > 0 || !readVaultRaw(sibling.id)));
             const siblingVaultBuf = shouldSnapshotSibling && sibling ? encryptVaultPayload(targetScope, previousLive) : null;
             const prevSiblingVault = shouldSnapshotSibling && sibling ? readVaultRaw(sibling.id) : null;
             const samePendingScope = account.pendingLogin === true && targetScope === scopeDomainOf(account.pendingLoginUrl ?? account.url);
@@ -1270,7 +1290,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     /** Switch the built-in browser session for this account's website to this saved account's encrypted cookie snapshot. */
     async activate(id: string): Promise<BrowserAccount[]> {
       return withAccountStoreLock(async () => {
-        const normalized = normalizeActiveFlagsRaw(listRaw());
+        const normalized = await reconcileLegacyMultiActive(listRaw());
         const account = byIdRaw(normalized, id);
         if (!embedded) return normalized.map(toPublicAccount);
         const site = account.url ? normalizeCookieImportTargetUrl(account.url) : null;
@@ -1286,6 +1306,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
           cookies: savedCookies,
           targetAccountId: account.id,
           excludeSiblingId: account.id,
+          requireComplete: true,
           buildNextList: prev => setSiteActive(
             prev.map(entry => entry.id === account.id ? clearPendingFields(entry) : entry),
             account.id,
@@ -1303,7 +1324,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     },
     async rename(id: string, name: string) {
       return withAccountStoreLock(async () => {
-        const current = listRaw();
+        const current = await reconcileLegacyMultiActive(listRaw());
         const account = byIdRaw(current, id);
         validName(current, name, id);
         const updated = { ...account, name };
@@ -1314,11 +1335,11 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     },
     async remove(id: string) {
       return withAccountStoreLock(async () => {
-        const current = normalizeActiveFlagsRaw(listRaw());
+        const current = await reconcileLegacyMultiActive(listRaw());
         const account = byIdRaw(current, id);
         let remaining = current.filter(entry => entry.id !== id);
         if (embedded) {
-          // If this account had a pending retarget login on another site, clean/restore that pending target site first.
+          // If this account had a pending retarget login on another site, clean or completely restore that pending target site first.
           if (account.pendingLogin && account.pendingLoginUrl) {
             const pendingSite = normalizeCookieImportTargetUrl(account.pendingLoginUrl);
             if (pendingSite) {
@@ -1328,8 +1349,15 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
                 : undefined;
               const restoreCookies = restoreTarget ? readVault(restoreTarget.id, pendingSite) : null;
               if (restoreTarget && restoreCookies?.length) {
-                await embedded.clearSiteCookies(pendingSite, { reload: false });
-                await embedded.importCookies(restoreCookies, pendingSite, { reload: false });
+                const previousPendingLive = await embedded.readCookies(pendingSite);
+                try {
+                  await restoreLiveCookies(pendingSite, restoreCookies);
+                } catch (error) {
+                  try { await restoreLiveCookies(pendingSite, previousPendingLive); } catch (e) {
+                    throw new Error(`${error instanceof Error ? error.message : String(error)} (rollback failed: ${e instanceof Error ? e.message : String(e)})`);
+                  }
+                  throw error;
+                }
                 embedded.reloadSite?.(pendingSite);
                 remaining = setSiteActive(remaining, restoreTarget.id, pendingScope);
               } else {
@@ -1493,8 +1521,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
       if (embedded) {
         // Serialize credential selection and cookie reads with account mutations so a concurrent switch never leaks another account's cookies.
         const cookies = await withAccountStoreLock(async (): Promise<AgentBrowserCookie[] | undefined> => {
-          const rawList = listRaw();
-          const normalized = normalizeActiveFlagsRaw(rawList);
+          const normalized = await reconcileLegacyMultiActive(listRaw());
           let account: StoredBrowserAccount | undefined;
           if (name !== undefined) {
             account = normalized.find(entry => entry.name === name);
@@ -1503,9 +1530,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
           if (account?.url) {
             const site = normalizeCookieImportTargetUrl(account.url);
             if (!site || !account.lastLoginAt) return [];
-            const scope = targetSiteScopeDomain(site);
-            const hasLegacyMultiActive = rawList.filter(entry => scopeDomainOf(entry.url) === scope && entry.active === true).length > 1;
-            if (account.active === false || account.pendingLogin === true || (hasLegacyMultiActive && readVaultRaw(account.id))) {
+            if (account.active === false || account.pendingLogin === true) {
               return readVault(account.id, site) ?? [];
             }
             return embedded.readCookies(site);
