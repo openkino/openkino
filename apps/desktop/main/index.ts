@@ -3,6 +3,7 @@ import { createElectronFilmHost } from "./editor/film-host-electron";
 import { resolvedFilmLibraryUrl } from "./editor/film-host";
 import { validFeedbackScreenshots, writeFeedbackBundle } from "./app/feedback-bundle";
 import { openkinoCloud } from "../../../packages/shared/ipc/openkino-cloud";
+import { resolveDefaultAgentSelection } from "../../../packages/shared/ipc/agent-source-options";
 import { hostMessage, setHostLocale } from "./app/host-message";
 import { canvasHtmlScheme, createCanvasHtmlCards, measureCanvasHtmlCard, saveCanvasWebpageImage } from "./canvas/canvas-html";
 import { appViewMenuRoles } from "./app/app-menu-roles";
@@ -978,9 +979,12 @@ async function initialize(): Promise<void> {
     fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
     onChange: () => void agentChatService.restartSessions().then(() => connectors.list()).then(list => { for (const win of windows.keys()) if (!win.isDestroyed()) win.webContents.send("studio:connectors", list); }),
   });
+  const settings = new SettingsStore(path.join(root, "settings.json"));
+  await settings.load();
   agentChatService = createAgentChatService({
     chats: agentChatStore,
     currentProjectId: () => store.currentId,
+    defaultAgent: () => resolveDefaultAgentSelection(settings.get()),
     createRuntime: createAgentRuntime,
     replyForms: new AgentReplyForms({
       dataRoot: root,
@@ -1140,8 +1144,6 @@ async function initialize(): Promise<void> {
     return result.canceled?undefined:result.filePaths[0];
   });
   const shots = new ShotWorkflow(store);
-  const settings = new SettingsStore(path.join(root, "settings.json"));
-  await settings.load();
   const nonVideoAuthorization = new NonVideoAuthorization(settings, async () => {
     if (!desktopWindows().some(([win]) => win.isVisible()))
       return confirmInClient(NON_VIDEO_AUTHORIZATION_TITLE, NON_VIDEO_AUTHORIZATION_DETAIL, "授权非视频 AI 操作", externalControlLifetime.signal);
@@ -1577,6 +1579,9 @@ async function initialize(): Promise<void> {
     audioDefaults: () => configuredGeneration("audio", { ...settings.get(), platformManaged: false }),
     imageDefaults: () => configuredGeneration("image", { ...settings.get(), platformManaged: false }),
     videoDefaults: () => configuredGeneration("video", { ...settings.get(), platformManaged: false }),
+    textDefaults: () => configuredGeneration("text", { ...settings.get(), platformManaged: false }),
+    asrDefaults: () => asrModels.status(),
+    agentDefaults: () => resolveDefaultAgentSelection(settings.get()),
     getCanvasGrant: (sessionId, projectId) => {
       const grant = externalGrants.get(sessionId);
       if (!grant || grant.projectId !== projectId) throw new Error("画布授权已失效，请重新连接");
@@ -3048,7 +3053,11 @@ async function initialize(): Promise<void> {
   });
   register("saveSettings", async (input) => {
     const saved = await settings.save(input);
-    return { ...saved, platformManaged: false };
+    const next = { ...saved, platformManaged: false };
+    for (const win of windows.keys()) {
+      if (!win.isDestroyed()) win.webContents.send("studio:settings-changed", next);
+    }
+    return next;
   });
   register("localCliMediaStatus", (cli: unknown) => localCliMediaStatus(cli));
   register("exportAssets", async (ids: string[], projectId?: string) => {

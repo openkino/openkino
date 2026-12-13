@@ -366,6 +366,12 @@ export interface ProviderSettings {
   imageModel: string;
   videoModel: string;
   audioModel?: string;
+  /** Default local CLI text generation (LLM) model for new canvas text nodes. */
+  textModel?: string;
+  /** Default built-in Creative Agent source for Home, empty projects, and new chats. */
+  agentSource?: import("./agent-chat-contract").AgentSource;
+  /** Optional default model ID for the selected agentSource. */
+  agentModel?: string;
 }
 export interface BrowserAccount {
   id: string;
@@ -604,6 +610,7 @@ export interface NativeAPI {
   copyImage(assetId: string, projectId: string): Promise<void>;
   retryTask(selection: HistorySelection): Promise<void>;
   saveSettings(settings: Partial<ProviderSettings>): Promise<ProviderSettings>;
+  onSettingsChanged?(listener: (settings: ProviderSettings) => void): () => void;
   exportAssets(assetIds: string[], projectId?: string): Promise<DownloadResult>;
   queryHistory(query: HistoryQuery): Promise<HistoryPage>;
   restoreHistory(input: HistoryRestoreRequest): Promise<HistoryRestoreResult>;

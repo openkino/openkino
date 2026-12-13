@@ -687,6 +687,9 @@ interface Options {
   imageDefaults: () => GenerationConfig;
   audioDefaults?: () => GenerationConfig;
   videoDefaults?: () => GenerationConfig;
+  textDefaults?: () => GenerationConfig;
+  asrDefaults?: () => Promise<import("../../../../packages/shared/media/local-asr-model").LocalAsrModelStatus>;
+  agentDefaults?: () => { source: import("../../../../packages/shared/ipc/agent-chat-contract").AgentSource; model: string };
   getCanvasGrant?: (sessionId: string, projectId: string) => CanvasAgentGrant;
   credentialVersion?: () => number;
   /** Throws unless Settings auto-allows non-video AI or `confirm` (the caller's own card) is accepted. */
@@ -961,6 +964,9 @@ export class CanvasAgentTools {
   }
   private audioDefaults() {
     return this.options.audioDefaults?.() ?? defaultConfig("audio");
+  }
+  private textDefaults() {
+    return this.options.textDefaults?.() ?? defaultConfig("text");
   }
   private grant(session: CanvasToolSession, context: CanvasAgentContext) {
     const desktop=this.desktopCutoutGrants.get(session);if(desktop)return desktop;
@@ -1627,7 +1633,9 @@ export class CanvasAgentTools {
           ...capabilities,
           ...selection,
           ...(args.detail === "full" ? {
-            imageDefaults: this.options.imageDefaults(), videoDefaults: this.videoDefaults(), audioDefaults: this.audioDefaults(),
+            imageDefaults: this.options.imageDefaults(), videoDefaults: this.videoDefaults(), audioDefaults: this.audioDefaults(), textDefaults: this.textDefaults(),
+            ...(this.options.agentDefaults ? { agentDefaults: this.options.agentDefaults() } : {}),
+            ...(this.options.asrDefaults ? { asrDefaults: await this.options.asrDefaults().then(({ preferred, selected, baseAvailable, turboAvailable }) => ({ preferred, selected, baseAvailable, turboAvailable })) } : {}),
             textModels: GENERATION_MODELS.filter(model => model.kind === "text"),
             audioModels: GENERATION_MODELS.filter(model => model.kind === "audio"),
             imageModels: GENERATION_MODELS.filter(model => model.kind === "image"),
@@ -2452,7 +2460,7 @@ export class CanvasAgentTools {
       else if (args.kind === "text") {
         node.text = args.text ?? "";
         node.prompt = args.prompt ?? "";
-        if (args.config) node.config = args.config;
+        node.config = args.config ?? this.textDefaults();
         if(args.textStyle)node.textStyle=args.textStyle;
         // A Markdown file name means Markdown source unless the Agent chose otherwise.
         const textFormat=args.textFormat??(/\.(md|markdown)$/i.test(args.title??"")?"markdown":undefined);

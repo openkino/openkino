@@ -16,6 +16,7 @@ import { requestOpenkinoQuote, type OpenkinoQuote } from "./openkino-quote";
 import { generationNotSubmittedError, generationNeedsNativeConfirmation, LOCAL_GENERATION_RECOVERY_STAGE } from "../../../../packages/shared/models/generation-submission";
 import { generationStages } from "../../../../packages/shared/models/generation-stage";
 import { applyCommand, createNode, defaultConfig } from "../../../../packages/shared/domain/domain";
+import { isAgentSource } from "../../../../packages/shared/ipc/agent-source-options";
 import { assertMockProviderAvailable, MOCK_PROVIDER_ENABLED, MOCK_TEXT_MODEL } from "../../../../packages/shared/models/mock-provider";
 import type {
   CanvasEdge,
@@ -61,6 +62,8 @@ const defaults: ProviderSettings = {
   imageModel: defaultConfig("image", true).model,
   videoModel: defaultConfig("video", true).model,
   audioModel: defaultConfig("audio", true).model,
+  textModel: defaultConfig("text", true).model,
+  agentSource: "cloud",
 };
 export class SettingsStore {
   private approvals: GenerationApprovals = { nonVideo: false, video: false };
@@ -78,10 +81,14 @@ export class SettingsStore {
         ...defaults,
         provider: stored.provider === "openkino" ? "openkino" : defaults.provider,
       };
-      for (const kind of ["image", "video", "audio"] as const) {
+      for (const kind of ["image", "video", "audio", "text"] as const) {
         const key = `${kind}Model` as const;
         if (typeof stored[key] === "string" && generationModel(kind, stored[key]))
           this.value[key] = stored[key];
+      }
+      if (isAgentSource(stored.agentSource)) this.value.agentSource = stored.agentSource;
+      if (typeof stored.agentModel === "string" && stored.agentModel.trim() && stored.agentModel.trim().length <= 200) {
+        this.value.agentModel = stored.agentModel.trim();
       }
       this.telemetryOn = stored.telemetryEnabled !== false;
     } catch (error) {
@@ -122,13 +129,28 @@ export class SettingsStore {
       throw new Error("无效供应商");
     const candidate = { ...this.value };
     let telemetryOn = this.telemetryOn;
-    for (const kind of ["image", "video", "audio"] as const) {
+    for (const kind of ["image", "video", "audio", "text"] as const) {
       const key = `${kind}Model` as const;
       const model = input[key];
       if (model === undefined) continue;
       if (typeof model !== "string" || !generationModel(kind, model))
         throw new Error("该模型来源已下线，请重新选择模型");
       candidate[key] = model;
+    }
+    if (input.agentSource !== undefined) {
+      if (!isAgentSource(input.agentSource)) throw new Error("无效 Agent 来源");
+      if (candidate.agentSource !== input.agentSource && input.agentModel === undefined) {
+        delete candidate.agentModel;
+      }
+      candidate.agentSource = input.agentSource;
+    }
+    if (input.agentModel !== undefined) {
+      if (typeof input.agentModel !== "string" || input.agentModel.trim().length > 200) {
+        throw new Error("无效 Agent 模型");
+      }
+      const trimmed = input.agentModel.trim();
+      if (trimmed) candidate.agentModel = trimmed;
+      else delete candidate.agentModel;
     }
     if (input.provider) candidate.provider = input.provider;
     if (input.telemetryEnabled !== undefined) {
@@ -142,6 +164,9 @@ export class SettingsStore {
       imageModel: candidate.imageModel,
       videoModel: candidate.videoModel,
       audioModel: candidate.audioModel,
+      textModel: candidate.textModel,
+      agentSource: candidate.agentSource,
+      ...(candidate.agentModel ? { agentModel: candidate.agentModel } : {}),
       nonVideoGenerationAuthorized: approvals.nonVideo,
       videoGenerationAutoApproved: approvals.video,
       telemetryEnabled: telemetryOn,

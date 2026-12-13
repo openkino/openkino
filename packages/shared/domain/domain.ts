@@ -1117,8 +1117,8 @@ export function defaultConfig(kind: NodeKind, hosted = false): GenerationConfig 
     return hostedGenerationConfig(kind);
   if (kind === "text")
     return {
-      provider: MOCK_PROVIDER_ENABLED ? "mock" : "local_cli",
-      model: MOCK_PROVIDER_ENABLED ? MOCK_TEXT_MODEL : "local/codex/text",
+      provider: !hosted && MOCK_PROVIDER_ENABLED ? "mock" : "local_cli",
+      model: !hosted && MOCK_PROVIDER_ENABLED ? MOCK_TEXT_MODEL : "local/codex/text",
       ratio: "文本",
       resolution: "文本",
       duration: 0,
