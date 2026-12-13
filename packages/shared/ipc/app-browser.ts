@@ -55,6 +55,8 @@ export const appBrowserRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("menu"), x: z.number(), y: z.number() }).strict(),
   /** The address-bar profile avatar menu, drawn natively above the page. */
   z.object({ action: z.literal("profile_menu"), x: z.number(), y: z.number() }).strict(),
+  /** The top-left brand menu when browser is open, drawn natively above the page so it never blacks out the viewport. */
+  z.object({ action: z.literal("brand_menu"), x: z.number(), y: z.number() }).strict(),
   z.object({ action: z.literal("take_over"), tabId, held: z.boolean() }).strict(),
   z.object({ action: z.literal("reveal_download"), downloadId: z.string().min(1).max(100) }).strict(),
 ]);

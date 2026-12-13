@@ -36,7 +36,6 @@ import {
   FolderOpen,
   LoaderCircle,
   Plus,
-  Settings,
   Settings2,
   X,
 } from "lucide-react";
@@ -2120,6 +2119,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         </div>
         {!browserCanvas && !openEdit && !canvasPicking.active && !historyExpanded && (
           <RailBrandMenu
+            browserActive={browserActive}
             onHome={() => void openHome()}
             onAllProjects={() => { setShowAllProjects(true); setProjectMenu(true); }}
             onNewProject={() => { setProjectMenu(false); setNameDialog("new"); }}
@@ -2342,7 +2342,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
                   title={language?.locale === "zh-CN" ? "浏览器设置与登录态" : "Browser settings & logins"}
                   onClick={() => openSettings("browser")}
                 >
-                  <Settings size={16} aria-hidden="true" />
+                  <Settings2 size={16} aria-hidden="true" />
                 </button>
               : <ExternalAgentEntry onOpen={() => openSettings("agent")} />}
             <i className="corner-tools-divider" aria-hidden="true" />

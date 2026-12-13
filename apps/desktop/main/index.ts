@@ -1761,6 +1761,44 @@ async function initialize(): Promise<void> {
       Menu.buildFromTemplate(items).popup({ window: owner, x: Math.round(request.x), y: Math.round(request.y) });
       return;
     }
+    if (request.action === "brand_menu") {
+      const loc = locale();
+      const zh = loc === "zh-CN";
+      const snap = desktopSnapshot(owner);
+      return await new Promise<string | null>(resolve => {
+        let picked: string | null = null;
+        const pick = (value: string) => () => { picked = value; };
+        const items: Electron.MenuItemConstructorOptions[] = [
+          { label: zh ? "回到主页" : "Back to Home", click: pick("home") },
+          { label: zh ? "全部项目" : "All projects", click: pick("all-projects") },
+          { type: "separator" },
+          { label: zh ? "创建新项目" : "New project", click: pick("new-project") },
+          { label: zh ? "重命名项目" : "Rename project", click: pick("rename-project") },
+          { label: zh ? "导出项目" : "Export project", click: pick("export-project") },
+          { type: "separator" },
+          { label: zh ? "删除当前项目" : "Delete current project", click: pick("delete-project") },
+          { type: "separator" },
+          { label: zh ? "桌面窗口" : "Desktops", enabled: false },
+          ...snap.desktops.map(desktop => {
+            const num = String(desktop.number).padStart(2, "0");
+            const name = desktop.name?.trim() || (zh ? `桌面 ${num}` : `Desktop ${num}`);
+            return {
+              label: `${name} · ${desktop.projectName}`,
+              type: "radio" as const,
+              checked: desktop.id === snap.currentId,
+              click: pick(`desktop:${desktop.id}`),
+            };
+          }),
+          { label: zh ? "新建桌面窗口" : "New desktop window", click: pick("new-desktop") },
+        ];
+        Menu.buildFromTemplate(items).popup({
+          window: owner,
+          x: Math.round(request.x),
+          y: Math.round(request.y),
+          callback: () => resolve(picked),
+        });
+      });
+    }
   });
   register("videoEditor", async (input: unknown) => {
     const request = videoEditorRequestSchema.parse(input);
