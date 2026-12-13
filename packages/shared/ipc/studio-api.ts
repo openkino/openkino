@@ -369,6 +369,11 @@ export function createStudioApi(transport: StudioTransport, { desktopId, platfor
   copyImage: (id, projectId) => invoke("copyImage", id, projectId),
   retryTask: (selection) => invoke("retryTask", selection),
   saveSettings: (settings) => invoke("saveSettings", settings),
+  onSettingsChanged: (callback) => {
+    const listener = (_event: unknown, next: import("./types").ProviderSettings) => callback(next);
+    transport.on("studio:settings-changed", listener);
+    return () => transport.removeListener("studio:settings-changed", listener);
+  },
   exportAssets: (ids, projectId) => invoke("exportAssets", ids, projectId),
   queryHistory: (query) => invoke("queryHistory", query),
   restoreHistory: (input) => invoke("restoreHistory", input),

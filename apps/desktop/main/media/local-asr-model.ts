@@ -61,7 +61,7 @@ export class LocalAsrModels {
   async resolve(requested?: LocalAsrModelId, signal?: AbortSignal): Promise<{ model: string; file: string }> {
     signal?.throwIfAborted();
     const status = await this.status();
-    const selected = requested ?? status.selected ?? status.preferred;
+    const selected = requested ?? status.preferred;
     const ready = selected === "base" ? status.baseAvailable : status.turboAvailable;
     if (!ready) {
       await this.command({ action: "download", model: selected });

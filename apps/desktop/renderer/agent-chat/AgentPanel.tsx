@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import type { Project } from "../../../../packages/shared/ipc/types";
+import type { Project, ProviderSettings } from "../../../../packages/shared/ipc/types";
 import { clearAgentEntry, type AgentEntryRequest } from "../home/home-onboarding";
 import { AgentChatPanel } from "./AgentChatPanel";
 import type { AgentChatState } from "../../../../packages/shared/ipc/agent-chat-contract";
 import type { AgentChatList } from "./AgentChatSwitcher";
 import type { AgentComposerRequest, AgentRequestHandoff } from "./AgentComposer";
 import { useAgentChatIpcRuntime } from "./runtime";
-import { AGENT_SOURCE_OPTIONS } from "../../../../packages/shared/ipc/agent-source-options";
+import { AGENT_SOURCE_OPTIONS, resolveDefaultAgentSelection } from "../../../../packages/shared/ipc/agent-source-options";
 import { AgentPanelResizer } from "./AgentPanelResizer";
 import type { HomeAgentModel } from "../home/home-models";
 
-export interface AgentCreationRequest { id: string; projectId: string; title: string; prompt: string; submit?: boolean; nodeIds?: string[] }
+export interface AgentCreationRequest { id: string; projectId: string; title: string; prompt: string; submit?: boolean; append?: boolean; nodeIds?: string[] }
 
 const lastActivity = (chat: AgentChatState) => chat.messages.at(-1)?.createdAt ?? chat.createdAt ?? 0;
 const listChats = async () => (await window.studio.agentInvoke!({ method: "listChats" }) as AgentChatState[]).sort((a, b) => lastActivity(b) - lastActivity(a));
@@ -22,20 +22,20 @@ const defaultSource = AGENT_SOURCE_OPTIONS[0]!;
 /** A home task opens its own chat with the home-selected model; otherwise the
  * project's most recent chat, and a project without chats gets a new OpenKino Cloud chat
  * (matching Home's default so Windows & fresh installs never error on a missing local CLI). */
-async function openChat(model?: HomeAgentModel): Promise<{ current: AgentChatState; all: AgentChatState[] }> {
+async function openChat(model?: HomeAgentModel, settings?: ProviderSettings): Promise<{ current: AgentChatState; all: AgentChatState[] }> {
   if (model) {
     const created = await createChat(model.source, model.model);
     return { current: created, all: await listChats() };
   }
   const all = await listChats();
   if (all[0]) return { current: all[0], all };
-  const defaultCloudModel = defaultSource.models[0]!.id;
-  const created = await createChat(defaultSource.source, defaultCloudModel);
+  const fallback = resolveDefaultAgentSelection(settings);
+  const created = await createChat(fallback.source, fallback.model);
   return { current: created, all: [created] };
 }
 
-export function AgentPanel({ project, selection, visible = true, entryRequest, homeModel, creationRequest, onCreationPrepared, onLocate, viewingName, focusRequest, onCollapse, onPlatformSignIn, onRunningChange }: {
-  project: Project; selection: string[]; visible?: boolean;
+export function AgentPanel({ project, settings, selection, visible = true, entryRequest, homeModel, creationRequest, onCreationPrepared, onLocate, viewingName, focusRequest, onCollapse, onPlatformSignIn, onRunningChange }: {
+  project: Project; settings?: ProviderSettings; selection: string[]; visible?: boolean;
   entryRequest?: AgentEntryRequest; creationRequest?: AgentCreationRequest;
   /** Set while a home task creates its project, which can mount this panel before its entry arrives. */
   homeModel?: HomeAgentModel;
@@ -68,14 +68,14 @@ export function AgentPanel({ project, selection, visible = true, entryRequest, h
     let active = true;
     setChat(undefined);
     setLoadError(undefined);
-    void openChat(entry?.model ?? homeModel).then(
+    void openChat(entry?.model ?? homeModel, settings).then(
       ({ current, all }) => { if (active) { setChat(current); setChats(all); } },
       error => { if (active) setLoadError(error instanceof Error ? error.message : String(error)); },
     );
     return () => { active = false; };
   }, [project.id, retryCount]);
   const request: AgentComposerRequest | undefined = !visible ? undefined
-    : creation ? { id: creation.id, text: creation.prompt, submit: creation.submit === true, references: creation.nodeIds?.map(nodeId => ({ nodeId })) }
+    : creation ? { id: creation.id, text: creation.prompt, submit: creation.submit === true, append: creation.append, references: creation.nodeIds?.map(nodeId => ({ nodeId })) }
     : entry && { id: entry.id, text: entry.text, submit: entry.submit };
   const handoff: AgentRequestHandoff | undefined = request && {
     request,
@@ -89,8 +89,11 @@ export function AgentPanel({ project, selection, visible = true, entryRequest, h
       else if (sent) clearAgentEntry(project.id, id);
     },
   };
+  const configuredAgent = resolveDefaultAgentSelection(settings);
   const chatList: AgentChatList = {
     chats,
+    defaultSource: configuredAgent.source,
+    defaultModel: configuredAgent.model,
     refresh: async () => setChats(await listChats()),
     // The list snapshot can be older than the chat's stream, so re-read before opening it.
     select: async chatId => {

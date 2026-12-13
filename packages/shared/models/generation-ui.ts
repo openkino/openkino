@@ -919,7 +919,13 @@ export function configuredGeneration(
   kind: NodeKind,
   settings: ProviderSettings,
 ): GenerationConfig {
-  if (kind === "text") return defaultConfig("text");
+  if (kind === "text") {
+    if (MOCK_PROVIDER_ENABLED && settings.provider === "mock") return defaultConfig("text");
+    const modelId = settings.textModel ?? defaultConfig("text", true).model;
+    const preset = generationModel("text", modelId);
+    if (!preset) return defaultConfig("text", true);
+    return { ...defaultConfig("text", true), provider: preset.provider, model: preset.id };
+  }
   const modelId = kind === "audio" ? settings.audioModel ?? defaultConfig("audio").model : kind === "video" ? settings.videoModel : settings.imageModel;
   const preset = generationModel(kind, modelId);
   if (!preset && settings.provider !== "mock" && (kind === "image" || kind === "audio" || kind === "video"))

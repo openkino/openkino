@@ -309,6 +309,8 @@ export interface AgentChatServiceOptions {
   onUserWaiting?(count: number, chatId: string, projectId: string): void;
   /** A chat's turn started with a user prompt; lets the host auto-name an untitled project and record telemetry. */
   onTurnStarted?(projectId: string, text: string, meta?: { runtime: AgentSource; model: string }): void;
+  /** Default Agent source and model configured in Settings → Model management. */
+  defaultAgent?(): { source: AgentSource; model: string };
   /** A chat's turn settled; a long production finishes while the user is elsewhere. */
   onTurnEnded?(outcome: "done" | "failed" | "stopped", chatId: string, projectId: string): void;
 }
@@ -321,7 +323,7 @@ export type ExternalTurnState = { chatId: string; status: AgentTurnStatus | "wai
 const REPLY_LIMIT = 16_000;
 const textOf = (message: AgentChatState["messages"][number]) => message.parts.flatMap(part => part.type === "text" ? [part.text] : []).join("\n");
 
-export function createAgentChatService({ chats, currentProjectId, createRuntime, turnContext, signIn, readCodexVersion, prewarmLocalSessions = false, replyForms, onShowChat, onUserWaiting, onTurnStarted, onTurnEnded }: AgentChatServiceOptions) {
+export function createAgentChatService({ chats, currentProjectId, createRuntime, turnContext, signIn, readCodexVersion, prewarmLocalSessions = false, replyForms, onShowChat, onUserWaiting, onTurnStarted, onTurnEnded, defaultAgent }: AgentChatServiceOptions) {
   // The last turn of each chat, memory only like the turn itself; external callers wait on it.
   const turns = new Map<string, TurnRecord>();
   // Fires a chat's id when its turn ends or a card/form starts or stops waiting on the user; the version lets a
@@ -641,8 +643,10 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
             const record = await beginTurn(projectId, input.chatId, input.text, [], []);
             return { chatId: input.chatId, turnId: record.turnId, status: "running" };
           }
-          const option = AGENT_SOURCE_OPTIONS.find(item => item.source === (input.source ?? "claude-local"))!;
-          const created = await chats.createChat(projectId, option.source, input.model ?? option.models[0]!.id);
+          const fallback = defaultAgent?.() ?? { source: "cloud" as const, model: AGENT_SOURCE_OPTIONS[0]!.models[0]!.id };
+          const option = AGENT_SOURCE_OPTIONS.find(item => item.source === (input.source ?? fallback.source)) ?? AGENT_SOURCE_OPTIONS[0]!;
+          const defaultModel = input.source ? (option.models[0]?.id ?? "acp-auto") : fallback.model;
+          const created = await chats.createChat(projectId, option.source, input.model ?? defaultModel);
           const chat = await chats.rename(projectId, created.sessionId, `外部 Agent · ${input.clientName ?? "未命名"}`);
           const record = await beginTurn(projectId, chat.sessionId, input.text, [], []);
           onShowChat?.(projectId, { ...await chats.state(projectId, chat.sessionId), running: true });

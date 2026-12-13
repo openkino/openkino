@@ -6,6 +6,7 @@ import type { AgentChatActions, AgentChatState, AgentSessionConfigOption, AgentS
 import openkinoMark from "../../../../assets/brand/openkino-mark.svg";
 import antigravityMark from "../../../../assets/brand/antigravity-color.svg";
 import { GenerationVendorIcon } from "../generation/generation-vendor-icons";
+import { modelVendor } from "../../../../packages/shared/models/generation-model-groups";
 import type { AgentSourceOption } from "../../../../packages/shared/ipc/agent-source-options";
 import type { GenerationApprovals } from "../../../../packages/shared/models/generation-authorization";
 
@@ -17,9 +18,16 @@ export function AgentSourceIcon({ source, size = 16 }: { source: AgentSource; si
   return <GenerationVendorIcon vendor={source === "claude-local" ? "anthropic" : "openai"} size={size} />;
 }
 
+/** Vendor mark for an individual model row (falls back to the Agent source mark for "default"/"acp-auto"). */
+export function AgentModelVendorIcon({ modelId, modelName = "", source, size = 15 }: { modelId: string; modelName?: string; source: AgentSource; size?: number }) {
+  const vendor = modelVendor(modelId, modelName);
+  if (vendor) return <GenerationVendorIcon vendor={vendor.key} size={size} />;
+  return <AgentSourceIcon source={source} size={size} />;
+}
+
 type SettingsPage = "model" | "effort" | "speed" | "mode" | "approvals";
 
-function SettingsEntry({ label, value, testId, onOpen }: { label: string; value: string; testId: string; onOpen: () => void }) {
+function SettingsEntry({ label, value, valueIcon, testId, onOpen }: { label: string; value: string; valueIcon?: ReactNode; testId: string; onOpen: () => void }) {
   return (
     <Menu.Item
       className="openkino-agent-menu-item"
@@ -28,7 +36,7 @@ function SettingsEntry({ label, value, testId, onOpen }: { label: string; value:
       onKeyDown={event => { if (event.key === "ArrowRight") { event.preventDefault(); onOpen(); } }}
     >
       <span className="openkino-agent-menu-label-text">{label}</span>
-      <span className="openkino-agent-menu-value" title={value}>{value}</span>
+      <span className="openkino-agent-menu-value" title={value}>{valueIcon}<span className="openkino-agent-menu-value-text">{value}</span></span>
       <ChevronRight aria-hidden="true" />
     </Menu.Item>
   );
@@ -124,15 +132,35 @@ export function AgentModelMenu({ state, actions, sourceOptions, container }: { s
   const effortOption = options.find(item => item.category === "thought_level" || item.id === "effort" || item.id === "reasoning_effort" || item.id === "thought_level");
   const speedOption = options.find(item => item.category === "model_config" || item.id === "fast-mode" || item.id === "fast" || item.id === "speed");
 
-  const cloudRouteMatchesSession =
-    state.source !== "cloud" ||
-    !modelOption ||
-    active.models.some(item => modelOption.values.some(value => value.value === item.id));
-  const cloudModelOption: AgentSessionConfigOption | undefined =
-    state.source === "cloud" && (!modelOption || !cloudRouteMatchesSession)
-      ? { id: "model", name: "Model", category: "model", currentValue: normalizedModel, values: fallbackModels.map(item => ({ value: item.id, name: item.label })) }
-      : undefined;
-  const effectiveModel = (cloudRouteMatchesSession ? modelOption : undefined) ?? cloudModelOption;
+  // For OpenKino Cloud, always surface the latest gateway catalog (so newly added models like Claude Opus 5.5
+  // appear immediately even on sessions created before a catalog update).
+  const cloudValues = state.source === "cloud" ? (() => {
+    const seen = new Set<string>();
+    const merged: { value: string; name: string }[] = [];
+    for (const item of fallbackModels) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      merged.push({ value: item.id, name: item.label });
+    }
+    for (const item of modelOption?.values ?? []) {
+      if (seen.has(item.value)) continue;
+      seen.add(item.value);
+      merged.push({ value: item.value, name: item.name });
+    }
+    return merged;
+  })() : undefined;
+  const effectiveModel: AgentSessionConfigOption | undefined =
+    state.source === "cloud"
+      ? {
+          id: modelOption?.id ?? "model",
+          name: modelOption?.name ?? "Model",
+          category: "model",
+          currentValue: modelOption?.currentValue && cloudValues!.some(item => item.value === modelOption.currentValue)
+            ? modelOption.currentValue
+            : normalizedModel,
+          values: cloudValues!,
+        }
+      : modelOption;
   // The adapter annotates names, e.g. "Default (recommended)"; the composer only has room for the name.
   const modelLabel = (currentOptionLabel(effectiveModel) ?? fallbackModel.label)
     .replace(/\s*[(（].*[)）]$/, "")
@@ -174,12 +202,15 @@ export function AgentModelMenu({ state, actions, sourceOptions, container }: { s
             value={effectiveModel.currentValue}
             onValueChange={id => {
               if (id === effectiveModel.currentValue) return;
-              if (modelOption) void actions.setConfigOption!(modelOption.id, id);
+              if (modelOption && modelOption.values.some(item => item.value === id)) void actions.setConfigOption!(modelOption.id, id);
               else void actions.selectSource(state.source, id);
             }}
           >
             {effectiveModel.values.map(item => (
               <Menu.RadioItem key={item.value} className="openkino-agent-menu-item openkino-agent-menu-wrap-item" value={item.value} onSelect={keepOpen} data-model-id={item.value}>
+                <span className="openkino-agent-menu-icon-frame">
+                  <AgentModelVendorIcon modelId={item.value} modelName={item.name} source={state.source} size={15} />
+                </span>
                 <span className="openkino-agent-menu-label-text">{item.name}</span>
                 <Menu.ItemIndicator className="openkino-agent-menu-dot" />
               </Menu.RadioItem>
@@ -305,7 +336,13 @@ export function AgentModelMenu({ state, actions, sourceOptions, container }: { s
               <Menu.Separator className="openkino-agent-menu-separator" />
               <Menu.Label className="openkino-agent-menu-label">{copy.settings}</Menu.Label>
               {effectiveModel && (
-                <SettingsEntry label={copy.agentModel} value={modelLabel} testId="agent-model-submenu" onOpen={() => setPage("model")} />
+                <SettingsEntry
+                  label={copy.agentModel}
+                  value={modelLabel}
+                  valueIcon={<AgentModelVendorIcon modelId={effectiveModel.currentValue} modelName={modelLabel} source={state.source} size={13} />}
+                  testId="agent-model-submenu"
+                  onOpen={() => setPage("model")}
+                />
               )}
               {effortOption && effortLabel && (
                 <SettingsEntry label={copy.agentEffort} value={effortLabel} testId="agent-effort-submenu" onOpen={() => setPage("effort")} />

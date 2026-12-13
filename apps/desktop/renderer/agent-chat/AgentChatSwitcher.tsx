@@ -7,6 +7,8 @@ import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-languag
 
 export interface AgentChatList {
   chats: AgentChatState[];
+  defaultSource?: AgentChatState["source"];
+  defaultModel?: string;
   refresh(): void | Promise<void>;
   select(chatId: string): void | Promise<void>;
   create(source: AgentChatState["source"], model: string): void | Promise<void>;
@@ -85,7 +87,7 @@ export function AgentChatSwitcher({ state, list, container }: { state: AgentChat
   const renameInputRef = useRef<HTMLInputElement>(null);
   const rows = visibleChats(list.chats, state);
   const groups = groupAgentChatsByAge(rows, openedAt ?? Date.now());
-  const create = () => void list.create(state.source, state.model);
+  const create = () => void list.create(list.defaultSource ?? state.source, list.defaultModel ?? state.model);
   const remove = (chatId: string) => void list.delete?.(chatId);
   const startRename = (chat: AgentChatState) => {
     setRenamingId(chat.sessionId);

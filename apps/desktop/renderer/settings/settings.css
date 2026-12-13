@@ -1191,6 +1191,44 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
   padding: 4px 16px;
   margin-bottom: 0;
 }
+.settings-models-card .settings-model-control .ok-select-trigger,
+.settings-asr-control .ok-select-trigger {
+  width: 240px;
+  max-width: 100%;
+}
+.settings-asr-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.settings-asr-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.settings-asr-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--home-t2);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.settings-asr-badge.is-ready {
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(34, 197, 94, 0.25);
+}
+.settings-asr-action {
+  height: 32px;
+  padding: 0 10px;
+}
 .settings-oauth-card {
   padding: 4px 16px;
   margin-bottom: 0;

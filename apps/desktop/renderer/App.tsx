@@ -70,7 +70,7 @@ import { projectSaveError } from "../../../packages/shared/domain/project-save-e
 import { Canvas, agentFileTask } from "./canvas/Canvas";
 import { SCANNED_PDF_TEXT_ERROR } from "../../../packages/shared/domain/document-errors";
 import { useDrawerEscape } from "./canvas/use-drawer-escape";
-import { AgentPanel } from "./agent-chat/AgentPanel";
+import { AgentPanel, type AgentCreationRequest } from "./agent-chat/AgentPanel";
 import { DEFAULT_AGENT_WIDTH } from "./agent-chat/AgentPanelResizer";
 import { Drawer } from "./canvas/Drawer";
 import { VideoEditorWorkspace } from "./editor/VideoEditorWorkspace";
@@ -89,7 +89,7 @@ const AudioEditor = lazy(() => import("./editor/AudioEditor").then(m => ({ defau
 const TemplateEditor = lazy(() => import("./generation/CatalogDialogs").then(m => ({ default: m.TemplateEditor })));
 import { useElementCanvasPicker } from "./canvas/use-element-canvas-picker";
 import { NodeSearch } from "./canvas/NodeSearch";
-import { HistoryPanel } from "./canvas/HistoryPanel";
+import { AssetsDrawer, type AssetsTab } from "./canvas/AssetsDrawer";
 import { ProjectTrash } from "./canvas/ProjectTrash";
 import { BuildInfo } from "./shell/BuildInfo";
 import type { HistorySelection } from "../../../packages/shared/domain/history";
@@ -119,7 +119,7 @@ export type Dispatch = (
   expected?: Parameters<NativeAPI["dispatch"]>[1],
 ) => Promise<Project | undefined>;
 export type DrawerName =
-  "search" | "library" | "templates" | "history" | "elements" | "trash" | "favorites" | "edits";
+  "search" | "assets" | "templates" | "elements" | "trash" | "favorites" | "edits";
 
 const removesDraftOwner = (command: Command): boolean =>
   ["delete_nodes", "undo", "redo"].includes(command.type) ||
@@ -174,6 +174,7 @@ export function App() {
     if (shownProjectId) setOpenTabs(tabs => tabs.includes(shownProjectId) ? tabs : [...tabs, shownProjectId]);
   }, [shownProjectId]);
   const [agentEntry, setAgentEntry] = useState<AgentEntryRequest>();
+  const [agentCreationRequest, setAgentCreationRequest] = useState<AgentCreationRequest>();
   // The home task's model, readable by the new project's panel before newProject
   // resolves: the main process announces the new project before its IPC reply.
   const [homeTaskModel, setHomeTaskModel] = useState<import('./home/home-models').HomeAgentModel>();
@@ -220,10 +221,11 @@ export function App() {
       if (edit && projectRef.current?.id === projectId) { setHomeOpen(false); setOpenEdit(edit.nodeId); }
     });
   }, [project?.id]);
+  const [assetsInitialTab, setAssetsInitialTab] = useState<AssetsTab>("canvas");
   const [historyExpandedProject, setHistoryExpandedProject] =
     useState<string>();
   const historyExpanded =
-    drawer === "history" && historyExpandedProject === project?.id;
+    drawer === "assets" && historyExpandedProject === project?.id;
   const [elementSeed, setElementSeed] = useState<{
     projectId: string;
     element: ElementRecord;
@@ -527,9 +529,11 @@ export function App() {
       .getSettings()
       .then(setSettings)
       .catch((e) => notify(String(e)));
+    const unsubscribeSettings = window.studio.onSettingsChanged?.(setSettings);
     return () => {
       active = false;
       remove();
+      unsubscribeSettings?.();
     };
   }, [receive, notify]);
   useEffect(() => {
@@ -709,6 +713,7 @@ export function App() {
         // A successful panel transition is also used by Agent view readback.
         flushSync(() => {
           if (next !== null) setBrowserOpen(false);
+          if (next !== "assets") setAssetsInitialTab("canvas");
           setDrawer(next);
         });
         return true;
@@ -772,6 +777,14 @@ export function App() {
     try { saveAgentEntry(request); } catch { notify("无法保存任务恢复副本，请保留原文。"); return; }
     setAgentEntry(request); setAgentOpen(true);
   };
+  const referenceNodesToAgent = useCallback((nodeIds: string[]) => {
+    const current = projectRef.current;
+    if (!current || !nodeIds.length) return;
+    const valid = [...new Set(nodeIds)].filter(id => current.nodes.some(node => node.id === id));
+    if (!valid.length) return;
+    setAgentCreationRequest({ id: uid(), projectId: current.id, title: "", prompt: "", submit: false, append: true, nodeIds: valid });
+    setAgentOpen(true);
+  }, []);
   const submitHomeTask = async (text: string, model?: import('./home/home-models').HomeAgentModel, options?: import('../../../packages/shared/domain/home-composer').HomeTaskOptions) => {
     let request: AgentEntryRequest | undefined;
     const opened = await switchProject(async () => {
@@ -922,8 +935,9 @@ export function App() {
         else n.assetId = asset.id;
         if (asset.kind === "lut") n.text = `颜色 LUT：${asset.name}\n已保存为项目素材，可用于合成调色。`;
         if(n.config && settings && asset.kind !== "font" && asset.kind !== "lut") n.config = configuredGeneration(asset.kind, settings);
-        if (mediaOrigin && (n.kind === "image" || n.kind === "video")) {
-          n.mediaOrigin = mediaOrigin;
+        const resolvedOrigin = mediaOrigin ?? (asset.source === "import" && !asset.generationPrompt ? "upload" : undefined);
+        if (resolvedOrigin && (n.kind === "image" || n.kind === "video")) {
+          n.mediaOrigin = resolvedOrigin;
           n.title = asset.name.replace(/\.[^.]+$/, "") || asset.name;
         }
         if (asset.width && asset.height) {
@@ -1728,9 +1742,10 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
       if (openingCatalog.current) return;
       openingCatalog.current = true;
       try {
+        if (operation === "library") setAssetsInitialTab("folders");
         if (
           !(await changeDrawer(
-            operation === "library" ? "library" : "elements",
+            operation === "library" ? "assets" : "elements",
           ))
         )
           return;
@@ -1954,7 +1969,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         account={canvasLinkScheme === "openkino"
           ? <PlatformAccountDropdown projectId={project.id} onOpenCredits={() => openCreditsCenter("topup")} />
           : <button type="button" className="shell-tab-account" onClick={() => {  setPlatformOpen(true); }}>平台模型</button>} />}
-      {homeOpen && <Home projectId={project.id} section={homeSection} onSection={setHomeSection} onSettings={openSettings} onCredits={() => openCreditsCenter("topup")} onAccount={browserCanvas ? () => {setPlatformOpen(true);} : undefined} onModelSetup={() => { setHomeOpen(false); setAgentOpen(true); }} projects={!projectListReady||recentProjects.some(item=>item.id===project.id)?recentProjects:[{id:project.id,name:project.name,updatedAt:project.updatedAt,nodeCount:project.nodes.length},...recentProjects]} ready={projectListReady} error={projectListError} onRefresh={() => setHomeRefresh(n => n + 1)} onSubmit={submitHomeTask}
+      {homeOpen && <Home projectId={project.id} settings={settings} section={homeSection} onSection={setHomeSection} onSettings={openSettings} onCredits={() => openCreditsCenter("topup")} onAccount={browserCanvas ? () => {setPlatformOpen(true);} : undefined} onModelSetup={() => { setHomeOpen(false); setAgentOpen(true); }} projects={!projectListReady||recentProjects.some(item=>item.id===project.id)?recentProjects:[{id:project.id,name:project.name,updatedAt:project.updatedAt,nodeCount:project.nodes.length},...recentProjects]} ready={projectListReady} error={projectListError} onRefresh={() => setHomeRefresh(n => n + 1)} onSubmit={submitHomeTask}
         onNew={() => switchProject(() => window.studio.newProject(""))}
         onNewEdit={window.studio.platformFeatures.videoEditor ? newEdit : undefined}
         onOpen={id => id===project.id ? Promise.resolve(setHomeOpen(false)) : switchProject(() => window.studio.selectProject(id))}
@@ -2173,6 +2188,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           drawer={canvasPicking.active ? null : drawer}
           onAgent={() => setAgentOpen(!agentOpen)}
           onAgentTask={enterAgentTask}
+          onReferenceToAgent={referenceNodesToAgent}
           agentOpen={agentOpen && !canvasPicking.active}
           agentCursor={agentCursor}
           notify={notify}
@@ -2217,15 +2233,22 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             onClose={() => changeDrawer(null)}
             disabled={canvasPicking.active || preparingClose}
           />
-        {drawer === "history" && (
-          <HistoryPanel
-            key={"history:" + project.id}
+        {drawer === "assets" && (
+          <AssetsDrawer
+            key={"assets:" + project.id}
             project={project}
+            initialTab={assetsInitialTab}
+            librarySeed={
+              librarySeed?.projectId === project.id
+                ? librarySeed.entry
+                : undefined
+            }
+            onLibrarySeedUsed={() => setLibrarySeed(undefined)}
             onClose={() => changeDrawer(null)}
-            onApply={applyHistory}
-            onDownload={downloadHistory}
-            onResume={resumeHistory}
-            onRetry={selected=>historyOperation(async()=>{await window.studio.retryTask(structuredClone(selected));return true;})}
+            onApplyHistory={applyHistory}
+            onDownloadHistory={downloadHistory}
+            onResumeHistory={resumeHistory}
+            onRetryHistory={selected=>historyOperation(async()=>{await window.studio.retryTask(structuredClone(selected));return true;})}
             onExpandedChange={(expanded) =>
               setHistoryExpandedProject(expanded ? project.id : undefined)
             }
@@ -2234,13 +2257,16 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
                 ? locateNode(nodeId, undefined, signal)
                 : Promise.resolve(false)
             }
+            onUseAssets={(assets) => addAssets(assets)}
+            onImportMedia={() => importMedia()}
+            notify={notify}
             disabled={canvasPicking.active || preparingClose}
           />
         )}
         {drawer === "trash" && <ProjectTrash key={project.id} project={project} dispatch={dispatch} onClose={() => changeDrawer(null)} />}
         {drawer === "edits" && !openEdit && <EditsDrawer key={project.id} edits={canvasEdits} assets={project.assets} projectId={project.id}
           onOpen={setOpenEdit} onLocate={id => focus([id], undefined, true)} onCreate={createCenteredEdit} onClose={() => void changeDrawer(null)} />}
-        {drawer && drawer !== "search" && drawer !== "history" && drawer !== "trash" && drawer !== "favorites" && drawer !== "edits" && (
+        {drawer && drawer !== "search" && drawer !== "assets" && drawer !== "trash" && drawer !== "favorites" && drawer !== "edits" && (
           <Drawer
             key={project.id + drawer}
             name={drawer}
@@ -2252,20 +2278,12 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
                 : undefined
             }
             onElementSeedUsed={() => setElementSeed(undefined)}
-            librarySeed={
-              librarySeed?.projectId === project.id
-                ? librarySeed.entry
-                : undefined
-            }
-            onLibrarySeedUsed={() => setLibrarySeed(undefined)}
             onClose={() => void changeDrawer(null)}
             point={{
               x: (360 - viewport.x) / viewport.zoom,
               y: (180 - viewport.y) / viewport.zoom,
             }}
             onFocus={focus}
-            onUse={(assets) => addAssets(assets)}
-            onImport={() => importMedia()}
             notify={notify}
             canvasPicking={canvasPicking.active}
             onSelectCanvas={canvasPicking.pick}
@@ -2362,9 +2380,12 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           focusRequest={agentFocusRequest}
           visible={!homeOpen && agentOpen && !canvasPicking.active && !historyExpanded}
           entryRequest={agentEntry?.projectId === project.id ? agentEntry : undefined}
+          creationRequest={agentCreationRequest?.projectId === project.id ? agentCreationRequest : undefined}
+          onCreationPrepared={id => setAgentCreationRequest(current => current?.id === id ? undefined : current)}
           homeModel={homeTaskModel}
           viewingName={viewingNode?.title}
           project={project}
+          settings={settings}
           selection={viewingNode ? [viewingNode.id, ...selection.filter(id => id !== viewingNode.id)] : selection}
           onLocate={nodeId => { void locateNode(nodeId); }}
           onCollapse={() => setAgentOpen(false)}

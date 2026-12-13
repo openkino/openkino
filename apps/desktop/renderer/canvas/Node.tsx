@@ -2212,43 +2212,48 @@ function LocalNodeComposer({
                 {locale === "en" ? "Mock · Local simulation" : "Mock · 本地模拟"}
                 {config.provider === "mock" && <Check size={13} />}
               </button>}
-              {node.kind !== "text" && (
-                <button
-                  onClick={async () => {
-                    setModelOpen(false);
-                    try {
-                      const settings = await window.studio.getSettings();
-                      const defaultModelId = node.kind === "audio" ? settings.audioModel ?? defaultConfig("audio").model : node.kind === "video" ? settings.videoModel : settings.imageModel;
-                      const configured = generationModel(node.kind, defaultModelId);
-                      if (configured?.provider === "local_cli") {
-                        const status = await window.studio.localCliMediaStatus(localCliOf(configured.id)?.cli ?? "codex");
-                        if (!status.available) { notify(status.detail); return; }
-                      }
-                      await save(
-                        configuredGeneration(node.kind, {
-                          ...settings,
-                          provider: "openkino",
-                        }),
-                      );
-                    } catch (e) {
-                      notify(String(e));
+              <button
+                onClick={async () => {
+                  setModelOpen(false);
+                  try {
+                    const settings = await window.studio.getSettings();
+                    const defaultModelId = node.kind === "text"
+                      ? settings.textModel ?? defaultConfig("text", true).model
+                      : node.kind === "audio"
+                        ? settings.audioModel ?? defaultConfig("audio").model
+                        : node.kind === "video"
+                          ? settings.videoModel
+                          : settings.imageModel;
+                    const configured = generationModel(node.kind, defaultModelId);
+                    if (configured?.provider === "local_cli") {
+                      const cli = node.kind === "text"
+                        ? (localTextCliOf(configured.id) ?? "codex")
+                        : (localCliOf(configured.id)?.cli ?? "codex");
+                      const status = await window.studio.localCliMediaStatus(cli);
+                      if (!status.available) { notify(status.detail); return; }
                     }
-                  }}
-                >
-                  {composerCopy.useDefault}
-                </button>
-              )}
-              {node.kind !== "text" && (
-                <button
-                  onClick={() => {
-                    onSettings();
-                    setModelOpen(false);
-                  }}
-                >
-                  {composerCopy.configureModel}
-                  <SlidersHorizontal size={13} />
-                </button>
-              )}
+                    await save(
+                      configuredGeneration(node.kind, {
+                        ...settings,
+                        provider: "openkino",
+                      }),
+                    );
+                  } catch (e) {
+                    notify(String(e));
+                  }
+                }}
+              >
+                {composerCopy.useDefault}
+              </button>
+              <button
+                onClick={() => {
+                  onSettings();
+                  setModelOpen(false);
+                }}
+              >
+                {composerCopy.configureModel}
+                <SlidersHorizontal size={13} />
+              </button>
               <p>
                 {node.kind === "text"
                   ? MOCK_PROVIDER_ENABLED && isMock

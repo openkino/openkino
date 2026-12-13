@@ -4,7 +4,7 @@ import type { DesktopMessageId } from "../../../../packages/shared/i18n/locales/
 import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { ArrowUp, Check, File as FileIcon, Paperclip, Plus, Square, X } from "lucide-react";
+import { ArrowUp, AtSign, Check, File as FileIcon, Paperclip, Plus, Square, X } from "lucide-react";
 import type { AgentAttachment, AgentChatActions, AgentChatState, AgentUserReference } from "../../../../packages/shared/ipc/agent-chat-contract";
 import { normalizePromptDocument, promptDocumentFromText, promptDocumentText, type PromptDocument, type PromptPart } from "../../../../packages/shared/media/prompt-document";
 import type { GenerationReference, Project } from "../../../../packages/shared/ipc/types";
@@ -16,7 +16,7 @@ import { AgentApprovalSlot, AgentElicitationSlot, AgentPlanCard, AgentQueueStrip
 import type { AgentPromptQueue } from "./runtime";
 
 /** A task handed over from the canvas or home: sent directly, or left in the input when not submitted. */
-export interface AgentComposerRequest { id: string; text: string; submit: boolean; references?: AgentUserReference[] }
+export interface AgentComposerRequest { id: string; text: string; submit: boolean; append?: boolean; references?: AgentUserReference[] }
 
 export interface AgentRequestHandoff {
   request: AgentComposerRequest;
@@ -53,11 +53,28 @@ function mentionReferences(project: Project, selection: readonly string[]): Gene
 
 /** A prefilled task carries its nodes as visible, removable @ tokens. */
 function handoffDocument(request: AgentComposerRequest, project: Project): PromptDocument {
-  const tokens = (request.references ?? []).flatMap((reference): PromptPart[] => [
-    { type: "reference", id: crypto.randomUUID(), edgeId: reference.nodeId, sourceNodeId: reference.nodeId, label: project.nodes.find(node => node.id === reference.nodeId)!.title },
-    { type: "text", text: " " },
-  ]);
-  return normalizePromptDocument({ version: 1, parts: [...tokens, { type: "text", text: request.text }] });
+  const tokens = (request.references ?? []).flatMap((reference): PromptPart[] => {
+    const node = project.nodes.find(item => item.id === reference.nodeId);
+    if (!node) return [];
+    return [
+      { type: "reference", id: crypto.randomUUID(), edgeId: reference.nodeId, sourceNodeId: reference.nodeId, label: node.title },
+      { type: "text", text: " " },
+    ];
+  });
+  return normalizePromptDocument({ version: 1, parts: [...tokens, ...(request.text ? [{ type: "text" as const, text: request.text }] : [])] });
+}
+
+/** Appends canvas node @ tokens to whatever the user has already drafted without discarding text. */
+function appendHandoffReferences(current: PromptDocument, request: AgentComposerRequest, project: Project): PromptDocument {
+  const added = handoffDocument(request, project);
+  if (!added.parts.length) return current;
+  const existingText = promptDocumentText(current);
+  if (!existingText) return added;
+  const needsSpace = !/\s$/.test(existingText);
+  return normalizePromptDocument({
+    version: 1,
+    parts: [...current.parts, ...(needsSpace ? [{ type: "text" as const, text: " " }] : []), ...added.parts],
+  });
 }
 
 /** Sends that fail together all come back, after whatever the user has typed since. */
@@ -194,9 +211,14 @@ export function AgentComposer({ state, actions, statusBar, menuContainer, projec
   useEffect(() => {
     if (!handoff || !request || !handoff.claim(request.id)) return;
     const sending = request.submit && !state.running;
-    const handed = handoffDocument(request, project);
-    if (sending) send(request.text, handed, request.references);
-    else {
+    if (sending) {
+      const handed = handoffDocument(request, project);
+      send(request.text, handed, request.references);
+    } else if (request.append) {
+      setDocument(current => appendHandoffReferences(current, request, project));
+      editor.current!.focus();
+    } else {
+      const handed = handoffDocument(request, project);
       setDocument(handed);
       editor.current!.focus();
     }
@@ -303,12 +325,27 @@ export function AgentComposer({ state, actions, statusBar, menuContainer, projec
             onToggle={id => { setStyleId(id === styleId ? undefined : id); setOpenTool(undefined); }}
             clearLabel={copy.noStyle} onClear={() => { setStyleId(undefined); setOpenTool(undefined); }}
           />}
+          <button
+            type="button"
+            className="openkino-agent-composer-tool"
+            data-testid="agent-mention"
+            aria-label={desktopMessage(locale, "agent.composer.mentionCanvas")}
+            title={desktopMessage(locale, "agent.composer.mentionCanvas")}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => editor.current?.openMentions()}
+          >
+            <AtSign aria-hidden="true" />
+          </button>
           <Menu.Root modal={false}>
             <Menu.Trigger asChild>
               <button type="button" className="openkino-agent-composer-tool" data-testid="agent-add" aria-label={copy.add}><Plus aria-hidden="true" /></button>
             </Menu.Trigger>
             <Menu.Portal container={menuContainer}>
               <Menu.Content className="openkino-agent-menu" side="top" align="end" sideOffset={6} collisionPadding={8}>
+                <Menu.Item className="openkino-agent-menu-item" data-testid="agent-add-mention" onSelect={() => { requestAnimationFrame(() => editor.current?.openMentions()); }}>
+                  <AtSign aria-hidden="true" />
+                  <span className="openkino-agent-menu-label-text">{desktopMessage(locale, "agent.composer.mentionCanvas")}</span>
+                </Menu.Item>
                 <Menu.Item className="openkino-agent-menu-item" data-testid="agent-add-file" onSelect={() => fileInput.current!.click()}>
                   <Paperclip aria-hidden="true" />
                   <span className="openkino-agent-menu-label-text">{copy.addFiles}</span>
