@@ -75,7 +75,7 @@ export function typedAddress(text: string, { search = searchAddress }: { search?
 }
 
 export function searchAddress(query: string): string {
-  return `https://www.bing.com/search?q=${encodeURIComponent(query)}`;
+  return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
 }
 
 /** The site permissions are kept by: the origin, or null. */

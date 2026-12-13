@@ -38,8 +38,8 @@ test('typed text is an address, a host, or a search', () => {
   assert.equal(typedAddress('localhost:3000'), 'http://localhost:3000/');
   assert.equal(typedAddress('127.0.0.1:8080/x'), 'http://127.0.0.1:8080/x');
   assert.equal(typedAddress('192.168.1.10'), 'http://192.168.1.10/');
-  assert.equal(typedAddress('how to color grade'), 'https://www.bing.com/search?q=how%20to%20color%20grade');
-  assert.equal(typedAddress('what is 3.5mm'), 'https://www.bing.com/search?q=what%20is%203.5mm');
+  assert.equal(typedAddress('how to color grade'), 'https://www.google.com/search?q=how%20to%20color%20grade');
+  assert.equal(typedAddress('what is 3.5mm'), 'https://www.google.com/search?q=what%20is%203.5mm');
   assert.equal(typedAddress('file:///etc/passwd'), null);
   assert.equal(typedAddress('javascript://example.com/%0aalert(1)'), null);
   assert.equal(typedAddress(''), null);
