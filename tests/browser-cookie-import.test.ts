@@ -320,7 +320,7 @@ describe("browser cookie import target site scoping", () => {
           decrypt: (blob) => Buffer.from(blob.toString("utf8").replace(/^enc:/, ""), "base64").toString("utf8"),
         },
       };
-      const runner = createAgentBrowserRunner(dataRoot, { embeddedBrowser });
+      const runner = createAgentBrowserRunner(dataRoot, { embeddedBrowser, importHome: home });
 
       // --- P1-07: Alias discovery, import domain preservation, Xiaohongshu→rednote finishLogin, X/Twitter single active ---
       const futureChromeUtc = BigInt(Math.floor(Date.now() / 1000) + 3600) * 1000000n + 11644473600000000n;
@@ -430,8 +430,8 @@ describe("browser cookie import target site scoping", () => {
       expect(afterConcurrent.some(a => a.url?.includes("shotdeck.com"))).toBe(true);
       expect(afterConcurrent.some(a => a.url?.includes("refcut.io"))).toBe(true);
 
-      // --- P2-06: importBatch returns explicit results for invalid & duplicate entries ---
-      const batchInvalid = await runner.accounts.importBatch({
+      // --- P2-06: importBatch uses isolated synthetic importHome and returns explicit results for every item (including >30 limit) ---
+      const batchMixed = await runner.accounts.importBatch({
         browser: "chrome",
         profileDirectory: "Default",
         sites: [
@@ -439,16 +439,60 @@ describe("browser cookie import target site scoping", () => {
           { url: "https://x.com/", name: "X" },
           { url: "https://twitter.com/", name: "DupX" },
         ],
-      }).catch(() => null);
-      // Note: readBrowserImportCookiesBatch reads real local Chrome only if profile exists; test pure validation when all items fail validation:
-      const badOnly = await runner.accounts.importBatch({
+      });
+      expect(batchMixed.results).toHaveLength(3);
+      expect(batchMixed.results[0].errorCode).toBe("invalid_url");
+      expect(batchMixed.results[1].imported).toBe(1);
+      expect(batchMixed.results[1].account?.url).toBe("https://twitter.com/");
+      expect(batchMixed.results[2].errorCode).toBe("duplicate_site");
+
+      const thirtyOne = await runner.accounts.importBatch({
         browser: "chrome",
         profileDirectory: "Default",
-        sites: [{ url: "ftp://example.org/", name: "Bad" }],
+        sites: Array.from({ length: 31 }, (_, i) => ({ url: `ftp://bad-${i}.example/`, name: `Bad ${i}` })),
       });
-      expect(badOnly.results).toHaveLength(1);
-      expect(badOnly.results[0].errorCode).toBe("invalid_url");
-      void batchInvalid;
+      expect(thirtyOne.results).toHaveLength(31);
+      expect(thirtyOne.results[30].errorCode).toBe("limit_exceeded");
+
+      // --- P1-05: Repeated relogin preserves pendingRestoreAccountId; cross-site cancel clears unfinished target cookies ---
+      await runner.accounts.activate(twAccB.id);
+      await runner.accounts.relogin(xAccA.id);
+      await runner.accounts.relogin(xAccA.id); // repeated relogin must keep B as pendingRestoreAccountId
+      await runner.accounts.cancelLogin(xAccA.id);
+      expect((await runner.accounts.list()).find(a => a.id === twAccB.id)?.active).toBe(true);
+      expect(storedCookies.find(c => c.domain === ".twitter.com")?.value).toBe("tok_B");
+
+      // Cross-site retargeting cancel with no previous target account clears unfinished target cookies
+      const emptySiteAcc = await runner.accounts.add("Solo X", "https://x.com/");
+      storedCookies.push({ name: "auth_token", value: "solo_tok", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      await runner.accounts.finishLogin(emptySiteAcc.id);
+      await runner.accounts.relogin(emptySiteAcc.id, "https://pinterest.com/");
+      storedCookies.push({ name: "pin_sess", value: "unfinished_pin", domain: ".pinterest.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      await runner.accounts.cancelLogin(emptySiteAcc.id);
+      expect(storedCookies.some(c => c.domain === ".pinterest.com")).toBe(false);
+
+      // --- P1-06: Active retargeting at tab-limit preserves confirmed vault; removing pending retargeted account clears target not sibling ---
+      await runner.accounts.activate(xAccA.id);
+      storedCookies.push({ name: "auth_token", value: "mutated_live_A", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      failOpenTab = true;
+      await expect(runner.accounts.relogin(xAccA.id, "https://behance.net/")).rejects.toThrow("tab limit");
+      failOpenTab = false;
+      // Original vault of xAccA must still hold tok_A (not mutated_live_A)
+      await runner.accounts.activate(twAccB.id);
+      await runner.accounts.activate(xAccA.id);
+      expect(storedCookies.find(c => c.domain === ".x.com")?.value).toBe("tok_A");
+
+      // Removing inactive X account while pending retargeted to Behance clears Behance, preserves active X sibling
+      await runner.accounts.activate(twAccB.id);
+      await runner.accounts.relogin(emptySiteAcc.id, "https://behance.net/");
+      storedCookies.push({ name: "bh_tok", value: "unfinished_bh", domain: ".behance.net", path: "/", expires: -1, httpOnly: true, secure: true });
+      await runner.accounts.remove(emptySiteAcc.id);
+      expect(storedCookies.some(c => c.domain === ".behance.net")).toBe(false);
+      expect(storedCookies.find(c => c.domain === ".twitter.com")?.value).toBe("tok_B");
+
+      // --- P1-07: Alias-only reimport into existing X account updates URL to twitter.com ---
+      await runner.accounts.importCookies({ browser: "chrome", profileDirectory: "Default", accountId: xAccA.id });
+      expect((await runner.accounts.list()).find(a => a.id === xAccA.id)?.url).toBe("https://twitter.com/");
 
       // --- P1-01: clearAll wipes storage, vaults (including orphaned vaults), login metadata, prevents recovery, reloads all tabs ---
       const orphanVault = path.join(dataRoot, "browser-accounts", "orphaned-old-account", "cookies.vault");
@@ -469,6 +513,131 @@ describe("browser cookie import target site scoping", () => {
     } finally {
       fs.rmSync(dataRoot, { recursive: true, force: true });
       fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("handles P1-03 partial clear/restore, concurrent downloadState isolation, and legacy multi-active alias stores", async () => {
+    const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), "openkino-r2-p1-"));
+    try {
+      let storedCookies: AgentBrowserCookie[] = [];
+      let failAfterFirstRemove = false;
+      let rejectSecondOnRestore = false;
+      let pauseImportResolve: (() => void) | null = null;
+      let pauseImportStarted: (() => void) | null = null;
+
+      const embeddedBrowser: EmbeddedBrowserCredentials = {
+        openLoginTab: () => {},
+        importCookies: async (cookies) => {
+          if (rejectSecondOnRestore && cookies.length >= 2) {
+            rejectSecondOnRestore = false;
+            storedCookies = [...storedCookies, cookies[0]];
+            return { imported: 1, rejected: cookies.length - 1, firstError: "rejected 2nd cookie" };
+          }
+          storedCookies = [...storedCookies.filter(c => !cookies.some(n => n.domain === c.domain && n.name === c.name)), ...cookies];
+          if (pauseImportResolve) {
+            pauseImportStarted?.();
+            await new Promise<void>(resolve => { const done = pauseImportResolve!; pauseImportResolve = null; done(); setTimeout(resolve, 25); });
+          }
+          return { imported: cookies.length, rejected: 0 };
+        },
+        clearSiteCookies: async (site) => {
+          if (failAfterFirstRemove) {
+            failAfterFirstRemove = false;
+            const idx = storedCookies.findIndex(c => cookieMatchesTargetSite(c.domain, site));
+            if (idx >= 0) storedCookies.splice(idx, 1);
+            throw new Error("partial clear failure");
+          }
+          storedCookies = storedCookies.filter(c => !cookieMatchesTargetSite(c.domain, site));
+        },
+        readCookies: async (site) => site ? storedCookies.filter(c => cookieMatchesTargetSite(c.domain, site)) : [...storedCookies],
+        vault: {
+          encrypt: (plain) => Buffer.from(`enc:${Buffer.from(plain, "utf8").toString("base64")}`, "utf8"),
+          decrypt: (blob) => Buffer.from(blob.toString("utf8").replace(/^enc:/, ""), "base64").toString("utf8"),
+        },
+      };
+      const runner = createAgentBrowserRunner(dataRoot, { embeddedBrowser });
+
+      // Seed A (1 cookie) and B (2 cookies, active)
+      const accA = await runner.accounts.add("A", "https://x.com/");
+      storedCookies.push({ name: "c1", value: "A1", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      await runner.accounts.finishLogin(accA.id);
+      const accB = await runner.accounts.add("B", "https://x.com/");
+      storedCookies.push(
+        { name: "c1", value: "B1", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true },
+        { name: "c2", value: "B2", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true },
+      );
+      await runner.accounts.finishLogin(accB.id);
+
+      // P1-03a: Partial clearSiteCookies failure rolls back BOTH cookies of B
+      failAfterFirstRemove = true;
+      await expect(runner.accounts.activate(accA.id)).rejects.toThrow("partial clear failure");
+      expect(storedCookies.map(c => c.value).sort()).toEqual(["B1", "B2"]);
+
+      // P1-03b: Partial restore (1 of 2 cookies restored) is reported as rollback failure, not swallowed
+      failAfterFirstRemove = true;
+      rejectSecondOnRestore = true;
+      await expect(runner.accounts.activate(accA.id)).rejects.toThrow(/rollback failed.*rejected 2nd cookie/);
+      // Restore clean B state
+      storedCookies = [
+        { name: "c1", value: "B1", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true },
+        { name: "c2", value: "B2", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true },
+      ];
+
+      // Concurrent downloadState("B") while switching B -> A waits for the lock and returns ONLY B's cookies
+      let importStarted = false;
+      pauseImportStarted = () => { importStarted = true; };
+      pauseImportResolve = () => {};
+      const switchPromise = runner.accounts.activate(accA.id);
+      const dlFile = path.join(dataRoot, "dl-b-during-switch.json");
+      const dlPromise = runner.downloadState("B", "s1", dlFile);
+      await Promise.all([switchPromise, dlPromise]);
+      expect(importStarted).toBe(true);
+      const dlCookies = JSON.parse(fs.readFileSync(dlFile, "utf8")).cookies.map((c: AgentBrowserCookie) => c.value).sort();
+      expect(dlCookies).toEqual(["B1", "B2"]);
+
+      // P1-07 Legacy multi-active alias store upgrade: simulate 4dc737f store with both x.com & twitter.com active + mixed live cookies
+      const legacyDir = fs.mkdtempSync(path.join(os.tmpdir(), "openkino-legacy-alias-"));
+      try {
+        const accountsDir = path.join(legacyDir, "browser-accounts");
+        fs.mkdirSync(path.join(accountsDir, "leg-a"), { recursive: true });
+        fs.mkdirSync(path.join(accountsDir, "leg-b"), { recursive: true });
+        const enc = embeddedBrowser.vault!.encrypt;
+        fs.writeFileSync(path.join(accountsDir, "leg-a", "cookies.vault"), enc(JSON.stringify({
+          siteDomain: "x.com",
+          cookies: [{ name: "tok", value: "A", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true }],
+        })));
+        fs.writeFileSync(path.join(accountsDir, "leg-b", "cookies.vault"), enc(JSON.stringify({
+          siteDomain: "twitter.com",
+          cookies: [{ name: "tok", value: "B", domain: ".twitter.com", path: "/", expires: -1, httpOnly: true, secure: true }],
+        })));
+        fs.writeFileSync(path.join(accountsDir, "index.json"), JSON.stringify([
+          { id: "leg-a", name: "LegA", url: "https://x.com/", lastLoginAt: "2026-12-01T00:00:00.000Z", active: true },
+          { id: "leg-b", name: "LegB", url: "https://twitter.com/", lastLoginAt: "2026-12-02T00:00:00.000Z", active: true },
+        ]));
+        storedCookies = [
+          { name: "tok", value: "A", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true },
+          { name: "tok", value: "B", domain: ".twitter.com", path: "/", expires: -1, httpOnly: true, secure: true },
+        ];
+        const legacyRunner = createAgentBrowserRunner(legacyDir, { embeddedBrowser });
+        const listed = await legacyRunner.accounts.list();
+        expect(listed.find(a => a.id === "leg-a")?.active).toBe(false);
+        expect(listed.find(a => a.id === "leg-b")?.active).toBe(true);
+
+        const dlA = path.join(legacyDir, "a.json");
+        const dlB = path.join(legacyDir, "b.json");
+        await legacyRunner.downloadState("LegA", "s", dlA);
+        await legacyRunner.downloadState("LegB", "s", dlB);
+        expect(JSON.parse(fs.readFileSync(dlA, "utf8")).cookies.map((c: AgentBrowserCookie) => c.value)).toEqual(["A"]);
+        expect(JSON.parse(fs.readFileSync(dlB, "utf8")).cookies.map((c: AgentBrowserCookie) => c.value)).toEqual(["B"]);
+
+        // Removing displayed-inactive LegA must NOT clear LegB's live login
+        await legacyRunner.accounts.remove("leg-a");
+        expect(storedCookies.some(c => c.value === "B")).toBe(true);
+      } finally {
+        fs.rmSync(legacyDir, { recursive: true, force: true });
+      }
+    } finally {
+      fs.rmSync(dataRoot, { recursive: true, force: true });
     }
   });
 });

@@ -156,6 +156,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
   const byContents = new Map<number, { projectId: string; tab: Tab }>();
   /** Where each window shows its project's panel page area; insertion order = most recently placed last. */
   const placements = new Map<BrowserWindow, { projectId: string; bounds: AppBrowserBounds | null }>();
+  const hostFocusScopes = new Map<BrowserWindow, "browser" | "agent">();
   let lastBounds = FIRST_BOUNDS;
   const asking = new Map<string, Promise<{ allow: boolean; remember: boolean }>>();
 
@@ -478,7 +479,14 @@ export function createAppBrowser(o: AppBrowserOptions) {
       const seq = ++tab.faviconSeq;
       const gen = tab.docGeneration;
       const candidates = safeFaviconUrls(favicons, o.ownOrigins()).slice(0, 4);
-      if (!candidates.length) return;
+      if (!candidates.length) {
+        if (tab.favicon !== null || tab.faviconSite !== null) {
+          tab.favicon = null;
+          tab.faviconSite = null;
+          changed();
+        }
+        return;
+      }
       const pageSite = siteOf(page.getURL());
       void (async () => {
         for (const candidate of candidates) {
@@ -489,6 +497,11 @@ export function createAppBrowser(o: AppBrowserOptions) {
             if (dataUrl !== tab.favicon) { tab.favicon = dataUrl; tab.faviconSite = pageSite; changed(); }
             return;
           }
+        }
+        if (tab.faviconSeq === seq && tab.docGeneration === gen && !tab.failed && !tab.crashed && !page.isDestroyed() && tab.favicon !== null) {
+          tab.favicon = null;
+          tab.faviconSite = null;
+          changed();
         }
       })();
     });
@@ -700,6 +713,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     /** A window closed: its placement goes; tabs attached to it wait, detached, until a window shows their project. */
     disposeWindow(win: BrowserWindow) {
       placements.delete(win);
+      hostFocusScopes.delete(win);
       for (const p of projects.values()) for (const tab of p.tabs) if (tab.host === win) { tab.host = null; tab.shown = false; }
       show();
     },
@@ -772,9 +786,14 @@ export function createAppBrowser(o: AppBrowserOptions) {
         allowLabel: w.sendYes,
       })).then(({ response }) => response === 1);
     },
-    /** Intercept window-level menu shortcuts (Cmd/Ctrl+W, Cmd/Ctrl+R) while the built-in browser is visibly open in `win`. */
+    /** Track whether host renderer keyboard focus is currently inside the Agent sidebar so browser shortcuts yield cleanly. */
+    setHostFocusScope(win: BrowserWindow, scope: "browser" | "agent") {
+      hostFocusScopes.set(win, scope);
+    },
+    /** Intercept window-level menu shortcuts (Cmd/Ctrl+W, Cmd/Ctrl+R) while the built-in browser is visibly open in `win` and focus is not in the Agent panel. */
     handleHostShortcut(win: BrowserWindow, input: Electron.Input): boolean {
       if (input.type !== "keyDown" || input.isAutoRepeat || !(mac ? input.meta : input.control) || input.alt || input.shift) return false;
+      if (hostFocusScopes.get(win) === "agent") return false;
       const placed = placements.get(win);
       if (!placed?.bounds) return false;
       const tab = tabOf(placed.projectId, null);

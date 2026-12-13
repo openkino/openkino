@@ -225,8 +225,9 @@ type StoredBrowserAccount = BrowserAccount & {
 };
 
 /** One namespace per data directory and account; uses the built-in browser when attached, else external Chrome. */
-export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBrowser?: EmbeddedBrowserCredentials } = {}) {
+export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBrowser?: EmbeddedBrowserCredentials; importHome?: string } = {}) {
   const embedded = options.embeddedBrowser;
+  const importReadOptions = options.importHome ? { home: options.importHome } : {};
   const accountsDir = path.join(dataRoot, "browser-accounts");
   const indexFile = path.join(accountsDir, "index.json");
   let accountStoreQueue: Promise<unknown> = Promise.resolve();
@@ -366,8 +367,8 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     await embedded.clearSiteCookies(targetSite, { reload: false });
     if (previousLive.length > 0) {
       const restored = await embedded.importCookies(previousLive, targetSite, { reload: false });
-      if (restored.imported === 0) {
-        throw new Error(restored.firstError ?? `Failed to restore previous cookies for ${targetSite.siteDomain}.`);
+      if (restored.imported !== previousLive.length || restored.rejected > 0) {
+        throw new Error(restored.firstError ?? `Incomplete cookie restoration for ${targetSite.siteDomain} (${restored.imported}/${previousLive.length} restored).`);
       }
     }
   };
@@ -383,10 +384,18 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     if (!embedded) throw new Error("Built-in browser is not available.");
     const { targetSite, cookies, targetAccountId, excludeSiblingId, buildNextList, notify = true } = params;
     const scopeDomain = targetSiteScopeDomain(targetSite);
-    const previousList = listRaw();
+    const rawPreviousList = listRaw();
+    const previousList = normalizeActiveFlagsRaw(rawPreviousList);
+    const hasLegacyMultiActive = rawPreviousList.filter(entry => scopeDomainOf(entry.url) === scopeDomain && entry.active === true).length > 1;
     const sibling = activeSiblingForSite(previousList, scopeDomain, excludeSiblingId);
     const previousLive = await embedded.readCookies(targetSite);
-    const shouldSnapshotSibling = Boolean(sibling && !sibling.pendingLogin && (previousLive.length > 0 || !readVaultRaw(sibling.id)));
+    // Avoid overwriting an already-clean vault with mixed live cookies from a legacy multi-active alias store.
+    const shouldSnapshotSibling = Boolean(
+      sibling
+      && !sibling.pendingLogin
+      && !(hasLegacyMultiActive && readVaultRaw(sibling.id))
+      && (previousLive.length > 0 || !readVaultRaw(sibling.id)),
+    );
     // Encrypt candidate vaults BEFORE mutating live cookies so encryption failures leave all state untouched.
     const targetVaultBuf = encryptVaultPayload(scopeDomain, cookies);
     const siblingVaultBuf = shouldSnapshotSibling && sibling ? encryptVaultPayload(scopeDomain, previousLive) : null;
@@ -398,8 +407,9 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     let targetVaultWritten = false;
     let indexWritten = false;
     try {
-      await embedded.clearSiteCookies(targetSite, { reload: false });
+      // Mark liveMutated BEFORE calling clearSiteCookies so partial removal / flush errors still restore previousLive.
       liveMutated = true;
+      await embedded.clearSiteCookies(targetSite, { reload: false });
       const written = await embedded.importCookies(cookies, targetSite, { reload: false });
       if (written.imported === 0) {
         throw new Error(written.firstError ? `Failed to import cookies into the built-in browser: ${written.firstError}` : `No cookies for ${targetSite.siteDomain} were accepted by the built-in browser.`);
@@ -420,7 +430,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     } catch (error) {
       const rollbackErrors: string[] = [];
       if (indexWritten) {
-        try { save(previousList); } catch (e) { rollbackErrors.push(`index restore failed: ${e instanceof Error ? e.message : String(e)}`); }
+        try { save(rawPreviousList); } catch (e) { rollbackErrors.push(`index restore failed: ${e instanceof Error ? e.message : String(e)}`); }
       }
       if (targetVaultWritten) {
         try { restoreVaultRaw(targetAccountId, prevTargetVault); } catch (e) { rollbackErrors.push(`vault restore failed: ${e instanceof Error ? e.message : String(e)}`); }
@@ -735,7 +745,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
         browser: input.browser,
         profileDirectory: input.profileDirectory,
         targetSites: targetPairs.map(item => item.target),
-      });
+      }, importReadOptions);
       const countByDomain = new Map(scanned.map(item => [item.siteDomain, item.cookieCount]));
       return {
         sites: targetPairs.map(({ site, target }) => ({
@@ -758,14 +768,15 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
         if (!targetSite) {
           throw new Error("Please enter a valid website URL (for example, https://example.com) so only that site's cookies are copied.");
         }
-        const result = await readBrowserImportCookies({ browser: input.browser, profileDirectory: input.profileDirectory, targetSite });
+        const result = await readBrowserImportCookies({ browser: input.browser, profileDirectory: input.profileDirectory, targetSite }, importReadOptions);
         if (embedded) {
           const scopeDomain = targetSiteScopeDomain(targetSite);
           const now = new Date().toISOString();
           const accountId = existing?.id ?? randomUUID();
           const savedUrl = resolveImportedAccountUrl(targetSite, result.cookies);
+          const effectiveUrl = savedUrl !== targetSite.url ? savedUrl : (existing?.url ?? targetSite.url);
           const savedAccount: StoredBrowserAccount = existing
-            ? { ...clearPendingFields(existing), url: existing.url ?? savedUrl, lastLoginAt: now, active: true, credentialSource: "imported" }
+            ? { ...clearPendingFields(existing), url: effectiveUrl, lastLoginAt: now, active: true, credentialSource: "imported" }
             : { id: accountId, name: newName!, url: savedUrl, lastLoginAt: now, active: true, credentialSource: "imported" };
           const written = await commitEmbeddedSiteCookies({
             targetSite,
@@ -795,12 +806,25 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
         if (!Array.isArray(input.sites) || input.sites.length === 0) {
           throw new Error("Please select at least one website to import.");
         }
-        const rawItems = input.sites.slice(0, 30);
+        const MAX_BATCH_SITES = 30;
+        const rawItems = input.sites;
         const results: Array<BrowserBatchImportSiteResult | null> = rawItems.map(() => null);
         const seenScopes = new Set<string>();
         const targets: { index: number; targetSite: CookieImportTargetSite; scopeDomain: string; name: string }[] = [];
         for (let index = 0; index < rawItems.length; index++) {
           const item = rawItems[index];
+          if (index >= MAX_BATCH_SITES) {
+            results[index] = {
+              url: item.url,
+              siteDomain: normalizeCookieImportTargetUrl(item.url)?.siteDomain ?? (item.url.trim() || "(invalid)"),
+              imported: 0,
+              skipped: 0,
+              undecryptable: 0,
+              error: `Batch import is limited to ${MAX_BATCH_SITES} websites at a time.`,
+              errorCode: "limit_exceeded",
+            };
+            continue;
+          }
           const targetSite = normalizeCookieImportTargetUrl(item.url);
           if (!targetSite) {
             results[index] = {
@@ -840,7 +864,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
           browser: input.browser,
           profileDirectory: input.profileDirectory,
           targetSites: targets.map(t => t.targetSite),
-        });
+        }, importReadOptions);
         let anyCommitted = false;
         for (let i = 0; i < targets.length; i++) {
           const { index, targetSite, scopeDomain, name } = targets[i];
@@ -982,28 +1006,45 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     async add(name: string, url: string) {
       return withAccountStoreLock(async () => {
         if (embedded) {
-          const previousList = listRaw();
+          const rawPreviousList = listRaw();
+          const previousList = normalizeActiveFlagsRaw(rawPreviousList);
           validName(previousList, name);
           const site = normalizeCookieImportTargetUrl(url);
           if (!site) throw new Error("Please enter a valid http/https website URL.");
           const scopeDomain = targetSiteScopeDomain(site);
+          const hasLegacyMultiActive = rawPreviousList.filter(entry => scopeDomainOf(entry.url) === scopeDomain && entry.active === true).length > 1;
           const sibling = activeSiblingForSite(previousList, scopeDomain);
           const previousLive = await embedded.readCookies(site);
-          const shouldSnapshotSibling = Boolean(sibling && !sibling.pendingLogin && (previousLive.length > 0 || !readVaultRaw(sibling.id)));
+          const shouldSnapshotSibling = Boolean(
+            sibling
+            && !sibling.pendingLogin
+            && !(hasLegacyMultiActive && readVaultRaw(sibling.id))
+            && (previousLive.length > 0 || !readVaultRaw(sibling.id)),
+          );
           const siblingVaultBuf = shouldSnapshotSibling && sibling ? encryptVaultPayload(scopeDomain, previousLive) : null;
           const prevSiblingVault = shouldSnapshotSibling && sibling ? readVaultRaw(sibling.id) : null;
           let siblingVaultWritten = false;
           let liveCleared = false;
+          const created: StoredBrowserAccount = {
+            id: randomUUID(),
+            name,
+            url: site.url,
+            lastLoginAt: null,
+            active: true,
+            pendingLogin: true,
+            ...(sibling && !sibling.pendingLogin ? { pendingRestoreAccountId: sibling.id } : {}),
+          };
           try {
             if (siblingVaultBuf && sibling) {
               writeVaultBytes(sibling.id, siblingVaultBuf);
               siblingVaultWritten = true;
             }
             if (sibling) {
-              await embedded.clearSiteCookies(site, { reload: false });
               liveCleared = true;
+              await embedded.clearSiteCookies(site, { reload: false });
             }
             embedded.openLoginTab(site.url);
+            save(setSiteActive([...previousList, created], created.id, scopeDomain));
           } catch (error) {
             const rollbackErrors: string[] = [];
             if (siblingVaultWritten && sibling) {
@@ -1017,16 +1058,6 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
             }
             throw error;
           }
-          const created: StoredBrowserAccount = {
-            id: randomUUID(),
-            name,
-            url: site.url,
-            lastLoginAt: null,
-            active: true,
-            pendingLogin: true,
-            ...(sibling && !sibling.pendingLogin ? { pendingRestoreAccountId: sibling.id } : {}),
-          };
-          save(setSiteActive([...previousList, created], created.id, scopeDomain));
           embedded.onAccountsChanged?.();
           return toPublicAccount(created);
         }
@@ -1081,9 +1112,9 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     },
     async cancelLogin(id: string): Promise<BrowserAccount[]> {
       return withAccountStoreLock(async () => {
-        const previousList = listRaw();
+        const previousList = normalizeActiveFlagsRaw(listRaw());
         const account = byIdRaw(previousList, id);
-        if (!account.pendingLogin) return normalizeActiveFlags(previousList);
+        if (!account.pendingLogin) return previousList.map(toPublicAccount);
         const targetUrl = account.pendingLoginUrl ?? account.url;
         const targetSite = targetUrl ? normalizeCookieImportTargetUrl(targetUrl) : null;
         const restoreId = account.pendingRestoreAccountId;
@@ -1099,7 +1130,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
                 targetAccountId: restoreTarget.id,
                 excludeSiblingId: restoreTarget.id,
                 buildNextList: prev => setSiteActive(
-                  prev.map(entry => entry.id === account.id ? { ...clearPendingFields(entry), active: false } : entry),
+                  prev.map(entry => entry.id === account.id ? { ...clearPendingFields(entry), active: Boolean(account.pendingLoginUrl) ? entry.active : false } : entry),
                   restoreTarget.id,
                   scopeDomain,
                 ),
@@ -1123,6 +1154,10 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
               return normalizeActiveFlags(listRaw());
             }
           }
+          // Unfinished cross-site or brand-new login with no previous account to restore: clear unfinished target cookies.
+          if (account.pendingLoginUrl || !account.lastLoginAt) {
+            await embedded.clearSiteCookies(targetSite, { reload: true });
+          }
         }
         const cleaned = previousList.map(entry =>
           entry.id === account.id
@@ -1136,7 +1171,8 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     },
     async relogin(id: string, overrideUrl?: string) {
       return withAccountStoreLock(async () => {
-        const previousList = listRaw();
+        const rawPreviousList = listRaw();
+        const previousList = normalizeActiveFlagsRaw(rawPreviousList);
         const account = byIdRaw(previousList, id);
         const targetUrl = overrideUrl ?? account.url;
         if (embedded && targetUrl) {
@@ -1145,51 +1181,39 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
             const targetScope = targetSiteScopeDomain(site);
             const oldScope = scopeDomainOf(account.url);
             const isRetarget = Boolean(overrideUrl && oldScope && oldScope !== targetScope);
-            // If retargeting an active non-pending account, snapshot its old site first so its old vault stays intact until finishLogin.
+            const hasLegacyMultiActive = rawPreviousList.filter(entry => scopeDomainOf(entry.url) === targetScope && entry.active === true).length > 1;
+            // Prepare old-site vault snapshot in memory only; write it AFTER openLoginTab succeeds so tab-limit errors leave the original vault untouched.
+            let oldVaultBuf: Buffer | null = null;
+            let prevAccountVault: Buffer | null = null;
             if (isRetarget && account.active === true && !account.pendingLogin && account.url) {
               const oldSite = normalizeCookieImportTargetUrl(account.url);
-              if (oldSite && oldScope) {
+              const oldLegacyMultiActive = oldScope ? rawPreviousList.filter(entry => scopeDomainOf(entry.url) === oldScope && entry.active === true).length > 1 : false;
+              if (oldSite && oldScope && !(oldLegacyMultiActive && readVaultRaw(account.id))) {
                 const oldLive = await embedded.readCookies(oldSite);
                 if (oldLive.length > 0) {
-                  const oldVaultBuf = encryptVaultPayload(oldScope, oldLive);
-                  if (oldVaultBuf) writeVaultBytes(account.id, oldVaultBuf);
+                  oldVaultBuf = encryptVaultPayload(oldScope, oldLive);
+                  prevAccountVault = readVaultRaw(account.id);
                 }
               }
             }
             const sibling = activeSiblingForSite(previousList, targetScope, account.id);
             const previousLive = sibling ? await embedded.readCookies(site) : [];
-            const shouldSnapshotSibling = Boolean(sibling && !sibling.pendingLogin && (previousLive.length > 0 || !readVaultRaw(sibling.id)));
+            const shouldSnapshotSibling = Boolean(
+              sibling
+              && !sibling.pendingLogin
+              && !(hasLegacyMultiActive && readVaultRaw(sibling.id))
+              && (previousLive.length > 0 || !readVaultRaw(sibling.id)),
+            );
             const siblingVaultBuf = shouldSnapshotSibling && sibling ? encryptVaultPayload(targetScope, previousLive) : null;
             const prevSiblingVault = shouldSnapshotSibling && sibling ? readVaultRaw(sibling.id) : null;
-            let siblingVaultWritten = false;
-            let liveCleared = false;
-            try {
-              if (siblingVaultBuf && sibling) {
-                writeVaultBytes(sibling.id, siblingVaultBuf);
-                siblingVaultWritten = true;
-              }
-              if (sibling) {
-                await embedded.clearSiteCookies(site, { reload: false });
-                liveCleared = true;
-              }
-              embedded.openLoginTab(site.url);
-            } catch (error) {
-              const rollbackErrors: string[] = [];
-              if (siblingVaultWritten && sibling) {
-                try { restoreVaultRaw(sibling.id, prevSiblingVault); } catch (e) { rollbackErrors.push(`sibling vault restore failed: ${e instanceof Error ? e.message : String(e)}`); }
-              }
-              if (liveCleared) {
-                try { await restoreLiveCookies(site, previousLive); } catch (e) { rollbackErrors.push(`live cookie restore failed: ${e instanceof Error ? e.message : String(e)}`); }
-              }
-              if (rollbackErrors.length) {
-                throw new Error(`${error instanceof Error ? error.message : String(error)} (rollback failed: ${rollbackErrors.join("; ")})`);
-              }
-              throw error;
-            }
+            const samePendingScope = account.pendingLogin === true && targetScope === scopeDomainOf(account.pendingLoginUrl ?? account.url);
+            const effectiveRestoreId = samePendingScope
+              ? (account.pendingRestoreAccountId ?? (sibling && !sibling.pendingLogin ? sibling.id : undefined))
+              : (sibling && !sibling.pendingLogin ? sibling.id : undefined);
             const updated: StoredBrowserAccount = {
               ...account,
               pendingLogin: true,
-              ...(sibling && !sibling.pendingLogin ? { pendingRestoreAccountId: sibling.id } : { pendingRestoreAccountId: undefined }),
+              pendingRestoreAccountId: effectiveRestoreId,
               ...(isRetarget ? { pendingLoginUrl: site.url } : { pendingLoginUrl: undefined }),
             };
             const nextList = previousList.map(entry => {
@@ -1202,7 +1226,40 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
               }
               return entry;
             });
-            save(nextList);
+            let siblingVaultWritten = false;
+            let oldVaultWritten = false;
+            let liveCleared = false;
+            try {
+              if (siblingVaultBuf && sibling) {
+                writeVaultBytes(sibling.id, siblingVaultBuf);
+                siblingVaultWritten = true;
+              }
+              if (sibling) {
+                liveCleared = true;
+                await embedded.clearSiteCookies(site, { reload: false });
+              }
+              embedded.openLoginTab(site.url);
+              if (oldVaultBuf) {
+                writeVaultBytes(account.id, oldVaultBuf);
+                oldVaultWritten = true;
+              }
+              save(nextList);
+            } catch (error) {
+              const rollbackErrors: string[] = [];
+              if (oldVaultWritten) {
+                try { restoreVaultRaw(account.id, prevAccountVault); } catch (e) { rollbackErrors.push(`account vault restore failed: ${e instanceof Error ? e.message : String(e)}`); }
+              }
+              if (siblingVaultWritten && sibling) {
+                try { restoreVaultRaw(sibling.id, prevSiblingVault); } catch (e) { rollbackErrors.push(`sibling vault restore failed: ${e instanceof Error ? e.message : String(e)}`); }
+              }
+              if (liveCleared) {
+                try { await restoreLiveCookies(site, previousLive); } catch (e) { rollbackErrors.push(`live cookie restore failed: ${e instanceof Error ? e.message : String(e)}`); }
+              }
+              if (rollbackErrors.length) {
+                throw new Error(`${error instanceof Error ? error.message : String(error)} (rollback failed: ${rollbackErrors.join("; ")})`);
+              }
+              throw error;
+            }
             embedded.onAccountsChanged?.();
             return toPublicAccount(isRetarget ? updated : { ...updated, active: true });
           }
@@ -1257,16 +1314,36 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     },
     async remove(id: string) {
       return withAccountStoreLock(async () => {
-        const current = listRaw();
+        const current = normalizeActiveFlagsRaw(listRaw());
         const account = byIdRaw(current, id);
-        const remaining = current.filter(entry => entry.id !== id);
-        if (embedded && account.url) {
-          const targetSite = normalizeCookieImportTargetUrl(account.url);
-          const targetScope = targetSite ? targetSiteScopeDomain(targetSite) : undefined;
-          const wasActive = account.active === true
-            || account.pendingLogin === true
-            || (account.active !== false && !remaining.some(entry => scopeDomainOf(entry.url) === targetScope && entry.active === true));
-          if (targetSite && wasActive) await embedded.clearSiteCookies(targetSite, { reload: true });
+        let remaining = current.filter(entry => entry.id !== id);
+        if (embedded) {
+          // If this account had a pending retarget login on another site, clean/restore that pending target site first.
+          if (account.pendingLogin && account.pendingLoginUrl) {
+            const pendingSite = normalizeCookieImportTargetUrl(account.pendingLoginUrl);
+            if (pendingSite) {
+              const pendingScope = targetSiteScopeDomain(pendingSite);
+              const restoreTarget = account.pendingRestoreAccountId
+                ? remaining.find(entry => entry.id === account.pendingRestoreAccountId)
+                : undefined;
+              const restoreCookies = restoreTarget ? readVault(restoreTarget.id, pendingSite) : null;
+              if (restoreTarget && restoreCookies?.length) {
+                await embedded.clearSiteCookies(pendingSite, { reload: false });
+                await embedded.importCookies(restoreCookies, pendingSite, { reload: false });
+                embedded.reloadSite?.(pendingSite);
+                remaining = setSiteActive(remaining, restoreTarget.id, pendingScope);
+              } else {
+                await embedded.clearSiteCookies(pendingSite, { reload: true });
+              }
+            }
+          }
+          if (account.url) {
+            const targetSite = normalizeCookieImportTargetUrl(account.url);
+            const isActiveOnOwnSite = account.active === true || (account.pendingLogin === true && !account.pendingLoginUrl);
+            if (targetSite && isActiveOnOwnSite) {
+              await embedded.clearSiteCookies(targetSite, { reload: true });
+            }
+          }
         }
         if (!embedded || chromes.has(keyOf(id)) || starting.has(keyOf(id))) {
           await gateOf(id).write(() => quitChrome(id));
@@ -1414,26 +1491,34 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     /** Cookies for a download, read live from the built-in browser session (scoped to account or target URLs) or legacy Chrome profile. */
     async downloadState(name: string | undefined, _session: string, file: string, targetUrls?: string[]) {
       if (embedded) {
-        const account = name ? select(name) : undefined;
-        let cookies: AgentBrowserCookie[];
-        if (account?.url) {
-          const site = normalizeCookieImportTargetUrl(account.url);
-          if (!account.lastLoginAt) {
-            cookies = [];
-          } else if (account.active === false || account.pendingLogin === true) {
-            cookies = site ? (readVault(account.id, site) ?? []) : [];
-          } else {
-            cookies = site ? await embedded.readCookies(site) : [];
+        // Serialize credential selection and cookie reads with account mutations so a concurrent switch never leaks another account's cookies.
+        const cookies = await withAccountStoreLock(async (): Promise<AgentBrowserCookie[] | undefined> => {
+          const rawList = listRaw();
+          const normalized = normalizeActiveFlagsRaw(rawList);
+          let account: StoredBrowserAccount | undefined;
+          if (name !== undefined) {
+            account = normalized.find(entry => entry.name === name);
+            if (!account) throw new Error(`Browser account not found: ${name}`);
           }
-        } else if (targetUrls?.length) {
-          const sites = targetUrls.map(u => normalizeCookieImportTargetUrl(u)).filter((s): s is CookieImportTargetSite => Boolean(s));
-          if (!sites.length) return undefined;
-          const all = await embedded.readCookies();
-          cookies = all.filter(c => sites.some(site => cookieMatchesTargetSite(c.domain, site)));
-        } else {
+          if (account?.url) {
+            const site = normalizeCookieImportTargetUrl(account.url);
+            if (!site || !account.lastLoginAt) return [];
+            const scope = targetSiteScopeDomain(site);
+            const hasLegacyMultiActive = rawList.filter(entry => scopeDomainOf(entry.url) === scope && entry.active === true).length > 1;
+            if (account.active === false || account.pendingLogin === true || (hasLegacyMultiActive && readVaultRaw(account.id))) {
+              return readVault(account.id, site) ?? [];
+            }
+            return embedded.readCookies(site);
+          }
+          if (targetUrls?.length) {
+            const sites = targetUrls.map(u => normalizeCookieImportTargetUrl(u)).filter((s): s is CookieImportTargetSite => Boolean(s));
+            if (!sites.length) return undefined;
+            const all = await embedded.readCookies();
+            return all.filter(c => sites.some(site => cookieMatchesTargetSite(c.domain, site)));
+          }
           return undefined;
-        }
-        if (!cookies.length) return undefined;
+        });
+        if (!cookies?.length) return undefined;
         await writeFile(file, JSON.stringify({ cookies: cookies.map(({ expires, ...c }) => expires > 0 ? { ...c, expires } : c) }), { mode: 0o600 });
         chmodSync(file, 0o600);
         return file;

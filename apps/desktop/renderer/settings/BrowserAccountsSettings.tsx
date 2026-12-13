@@ -15,6 +15,14 @@ const elapsed = (iso: string) => {
   if (minutes < 60 * 24) return [Math.floor(minutes / 60), "hour"] as const;
   return [Math.floor(minutes / 1440), "day"] as const;
 };
+const formatImportedAgo = (iso: string, zh: boolean): string => {
+  const [n, unit] = elapsed(iso);
+  if (zh) {
+    const unitZh = unit === "minute" ? "分钟" : unit === "hour" ? "小时" : "天";
+    return `Cookie 导入于 ${n} ${unitZh}前`;
+  }
+  return `Cookies imported ${n} ${unit}${n === 1 ? "" : "s"} ago`;
+};
 const rawMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 function formatAccountError(error: unknown, zh: boolean): string {
@@ -120,8 +128,11 @@ export function BrowserAccountsSettings() {
   };
 
   const renderAccountRow = (account: BrowserAccount, siteAccountCount: number) => {
-    const isPending = Boolean(account.pendingLogin) || !account.lastLoginAt;
-    const isActiveConfirmed = account.active === true && Boolean(account.lastLoginAt) && !account.pendingLogin;
+    const isPendingLogin = Boolean(account.pendingLogin);
+    const isSignedOut = !account.lastLoginAt && !isPendingLogin;
+    const isActiveConfirmed = account.active === true && Boolean(account.lastLoginAt) && !isPendingLogin;
+    const isImported = account.credentialSource === "imported";
+    const isActiveVerified = isActiveConfirmed && !isImported;
     return (
       <li key={account.id} className="browser-site-account-row">
         {renaming?.id === account.id ? (
@@ -151,20 +162,22 @@ export function BrowserAccountsSettings() {
           </>
         ) : (
           <>
-            <span className="browser-site-account-dot" data-active={isActiveConfirmed || undefined} aria-hidden="true" />
+            <span className="browser-site-account-dot" data-active={isActiveVerified || undefined} data-imported={(isActiveConfirmed && isImported) || undefined} aria-hidden="true" />
             <span className="browser-site-account-name">{account.name}</span>
             {isActiveConfirmed && (
-              <span className="browser-site-account-badge active">{zh ? "当前使用" : "Active"}</span>
+              <span className="browser-site-account-badge active">{isImported ? (zh ? "Cookie 已启用" : "Cookies active") : (zh ? "当前使用" : "Active")}</span>
             )}
             <span className="browser-site-account-meta">
-              {isPending
-                ? (account.pendingLogin ? copy.pendingSignIn : copy.notSignedIn)
-                : account.credentialSource === "imported"
-                  ? (zh ? `已导入 Cookie · ${copy.lastLogin(elapsed(account.lastLoginAt!))}` : `Cookies imported · ${copy.lastLogin(elapsed(account.lastLoginAt!))}`)
-                  : copy.lastLogin(elapsed(account.lastLoginAt!))}
+              {isPendingLogin
+                ? copy.pendingSignIn
+                : isSignedOut
+                  ? copy.notSignedIn
+                  : isImported
+                    ? formatImportedAgo(account.lastLoginAt!, zh)
+                    : copy.lastLogin(elapsed(account.lastLoginAt!))}
             </span>
             <span className="browser-site-account-controls">
-              {isPending && (
+              {isPendingLogin && (
                 <>
                   <button
                     type="button"
@@ -179,7 +192,7 @@ export function BrowserAccountsSettings() {
                   >
                     {copy.signedIn}
                   </button>
-                  {account.pendingLogin && typeof api.cancelLogin === "function" && (
+                  {typeof api.cancelLogin === "function" && (
                     <button
                       type="button"
                       className="secondary browser-account-done"
@@ -195,7 +208,22 @@ export function BrowserAccountsSettings() {
                   )}
                 </>
               )}
-              {!isActiveConfirmed && !isPending && (
+              {isSignedOut && account.url && (
+                <button
+                  type="button"
+                  className="secondary browser-account-done"
+                  disabled={busy}
+                  onClick={() => {
+                    void run(async () => {
+                      await api.relogin(account.id);
+                      setAccounts(await api.list());
+                    });
+                  }}
+                >
+                  {zh ? "登录" : "Sign in"}
+                </button>
+              )}
+              {!isActiveConfirmed && !isPendingLogin && !isSignedOut && (
                 <button
                   type="button"
                   className="secondary browser-account-switch"
@@ -353,19 +381,25 @@ export function BrowserAccountsSettings() {
         {orderedSites.map(site => {
           const siteAccounts = accountsBySiteId.get(site.id) ?? [];
           const hasAccounts = siteAccounts.length > 0;
+          const anyPendingLogin = siteAccounts.some(a => Boolean(a.pendingLogin));
           const confirmedAccounts = siteAccounts.filter(a => Boolean(a.lastLoginAt) && !a.pendingLogin);
           const activeConfirmed = confirmedAccounts.find(a => a.active === true);
-          const connected = Boolean(activeConfirmed);
+          const activeImported = activeConfirmed?.credentialSource === "imported";
+          const verifiedConnected = Boolean(activeConfirmed && !activeImported);
           const openTargetUrl = activeConfirmed?.url ?? confirmedAccounts[0]?.url ?? siteAccounts[0]?.url ?? site.url;
           const siteTitle = zh ? site.nameZh : site.name;
-          const activeImported = activeConfirmed?.credentialSource === "imported";
+          const statusState = verifiedConnected ? "connected" : activeImported ? "imported" : undefined;
           const statusText = !hasAccounts
             ? (zh ? site.summaryZh : site.summaryEn)
             : confirmedAccounts.length === 0
-              ? (zh
-                ? `等待完成登录 · ${siteAccounts.length} 个账号 · ${site.siteDomain}`
-                : `Pending sign-in · ${siteAccounts.length} account${siteAccounts.length > 1 ? "s" : ""} · ${site.siteDomain}`)
-              : connected
+              ? (anyPendingLogin
+                ? (zh
+                  ? `等待完成登录 · ${siteAccounts.length} 个账号 · ${site.siteDomain}`
+                  : `Pending sign-in · ${siteAccounts.length} account${siteAccounts.length > 1 ? "s" : ""} · ${site.siteDomain}`)
+                : (zh
+                  ? `未登录 · ${siteAccounts.length} 个账号 · ${site.siteDomain}`
+                  : `Not signed in · ${siteAccounts.length} account${siteAccounts.length > 1 ? "s" : ""} · ${site.siteDomain}`))
+              : activeConfirmed
                 ? (activeImported
                   ? (zh
                     ? `已导入 Cookie · ${siteAccounts.length} 个账号 · ${site.siteDomain}`
@@ -377,7 +411,7 @@ export function BrowserAccountsSettings() {
                   ? `已保存 · ${siteAccounts.length} 个账号（未启用） · ${site.siteDomain}`
                   : `Saved · ${siteAccounts.length} account${siteAccounts.length > 1 ? "s" : ""} (inactive) · ${site.siteDomain}`);
           return (
-            <div key={site.id} className="browser-site-entry" data-connected={connected || undefined}>
+            <div key={site.id} className="browser-site-entry" data-connected={verifiedConnected || undefined}>
               <div className="settings-row settings-service-row browser-site-row">
                 <BrowserSiteLogo siteId={site.id} size="md" />
                 <div className="settings-row-main">
@@ -389,7 +423,7 @@ export function BrowserAccountsSettings() {
                         : (zh ? "建议内置扫码登录" : "Direct sign-in")}
                     </span>
                   </div>
-                  <span className="settings-row-desc settings-service-status" data-state={connected ? "connected" : undefined}>
+                  <span className="settings-row-desc settings-service-status" data-state={statusState}>
                     {statusText}
                   </span>
                 </div>
@@ -463,24 +497,29 @@ export function BrowserAccountsSettings() {
           <h4 className="browser-custom-sites-heading">{zh ? "其他已添加网站" : "Other websites"}</h4>
           <div className="settings-card settings-services-card browser-sites-card">
             {customGroups.map(([domain, group]) => {
+              const anyPending = group.some(a => Boolean(a.pendingLogin));
               const confirmed = group.filter(a => Boolean(a.lastLoginAt) && !a.pendingLogin);
               const activeConfirmed = confirmed.find(a => a.active === true);
-              const connected = Boolean(activeConfirmed);
+              const activeImported = activeConfirmed?.credentialSource === "imported";
+              const verifiedConnected = Boolean(activeConfirmed && !activeImported);
               const openUrl = activeConfirmed?.url ?? confirmed[0]?.url ?? group[0]?.url;
+              const customState = verifiedConnected ? "connected" : activeImported ? "imported" : undefined;
               const customStatus = confirmed.length === 0
-                ? (zh ? `等待完成登录 · ${group.length} 个账号` : `Pending sign-in · ${group.length} account${group.length > 1 ? "s" : ""}`)
-                : connected
-                  ? (activeConfirmed?.credentialSource === "imported"
+                ? (anyPending
+                  ? (zh ? `等待完成登录 · ${group.length} 个账号` : `Pending sign-in · ${group.length} account${group.length > 1 ? "s" : ""}`)
+                  : (zh ? `未登录 · ${group.length} 个账号` : `Not signed in · ${group.length} account${group.length > 1 ? "s" : ""}`))
+                : activeConfirmed
+                  ? (activeImported
                     ? (zh ? `已导入 Cookie · ${group.length} 个账号` : `Cookies imported · ${group.length} account${group.length > 1 ? "s" : ""}`)
                     : (zh ? `已连接 · ${group.length} 个账号` : `Connected · ${group.length} account${group.length > 1 ? "s" : ""}`))
                   : (zh ? `已保存 ${group.length} 个账号（未启用）` : `${group.length} saved account${group.length > 1 ? "s" : ""} (inactive)`);
               return (
-              <div key={domain} className="browser-site-entry" data-connected={connected || undefined}>
+              <div key={domain} className="browser-site-entry" data-connected={verifiedConnected || undefined}>
                 <div className="settings-row settings-service-row browser-site-row">
                   <BrowserSiteLogo size="md" />
                   <div className="settings-row-main">
                     <span className="settings-row-name">{domain}</span>
-                    <span className="settings-row-desc settings-service-status" data-state={connected ? "connected" : undefined}>
+                    <span className="settings-row-desc settings-service-status" data-state={customState}>
                       {customStatus}
                     </span>
                   </div>

@@ -398,7 +398,7 @@ export type BrowserBatchImportInput = {
   profileDirectory: string;
   sites: { url: string; name: string }[];
 };
-export type BrowserBatchImportErrorCode = "invalid_url" | "duplicate_site" | "no_cookies" | "rejected" | "unknown";
+export type BrowserBatchImportErrorCode = "invalid_url" | "duplicate_site" | "no_cookies" | "rejected" | "limit_exceeded" | "unknown";
 export type BrowserBatchImportSiteResult = {
   url: string;
   siteDomain: string;

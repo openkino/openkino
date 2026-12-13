@@ -49,6 +49,8 @@ export const appBrowserRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("focus") }).strict(),
   /** Where the panel's page area is in the window (null: hidden or covered). */
   z.object({ action: z.literal("place"), bounds: bounds.nullable(), raise: z.boolean().optional() }).strict(),
+  /** Whether host keyboard focus is currently inside the Agent sidebar (so browser shortcuts yield). */
+  z.object({ action: z.literal("focus_scope"), scope: z.enum(["browser", "agent"]) }).strict(),
   /** The ⋯ menu, drawn natively so it shows above the page. */
   z.object({ action: z.literal("menu"), x: z.number(), y: z.number() }).strict(),
   z.object({ action: z.literal("take_over"), tabId, held: z.boolean() }).strict(),

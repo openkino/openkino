@@ -1732,6 +1732,7 @@ async function initialize(): Promise<void> {
     if (request.action === "stop") return browser.stop(projectId, request.tabId ?? null);
     if (request.action === "focus") return browser.focus(projectId);
     if (request.action === "place") return browser.place(owner, projectId, request.bounds, { raise: request.raise });
+    if (request.action === "focus_scope") return browser.setHostFocusScope(owner, request.scope);
     if (request.action === "take_over") return browser.takeOver(projectId, request.tabId, request.held);
     if (request.action === "reveal_download") {
       const download = browser.download(projectId, request.downloadId);

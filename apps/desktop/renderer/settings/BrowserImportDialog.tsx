@@ -8,7 +8,20 @@ import { Modal } from "../canvas/ui";
 import { Select } from "../shared-ui/Select";
 import { BrowserSiteLogo, BrowserSourceIcon } from "./BrowserSiteLogo";
 
-const message = (error: unknown) => error instanceof Error ? error.message : String(error);
+const rawMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
+
+function formatImportError(error: unknown, zh: boolean): string {
+  const msg = rawMessage(error).replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/i, "");
+  if (!zh) return msg;
+  if (/^Unknown browser:/i.test(msg)) return "不支持的浏览器类型。";
+  if (/^Invalid browser profile directory/i.test(msg)) return "浏览器配置目录无效。";
+  if (/Chromium cookies database does not exist/i.test(msg)) return "该浏览器配置中不存在 Cookie 数据库。";
+  if (/Please select at least one website/i.test(msg)) return "请至少选择一个要导入的网站。";
+  if (/keychain|decrypt|safeStorage/i.test(msg)) return "无法访问系统钥匙串以解密 Cookie，请确认已允许钥匙串授权后重试。";
+  if (/database is locked|SQLITE_BUSY/i.test(msg)) return "浏览器 Cookie 数据库正被占用，请稍后重试。";
+  if (/EPERM|EACCES|Operation not permitted/i.test(msg)) return "没有读取本地浏览器配置目录的权限，请检查系统隐私权限。";
+  return msg;
+}
 
 type ParsedCustomTarget =
   | { ok: true; url: string; host: string; siteDomain: string; scopeDomain: string }
@@ -64,7 +77,12 @@ function formatBatchError(item: BrowserBatchImportSiteResult, zh: boolean): stri
       ? `内置浏览器拒收了 ${item.siteDomain} 的 Cookie`
       : item.error || `Built-in browser rejected cookies for ${item.siteDomain}.`;
   }
-  return item.error ?? (zh ? "导入失败" : "Import failed");
+  if (item.errorCode === "limit_exceeded") {
+    return zh
+      ? "单次最多批量导入 30 个网站"
+      : item.error || "Batch import is limited to 30 websites at a time.";
+  }
+  return item.error ? formatImportError(item.error, zh) : (zh ? "导入失败" : "Import failed");
 }
 
 export function BrowserImportDialog({
@@ -102,9 +120,9 @@ export function BrowserImportDialog({
   useEffect(() => {
     api.importSources().then(
       next => { if (mountedRef.current) setSources(next); },
-      err => { if (mountedRef.current) setError(message(err)); },
+      err => { if (mountedRef.current) setError(formatImportError(err, zh)); },
     );
-  }, [api]);
+  }, [api, zh]);
 
   const choices = useMemo(
     () => (sources ?? []).flatMap(source => source.profiles.map(item => ({ browser: source.browser, label: source.label, ...item }))),
@@ -138,7 +156,7 @@ export function BrowserImportDialog({
         }
         setSelectedDomains(nextSelected);
       }, err => {
-        if (alive) setError(message(err));
+        if (alive) setError(formatImportError(err, zh));
       })
       .finally(() => {
         if (alive) setScanning(false);
@@ -229,7 +247,7 @@ export function BrowserImportDialog({
       setBatchResult(result);
       onImported(result.accounts);
     } catch (err) {
-      if (mountedRef.current) setError(message(err));
+      if (mountedRef.current) setError(formatImportError(err, zh));
     } finally {
       if (mountedRef.current) setBusy(false);
     }

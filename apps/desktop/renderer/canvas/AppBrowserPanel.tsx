@@ -177,7 +177,7 @@ export function AppBrowserViewport({ state, open, visible, onOpenBrowserAccounts
           const matched = matchSupportedBrowserSite(account.url);
           if (!matched) continue;
           if (account.active === true && Boolean(account.lastLoginAt) && !account.pendingLogin) {
-            ids.add(matched.id);
+            if (account.credentialSource !== "imported") ids.add(matched.id);
             if (account.url) urls.set(matched.id, account.url);
           } else if (!urls.has(matched.id) && account.url && Boolean(account.lastLoginAt)) {
             urls.set(matched.id, account.url);
@@ -196,6 +196,28 @@ export function AppBrowserViewport({ state, open, visible, onOpenBrowserAccounts
     if (!shown) return;
     const offFocus = studio().onAppBrowserFocusAddress?.(() => { address.current?.focus(); address.current?.select(); });
     return () => { offFocus?.(); };
+  }, [shown]);
+
+  // Keep main process informed whether host focus is inside the Agent sidebar so Cmd+W/R yield cleanly.
+  useEffect(() => {
+    if (!shown) return;
+    let lastScope: "browser" | "agent" | null = null;
+    const syncScope = () => {
+      const inAgent = Boolean(document.activeElement?.closest('.agent-panel, .openkino-agent-chat, [data-testid="agent-panel"]'));
+      const next: "browser" | "agent" = inAgent ? "agent" : "browser";
+      if (next !== lastScope) {
+        lastScope = next;
+        void studio().appBrowser?.({ action: "focus_scope", scope: next });
+      }
+    };
+    syncScope();
+    document.addEventListener("focusin", syncScope, true);
+    document.addEventListener("focusout", syncScope, true);
+    return () => {
+      document.removeEventListener("focusin", syncScope, true);
+      document.removeEventListener("focusout", syncScope, true);
+      if (lastScope === "agent") void studio().appBrowser?.({ action: "focus_scope", scope: "browser" });
+    };
   }, [shown]);
 
   // Shared browser shortcuts when host chrome (New Tab / address bar) has focus.
