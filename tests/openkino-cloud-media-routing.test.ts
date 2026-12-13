@@ -48,8 +48,9 @@ describe("OpenKino Cloud single-source-of-truth capability registry", () => {
   it("derives the visible catalog from gateway capabilities, including NB3-ext and all image counts", () => {
     const svc = openkinoCloud;
     const visibleIds = [...svc.defaultImageModels!, ...svc.defaultVideoModels!, ...svc.defaultAudioModels!].map(m => m.id);
-    expect(visibleIds).toHaveLength(18);
+    expect(visibleIds).toHaveLength(20);
     expect(visibleIds).toContain("openkino/nano-banana-3-ext");
+    expect(visibleIds).toEqual(expect.arrayContaining(["openkino/minimax-speech", "openkino/suno-sounds"]));
     for (const id of visibleIds) {
       const spec = openkinoModelSpec(id)!;
       const preset = generationModel(spec.kind, id)!;

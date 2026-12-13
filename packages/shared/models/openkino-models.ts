@@ -63,7 +63,11 @@ function specFromCatalog(model: OpenkinoCatalogModel): OpenkinoModelSpec {
     ...(c.supports_keyframes ? ['关键帧'] : []),
     ...(c.modes.includes('edit') ? ['视频编辑'] : []),
     ...(c.modes.includes('extend') ? ['视频续写'] : []),
-  ] : audio ? ['描述成曲', ...(c.modes.includes('custom') ? ['歌词成曲'] : [])] : ['标准'];
+  ] : audio ? (
+    c.modes.includes('text_to_speech') ? ['配音']
+      : c.modes.includes('sound_effect') ? ['音效']
+        : ['描述成曲', ...(c.modes.includes('custom') ? ['歌词成曲'] : [])]
+  ) : ['标准'];
   const fields: HostedField[] = [];
   if (c.supports_audio_toggle) fields.push({key:'generate_audio',label:'生成音频',type:'boolean'});
   if (c.supports_return_last_frame) fields.push({key:'return_last_frame',label:'返回尾帧',type:'boolean'});
@@ -76,6 +80,10 @@ function specFromCatalog(model: OpenkinoCatalogModel): OpenkinoModelSpec {
   if (c.modes.includes('layer_decomposition')) fields.push({key:'layer_decomposition',label:'图层拆解',type:'boolean'});
   if (c.modes.includes('instrumental')) fields.push({key:'instrumental',label:'纯音乐',type:'boolean'});
   if (c.modes.includes('max_mode')) fields.push({key:'max_mode',label:'Max 模式',type:'boolean'});
+  if (c.voices) fields.push({key:'voice_id',label:'音色',type:'select',options:c.voices},{key:'speed',label:'语速',type:'number',min:0.5,max:2});
+  if (c.emotions) fields.push({key:'emotion',label:'情绪',type:'select',options:c.emotions});
+  if (c.languages) fields.push({key:'language_boost',label:'语言增强',type:'select',options:c.languages});
+  if (c.sound_types) fields.push({key:'type',label:'音效类型',type:'select',options:c.sound_types},{key:'bpm',label:'BPM',type:'number',min:1,max:300});
   if (audio && c.modes.includes('custom')) fields.push({key:'style',label:'音乐风格',type:'text'},{key:'title',label:'歌名',type:'text'},{key:'duration',label:'时长（秒）',type:'number',min:c.min_duration_sec,max:c.max_duration_sec});
   const wireRatios = c.aspect_ratios ?? [];
   // auto is the composer's omission choice: it does not invent an upstream ratio.

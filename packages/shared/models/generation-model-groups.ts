@@ -32,7 +32,7 @@ export function modelUseGroup(kind: string, id: string): string {
   }
   if (kind === "audio") {
     if (/clean-audio|audio-isolation/.test(v)) return "音频处理";
-    if (/sound-effects|sfx/.test(v)) return "音效";
+    if (/sound-effects|sfx|suno-sounds/.test(v)) return "音效";
     if (/stable-audio|music|mureka|suno/.test(v)) return "音乐";
     return "配音";
   }

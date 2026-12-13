@@ -23,6 +23,11 @@ export function buildOpenkinoGenerationRequest(
     typeof input.count === "number" && input.count >= 1
       ? Math.min(Math.round(input.count), 9)
       : 1;
+  if (kind === "audio" && parsed.upstreamModel !== "suno") {
+    // The renderer already limited these to the catalog's declared fields.
+    const { _kind: _ignoredKind, count: _ignoredCount, ...fields } = input;
+    return { kind, path: "/audio/generations", body: { model: parsed.upstreamModel, ...fields } };
+  }
   if (kind === "audio") {
     const body: Record<string, unknown> = {
       model: parsed.upstreamModel,

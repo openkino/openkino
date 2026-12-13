@@ -186,19 +186,13 @@ export function buildOpenkinoMediaInput(
         ...(typeof params?.nsfw_check === "boolean" ? { nsfw_check: params.nsfw_check } : {}),
       };
     }
+    // Other audio models send exactly the fields the gateway catalog declares for them.
     return {
       _kind: "audio",
       prompt,
       count: config.count,
-      ...(typeof params?.instrumental === "boolean" ? { instrumental: params.instrumental } : {}),
-      ...(typeof params?.version === "string" && params.version.trim() ? { version: params.version.trim() } : {}),
-      ...(typeof params?.style === "string" && params.style.trim() ? { style: params.style.trim() } : {}),
-      ...(typeof params?.title === "string" && params.title.trim() ? { title: params.title.trim() } : {}),
-      ...(typeof params?.negative_tags === "string" && params.negative_tags.trim() ? { negative_tags: params.negative_tags.trim() } : {}),
-      ...(typeof params?.vocal_gender === "string" && params.vocal_gender.trim() ? { vocal_gender: params.vocal_gender.trim() } : {}),
       ...(audioFormat ? { audio_format: audioFormat } : {}),
-      ...(config.duration > 0 ? { duration: config.duration } : {}),
-      ...(typeof params?.nsfw_check === "boolean" ? { nsfw_check: params.nsfw_check } : {}),
+      ...Object.fromEntries(spec!.fields.filter(field => params?.[field.key] !== undefined).map(field => [field.key, params![field.key]])),
     };
   }
 

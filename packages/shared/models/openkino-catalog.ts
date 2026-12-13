@@ -32,6 +32,12 @@ export interface ModelCapabilities {
   output_formats?: readonly string[];
   versions?: readonly string[];
   default_version?: string;
+  voices?: readonly string[];
+  default_voice?: string;
+  emotions?: readonly string[];
+  languages?: readonly string[];
+  max_prompt_chars?: number;
+  sound_types?: readonly string[];
   modes: readonly string[];
 }
 export interface OpenkinoCatalogModel {
@@ -44,6 +50,7 @@ export interface OpenkinoCatalogModel {
   credits_per_image?: number;
   credits_per_second?: number;
   credits_per_generation?: number;
+  credits_per_1k_chars?: number;
 }
 export interface OpenkinoCatalog { object: 'list'; data: OpenkinoCatalogModel[] }
 let catalog = snapshot as OpenkinoCatalog;
