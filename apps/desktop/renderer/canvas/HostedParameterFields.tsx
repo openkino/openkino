@@ -12,18 +12,32 @@ export function HostedParameterFields({model,mode,fields:all,value,onChange,disa
   const fields=all.filter(field=>(field.key!=='draft'||model.startsWith('openkino/')) && (model!=='openkino/suno'||mode==='歌词成曲'||!SUNO_CUSTOM_PARAMETERS.has(field.key)));
   const audioField=fields.find(field=>field.key==='generate_audio'&&field.type==='boolean');
   const advancedFields=fields.filter(field=>field!==audioField);
-  const [draft,setDraft]=useState(value),[applying,setApplying]=useState(false);
-  const original=JSON.stringify(value);
-  useEffect(()=>setDraft(value),[model,mode,original]);
-  const dirty=JSON.stringify(draft)!==original;
+  const pickAdvanced=(source:Record<string,unknown>)=>{
+    const next:Record<string,unknown>={};
+    for(const field of advancedFields){if(source[field.key]!==undefined)next[field.key]=source[field.key];}
+    return next;
+  };
+  const advancedValue=pickAdvanced(value);
+  const advancedOriginal=JSON.stringify(advancedValue);
+  const [draft,setDraft]=useState(advancedValue),[applying,setApplying]=useState(false);
+  useEffect(()=>setDraft(pickAdvanced(value)),[model,mode,advancedOriginal]);
+  const dirty=JSON.stringify(draft)!==advancedOriginal;
   const set=(key:string,next:unknown)=>{setDraft(previous=>{const copy={...previous};if(next===undefined)delete copy[key];else copy[key]=next;return copy;});};
   disabled=disabled||applying;
   if(!fields.length)return null;
 
-  const setAudioImmediate=(next:boolean)=>{
-    const updated={...value,generate_audio:next};
-    setDraft(updated);
-    void onChange(updated);
+  const setAudioImmediate=async(next:boolean)=>{
+    setApplying(true);
+    try{await onChange({...value,generate_audio:next});}finally{setApplying(false);}
+  };
+  const applyAdvanced=async()=>{
+    const merged:Record<string,unknown>={...value};
+    for(const field of advancedFields){
+      if(draft[field.key]===undefined)delete merged[field.key];
+      else merged[field.key]=draft[field.key];
+    }
+    setApplying(true);
+    try{await onChange(merged);}finally{setApplying(false);}
   };
 
   return <>
@@ -50,7 +64,7 @@ export function HostedParameterFields({model,mode,fields:all,value,onChange,disa
           </label>;
         })}
         {dirty&&<p role="status">{copy.unapplied}</p>}
-        <button type="button" disabled={disabled||!dirty} onClick={async()=>{setApplying(true);try{await onChange(draft);}finally{setApplying(false);}}}>{applying ? copy.applying : copy.applySettings}</button>
+        <button type="button" disabled={disabled||!dirty} onClick={()=>void applyAdvanced()}>{applying ? copy.applying : copy.applySettings}</button>
       </details>
     )}
   </>;

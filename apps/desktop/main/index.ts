@@ -1856,7 +1856,10 @@ async function initialize(): Promise<void> {
   // Explicit user revocation or desktop_release ends this authorization.
   const approvedEdits = new Set<string>();
   const pairedClient = (clientName?: string) => isPairedClient(root, clientName);
-  const createControl = (internalScope?: { projectId: string; chatId: string }) => createDesktopControl({
+  const internalBridgeLifetime = new AbortController();
+  const createControl = (internalScope?: { projectId: string; chatId: string }) => {
+    const bridgeLifetime = internalScope ? internalBridgeLifetime : externalControlLifetime;
+    return createDesktopControl({
       headless: headlessStartup,
       ...(internalScope ? { implicit: { projectId: internalScope.projectId, clientId: randomUUID() } } : {}),
       projects: () => store.list(),
@@ -1903,7 +1906,7 @@ async function initialize(): Promise<void> {
           const selection = { currentId: projectId };
           const run = <T,>(action: () => T) => store.withSelection(selection, action);
           const lifetime = new AbortController();
-          const signal = AbortSignal.any([lifetime.signal, externalControlLifetime.signal]);
+          const signal = AbortSignal.any([lifetime.signal, bridgeLifetime.signal]);
           const valid = () => !signal.aborted && !quitting && !nativeOperations.finishing;
           const approvalKey = `${clientId}:${projectId}`;
           if (access === "edit" && !store.remoteEditAllowed(projectId) && !(clientId && (approvedEdits.has(approvalKey) || clientId === process.env.STUDIO_TEST_APPROVE_CLIENT_ID)) && !await pairedClient(clientName)) {
@@ -1949,7 +1952,7 @@ async function initialize(): Promise<void> {
         const navigation = run(() => store.navigationToken);
         const lifetime = new AbortController();
         // The requester owns only the connect/approval phase, not the resulting binding.
-        const signal = AbortSignal.any([lifetime.signal, externalControlLifetime.signal]);
+        const signal = AbortSignal.any([lifetime.signal, bridgeLifetime.signal]);
         const valid = () => !signal.aborted && !quitting && !nativeOperations.finishing &&
           !win.isDestroyed() && !win.webContents.isDestroyed() && selection.currentId === projectId && run(() => store.navigationToken) === navigation;
         // Same checks as valid(), in order, so a revoked binding can tell the Agent why.
@@ -2054,6 +2057,7 @@ async function initialize(): Promise<void> {
         };
       },
     });
+  };
   // A distinct host-owned loopback capability, never inferred from a client name.
   // External MCP keeps its existing approval flow. One bridge per chat for
   // the app's lifetime: an Agent conversation outlives any single window, so
@@ -2064,14 +2068,14 @@ async function initialize(): Promise<void> {
     let bridge = internalConnections.get(chatId);
     if (!bridge) {
       const service = createControl({ projectId, chatId });
-      bridge = startLocalMcpBridge(service, externalControlLifetime.signal);
+      bridge = startLocalMcpBridge(service, internalBridgeLifetime.signal);
       internalConnections.set(chatId, bridge);
       bridge.catch(() => { if (internalConnections.get(chatId) === bridge) internalConnections.delete(chatId); });
     }
     const { url, token } = await bridge;
     return { url, token };
   };
-  app.once("will-quit", () => { externalControlLifetime.abort(); externalGrants.clear(); });
+  app.once("will-quit", () => { internalBridgeLifetime.abort(); externalControlLifetime.abort(); externalGrants.clear(); });
   if (externalControlEnabled) {
     try {
       const service = createControl();

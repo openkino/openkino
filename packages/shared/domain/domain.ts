@@ -266,7 +266,7 @@ function assertConfig(value: unknown): asserts value is GenerationConfig {
   nonempty(value.resolution, "config.resolution", Infinity);
   if (value.draft !== undefined && typeof value.draft !== "boolean") fail("Invalid draft preference");
   nonempty(value.mode, "config.mode", Infinity);
-  finite(value.duration, "config.duration", 0, Infinity);
+  if (value.duration !== -1) finite(value.duration, "config.duration", 0, Infinity);
   integer(value.count, "config.count", 1);
   if (value.inpaint !== undefined) {
     record(value.inpaint, "inpaint");

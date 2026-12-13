@@ -13,15 +13,17 @@ export function DurationInput({ value, allowed, onChange }: {
   const copy = desktopNodeComposerCopy(locale);
   const [draft, setDraft] = useState(String(value));
   useEffect(() => setDraft(String(value)), [value]);
-  const valid = draft.trim() !== "" && Number.isFinite(Number(draft));
   const hasAuto = allowed.includes(-1);
+  const allowedSet = new Set(allowed);
   const numericOptions = [...new Set(allowed.filter(n => n > 0))].sort((a, b) => a - b);
   const options = numericOptions.length ? numericOptions : [...new Set(allowed)].sort((a, b) => a - b);
-  const current = valid ? Number(draft) : value;
-  const isAuto = current === -1;
-  const index = isAuto ? 0 : Math.max(0, options.indexOf(current));
-  const label = isAuto ? (locale === "zh-CN" ? "自动时长" : "Auto duration") : copy.durationValue(current);
-  const percent = options.length > 1 && !isAuto ? (index / (options.length - 1)) * 100 : 0;
+  const isAuto = value === -1 && (draft === "-1" || draft === "");
+  const parsed = draft.trim() === "" ? Number.NaN : Number(draft);
+  const valid = isAuto || (Number.isFinite(parsed) && (allowedSet.size === 0 || allowedSet.has(parsed)));
+  const current = !isAuto && valid ? parsed : value;
+  const index = isAuto || current === -1 ? 0 : Math.max(0, options.indexOf(current));
+  const label = isAuto || current === -1 ? (locale === "zh-CN" ? "自动时长" : "Auto duration") : copy.durationValue(current);
+  const percent = options.length > 1 && !isAuto && current !== -1 ? (index / (options.length - 1)) * 100 : 0;
 
   return (
     <div className="duration-control">
@@ -59,7 +61,8 @@ export function DurationInput({ value, allowed, onChange }: {
           onChange={event => {
             const text = event.target.value;
             setDraft(text);
-            if (text.trim() && Number.isFinite(Number(text))) onChange(Number(text));
+            const next = text.trim() === "" ? Number.NaN : Number(text);
+            if (Number.isFinite(next) && (allowedSet.size === 0 || allowedSet.has(next))) onChange(next);
           }}
           onBlur={() => { if (!valid) setDraft(String(value)); }}
           onKeyDown={event => {

@@ -1530,8 +1530,8 @@ function LocalNodeComposer({
   };
   // Signed out is a normal state: browsing and editing stay quiet; generating asks for login.
   const platformMessage=(error:unknown)=>{
-    const message=String(error).replace(/^Error: /,'').replace(/^Error invoking remote method '[^']+':\s*/,'').replace(/^(Error:\s*)+/,'');
-    if (/^请先登录 OpenKino 账号[。.]?$/.test(message.trim())) return copy.signInToOpenKinoAccount;
+    const message=String(error).replace(/^Error:\s*/,'').replace(/^Error invoking remote method '[^']+':\s*/,'').replace(/^(?:(?:Error|GenerationNotSubmittedError):\s*)+/,'').trim();
+    if (/^请先登录 OpenKino 账号[。.]?$/.test(message)) return copy.signInToOpenKinoAccount;
     return message;
   };
   const [loginError, setLoginError] = useState('');
@@ -1553,7 +1553,7 @@ function LocalNodeComposer({
       void window.studio.quoteGeneration(project.id, node.id).then(quote => {
         if (active) setCloudQuote({ key: quoteKey, value: quote!.credits });
       }, error => {
-        if (active) setCloudQuote({ key: quoteKey, value: platformMessage(generationSubmissionFailure(error).message).replace(/^GenerationNotSubmittedError:\s*/, "") });
+        if (active) setCloudQuote({ key: quoteKey, value: platformMessage(generationSubmissionFailure(error).message) });
       });
     }, 350);
     return () => { active = false; clearTimeout(timer); };
@@ -1567,7 +1567,7 @@ function LocalNodeComposer({
     setLoginError('');
     try {
       const result = await window.studio.platformAuth({action:'google-start'});
-      if (!result.authenticated && !result.deviceLogin) throw Error('登录暂时不可用，请重试');
+      if (!result.authenticated && !result.deviceLogin) throw Error(locale === "zh-CN" ? '登录暂时不可用，请重试' : 'Sign-in is temporarily unavailable. Please try again.');
       setDeviceLogin(result.deviceLogin);
     } catch(error) { setLoginError(platformMessage(error)); }
     finally { setLoginPending(false); }
@@ -1577,7 +1577,7 @@ function LocalNodeComposer({
     let active=true, polling=false;
     const timer=setInterval(()=>{
       if(polling)return;polling=true;
-      if(Date.now()>=deviceLogin.expiresAt){setDeviceLogin(undefined);setLoginError('登录已过期，请重新登录');polling=false;return;}
+      if(Date.now()>=deviceLogin.expiresAt){setDeviceLogin(undefined);setLoginError(locale === "zh-CN" ? '登录已过期，请重新登录' : 'Sign-in expired. Please sign in again.');polling=false;return;}
       void window.studio.platformAuth({action:'google-poll'}).then(result=>{
         if(!active)return;
         if(result.authenticated){setDeviceLogin(undefined);}

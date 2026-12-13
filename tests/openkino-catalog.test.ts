@@ -115,3 +115,23 @@ it('ignores legacy custom services and keys in embedded Film Studio providers.js
     await rm(home, { recursive: true, force: true });
   }
 });
+
+it('accepts auto duration (-1) in project commands while rejecting other negative durations', () => {
+  let project = createProject('Auto duration');
+  const node = {
+    id: 'video-auto',
+    kind: 'video' as const,
+    title: 'Seedance',
+    prompt: 'Ocean waves',
+    x: 0,
+    y: 0,
+    width: 320,
+    height: 180,
+    config: { provider: 'openkino' as const, model: 'openkino/seedance-2.5', ratio: '16:9', resolution: '720P', duration: 5, count: 1, mode: '全能参考' },
+  };
+  project = applyCommand(project, { type: 'create_node', node });
+  const patched = applyCommand(project, { type: 'patch_node', id: 'video-auto', patch: { config: { ...node.config, duration: -1 } } });
+  expect(patched.nodes[0].config?.duration).toBe(-1);
+  expect(() => applyCommand(project, { type: 'patch_node', id: 'video-auto', patch: { config: { ...node.config, duration: -2 } } })).toThrow(/config\.duration/);
+  expect(() => applyCommand(project, { type: 'patch_node', id: 'video-auto', patch: { config: { ...node.config, duration: -0.5 } } })).toThrow(/config\.duration/);
+});
