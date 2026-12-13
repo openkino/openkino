@@ -83,7 +83,7 @@ import { isPairedClient } from "./agent/paired-clients";
 import { createDesktopControl } from "./agent/desktop-control";
 import { createCanvasLocalView } from "./canvas/canvas-local-view";
 import { installIpcMirror } from "./app/ipc-mirror";
-import { askWebDialog, attachWebSession, projectViews, unpackWebZip, webSavePath } from "./canvas/canvas-web-session";
+import { askWebDialog, attachWebSession, desktopBrowserChannel, projectViews, unpackWebZip, webSavePath } from "./canvas/canvas-web-session";
 import { showVideoApproval } from "./generation/video-approval";
 import { externalEditApprovalOptions, ExternalEditApprovals } from "./agent/external-edit-approval";
 import { AgentResultAuthority } from "./agent/agent-result-authority";
@@ -769,6 +769,7 @@ function register(name: string, handler: (...args: any[]) => unknown): void {
     const selection = target && windows.get(target);
     if (
       !target || !selection ||
+      (webShadows.has(target) && desktopBrowserChannel(`studio:${name}`)) ||
       event.senderFrame !== target.webContents.mainFrame
     )
       throw new Error("不受信任的 IPC 来源");
@@ -1580,10 +1581,10 @@ async function initialize(): Promise<void> {
     locale,
     ownOrigins: () => [...(process.env.VITE_DEV_SERVER_URL ? [new URL(process.env.VITE_DEV_SERVER_URL).origin] : []), ...ownLoopbackOrigins],
     tell: (projectId, state) => { for (const [win, selection] of windows) if (selection.currentId === projectId && !win.isDestroyed()) win.webContents.send("studio:app-browser", state); },
-    importDownload: async (projectId, file) => {
+    importDownload: async (projectId, file, validate) => {
       // Near the middle of what the canvas shows now.
       const at = screenToWorld({ x: 640, y: 400 }, store.snapshot(projectId).viewport);
-      const placed = await importCanvasFiles(store, projectId, importFilesSchema.parse({ operationId: randomUUID(), paths: [file.path], x: at.x, y: at.y }), randomUUID(), () => undefined, { webSource: { url: file.url, page: file.page } });
+      const placed = await importCanvasFiles(store, projectId, importFilesSchema.parse({ operationId: randomUUID(), paths: [file.path], x: at.x, y: at.y }), randomUUID(), validate, { webSource: { url: file.url, page: file.page } });
       // The project keeps its own copy; the browser's download folder is only a staging place.
       await fs.rm(path.dirname(file.path), { recursive: true, force: true });
       return placed.nodeIds;
@@ -1600,7 +1601,7 @@ async function initialize(): Promise<void> {
       open: (projectId, text) => browser.open(projectId, null, text),
       close: (projectId, tabId) => browser.close(projectId, tabId),
       select: (projectId, tabId) => browser.select(projectId, tabId),
-      go: (projectId, tabId, text, canWriteCanvas) => { browser.go(projectId, null, tabId, text, { kind: "agent", canWriteCanvas: Boolean(canWriteCanvas) }); },
+      go: (projectId, tabId, text, canWriteCanvas) => { browser.go(projectId, null, tabId, text, { kind: "agent", canWriteCanvas }); },
       back: (projectId, tabId) => browser.back(projectId, tabId),
       forward: (projectId, tabId) => browser.forward(projectId, tabId),
       pageOf: (projectId, tabId) => browser.pageOf(projectId, tabId),

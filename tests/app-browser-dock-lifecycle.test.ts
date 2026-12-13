@@ -42,6 +42,7 @@ const { state, FakeView, fakeSession } = vi.hoisted(() => {
   }
 
   const fsess = Object.assign(new EE(), {
+    clearStorageData: async () => {}, clearCache: async () => {},
     getUserAgent: () => "Mozilla/5.0 OpenKino/0.1.1 Chrome/152.0.0.0 Electron/44.9.3 Safari/537.36",
     setUserAgent: () => {},
     setPermissionRequestHandler: () => {},
@@ -155,6 +156,64 @@ describe("built-in browser floating dock lifecycle & zoom sync", () => {
       browser.closeAll();
       expect(dock!.webContents.isDestroyed()).toBe(true);
       expect(cursor!.webContents.isDestroyed()).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rechecks the original download grant even if the tab changes hands", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "openkino-grant-"));
+    try {
+      const commit = vi.fn();
+      const browser = createAppBrowser({
+        dataDir: dir, ownOrigins: () => [], tell: () => {},
+        importDownload: async (_project, _file, validate) => {
+          validate();
+          commit();
+          return [];
+        },
+      });
+      const tab = browser.open("project", null, "https://example.com/")!;
+      const wc = state.views.at(-1).webContents;
+      let allowed = true;
+      browser.drivenBy("project", tab, "first", () => {
+        if (!allowed) throw new Error("Grant revoked");
+      });
+      const item = Object.assign(new EventEmitter(), {
+        getFilename: () => "clip.mp4", getURL: () => "https://example.com/clip.mp4",
+        getSavePath: () => join(dir, "clip.mp4"), setSavePath: vi.fn(),
+        getTotalBytes: () => 1, getReceivedBytes: () => 1,
+      });
+      fakeSession.emit("will-download", { preventDefault: vi.fn() }, item, wc);
+      expect(item.setSavePath).toHaveBeenCalledOnce();
+      allowed = false;
+      browser.drivenBy("project", tab, "second", () => {});
+      item.emit("done", {}, "completed");
+      await vi.waitFor(() => expect(browser.state("project").downloads[0]).toMatchObject({ state: "failed", error: "Grant revoked" }));
+      expect(commit).not.toHaveBeenCalled();
+      browser.closeAll();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("clears live tabs and saved tabs of unopened projects, including pending saves", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "openkino-clear-"));
+    try {
+      const options = { dataDir: dir, ownOrigins: () => [], tell: () => {}, importDownload: async () => [] };
+      const first = createAppBrowser(options);
+      first.open("unopened", null, "https://example.com/saved");
+      first.closeAll();
+      const browser = createAppBrowser(options);
+      browser.open("live", null, "https://example.com/live");
+      const wc = state.views.at(-1).webContents;
+      await browser.clearData();
+      expect(wc.isDestroyed()).toBe(true);
+      expect(browser.state("live").tabs).toEqual([]);
+      browser.closeAll();
+      const restarted = createAppBrowser(options);
+      expect(restarted.state("unopened").tabs).toEqual([]);
+      expect(restarted.state("live").tabs).toEqual([]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -1,4 +1,5 @@
-import { resolve } from "node:path";
+import { findPackageJSON } from "node:module";
+import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -25,7 +26,8 @@ describe("cloud Agent pi-ai openai-completions runtime packaging", () => {
     expect(omitted).not.toContain("node_modules/openai");
     expect(omitted).toContain("node_modules/@google/genai");
 
-    const piCompletionsUrl = pathToFileURL(resolve("node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js")).href;
+    const piPackage = findPackageJSON("@earendil-works/pi-ai", import.meta.resolve("@earendil-works/pi-coding-agent"));
+    const piCompletionsUrl = pathToFileURL(resolve(dirname(piPackage!), "dist/api/openai-completions.js")).href;
     const mod = (await import(piCompletionsUrl)) as { streamSimple?: unknown };
     expect(typeof mod.streamSimple).toBe("function");
   });

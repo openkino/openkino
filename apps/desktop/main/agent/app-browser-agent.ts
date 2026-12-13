@@ -48,13 +48,13 @@ export type AgentBrowser = {
   open(projectId: string, text: string | null): string | null;
   close(projectId: string, tabId: string): void;
   select(projectId: string, tabId: string): void;
-  go(projectId: string, tabId: string, text: string, canWriteCanvas?: boolean): void;
+  go(projectId: string, tabId: string, text: string, canWriteCanvas?: () => void): void;
   back(projectId: string, tabId: string): void;
   forward(projectId: string, tabId: string): void;
   pageOf(projectId: string, tabId: string): DrivenContents | null;
   isShown(projectId: string, tabId: string): boolean;
-  drivenBy(projectId: string, tabId: string, agent: string, canWriteCanvas?: boolean): void;
-  holdPosts(projectId: string, tabId: string, ms: number, agent: string, canWriteCanvas?: boolean): void;
+  drivenBy(projectId: string, tabId: string, agent: string, canWriteCanvas?: () => void): void;
+  holdPosts(projectId: string, tabId: string, ms: number, agent: string, canWriteCanvas?: () => void): void;
   allowPosts(projectId: string, tabId: string, ms: number, action?: string): void;
   askToSend(ask: { projectId: string; tabId: string; agent: string; address: string; form: HeldForm }): Promise<boolean>;
   showCursor?: (projectId: string, tabId: string, event: { x: number; y: number; kind: "move" | "click" | "scroll" | "type"; label?: string; animate?: boolean }) => Promise<void> | void;
@@ -189,7 +189,7 @@ export function createAppBrowserAgent(o: {
   }).join("");
 
   /** The tab an Agent works in: in front of its project, marked as driven, and activity notified. */
-  function drive(projectId: string, tabId: string, agent: string, { act = true, canWriteCanvas = false } = {}) {
+  function drive(projectId: string, tabId: string, agent: string, { act = true, canWriteCanvas }: { act?: boolean; canWriteCanvas?: () => void } = {}) {
     if (stateOf(projectId).active !== tabId) o.browser.select(projectId, tabId);
     if (!act) return;
     o.browser.drivenBy(projectId, tabId, agent, canWriteCanvas);
@@ -220,7 +220,7 @@ export function createAppBrowserAgent(o: {
   }
 
   /** An action on a page, with any form it sends by POST put to the person first; then the page waited for. */
-  async function act(projectId: string, agent: string, t: AppBrowserTab, driver: AppBrowserDriver, run: () => Promise<void>, watchDownloads = false, canWriteCanvas = false) {
+  async function act(projectId: string, agent: string, t: AppBrowserTab, driver: AppBrowserDriver, run: () => Promise<void>, watchDownloads = false, canWriteCanvas?: () => void) {
     const beforeDownloads = watchDownloads ? new Set(stateOf(projectId).downloads.map(download => download.id)) : new Set<string>();
     o.browser.holdPosts(projectId, t.id, 3000, agent, canWriteCanvas);
     const { held } = await driver.act(run);
@@ -241,7 +241,7 @@ export function createAppBrowserAgent(o: {
     return note;
   }
 
-  const tools: Record<AppBrowserAction, (projectId: string, agent: string, args: AppBrowserAgentArgs, canWriteCanvas: boolean) => Promise<string | Content[]>> = {
+  const tools: Record<AppBrowserAction, (projectId: string, agent: string, args: AppBrowserAgentArgs, canWriteCanvas: (() => void) | undefined) => Promise<string | Content[]>> = {
     async tabs(projectId, agent) {
       const s = stateOf(projectId);
       if (!s.tabs.length) return "This project has no tabs open. Open one with open_tab or navigate.";
@@ -421,7 +421,7 @@ export function createAppBrowserAgent(o: {
 
   return {
     /** One Agent call on a project's tabs, as the tool answers it: its content, or its refusal said as the tool's error. */
-    async call(projectId: string, agent: string, action: AppBrowserAction, args: AppBrowserAgentArgs, { canWriteCanvas = false }: { canWriteCanvas?: boolean } = {}): Promise<AppBrowserAgentResult> {
+    async call(projectId: string, agent: string, action: AppBrowserAction, args: AppBrowserAgentArgs, { canWriteCanvas }: { canWriteCanvas?: () => void } = {}): Promise<AppBrowserAgentResult> {
       const job = async (): Promise<AppBrowserAgentResult> => {
         let callArgs = args;
         let pacedId: string | null = null;

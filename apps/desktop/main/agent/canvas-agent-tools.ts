@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { generationNotSubmittedError, generationSubmissionFailure } from "../../../../packages/shared/models/generation-submission";
 import type { OpenkinoQuote } from "../generation/openkino-quote";
 import { canvasHtmlSchema } from "../../../../packages/shared/domain/canvas-html";
@@ -1490,7 +1491,15 @@ export class CanvasAgentTools {
         this.checkBinding(context,signal);
         if(!this.options.appBrowserAgent)throw Error('The built-in browser is not available in this runtime.');
         const { action, ...rest } = args;
-        const result = await this.options.appBrowserAgent.call(context.projectId, session.title?.split(" · ")[0] || "Agent", action, rest, { canWriteCanvas: context.access === "edit" });
+        const grant = this.grant(session, context);
+        // Electron emits will-download outside the initiating window's async selection.
+        const canWriteCanvas = grant.access === "edit" && context.access === "edit" && !["plan", "read-only"].includes(session.permissionMode ?? "")
+          ? AsyncLocalStorage.bind(() => {
+              this.checkBinding(context, signal);
+              this.authorize(session, context, "canvas_download_url", {}, grant.revision);
+            })
+          : undefined;
+        const result = await this.options.appBrowserAgent.call(context.projectId, session.title?.split(" · ")[0] || "Agent", action, rest, { canWriteCanvas });
         this.checkBinding(context,signal);
         return result;
       }

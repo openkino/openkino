@@ -315,9 +315,9 @@ type Tab = {
   host: BrowserWindow | null; shown: boolean;
   refusedHere: Set<string>; driver: { name: string; timer: ReturnType<typeof setTimeout> } | null; held: boolean;
   /** Who last acted on this tab (human vs Agent and whether that Agent has canvas edit access). */
-  lastActor: { kind: "human" } | { kind: "agent"; canWriteCanvas: boolean };
+  lastActor: { kind: "human" } | { kind: "agent"; canWriteCanvas: (() => void) | undefined };
   /** While an Agent acts (`heldUntil`), a form the page sends by POST waits for the person; `allowed` is the one they let through. */
-  posts: { heldUntil: number; by: string; allowed: number; allowedUntil: number; allowedAction: string | null; canWriteCanvas: boolean };
+  posts: { heldUntil: number; by: string; allowed: number; allowedUntil: number; allowedAction: string | null; canWriteCanvas: (() => void) | undefined };
 };
 type ProjectTabs = { tabs: Tab[]; active: string | null; may: (tabsNow: number) => boolean; downloads: AppBrowserDownload[] };
 
@@ -328,7 +328,7 @@ export type AppBrowserOptions = {
   /** A project's state changed: send it to the windows showing that project. */
   tell: (projectId: string, state: AppBrowserState) => void;
   /** A media file finished downloading in a project's tab: import it onto that project's canvas. */
-  importDownload: (projectId: string, file: { path: string; url: string; page: string }) => Promise<string[]>;
+  importDownload: (projectId: string, file: { path: string; url: string; page: string }, validate: () => void) => Promise<string[]>;
   focusAddress?: (projectId: string) => void;
   toggleAgentPanel?: (win: BrowserWindow) => void;
   openBrowserSettings?: (win: BrowserWindow) => void;
@@ -733,7 +733,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     const media = MEDIA.test(name);
     const agentTriggered = entry.tab.lastActor.kind === "agent" || entry.tab.posts.heldUntil > Date.now();
     const agentCanWrite = entry.tab.lastActor.kind === "agent" ? entry.tab.lastActor.canWriteCanvas : entry.tab.posts.canWriteCanvas;
-    const canImportToCanvas = media && (!agentTriggered || agentCanWrite);
+    const canImportToCanvas = media && (!agentTriggered || !!agentCanWrite);
     if (media && agentTriggered && !canImportToCanvas) {
       event.preventDefault();
       const p = projectOf(entry.projectId);
@@ -761,7 +761,10 @@ export function createAppBrowser(o: AppBrowserOptions) {
       if (state !== "completed") { update(state); return; }
       if (!canImportToCanvas) { markFromWeb(path, item.getURL(), () => update("completed")); return; }
       update("completed");
-      o.importDownload(entry.projectId, { path, url: item.getURL(), page }).then(
+      o.importDownload(entry.projectId, { path, url: item.getURL(), page }, () => {
+        if (projects.get(entry.projectId) !== p) throw new Error("The browser project was closed.");
+        if (agentTriggered) agentCanWrite!();
+      }).then(
         nodeIds => { row.nodeIds = nodeIds; update("imported", null); },
         error => { row.error = error instanceof Error ? error.message : String(error); update("failed", null); },
       );
@@ -823,7 +826,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     view.setVisible(false);
     view.setBackgroundColor(BROWSER_BG);
     view.setBounds(lastBounds);
-    const tab: Tab = { id: randomUUID(), view, title: "", favicon: null, faviconSite: null, faviconSeq: 0, docGeneration: 0, loading: false, typed: null, failed: null, crashed: false, host: null, shown: false, refusedHere: new Set(), driver: null, held: false, lastActor: { kind: "human" }, posts: { heldUntil: 0, by: "", allowed: 0, allowedUntil: 0, allowedAction: null, canWriteCanvas: false } };
+    const tab: Tab = { id: randomUUID(), view, title: "", favicon: null, faviconSite: null, faviconSeq: 0, docGeneration: 0, loading: false, typed: null, failed: null, crashed: false, host: null, shown: false, refusedHere: new Set(), driver: null, held: false, lastActor: { kind: "human" }, posts: { heldUntil: 0, by: "", allowed: 0, allowedUntil: 0, allowedAction: null, canWriteCanvas: undefined } };
     // Attached from the start, out of sight, so an Agent can read and capture it before it is first shown.
     attach(tab, owner);
     const page = view.webContents;
@@ -840,7 +843,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       if (blocksPublicToLocal(url)) return { action: "deny" };
       const verdict = navigation(url);
       const p = projectOf(projectId);
-      if (verdict === "load" && p.may(p.tabs.length)) setImmediate(() => { api.open(projectId, tab.host, url, { front: disposition !== "background-tab" }); });
+      if (verdict === "load" && p.may(p.tabs.length)) setImmediate(() => { if (p.tabs.includes(tab) && projects.get(projectId) === p) api.open(projectId, tab.host, url, { front: disposition !== "background-tab" }); });
       else if (verdict === "outside") void openOutside(projectId, url, page);
       return { action: "deny" };
     });
@@ -1207,7 +1210,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     pageOf: (projectId: string, tabId: string | null = null) => tabOf(projectId, tabId)?.view.webContents ?? null,
     isShown: (projectId: string, tabId: string) => Boolean(tabOf(projectId, tabId)?.shown),
     download: (projectId: string, downloadId: string) => projects.get(projectId)?.downloads.find(d => d.id === downloadId) ?? null,
-    drivenBy(projectId: string, tabId: string, name: string, canWriteCanvas = false) {
+    drivenBy(projectId: string, tabId: string, name: string, canWriteCanvas?: () => void) {
       const tab = tabOf(projectId, tabId);
       if (!tab) return;
       tab.lastActor = { kind: "agent", canWriteCanvas };
@@ -1312,7 +1315,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       hideCursorsFor(projectId, tabId);
     },
     /** An Agent is about to act on a tab: a form the page sends by POST in the next `ms` waits for the person. */
-    holdPosts(projectId: string, tabId: string, ms: number, agent: string, canWriteCanvas = false) {
+    holdPosts(projectId: string, tabId: string, ms: number, agent: string, canWriteCanvas?: () => void) {
       const tab = tabOf(projectId, tabId);
       // Each action starts afresh: a yes given to an earlier one lets nothing of this one through.
       if (tab) {
@@ -1364,6 +1367,13 @@ export function createAppBrowser(o: AppBrowserOptions) {
     },
     /** Forget everything the browser keeps: logins, storage, cache and the permission answers. */
     async clearData() {
+      for (const id of Object.keys(savedTabs)) delete savedTabs[id];
+      writeSavedTabsNow();
+      restored.clear();
+      for (const id of [...projects.keys()]) {
+        api.closeProject(id, { forget: false });
+        tell(id);
+      }
       await theSession().clearStorageData();
       await theSession().clearCache();
       answers = {};

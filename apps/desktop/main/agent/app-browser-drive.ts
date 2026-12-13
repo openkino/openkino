@@ -67,7 +67,7 @@ const nameOf = (el, role) => {
 };
 const short = (href) => { try { const u = new URL(href, location.href); return clean(u.origin === location.origin ? u.pathname + u.search + u.hash : u.href, 90); } catch { return ''; } };
 /* a field for a password, a card or a one-time code: the person's to type and read, never an agent's */
-const secret = (el) => !!el && (el.type === 'password' || /\b(cc-|one-time-code|current-password|new-password)/.test(String(el.autocomplete ?? el.getAttribute?.('autocomplete') ?? '')));
+const secret = (el) => !!el && (el.type === 'password' || /\b(cc-|one-time-code|current-password|new-password)/i.test(String(el.autocomplete ?? el.getAttribute?.('autocomplete') ?? '')));
 const extras = (el, role) => {
   const out = [];
   if (role === 'heading') out.push('[level=' + (Number(el.getAttribute('aria-level')) || Number(el.localName.slice(1)) || 2) + ']');
@@ -176,6 +176,15 @@ const point = ({ ref }) => {
   const over = mine ? null : describe(top);
   return { x, y, what: describe(el), over, secret: secret(el) };
 };
+const screenshotBlocked = () => {
+  const pending = [document];
+  while (pending.length) {
+    const node = pending.pop();
+    if (secret(node) || node.localName === 'iframe' || node.localName === 'frame') return true;
+    for (const child of kids(node)) if (child.nodeType === 1) pending.push(child);
+  }
+  return false;
+};
 const focusedSecret = () => secret(document.activeElement);
 const at = ({ x, y }) => { const el = document.elementFromPoint(x, y); return el ? { what: describe(el), ref: refOf(el) } : { what: null }; };
 /* what is typed replaces what a field holds */
@@ -209,7 +218,7 @@ const heldForm = () => {
   if (!held) return null;
   const { form, submitter } = held;
   const fields = [...form.elements].filter((e) => e.name && !['submit', 'button', 'reset', 'image', 'hidden'].includes(e.type) && e.localName !== 'fieldset' && e.localName !== 'button' && e.localName !== 'output')
-    .slice(0, 30).map((e) => ({ name: clean(e.name, 60), value: e.type === 'password' ? (e.value ? '••••' : '') : e.type === 'checkbox' || e.type === 'radio' ? (e.checked ? 'on' : '') : e.type === 'file' ? [...(e.files ?? [])].map((f) => f.name).join(', ') : clean(e.value, 80) }));
+    .slice(0, 30).map((e) => ({ name: clean(e.name, 60), value: secret(e) ? (e.value ? '••••' : '') : e.type === 'checkbox' || e.type === 'radio' ? (e.checked ? 'on' : '') : e.type === 'file' ? [...(e.files ?? [])].map((f) => f.name).join(', ') : clean(e.value, 80) }));
   /* a button's own formaction, where it has one (without, its formAction is the page's address, not the form's) */
   return { action: String(submitter?.hasAttribute('formaction') ? submitter.formAction : form.action || location.href), button: submitter ? describe(submitter) : null, fields };
 };
@@ -223,7 +232,7 @@ const send = () => {
   return true;
 };
 const drop = () => { held = null; return true; };
-globalThis.__openkinoDrive = { focusedSecret, outline, find, text, point, at, selectAll, focused, view, arm, disarm, heldForm, send, drop };
+globalThis.__openkinoDrive = { screenshotBlocked, focusedSecret, outline, find, text, point, at, selectAll, focused, view, arm, disarm, heldForm, send, drop };
 })()`;
 
 /** Keys by the names an agent writes them: what the protocol needs of each. */
@@ -378,8 +387,13 @@ export function driverOf(contents: DrivenContents, { idleDetachMs = DEFAULT_IDLE
      * it are where `click` presses, times `scale`. A tab out of sight is drawn for it all the same.
      */
     async screenshot({ hidden = false }: { hidden?: boolean } = {}) {
+      const checkPage = async () => {
+        if (await page("screenshotBlocked") !== false) throw new Error("Screenshots are unavailable on pages with private fields or embedded frames.");
+      };
+      await checkPage();
       const size = await page("view") as { width: number; height: number };
       const image = await contents.capturePage(undefined, { stayHidden: hidden, stayAwake: true });
+      await checkPage();
       if (image.isEmpty()) throw new Error("The page has not been drawn yet. Wait for it to load, then try again.");
       const width = Math.max(1, size.width || image.getSize().width);
       const height = Math.max(1, size.height || image.getSize().height);
