@@ -36,7 +36,7 @@ const DOCK_INSET_BOTTOM = 16;
 function floatingAgentDockHtml(locale: DesktopLocale): string {
   const zh = locale === "zh-CN";
   const openAgentTitle = zh ? "打开 Agent" : "Open Agent";
-  const externalAgentsTitle = zh ? "外部 Agent 连接" : "External Agents";
+  const browserSettingsTitle = zh ? "浏览器设置与登录态" : "Browser settings & logins";
   return `<!doctype html>
 <html>
 <head>
@@ -103,13 +103,13 @@ function floatingAgentDockHtml(locale: DesktopLocale): string {
 </head>
 <body>
   <nav class="pill" aria-label="Agent">
-    <a class="btn" href="https://dock.openkino.invalid/external-agent" title="${externalAgentsTitle}" aria-label="${externalAgentsTitle}">
+    <a class="btn" href="https://dock.openkino.invalid/browser-settings" target="_blank" title="${browserSettingsTitle}" aria-label="${browserSettingsTitle}">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>
       </svg>
     </a>
     <span class="divider" aria-hidden="true"></span>
-    <a class="btn" href="https://dock.openkino.invalid/toggle-agent" title="${openAgentTitle}" aria-label="${openAgentTitle}">
+    <a class="btn" href="https://dock.openkino.invalid/toggle-agent" target="_blank" title="${openAgentTitle}" aria-label="${openAgentTitle}">
       <svg class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
         <defs>
           <linearGradient id="mBase" x1="15%" y1="5%" x2="85%" y2="95%"><stop offset="0%" stop-color="#24272D"/><stop offset="40%" stop-color="#111215"/><stop offset="100%" stop-color="#050506"/></linearGradient>
@@ -221,7 +221,7 @@ export type AppBrowserOptions = {
   importDownload: (projectId: string, file: { path: string; url: string; page: string }) => Promise<string[]>;
   focusAddress?: (projectId: string) => void;
   toggleAgentPanel?: (win: BrowserWindow) => void;
-  openExternalAgent?: (win: BrowserWindow) => void;
+  openBrowserSettings?: (win: BrowserWindow) => void;
   log?: (line: string) => void;
 };
 
@@ -303,12 +303,18 @@ export function createAppBrowser(o: AppBrowserOptions) {
     view.setVisible(false);
     win.contentView.addChildView(view);
     const wc = view.webContents;
-    wc.setWindowOpenHandler(() => ({ action: "deny" }));
-    wc.on("will-navigate", (event, url) => {
-      event.preventDefault();
+    const handleDockAction = (url: string) => {
       if (win.isDestroyed()) return;
       if (url === "https://dock.openkino.invalid/toggle-agent") o.toggleAgentPanel?.(win);
-      else if (url === "https://dock.openkino.invalid/external-agent") o.openExternalAgent?.(win);
+      else if (url === "https://dock.openkino.invalid/browser-settings") o.openBrowserSettings?.(win);
+    };
+    wc.setWindowOpenHandler(({ url }) => {
+      handleDockAction(url);
+      return { action: "deny" };
+    });
+    wc.on("will-navigate", (event, url) => {
+      event.preventDefault();
+      handleDockAction(url);
     });
     void wc.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(floatingAgentDockHtml(currentLocale))}`).catch(() => undefined);
     const entry = { view, shown: false, locale: currentLocale };

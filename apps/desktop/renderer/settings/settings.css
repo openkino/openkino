@@ -581,18 +581,31 @@
 }
 @media (prefers-reduced-motion: reduce) { .settings-provider-action svg { transition: none; } }
 .browser-accounts { display: flex; flex-direction: column; gap: 16px; margin-bottom: 28px; }
+.browser-accounts .secondary, .browser-import .secondary { margin-top: 0; }
 .browser-accounts-note, .browser-accounts-empty { margin: 0; color: var(--home-t2); font-size: 12px; line-height: 1.65; }
 .browser-accounts-empty { color: var(--home-t3); }
 .browser-sites-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .browser-sites-header-copy { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
-.browser-sites-header-actions { display: flex; align-items: center; gap: 8px; flex: none; padding-top: 2px; }
+.browser-sites-header-actions { display: flex; align-items: center; gap: 8px; flex: none; padding-top: 0; }
+.browser-sites-header-actions .settings-service-primary,
+.browser-sites-header-actions .browser-site-secondary-btn {
+  height: 34px;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 14px;
+  font-size: 12px;
+  line-height: 1;
+  box-sizing: border-box;
+}
 .browser-sites-header-actions .settings-service-primary { gap: 6px; }
 .browser-site-secondary-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
+  height: 32px;
   min-height: 32px;
+  margin: 0;
   padding: 0 12px;
   border: 1px solid var(--ok-border-subtle);
   border-radius: 8px;
@@ -600,8 +613,18 @@
   color: var(--home-t1);
   font-size: 12px;
   font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
+  box-sizing: border-box;
   cursor: pointer;
+}
+.browser-site-row .settings-service-primary {
+  height: 32px;
+  min-height: 32px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1;
+  box-sizing: border-box;
 }
 .browser-site-secondary-btn:hover:not(:disabled) { background: var(--ok-hover); }
 .browser-sites-card {

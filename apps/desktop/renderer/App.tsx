@@ -36,6 +36,7 @@ import {
   FolderOpen,
   LoaderCircle,
   Plus,
+  Settings,
   Settings2,
   X,
 } from "lucide-react";
@@ -2333,7 +2334,17 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           style={{ visibility: canvasPicking.active ? "hidden" : undefined }}
         >
           {!browserCanvas && <>
-            <ExternalAgentEntry onOpen={() => openSettings("agent")} />
+            {browserActive
+              ? <button
+                  type="button"
+                  className="icon-button browser-dock-settings"
+                  aria-label={language?.locale === "zh-CN" ? "浏览器设置与登录态" : "Browser settings & logins"}
+                  title={language?.locale === "zh-CN" ? "浏览器设置与登录态" : "Browser settings & logins"}
+                  onClick={() => openSettings("browser")}
+                >
+                  <Settings size={16} aria-hidden="true" />
+                </button>
+              : <ExternalAgentEntry onOpen={() => openSettings("agent")} />}
             <i className="corner-tools-divider" aria-hidden="true" />
             {/* LibTV-style launcher: the OpenKino mark, named while the panel is closed */}
             <button type="button" className="agent-launcher" data-open={agentOpen || undefined}

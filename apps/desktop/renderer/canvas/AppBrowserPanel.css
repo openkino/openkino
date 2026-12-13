@@ -99,6 +99,16 @@
   color: var(--ok-shell-text-tertiary);
   cursor: default;
 }
+.app-browser-profile-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+}
+.app-browser-profile-avatar {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+}
 .app-browser-driven {
   width: 8px;
   height: 8px;
@@ -444,13 +454,19 @@
 .app .workspace:has(> .app-browser):not(.with-agent) .undo-tools .agent-launcher span {
   display: none;
 }
-.app .workspace:has(> .app-browser):not(.with-agent) .undo-tools .external-agent-entry {
+.app .workspace:has(> .app-browser):not(.with-agent) .undo-tools .external-agent-entry,
+.app .workspace:has(> .app-browser):not(.with-agent) .undo-tools .browser-dock-settings {
   width: 28px;
   height: 28px;
   padding: 0;
   border-radius: 9px;
   justify-content: center;
   overflow: hidden;
+  color: rgb(255 255 255 / 84%);
+}
+.app .workspace:has(> .app-browser):not(.with-agent) .undo-tools .browser-dock-settings:hover {
+  background: rgb(255 255 255 / 12%);
+  color: #ffffff;
 }
 .app .workspace:has(> .app-browser):not(.with-agent) .undo-tools .connected-agent-icons {
   gap: 0;

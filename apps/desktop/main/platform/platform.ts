@@ -318,6 +318,7 @@ export class PlatformService {
     return url.href;
   }
   get signedIn(){return Boolean(this.session);}
+  get accountSummary(): { email: string; name?: string } | undefined { return this.session ? { email: this.session.email, ...(this.session.name ? { name: this.session.name } : {}) } : undefined; }
   get userId(): string | undefined { return this.session?.userId; }
   get analyticsDistinctId(): string | undefined { return this.session?.analyticsDistinctId; }
   sessionToken(): string | undefined { return this.session?.token; }

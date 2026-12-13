@@ -1645,7 +1645,7 @@ async function initialize(): Promise<void> {
     },
     focusAddress: projectId => { for (const [win, selection] of windows) if (selection.currentId === projectId && !win.isDestroyed()) win.webContents.send("studio:app-browser-focus-address"); },
     toggleAgentPanel: win => { if (!win.isDestroyed()) win.webContents.send("studio:toggle-agent-panel"); },
-    openExternalAgent: win => { if (!win.isDestroyed()) win.webContents.send("studio:open-external-agent"); },
+    openBrowserSettings: win => { if (!win.isDestroyed()) win.webContents.send("studio:app-browser-open-settings"); },
     log: line => console.warn(line),
   });
   const browser = appBrowser;
@@ -1742,6 +1742,25 @@ async function initialize(): Promise<void> {
       return;
     }
     if (request.action === "menu") return appBrowserMenu(owner, projectId, request, canvasTools.browser.accounts);
+    if (request.action === "profile_menu") {
+      const zh = locale() === "zh-CN";
+      const summary = platform.accountSummary;
+      const items: Electron.MenuItemConstructorOptions[] = summary
+        ? [
+            { label: summary.name ? `${summary.name} · ${summary.email}` : summary.email, enabled: false },
+            { label: zh ? "账号与积分…" : "Account & credits…", click: () => { if (!owner.isDestroyed()) owner.webContents.send("studio:open-platform-account"); } },
+          ]
+        : [
+            { label: zh ? "游客（未登录）" : "Guest (not signed in)", enabled: false },
+            { label: zh ? "使用 Google 登录 OpenKino…" : "Sign in with Google…", click: () => { if (!owner.isDestroyed()) owner.webContents.send("studio:open-platform-account"); } },
+          ];
+      items.push(
+        { type: "separator" },
+        { label: zh ? "管理与导入网站登录态…" : "Manage & import browser logins…", click: () => { if (!owner.isDestroyed()) owner.webContents.send("studio:app-browser-open-settings"); } },
+      );
+      Menu.buildFromTemplate(items).popup({ window: owner, x: Math.round(request.x), y: Math.round(request.y) });
+      return;
+    }
   });
   register("videoEditor", async (input: unknown) => {
     const request = videoEditorRequestSchema.parse(input);

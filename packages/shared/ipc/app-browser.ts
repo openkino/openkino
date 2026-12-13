@@ -53,6 +53,8 @@ export const appBrowserRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("focus_scope"), scope: z.enum(["browser", "agent"]) }).strict(),
   /** The ⋯ menu, drawn natively so it shows above the page. */
   z.object({ action: z.literal("menu"), x: z.number(), y: z.number() }).strict(),
+  /** The address-bar profile avatar menu, drawn natively above the page. */
+  z.object({ action: z.literal("profile_menu"), x: z.number(), y: z.number() }).strict(),
   z.object({ action: z.literal("take_over"), tabId, held: z.boolean() }).strict(),
   z.object({ action: z.literal("reveal_download"), downloadId: z.string().min(1).max(100) }).strict(),
 ]);

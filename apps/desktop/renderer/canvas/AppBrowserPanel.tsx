@@ -2,7 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { ArrowLeft, ArrowRight, Download, Globe, LoaderCircle, Lock, MoreHorizontal, Plus, RotateCw, X } from "lucide-react";
 import { SUPPORTED_BROWSER_SITES, matchSupportedBrowserSite } from "../../../../packages/shared/domain/browser-sites";
 import type { AppBrowserState, AppBrowserTab } from "../../../../packages/shared/ipc/app-browser";
+import type { PlatformResult } from "../../../../packages/shared/ipc/platform";
 import { BrowserSiteLogo, BrowserSourceIcon } from "../settings/BrowserSiteLogo";
+import { GuestAvatarGlyph } from "../settings/PlatformCreditsButton";
 import { useDesktopLanguage } from "../shared-ui/desktop-language";
 import "./AppBrowserPanel.css";
 
@@ -22,6 +24,8 @@ const COPY = {
     insecure: "Not secure",
     addressLabel: "Address",
     addressPlaceholder: "Enter URL or search",
+    profileGuest: "Guest · Sign in or manage browser logins",
+    profileAccount: (label: string) => `${label} · Account & browser logins`,
     more: "More",
     agentDriving: (name: string) => `${name} is using this tab`,
     agentActive: "Agent active",
@@ -55,6 +59,8 @@ const COPY = {
     insecure: "不安全",
     addressLabel: "地址",
     addressPlaceholder: "输入网址或搜索",
+    profileGuest: "游客 · 登录账号或管理网站登录态",
+    profileAccount: (label: string) => `${label} · 账号与网站登录态`,
     more: "更多",
     agentDriving: (name: string) => `${name} 正在操作这个标签页`,
     agentActive: "Agent 操作中",
@@ -340,6 +346,7 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
           {tab.address.state === "insecure" && <span className="app-browser-insecure">{copy.insecure}</span>}
           <input ref={address} value={shownText} placeholder={copy.addressPlaceholder} spellCheck={false} aria-label={copy.addressLabel} onChange={event => setTyped(event.target.value)} onFocus={event => event.target.select()} onKeyDown={event => { if (event.key === "Escape") { setTyped(null); event.currentTarget.blur(); } }} />
         </form>
+        <BrowserBarProfileButton />
         <button type="button" className="app-browser-icon" title={copy.more} aria-label={copy.more} onClick={menu}><MoreHorizontal size={15} /></button>
       </div>
       {tab.driver && !tab.held && <div className="app-browser-agent" role="status"><span><LoaderCircle size={13} className="spin" />{copy.agentDriving(tab.driver)}</span><button type="button" onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: true })}>{copy.takeOver}</button></div>}
@@ -359,6 +366,56 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
       </footer>}
     </div>
   </section>;
+}
+
+function BrowserBarProfileButton() {
+  const copy = useBrowserCopy();
+  const [account, setAccount] = useState<PlatformResult>();
+  const [brokenAvatar, setBrokenAvatar] = useState<string>();
+  useEffect(() => {
+    let alive = true;
+    let seq = 0;
+    const refresh = () => {
+      const id = ++seq;
+      void studio().platformCommand?.({ action: "account" }).then(next => {
+        if (alive && id === seq) setAccount(next);
+      }).catch(() => undefined);
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    const off = studio().onPlatformAccountChanged?.(refresh);
+    return () => { alive = false; window.removeEventListener("focus", refresh); off?.(); };
+  }, []);
+  const signedIn = account?.authenticated === true;
+  const preferredAvatar = signedIn ? (account?.avatarDataUrl || account?.avatarUrl) : undefined;
+  const avatarSrc = preferredAvatar && preferredAvatar !== brokenAvatar ? preferredAvatar : undefined;
+  useEffect(() => { setBrokenAvatar(undefined); }, [account?.avatarDataUrl, account?.avatarUrl]);
+  const initial = Array.from((account?.name || account?.email || "U").trim())[0]?.toUpperCase() || "U";
+  const label = signedIn ? copy.profileAccount(account?.name || account?.email || "Google") : copy.profileGuest;
+  const openMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const r = event.currentTarget.getBoundingClientRect();
+    void studio().appBrowser?.({ action: "profile_menu", x: r.left, y: r.bottom + 4 });
+  };
+  return (
+    <button
+      type="button"
+      className="app-browser-icon app-browser-profile-btn"
+      data-profile-state={signedIn ? "signed-in" : "guest"}
+      title={label}
+      aria-label={label}
+      onClick={openMenu}
+    >
+      {signedIn
+        ? <span className="platform-account-avatar app-browser-profile-avatar" aria-hidden="true">
+            {avatarSrc
+              ? <img src={avatarSrc} alt="" referrerPolicy="no-referrer" onError={() => setBrokenAvatar(avatarSrc)} />
+              : <span>{initial}</span>}
+          </span>
+        : <span className="platform-account-avatar platform-account-avatar-guest app-browser-profile-avatar" aria-hidden="true">
+            <GuestAvatarGlyph size={13} />
+          </span>}
+    </button>
+  );
 }
 
 function TabChip({ tab, active, onSelect, onClose }: { tab: AppBrowserTab; active: boolean; onSelect: (id: string) => void; onClose: (id: string) => void }) {
