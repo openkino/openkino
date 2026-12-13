@@ -187,6 +187,28 @@ export function plainUserAgent(userAgent: string): string {
   return String(userAgent).replace(/\s(?!Chrome\/|Safari\/|Mozilla\/|AppleWebKit\/|Edg\/)[A-Za-z][\w.-]*\/[\w.+-]+(?=\s(?:Chrome|Safari)\/)/g, "").replace(/\sElectron\/[\w.+-]+/g, "");
 }
 
+/** Standard Accept-Language header matching the user's desktop locale. */
+export function acceptLanguageForLocale(locale?: string): string {
+  return locale === "zh-CN" ? "zh-CN,zh;q=0.9,en-US;q=0.8,en;q=0.7" : "en-US,en;q=0.9";
+}
+
+/** Desktop Chrome-compatible Sec-CH-UA value aligned with the Chromium major version in `userAgent`. */
+export function chromeSecChUa(userAgent: string): string | null {
+  const m = /\bChrome\/(\d+)/.exec(String(userAgent ?? ""));
+  if (!m) return null;
+  const major = m[1];
+  return `"Chromium";v="${major}", "Google Chrome";v="${major}", "Not-A.Brand";v="99"`;
+}
+
+/** Detects human-verification / anti-bot challenge pages so the Agent pauses and asks the user to handle it manually. */
+export function detectSecurityVerification(title: string, bodyText = ""): boolean {
+  const t = String(title ?? "").trim();
+  const b = String(bodyText ?? "").slice(0, 1200);
+  if (/^(just a moment\.{0,3}|attention required!?|checking your browser|one more step|verify you are human)/i.test(t)) return true;
+  if (/performing security verification|checking your browser before accessing|verify you are human|please complete the security check|cf-turnstile|cloudflare ray id/i.test(b)) return true;
+  return false;
+}
+
 export type SavedProjectTabs = { activeIndex: number; urls: string[] };
 
 /** Saved per-project tab URLs read back from disk: keeps only loadable http/https URLs up to `most` per project. */

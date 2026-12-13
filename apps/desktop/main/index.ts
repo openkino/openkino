@@ -1667,6 +1667,7 @@ async function initialize(): Promise<void> {
     },
     driverOf: contents => appBrowserDriverOf(contents),
     show: (projectId, tabId) => { for (const [win, selection] of windows) if (selection.currentId === projectId && !win.isDestroyed()) win.webContents.send("studio:app-browser-show", tabId); },
+    paceMs: 380,
     log: line => console.warn(line),
   });
   ipcMain.on("film:back", event => { videoEditor!.ownerOfPage(event.sender).webContents.send("studio:video-editor-back"); });

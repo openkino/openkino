@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { AppBrowserState, AppBrowserTab } from "../../../../packages/shared/ipc/app-browser";
 import { parseKey, type AppBrowserDriver, type DrivenContents, type HeldForm } from "./app-browser-drive";
+import { detectSecurityVerification } from "./app-browser-policy";
 
 /**
  * The built-in browser as an Agent uses it (canvas_browser with an `action`): the bound project's tabs, the same ones
@@ -86,17 +87,36 @@ export function createAppBrowserAgent(o: {
   show: (projectId: string, tabId: string) => void;
   log?: (line: string) => void;
   loadMs?: number;
+  /** Minimum natural pacing between consecutive mutating actions on the same tab (0 disables in tests). */
+  paceMs?: number;
 }) {
   const log = o.log ?? (() => {});
   const loadMs = o.loadMs ?? LOAD_MS;
+  const paceMs = Math.max(0, o.paceMs ?? 0);
   const drivers = new WeakMap<object, AppBrowserDriver>();
   /** the latest screenshot's scale, by page: its pixels times this are the page's */
   const scales = new WeakMap<object, number>();
   /** when activity was last emitted for an Agent, by project */
   const shown = new Map<string, { tabId: string; at: number }>();
+  /** last mutating action timestamp per tab, for natural pacing */
+  const lastActAt = new Map<string, number>();
   /** the tab each Agent of each project works in */
   const own = new Map<string, string>();
   const queues = new Map<string, Promise<unknown>>();
+
+  const pace = async (tabId: string) => {
+    if (!paceMs) return;
+    const prev = lastActAt.get(tabId) ?? 0;
+    const jitter = Math.floor(Math.random() * Math.min(220, Math.round(paceMs * 0.6)));
+    const wait = prev + paceMs + jitter - Date.now();
+    if (wait > 0) await sleep(wait);
+    lastActAt.set(tabId, Date.now());
+  };
+
+  const verificationNotice = (title: string, body = "") =>
+    detectSecurityVerification(title, body)
+      ? "\n[Verification required] This page is showing a security/human check. Do not attempt to bypass or solve it — pause and ask the person to complete the verification directly in the built-in browser tab, then continue once they confirm."
+      : "";
 
   const stateOf = (projectId: string) => o.browser.state(projectId);
   const now = (projectId: string, tabId: string) => stateOf(projectId).tabs.find(t => t.id === tabId) ?? null;
@@ -109,7 +129,7 @@ export function createAppBrowserAgent(o: {
   const status = (projectId: string, agent: string, tabId: string) => {
     const t = now(projectId, tabId);
     if (!t) return "The tab is gone.";
-    return `Tab ${line(t, stateOf(projectId).active, ownTab(projectId, agent)).slice(2)}${t.title ? `\nIts title (the page's): ${JSON.stringify(t.title.slice(0, 200))}` : ""}`;
+    return `Tab ${line(t, stateOf(projectId).active, ownTab(projectId, agent)).slice(2)}${t.title ? `\nIts title (the page's): ${JSON.stringify(t.title.slice(0, 200))}` : ""}${verificationNotice(t.title)}`;
   };
 
   /** The tab a call names (none: the Agent's own, else the one in front), its page, and its driver. */
@@ -284,7 +304,7 @@ export function createAppBrowserAgent(o: {
       const most = Math.min(Math.max(Number(args.max_chars) || READ_CHARS, 200), READ_MOST);
       const r = await driver!.text({ most });
       const body = `${r.title ? `Title: ${r.title}\n\n` : ""}${r.text || "(The page shows no text.)"}${r.cut ? `\n\n(cut at ${most} characters: the page goes on)` : ""}`;
-      return pageContent({ what: `The text of tab ${t.id}`, address: now(projectId, t.id)?.address.text ?? "", body });
+      return pageContent({ what: `The text of tab ${t.id}`, address: now(projectId, t.id)?.address.text ?? "", body }) + verificationNotice(r.title, r.text);
     },
 
     async read_page(projectId, agent, args) {
@@ -396,6 +416,7 @@ export function createAppBrowserAgent(o: {
         if (ACTS.has(action)) {
           const id = args.tab || ownTab(projectId, agent) || stateOf(projectId).active;
           if (id && now(projectId, id)?.held) throw said("The person took this tab over: they are using it themselves. Leave it to them; open another tab if you need one, or ask them in the chat.");
+          if (id && action !== "screenshot" && action !== "close_tab") await pace(id);
         }
         const out = await tools[action](projectId, agent, args, canWriteCanvas);
         return { content: typeof out === "string" ? [{ type: "text", text: out }] : out };

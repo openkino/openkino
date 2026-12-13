@@ -286,13 +286,16 @@ export type DrivenContents = {
 };
 export type HeldForm = { action: string; button: string | null; fields: { name: string; value: string }[] };
 
+/** Default idle delay before detaching DevTools debugger from a tab (keeps attach window short). */
+const DEFAULT_IDLE_DETACH_MS = 2_500;
+
 /** The driver of one tab's page. */
-export function driverOf(contents: DrivenContents) {
+export function driverOf(contents: DrivenContents, { idleDetachMs = DEFAULT_IDLE_DETACH_MS }: { idleDetachMs?: number } = {}) {
   let attaching: Promise<void> | null = null;
   let idle: ReturnType<typeof setTimeout> | null = null;
   const dbg = contents.debugger;
 
-  /** The DevTools protocol on the page, attached the first time and let go once the Agent leaves it a while. */
+  /** The DevTools protocol on the page, attached only while acting and detached promptly when idle. */
   async function cdp(method: string, params: object = {}) {
     if (!dbg.isAttached()) {
       attaching ??= (async () => {
@@ -303,7 +306,7 @@ export function driverOf(contents: DrivenContents) {
       await attaching;
     }
     if (idle) clearTimeout(idle);
-    idle = setTimeout(() => { if (!contents.isDestroyed() && dbg.isAttached()) dbg.detach(); }, 120_000);
+    idle = setTimeout(() => { if (!contents.isDestroyed() && dbg.isAttached()) dbg.detach(); }, Math.max(50, idleDetachMs));
     idle.unref?.();
     return dbg.sendCommand(method, params);
   }
@@ -354,7 +357,14 @@ export function driverOf(contents: DrivenContents) {
       }
     },
     hover: (x: number, y: number) => mouse({ type: "mouseMoved", x, y }),
-    wheel: (x: number, y: number, deltaX: number, deltaY: number) => mouse({ type: "mouseWheel", x, y, deltaX, deltaY }),
+    async wheel(x: number, y: number, deltaX: number, deltaY: number) {
+      const mag = Math.max(Math.abs(deltaX), Math.abs(deltaY));
+      const steps = mag > 160 ? Math.min(4, Math.ceil(mag / 160)) : 1;
+      for (let i = 0; i < steps; i++) {
+        await mouse({ type: "mouseWheel", x, y, deltaX: deltaX / steps, deltaY: deltaY / steps });
+        if (i + 1 < steps) await sleep(35);
+      }
+    },
     insertText: (text: string) => cdp("Input.insertText", { text }),
     /** A key pressed and let go (parseKey's). */
     async key(k: ParsedKey) {

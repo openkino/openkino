@@ -25,12 +25,12 @@ import type { AppBrowserBounds, AppBrowserDownload, AppBrowserState } from "../.
 import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
 import type { HeldForm } from "./app-browser-drive";
 import { fetchSafeFaviconDataUrl } from "./app-browser-favicon";
-import { downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconUrls, shownAddress, siteOf, typedAddress, type SavedProjectTabs } from "./app-browser-policy";
+import { acceptLanguageForLocale, chromeSecChUa, downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconUrls, shownAddress, siteOf, typedAddress, type SavedProjectTabs } from "./app-browser-policy";
 
 const BROWSER_BG = "#1a1a1a";
-const DOCK_WIDTH = 40;
-const DOCK_HEIGHT = 78;
-const DOCK_INSET_RIGHT = 14;
+const DOCK_COLLAPSED_WIDTH = 16;
+const DOCK_EXPANDED_WIDTH = 38;
+const DOCK_HEIGHT = 76;
 const DOCK_INSET_BOTTOM = 16;
 
 function floatingAgentDockHtml(locale: DesktopLocale): string {
@@ -41,7 +41,7 @@ function floatingAgentDockHtml(locale: DesktopLocale): string {
 <html>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'">
 <style>
   * { box-sizing: border-box; }
   html, body {
@@ -55,19 +55,29 @@ function floatingAgentDockHtml(locale: DesktopLocale): string {
     -webkit-user-select: none;
   }
   .pill {
+    position: fixed;
+    top: 1px;
+    left: 1px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 5px;
-    width: 36px;
+    width: 37px;
     height: 74px;
-    margin: 2px;
     padding: 5px 0;
-    border-radius: 13px;
+    border-radius: 12px 0 0 12px;
     border: 1px solid rgba(255, 255, 255, 0.14);
-    background: rgba(28, 28, 30, 0.92);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+    border-right: 0;
+    background: rgba(28, 28, 30, 0.9);
+    box-shadow: -3px 4px 14px rgba(0, 0, 0, 0.36);
+    opacity: 0.72;
+    transition: opacity 140ms ease, background 140ms ease, border-color 140ms ease;
+  }
+  .pill:hover, .pill.expanded {
+    opacity: 1;
+    border-color: rgba(255, 255, 255, 0.22);
+    background: rgba(34, 34, 38, 0.96);
   }
   .btn {
     display: grid;
@@ -75,7 +85,7 @@ function floatingAgentDockHtml(locale: DesktopLocale): string {
     width: 28px;
     height: 28px;
     border-radius: 9px;
-    color: rgba(255, 255, 255, 0.84);
+    color: rgba(255, 255, 255, 0.86);
     text-decoration: none;
     cursor: pointer;
     transition: background 120ms ease, color 120ms ease;
@@ -102,7 +112,7 @@ function floatingAgentDockHtml(locale: DesktopLocale): string {
 </style>
 </head>
 <body>
-  <nav class="pill" aria-label="Agent">
+  <nav id="pill" class="pill" aria-label="Agent">
     <a class="btn" href="https://dock.openkino.invalid/browser-settings" target="_blank" title="${browserSettingsTitle}" aria-label="${browserSettingsTitle}">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>
@@ -132,6 +142,27 @@ function floatingAgentDockHtml(locale: DesktopLocale): string {
       </svg>
     </a>
   </nav>
+  <script>
+    const pill = document.getElementById("pill");
+    let hideTimer = null;
+    const expand = () => {
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+      if (!pill.classList.contains("expanded")) {
+        pill.classList.add("expanded");
+        window.open("https://dock.openkino.invalid/expand", "_blank");
+      }
+    };
+    const collapse = () => {
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => {
+        hideTimer = null;
+        pill.classList.remove("expanded");
+        window.open("https://dock.openkino.invalid/collapse", "_blank");
+      }, 180);
+    };
+    document.addEventListener("mouseenter", expand);
+    document.addEventListener("mouseleave", collapse);
+  </script>
 </body>
 </html>`;
 }
@@ -267,9 +298,19 @@ export function createAppBrowser(o: AppBrowserOptions) {
   const byContents = new Map<number, { projectId: string; tab: Tab }>();
   /** Where each window shows its project's panel page area; insertion order = most recently placed last. */
   const placements = new Map<BrowserWindow, { projectId: string; bounds: AppBrowserBounds | null; floatingAgentDock: boolean }>();
-  const floatingDocks = new Map<BrowserWindow, { view: WebContentsView; shown: boolean; locale: DesktopLocale }>();
+  const floatingDocks = new Map<BrowserWindow, { view: WebContentsView; shown: boolean; expanded: boolean; bounds: AppBrowserBounds | null; locale: DesktopLocale }>();
   const hostFocusScopes = new Map<BrowserWindow, "browser" | "agent">();
   let lastBounds = FIRST_BOUNDS;
+
+  function applyFloatingDockBounds(win: BrowserWindow, dock: { view: WebContentsView; expanded: boolean; bounds: AppBrowserBounds | null }) {
+    if (win.isDestroyed() || !dock.bounds) return;
+    const zoom = win.webContents.isDestroyed() ? 1 : win.webContents.getZoomFactor();
+    const w = Math.round((dock.expanded ? DOCK_EXPANDED_WIDTH : DOCK_COLLAPSED_WIDTH) * zoom);
+    const h = Math.round(DOCK_HEIGHT * zoom);
+    const x = Math.max(dock.bounds.x, dock.bounds.x + dock.bounds.width - w);
+    const y = Math.max(dock.bounds.y, dock.bounds.y + dock.bounds.height - h - Math.round(DOCK_INSET_BOTTOM * zoom));
+    dock.view.setBounds({ x, y, width: w, height: h });
+  }
 
   function ensureFloatingDock(win: BrowserWindow) {
     const currentLocale: DesktopLocale = o.locale?.() === "zh-CN" ? "zh-CN" : "en";
@@ -288,7 +329,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
         nodeIntegration: false,
         nodeIntegrationInSubFrames: false,
         nodeIntegrationInWorker: false,
-        javascript: false,
+        javascript: true,
         webSecurity: true,
         allowRunningInsecureContent: false,
         webviewTag: false,
@@ -302,11 +343,21 @@ export function createAppBrowser(o: AppBrowserOptions) {
     view.setBackgroundColor("#00000000");
     view.setVisible(false);
     win.contentView.addChildView(view);
+    const entry = { view, shown: false, expanded: false, bounds: null as AppBrowserBounds | null, locale: currentLocale };
     const wc = view.webContents;
     const handleDockAction = (url: string) => {
       if (win.isDestroyed()) return;
-      if (url === "https://dock.openkino.invalid/toggle-agent") o.toggleAgentPanel?.(win);
-      else if (url === "https://dock.openkino.invalid/browser-settings") o.openBrowserSettings?.(win);
+      if (url === "https://dock.openkino.invalid/expand") {
+        if (!entry.expanded) { entry.expanded = true; applyFloatingDockBounds(win, entry); }
+      } else if (url === "https://dock.openkino.invalid/collapse") {
+        if (entry.expanded) { entry.expanded = false; applyFloatingDockBounds(win, entry); }
+      } else if (url === "https://dock.openkino.invalid/toggle-agent") {
+        entry.expanded = false;
+        o.toggleAgentPanel?.(win);
+      } else if (url === "https://dock.openkino.invalid/browser-settings") {
+        entry.expanded = false;
+        o.openBrowserSettings?.(win);
+      }
     };
     wc.setWindowOpenHandler(({ url }) => {
       handleDockAction(url);
@@ -317,7 +368,6 @@ export function createAppBrowser(o: AppBrowserOptions) {
       handleDockAction(url);
     });
     void wc.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(floatingAgentDockHtml(currentLocale))}`).catch(() => undefined);
-    const entry = { view, shown: false, locale: currentLocale };
     floatingDocks.set(win, entry);
     return entry;
   }
@@ -380,7 +430,17 @@ export function createAppBrowser(o: AppBrowserOptions) {
     if (ses) return ses;
     const s = session.fromPartition(BROWSER_PARTITION);
     ses = s;
-    s.setUserAgent(plainUserAgent(s.getUserAgent()));
+    const ua = plainUserAgent(s.getUserAgent());
+    s.setUserAgent(ua, acceptLanguageForLocale(o.locale?.()));
+    const secChUa = chromeSecChUa(ua);
+    if (secChUa) {
+      s.webRequest.onBeforeSendHeaders((details, callback) => {
+        const headers = { ...details.requestHeaders };
+        const existingKey = Object.keys(headers).find(k => k.toLowerCase() === "sec-ch-ua");
+        if (existingKey) headers[existingKey] = secChUa;
+        callback({ requestHeaders: headers });
+      });
+    }
     s.setPermissionRequestHandler((contents, name, callback, details) => {
       decide(contents, name, details as unknown as Record<string, unknown>).then(callback, error => { log(`browser: ${name} not decided (${error instanceof Error ? error.message : error})`); callback(false); });
     });
@@ -747,21 +807,17 @@ export function createAppBrowser(o: AppBrowserOptions) {
         tab.view.setBounds(at.bounds);
         lastBounds = at.bounds;
         if (!tab.shown || raise || moved) { at.win.contentView.addChildView(tab.view); tab.view.setVisible(true); tab.shown = true; }
-        if (at.floatingAgentDock && at.bounds.width >= DOCK_WIDTH + 32 && at.bounds.height >= DOCK_HEIGHT + 32) {
+        if (at.floatingAgentDock && at.bounds.width >= DOCK_EXPANDED_WIDTH + 32 && at.bounds.height >= DOCK_HEIGHT + 32) {
           activeDockWindows.set(at.win, at.bounds);
         }
       } else if (tab.shown) { tab.view.setVisible(false); tab.shown = false; }
     }
-    // Keep the floating Agent dock overlay above the active browser tab when Agent sidebar is collapsed, and hidden otherwise.
+    // Keep the half-tucked floating Agent dock above the active browser tab when collapsed, and hidden otherwise.
     for (const [win, bounds] of activeDockWindows) {
       if (win.isDestroyed()) continue;
       const dock = ensureFloatingDock(win);
-      const zoom = win.webContents.isDestroyed() ? 1 : win.webContents.getZoomFactor();
-      const w = Math.round(DOCK_WIDTH * zoom);
-      const h = Math.round(DOCK_HEIGHT * zoom);
-      const x = Math.max(bounds.x, bounds.x + bounds.width - w - Math.round(DOCK_INSET_RIGHT * zoom));
-      const y = Math.max(bounds.y, bounds.y + bounds.height - h - Math.round(DOCK_INSET_BOTTOM * zoom));
-      dock.view.setBounds({ x, y, width: w, height: h });
+      dock.bounds = bounds;
+      applyFloatingDockBounds(win, dock);
       win.contentView.addChildView(dock.view);
       dock.view.setVisible(true);
       dock.shown = true;
@@ -769,6 +825,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     for (const [win, dock] of floatingDocks) {
       if (win.isDestroyed()) { floatingDocks.delete(win); continue; }
       if (!activeDockWindows.has(win) && dock.shown) {
+        dock.expanded = false;
         dock.view.setVisible(false);
         dock.shown = false;
       }
