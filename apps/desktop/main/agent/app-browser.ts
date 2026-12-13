@@ -25,7 +25,7 @@ import type { AppBrowserBounds, AppBrowserDownload, AppBrowserState } from "../.
 import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
 import type { HeldForm } from "./app-browser-drive";
 import { fetchSafeFaviconDataUrl } from "./app-browser-favicon";
-import { acceptLanguageForLocale, chromeSecChUa, downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconUrls, shownAddress, siteOf, typedAddress, type SavedProjectTabs } from "./app-browser-policy";
+import { acceptLanguageForLocale, downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconUrls, shownAddress, siteOf, typedAddress, type SavedProjectTabs } from "./app-browser-policy";
 
 const BROWSER_BG = "#1a1a1a";
 const DOCK_COLLAPSED_WIDTH = 16;
@@ -432,15 +432,6 @@ export function createAppBrowser(o: AppBrowserOptions) {
     ses = s;
     const ua = plainUserAgent(s.getUserAgent());
     s.setUserAgent(ua, acceptLanguageForLocale(o.locale?.()));
-    const secChUa = chromeSecChUa(ua);
-    if (secChUa) {
-      s.webRequest.onBeforeSendHeaders((details, callback) => {
-        const headers = { ...details.requestHeaders };
-        const existingKey = Object.keys(headers).find(k => k.toLowerCase() === "sec-ch-ua");
-        if (existingKey) headers[existingKey] = secChUa;
-        callback({ requestHeaders: headers });
-      });
-    }
     s.setPermissionRequestHandler((contents, name, callback, details) => {
       decide(contents, name, details as unknown as Record<string, unknown>).then(callback, error => { log(`browser: ${name} not decided (${error instanceof Error ? error.message : error})`); callback(false); });
     });
