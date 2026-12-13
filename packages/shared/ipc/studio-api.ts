@@ -312,6 +312,13 @@ export function createStudioApi(transport: StudioTransport, { desktopId, platfor
       return () => transport.removeListener("studio:connectors", listener);
     },
   },
+  blender: {
+    status: () => invoke("blender:status"),
+    install: () => invoke("blender:install"),
+    open: () => invoke("blender:open"),
+    download: () => invoke("blender:download"),
+    revealPackage: () => invoke("blender:revealPackage"),
+  },
   getGenerationApprovals: () => invoke("getGenerationApprovals"),
   setGenerationApproval: (kind, on) => invoke("setGenerationApproval", kind, on),
   onExternalAgentConnections: callback => {

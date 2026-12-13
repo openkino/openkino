@@ -7,6 +7,7 @@ const entries: Record<string, [string, string, string[]]> = {
   read_edit: ["media", "Read an edit node's film: tracks, clips and its revision.", ["读取剪辑", "时间线", "轨道", "片段", "read timeline", "clips"]],
   add_canvas_media: ["media", "Add canvas media to an existing edit node's media pool without touching its timeline.", ["加入剪辑", "导入素材", "媒体池", "画布素材", "add to edit", "media pool"]],
   load_skill: ["find", "Load one bundled OpenKino creative Skill and its declared references into the conversation; loading a Skill does not grant project access or paid submission authority.", ["Skill", "技能", "workflow", "工作流", "creative skill", "load skill"]],
+  canvas_blender: ["media", "Prepare OpenKino Live, inspect or edit selected Blender objects and save a separate scene snapshot.", ["Blender", "3D modeling", "selection", "transform", "snapshot", "三维建模", "实时联动", "选中物体", "变换", "材质", "快照"]],
   canvas_browser: ["media", "Browse, record and capture pages with isolated saved accounts.", ["浏览器", "登录账号", "多账号", "上网", "搜索网页", "找素材", "找参考", "网页截图", "browser", "accounts", "web search", "headless browser", "可见窗口", "有头浏览器", "visible browser"]],
   render_webpage_video: ["media", "Render a saved webpage animation to MP4 and add it to an edit media pool.", ["网页动画", "渲染为视频", "HTML animation", "Three.js"]],
   capture_webpage_still: ["media", "Add a saved webpage viewport as a PNG to an edit media pool.", ["网页截图", "网页加入剪辑", "webpage still", "HTML capture"]],

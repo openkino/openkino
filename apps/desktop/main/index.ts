@@ -13,6 +13,7 @@ import { configureAppFonts, appFonts, runFontCommand } from "./media/app-fonts";
 import { DesktopPower } from "./app/desktop-power";
 import { fontCommandSchema } from "../../../packages/shared/ipc/font-command";
 import { installedMagpieIcon } from "./app/magpie-icon";
+import { blenderPluginStatus, installBlenderPlugin, openBlenderApp, stageBlenderExtensionZip } from "./agent/blender-live";
 import { homeFileImporter } from "./app/home-file-import";
 import {
   app,
@@ -2316,6 +2317,15 @@ async function initialize(): Promise<void> {
   register("connectors:connect", (id: unknown) => connectors.connect(z.enum(connectorIds).parse(id)));
   register("connectors:cancel", (id: unknown) => connectors.cancel(z.enum(connectorIds).parse(id)));
   register("connectors:disconnect", (id: unknown) => connectors.disconnect(z.enum(connectorIds).parse(id)));
+  register("blender:status", () => blenderPluginStatus(store.root));
+  register("blender:install", () => installBlenderPlugin(store.root));
+  register("blender:open", () => openBlenderApp(store.root));
+  register("blender:download", () => shell.openExternal("https://www.blender.org/download/"));
+  register("blender:revealPackage", () => {
+    const zipPath = stageBlenderExtensionZip(store.root);
+    shell.showItemInFolder(zipPath);
+    return zipPath;
+  });
   register("getGenerationApprovals", () => settings.generationApprovals());
   register("setGenerationApproval", (kind: unknown, on: unknown) => settings.setGenerationApproval(z.enum(["nonVideo", "video"]).parse(kind), z.boolean().parse(on)));
   register("desktopSnapshot", () => desktopSnapshot(getWindow()));

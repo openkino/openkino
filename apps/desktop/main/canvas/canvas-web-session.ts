@@ -136,7 +136,7 @@ export async function attachWebSession(socket: WebSocket, shadow: BrowserWindow,
         mirrorSend(contents, message.channel, message.args);
         return;
       }
-      const blockedWebChannels = new Set(["studio:saveSettings", "studio:deleteProject", "studio:writeFeedbackBundle", "platformAuth", "connectors:connect", "connectors:disconnect"]);
+      const blockedWebChannels = new Set(["studio:saveSettings", "studio:deleteProject", "studio:writeFeedbackBundle", "platformAuth", "connectors:connect", "connectors:disconnect", "blender:install", "blender:open", "blender:download", "blender:revealPackage"]);
       if (message.t !== "invoke" || !Number.isSafeInteger(message.id) || blockedWebChannels.has(message.channel)) throw new Error("Invalid invocation");
       void mirrorInvoke(contents, message.channel, message.args).then(
         value => deliver({ t: "result", id: message.id, value }),

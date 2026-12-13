@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pluginVersion": "1.3.34",
+  "pluginVersion": "1.3.35",
   "toolContract": "canvas-v2",
   "skills": [
     {
@@ -13,6 +13,15 @@
       "dependencies": [
         "openkino-canvas"
       ]
+    },
+    {
+      "id": "openkino-blender",
+      "version": "1.0.0",
+      "title": "Blender 三维创作",
+      "resources": [],
+      "description": "Inspect and edit selected objects in Blender with OpenKino Live (实时选区、快照), or use authorized local bpy modeling, animation and rendering to bring 3D shots into an editable film.",
+      "references": ["references/offline.md"],
+      "dependencies": ["openkino-canvas", "openkino-video-editing"]
     },
     {
       "id": "openkino-motion-graphics",
@@ -64,7 +73,7 @@
     },
     {
       "id": "openkino-canvas",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "title": "OpenKino 基础操作",
       "resources": [],
       "description": "Connect to OpenKino, establish the intended project and discover the right workflow. For ordinary canvas operations and recovering a missing connection.",
