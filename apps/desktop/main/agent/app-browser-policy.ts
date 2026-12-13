@@ -192,14 +192,6 @@ export function acceptLanguageForLocale(locale?: string): string {
   return locale === "zh-CN" ? "zh-CN,zh;q=0.9,en-US;q=0.8,en;q=0.7" : "en-US,en;q=0.9";
 }
 
-/** Desktop Chrome-compatible Sec-CH-UA value aligned with the Chromium major version in `userAgent`. */
-export function chromeSecChUa(userAgent: string): string | null {
-  const m = /\bChrome\/(\d+)/.exec(String(userAgent ?? ""));
-  if (!m) return null;
-  const major = m[1];
-  return `"Chromium";v="${major}", "Google Chrome";v="${major}", "Not-A.Brand";v="99"`;
-}
-
 /** Detects human-verification / anti-bot challenge pages so the Agent pauses and asks the user to handle it manually. */
 export function detectSecurityVerification(title: string, bodyText = ""): boolean {
   const t = String(title ?? "").trim();

@@ -25,6 +25,7 @@ import {probe,runMedia} from '../media/media';
 import { TranscriptionConsentDeclined } from '../editor/editor-node-transcription';
 import { byokService } from '../../../../packages/shared/ipc/byok';
 import { openkinoModelSpec } from '../../../../packages/shared/models/openkino-models';
+import { isLocalHost } from '../agent/app-browser-policy';
 
 const defaultPlatformOrigin='https://desktop.openkino.app';
 /** Keep a generous submit timeout so synchronous upstream generations finish cleanly. */
@@ -49,7 +50,7 @@ function isSafeHttpsAvatarUrl(raw:string):string|undefined{
   if(!raw||raw.length>2048)return undefined;
   try{
     const parsed=new URL(raw);
-    if(parsed.protocol==='https:'&&!parsed.username&&!parsed.password)return parsed.href;
+    if(parsed.protocol==='https:'&&!parsed.username&&!parsed.password&&!isLocalHost(parsed.hostname))return parsed.href;
   }catch{}
   return undefined;
 }
@@ -169,26 +170,42 @@ export class PlatformService {
     const avatarDataUrl=this.session.avatarUrl?this.avatarCache.get(this.session.avatarUrl):undefined;
     return {email:this.session.email,...(this.session.name?{name:this.session.name}:{}),...(this.session.avatarUrl?{avatarUrl:this.session.avatarUrl}:{}),...(avatarDataUrl?{avatarDataUrl}:{})};
   }
-  private async persistAvatarCache(url:string,dataUrl:string){
-    try{
-      await fs.mkdir(this.root,{recursive:true,mode:0o700});
+  private persistAvatarCache(url:string,dataUrl:string,revision:number,session:Session):Promise<void>{
+    const work=this.credentialWork.then(async()=>{
+      if(this.authRevision!==revision||this.session!==session||this.session.avatarUrl!==url)return;
       const file=this.avatarCacheFile;
-      await fs.writeFile(file+'.tmp',JSON.stringify({url,dataUrl}),{mode:0o600});
-      await fs.rename(file+'.tmp',file);
-    }catch{/* Avatar cache is an optimization; keep in-memory copy on write error. */}
+      try{
+        await fs.mkdir(this.root,{recursive:true,mode:0o700});
+        await fs.writeFile(file+'.tmp',JSON.stringify({url,dataUrl}),{mode:0o600});
+        if(this.authRevision!==revision||this.session!==session||this.session.avatarUrl!==url){
+          await fs.rm(file+'.tmp',{force:true});
+          return;
+        }
+        await fs.rename(file+'.tmp',file);
+      }catch{
+        await fs.rm(file+'.tmp',{force:true}).catch(()=>{});
+        /* Avatar cache is an optimization; keep in-memory copy on write error. */
+      }
+    });
+    this.credentialWork=work.catch(()=>{});
+    return work;
   }
   private ensureAvatarDataUrl(avatarUrl:string,notifyOnReady=false):Promise<string|undefined>{
     const cached=this.avatarCache.get(avatarUrl);
     if(cached)return Promise.resolve(cached);
     const pending=this.avatarFetchInFlight.get(avatarUrl);
     if(pending)return pending;
+    const revision=this.authRevision;
+    const session=this.session;
+    if(!session||session.avatarUrl!==avatarUrl)return Promise.resolve(undefined);
     const promise=(async()=>{
       const dataUrl=await fetchSafeAvatarDataUrl(avatarUrl,this.request);
       if(!dataUrl)return undefined;
+      if(this.authRevision!==revision||this.session!==session||this.session.avatarUrl!==avatarUrl)return undefined;
       this.avatarCache.set(avatarUrl,dataUrl);
-      if(this.session?.avatarUrl===avatarUrl){
-        await this.persistAvatarCache(avatarUrl,dataUrl);
-        if(notifyOnReady)this.options?.onAccountChanged?.();
+      await this.persistAvatarCache(avatarUrl,dataUrl,revision,session);
+      if(notifyOnReady&&this.authRevision===revision&&this.session===session&&this.session.avatarUrl===avatarUrl){
+        this.options?.onAccountChanged?.();
       }
       return dataUrl;
     })().finally(()=>{
@@ -556,6 +573,17 @@ export class PlatformService {
         throw error;
       }
       this.checkoutUrls.clear();this.profileSyncInFlight=undefined;this.session=session;
+      if(previous?.userId!==session.userId||previous?.avatarUrl!==session.avatarUrl){
+        const kept=session.avatarUrl?this.avatarCache.get(session.avatarUrl):undefined;
+        this.avatarCache.clear();
+        this.avatarFetchInFlight.clear();
+        if(session.avatarUrl&&kept){
+          this.avatarCache.set(session.avatarUrl,kept);
+        }else{
+          await fs.rm(this.avatarCacheFile,{force:true});
+          await fs.rm(this.avatarCacheFile+'.tmp',{force:true});
+        }
+      }
       if(session.avatarUrl&&!this.avatarCache.has(session.avatarUrl)){
         void this.ensureAvatarDataUrl(session.avatarUrl,true);
       }
@@ -593,6 +621,7 @@ export class PlatformService {
       this.avatarFetchInFlight.clear();
       await fs.rm(path.join(this.root,'session.bin'),{force:true});
       await fs.rm(this.avatarCacheFile,{force:true});
+      await fs.rm(this.avatarCacheFile+'.tmp',{force:true});
     });
     this.credentialWork=work.catch(()=>{});await work;
   }
@@ -656,18 +685,22 @@ export class PlatformService {
                   throw firstError;
                 }
               }
+              let meFailedTransient=false;
               if(!profile.avatarUrl&&this.session===currentSession){
                 try{
                   const meData=await this.api('account/me',undefined,currentSession.token);
                   if(this.session!==currentSession)return;
                   const meProfile=extractUserProfile(meData?.user);
                   profile={...profile,...meProfile};
-                }catch{/* Keep auth/get-session profile if /api/account/me is unavailable. */}
+                }catch(meError){
+                  if(transientPlatformRead(meError))meFailedTransient=true;
+                  /* Keep auth/get-session profile if /api/account/me is unavailable. */
+                }
               }
               if((profile.avatarUrl&&profile.avatarUrl!==currentSession.avatarUrl)||(profile.name&&profile.name!==currentSession.name)){
                 await this.persistSessionProfile(currentSession,profile,()=>{if(this.session!==currentSession)throw Error('账号已切换，请重新操作');});
               }
-              if(this.session===currentSession)this.profileSyncedForUser=owner;
+              if(this.session===currentSession&&!meFailedTransient)this.profileSyncedForUser=owner;
             })().catch(()=>{/* Retry on next account refresh after transient profile endpoint errors. */}).finally(()=>{
               if(this.profileSyncInFlight?.session===currentSession&&this.profileSyncInFlight.promise===syncPromise){
                 this.profileSyncInFlight=undefined;

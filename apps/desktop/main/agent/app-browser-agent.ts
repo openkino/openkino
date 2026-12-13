@@ -287,6 +287,7 @@ export function createAppBrowserAgent(o: {
     async close_tab(projectId, agent, { tab }) {
       if (!tab) throw said("Say which tab: its id, from tabs.");
       const { t } = tabOf(projectId, agent, tab, { page: false });
+      lastActAt.delete(t.id);
       o.browser.close(projectId, t.id);
       return `Closed tab ${t.id}.`;
     },
@@ -413,13 +414,27 @@ export function createAppBrowserAgent(o: {
     /** One Agent call on a project's tabs, as the tool answers it: its content, or its refusal said as the tool's error. */
     async call(projectId: string, agent: string, action: AppBrowserAction, args: AppBrowserAgentArgs, { canWriteCanvas = false }: { canWriteCanvas?: boolean } = {}): Promise<AppBrowserAgentResult> {
       const job = async (): Promise<AppBrowserAgentResult> => {
+        let callArgs = args;
+        let pacedId: string | null = null;
         if (ACTS.has(action)) {
           const id = args.tab || ownTab(projectId, agent) || stateOf(projectId).active;
           if (id && now(projectId, id)?.held) throw said("The person took this tab over: they are using it themselves. Leave it to them; open another tab if you need one, or ask them in the chat.");
-          if (id && action !== "screenshot" && action !== "close_tab") await pace(id);
+          if (id && action !== "screenshot" && action !== "close_tab") {
+            const locksExistingTab = Boolean(args.tab || ownTab(projectId, agent) || action !== "navigate");
+            await pace(id);
+            const after = now(projectId, id);
+            if (locksExistingTab && !after) throw said("The tab is gone.");
+            if (after?.held) throw said("The person took this tab over: they are using it themselves. Leave it to them; open another tab if you need one, or ask them in the chat.");
+            if (!args.tab && locksExistingTab) callArgs = { ...args, tab: id };
+            pacedId = id;
+          }
         }
-        const out = await tools[action](projectId, agent, args, canWriteCanvas);
-        return { content: typeof out === "string" ? [{ type: "text", text: out }] : out };
+        try {
+          const out = await tools[action](projectId, agent, callArgs, canWriteCanvas);
+          return { content: typeof out === "string" ? [{ type: "text", text: out }] : out };
+        } finally {
+          if (pacedId && now(projectId, pacedId)) lastActAt.set(pacedId, Date.now());
+        }
       };
       const before = queues.get(projectId) ?? Promise.resolve();
       const mine = before.then(job, job);

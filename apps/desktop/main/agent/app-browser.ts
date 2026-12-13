@@ -305,6 +305,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
   function applyFloatingDockBounds(win: BrowserWindow, dock: { view: WebContentsView; expanded: boolean; bounds: AppBrowserBounds | null }) {
     if (win.isDestroyed() || !dock.bounds) return;
     const zoom = win.webContents.isDestroyed() ? 1 : win.webContents.getZoomFactor();
+    if (!dock.view.webContents.isDestroyed()) dock.view.webContents.setZoomFactor(zoom);
     const w = Math.round((dock.expanded ? DOCK_EXPANDED_WIDTH : DOCK_COLLAPSED_WIDTH) * zoom);
     const h = Math.round(DOCK_HEIGHT * zoom);
     const x = Math.max(dock.bounds.x, dock.bounds.x + dock.bounds.width - w);
@@ -366,6 +367,9 @@ export function createAppBrowser(o: AppBrowserOptions) {
     wc.on("will-navigate", (event, url) => {
       event.preventDefault();
       handleDockAction(url);
+    });
+    wc.on("did-finish-load", () => {
+      if (!win.isDestroyed() && entry.bounds) applyFloatingDockBounds(win, entry);
     });
     void wc.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(floatingAgentDockHtml(currentLocale))}`).catch(() => undefined);
     floatingDocks.set(win, entry);
@@ -817,6 +821,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       if (win.isDestroyed()) { floatingDocks.delete(win); continue; }
       if (!activeDockWindows.has(win) && dock.shown) {
         dock.expanded = false;
+        dock.bounds = null;
         dock.view.setVisible(false);
         dock.shown = false;
       }
@@ -980,6 +985,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
         projects.delete(projectId);
         for (const tab of p.tabs) destroy(tab);
         for (const [win, placed] of placements) if (placed.projectId === projectId) placements.delete(win);
+        show();
       }
       if (forget) {
         restored.delete(projectId);

@@ -340,4 +340,101 @@ describe("PlatformService user profile & avatarUrl", () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it("drops late avatar fetch after logout without recreating avatar-cache.json, retries transient /api/account/me errors, and blocks localhost avatars", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "openkino-platform-avatar-race-"));
+    const pngBytes = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2f0AAAAASUVORK5CYII=",
+      "base64",
+    );
+    let meCalls = 0;
+    let resolveAvatarFetch!: (res: Response) => void;
+    const avatarFetchStarted = new Promise<void>(resolve => {
+      resolveAvatarFetch = () => resolve();
+    });
+    let releaseAvatar!: (res: Response) => void;
+    const avatarResponsePromise = new Promise<Response>(resolve => {
+      releaseAvatar = resolve;
+    });
+    try {
+      const fakeFetch = (async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (url.endsWith("/api/auth/sign-in/email")) {
+          return new Response(JSON.stringify({
+            token: "tok-race",
+            user: { id: "user-race", email: "race@openkino.app", name: "Race User", image: "https://127.0.0.1/ssrf.png" },
+          }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url.endsWith("/api/account/wallet")) {
+          return new Response(JSON.stringify({ wallet: { available: 100, reserved: 0 } }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url.endsWith("/api/auth/get-session")) {
+          return new Response(JSON.stringify({
+            user: { id: "user-race", email: "race@openkino.app", name: "Race User", image: null },
+          }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url.endsWith("/api/account/me")) {
+          meCalls += 1;
+          if (meCalls === 1) {
+            return new Response(JSON.stringify({ error: "temporary_unavailable" }), {
+              status: 503,
+              headers: { "Content-Type": "application/json" },
+            });
+          }
+          return new Response(JSON.stringify({
+            user: {
+              id: "user-race",
+              email: "race@openkino.app",
+              name: "Race User",
+              image: "https://lh3.googleusercontent.com/a/late-avatar=s96-c",
+            },
+          }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url === "https://lh3.googleusercontent.com/a/late-avatar=s96-c") {
+          resolveAvatarFetch(new Response());
+          return avatarResponsePromise;
+        }
+        if (url.endsWith("/api/auth/sign-out")) {
+          return new Response(JSON.stringify({ success: true }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
+      }) as typeof fetch;
+
+      const svc = new PlatformService(dir, {} as never, passThroughCipher, fakeFetch, {
+        origin: "http://127.0.0.1:4321",
+        development: true,
+        openExternal: async () => {},
+      });
+      svc.edgeRetryMs = 0;
+
+      // Localhost/loopback avatar URL is rejected immediately on login
+      const login = await svc.authenticate({ action: "login", email: "race@openkino.app", password: "password12345" });
+      expect(login.avatarUrl).toBeUndefined();
+
+      // First account call hits transient 503 on /api/account/me; must NOT suppress future refresh
+      const first = await svc.command({ action: "account" });
+      expect(first.avatarUrl).toBeUndefined();
+      expect(meCalls).toBe(1);
+
+      // Second account call retries /api/account/me and starts slow avatar fetch
+      const secondPromise = svc.command({ action: "account" });
+      await avatarFetchStarted;
+      // Logout while avatar fetch is still in flight
+      await svc.authenticate({ action: "logout" });
+      releaseAvatar(new Response(pngBytes, { status: 200, headers: { "Content-Type": "image/png" } }));
+      await secondPromise.catch(() => undefined);
+      await new Promise(resolve => setTimeout(resolve, 30));
+
+      // Neither in-memory cache nor avatar-cache.json on disk may be repopulated after logout
+      const { existsSync } = await import("node:fs");
+      expect(existsSync(join(dir, "avatar-cache.json"))).toBe(false);
+      expect(existsSync(join(dir, "avatar-cache.json.tmp"))).toBe(false);
+      expect(meCalls).toBe(2);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });

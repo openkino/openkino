@@ -9,7 +9,7 @@ import { BROWSER_PARTITION, failClosedDialogOptions } from "../apps/desktop/main
 type Page = { address: string; title: string; text: string; owner: { projectId: string; id: string }; isDestroyed(): boolean; secretFocused?: boolean };
 type FakeTab = { id: string; history: string[]; page: Page; held?: boolean };
 
-function standIn(o: { send?: boolean; download?: "imported" | "progressing" | "failed" } = {}) {
+function standIn(o: { send?: boolean; download?: "imported" | "progressing" | "failed"; paceMs?: number } = {}) {
   type FakeDownload = { id: string; name: string; state: "progressing" | "completed" | "cancelled" | "interrupted" | "imported" | "failed"; received: number; total: number; path: string | null; error?: string };
   const projects = new Map<string, { tabs: FakeTab[]; active: string | null; downloads: FakeDownload[] }>();
   const seen = { shown: [] as [string, string][], driven: [] as string[][], clicked: [] as [string, number, number][], typed: [] as string[], held: [] as string[][], allowed: [] as string[][], sent: 0, dropped: 0 };
@@ -76,7 +76,7 @@ function standIn(o: { send?: boolean; download?: "imported" | "progressing" | "f
       screenshot: async () => ({ data: Buffer.from("a picture").toString("base64"), mimeType: "image/jpeg", width: 500, height: 350, scale: 2 }),
     } as unknown as AppBrowserDriver;
   };
-  const agent = createAppBrowserAgent({ browser, driverOf, loadMs: 300, show: (projectId, tabId) => seen.shown.push([projectId, tabId]) });
+  const agent = createAppBrowserAgent({ browser, driverOf, loadMs: 300, paceMs: o.paceMs, show: (projectId, tabId) => seen.shown.push([projectId, tabId]) });
   const call = (action: AppBrowserAction, args: AppBrowserAgentArgs = {}, { project = "film-a", who = "Claude Code" } = {}) => agent.call(project, who, action, args);
   return { browser, seen, asked, forms, call };
 }
@@ -186,6 +186,31 @@ describe("built-in browser driven by an Agent", () => {
     }
     expect((await t.call("get_page_text")).isError).toBeUndefined();
     expect(t.seen.clicked).toEqual([]);
+  });
+
+  it("re-checks takeover and pins target tab across pacing wait", async () => {
+    const t = standIn({ paceMs: 180 });
+    const tabA = t.browser.person("film-a", "https://a.example/");
+    const tabB = t.browser.person("film-a", "https://b.example/");
+    t.browser.select("film-a", tabA);
+    // Warm up lastActAt on tabA
+    expect((await t.call("click", { ref: "e2" })).isError).toBeUndefined();
+    expect(t.seen.clicked).toEqual([[tabA, 40, 60]]);
+
+    // Switch active tab to tabB while a second click on tabA is waiting in pace()
+    const pinnedClick = t.call("click", { ref: "e2" });
+    setTimeout(() => { t.browser.select("film-a", tabB); }, 30);
+    expect((await pinnedClick).isError).toBeUndefined();
+    // Click MUST still land on tabA, never drifting onto tabB
+    expect(t.seen.clicked).toEqual([[tabA, 40, 60], [tabA, 40, 60]]);
+
+    // Take over tabA while a third click is waiting in pace()
+    const takenOverClick = t.call("click", { tab: tabA, ref: "e2" });
+    setTimeout(() => { t.browser.hold("film-a", tabA); }, 30);
+    const res = await takenOverClick;
+    expect(res.isError).toBe(true);
+    expect(words(res)).toMatch(/took this tab over/);
+    expect(t.seen.clicked).toHaveLength(2);
   });
 
   it("never types into a password, card or one-time-code field", async () => {

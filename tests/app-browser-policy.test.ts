@@ -2,7 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import type { ClientRequest, IncomingMessage } from 'node:http';
-import { acceptLanguageForLocale, chromeSecChUa, detectSecurityVerification, downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconMime, safeFaviconUrl, safeFaviconUrls, sanitizeInlineFaviconDataUrl, shownAddress, siteOf, sniffRasterFaviconMime, typedAddress } from '../apps/desktop/main/agent/app-browser-policy';
+import { acceptLanguageForLocale, detectSecurityVerification, downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconMime, safeFaviconUrl, safeFaviconUrls, sanitizeInlineFaviconDataUrl, shownAddress, siteOf, sniffRasterFaviconMime, typedAddress } from '../apps/desktop/main/agent/app-browser-policy';
 import { FAVICON_MAX_BYTES, fetchSafeFaviconDataUrl, type FaviconHttpsRequest } from '../apps/desktop/main/agent/app-browser-favicon';
 
 const hostOf = (address: string) => new URL(address).hostname;
@@ -138,8 +138,6 @@ test('sites are told Chrome, not the app or Electron', () => {
   assert.equal(plainUserAgent(ua.replace('OpenKino/0.1.1', 'OpenKinoDev/0.1.1-beta.2')), plainUserAgent(ua));
   assert.equal(acceptLanguageForLocale('zh-CN'), 'zh-CN,zh;q=0.9,en-US;q=0.8,en;q=0.7');
   assert.equal(acceptLanguageForLocale('en'), 'en-US,en;q=0.9');
-  assert.equal(chromeSecChUa(plainUserAgent(ua)), '"Chromium";v="152", "Google Chrome";v="152", "Not-A.Brand";v="99"');
-  assert.equal(chromeSecChUa('Mozilla/5.0 Safari/537.36'), null);
 });
 
 test('security verification / human check pages are detected so the Agent pauses for the person', () => {

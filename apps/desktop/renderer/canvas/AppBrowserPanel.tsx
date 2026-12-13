@@ -174,6 +174,8 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
   const address = useRef<HTMLInputElement>(null);
   const hiddenByCover = useRef(false);
   const placeSeq = useRef(0);
+  const snapshotting = useRef(false);
+  const snapshotRaf = useRef<number | null>(null);
   const tab = open ? state.tabs.find(t => t.id === state.active) ?? null : null;
   const tabId = tab?.id ?? null;
   const shown = visible && open && Boolean(tab);
@@ -292,15 +294,18 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
     }
   }, [tabId, shown, tab?.address.state]);
 
+  const tabAddressText = tab?.address.text ?? "";
   useEffect(() => {
     setFrozenFrame(null);
-  }, [tabId, pageShown]);
+  }, [tabId, pageShown, tabAddressText]);
 
   // Keep placement lifecycle bound only to stable tab identity, visibility & collapsed Agent dock state.
   const place = useCallback(() => {
-    const seq = ++placeSeq.current;
     const area = pageArea.current;
     if (!shown || !area || !tabId) {
+      ++placeSeq.current;
+      snapshotting.current = false;
+      if (snapshotRaf.current !== null) { cancelAnimationFrame(snapshotRaf.current); snapshotRaf.current = null; }
       hiddenByCover.current = false;
       setFrozenFrame(null);
       void studio().appBrowser?.({ action: "place", bounds: null, floatingAgentDock: false });
@@ -308,6 +313,13 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
     }
     const nowCovered = covered(area);
     const wasCovered = hiddenByCover.current;
+    if (nowCovered && wasCovered && snapshotting.current) {
+      // A resize while capturing the live frame before hiding must not cancel the pending snapshot or flash black.
+      return;
+    }
+    const seq = ++placeSeq.current;
+    snapshotting.current = false;
+    if (snapshotRaf.current !== null) { cancelAnimationFrame(snapshotRaf.current); snapshotRaf.current = null; }
     hiddenByCover.current = nowCovered;
     if (!nowCovered) {
       void studio().appBrowser?.({
@@ -322,15 +334,21 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
     }
     if (!wasCovered && pageShown) {
       // Snapshot the live webpage first so overlapping hover menus/dropdowns float over the real page instead of a black box.
+      snapshotting.current = true;
       void studio().appBrowser?.({ action: "snapshot" }).then(frame => {
         if (placeSeq.current !== seq) return;
-        if (typeof frame === "string" && frame.startsWith("data:image/")) setFrozenFrame(frame);
-        requestAnimationFrame(() => {
+        snapshotting.current = false;
+        setFrozenFrame(typeof frame === "string" && frame.startsWith("data:image/") ? frame : null);
+        snapshotRaf.current = requestAnimationFrame(() => {
+          snapshotRaf.current = null;
           if (placeSeq.current !== seq) return;
           void studio().appBrowser?.({ action: "place", bounds: null, floatingAgentDock: false });
         });
       }).catch(() => {
-        if (placeSeq.current === seq) void studio().appBrowser?.({ action: "place", bounds: null, floatingAgentDock: false });
+        if (placeSeq.current !== seq) return;
+        snapshotting.current = false;
+        setFrozenFrame(null);
+        void studio().appBrowser?.({ action: "place", bounds: null, floatingAgentDock: false });
       });
       return;
     }
@@ -339,6 +357,9 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
 
   useLayoutEffect(() => {
     if (!shown || !pageArea.current) {
+      ++placeSeq.current;
+      snapshotting.current = false;
+      if (snapshotRaf.current !== null) { cancelAnimationFrame(snapshotRaf.current); snapshotRaf.current = null; }
       void studio().appBrowser?.({ action: "place", bounds: null });
       return;
     }
@@ -349,7 +370,15 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
     window.addEventListener("resize", place);
     const mutations = new MutationObserver(() => { if (covered(area) !== hiddenByCover.current) place(); });
     mutations.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-modal", "aria-hidden", "role", "hidden", "open", "style", "class"] });
-    return () => { observer.disconnect(); window.removeEventListener("resize", place); mutations.disconnect(); void studio().appBrowser?.({ action: "place", bounds: null }); };
+    return () => {
+      ++placeSeq.current;
+      snapshotting.current = false;
+      if (snapshotRaf.current !== null) { cancelAnimationFrame(snapshotRaf.current); snapshotRaf.current = null; }
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+      mutations.disconnect();
+      void studio().appBrowser?.({ action: "place", bounds: null });
+    };
   }, [shown, place]);
 
   if (!shown || !tab) return null;
