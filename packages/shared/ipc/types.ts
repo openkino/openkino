@@ -593,6 +593,14 @@ export interface NativeAPI {
     disconnect(id: import("./connectors").ConnectorId): Promise<void>;
     onChange(callback: (list: import("./connectors").ConnectorStatus[]) => void): () => void;
   };
+  /** Local Blender 5.3+ extension detection, installation and launch (renderer-only). */
+  blender?: {
+    status(): Promise<BlenderPluginStatus>;
+    install(): Promise<BlenderPluginStatus>;
+    open(): Promise<void>;
+    download(): Promise<void>;
+    revealPackage(): Promise<string>;
+  };
   getGenerationApprovals(): Promise<import("../models/generation-authorization").GenerationApprovals>;
   setGenerationApproval(kind: keyof import("../models/generation-authorization").GenerationApprovals, on: boolean): Promise<import("../models/generation-authorization").GenerationApprovals>;
   diagnoseExternalAgent(): Promise<{ ok: boolean; detail: string }>;
@@ -704,6 +712,15 @@ export interface NativeAPI {
     point: LibraryPoint,
   ): Promise<LibraryPlacement>;
 }
+export interface BlenderPluginStatus {
+  blenderPath: string | null;
+  blenderVersion: string | null;
+  supported: boolean;
+  installed: boolean;
+  minVersion: string;
+  zipPath: string;
+}
+
 declare global {
   interface Window {
     studio: NativeAPI;

@@ -26,6 +26,7 @@ Each kind of job has a Skill holding its method. Call \`load_skill\` once for th
 - New work from a brief (story, boards, multi-shot generation): \`openkino-production-planning\`, with \`openkino-directing\` for shots and cuts.
 - Cutting existing photos, footage or music into a video: \`openkino-video-editing\`. Add \`openkino-promo-edit\` only for a promo, event recap or music-timed photo montage.
 - Speech-led footage (talking head, interview, podcast, lesson): \`openkino-video-editing\` too (its speech-led section); lock the speech cut before anything else.
+- Blender selections, snapshots, 3D modeling, animation and rendering use \`openkino-blender\`.
 - Titles and animated graphics: \`openkino-motion-graphics\`. Footage or references from the web: \`openkino-media-sourcing\`.
 When a needed tool is deferred, load it by exact name (\`select:name,name\`) instead of searching by keyword.
 

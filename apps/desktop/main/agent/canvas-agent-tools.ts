@@ -58,6 +58,7 @@ import { join, relative, isAbsolute,dirname,sep } from "node:path";
 import sharp from "sharp";
 import { inspectLocalMedia } from '../media/local-media-inspection';
 import { z } from "zod";
+import { blenderLive, BlenderRejection, blenderSchema } from "./blender-live";
 import { agentReplyFormSchema } from "../../../../packages/shared/ipc/agent-reply-form";
 import { CreativeSkills } from "./creative-skills";
 import { ImageAnnotationDrafts } from "../canvas/image-annotation-drafts";
@@ -170,6 +171,7 @@ export const canvasToolSchemas = {
   // One flat discriminated union: a nested anyOf/oneOf schema was not loaded by deferred tool search.
   canvas_browser: z.object({ args: z.array(z.string().max(8000)).min(1).max(40) }).strict(),
   canvas_fonts: fontCommandSchema,
+  canvas_blender: blenderSchema(operation.operationId),
   // Internal carrier for the editor tools, which are listed under their own names.
   canvas_video_editor: z.object({ tool: z.string().regex(/^[a-z_]{1,64}$/), arguments: z.unknown().optional() }).strict(),
   canvas_media_operation: z.discriminatedUnion('operation', [
@@ -296,6 +298,7 @@ export const canvasToolSchemas = {
 };
 export type CanvasToolName = keyof typeof canvasToolSchemas;
 export const canvasToolDescriptions: Record<CanvasToolName, string> = {
+  canvas_blender: "Control the current project's local Blender session with edit access and a stable operationId for every action. Load openkino-blender. prepare returns zipPath and configPath for the user to install and connect OpenKino Live. inspect reads the selection, sessionId and stateToken. edit_selected needs that fresh token and at least one absolute local location, rotationEuler (radians), scale or linear RGBA color. snapshot requires that inspected sessionId and saves a separate .blend copy. No scripts or caller paths. Check track_progress for unknown outcomes. Never resubmit them.",
   canvas_transcription: "Transcribe a saved audio or video node directly to an editable canvas text node linked to the exact source version. Start with nodeId, assetId, stable operationId and optional engine=local. Recognition runs locally with Whisper. Status uses the returned transcript nodeId and optionally waits up to 45000ms. The completed receipt's parts report the actual engine and source range in milliseconds for each recognition chunk. Use canvas_read_nodes with fields=['text','connections'] to read the current editable SRT; any manual correction is the working transcript. No separate edit is needed. Do not start another task for uncertain results.",
   canvas_rename_project: "Rename the bound canvas using its current revision and a stable operationId. Read canvas_get_context first; reuse the same operationId and arguments when checking an uncertain result.",
   track_progress: "Use only the current schema: for generation/transcription/upload/export pass {target, action:'status'|'wait', taskIds or jobIds as one string, optional waitMs to bound a wait}; do not pass afterSeq or types. For generation, first use target:'generation', action:'status', taskIds:'<task.id>', then wait with the same taskId. Read-only; never submits or retries generation. A succeeded event follows persistence, but does not prove creative quality.",
@@ -435,7 +438,7 @@ function flattenTopLevelUnion(schema: JsonSchemaNode): JsonSchemaNode {
 }
 const publicInputSchemas = new Map(Object.entries(publicCanvasToolSchemas).map(([name, schema]) =>
   [name, modelTupleSchema(z.toJSONSchema(schema, { target: "draft-7", io: "input" }) as Tool["inputSchema"]) as JsonSchemaNode]));
-const operationIdTools = new Set([...publicInputSchemas].filter(([name, schema]) => name !== "canvas_platform" && name !== "track_progress" && requiresField(schema, "operationId")).map(([name]) => name));
+const operationIdTools = new Set([...publicInputSchemas].filter(([name, schema]) => name !== "canvas_platform" && name !== "canvas_blender" && name !== "track_progress" && requiresField(schema, "operationId")).map(([name]) => name));
 // MCP readOnlyHint lets Codex auto-review skip its per-call approval review for pure reads.
 // Only tools that change no project data, files, windows, network or billing; editor tools reuse editorToolWrites.
 // Metadata only: host grants and confirmations still apply.
@@ -446,7 +449,8 @@ const readOnlyCanvasTools = new Set([
 export const isReadOnlyMcpTool = (name: string) => readOnlyCanvasTools.has(name) || (editorToolNames.has(name) && !editorToolWrites(name));
 export function publicCanvasToolCatalog(): Tool[] {
   return Object.entries(publicCanvasToolSchemas).map(([name]) => {
-    const schema = structuredClone(withHostDefaultsOptional(publicInputSchemas.get(name)!));
+    const input = publicInputSchemas.get(name)!;
+    const schema = structuredClone(name === "canvas_blender" ? input : withHostDefaultsOptional(input));
     return withToolDirectory({
     name, description: publicCanvasToolDescriptions[name as PublicCanvasToolName],
     inputSchema: flattenTopLevelUnion(schema) as Tool["inputSchema"],
@@ -539,7 +543,7 @@ async function callPublicCanvasToolWithInput(bound: ReturnType<CanvasAgentTools[
       const { kind, ...rest } = args as z.infer<typeof publicCanvasToolSchemas.canvas_generate_media>;
       return bound.call("canvas_generate_media", { ...rest, kind });
     }
-    if (name === "canvas_request_form") return bound.call(name, args, signal);
+    if (name === "canvas_request_form" || name === "canvas_blender") return bound.call(name, args, signal);
     return bound.call(name as CanvasToolName, args);
   } catch (error) {
     // Only synchronous input validation happens here for run requests:
@@ -616,8 +620,9 @@ function videoApprovalSnapshot(plan: CanvasVideoPlan): VideoApproval {
     })),
   });
 }
-type Receipt = { awaitingConfirmation?: true; errorPhase?: "executing" | "acknowledging"; failedAt?: string; localPhase?: "preparing" | "committing"; signature: string; state: "pending" | "completed" | "uncertain" | "failed"; outcome?: "not_committed"; error?: string; taskId?: string; approvalId?: string; authorization?: "image-generation-grant"; grantRevision?: number; videoApproval?: VideoApproval; result?: unknown };
+type Receipt = { code?: string; awaitingConfirmation?: true; errorPhase?: "executing" | "acknowledging"; failedAt?: string; localPhase?: "preparing" | "committing"; signature: string; state: "pending" | "completed" | "uncertain" | "failed"; outcome?: "not_committed"; error?: string; taskId?: string; approvalId?: string; authorization?: "image-generation-grant"; grantRevision?: number; videoApproval?: VideoApproval; result?: unknown };
 const receiptSchema = z.object({ signature: z.string().regex(/^[a-f0-9]{64}$/),
+  code: z.string().optional(),
   state: z.enum(["pending", "completed", "uncertain", "failed"]), outcome: z.literal("not_committed").optional(), error: z.string().optional(), taskId: id.optional(),
   approvalId: id.optional(), grantRevision: z.number().int().min(0).optional(),
   awaitingConfirmation: z.literal(true).optional(),
@@ -655,7 +660,7 @@ const canvasGrantApprovalTools = [
   "canvas_create_node", "canvas_update_node", "canvas_rename_project", "canvas_batch_edit", "canvas_set_references", "canvas_manage_nodes",
   "canvas_production_plan", "canvas_generate_media", "canvas_record_review",
   "canvas_run_steps", "canvas_edit_media", "canvas_import_files", "canvas_download_url", "canvas_browser",
-  "canvas_adopt_media_version", "canvas_edit_history", "canvas_capture_webpage",
+  "canvas_adopt_media_version", "canvas_edit_history", "canvas_capture_webpage", "canvas_blender",
 ] as const satisfies readonly PublicCanvasToolName[];
 
 /** Ordinary local writes covered by edit access. Mixed/destructive tools stay conservative. */
@@ -665,7 +670,7 @@ function canvasGrantCoversWrite(name: CanvasToolName, args: any): boolean {
   if (name === "canvas_browser") return args.args?.[0] === "record" && args.args?.[1] === "stop";
   return ["canvas_create_node", "canvas_update_node", "canvas_rename_project", "canvas_batch_edit", "canvas_set_references",
     "canvas_production_plan", "canvas_generate_media", "canvas_record_review",
-    "canvas_media_operation", "canvas_run_steps", "canvas_import_files", "canvas_download_url", "canvas_edit_media", "canvas_adopt_media_version", "canvas_capture_webpage"].includes(name);
+    "canvas_media_operation", "canvas_run_steps", "canvas_import_files", "canvas_download_url", "canvas_edit_media", "canvas_adopt_media_version", "canvas_capture_webpage", "canvas_blender"].includes(name);
 }
 export interface CanvasGenerationRequest { project: Project; nodeId: string; taskId: string; signal: AbortSignal; validate: (project: Project) => void; paidCredentialVersion?: number; origin: { sessionId: string; projectId: string } }
 interface Options {
@@ -970,7 +975,7 @@ export class CanvasAgentTools {
   }
   private authorize(session: CanvasToolSession, context: CanvasAgentContext, name: CanvasToolName, args: any, approvedRevision?: number) {
     const grant = this.grant(session, context);
-    const local = name === "canvas_media_operation" || name === "canvas_run_steps" || name === "canvas_edit_media" || name === "canvas_video_editor" || name === "canvas_capture_webpage";
+    const local = name === "canvas_media_operation" || name === "canvas_run_steps" || name === "canvas_edit_media" || name === "canvas_video_editor" || name === "canvas_capture_webpage" || name === "canvas_blender";
     const deniedLocal = (kind?: "text" | "image" | "video") => new ToolRecoveryError("PERMISSION_DENIED",
       `本地后期处理不产生模型费用；${kind ? `保存${{text:"分析文本",image:"图片",video:"视频"}[kind]}输出需要写入权限` : "当前为只读/规划模式，需要画布编辑权限才能保存本地输出"}。请由 Agent 重新调用 target_project，使用原 projectId、clientId 和 access="edit"；外部 Agent 可能需用户批准编辑请求，后续调用使用返回的 bindingId。`,
       { paid: false, requiredPermission: kind ? `local_${kind}_output` : "local_project_write",
@@ -2223,7 +2228,8 @@ export class CanvasAgentTools {
           if (!uncertainCommit || !generating && !paid && (isNotCommitted(error) || receipt.localPhase === "preparing") && writeCommits.commits === 0) {
             uncertainCommit = false;
             await atomicWrite(file, { ...receipt, taskId: undefined, authorization: undefined, videoApproval: undefined,
-              state: "failed", outcome: "not_committed", error: error instanceof Error ? error.message : String(error) }).catch(() => {});
+              state: "failed", outcome: "not_committed", ...(error instanceof BlenderRejection ? { code: error.code } : {}),
+              error: error instanceof Error ? error.message : String(error) }).catch(() => {});
             throw error;
           }
           // Never replay after crossing the durable intent boundary: a crash or
@@ -2250,6 +2256,8 @@ export class CanvasAgentTools {
       const pending = execute(); this.operations.set(file, { signature, promise: pending });
       try { return await pending; } finally { if (this.operations.get(file)?.promise === pending) this.operations.delete(file); }
     } catch (error) {
+      if (error instanceof BlenderRejection && !uncertainCommit)
+        return { isError: true, ...json({ ...toolFailureDetails(error), code: error.code }) };
       if (error instanceof CanvasEditPreparationError && !uncertainCommit)
         return { isError: true, ...json({ code: error.code, message: error.message, committed: false, paid: false,
           retrySafe: error.retrySafe, nextAction: error.nextAction }) };
@@ -2277,6 +2285,12 @@ export class CanvasAgentTools {
   private async write(name: CanvasToolName, args: any, session: CanvasToolSession, context: CanvasAgentContext,
     viewed: ViewedImages, signal: AbortSignal, taskId?: string, paidCredentialVersion?: number, grantRevision?: number, videoPlan?: CanvasVideoPlan, savedPlan?: SavedPlacementPlan, referencePlan?: ReferencePlan, batchPlan?: BatchEditPlan,exportOwner="", beforeLocalCommit?: () => Promise<void>): Promise<unknown> {
     const p = this.project(context, signal);
+    if (name === "canvas_blender") {
+      return blenderLive(this.options.store.root, this.agentWorkspace(session, p.id), p.id, args, signal, () => {
+        this.assertBound(context, signal);
+        this.authorize(session, context, name, args, grantRevision);
+      });
+    }
     const stableId = "agent-" + hash([session.id, context.projectId, args.operationId]).slice(0, 40);
     const groupId = name === "canvas_manage_nodes" && (["group","stack","fold"].includes(args.action) || savedLibraryAction(args)) ? stableId : undefined;
     this.validateWriteInput(name, args, p, viewed, groupId, context);

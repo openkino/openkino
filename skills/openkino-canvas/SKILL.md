@@ -13,6 +13,7 @@ To show OpenKino beside the chat (a host with a built-in browser, such as Codex)
 
 For work in OpenKino, load only the matching method, before the first tool call of that work:
 - Cutting existing photos, footage or music into a film (剪辑/宣传片/活动回顾/照片混剪/嘉宾介绍/vlog): openkino-video-editing, and for promos, event recaps and photo montages also openkino-promo-edit. Its defaults apply without being asked (a style reference film's music, beat-aligned cuts, overlay name cards). This takes precedence over production-planning when the media already exists: do not load openkino-production-planning or write a canvas_production_plan for such a cut; the edit plan lives in your reply and timeline markers.
+- For Blender selections, snapshots, 3D modeling, animation and rendering (三维建模、动画、渲染), load openkino-blender.
 - Titles, name cards, lower thirds and animated graphics (字卡/标题/MG 动画): openkino-motion-graphics.
 - Finding or downloading reference shots and footage on the web (找素材/下载素材): openkino-media-sourcing.
 - Multi-shot video/storyboard design, or awkward same-angle cuts: openkino-directing, alongside the planning/review/repair method below. Read its shot-design reference before multi-shot generation or cut-quality acceptance.

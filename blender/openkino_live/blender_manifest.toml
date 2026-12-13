@@ -1,0 +1,12 @@
+schema_version = "1.0.0"
+id = "openkino_live"
+version = "1.0.0"
+name = "OpenKino Live"
+tagline = "Inspect selected objects, edit them and save copies for OpenKino"
+maintainer = "OpenKino"
+type = "add-on"
+blender_version_min = "5.3.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Exchange requests and scene copies in the selected folder"

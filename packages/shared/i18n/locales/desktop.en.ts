@@ -2983,6 +2983,8 @@ const productionMessages = {
   "native.canvasWindow": ["Canvas"],
   "skill.openkino-video-editing.title": ["Video editing"],
   "skill.openkino-video-editing.description": ["Edit videos, photos and music on the OpenKino timeline."],
+  "skill.openkino-blender.title": ["Blender 3D"],
+  "skill.openkino-blender.description": ["Edit selected objects in Blender or render a 3D shot for your film."],
   "skill.openkino-motion-graphics.title": ["Motion graphics"],
   "skill.openkino-motion-graphics.description": ["Make editable titles, lower thirds and animated scenes."],
   "skill.openkino-promo-edit.title": ["Promos and photo montages"],

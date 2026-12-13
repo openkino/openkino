@@ -1,6 +1,9 @@
 import { build } from "esbuild";
 import { nativeBuildDefine } from "./build-info.mjs";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { createWriteStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
+import yazl from "yazl";
 import { buildCreativeSkills, buildCreativePlugin } from "./build-creative-skills.mjs";
 import { buildToolCatalog } from "./build-tool-catalog.mjs";
 import { buildShareCanvas } from "./build-share-canvas.mjs";
@@ -12,6 +15,15 @@ import {buildNativeVTVideo} from "./build-native-vt-video.mjs";
 import {buildImageUpscale} from "./build-image-upscale.mjs";
 import {buildCompositionKernels} from './build-composition-kernels.mjs';
 import { buildNativePower } from './build-native-power.mjs';
+
+export async function buildBlenderExtension() {
+  const zip = new yazl.ZipFile();
+  for (const name of ["blender_manifest.toml", "__init__.py"]) {
+    zip.addBuffer(await readFile(`blender/openkino_live/${name}`), name, { mtime: new Date(2000, 0, 1), forceDosTimestamp: true });
+  }
+  zip.end();
+  await pipeline(zip.outputStream, createWriteStream("dist-electron/openkino_live.zip"));
+}
 
 /** `platform` is the target desktop platform; a Windows package is cross-built on macOS. */
 export async function buildElectron({ development = false, platform = process.platform } = {}) {
@@ -57,6 +69,7 @@ export async function buildElectron({ development = false, platform = process.pl
   // The film Studio's process loads packages/film at run time (its files are found by import.meta.url), so it is not bundled.
   await build({ entryPoints: { "film-studio-process": "apps/desktop/main/editor/film-studio-process.mjs" }, outdir: "dist-electron", outExtension: { ".js": ".mjs" }, bundle: false, platform: "node", format: "esm", target: "node22" });
   await writeFile('dist-electron/distribution.json',JSON.stringify({distribution:process.env.CANVAS_STUDIO_DISTRIBUTION??null}));
+  await buildBlenderExtension();
   await buildToolCatalog("dist-electron/tools.json", platform);
   await buildCreativeSkills("dist-electron/skills");
   await buildShareCanvas("dist-electron/local-view", { localView: true });

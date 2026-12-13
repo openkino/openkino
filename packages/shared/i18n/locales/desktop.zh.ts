@@ -2984,6 +2984,8 @@ const productionMessages = {
   "native.canvasWindow": ["画布"],
   "skill.openkino-video-editing.title": ["视频剪辑"],
   "skill.openkino-video-editing.description": ["在 OpenKino 时间线上剪辑视频、照片和音乐。"],
+  "skill.openkino-blender.title": ["Blender 三维创作"],
+  "skill.openkino-blender.description": ["实时编辑 Blender 选中物体，或渲染三维镜头用于剪辑。"],
   "skill.openkino-motion-graphics.title": ["动态图形"],
   "skill.openkino-motion-graphics.description": ["制作可编辑的标题、人物字卡和动态图形。"],
   "skill.openkino-promo-edit.title": ["宣传片与照片混剪"],

@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, Box, Plug } from "lucide-react";
 import { AGENT_SOURCE_OPTIONS } from "../../../../packages/shared/ipc/agent-source-options";
 import { CONNECTORS, UPCOMING_CREATIVE_SERVICES, type ConnectorId, type ConnectorStatus } from "../../../../packages/shared/ipc/connectors";
+import type { BlenderPluginStatus } from "../../../../packages/shared/ipc/types";
+import blenderIcon from "../../../../assets/brand/blender.png";
 import { desktopHostSettingsCopy } from "../../../../packages/shared/i18n/desktop-host-settings-copy";
 import { AgentSourceIcon } from "../agent-chat/AgentModelMenu";
 import { CREATIVE_SERVICE_ICONS } from "../settings/ConnectorSettings";
 import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
 
-/** The home "plugins" page: model setup, the agents OpenKino drives, and creative services. */
+/** The home "plugins" page: model setup, the agents OpenKino drives, local apps, and creative services. */
 export function HomePlugins({ onSettings, onExternalAgent }: {
   onSettings?: () => void;
   onExternalAgent: () => void;
@@ -18,16 +20,60 @@ export function HomePlugins({ onSettings, onExternalAgent }: {
   const { connectors: serviceCopy } = desktopHostSettingsCopy(locale);
   const [connectors, setConnectors] = useState<ConnectorStatus[]>();
   const [connectorError, setConnectorError] = useState<string>();
+  const [blender, setBlender] = useState<BlenderPluginStatus>();
+  const [blenderBusy, setBlenderBusy] = useState(false);
+  const [blenderError, setBlenderError] = useState<string>();
 
   useEffect(() => {
     window.studio.connectors.list().then(setConnectors, error => setConnectorError(String(error)));
     return window.studio.connectors.onChange(setConnectors);
   }, []);
 
+  useEffect(() => {
+    window.studio.blender?.status().then(setBlender, error => setBlenderError(String(error)));
+  }, []);
+
   const runConnector = (action: Promise<void>) => {
     setConnectorError(undefined);
     action.catch(error => setConnectorError(String((error as Error)?.message ?? error)));
   };
+
+  const installBlender = () => {
+    if (!window.studio.blender || blenderBusy) return;
+    setBlenderError(undefined);
+    setBlenderBusy(true);
+    window.studio.blender.install()
+      .then(setBlender, error => setBlenderError(String((error as Error)?.message ?? error)))
+      .finally(() => setBlenderBusy(false));
+  };
+
+  const openBlender = () => {
+    if (!window.studio.blender) return;
+    setBlenderError(undefined);
+    window.studio.blender.open()
+      .catch(error => setBlenderError(String((error as Error)?.message ?? error)));
+  };
+
+  const downloadBlender = () => {
+    if (!window.studio.blender) return;
+    setBlenderError(undefined);
+    window.studio.blender.download()
+      .catch(error => setBlenderError(String((error as Error)?.message ?? error)));
+  };
+
+  const revealBlenderZip = () => {
+    if (!window.studio.blender) return;
+    setBlenderError(undefined);
+    window.studio.blender.revealPackage()
+      .catch(error => setBlenderError(String((error as Error)?.message ?? error)));
+  };
+
+  const blenderStatusText = !blender ? copy.blenderChecking
+    : blender.installed && blender.blenderVersion ? copy.blenderInstalled(blender.blenderVersion)
+    : blender.supported && blender.blenderVersion ? copy.blenderReady(blender.blenderVersion)
+    : blender.blenderVersion ? copy.blenderTooOld(blender.blenderVersion, blender.minVersion)
+    : copy.blenderMissing(blender.minVersion);
+  const blenderState = blender?.installed ? "connected" : blender?.supported ? "ready" : "disconnected";
 
   const serviceRows: ConnectorStatus[] = connectors ?? CONNECTORS.map(item => ({
     id: item.id,
@@ -54,6 +100,63 @@ export function HomePlugins({ onSettings, onExternalAgent }: {
         <span className="home-plugin-action" aria-hidden="true">{copy.pluginConnect}</span>
       </button>
     </div>
+    {window.studio.blender && <>
+      <h2>{copy.pluginsLocalApps}</h2>
+      <div className="home-plugin-grid" data-testid="home-plugins-local-apps">
+        <div className="home-plugin-card" data-testid="home-plugin-local-blender" data-state={blenderState}>
+          <span className="home-plugin-icon home-plugin-icon-app" aria-hidden="true"><img className="home-plugin-app-icon" src={blenderIcon} alt="" /></span>
+          <div><strong>Blender</strong><small data-state={blenderState}>{blenderStatusText}</small></div>
+          <span className="home-plugin-actions">
+            {blender?.supported && blender.installed && <>
+              <button
+                type="button"
+                className="home-plugin-action"
+                onClick={openBlender}
+              >{copy.blenderOpen}</button>
+              <button
+                type="button"
+                className="home-plugin-action"
+                data-quiet=""
+                disabled={blenderBusy}
+                onClick={installBlender}
+              >{blenderBusy ? copy.blenderInstalling : copy.blenderReinstall}</button>
+            </>}
+            {blender?.supported && !blender.installed && <>
+              <button
+                type="button"
+                className="home-plugin-action"
+                disabled={blenderBusy}
+                onClick={installBlender}
+              >{blenderBusy ? copy.blenderInstalling : copy.blenderInstall}</button>
+              <button
+                type="button"
+                className="home-plugin-action"
+                data-quiet=""
+                onClick={revealBlenderZip}
+              >{copy.blenderRevealPackage}</button>
+            </>}
+            {blender && !blender.supported && <>
+              <button
+                type="button"
+                className="home-plugin-action"
+                onClick={downloadBlender}
+              >{copy.blenderDownload}</button>
+              <button
+                type="button"
+                className="home-plugin-action"
+                data-quiet=""
+                onClick={revealBlenderZip}
+              >{copy.blenderRevealPackage}</button>
+            </>}
+          </span>
+        </div>
+      </div>
+      {blender?.installed && <p className="home-plugin-hint">
+        {copy.blenderConnectTip}{" "}
+        <button type="button" className="home-plugin-link" onClick={revealBlenderZip}>{copy.blenderShowZip}</button>
+      </p>}
+      {blenderError && <p className="home-plugin-error" role="alert">Blender: {blenderError}</p>}
+    </>}
     <h2>{serviceCopy.title}</h2>
     <div className="home-plugin-grid" data-testid="home-plugins-creative-services">
       {serviceRows.map(item => {
