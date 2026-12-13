@@ -3,7 +3,7 @@ import { generationSubmissionFailure, LOCAL_GENERATION_RECOVERY_STAGE } from "..
 import type { DesktopMessageId } from "../../../../packages/shared/i18n/locales/desktop.en";
 import { useDesktopLanguage } from "../shared-ui/desktop-language";
 import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   Check,
   Download,
@@ -62,6 +62,19 @@ export interface HistoryPanelProps {
   disabled?: boolean;
   query?: (query: HistoryQuery) => Promise<HistoryPage>;
   onExpandedChange?: (expanded: boolean) => void;
+  title?: string;
+  scope?: HistoryQuery["scope"];
+  onScopeChange?: (scope: HistoryQuery["scope"]) => void;
+  topTabs?: ReactNode;
+  modalOpen?: boolean;
+  renderExtraTop?: (state: {
+    scope: HistoryQuery["scope"];
+    kind: "all" | "text" | "image" | "video" | "audio";
+    search: string;
+    expanded: boolean;
+    listView: boolean;
+    disabled: boolean;
+  }) => { content: ReactNode; hasItems: boolean } | null;
 }
 const PAGE_SIZE = 24;
 const available = (item: HistoryItem) =>
@@ -140,8 +153,13 @@ export function HistoryPanel(props: HistoryPanelProps) {
     ),
     [scopeChoice, setScopeChoice] = useState<HistoryQuery["scope"]>("all");
   const [refresh, setRefresh] = useState(0);
-  const queryScope = expanded ? scopeChoice : "all";
+  const activeScope = props.scope ?? scopeChoice;
+  const queryScope = props.scope !== undefined ? props.scope : (expanded ? scopeChoice : "all");
   const queryKind = expanded ? "all" : kind;
+  const switchScope = (next: HistoryQuery["scope"]) => {
+    if (props.onScopeChange) props.onScopeChange(next);
+    else setScopeChoice(next);
+  };
   const baseKey = JSON.stringify([project.id, queryScope, search, queryKind]);
   const [navigation, setNavigation] = useState<{
     key: string;
@@ -286,7 +304,8 @@ export function HistoryPanel(props: HistoryPanelProps) {
         event.key !== "Escape" ||
         event.defaultPrevented ||
         event.isComposing ||
-        event.keyCode === 229
+        event.keyCode === 229 ||
+        latest.current.modalOpen
       )
         return;
       event.preventDefault();
@@ -924,7 +943,7 @@ export function HistoryPanel(props: HistoryPanelProps) {
           >
             <X size={16} />
           </IconButton>
-          <strong>{t("history.history")}</strong>
+          <strong>{props.title ?? t("history.history")}</strong>
         </div>
         <div className="history-panel-header-actions">
           {selectToggle(background)}
@@ -945,6 +964,7 @@ export function HistoryPanel(props: HistoryPanelProps) {
           </IconButton>
         </div>
       </header>
+      {props.topTabs}
       <div className="history-kind-tabs" role="group" aria-label={t("history.kinds")}>
         {(["image", "video", "audio", "text"] as const).map((value) => (
           <button
@@ -1031,6 +1051,14 @@ export function HistoryPanel(props: HistoryPanelProps) {
       )}
     </div>
   );
+  const extraTop = props.renderExtraTop?.({
+    scope: queryScope,
+    kind: queryKind,
+    search,
+    expanded,
+    listView,
+    disabled: busy,
+  });
   return (
     <>
       {expanded && (
@@ -1078,7 +1106,7 @@ export function HistoryPanel(props: HistoryPanelProps) {
         {expanded ? (
           <>
             <header>
-              <strong>{t("history.history")}</strong>
+              <strong>{props.title ?? t("history.history")}</strong>
               <div className="history-panel-header-actions">
                 {selectToggle()}
                 <div className="history-thumbnail-controls">
@@ -1124,20 +1152,20 @@ export function HistoryPanel(props: HistoryPanelProps) {
             </header>
             <div className="history-scope" role="group" aria-label={t("history.scope")}>
               <button
-                className={scopeChoice === "all" ? "active" : ""}
-                aria-pressed={scopeChoice === "all"}
+                className={activeScope === "current" ? "active" : ""}
+                aria-pressed={activeScope === "current"}
                 disabled={blocked}
-                onClick={() => setScopeChoice("all")}
+                onClick={() => switchScope("current")}
               >
-                {t("history.allProjects")}
+                {t("assets.tab.canvas")}
               </button>
               <button
-                className={scopeChoice === "current" ? "active" : ""}
-                aria-pressed={scopeChoice === "current"}
+                className={activeScope === "all" ? "active" : ""}
+                aria-pressed={activeScope === "all"}
                 disabled={blocked}
-                onClick={() => setScopeChoice("current")}
+                onClick={() => switchScope("all")}
               >
-                {t("history.currentProject")}
+                {t("assets.tab.all")}
               </button>
             </div>
             {searchField()}
@@ -1162,13 +1190,14 @@ export function HistoryPanel(props: HistoryPanelProps) {
           )}
         </div>
         <div className="history-panel-scroll">
+          {extraTop?.content}
           {cards(data?.items ?? [])}
           {loading && (
             <p className="history-loading" role="status">
               {t("history.loading")}
             </p>
           )}
-          {!loading && data?.items.length === 0 && (
+          {!loading && data?.items.length === 0 && !extraTop?.hasItems && (
             <div className="history-empty">
               {t("history.empty")}
               <br />

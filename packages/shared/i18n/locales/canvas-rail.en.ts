@@ -2,13 +2,12 @@ import type { Messages } from "@lingui/core";
 
 // Canvas left rail (short names under each tool icon, group labels) and the empty-canvas guide.
 export const canvasRailMessages = {
-  "canvasRail.library": ["Media"],
+  "canvasRail.assets": ["Assets"],
   "canvasRail.templates": ["Templates"],
-  "canvasRail.favorites": ["Favorites"],
+  "canvasRail.favorites": ["Starred"],
   "canvasRail.subjects": ["Subjects"],
   "canvasRail.add": ["Add node"],
   "canvasRail.search": ["Search"],
-  "canvasRail.history": ["Library"],
   "canvasRail.trash": ["Trash"],
   "canvasRail.settings": ["Settings"],
   "canvasRail.edits": ["Edits"],

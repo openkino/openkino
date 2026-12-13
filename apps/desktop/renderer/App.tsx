@@ -87,7 +87,7 @@ const AudioEditor = lazy(() => import("./editor/AudioEditor").then(m => ({ defau
 const TemplateEditor = lazy(() => import("./generation/CatalogDialogs").then(m => ({ default: m.TemplateEditor })));
 import { useElementCanvasPicker } from "./canvas/use-element-canvas-picker";
 import { NodeSearch } from "./canvas/NodeSearch";
-import { HistoryPanel } from "./canvas/HistoryPanel";
+import { AssetsDrawer, type AssetsTab } from "./canvas/AssetsDrawer";
 import { ProjectTrash } from "./canvas/ProjectTrash";
 import { BuildInfo } from "./shell/BuildInfo";
 import type { HistorySelection } from "../../../packages/shared/domain/history";
@@ -117,7 +117,7 @@ export type Dispatch = (
   expected?: Parameters<NativeAPI["dispatch"]>[1],
 ) => Promise<Project | undefined>;
 export type DrawerName =
-  "search" | "library" | "templates" | "history" | "elements" | "trash" | "favorites" | "edits";
+  "search" | "assets" | "templates" | "elements" | "trash" | "favorites" | "edits";
 
 const removesDraftOwner = (command: Command): boolean =>
   ["delete_nodes", "undo", "redo"].includes(command.type) ||
@@ -218,10 +218,11 @@ export function App() {
       if (edit && projectRef.current?.id === projectId) { setHomeOpen(false); setOpenEdit(edit.nodeId); }
     });
   }, [project?.id]);
+  const [assetsInitialTab, setAssetsInitialTab] = useState<AssetsTab>("canvas");
   const [historyExpandedProject, setHistoryExpandedProject] =
     useState<string>();
   const historyExpanded =
-    drawer === "history" && historyExpandedProject === project?.id;
+    drawer === "assets" && historyExpandedProject === project?.id;
   const [elementSeed, setElementSeed] = useState<{
     projectId: string;
     element: ElementRecord;
@@ -663,7 +664,10 @@ export function App() {
         if (projectRef.current?.id !== projectId) return false;
         signal?.throwIfAborted();
         // A successful panel transition is also used by Agent view readback.
-        flushSync(() => setDrawer(next));
+        flushSync(() => {
+          if (next !== "assets") setAssetsInitialTab("canvas");
+          setDrawer(next);
+        });
         return true;
       })();
       drawerChangeInFlight.current = operation;
@@ -1680,9 +1684,10 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
       if (openingCatalog.current) return;
       openingCatalog.current = true;
       try {
+        if (operation === "library") setAssetsInitialTab("folders");
         if (
           !(await changeDrawer(
-            operation === "library" ? "library" : "elements",
+            operation === "library" ? "assets" : "elements",
           ))
         )
           return;
@@ -2145,15 +2150,22 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             onClose={() => changeDrawer(null)}
             disabled={canvasPicking.active || preparingClose}
           />
-        {drawer === "history" && (
-          <HistoryPanel
-            key={"history:" + project.id}
+        {drawer === "assets" && (
+          <AssetsDrawer
+            key={"assets:" + project.id}
             project={project}
+            initialTab={assetsInitialTab}
+            librarySeed={
+              librarySeed?.projectId === project.id
+                ? librarySeed.entry
+                : undefined
+            }
+            onLibrarySeedUsed={() => setLibrarySeed(undefined)}
             onClose={() => changeDrawer(null)}
-            onApply={applyHistory}
-            onDownload={downloadHistory}
-            onResume={resumeHistory}
-            onRetry={selected=>historyOperation(async()=>{await window.studio.retryTask(structuredClone(selected));return true;})}
+            onApplyHistory={applyHistory}
+            onDownloadHistory={downloadHistory}
+            onResumeHistory={resumeHistory}
+            onRetryHistory={selected=>historyOperation(async()=>{await window.studio.retryTask(structuredClone(selected));return true;})}
             onExpandedChange={(expanded) =>
               setHistoryExpandedProject(expanded ? project.id : undefined)
             }
@@ -2162,13 +2174,16 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
                 ? locateNode(nodeId, undefined, signal)
                 : Promise.resolve(false)
             }
+            onUseAssets={(assets) => addAssets(assets)}
+            onImportMedia={() => importMedia()}
+            notify={notify}
             disabled={canvasPicking.active || preparingClose}
           />
         )}
         {drawer === "trash" && <ProjectTrash key={project.id} project={project} dispatch={dispatch} onClose={() => changeDrawer(null)} />}
         {drawer === "edits" && !openEdit && <EditsDrawer key={project.id} edits={canvasEdits} assets={project.assets} projectId={project.id}
           onOpen={setOpenEdit} onLocate={id => focus([id], undefined, true)} onCreate={createCenteredEdit} onClose={() => void changeDrawer(null)} />}
-        {drawer && drawer !== "search" && drawer !== "history" && drawer !== "trash" && drawer !== "favorites" && drawer !== "edits" && (
+        {drawer && drawer !== "search" && drawer !== "assets" && drawer !== "trash" && drawer !== "favorites" && drawer !== "edits" && (
           <Drawer
             key={project.id + drawer}
             name={drawer}
@@ -2180,20 +2195,12 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
                 : undefined
             }
             onElementSeedUsed={() => setElementSeed(undefined)}
-            librarySeed={
-              librarySeed?.projectId === project.id
-                ? librarySeed.entry
-                : undefined
-            }
-            onLibrarySeedUsed={() => setLibrarySeed(undefined)}
             onClose={() => void changeDrawer(null)}
             point={{
               x: (360 - viewport.x) / viewport.zoom,
               y: (180 - viewport.y) / viewport.zoom,
             }}
             onFocus={focus}
-            onUse={(assets) => addAssets(assets)}
-            onImport={() => importMedia()}
             notify={notify}
             canvasPicking={canvasPicking.active}
             onSelectCanvas={canvasPicking.pick}

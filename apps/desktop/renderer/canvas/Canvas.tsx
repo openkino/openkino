@@ -4902,12 +4902,8 @@ export function Canvas(props: Props) {
           </IconButton>}
           </div>
           <div className="canvas-layer-group" aria-label={t("canvasRail.resources")}>
-          <IconButton label={desktopMessage(locale, "catalog.drawer.library")} active={drawer === "library"} onClick={() => onDrawer(drawer === "library" ? null : "library")}>
-            <Layers size={20} /><span className="canvas-rail-label">{t("canvasRail.library")}</span>
-          </IconButton>
-          {/* the asset library: every project's media, the same list as Home's 资产 (LibTV's 资产库) */}
-          <IconButton label={desktopMessage(locale, "history.panel")} active={drawer === "history"} onClick={() => onDrawer(drawer === "history" ? null : "history")}>
-            <FolderOpen size={20} /><span className="canvas-rail-label">{t("canvasRail.history")}</span>
+          <IconButton label={desktopMessage(locale, "history.panel")} active={drawer === "assets"} onClick={() => onDrawer(drawer === "assets" ? null : "assets")}>
+            <FolderOpen size={20} /><span className="canvas-rail-label">{t("canvasRail.assets")}</span>
           </IconButton>
           <IconButton label={desktopMessage(locale, "catalog.drawer.elements")} active={drawer === "elements"} onClick={() => onDrawer(drawer === "elements" ? null : "elements")}>
             <Scan size={20} /><span className="canvas-rail-label">{t("canvasRail.subjects")}</span>
