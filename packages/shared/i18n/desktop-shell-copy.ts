@@ -50,6 +50,8 @@ export function shellCopy(locale: DesktopLocale) {
     pluginsAgents: desktopMessage(locale, "desktop.shell.pluginsAgents"),
     pluginsLocalApps: desktopMessage(locale, "desktop.shell.pluginsLocalApps"),
     blenderChecking: desktopMessage(locale, "desktop.shell.blenderChecking"),
+    blenderCheckFailed: desktopMessage(locale, "desktop.shell.blenderCheckFailed"),
+    blenderRetry: desktopMessage(locale, "desktop.shell.blenderRetry"),
     blenderInstalled: (version: string) => desktopMessage(locale, "desktop.shell.blenderInstalled", { version }),
     blenderReady: (version: string) => desktopMessage(locale, "desktop.shell.blenderReady", { version }),
     blenderTooOld: (version: string, minVersion: string) => desktopMessage(locale, "desktop.shell.blenderTooOld", { version, minVersion }),

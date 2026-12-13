@@ -181,7 +181,7 @@ it("detects Blender 5.3+, installs OpenKino Live via official CLI, and rejects o
 
   const after = await installBlenderPlugin(root, { candidates: ["/mock/blender"], exec });
   expect(after).toMatchObject({ supported: true, installed: true, blenderVersion: "5.3.1" });
-  expect(calls).toContainEqual(["--command", "extension", "install-file", "-r", "user_default", "-e", before.zipPath]);
+  expect(calls).toContainEqual(["--offline-mode", "--command", "extension", "install-file", "-r", "user_default", "-e", before.zipPath]);
 
   const launched: Array<[string, string[]]> = [];
   await openBlenderApp(root, {

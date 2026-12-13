@@ -48,6 +48,8 @@ export const shellMessages = {
   "desktop.shell.pluginsAgents": ["Agent apps"],
   "desktop.shell.pluginsLocalApps": ["Local apps"],
   "desktop.shell.blenderChecking": ["Checking Blender…"],
+  "desktop.shell.blenderCheckFailed": ["Could not check Blender"],
+  "desktop.shell.blenderRetry": ["Retry"],
   "desktop.shell.blenderInstalled": ["Blender ", ["version"], " · Installed"],
   "desktop.shell.blenderReady": ["Blender ", ["version"], " · Not installed"],
   "desktop.shell.blenderTooOld": ["Blender ", ["version"], " · Needs ", ["minVersion"], "+"],

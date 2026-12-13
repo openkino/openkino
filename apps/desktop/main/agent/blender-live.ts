@@ -175,13 +175,24 @@ function defaultBlenderCandidates(platform: NodeJS.Platform): string[] {
 }
 
 function parseBlenderVersion(stdout: string): { version: string; supported: boolean } | null {
-  const match = stdout.match(/Blender\s+(\d+)\.(\d+)(?:\.(\d+))?/i);
+  const match = stdout.match(/(?:Blender\s+)?(\d+)\.(\d+)(?:\.(\d+))?/i);
   if (!match) return null;
   const major = Number(match[1]), minor = Number(match[2]), patch = Number(match[3] ?? "0");
   return {
     version: `${major}.${minor}.${patch}`,
     supported: major > 5 || (major === 5 && minor >= 3),
   };
+}
+
+function readMacBundleVersion(candidate: string): { version: string; supported: boolean } | null {
+  const appMatch = candidate.match(/^(.+\.app)\/Contents\/MacOS\/[^/]+$/);
+  if (!appMatch) return null;
+  const plist = join(appMatch[1], "Contents", "Info.plist");
+  if (!lstatSync(candidate, { throwIfNoEntry: false })?.isFile() || !lstatSync(plist, { throwIfNoEntry: false })?.isFile()) {
+    return null;
+  }
+  const match = readFileSync(plist, "utf8").match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/);
+  return match ? parseBlenderVersion(match[1].trim()) : null;
 }
 
 export function stageBlenderExtensionZip(dataRoot: string): string {
@@ -207,19 +218,22 @@ export async function blenderPluginStatus(dataRoot: string, deps: BlenderPluginD
   const candidates = deps.candidates ?? defaultBlenderCandidates(deps.platform ?? process.platform);
   let fallback: { path: string; version: string } | null = null;
   for (const candidate of candidates) {
-    let stdout = "";
-    try {
-      ({ stdout } = await exec(candidate, ["--version"]));
-    } catch {
-      continue;
+    let parsed = deps.exec ? null : readMacBundleVersion(candidate);
+    if (!parsed) {
+      let stdout = "";
+      try {
+        ({ stdout } = await exec(candidate, ["--version"]));
+      } catch {
+        continue;
+      }
+      parsed = parseBlenderVersion(stdout);
     }
-    const parsed = parseBlenderVersion(stdout);
     if (!parsed) continue;
     if (!parsed.supported) {
       fallback ??= { path: candidate, version: parsed.version };
       continue;
     }
-    const list = await exec(candidate, ["--command", "extension", "list"]);
+    const list = await exec(candidate, ["--offline-mode", "--command", "extension", "list"]);
     const installed = /^\s*openkino_live\s+\[installed\]/m.test(list.stdout);
     return {
       blenderPath: candidate,
@@ -248,7 +262,7 @@ export async function installBlenderPlugin(dataRoot: string, deps: BlenderPlugin
       ? `Detected Blender ${current.blenderVersion}; OpenKino Live requires Blender ${BLENDER_MIN_VERSION}+.`
       : `Blender ${BLENDER_MIN_VERSION}+ was not found on this computer.`);
   }
-  await exec(current.blenderPath, ["--command", "extension", "install-file", "-r", "user_default", "-e", current.zipPath]);
+  await exec(current.blenderPath, ["--offline-mode", "--command", "extension", "install-file", "-r", "user_default", "-e", current.zipPath]);
   const verified = await blenderPluginStatus(dataRoot, deps);
   if (!verified.installed) {
     throw new Error("Blender completed installation, but OpenKino Live was not listed as installed.");

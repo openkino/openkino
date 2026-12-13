@@ -9,6 +9,8 @@ import { AgentSourceIcon } from "../agent-chat/AgentModelMenu";
 import { CREATIVE_SERVICE_ICONS } from "../settings/ConnectorSettings";
 import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
 
+let cachedBlenderStatus: BlenderPluginStatus | undefined;
+
 /** The home "plugins" page: model setup, the agents OpenKino drives, local apps, and creative services. */
 export function HomePlugins({ onSettings, onExternalAgent }: {
   onSettings?: () => void;
@@ -20,7 +22,8 @@ export function HomePlugins({ onSettings, onExternalAgent }: {
   const { connectors: serviceCopy } = desktopHostSettingsCopy(locale);
   const [connectors, setConnectors] = useState<ConnectorStatus[]>();
   const [connectorError, setConnectorError] = useState<string>();
-  const [blender, setBlender] = useState<BlenderPluginStatus>();
+  const [blender, setBlender] = useState<BlenderPluginStatus | undefined>(cachedBlenderStatus);
+  const [blenderChecking, setBlenderChecking] = useState(!cachedBlenderStatus);
   const [blenderBusy, setBlenderBusy] = useState(false);
   const [blenderError, setBlenderError] = useState<string>();
 
@@ -29,8 +32,17 @@ export function HomePlugins({ onSettings, onExternalAgent }: {
     return window.studio.connectors.onChange(setConnectors);
   }, []);
 
+  const refreshBlender = () => {
+    if (!window.studio.blender) return;
+    setBlenderError(undefined);
+    if (!cachedBlenderStatus) setBlenderChecking(true);
+    window.studio.blender.status()
+      .then(next => { cachedBlenderStatus = next; setBlender(next); }, error => setBlenderError(String((error as Error)?.message ?? error)))
+      .finally(() => setBlenderChecking(false));
+  };
+
   useEffect(() => {
-    window.studio.blender?.status().then(setBlender, error => setBlenderError(String(error)));
+    refreshBlender();
   }, []);
 
   const runConnector = (action: Promise<void>) => {
@@ -43,7 +55,7 @@ export function HomePlugins({ onSettings, onExternalAgent }: {
     setBlenderError(undefined);
     setBlenderBusy(true);
     window.studio.blender.install()
-      .then(setBlender, error => setBlenderError(String((error as Error)?.message ?? error)))
+      .then(next => { cachedBlenderStatus = next; setBlender(next); }, error => setBlenderError(String((error as Error)?.message ?? error)))
       .finally(() => setBlenderBusy(false));
   };
 
@@ -68,7 +80,8 @@ export function HomePlugins({ onSettings, onExternalAgent }: {
       .catch(error => setBlenderError(String((error as Error)?.message ?? error)));
   };
 
-  const blenderStatusText = !blender ? copy.blenderChecking
+  const blenderStatusText = blenderChecking && !blender ? copy.blenderChecking
+    : !blender ? copy.blenderCheckFailed
     : blender.installed && blender.blenderVersion ? copy.blenderInstalled(blender.blenderVersion)
     : blender.supported && blender.blenderVersion ? copy.blenderReady(blender.blenderVersion)
     : blender.blenderVersion ? copy.blenderTooOld(blender.blenderVersion, blender.minVersion)
@@ -128,6 +141,19 @@ export function HomePlugins({ onSettings, onExternalAgent }: {
                 disabled={blenderBusy}
                 onClick={installBlender}
               >{blenderBusy ? copy.blenderInstalling : copy.blenderInstall}</button>
+              <button
+                type="button"
+                className="home-plugin-action"
+                data-quiet=""
+                onClick={revealBlenderZip}
+              >{copy.blenderRevealPackage}</button>
+            </>}
+            {!blender && !blenderChecking && <>
+              <button
+                type="button"
+                className="home-plugin-action"
+                onClick={refreshBlender}
+              >{copy.blenderRetry}</button>
               <button
                 type="button"
                 className="home-plugin-action"

@@ -48,6 +48,8 @@ export const shellMessages = {
   "desktop.shell.pluginsAgents": ["Agent 应用"],
   "desktop.shell.pluginsLocalApps": ["本地软件"],
   "desktop.shell.blenderChecking": ["正在检测 Blender…"],
+  "desktop.shell.blenderCheckFailed": ["检测 Blender 失败"],
+  "desktop.shell.blenderRetry": ["重试"],
   "desktop.shell.blenderInstalled": ["Blender ", ["version"], " · 已安装"],
   "desktop.shell.blenderReady": ["Blender ", ["version"], " · 未安装"],
   "desktop.shell.blenderTooOld": ["Blender ", ["version"], " · 需 ", ["minVersion"], "+"],
