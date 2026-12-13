@@ -457,3 +457,86 @@
 }
 
 .history-panel strong { font-weight: 500; }
+
+/* Unified Assets Drawer: top 3-tab segmented control & local imports / folders sub-views */
+.assets-top-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  margin: 0 8px 6px;
+  padding: 3px;
+  flex-shrink: 0;
+  background: var(--ok-hover);
+  border-radius: var(--ok-radius-control);
+  box-sizing: border-box;
+}
+.assets-top-tabs button {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ok-n450);
+  border-radius: calc(var(--ok-radius-control) - 2px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 120ms ease, color 120ms ease;
+}
+.assets-top-tabs button:hover:not(:disabled) {
+  color: var(--ok-n250);
+}
+.assets-top-tabs button.active {
+  background: var(--ok-n800);
+  color: var(--ok-n100);
+}
+.assets-import-btn {
+  margin: 2px 0 12px;
+  padding: 10px 8px;
+  font-size: 11px;
+}
+.assets-import-btn:hover:not(:disabled) {
+  border-color: var(--ok-n550);
+  color: var(--ok-n200);
+}
+.history-panel-expanded .assets-import-btn {
+  max-width: 260px;
+}
+.assets-local-section .history-result-preview {
+  cursor: pointer;
+}
+.assets-local-badge {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #161616cc;
+  color: var(--ok-n300);
+  font-size: 9px;
+  line-height: 13px;
+}
+.history-list-view .assets-local-badge {
+  display: none;
+}
+.assets-folders-scroll {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  padding: 0 11px 14px;
+}
+.assets-folders-scroll .catalog-tools {
+  margin: 2px 0 6px;
+}
+.assets-folders-scroll .catalog-breadcrumb {
+  margin: 6px 0 8px;
+}
+.assets-folders-scroll .import-card {
+  margin: 6px 0 12px;
+  padding: 11px 8px;
+}
+.assets-folders-scroll .drawer-empty {
+  padding: 28px 6px;
+}

@@ -8,7 +8,7 @@ export const canvasViewSchema = z.object({
   nodeIds: z.array(nodeId).max(50).optional(),
   zoom: z.number().finite().min(0.05).max(8).optional(),
   minimap: z.boolean().optional(), edges: z.boolean().optional(), snap: z.boolean().optional(), agentOpen: z.boolean().optional(),
-  panel: z.enum(["search", "library", "templates", "history", "elements", "trash", "favorites", "edits"]).nullable().optional(),
+  panel: z.enum(["search", "assets", "templates", "elements", "trash", "favorites", "edits"]).nullable().optional(),
 }).strict();
 export type CanvasViewRequest = z.infer<typeof canvasViewSchema>;
 export function parseCanvasView(input: unknown): CanvasViewRequest {
