@@ -14,7 +14,7 @@ import type { ProjectStore } from "./storage";
 import { editorTranscriptionResult, type RoutedWhisperWords } from "../editor/video-editor-asr";
 import { TranscriptionConsentDeclined } from "../editor/editor-node-transcription";
 
-type Recognize = (input: { file: string; engine: "auto" | "cloud" | "local"; language?: string; signal: AbortSignal }) => Promise<RoutedWhisperWords>;
+type Recognize = (input: { file: string; engine: "local"; language?: string; signal: AbortSignal }) => Promise<RoutedWhisperWords>;
 type Active = { controller: AbortController; work: Promise<void> };
 
 function transcriptNodeId(assetId: string) {
@@ -149,7 +149,7 @@ export class CanvasTranscriptions {
     return this.receipt(saved.nodes.find(node => node.id === nodeId)!, false);
   }
 
-  private async run(projectId: string, nodeId: string, state: CanvasTranscript, file: string, engine: "auto" | "cloud" | "local", signal: AbortSignal, language?: string) {
+  private async run(projectId: string, nodeId: string, state: CanvasTranscript, file: string, engine: "local", signal: AbortSignal, language?: string) {
     let patch: Partial<CanvasNode>;
     try {
       const [root, source] = await Promise.all([realpath(this.store.assetDirectory), realpath(file)]);
@@ -161,7 +161,7 @@ export class CanvasTranscriptions {
         text: formatCanvasTranscript(utterances),
         transcription: { ...state, status: "complete", engine: output.metadata!.engine, model: output.model,
           ...(parts && { parts }),
-          ...(output.metadata!.fallbackReason ? { fallbackReason: output.metadata!.fallbackReason } : {}), languageCode,
+          languageCode,
           original: utterances.map(({ start, end, text, words }) => ({ start, end, text, words })) },
       };
     } catch (error) {

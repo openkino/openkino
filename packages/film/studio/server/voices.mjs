@@ -15,7 +15,6 @@ import { listProjects, studioHome } from './projects.mjs';
 import { readable } from './files.mjs';
 import { providerKey, readSettings } from './keys.mjs';
 import { listProviders } from './providers/index.mjs';
-import { forgetVoices } from './providers/openfilm.mjs';
 import { writeAtomic } from './atomic.mjs';
 import { keepVoice, newVoice, removeVoice, voiceAssets, voiceFolder, voicesRoot, VOICE_UID } from './voice-store.mjs';
 
@@ -91,15 +90,8 @@ async function readPending() {
 async function forgetPending(/** @type {string[]} */ more = []) {
   const all = [...new Set([...(await readPending()), ...more])];
   if (!all.length) return;
-  let left = all;
-  try {
-    const { key } = await connection();
-    await forgetVoices(key, all);
-    left = [];
-  } finally {
-    await mkdir(voicesRoot(), { recursive: true, mode: 0o700 });
-    await writeAtomic(pendingFile(), JSON.stringify(left), { mode: 0o600 });
-  }
+  await mkdir(voicesRoot(), { recursive: true, mode: 0o700 });
+  await writeAtomic(pendingFile(), JSON.stringify(all), { mode: 0o600 });
 }
 
 /** Convert browser recordings/uploads or an explicitly selected project segment to bounded mono PCM.

@@ -40,7 +40,7 @@
  *   { kind: 'slides', format?: 'pptx' (default) | 'pdf', frame?, fill?, shortEdge? (default 1080), at?: number[] }
  *       the stills (each scene's middle, or the seconds `at`) bound as a deck (the scene's name in the speaker notes) or a
  *       PDF, one page each
- *   { kind: 'nle', format?: 'xml' (default) | 'fcpxml' | 'jianying' | 'capcut', fps? (snapped to 23.976, 24, 25, 29.97, 30, 50, 59.94 or 60;
+ *   { kind: 'nle', format?: 'xml' (default) | 'fcpxml' | 'otio' | 'jianying' | 'capcut', fps? (snapped to 23.976, 24, 25, 29.97, 30, 50, 59.94 or 60;
  *     default 30), audio?: 'clips' (default) | 'stems', media?: 'copy' (default) | 'link', subtitles?: boolean (default true),
  *     alpha?: 'auto' | 'png' | 'prores' | 'prores4444', footage?: 'source' | 'render' }
  *       By default, keep complete sources, convert incompatible formats and render only the used range of effects
@@ -87,9 +87,11 @@ import { filmVideos } from '../../src/seekable.mjs';
 import { FILM_FILE, clipFade, filmHtml, fittedFade, kindOf, pictureRect, readFilmFile } from '../../src/film-doc.mjs';
 import { layerBlocks, rowBadges, trackKind } from './track-layout.mjs';
 import { recentFilm, revOf } from './film.mjs';
+import { otioDocument } from './otio.mjs';
+import { readMarkers } from './markers.mjs';
 import { fcpxmlDocument } from './fcpxml.mjs';
 import { markHevcStraightAlpha } from './hevc-alpha.mjs';
-import { frameSpan, NLE_FPS, nleFps, ownLook, plainFootageCss, planNleTimeline, probeSource, soundStem, xmemlDocument } from './nle.mjs';
+import { frameSpan, NLE_FPS, nleFps, ownLook, ownSize, plainFootageCss, planNleTimeline, probeSource, soundStem, xmemlDocument } from './nle.mjs';
 import { draftsRoot, jianyingClipLook, jianyingDraft } from './jianying.mjs';
 import { captionNeedsRendering, jianyingCaptionFonts } from './jianying-captions.mjs';
 import { slidesPdf, writePptx } from './slides.mjs';
@@ -127,7 +129,7 @@ export { exportsRoot };
  * @typedef {Framing & { kind: 'poster', format?: 'png' | 'jpg', shortEdge?: number, at?: number }} PosterAsk
  * @typedef {{ kind: 'subtitles', format?: 'srt' | 'vtt' | 'txt' }} SubtitlesAsk
  * @typedef {Framing & { kind: 'slides', format?: 'pptx' | 'pdf', shortEdge?: number, at?: number[] }} SlidesAsk
- * @typedef {{ kind: 'nle', format?: 'xml' | 'fcpxml' | 'jianying' | 'capcut', fps?: number, audio?: 'clips' | 'stems', media?: 'copy' | 'link', footage?: 'source' | 'render', alpha?: 'auto' | 'png' | 'prores' | 'prores4444' }} NleAsk
+ * @typedef {{ kind: 'nle', format?: 'xml' | 'fcpxml' | 'otio' | 'jianying' | 'capcut', fps?: number, audio?: 'clips' | 'stems', media?: 'copy' | 'link', footage?: 'source' | 'render', alpha?: 'auto' | 'png' | 'prores' | 'prores4444' }} NleAsk
  * @typedef {{ kind: 'project', parts?: ProjectPart[], as?: 'zip' | 'folder' }} ProjectAsk
  * @typedef {typeof PROJECT_PARTS[number]} ProjectPart
  * @typedef {VideoAsk | GifAsk | AudioAsk | StillsAsk | PosterAsk | SubtitlesAsk | SlidesAsk | NleAsk | ProjectAsk} ExportSpec
@@ -354,6 +356,7 @@ function baseName(project, ask) {
     case 'stills': return `${base} stills`;
     case 'poster': return `${base} poster`;
     case 'nle':
+      if (ask.format === 'otio') return `${base} · OpenTimelineIO`;
       if (ask.format === 'fcpxml') return `${base} · Final Cut Pro`;
       return ask.format === 'jianying' || ask.format === 'capcut' ? base : `${base} · Editor XML`;
     default: return `${base}${range}`;
@@ -437,7 +440,7 @@ function checked(/** @type {ExportAsk} */ ask) {
       break;
     case 'nle':
       if (ask.range !== undefined) throw new ExportError('an editor gets the whole timeline: no range');
-      if (ask.format !== undefined && !['xml', 'fcpxml', 'jianying', 'capcut'].includes(ask.format)) throw new ExportError('format: xml, fcpxml, jianying or capcut');
+      if (ask.format !== undefined && !['xml', 'fcpxml', 'otio', 'jianying', 'capcut'].includes(ask.format)) throw new ExportError('format: xml, fcpxml, otio, jianying or capcut');
       if (!between(ask.fps, 1, 120)) throw new ExportError(`fps: ${NLE_FPS.join(', ')}`);
       if (ask.audio !== undefined && ask.audio !== 'clips' && ask.audio !== 'stems') throw new ExportError('audio: clips or stems');
       if (ask.media !== undefined && ask.media !== 'copy' && ask.media !== 'link') throw new ExportError('media: copy or link');
@@ -1416,6 +1419,7 @@ export function createExports({ onChange = () => {}, captions = subtitlesForExpo
    */
   async function exportNle(job, root, out, signal, timeline) {
     const ask = /** @type {NleAsk} */ (job.ask);
+    const otio = ask.format === 'otio';
     const fcp = ask.format === 'fcpxml';
     const app = ask.format === 'jianying' || ask.format === 'capcut' ? ask.format : null;
     /* a draft goes where its app lists its drafts, when the app is on this computer; a drafts folder that refuses the
@@ -1544,7 +1548,8 @@ export function createExports({ onChange = () => {}, captions = subtitlesForExpo
           if (!track.hidden) duration = Math.max(duration, c.end);
           if (kind !== 'sound') {
             /** @type {import('./nle.mjs').SourceFacts | null} */
-            let f = kind === 'page' ? null : { ...(await factsOf(path)), ...(c.w && c.h ? { w: c.w, h: c.h } : {}) };
+            const probed = kind === 'page' ? null : await factsOf(path);
+            let f = kind === 'page' ? null : { ...probed, ...(ownSize(probed, c, doc.stage) ?? {}) };
             /* a drawing has no pixels of its own: it is drawn as big as it shows, so the editor doesn't blow it up */
             if (f?.w && f.h && /\.svg$/i.test(row.src)) {
               const k = pictureRect(kind, { w: f.w, h: f.h }, doc.stage, row.box).w / f.w;
@@ -1607,7 +1612,7 @@ export function createExports({ onChange = () => {}, captions = subtitlesForExpo
 
       const timeline = planNleTimeline({ stage: doc.stage, duration: duration || 0.001, pictures, sounds },
         { title, fps, audio: mode, media: ask.media ?? 'copy', mediaDir: join(final, 'media'), stems: [...stems.keys()],
-          audioTracks: fcp || app ? 'source' : 'roles', alpha: prores ? 'prores4444' : 'png', editable: Boolean(app), embeddedAudio: Boolean(app), footage: ask.footage ?? 'auto' });
+          audioTracks: fcp || app || otio ? 'source' : 'roles', alpha: prores ? 'prores4444' : 'png', editable: Boolean(app), embeddedAudio: Boolean(app), footage: ask.footage ?? 'auto' });
       const staged = (/** @type {import('./nle.mjs').NleFile} */ f) => join(staging, 'media', basename(f.path));
       const cache = app ? draftCache(root, `${await draftEngineVersion()}:${browserVersion}`) : null;
       const rgbProfile = alpha === 'auto' && have.has('libx264rgb') ? await draftRgbProfile(app) : null;
@@ -1872,7 +1877,7 @@ export function createExports({ onChange = () => {}, captions = subtitlesForExpo
           } else if (make.kind === 'transcode') {
             await transcode(make, to, signal, file.video);
             // Full video conversions can retain timecode; use the produced file's metadata, not the original's.
-            if (!app && !fcp && file.video && !make.segment) file.timecode = (await probeSource(to)).timecode;
+            if (!app && !fcp && !otio && file.video && !make.segment) file.timecode = (await probeSource(to)).timecode;
           }
           update(job, { progress: Math.floor((0.9 + 0.08 * ((i + 1) / others.length)) * 100) / 100 });
         }
@@ -1908,14 +1913,24 @@ export function createExports({ onChange = () => {}, captions = subtitlesForExpo
       } else {
         const srt = filmSubtitleSrt(cues);
         if (srt) await writeFile(join(staging, `${title}.srt`), srt, 'utf8');
-        const xml = fcp ? fcpxmlDocument(timeline, { cues }) : xmemlDocument(timeline);
-        await writeFile(join(staging, `${title}.${fcp ? 'fcpxml' : 'xml'}`), xml, 'utf8');
+        if (otio) {
+          const document = otioDocument(timeline, { markers: await readMarkers(root), mediaBase: final });
+          await writeFile(join(staging, `${title}.otio`), `${JSON.stringify(document, null, 2)}\n`, 'utf8');
+          await writeFile(join(staging, 'notes.txt'), [
+            'Keep the media folder beside the .otio file. Linked originals use absolute paths.',
+            'Check LinearTimeWarp support in your editor. Placement, levels, roles and stage size are in metadata.openfilm.',
+            'Transitions are omitted. Import the accompanying SRT separately when present.',
+          ].join('\n'), 'utf8');
+        } else {
+          const xml = fcp ? fcpxmlDocument(timeline, { cues }) : xmemlDocument(timeline);
+          await writeFile(join(staging, `${title}.${fcp ? 'fcpxml' : 'xml'}`), xml, 'utf8');
+        }
       }
       if (signal.aborted) throw new Error('cancelled');
       if (!(await readdir(join(staging, 'media'))).length) await rmdir(join(staging, 'media'));
       await save(job, staging, final);
       const media = existsSync(join(final, 'media')) ? (await readdir(join(final, 'media'))).sort().map((n) => join(final, 'media', n)) : [];
-      const first = app ? 'draft_info.json' : fcp ? '.fcpxml' : '.xml';
+      const first = app ? 'draft_info.json' : otio ? '.otio' : fcp ? '.fcpxml' : '.xml';
       const top = (await readdir(final)).filter((n) => n !== 'media').sort((a, b) => Number(!a.endsWith(first)) - Number(!b.endsWith(first)) || a.localeCompare(b));
       /* the XML (the draft) first: "Show in Finder" shows the first */
       const outputs = [...top.map((n) => join(final, n)), ...media];

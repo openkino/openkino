@@ -13,7 +13,7 @@ import { omitBundledAsrBase, omitOptionalRuntimes, trimElectronLocales } from ".
 import { deduplicatePackagedFonts } from "./deduplicate-packaged-fonts.mjs";
 import { assertNoDevMockProvider } from "../build/assert-no-dev-mock-provider.mjs";
 import { claudeAgentSdkPlatformPackagePattern } from "./claude-agent-sdk-package-filter.mjs";
-import { unusedPiPackagePattern } from "./pi-provider-package-filter.mjs";
+import { pruneStagedNodeModules, stageProductionNodeModules } from "./stage-node-modules.mjs";
 
 await assertNoDevMockProvider();
 const includesLocalRuntimes = process.platform === "darwin" && process.arch === "arm64";
@@ -26,7 +26,7 @@ if (includesLocalRuntimes) {
   });
   const asrManifest = JSON.parse(await readFile(new URL("../../release/asr/manifest.json", import.meta.url), "utf8"));
   const sourceTimePatchSha = createHash("sha256")
-    .update(await readFile(new URL("../prepare/asr-source-time-json.patch", import.meta.url)))
+    .update(await readFile(new URL("../asr-source-time-json.patch", import.meta.url)))
     .digest("hex");
   if (asrManifest.tokenTimeSpace !== "original-source" || asrManifest.sourceTimeJsonPatchSha256 !== sourceTimePatchSha) {
     throw new Error("Offline subtitle source-time adapter is outdated; run npm run prepare:asr.");
@@ -80,12 +80,16 @@ try {
   }).trim();
 } catch {}
 
-const lockfilePath = fileURLToPath(new URL("../../package-lock.json", import.meta.url));
-let unusedPiPattern = null;
-try {
-  await access(lockfilePath);
-  unusedPiPattern = await unusedPiPackagePattern(lockfilePath);
-} catch {}
+// The repo installs with pnpm's isolated linker; the packager gets a throwaway flat production tree.
+const stagedRuntime = await stageProductionNodeModules({ platform: process.platform, arch: process.arch });
+await pruneStagedNodeModules(stagedRuntime.nodeModules, [
+  /^\/node_modules\/@openai\/codex(?:-darwin-(?:arm64|x64))?(?:\/|$)/,
+  new RegExp(`^/node_modules/.*(?:/|-)darwin-${otherMacArch}(?:/|$)`),
+  claudeAgentSdkPlatformPackagePattern,
+  /^\/node_modules\/pdfjs-dist\/(?:build|web)(?:\/|$)/,
+  /^\/node_modules\/@modelcontextprotocol\/sdk\/dist\/(?:esm|cjs)\/examples(?:\/|$)/,
+  /^\/node_modules\/@stablelib\/[^/]+\/(?:lib\/)?[^/]+\.test\.[jt]s$/,
+]);
 
 const outputs = await packager({
   dir: packageSource,
@@ -100,6 +104,7 @@ const outputs = await packager({
       for (const directory of ["dist", "dist-electron"]) {
         await cp(join(packageSource, directory), join(buildPath, directory), { recursive: true });
       }
+      await cp(stagedRuntime.nodeModules, join(buildPath, "node_modules"), { recursive: true });
       const metadataPath = join(buildPath, "package.json");
       const metadata = JSON.parse(await readFile(metadataPath, "utf8"));
       metadata.canvasStudioDistribution = "openkino";
@@ -117,7 +122,7 @@ const outputs = await packager({
   out: customOutput || "release",
   overwrite: !customOutput,
   asar: false,
-  prune: true,
+  prune: false,
   darwinDarkModeSupport: true,
   extraResource: [
     ...(includesLocalRuntimes ? ["release/asr"] : []),
@@ -128,16 +133,8 @@ const outputs = await packager({
     "assets/local-audio-denoise",
   ],
   ignore: [
-    /^\/(?!node_modules(?:\/|$)|assets(?:\/|$)|package\.json$|package-lock\.json$).+/,
+    /^\/(?!assets(?:\/|$)|package\.json$).+/,
     /^\/assets\/(?!brand(?:\/|$)|fonts(?:\/|$)).+/,
-    /^\/node_modules\/(?:\.cache|\.vite|\.vite-temp)($|\/)/,
-    /^\/node_modules\/@openai\/codex(?:-darwin-(?:arm64|x64))?(?:\/|$)/,
-    new RegExp(`^/node_modules/.*(?:/|-)darwin-${otherMacArch}(?:/|$)`),
-    claudeAgentSdkPlatformPackagePattern,
-    ...(unusedPiPattern ? [unusedPiPattern] : []),
-    /^\/node_modules\/pdfjs-dist\/(?:build|web)(?:\/|$)/,
-    /^\/node_modules\/@modelcontextprotocol\/sdk\/dist\/(?:esm|cjs)\/examples(?:\/|$)/,
-    /^\/node_modules\/@stablelib\/[^/]+\/(?:lib\/)?[^/]+\.test\.[jt]s$/,
   ],
 });
 
@@ -193,4 +190,5 @@ if (process.platform === "darwin") {
   }
 }
 
+await stagedRuntime.cleanup();
 console.log("Packaged OpenKino desktop app:\n" + outputs.join("\n"));

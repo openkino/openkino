@@ -711,13 +711,8 @@ export async function bringIn(root, into, paths, mode, { anywhere = false, platf
       catch (e) {
         const code = /** @type {NodeJS.ErrnoException} */ (e).code;
         if (platform !== 'win32' || !['UNKNOWN', 'EPERM', 'EACCES', 'ENOTSUP', 'EOPNOTSUPP', 'EINVAL', 'ENOSYS', 'EXDEV'].includes(code ?? '')) throw e;
-        if (rel.startsWith('assets/')) {
-          changeMediaReferences(root, (entries) => [...entries, { name: rel, to: from, directory: info.isDirectory(), added: Date.now() }]);
-        } else if (!info.isDirectory()) {
-          await copyFile(from, at);
-        } else {
-          throw e;
-        }
+        if (!rel.startsWith('assets/')) return null;
+        changeMediaReferences(root, (entries) => [...entries, { name: rel, to: from, directory: info.isDirectory(), added: Date.now() }]);
       }
       return rel;
     });
@@ -729,7 +724,11 @@ export async function bringIn(root, into, paths, mode, { anywhere = false, platf
     const cleaned = cleanName(sourceName ? sourceName(path) : basename(from));
     const name = platform === 'win32' ? cleaned.replace(/[. ]+$/, '') : cleaned;
     if (!name || name.startsWith('.')) throw new FileError(`${basename(from)} can't be named here`);
-    if (mode === 'link') { landed.push(await linkIn(from, info, name)); continue; }
+    if (mode === 'link') {
+      const rel = await linkIn(from, info, name);
+      if (rel) { landed.push(rel); continue; }
+      // Windows library entries need a real file. Publish through the same staging path as a copy.
+    }
     /* under a hidden name until it is all there: the pane never shows half a file */
     const part = join(dir, `.${process.pid}.${Date.now()}${++imports}.importing`);
     try {
@@ -743,11 +742,13 @@ export async function bringIn(root, into, paths, mode, { anywhere = false, platf
         }
         if (!free && await atLeast(from, big)) {
           const rel = await linkIn(from, info, name);
-          landed.push(rel);
-          onLinked?.(rel);
-          continue;
+          if (rel) {
+            landed.push(rel);
+            onLinked?.(rel);
+            continue;
+          }
         }
-      } else {
+      } else if (mode === 'copy') {
         /* a copy was asked for: a clone is one, where the disk makes it */
         try { await clone(from, part, info.isDirectory()); free = true; } catch { await removeFile(part, { recursive: true, force: true }); }
       }

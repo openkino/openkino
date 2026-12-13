@@ -191,7 +191,7 @@ export function Modal({
   );
 }
 // The single anchored menu/popover shell: Escape, outside press and focus return.
-// Trigger buttons carry data-popover-anchor so they can toggle it themselves.
+// Triggers and nested portalled menus carry data-popover-anchor to stay inside the popover.
 export function Popover({
   label,
   className,

@@ -135,7 +135,6 @@
  *   verbs: Verb[],
  *   models?: Partial<Record<Verb, { id: string, name: string, spec?: ModelSpec, dialogue?: boolean }[]>>,
  *   checkKey?: (key: string) => void,
- *   signIn?: import('../sign-in.mjs').SignIn,
  *   refresh?: (options?: { force?: boolean }) => Promise<void>,
  *   keyless?: boolean,
  *   ready?: () => boolean,

@@ -1,17 +1,7 @@
 import { PromptIssue } from "./prompt-issue";
 import type { GenerationReference } from "../ipc/types";
-import { parseByokModelId } from "../ipc/byok";
 import { isLocalTextModel } from "../models/text-models";
 import { localCliOf } from "./local-cli-media";
-import {
-  isFalVeoGrokVideo,
-  falGptImageFamily,
-  FAL_DEFAULT_IMAGE_MODEL,
-  FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL,
-  FAL_GPT_IMAGE_EDIT_MODEL,
-  FAL_SEEDANCE_25_REFERENCE_MODEL,
-  FAL_SEEDANCE_REFERENCE_MODEL,
-} from "../models/fal-models";
 
 /** Flat data only. Labels are readable fallback text, never binding authority. */
 export type PromptPart =
@@ -225,37 +215,20 @@ export function promptDocumentsEqual(
   );
 }
 
-/** GPT Image 2 / 2.5 have an explicit plain-prompt/ordered-image adapter. Other real
- * models must define their own binding contract before accepting rich mentions. */
 export function supportsPromptProviderReferences(
-  provider: "mock" | "fal" | "vertex" | "byteplus" | "local_cli" | "xai" | "byok",
+  provider: "mock" | "openkino" | "local_cli",
   model?: string,
 ): boolean {
   return (
-    (provider === 'fal' && (Boolean(model?.startsWith('openkino-cloud/'))||model==='kling/v4/reference-to-video' || isFalVeoGrokVideo(model ?? ""))) ||
-    provider === "byok" ||
-    Boolean(model && parseByokModelId(model)) ||
+    provider === "openkino" ||
     provider === "mock" ||
     isLocalTextModel(model ?? "") ||
-    Boolean(model && localCliOf(model)) ||
-    Boolean(falGptImageFamily(model)) ||
-    model === FAL_SEEDANCE_25_GLOBAL_REFERENCE_MODEL ||
-    model === "byteplus/seedance-2.5/reference-to-video" ||
-    model === "google/gemini-3-pro-image" ||
-    model === "google/gemini-nano-banana-2.1" ||
-    model === "google/gemini-4-argon" ||
-    model === FAL_SEEDANCE_25_REFERENCE_MODEL ||
-    model === FAL_SEEDANCE_REFERENCE_MODEL ||
-    model === FAL_DEFAULT_IMAGE_MODEL ||
-    model === FAL_GPT_IMAGE_EDIT_MODEL
-    || model === "fal-ai/flux-2-pro"
-    || model === "fal-ai/flux-2-pro/edit"
-    || model === "fal-ai/flux/schnell"
+    Boolean(model && localCliOf(model))
   );
 }
 
 export function assertPromptProviderSupport(
-  provider: "mock" | "fal" | "vertex" | "byteplus" | "local_cli" | "xai" | "byok",
+  provider: "mock" | "openkino" | "local_cli",
   document?: PromptDocument,
   model?: string,
 ): void {

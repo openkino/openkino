@@ -13,7 +13,7 @@
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { setPriority } from 'node:os';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +21,7 @@ import { DEFAULT_STAGE, FILM_FILE, readFilmFile, filmHead } from '../../src/film
 import { mediaReferences, referenceSource } from '../../src/media-links.mjs';
 import { VISION_MODELS } from '../../src/vision-models.mjs';
 import { kill } from '../../src/shared.mjs';
-import { writeAtomic } from './atomic.mjs';
+import { removeFile, replaceFile, writeAtomic } from './atomic.mjs';
 import { TOOL_DIR } from './projects.mjs';
 
 /** Changing how renders are made names them anew. */
@@ -198,13 +198,12 @@ async function drain(make) {
       const part = `${out}.part.mp4`;
       try {
         await make(job.root, job.a, job.b, job.fps, job.height, part, job.abort.signal, (ratio) => { job.ratio = ratio; });
-        if (job.abort.signal.aborted) throw new Error('cancelled');
-        renameSync(part, out);
+        await replaceFile(part, out, job.abort.signal);
         prunePreviews(job.root, out);
-        jobs.delete(out);
+        if (jobs.get(out) === job) jobs.delete(out);
       } catch (error) {
         if (!job.abort.signal.aborted) job.reason = error instanceof Error ? error.message : String(error);
-        rmSync(part, { force: true });
+        await removeFile(part, { force: true });
         /* let go (the film changed): forgotten; failed: said, and not tried again under this name */
         if (jobs.get(out) === job) job.state = job.abort.signal.aborted ? 'waiting' : 'failed';
       }

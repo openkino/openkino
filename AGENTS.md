@@ -16,7 +16,7 @@ apps/
       editor/                  # FilmHost, FilmEditorView (prewarmed SPA), EditNodes, timeline tools
       agent/                   # ACP local CLI runtimes, pi-agent, chat-store, MCP server, browser, skills
       media/                   # FFmpeg, offline Whisper ASR, cutout/matting, vision, denoise, fonts, posters
-      generation/              # BYOK providers (fal, xAI, BytePlus, local CLI), jobs, approvals, composition
+      generation/              # OpenKino Cloud and local CLI models, jobs, approvals, composition
       platform/                # Optional cloud gateway auth, sync, and billing adapters
     renderer/                  # React 19 + TypeScript UI (zero Node/secret access)
       main.tsx / App.tsx       # Root window & workspace shell
@@ -25,7 +25,7 @@ apps/
       canvas/                  # Infinite 2D canvas, nodes, edges, drawers, minimap, readonly share
       editor/                  # Multitrack editor host, image/audio/video editors, production plans
       agent-chat/              # Docked Agent chat panel, composer, model menu, live cursors
-      settings/                # Settings modal, provider keys, browser accounts, approvals
+      settings/                # Settings modal, model preferences, browser accounts, approvals
       generation/              # Prompt composer, references, annotations, comparisons, favorites
       media/                   # Media preview lightbox, versions, audio players
       shared-ui/               # Design tokens, base styles, reusable primitives
@@ -72,16 +72,23 @@ tests/                         # Vitest unit & integration tests
 ## Essential Commands
 
 ```bash
-npm run typecheck          # Strict TypeScript check across apps/, packages/shared/, tests/
-npm test                   # Run Vitest unit & integration tests
-npm run dev                # Start Vite dev server + Electron desktop app
-OPENKINO_FAST_BUILD=1 npm run build   # Fast production bundle (skips recompiling Swift helpers)
-npm run build              # Full production build (tsc + Vite + Electron + Swift native helpers)
-npm run package:desktop    # Package signed desktop app into release/
+pnpm install               # Install root dependencies (pnpm 12.29.0 is pinned by packageManager)
+pnpm prepare:film          # Install the vendored packages/film runtime (own pnpm lockfile)
+pnpm typecheck             # Strict TypeScript check across apps/, packages/shared/, tests/
+pnpm test                  # Run Vitest unit & integration tests
+pnpm dev                   # Start Vite dev server + Electron desktop app
+OPENKINO_FAST_BUILD=1 pnpm run build   # Fast production bundle (skips recompiling Swift helpers)
+pnpm run build             # Full production build (tsc + Vite + Electron + Swift native helpers)
+pnpm package:desktop       # Package signed desktop app into release/
 ```
 
 ## Contribution Rules
 
+- Submit every change to `main` through a pull request from a topic branch. Never push directly to `main`.
+- Write commit messages, pull request titles, descriptions, and review comments in English.
+- Keep a pull-request branch linear: refresh it with `git rebase origin/main` (enable `git config rerere.enabled true` once per clone), never `git merge origin/main`. A merge-forward refresh needs the pull-request author's explicit request.
+- Publish a rewritten branch with `git push --force-with-lease`, abort if the remote moved, and re-confirm checks and mergeability afterwards. Never use raw `--force`, and never rewrite `main` or a branch you do not own.
+- Split independent changes into separate pull requests, and fix a problem in the pull request that introduced it instead of a follow-up.
 - Keep changes small, focused, and easy to revert.
 - Never commit secrets, personal paths, build artifacts (`dist/`, `dist-electron/`, `release/`), or ad-hoc scratch reports.
-- Run `npm run typecheck`, `npm test`, and `npm run build` before opening a pull request.
+- Run `pnpm typecheck`, `pnpm test`, and `pnpm build` before opening a pull request.

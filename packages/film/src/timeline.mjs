@@ -126,7 +126,9 @@ function hostFacts(href) {
   if (src.origin !== location.origin) return Promise.resolve(null);
   const of = fromFilm(src);
   return fetch(new URL(`__film/media-facts?of=${encodeURIComponent(of)}`, location.href))
-    .then((r) => (r.ok ? r.json() : null)).then((f) => (f?.duration > 0 ? { duration: f.duration, w: f.w ?? 0, h: f.h ?? 0 } : null)).catch(() => null);
+    /* a file the host reads the picture's size of but no length of: its size is still its size, and it is the size a
+       clip placed with a width but no height takes its height from (#501) */
+    .then((r) => (r.ok ? r.json() : null)).then((f) => (f && (f.duration > 0 || (f.w > 0 && f.h > 0)) ? { duration: f.duration ?? 0, w: f.w ?? 0, h: f.h ?? 0 } : null)).catch(() => null);
 }
 
 /**
@@ -1407,6 +1409,9 @@ const nestedFilm = (src) => /(^|\/)film\.html$/.test(src.replace(/[#?].*$/, ''))
  * the film: each of its sounds, cut to the part of it the clip plays, where that part sits here, as loud as it is
  * there times the clip's volume; the clip's fades go on the ones at its edges.
  */
+/** The mix sample rate from sound-engine.mjs, which the page cannot import. */
+const MIX_RATE = 48000;
+
 function hear() {
   sounds.length = 0;
   for (const c of clips) {
@@ -1415,7 +1420,7 @@ function hear() {
       for (const s of c.inner) {
         const end = s.at + (s.to - s.from) / s.speed;
         const lo = Math.max(s.at, from), hi = Math.min(end, to);
-        if (!(hi > lo)) continue;
+        if (!(hi - lo >= 1 / MIX_RATE)) continue;
         const fade = s.fade ? [Math.max(0, s.fade[0] - (lo - s.at)), Math.max(0, s.fade[1] - (end - hi))] : [0, 0];
         if (c.fade && lo === from) fade[0] = Math.max(fade[0], c.fade[0]);
         if (c.fade && hi === to) fade[1] = Math.max(fade[1], c.fade[1]);

@@ -10,7 +10,7 @@
 
 <h1 align="center">OpenKino: The Open-Source AI Film Studio &amp; Local-First Video Editor</h1>
 
-> ✨ **[36 Flagship Models Live — Pay-as-You-Go, Zero Subscription](https://openkino.app/pricing/)** — Sign in inside OpenKino Desktop to run **MAGI-2, Seedance 2.5, Nano Banana 3, Kling 4.0, Seedream 5.5, GPT Image 2.6, Claude 5.5, GPT-6.2, Gemini 4 &amp; Suno v5** keyless at **40–80% of official rates** (`100 Credits = $10`, credits never expire, 100% auto-refund on failed runs) — or bring your own API keys (BYOK) free forever.
+> ✨ **[36 Flagship Models Live — Pay-as-You-Go, Zero Subscription](https://openkino.app/pricing/)** — Sign in inside OpenKino Desktop to run **MAGI-2, Seedance 2.5, Nano Banana 3, Kling 4.0, Seedream 5.5, GPT Image 2.6, Claude 5.5, GPT-6.2, Gemini 4 &amp; Suno v5** keyless at **40–80% of official rates** (`100 Credits = $10`, credits never expire, 100% auto-refund on failed runs).
 
 <p align="center">
   <a href="https://openkino.app">
@@ -53,7 +53,7 @@ Direct shots on the canvas with your built-in **pi Agent** or external coding ag
 
 ## Flagship Models — Ready on Day One
 
-Use **Bring Your Own Keys (BYOK)** free forever, or sign in inside OpenKino Desktop to run **36 flagship models keyless** from one pay-as-you-go balance (`100 Credits = $10`, zero monthly subscription, credits never expire).
+Sign in inside OpenKino Desktop to run **36 flagship models keyless** from one pay-as-you-go balance (`100 Credits = $10`, zero monthly subscription, credits never expire).
 
 <table>
 <tr>
@@ -92,7 +92,7 @@ Full rate table &amp; specifications → [**openkino.app/pricing/**](https://ope
 - 🎬 **Infinite 2D Canvas → Editable Timeline.** Lay out scripts, character sheets, reference stills, generated takes, motion graphics, and audio stems spatially — then cut and refine them in a real multi-track editor without leaving the project.
 - 🤖 **Human &amp; Agent Parity (MCP Native).** Every canvas and timeline action runs through one validated command layer. Humans, the built-in **pi Agent**, **Claude Code**, **Codex**, **Antigravity**, and external MCP clients edit the exact same live project safely.
 - 🖥️ **100% Offline Local Media Engine.** Whisper word-timed captions, smart scene-cut detection, face-tracking reframe, portrait video matting, audio/video denoising, beat detection, and native FFmpeg export all run locally with **zero watermarks**.
-- 🔑 **Zero Lock-In: BYOK or Keyless Pay-as-You-Go.** Plug in your own `fal.ai`, `xAI`, `BytePlus`, or local CLI adapters (credentials stored in OS secure storage, never inside project JSON) — or sign in for unified pay-as-you-go credits with explicit native cost confirmation before every paid run.
+- **Cloud and local models.** Sign in to OpenKino for pay-as-you-go generation or use a local CLI with its own login.
 - 📁 **Open `.canvas.json` Projects.** Every project lives on your disk as readable JSON plus a local `.assets/` media folder. Back up, version, or move projects across macOS and Windows anytime.
 - 🛡️ **Apache-2.0 Open Source.** No forced login, no prompt telemetry, inspectable architecture, cleanly buildable from source.
 
@@ -172,29 +172,41 @@ Direct installers served from [**openkino.app/download/**](https://openkino.app/
 
 ### 🧑‍💻 Run &amp; Build from Source
 
-Requirements: **Node.js `>=22.23.0`** (macOS Apple Silicon recommended for native Swift vision &amp; matting helpers).
+Requirements: **Node.js `>=22.23.0`**, **pnpm `12.29.0`** (Corepack ships with Node 22) and **CMake `>=3.5`**. `pnpm prepare:asr` uses CMake to build the local Whisper caption engine. macOS Apple Silicon is recommended for native Swift vision &amp; matting helpers.
+
+The root project is **pnpm-only**: `pnpm-lock.yaml` is the lockfile and the pnpm version is pinned in `package.json` (`packageManager`). The vendored `packages/film` upstream package is installed by `pnpm prepare:film` with its own committed pnpm lockfile.
+
+On macOS, install CMake with Homebrew:
+
+```bash
+brew install cmake
+```
 
 ```bash
 git clone https://github.com/openkino/openkino.git
 cd openkino
 
-npm install
-npm run prepare:media
-npm run prepare:asr
-npm run prepare:node-runtime
-npm run prepare:agent-browser
+corepack enable
+corepack prepare pnpm@12.29.0 --activate   # or: npm install -g pnpm@12.29.0
 
-npm run dev
+pnpm install
+pnpm prepare:film
+pnpm prepare:media
+pnpm prepare:asr
+pnpm prepare:node-runtime
+pnpm prepare:agent-browser
+
+pnpm dev
 ```
 
 ### 📦 Typecheck, Test &amp; Package
 
 ```bash
-npm run typecheck
-npm test
-npm run build
-npm run package:desktop   # macOS
-npm run package:windows   # Windows x64
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm package:desktop   # macOS
+pnpm package:windows   # Windows x64
 ```
 
 ---

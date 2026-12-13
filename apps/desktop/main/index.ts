@@ -2,10 +2,7 @@ import type { HomeFilePreview } from "../../../packages/shared/ipc/types";
 import { createElectronFilmHost } from "./editor/film-host-electron";
 import { resolvedFilmLibraryUrl } from "./editor/film-host";
 import { validFeedbackScreenshots, writeFeedbackBundle } from "./app/feedback-bundle";
-import { testByokConnection } from "./generation/byok-client";
-import { assertByokUrlAllowed } from "./generation/byok-door";
-import { startByokLocalProxy } from "./generation/byok-proxy";
-import { BYOK_SERVICE_IDS, byokService, isByokServiceId, type ByokServiceId } from "../../../packages/shared/ipc/byok";
+import { openkinoCloud } from "../../../packages/shared/ipc/openkino-cloud";
 import { hostMessage, setHostLocale } from "./app/host-message";
 import { canvasHtmlScheme, createCanvasHtmlCards, measureCanvasHtmlCard, saveCanvasWebpageImage } from "./canvas/canvas-html";
 import { appViewMenuRoles } from "./app/app-menu-roles";
@@ -15,7 +12,6 @@ import { withoutGltfCompanions } from "./canvas/model-assets";
 import { configureAppFonts, appFonts, runFontCommand } from "./media/app-fonts";
 import { DesktopPower } from "./app/desktop-power";
 import { fontCommandSchema } from "../../../packages/shared/ipc/font-command";
-import { attachLocalFalEnv } from "./generation/local-fal-env";
 import { installedMagpieIcon } from "./app/magpie-icon";
 import { homeFileImporter } from "./app/home-file-import";
 import {
@@ -158,10 +154,6 @@ import { approveVideoGeneration } from "./generation/video-generation-approval";
 import { LocalCipher } from "./app/local-cipher";
 import { PlatformService } from './platform/platform';
 import { PLATFORM_DOCS_URL_EN, PLATFORM_DOCS_URL_ZH, PLATFORM_PRICING_URL, platformCommandSchema } from '../../../packages/shared/ipc/platform';
-import { PortraitAssets } from "./media/portrait-assets";
-import { BytePlusClient } from "./generation/byteplus";
-import { FalClient } from "./generation/fal";
-import { createFalUploadLogger } from "./generation/fal-upload-log";
 import { GenerationNotifications } from "./generation/generation-notifications";
 import { assertPromptProviderSupport } from "../../../packages/shared/media/prompt-document";
 import { createRuntimeInfo } from "./app/runtime-info";
@@ -172,7 +164,7 @@ import { createAppBrowser, failClosedDialogOptions, type AppBrowser } from "./ag
 import { createAppBrowserAgent, type AppBrowserAgent } from "./agent/app-browser-agent";
 import { driverOf as appBrowserDriverOf } from "./agent/app-browser-drive";
 import { clearSessionCookiesForSite, parseCookieFile, readSessionCookies, setSessionCookies } from "./agent/app-browser-cookies";
-import { ownLoopback, ownLoopbackOrigins } from "./app/own-loopback";
+import { ownLoopbackOrigins } from "./app/own-loopback";
 import { appBrowserRequestSchema } from "../../../packages/shared/ipc/app-browser";
 import { screenToWorld } from "../../../packages/shared/domain/geometry";
 import { cookieMatchesTargetSite, detectBrowserImportSources, normalizeCookieImportTargetUrl } from "./agent/browser-cookie-import";
@@ -249,7 +241,6 @@ const claudeExecutable = () => resolveClaudeExecutable(runtimeResources);
 configureAntigravityResource(runtimeResources, dataRoot);
 configureYtDlpResource(signal => runtimeResources.ensure("ytdlp", signal));
 process.env.OPENKINO_NATIVE_FONT_HOME = path.join(dataRoot, "pop-storage", "font-home");
-let prepareInternalCanvasConnection: ((projectId: string, chatId: string) => Promise<{ url: string; token: string }>) | undefined;
 /** The node a window has open over its canvas (preview, text document or edit), or undefined when its canvas is not mounted on that project. */
 let viewedCanvasNode: ((owner: BrowserWindow, projectId: string) => Promise<string | undefined>) | undefined;
 // UI acceptance uses an isolated data root and never steals the user's window.
@@ -1055,14 +1046,8 @@ async function initialize(): Promise<void> {
     canvasTranscriptions.isRunning(projectId, nodeId) });
   const annotationImports = new AnnotationImportOperations(store);
   await store.initialize(desktopText().firstProject);
-  /** One transcription asks once ("ask every time" = per transcription), however many technical parts it is cut into. */
-  const cloudTranscriber = () => {
-    const confirm = askOnce(() => nonVideoAuthorization.ensure());
-    return (input: { file: string; language?: string; signal: AbortSignal }) => platform.transcribeEditorCloud({ ...input, confirm });
-  };
   const canvasTranscriptions = new CanvasTranscriptions(store, input => transcribeForEditor({
     ...input, dataRoot, runtimeRoot: asrRuntimeRoot,
-    cloud: platform.signedIn ? cloudTranscriber() : undefined,
   }));
   await canvasTranscriptions.recoverInterrupted();
   const editMediaChanged = ({ projectId, nodeId }: { projectId: string; nodeId: string }) => {
@@ -1075,53 +1060,14 @@ async function initialize(): Promise<void> {
     for (const [win, selection] of windows) if (!win.isDestroyed() && selection.currentId === projectId)
       win.webContents.send("agent:event", chatId, emitted);
   });
-  const resolveByokCredential = (service: ByokServiceId): string | undefined =>
-    service === "openkino" ? platform.sessionToken() : settings.byokKey(service);
-  const resolveActiveSecrets = (): string[] => {
-    const secrets = settings.activeSecrets();
-    const sessionTok = platform.sessionToken();
-    return sessionTok ? [...secrets, sessionTok] : secrets;
-  };
-  const resolveByokPiCloud = async (service: ByokServiceId) => {
-    const apiKey = resolveByokCredential(service);
-    if (!apiKey) {
-      throw new Error(
-        service === "openkino"
-          ? "Sign in to OpenKino with Google OAuth in Settings → Models to use cloud models."
-          : `No API key configured for ${byokService(service).label}. Add it in Settings → Models.`,
-      );
-    }
-    const def = byokService(service);
-    const baseUrl = service === "openai-compatible" ? settings.byokCustomBaseUrl() : def.defaultBaseUrl;
-    if (!baseUrl) throw new Error("Custom OpenAI-compatible gateway requires a base URL in Settings → Models.");
-    await assertByokUrlAllowed({
-      service,
-      targetUrl: `${baseUrl}/chat/completions`,
-      customBaseUrl: service === "openai-compatible" ? baseUrl : undefined,
-    });
-    return {
-      baseUrl,
-      authToken: apiKey,
-      models: def.defaultChatModels.map(m => ({ ...m })),
-      api: "openai-completions" as const,
-      authScheme: def.authScheme,
-      service,
-    };
+  const resolveActiveSecrets = () => {
+    const token = platform.sessionToken();
+    return token ? [token] : [];
   };
   const resolvePiCloud = async () => {
-    const route = settings.agentModelRoute();
-    if (route !== "platform") return resolveByokPiCloud(route);
-    if (platform.signedIn) {
-      return resolveByokPiCloud("openkino");
-    }
-    const configured = settings.get().byokConfigured;
-    for (const service of BYOK_SERVICE_IDS) {
-      if (configured?.[service]) {
-        if (service === "openai-compatible" && !settings.byokCustomBaseUrl()) continue;
-        return resolveByokPiCloud(service);
-      }
-    }
-    return resolveByokPiCloud("openkino");
+    const authToken = platform.sessionToken();
+    if (!authToken) throw new Error("Sign in to OpenKino to use cloud models.");
+    return { baseUrl: openkinoCloud.defaultBaseUrl, authToken, models: [...openkinoCloud.defaultChatModels] };
   };
   const createAgentRuntime = (projectId: string, source: AgentSource, model: string): AgentRuntime => {
     if (source === "claude-local") return new AcpRuntime(agentChatStore, projectId, model, "claude", undefined, claudeExecutable);
@@ -1194,7 +1140,7 @@ async function initialize(): Promise<void> {
       };
     })(),
     turnContext: async (projectId, references, chatId) => {
-      const connection = await prepareInternalCanvasConnection!(projectId, chatId);
+      const connection = await prepareInternalCanvasConnection(projectId, chatId);
       // References come only from explicit @ mentions; the canvas selection is never attached.
       // The edit node open in this window travels with each turn, read from the host at send time.
       const owner = windowContext.getStore();
@@ -1300,25 +1246,8 @@ async function initialize(): Promise<void> {
     return result.canceled?undefined:result.filePaths[0];
   });
   const shots = new ShotWorkflow(store);
-  const settings = new SettingsStore(
-    path.join(root, "settings.json"),
-    localCipher,
-  );
-  attachLocalFalEnv(settings, path.join(root, "fal.env"));
+  const settings = new SettingsStore(path.join(root, "settings.json"));
   await settings.load();
-  const byokProxy = await startByokLocalProxy({
-    getApiKey: service => resolveByokCredential(service),
-    getCustomBaseUrl: () => settings.byokCustomBaseUrl(),
-    getConfiguredServices: () => {
-      const configured = settings.get().byokConfigured ?? {};
-      return BYOK_SERVICE_IDS.filter(id => Boolean(configured[id]) || (id === "openkino" && platform.signedIn));
-    },
-    getActiveSecrets: () => resolveActiveSecrets(),
-    fetchImpl: (url, init) => net.fetch(url as string, init as Parameters<typeof net.fetch>[1]),
-  });
-  ownLoopback(byokProxy.url);
-  filmHost.setByokProxy({ url: byokProxy.url, token: byokProxy.token });
-  app.once("will-quit", () => { void byokProxy.close().catch(() => undefined); });
   const nonVideoAuthorization = new NonVideoAuthorization(settings, async () => {
     if (!desktopWindows().some(([win]) => win.isVisible()))
       return confirmInClient(NON_VIDEO_AUTHORIZATION_TITLE, NON_VIDEO_AUTHORIZATION_DETAIL, "授权非视频 AI 操作", externalControlLifetime.signal);
@@ -1364,7 +1293,7 @@ async function initialize(): Promise<void> {
   const platformRoot = path.join(root,developmentPlatform?'platform-local':'platform');
   const platform = new PlatformService(platformRoot,store,localCipher,
     (input,init)=>net.fetch(input instanceof URL?input.href:input,init),
-    developmentPlatform?{origin:platformOrigin,development:true,openExternal:url=>shell.openExternal(url),onAccountChanged:publishPlatformAccount}:openkinoPlatform?{origin:platformOrigin,openExternal:url=>shell.openExternal(url),onAuthenticated:focusPlatformLogin,onAccountChanged:publishPlatformAccount}:undefined,()=>settings.get().hasFalKey);
+    developmentPlatform?{origin:platformOrigin,development:true,openExternal:url=>shell.openExternal(url),onAccountChanged:publishPlatformAccount}:openkinoPlatform?{origin:platformOrigin,openExternal:url=>shell.openExternal(url),onAuthenticated:focusPlatformLogin,onAccountChanged:publishPlatformAccount}:undefined);
   await platform.load(e2eSessionFile);
   telemetry = new DesktopTelemetry({
     dataRoot: root,
@@ -1534,10 +1463,6 @@ async function initialize(): Promise<void> {
     if(!platform.trustedCheckoutUrl(url.href))throw Error('不受信任的支付地址，请先刷新当前账号订单');
     return shell.openExternal(url.href);
   });
-  const bytePlusFetch: typeof fetch = (input, init) => net.fetch(input instanceof URL ? input.href : input, init);
-  const onUploadDiagnostic = createFalUploadLogger(path.join(app.getPath("userData"), "logs"));
-  const portraits = new PortraitAssets(path.join(root, "portrait-assets.json"), store, () => settings.bytePlusCredential(),
-    () => settings.key(), c => new BytePlusClient(c, bytePlusFetch), key => new FalClient(key, { fetch: bytePlusFetch, onUploadDiagnostic }));
   const activeNotifications = new Set<Notification>();
   const completionNotifications = new GenerationNotifications((count) => {
     if (quitting || !Notification.isSupported()) return;
@@ -1560,26 +1485,13 @@ async function initialize(): Promise<void> {
   });
   jobs = new GenerationService(
     store,
-    settings,
     path.join(app.getAppPath(), "public", "fixtures"),
     {
-        portraitAssets: portraits,
-      ...(brand.protocolScheme==='openkino'?{platformClientFactory:(config:import('../../../packages/shared/ipc/types').GenerationConfig,taskId:string)=>platform.generationClient(config,taskId)}:{}),
       openkinoSessionToken: () => platform.sessionToken(),
-      bytePlusClientFactory: () => new BytePlusClient(settings.bytePlusCredential(), bytePlusFetch),
-      // Node fetch does not automatically use macOS system proxy/PAC settings.
-      // All fal operations, including uploads and recovered downloads, share
-      // Chromium's native network path without falling back/replaying paid POSTs.
-      falClientFactory: (key) =>
-        new FalClient(key, {
-          onUploadDiagnostic,
-          fetch: (input, init) =>
-            net.fetch(input instanceof URL ? input.href : input, init),
-        }),
       onSuccess: (projectId, taskId) => {
         completionNotifications.completed(projectId, taskId);
         const task = store.snapshot(projectId).tasks.find(item => item.id === taskId);
-        if (task?.config.provider === "byok" && task.config.model.startsWith("openkino/")) {
+        if (task?.config.provider === "openkino") {
           publishPlatformAccount();
         }
       },
@@ -1915,69 +1827,14 @@ async function initialize(): Promise<void> {
     audioDefaults: () => configuredGeneration("audio", { ...settings.get(), platformManaged: false }),
     imageDefaults: () => configuredGeneration("image", { ...settings.get(), platformManaged: false }),
     videoDefaults: () => configuredGeneration("video", { ...settings.get(), platformManaged: false }),
-    byokCatalog: () => {
-      const current = settings.get();
-      const configured = BYOK_SERVICE_IDS.filter(id => Boolean(current.byokConfigured?.[id]) || (id === "openkino" && platform.signedIn));
-      const imageModels: Array<{ id: string; provider: "byok"; service: ByokServiceId; label: string; kind: "image" }> = [];
-      const videoModels: Array<{ id: string; provider: "byok"; service: ByokServiceId; label: string; kind: "video" }> = [];
-      for (const service of configured) {
-        const def = byokService(service);
-        if (def.defaultImageModels?.length) {
-          for (const model of def.defaultImageModels) {
-            imageModels.push({
-              id: model.id,
-              provider: "byok",
-              service,
-              label: `${def.label} · ${model.name}`,
-              kind: "image",
-            });
-          }
-        } else if (def.defaultImageModel) {
-          imageModels.push({
-            id: def.defaultImageModel.includes("/") && def.defaultImageModel.startsWith(`${service}/`)
-              ? def.defaultImageModel
-              : `${service}/${def.defaultImageModel}`,
-            provider: "byok",
-            service,
-            label: `${def.label} · ${def.defaultImageModel}`,
-            kind: "image",
-          });
-        }
-        if (def.defaultVideoModels?.length) {
-          for (const model of def.defaultVideoModels) {
-            videoModels.push({
-              id: model.id,
-              provider: "byok",
-              service,
-              label: `${def.label} · ${model.name}`,
-              kind: "video",
-            });
-          }
-        } else if (def.defaultVideoModel) {
-          videoModels.push({
-            id: def.defaultVideoModel.includes("/") && def.defaultVideoModel.startsWith(`${service}/`)
-              ? def.defaultVideoModel
-              : `${service}/${def.defaultVideoModel}`,
-            provider: "byok",
-            service,
-            label: `${def.label} · ${def.defaultVideoModel}`,
-            kind: "video",
-          });
-        }
-      }
-      return {
-        configured,
-        agentModelRoute: current.agentModelRoute ?? "platform",
-        imageModels,
-        videoModels,
-      };
-    },
     getCanvasGrant: (sessionId, projectId) => {
       const grant = externalGrants.get(sessionId);
       if (!grant || grant.projectId !== projectId) throw new Error("画布授权已失效，请重新连接");
       return grant;
     },
     prepareVideo: (projectId, nodeId, signal) => jobs.prepareCanvasVideo(projectId, nodeId, signal),
+    quoteNonVideo: (projectId, nodeId, signal) => jobs.quoteCanvasNonVideo(projectId, nodeId, signal),
+    quoteGeneration: (projectId, nodeId, signal) => jobs.quoteCanvasGeneration(projectId, nodeId, signal),
     generateVideo: (request) => jobs.generatePreparedCanvasVideo(request),
     discardVideoPlan: (planId) => jobs.discardCanvasVideoPlan(planId),
     credentialVersion: () => jobs.paidCredentialVersion(),
@@ -2239,10 +2096,6 @@ async function initialize(): Promise<void> {
     await view(link.projectId, { action: "locate", nodeIds: [link.nodeId] }, signal);
     return win.id;
   };
-  const recoveryTimer = setInterval(()=>{void jobs.recoverInterrupted().catch(()=>undefined);},30_000);
-  recoveryTimer.unref();
-  // Restore Agent authorization before recovered jobs can attach their results.
-  void jobs.recoverInterrupted().catch(()=>undefined);
   protocol.handle("studio-media", studioMedia);
   // Create the native host first, but expose no renderer until every IPC
   // registration and close/recovery boundary below has been installed.
@@ -2253,14 +2106,15 @@ async function initialize(): Promise<void> {
   const firstWindow = headlessStartup ? undefined : await createStudioWindow(savedDesktop?.projectId ?? store.currentId, true, savedDesktop?.id);
   // Local MCP is available by default; explicit opt-out wins over legacy opt-in.
   const externalControlEnabled = process.env.STUDIO_EXTERNAL_CONTROL !== "0" && !process.argv.includes("--no-external-control");
-  if (externalControlEnabled) {
-    try {
-    // External edit approvals per clientId+project, kept while the app runs so a
-    // binding resuming on another window of the same project is not re-asked.
-    // Explicit user revocation or desktop_release ends this authorization.
-    const approvedEdits = new Set<string>();
-    const pairedClient = (clientName?: string) => isPairedClient(root, clientName);
-    const createControl = (internalScope?: { projectId: string; chatId: string }) => createDesktopControl({
+  // External edit approvals per clientId+project, kept while the app runs so a
+  // binding resuming on another window of the same project is not re-asked.
+  // Explicit user revocation or desktop_release ends this authorization.
+  const approvedEdits = new Set<string>();
+  const pairedClient = (clientName?: string) => isPairedClient(root, clientName);
+  const internalBridgeLifetime = new AbortController();
+  const createControl = (internalScope?: { projectId: string; chatId: string }) => {
+    const bridgeLifetime = internalScope ? internalBridgeLifetime : externalControlLifetime;
+    return createDesktopControl({
       headless: headlessStartup,
       ...(internalScope ? { implicit: { projectId: internalScope.projectId, clientId: randomUUID() } } : {}),
       projects: () => store.list(),
@@ -2307,7 +2161,7 @@ async function initialize(): Promise<void> {
           const selection = { currentId: projectId };
           const run = <T,>(action: () => T) => store.withSelection(selection, action);
           const lifetime = new AbortController();
-          const signal = AbortSignal.any([lifetime.signal, externalControlLifetime.signal]);
+          const signal = AbortSignal.any([lifetime.signal, bridgeLifetime.signal]);
           const valid = () => !signal.aborted && !quitting && !nativeOperations.finishing;
           const approvalKey = `${clientId}:${projectId}`;
           if (access === "edit" && !store.remoteEditAllowed(projectId) && !(clientId && (approvedEdits.has(approvalKey) || clientId === process.env.STUDIO_TEST_APPROVE_CLIENT_ID)) && !await pairedClient(clientName)) {
@@ -2353,7 +2207,7 @@ async function initialize(): Promise<void> {
         const navigation = run(() => store.navigationToken);
         const lifetime = new AbortController();
         // The requester owns only the connect/approval phase, not the resulting binding.
-        const signal = AbortSignal.any([lifetime.signal, externalControlLifetime.signal]);
+        const signal = AbortSignal.any([lifetime.signal, bridgeLifetime.signal]);
         const valid = () => !signal.aborted && !quitting && !nativeOperations.finishing &&
           !win.isDestroyed() && !win.webContents.isDestroyed() && selection.currentId === projectId && run(() => store.navigationToken) === navigation;
         // Same checks as valid(), in order, so a revoked binding can tell the Agent why.
@@ -2458,38 +2312,39 @@ async function initialize(): Promise<void> {
         };
       },
     });
-    // A distinct host-owned loopback capability, never inferred from a client name.
-    // External MCP keeps its existing approval flow. One bridge per chat for
-    // the app's lifetime: an Agent conversation outlives any single window, so
-    // its endpoint must too. Bindings behind it resume on whichever window
-    // shows the project.
-    const internalConnections = new Map<string, Promise<Awaited<ReturnType<typeof startLocalMcpBridge>>>>();
-    prepareInternalCanvasConnection = async (projectId, chatId) => {
-      let bridge = internalConnections.get(chatId);
-      if (!bridge) {
-        const service = createControl({ projectId, chatId });
-        bridge = startLocalMcpBridge(service, externalControlLifetime.signal);
-        internalConnections.set(chatId, bridge);
-        bridge.catch(() => { if (internalConnections.get(chatId) === bridge) internalConnections.delete(chatId); });
-      }
-      const { url, token } = await bridge;
-      return { url, token };
-    };
-    if (externalControlEnabled) {
-    const service = createControl();
-    externalControl = service;
-    const bridge = await startLocalMcpBridge(service, externalControlLifetime.signal);
-    const controlDirectory = path.join(root, "desktop-control");
-    await fs.mkdir(controlDirectory, { recursive: true, mode: 0o700 });
-    await fs.chmod(controlDirectory, 0o700);
-    const descriptor = path.join(controlDirectory, "connection.json");
-    const temporary = `${descriptor}.${randomUUID()}.tmp`;
-    await fs.writeFile(temporary, JSON.stringify({ version: 1, pid: process.pid, url: bridge.url, token: bridge.token }), { mode: 0o600, flag: "wx" });
-    await fs.rename(temporary, descriptor);
-    const launcherPath = await installExternalAgentLauncher(root, process.execPath, path.join(__dirname, "canvas-control.cjs"), app.isPackaged);
-    externalStatus = { state: "ready", detail: "本机连接服务已就绪。项目编辑需在此应用确认。", launcherPath, instructions: externalAgentInstructions(launcherPath, root, undefined, publicOpenkinoRelease, { locale: locale() }) };
+  };
+  // A distinct host-owned loopback capability, never inferred from a client name.
+  // External MCP keeps its existing approval flow. One bridge per chat for
+  // the app's lifetime: an Agent conversation outlives any single window, so
+  // its endpoint must too. Bindings behind it resume on whichever window
+  // shows the project.
+  const internalConnections = new Map<string, Promise<Awaited<ReturnType<typeof startLocalMcpBridge>>>>();
+  const prepareInternalCanvasConnection = async (projectId: string, chatId: string) => {
+    let bridge = internalConnections.get(chatId);
+    if (!bridge) {
+      const service = createControl({ projectId, chatId });
+      bridge = startLocalMcpBridge(service, internalBridgeLifetime.signal);
+      internalConnections.set(chatId, bridge);
+      bridge.catch(() => { if (internalConnections.get(chatId) === bridge) internalConnections.delete(chatId); });
     }
-    app.once("will-quit", () => { externalControlLifetime.abort(); externalGrants.clear(); });
+    const { url, token } = await bridge;
+    return { url, token };
+  };
+  app.once("will-quit", () => { internalBridgeLifetime.abort(); externalControlLifetime.abort(); externalGrants.clear(); });
+  if (externalControlEnabled) {
+    try {
+      const service = createControl();
+      externalControl = service;
+      const bridge = await startLocalMcpBridge(service, externalControlLifetime.signal);
+      const controlDirectory = path.join(root, "desktop-control");
+      await fs.mkdir(controlDirectory, { recursive: true, mode: 0o700 });
+      await fs.chmod(controlDirectory, 0o700);
+      const descriptor = path.join(controlDirectory, "connection.json");
+      const temporary = `${descriptor}.${randomUUID()}.tmp`;
+      await fs.writeFile(temporary, JSON.stringify({ version: 1, pid: process.pid, url: bridge.url, token: bridge.token }), { mode: 0o600, flag: "wx" });
+      await fs.rename(temporary, descriptor);
+      const launcherPath = await installExternalAgentLauncher(root, process.execPath, path.join(__dirname, "canvas-control.cjs"), app.isPackaged);
+      externalStatus = { state: "ready", detail: "本机连接服务已就绪。项目编辑需在此应用确认。", launcherPath, instructions: externalAgentInstructions(launcherPath, root, undefined, publicOpenkinoRelease, { locale: locale() }) };
     } catch (error) {
       externalControlLifetime.abort();
       console.error("OpenKino local Agent service failed to start", error);
@@ -3097,7 +2952,7 @@ async function initialize(): Promise<void> {
       logDirectories: [...new Set([path.join(app.getPath("userData"), "logs"), app.getPath("logs")])],
       environment: { appVersion: app.getVersion(), electron: process.versions.electron, platform: process.platform, arch: process.arch, locale: app.getLocale() },
       outputDirectory: path.join(dataRoot, "feedback"),
-      activeSecrets: settings.activeSecrets(),
+      activeSecrets: resolveActiveSecrets(),
     });
     shell.showItemInFolder(bundle);
     return bundle;
@@ -3127,7 +2982,7 @@ async function initialize(): Promise<void> {
           description, contact, screenshots: [], includeLogs: true, now: new Date(),
           logDirectories: [...new Set([path.join(app.getPath("userData"), "logs"), app.getPath("logs")])],
           environment, outputDirectory: tempBundleDir,
-          activeSecrets: settings.activeSecrets(),
+          activeSecrets: resolveActiveSecrets(),
         });
         const zipBytes = await fs.readFile(zipPath);
         if (zipBytes.byteLength <= 10 * 1024 * 1024) {
@@ -3226,6 +3081,10 @@ async function initialize(): Promise<void> {
     importReceipts.set(receiptKey, receipt);
     return receipt;
   });
+  register("quoteGeneration", (projectId: string, nodeId: string) => {
+    requireProject(projectId);
+    return jobs.quoteCanvasGeneration(projectId, nodeId, new AbortController().signal);
+  });
   register(
     "generate",
     async (id: string, allowPaid = false, projectId?: string, expectedFingerprint?: string) => {
@@ -3257,7 +3116,8 @@ async function initialize(): Promise<void> {
       try {
         if (node.kind === "video" && generationNeedsNativeConfirmation(node.kind, node.config, settings.generationApprovals().video)) {
           const credentialVersion = jobs.paidCredentialVersion();
-          if (!await approveVideoGeneration(node, options => confirmGeneration(options), locale()))
+          if (!await approveVideoGeneration(node, options => confirmGeneration(options), locale(),
+            () => jobs.quoteCanvasVideo(projectId ?? store.currentId, id, new AbortController().signal)))
             throw videoGenerationCancelledError();
           requireProject(projectId);
           if (credentialVersion !== jobs.paidCredentialVersion() || generationFingerprint(store.current, id) !== expectedFingerprint)
@@ -3301,7 +3161,8 @@ async function initialize(): Promise<void> {
     try {
       if (source.kind === "video" && generationNeedsNativeConfirmation(source.kind, source.config!, settings.generationApprovals().video)) {
         const credentialVersion = jobs.paidCredentialVersion();
-        if (!await approveVideoGeneration(source, options => confirmGeneration(options), locale()))
+        if (!await approveVideoGeneration(source, options => confirmGeneration(options), locale(),
+          () => jobs.quoteCanvasVideo(projectId, sourceId, new AbortController().signal)))
           throw videoGenerationCancelledError();
         requireProject(projectId);
         if (credentialVersion !== jobs.paidCredentialVersion() || generationFingerprint(store.current, sourceId) !== expectedFingerprint)
@@ -3351,7 +3212,13 @@ async function initialize(): Promise<void> {
       const credentialVersion = jobs.paidCredentialVersion();
       if (nativeOperations.finishing) throw new Error("应用正在退出，未提交重试。");
       if (task.kind === "video") {
-        if (!await approveVideoGeneration({ id: task.nodeId, title: desktopText().video, kind: "video", config: task.config, prompt: task.prompt }, options => confirmGeneration(options), locale()))
+        if (!await approveVideoGeneration({ id: task.nodeId, title: desktopText().video, kind: "video", config: { ...task.config, count: 1 }, prompt: task.prompt }, options => confirmGeneration(options), locale(), () => {
+          if (!task.inputReferences) throw new Error("旧任务缺少完整输入快照，请手动核对素材后生成");
+          return jobs.quoteCanvasVideo(projectId, task.resultNodeId ?? task.nodeId, new AbortController().signal, {
+            config: { ...task.config, count: 1 }, prompt: task.prompt, promptDocument: task.promptDocument,
+            references: task.inputReferences,
+          });
+        }))
           throw videoGenerationCancelledError();
         history.validateRetry(selection);
         requireProject(projectId);
@@ -3437,54 +3304,9 @@ async function initialize(): Promise<void> {
   });
   register("saveSettings", async (input) => {
     const saved = await settings.save(input);
-    if (input && typeof input === "object" && ("byokKeys" in input || "byokCustomBaseUrl" in input || "agentModelRoute" in input || "falKey" in input)) {
-      void agentChatService.restartSessions().catch(() => undefined);
-    }
     return { ...saved, platformManaged: false };
   });
-  register("testByokConnection", async (raw: unknown) => {
-    const input = raw as { service?: unknown; apiKey?: unknown; baseUrl?: unknown } | null;
-    if (!input || !isByokServiceId(input.service)) {
-      return { ok: false, error: "Invalid BYOK service." };
-    }
-    const service = input.service;
-    const providedKey = typeof input.apiKey === "string" && input.apiKey.trim() ? input.apiKey.trim() : undefined;
-    const apiKey = providedKey ?? resolveByokCredential(service);
-    if (!apiKey) {
-      return {
-        ok: false,
-        error: service === "openkino"
-          ? "Sign in to OpenKino with Google OAuth in Settings → Models to use cloud models."
-          : `No API key provided or saved for ${byokService(service).label}.`,
-      };
-    }
-    const baseUrl = service === "openai-compatible"
-      ? (typeof input.baseUrl === "string" && input.baseUrl.trim() ? input.baseUrl.trim() : settings.byokCustomBaseUrl())
-      : undefined;
-    return testByokConnection({
-      service,
-      apiKey,
-      baseUrl,
-      fetchImpl: (url, init) => net.fetch(url as string, init as Parameters<typeof net.fetch>[1]),
-      activeSecrets: resolveActiveSecrets(),
-    });
-  });
   register("localCliMediaStatus", (cli: unknown) => localCliMediaStatus(cli));
-  register("portraitAssetStatus", (projectId: string, assetId: string) => {
-    requireProject(projectId);
-    if (typeof assetId !== "string" || !store.get(projectId).assets[assetId]) throw new Error("素材不存在");
-    return portraits.status(projectId, assetId);
-  });
-  register("registerPortraitAsset", (projectId: string, assetId: string) => {
-    requireProject(projectId);
-    if (typeof assetId !== "string" || !store.get(projectId).assets[assetId]) throw new Error("素材不存在");
-    return portraits.register(projectId, assetId);
-  });
-  register("reconcilePortraitAsset", (projectId: string, assetId: string, remoteId: string) => {
-    requireProject(projectId);
-    if (typeof assetId !== "string" || !store.get(projectId).assets[assetId]) throw new Error("素材不存在");
-    return portraits.reconcile(projectId, assetId, remoteId);
-  });
   register("exportAssets", async (ids: string[], projectId?: string) => {
     requireProject(projectId);
     if (

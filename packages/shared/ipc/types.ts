@@ -56,20 +56,32 @@ export interface MediaAsset {
   /** Present for media inspected at import; older assets are probed on demand. */
   hasAudio?: boolean;
   createdAt: string;
-  source: "import" | "mock" | "fal" | "platform" | "vertex" | "byteplus" | "local_cli" | "xai" | "byok" | "edit" | "recovered";
+  source: "import" | "mock" | "openkino" | "platform" | "local_cli" | "edit" | "recovered";
   sourceAssetId?: string;
   /** Where the built-in browser downloaded it from: the file address and the page it was on. */
   webSource?: { url: string; page?: string };
 }
+export interface GenerationQuote {
+  credits: number;
+  breakdown: {
+    unit_credits: number;
+    quantity: number;
+    input_seconds: number;
+    input_billing: "input" | "max_output_input";
+    reference_count: number;
+    reference_credits: number;
+    markup_bps: number;
+    internal_units: number;
+  };
+}
+
 export interface GenerationConfig {
-  /** Hosted controls or raw BYO fal audio input; validated by the known endpoint schema before submission. */
+  /** Parameters from the gateway model catalog. */
   parameters?: Record<string, unknown>;
-  /** Public server quote, bound to this exact model and request fingerprint. */
-  platformQuote?: { credits:number; priceVersion:string };
   /** Seedance draft preview; omitted means enabled on supported endpoints. */
   draft?: boolean;
   inpaint?: { sourceAssetId: string; maskAssetId: string; width: number; height: number };
-  provider: "mock" | "fal" | "vertex" | "byteplus" | "local_cli" | "xai" | "byok";
+  provider: "mock" | "openkino" | "local_cli";
   model: string;
   ratio: string;
   resolution: string;
@@ -349,20 +361,8 @@ export type Command =
   | { type: "undo" }
   | { type: "redo" };
 export interface ProviderSettings {
-  /** Public desktop route preference; local credentials and selections stay intact. */
   platformManaged?: boolean;
-  provider: "mock" | "fal";
-  hasFalKey: boolean;
-  hasXaiKey?: boolean;
-  hasBytePlusCredential?: boolean;
-  /** Safe presence flags for BYOK keys; plaintext keys never cross IPC. */
-  byokConfigured?: Partial<Record<import("./byok").ByokServiceId, boolean>>;
-  /** Safe masked suffix hints (e.g. ••••1234) for BYOK keys. */
-  byokKeyHints?: Partial<Record<import("./byok").ByokServiceId, string>>;
-  /** Normalized custom base URL for the collapsible OpenAI-compatible gateway. */
-  byokCustomBaseUrl?: string;
-  /** Model source for the built-in Pi director Agent. */
-  agentModelRoute?: import("./byok").AgentModelRoute;
+  provider: "mock" | "openkino";
   /** Anonymous product telemetry preference (default true). */
   telemetryEnabled?: boolean;
   imageModel: string;
@@ -598,6 +598,7 @@ export interface NativeAPI {
   previewHomeFiles(paths: string[]): Promise<HomeFilePreview[]>;
   canPasteClipboardResource(): Promise<boolean>;
   getPathForFile(file: File): string | Promise<string>;
+  quoteGeneration(projectId: string, nodeId: string): Promise<GenerationQuote | undefined>;
   generate(
     nodeId: string,
     allowPaid?: boolean,
@@ -652,22 +653,7 @@ export interface NativeAPI {
   setExternalAgentAccess(bindingId: string, access: "read" | "edit"): Promise<void>;
   copyImage(assetId: string, projectId: string): Promise<void>;
   retryTask(selection: HistorySelection): Promise<void>;
-  saveSettings(
-    settings: Partial<ProviderSettings> & {
-      falKey?: string;
-      xaiKey?: string;
-      bytePlusCredentialPath?: string;
-      byokKeys?: Partial<Record<import("./byok").ByokServiceId, string | null>>;
-    },
-  ): Promise<ProviderSettings>;
-  testByokConnection(input: {
-    service: import("./byok").ByokServiceId;
-    apiKey?: string;
-    baseUrl?: string;
-  }): Promise<{ ok: boolean; models?: string[]; error?: string }>;
-  portraitAssetStatus(projectId: string, assetId: string): Promise<import("../models/byteplus").PortraitAssetStatus>;
-  registerPortraitAsset(projectId: string, assetId: string): Promise<import("../models/byteplus").PortraitAssetStatus>;
-  reconcilePortraitAsset(projectId: string, assetId: string, remoteId: string): Promise<import("../models/byteplus").PortraitAssetStatus>;
+  saveSettings(settings: Partial<ProviderSettings>): Promise<ProviderSettings>;
   exportAssets(assetIds: string[], projectId?: string): Promise<DownloadResult>;
   queryHistory(query: HistoryQuery): Promise<HistoryPage>;
   restoreHistory(input: HistoryRestoreRequest): Promise<HistoryRestoreResult>;

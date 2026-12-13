@@ -375,12 +375,7 @@ export class ProjectStore {
                 ? {
                     ...t,
                     status: "interrupted",
-                    error:
-                      t.config.provider === "fal" || t.config.provider === "byteplus" || t.config.provider === "xai"
-                        ? t.providerRequestId
-                          ? "应用关闭中断了等待。远端可能仍在生成，可查询原任务恢复下载；不会重新提交。"
-                          : `${t.config.provider === "byteplus" ? "BytePlus" : t.config.provider === "xai" ? "xAI" : "fal"} 提交状态未知，远端可能已接受并计费。请先核对供应商控制台，勿直接重新生成；应用不会自动重试。`
-                        : "应用关闭中断了任务。不会自动重试或再次扣费。",
+                    error: "应用关闭中断了任务。不会自动重试或再次扣费。",
                     updatedAt: new Date().toISOString(),
                   }
                 : t,

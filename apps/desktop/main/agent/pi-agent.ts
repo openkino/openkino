@@ -16,21 +16,13 @@ import { agent as acpAgent, methods, ndJsonStream, PROTOCOL_VERSION, RequestErro
 import { DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager, createAgentSession, createMcpExtension, type AgentSession } from "@earendil-works/pi-coding-agent";
 import { EnvHttpProxyAgent, setGlobalDispatcher } from "undici";
 import { createOpenKinoToolSearchExtension } from "./pi-tool-search";
-import { redactSecrets } from "../generation/byok-door";
-import type { ByokAuthScheme, ByokServiceId } from "../../../../packages/shared/ipc/byok";
+import { redactSecrets } from "../generation/openkino-cloud-request";
 
 export interface PiAgentModel { id: string; name: string; contextWindow: number; maxOutputTokens: number }
 export interface PiAgentConfig {
   /** pi's own folder (models.json, settings), never the user's ~/.pi. */
   agentDir: string;
-  /** Endpoint root for either OpenKino Cloud (anthropic-messages) or BYOK (openai-completions). */
   baseUrl: string;
-  /** Protocol spoken by the provider; defaults to anthropic-messages for OpenKino Cloud. */
-  api?: "anthropic-messages" | "openai-completions";
-  /** Authorization header scheme; fal.ai uses "key" ("Authorization: Key <token>"). */
-  authScheme?: ByokAuthScheme;
-  /** Present when running via a user-supplied BYOK service. */
-  service?: ByokServiceId;
   models: PiAgentModel[];
   model: string;
   systemPrompt: string;
@@ -59,7 +51,6 @@ const token = await new Promise<string>((resolve, reject) => {
   createReadStream("", { fd: 3 }).on("data", chunk => chunks.push(chunk as Buffer)).on("end", () => resolve(Buffer.concat(chunks).toString("utf8"))).on("error", reject);
 });
 
-const providerApi = config.api ?? "anthropic-messages";
 const providerOrigin = new URL(config.baseUrl).origin;
 const rawFetch = globalThis.fetch.bind(globalThis);
 globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -78,9 +69,6 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise
     init?.headers ?? (typeof input !== "string" && !(input instanceof URL) ? input.headers : undefined),
   );
   if (targetOrigin === providerOrigin) {
-    if (config.authScheme === "key" && token.trim()) {
-      headers.set("Authorization", `Key ${token.trim()}`);
-    }
     const response = await rawFetch(input, { ...init, headers, redirect: "manual" });
     if ((response.status >= 300 && response.status <= 399) || response.type === "opaqueredirect") {
       await response.body?.cancel().catch(() => undefined);
@@ -98,12 +86,10 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise
 
 await mkdir(config.agentDir, { recursive: true });
 const modelsPath = path.join(config.agentDir, "models.json");
-const useAdaptiveThinking = (modelId: string) => providerApi === "anthropic-messages" && modelId.startsWith("claude-");
 await writeFile(modelsPath, JSON.stringify({ providers: { [PROVIDER]: {
-  baseUrl: config.baseUrl, api: providerApi,
-  // Current Claude models on Anthropic Messages reject thinking.type "enabled"; they take adaptive thinking plus an effort.
-  models: config.models.map(model => ({ id: model.id, name: model.name, reasoning: useAdaptiveThinking(model.id),
-    ...(useAdaptiveThinking(model.id) && { compat: { forceAdaptiveThinking: true } }), input: ["text", "image"],
+  baseUrl: config.baseUrl, api: "openai-completions",
+  models: config.models.map(model => ({ id: model.id, name: model.name, reasoning: false,
+    input: ["text", "image"],
     contextWindow: Math.min(model.contextWindow, COMPACT_WINDOW), maxTokens: model.maxOutputTokens, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } })),
 } } }, null, 2));
 const modelRuntime = await ModelRuntime.create({ authPath: path.join(config.agentDir, "auth.json"), modelsPath });
@@ -151,7 +137,7 @@ async function open(client: any, params: { cwd: string; mcpServers: any[]; sessi
     ],
   } as never);
   await resourceLoader.reload();
-  const { session } = await createAgentSession({ cwd: params.cwd, agentDir: config.agentDir, modelRuntime, model: piModel(config.model), thinkingLevel: useAdaptiveThinking(config.model) ? "medium" : "off", resourceLoader, sessionManager, settingsManager } as never);
+  const { session } = await createAgentSession({ cwd: params.cwd, agentDir: config.agentDir, modelRuntime, model: piModel(config.model), thinkingLevel: "off", resourceLoader, sessionManager, settingsManager } as never);
   sessionId = session.sessionId;
   const entry: { session: AgentSession; model: string; turnError?: string } = { session, model: session.model!.id };
   session.subscribe((event: any) => {
@@ -200,7 +186,7 @@ const app = acpAgent({ name: "openkino-pi" })
     if (params.configId !== "model") throw new Error(`Cloud Agent has no config option ${params.configId}`);
     const entry = entryOf(params.sessionId);
     await entry.session.setModel(piModel(String(params.value)));
-    entry.session.setThinkingLevel(useAdaptiveThinking(entry.session.model!.id) ? "medium" : "off");
+    entry.session.setThinkingLevel("off");
     entry.model = String(params.value);
     return { configOptions: configOptions(entry.model) };
   })

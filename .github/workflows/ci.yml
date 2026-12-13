@@ -6,16 +6,58 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  typecheck-and-build:
+  build-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "12.29.0"
+          run_install: false
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
-      - run: npm ci --ignore-scripts
-      - run: npm run typecheck
-      - run: npx vitest run
-      - run: npx vite build
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            packages/film/pnpm-lock.yaml
+      - name: Install FFmpeg for media tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm prepare:film
+      - run: pnpm run build
+      - run: pnpm test
+
+  # GitHub-hosted macOS runners are not available to this private repository on
+  # the organization's current plan, and a job that requests one cancels the
+  # whole run. The job therefore stays skipped until a runner is provided
+  # through the OPENKINO_MACOS_RUNNER repository variable, for example
+  # "macos-14" or "self-hosted". Unset it again to keep CI on Ubuntu only.
+  macos:
+    if: vars.OPENKINO_MACOS_RUNNER != ''
+    runs-on: ${{ vars.OPENKINO_MACOS_RUNNER }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "12.29.0"
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            packages/film/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm prepare:film
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: OPENKINO_FAST_BUILD=1 pnpm run build

@@ -1,7 +1,7 @@
 /** Shared task-completion contract for embedded Claude and external Canvas clients. */
 export const canvasEventWorkflowGuidance = "生成提交一次后，按当前工具参数用 track_progress 等待同一任务终态。画布生成使用 target=\"generation\"、action=\"wait\" 和 taskIds=任务 ID 字符串。结果不明时查询原任务或凭原 operationId 查回执，不重新提交。任务成功后读回画布节点及实际保存的结果版本。\n";
 export const canvasGenerationWorkflowGuidance = "项目素材的 AI 生成默认在当前画布完成首版。复用用户指定的节点或用 canvas_create_node 创建可编辑节点。按模型支持的连线类型，用 canvas_set_references 接入引用；来源仅用于追溯时，创建派生节点用 derivedFrom 记录。生成配音时，从当前台词稿读取准确的台词，写入配音节点的提示词。图、视频、音频和本机 CLI 文本生成走 canvas_preview_generation 和 canvas_generate_media，其他操作用其对应的画布入口。不额外要求用户先审草稿才执行，现有付费和敏感操作授权照常。画布能力缺失时说明缺口，仅在用户明确授权外部接口后改走外部服务。\n" +
-  "平台模型发现统一用 canvas_platform action=models：音乐用 capability=music，云端人声分离用 capability=isolation，云端转写用 capability=transcribe；kind=audio 列出全部音频模型。以当前账号返回的模型、参数和报价为准，不把 Skill 的举例或旧目录当成完整列表，不从 shell 读取登录凭证或直接请求目录。确认没有可用模型前先执行对应能力查询；缺配乐不得自行用脚本合成节奏底。生成继续走已有画布节点、引用、报价与付费确认流程。\n" +
+  "平台模型发现统一用 canvas_platform action=models，kind=image|video|audio 按类型查询，音乐用 kind=audio。转写统一用 canvas_transcription 本地识别。以当前账号返回的模型、参数和报价为准，不把 Skill 的举例或旧目录当成完整列表，不从 shell 读取登录凭证或直接请求目录。确认没有可用模型前先执行对应类型查询；缺配乐不得自行用脚本合成节奏底。生成继续走已有画布节点、引用、报价与付费确认流程。\n" +
   "画布音频或带音轨的视频用 canvas_transcription 生成相连的可编辑转写稿。用同一工具的 status 检查原任务。后续剪辑先读回该文本节点的当前正文和源时间码。\n" +
   "需交付给用户阅读的分镜、摘要、高光分析和剪辑建议，用一个网页呈现，并用 derivedFrom 接到对应素材或转写稿。涉及选段时标记实际源素材时间范围。后续制作直接读取用户修订的节点。\n" +
   "接续时读取用户修改后的节点和连线，按其当前版本执行后续步骤；保留已生成的版本，只按当前任务更新受影响的部分。引用冲突时先重读再决定下一步，不把旧输入重新写回。\n";

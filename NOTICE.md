@@ -14,4 +14,4 @@ This project incorporates and adapts the following open-source components:
 - **Beat This!** (`assets/beat-this/`): MIT License (JKU Linz CP-JKU).
 - **ELK.js** (`elkjs`): Eclipse Public License 2.0 (EPL-2.0).
 - **Bundled Fonts** (`assets/fonts/`): SIL Open Font License 1.1 (`Smiley Sans`, `DouyinSans`, `JasonHandwriting1`, `JasonHandwriting3p`, `Noto Sans SC`, `Xiangcui Chaoxisong`). See individual `LICENSE.txt` files under `assets/fonts/`.
-- **OpenKino Cloud Gateway**: OpenKino optionally integrates with OpenKino Cloud (`https://desktop.openkino.app` / `https://openkino.app`) as an optional hosted multi-model credit gateway. All local editing, offline media tools, and BYOK providers work independently without a cloud account.
+- **OpenKino Cloud Gateway**: OpenKino optionally integrates with OpenKino Cloud (`https://desktop.openkino.app` / `https://openkino.app`) as an optional hosted multi-model credit gateway. All local editing, offline media tools, and local CLI integrations work independently without a cloud account.

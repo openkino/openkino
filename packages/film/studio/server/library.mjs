@@ -37,8 +37,6 @@ import { communityCatalog, communityReady, fetchCommunity, isCommunity, refreshC
 import { setSharedPref, sharedHome, sharedPref } from '../../src/locations.mjs';
 import { SKILL_UID } from '../../src/skills.mjs';
 import { ownVoiceKeys } from './voice-store.mjs';
-import { DOUBAO_PAIRS } from './providers/doubao-dialogue.mjs';
-import { doubaoSampleUrl } from './providers/doubao-samples.mjs';
 
 export { refreshCommunity };
 
@@ -317,15 +315,12 @@ export const libraryVoices = () => read('voices.json', { version: 1, providers: 
  * @param {{ voices: object[] }} voices
  */
 export function withPairs(voices) {
-  return { ...voices, voices: [...voices.voices, ...DOUBAO_PAIRS.map((p) => ({ provider: 'doubao', id: p.id, name: p.name, description: p.description,
-    gender: null, age: null, language: p.language, accent: null, tags: [], sample: p.sample, featured: true, uses: null, pair: true, members: p.members }))] };
+  return voices;
 }
 
 /** Only an indexed public recording on the provider's own CDN, never an arbitrary URL supplied by the page. */
-function officialVoiceSample(/** @type {string} */ rel) {
-  if (!rel.startsWith('voices/doubao/')) return null;
-  const voice = /** @type {{ voices: { provider: string, sample?: string, sampleSource?: string }[] }} */ (libraryVoices()).voices.find((v) => v.provider === 'doubao' && v.sample === rel);
-  return typeof voice?.sampleSource === 'string' ? doubaoSampleUrl(voice.sampleSource) : null;
+function officialVoiceSample(/** @type {string} */ _rel) {
+  return null;
 }
 
 /** A voice's id among the starred things: `voice:<service>/<its id there>`. */

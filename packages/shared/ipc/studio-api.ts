@@ -323,6 +323,7 @@ export function createStudioApi(transport: StudioTransport, { desktopId, platfor
   previewHomeFiles: paths => invoke("previewHomeFiles", paths),
   canPasteClipboardResource: () => invoke("canPasteClipboardResource"),
   getPathForFile: (file) => transport.getPathForFile(file),
+  quoteGeneration: (projectId, nodeId) => invoke("quoteGeneration", projectId, nodeId),
   generate: (id, allowPaid, projectId, expectedFingerprint) =>
     invoke("generate", id, allowPaid, projectId, expectedFingerprint),
   generateVariant: (id, allowPaid, projectId, expectedFingerprint) =>
@@ -368,10 +369,6 @@ export function createStudioApi(transport: StudioTransport, { desktopId, platfor
   copyImage: (id, projectId) => invoke("copyImage", id, projectId),
   retryTask: (selection) => invoke("retryTask", selection),
   saveSettings: (settings) => invoke("saveSettings", settings),
-  testByokConnection: (input) => invoke("testByokConnection", input),
-  portraitAssetStatus: (projectId, assetId) => invoke("portraitAssetStatus", projectId, assetId),
-  registerPortraitAsset: (projectId, assetId) => invoke("registerPortraitAsset", projectId, assetId),
-  reconcilePortraitAsset: (projectId, assetId, remoteId) => invoke("reconcilePortraitAsset", projectId, assetId, remoteId),
   exportAssets: (ids, projectId) => invoke("exportAssets", ids, projectId),
   queryHistory: (query) => invoke("queryHistory", query),
   restoreHistory: (input) => invoke("restoreHistory", input),

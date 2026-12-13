@@ -1,6 +1,6 @@
 import type { CanvasNode, Project } from "../ipc/types";
 import { PromptIssue } from "../media/prompt-issue";
-import { buildFalPrompt } from "./fal-prompt";
+import { buildGenerationPrompt } from "./generation-prompt";
 import { orderedReferences } from "../domain/references";
 import { obsoleteReferenceEdges } from "../domain/obsolete-references";
 
@@ -18,7 +18,7 @@ export function generationPromptPreview(project: Project, node: CanvasNode) {
   try {
     if (!node.config || !["image", "video", "audio", "text"].includes(node.kind)) throw new PromptIssue("promptIssue.noTarget");
     if (obsoleteReferenceEdges(project, node.id, node.promptDocument).length) throw new PromptIssue("promptIssue.obsolete");
-    compiledPrompt = buildFalPrompt(authoredPrompt, references, node.config.model, node.promptDocument, project.assets);
+    compiledPrompt = buildGenerationPrompt(authoredPrompt, references, node.config.model, node.promptDocument, project.assets);
   } catch (error) {
     return { authoredPrompt, sources, compiledPrompt: null, length: null, unit: "UTF-16" as const,
       error: error instanceof Error ? error.message : String(error), errorCopy: error instanceof PromptIssue ? error.copy : undefined, scope: "persisted" as const, submitsGeneration: false as const };

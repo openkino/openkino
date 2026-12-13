@@ -57,15 +57,9 @@ export class FilmHost {
   #options: FilmHostOptions;
   #running: Promise<Running> | null = null;
   #projects = new Map<string, FilmProject>();
-  #byokProxy: { url: string; token: string } | undefined;
 
   constructor(options: FilmHostOptions) {
     this.#options = options;
-  }
-
-  /** Sets the main-process-owned authenticated BYOK proxy; transmitted to Studio over IPC only, never process.env. */
-  setByokProxy(proxy: { url: string; token: string } | undefined): void {
-    this.#byokProxy = proxy;
   }
 
   /** Studio, started on first use. A Studio that exits is started again by the next call. */
@@ -106,7 +100,7 @@ export class FilmHost {
         this.#projects.clear();
         reject(new Error(`剪辑服务已退出（code ${code}）`));
       });
-      child.send({ type: "start", key, ...(this.#byokProxy ? { byokProxy: this.#byokProxy } : {}) });
+      child.send({ type: "start", key });
     });
   }
 
