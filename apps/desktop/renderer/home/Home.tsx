@@ -10,7 +10,7 @@ import { useHomeInspiration } from "./home-inspiration";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { ArrowLeft, ArrowUp, Clapperboard, Folder, FolderOpen, Gem, House, Layers, Mic, MonitorPlay, Paperclip, Plus, Scissors, Search, Settings2, Terminal, Trash2, UserRound, Workflow, type LucideIcon } from "lucide-react";
 import { DeletedProjects } from "../canvas/DeletedProjects";
-import type { NativeAPI } from "../../../../packages/shared/ipc/types";
+import type { NativeAPI, ProviderSettings } from "../../../../packages/shared/ipc/types";
 import { homeOnboardingKey, homeSkills } from "./home-onboarding";
 import {
   homeAgentModels,
@@ -20,7 +20,7 @@ import {
 } from "./home-models";
 import { AgentModelMenu } from "../agent-chat/AgentModelMenu";
 import "../agent-chat/agent-chat.css";
-import { AGENT_SOURCE_OPTIONS } from "../../../../packages/shared/ipc/agent-source-options";
+import { AGENT_SOURCE_OPTIONS, resolveDefaultAgentSelection } from "../../../../packages/shared/ipc/agent-source-options";
 import type { AgentChatActions, AgentChatState, AgentSessionConfig, AgentSessionModes, AgentSource } from "../../../../packages/shared/ipc/agent-chat-contract";
 import { HomeOnboarding } from "./HomeOnboarding";
 import { HomeSources } from "./HomeSources";
@@ -39,6 +39,7 @@ import "../shell/home-shell.css";
 
 type Props = {
   projectId: string;
+  settings?: ProviderSettings;
   /** Which home page shows; the window keeps it across reloads. */
   section?: HomeSection;
   onSection?: (section: HomeSection) => void;
@@ -86,6 +87,7 @@ type AgentDefaults = { config?: AgentSessionConfig; modes?: AgentSessionModes };
 
 export function Home({
   projectId,
+  settings,
   section = "home",
   onSection,
   onModelSetup,
@@ -108,13 +110,25 @@ export function Home({
   const [paths, setPaths] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
   const [attachmentError, setAttachmentError] = useState("");
-  const [model, setModel] = useState<HomeAgentModel>(() => lastHomeStatus.explicitModel ?? homeAgentModels[0]),
+  const configuredAgent = resolveDefaultAgentSelection(settings);
+  const configuredHomeModel: HomeAgentModel = homeAgentModels.find(item => item.source === configuredAgent.source && item.model === configuredAgent.model)
+    ?? { source: configuredAgent.source, model: configuredAgent.model };
+  const [model, setModel] = useState<HomeAgentModel>(() => lastHomeStatus.explicitModel ?? configuredHomeModel),
     [models, setModels] = useState<ReadyHomeModel[]>(() => lastHomeStatus.models.length ? lastHomeStatus.models : homeAgentModels),
     [sources, setSources] = useState<string[] | undefined>(() => lastHomeStatus.sources);
   const [defaults, setDefaults] = useState(lastHomeStatus.defaults),
     [pickerRoot, setPickerRoot] = useState<HTMLElement | null>(null);
   const modelSelectionLock = useRef(false);
   const modelChoiceVersion = useRef(0);
+  const previousDefaultKey = useRef(`${configuredAgent.source}\0${configuredAgent.model}`);
+  useEffect(() => {
+    const nextKey = `${configuredAgent.source}\0${configuredAgent.model}`;
+    if (previousDefaultKey.current === nextKey) return;
+    previousDefaultKey.current = nextKey;
+    lastHomeStatus.explicitModel = undefined;
+    modelChoiceVersion.current += 1;
+    setModel(configuredHomeModel);
+  }, [configuredAgent.source, configuredAgent.model]);
   const [cloudRestoreOpen, setCloudRestoreOpen] = useState(false);
   const [projectQuery, setProjectQuery] = useState("");
   const [projectView, setProjectView] = useState<"all" | "trash">("all");
@@ -127,7 +141,7 @@ export function Home({
   const applyModels = (chats: { source: HomeAgentModel["source"]; model: string }[]) => {
     const available = homeAgentModels;
     const validChat = chats.find(chat => AGENT_SOURCE_OPTIONS.some(option => option.source === chat.source));
-    const selected = lastHomeStatus.explicitModel ?? validChat ?? available[0];
+    const selected = lastHomeStatus.explicitModel ?? (settings?.agentSource ? configuredHomeModel : validChat) ?? configuredHomeModel;
     setModels(available);
     lastHomeStatus.models = available;
     lastHomeStatus.sources = homeModelSources(available);

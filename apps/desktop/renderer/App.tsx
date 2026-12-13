@@ -481,9 +481,11 @@ export function App() {
       .getSettings()
       .then(setSettings)
       .catch((e) => notify(String(e)));
+    const unsubscribeSettings = window.studio.onSettingsChanged?.(setSettings);
     return () => {
       active = false;
       remove();
+      unsubscribeSettings?.();
     };
   }, [receive, notify]);
   useEffect(() => {
@@ -1904,7 +1906,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         account={canvasLinkScheme === "openkino"
           ? <PlatformAccountDropdown projectId={project.id} onOpenCredits={() => openCreditsCenter("topup")} />
           : <button type="button" className="shell-tab-account" onClick={() => {  setPlatformOpen(true); }}>平台模型</button>} />}
-      {homeOpen && <Home projectId={project.id} section={homeSection} onSection={setHomeSection} onSettings={openSettings} onCredits={() => openCreditsCenter("topup")} onAccount={browserCanvas ? () => {setPlatformOpen(true);} : undefined} onModelSetup={() => { setHomeOpen(false); setAgentOpen(true); }} projects={!projectListReady||recentProjects.some(item=>item.id===project.id)?recentProjects:[{id:project.id,name:project.name,updatedAt:project.updatedAt,nodeCount:project.nodes.length},...recentProjects]} ready={projectListReady} error={projectListError} onRefresh={() => setHomeRefresh(n => n + 1)} onSubmit={submitHomeTask}
+      {homeOpen && <Home projectId={project.id} settings={settings} section={homeSection} onSection={setHomeSection} onSettings={openSettings} onCredits={() => openCreditsCenter("topup")} onAccount={browserCanvas ? () => {setPlatformOpen(true);} : undefined} onModelSetup={() => { setHomeOpen(false); setAgentOpen(true); }} projects={!projectListReady||recentProjects.some(item=>item.id===project.id)?recentProjects:[{id:project.id,name:project.name,updatedAt:project.updatedAt,nodeCount:project.nodes.length},...recentProjects]} ready={projectListReady} error={projectListError} onRefresh={() => setHomeRefresh(n => n + 1)} onSubmit={submitHomeTask}
         onNew={() => switchProject(() => window.studio.newProject(""))}
         onNewEdit={window.studio.platformFeatures.videoEditor ? newEdit : undefined}
         onOpen={id => id===project.id ? Promise.resolve(setHomeOpen(false)) : switchProject(() => window.studio.selectProject(id))}
@@ -2281,6 +2283,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           homeModel={homeTaskModel}
           viewingName={viewingNode?.title}
           project={project}
+          settings={settings}
           selection={viewingNode ? [viewingNode.id, ...selection.filter(id => id !== viewingNode.id)] : selection}
           onLocate={nodeId => { void locateNode(nodeId); }}
           onCollapse={() => setAgentOpen(false)}
