@@ -2134,6 +2134,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             state={appBrowserState}
             open={browserActive}
             visible={!homeOpen && !openEdit && !canvasPicking.active}
+            agentOpen={agentOpen && !canvasPicking.active}
             onOpenBrowserAccounts={() => openSettings("browser")}
             onLocateDownloadNode={nodeId => { setBrowserOpen(false); void locateNode(nodeId); }}
           />

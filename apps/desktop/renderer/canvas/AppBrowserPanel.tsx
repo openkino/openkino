@@ -11,6 +11,7 @@ const studio = () => window.studio;
 const COPY = {
   en: {
     ariaBrowser: "Built-in browser",
+    browserTab: "Browser",
     newTab: "New tab",
     closeTab: "Close tab",
     back: "Back",
@@ -43,6 +44,7 @@ const COPY = {
   },
   "zh-CN": {
     ariaBrowser: "内置浏览器",
+    browserTab: "浏览器",
     newTab: "新标签页",
     closeTab: "关闭标签页",
     back: "后退",
@@ -136,17 +138,23 @@ export function AppBrowserHeaderTabs({ state, browserOpen, onBrowserOpenChange }
   };
   return <div className="app-browser-tabs" role="tablist" aria-label={copy.ariaBrowser}>
     <div className="app-browser-tab-list">
-      {state.tabs.map(item => <TabChip key={item.id} tab={item} active={browserOpen && item.id === state.active} onSelect={select} onClose={close} />)}
+      {state.tabs.length > 0
+        ? state.tabs.map(item => <TabChip key={item.id} tab={item} active={browserOpen && item.id === state.active} onSelect={select} onClose={close} />)
+        : <div className="app-browser-tab app-browser-tab-resident" role="tab" aria-selected={false} title={copy.browserTab} onClick={open}>
+            <Globe size={12} />
+            <span className="title">{copy.browserTab}</span>
+          </div>}
     </div>
     <button type="button" className="app-browser-icon app-browser-new-tab" title={copy.newTab} aria-label={copy.newTab} onClick={open}><Plus size={14} /></button>
   </div>;
 }
 
 /** Full-workspace browser viewport shown only when the browser is open (single source of truth: main's state.active). */
-export function AppBrowserViewport({ state, open, visible, onOpenBrowserAccounts, onLocateDownloadNode }: {
+export function AppBrowserViewport({ state, open, visible, agentOpen = false, onOpenBrowserAccounts, onLocateDownloadNode }: {
   state: AppBrowserState;
   open: boolean;
   visible: boolean;
+  agentOpen?: boolean;
   onOpenBrowserAccounts?: () => void;
   onLocateDownloadNode?: (nodeId: string) => void;
 }) {
@@ -276,16 +284,21 @@ export function AppBrowserViewport({ state, open, visible, onOpenBrowserAccounts
     }
   }, [tabId, shown, tab?.address.state]);
 
-  // Keep placement lifecycle bound only to stable tab identity & visibility (never title/favicon/download updates).
+  // Keep placement lifecycle bound only to stable tab identity, visibility & collapsed Agent dock state.
   const place = useCallback(() => {
     const area = pageArea.current;
     if (!shown || !area || !tabId) {
-      void studio().appBrowser?.({ action: "place", bounds: null });
+      void studio().appBrowser?.({ action: "place", bounds: null, floatingAgentDock: false });
       return;
     }
     hiddenByCover.current = covered(area);
-    void studio().appBrowser?.({ action: "place", bounds: hiddenByCover.current ? null : pageBounds(area), raise: true });
-  }, [shown, tabId]);
+    void studio().appBrowser?.({
+      action: "place",
+      bounds: hiddenByCover.current ? null : pageBounds(area),
+      raise: true,
+      floatingAgentDock: !hiddenByCover.current && !agentOpen,
+    });
+  }, [shown, tabId, agentOpen]);
 
   useLayoutEffect(() => {
     if (!shown || !pageArea.current) {

@@ -1644,6 +1644,8 @@ async function initialize(): Promise<void> {
       return placed.nodeIds;
     },
     focusAddress: projectId => { for (const [win, selection] of windows) if (selection.currentId === projectId && !win.isDestroyed()) win.webContents.send("studio:app-browser-focus-address"); },
+    toggleAgentPanel: win => { if (!win.isDestroyed()) win.webContents.send("studio:toggle-agent-panel"); },
+    openExternalAgent: win => { if (!win.isDestroyed()) win.webContents.send("studio:open-external-agent"); },
     log: line => console.warn(line),
   });
   const browser = appBrowser;
@@ -1731,7 +1733,7 @@ async function initialize(): Promise<void> {
     if (request.action === "reload") return browser.reload(projectId, request.tabId ?? null);
     if (request.action === "stop") return browser.stop(projectId, request.tabId ?? null);
     if (request.action === "focus") return browser.focus(projectId);
-    if (request.action === "place") return browser.place(owner, projectId, request.bounds, { raise: request.raise });
+    if (request.action === "place") return browser.place(owner, projectId, request.bounds, { raise: request.raise, floatingAgentDock: request.floatingAgentDock });
     if (request.action === "focus_scope") return browser.setHostFocusScope(owner, request.scope);
     if (request.action === "take_over") return browser.takeOver(projectId, request.tabId, request.held);
     if (request.action === "reveal_download") {

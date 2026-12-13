@@ -30,19 +30,84 @@ const defaultPlatformOrigin='https://desktop.openkino.app';
 /** Keep a generous submit timeout so synchronous upstream generations finish cleanly. */
 const jobSubmitTimeoutMs=300_000;
 type Session={token:string;userId:string;email:string;name?:string;avatarUrl?:string;analyticsDistinctId?:string};
+const AVATAR_MAX_BYTES=512*1024;
+const AVATAR_FETCH_TIMEOUT_MS=8000;
+const AVATAR_INLINE_WAIT_MS=1200;
+const AVATAR_MAX_REDIRECTS=3;
+function sniffAvatarMime(bytes:Uint8Array):string|null{
+  if(bytes.length>=8&&bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4e&&bytes[3]===0x47&&bytes[4]===0x0d&&bytes[5]===0x0a&&bytes[6]===0x1a&&bytes[7]===0x0a)return 'image/png';
+  if(bytes.length>=3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff)return 'image/jpeg';
+  if(bytes.length>=6&&bytes[0]===0x47&&bytes[1]===0x49&&bytes[2]===0x46&&bytes[3]===0x38&&(bytes[4]===0x37||bytes[4]===0x39)&&bytes[5]===0x61)return 'image/gif';
+  if(bytes.length>=12&&bytes[0]===0x52&&bytes[1]===0x49&&bytes[2]===0x46&&bytes[3]===0x46&&bytes[8]===0x57&&bytes[9]===0x45&&bytes[10]===0x42&&bytes[11]===0x50)return 'image/webp';
+  if(bytes.length>=12&&bytes[4]===0x66&&bytes[5]===0x74&&bytes[6]===0x79&&bytes[7]===0x70){
+    const brand=String.fromCharCode(bytes[8],bytes[9],bytes[10],bytes[11]);
+    if(brand==='avif'||brand==='avis')return 'image/avif';
+  }
+  return null;
+}
+function isSafeHttpsAvatarUrl(raw:string):string|undefined{
+  if(!raw||raw.length>2048)return undefined;
+  try{
+    const parsed=new URL(raw);
+    if(parsed.protocol==='https:'&&!parsed.username&&!parsed.password)return parsed.href;
+  }catch{}
+  return undefined;
+}
+async function fetchSafeAvatarDataUrl(startUrl:string,request:typeof fetch):Promise<string|undefined>{
+  let current=isSafeHttpsAvatarUrl(startUrl);
+  if(!current)return undefined;
+  for(let hop=0;hop<=AVATAR_MAX_REDIRECTS;hop++){
+    let res:Response;
+    try{
+      res=await request(current,{method:'GET',redirect:'manual',headers:{Accept:'image/avif,image/webp,image/png,image/jpeg,image/gif,*/*;q=0.5'},signal:AbortSignal.timeout(AVATAR_FETCH_TIMEOUT_MS)});
+    }catch{return undefined;}
+    if(res.status>=300&&res.status<400){
+      const loc=res.headers.get('location');
+      if(!loc||hop===AVATAR_MAX_REDIRECTS)return undefined;
+      let next:string|undefined;
+      try{next=isSafeHttpsAvatarUrl(new URL(loc,current).href);}catch{return undefined;}
+      if(!next)return undefined;
+      current=next;
+      continue;
+    }
+    if(!res.ok)return undefined;
+    const len=Number(res.headers.get('content-length'));
+    if(Number.isFinite(len)&&len>AVATAR_MAX_BYTES)return undefined;
+    const reader=res.body?.getReader();
+    const chunks:Uint8Array[]=[];
+    let total=0;
+    if(reader){
+      try{
+        while(true){
+          const {done,value}=await reader.read();
+          if(done)break;
+          if(!value)continue;
+          total+=value.byteLength;
+          if(total>AVATAR_MAX_BYTES){void reader.cancel().catch(()=>{});return undefined;}
+          chunks.push(value);
+        }
+      }catch{return undefined;}
+    }else{
+      const buf=new Uint8Array(await res.arrayBuffer());
+      if(!buf.byteLength||buf.byteLength>AVATAR_MAX_BYTES)return undefined;
+      chunks.push(buf);
+      total=buf.byteLength;
+    }
+    if(total===0)return undefined;
+    const bytes=chunks.length===1?chunks[0]:Buffer.concat(chunks,total);
+    const mime=sniffAvatarMime(bytes);
+    if(!mime)return undefined;
+    return `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`;
+  }
+  return undefined;
+}
 function extractUserProfile(user:unknown):{name?:string;avatarUrl?:string}{
   if(!user||typeof user!=='object')return {};
   const record=user as Record<string,unknown>;
   const rawName=typeof record.name==='string'?record.name.trim():'';
   const name=rawName?rawName.slice(0,120):undefined;
   const rawAvatar=typeof record.image==='string'?record.image:typeof record.avatarUrl==='string'?record.avatarUrl:typeof record.picture==='string'?record.picture:'';
-  let avatarUrl:string|undefined;
-  if(rawAvatar&&rawAvatar.length<=2048){
-    try{
-      const parsed=new URL(rawAvatar);
-      if(parsed.protocol==='https:'&&!parsed.username&&!parsed.password)avatarUrl=parsed.href;
-    }catch{}
-  }
+  const avatarUrl=isSafeHttpsAvatarUrl(rawAvatar);
   return {...(name?{name}:{}),...(avatarUrl?{avatarUrl}:{})};
 }
 const e2eSessionExpired = 'E2E 会话已过期，请重新取 token';
@@ -96,9 +161,41 @@ export class PlatformService {
   private jobStates=new Map<string,string>();
   private profileSyncedForUser?:string;
   private profileSyncInFlight?:{session:Session;promise:Promise<void>};
+  private avatarCache=new Map<string,string>();
+  private avatarFetchInFlight=new Map<string,Promise<string|undefined>>();
+  private get avatarCacheFile(){return path.join(this.root,'avatar-cache.json');}
   private sessionProfile(){
     if(!this.session)return {};
-    return {email:this.session.email,...(this.session.name?{name:this.session.name}:{}),...(this.session.avatarUrl?{avatarUrl:this.session.avatarUrl}:{})};
+    const avatarDataUrl=this.session.avatarUrl?this.avatarCache.get(this.session.avatarUrl):undefined;
+    return {email:this.session.email,...(this.session.name?{name:this.session.name}:{}),...(this.session.avatarUrl?{avatarUrl:this.session.avatarUrl}:{}),...(avatarDataUrl?{avatarDataUrl}:{})};
+  }
+  private async persistAvatarCache(url:string,dataUrl:string){
+    try{
+      await fs.mkdir(this.root,{recursive:true,mode:0o700});
+      const file=this.avatarCacheFile;
+      await fs.writeFile(file+'.tmp',JSON.stringify({url,dataUrl}),{mode:0o600});
+      await fs.rename(file+'.tmp',file);
+    }catch{/* Avatar cache is an optimization; keep in-memory copy on write error. */}
+  }
+  private ensureAvatarDataUrl(avatarUrl:string,notifyOnReady=false):Promise<string|undefined>{
+    const cached=this.avatarCache.get(avatarUrl);
+    if(cached)return Promise.resolve(cached);
+    const pending=this.avatarFetchInFlight.get(avatarUrl);
+    if(pending)return pending;
+    const promise=(async()=>{
+      const dataUrl=await fetchSafeAvatarDataUrl(avatarUrl,this.request);
+      if(!dataUrl)return undefined;
+      this.avatarCache.set(avatarUrl,dataUrl);
+      if(this.session?.avatarUrl===avatarUrl){
+        await this.persistAvatarCache(avatarUrl,dataUrl);
+        if(notifyOnReady)this.options?.onAccountChanged?.();
+      }
+      return dataUrl;
+    })().finally(()=>{
+      if(this.avatarFetchInFlight.get(avatarUrl)===promise)this.avatarFetchInFlight.delete(avatarUrl);
+    });
+    this.avatarFetchInFlight.set(avatarUrl,promise);
+    return promise;
   }
   private pickAccountFields(balance:Record<string,unknown>,ledger?:Record<string,unknown>,orders?:Record<string,unknown>):Partial<PlatformResult>{
     const out:Partial<PlatformResult>={};
@@ -248,6 +345,12 @@ export class PlatformService {
         this.session=undefined;
       }
     }catch{this.session=undefined;}
+    try{
+      const cachedAvatar=JSON.parse(await fs.readFile(this.avatarCacheFile,'utf8')) as {url?:unknown;dataUrl?:unknown};
+      if(typeof cachedAvatar?.url==='string'&&typeof cachedAvatar?.dataUrl==='string'&&cachedAvatar.dataUrl.startsWith('data:image/')&&cachedAvatar.url===this.session?.avatarUrl){
+        this.avatarCache.set(cachedAvatar.url,cachedAvatar.dataUrl);
+      }
+    }catch{}
     // The last catalog this platform served; every models command (menu, Agent) refreshes it.
     const cached=await fs.readFile(this.catalogFile,'utf8').catch((error:NodeJS.ErrnoException)=>{if(error.code==='ENOENT')return undefined;throw error;});
     if(cached!==undefined)setHostedCatalog(JSON.parse(cached));
@@ -452,6 +555,9 @@ export class PlatformService {
         throw error;
       }
       this.checkoutUrls.clear();this.profileSyncInFlight=undefined;this.session=session;
+      if(session.avatarUrl&&!this.avatarCache.has(session.avatarUrl)){
+        void this.ensureAvatarDataUrl(session.avatarUrl,true);
+      }
     });
     this.credentialWork=work.catch(()=>{});await work;
   }
@@ -482,7 +588,10 @@ export class PlatformService {
         this.googleLogin=undefined;
       }
       this.checkoutUrls.clear();
+      this.avatarCache.clear();
+      this.avatarFetchInFlight.clear();
       await fs.rm(path.join(this.root,'session.bin'),{force:true});
+      await fs.rm(this.avatarCacheFile,{force:true});
     });
     this.credentialWork=work.catch(()=>{});await work;
   }
@@ -531,9 +640,29 @@ export class PlatformService {
         if(!currentSession.avatarUrl&&this.profileSyncedForUser!==owner&&this.session===currentSession){
           if(!this.profileSyncInFlight||this.profileSyncInFlight.session!==currentSession){
             const syncPromise=(async()=>{
-              const profileData=await this.api('auth/get-session',undefined,currentSession.token);
-              if(this.session!==currentSession)return;
-              const profile=extractUserProfile(profileData?.user);
+              let profile:ReturnType<typeof extractUserProfile>={};
+              try{
+                const profileData=await this.api('auth/get-session',undefined,currentSession.token);
+                if(this.session!==currentSession)return;
+                profile=extractUserProfile(profileData?.user);
+              }catch(firstError){
+                if(this.session!==currentSession)return;
+                try{
+                  const meData=await this.api('account/me',undefined,currentSession.token);
+                  if(this.session!==currentSession)return;
+                  profile=extractUserProfile(meData?.user);
+                }catch{
+                  throw firstError;
+                }
+              }
+              if(!profile.avatarUrl&&this.session===currentSession){
+                try{
+                  const meData=await this.api('account/me',undefined,currentSession.token);
+                  if(this.session!==currentSession)return;
+                  const meProfile=extractUserProfile(meData?.user);
+                  profile={...profile,...meProfile};
+                }catch{/* Keep auth/get-session profile if /api/account/me is unavailable. */}
+              }
               if((profile.avatarUrl&&profile.avatarUrl!==currentSession.avatarUrl)||(profile.name&&profile.name!==currentSession.name)){
                 await this.persistSessionProfile(currentSession,profile,()=>{if(this.session!==currentSession)throw Error('账号已切换，请重新操作');});
               }
@@ -546,6 +675,16 @@ export class PlatformService {
             this.profileSyncInFlight={session:currentSession,promise:syncPromise};
           }
           await this.profileSyncInFlight.promise;
+          check();
+        }
+        if(currentSession.avatarUrl&&!this.avatarCache.has(currentSession.avatarUrl)&&this.session===currentSession){
+          const fetchPromise=this.ensureAvatarDataUrl(currentSession.avatarUrl,true);
+          let waitTimer:ReturnType<typeof setTimeout>|undefined;
+          await Promise.race([
+            fetchPromise,
+            new Promise<void>(resolve=>{waitTimer=setTimeout(resolve,AVATAR_INLINE_WAIT_MS);waitTimer.unref?.();}),
+          ]);
+          if(waitTimer)clearTimeout(waitTimer);
           check();
         }
         // Normal desktop refresh only needs a balance. Full records stay on

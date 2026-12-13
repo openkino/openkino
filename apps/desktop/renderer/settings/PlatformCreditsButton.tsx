@@ -1,6 +1,5 @@
 import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
 import { useEffect, useState, type MouseEvent } from 'react';
-import { UserRound } from 'lucide-react';
 import { formatPlatformCredits, platformDisplayCredits, type PlatformResult } from '../../../../packages/shared/ipc/platform';
 
 function accountInitial(account?: PlatformResult): string {
@@ -8,6 +7,16 @@ function accountInitial(account?: PlatformResult): string {
   if (!source) return 'U';
   const first = Array.from(source)[0];
   return first ? first.toUpperCase() : 'U';
+}
+
+/** Crisp circular guest silhouette mark displayed when no account is signed in. */
+export function GuestAvatarGlyph({ size = 12 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="8.5" r="4" fill="currentColor" opacity="0.88" />
+      <path d="M4.5 20.2c.9-3.9 3.9-6.2 7.5-6.2s6.6 2.3 7.5 6.2" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" opacity="0.88" />
+    </svg>
+  );
 }
 
 export function PlatformCreditsButton({onClick,account,onAccount,expanded}:{onClick:(event:MouseEvent<HTMLButtonElement>)=>void;account?:PlatformResult;onAccount:(account:PlatformResult)=>void;expanded?:boolean}) {
@@ -18,8 +27,9 @@ export function PlatformCreditsButton({onClick,account,onAccount,expanded}:{onCl
   const displayBalance=balance!==undefined?platformDisplayCredits(balance):undefined;
   const signedOut=account?.authenticated===false;
   const signedIn=account?.authenticated===true;
-  const avatarUrl=signedIn&&account?.avatarUrl&&account.avatarUrl!==brokenAvatar?account.avatarUrl:undefined;
-  useEffect(()=>{setBrokenAvatar(undefined);},[account?.avatarUrl]);
+  const preferredAvatar=signedIn?(account?.avatarDataUrl||account?.avatarUrl):undefined;
+  const avatarSrc=preferredAvatar&&preferredAvatar!==brokenAvatar?preferredAvatar:undefined;
+  useEffect(()=>{setBrokenAvatar(undefined);},[account?.avatarDataUrl,account?.avatarUrl]);
   useEffect(()=>{
     let active=true,sequence=0;
     const refresh=()=>{
@@ -36,12 +46,14 @@ export function PlatformCreditsButton({onClick,account,onAccount,expanded}:{onCl
   },[onAccount]);
   return <button data-popover-anchor onClick={onClick} aria-expanded={expanded} title={displayBalance!==undefined?copy.creditBalance(displayBalance):signedOut?copy.signInForCredits:copy.viewCredits} aria-label={displayBalance!==undefined?copy.creditBalance(displayBalance):signedOut?copy.signIn:copy.viewCredits} style={{display:'inline-flex',alignItems:'center',gap:6,fontVariantNumeric:'tabular-nums'}}>
     {signedIn
-      ? <span className="platform-account-avatar" aria-hidden="true">
-          {avatarUrl
-            ? <img src={avatarUrl} alt="" referrerPolicy="no-referrer" onError={()=>setBrokenAvatar(avatarUrl)}/>
+      ? <span className="platform-account-avatar" data-avatar-state="signed-in" aria-hidden="true">
+          {avatarSrc
+            ? <img src={avatarSrc} alt="" referrerPolicy="no-referrer" onError={()=>setBrokenAvatar(avatarSrc)}/>
             : <span>{accountInitial(account)}</span>}
         </span>
-      : <UserRound size={15} aria-hidden="true"/>}
+      : <span className="platform-account-avatar platform-account-avatar-guest" data-avatar-state="guest" aria-hidden="true">
+          <GuestAvatarGlyph size={12}/>
+        </span>}
     <span>{signedOut?copy.signIn:balance!==undefined?formatPlatformCredits(balance,locale):'—'}</span>
   </button>;
 }

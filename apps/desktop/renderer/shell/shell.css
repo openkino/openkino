@@ -205,11 +205,33 @@
   line-height: 1;
   box-shadow: inset 0 0 0 1px var(--ok-shell-hairline-strong);
 }
+.platform-account-avatar-guest {
+  background: rgb(255 255 255 / 9%);
+  color: var(--ok-shell-text-secondary);
+  box-shadow: inset 0 0 0 1px var(--ok-shell-hairline-strong);
+}
 .platform-account-avatar > img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+}
+.platform-account-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 4px 0;
+  min-width: 0;
+}
+.platform-account-identity .platform-account-avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+}
+.platform-account-identity .platform-account-email {
+  margin: 0;
+  min-width: 0;
+  flex: 1;
 }
 .shell-tabstrip .shell-tab-account { margin-inline: 6px 8px; }
 .shell-tabstrip .platform-credits-anchor > button:hover,

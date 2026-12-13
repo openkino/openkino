@@ -27,6 +27,115 @@ import type { HeldForm } from "./app-browser-drive";
 import { fetchSafeFaviconDataUrl } from "./app-browser-favicon";
 import { downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconUrls, shownAddress, siteOf, typedAddress, type SavedProjectTabs } from "./app-browser-policy";
 
+const BROWSER_BG = "#1a1a1a";
+const DOCK_WIDTH = 40;
+const DOCK_HEIGHT = 78;
+const DOCK_INSET_RIGHT = 14;
+const DOCK_INSET_BOTTOM = 16;
+
+function floatingAgentDockHtml(locale: DesktopLocale): string {
+  const zh = locale === "zh-CN";
+  const openAgentTitle = zh ? "打开 Agent" : "Open Agent";
+  const externalAgentsTitle = zh ? "外部 Agent 连接" : "External Agents";
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'">
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .pill {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 36px;
+    height: 74px;
+    margin: 2px;
+    padding: 5px 0;
+    border-radius: 13px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(28, 28, 30, 0.92);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  }
+  .btn {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    color: rgba(255, 255, 255, 0.84);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+  }
+  .btn:active {
+    background: rgba(255, 255, 255, 0.18);
+  }
+  .divider {
+    width: 16px;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.12);
+    flex: none;
+  }
+  .mark {
+    width: 21px;
+    height: 21px;
+    border-radius: 6px;
+    display: block;
+  }
+</style>
+</head>
+<body>
+  <nav class="pill" aria-label="Agent">
+    <a class="btn" href="https://dock.openkino.invalid/external-agent" title="${externalAgentsTitle}" aria-label="${externalAgentsTitle}">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
+      </svg>
+    </a>
+    <span class="divider" aria-hidden="true"></span>
+    <a class="btn" href="https://dock.openkino.invalid/toggle-agent" title="${openAgentTitle}" aria-label="${openAgentTitle}">
+      <svg class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
+        <defs>
+          <linearGradient id="mBase" x1="15%" y1="5%" x2="85%" y2="95%"><stop offset="0%" stop-color="#24272D"/><stop offset="40%" stop-color="#111215"/><stop offset="100%" stop-color="#050506"/></linearGradient>
+          <linearGradient id="mRim" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.65"/><stop offset="30%" stop-color="#D4D8E0" stop-opacity="0.22"/><stop offset="65%" stop-color="#FFFFFF" stop-opacity="0.08"/><stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.42"/></linearGradient>
+          <linearGradient id="mSilver" x1="15%" y1="0%" x2="85%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="45%" stop-color="#ECEFF3"/><stop offset="100%" stop-color="#B0B7C3"/></linearGradient>
+          <linearGradient id="mRed" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FF5E55"/><stop offset="100%" stop-color="#D12018"/></linearGradient>
+          <linearGradient id="mGreen" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#C6FF64"/><stop offset="100%" stop-color="#76D600"/></linearGradient>
+          <linearGradient id="mBlue" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#4AA4FF"/><stop offset="100%" stop-color="#0055D4"/></linearGradient>
+          <clipPath id="karm_m"><rect x="152" y="225" width="244" height="62" rx="31"/></clipPath>
+        </defs>
+        <rect x="4" y="4" width="504" height="504" rx="112" fill="url(#mBase)"/>
+        <g transform="translate(256 256) scale(1.14) translate(-256 -256)">
+          <g transform="translate(8, 0)">
+            <path d="M206 248 L346 364" fill="none" stroke="url(#mSilver)" stroke-width="62" stroke-linecap="round"/>
+            <g transform="rotate(-41 155 256)"><g clip-path="url(#karm_m)"><polygon points="144,217 277,217 249,295 116,295" fill="url(#mRed)"/><polygon points="277,217 344,217 316,295 249,295" fill="url(#mGreen)"/><polygon points="344,217 444,217 416,295 316,295" fill="url(#mBlue)"/></g></g>
+            <rect x="122" y="120" width="66" height="272" rx="33" fill="url(#mSilver)"/>
+          </g>
+        </g>
+        <rect x="6" y="6" width="500" height="500" rx="110" fill="none" stroke="url(#mRim)" stroke-width="5"/>
+      </svg>
+    </a>
+  </nav>
+</body>
+</html>`;
+}
+
 export const BROWSER_PARTITION = "persist:openkino-browser";
 const MOST_TABS = 12;
 const DOWNLOADS_KEPT = 8;
@@ -111,6 +220,8 @@ export type AppBrowserOptions = {
   /** A media file finished downloading in a project's tab: import it onto that project's canvas. */
   importDownload: (projectId: string, file: { path: string; url: string; page: string }) => Promise<string[]>;
   focusAddress?: (projectId: string) => void;
+  toggleAgentPanel?: (win: BrowserWindow) => void;
+  openExternalAgent?: (win: BrowserWindow) => void;
   log?: (line: string) => void;
 };
 
@@ -155,9 +266,63 @@ export function createAppBrowser(o: AppBrowserOptions) {
   const projects = new Map<string, ProjectTabs>();
   const byContents = new Map<number, { projectId: string; tab: Tab }>();
   /** Where each window shows its project's panel page area; insertion order = most recently placed last. */
-  const placements = new Map<BrowserWindow, { projectId: string; bounds: AppBrowserBounds | null }>();
+  const placements = new Map<BrowserWindow, { projectId: string; bounds: AppBrowserBounds | null; floatingAgentDock: boolean }>();
+  const floatingDocks = new Map<BrowserWindow, { view: WebContentsView; shown: boolean; locale: DesktopLocale }>();
   const hostFocusScopes = new Map<BrowserWindow, "browser" | "agent">();
   let lastBounds = FIRST_BOUNDS;
+
+  function ensureFloatingDock(win: BrowserWindow) {
+    const currentLocale: DesktopLocale = o.locale?.() === "zh-CN" ? "zh-CN" : "en";
+    const existing = floatingDocks.get(win);
+    if (existing) {
+      if (existing.locale !== currentLocale && !existing.view.webContents.isDestroyed()) {
+        existing.locale = currentLocale;
+        void existing.view.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(floatingAgentDockHtml(currentLocale))}`).catch(() => undefined);
+      }
+      return existing;
+    }
+    const view = new WebContentsView({
+      webPreferences: {
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        nodeIntegrationInSubFrames: false,
+        nodeIntegrationInWorker: false,
+        javascript: false,
+        webSecurity: true,
+        allowRunningInsecureContent: false,
+        webviewTag: false,
+        plugins: false,
+        navigateOnDragDrop: false,
+        spellcheck: false,
+        enableWebSQL: false,
+        devTools: false,
+      },
+    });
+    view.setBackgroundColor("#00000000");
+    view.setVisible(false);
+    win.contentView.addChildView(view);
+    const wc = view.webContents;
+    wc.setWindowOpenHandler(() => ({ action: "deny" }));
+    wc.on("will-navigate", (event, url) => {
+      event.preventDefault();
+      if (win.isDestroyed()) return;
+      if (url === "https://dock.openkino.invalid/toggle-agent") o.toggleAgentPanel?.(win);
+      else if (url === "https://dock.openkino.invalid/external-agent") o.openExternalAgent?.(win);
+    });
+    void wc.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(floatingAgentDockHtml(currentLocale))}`).catch(() => undefined);
+    const entry = { view, shown: false, locale: currentLocale };
+    floatingDocks.set(win, entry);
+    return entry;
+  }
+
+  function destroyFloatingDock(win: BrowserWindow) {
+    const dock = floatingDocks.get(win);
+    if (!dock) return;
+    floatingDocks.delete(win);
+    if (!win.isDestroyed()) win.contentView.removeChildView(dock.view);
+    if (!dock.view.webContents.isDestroyed()) dock.view.webContents.close({ waitForBeforeUnload: false });
+  }
   const asking = new Map<string, Promise<{ allow: boolean; remember: boolean }>>();
 
   const projectOf = (projectId: string) => {
@@ -418,7 +583,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       },
     });
     view.setVisible(false);
-    view.setBackgroundColor("#ffffff");
+    view.setBackgroundColor(BROWSER_BG);
     view.setBounds(lastBounds);
     const tab: Tab = { id: randomUUID(), view, title: "", favicon: null, faviconSite: null, faviconSeq: 0, docGeneration: 0, loading: false, typed: null, failed: null, crashed: false, host: null, shown: false, refusedHere: new Set(), driver: null, held: false, lastActor: { kind: "human" }, posts: { heldUntil: 0, by: "", allowed: 0, allowedUntil: 0, allowedAction: null, canWriteCanvas: false } };
     // Attached from the start, out of sight, so an Agent can read and capture it before it is first shown.
@@ -558,12 +723,13 @@ export function createAppBrowser(o: AppBrowserOptions) {
 
   /** Every project's front tab in the window that last placed that project; everything else out of sight. */
   function show({ raise = false }: { raise?: boolean } = {}) {
-    const front = new Map<Tab, { win: BrowserWindow; bounds: AppBrowserBounds }>();
+    const front = new Map<Tab, { win: BrowserWindow; bounds: AppBrowserBounds; floatingAgentDock: boolean }>();
+    const activeDockWindows = new Map<BrowserWindow, AppBrowserBounds>();
     for (const [win, placed] of placements) {
       if (win.isDestroyed() || !placed.bounds) continue;
       const p = projects.get(placed.projectId);
       const tab = p?.tabs.find(t => t.id === p.active);
-      if (tab) front.set(tab, { win, bounds: placed.bounds });
+      if (tab) front.set(tab, { win, bounds: placed.bounds, floatingAgentDock: placed.floatingAgentDock });
     }
     for (const p of projects.values()) for (const tab of p.tabs) {
       const at = front.get(tab);
@@ -575,7 +741,31 @@ export function createAppBrowser(o: AppBrowserOptions) {
         tab.view.setBounds(at.bounds);
         lastBounds = at.bounds;
         if (!tab.shown || raise || moved) { at.win.contentView.addChildView(tab.view); tab.view.setVisible(true); tab.shown = true; }
+        if (at.floatingAgentDock && at.bounds.width >= DOCK_WIDTH + 32 && at.bounds.height >= DOCK_HEIGHT + 32) {
+          activeDockWindows.set(at.win, at.bounds);
+        }
       } else if (tab.shown) { tab.view.setVisible(false); tab.shown = false; }
+    }
+    // Keep the floating Agent dock overlay above the active browser tab when Agent sidebar is collapsed, and hidden otherwise.
+    for (const [win, bounds] of activeDockWindows) {
+      if (win.isDestroyed()) continue;
+      const dock = ensureFloatingDock(win);
+      const zoom = win.webContents.isDestroyed() ? 1 : win.webContents.getZoomFactor();
+      const w = Math.round(DOCK_WIDTH * zoom);
+      const h = Math.round(DOCK_HEIGHT * zoom);
+      const x = Math.max(bounds.x, bounds.x + bounds.width - w - Math.round(DOCK_INSET_RIGHT * zoom));
+      const y = Math.max(bounds.y, bounds.y + bounds.height - h - Math.round(DOCK_INSET_BOTTOM * zoom));
+      dock.view.setBounds({ x, y, width: w, height: h });
+      win.contentView.addChildView(dock.view);
+      dock.view.setVisible(true);
+      dock.shown = true;
+    }
+    for (const [win, dock] of floatingDocks) {
+      if (win.isDestroyed()) { floatingDocks.delete(win); continue; }
+      if (!activeDockWindows.has(win) && dock.shown) {
+        dock.view.setVisible(false);
+        dock.shown = false;
+      }
     }
   }
 
@@ -701,19 +891,20 @@ export function createAppBrowser(o: AppBrowserOptions) {
     },
     focus(projectId: string) { const tab = tabOf(projectId, null); if (tab?.shown) tab.view.webContents.focus(); },
     /** Where `win`'s panel shows `projectId`'s front tab (null bounds: hidden or covered). */
-    place(win: BrowserWindow, projectId: string, bounds: AppBrowserBounds | null, { raise = false }: { raise?: boolean } = {}) {
+    place(win: BrowserWindow, projectId: string, bounds: AppBrowserBounds | null, { raise = false, floatingAgentDock = false }: { raise?: boolean; floatingAgentDock?: boolean } = {}) {
       const size = win.getContentBounds();
       const zoom = win.webContents.isDestroyed() ? 1 : win.webContents.getZoomFactor();
       const ok = bounds && [bounds.x, bounds.y, bounds.width, bounds.height].every(n => Number.isFinite(n)) && bounds.width >= 40 && bounds.height >= 40;
       const x = ok ? Math.max(0, Math.round(bounds.x * zoom)) : 0, y = ok ? Math.max(0, Math.round(bounds.y * zoom)) : 0;
       placements.delete(win);
-      placements.set(win, { projectId, bounds: ok ? { x, y, width: Math.max(0, Math.min(Math.round(bounds.width * zoom), size.width - x)), height: Math.max(0, Math.min(Math.round(bounds.height * zoom), size.height - y)) } : null });
+      placements.set(win, { projectId, bounds: ok ? { x, y, width: Math.max(0, Math.min(Math.round(bounds.width * zoom), size.width - x)), height: Math.max(0, Math.min(Math.round(bounds.height * zoom), size.height - y)) } : null, floatingAgentDock: Boolean(ok && floatingAgentDock) });
       show({ raise });
     },
     /** A window closed: its placement goes; tabs attached to it wait, detached, until a window shows their project. */
     disposeWindow(win: BrowserWindow) {
       placements.delete(win);
       hostFocusScopes.delete(win);
+      destroyFloatingDock(win);
       for (const p of projects.values()) for (const tab of p.tabs) if (tab.host === win) { tab.host = null; tab.shown = false; }
       show();
     },
@@ -732,6 +923,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     },
     closeAll() {
       writeSavedTabsNow();
+      for (const win of [...floatingDocks.keys()]) destroyFloatingDock(win);
       for (const id of [...projects.keys()]) api.closeProject(id, { forget: false });
     },
     owns: (contents: WebContents) => byContents.has(contents.id),

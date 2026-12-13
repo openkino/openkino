@@ -261,4 +261,83 @@ describe("PlatformService user profile & avatarUrl", () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it("caches verified raster avatarDataUrl in main process, falls back to /api/account/me, and clears cache on logout", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "openkino-platform-avatar-cache-"));
+    const pngBytes = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2f0AAAAASUVORK5CYII=",
+      "base64",
+    );
+    let avatarFetches = 0;
+    try {
+      const fakeFetch = (async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (url.endsWith("/api/auth/sign-in/email")) {
+          return new Response(JSON.stringify({
+            token: "tok-cache",
+            user: { id: "user-cache", email: "cache@openkino.app", name: "Cache User" },
+          }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url.endsWith("/api/account/wallet")) {
+          return new Response(JSON.stringify({ wallet: { available: 400, reserved: 0 } }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url.endsWith("/api/auth/get-session")) {
+          // Simulate get-session without image, forcing fallback to /api/account/me
+          return new Response(JSON.stringify({
+            user: { id: "user-cache", email: "cache@openkino.app", name: "Cache User", image: null },
+          }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url.endsWith("/api/account/me")) {
+          return new Response(JSON.stringify({
+            user: {
+              id: "user-cache",
+              email: "cache@openkino.app",
+              name: "Cache User",
+              image: "https://lh3.googleusercontent.com/a/cached-google-avatar=s96-c",
+            },
+          }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url === "https://lh3.googleusercontent.com/a/cached-google-avatar=s96-c") {
+          avatarFetches += 1;
+          return new Response(pngBytes, { status: 200, headers: { "Content-Type": "image/png" } });
+        }
+        if (url.endsWith("/api/auth/sign-out")) {
+          return new Response(JSON.stringify({ success: true }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
+      }) as typeof fetch;
+
+      const svc = new PlatformService(dir, {} as never, passThroughCipher, fakeFetch, {
+        origin: "http://127.0.0.1:4321",
+        development: true,
+        openExternal: async () => {},
+      });
+      await svc.authenticate({ action: "login", email: "cache@openkino.app", password: "password12345" });
+      const account = await svc.command({ action: "account" });
+      expect(account.avatarUrl).toBe("https://lh3.googleusercontent.com/a/cached-google-avatar=s96-c");
+      expect(account.avatarDataUrl).toBe(`data:image/png;base64,${pngBytes.toString("base64")}`);
+      expect(avatarFetches).toBe(1);
+
+      // Reload from disk: avatarDataUrl is immediately restored from avatar-cache.json with zero remote fetches
+      const reloaded = new PlatformService(dir, {} as never, passThroughCipher, fakeFetch, {
+        origin: "http://127.0.0.1:4321",
+        development: true,
+        openExternal: async () => {},
+      });
+      await reloaded.load();
+      const restored = await reloaded.command({ action: "account" });
+      expect(restored.avatarDataUrl).toBe(`data:image/png;base64,${pngBytes.toString("base64")}`);
+      expect(avatarFetches).toBe(1);
+
+      await reloaded.authenticate({ action: "logout" });
+      const signedOut = await reloaded.command({ action: "account" });
+      expect(signedOut.authenticated).toBe(false);
+      expect(signedOut.avatarDataUrl).toBeUndefined();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });
