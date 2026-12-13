@@ -618,6 +618,33 @@ let appBrowser: AppBrowser | undefined;
 let appBrowserAgent: AppBrowserAgent | undefined;
 let editNodes: EditNodes | undefined;
 type BrowserAccountsController = ReturnType<typeof import("./agent/agent-browser").createAgentBrowserRunner>["accounts"];
+/** Builds a crisp circular 16pt (@2x = 32px) NativeImage for macOS/Windows native menus. */
+function circularMenuAvatarIcon(dataUrl?: string): Electron.NativeImage | undefined {
+  if (!dataUrl || !dataUrl.startsWith("data:image/")) return undefined;
+  try {
+    const raw = nativeImage.createFromDataURL(dataUrl);
+    if (raw.isEmpty()) return undefined;
+    const size = 32;
+    const resized = raw.resize({ width: size, height: size, quality: "best" });
+    const bitmap = Buffer.from(resized.toBitmap());
+    const half = (size - 1) / 2;
+    const radius = size / 2;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const dist = Math.hypot(x - half, y - half);
+        if (dist > radius) {
+          bitmap[(y * size + x) * 4 + 3] = 0;
+        } else if (dist > radius - 1) {
+          const idx = (y * size + x) * 4 + 3;
+          bitmap[idx] = Math.round(bitmap[idx]! * (radius - dist));
+        }
+      }
+    }
+    return nativeImage.createFromBitmap(bitmap, { width: size, height: size, scaleFactor: 2 });
+  } catch {
+    return undefined;
+  }
+}
 /** The browser panel's ⋯ menu, native so it shows above the web page. */
 async function appBrowserMenu(owner: BrowserWindow, projectId: string, at: { x: number; y: number }, browserAccounts: BrowserAccountsController): Promise<void> {
   const browser = appBrowser!;
@@ -691,10 +718,14 @@ async function appBrowserMenu(owner: BrowserWindow, projectId: string, at: { x: 
   const importMenuItem: Electron.MenuItemConstructorOptions[] = sources.length && currentSite
     ? [{
         label: zh ? `从浏览器导入 ${currentSite.siteDomain} 登录` : `Import ${currentSite.siteDomain} login from browser`,
-        submenu: sources.flatMap(source => source.profiles.map(profile => ({
-          label: source.profiles.length > 1 ? `${source.label} · ${profile.name}` : source.label,
-          click: run(() => importFrom(source.browser, profile.directory, profile.name)),
-        }))),
+        submenu: sources.flatMap(source => source.profiles.map(profile => {
+          const icon = circularMenuAvatarIcon(profile.avatarDataUrl);
+          return {
+            label: (source.profiles.length > 1 ? `${source.label} · ${profile.name}` : source.label).replaceAll("&", "&&"),
+            ...(icon ? { icon } : {}),
+            click: run(() => importFrom(source.browser, profile.directory, profile.name)),
+          };
+        })),
       }]
     : [];
   const items: Electron.MenuItemConstructorOptions[] = [
@@ -1674,10 +1705,12 @@ async function initialize(): Promise<void> {
         if (siteAccounts.length > 0) {
           items.push({ label: zh ? `${currentSite.siteDomain} 浏览器账号` : `${currentSite.siteDomain} browser accounts`, enabled: false });
           for (const acct of siteAccounts) {
+            const icon = circularMenuAvatarIcon(acct.avatarDataUrl);
             items.push({
               label: acct.name.replaceAll("&", "&&"),
               type: "radio",
               checked: acct.active === true,
+              ...(icon ? { icon } : {}),
               click: () => {
                 void canvasTools.browser.accounts.activate(acct.id).catch((error: unknown) => {
                   dialog.showErrorBox(zh ? "内置浏览器" : "Built-in Browser", error instanceof Error ? error.message : String(error));
@@ -1689,8 +1722,9 @@ async function initialize(): Promise<void> {
         }
       }
       if (summary) {
+        const platformIcon = circularMenuAvatarIcon(summary.avatarDataUrl);
         items.push(
-          { label: (summary.name ? `${summary.name} · ${summary.email}` : summary.email).replaceAll("&", "&&"), enabled: false },
+          { label: (summary.name ? `${summary.name} · ${summary.email}` : summary.email).replaceAll("&", "&&"), enabled: false, ...(platformIcon ? { icon: platformIcon } : {}) },
           { label: zh ? "账号与积分…" : "Account && credits…", click: () => { if (!owner.isDestroyed()) owner.webContents.send("studio:open-platform-account"); } },
         );
       } else {

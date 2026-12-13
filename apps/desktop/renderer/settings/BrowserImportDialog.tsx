@@ -285,6 +285,14 @@ export function BrowserImportDialog({
               <span>{zh ? "选择浏览器账号（Profile）" : "Browser and profile"}</span>
               <div className="browser-import-profile-picker">
                 <BrowserSourceIcon browser={choice?.browser} size="sm" />
+                {choice?.avatarDataUrl && (
+                  <img
+                    className="browser-site-account-avatar"
+                    src={choice.avatarDataUrl}
+                    alt=""
+                    aria-hidden="true"
+                  />
+                )}
                 <Select
                   aria-label={zh ? "选择浏览器账号" : "Browser and profile"}
                   value={String(profileIndex)}
