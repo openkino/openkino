@@ -44,6 +44,7 @@ export const appBrowserRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("open"), text: z.string().max(8192).optional() }).strict(),
   z.object({ action: z.literal("close"), tabId }).strict(),
   z.object({ action: z.literal("select"), tabId }).strict(),
+  z.object({ action: z.literal("reorder"), tabId, toIndex: z.number().int().min(0).max(50) }).strict(),
   z.object({ action: z.literal("go"), tabId: tabId.optional(), text: z.string().max(8192) }).strict(),
   z.object({ action: z.enum(["back", "forward", "reload", "stop"]), tabId: tabId.optional() }).strict(),
   z.object({ action: z.literal("focus") }).strict(),

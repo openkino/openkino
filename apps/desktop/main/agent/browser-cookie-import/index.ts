@@ -1,6 +1,6 @@
 // Adapted from Orca. Copyright (c) 2026 Lovecast Inc. MIT; see third_party/orca/LICENSE.
 import { DatabaseSync } from "node:sqlite";
-import { browsers, cookiesPath, detectBrowserImportSources, rootPath, safeDirectory } from "./sources";
+import { browsers, cookiesPath, detectBrowserImportSources, readBrowserProfileAvatarDataUrl, rootPath, safeDirectory } from "./sources";
 import { createSnapshot } from "./snapshot";
 import { decryptValue, readKey } from "./decryption";
 import {
@@ -17,6 +17,7 @@ export {
   cookieMatchesTargetSite,
   detectBrowserImportSources,
   normalizeCookieImportTargetUrl,
+  readBrowserProfileAvatarDataUrl,
   targetSiteDomains,
   targetSiteScopeDomain,
   type CookieImportTargetSite,

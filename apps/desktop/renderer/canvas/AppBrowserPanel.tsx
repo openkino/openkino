@@ -127,6 +127,9 @@ export function AppBrowserHeaderTabs({ state, browserOpen, onBrowserOpenChange }
   onBrowserOpenChange: (open: boolean) => boolean | Promise<boolean> | void;
 }) {
   const copy = useBrowserCopy();
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const draggingIdRef = useRef<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ id: string; side: "before" | "after" } | null>(null);
   const select = async (tabId: string) => {
     if ((await onBrowserOpenChange(true)) === false) return;
     void studio().appBrowser?.({ action: "select", tabId });
@@ -142,10 +145,43 @@ export function AppBrowserHeaderTabs({ state, browserOpen, onBrowserOpenChange }
     void studio().appBrowser?.({ action: "close", tabId });
     if (!remaining.length) void onBrowserOpenChange(false);
   };
+  const commitDrop = (sourceId: string, targetId: string, side: "before" | "after") => {
+    if (sourceId === targetId) return;
+    const fromIndex = state.tabs.findIndex(t => t.id === sourceId);
+    const overIndex = state.tabs.findIndex(t => t.id === targetId);
+    if (fromIndex < 0 || overIndex < 0) return;
+    let toIndex = side === "after" ? overIndex + 1 : overIndex;
+    if (fromIndex < toIndex) toIndex -= 1;
+    if (toIndex !== fromIndex) void studio().appBrowser?.({ action: "reorder", tabId: sourceId, toIndex });
+  };
   return <div className="app-browser-tabs" role="tablist" aria-label={copy.ariaBrowser}>
     <div className="app-browser-tab-list">
       {state.tabs.length > 0
-        ? state.tabs.map(item => <TabChip key={item.id} tab={item} active={browserOpen && item.id === state.active} onSelect={select} onClose={close} />)
+        ? state.tabs.map(item => (
+            <TabChip
+              key={item.id}
+              tab={item}
+              active={browserOpen && item.id === state.active}
+              dragging={draggingId === item.id}
+              dropSide={dropTarget?.id === item.id ? dropTarget.side : null}
+              onSelect={select}
+              onClose={close}
+              onDragStartTab={id => { draggingIdRef.current = id; setDraggingId(id); setDropTarget(null); }}
+              onDragOverTab={(targetId, side) => {
+                const src = draggingIdRef.current;
+                if (!src || src === targetId) { setDropTarget(null); return; }
+                setDropTarget(prev => prev?.id === targetId && prev.side === side ? prev : { id: targetId, side });
+              }}
+              onDropTab={(targetId, side, transferId) => {
+                const src = draggingIdRef.current || transferId;
+                if (src) commitDrop(src, targetId, side);
+                draggingIdRef.current = null;
+                setDraggingId(null);
+                setDropTarget(null);
+              }}
+              onDragEndTab={() => { draggingIdRef.current = null; setDraggingId(null); setDropTarget(null); }}
+            />
+          ))
         : <div className="app-browser-tab app-browser-tab-resident" role="tab" aria-selected={false} title={copy.browserTab} onClick={open}>
             <Globe size={12} />
             <span className="title">{copy.browserTab}</span>
@@ -455,7 +491,7 @@ function BrowserBarProfileButton({ tabAddress, tabHost }: { tabAddress?: string;
   const copy = useBrowserCopy();
   const [account, setAccount] = useState<PlatformResult>();
   const [brokenAvatar, setBrokenAvatar] = useState<string>();
-  const [browserAccounts, setBrowserAccounts] = useState<Array<{ id: string; name: string; url?: string; active?: boolean; lastLoginAt?: string | null; pendingLogin?: boolean }>>([]);
+  const [browserAccounts, setBrowserAccounts] = useState<Array<{ id: string; name: string; url?: string; active?: boolean; lastLoginAt?: string | null; pendingLogin?: boolean; avatarDataUrl?: string }>>([]);
   useEffect(() => {
     let alive = true;
     let seq = 0;
@@ -494,9 +530,10 @@ function BrowserBarProfileButton({ tabAddress, tabHost }: { tabAddress?: string;
     }) ?? null;
   })();
   const signedIn = account?.authenticated === true;
+  const siteAvatarSrc = activeSiteAccount?.avatarDataUrl && activeSiteAccount.avatarDataUrl !== brokenAvatar ? activeSiteAccount.avatarDataUrl : undefined;
   const preferredAvatar = signedIn ? (account?.avatarDataUrl || account?.avatarUrl) : undefined;
   const avatarSrc = preferredAvatar && preferredAvatar !== brokenAvatar ? preferredAvatar : undefined;
-  useEffect(() => { setBrokenAvatar(undefined); }, [account?.email, account?.avatarDataUrl, account?.avatarUrl]);
+  useEffect(() => { setBrokenAvatar(undefined); }, [account?.email, account?.avatarDataUrl, account?.avatarUrl, activeSiteAccount?.id, activeSiteAccount?.avatarDataUrl]);
   const initial = Array.from((account?.name || account?.email || "U").trim())[0]?.toUpperCase() || "U";
   const label = activeSiteAccount
     ? copy.profileAccount(activeSiteAccount.name)
@@ -518,13 +555,17 @@ function BrowserBarProfileButton({ tabAddress, tabHost }: { tabAddress?: string;
       onClick={openMenu}
     >
       {activeSiteAccount
-        ? <span
-            className="platform-account-avatar app-browser-profile-avatar app-browser-site-account-avatar"
-            style={{ background: `hsl(${siteAccountHue(activeSiteAccount.id)} 56% 36%)` }}
-            aria-hidden="true"
-          >
-            <span>{siteAccountInitial(activeSiteAccount.name)}</span>
-          </span>
+        ? siteAvatarSrc
+          ? <span className="platform-account-avatar app-browser-profile-avatar app-browser-site-account-avatar" aria-hidden="true">
+              <img key={siteAvatarSrc} src={siteAvatarSrc} alt="" onError={() => setBrokenAvatar(siteAvatarSrc)} />
+            </span>
+          : <span
+              className="platform-account-avatar app-browser-profile-avatar app-browser-site-account-avatar"
+              style={{ background: `hsl(${siteAccountHue(activeSiteAccount.id)} 56% 36%)` }}
+              aria-hidden="true"
+            >
+              <span>{siteAccountInitial(activeSiteAccount.name)}</span>
+            </span>
         : signedIn
           ? <span className="platform-account-avatar app-browser-profile-avatar" aria-hidden="true">
               {avatarSrc
@@ -538,25 +579,76 @@ function BrowserBarProfileButton({ tabAddress, tabHost }: { tabAddress?: string;
   );
 }
 
-function TabChip({ tab, active, onSelect, onClose }: { tab: AppBrowserTab; active: boolean; onSelect: (id: string) => void; onClose: (id: string) => void }) {
+function TabChip({
+  tab,
+  active,
+  dragging,
+  dropSide,
+  onSelect,
+  onClose,
+  onDragStartTab,
+  onDragOverTab,
+  onDropTab,
+  onDragEndTab,
+}: {
+  tab: AppBrowserTab;
+  active: boolean;
+  dragging: boolean;
+  dropSide: "before" | "after" | null;
+  onSelect: (id: string) => void;
+  onClose: (id: string) => void;
+  onDragStartTab: (id: string) => void;
+  onDragOverTab: (id: string, side: "before" | "after") => void;
+  onDropTab: (id: string, side: "before" | "after", transferId?: string) => void;
+  onDragEndTab: () => void;
+}) {
   const copy = useBrowserCopy();
   const [brokenFavicon, setBrokenFavicon] = useState<string | null>(null);
   useEffect(() => { setBrokenFavicon(null); }, [tab.favicon]);
   const title = tab.title || tab.address.host || copy.newTab;
   const favicon = tab.favicon && tab.favicon !== brokenFavicon ? tab.favicon : null;
   const matchedSite = matchSupportedBrowserSite(tab.address.host);
-  return <div className="app-browser-tab" role="tab" aria-selected={active} title={title} onClick={() => onSelect(tab.id)} onAuxClick={event => { if (event.button === 1) onClose(tab.id); }}>
+  const sideFor = (event: React.DragEvent<HTMLDivElement>): "before" | "after" => {
+    const r = event.currentTarget.getBoundingClientRect();
+    return event.clientX >= r.left + r.width / 2 ? "after" : "before";
+  };
+  return <div
+    className="app-browser-tab"
+    role="tab"
+    aria-selected={active}
+    data-dragging={dragging || undefined}
+    data-drop-side={dropSide || undefined}
+    title={title}
+    draggable
+    onClick={() => onSelect(tab.id)}
+    onAuxClick={event => { if (event.button === 1) onClose(tab.id); }}
+    onDragStart={event => {
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", tab.id);
+      onDragStartTab(tab.id);
+    }}
+    onDragOver={event => {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      onDragOverTab(tab.id, sideFor(event));
+    }}
+    onDrop={event => {
+      event.preventDefault();
+      onDropTab(tab.id, sideFor(event), event.dataTransfer.getData("text/plain") || undefined);
+    }}
+    onDragEnd={onDragEndTab}
+  >
     {tab.loading
       ? <LoaderCircle size={12} className="spin" />
       : tab.driver
         ? <span className="app-browser-driven" aria-label={copy.agentActive} />
         : favicon
-          ? <img className="app-browser-favicon" src={favicon} alt="" referrerPolicy="no-referrer" onError={() => setBrokenFavicon(favicon)} />
+          ? <img className="app-browser-favicon" src={favicon} alt="" referrerPolicy="no-referrer" draggable={false} onError={() => setBrokenFavicon(favicon)} />
           : matchedSite
             ? <BrowserSiteLogo siteId={matchedSite.id} size="xs" />
             : <Globe size={12} />}
     <span className="title">{title}</span>
-    <button type="button" aria-label={copy.closeTab} onClick={event => { event.stopPropagation(); onClose(tab.id); }}><X size={12} /></button>
+    <button type="button" draggable={false} aria-label={copy.closeTab} onClick={event => { event.stopPropagation(); onClose(tab.id); }}><X size={12} /></button>
   </div>;
 }
 

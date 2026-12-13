@@ -9,7 +9,7 @@ import type { BrowserAccount, BrowserBatchImportInput, BrowserBatchImportResult,
 import { SUPPORTED_BROWSER_SITES, canonicalSiteScopeDomain } from "../../../../packages/shared/domain/browser-sites";
 import { h264EncoderArgs, mediaRuntimeInfo } from "../media/media";
 import { ownLoopback } from "../app/own-loopback";
-import { cookieMatchesTargetSite, detectBrowserImportSources, normalizeCookieImportTargetUrl, readBrowserImportCookies, readBrowserImportCookiesBatch, scanBrowserImportSites, targetSiteScopeDomain, type AgentBrowserCookie, type CookieImportTargetSite } from "./browser-cookie-import";
+import { cookieMatchesTargetSite, detectBrowserImportSources, normalizeCookieImportTargetUrl, readBrowserImportCookies, readBrowserImportCookiesBatch, readBrowserProfileAvatarDataUrl, scanBrowserImportSites, targetSiteScopeDomain, type AgentBrowserCookie, type CookieImportTargetSite } from "./browser-cookie-import";
 
 /** Host bridge letting Browser Accounts store and use credentials directly in OpenKino's built-in browser session. */
 export interface EmbeddedBrowserCredentials {
@@ -247,6 +247,8 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
       throw error;
     }
   };
+  const sanitizeAvatarDataUrl = (raw?: string): string | undefined =>
+    typeof raw === "string" && raw.length <= 400_000 && /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(raw) ? raw : undefined;
   const sanitizeAccount = (account: StoredBrowserAccount): StoredBrowserAccount => {
     let next = account;
     if (account.url) {
@@ -256,6 +258,13 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     if (account.pendingLoginUrl) {
       const cleanPending = normalizeCookieImportTargetUrl(account.pendingLoginUrl)?.url;
       if (cleanPending && cleanPending !== account.pendingLoginUrl) next = { ...next, pendingLoginUrl: cleanPending };
+    }
+    if (account.avatarDataUrl !== undefined) {
+      const cleanAvatar = sanitizeAvatarDataUrl(account.avatarDataUrl);
+      if (cleanAvatar !== account.avatarDataUrl) {
+        const { avatarDataUrl: _drop, ...rest } = next;
+        next = cleanAvatar ? { ...rest, avatarDataUrl: cleanAvatar } : rest;
+      }
     }
     return next;
   };
@@ -764,9 +773,43 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
     save(listRaw().map(entry => entry.id === account.id ? updated : entry));
     return toPublicAccount(updated);
   };
+  let avatarsBackfilled = false;
+  const backfillImportedProfileAvatars = async (current: StoredBrowserAccount[]): Promise<StoredBrowserAccount[]> => {
+    if (avatarsBackfilled || process.platform !== "darwin") return current;
+    avatarsBackfilled = true;
+    const missing = current.filter(entry => !entry.avatarDataUrl && entry.credentialSource === "imported" && entry.name.includes("·"));
+    if (!missing.length) return current;
+    const sources = await detectBrowserImportSources(importReadOptions.home).catch(() => []);
+    const avatarByProfileName = new Map<string, string | null>();
+    for (const source of sources) {
+      for (const profile of source.profiles) {
+        const key = profile.name.trim().toLowerCase();
+        if (!key || !profile.avatarDataUrl) continue;
+        const prev = avatarByProfileName.get(key);
+        if (prev === undefined) avatarByProfileName.set(key, profile.avatarDataUrl);
+        else if (prev !== profile.avatarDataUrl) avatarByProfileName.set(key, null);
+      }
+    }
+    let changed = false;
+    const next = current.map(entry => {
+      if (entry.avatarDataUrl || entry.credentialSource !== "imported" || !entry.name.includes("·")) return entry;
+      const suffix = entry.name.split("·").slice(1).join("·").trim().replace(/\s*\(\d+\)$/, "").toLowerCase();
+      const matched = suffix ? avatarByProfileName.get(suffix) : undefined;
+      const clean = matched ? sanitizeAvatarDataUrl(matched) : undefined;
+      if (!clean) return entry;
+      changed = true;
+      return { ...entry, avatarDataUrl: clean };
+    });
+    if (changed) save(next);
+    return next;
+  };
   const accounts = {
     async list() {
-      return withAccountStoreLock(async () => (await reconcileLegacyMultiActive(listRaw())).map(toPublicAccount));
+      return withAccountStoreLock(async () => {
+        const reconciled = await reconcileLegacyMultiActive(listRaw());
+        const enriched = await backfillImportedProfileAvatars(reconciled);
+        return enriched.map(toPublicAccount);
+      });
     },
     importSources: detectBrowserImportSources,
     async scanImportSources(input: BrowserImportScanInput): Promise<BrowserImportScanResult> {
@@ -802,6 +845,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
           throw new Error("Please enter a valid website URL (for example, https://example.com) so only that site's cookies are copied.");
         }
         const result = await readBrowserImportCookies({ browser: input.browser, profileDirectory: input.profileDirectory, targetSite }, importReadOptions);
+        const profileAvatarDataUrl = sanitizeAvatarDataUrl(readBrowserProfileAvatarDataUrl(input.browser, input.profileDirectory, importReadOptions.home));
         if (embedded) {
           const scopeDomain = targetSiteScopeDomain(targetSite);
           const now = new Date().toISOString();
@@ -809,8 +853,8 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
           const savedUrl = resolveImportedAccountUrl(targetSite, result.cookies);
           const effectiveUrl = savedUrl !== targetSite.url ? savedUrl : (existing?.url ?? targetSite.url);
           const savedAccount: StoredBrowserAccount = existing
-            ? { ...clearPendingFields(existing), url: effectiveUrl, lastLoginAt: now, active: true, credentialSource: "imported" }
-            : { id: accountId, name: newName!, url: savedUrl, lastLoginAt: now, active: true, credentialSource: "imported" };
+            ? { ...clearPendingFields(existing), url: effectiveUrl, lastLoginAt: now, active: true, credentialSource: "imported", ...(profileAvatarDataUrl ? { avatarDataUrl: profileAvatarDataUrl } : {}) }
+            : { id: accountId, name: newName!, url: savedUrl, lastLoginAt: now, active: true, credentialSource: "imported", ...(profileAvatarDataUrl ? { avatarDataUrl: profileAvatarDataUrl } : {}) };
           const written = await commitEmbeddedSiteCookies({
             targetSite,
             cookies: result.cookies,
@@ -898,6 +942,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
           profileDirectory: input.profileDirectory,
           targetSites: targets.map(t => t.targetSite),
         }, importReadOptions);
+        const profileAvatarDataUrl = sanitizeAvatarDataUrl(readBrowserProfileAvatarDataUrl(input.browser, input.profileDirectory, importReadOptions.home));
         let anyCommitted = false;
         for (let i = 0; i < targets.length; i++) {
           const { index, targetSite, scopeDomain, name } = targets[i];
@@ -929,6 +974,7 @@ export function createAgentBrowserRunner(dataRoot: string, options: { embeddedBr
                 lastLoginAt: now,
                 active: true,
                 credentialSource: "imported",
+                ...(profileAvatarDataUrl ? { avatarDataUrl: profileAvatarDataUrl } : {}),
               };
               const written = await commitEmbeddedSiteCookies({
                 targetSite,

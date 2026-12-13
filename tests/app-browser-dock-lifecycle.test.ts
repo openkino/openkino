@@ -139,6 +139,15 @@ describe("built-in browser floating dock lifecycle & zoom sync", () => {
       browser.takeOver("proj-1", tabId!, true);
       expect(cursor!.visible).toBe(false);
 
+      // Tab reordering updates tab order cleanly and clamps out-of-bounds indices
+      const tab2 = browser.open("proj-1", win as never, "https://two.example/", { front: false })!;
+      const tab3 = browser.open("proj-1", win as never, "https://three.example/", { front: false })!;
+      expect(browser.state("proj-1").tabs.map(t => t.id)).toEqual([tabId, tab3, tab2]);
+      browser.reorder("proj-1", tab2, 0);
+      expect(browser.state("proj-1").tabs.map(t => t.id)).toEqual([tab2, tabId, tab3]);
+      browser.reorder("proj-1", tab2, 99);
+      expect(browser.state("proj-1").tabs.map(t => t.id)).toEqual([tabId, tab3, tab2]);
+
       // Closing the active project MUST hide the floating dock immediately
       browser.closeProject("proj-1");
       expect(dock!.visible).toBe(false);

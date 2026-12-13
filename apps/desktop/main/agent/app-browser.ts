@@ -1100,6 +1100,18 @@ export function createAppBrowser(o: AppBrowserOptions) {
       syncSavedTabs(projectId);
       tell(projectId);
     },
+    reorder(projectId: string, tabId: string, toIndex: number) {
+      const p = projects.get(projectId);
+      if (!p || p.tabs.length < 2) return;
+      const from = p.tabs.findIndex(t => t.id === tabId);
+      if (from < 0) return;
+      const target = Math.max(0, Math.min(Math.trunc(toIndex), p.tabs.length - 1));
+      if (from === target) return;
+      const [moved] = p.tabs.splice(from, 1);
+      p.tabs.splice(target, 0, moved);
+      syncSavedTabs(projectId);
+      tell(projectId);
+    },
     go(projectId: string, owner: BrowserWindow | null, tabId: string | null, text: string, actor: Tab["lastActor"] = { kind: "human" }) {
       const tab = tabOf(projectId, tabId);
       const address = typedAddress(text);

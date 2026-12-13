@@ -7,7 +7,7 @@ import {
   cookieMatchesTargetSite,
   normalizeCookieImportTargetUrl,
 } from "../apps/desktop/main/agent/browser-cookie-import/cookie-domain";
-import { readBrowserImportCookies, readBrowserImportCookiesBatch, scanBrowserImportSites, type AgentBrowserCookie } from "../apps/desktop/main/agent/browser-cookie-import";
+import { detectBrowserImportSources, readBrowserImportCookies, readBrowserImportCookiesBatch, readBrowserProfileAvatarDataUrl, scanBrowserImportSites, type AgentBrowserCookie } from "../apps/desktop/main/agent/browser-cookie-import";
 import { createAgentBrowserRunner, type EmbeddedBrowserCredentials } from "../apps/desktop/main/agent/agent-browser";
 import { browsers, rootPath } from "../apps/desktop/main/agent/browser-cookie-import/sources";
 
@@ -674,6 +674,45 @@ describe("browser cookie import target site scoping", () => {
       expect(storedCookies.filter(c => c.domain === ".x.com").map(c => c.value).sort()).toEqual(["B1", "B2"]);
     } finally {
       fs.rmSync(dataRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("extracts verified raster Chrome profile avatar data URLs and rejects SVG/traversal files", async () => {
+    const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), "openkino-profile-avatar-"));
+    try {
+      const chromeRoot = path.join(fakeHome, "Library", "Application Support", "Google", "Chrome");
+      const p1 = path.join(chromeRoot, "Profile 1");
+      const p2 = path.join(chromeRoot, "Profile 2");
+      fs.mkdirSync(path.join(p1, "Network"), { recursive: true });
+      fs.mkdirSync(path.join(p2, "Network"), { recursive: true });
+      fs.writeFileSync(path.join(p1, "Network", "Cookies"), "");
+      fs.writeFileSync(path.join(p2, "Network", "Cookies"), "");
+      const pngBytes = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2f0AAAAASUVORK5CYII=",
+        "base64",
+      );
+      fs.writeFileSync(path.join(p1, "Google Profile Picture.png"), pngBytes);
+      fs.writeFileSync(path.join(p2, "evil.svg"), "<svg xmlns='http://www.w3.org/2000/svg'/>");
+      fs.writeFileSync(path.join(chromeRoot, "Local State"), JSON.stringify({
+        profile: {
+          info_cache: {
+            "Profile 1": { name: "popshot", gaia_picture_file_name: "Google Profile Picture.png" },
+            "Profile 2": { name: "bad", gaia_picture_file_name: "evil.svg" },
+          },
+        },
+      }));
+
+      const sources = await detectBrowserImportSources(fakeHome);
+      expect(sources).toHaveLength(1);
+      const popshotProfile = sources[0].profiles.find(p => p.directory === "Profile 1");
+      const badProfile = sources[0].profiles.find(p => p.directory === "Profile 2");
+      expect(popshotProfile?.avatarDataUrl).toBe(`data:image/png;base64,${pngBytes.toString("base64")}`);
+      expect(badProfile?.avatarDataUrl).toBeUndefined();
+      expect(readBrowserProfileAvatarDataUrl("chrome", "Profile 1", fakeHome)).toBe(popshotProfile?.avatarDataUrl);
+      expect(readBrowserProfileAvatarDataUrl("chrome", "Profile 2", fakeHome)).toBeUndefined();
+      expect(readBrowserProfileAvatarDataUrl("chrome", "../etc", fakeHome)).toBeUndefined();
+    } finally {
+      fs.rmSync(fakeHome, { recursive: true, force: true });
     }
   });
 });

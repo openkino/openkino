@@ -162,7 +162,9 @@ export function BrowserAccountsSettings() {
           </>
         ) : (
           <>
-            <span className="browser-site-account-dot" data-active={isActiveVerified || undefined} data-imported={(isActiveConfirmed && isImported) || undefined} aria-hidden="true" />
+            {account.avatarDataUrl
+              ? <img className="browser-site-account-avatar" src={account.avatarDataUrl} alt="" aria-hidden="true" />
+              : <span className="browser-site-account-dot" data-active={isActiveVerified || undefined} data-imported={(isActiveConfirmed && isImported) || undefined} aria-hidden="true" />}
             <span className="browser-site-account-name">{account.name}</span>
             {isActiveConfirmed && (
               <span className="browser-site-account-badge active">{isImported ? (zh ? "Cookie 已启用" : "Cookies active") : (zh ? "当前使用" : "Active")}</span>

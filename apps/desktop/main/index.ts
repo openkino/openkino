@@ -1641,6 +1641,7 @@ async function initialize(): Promise<void> {
     if (request.action === "open") return browser.open(projectId, owner, request.text ?? null);
     if (request.action === "close") return browser.close(projectId, request.tabId);
     if (request.action === "select") return browser.select(projectId, request.tabId);
+    if (request.action === "reorder") return browser.reorder(projectId, request.tabId, request.toIndex);
     if (request.action === "go") return browser.go(projectId, owner, request.tabId ?? null, request.text);
     if (request.action === "back") return browser.back(projectId, request.tabId ?? null);
     if (request.action === "forward") return browser.forward(projectId, request.tabId ?? null);

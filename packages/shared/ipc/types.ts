@@ -381,8 +381,10 @@ export interface BrowserAccount {
   pendingLogin?: boolean;
   /** Whether the stored credentials came from interactive sign-in or cookie import. */
   credentialSource?: "signin" | "imported";
+  /** Verified raster profile avatar data URL captured from the source browser profile. */
+  avatarDataUrl?: string;
 }
-export type BrowserImportSource = { browser: string; label: string; profiles: { directory: string; name: string }[] };
+export type BrowserImportSource = { browser: string; label: string; profiles: { directory: string; name: string; avatarDataUrl?: string }[] };
 export type BrowserImportScanInput = { browser: string; profileDirectory: string };
 export type BrowserImportScanResult = { sites: { siteId: string; siteDomain: string; cookieCount: number }[] };
 /** Imports cookies for one target website from a browser profile, into an existing account or a new one named `name`. */
