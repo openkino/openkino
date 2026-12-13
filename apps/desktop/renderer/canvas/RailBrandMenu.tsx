@@ -4,7 +4,6 @@ import openkinoMark from "../../../../assets/brand/openkino-mark.svg";
 import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
 
 export type RailBrandMenuProps = {
-  browserActive?: boolean;
   onHome: () => void;
   onAllProjects: () => void;
   onNewProject: () => void;
@@ -16,7 +15,6 @@ export type RailBrandMenuProps = {
 
 /** LibTV-style top-left logo that morphs into a menu trigger on hover and reveals project & desktop actions. */
 export function RailBrandMenu({
-  browserActive = false,
   onHome,
   onAllProjects,
   onNewProject,
@@ -38,12 +36,6 @@ export function RailBrandMenu({
   };
 
   useEffect(() => clearTimers, []);
-  useEffect(() => {
-    if (browserActive) {
-      clearTimers();
-      setOpen(false);
-    }
-  }, [browserActive]);
 
   useEffect(() => {
     if (!open) return;
@@ -62,8 +54,6 @@ export function RailBrandMenu({
   }, [open]);
 
   const scheduleOpen = () => {
-    // While the built-in browser is open, avoid hover-popping a DOM menu that would cover/hide the live webpage.
-    if (browserActive) return;
     clearTimers();
     openTimer.current = setTimeout(() => setOpen(true), 90);
   };
@@ -78,20 +68,6 @@ export function RailBrandMenu({
     clearTimers();
     setOpen(false);
     action();
-  };
-
-  const openNativeBrowserMenu = async (target: HTMLButtonElement) => {
-    const r = target.getBoundingClientRect();
-    const picked = await window.studio.appBrowser?.({ action: "brand_menu", x: r.left, y: r.bottom + 4 });
-    if (typeof picked !== "string") return;
-    if (picked === "home") onHome();
-    else if (picked === "all-projects") onAllProjects();
-    else if (picked === "new-project") onNewProject();
-    else if (picked === "rename-project") onRenameProject();
-    else if (picked === "export-project") onExportProject();
-    else if (picked === "delete-project") onDeleteProject();
-    else if (picked === "new-desktop") void window.studio.openDesktop?.({});
-    else if (picked.startsWith("desktop:")) void window.studio.openDesktop?.({ desktopId: picked.slice("desktop:".length) });
   };
 
   return (
@@ -114,14 +90,7 @@ export function RailBrandMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         data-open={open || undefined}
-        onClick={event => {
-          clearTimers();
-          if (browserActive) {
-            void openNativeBrowserMenu(event.currentTarget);
-            return;
-          }
-          setOpen(v => !v);
-        }}
+        onClick={() => { clearTimers(); setOpen(v => !v); }}
       >
         <img className="rail-brand-logo" src={openkinoMark} alt="" aria-hidden="true" />
         <Menu size={18} className="rail-brand-hamburger" aria-hidden="true" />

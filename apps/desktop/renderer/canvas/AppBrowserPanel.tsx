@@ -169,9 +169,11 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
   const [typed, setTyped] = useState<string | null>(null);
   const [connectedSiteIds, setConnectedSiteIds] = useState<Set<string>>(new Set());
   const [siteOpenUrls, setSiteOpenUrls] = useState<Map<string, string>>(new Map());
+  const [frozenFrame, setFrozenFrame] = useState<string | null>(null);
   const pageArea = useRef<HTMLDivElement>(null);
   const address = useRef<HTMLInputElement>(null);
   const hiddenByCover = useRef(false);
+  const placeSeq = useRef(0);
   const tab = open ? state.tabs.find(t => t.id === state.active) ?? null : null;
   const tabId = tab?.id ?? null;
   const shown = visible && open && Boolean(tab);
@@ -290,21 +292,50 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
     }
   }, [tabId, shown, tab?.address.state]);
 
+  useEffect(() => {
+    setFrozenFrame(null);
+  }, [tabId, pageShown]);
+
   // Keep placement lifecycle bound only to stable tab identity, visibility & collapsed Agent dock state.
   const place = useCallback(() => {
+    const seq = ++placeSeq.current;
     const area = pageArea.current;
     if (!shown || !area || !tabId) {
+      hiddenByCover.current = false;
+      setFrozenFrame(null);
       void studio().appBrowser?.({ action: "place", bounds: null, floatingAgentDock: false });
       return;
     }
-    hiddenByCover.current = covered(area);
-    void studio().appBrowser?.({
-      action: "place",
-      bounds: hiddenByCover.current ? null : pageBounds(area),
-      raise: true,
-      floatingAgentDock: !hiddenByCover.current && !agentOpen,
-    });
-  }, [shown, tabId, agentOpen]);
+    const nowCovered = covered(area);
+    const wasCovered = hiddenByCover.current;
+    hiddenByCover.current = nowCovered;
+    if (!nowCovered) {
+      void studio().appBrowser?.({
+        action: "place",
+        bounds: pageBounds(area),
+        raise: true,
+        floatingAgentDock: !agentOpen,
+      }).then(() => {
+        if (placeSeq.current === seq) setFrozenFrame(null);
+      });
+      return;
+    }
+    if (!wasCovered && pageShown) {
+      // Snapshot the live webpage first so overlapping hover menus/dropdowns float over the real page instead of a black box.
+      void studio().appBrowser?.({ action: "snapshot" }).then(frame => {
+        if (placeSeq.current !== seq) return;
+        if (typeof frame === "string" && frame.startsWith("data:image/")) setFrozenFrame(frame);
+        requestAnimationFrame(() => {
+          if (placeSeq.current !== seq) return;
+          void studio().appBrowser?.({ action: "place", bounds: null, floatingAgentDock: false });
+        });
+      }).catch(() => {
+        if (placeSeq.current === seq) void studio().appBrowser?.({ action: "place", bounds: null, floatingAgentDock: false });
+      });
+      return;
+    }
+    void studio().appBrowser?.({ action: "place", bounds: null, floatingAgentDock: false });
+  }, [shown, tabId, agentOpen, pageShown]);
 
   useLayoutEffect(() => {
     if (!shown || !pageArea.current) {
@@ -352,6 +383,7 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
       {tab.driver && !tab.held && <div className="app-browser-agent" role="status"><span><LoaderCircle size={13} className="spin" />{copy.agentDriving(tab.driver)}</span><button type="button" onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: true })}>{copy.takeOver}</button></div>}
       {tab.held && <div className="app-browser-agent held" role="status"><span>{copy.agentHeld}</span><button type="button" onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: false })}>{copy.handBack}</button></div>}
       <div ref={pageArea} className="app-browser-page" data-page-shown={pageShown || undefined}>
+        {pageShown && frozenFrame && <img className="app-browser-frozen" src={frozenFrame} alt="" aria-hidden="true" draggable={false} />}
         {!pageShown && <EmptyPage tab={tab} zh={zh} connectedSiteIds={connectedSiteIds} siteOpenUrls={siteOpenUrls} onNavigate={go} onOpenBrowserAccounts={onOpenBrowserAccounts} />}
       </div>
       {downloads.length > 0 && <footer className="app-browser-footer">

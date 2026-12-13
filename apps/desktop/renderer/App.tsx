@@ -2119,7 +2119,6 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         </div>
         {!browserCanvas && !openEdit && !canvasPicking.active && !historyExpanded && (
           <RailBrandMenu
-            browserActive={browserActive}
             onHome={() => void openHome()}
             onAllProjects={() => { setShowAllProjects(true); setProjectMenu(true); }}
             onNewProject={() => { setProjectMenu(false); setNameDialog("new"); }}

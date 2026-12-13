@@ -953,6 +953,18 @@ export function createAppBrowser(o: AppBrowserOptions) {
       tell(projectId);
     },
     focus(projectId: string) { const tab = tabOf(projectId, null); if (tab?.shown) tab.view.webContents.focus(); },
+    /** Fast visible-frame JPEG snapshot of the project's currently shown tab (used as backdrop behind overlapping DOM menus). */
+    async snapshot(projectId: string): Promise<string | null> {
+      const tab = tabOf(projectId, null);
+      if (!tab?.shown || tab.view.webContents.isDestroyed()) return null;
+      try {
+        const img = await tab.view.webContents.capturePage();
+        if (img.isEmpty()) return null;
+        return `data:image/jpeg;base64,${img.toJPEG(85).toString("base64")}`;
+      } catch {
+        return null;
+      }
+    },
     /** Where `win`'s panel shows `projectId`'s front tab (null bounds: hidden or covered). */
     place(win: BrowserWindow, projectId: string, bounds: AppBrowserBounds | null, { raise = false, floatingAgentDock = false }: { raise?: boolean; floatingAgentDock?: boolean } = {}) {
       const size = win.getContentBounds();
