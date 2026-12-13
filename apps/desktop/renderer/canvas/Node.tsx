@@ -1316,20 +1316,38 @@ function LocalNodeComposer({
       if (!menu || !trigger) return;
       const rect = trigger.getBoundingClientRect();
       // Keep menus clear of the window title band and the bottom canvas controls.
-      const margin = 8, gap = 6, topInset = 56, bottomInset = 12;
+      const margin = 12, gap = 8, topInset = 56, bottomInset = 12;
       const below = Math.max(0, window.innerHeight - rect.bottom - bottomInset - gap);
       const above = Math.max(0, rect.top - topInset - gap);
-      const flip = below < Math.min(menu.scrollHeight, 280) && above > below;
-      const available = flip ? above : below;
-      Object.assign(menu.style, { position: 'fixed', zIndex: '100', overflowY: 'auto',
-        maxHeight: `${available}px`, bottom: 'auto', right: 'auto',
-        left: `${Math.max(margin, Math.min(rect.left, window.innerWidth - menu.offsetWidth - margin))}px`,
-        top: `${flip ? Math.max(topInset, rect.top - gap - Math.min(menu.scrollHeight, available)) : rect.bottom + gap}px` });
+      const naturalHeight = menu.scrollHeight || 420;
+      const flip = specOpen ? (above >= naturalHeight || above > below) : (below < Math.min(naturalHeight, 320) && above > below);
+      const available = Math.max(180, flip ? above : below);
+      const menuWidth = menu.offsetWidth || (specOpen ? 368 : 292);
+      const preferredLeft = specOpen ? rect.left + rect.width / 2 - menuWidth / 2 : rect.left;
+      const left = Math.max(margin, Math.min(preferredLeft, window.innerWidth - menuWidth - margin));
+      Object.assign(menu.style, {
+        position: 'fixed',
+        zIndex: '100',
+        overflowX: 'hidden',
+        overflowY: 'auto',
+        maxHeight: `${Math.round(available)}px`,
+        right: 'auto',
+        left: `${Math.round(left)}px`,
+        top: flip ? 'auto' : `${Math.round(rect.bottom + gap)}px`,
+        bottom: flip ? `${Math.round(window.innerHeight - rect.top + gap)}px` : 'auto',
+      });
     };
     position();
+    const menu = panel.current?.querySelector<HTMLElement>(modelOpen ? '.model-menu' : '.spec-menu');
+    const observer = typeof ResizeObserver !== 'undefined' && menu ? new ResizeObserver(position) : undefined;
+    if (menu) observer?.observe(menu);
     window.addEventListener('resize', position);
     window.addEventListener('scroll', position, true);
-    return () => { window.removeEventListener('resize', position); window.removeEventListener('scroll', position, true); };
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', position);
+      window.removeEventListener('scroll', position, true);
+    };
   });
   useEffect(() => {
     if (!modelOpen) return;
@@ -1513,6 +1531,7 @@ function LocalNodeComposer({
   // Signed out is a normal state: browsing and editing stay quiet; generating asks for login.
   const platformMessage=(error:unknown)=>{
     const message=String(error).replace(/^Error: /,'').replace(/^Error invoking remote method '[^']+':\s*/,'').replace(/^(Error:\s*)+/,'');
+    if (/^请先登录 OpenKino 账号[。.]?$/.test(message.trim())) return copy.signInToOpenKinoAccount;
     return message;
   };
   const [loginError, setLoginError] = useState('');
@@ -2268,8 +2287,8 @@ function LocalNodeComposer({
               <Popover label={copy.generationSettings} className="spec-menu" onClose={() => setSpecOpen(false)}>
                 <small>{copy.generationSettings}</small>
                 {node.kind === "video" && (
-                  <>
-                    <label>{composerCopy.generationMode}</label>
+                  <div className="spec-section">
+                    <div className="spec-section-head"><span>{composerCopy.generationMode}</span></div>
                     <div className="video-mode-options">
                       {(supportedPreset?.modes ?? ["首尾帧", "全能参考"]).map((mode) => {
                         const error = videoInputModeError(
@@ -2294,12 +2313,14 @@ function LocalNodeComposer({
                         );
                       })}
                     </div>
-                  </>
+                  </div>
                 )}
                 {node.kind === "audio" && <>
-                  <label>{/heygen-voice|elevenlabs-v4|eleven-v4|minimax-speech|speech-2.8/.test(config.model) ? composerCopy.voice : composerCopy.mode}</label>
-                  <div className="video-mode-options">
-                    {(supportedPreset?.modes ?? ["歌词成曲", "描述成曲"]).map(mode => <button key={mode} type="button" aria-pressed={config.mode === mode} disabled={busy || referencePending} onClick={() => void save({ ...config, mode })}>{composerCopy.option(mode)}{config.mode === mode && <Check size={12} />}</button>)}
+                  <div className="spec-section">
+                    <div className="spec-section-head"><span>{/heygen-voice|elevenlabs-v4|eleven-v4|minimax-speech|speech-2.8/.test(config.model) ? composerCopy.voice : composerCopy.mode}</span></div>
+                    <div className="video-mode-options">
+                      {(supportedPreset?.modes ?? ["歌词成曲", "描述成曲"]).map(mode => <button key={mode} type="button" aria-pressed={config.mode === mode} disabled={busy || referencePending} onClick={() => void save({ ...config, mode })}>{composerCopy.option(mode)}{config.mode === mode && <Check size={12} />}</button>)}
+                    </div>
                   </div>
                   {config.provider === "openkino" && supportedPreset && supportedPreset.resolutions.length > 1 && (
                     <label className="generation-resolution-field">
@@ -2319,53 +2340,106 @@ function LocalNodeComposer({
                 </>}
                 {node.kind !== "audio" && <>
                 {!viduHasFrames && <>
-                <label>{composerCopy.aspectRatio}</label>
-                <div className="ratio-options">
-                  {(
-                    usesVideoEditing(config)
-                      ? (config.provider === "openkino" && supportedPreset?.ratios.length ? supportedPreset.ratios : ["auto"])
-                      : supportedPreset?.ratios ?? [
-                      "1:1",
-                      "16:9",
-                      "9:16",
-                      "4:3",
-                      "3:4",
-                      "3:2",
-                      "2:3",
-                    ]
-                  ).map((ratio) => (
-                    <button
-                      key={ratio}
-                      className={config.ratio === ratio ? "chosen" : ""}
-                      onClick={() => save({ ...config, ratio })}
-                    >
-                      {composerCopy.option(ratio)}
-                    </button>
-                  ))}
+                <div className="spec-section">
+                  <div className="spec-section-head"><span>{composerCopy.aspectRatio}</span></div>
+                  <div className="ratio-options">
+                    {(
+                      usesVideoEditing(config)
+                        ? (config.provider === "openkino" && supportedPreset?.ratios.length ? supportedPreset.ratios : ["auto"])
+                        : supportedPreset?.ratios ?? [
+                        "1:1",
+                        "16:9",
+                        "9:16",
+                        "4:3",
+                        "3:4",
+                        "3:2",
+                        "2:3",
+                      ]
+                    ).map((ratio) => {
+                      const ratioDims = (() => {
+                        const m = /^(\d+):(\d+)$/.exec(ratio);
+                        if (!m) return null;
+                        const rw = Number(m[1]), rh = Number(m[2]);
+                        const max = 14;
+                        return rw >= rh ? { width: max, height: Math.max(6, Math.round(max * rh / rw)) } : { width: Math.max(6, Math.round(max * rw / rh)), height: max };
+                      })();
+                      return (
+                        <button
+                          key={ratio}
+                          type="button"
+                          className={config.ratio === ratio ? "chosen" : ""}
+                          onClick={() => save({ ...config, ratio })}
+                        >
+                          <span className="ratio-glyph" aria-hidden="true">
+                            {ratioDims
+                              ? <i className="ratio-glyph-box" style={ratioDims} />
+                              : <i className="ratio-glyph-box is-auto" />}
+                          </span>
+                          <span className="ratio-label">{composerCopy.option(ratio)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
                 </>}
-                {!(supportedPreset?.resolutions.length === 1 && supportedPreset.resolutions[0] === "auto") && (
-                <label className="generation-resolution-field">
-                  {composerCopy.resolution}
-                  <Select
-                    size="sm"
-                    aria-label={composerCopy.resolutionControl}
-                    value={config.resolution}
-                    onChange={(next) => save({ ...config, resolution: next })}
-                    options={(
-                      supportedPreset?.resolutions ??
-                      (node.kind === "video"
-                        ? ["480p", "720p", "1080p"]
-                        : ["1K", "2K", "4K"])
-                    ).map((r) => ({
-                      value: r,
-                      label: node.kind === "image" ? imageResolutionLabel(config, r, locale) : composerCopy.option(r),
-                    }))}
-                  />
-                </label>
-                )}
+                {!(supportedPreset?.resolutions.length === 1 && supportedPreset.resolutions[0] === "auto") && (() => {
+                  const resolutionOptions = (
+                    supportedPreset?.resolutions ??
+                    (node.kind === "video"
+                      ? ["480p", "720p", "1080p"]
+                      : ["1K", "2K", "4K"])
+                  ).map((r) => ({
+                    value: r,
+                    label: node.kind === "image" ? imageResolutionLabel(config, r, locale) : composerCopy.option(r),
+                  }));
+                  const useSegmented = resolutionOptions.length <= 5 && resolutionOptions.every(opt => opt.label.length <= 12);
+                  return useSegmented ? (
+                    <div className="spec-section">
+                      <div className="spec-section-head"><span>{composerCopy.resolution}</span></div>
+                      <div className="spec-segmented" role="radiogroup" aria-label={composerCopy.resolutionControl}>
+                        {resolutionOptions.map(opt => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={config.resolution === opt.value}
+                            className={config.resolution === opt.value ? "chosen" : ""}
+                            onClick={() => save({ ...config, resolution: opt.value })}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <label className="generation-resolution-field">
+                      {composerCopy.resolution}
+                      <Select
+                        size="sm"
+                        aria-label={composerCopy.resolutionControl}
+                        value={config.resolution}
+                        onChange={(next) => save({ ...config, resolution: next })}
+                        options={resolutionOptions}
+                      />
+                    </label>
+                  );
+                })()}
                 </>}
-                {node.kind === "image" && <p aria-label={t("image.resolution.details")}>{imageResolutionDescription(config, locale)}</p>}
+                {node.kind === "image" && <p className="spec-hint" aria-label={t("image.resolution.details")}>{imageResolutionDescription(config, locale)}</p>}
+                {(node.kind === "video" || (node.kind === "audio" && supportedPreset?.durations.some(d => d > 0))) && !videoEditingUsesSourceDuration(config) && (
+                  <div className="spec-section spec-duration-section">
+                    <div className="spec-section-head">
+                      <span>{composerCopy.duration}</span>
+                      <span className="spec-section-value">{config.duration === -1 ? (locale === "zh-CN" ? "自动" : "Auto") : `${config.duration}s`}</span>
+                    </div>
+                    <DurationInput
+                      value={config.duration}
+                      allowed={supportedPreset?.durations ?? [5, 10, 15]}
+                      onChange={duration => void save({ ...config, duration })}
+                    />
+                  </div>
+                )}
+                {node.kind === "video" && videoEditingUsesSourceDuration(config) && <p className="spec-hint">{composerCopy.editingDuration}</p>}
                 {config.provider === "openkino" && (
                     <HostedParameterFields
                       model={config.model}
@@ -2376,18 +2450,7 @@ function LocalNodeComposer({
                       onChange={parameters => save({ ...config, parameters })}
                     />
                 )}
-                {node.kind === "video" && videoEditingUsesSourceDuration(config) && <p>{composerCopy.editingDuration}</p>}
-                {(node.kind === "video" || (node.kind === "audio" && supportedPreset?.durations.some(d => d > 0))) && !videoEditingUsesSourceDuration(config) && (
-                  <label>
-                    {composerCopy.duration}
-                    <DurationInput
-                      value={config.duration}
-                      allowed={supportedPreset?.durations ?? [5, 10, 15]}
-                      onChange={duration => void save({ ...config, duration })}
-                    />
-                  </label>
-                )}
-                <p>
+                <p className="spec-hint">
                   {MOCK_PROVIDER_ENABLED && isMock
                     ? locale === "en" ? "Mock uses fixed test media. Check the media info for its actual properties." : "Mock 输出为固定测试素材；实际规格以素材信息为准。"
                     : node.kind === "audio" ? composerCopy.audioSettingsHint : node.kind === "image" && supportedPreset
