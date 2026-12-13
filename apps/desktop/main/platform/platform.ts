@@ -407,8 +407,11 @@ export class PlatformService {
         else await fs.rm(file,{force:true});
         throw error;
       }
-      this.checkoutUrls.clear();this.profileSyncInFlight=undefined;this.session=session;
-      if(previous?.userId!==session.userId||previous?.avatarUrl!==session.avatarUrl){
+      const userChanged=previous?.userId!==session.userId;
+      this.checkoutUrls.clear();this.profileSyncInFlight=undefined;
+      if(userChanged)this.profileSyncedForUser=undefined;
+      this.session=session;
+      if(userChanged||previous?.avatarUrl!==session.avatarUrl){
         const kept=session.avatarUrl?this.avatarCache.get(session.avatarUrl):undefined;
         this.avatarCache.clear();
         this.avatarFetchInFlight.clear();
@@ -421,6 +424,9 @@ export class PlatformService {
       }
       if(session.avatarUrl&&!this.avatarCache.has(session.avatarUrl)){
         void this.ensureAvatarDataUrl(session.avatarUrl,true);
+      }
+      if(userChanged||previous?.avatarUrl!==session.avatarUrl||previous?.name!==session.name){
+        this.options?.onAccountChanged?.();
       }
     });
     this.credentialWork=work.catch(()=>{});await work;
@@ -457,6 +463,7 @@ export class PlatformService {
       await fs.rm(path.join(this.root,'session.bin'),{force:true});
       await fs.rm(this.avatarCacheFile,{force:true});
       await fs.rm(this.avatarCacheFile+'.tmp',{force:true});
+      this.options?.onAccountChanged?.();
     });
     this.credentialWork=work.catch(()=>{});await work;
   }

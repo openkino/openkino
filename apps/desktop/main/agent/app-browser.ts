@@ -28,10 +28,15 @@ import { fetchSafeFaviconDataUrl } from "./app-browser-favicon";
 import { acceptLanguageForLocale, downloadName, isLocalHost, navigation, permission, permissionKeys, plainUserAgent, popupGate, readAnswers, readSavedTabs, request, riskyDownload, safeFaviconUrls, shownAddress, siteOf, typedAddress, type SavedProjectTabs } from "./app-browser-policy";
 
 const BROWSER_BG = "#1a1a1a";
-const DOCK_COLLAPSED_WIDTH = 16;
-const DOCK_EXPANDED_WIDTH = 38;
-const DOCK_HEIGHT = 76;
-const DOCK_INSET_BOTTOM = 16;
+const DOCK_WIDTH = 44;
+const DOCK_HEIGHT = 88;
+const DOCK_INSET_RIGHT = 14;
+const CURSOR_WIDTH = 124;
+const CURSOR_HEIGHT = 48;
+const CURSOR_HOTSPOT_X = 14;
+const CURSOR_HOTSPOT_Y = 14;
+const CURSOR_IDLE_MS = 3_500;
+const CURSOR_GLIDE_MS = 180;
 
 function floatingAgentDockHtml(locale: DesktopLocale): string {
   const zh = locale === "zh-CN";
@@ -41,7 +46,7 @@ function floatingAgentDockHtml(locale: DesktopLocale): string {
 <html>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'">
 <style>
   * { box-sizing: border-box; }
   html, body {
@@ -56,56 +61,52 @@ function floatingAgentDockHtml(locale: DesktopLocale): string {
   }
   .pill {
     position: fixed;
-    top: 1px;
-    left: 1px;
+    inset: 1px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 5px;
-    width: 37px;
-    height: 74px;
-    padding: 5px 0;
-    border-radius: 12px 0 0 12px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-right: 0;
-    background: rgba(28, 28, 30, 0.9);
-    box-shadow: -3px 4px 14px rgba(0, 0, 0, 0.36);
-    opacity: 0.72;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(30, 30, 35, 0.94);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.44);
+    opacity: 0.94;
     transition: opacity 140ms ease, background 140ms ease, border-color 140ms ease;
   }
-  .pill:hover, .pill.expanded {
+  .pill:hover {
     opacity: 1;
-    border-color: rgba(255, 255, 255, 0.22);
-    background: rgba(34, 34, 38, 0.96);
+    border-color: rgba(255, 255, 255, 0.28);
+    background: rgba(38, 38, 44, 0.98);
   }
   .btn {
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 9px;
-    color: rgba(255, 255, 255, 0.86);
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    color: rgba(255, 255, 255, 0.9);
     text-decoration: none;
     cursor: pointer;
-    transition: background 120ms ease, color 120ms ease;
+    transition: background 120ms ease, color 120ms ease, transform 120ms ease;
   }
   .btn:hover {
-    background: rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.14);
     color: #ffffff;
   }
   .btn:active {
-    background: rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.22);
+    transform: scale(0.95);
   }
   .divider {
-    width: 16px;
+    width: 18px;
     height: 1px;
-    background: rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.14);
     flex: none;
   }
   .mark {
-    width: 21px;
-    height: 21px;
+    width: 22px;
+    height: 22px;
     border-radius: 6px;
     display: block;
   }
@@ -114,7 +115,7 @@ function floatingAgentDockHtml(locale: DesktopLocale): string {
 <body>
   <nav id="pill" class="pill" aria-label="Agent">
     <a class="btn" href="https://dock.openkino.invalid/browser-settings" target="_blank" title="${browserSettingsTitle}" aria-label="${browserSettingsTitle}">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>
       </svg>
     </a>
@@ -142,26 +143,104 @@ function floatingAgentDockHtml(locale: DesktopLocale): string {
       </svg>
     </a>
   </nav>
+</body>
+</html>`;
+}
+
+function agentCursorHtml(): string {
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    pointer-events: none;
+  }
+  .ring {
+    position: fixed;
+    left: ${CURSOR_HOTSPOT_X}px;
+    top: ${CURSOR_HOTSPOT_Y}px;
+    width: 24px;
+    height: 24px;
+    margin: -12px 0 0 -12px;
+    border-radius: 999px;
+    border: 2px solid #38bdf8;
+    background: rgba(56, 189, 248, 0.22);
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  .ring.pulse {
+    animation: ok-cursor-pulse 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  @keyframes ok-cursor-pulse {
+    0% { opacity: 0.95; transform: scale(0.35); }
+    100% { opacity: 0; transform: scale(1.25); }
+  }
+  .pointer {
+    position: fixed;
+    left: ${CURSOR_HOTSPOT_X - 2}px;
+    top: ${CURSOR_HOTSPOT_Y - 2}px;
+    width: 22px;
+    height: 22px;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+  }
+  .tag {
+    position: fixed;
+    left: ${CURSOR_HOTSPOT_X + 15}px;
+    top: ${CURSOR_HOTSPOT_Y + 14}px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 92px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(20, 22, 26, 0.92);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+    color: #f8fafc;
+    font: 600 10px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dot {
+    width: 6px;
+    height: 6px;
+    flex: none;
+    border-radius: 999px;
+    background: #38bdf8;
+    box-shadow: 0 0 6px rgba(56, 189, 248, 0.85);
+  }
+</style>
+</head>
+<body>
+  <div id="ring" class="ring"></div>
+  <svg class="pointer" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 3 L4 19.2 L8.7 14.8 L12.2 21.5 L14.8 20.1 L11.4 13.6 L17.6 13.4 Z" fill="#ffffff" stroke="#111318" stroke-width="1.8" stroke-linejoin="round"/>
+  </svg>
+  <span class="tag"><i class="dot"></i><span id="label">Agent</span></span>
   <script>
-    const pill = document.getElementById("pill");
-    let hideTimer = null;
-    const expand = () => {
-      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
-      if (!pill.classList.contains("expanded")) {
-        pill.classList.add("expanded");
-        window.open("https://dock.openkino.invalid/expand", "_blank");
+    const ring = document.getElementById("ring");
+    const labelEl = document.getElementById("label");
+    window.__openkinoCursor = (kind, label) => {
+      if (label) labelEl.textContent = String(label).slice(0, 12);
+      if (kind === "click" || kind === "type" || kind === "scroll") {
+        ring.classList.remove("pulse");
+        void ring.offsetWidth;
+        ring.classList.add("pulse");
       }
     };
-    const collapse = () => {
-      if (hideTimer) clearTimeout(hideTimer);
-      hideTimer = setTimeout(() => {
-        hideTimer = null;
-        pill.classList.remove("expanded");
-        window.open("https://dock.openkino.invalid/collapse", "_blank");
-      }, 180);
-    };
-    document.addEventListener("mouseenter", expand);
-    document.addEventListener("mouseleave", collapse);
   </script>
 </body>
 </html>`;
@@ -298,18 +377,32 @@ export function createAppBrowser(o: AppBrowserOptions) {
   const byContents = new Map<number, { projectId: string; tab: Tab }>();
   /** Where each window shows its project's panel page area; insertion order = most recently placed last. */
   const placements = new Map<BrowserWindow, { projectId: string; bounds: AppBrowserBounds | null; floatingAgentDock: boolean }>();
-  const floatingDocks = new Map<BrowserWindow, { view: WebContentsView; shown: boolean; expanded: boolean; bounds: AppBrowserBounds | null; locale: DesktopLocale }>();
+  const floatingDocks = new Map<BrowserWindow, { view: WebContentsView; shown: boolean; bounds: AppBrowserBounds | null; locale: DesktopLocale }>();
+  type AgentCursorEntry = {
+    view: WebContentsView;
+    shown: boolean;
+    ready: boolean;
+    projectId: string | null;
+    tabId: string | null;
+    x: number;
+    y: number;
+    label: string;
+    hideTimer: ReturnType<typeof setTimeout> | null;
+    glideTimer: ReturnType<typeof setInterval> | null;
+    glideResolve: (() => void) | null;
+  };
+  const agentCursors = new Map<BrowserWindow, AgentCursorEntry>();
   const hostFocusScopes = new Map<BrowserWindow, "browser" | "agent">();
   let lastBounds = FIRST_BOUNDS;
 
-  function applyFloatingDockBounds(win: BrowserWindow, dock: { view: WebContentsView; expanded: boolean; bounds: AppBrowserBounds | null }) {
+  function applyFloatingDockBounds(win: BrowserWindow, dock: { view: WebContentsView; bounds: AppBrowserBounds | null }) {
     if (win.isDestroyed() || !dock.bounds) return;
     const zoom = win.webContents.isDestroyed() ? 1 : win.webContents.getZoomFactor();
     if (!dock.view.webContents.isDestroyed()) dock.view.webContents.setZoomFactor(zoom);
-    const w = Math.round((dock.expanded ? DOCK_EXPANDED_WIDTH : DOCK_COLLAPSED_WIDTH) * zoom);
+    const w = Math.round(DOCK_WIDTH * zoom);
     const h = Math.round(DOCK_HEIGHT * zoom);
-    const x = Math.max(dock.bounds.x, dock.bounds.x + dock.bounds.width - w);
-    const y = Math.max(dock.bounds.y, dock.bounds.y + dock.bounds.height - h - Math.round(DOCK_INSET_BOTTOM * zoom));
+    const x = Math.max(dock.bounds.x, dock.bounds.x + dock.bounds.width - w - Math.round(DOCK_INSET_RIGHT * zoom));
+    const y = Math.max(dock.bounds.y, dock.bounds.y + Math.round((dock.bounds.height - h) / 2));
     dock.view.setBounds({ x, y, width: w, height: h });
   }
 
@@ -330,7 +423,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
         nodeIntegration: false,
         nodeIntegrationInSubFrames: false,
         nodeIntegrationInWorker: false,
-        javascript: true,
+        javascript: false,
         webSecurity: true,
         allowRunningInsecureContent: false,
         webviewTag: false,
@@ -344,19 +437,13 @@ export function createAppBrowser(o: AppBrowserOptions) {
     view.setBackgroundColor("#00000000");
     view.setVisible(false);
     win.contentView.addChildView(view);
-    const entry = { view, shown: false, expanded: false, bounds: null as AppBrowserBounds | null, locale: currentLocale };
+    const entry = { view, shown: false, bounds: null as AppBrowserBounds | null, locale: currentLocale };
     const wc = view.webContents;
     const handleDockAction = (url: string) => {
       if (win.isDestroyed()) return;
-      if (url === "https://dock.openkino.invalid/expand") {
-        if (!entry.expanded) { entry.expanded = true; applyFloatingDockBounds(win, entry); }
-      } else if (url === "https://dock.openkino.invalid/collapse") {
-        if (entry.expanded) { entry.expanded = false; applyFloatingDockBounds(win, entry); }
-      } else if (url === "https://dock.openkino.invalid/toggle-agent") {
-        entry.expanded = false;
+      if (url === "https://dock.openkino.invalid/toggle-agent") {
         o.toggleAgentPanel?.(win);
       } else if (url === "https://dock.openkino.invalid/browser-settings") {
-        entry.expanded = false;
         o.openBrowserSettings?.(win);
       }
     };
@@ -382,6 +469,96 @@ export function createAppBrowser(o: AppBrowserOptions) {
     floatingDocks.delete(win);
     if (!win.isDestroyed()) win.contentView.removeChildView(dock.view);
     if (!dock.view.webContents.isDestroyed()) dock.view.webContents.close({ waitForBeforeUnload: false });
+  }
+
+  function stopCursorGlide(cursor: AgentCursorEntry) {
+    if (cursor.glideTimer) { clearInterval(cursor.glideTimer); cursor.glideTimer = null; }
+    if (cursor.glideResolve) { const done = cursor.glideResolve; cursor.glideResolve = null; done(); }
+  }
+
+  function hideCursorEntry(cursor: AgentCursorEntry) {
+    stopCursorGlide(cursor);
+    if (cursor.hideTimer) { clearTimeout(cursor.hideTimer); cursor.hideTimer = null; }
+    cursor.projectId = null;
+    cursor.tabId = null;
+    if (cursor.shown) {
+      cursor.shown = false;
+      cursor.view.setVisible(false);
+    }
+  }
+
+  function applyCursorBounds(win: BrowserWindow, cursor: AgentCursorEntry, tabBounds: AppBrowserBounds) {
+    if (win.isDestroyed() || cursor.view.webContents.isDestroyed()) return;
+    const zoom = win.webContents.isDestroyed() ? 1 : win.webContents.getZoomFactor();
+    cursor.view.webContents.setZoomFactor(zoom);
+    const w = Math.round(CURSOR_WIDTH * zoom);
+    const h = Math.round(CURSOR_HEIGHT * zoom);
+    const tipX = tabBounds.x + Math.round(cursor.x * zoom);
+    const tipY = tabBounds.y + Math.round(cursor.y * zoom);
+    const x = Math.max(tabBounds.x, Math.min(tipX - Math.round(CURSOR_HOTSPOT_X * zoom), tabBounds.x + Math.max(0, tabBounds.width - w)));
+    const y = Math.max(tabBounds.y, Math.min(tipY - Math.round(CURSOR_HOTSPOT_Y * zoom), tabBounds.y + Math.max(0, tabBounds.height - h)));
+    cursor.view.setBounds({ x, y, width: w, height: h });
+  }
+
+  function ensureAgentCursor(win: BrowserWindow): AgentCursorEntry {
+    const existing = agentCursors.get(win);
+    if (existing) return existing;
+    const view = new WebContentsView({
+      webPreferences: {
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        nodeIntegrationInSubFrames: false,
+        nodeIntegrationInWorker: false,
+        javascript: true,
+        webSecurity: true,
+        allowRunningInsecureContent: false,
+        webviewTag: false,
+        plugins: false,
+        navigateOnDragDrop: false,
+        spellcheck: false,
+        enableWebSQL: false,
+        devTools: false,
+      },
+    });
+    view.setBackgroundColor("#00000000");
+    view.setVisible(false);
+    win.contentView.addChildView(view);
+    const entry: AgentCursorEntry = {
+      view, shown: false, ready: false, projectId: null, tabId: null,
+      x: 0, y: 0, label: "Agent", hideTimer: null, glideTimer: null, glideResolve: null,
+    };
+    const wc = view.webContents;
+    wc.setWindowOpenHandler(() => ({ action: "deny" }));
+    wc.on("will-navigate", event => { event.preventDefault(); });
+    wc.on("did-finish-load", () => {
+      entry.ready = true;
+      if (!win.isDestroyed() && entry.shown) {
+        const placed = placements.get(win);
+        if (placed?.bounds) applyCursorBounds(win, entry, placed.bounds);
+        if (typeof wc.executeJavaScript === "function") {
+          void wc.executeJavaScript(`window.__openkinoCursor?.("move", ${JSON.stringify(entry.label)})`).catch(() => undefined);
+        }
+      }
+    });
+    void wc.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(agentCursorHtml())}`).catch(() => undefined);
+    agentCursors.set(win, entry);
+    return entry;
+  }
+
+  function destroyAgentCursor(win: BrowserWindow) {
+    const cursor = agentCursors.get(win);
+    if (!cursor) return;
+    hideCursorEntry(cursor);
+    agentCursors.delete(win);
+    if (!win.isDestroyed()) win.contentView.removeChildView(cursor.view);
+    if (!cursor.view.webContents.isDestroyed()) cursor.view.webContents.close({ waitForBeforeUnload: false });
+  }
+
+  function hideCursorsFor(projectId: string, tabId?: string) {
+    for (const cursor of agentCursors.values()) {
+      if (cursor.projectId === projectId && (!tabId || cursor.tabId === tabId)) hideCursorEntry(cursor);
+    }
   }
   const asking = new Map<string, Promise<{ allow: boolean; remember: boolean }>>();
 
@@ -792,7 +969,8 @@ export function createAppBrowser(o: AppBrowserOptions) {
       const tab = p?.tabs.find(t => t.id === p.active);
       if (tab) front.set(tab, { win, bounds: placed.bounds, floatingAgentDock: placed.floatingAgentDock });
     }
-    for (const p of projects.values()) for (const tab of p.tabs) {
+    const activeTabByWindow = new Map<BrowserWindow, { projectId: string; tabId: string; bounds: AppBrowserBounds }>();
+    for (const [projectId, p] of projects) for (const tab of p.tabs) {
       const at = front.get(tab);
       const currentUrl = tab.view.webContents.isDestroyed() ? "" : tab.view.webContents.getURL();
       const on = at && !tab.failed && !tab.crashed && shownAddress(currentUrl).state !== "none";
@@ -802,12 +980,25 @@ export function createAppBrowser(o: AppBrowserOptions) {
         tab.view.setBounds(at.bounds);
         lastBounds = at.bounds;
         if (!tab.shown || raise || moved) { at.win.contentView.addChildView(tab.view); tab.view.setVisible(true); tab.shown = true; }
-        if (at.floatingAgentDock && at.bounds.width >= DOCK_EXPANDED_WIDTH + 32 && at.bounds.height >= DOCK_HEIGHT + 32) {
+        activeTabByWindow.set(at.win, { projectId, tabId: tab.id, bounds: at.bounds });
+        if (at.floatingAgentDock && at.bounds.width >= DOCK_WIDTH + DOCK_INSET_RIGHT + 32 && at.bounds.height >= DOCK_HEIGHT + 32) {
           activeDockWindows.set(at.win, at.bounds);
         }
       } else if (tab.shown) { tab.view.setVisible(false); tab.shown = false; }
     }
-    // Keep the half-tucked floating Agent dock above the active browser tab when collapsed, and hidden otherwise.
+    // Keep any active Agent virtual cursor aligned above its tab, and hide it immediately if the tab is no longer shown.
+    for (const [win, cursor] of agentCursors) {
+      if (win.isDestroyed()) { agentCursors.delete(win); continue; }
+      const active = activeTabByWindow.get(win);
+      if (cursor.shown && active && cursor.projectId === active.projectId && cursor.tabId === active.tabId) {
+        applyCursorBounds(win, cursor, active.bounds);
+        win.contentView.addChildView(cursor.view);
+        cursor.view.setVisible(true);
+      } else if (cursor.shown) {
+        hideCursorEntry(cursor);
+      }
+    }
+    // Keep the always-visible right-middle floating Agent dock above the active browser tab when collapsed, and hidden otherwise.
     for (const [win, bounds] of activeDockWindows) {
       if (win.isDestroyed()) continue;
       const dock = ensureFloatingDock(win);
@@ -820,7 +1011,6 @@ export function createAppBrowser(o: AppBrowserOptions) {
     for (const [win, dock] of floatingDocks) {
       if (win.isDestroyed()) { floatingDocks.delete(win); continue; }
       if (!activeDockWindows.has(win) && dock.shown) {
-        dock.expanded = false;
         dock.bounds = null;
         dock.view.setVisible(false);
         dock.shown = false;
@@ -975,6 +1165,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     disposeWindow(win: BrowserWindow) {
       placements.delete(win);
       hostFocusScopes.delete(win);
+      destroyAgentCursor(win);
       destroyFloatingDock(win);
       for (const p of projects.values()) for (const tab of p.tabs) if (tab.host === win) { tab.host = null; tab.shown = false; }
       show();
@@ -982,6 +1173,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     closeProject(projectId: string, { forget = true }: { forget?: boolean } = {}) {
       const p = projects.get(projectId);
       if (p) {
+        hideCursorsFor(projectId);
         projects.delete(projectId);
         for (const tab of p.tabs) destroy(tab);
         for (const [win, placed] of placements) if (placed.projectId === projectId) placements.delete(win);
@@ -995,6 +1187,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     },
     closeAll() {
       writeSavedTabsNow();
+      for (const win of [...agentCursors.keys()]) destroyAgentCursor(win);
       for (const win of [...floatingDocks.keys()]) destroyFloatingDock(win);
       for (const id of [...projects.keys()]) api.closeProject(id, { forget: false });
     },
@@ -1017,10 +1210,94 @@ export function createAppBrowser(o: AppBrowserOptions) {
       if (!tab) return;
       tab.held = held;
       if (held) {
+        hideCursorsFor(projectId, tabId);
         tab.lastActor = { kind: "human" };
         if (tab.driver) { clearTimeout(tab.driver.timer); tab.driver = null; }
       }
       tell(projectId);
+    },
+    /** Show & smoothly glide a non-intrusive native virtual cursor above a shown tab while an Agent acts (zero DOM injection). */
+    showCursor(
+      projectId: string,
+      tabId: string,
+      event: { x: number; y: number; kind: "move" | "click" | "scroll" | "type"; label?: string; animate?: boolean },
+    ): Promise<void> {
+      const tab = tabOf(projectId, tabId);
+      if (!tab || !tab.shown || !tab.host || tab.host.isDestroyed() || tab.held) return Promise.resolve();
+      const win = tab.host;
+      const placed = placements.get(win);
+      if (!placed?.bounds || placed.projectId !== projectId) return Promise.resolve();
+      const tabBounds = placed.bounds;
+      const cursor = ensureAgentCursor(win);
+      stopCursorGlide(cursor);
+      const targetX = Math.max(0, Math.round(event.x));
+      const targetY = Math.max(0, Math.round(event.y));
+      const label = (event.label?.trim() || "Agent").slice(0, 12);
+      const wasShownHere = cursor.shown && cursor.projectId === projectId && cursor.tabId === tabId;
+      const startX = wasShownHere ? cursor.x : Math.max(0, targetX - 42);
+      const startY = wasShownHere ? cursor.y : Math.max(0, targetY + 28);
+      cursor.projectId = projectId;
+      cursor.tabId = tabId;
+      cursor.label = label;
+      cursor.shown = true;
+      if (cursor.hideTimer) clearTimeout(cursor.hideTimer);
+      cursor.hideTimer = setTimeout(() => { hideCursorEntry(cursor); }, CURSOR_IDLE_MS);
+      cursor.hideTimer.unref?.();
+
+      const triggerPulse = () => {
+        if (!cursor.ready || cursor.view.webContents.isDestroyed()) return;
+        if (typeof cursor.view.webContents.executeJavaScript === "function") {
+          void cursor.view.webContents.executeJavaScript(`window.__openkinoCursor?.(${JSON.stringify(event.kind)}, ${JSON.stringify(label)})`).catch(() => undefined);
+        }
+      };
+      const raiseOrder = () => {
+        if (win.isDestroyed()) return;
+        win.contentView.addChildView(cursor.view);
+        cursor.view.setVisible(true);
+        const dock = floatingDocks.get(win);
+        if (dock?.shown) win.contentView.addChildView(dock.view);
+      };
+
+      const dist = Math.hypot(targetX - startX, targetY - startY);
+      if (event.animate === false || dist < 4) {
+        cursor.x = targetX;
+        cursor.y = targetY;
+        applyCursorBounds(win, cursor, tabBounds);
+        raiseOrder();
+        triggerPulse();
+        return Promise.resolve();
+      }
+
+      return new Promise<void>(resolve => {
+        cursor.glideResolve = resolve;
+        const started = Date.now();
+        cursor.x = startX;
+        cursor.y = startY;
+        applyCursorBounds(win, cursor, tabBounds);
+        raiseOrder();
+        const step = () => {
+          if (win.isDestroyed() || !cursor.shown || cursor.projectId !== projectId || cursor.tabId !== tabId) {
+            stopCursorGlide(cursor);
+            return;
+          }
+          const latestBounds = placements.get(win)?.bounds;
+          if (!latestBounds) { hideCursorEntry(cursor); return; }
+          const t = Math.min(1, (Date.now() - started) / CURSOR_GLIDE_MS);
+          const ease = 1 - (1 - t) ** 3;
+          cursor.x = Math.round(startX + (targetX - startX) * ease);
+          cursor.y = Math.round(startY + (targetY - startY) * ease);
+          applyCursorBounds(win, cursor, latestBounds);
+          if (t >= 1) {
+            triggerPulse();
+            stopCursorGlide(cursor);
+          }
+        };
+        cursor.glideTimer = setInterval(step, 16);
+        cursor.glideTimer.unref?.();
+      });
+    },
+    hideCursor(projectId: string, tabId?: string) {
+      hideCursorsFor(projectId, tabId);
     },
     /** An Agent is about to act on a tab: a form the page sends by POST in the next `ms` waits for the person. */
     holdPosts(projectId: string, tabId: string, ms: number, agent: string, canWriteCanvas = false) {

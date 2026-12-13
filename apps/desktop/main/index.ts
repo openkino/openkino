@@ -1576,6 +1576,7 @@ async function initialize(): Promise<void> {
       holdPosts: (projectId, tabId, ms, agent, canWriteCanvas) => browser.holdPosts(projectId, tabId, ms, agent, canWriteCanvas),
       allowPosts: (projectId, tabId, ms, action) => browser.allowPosts(projectId, tabId, ms, action),
       askToSend: ask => browser.askToSend(ask),
+      showCursor: (projectId, tabId, event) => browser.showCursor(projectId, tabId, event),
     },
     driverOf: contents => appBrowserDriverOf(contents),
     show: (projectId, tabId) => { for (const [win, selection] of windows) if (selection.currentId === projectId && !win.isDestroyed()) win.webContents.send("studio:app-browser-show", tabId); },
@@ -1659,18 +1660,47 @@ async function initialize(): Promise<void> {
     if (request.action === "profile_menu") {
       const zh = locale() === "zh-CN";
       const summary = platform.accountSummary;
-      const items: Electron.MenuItemConstructorOptions[] = summary
-        ? [
-            { label: summary.name ? `${summary.name} · ${summary.email}` : summary.email, enabled: false },
-            { label: zh ? "账号与积分…" : "Account & credits…", click: () => { if (!owner.isDestroyed()) owner.webContents.send("studio:open-platform-account"); } },
-          ]
-        : [
-            { label: zh ? "游客（未登录）" : "Guest (not signed in)", enabled: false },
-            { label: zh ? "使用 Google 登录 OpenKino…" : "Sign in with Google…", click: () => { if (!owner.isDestroyed()) owner.webContents.send("studio:open-platform-account"); } },
-          ];
+      const items: Electron.MenuItemConstructorOptions[] = [];
+      const currentState = browser.state(projectId);
+      const currentTab = currentState.tabs.find(t => t.id === currentState.active);
+      const currentSite = currentTab?.address.text ? normalizeCookieImportTargetUrl(currentTab.address.text) : null;
+      if (currentSite) {
+        const allAccounts = await canvasTools.browser.accounts.list().catch(() => []);
+        const siteAccounts = allAccounts.filter(acct => {
+          const norm = acct.url ? normalizeCookieImportTargetUrl(acct.url) : null;
+          return norm?.siteDomain === currentSite.siteDomain && Boolean(acct.lastLoginAt) && !acct.pendingLogin;
+        });
+        if (siteAccounts.length > 0) {
+          items.push({ label: zh ? `${currentSite.siteDomain} 浏览器账号` : `${currentSite.siteDomain} browser accounts`, enabled: false });
+          for (const acct of siteAccounts) {
+            items.push({
+              label: acct.name.replaceAll("&", "&&"),
+              type: "radio",
+              checked: acct.active === true,
+              click: () => {
+                void canvasTools.browser.accounts.activate(acct.id).catch((error: unknown) => {
+                  dialog.showErrorBox(zh ? "内置浏览器" : "Built-in Browser", error instanceof Error ? error.message : String(error));
+                });
+              },
+            });
+          }
+          items.push({ type: "separator" });
+        }
+      }
+      if (summary) {
+        items.push(
+          { label: (summary.name ? `${summary.name} · ${summary.email}` : summary.email).replaceAll("&", "&&"), enabled: false },
+          { label: zh ? "账号与积分…" : "Account && credits…", click: () => { if (!owner.isDestroyed()) owner.webContents.send("studio:open-platform-account"); } },
+        );
+      } else {
+        items.push(
+          { label: zh ? "游客（未登录）" : "Guest (not signed in)", enabled: false },
+          { label: zh ? "使用 Google 登录 OpenKino…" : "Sign in with Google…", click: () => { if (!owner.isDestroyed()) owner.webContents.send("studio:open-platform-account"); } },
+        );
+      }
       items.push(
         { type: "separator" },
-        { label: zh ? "管理与导入网站登录态…" : "Manage & import browser logins…", click: () => { if (!owner.isDestroyed()) owner.webContents.send("studio:app-browser-open-settings"); } },
+        { label: zh ? "管理与导入网站登录态…" : "Manage && import browser logins…", click: () => { if (!owner.isDestroyed()) owner.webContents.send("studio:app-browser-open-settings"); } },
       );
       Menu.buildFromTemplate(items).popup({ window: owner, x: Math.round(request.x), y: Math.round(request.y) });
       return;

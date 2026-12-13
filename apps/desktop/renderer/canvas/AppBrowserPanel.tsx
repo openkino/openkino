@@ -406,7 +406,7 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
           {tab.address.state === "insecure" && <span className="app-browser-insecure">{copy.insecure}</span>}
           <input ref={address} value={shownText} placeholder={copy.addressPlaceholder} spellCheck={false} aria-label={copy.addressLabel} onChange={event => setTyped(event.target.value)} onFocus={event => event.target.select()} onKeyDown={event => { if (event.key === "Escape") { setTyped(null); event.currentTarget.blur(); } }} />
         </form>
-        <BrowserBarProfileButton />
+        <BrowserBarProfileButton tabAddress={tab.address.text} tabHost={tab.address.host} />
         <button type="button" className="app-browser-icon" title={copy.more} aria-label={copy.more} onClick={menu}><MoreHorizontal size={15} /></button>
       </div>
       {tab.driver && !tab.held && <div className="app-browser-agent" role="status"><span><LoaderCircle size={13} className="spin" />{copy.agentDriving(tab.driver)}</span><button type="button" onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: true })}>{copy.takeOver}</button></div>}
@@ -429,10 +429,33 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
   </section>;
 }
 
-function BrowserBarProfileButton() {
+function siteAccountHue(seed: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h) % 360;
+}
+
+function siteAccountInitial(name: string): string {
+  const cleaned = name.includes("·") ? name.split("·").slice(1).join("·").trim() : name.trim();
+  const first = Array.from(cleaned || name || "A")[0];
+  return first ? first.toUpperCase() : "A";
+}
+
+function sameSiteHost(hostA: string, hostB: string): boolean {
+  const a = hostA.toLowerCase().replace(/^www\./, "");
+  const b = hostB.toLowerCase().replace(/^www\./, "");
+  if (!a || !b) return false;
+  return a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`);
+}
+
+function BrowserBarProfileButton({ tabAddress, tabHost }: { tabAddress?: string; tabHost?: string }) {
   const copy = useBrowserCopy();
   const [account, setAccount] = useState<PlatformResult>();
   const [brokenAvatar, setBrokenAvatar] = useState<string>();
+  const [browserAccounts, setBrowserAccounts] = useState<Array<{ id: string; name: string; url?: string; active?: boolean; lastLoginAt?: string | null; pendingLogin?: boolean }>>([]);
   useEffect(() => {
     let alive = true;
     let seq = 0;
@@ -447,12 +470,39 @@ function BrowserBarProfileButton() {
     const off = studio().onPlatformAccountChanged?.(refresh);
     return () => { alive = false; window.removeEventListener("focus", refresh); off?.(); };
   }, []);
+  useEffect(() => {
+    let alive = true;
+    let seq = 0;
+    const refreshSiteAccounts = () => {
+      const id = ++seq;
+      void studio().browserAccounts?.list().then(list => {
+        if (alive && id === seq && Array.isArray(list)) setBrowserAccounts(list);
+      }).catch(() => undefined);
+    };
+    refreshSiteAccounts();
+    const off = studio().browserAccounts?.onChange?.(refreshSiteAccounts);
+    return () => { alive = false; off?.(); };
+  }, []);
+  const activeSiteAccount = (() => {
+    const host = tabHost || (() => { try { return tabAddress ? new URL(tabAddress).hostname : ""; } catch { return ""; } })();
+    if (!host) return null;
+    const matchedSite = matchSupportedBrowserSite(host);
+    return browserAccounts.find(acct => {
+      if (acct.active !== true || !acct.lastLoginAt || acct.pendingLogin) return false;
+      if (matchedSite && matchSupportedBrowserSite(acct.url)?.id === matchedSite.id) return true;
+      try { return acct.url ? sameSiteHost(host, new URL(acct.url).hostname) : false; } catch { return false; }
+    }) ?? null;
+  })();
   const signedIn = account?.authenticated === true;
   const preferredAvatar = signedIn ? (account?.avatarDataUrl || account?.avatarUrl) : undefined;
   const avatarSrc = preferredAvatar && preferredAvatar !== brokenAvatar ? preferredAvatar : undefined;
-  useEffect(() => { setBrokenAvatar(undefined); }, [account?.avatarDataUrl, account?.avatarUrl]);
+  useEffect(() => { setBrokenAvatar(undefined); }, [account?.email, account?.avatarDataUrl, account?.avatarUrl]);
   const initial = Array.from((account?.name || account?.email || "U").trim())[0]?.toUpperCase() || "U";
-  const label = signedIn ? copy.profileAccount(account?.name || account?.email || "Google") : copy.profileGuest;
+  const label = activeSiteAccount
+    ? copy.profileAccount(activeSiteAccount.name)
+    : signedIn
+      ? copy.profileAccount(account?.name || account?.email || "Google")
+      : copy.profileGuest;
   const openMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
     const r = event.currentTarget.getBoundingClientRect();
     void studio().appBrowser?.({ action: "profile_menu", x: r.left, y: r.bottom + 4 });
@@ -461,20 +511,29 @@ function BrowserBarProfileButton() {
     <button
       type="button"
       className="app-browser-icon app-browser-profile-btn"
-      data-profile-state={signedIn ? "signed-in" : "guest"}
+      data-profile-state={activeSiteAccount ? "site-account" : signedIn ? "signed-in" : "guest"}
+      data-site-account-id={activeSiteAccount?.id}
       title={label}
       aria-label={label}
       onClick={openMenu}
     >
-      {signedIn
-        ? <span className="platform-account-avatar app-browser-profile-avatar" aria-hidden="true">
-            {avatarSrc
-              ? <img src={avatarSrc} alt="" referrerPolicy="no-referrer" onError={() => setBrokenAvatar(avatarSrc)} />
-              : <span>{initial}</span>}
+      {activeSiteAccount
+        ? <span
+            className="platform-account-avatar app-browser-profile-avatar app-browser-site-account-avatar"
+            style={{ background: `hsl(${siteAccountHue(activeSiteAccount.id)} 56% 36%)` }}
+            aria-hidden="true"
+          >
+            <span>{siteAccountInitial(activeSiteAccount.name)}</span>
           </span>
-        : <span className="platform-account-avatar platform-account-avatar-guest app-browser-profile-avatar" aria-hidden="true">
-            <GuestAvatarGlyph size={13} />
-          </span>}
+        : signedIn
+          ? <span className="platform-account-avatar app-browser-profile-avatar" aria-hidden="true">
+              {avatarSrc
+                ? <img key={avatarSrc} src={avatarSrc} alt="" referrerPolicy="no-referrer" onError={() => setBrokenAvatar(avatarSrc)} />
+                : <span>{initial}</span>}
+            </span>
+          : <span className="platform-account-avatar platform-account-avatar-guest app-browser-profile-avatar" aria-hidden="true">
+              <GuestAvatarGlyph size={13} />
+            </span>}
     </button>
   );
 }

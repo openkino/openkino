@@ -57,6 +57,7 @@ export type AgentBrowser = {
   holdPosts(projectId: string, tabId: string, ms: number, agent: string, canWriteCanvas?: boolean): void;
   allowPosts(projectId: string, tabId: string, ms: number, action?: string): void;
   askToSend(ask: { projectId: string; tabId: string; agent: string; address: string; form: HeldForm }): Promise<boolean>;
+  showCursor?: (projectId: string, tabId: string, event: { x: number; y: number; kind: "move" | "click" | "scroll" | "type"; label?: string; animate?: boolean }) => Promise<void> | void;
 };
 
 /** What the Agent is told of the browser once, in the tool's description. */
@@ -346,6 +347,8 @@ export function createAppBrowserAgent(o: {
       const mods = args.modifiers ? parseKey(`${args.modifiers}+x`) : { modifiers: 0 };
       if ("error" in mods) throw said(mods.error);
       const button = args.button ?? "left";
+      await o.browser.showCursor?.(projectId, t.id, { x: at.x, y: at.y, kind: "click", label: agent, animate: paceMs > 0 });
+      if (now(projectId, t.id)?.held) throw said("The person took this tab over: they are using it themselves. Leave it to them; open another tab if you need one, or ask them in the chat.");
       const note = await act(projectId, agent, t, driver!, () => driver!.click(at.x, at.y, { button, count: args.double ? 2 : 1, modifiers: mods.modifiers }), true, canWriteCanvas);
       return `${args.double ? "Double-clicked" : button === "left" ? "Clicked" : `Clicked (${button})`} ${at.what}.${at.over ? ` What is drawn there is ${at.over}, which took the click.` : ""}${note}\n${status(projectId, agent, t.id)}`;
     },
@@ -360,6 +363,10 @@ export function createAppBrowserAgent(o: {
       if (!at && !(await driver!.focused())) throw said("Nothing on the page has the keyboard: give the field's ref, or click it first.");
       const secret = "That field takes a password, a card number or a one-time code: the person types it themselves. Tell them to fill it in the browser tab, and wait.";
       if (at?.secret || (!at && await driver!.focusedSecret())) throw said(secret);
+      if (at) {
+        await o.browser.showCursor?.(projectId, t.id, { x: at.x, y: at.y, kind: "type", label: agent, animate: paceMs > 0 });
+        if (now(projectId, t.id)?.held) throw said("The person took this tab over: they are using it themselves. Leave it to them; open another tab if you need one, or ask them in the chat.");
+      }
       const note = await act(projectId, agent, t, driver!, async () => {
         if (at) await driver!.click(at.x, at.y);
         if (await driver!.focusedSecret()) throw said(secret);
@@ -394,6 +401,7 @@ export function createAppBrowserAgent(o: {
       }
       const view = await driver!.view();
       const x = at?.x ?? Math.round(view.width / 2), y = at?.y ?? Math.round(view.height / 2);
+      await o.browser.showCursor?.(projectId, t.id, { x, y, kind: "scroll", label: agent, animate: paceMs > 0 });
       const amount = Math.min(Math.max(Number(args.amount) || 3, 1), 20) * 100;
       await driver!.wheel(x, y, dir === "left" ? -amount : dir === "right" ? amount : 0, dir === "up" ? -amount : dir === "down" ? amount : 0);
       await sleep(200);
@@ -404,6 +412,7 @@ export function createAppBrowserAgent(o: {
       const { t, contents, driver } = tabOf(projectId, agent, args.tab);
       drive(projectId, t.id, agent);
       const at = (await where(driver!, contents!, args))!;
+      await o.browser.showCursor?.(projectId, t.id, { x: at.x, y: at.y, kind: "move", label: agent, animate: paceMs > 0 });
       await driver!.hover(at.x, at.y);
       await sleep(150);
       return `The mouse is over ${at.what}.\n${status(projectId, agent, t.id)}`;

@@ -8,7 +8,7 @@ import { packager } from "@electron/packager";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { cp, lstat, mkdir, mkdtemp, open, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { access, cp, lstat, mkdir, mkdtemp, open, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -207,6 +207,11 @@ await pruneStagedNodeModules(stagedRuntime.nodeModules, [
   /\/node_modules\/fsevents(?:\/|$)/,
   /\/node_modules\/@earendil-works\/pi-tui\/native\/(?:darwin|linux)(?:\/|$)/,
 ]);
+for (const requiredModule of ["openai/package.json", "openai/index.mjs", "@earendil-works/pi-ai/dist/api/openai-completions.js"]) {
+  await access(join(stagedRuntime.nodeModules, requiredModule)).catch(() => {
+    throw new Error(`Missing required cloud Agent runtime module after staging/pruning: node_modules/${requiredModule}`);
+  });
+}
 
 await mkdir(out, { recursive: true });
 const [appDir] = await packager({

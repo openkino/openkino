@@ -12,7 +12,7 @@ type FakeTab = { id: string; history: string[]; page: Page; held?: boolean };
 function standIn(o: { send?: boolean; download?: "imported" | "progressing" | "failed"; paceMs?: number } = {}) {
   type FakeDownload = { id: string; name: string; state: "progressing" | "completed" | "cancelled" | "interrupted" | "imported" | "failed"; received: number; total: number; path: string | null; error?: string };
   const projects = new Map<string, { tabs: FakeTab[]; active: string | null; downloads: FakeDownload[] }>();
-  const seen = { shown: [] as [string, string][], driven: [] as string[][], clicked: [] as [string, number, number][], typed: [] as string[], held: [] as string[][], allowed: [] as string[][], sent: 0, dropped: 0 };
+  const seen = { shown: [] as [string, string][], driven: [] as string[][], clicked: [] as [string, number, number][], typed: [] as string[], held: [] as string[][], allowed: [] as string[][], sent: 0, dropped: 0, cursors: [] as [string, string, number, number][] };
   const asked: { agent: string; address: string; form: HeldForm }[] = [];
   const forms = new Map<string, HeldForm>();
   let n = 0;
@@ -48,6 +48,7 @@ function standIn(o: { send?: boolean; download?: "imported" | "progressing" | "f
     holdPosts: (projectId, tabId, _ms, agent) => { seen.held.push([projectId, tabId, agent]); },
     allowPosts: (projectId, tabId) => { seen.allowed.push([projectId, tabId]); },
     askToSend: async ask => { asked.push(ask); return o.send ?? false; },
+    showCursor: (_projectId, tabId, ev) => { seen.cursors.push([tabId, ev.kind, ev.x, ev.y]); },
     hold: (projectId, tabId) => { tabOf(projectId, tabId)!.held = true; },
     /** a tab the person opened themselves, in front */
     person: (projectId, text) => browser.open(projectId, text)!,
@@ -196,6 +197,7 @@ describe("built-in browser driven by an Agent", () => {
     // Warm up lastActAt on tabA
     expect((await t.call("click", { ref: "e2" })).isError).toBeUndefined();
     expect(t.seen.clicked).toEqual([[tabA, 40, 60]]);
+    expect(t.seen.cursors).toEqual([[tabA, "click", 40, 60]]);
 
     // Switch active tab to tabB while a second click on tabA is waiting in pace()
     const pinnedClick = t.call("click", { ref: "e2" });

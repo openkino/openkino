@@ -1,10 +1,10 @@
 import { readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 
-// The cloud Agent (electron/agent/pi-agent.ts) talks only anthropic-messages to the platform, which serves every catalog model
-// (Claude, DeepSeek, MiniMax, Gemini…) through that one API. pi-ai imports its other provider SDKs lazily per API, so packages
-// reachable only through them never load. pi's docs and examples are not runtime files.
-const UNUSED_PROVIDER_ROOTS = ["openai", "@google/genai", "@aws-sdk/client-bedrock-runtime", "@smithy/node-http-handler"];
+// The cloud Agent (apps/desktop/main/agent/pi-agent.ts) talks openai-completions to the platform gateway, so `openai` is
+// required at runtime and MUST NEVER be pruned. pi-ai imports its other provider SDKs lazily per API, so packages reachable
+// only through unused providers never load. pi's docs and examples are not runtime files.
+const UNUSED_PROVIDER_ROOTS = ["@anthropic-ai/sdk", "@google/genai", "@aws-sdk/client-bedrock-runtime", "@smithy/node-http-handler"];
 const PI_AI = "node_modules/@earendil-works/pi-ai";
 // The SDK entry (dist/index.js) never reaches dist/bundle, which serves pi's own CLI and rpc-entry.
 const PI_DOCS = ["node_modules/@earendil-works/pi-coding-agent/docs", "node_modules/@earendil-works/pi-coding-agent/examples", "node_modules/@earendil-works/pi-coding-agent/CHANGELOG.md", "node_modules/@earendil-works/pi-coding-agent/dist/bundle", "node_modules/@earendil-works/pi-ai/README.md", "node_modules/@earendil-works/pi-coding-agent/node_modules/diff/release-notes.md"];

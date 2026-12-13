@@ -69,7 +69,7 @@ vi.mock("electron", () => ({
 import { createAppBrowser } from "../apps/desktop/main/agent/app-browser";
 
 describe("built-in browser floating dock lifecycle & zoom sync", () => {
-  it("syncs dock child zoom factor on host zoom changes and hides floating dock when closeProject removes the active project", () => {
+  it("syncs dock child zoom factor on host zoom changes and hides floating dock when closeProject removes the active project", async () => {
     state.views = [];
     const dir = mkdtempSync(join(tmpdir(), "openkino-dock-lifecycle-"));
     try {
@@ -79,7 +79,7 @@ describe("built-in browser floating dock lifecycle & zoom sync", () => {
         getContentBounds: () => ({ x: 0, y: 0, width: 1200, height: 800 }),
         webContents: { isDestroyed: () => false, zoom: 1, getZoomFactor() { return this.zoom; } },
         contentView: {
-          addChildView(v: any) { if (!children.includes(v)) children.push(v); },
+          addChildView(v: any) { const i = children.indexOf(v); if (i >= 0) children.splice(i, 1); children.push(v); },
           removeChildView(v: any) { const i = children.indexOf(v); if (i >= 0) children.splice(i, 1); },
         },
       };
@@ -100,17 +100,44 @@ describe("built-in browser floating dock lifecycle & zoom sync", () => {
       expect(dock).toBeTruthy();
       expect(dock!.visible).toBe(true);
       expect(dock!.webContents.zoom).toBe(1);
+      // Always-visible right-middle floating pill (44x88, inset 14px from right, vertically centered)
+      expect(dock!.bounds).toEqual({
+        x: 10 + 1000 - 44 - 14,
+        y: 60 + Math.round((600 - 88) / 2),
+        width: 44,
+        height: 88,
+      });
 
-      // Zoom 0.75 and 1.5 MUST keep dock child webContents zoom synced with scaled bounds
+      // Virtual Agent cursor appears above active tab at exact hotspot-offset coords, hides on takeOver, and syncs zoom
+      await browser.showCursor("proj-1", tabId!, { x: 200, y: 150, kind: "click", label: "OpenKino", animate: false });
+      const cursor = state.views.find(v => v !== dock && v.webContents.url.startsWith("data:text/html"));
+      expect(cursor).toBeTruthy();
+      expect(cursor!.visible).toBe(true);
+      expect(cursor!.bounds).toEqual({
+        x: 10 + 200 - 14,
+        y: 60 + 150 - 14,
+        width: 124,
+        height: 48,
+      });
+      // Dock remains on top of cursor in child view z-order
+      expect(children.at(-1)).toBe(dock);
+
+      // Zoom 0.75 and 1.5 MUST keep both dock and cursor child webContents zoom synced with scaled bounds
       win.webContents.zoom = 0.75;
       browser.place(win as never, "proj-1", bounds, { raise: true, floatingAgentDock: true });
       expect(dock!.webContents.zoom).toBe(0.75);
-      expect(dock!.bounds.width).toBe(Math.round(16 * 0.75));
+      expect(dock!.bounds.width).toBe(Math.round(44 * 0.75));
+      expect(cursor!.webContents.zoom).toBe(0.75);
 
       win.webContents.zoom = 1.5;
       browser.place(win as never, "proj-1", bounds, { raise: true, floatingAgentDock: true });
       expect(dock!.webContents.zoom).toBe(1.5);
-      expect(dock!.bounds.width).toBe(Math.round(16 * 1.5));
+      expect(dock!.bounds.width).toBe(Math.round(44 * 1.5));
+      expect(cursor!.webContents.zoom).toBe(1.5);
+
+      // Human takeOver hides virtual cursor immediately
+      browser.takeOver("proj-1", tabId!, true);
+      expect(cursor!.visible).toBe(false);
 
       // Closing the active project MUST hide the floating dock immediately
       browser.closeProject("proj-1");
@@ -118,6 +145,7 @@ describe("built-in browser floating dock lifecycle & zoom sync", () => {
 
       browser.closeAll();
       expect(dock!.webContents.isDestroyed()).toBe(true);
+      expect(cursor!.webContents.isDestroyed()).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
