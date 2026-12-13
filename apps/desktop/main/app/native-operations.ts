@@ -4,8 +4,6 @@
 const mediaMethods = new Set([
   "nativeIndex",
   "findSimilarImages",
-  "openDesktop",
-  "updateDesktop",
   "openProject",
   "exportProject",
   "newProject",

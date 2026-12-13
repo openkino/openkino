@@ -6,8 +6,6 @@ import { atomicWrite } from "../canvas/storage";
 import { desktopColors, type DesktopIdentity } from "../../../../packages/shared/ipc/desktops";
 
 const name = z.string().trim().min(1).max(40).refine(value => !/[\x00-\x1f\x7f]/.test(value), "桌面名称不能包含控制字符");
-export const desktopPatch = z.object({ name: name.optional(), color: z.enum(desktopColors).optional() }).strict();
-export const desktopOpen = z.object({ desktopId: z.string().uuid().optional(), projectId: z.string().regex(/^[A-Za-z0-9_-]{1,160}$/).optional() }).strict();
 const identity = z.object({ id: z.string().uuid(), number: z.number().int().positive(), name, color: z.enum(desktopColors), projectId: z.string().min(1).max(160) }).strict();
 
 /** Sole native-owned writer for desktops.json. Single-desktop mode persists at most
