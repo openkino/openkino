@@ -1,6 +1,8 @@
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { describe, expect, it, vi } from "vitest";
 import { agentNetworkEnvironment, embeddedAgentNetworkEnvironment } from "../apps/desktop/main/agent/agent-network";
-import { createPiProviderFetch, isTransientPreResponseError } from "../apps/desktop/main/agent/pi-network";
+import { createPiProviderFetch } from "../apps/desktop/main/agent/pi-network";
 import { promptMentionQuery } from "../apps/desktop/renderer/generation/prompt-editor-model";
 import { modelVendor } from "../packages/shared/models/generation-model-groups";
 import { openkinoCloud } from "../packages/shared/ipc/openkino-cloud";
@@ -26,45 +28,54 @@ describe("Cloud Agent network resilience (ECONNRESET + proxy resolution)", () =>
     expect(env.HTTPS_PROXY).toBe("http://127.0.0.1:8080");
   });
 
-  it("retries transient pre-response TLS ECONNRESET and succeeds on retry", async () => {
-    const tlsErr = Object.assign(new Error("fetch failed"), {
-      cause: Object.assign(
-        new Error("Client network socket disconnected before secure TLS connection was established"),
-        { code: "ECONNRESET" },
-      ),
+  it("submits a model POST only once when the server disconnects after receipt", async () => {
+    const received: string[] = [];
+    const server = createServer(async req => {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      received.push(body);
+      req.socket.destroy();
     });
-    expect(isTransientPreResponseError(tlsErr)).toBe(true);
-
-    let calls = 0;
-    const rawFetch = vi.fn(async () => {
-      calls++;
-      if (calls === 1) throw tlsErr;
-      return new Response(JSON.stringify({ ok: true }), { status: 200 });
-    }) as unknown as typeof fetch;
-
-    const wrapped = createPiProviderFetch({
-      providerOrigin: "https://desktop.openkino.app",
-      token: "ok_live_testtoken1234567890",
-      rawFetch,
-      maxRetries: 2,
-      baseDelayMs: 1,
-    });
-    const res = await wrapped("https://desktop.openkino.app/v1/chat/completions", { method: "POST" });
-    expect(res.status).toBe(200);
-    expect(calls).toBe(2);
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    try {
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("Expected TCP address");
+      const providerOrigin = `http://127.0.0.1:${address.port}`;
+      const wrapped = createPiProviderFetch({ providerOrigin, token: "test", rawFetch: fetch });
+      await expect(wrapped(providerOrigin, { method: "POST", body: "model input" })).rejects.toThrow();
+      expect(received).toEqual(["model input"]);
+    } finally {
+      server.close();
+    }
   });
 
-  it("does not retry AbortError, redirects, or non-provider token leaks", async () => {
-    const abortErr = Object.assign(new Error("Request aborted"), { name: "AbortError" });
-    expect(isTransientPreResponseError(abortErr)).toBe(false);
+  it("preserves cancellation and never reuses a consumed streaming request", async () => {
+    const providerOrigin = "https://desktop.openkino.app";
+    const controller = new AbortController();
+    const request = new Request(providerOrigin, {
+      method: "POST", signal: controller.signal,
+      body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode("prompt")); c.close(); } }),
+      duplex: "half",
+    } as RequestInit);
+    const rawFetch = vi.fn(async (input: RequestInfo | URL) => {
+      expect(await (input as Request).text()).toBe("prompt");
+      throw Object.assign(new Error("socket hang up"), { code: "ECONNRESET" });
+    });
+    const wrapped = createPiProviderFetch({ providerOrigin, token: "test", rawFetch: rawFetch as typeof fetch });
+    await expect(wrapped(request)).rejects.toThrow("socket hang up");
+    expect(rawFetch).toHaveBeenCalledTimes(1);
+    controller.abort();
+    const cancelled = createPiProviderFetch({ providerOrigin, token: "test", rawFetch: fetch });
+    await expect(cancelled(providerOrigin, { method: "POST", signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+  });
 
+  it("blocks redirects and non-provider token leaks", async () => {
     const rawFetch = vi.fn(async () => new Response(null, { status: 302 })) as unknown as typeof fetch;
     const wrapped = createPiProviderFetch({
       providerOrigin: "https://desktop.openkino.app",
       token: "ok_live_secret1234567890",
       rawFetch,
-      maxRetries: 2,
-      baseDelayMs: 1,
     });
     await expect(wrapped("https://desktop.openkino.app/v1/chat/completions")).rejects.toThrow("Blocked unexpected HTTP redirect");
     expect(rawFetch).toHaveBeenCalledTimes(1);
