@@ -2004,9 +2004,12 @@ p {
   flex: 1;
 }
 .variation-count {
-  width: 37px;
+  width: auto;
+  min-width: 40px;
+  flex: 0 0 auto;
   border: 0;
-  padding: 0;
+  padding: 0 6px;
+  gap: 4px;
   background: none;
   font-size: 10px;
   appearance: none;
@@ -2213,9 +2216,10 @@ p {
   gap: 6px;
 }
 .node-composer[data-kind="image"] .variation-count {
-  width: 39px;
+  width: auto;
+  min-width: 42px;
   height: 32px;
-  padding: 6px 12px;
+  padding: 0 8px;
 }
 .model-menu {
   width: 272px;
@@ -3522,7 +3526,7 @@ p {
   white-space: nowrap;
 }
 .node-composer:is([data-kind="image"], [data-kind="video"]) .composer-spacer { display: none; }
-.node-composer[data-kind="image"] .variation-count { width: 34px; padding: 4px; font-size: 12px; }
+.node-composer[data-kind="image"] .variation-count { width: auto; min-width: 42px; padding: 0 6px; gap: 4px; font-size: 12px; }
 .node-composer[data-kind="image"] .generate-new-node { padding: 6px 9px; font-size: 11px; }
 .node-composer[data-kind="video"] .model-trigger,
 .node-composer[data-kind="video"] .spec-trigger { font-size: 11px; }

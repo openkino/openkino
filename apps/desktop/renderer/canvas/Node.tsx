@@ -2280,7 +2280,7 @@ function LocalNodeComposer({
                 ? composerCopy.adaptive
                 : isLocalCliProvider(config.provider) && config.ratio === "auto" ? composerCopy.autoRatio : composerCopy.option(config.ratio)}{" "}
               · {composerCopy.option(config.resolution)}
-              {node.kind === "video" && ` · ${videoEditingUsesSourceDuration(config) ? composerCopy.sourceDuration : config.duration + "s"}`}</>}
+              {node.kind === "video" && ` · ${videoEditingUsesSourceDuration(config) ? composerCopy.sourceDuration : config.duration === -1 ? (locale === "zh-CN" ? "自动" : "Auto") : config.duration + "s"}`}</>}
               <ChevronDown size={10} />
             </button>
             {specOpen && (isMock || supportedPreset) && (
