@@ -63,7 +63,7 @@ const englishOptions = new Map(Object.entries({
   auto: "Auto", adaptive: desktopMessage("en", "desktop.node.composer.adaptive"),
   "768sq": "768px (0.5K)", "1.5K": "1.5K", "480P": "480p", "720P": "720p", "1080P": "1080p", "4k": "4K", "8K": "8K",
   关键帧: "Keyframes", 参考生视频: "Reference to video", 视频续写: "Video extension", 音频驱动: "Audio-driven", 歌曲: "Song", 纯音乐: "Instrumental",
-  视频配音: "Video dubbing", 歌词成曲: "Lyrics to song", 描述成曲: "Description to song",
+  配音: "Voiceover", 音效: "Sound effects", 视频配音: "Video dubbing", 歌词成曲: "Lyrics to song", 描述成曲: "Description to song",
   mp3: "MP3", m4a: "M4A", wav: "WAV", png: "PNG", jpeg: "JPEG", webp: "WebP", gif: "GIF", svg: "SVG", mp4: "MP4", mov: "MOV",
   standard: "Standard", transparent: "Transparent", opaque: "Opaque", origin: "Original",
   minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max", ultra_high: "Ultra high",

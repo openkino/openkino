@@ -40,7 +40,7 @@ interface OpenkinoCloud {
     specEn?: string;
     specZh?: string;
     defaultDuration: number;
-    maxDuration: number;
+    maxDuration?: number;
     creditsPerSecond: number;
     listUsdPerSecond?: number;
     officialUsdPerSecond?: number | null;
@@ -70,7 +70,7 @@ export const openkinoCloud: OpenkinoCloud = {
   defaultBaseUrl: "https://desktop.openkino.app/v1",
   get defaultChatModels() { return openkinoCatalog().data.filter(m => m.kind === 'chat').map(m => ({id:m.id,name:m.name,contextWindow:m.context_window!,maxOutputTokens:m.max_output_tokens!})); },
   get defaultImageModels() { return openkinoCatalog().data.filter(m => m.kind === 'image').map(m => ({id:`openkino/${m.id}`,name:m.name,specEn:openkinoCatalogDescription(m),specZh:openkinoCatalogDescription(m),creditsPerImage:m.credits_per_image!})); },
-  get defaultVideoModels() { return openkinoCatalog().data.filter(m => m.kind === 'video').map(m => ({id:`openkino/${m.id}`,name:m.name,specEn:openkinoCatalogDescription(m),specZh:openkinoCatalogDescription(m),defaultDuration:m.capabilities!.default_duration_sec!,maxDuration:m.capabilities!.max_duration_sec!,creditsPerSecond:m.credits_per_second!})); },
+  get defaultVideoModels() { return openkinoCatalog().data.filter(m => m.kind === 'video').map(m => ({id:`openkino/${m.id}`,name:m.name,specEn:openkinoCatalogDescription(m),specZh:openkinoCatalogDescription(m),defaultDuration:m.capabilities!.default_duration_sec!,maxDuration:m.capabilities!.max_duration_sec,creditsPerSecond:m.credits_per_second!})); },
   get defaultAudioModels() { return openkinoCatalog().data.filter(m => m.kind === 'audio').map(m => ({id:`openkino/${m.id}`,name:m.name,specEn:openkinoCatalogDescription(m),specZh:openkinoCatalogDescription(m),creditsPerTrack:(m.credits_per_generation ?? m.credits_per_1k_chars ?? m.credits_per_second)!,unit:m.credits_per_second !== undefined ? 'second' as const : m.credits_per_1k_chars !== undefined ? '1k_chars' as const : 'track' as const})); },
 };
 

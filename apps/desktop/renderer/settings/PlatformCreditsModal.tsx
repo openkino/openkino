@@ -784,7 +784,7 @@ export function PlatformCreditsModal({
                                   {model.vendor && <span className="credits-table-vendor">{model.vendor}</span>}
                                 </div>
                                 <small className="credits-table-id">
-                                  {model.id} · {zh ? `最长 ${model.maxDuration}s` : `up to ${model.maxDuration}s`}
+                                  {model.id} · {model.maxDuration === undefined ? (zh ? "与输入视频等长" : "Matches input duration") : zh ? `最长 ${model.maxDuration}s` : `up to ${model.maxDuration}s`}
                                 </small>
                               </td>
                               <td className="credits-table-spec">{zh ? model.specZh : model.specEn}</td>

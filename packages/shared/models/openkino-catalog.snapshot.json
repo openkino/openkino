@@ -1282,9 +1282,7 @@
         "default_resolution": null,
         "aspect_ratios": [],
         "default_aspect_ratio": null,
-        "min_duration_sec": 1,
         "default_duration_sec": -1,
-        "max_duration_sec": 300,
         "supports_auto_duration": true,
         "target_languages": [
           "zh",

@@ -164,7 +164,7 @@ export async function prepareCanvasVideoFiles(
         if (asset.kind === "video") {
           timed.video += media.duration ?? 0;
           const maxVideoSec = okSpec?.maxVideoRefSeconds ?? 30.2;
-          if (timed.video > maxVideoSec + (okSpec?.maxVideoRefSeconds !== undefined ? 0.2 : 0)) {
+          if (model !== "openkino/seed-dubbing" && timed.video > maxVideoSec + (okSpec?.maxVideoRefSeconds !== undefined ? 0.2 : 0)) {
             throw new Error(`参考视频总时长不能超过 ${maxVideoSec} 秒`);
           }
         } else if (asset.kind === "audio") {

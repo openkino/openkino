@@ -58,17 +58,18 @@ export function paymentItem(input: { nodeId: string; title: string; kind: "image
   const effect = kind === "image" ? copy.staticImage
     : kind === "audio" ? `${copy.audio}: ${config.mode ? composer.option(config.mode) : copy.audioDefault}`
       : sound === true ? copy.videoSoundEffect : sound === false ? copy.videoSilentEffect : copy.defaultVideoSound;
+  const dubbing = config.model === "openkino/seed-dubbing";
   const parameters = [
     copy.outputCount(config.count, kind),
-    kind === "video" ? config.duration ? copy.duration(config.duration) : copy.autoDuration : undefined,
-    kind === "audio" ? undefined : composer.option(config.ratio),
+    dubbing ? composer.sourceDuration : kind === "video" ? config.duration > 0 ? copy.duration(config.duration) : copy.autoDuration : undefined,
+    dubbing ? config.parameters?.target_language : kind === "audio" ? undefined : composer.option(config.ratio),
     kind === "video" ? sound === undefined ? undefined : sound ? copy.videoSound : copy.videoSilent : undefined,
     // Seedance 2.5 defaults to a 480p Draft; never show the selected resolution as if it were the output.
-    kind !== "audio" && config.resolution && config.resolution !== "模型默认" ? composer.option(config.resolution) : undefined,
+    !dubbing && kind !== "audio" && config.resolution && config.resolution !== "模型默认" ? composer.option(config.resolution) : undefined,
   ].filter(Boolean).join(" · ");
   return { nodeId: input.nodeId, title: input.title, kind, model, endpoint: config.model, effect, parameters,
-    count: config.count, ...(kind === "video" ? { duration: config.duration } : {}),
-    ...(kind !== "audio" ? { resolution: config.resolution } : {}), ...(config.provider === "mock" ? { mock: true } : {}) };
+    count: config.count, ...(kind === "video" && config.duration > 0 ? { duration: config.duration } : {}),
+    ...(kind !== "audio" && !dubbing ? { resolution: config.resolution } : {}), ...(config.provider === "mock" ? { mock: true } : {}) };
 }
 
 export function paymentApproval(input: { projectId: string; anchorNodeId: string; heading: string;
