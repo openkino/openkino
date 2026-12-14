@@ -1412,7 +1412,7 @@ export class CanvasAgentTools {
         const normalized = normalizeGenerationConfigProvider(kind, rawConfig);
         const preset = generationModel(kind, normalized.model);
         const defaultDuration = kind === "video"
-          ? (("defaultDuration" in (preset ?? {}) ? (preset as { defaultDuration?: number }).defaultDuration : undefined) ?? preset?.durations[0] ?? 5)
+          ? (preset ? Math.max(...preset.durations) : 5)
           : 0;
         return { ...normalized, duration: normalized.duration ?? defaultDuration };
       };
