@@ -145,8 +145,6 @@ export function createStudioApi(transport: StudioTransport, { desktopId, platfor
   desktopId,
   platformFeatures: platformFeatures(platform),
   desktopSnapshot: () => invoke("desktopSnapshot"),
-  openDesktop: request => invoke("openDesktop", request),
-  updateDesktop: patch => invoke("updateDesktop", patch),
   onDesktops: callback => {
     const listener = (_event: unknown, snapshot: import("./desktops").DesktopSnapshot) => callback(snapshot);
     transport.on("studio:desktops", listener);
@@ -270,7 +268,7 @@ export function createStudioApi(transport: StudioTransport, { desktopId, platfor
     expected?: Parameters<NativeAPI["dispatch"]>[1],
   ) => invoke("dispatch", command, expected),
   onProject: (callback) => {
-    const listener = (_event: unknown, p: Project, navigation?: { focusNodeId: string }) =>
+    const listener = (_event: unknown, p: Project, navigation?: { focusNodeId: string } | { showCanvas: true }) =>
       callback(p, navigation);
     transport.on("studio:project", listener);
     return () => transport.removeListener("studio:project", listener);

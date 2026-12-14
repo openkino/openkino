@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Menu } from "lucide-react";
 import openkinoMark from "../../../../assets/brand/openkino-mark.svg";
 import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
@@ -10,10 +10,9 @@ export type RailBrandMenuProps = {
   onRenameProject: () => void;
   onExportProject: () => void;
   onDeleteProject: () => void;
-  desktops?: ReactNode;
 };
 
-/** LibTV-style top-left logo that morphs into a menu trigger on hover and reveals project & desktop actions. */
+/** LibTV-style top-left logo that morphs into a menu trigger on hover and reveals project actions. */
 export function RailBrandMenu({
   onHome,
   onAllProjects,
@@ -21,7 +20,6 @@ export function RailBrandMenu({
   onRenameProject,
   onExportProject,
   onDeleteProject,
-  desktops,
 }: RailBrandMenuProps) {
   const copy = useDesktopCopy();
   const zh = useDesktopLanguage()?.locale === "zh-CN";
@@ -118,10 +116,6 @@ export function RailBrandMenu({
             <button type="button" role="menuitem" className="danger-item" onClick={() => run(onDeleteProject)}>
               {zh ? "删除当前项目" : "Delete current project"}
             </button>
-            {desktops && <>
-              <div className="rail-brand-divider" role="separator" />
-              <div className="rail-brand-desktops">{desktops}</div>
-            </>}
           </div>
         </div>
       )}

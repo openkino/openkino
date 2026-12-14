@@ -3,7 +3,6 @@ import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { ChevronDown, Link2 } from "lucide-react";
 import openkinoMark from "../../../../assets/brand/openkino-mark.svg";
 import { WindowDragStrip } from "../shell/WindowDragStrip";
-import { DesktopSwitcher } from "../shell/DesktopSwitcher";
 import "../home/home.css";
 
 type CanvasTitle = {
@@ -67,7 +66,6 @@ export function TopBar({ canvas, afterChip, children }: { canvas?: CanvasTitle; 
       </button>
       {/* The canvas renders the open folder's path here, continuing 项目名 › 文件夹. */}
       <span className="titlebar-folder-slot" />
-      <DesktopSwitcher mode="badge" />
       {children}
     </div> : <><div className="home-brand"><img src={openkinoMark} alt="" /><strong>OpenKino</strong></div>{children}</>}
     {canvas && afterChip}

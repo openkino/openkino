@@ -6,14 +6,10 @@ import { atomicWrite } from "../canvas/storage";
 import { desktopColors, type DesktopIdentity } from "../../../../packages/shared/ipc/desktops";
 
 const name = z.string().trim().min(1).max(40).refine(value => !/[\x00-\x1f\x7f]/.test(value), "桌面名称不能包含控制字符");
-export const desktopPatch = z.object({ name: name.optional(), color: z.enum(desktopColors).optional() }).strict();
-export const desktopOpen = z.object({ desktopId: z.string().uuid().optional(), projectId: z.string().regex(/^[A-Za-z0-9_-]{1,160}$/).optional() }).strict();
 const identity = z.object({ id: z.string().uuid(), number: z.number().int().positive(), name, color: z.enum(desktopColors), projectId: z.string().min(1).max(160) }).strict();
 
-/** Small native-owned registry of the desktops that are open (and, after a
- * quit, the ones to reopen); never written into project documents or secrets.
- * Version 1 kept every desktop ever opened; only its first entry, the one the
- * app used to reopen, survives the upgrade. */
+/** Sole native-owned writer for desktops.json. Single-desktop mode persists at most
+ * one primary desktop entry so restarts reopen the most recent valid project. */
 export class DesktopRegistry {
   private entries: DesktopIdentity[] = [];
   private queue: Promise<unknown> = Promise.resolve();
@@ -23,12 +19,13 @@ export class DesktopRegistry {
     try {
       const data = z.object({ version: z.union([z.literal(1), z.literal(2)]), desktops: z.array(identity).max(500) }).strict().parse(JSON.parse(await fs.readFile(this.file, "utf8")));
       if (new Set(data.desktops.map(entry => entry.id)).size !== data.desktops.length || new Set(data.desktops.map(entry => entry.number)).size !== data.desktops.length) throw new Error("桌面标识重复");
-      this.entries = data.version === 1 ? data.desktops.slice(0, 1) : data.desktops;
+      this.entries = data.desktops;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
   }
   all() { return this.entries.map(entry => ({ ...entry })); }
+  primary() { return this.entries[0] ? { ...this.entries[0] } : undefined; }
   get(id: string) { const entry = this.entries.find(entry => entry.id === id); if (!entry) throw new Error("桌面不存在"); return { ...entry }; }
   private change<T>(action: (entries: DesktopIdentity[]) => T): Promise<T> {
     const result = this.queue.then(async () => {
@@ -41,21 +38,27 @@ export class DesktopRegistry {
     this.queue = result.catch(() => {});
     return result;
   }
-  create(projectId: string) {
+  /** Collapse any legacy multi-desktop state into a single primary desktop pointing at the
+   * most recently updated valid project, or fallbackProjectId if none remain valid. */
+  reconcileSingle(recentProjectIds: readonly string[], fallbackProjectId: string): Promise<DesktopIdentity> {
     return this.change(entries => {
-      if (entries.length >= 500) throw new Error("已达到桌面数量上限");
-      // Smallest free number: closing 02 and opening another gives 02 again.
-      const used = new Set(entries.map(entry => entry.number));
-      let number = 1; while (used.has(number)) number++;
-      const entry = { id: randomUUID(), number, name: `桌面 ${String(number).padStart(2, "0")}`, color: desktopColors[(number - 1) % desktopColors.length], projectId };
-      entries.push(entry); return { ...entry };
+      const byProject = new Map(entries.map(entry => [entry.projectId, entry]));
+      const chosen = recentProjectIds.map(id => byProject.get(id)).find(Boolean);
+      const base = chosen ?? entries[0];
+      const normalizedName = !base || base.name === `桌面 ${String(base.number).padStart(2, "0")}` ? "桌面 01" : base.name;
+      const single: DesktopIdentity = {
+        id: base?.id ?? randomUUID(),
+        number: 1,
+        name: normalizedName,
+        color: base?.color ?? desktopColors[0],
+        projectId: chosen ? chosen.projectId : fallbackProjectId,
+      };
+      entries.splice(0, entries.length, single);
+      return { ...single };
     });
   }
-  remove(id: string) {
-    return this.change(entries => {
-      const index = entries.findIndex(entry => entry.id === id);
-      if (index >= 0) entries.splice(index, 1);
-    });
+  ensurePrimary(projectId: string): Promise<DesktopIdentity> {
+    return this.reconcileSingle([], projectId);
   }
   update(id: string, patch: { name?: string; color?: string; projectId?: string }) {
     const parsed = identity.partial().pick({ name: true, color: true, projectId: true }).strict().parse(patch);

@@ -46,7 +46,7 @@ import { promises as fs, mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { desktopDistribution, desktopDataRoot, windowAppName } from "./platform/desktop-distribution";
 import { appBuildInfo } from "./app/app-build-info";
-import { DesktopRegistry, desktopOpen, desktopPatch } from "./app/desktops";
+import { DesktopRegistry } from "./app/desktops";
 import { desktopLabel, type DesktopSnapshot } from "../../../packages/shared/ipc/desktops";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -81,6 +81,7 @@ import { CanvasQueryError, parseCanvasQuery } from "../../../packages/shared/dom
 import { deriveProjectNameFromFile, deriveProjectNameFromPrompt } from "../../../packages/shared/domain/project-auto-name";
 import { isPairedClient } from "./agent/paired-clients";
 import { createDesktopControl } from "./agent/desktop-control";
+import { ToolRecoveryError } from "../../../packages/shared/ipc/agent-tool-errors";
 import { createCanvasLocalView } from "./canvas/canvas-local-view";
 import { installIpcMirror } from "./app/ipc-mirror";
 import { askWebDialog, attachWebSession, desktopBrowserChannel, projectViews, unpackWebZip, webSavePath } from "./canvas/canvas-web-session";
@@ -117,6 +118,7 @@ import { AnnotationImportOperations } from "./generation/annotation-import-opera
 import { nativeIndexRequestSchema, similarImagesRequestSchema, type NativeIndexResult } from "../../../packages/shared/media/native-vision";
 import { AnnotationAnalysisExecutor } from "./generation/annotation-analysis-executor";
 import { createClaudeAnnotationProvider } from "./generation/annotation-claude-provider";
+import { installPortableProject } from "./canvas/portable-project";
 import { ProjectTransfer } from "./canvas/project-transfer";
 import { CanvasMediaService } from "./canvas/canvas-media-service";
 import { configureYtDlpResource, downloadUrlMedia } from "./media/yt-dlp-downloader";
@@ -320,6 +322,17 @@ function receiveCanvasLink(value: string) {
     dialog.showErrorBox(desktopMessage(locale(), "native.canvasLinkFailed"), error instanceof Error ? error.message : String(error));
   });
 }
+const pendingProjectFiles: string[] = [];
+function receiveProjectFile(file: string) {
+  if (!file.toLowerCase().endsWith(".canvas.json")) return;
+  if (!canvasLinksReady) { pendingProjectFiles.push(file); return; }
+  void showStudioWindow().then(win => switchMainProject(win, validate =>
+    installPortableProject(file, store, { validate }))).catch(error => {
+      if (hiddenAcceptance) console.error(error);
+      else dialog.showErrorBox(distribution.appName, String(error));
+    });
+}
+app.on("open-file", (event, file) => { event.preventDefault(); receiveProjectFile(file); });
 app.on("open-url", (event, value) => { event.preventDefault(); receiveCanvasLink(value); });
 const windowContext = new AsyncLocalStorage<BrowserWindow>();
 // Ephemeral selection metadata, never a grant. Scoped to the live project window.
@@ -357,7 +370,7 @@ function publishDesktops() {
   for (const [target, selection] of windows) if (!target.isDestroyed()) {
     const desktop = desktops.get(selection.desktopId);
     const project = projects.find(project => project.id === selection.currentId);
-    if (!webShadows.has(target)) target.setTitle(`${desktopLabel(desktop, locale())} · ${project?.name ?? desktopMessage(locale(), "native.canvasWindow")} — ${titleAppName}`);
+    if (!webShadows.has(target)) target.setTitle(`${project?.name ?? desktopMessage(locale(), "native.canvasWindow")} — ${titleAppName}`);
     target.webContents.send("studio:desktops", desktopSnapshot(target, projects));
     target.webContents.send("studio:external-agent-connections", {
       state: externalStatus.state, bindings: connections, currentWindowId: target.id, pendingApprovals: externalEditApprovals.snapshot(),
@@ -757,8 +770,13 @@ async function currentEditorState(owner: BrowserWindow): Promise<string | undefi
   const node = origin && store.get(origin.projectId).nodes.find(node => node.id === origin.nodeId);
   return node ? `用户打开的剪辑节点：${JSON.stringify({ nodeId: node.id, title: node.title })}` : undefined;
 }
+let pruneInternalControls: () => void = () => {};
 async function syncDesktopProject(selection: { desktopId: string; currentId: string }): Promise<void> {
-  if (desktops.get(selection.desktopId).projectId === selection.currentId) return;
+  pruneInternalControls();
+  if (desktops.get(selection.desktopId).projectId === selection.currentId) {
+    publishDesktops();
+    return;
+  }
   await desktops.update(selection.desktopId, { projectId: selection.currentId });
   publishDesktops();
 }
@@ -882,9 +900,9 @@ async function loadRenderer(target: BrowserWindow): Promise<void> {
   await target.webContents.executeJavaScript("new Promise(resolve => requestAnimationFrame(() => requestIdleCallback(() => resolve())))");
 }
 async function webDesktopId(projectId: string): Promise<string> {
-  return desktopWindows().find(([, selection]) => selection.currentId === projectId)?.[1].desktopId
-    ?? (primaryWindow && windows.get(primaryWindow)?.desktopId)
-    ?? (await desktops.create(projectId)).id;
+  return (primaryWindow && !primaryWindow.isDestroyed() ? windows.get(primaryWindow)?.desktopId : undefined)
+    ?? desktops.primary()?.id
+    ?? (await desktops.ensurePrimary(projectId)).id;
 }
 /** A browser tab of the canvas acts through this hidden window: same registry, selection and handlers as a real one. */
 async function createWebShadowWindow(projectId: string): Promise<BrowserWindow> {
@@ -897,17 +915,61 @@ async function createWebShadowWindow(projectId: string): Promise<BrowserWindow> 
   shadow.once("closed", () => { webShadows.delete(shadow); windows.delete(shadow); publishDesktops(); });
   return shadow;
 }
-async function createStudioWindow(projectId = store.currentId, deferRenderer = false, desktopId?: string, background = false): Promise<BrowserWindow> {
+async function switchMainProject(win: BrowserWindow, open: (validate: () => void) => Promise<Project>) {
+  const selection = windows.get(win)!;
+  return windowContext.run(win, () => store.withSelection(selection, () => nativeOperations.run("selectProject", async () => {
+    const navigation = store.navigationToken;
+    const validate = () => {
+      if (win.isDestroyed() || navigation !== store.navigationToken || quitting || closeInProgress)
+        throw new CanvasEditPreparationError("unavailable");
+    };
+    validate();
+    if (closeRequests.has(win)) throw new CanvasEditPreparationError("busy");
+    try {
+      if (!await prepareWindow(win)) throw new CanvasEditPreparationError("drafts");
+      validate();
+      const project = await open(validate);
+      await syncDesktopProject(selection);
+      if (selection.currentId === project.id) win.webContents.send("studio:project", project, { showCanvas: true });
+    } finally {
+      if (!win.isDestroyed() && !closeInProgress) win.webContents.send("studio:close-cancelled");
+    }
+  })));
+}
+let creatingMainWindow: Promise<BrowserWindow> | undefined;
+async function ensureMainWindow(
+  projectId = store.currentId,
+  options: { deferRenderer?: boolean; background?: boolean } = {},
+): Promise<BrowserWindow> {
   store.snapshot(projectId);
+  if (creatingMainWindow) await creatingMainWindow;
+  const existing = primaryWindow;
+  if (existing) {
+    if (windows.get(existing)!.currentId !== projectId)
+      await switchMainProject(existing, () => store.select(projectId));
+    if (!options.background && !hiddenAcceptance) {
+      if (existing.isMinimized()) existing.restore();
+      existing.show();
+      existing.focus();
+    }
+    return existing;
+  }
   openingProjects.set(projectId, (openingProjects.get(projectId) ?? 0) + 1);
-  try { return await createStudioWindowForProject(projectId, deferRenderer, desktopId, background); }
+  const pending = (async () => {
+    const desktop = desktops.primary()!;
+    if (desktop.projectId !== projectId) await desktops.update(desktop.id, { projectId });
+    return createStudioWindowForProject(projectId, Boolean(options.deferRenderer), desktop.id, Boolean(options.background));
+  })();
+  creatingMainWindow = pending;
+  try { return await pending; }
   finally {
+    if (creatingMainWindow === pending) creatingMainWindow = undefined;
     const remaining = (openingProjects.get(projectId) ?? 1) - 1;
     if (remaining) openingProjects.set(projectId, remaining); else openingProjects.delete(projectId);
   }
 }
-async function createStudioWindowForProject(projectId: string, deferRenderer: boolean, desktopId: string | undefined, background: boolean): Promise<BrowserWindow> {
-  const desktop = desktopId ? desktops.get(desktopId) : await desktops.create(projectId);
+async function createStudioWindowForProject(projectId: string, deferRenderer: boolean, desktopId: string, background: boolean): Promise<BrowserWindow> {
+  const desktop = desktops.get(desktopId);
   const target = new BrowserWindow({
     show: !hiddenAcceptance && !background,
     ...initialWindowBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea),
@@ -1016,14 +1078,11 @@ async function createStudioWindowForProject(projectId: string, deferRenderer: bo
   });
   target.on("closed", () => {
     closeRequests.get(target)?.resolve(true); closeRequests.delete(target);
-    const closedDesktop = windows.get(target)?.desktopId;
-    const closedProject = windows.get(target)?.currentId;
     windows.delete(target);
     chatWindows.close(target);
-    // The canvas project's hidden editor pages go with its last window.
-    // A closed desktop leaves the list; on quit the open ones stay to be reopened.
-    if (closedDesktop && !quitting && !closeInProgress) void desktops.remove(closedDesktop).then(publishDesktops, error => console.warn("Could not remove closed desktop", error));
+    // Single-desktop mode keeps the sole desktops.json entry on close so restarts reopen the last project.
     if (primaryWindow === target) primaryWindow = desktopWindows()[0]?.[0];
+    pruneInternalControls();
     // Electron's window-all-closed waits for the browser stand-ins too.
     if (webShadows.size && !primaryWindow && !quitting) onDesktopWindowsClosed();
     publishDesktops();
@@ -1539,9 +1598,11 @@ async function initialize(): Promise<void> {
         }),
       ),
       canApplyAgentResult: ({ sessionId, projectId }) => {
+        const grant = externalGrants.get(sessionId);
+        if (grant && grant.projectId !== projectId) return false;
         if (sessionId.startsWith("external-")) return agentResultAuthority.canApply(sessionId, externalBindings.get(sessionId));
-        try { return externalGrants.get(sessionId)?.access === "edit"; }
-        catch { return false; }
+        if (sessionId.startsWith(`internal-edit-${projectId}-`)) return grant ? grant.access === "edit" : true;
+        return grant?.access === "edit";
       },
     },
   );
@@ -2146,13 +2207,11 @@ async function initialize(): Promise<void> {
       throw new Error("应用正在退出或恢复，请稍后重试");
     const project = store.get(link.projectId);
     if (!project.nodes.some(node => node.id === link.nodeId)) throw new Error("元素已删除或不在此项目中，请恢复元素后重试");
-    const existing = [...windows].filter(([win, selection]) => !win.isDestroyed() && selection.currentId === link.projectId);
-    if (owner && !existing.some(([candidate]) => candidate === owner)) throw new Error("画布已切换，请回到原项目后重试");
-    const win = owner ?? existing.find(([candidate]) => candidate === getWindow())?.[0] ?? existing[0]?.[0] ?? await createStudioWindow(link.projectId);
+    if (owner && windows.get(owner)?.currentId !== link.projectId) throw new Error("画布已切换，请回到原项目后重试");
+    const win = owner ?? await ensureMainWindow(link.projectId);
     signal.throwIfAborted();
     const valid = () => !win.isDestroyed() && !win.webContents.isDestroyed() && windows.get(win)?.currentId === link.projectId;
-    if (win.isMinimized()) win.restore();
-    win.show(); win.focus();
+    win.webContents.send("studio:project", store.get(link.projectId), { showCanvas: true });
     const deadline = Date.now() + 10000;
     while (!signal.aborted && valid() && mountedCanvas.get(win) !== link.projectId && Date.now() < deadline)
       await new Promise(resolve => setTimeout(resolve, 50));
@@ -2170,11 +2229,11 @@ async function initialize(): Promise<void> {
   protocol.handle("studio-media", studioMedia);
   // Create the native host first, but expose no renderer until every IPC
   // registration and close/recovery boundary below has been installed.
-  // Reopen every desktop that was open at quit; ones whose project is gone are dropped.
-  const projectIds = new Set(store.list().map(project => project.id));
-  for (const desktop of desktops.all()) if (!projectIds.has(desktop.projectId)) await desktops.remove(desktop.id);
-  const [savedDesktop, ...otherDesktops] = desktops.all();
-  const firstWindow = headlessStartup ? undefined : await createStudioWindow(savedDesktop?.projectId ?? store.currentId, true, savedDesktop?.id);
+  // Collapse any legacy multi-desktop state into one primary desktop pointing at the most recent valid project.
+  const recentIds = store.list().map(project => project.id);
+  const restoreCanvas = desktops.all().some(entry => recentIds.includes(entry.projectId));
+  const primaryDesktop = await desktops.reconcileSingle(recentIds, store.currentId);
+  const firstWindow = headlessStartup ? undefined : await ensureMainWindow(primaryDesktop.projectId, { deferRenderer: true });
   // Local MCP is available by default; explicit opt-out wins over legacy opt-in.
   const externalControlEnabled = process.env.STUDIO_EXTERNAL_CONTROL !== "0" && !process.argv.includes("--no-external-control");
   // External edit approvals per clientId+project, kept while the app runs so a
@@ -2182,35 +2241,39 @@ async function initialize(): Promise<void> {
   // Explicit user revocation or desktop_release ends this authorization.
   const approvedEdits = new Set<string>();
   const pairedClient = (clientName?: string) => isPairedClient(root, clientName);
+  const internalBridgeToken = Symbol("headless");
   const internalBridgeLifetime = new AbortController();
   const createControl = (internalScope?: { projectId: string; chatId: string }) => {
     const bridgeLifetime = internalScope ? internalBridgeLifetime : externalControlLifetime;
     return createDesktopControl({
       headless: headlessStartup,
-      ...(internalScope ? { implicit: { projectId: internalScope.projectId, clientId: randomUUID() } } : {}),
-      projects: () => store.list(),
-      activeProject: () => primaryWindow ? projectSummary(store.snapshot(windows.get(primaryWindow)!.currentId)) : { projectId: null },
-      projectSnapshot: projectId => projectSummary(store.snapshot(projectId)),
-      createProject: async name => {
-        const created = await store.create(name);
-        telemetry?.capture("project_created", { source: "agent" });
-        return created;
-      },
-      desktopLanguage: language.command,
-      confirm: id => chatConfirmations.approve(id),
-      ...(internalScope ? {} : {
+      ...(internalScope ? { implicit: {
+        projectId: internalScope.projectId, clientId: randomUUID(),
+        navigationToken: () => {
+          if (headlessStartup) return internalBridgeToken;
+          const selection = primaryWindow && windows.get(primaryWindow);
+          if (selection?.currentId !== internalScope.projectId) return undefined;
+          return store.withSelection(selection, () => store.navigationToken);
+        },
+      } } : {
+        projects: () => store.list(),
+        activeProject: () => primaryWindow ? projectSummary(store.snapshot(windows.get(primaryWindow)!.currentId)) : { projectId: null },
+        projectSnapshot: projectId => projectSummary(store.snapshot(projectId)),
+        createProject: async name => {
+          const created = await store.create(name);
+          telemetry?.capture("project_created", { source: "agent" });
+          return created;
+        },
+        desktopLanguage: language.command,
+        confirm: id => chatConfirmations.approve(id),
         agentChats: agentChatService.external,
         revokeView: bindingId => canvasLocalView.revokeWeb(bindingId),
         openView: async (binding, mode, valid) => {
           const { bindingId, projectId } = binding;
           return { url: mode === "read" ? await canvasLocalView.url(projectId) : await canvasLocalView.webUrl(projectId, bindingId, valid) };
         },
+        openProject: async projectId => (await ensureMainWindow(projectId)).id,
       }),
-      openProject: async projectId => {
-        if (internalScope && projectId !== internalScope.projectId)
-          throw new Error("内置 Agent 不能连接其他画布");
-        return (await createStudioWindow(projectId)).id;
-      },
       changed: () => queueMicrotask(publishDesktops),
       activity: internalScope ? undefined : event => {
         const win = [...windows.keys()].find(candidate => candidate.id === event.windowId);
@@ -2219,15 +2282,19 @@ async function initialize(): Promise<void> {
         videoEditor?.agentActivity(win, event);
       },
       released: binding => { if (binding.clientId) approvedEdits.delete(`${binding.clientId}:${binding.projectId}`); },
-      windows: () => desktopWindows().map(([win, selection]) => ({
-        windowId: win.id, projectId: selection.currentId, name: store.list().find(project => project.id === selection.currentId)?.name ?? "项目不可用",
-        desktopId: selection.desktopId, desktopNumber: desktops.get(selection.desktopId).number, desktopName: desktopLabel(desktops.get(selection.desktopId), locale()), desktopColor: desktops.get(selection.desktopId).color,
-        visible: win.isVisible(), focused: win.isFocused(), minimized: win.isMinimized(), maximized: win.isMaximized(), fullScreen: win.isFullScreen(), bounds: win.getBounds(),
-      })),
+      windows: () => desktopWindows()
+        .filter(([, selection]) => !internalScope || selection.currentId === internalScope.projectId)
+        .map(([win, selection]) => ({
+          windowId: win.id, projectId: selection.currentId, name: store.list().find(project => project.id === selection.currentId)?.name ?? "项目不可用",
+          desktopId: selection.desktopId, desktopNumber: desktops.get(selection.desktopId).number, desktopName: desktopLabel(desktops.get(selection.desktopId), locale()), desktopColor: desktops.get(selection.desktopId).color,
+          visible: win.isVisible(), focused: win.isFocused(), minimized: win.isMinimized(), maximized: win.isMaximized(), fullScreen: win.isFullScreen(), bounds: win.getBounds(),
+        })),
       connect: async ({ windowId, projectId, access, clientId, clientName }, requestSignal) => {
         if (internalScope && projectId !== internalScope.projectId)
           throw new Error("内置 Agent 不能连接其他画布");
         if (windowId === 0) {
+          if (internalScope && !headlessStartup)
+            throw new ToolRecoveryError("BINDING_REVOKED", "当前桌面未打开此项目，本次未执行");
           store.snapshot(projectId);
           const selection = { currentId: projectId };
           const run = <T,>(action: () => T) => store.withSelection(selection, action);
@@ -2368,7 +2435,7 @@ async function initialize(): Promise<void> {
         let disposed = false;
         return { bound, valid, invalidReason,
           run: action => run(() => nativeOperations.run("dispatch", () => {
-            if (!valid()) throw new Error("画布绑定已失效");
+            if (!valid()) throw new ToolRecoveryError("BINDING_REVOKED", invalidReason() ?? "画布绑定已失效");
             return internalScope ? agentChatService.runWithChatTurn(projectId, internalScope.chatId, action) : action();
           })),
           dispose: () => {
@@ -2385,20 +2452,24 @@ async function initialize(): Promise<void> {
     });
   };
   // A distinct host-owned loopback capability, never inferred from a client name.
-  // External MCP keeps its existing approval flow. One bridge per chat for
-  // the app's lifetime: an Agent conversation outlives any single window, so
-  // its endpoint must too. Bindings behind it resume on whichever window
-  // shows the project.
-  const internalConnections = new Map<string, Promise<Awaited<ReturnType<typeof startLocalMcpBridge>>>>();
+  // One bridge per chat keeps the MCP URL stable across turns; switching away revokes
+  // its active binding immediately, and a new user turn on the currently open project reauthorizes it.
+  const internalConnections = new Map<string, { projectId: string; control: ReturnType<typeof createDesktopControl>; bridge: Promise<Awaited<ReturnType<typeof startLocalMcpBridge>>> }>();
+  pruneInternalControls = () => {
+    for (const entry of internalConnections.values()) entry.control.prune();
+  };
   const prepareInternalCanvasConnection = async (projectId: string, chatId: string) => {
-    let bridge = internalConnections.get(chatId);
-    if (!bridge) {
-      const service = createControl({ projectId, chatId });
-      bridge = startLocalMcpBridge(service, internalBridgeLifetime.signal);
-      internalConnections.set(chatId, bridge);
-      bridge.catch(() => { if (internalConnections.get(chatId) === bridge) internalConnections.delete(chatId); });
+    let entry = internalConnections.get(chatId);
+    if (!entry) {
+      const control = createControl({ projectId, chatId });
+      const bridge = startLocalMcpBridge(control, internalBridgeLifetime.signal);
+      entry = { projectId, control, bridge };
+      internalConnections.set(chatId, entry);
+      bridge.catch(() => { if (internalConnections.get(chatId) === entry) internalConnections.delete(chatId); });
     }
-    const { url, token } = await bridge;
+    if (entry.projectId !== projectId) throw new ToolRecoveryError("BINDING_REVOKED", "会话不属于此项目");
+    entry.control.reauthorizeImplicit();
+    const { url, token } = await entry.bridge;
     return { url, token };
   };
   app.once("will-quit", () => { internalBridgeLifetime.abort(); externalControlLifetime.abort(); externalGrants.clear(); });
@@ -2582,11 +2653,6 @@ async function initialize(): Promise<void> {
         { role: "quit" },
       ] },
       { label: text.fileMenu, submenu: [
-        { label: text.newWindow, accelerator: "CommandOrControl+Shift+N", click: () => {
-          if (quitting || closeInProgress) return;
-          const id = windows.get(getWindow())?.currentId ?? store.currentId;
-          void createStudioWindow(id).catch(error => dialog.showErrorBox(desktopText().newWindowFailed, String(error)));
-        } },
         ...(pendingAssets.length ? [{
           label: text.recoveryMedia(pendingAssets.length),
           submenu: pendingAssets.map((file) => ({
@@ -2645,28 +2711,6 @@ async function initialize(): Promise<void> {
   register("getGenerationApprovals", () => settings.generationApprovals());
   register("setGenerationApproval", (kind: unknown, on: unknown) => settings.setGenerationApproval(z.enum(["nonVideo", "video"]).parse(kind), z.boolean().parse(on)));
   register("desktopSnapshot", () => desktopSnapshot(getWindow()));
-  register("updateDesktop", async (input: unknown) => {
-    await desktops.update(windows.get(getWindow())!.desktopId, desktopPatch.parse(input));
-    publishDesktops();
-  });
-  // Serialize opens so double-clicking a saved desktop never creates two owners.
-  let desktopOpening: Promise<unknown> = Promise.resolve();
-  register("openDesktop", (input: unknown) => {
-    const request = desktopOpen.parse(input);
-    const currentProjectId = store.currentId;
-    const opening = desktopOpening.then(async () => {
-      if (quitting || closeInProgress) throw new Error("正在退出，无法打开桌面");
-      if (request.desktopId && request.projectId) throw new Error("恢复桌面时不能同时指定其他项目");
-      const existing = request.desktopId && desktopWindows().find(([, selection]) => selection.desktopId === request.desktopId)?.[0];
-      if (existing) { existing.restore(); existing.show(); existing.focus(); return; }
-      const projectId = request.desktopId ? desktops.get(request.desktopId).projectId : request.projectId ?? currentProjectId;
-      store.get(projectId);
-      const target = await createStudioWindow(projectId, false, request.desktopId);
-      target.show(); target.focus();
-    });
-    desktopOpening = opening.catch(() => {});
-    return opening;
-  });
   app.once("will-quit", () => { canvasTools.disposeQueries(); });
   const queryUiOwners = new Map<number, { navigation: symbol; owner: string }>();
   register("queryCanvas", async (request) => {
@@ -3653,14 +3697,17 @@ async function initialize(): Promise<void> {
     }, Math.min(1000, idleMs));
     app.once("will-quit", () => clearInterval(timer));
   }
-  if (firstWindow && !firstWindow.isDestroyed()) await loadRenderer(firstWindow);
-  for (const desktop of headlessStartup ? [] : otherDesktops)
-    await createStudioWindow(desktop.projectId, false, desktop.id).catch(error => console.warn("Could not reopen desktop", error));
-  if (firstWindow && !firstWindow.isDestroyed()) firstWindow.focus();
+  if (firstWindow && !firstWindow.isDestroyed()) {
+    await loadRenderer(firstWindow);
+    if (restoreCanvas) firstWindow.webContents.send("studio:project", store.get(windows.get(firstWindow)!.currentId), { showCanvas: true });
+  }
+  if (firstWindow && !firstWindow.isDestroyed() && !hiddenAcceptance) firstWindow.focus();
   // Custom data roots/QA builds must never claim the user's daily URL handler.
   if (app.isPackaged && !distribution.staging && !process.env.STUDIO_DATA_DIR && distribution.registerProtocolClient)
     app.setAsDefaultProtocolClient(canvasLinkScheme);
   canvasLinksReady = true;
+  for (const file of new Set([...process.argv.slice(1), ...pendingProjectFiles.splice(0)]))
+    if (path.isAbsolute(file)) receiveProjectFile(file);
   if(pendingPlatformReturn){pendingPlatformReturn=false;focusPlatformReturn?.();}
   // The launch argument predates OS clicks received while startup was pending.
   for (const link of [...process.argv.filter(arg => hasCanvasLinkScheme(arg) && !parseSkillLink(arg)), ...pendingCanvasLinks.splice(0)]) receiveCanvasLink(link);
@@ -3690,28 +3737,32 @@ function onDesktopWindowsClosed() {
   if (headlessStartup) { app.dock?.hide(); return; }
   const bindings = externalControl?.snapshot().bindings ?? [];
   if (!bindings.length) { app.quit(); return; }
-  const projects = [...new Set(bindings.map(binding => binding.projectId))];
-  for (const projectId of projects) void createStudioWindow(projectId, false, undefined, true);
+  const projectId = bindings[0]?.projectId ?? desktops.primary()?.projectId ?? store.currentId;
+  void ensureMainWindow(projectId, { background: true });
 }
 app.on("window-all-closed", onDesktopWindowsClosed);
 app.on("will-quit", () => { appBrowser?.closeAll(); videoPosters?.dispose(); });
 // Dock click brings back the window kept hidden for a bound external Agent.
 async function showStudioWindow() {
   await rendererReady;
+  const target = primaryWindow ?? await ensureMainWindow(desktops.primary()!.projectId);
+  if (hiddenAcceptance) return target;
   await app.dock?.show();
-  const target = getWindow() ?? await createStudioWindow();
   if (target.isMinimized()) target.restore();
   target.show(); target.focus();
+  return target;
 }
 app.on("activate", () => {
-  if (!canvasLinksReady) return;
+  if (!canvasLinksReady || hiddenAcceptance) return;
   if (BrowserWindow.getAllWindows().some(window => window.isVisible())) return;
   void showStudioWindow();
 });
-app.on("second-instance", (_event, argv) => {
+app.on("second-instance", (_event, argv, cwd) => {
   if (argv.includes("--headless")) return;
   const links = argv.filter(arg => hasCanvasLinkScheme(arg));
   if (links.length) { links.forEach(receiveCanvasLink); return; }
+  const file = argv.find(arg => arg.toLowerCase().endsWith(".canvas.json"));
+  if (file) { receiveProjectFile(path.resolve(cwd, file)); return; }
   void showStudioWindow();
 });
 if (ownsInstance)

@@ -339,8 +339,8 @@ export class AcpRuntime implements AgentRuntime {
         const merged = agentEnv(context, readEnvPath(own));
         env = withCanonicalPath({ ...env, ...own, ...merged }, merged.PATH || readEnvPath(own) || readEnvPath(env));
       }
-      if (context.dataRoot) env = withCanonicalPath(env, [path.join(context.dataRoot, "desktop-control"), readEnvPath(env)].filter(Boolean).join(pathDelimiter));
-      else env = withCanonicalPath(env, readEnvPath(env));
+      // Keep the built-in Agent's PATH free of external desktop-control launchers so it only uses its project-scoped MCP bridge.
+      env = withCanonicalPath(env, readEnvPath(env));
       // The built-in agents read OpenKino's skills from their own isolated places, never the user's skill directories
       // (where other apps install theirs): agy its own Gemini directory, Codex its private CODEX_HOME, Claude Code the project workspace (settingSources project).
       // pi reads Skills through openkino_desktop's load_skill.

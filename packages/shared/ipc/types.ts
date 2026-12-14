@@ -492,8 +492,6 @@ export interface NativeAPI {
   /** What this desktop's platform ships (shared/platform-features). */
   readonly platformFeatures: import("./platform-features").PlatformFeatures;
   desktopSnapshot?(): Promise<import("./desktops").DesktopSnapshot>;
-  openDesktop?(request: { desktopId?: string; projectId?: string }): Promise<void>;
-  updateDesktop?(patch: { name?: string; color?: string }): Promise<void>;
   onDesktops?(callback: (snapshot: import("./desktops").DesktopSnapshot) => void): () => void;
   canvasStepRuns?(request: import("../domain/canvas-step-runs").DesktopStepRunRequest): Promise<import("../domain/canvas-step-runs").DesktopStepRunList>;
   runImageBatch?(request:import("../domain/canvas-step-runs").StepRunRequest & {projectId:string}):Promise<import("../domain/canvas-step-runs").DesktopStepRunList>;
@@ -556,7 +554,7 @@ export interface NativeAPI {
     command: Command,
     expected?: { projectId: string; revision?: number; unstackId?: string; addToGroup?: { nodeIds: string[]; targetGroupId: string } },
   ): Promise<Project>;
-  onProject(callback: (project: Project, navigation?: { focusNodeId: string }) => void): () => void;
+  onProject(callback: (project: Project, navigation?: { focusNodeId: string } | { showCanvas: true }) => void): () => void;
   newProject(name: string): Promise<Project>;
   listProjects(): Promise<
     { id: string; name: string; updatedAt: string; nodeCount: number; thumbnailAssetId?: string }[]
