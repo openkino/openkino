@@ -52,6 +52,38 @@ function provider(options: { lastFrame: boolean; immediate?: boolean }) {
   }) };
 }
 
+it("submits one approved generation on a node with an interrupted OpenKino task", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "openkino-interrupted-"));
+  roots.push(root);
+  const store = new ProjectStore(root);
+  await store.initialize();
+  const node = createNode("video");
+  node.prompt = "blue";
+  node.config = { provider: "openkino", model: "openkino/happywan", mode: "全能参考", ratio: "16:9", resolution: "720P", duration: 5, count: 1 };
+  const now = new Date().toISOString();
+  await store.updateDocument(store.current.id, project => {
+    const next = applyCommand(project, { type: "create_node", node });
+    next.tasks.push({
+      id: "previous", nodeId: node.id, kind: "video", prompt: "red", config: node.config!,
+      status: "interrupted", progress: 0, createdAt: now, updatedAt: now, referenceAssetIds: [], resultAssetIds: [],
+    });
+    return next;
+  });
+  const { client, calls } = provider({ lastFrame: false, immediate: true });
+  const service = new GenerationService(store, root, {
+    openkinoSessionToken: () => "mock-session-token", openkinoClientFactory: () => client,
+  });
+  services.push(service);
+  await expect(service.generate(node.id, false)).rejects.toThrow("需要本次付费确认");
+  const task = await service.generate(node.id, true);
+  await expect.poll(() => service.liveTaskIds().size, { timeout: 10_000 }).toBe(0);
+  const posts = calls.filter(call => call.init?.method === "POST");
+  expect(posts).toHaveLength(1);
+  expect(JSON.parse(String(posts[0].init?.body)).prompt).toBe("blue");
+  expect(store.current.tasks.find(item => item.id === "previous")?.status).toBe("interrupted");
+  expect(store.current.tasks.find(item => item.id === task.id)?.status).toBe("succeeded");
+});
+
 describe("OpenKino returned last frame", () => {
   it.each([false, true])("downloads video and a typed image for immediate=%s", async immediate => {
     const { client, calls } = provider({ lastFrame: true, immediate });

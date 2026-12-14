@@ -744,7 +744,7 @@ export class GenerationService {
     // Reject an unapproved paid request before model lookup or any task write.
     if (config.provider === "openkino" && allowPaid !== true)
       throw new Error("OpenKino 生成需要本次付费确认；尚未提交或扣费。");
-    if ((config.provider === "local_cli" && node.kind === "video" || config.provider === "openkino") && project.tasks.some(t => t.nodeId === nodeId && t.config.provider === config.provider && t.status === "interrupted"))
+    if (config.provider === "local_cli" && node.kind === "video" && project.tasks.some(t => t.nodeId === nodeId && t.config.provider === config.provider && t.status === "interrupted"))
       throw new Error("此节点有未核对的生成请求；请先取回原请求或核对用量，不会直接重新提交。");
     const fanoutCount = providerRequestPlan(node.kind, config).requests;
     if (
