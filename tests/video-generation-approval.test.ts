@@ -65,6 +65,18 @@ describe("Native video quote confirmation", () => {
 });
 
 describe("Agent video payment quote", () => {
+  it("shows source timing and target language instead of a negative duration for dubbing", async () => {
+    const { node, plan } = request();
+    node.config = plan.config = { provider: "openkino", model: "openkino/seed-dubbing", mode: "视频配音", count: 1,
+      duration: -1, resolution: "auto", ratio: "auto", parameters: { target_language: "es-MX" } };
+    const item = videoPaymentApproval(plan, "en").items[0];
+    expect(item.parameters).toContain("Matches input duration");
+    expect(item.parameters).toContain("es-MX");
+    expect(item.duration).toBeUndefined();
+    const confirm = vi.fn<Parameters<typeof approveVideoGeneration>[1]>(async () => ({ response: 1 }));
+    await approveVideoGeneration(node, confirm, "zh-CN", async () => plan);
+    expect(confirm.mock.calls[0][0].detail).not.toContain("-1 秒");
+  });
   it.each(["en", "zh-CN"] as const)("uses the gateway quote in the %s card headline and note", locale => {
     const { plan } = request();
     const card = videoPaymentApproval(plan, locale);

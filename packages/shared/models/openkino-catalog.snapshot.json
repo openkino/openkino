@@ -1072,6 +1072,252 @@
         ]
       },
       "credits_per_generation": 0.816
+    },
+    {
+      "id": "suno-sounds",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Suno Sound Effects",
+      "kind": "audio",
+      "capabilities": {
+        "max_n": 1,
+        "max_image_refs": 0,
+        "max_video_refs": 0,
+        "max_audio_refs": 0,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "output_formats": [
+          "mp3",
+          "m4a",
+          "wav"
+        ],
+        "versions": [
+          "v6",
+          "v6-wild",
+          "v6-mini"
+        ],
+        "default_version": "v6",
+        "sound_types": [
+          "one-shot",
+          "loop"
+        ],
+        "musical_keys": [
+          "C",
+          "Cm",
+          "C#",
+          "C#m",
+          "D",
+          "Dm",
+          "D#",
+          "D#m",
+          "E",
+          "Em",
+          "F",
+          "Fm",
+          "F#",
+          "F#m",
+          "G",
+          "Gm",
+          "G#",
+          "G#m",
+          "A",
+          "Am",
+          "A#",
+          "A#m",
+          "B",
+          "Bm"
+        ],
+        "modes": [
+          "sound_effect"
+        ]
+      },
+      "credits_per_generation": 0.12
+    },
+    {
+      "id": "minimax-speech",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "MiniMax Speech 2.8 HD",
+      "kind": "audio",
+      "capabilities": {
+        "max_n": 1,
+        "max_image_refs": 0,
+        "max_video_refs": 0,
+        "max_audio_refs": 0,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "output_formats": [
+          "mp3"
+        ],
+        "voices": [
+          "Wise_Woman",
+          "Friendly_Person",
+          "Inspirational_girl",
+          "Deep_Voice_Man",
+          "Calm_Woman",
+          "Casual_Guy",
+          "Lively_Girl",
+          "Patient_Man",
+          "Young_Knight",
+          "Determined_Man",
+          "Lovely_Girl",
+          "Decent_Boy",
+          "Imposing_Manner",
+          "Elegant_Man",
+          "Abbess",
+          "Sweet_Girl_2",
+          "Exuberant_Girl"
+        ],
+        "default_voice": "Wise_Woman",
+        "emotions": [
+          "happy",
+          "sad",
+          "angry",
+          "fearful",
+          "disgusted",
+          "surprised",
+          "neutral"
+        ],
+        "languages": [
+          "auto",
+          "Chinese",
+          "Chinese,Yue",
+          "English",
+          "Japanese",
+          "Korean",
+          "Spanish",
+          "French",
+          "German",
+          "Portuguese",
+          "Russian",
+          "Italian",
+          "Arabic",
+          "Indonesian",
+          "Vietnamese",
+          "Thai",
+          "Hindi",
+          "Turkish",
+          "Dutch",
+          "Ukrainian",
+          "Polish",
+          "Romanian",
+          "Greek",
+          "Czech",
+          "Finnish",
+          "Bulgarian",
+          "Danish",
+          "Hebrew",
+          "Malay",
+          "Slovak",
+          "Swedish",
+          "Croatian",
+          "Hungarian",
+          "Norwegian",
+          "Slovenian",
+          "Catalan",
+          "Nynorsk",
+          "Afrikaans"
+        ],
+        "max_prompt_chars": 10000,
+        "modes": [
+          "text_to_speech"
+        ]
+      },
+      "credits_per_1k_chars": 1.2
+    },
+    {
+      "id": "minimax-music-3",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "MiniMax Music 3",
+      "kind": "audio",
+      "capabilities": {
+        "max_n": 1,
+        "max_image_refs": 0,
+        "max_video_refs": 0,
+        "max_audio_refs": 0,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "output_formats": [
+          "wav"
+        ],
+        "min_duration_sec": 1,
+        "default_duration_sec": 60,
+        "max_duration_sec": 300,
+        "modes": [
+          "lyrics",
+          "instrumental"
+        ]
+      },
+      "credits_per_second": 0.024
+    },
+    {
+      "id": "seed-dubbing",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Seed Audio 1.5 · Video Dubbing",
+      "kind": "video",
+      "capabilities": {
+        "max_n": 1,
+        "max_image_refs": 0,
+        "max_video_refs": 1,
+        "max_audio_refs": 0,
+        "default_n": 1,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "modes": [
+          "dubbing"
+        ],
+        "dialogue_enhancements": [
+          "off",
+          "low",
+          "medium",
+          "high"
+        ],
+        "supports_keyframes": false,
+        "supports_draft": false,
+        "resolutions": [
+          "auto"
+        ],
+        "default_resolution": null,
+        "aspect_ratios": [],
+        "default_aspect_ratio": null,
+        "default_duration_sec": -1,
+        "supports_auto_duration": true,
+        "target_languages": [
+          "zh",
+          "en",
+          "ja",
+          "ko",
+          "th",
+          "vi",
+          "id",
+          "ms",
+          "fil",
+          "hi",
+          "ar",
+          "tr",
+          "ru",
+          "de",
+          "fr",
+          "it",
+          "es-ES",
+          "es-MX",
+          "pt-BR",
+          "pt-PT",
+          "nl",
+          "pl",
+          "sv",
+          "no",
+          "da",
+          "fi",
+          "cs",
+          "hu",
+          "ro",
+          "el"
+        ]
+      },
+      "credits_per_second": 0.12
     }
   ]
 }

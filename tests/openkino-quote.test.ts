@@ -1,6 +1,7 @@
 import { gatewayQuote as quote } from "./gateway-quote";
 import sharp from 'sharp';
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { importAsset, runMedia } from "../apps/desktop/main/media/media";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -114,6 +115,18 @@ describe("Generation and quote request parity", () => {
       },
     },
     {
+      model: "openkino/seed-dubbing",
+      input: { _kind: "video", video_urls: ["https://media.openkino.app/input.mp4"], target_language: "en" },
+    },
+    {
+      model: "openkino/minimax-speech",
+      input: { _kind: "audio", prompt: "你好", voice_id: "Wise_Woman", vol: 1, pitch: -1 },
+    },
+    {
+      model: "openkino/suno-sounds",
+      input: { _kind: "audio", prompt: "Rain", type: "loop", key: "Cm" },
+    },
+    {
       model: "openkino/suno",
       input: {
         _kind: "audio",
@@ -188,6 +201,58 @@ async function preparedService(openkinoQuote: typeof requestOpenkinoQuote) {
 }
 
 describe("Prepared video quote", () => {
+  it("quotes a promptless dubbing node with a local clip and imports the returned MP4", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "openkino-dub-"));
+    roots.push(root);
+    const store = new ProjectStore(root);
+    await store.initialize();
+    const file = path.join(root, "source.mp4");
+    await runMedia("ffmpeg", ["-f", "lavfi", "-i", "color=c=blue:s=128x128:d=2", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:v", "libx264", "-c:a", "aac", file]);
+    const bytes = await readFile(file);
+    const asset = await importAsset(file, store.assetDirectory, "import");
+    const source = { ...createNode("video"), assetId: asset.id };
+    const node = createNode("video");
+    node.prompt = "";
+    node.config = {provider:"openkino",model:"openkino/seed-dubbing",mode:"视频配音",duration:-1,count:1,resolution:"auto",ratio:"auto",parameters:{target_language:"zh"}};
+    await store.updateDocument(store.current.id, project => applyCommand(project, { type: "batch", commands: [
+      {type:"add_asset", asset}, {type:"create_node",node:source}, {type:"create_node",node},
+      {type:"connect",edge:{id:"ref",source:source.id,target:node.id,role:"reference"}},
+    ] }));
+    const bodies: unknown[] = [];
+    const client = new OpenkinoMediaClient("mock", {
+      dnsLookup: async () => ["93.184.216.34"],
+      fetchImpl: async (url, init) => {
+        switch (new URL(String(url)).pathname) {
+          case "/v1/media/upload": return Response.json({url:"https://cdn.example.com/input.mp4"});
+          case "/v1/videos/generations":
+            bodies.push(JSON.parse(String(init!.body)));
+            return Response.json({task_id:"dub"});
+          case "/v1/videos/generations/dub": return Response.json({status:"completed",data:[{url:"https://cdn.example.com/dub.mp4"}]});
+          case "/dub.mp4": return new Response(Uint8Array.from(bytes), {headers:{"Content-Type":"video/mp4"}});
+          default: throw Error(String(url));
+        }
+      },
+    });
+    const service = new GenerationService(store, root, {
+      openkinoClientFactory: () => client, openkinoSessionToken: () => "mock",
+      openkinoQuote: async (_, body) => { bodies.push(body); return quote; },
+    });
+    services.push(service);
+    const plan = await service.prepareCanvasVideo(store.current.id, node.id, signal);
+    expect(plan.generateAudio).toBe(true);
+    expect(plan.quote).toEqual(quote);
+    const task = await service.generate(node.id, true);
+    const finished = await service.waitForTask(task.id, store.current.id);
+    expect(finished.error).toBeUndefined();
+    expect(finished.status).toBe("succeeded");
+    expect(bodies).toEqual([
+      {model:"seed-dubbing",target_language:"zh",video_urls:["data:video/mp4;base64," + bytes.toString("base64")]},
+      {model:"seed-dubbing",target_language:"zh",video_urls:["https://cdn.example.com/input.mp4"]},
+    ]);
+    const result = store.current.assets[finished.resultAssetIds[0]];
+    expect(store.current.nodes.find(n => n.id === node.id)!.assetId).toBe(result.id);
+    expect(await readFile(result.path)).toEqual(bytes);
+  });
 
   it("returns the complete preview quote using the same request as approval", async () => {
     const openkinoQuote = vi.fn<typeof requestOpenkinoQuote>(async () => quote);

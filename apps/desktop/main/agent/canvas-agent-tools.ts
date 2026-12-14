@@ -1559,10 +1559,10 @@ export class CanvasAgentTools {
           if (args.action !== "models") return json(result);
           const data = result.gatewayCatalog!.data.map(({
             id, name, kind, capabilities, context_window, max_output_tokens,
-            credits_per_image, credits_per_second, credits_per_generation,
+            credits_per_image, credits_per_second, credits_per_generation, credits_per_1k_chars,
           }) => ({
             id, name, kind, capabilities, context_window, max_output_tokens,
-            credits_per_image, credits_per_second, credits_per_generation,
+            credits_per_image, credits_per_second, credits_per_generation, credits_per_1k_chars,
           }));
           return json({ gatewayCatalog: { object: "list", data } });
         }

@@ -1,5 +1,5 @@
 import { gatewayQuote as quote } from "./gateway-quote";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
@@ -48,8 +48,9 @@ describe("OpenKino Cloud single-source-of-truth capability registry", () => {
   it("derives the visible catalog from gateway capabilities, including NB3-ext and all image counts", () => {
     const svc = openkinoCloud;
     const visibleIds = [...svc.defaultImageModels!, ...svc.defaultVideoModels!, ...svc.defaultAudioModels!].map(m => m.id);
-    expect(visibleIds).toHaveLength(18);
+    expect(visibleIds).toHaveLength(22);
     expect(visibleIds).toContain("openkino/nano-banana-3-ext");
+    expect(visibleIds).toEqual(expect.arrayContaining(["openkino/minimax-speech", "openkino/suno-sounds", "openkino/minimax-music-3", "openkino/seed-dubbing"]));
     for (const id of visibleIds) {
       const spec = openkinoModelSpec(id)!;
       const preset = generationModel(spec.kind, id)!;
@@ -709,6 +710,57 @@ describe("OpenKino Cloud media routing and binary upload", () => {
     });
     expect(jsonCalls[1]!.body).not.toHaveProperty("omni_reference_task_type");
     expect(jsonCalls[1]!.body).not.toHaveProperty("image_url");
+  });
+
+  it("uploads dubbing input and downloads the completed video and music assets through Kino", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "kino-dubbing-"));
+    tempDirs.push(dir);
+    const video = "https://media.openkino.app/input.mp4";
+    const submitted: unknown[] = [];
+    const wav = Buffer.from("RIFF\x24\0\0\0WAVEfmt ");
+    const client = new OpenkinoMediaClient("test", {
+      dnsLookup: async () => ["93.184.216.34"],
+      fetchImpl: async (url, init) => {
+        const target = new URL(String(url));
+        expect(target.hostname).toBe("desktop.openkino.app");
+        switch (target.pathname) {
+          case "/v1/media/upload":
+            expect(Buffer.from(init!.body as Uint8Array)).toEqual(SAMPLE_MP4);
+            return Response.json({ url: video });
+          case "/v1/videos/generations":
+          case "/v1/audio/generations":
+            submitted.push(JSON.parse(String(init!.body)));
+            return Response.json({ task_id: "job" + submitted.length }, { status: 202 });
+          case "/v1/videos/generations/job1":
+            return Response.json({ status: "completed", data: [{url: target.origin + "/media/out.mp4"}] });
+          case "/v1/music/tasks/job2":
+            return Response.json({ status: "completed", data: [{url: target.origin + "/media/out.wav"}] });
+          case "/media/out.mp4": return new Response(SAMPLE_MP4, {headers: {"Content-Type":"video/mp4"}});
+          case "/media/out.wav": return new Response(wav, {headers: {"Content-Type":"audio/wav"}});
+          default: throw Error(String(url));
+        }
+      },
+    });
+    const config = { provider: "openkino", model: "openkino/seed-dubbing", ratio: "auto", resolution: "auto", duration: -1, count: 1, mode: "视频配音", parameters: {target_language:"zh", dialogue_enhancement:"medium"} } as const;
+    expect(generationPreflightIssue("video", config, "", [{assetId:"clip", role:"reference", edgeId:"e", sourceNodeId:"v"}], {clip:{kind:"video", duration:10}})).toBeUndefined();
+    const dub = buildOpenkinoMediaInput("video", "", config, [{ kind:"video", dataUri:SAMPLE_MP4_URI }]);
+    const music = buildOpenkinoMediaInput("audio", "piano", {provider:"openkino", model:"openkino/minimax-music-3", ratio:"原声", resolution:"wav", duration:0, count:1, mode:"歌词成曲", parameters:{lyrics:"Hello",duration:45,seed:123}}, []);
+    for (const [kind, model, input, extension, bytes] of [
+      ["video", config.model, dub, ".mp4", SAMPLE_MP4],
+      ["audio", "openkino/minimax-music-3", music, ".wav", wav],
+    ] as const) {
+      const handle = await client.submit(model, input);
+      expect((await client.status(handle)).status).toBe("COMPLETED");
+      const [output] = await client.result(handle, kind);
+      expect(output.extension).toBe(extension);
+      const destination = path.join(dir, "out" + extension);
+      await client.download(output, destination);
+      expect(await readFile(destination)).toEqual(bytes);
+    }
+    expect(submitted).toEqual([
+      {model:"seed-dubbing", video_urls:[video], target_language:"zh", dialogue_enhancement:"medium"},
+      {model:"minimax-music-3", prompt:"piano", lyrics:"Hello", duration:45, seed:123, audio_format:"wav"},
+    ]);
   });
 
   it("submits Suno custom/instrumental songs, polls /music/tasks/:id, and downloads multiple tracks", async () => {

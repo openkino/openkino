@@ -57,13 +57,19 @@ function specFromCatalog(model: OpenkinoCatalogModel): OpenkinoModelSpec {
   const video = model.kind === 'video';
   const audio = model.kind === 'audio';
   const modes = video ? [
+    ...(c.modes.includes('dubbing') ? ['视频配音'] : []),
     ...(c.modes.includes('reference') ? ['全能参考'] : []),
     ...(c.modes.includes('text_to_video') ? ['标准'] : []),
     ...(c.supports_first_frame ? [c.supports_last_frame ? '首尾帧' : '首帧'] : []),
     ...(c.supports_keyframes ? ['关键帧'] : []),
     ...(c.modes.includes('edit') ? ['视频编辑'] : []),
     ...(c.modes.includes('extend') ? ['视频续写'] : []),
-  ] : audio ? ['描述成曲', ...(c.modes.includes('custom') ? ['歌词成曲'] : [])] : ['标准'];
+  ] : audio ? (
+    c.modes.includes('text_to_speech') ? ['配音']
+      : c.modes.includes('lyrics') ? ['歌词成曲']
+      : c.modes.includes('sound_effect') ? ['音效']
+        : ['描述成曲', ...(c.modes.includes('custom') ? ['歌词成曲'] : [])]
+  ) : ['标准'];
   const fields: HostedField[] = [];
   if (c.supports_audio_toggle) fields.push({key:'generate_audio',label:'生成音频',type:'boolean'});
   if (c.supports_return_last_frame) fields.push({key:'return_last_frame',label:'返回尾帧',type:'boolean'});
@@ -76,6 +82,14 @@ function specFromCatalog(model: OpenkinoCatalogModel): OpenkinoModelSpec {
   if (c.modes.includes('layer_decomposition')) fields.push({key:'layer_decomposition',label:'图层拆解',type:'boolean'});
   if (c.modes.includes('instrumental')) fields.push({key:'instrumental',label:'纯音乐',type:'boolean'});
   if (c.modes.includes('max_mode')) fields.push({key:'max_mode',label:'Max 模式',type:'boolean'});
+  if (c.voices) fields.push({key:'voice_id',label:'音色',type:'select',options:c.voices},{key:'speed',label:'语速',type:'number',min:0.5,max:2},{key:'vol',label:'音量',type:'number',min:0.01,max:10},{key:'pitch',label:'音调',type:'number',min:-12,max:12});
+  if (c.emotions) fields.push({key:'emotion',label:'情绪',type:'select',options:c.emotions});
+  if (c.languages) fields.push({key:'language_boost',label:'语言增强',type:'select',options:c.languages});
+  if (c.target_languages) fields.push({key:'target_language',label:'目标语言',type:'select',options:c.target_languages});
+  if (c.dialogue_enhancements) fields.push({key:'dialogue_enhancement',label:'对白增强',type:'select',options:c.dialogue_enhancements});
+  if (c.musical_keys) fields.push({key:'key',label:'调性',type:'select',options:c.musical_keys});
+  if (c.modes.includes('lyrics')) fields.push({key:'lyrics',label:'歌词',type:'textarea'},{key:'duration',label:'时长（秒）',type:'number',min:c.min_duration_sec,max:c.max_duration_sec},{key:'seed',label:'随机种子',type:'number'});
+  if (c.sound_types) fields.push({key:'type',label:'音效类型',type:'select',options:c.sound_types},{key:'bpm',label:'BPM',type:'number',min:1,max:300});
   if (audio && c.modes.includes('custom')) fields.push({key:'style',label:'音乐风格',type:'text'},{key:'title',label:'歌名',type:'text'},{key:'duration',label:'时长（秒）',type:'number',min:c.min_duration_sec,max:c.max_duration_sec});
   const wireRatios = c.aspect_ratios ?? [];
   // auto is the composer's omission choice: it does not invent an upstream ratio.
@@ -85,13 +99,14 @@ function specFromCatalog(model: OpenkinoCatalogModel): OpenkinoModelSpec {
     id: `openkino/${model.id}`, kind: model.kind as OpenkinoModelSpec['kind'], modes, ratios,
     defaultRatio: audio ? '原声' : c.default_aspect_ratio == null ? 'auto' : c.default_aspect_ratio,
     resolutions, defaultResolution: audio ? c.output_formats![0] : c.default_resolution === null ? 'auto' : c.default_resolution!,
-    durations: video ? [...(c.supports_auto_duration ? [-1] : []), ...intRange(c.min_duration_sec!, c.max_duration_sec!)] : [0],
+    durations: c.target_languages ? [-1] : video ? [...(c.supports_auto_duration ? [-1] : []), ...intRange(c.min_duration_sec!, c.max_duration_sec!)] : [0],
     defaultDuration: video ? c.default_duration_sec! : 0,
     counts: intRange(1, c.max_n!),
     references: c.max_video_refs || c.max_audio_refs ? 'multimodal' : c.max_image_refs ? 'images' : 'none',
     maxImages: c.max_image_refs, maxVideos: c.max_video_refs, maxAudios: c.max_audio_refs, maxDocuments: c.max_document_refs,
     maxTotalReferences: c.max_total_refs, maxKeyframes:c.max_keyframes,
     ...referenceProtocol(model.id), fields,
+    ...(c.target_languages ? {allowEmptyPromptWithMedia:true,maxVideoRefSeconds:c.max_duration_sec} : {}),
   };
 }
 function specsFromCatalog(): Record<string, OpenkinoModelSpec> {

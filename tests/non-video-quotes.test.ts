@@ -1,5 +1,5 @@
 import { gatewayQuote as quote } from "./gateway-quote";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
@@ -63,6 +63,9 @@ async function setup(kind: "image" | "audio", failQuote = false) {
       const target = String(url);
       if (target.endsWith("/media/upload")) return Response.json({ url: "https://cdn.example.com/reference.png" });
       if (target.endsWith("/images/generations")) return Response.json({ data: images.map(bytes => ({ url: `data:image/png;base64,${bytes.toString("base64")}` })) });
+      if (target.endsWith("/audio/generations")) return Response.json({ task_id: "music-job" }, { status: 202 });
+      if (target.endsWith("/music/tasks/music-job")) return Response.json({ status: "completed", data: [{ url: "https://cdn.example.com/music.wav" }] });
+      if (target === "https://cdn.example.com/music.wav") return new Response(Uint8Array.from(audio), { headers: { "Content-Type": "audio/wav" } });
       if (target.endsWith("/music/generations")) return Response.json({ data: [{ url: `data:audio/wav;base64,${audio.toString("base64")}` }] });
       throw new Error(`Unexpected HTTP request: ${target}`);
     },
@@ -84,6 +87,24 @@ async function setup(kind: "image" | "audio", failQuote = false) {
   services.push(service);
   return { root, node, store, session, service, openkinoQuote, submit, factory, wireBodies };
 }
+
+it("quotes, saves and reopens a MiniMax instrumental on its audio node", async () => {
+  const { root, store, node, service, openkinoQuote, wireBodies } = await setup("audio");
+  const config = { ...node.config!, model: "openkino/minimax-music-3", parameters: { instrumental: true, duration: 30 } };
+  await store.updateDocument(store.current.id, project => applyCommand(project, { type: "patch_node", id: node.id, patch: { config } }));
+  await service.quoteCanvasNonVideo(store.current.id, node.id, new AbortController().signal);
+  const task = await service.generate(node.id, true);
+  const finished = await service.waitForTask(task.id, store.current.id);
+  expect(finished.error).toBeUndefined();
+  expect(finished.status).toBe("succeeded");
+  expect(wireBodies).toEqual([openkinoQuote.mock.calls[0][1]]);
+  expect(wireBodies[0]).toMatchObject({model:"minimax-music-3", instrumental:true, duration:30});
+  const reopened = new ProjectStore(root);
+  await reopened.initialize();
+  const saved = reopened.current.nodes.find(item => item.id === node.id)!;
+  expect(saved.assetId).toBe(finished.resultAssetIds[0]);
+  expect(await readFile(reopened.current.assets[saved.assetId!].path)).toEqual(audio);
+});
 
 for (const kind of ["image", "audio"] as const) describe(`${kind} Agent gateway quote`, () => {
   for (const outcome of ["allow", "deny", "quote-error", "inputs-changed", "credentials-changed"] as const) it(`${outcome} preserves the exact quote and submission boundary`, async () => {

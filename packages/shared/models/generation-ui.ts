@@ -186,23 +186,22 @@ export function buildOpenkinoMediaInput(
         ...(typeof params?.nsfw_check === "boolean" ? { nsfw_check: params.nsfw_check } : {}),
       };
     }
+    // Other audio models send exactly the fields the gateway catalog declares for them.
     return {
       _kind: "audio",
       prompt,
       count: config.count,
-      ...(typeof params?.instrumental === "boolean" ? { instrumental: params.instrumental } : {}),
-      ...(typeof params?.version === "string" && params.version.trim() ? { version: params.version.trim() } : {}),
-      ...(typeof params?.style === "string" && params.style.trim() ? { style: params.style.trim() } : {}),
-      ...(typeof params?.title === "string" && params.title.trim() ? { title: params.title.trim() } : {}),
-      ...(typeof params?.negative_tags === "string" && params.negative_tags.trim() ? { negative_tags: params.negative_tags.trim() } : {}),
-      ...(typeof params?.vocal_gender === "string" && params.vocal_gender.trim() ? { vocal_gender: params.vocal_gender.trim() } : {}),
       ...(audioFormat ? { audio_format: audioFormat } : {}),
-      ...(config.duration > 0 ? { duration: config.duration } : {}),
-      ...(typeof params?.nsfw_check === "boolean" ? { nsfw_check: params.nsfw_check } : {}),
+      ...Object.fromEntries(spec!.fields.filter(field => params?.[field.key] !== undefined).map(field => [field.key, params![field.key]])),
     };
   }
 
   if (kind === "video") {
+    if (upstreamModel === "seed-dubbing") {
+      if (videoUrls.length !== 1 || prepared.length !== 1) throw new Error("视频配音需要连接一个视频。");
+      if (!params?.target_language) throw new Error("请选择配音目标语言。");
+      return { _kind: "video", video_urls: videoUrls, target_language: params.target_language, dialogue_enhancement: params.dialogue_enhancement };
+    }
     if (params?.draft_task_id !== undefined) {
       if (!spec?.fields.some(field => field.key === 'draft_task_id')) throw new Error('当前模型不支持草稿成片。');
       if (typeof params.draft_task_id !== 'string' || !params.draft_task_id.trim()) throw new Error('draft_task_id 不能为空。');

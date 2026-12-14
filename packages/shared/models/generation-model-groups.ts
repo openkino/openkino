@@ -22,7 +22,7 @@ export function modelUseGroup(kind: string, id: string): string {
     if (/topaz|seedvr/.test(v)) return "画质增强";
     if (/omnihuman|avatar4|heygen.*(translate|lipsync)/.test(v)) return "数字人与口型";
     if (/sonilo/.test(v)) return "配乐";
-    if (/omni.*edit|extend|reframe|sam-?3|background-removal/.test(v)) return "视频编辑";
+    if (/seed-dubbing|omni.*edit|extend|reframe|sam-?3|background-removal/.test(v)) return "视频编辑";
     return "视频生成";
   }
   if (kind === "image") {
@@ -32,7 +32,7 @@ export function modelUseGroup(kind: string, id: string): string {
   }
   if (kind === "audio") {
     if (/clean-audio|audio-isolation/.test(v)) return "音频处理";
-    if (/sound-effects|sfx/.test(v)) return "音效";
+    if (/sound-effects|sfx|suno-sounds/.test(v)) return "音效";
     if (/stable-audio|music|mureka|suno/.test(v)) return "音乐";
     return "配音";
   }
