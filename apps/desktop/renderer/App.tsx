@@ -2138,7 +2138,6 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             onRenameProject={() => { setProjectMenu(false); setNameDialog("rename"); }}
             onExportProject={() => { setProjectMenu(false); void exportProject(); }}
             onDeleteProject={() => { setProjectMenu(false); void deleteProject(project.id, "home"); }}
-            desktops={<DesktopSwitcher mode="section" />}
           />
         )}
         {appBrowserEnabled && (
