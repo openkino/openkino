@@ -10,6 +10,7 @@ import { buildShareManifest, type ShareMedia } from "../../../../packages/shared
 import type { MediaAsset, Project } from "../../../../packages/shared/ipc/types";
 import { MIME, needsSharePreview } from "./canvas-share";
 import { WebSocketServer, type WebSocket } from "ws";
+import { ownLoopback } from "../app/own-loopback";
 
 /**
  * A read-only, live view of one project's canvas on 127.0.0.1, for browsers an
@@ -308,6 +309,7 @@ export function createCanvasLocalView(options: {
     listen(saved.port);
   }).then(port => {
     saved.port = port;
+    ownLoopback(`http://127.0.0.1:${port}`);
     persist();
     server.on("request", (request, response) => {
       handle(request, response, port).catch(error => {

@@ -138,7 +138,7 @@ async function convertHeic(file: string): Promise<{ path: string; name?: string;
 }
 
 export async function importCanvasFiles(store: ProjectStore, projectId: string, input: z.infer<typeof importFilesSchema>, stableId: string,
-  validateInput: (project: Project) => void, metadata?:Partial<Pick<MediaAsset,'name'|'generationPrompt'|'source'|'audioMetadata'>> | ((index:number)=>Partial<Pick<MediaAsset,'name'|'generationPrompt'|'source'|'audioMetadata'>>),textContents?:ReadonlyMap<string,string>,
+  validateInput: (project: Project) => void, metadata?:Partial<Pick<MediaAsset,'name'|'generationPrompt'|'source'|'audioMetadata'|'webSource'>> | ((index:number)=>Partial<Pick<MediaAsset,'name'|'generationPrompt'|'source'|'audioMetadata'|'webSource'>>),textContents?:ReadonlyMap<string,string>,
   /** The folder the user pasted into; the new nodes belong to it. */
   parentId?: string) {
   const validate=(project:Project)=>{
@@ -211,8 +211,8 @@ export async function importCanvasFiles(store: ProjectStore, projectId: string, 
         // Keep authored text aligned with it instead of showing a false edit.
         if (asset.generationPrompt) Object.assign(node, asset.generationPrompt);
       }
-      // Generated platform assets retain their generation provenance.
-      if (asset.kind === "image" && !asset.generationPrompt) node.mediaOrigin = "upload";
+      // Generated platform assets retain their generation provenance; plain imported images and videos stay media-only.
+      if ((asset.kind === "image" || asset.kind === "video") && !asset.generationPrompt) node.mediaOrigin = "upload";
       node.x = left; node.y = input.y;
       node.id = `${stableId}-${index}`; node.title = asset.kind === "model" ? asset.name.replace(/\.(glb|gltf)$/i, "") || asset.name : asset.name;
       if (input.workFile) node.workFile = true;

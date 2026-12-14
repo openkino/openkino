@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { generationNotSubmittedError, generationSubmissionFailure } from "../../../../packages/shared/models/generation-submission";
 import type { OpenkinoQuote } from "../generation/openkino-quote";
 import { canvasHtmlSchema } from "../../../../packages/shared/domain/canvas-html";
@@ -51,7 +52,7 @@ import { AnnotationAnalysisCache } from "../generation/annotation-analysis-cache
 import { NativeVisionIndex } from "../media/native-vision-index";
 import { importFilesSchema, importFilesDescription, importCanvasFiles, isTextImportPath } from "../canvas/canvas-import-files";
 import { downloadUrlMedia, type DownloadUrlInput } from "../media/yt-dlp-downloader";
-import { createAgentBrowserRunner } from "./agent-browser";
+import { createAgentBrowserRunner, type EmbeddedBrowserCredentials } from "./agent-browser";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, realpath, stat, rm, writeFile } from "node:fs/promises";
 import { join, relative, isAbsolute,dirname,sep } from "node:path";
@@ -109,6 +110,7 @@ import { generationOperation, isVideoOperation } from "../../../../packages/shar
 import { alignAudio } from "../media/media-analysis";
 import { localCliOf } from "../../../../packages/shared/media/local-cli-media";
 import { parseOpenkinoModelId } from "../../../../packages/shared/ipc/openkino-cloud";
+import { APP_BROWSER_ACTIONS, APP_BROWSER_AGENT_GUIDANCE, type AppBrowserAgent } from "./app-browser-agent";
 
 const canvasWorkflowGuidance = baseCanvasWorkflowGuidance + canvasEventWorkflowGuidance;
 
@@ -168,7 +170,17 @@ const editorProgressSchema = z.object({ editNodeId: id.optional(), operationId: 
 export const canvasToolSchemas = {
   canvas_rename_project: z.object({ ...operation, name: z.string({ error: "画布名称必须是文本" }).trim().min(1, "画布名称不能为空").max(512, "画布名称不能超过 512 个字符"), expectedRevision: z.number({ error: "画布修订号必须是非负整数" }).int("画布修订号必须是非负整数").min(0, "画布修订号必须是非负整数") }).strict(),
   // One flat discriminated union: a nested anyOf/oneOf schema was not loaded by deferred tool search.
-  canvas_browser: z.object({ args: z.array(z.string().max(8000)).min(1).max(40) }).strict(),
+  canvas_browser: z.union([
+    z.object({ args: z.array(z.string().max(8000)).min(1).max(40) }).strict(),
+    z.object({
+      action: z.enum(APP_BROWSER_ACTIONS), tab: z.string().max(80).optional(), url: z.string().max(4000).optional(), ref: z.string().max(40).optional(),
+      x: z.number().optional(), y: z.number().optional(), text: z.string().max(10_000).optional(), clear: z.boolean().optional(),
+      key: z.string().max(60).optional(), repeat: z.number().int().min(1).max(50).optional(), query: z.string().max(200).optional(),
+      filter: z.enum(["all", "interactive"]).optional(), max_chars: z.number().int().min(200).max(100_000).optional(), seconds: z.number().min(0.1).max(30).optional(),
+      direction: z.enum(["up", "down", "left", "right"]).optional(), amount: z.number().min(1).max(20).optional(),
+      button: z.enum(["left", "right", "middle"]).optional(), double: z.boolean().optional(), modifiers: z.string().max(40).optional(),
+    }).strict(),
+  ]),
   canvas_fonts: fontCommandSchema,
   // Internal carrier for the editor tools, which are listed under their own names.
   canvas_video_editor: z.object({ tool: z.string().regex(/^[a-z_]{1,64}$/), arguments: z.unknown().optional() }).strict(),
@@ -299,7 +311,7 @@ export const canvasToolDescriptions: Record<CanvasToolName, string> = {
   canvas_transcription: "Transcribe a saved audio or video node directly to an editable canvas text node linked to the exact source version. Start with nodeId, assetId, stable operationId and optional engine=local. Recognition runs locally with Whisper. Status uses the returned transcript nodeId and optionally waits up to 45000ms. The completed receipt's parts report the actual engine and source range in milliseconds for each recognition chunk. Use canvas_read_nodes with fields=['text','connections'] to read the current editable SRT; any manual correction is the working transcript. No separate edit is needed. Do not start another task for uncertain results.",
   canvas_rename_project: "Rename the bound canvas using its current revision and a stable operationId. Read canvas_get_context first; reuse the same operationId and arguments when checking an uncertain result.",
   track_progress: "Use only the current schema: for generation/transcription/upload/export pass {target, action:'status'|'wait', taskIds or jobIds as one string, optional waitMs to bound a wait}; do not pass afterSeq or types. For generation, first use target:'generation', action:'status', taskIds:'<task.id>', then wait with the same taskId. Read-only; never submits or retries generation. A succeeded event follows persistence, but does not prove creative quality.",
-  canvas_browser: "Browse and record pages with isolated login accounts. Browser with isolated login accounts. Sessions start headless; when a page answers HTTP 401/403 (sites that reject headless Chrome) the same session relaunches as a visible window and later commands run there. [\"visible\",\"https://…\"] (URL optional, keeps the current page) switches the session to a visible window explicitly, e.g. for captchas or when the user wants to watch. Switching to a visible window relaunches that account's Chrome; other projects on the account reopen at their current URL (history and unsaved form input are lost), so prefer it only when needed. Use [\"accounts\"] to list id/name/url/lastLoginAt. [\"login\",\"https://site.example\",\"--account\",\"Work\"] opens a visible login window (creates Work if absent); after the user finishes call [\"login_done\",\"--account\",\"Work\"]. Add [\"--account\",\"Work\"] to browsing and recording commands to select that identity. One account is selected automatically; multiple accounts require a name; zero accounts browse anonymously. Each project has its own page per account; one page per project (no tab commands, use open). args is one agent-browser command, e.g. [\"open\",\"https://example.com\",\"--account\",\"Work\"], [\"snapshot\",\"-i\"], [\"click\",\"@e3\"], [\"get\",\"url\"], [\"screenshot\"] (returns an image), [\"network\",\"requests\",\"--filter\",\"m3u8\"]. Read [\"skills\",\"get\",\"core\"] for the command guide. Use [\"record\",\"start\"] (optional URL to open first, --viewport=WxH and --fps; no cursor overlay), actions, then [\"record\",\"stop\"] to import a video and normalized clicksPath sidecar; paths are chosen by OpenKino. CLI values use separate items, e.g. [\"--fps\",\"30\"]. Pass found media URLs to canvas_download_url with account:\"Work\"; for galleries read the original-file URLs from the page (links, network requests or eval) and pass them together as urls. If a page is blocked or says no permission, work through the openkino-media-sourcing \"blocked page\" steps (visible window, another entry URL, the page own data API via eval, wait and retry on rate limits while doing other work) before asking the user. If yt-dlp fails, inspect the page video currentSrc and report real errors. [\"upload\",\"<selector>\",\"/abs/file.mp4\"] puts local files into a page file input (e.g. a publishing form); files must be the bound project's asset files (absolute asset paths) or files inside the project's Agent workspace. Each account keeps its own persistent Chrome profile: logins, captchas passed and site storage stay there across sessions and app restarts. No pdf, state/profile commands, other local files or connection to the user browser.",
+  canvas_browser: "Two forms. {action, ...}: " + APP_BROWSER_AGENT_GUIDANCE + " Prefer it to find material as the person would. {args:[...]}: a separate Chrome with isolated login accounts, for recording pages and uploads, described next. Browse and record pages with isolated login accounts. Sessions start headless; when a page answers HTTP 401/403 (sites that reject headless Chrome) the same session relaunches as a visible window and later commands run there. [\"visible\",\"https://…\"] (URL optional, keeps the current page) switches the session to a visible window explicitly, e.g. for captchas or when the user wants to watch. Switching to a visible window relaunches that account's Chrome; other projects on the account reopen at their current URL (history and unsaved form input are lost), so prefer it only when needed. Use [\"accounts\"] to list id/name/url/lastLoginAt. [\"login\",\"https://site.example\",\"--account\",\"Work\"] opens a visible login window (creates Work if absent); after the user finishes call [\"login_done\",\"--account\",\"Work\"]. Add [\"--account\",\"Work\"] to browsing and recording commands to select that identity. One account is selected automatically; multiple accounts require a name; zero accounts browse anonymously. Each project has its own page per account; one page per project (no tab commands, use open). args is one agent-browser command, e.g. [\"open\",\"https://example.com\",\"--account\",\"Work\"], [\"snapshot\",\"-i\"], [\"click\",\"@e3\"], [\"get\",\"url\"], [\"screenshot\"] (returns an image), [\"network\",\"requests\",\"--filter\",\"m3u8\"]. Read [\"skills\",\"get\",\"core\"] for the command guide. Use [\"record\",\"start\"] (optional URL to open first, --viewport=WxH and --fps; no cursor overlay), actions, then [\"record\",\"stop\"] to import a video and normalized clicksPath sidecar; paths are chosen by OpenKino. CLI values use separate items, e.g. [\"--fps\",\"30\"]. Pass found media URLs to canvas_download_url with account:\"Work\"; for galleries read the original-file URLs from the page (links, network requests or eval) and pass them together as urls. If a page is blocked or says no permission, work through the openkino-media-sourcing \"blocked page\" steps (visible window, another entry URL, the page own data API via eval, wait and retry on rate limits while doing other work) before asking the user. If yt-dlp fails, inspect the page video currentSrc and report real errors. [\"upload\",\"<selector>\",\"/abs/file.mp4\"] puts local files into a page file input (e.g. a publishing form); files must be the bound project's asset files (absolute asset paths) or files inside the project's Agent workspace. Each account keeps its own persistent Chrome profile: logins, captchas passed and site storage stay there across sessions and app restarts. No pdf, state/profile commands, other local files or connection to the user browser.",
   canvas_video_editor: "Internal carrier for the multi-track editor tools.",
   multicam_sync: "reference={nodeId,assetId?} is the reference video/audio node; cameras=[{cameraId,nodeId,assetId?,near?:{start,radius}}] (2–8; omitted assetId uses the node's current media; near limits the expected source-zero window). Returns per cameraId offsetSeconds (referenceTime = cameraTime + offset; negative offsets are valid), confidence, status, candidate peaks and actual resolution. Evidence only: it does not change timelines, generate media or call the cloud; the user or editing tools decide whether to apply the offsets.",
   canvas_fonts: "Fonts: list/search bundled, cached and downloadable Google Fonts by family or Chinese alias. action=list supports query/offset/limit; action=search requires query. action=ensure requires family, optional weight/style; downloads official font bytes and license once into app data, then works offline. No provider, fee or project mutation. Returns persisted receipt, local files and license path. Import faces[].filePath through canvas_import_files (stable operationId, workFile=true), then use assetId in browser.fonts with an ASCII alias such as CaptionFont; never embed remote font URLs. Caption edits use edit_captions on the target edit node. Missing fonts, unavailable variants, licensing and network failures are explicit errors; retry only on user request.",
@@ -669,6 +681,10 @@ function canvasGrantCoversWrite(name: CanvasToolName, args: any): boolean {
 }
 export interface CanvasGenerationRequest { project: Project; nodeId: string; taskId: string; signal: AbortSignal; validate: (project: Project) => void; paidCredentialVersion?: number; origin: { sessionId: string; projectId: string } }
 interface Options {
+  /** The built-in browser's tabs as an Agent drives them (canvas_browser with an `action`). */
+  appBrowserAgent?: AppBrowserAgent;
+  /** Shared built-in browser session for Browser Accounts sign-in, cookie import, and downloads. */
+  embeddedBrowserCredentials?: EmbeddedBrowserCredentials;
   transcriptions?: CanvasTranscriptions;
   downloadUrl?: (input: DownloadUrlInput, signal: AbortSignal) => Promise<string>;
   videoEditor?: VideoEditorToolHost;
@@ -749,7 +765,7 @@ export class CanvasAgentTools {
     this.library = options.library ?? new LibraryService(options.store);
     this.media = new CanvasMediaService(options.store);
     this.videoFrames = new VideoFrameCache(join(options.store.root, "cache", "video-frames-v1"));
-    this.browser = createAgentBrowserRunner(options.store.root);
+    this.browser = createAgentBrowserRunner(options.store.root, { embeddedBrowser: options.embeddedBrowserCredentials });
     this.stepRuns = new CanvasStepRuns(join(options.receiptRoot, "step-runs"), options.onStepRunsChanged);
     const unsubscribe = options.store.subscribeCommitted(p => { this.queries.committed(p);this.annotationCache.committed(p);this.nativeIndex.committed(p); options.onStepRunsChanged?.(p.id); });
     this.disposeQueries = () => { unsubscribe(); this.taskEvents.dispose(); this.media.cutoutPreviews.dispose();this.queries.dispose(); void this.nativeIndex.dispose(); void this.stepRuns.dispose();void this.stagedAssets.dispose(); };
@@ -1470,6 +1486,22 @@ export class CanvasAgentTools {
         }));
         this.assertBound(context, signal);
         return json({ local: true, paid: false, reference, cameras: results, note: "技术对齐证据；未修改时间线，offsetSeconds 表示 referenceTime = cameraTime + offsetSeconds。" });
+      }
+      if(name==='canvas_browser' && 'action' in args){
+        this.checkBinding(context,signal);
+        if(!this.options.appBrowserAgent)throw Error('The built-in browser is not available in this runtime.');
+        const { action, ...rest } = args;
+        const grant = this.grant(session, context);
+        // Electron emits will-download outside the initiating window's async selection.
+        const canWriteCanvas = grant.access === "edit" && context.access === "edit" && !["plan", "read-only"].includes(session.permissionMode ?? "")
+          ? AsyncLocalStorage.bind(() => {
+              this.checkBinding(context, signal);
+              this.authorize(session, context, "canvas_download_url", {}, grant.revision);
+            })
+          : undefined;
+        const result = await this.options.appBrowserAgent.call(context.projectId, session.title?.split(" · ")[0] || "Agent", action, rest, { canWriteCanvas });
+        this.checkBinding(context,signal);
+        return result;
       }
       if(name==='canvas_browser'){
         this.checkBinding(context,signal);
@@ -2372,7 +2404,7 @@ export class CanvasAgentTools {
         await mkdir(workDir, { recursive: true });
         // Cookies from a login or captcha just done in this project's browser window count for the download.
         const browserSession = createHash("sha1").update(context.projectId).digest("hex").slice(0, 10);
-        const browserState = await this.browser.downloadState(args.account, browserSession, join(workDir, ".browser-state.json"));
+        const browserState = await this.browser.downloadState(args.account, browserSession, join(workDir, ".browser-state.json"), urls);
         const files: string[] = new Array(urls.length);
         // Any failed URL fails the whole call: the others stop and nothing is imported.
         const batch = new AbortController(), batchSignal = AbortSignal.any([signal, batch.signal]);

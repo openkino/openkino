@@ -110,6 +110,10 @@ export function AccountSettings({
   const reservedUnits = account?.wallet?.reserved ?? 0;
   const debtUnits = account?.wallet?.debt ?? 0;
   const email = account?.email ?? "";
+  const [brokenAvatar, setBrokenAvatar] = useState<string>();
+  const preferredAvatar = account?.authenticated ? (account.avatarDataUrl || account.avatarUrl) : undefined;
+  const avatarSrc = preferredAvatar && preferredAvatar !== brokenAvatar ? preferredAvatar : undefined;
+  useEffect(() => { setBrokenAvatar(undefined); }, [account?.avatarDataUrl, account?.avatarUrl]);
 
   return (
     <div className="account-page" data-testid="settings-account-page">
@@ -117,8 +121,10 @@ export function AccountSettings({
         {!account ? (
           <div className="account-loading" aria-busy={!notice}>
             <div className="account-brand-row">
-              <span className="account-mark" aria-hidden="true">
-                <img src={openkinoMark} alt="" />
+              <span className={`account-mark${avatarSrc ? " account-mark-avatar" : ""}`} aria-hidden="true">
+                {avatarSrc
+                  ? <img src={avatarSrc} alt="" referrerPolicy="no-referrer" onError={() => setBrokenAvatar(avatarSrc)} />
+                  : <img src={openkinoMark} alt="" />}
               </span>
               <div className="account-identity">
                 <h3>OpenKino</h3>
@@ -135,8 +141,10 @@ export function AccountSettings({
         ) : account.authenticated ? (
           <>
             <div className="account-brand-row">
-              <span className="account-mark" aria-hidden="true">
-                <img src={openkinoMark} alt="" />
+              <span className={`account-mark${avatarSrc ? " account-mark-avatar" : ""}`} aria-hidden="true">
+                {avatarSrc
+                  ? <img src={avatarSrc} alt="" referrerPolicy="no-referrer" onError={() => setBrokenAvatar(avatarSrc)} />
+                  : <img src={openkinoMark} alt="" />}
               </span>
               <div className="account-identity">
                 <div className="account-identity-head">
@@ -258,8 +266,10 @@ export function AccountSettings({
         ) : (
           <>
             <div className="account-brand-row">
-              <span className="account-mark" aria-hidden="true">
-                <img src={openkinoMark} alt="" />
+              <span className={`account-mark${avatarSrc ? " account-mark-avatar" : ""}`} aria-hidden="true">
+                {avatarSrc
+                  ? <img src={avatarSrc} alt="" referrerPolicy="no-referrer" onError={() => setBrokenAvatar(avatarSrc)} />
+                  : <img src={openkinoMark} alt="" />}
               </span>
               <div className="account-identity">
                 <div className="account-identity-head">

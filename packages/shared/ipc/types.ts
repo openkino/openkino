@@ -58,6 +58,8 @@ export interface MediaAsset {
   createdAt: string;
   source: "import" | "mock" | "openkino" | "platform" | "local_cli" | "edit" | "recovered";
   sourceAssetId?: string;
+  /** Where the built-in browser downloaded it from: the file address and the page it was on. */
+  webSource?: { url: string; page?: string };
 }
 export interface GenerationQuote {
   credits: number;
@@ -379,11 +381,46 @@ export interface BrowserAccount {
   /** Login page; accounts imported from a browser profile have none. */
   url?: string;
   lastLoginAt: string | null;
+  /** True when this account is currently active in the built-in browser session for its site. */
+  active?: boolean;
+  /** True while an interactive sign-in or re-login is still awaiting confirmation in the built-in browser. */
+  pendingLogin?: boolean;
+  /** Whether the stored credentials came from interactive sign-in or cookie import. */
+  credentialSource?: "signin" | "imported";
+  /** Verified raster profile avatar data URL captured from the source browser profile. */
+  avatarDataUrl?: string;
 }
-export type BrowserImportSource = { browser: string; label: string; profiles: { directory: string; name: string }[] };
-/** Imports every cookie of one browser profile, into an existing account or a new one named `name`. */
-export type BrowserImportInput = { browser: string; profileDirectory: string } & ({ accountId: string } | { name: string });
+export type BrowserImportSource = { browser: string; label: string; profiles: { directory: string; name: string; avatarDataUrl?: string }[] };
+export type BrowserImportScanInput = { browser: string; profileDirectory: string };
+export type BrowserImportScanResult = { sites: { siteId: string; siteDomain: string; cookieCount: number }[] };
+/** Imports cookies for one target website from a browser profile, into an existing account or a new one named `name`. */
+export type BrowserImportInput = {
+  browser: string;
+  profileDirectory: string;
+  /** Target website URL; required for new accounts or existing accounts without a saved URL. */
+  url?: string;
+} & ({ accountId: string } | { name: string });
 export type BrowserImportResult = { account: BrowserAccount; imported: number; skipped: number; undecryptable: number };
+export type BrowserBatchImportInput = {
+  browser: string;
+  profileDirectory: string;
+  sites: { url: string; name: string }[];
+};
+export type BrowserBatchImportErrorCode = "invalid_url" | "duplicate_site" | "no_cookies" | "rejected" | "limit_exceeded" | "unknown";
+export type BrowserBatchImportSiteResult = {
+  url: string;
+  siteDomain: string;
+  account?: BrowserAccount;
+  imported: number;
+  skipped: number;
+  undecryptable: number;
+  error?: string;
+  errorCode?: BrowserBatchImportErrorCode;
+};
+export type BrowserBatchImportResult = {
+  results: BrowserBatchImportSiteResult[];
+  accounts: BrowserAccount[];
+};
 /** The single running long cloud operation, owned by the main process. */
 export interface CloudOperation { kind: "sync" | "restore" | "publish"; projectId: string; startedAt: number; progress?: { phase: string; done: number; total: number; bytes: number } }
 
@@ -412,11 +449,17 @@ export interface NativeAPI {
     list(): Promise<BrowserAccount[]>;
     add(name: string, url: string): Promise<BrowserAccount>;
     finishLogin(id: string): Promise<BrowserAccount>;
+    cancelLogin(id: string): Promise<BrowserAccount[]>;
     relogin(id: string): Promise<BrowserAccount>;
+    activate(id: string): Promise<BrowserAccount[]>;
+    openUrl(url: string): Promise<void>;
     rename(id: string, name: string): Promise<BrowserAccount>;
     remove(id: string): Promise<void>;
     importSources(): Promise<BrowserImportSource[]>;
+    scanImportSources(input: BrowserImportScanInput): Promise<BrowserImportScanResult>;
     importCookies(input: BrowserImportInput): Promise<BrowserImportResult>;
+    importBatch(input: BrowserBatchImportInput): Promise<BrowserBatchImportResult>;
+    onChange?(callback: () => void): () => void;
   };
   agentInvoke?(request: import("./agent-ipc").AgentIpcRequest): Promise<unknown>;
   onAgentEvent?(chatId: string, callback: (event: import("./agent-ipc").SequencedAgentIpcEvent) => void): () => void;
@@ -480,6 +523,15 @@ export interface NativeAPI {
   revealNodeInFinder?(request: { projectId: string; nodeId: string }): Promise<void>;
   revealAssetInFinder(request: { projectId: string; assetId: string; editNodeId?: string }): Promise<void>;
   videoEditor?(request: import("./video-editor").VideoEditorRequest): Promise<unknown>;
+  appBrowser?(request: import("./app-browser").AppBrowserRequest): Promise<unknown>;
+  onAppBrowser?(callback: (state: import("./app-browser").AppBrowserState) => void): () => void;
+  onAppBrowserFocusAddress?(callback: () => void): () => void;
+  /** An Agent works in the bound project's built-in browser: notifies the window of the active tab. */
+  onAppBrowserShow?(callback: (tabId?: string) => void): () => void;
+  /** Opens a specific built-in browser tab in front for the user (e.g. site sign-in from Browser Accounts). */
+  onAppBrowserOpenTab?(callback: (tabId: string) => void): () => void;
+  /** Opens the Settings modal on the Browser Accounts page from the built-in browser menu. */
+  onAppBrowserOpenSettings?(callback: () => void): () => void;
   onVideoEditorStatus?(callback: (status: import("./video-editor").VideoEditorStatus) => void): () => void;
   /** The editor page's back button: show this canvas again. */
   onVideoEditorBack?(callback: () => void): () => void;

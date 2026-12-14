@@ -7,6 +7,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { Tool, CallToolResult, ElicitRequestFormParams, ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import { callPublicCanvasTool, publicCanvasToolCatalog, type CanvasAgentTools } from "./canvas-agent-tools";
+import { ownLoopback } from "../app/own-loopback";
 
 // Authenticated loopback only. Bound buffered JSON parsing memory rather than
 // imposing the old 1 MiB document limit; all saved sizes can be read in pages.
@@ -207,6 +208,7 @@ export async function startLocalMcpBridge(service: LocalMcpService, signal: Abor
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("画布工具本机连接无法启动");
     host = `127.0.0.1:${address.port}`;
+    ownLoopback(`http://${host}`);
     signal.addEventListener("abort", abort, { once: true });
     signal.throwIfAborted();
     return { url: `http://${host}/mcp`, token, close };
