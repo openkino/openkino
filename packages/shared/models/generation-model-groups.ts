@@ -22,7 +22,7 @@ export function modelUseGroup(kind: string, id: string): string {
     if (/topaz|seedvr/.test(v)) return "画质增强";
     if (/omnihuman|avatar4|heygen.*(translate|lipsync)/.test(v)) return "数字人与口型";
     if (/sonilo/.test(v)) return "配乐";
-    if (/omni.*edit|extend|reframe|sam-?3|background-removal/.test(v)) return "视频编辑";
+    if (/seed-dubbing|omni.*edit|extend|reframe|sam-?3|background-removal/.test(v)) return "视频编辑";
     return "视频生成";
   }
   if (kind === "image") {

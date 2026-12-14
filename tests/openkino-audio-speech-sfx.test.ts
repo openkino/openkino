@@ -6,7 +6,7 @@ import { openkinoModelSpec } from "../packages/shared/models/openkino-models";
 it("speech and sound-effect models render catalog fields and pass them through to the gateway", () => {
   const speech = openkinoModelSpec("openkino/minimax-speech")!;
   expect(speech.modes).toEqual(["配音"]);
-  expect(speech.fields.map(field => field.key)).toEqual(["voice_id", "speed", "emotion", "language_boost"]);
+  expect(speech.fields.map(field => field.key)).toEqual(["voice_id", "speed", "vol", "pitch", "emotion", "language_boost"]);
 
   const speechInput = buildOpenkinoMediaInput(
     "audio",

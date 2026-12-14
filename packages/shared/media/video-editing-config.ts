@@ -5,7 +5,7 @@ export const usesVideoEditing = (config: GenerationConfig) =>
   config.mode === '视频编辑' &&
   config.provider === 'openkino' && openkinoModelSpec(config.model)?.modes.includes('视频编辑');
 export const videoEditingUsesSourceDuration = (config: GenerationConfig) =>
-  usesVideoEditing(config) && openkinoModelSpec(config.model)!.durations.includes(-1);
+  config.model === 'openkino/seed-dubbing' || (usesVideoEditing(config) && openkinoModelSpec(config.model)!.durations.includes(-1));
 
 /** Provider decides input compatibility; the first video's duration is for local display/billing only. */
 export function videoEditingConfig(project: Project, nodeId: string, config: GenerationConfig): GenerationConfig {

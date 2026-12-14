@@ -192,14 +192,17 @@ describe("OpenKino session isolation and cloud media", () => {
       expect(llm.maxOutputTokens).toBeGreaterThan(0);
     }
     const svc = openkinoCloud;
-    expect(svc.defaultAudioModels).toHaveLength(1);
+    expect(svc.defaultAudioModels.map(m => [m.id, m.unit])).toEqual([
+      ["openkino/suno", "track"], ["openkino/suno-sounds", "track"],
+      ["openkino/minimax-speech", "1k_chars"], ["openkino/minimax-music-3", "second"],
+    ]);
     expect(svc.defaultAudioModels![0].creditsPerTrack).toBeGreaterThan(0);
   });
 
   it("exposes all gateway image and video models in the canvas generation registry", () => {
     const svc = openkinoCloud;
     expect(svc.defaultImageModels).toHaveLength(9);
-    expect(svc.defaultVideoModels).toHaveLength(8);
+    expect(svc.defaultVideoModels).toHaveLength(9);
     for (const img of svc.defaultImageModels!) {
       const preset = generationModel("image", img.id);
       expect(preset?.provider).toBe("openkino");
@@ -216,7 +219,11 @@ describe("OpenKino session isolation and cloud media", () => {
       expect(GENERATION_MODELS.some(m => m.id === vid.id && m.kind === "video")).toBe(true);
       const cfg = { provider: "openkino" as const, model: vid.id, ratio: openkinoModelSpec(vid.id)!.defaultRatio!, resolution: openkinoModelSpec(vid.id)!.defaultResolution, duration: vid.defaultDuration, count: 1, mode: preset!.modes[0] };
       expect(providerRequestPlan("video", cfg)).toEqual({ requests: 1, outputsPerRequest: 1 });
-      expect(generationPreflightIssue("video", cfg, "dolly push-in", [], {})).toBeUndefined();
+      if (vid.id === "openkino/seed-dubbing") {
+        expect(generationPreflightIssue("video", cfg, "dolly push-in", [], {})).toContain("视频配音需要连接一个视频");
+      } else {
+        expect(generationPreflightIssue("video", cfg, "dolly push-in", [], {})).toBeUndefined();
+      }
     }
   });
 

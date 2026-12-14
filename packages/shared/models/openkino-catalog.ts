@@ -38,6 +38,9 @@ export interface ModelCapabilities {
   languages?: readonly string[];
   max_prompt_chars?: number;
   sound_types?: readonly string[];
+  musical_keys?: readonly string[];
+  target_languages?: readonly string[];
+  dialogue_enhancements?: readonly string[];
   modes: readonly string[];
 }
 export interface OpenkinoCatalogModel {

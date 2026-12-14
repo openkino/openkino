@@ -200,7 +200,7 @@ export async function prepareCanvasVideoFiles(
       prompt, config, references: details,
       ...(quote ? { quote, quoteCredits: quote.credits } : {}),
       generateAudio: config.provider === "openkino"
-          ? config.parameters?.generate_audio !== false && /^openkino\/(happywan|magi-2|seedance-|muse-video|kling-4\.0|vidu-q3-pro)/.test(model)
+          ? config.parameters?.generate_audio !== false && /^openkino\/(seed-dubbing|happywan|magi-2|seedance-|muse-video|kling-4\.0|vidu-q3-pro)/.test(model)
           : input.generate_audio === true,
       cost: MOCK_PROVIDER_ENABLED && config.provider === "mock"
         ? "Mock，不调用付费模型"

@@ -197,6 +197,11 @@ export function buildOpenkinoMediaInput(
   }
 
   if (kind === "video") {
+    if (upstreamModel === "seed-dubbing") {
+      if (videoUrls.length !== 1 || prepared.length !== 1) throw new Error("视频配音需要连接一个视频。");
+      if (!params?.target_language) throw new Error("请选择配音目标语言。");
+      return { _kind: "video", video_urls: videoUrls, target_language: params.target_language, dialogue_enhancement: params.dialogue_enhancement };
+    }
     if (params?.draft_task_id !== undefined) {
       if (!spec?.fields.some(field => field.key === 'draft_task_id')) throw new Error('当前模型不支持草稿成片。');
       if (typeof params.draft_task_id !== 'string' || !params.draft_task_id.trim()) throw new Error('draft_task_id 不能为空。');

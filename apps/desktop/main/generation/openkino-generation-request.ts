@@ -26,7 +26,7 @@ export function buildOpenkinoGenerationRequest(
   if (kind === "audio" && parsed.upstreamModel !== "suno") {
     // The renderer already limited these to the catalog's declared fields.
     const { _kind: _ignoredKind, count: _ignoredCount, ...fields } = input;
-    return { kind, path: "/audio/generations", body: { model: parsed.upstreamModel, ...fields } };
+    return { kind, path: "/audio/generations", body: { ...fields, model: parsed.upstreamModel } };
   }
   if (kind === "audio") {
     const body: Record<string, unknown> = {
@@ -89,6 +89,10 @@ export function buildOpenkinoGenerationRequest(
         : {}),
     };
     return { kind, path: "/music/generations", body };
+  }
+  if (kind === "video" && parsed.upstreamModel === "seed-dubbing") {
+    const { video_urls, target_language, dialogue_enhancement } = input;
+    return { kind, path: "/videos/generations", body: { model: parsed.upstreamModel, video_urls, target_language, dialogue_enhancement } };
   }
   if (kind === "video") {
     const imageUrls = Array.isArray(input.image_urls)

@@ -968,7 +968,7 @@ export function PlatformCreditsModal({
                 <div className="credits-section" data-testid="credits-rates-audio">
                   <div className="credits-section-head">
                     <h3>{zh ? `音频与音乐模型（${filteredAudioModels.length} 款）` : `Audio models (${filteredAudioModels.length})`}</h3>
-                    <span>{zh ? "按生成曲目计费 · 1 Credit = $0.10" : "Billed per track · 1 Credit = $0.10"}</span>
+                    <span>{zh ? "按模型计费 · 1 Credit = $0.10" : "Rates vary by model · 1 Credit = $0.10"}</span>
                   </div>
                   <div className="credits-rate-table-wrap">
                     <table className="credits-rate-table">
@@ -983,6 +983,7 @@ export function PlatformCreditsModal({
                       </thead>
                       <tbody>
                         {filteredAudioModels.map((model) => {
+                          const unit = model.unit === 'second' ? (zh ? '秒' : 'second') : model.unit === '1k_chars' ? (zh ? '千字符' : '1k characters') : (zh ? '首' : 'track');
                           const usd = model.listUsdPerTrack ?? model.creditsPerTrack / 10;
                           const official = model.officialUsdPerTrack;
                           const { savePct, parity } = computeOfficialSave(usd, official);
@@ -999,17 +1000,17 @@ export function PlatformCreditsModal({
                               <td className="credits-table-spec">{zh ? model.specZh : model.specEn}</td>
                               <td className="is-right credits-table-num">
                                 <strong>
-                                  {formatUsdRate(usd)} <span className="credits-table-unit">/ {zh ? "首" : "track"}</span>
+                                  {formatUsdRate(usd)} <span className="credits-table-unit">/ {unit}</span>
                                 </strong>
                                 <small>
-                                  {formatCreditsRate(usd, locale)} Credits / {zh ? "首" : "track"}
+                                  {formatCreditsRate(usd, locale)} Credits / {unit}
                                 </small>
                               </td>
                               <td className="is-right credits-table-official" title={note}>
                                 {official != null ? (
                                   <>
                                     {savePct > 0 ? <s>{formatUsdRate(official)}</s> : <span>{formatUsdRate(official)}</span>}{" "}
-                                    <span className="credits-table-unit">/ {zh ? "首" : "track"}</span>
+                                    <span className="credits-table-unit">/ {unit}</span>
                                   </>
                                 ) : (
                                   <span>{note ?? "—"}</span>

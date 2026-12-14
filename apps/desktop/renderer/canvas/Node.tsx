@@ -1548,7 +1548,7 @@ function LocalNodeComposer({
   const charPriced = openkinoCatalog().data.some(m => `openkino/${m.id}` === config.model && m.credits_per_1k_chars !== undefined);
   const quoteKey = JSON.stringify([project.id, node.id, node.kind, config,
     incoming.map(({ edgeId, assetId, role }) => [edgeId, assetId, role]),
-    charPriced ? (node.prompt ?? "").trim().length : !(node.prompt ?? "").trim()]);
+    charPriced ? (node.prompt ?? "").trim() : !(node.prompt ?? "").trim()]);
   const [cloudQuote, setCloudQuote] = useState<{ key: string; value: number | string }>();
   const quoteLoading = locale === "zh-CN" ? "报价中…" : "Getting quote…";
   useEffect(() => {
