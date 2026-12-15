@@ -1252,6 +1252,63 @@
       "credits_per_second": 0.024
     },
     {
+      "id": "seed-voice",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Seed Audio 1.5 · Voice",
+      "kind": "audio",
+      "capabilities": {
+        "max_n": 1,
+        "max_image_refs": 0,
+        "max_video_refs": 1,
+        "max_audio_refs": 6,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "output_formats": [
+          "mp3",
+          "wav",
+          "pcm",
+          "ogg_opus"
+        ],
+        "max_prompt_chars": 10000,
+        "modes": [
+          "generate"
+        ]
+      },
+      "credits_per_second": 0.03,
+      "credits_by_tier": {
+        "per_second": 0.03,
+        "reference": 0.03,
+        "reference-video": 0.18
+      }
+    },
+    {
+      "id": "seed-stems",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "Seed Audio 1.5 · Stem Separation",
+      "kind": "audio",
+      "capabilities": {
+        "max_n": 1,
+        "max_image_refs": 0,
+        "max_video_refs": 0,
+        "max_audio_refs": 1,
+        "supports_first_frame": false,
+        "supports_last_frame": false,
+        "output_formats": [
+          "mp3",
+          "wav",
+          "pcm",
+          "ogg_opus"
+        ],
+        "max_prompt_chars": 10000,
+        "modes": [
+          "separate"
+        ]
+      },
+      "credits_per_second": 0.01
+    },
+    {
       "id": "seed-dubbing",
       "object": "model",
       "owned_by": "openkino",

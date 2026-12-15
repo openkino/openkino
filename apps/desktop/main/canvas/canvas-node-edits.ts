@@ -39,8 +39,8 @@ export function planCanvasNodeReferences(project: Project, node: CanvasNode, arg
     if (sourceNodeId === node.id || !["text", "image", "video", "audio", "stack"].includes(source.kind) ||
       (slot.sourceMemberId !== undefined && slot.sourceOutputIndex !== undefined) || (["image", "text"].includes(node.kind) && slot.role !== "reference"))
       throw new Error("无效引用来源、版本或角色");
-    if (node.kind === "audio" && (source.kind !== "audio" || slot.role !== "reference" || slot.sourceMemberId || slot.sourceOutputIndex !== undefined))
-      throw new Error("音频节点只能连入音频节点作为参考");
+    if (node.kind === "audio" && (!["audio", "video"].includes(source.kind) || slot.role !== "reference" || slot.sourceMemberId || slot.sourceOutputIndex !== undefined))
+      throw new Error("音频节点只能连入音频或视频节点作为参考");
     if (slot.sourceMemberId && (source.kind !== "stack" || lookup(slot.sourceMemberId).stackId !== source.id)) throw new Error("固定成员不属于指定堆叠");
     if (slot.sourceOutputIndex !== undefined && !["image", "video"].includes(source.kind)) throw new Error("批次引用必须来自图片或视频节点");
     let id = newId(index); while (usedIds.has(id)) id += "-next";

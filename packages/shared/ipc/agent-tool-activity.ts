@@ -129,6 +129,8 @@ const TOOL_STEPS: Readonly<Record<string, Step>> = {
   // Video editor.
   create_from_nodes: step("editor.create", "edit"),
   list_edits: step("editor.list", "read"),
+  list_edit_library: step("editor.list", "read"),
+  add_edit_library_item: step("editor.timeline", "edit"),
   open_edit: step("editor.open", "other"),
   read_edit: step("editor.read", "read"),
   apply_edit: step("editor.timeline", "edit"),

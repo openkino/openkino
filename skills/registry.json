@@ -5,10 +5,10 @@
   "skills": [
     {
       "id": "openkino-video-editing",
-      "version": "2.1.0",
+      "version": "2.1.1",
       "title": "视频剪辑",
       "resources": [],
-      "description": "Edit existing videos, photos and music (剪辑/视频剪辑/成片) in editable OpenKino edit nodes: assemble canvas media into a film, trim, split, move and layer clips, fades, speed and volume with read_edit/apply_edit, then export_edit back to the canvas. The film stays editable in the editor.",
+      "description": "Edit existing videos, photos and music (剪辑/视频剪辑/成片) in editable OpenKino edit nodes: assemble canvas media into a film, add transparent timeline-editable titles/cards/transitions (list_edit_library/add_edit_library_item), captions, trim, split, move and layer clips, fades, speed and volume with read_edit/apply_edit, then export_edit back to the canvas. The film stays editable on the timeline in the editor.",
       "references": [],
       "dependencies": [
         "openkino-canvas"
@@ -16,7 +16,7 @@
     },
     {
       "id": "openkino-motion-graphics",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "title": "动态图形",
       "resources": [
         {
@@ -35,7 +35,7 @@
           "role": "Per inventory row: half/settle/hold frames, settled box and the frame-by-frame position path; reads the reference from inventory.json {reference, rows}; tracks position, scale and fades until the element is gone or the shot cuts (rows may follow another row); --emit writes tracks.js to paste into the webpage source; run on the staged export, it reports rows off by more than 1 frame or 2 px; needs only the bundled ffmpeg"
         }
       ],
-      "description": "Create titles, name cards, lower thirds and animated scenes as canvas webpages (html.animation), render them with render_webpage_video and place them in an edit node with apply_edit; recreate a reference video (复刻) with measured timing and motion, checked frame by frame against the export.",
+      "description": "Create titles, name cards, lower thirds and animated scenes in OpenKino: prefer native transparent timeline-editable components in an edit node (list_edit_library → add_edit_library_item → apply_edit) so the user can see and adjust them on the timeline; use canvas webpages (render_webpage_video) only for standalone custom code scenes or measured frame-by-frame reference recreations (复刻).",
       "references": [
         "references/runtime-api.md",
         "references/layout-and-media.md",
@@ -47,10 +47,10 @@
     },
     {
       "id": "openkino-promo-edit",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "title": "宣传片与照片混剪",
       "resources": [],
-      "description": "Cut promos, event recaps, photo montages and guest introductions (宣传片/活动回顾/照片混剪/嘉宾介绍) natively in an edit node from photos, footage and a style reference film. Defaults apply unasked: the reference film's music, beat-aligned cuts, keyframed photo moves, rendered webpage name cards overlaid on the guest's photo; export and verification.",
+      "description": "Cut promos, event recaps, photo montages and guest introductions (宣传片/活动回顾/照片混剪/嘉宾介绍) natively in an edit node from photos, footage and a style reference film. Defaults apply unasked: the reference film's music, beat-aligned cuts, keyframed photo moves, transparent timeline-editable name/title cards overlaid on the guest's photo; export and verification.",
       "references": [
         "references/reference-film.md",
         "references/music.md",
@@ -77,7 +77,7 @@
     },
     {
       "id": "openkino-production-planning",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "title": "作品规划",
       "resources": [],
       "description": "Plan an image/video work in OpenKino from a brief or existing media. For multi-shot video also load openkino-directing to design motivated shots before generation; inventory sources and gaps.",
@@ -90,7 +90,7 @@
     },
     {
       "id": "openkino-review-delivery",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "title": "审片、修订与交付",
       "resources": [],
       "description": "Inspect actual OpenKino media, compare takes and check continuity; repair specific shots, adopt or revert candidates, and verify edits (read_edit/apply_edit) and exports. For video cut quality or missing coverage also load openkino-directing; record exact bounded evidence.",

@@ -1581,13 +1581,8 @@ async function initialize(): Promise<void> {
     path.join(app.getAppPath(), "public", "fixtures"),
     {
       openkinoSessionToken: () => platform.sessionToken(),
-      onSuccess: (projectId, taskId) => {
-        completionNotifications.completed(projectId, taskId);
-        const task = store.snapshot(projectId).tasks.find(item => item.id === taskId);
-        if (task?.config.provider === "openkino") {
-          publishPlatformAccount();
-        }
-      },
+      onSuccess: (projectId, taskId) => completionNotifications.completed(projectId, taskId),
+      onWalletChanged: publishPlatformAccount,
       onTelemetry: (event, properties) => telemetry?.capture(event, properties),
       // The store could not record this task's end, so the canvas cannot show it;
       // the native error box is the one place the user sees the original error.
@@ -1860,6 +1855,8 @@ async function initialize(): Promise<void> {
           exports: mediaVersionIds(project, node).length, durationSeconds: node.edit.summary?.durationSeconds, clips: node.edit.summary?.clips,
         }));
       },
+      listLibrary: options => editNodes!.listLibrary(options),
+      addLibraryItem: (projectId, editNodeId, itemPath) => editNodes!.addLibraryItem(projectId, editNodeId, itemPath),
       createFromNodes: (projectId, nodeIds, options) => editNodes!.createFromNodes(projectId, nodeIds, options),
       addCanvasMedia: (projectId, editNodeId, nodeIds) => editNodes!.addCanvasMedia(projectId, editNodeId, nodeIds),
       captureWebpageStill: (projectId, editNodeId, input, signal, validate) => editNodes!.captureWebpageStill(projectId, editNodeId, input, signal, validate),
@@ -1944,6 +1941,7 @@ async function initialize(): Promise<void> {
     onNativeIndexChanged:projectId=>{for(const win of windows.keys())if(!win.isDestroyed())win.webContents.send("studio:native-index",projectId);},
     cancelTask: (taskId, projectId) => jobs.cancel(taskId, projectId),
     recoverTask: (taskId, projectId, validate) => jobs.resume(taskId, projectId, validate),
+    isTaskActive: (taskId) => jobs.isTaskActive(taskId),
     onAgentTouched: (projectId, nodeIds, surface) => {
       for (const [win, selection] of windows) if (!win.isDestroyed() && selection.currentId === projectId)
         win.webContents.send("studio:agent-touched", projectId, nodeIds, surface);
@@ -2571,6 +2569,12 @@ async function initialize(): Promise<void> {
     if (p.id !== store.currentId) publishProject(p);
     cloudAutoSync.projectChanged(p);
   };
+  const checkCloudRecovery = () => {
+    if (!quitting && !closeInProgress) void jobs.checkCloudRecovery(net.isOnline());
+  };
+  checkCloudRecovery();
+  const recoveryTimer = setInterval(checkCloudRecovery, 5_000);
+  app.once("will-quit", () => clearInterval(recoveryTimer));
   async function recoverPendingFile(file: string): Promise<void> {
     const target = getWindow();
     const selection = windows.get(target);

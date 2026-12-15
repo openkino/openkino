@@ -4,6 +4,14 @@
 .generation-error-panel button,.generation-error-dialog button { padding:6px 10px; border:1px solid #785858; border-radius:6px; background:#493333; color:#fff; cursor:pointer; }
 .generation-error-panel pre,.generation-error-dialog pre { margin:8px 0 0; min-height:0; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; line-height:1.6; font-family:inherit; overscroll-behavior:contain; }
 .generation-error-panel button { max-width:100%; padding:4px 8px; font-size:12px; overflow-wrap:anywhere; }
+.node-error.node-recovery {
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px; z-index:2;
+  max-width:calc(100% - 14px); background:var(--ok-surface); color:var(--ok-fg);
+  border:1px solid var(--ok-border-subtle); box-shadow:0 2px 8px #0003;
+}
+.node-recovery button { font-size:12px; color:inherit; padding:4px 7px; border-radius:var(--ok-radius-control); }
+.node-recovery .generation-error-primary-action { color:var(--ok-primary-button-fg); background:var(--ok-primary-button-bg); }
+.node-recovery [role=alert] { width:100%; overflow-wrap:anywhere; }
 .generation-error-panel .generation-error-primary-action,.generation-error-dialog .generation-error-primary-action { background:var(--ok-primary-button-bg); color:var(--ok-primary-button-fg); border-color:transparent; border-radius:var(--ok-radius-control); font-weight:500; }
 .generation-error-panel pre { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; max-height:4.8em; margin-top:4px; white-space:pre-wrap; overflow:hidden; flex-shrink:0; }
 .generation-error-charge { margin:4px 0 0; line-height:1.5; }

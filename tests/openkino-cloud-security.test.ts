@@ -101,12 +101,14 @@ describe("OpenKino session isolation and cloud media", () => {
       auth: null,
     });
 
-    // Unsafe private CDN URL must be blocked.
+    // Unsafe private CDN URL must be blocked when fetching media (without dropping submit handle).
     const ssrfClient = new OpenkinoMediaClient("ok_live_media_key_7777", {
-      fetchImpl: async () => new Response(JSON.stringify({ data: [{ url: "https://169.254.169.254/latest/meta-data" }] }), { status: 200 }),
+      fetchImpl: async () => new Response(JSON.stringify({ id: "ok_ssrf_1", data: [{ url: "https://169.254.169.254/latest/meta-data" }] }), { status: 200 }),
     });
+    const ssrfHandle = await ssrfClient.submit("openkino/gpt-image-2", { _kind: "image", prompt: "ssrf", count: 1 });
+    expect(ssrfHandle.requestId).toBe("ok_ssrf_1");
     await expect(
-      ssrfClient.submit("openkino/gpt-image-2", { _kind: "image", prompt: "ssrf", count: 1 }),
+      ssrfClient.result(ssrfHandle, "image"),
     ).rejects.toThrow(/unsafe media URL/i);
   });
 
@@ -195,6 +197,7 @@ describe("OpenKino session isolation and cloud media", () => {
     expect(svc.defaultAudioModels.map(m => [m.id, m.unit])).toEqual([
       ["openkino/suno", "track"], ["openkino/suno-sounds", "track"],
       ["openkino/minimax-speech", "1k_chars"], ["openkino/minimax-music-3", "second"],
+      ["openkino/seed-voice", "second"], ["openkino/seed-stems", "second"],
     ]);
     expect(svc.defaultAudioModels![0].creditsPerTrack).toBeGreaterThan(0);
   });

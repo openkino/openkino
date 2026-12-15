@@ -55,7 +55,7 @@ export async function openkinoFetch(opts: {
     });
   } catch (error) {
     const rawMessage = error instanceof Error ? error.message : String(error);
-    const safeError = new Error(redactSecrets(rawMessage, secrets));
+    const safeError = new TypeError(redactSecrets(rawMessage, secrets));
     if (error instanceof Error && error.name === "AbortError") {
       safeError.name = "AbortError";
     }

@@ -5,9 +5,11 @@ description: Edit existing videos, photos and music (剪辑/视频剪辑/成片)
 
 # OpenKino video editing
 
-An edit node is a film: its folder (film.html plus assets/) is the single source of truth, and the canvas card shows it. The user edits the same film in the editor; you edit it with seven tools. Tool schemas at call time are the source of truth.
+An edit node is a film: its folder (film.html plus assets/ and saved/) is the single source of truth, and the canvas card shows it. The user edits the same film in the editor; you edit it through the edit tools (`list_edits`, `create_from_nodes`, `add_canvas_media`, `list_edit_library`, `add_edit_library_item`, `read_edit`, `apply_edit`, `export_edit`, `open_edit`). Tool schemas at call time are the source of truth.
 
-Core loop: `list_edits` or `create_from_nodes` → `read_edit` → `apply_edit` → `read_edit` again to check → `export_edit` → look at the exported video on the canvas.
+Core loop: `list_edits` or `create_from_nodes` → `read_edit` → (`list_edit_library` / `add_edit_library_item` for editable titles, cards, transitions or effects) → `apply_edit` → `read_edit` again to check → `export_edit` → look at the exported video on the canvas.
+
+**Timeline-first rule (never bake over footage):** keep source video/photo clips, transparent editable title/text cards, caption tracks, transitions and audio on separate timeline tracks inside the edit node so the user sees every step of the edit and can manually adjust text, timing, position or style in the editor. Never render footage together with title cards, transitions or captions into one opaque MP4 via `render_webpage_video` or external scripts.
 
 ## Identify the target
 
@@ -47,8 +49,29 @@ Talking head, interview, podcast or lesson (口播/访谈/去口癖/删停顿): 
 
 Captions: use the same `read_edit` → `apply_edit` path. A completed `canvas_transcription` result is an editable timed SRT; read the transcript text, then submit one `{op:"captions", at:0, text:"<SRT>", name:"Captions", captions:{label:"Captions"}}` op. Studio converts it to WebVTT, adds the caption track, and `read_edit` must show the new track before `export_edit`. Do not send the user to the editor panel when the request is to add captions.
 
+## Titles, text cards, transitions and effects on the timeline
+
+Always add titles, opening cards, lower thirds, chapter cards, end cards, transitions and visual effects directly onto the edit node's timeline instead of baking them into a rendered video:
+
+1. Call `list_edit_library` (`category:"text"` for titles/cards, `"transition"`, `"effect"`, `"filter"`, `"sticker"`, `"sound"`, or `"music"`) to pick a built-in transparent component (`itemPath`, e.g. `openfilm/text/lower-simple`, `openfilm/text/chapter`, `openfilm/text/end-thanks`).
+2. Call `add_edit_library_item` with `editNodeId` and `itemPath`. It installs the editable HTML component into the edit's `saved/` folder and returns a ready `clip` plus `editableProps` (its `data-props` selectors and CSS variables).
+3. Place the component with `apply_edit` `{op:"insert", clip:{...clip, time:[0, duration], overrides:[{at:"<selector>", text:"..."}, {at:":root", style:{"--color":"#ffffff"}}]}, at:<seconds>, track:{insert:0}}` on a track above the footage (track 0 is on top). Use `props` (`box`, `fade`, `motion`) to position or animate it.
+4. Keep the underlying video/photo clip untouched on its own lower track so the user can open the edit node, see every card on the timeline, and edit copy, color, position or duration directly by hand.
+
 ## Verify and deliver
 
 Before export, `read_edit` once more and check the order, the trims, that no clip overlaps another on its track, and that no unintended gap or audio outlasts the picture. `export_edit` renders the film and adds the video to the canvas as the next version of the edit's output node; it returns when the file is done. Then look at the export with `canvas_video_overview` (and `canvas_video_inspect` for cut points), and check its length against the request.
 
 Report in the user's language: what changed, the export's length and size, which moments you looked at (with their times) and what you did not check. On failure, give the real error.
+
+## Talking-head and spoken edits
+
+Lock the spoken timeline first (cuts on complete sentences, never splice across repeated takes mid-sentence), then add title cards, captions, b-roll and music in that order, re-checking speech after each layer. Prefer free local processing (denoise, trim) before any paid audio generation, and confirm with the user before a paid or ambiguous audio change.
+
+## Video voice swap and stem separation
+
+To replace a speaker's voice in a video while keeping timing and background music:
+1. Run `canvas_transcription` on the source video to obtain verbatim dialogue.
+2. If the source has music/ambience to keep, separate its audio with an audio node set to `openkino/seed-stems` (connect the source audio, returns separate `人声`/`音效`/`背景音乐` audio nodes).
+3. Create an audio node set to `openkino/seed-voice`, attach the target voice sample audio (5–10s clean speech, referenced as `@音频1` in the prompt) and the source video (for pacing/lip timing), and put the verbatim dialogue in the prompt (avoid style words like "播音腔" when locking natural timbre).
+4. Mute the original speech in the edit node and layer the new `seed-voice` track plus the separated `背景音乐`/`音效` stems on separate audio tracks so the user can adjust balance on the timeline.

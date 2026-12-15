@@ -48,6 +48,8 @@ function referenceProtocol(id: string): Partial<OpenkinoModelSpec> & Pick<Openki
   if (id === 'kling-4.0-flash') return {promptRefStyle:'at-en',maxVideoRefSeconds:20,allowEmptyPromptWithMedia:true,allowEmptyPromptModes:['首帧']};
   if (id === 'kling-image-4') return {promptRefStyle:'at-en'};
   if (id.startsWith('muse-')) return {promptRefStyle:'default',maxCombinedRefBytes:MUSE_COMBINED_REF_MAX_BYTES};
+  if (id === 'seed-voice') return {promptRefStyle:'at-zh',maxVideoRefSeconds:360,maxAudioRefSeconds:180,minAudioClipSeconds:2,maxAudioClipSeconds:30};
+  if (id === 'seed-stems') return {promptRefStyle:'default',allowEmptyPromptWithMedia:true};
   if (id === 'vidu-q3-pro') return {promptRefStyle:'default',allowEmptyPromptWithMedia:true};
   return {promptRefStyle:'default'};
 }
@@ -65,7 +67,9 @@ function specFromCatalog(model: OpenkinoCatalogModel): OpenkinoModelSpec {
     ...(c.modes.includes('edit') ? ['视频编辑'] : []),
     ...(c.modes.includes('extend') ? ['视频续写'] : []),
   ] : audio ? (
-    c.modes.includes('text_to_speech') ? ['配音']
+    c.modes.includes('generate') ? ['语音生成']
+      : c.modes.includes('separate') ? ['音轨分离']
+      : c.modes.includes('text_to_speech') ? ['配音']
       : c.modes.includes('lyrics') ? ['歌词成曲']
       : c.modes.includes('sound_effect') ? ['音效']
         : ['描述成曲', ...(c.modes.includes('custom') ? ['歌词成曲'] : [])]
@@ -90,6 +94,7 @@ function specFromCatalog(model: OpenkinoCatalogModel): OpenkinoModelSpec {
   if (c.musical_keys) fields.push({key:'key',label:'调性',type:'select',options:c.musical_keys});
   if (c.modes.includes('lyrics')) fields.push({key:'lyrics',label:'歌词',type:'textarea'},{key:'duration',label:'时长（秒）',type:'number',min:c.min_duration_sec,max:c.max_duration_sec},{key:'seed',label:'随机种子',type:'number'});
   if (c.sound_types) fields.push({key:'type',label:'音效类型',type:'select',options:c.sound_types},{key:'bpm',label:'BPM',type:'number',min:1,max:300});
+  if (audio && c.modes.includes('generate')) fields.push({key:'speech_rate',label:'语速',type:'number',min:-50,max:100},{key:'pitch_rate',label:'音调',type:'number',min:-12,max:12},{key:'loudness_rate',label:'音量',type:'number',min:-50,max:100});
   if (audio && c.modes.includes('custom')) fields.push({key:'style',label:'音乐风格',type:'text'},{key:'title',label:'歌名',type:'text'},{key:'duration',label:'时长（秒）',type:'number',min:c.min_duration_sec,max:c.max_duration_sec});
   const wireRatios = c.aspect_ratios ?? [];
   // auto is the composer's omission choice: it does not invent an upstream ratio.

@@ -55,9 +55,12 @@ const syncQueueByRoot = new Map<string, Promise<unknown>>();
 export function syncSkills(root: string, skills: SkillFiles) {
   const key = path.resolve(root);
   const previous = syncQueueByRoot.get(key) ?? Promise.resolve();
-  const run = previous.catch(() => undefined).then(() => syncSkillsSerial(root, skills));
-  syncQueueByRoot.set(key, run);
-  void run.finally(() => { if (syncQueueByRoot.get(key) === run) syncQueueByRoot.delete(key); });
+  const run = previous.then(() => syncSkillsSerial(root, skills));
+  const queueEntry = run.then(() => undefined, () => undefined);
+  syncQueueByRoot.set(key, queueEntry);
+  void queueEntry.then(() => {
+    if (syncQueueByRoot.get(key) === queueEntry) syncQueueByRoot.delete(key);
+  });
   return run;
 }
 
@@ -72,7 +75,11 @@ async function syncSkillsSerial(root: string, skills: SkillFiles) {
     const hash = skillHash(files), directory = path.join(root, id);
     if (await exists(directory)) {
       if (old.skills[id] === hash && await ownedUnchanged(id)) { next.skills[id] = hash; continue; }
-      if (!await ownedUnchanged(id)) continue;
+      if (!await ownedUnchanged(id)) {
+        // Pause overwriting user-edited managed skills without forgetting ownership, so restoring the original bytes re-enables upgrades.
+        if (old.skills[id] !== undefined) next.skills[id] = old.skills[id];
+        continue;
+      }
     }
     const temporary = path.join(root, `.${id}.openkino-${process.pid}-${randomBytes(4).toString("hex")}.tmp`);
     await rm(temporary, { recursive: true, force: true });
@@ -88,6 +95,7 @@ async function syncSkillsSerial(root: string, skills: SkillFiles) {
   for (const id of Object.keys(old.skills)) {
     if (skills[id] || !await exists(path.join(root, id))) continue;
     if (await ownedUnchanged(id)) { await rm(path.join(root, id), { recursive: true }); removed.push(id); }
+    else next.skills[id] = old.skills[id];
   }
   await writeFile(manifestPath, JSON.stringify(next, null, 2) + "\n");
   return { written, removed };

@@ -132,7 +132,7 @@ export function buildOpenkinoMediaInput(
   if (kind === "audio") {
     const isSuno = upstreamModel === "suno";
     const custom = config.mode === "歌词成曲";
-    const audioFormat = resolvedRes && ["mp3", "m4a", "wav"].includes(resolvedRes.toLowerCase())
+    const audioFormat = resolvedRes && ["mp3", "m4a", "wav", "pcm", "ogg_opus"].includes(resolvedRes.toLowerCase())
       ? resolvedRes.toLowerCase()
       : undefined;
     const customModelId = typeof params?.custom_model_id === "string" && params.custom_model_id.trim()
@@ -184,6 +184,30 @@ export function buildOpenkinoMediaInput(
         ...(typeof params?.audio_weight === "number" && Number.isFinite(params.audio_weight) ? { audio_weight: params.audio_weight } : {}),
         ...(audioFormat ? { audio_format: audioFormat } : {}),
         ...(typeof params?.nsfw_check === "boolean" ? { nsfw_check: params.nsfw_check } : {}),
+      };
+    }
+    if (upstreamModel === "seed-stems") {
+      if (audioUrls.length !== 1 || prepared.length !== 1) throw new Error("音轨分离需要连接一个音频。");
+      return {
+        _kind: "audio",
+        ...(prompt.trim() ? { prompt } : {}),
+        audio_urls: audioUrls,
+        ...(audioFormat ? { output_format: audioFormat } : {}),
+      };
+    }
+    if (upstreamModel === "seed-voice") {
+      const audioConfig: Record<string, number> = {};
+      for (const key of ["speech_rate", "pitch_rate", "loudness_rate"] as const) {
+        const val = params?.[key];
+        if (typeof val === "number" && Number.isFinite(val)) audioConfig[key] = val;
+      }
+      return {
+        _kind: "audio",
+        prompt,
+        ...(audioUrls.length ? { audio_urls: audioUrls } : {}),
+        ...(videoUrls.length ? { video_urls: videoUrls } : {}),
+        ...(audioFormat ? { output_format: audioFormat } : {}),
+        ...(Object.keys(audioConfig).length ? { audio_config: audioConfig } : {}),
       };
     }
     // Other audio models send exactly the fields the gateway catalog declares for them.

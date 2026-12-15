@@ -48,9 +48,9 @@ describe("OpenKino Cloud single-source-of-truth capability registry", () => {
   it("derives the visible catalog from gateway capabilities, including NB3-ext and all image counts", () => {
     const svc = openkinoCloud;
     const visibleIds = [...svc.defaultImageModels!, ...svc.defaultVideoModels!, ...svc.defaultAudioModels!].map(m => m.id);
-    expect(visibleIds).toHaveLength(22);
+    expect(visibleIds).toHaveLength(24);
     expect(visibleIds).toContain("openkino/nano-banana-3-ext");
-    expect(visibleIds).toEqual(expect.arrayContaining(["openkino/minimax-speech", "openkino/suno-sounds", "openkino/minimax-music-3", "openkino/seed-dubbing"]));
+    expect(visibleIds).toEqual(expect.arrayContaining(["openkino/minimax-speech", "openkino/suno-sounds", "openkino/minimax-music-3", "openkino/seed-voice", "openkino/seed-stems", "openkino/seed-dubbing"]));
     for (const id of visibleIds) {
       const spec = openkinoModelSpec(id)!;
       const preset = generationModel(spec.kind, id)!;
@@ -912,8 +912,9 @@ describe("OpenKino Cloud media routing and binary upload", () => {
         return new Response(null, { status: 302, headers: { Location: "https://evil-internal.example/secret" } });
       },
     });
+    const rebindHandle = await rebindClient.submit("openkino/magi-2", { _kind: "video", prompt: "test", count: 1 });
     await expect(
-      rebindClient.submit("openkino/magi-2", { _kind: "video", prompt: "test", count: 1 }),
+      rebindClient.result(rebindHandle, "video"),
     ).rejects.toThrow(/private IP/i);
 
     // QuickTime .mov detection in async status() + multi-item b64_json extraction in async image status()

@@ -2122,7 +2122,9 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           inert={canvasPicking.active || historyExpanded}
           style={{ visibility: canvasPicking.active ? "hidden" : undefined }}
         >
-          <div className="generation-navigator-host" ref={setGenerationNavigatorHost} />
+          {!browserActive && !openEdit && !canvasPicking.active && !historyExpanded && (
+            <div key={project.id} className="generation-navigator-host" ref={setGenerationNavigatorHost} />
+          )}
           <div className="top-actions-capsule">
             <CloudTopActions project={project} panelOpen={Boolean(cloudOpen)} onOpen={(tab) => { void openCloudPanel(tab); }} />
             {browserCanvas && (canvasLinkScheme==='openkino'
@@ -2180,7 +2182,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           onWebpageOutput={rememberWebpageOutput}
           viewedResult={previewId}
           viewingNodeId={viewingNode?.id}
-          navigatorHost={generationNavigatorHost}
+          navigatorHost={!browserActive && !openEdit && !canvasPicking.active && !historyExpanded ? generationNavigatorHost : null}
           agentEntryInToolbar
           onPlayFavoriteSequence={(node, videos) => {
             if (node.assetId) setPreviewId({ nodeId: node.id, assetId: node.assetId,
@@ -2208,7 +2210,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           displayed={!homeOpen}
           onShowBoundProject={homeOpen ? showBoundProjectCanvas : undefined}
           suspended={
-            browserActive || Boolean(webpagePreview) || nodeDeletion.pending || historyExpanded || productionPlan?.projectId === project.id ||
+            Boolean(openEdit) || browserActive || Boolean(webpagePreview) || nodeDeletion.pending || historyExpanded || productionPlan?.projectId === project.id ||
             (Boolean(subjectPicker?.projectId === project.id) && !canvasPicking.active) ||
             (edit?.operation === "crop" && Boolean(editNode?.assetId))
           }

@@ -26,7 +26,8 @@ Each kind of job has a Skill holding its method. Call \`load_skill\` once for th
 - New work from a brief (story, boards, multi-shot generation): \`openkino-production-planning\`, with \`openkino-directing\` for shots and cuts.
 - Cutting existing photos, footage or music into a video: \`openkino-video-editing\`. Add \`openkino-promo-edit\` only for a promo, event recap or music-timed photo montage.
 - Speech-led footage (talking head, interview, podcast, lesson): \`openkino-video-editing\` too (its speech-led section); lock the speech cut before anything else.
-- Titles and animated graphics: \`openkino-motion-graphics\`. Footage or references from the web: \`openkino-media-sourcing\`.
+- Titles, text cards and animated graphics: \`openkino-motion-graphics\`. Always place footage, transparent editable title/text cards (\`list_edit_library\` → \`add_edit_library_item\` → \`apply_edit\`), captions (\`{op:"captions"}\`), and audio on separate tracks inside an edit node so the user sees the timeline and can manually adjust every element; never bake footage + title cards/captions into one opaque MP4 via \`render_webpage_video\` or custom code.
+- Footage or references from the web: \`openkino-media-sourcing\`.
 When a needed tool is deferred, load it by exact name (\`select:name,name\`) instead of searching by keyword.
 
 ## Asking the user

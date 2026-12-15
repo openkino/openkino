@@ -1,15 +1,15 @@
 ---
 name: openkino-motion-graphics
-description: Create, revise and place animated graphics in OpenKino (动画/字卡/名字卡/片头/动效/标题) - titles, name cards, lower thirds, logo reveals, callouts and full-frame animated scenes authored as canvas webpages with a declared animation, rendered into an edit node and placed as clips - and recreate a reference motion video with the user's own content (复刻/仿做/做一个类似的), measured frame by frame. Use even when OpenKino is unnamed.
+description: Create, revise and place animated graphics and title cards in OpenKino (动画/字卡/名字卡/片头/动效/标题) - prefer native transparent timeline-editable components in an edit node (list_edit_library → add_edit_library_item → apply_edit) so the user can inspect and edit every title, card, transition and caption directly on the timeline; use canvas webpage animations (render_webpage_video) only for standalone custom motion graphics, and recreate a reference motion video with the user's own content (复刻/仿做/做一个类似的), measured frame by frame. Use even when OpenKino is unnamed.
 ---
 
 # OpenKino Motion Graphics
 
 **Recreating a reference video (复刻/仿做/"make one like this" from a supplied film): before any other tool call, `load_skill` `openkino-motion-graphics` with `files:["references/recreate.md"]` and follow it. Recreation is measured: `inventory.json`, `templates/motion-check.mjs` numbers, and a passing motion-check on the export. Building from looks and describing the result as approximated is not a recreation.**
 
-A graphic is a **canvas webpage** (`canvas_create_node` `kind:"html"`) that declares `html.animation` (`width`, `height`, `fps`, `durationSeconds`) and defines `window.renderFrame(seconds)`. Its source, copy and colours stay editable on the canvas node. `render_webpage_video` renders it to a silent MP4 in the edit node's `assets/`; `apply_edit` `insert` places that file as a clip. Text and timing stay editable at the source: change the webpage, render again, swap the clip's `src`.
+**Timeline-first rule (default for all video editing, title cards, name cards, chapter/end cards, transitions and captions):** build them directly on separate tracks inside an edit node (`list_edit_library` → `add_edit_library_item` → `apply_edit` for transparent editable HTML components with `data-props` / `overrides`, and `{op:"captions"}` for speech captions). That keeps every card, cut and subtitle visible on the timeline so the user can manually drag timing, change text/colors/fonts, or hide/delete layers in the editor. **NEVER put the user's video footage inside an HTML page (`<video src="/assets/plate">`) and bake footage + title cards + captions into one opaque MP4 via `render_webpage_video`.**
 
-What is not available now: Remotion components, imported code assets with a property schema and per-clip property overrides, and an alpha channel on rendered graphics (the render is an opaque MP4). The routes below replace them. Never bake titles into pictures with external scripts (Python/PIL, ffmpeg drawtext, screenshots) and never install Python or packages. Do not use removed tools such as `create_motion_graphic` / `update_motion_graphic`.
+Only use a **canvas webpage** (`canvas_create_node` `kind:"html"` with `html.animation` + `render_webpage_video`) for a **standalone custom animated scene** that built-in editor components cannot express (for example a bespoke Three.js scene, complex data visualization, or full-frame reference recreation). Never bake titles into pictures with external scripts (Python/PIL, ffmpeg drawtext, screenshots) and never install Python or packages. Do not use removed tools such as `create_motion_graphic` / `update_motion_graphic`.
 
 ## Target
 
@@ -17,7 +17,8 @@ Work in the intended edit node (`list_edits`, then pass `editNodeId` when it is 
 
 ## Choose the path
 
-- **Speech captions, including TikTok-style word-by-word pop, karaoke or highlight captions**: not a graphic. Use the edit's native caption track (openkino-video-editing, `{op:"captions"}` with the timed SRT); its word effects (逐词弹出/卡拉OK/色块跟随) are styled in the editor and stay editable. Never redraw the speaker's footage inside a webpage just to put captions on it: that re-encodes the picture and softens it.
+- **Titles, opening/closing cards, lower thirds, name cards, callouts, chapter cards, transitions and visual overlays over video**: **use the edit node's native transparent timeline components first** (`list_edit_library` → `add_edit_library_item` → `apply_edit` `insert` on a higher track above the untouched footage, setting copy and colours via `clip.overrides` matching `editableProps`). Every card stays transparent and manually editable on the user's timeline.
+- **Speech captions, including TikTok-style word-by-word pop, karaoke or highlight captions**: not a graphic. Use the edit's native caption track (openkino-video-editing, `{op:"captions"}` with the timed SRT); its word effects (逐词弹出/卡拉OK/色块跟随) are styled in the editor and stay editable. Never redraw the speaker's footage inside a webpage just to put captions on it: that re-encodes the picture, softens it, and hides the editing process from the timeline.
 - **Animation made elsewhere** (a finished video, an exported Lottie render): `canvas_import_files` it, `add_canvas_media` it to the edit, then `apply_edit` `insert`. It is footage now, not editable as a graphic — say so.
 - **Existing graphic change**: see "Revise" below.
 - **Recreating a reference video** ("make one like this", 复刻): `load_skill` with `files:["references/recreate.md"]` before any other work. By default the shot structure, cuts, element order and rhythm are kept and the design may be your own; when the user asks for a frame-exact copy, motion is measured and built from `motion-check.mjs` tracks. Another brand's logos and UI content are always replaced with the user's. All copy and brand colours live in one `DEFAULTS` object at the top of the page source, so the recreation is reusable as a template (recreate.md §6).
@@ -42,10 +43,9 @@ Reuse the project's accepted look. When it is open, choose one named design lang
 
 - **Design the settled frame first**, then animate into it and out of it. Use the task's text and facts only; no filler labels or generic wrappers.
 - **Viewport**: `html.animation` `width`/`height` are the render's pixels (even numbers, side ≤ 4096, ≤ 8,850,000 px, fps ≤ 60). A full-frame graphic uses the stage size from `read_edit`; a small card can use its natural box plus ~15–20% padding for travel, overshoot and glow, and is then positioned with the clip `box`.
-- **No transparency**: the render is opaque. Pick one of:
-  - Full-frame card or title scene: the page owns its background.
-  - Graphic over footage: bind the shot's video in `html.assets`, draw it under the type in the page (`<video src="/assets/plate" muted preload="auto">` seeked cleanly to `t` and awaiting `seeked` inside `window.renderFrame`), render the whole composed shot, and place it over that stretch of the film.
-  - Light type over footage: render on pure black and give the clip `style` `mix-blend-mode: screen` with `apply_edit` `props`; check the composite on the export before relying on it.
+- **Transparency & layering**:
+  - For overlays over footage (titles, lower thirds, name cards, chapter/end cards, callouts): **do NOT use `render_webpage_video`**. Use native transparent editor components (`list_edit_library` → `add_edit_library_item` → `apply_edit`) on an upper track so the base footage stays untouched and every card stays editable on the timeline.
+  - Only for standalone full-frame custom scenes (e.g. Three.js or custom animated charts with their own background) use a canvas webpage + `render_webpage_video` and place that short standalone clip on the timeline (or light-on-black overlay with `mix-blend-mode: screen` only when explicitly appropriate). Never wrap a whole edited video or footage plate inside one webpage just to composite text over it.
 - **Keep media separate where you can**: photos and footage are their own clips under or between graphics; a graphic only draws media when the composite needs it (the cases above, image-filled lettering, tight masks).
 - **Editable values**: visible text, primary/accent colours, key numbers, fonts and toggles sit in one `DEFAULTS` object read by the drawing code. Never scatter literal copy through the drawing code.
 - **Deterministic**: express timing in seconds; `renderFrame(t)` must draw the complete frame for any `t` in any order (see webpage runtime).

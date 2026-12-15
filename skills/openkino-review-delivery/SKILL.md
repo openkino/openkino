@@ -32,3 +32,13 @@ Identify the smallest effective treatment: trim a repeated action, choose a usab
 5. Deliver the editable edit node when editing was requested; export when requested or agreed: `export_edit` (it returns when the file is done and adds it as the next version of the edit's output node), then verify the persisted output version and the actual file (`canvas_video_overview`, `canvas_video_inspect` at cut points), not just a successful call. Use `canvas_stage_assets` to copy a saved file to a requested destination. List checked and unchecked items with frame times.
 
 Code-rendered films (renderSource delivery and revision): read [code-rendered films](references/code-rendered-films.md); new recreations of a reference follow openkino-motion-graphics (recreate a reference). Interruptions and uncertain submissions: read [recovery](references/recovery.md). For canvas repair, undo and library mechanics load openkino-canvas's registered existing-operations reference. Report unresolved checks precisely.
+
+## Repair ladder (cheapest first, zero re-generation preferred)
+
+Try in order and stop at the first that fixes the defect: 1) trim bad head/tail frames or pick another take; 2) normalize loudness; 3) local cleanup of a small artifact; 4) upscale only if resolution is the sole issue; 5) regenerate. When regenerating, change exactly one variable in the prompt and keep every part that already worked.
+
+Single-variable fixes: blink/eye glitch or drifting face -> add the identity reference again, do not reword the scene; mouth moves in a silent shot -> state "lips gently closed, not speaking"; unwanted background music -> state "no background music, natural ambience only"; hands deformed -> simplify the hand action to one clear gesture; jump at the seam -> match the next shot's first-frame description to the previous shot's last frame; text garbled -> remove text from the prompt and add it as an editable timeline title.
+
+## Post-edit automatic check
+
+After any timeline change inspect sampled frames at every seam and at the first/last second for black frames, frozen frames, white flashes and jumping frames; target about -14 LUFS for finished social cuts when audio is available. Report findings with exact film times (for example 12.5s) so the user can jump to them in the editor; say plainly what was not reviewed.

@@ -4916,7 +4916,11 @@ export function Canvas(props: Props) {
           return onCreate(kind, point.x, point.y, [], true);
         }} onImport={() => onImport(undefined, screenToWorld({ x: size.width / 2, y: size.height / 2 }, viewport))} onAgentTask={props.onAgentTask} onCreateEdit={props.onCreateEmptyEdit && (() => { const point = screenToWorld({ x: size.width / 2, y: size.height / 2 }, viewport); const { width, height } = createNode("video"); props.onCreateEmptyEdit?.(point.x - width / 2, point.y - height / 2); })} />
       )}
-      {props.navigatorHost ? createPortal(generationNavigator, props.navigatorHost) : generationNavigator}
+      {props.navigatorHost === undefined
+        ? generationNavigator
+        : props.navigatorHost && generationNavigator
+          ? createPortal(generationNavigator, props.navigatorHost)
+          : null}
       {!pickingReference && (
         <nav
           className="left-toolbar canvas-overlay"

@@ -4,6 +4,8 @@ import { LOCAL_GENERATION_RECOVERY_STAGE } from "./generation-submission";
 
 export const generationStages = {
   preparing: "preparing-generation-request",
+  recovering: "recovering-cloud-result",
+  uploading: "uploading-generation-references",
   submitting: "submitting-generation-request",
   providerQueued: "generation-provider-queued",
   providerRunning: "generation-provider-running",
@@ -13,6 +15,8 @@ export const generationStages = {
 
 const messages = {
   [generationStages.preparing]: "history.progress.preparing",
+  [generationStages.recovering]: "history.checking",
+  [generationStages.uploading]: "generation.stage.uploading",
   [generationStages.submitting]: "generation.stage.submitting",
   [generationStages.providerQueued]: "generation.stage.providerQueued",
   [generationStages.providerRunning]: "generation.stage.providerRunning",
