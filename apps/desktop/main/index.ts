@@ -2568,6 +2568,12 @@ async function initialize(): Promise<void> {
     if (p.id !== store.currentId) publishProject(p);
     cloudAutoSync.projectChanged(p);
   };
+  const checkCloudRecovery = () => {
+    if (!quitting && !closeInProgress) void jobs.checkCloudRecovery(net.isOnline());
+  };
+  checkCloudRecovery();
+  const recoveryTimer = setInterval(checkCloudRecovery, 5_000);
+  app.once("will-quit", () => clearInterval(recoveryTimer));
   async function recoverPendingFile(file: string): Promise<void> {
     const target = getWindow();
     const selection = windows.get(target);

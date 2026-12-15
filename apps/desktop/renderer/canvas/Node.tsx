@@ -603,8 +603,8 @@ function NodeCardContent({
             <GenerationProgress {...task} />
           </div>
         )}
-        {task && !preparing && ["failed", "interrupted"].includes(task.status) && (
-          <GenerationError projectId={projectId} node={node} task={task} badge />
+        {task && !preparing && (["failed", "interrupted"].includes(task.status) || (task.missingLastFrame && task.providerRequestId)) && (
+          <GenerationError key={task.id} projectId={projectId} node={node} task={task} badge />
         )}
       </div>
       {resultBatch && resultBatchExpanded && resultBatchCards && <div

@@ -179,11 +179,14 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     });
     services.push(service2);
 
-    await service2.resume(submitted.id, reopened.current.id);
+    await service2.checkCloudRecovery(false);
+    expect(service2.liveTaskIds().size).toBe(0);
+    await Promise.all([service2.checkCloudRecovery(true), service2.checkCloudRecovery(true)]);
     const recovered = await service2.waitForTask(submitted.id, reopened.current.id);
     expect(recovered.status).toBe("succeeded");
     expect(recovered.resultAssetIds).toHaveLength(1);
     expect(reopened.current.assets[recovered.resultAssetIds[0]!]).toBeDefined();
+    expect(pollCalls).toBe(4);
     // Never resubmitted a second paid POST.
     expect(postHeaders).toHaveLength(1);
   });
@@ -207,6 +210,8 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
 
     let postCount = 0;
     let failDownload = true;
+    let session = "tok_sync";
+    let checks = 0;
     const fetchImpl: typeof fetch = async (url, init) => {
       const target = String(url);
       if (target === "https://desktop.openkino.app/v1/images/generations" && init?.method === "POST") {
@@ -218,6 +223,8 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
         });
       }
       if (target === "https://desktop.openkino.app/v1/tasks/ok_img_sync_42") {
+        checks++;
+        if (session === "expired") return new Response("Unauthorized", { status: 401 });
         return Response.json({
           id: "ok_img_sync_42",
           status: "completed",
@@ -232,7 +239,7 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     };
 
     const service = new GenerationService(store, root, {
-      openkinoSessionToken: () => "tok_sync",
+      openkinoSessionToken: () => session,
       openkinoClientFactory: (token) => new OpenkinoMediaClient(token, {
         dnsLookup: async () => ["93.184.216.34"],
         fetchImpl,
@@ -248,17 +255,69 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     expect(failedDownload.error).not.toContain("提交结果未知");
     expect(failedDownload.error).not.toContain("未发起");
 
-    // Recover by original ID once CDN is healthy again.
+    // A rejected status query is not proof the upstream task failed.
+    session = "expired";
+    await service.checkCloudRecovery(true);
+    expect((await service.waitForTask(task.id, store.current.id)).status).toBe("interrupted");
+    expect(checks).toBe(1);
+    session = "tok_sync";
+    await service.checkCloudRecovery(true);
+    expect((await service.waitForTask(task.id, store.current.id)).status).toBe("interrupted");
+    expect(checks).toBe(2);
+    await service.checkCloudRecovery(false);
     failDownload = false;
-    await service.resume(task.id, store.current.id);
+    await service.checkCloudRecovery(true);
     const recovered = await service.waitForTask(task.id, store.current.id);
     expect(recovered.status).toBe("succeeded");
     expect(recovered.resultAssetIds).toHaveLength(1);
     expect(store.current.nodes.find((n) => n.id === node.id)?.assetId).toBe(recovered.resultAssetIds[0]);
     expect(postCount).toBe(1);
+    expect(checks).toBe(3);
   });
 
-  it("#3: saves primary video when last-frame download fails, marks missingLastFrame, and recovers last frame separately", async () => {
+  it("leaves a stopped job alone on reconnect and accepts an explicit recovery without another POST", async () => {
+    const { root, store } = await makeStore("ok-stopped-");
+    const node = createNode("image");
+    node.prompt = "dawn";
+    node.config = { provider: "openkino", model: "openkino/nano-banana-3",
+      mode: "标准", ratio: "1:1", resolution: "1K", duration: 0, count: 1 };
+    await store.updateDocument(store.current.id, p => applyCommand(p, { type: "create_node", node }));
+    let posts = 0, polls = 0;
+    const service = new GenerationService(store, root, {
+      openkinoSessionToken: () => "tok_stop",
+      openkinoClientFactory: token => new OpenkinoMediaClient(token, {
+        dnsLookup: async () => ["93.184.216.34"],
+        fetchImpl: async (url, init) => {
+          if (init?.method === "POST") {
+            posts++;
+            return Response.json({ task_id: "ok_stopped", status: "submitted" }, { status: 202 });
+          }
+          if (String(url).endsWith("/tasks/ok_stopped")) {
+            polls++;
+            return polls === 1 ? Response.json({ status: "processing" })
+              : Response.json({ status: "completed", data: [{ url: "https://cdn.example.com/dawn.png" }] });
+          }
+          expect(String(url)).toBe("https://cdn.example.com/dawn.png");
+          return new Response(Uint8Array.from(sampleImage), { headers: { "Content-Type": "image/png" } });
+        },
+      }),
+      pollIntervalMs: 60_000,
+    });
+    services.push(service);
+    const task = await service.generate(node.id, true);
+    await expect.poll(() => polls).toBe(1);
+    await service.cancel(task.id, store.current.id);
+    await service.checkCloudRecovery(false);
+    await service.checkCloudRecovery(true);
+    expect(service.liveTaskIds().size).toBe(0);
+    expect(polls).toBe(1);
+    await service.resume(task.id, store.current.id);
+    expect((await service.waitForTask(task.id, store.current.id)).status).toBe("succeeded");
+    expect(posts).toBe(1);
+    expect(polls).toBe(2);
+  });
+
+  it.each([false, true])("#3: recovers only the missing last frame (video node deleted: %s)", async (deleted) => {
     const { root, store } = await makeStore("ok-lastframe-fail-");
     const node = createNode("video");
     node.prompt = "ocean waves";
@@ -331,7 +390,9 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
 
     // Recover only the missing last frame without re-downloading the primary video.
     failLastFrame = false;
-    await service.resume(task.id, store.current.id);
+    if (deleted) await store.updateDocument(store.current.id, p =>
+      applyCommand(p, { type: "delete_nodes", ids: [node.id] }));
+    await service.checkCloudRecovery(true);
     await expect.poll(() => service.liveTaskIds().size, { timeout: 10_000 }).toBe(0);
     const updated = store.current.tasks.find((t) => t.id === task.id)!;
     expect(updated.status).toBe("succeeded");
@@ -339,8 +400,9 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     expect(updated.error).toBeUndefined();
     expect(videoDownloads).toBe(1);
     const lastFrameNodes = store.current.nodes.filter((n) => n.kind === "image" && n.title.includes("Last frame"));
-    expect(lastFrameNodes).toHaveLength(1);
-    expect(lastFrameNodes[0]!.assetId).toBeDefined();
+    expect(lastFrameNodes).toHaveLength(deleted ? 0 : 1);
+    const frameId = deleted ? store.current.library[0] : lastFrameNodes[0]!.assetId;
+    expect(store.current.assets[frameId!]?.kind).toBe("image");
   });
 
   it("#4 + #6: compresses large reference images to <=2048 JPEG, reports indexed upload failure as unbilled, and aborts if node changes during upload", async () => {

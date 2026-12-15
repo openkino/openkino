@@ -4,7 +4,18 @@ import { generationOperation, isVideoOperation } from "./generation-authorizatio
 import { desktopCopy } from "../i18n/desktop-copy";
 import { desktopMessage } from "../i18n/desktop-i18n";
 import type { DesktopLocale } from "../ipc/desktop-language";
-import type { GenerationConfig } from "../ipc/types";
+import type { GenerationConfig, GenerationTask } from "../ipc/types";
+
+// Synchronous responses without a platform ID used local UUID handles.
+export function isLocalMediaHandle(id: string) {
+  return /^(image|video|audio)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
+}
+
+export function canResumeCloudTask(task: GenerationTask) {
+  return task.config.provider === "openkino" && Boolean(task.providerRequestId && !isLocalMediaHandle(task.providerRequestId)) &&
+    (task.kind === "image" || task.kind === "video" || task.kind === "audio") &&
+    (task.status === "interrupted" || (task.kind === "video" && task.status === "succeeded" && task.missingLastFrame === true));
+}
 export const GENERATION_NOT_SUBMITTED = "GENERATION_NOT_SUBMITTED: ";
 export const LOCAL_GENERATION_RECOVERY_STAGE = "recovering-local-result";
 const VIDEO_GENERATION_CANCELLED = "VIDEO_GENERATION_CANCELLED";

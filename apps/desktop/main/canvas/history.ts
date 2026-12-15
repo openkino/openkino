@@ -1,5 +1,5 @@
 import { desktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
-import { LOCAL_GENERATION_RECOVERY_STAGE } from "../../../../packages/shared/models/generation-submission";
+import { canResumeCloudTask, LOCAL_GENERATION_RECOVERY_STAGE } from "../../../../packages/shared/models/generation-submission";
 import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
 import { constants, lstatSync, realpathSync, promises as fs } from "node:fs";
 import path from "node:path";
@@ -61,10 +61,7 @@ const identity = (
 const canResume = (task: GenerationTask): boolean => {
   if (!task.providerRequestId || !["image", "video", "audio"].includes(task.kind)) return false;
   if (task.config.provider === "local_cli") return task.status === "interrupted";
-  if (task.config.provider === "openkino") {
-    return task.status === "interrupted" || (task.kind === "video" && task.status === "succeeded" && task.missingLastFrame === true);
-  }
-  return false;
+  return canResumeCloudTask(task);
 };
 const canRetry = (project: Project, task: GenerationTask): boolean => {
   const node = project.nodes.find(item => item.id === (task.resultNodeId ?? task.nodeId));

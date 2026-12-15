@@ -13,7 +13,7 @@ import { promptSnapshot } from "../../../../packages/shared/media/prompt-generat
 import { OpenkinoMediaClient, openkinoResumeHandle, StagedMediaCache } from "./openkino-cloud-client";
 import { buildOpenkinoGenerationRequest } from "./openkino-generation-request";
 import { requestOpenkinoQuote, type OpenkinoQuote } from "./openkino-quote";
-import { generationNotSubmittedError, generationNeedsNativeConfirmation, LOCAL_GENERATION_RECOVERY_STAGE } from "../../../../packages/shared/models/generation-submission";
+import { canResumeCloudTask, generationNotSubmittedError, generationNeedsNativeConfirmation, LOCAL_GENERATION_RECOVERY_STAGE } from "../../../../packages/shared/models/generation-submission";
 import { generationStages } from "../../../../packages/shared/models/generation-stage";
 import { applyCommand, createNode, defaultConfig } from "../../../../packages/shared/domain/domain";
 import { isAgentSource } from "../../../../packages/shared/ipc/agent-source-options";
@@ -319,10 +319,7 @@ const isTransientPollError = (error: unknown, signal: AbortSignal): boolean => {
   if (error instanceof CloudError) {
     return ["HTTP_408", "HTTP_429", "HTTP_500", "HTTP_502", "HTTP_503", "HTTP_504"].includes(error.code);
   }
-  if (error instanceof Error) {
-    return error.name !== "AbortError";
-  }
-  return true;
+  return error instanceof TypeError;
 };
 
 const wait = (milliseconds: number, signal: AbortSignal) =>
@@ -344,6 +341,10 @@ export class GenerationService {
   private preparingVideos = 0;
   private preparationCleanup?: Promise<void>;
   private jobs = new Map<string, GenerationJob>();
+  private recoveryRevision?: number;
+  private nextRecoveryScan = 0;
+  private readonly checkedTasks = new Set<string>();
+  private readonly recovering = new Set<string>();
   private readonly stagedMediaCache: StagedMediaCache;
   /** One in-flight invocation per local CLI: each CLI shares one account quota. */
   private localCliSlots = new Map<LocalCli | LocalTextCli, { active: boolean; waiters: Array<{ signal: AbortSignal; resolve: (release: () => void) => void; reject: (error: Error) => void; onAbort: () => void }> }>();
@@ -866,7 +867,6 @@ export class GenerationService {
       createdAt: now,
       updatedAt: now,
       resultAssetIds: [],
-      ...(config.provider === "openkino" ? { autoRecoveryDisabled: true } : {}),
       ...(request?.retryOfTaskId ? { retryOfTaskId: request.retryOfTaskId } : {}),
     };
     let inpaintMask: Buffer | undefined;
@@ -1206,6 +1206,43 @@ export class GenerationService {
     return task;
   }
 
+  // Startup, sign-in and reconnect scan the same persisted receipts. A slow
+  // connectivity check also covers gateways/CDNs recovering without a link change.
+  async checkCloudRecovery(online: boolean, now = Date.now()): Promise<void> {
+    if (this.shuttingDown) return;
+    const revision = this.paidCredentialVersion();
+    if (!online || !this.sessionToken) {
+      this.recoveryRevision = undefined;
+      return;
+    }
+    if (revision !== this.recoveryRevision) {
+      this.checkedTasks.clear();
+      this.recoveryRevision = revision;
+    } else if (now < this.nextRecoveryScan) return;
+    this.nextRecoveryScan = now + 60_000;
+    for (const project of this.store.readOnlyProjects()) {
+      for (const task of project.tasks) {
+        if (task.autoRecoveryDisabled || !canResumeCloudTask(task) ||
+            this.jobs.has(task.id) || this.checkedTasks.has(task.id)) continue;
+        if (this.recovering.size >= 3) {
+          this.nextRecoveryScan = now;
+          return;
+        }
+        if (this.shuttingDown || revision !== this.paidCredentialVersion()) return;
+        this.checkedTasks.add(task.id);
+        this.recovering.add(task.id);
+        try {
+          await this.resume(task.id, project.id, () => {
+            if (revision !== this.paidCredentialVersion()) throw new Error("账号已切换，停止恢复原任务");
+          });
+        } catch (error) {
+          this.recovering.delete(task.id);
+          console.warn("Could not resume saved cloud task", task.id, error);
+        }
+      }
+    }
+  }
+
   /** Only retrieves an existing request. This method must never call submit(). */
   async resume(
     taskId: string,
@@ -1360,6 +1397,7 @@ export class GenerationService {
       async () => {
         parentSignal?.removeEventListener("abort", abort);
         this.jobs.delete(task.id);
+        this.recovering.delete(task.id);
         await preparedVideo?.cleanup().catch(() => {});
       },
     );
@@ -1415,6 +1453,24 @@ export class GenerationService {
       }
     }
   }
+  private placeLastFrame(project: Project, task: GenerationTask, asset: MediaAsset, job: GenerationJob): Project {
+    const live = project.nodes.find(node => node.id === (task.resultNodeId ?? task.nodeId));
+    if (!live?.assetId || !task.resultAssetIds.includes(live.assetId) ||
+        hasLockedAncestor(project, live) || !this.canApplyAgentResult(job.agentOrigin)) {
+      return applyCommand(project, { type: "save_to_library", assetId: asset.id });
+    }
+    const output = {
+      ...createNode("image"), title: `${live.title} · Last frame`, assetId: asset.id,
+      ...(live.parentId ? { parentId: live.parentId } : {}),
+    };
+    output.promptResultOrigin = { assetId: asset.id, ...promptSnapshot(output) };
+    Object.assign(output, imageNodeFit(output, asset));
+    return applyCommand(project, { type: "batch", commands: [
+      ...placeGeneratedOutput(project, live, output).commands,
+      { type: "connect", edge: { id: randomUUID(), source: live.id, target: output.id, role: "derived" } },
+    ] });
+  }
+
   private async run(
     projectId: string,
     task: GenerationTask,
@@ -1452,24 +1508,7 @@ export class GenerationService {
             type: "add_asset",
             asset: { ...asset, generationPrompt: promptSnapshot(task) },
           });
-          const live = next.nodes.find((n) => n.id === (task.resultNodeId ?? task.nodeId));
-          if (live && !hasLockedAncestor(next, live) && this.canApplyAgentResult(job.agentOrigin)) {
-            const output = {
-              ...createNode("image"),
-              title: `${live.title} · Last frame`,
-              assetId: asset.id,
-              ...(live.parentId ? { parentId: live.parentId } : {}),
-            };
-            output.promptResultOrigin = { assetId: asset.id, ...promptSnapshot(output) };
-            Object.assign(output, imageNodeFit(output, asset));
-            next = applyCommand(next, {
-              type: "batch",
-              commands: [
-                ...placeGeneratedOutput(next, live, output).commands,
-                { type: "connect", edge: { id: randomUUID(), source: live.id, target: output.id, role: "derived" } },
-              ],
-            });
-          }
+          next = this.placeLastFrame(next, current, asset, job);
           const updatedTask: GenerationTask = {
             ...current,
             updatedAt: new Date().toISOString(),
@@ -1488,7 +1527,8 @@ export class GenerationService {
       await this.updateTask(projectId, task.id, {
         status: "running",
         error: undefined,
-        stage: isLocalCliProvider(task.config.provider) && task.status === "interrupted" ? LOCAL_GENERATION_RECOVERY_STAGE : generationStages.preparing,
+        stage: task.status !== "interrupted" ? generationStages.preparing
+          : job.handle ? generationStages.recovering : LOCAL_GENERATION_RECOVERY_STAGE,
       });
       if (signal.aborted) throw new Error("cancelled");
       job.validateRequest?.();
@@ -1602,8 +1642,8 @@ export class GenerationService {
               stage: status.status === "IN_QUEUE" ? generationStages.providerQueued : generationStages.providerRunning,
             });
             if (Date.now() >= deadline)
-              throw new Error(
-                "等待 OpenKino 结果超时，请从历史记录或任务恢复查询原任务，不会自动重新提交。",
+              throw new CloudError(
+                "等待 OpenKino 结果超时，将继续查询原任务，不会重新提交。", "POLL_TIMEOUT",
               );
             await wait(this.options.pollIntervalMs ?? 2000, signal);
           }
@@ -1750,18 +1790,6 @@ export class GenerationService {
         const resultNodeIds: string[] = [];
         let detachedBatchResultId: string | undefined;
         const finishTask = () => {
-          if (live && !hasLockedAncestor(next, live) && this.canApplyAgentResult(job.agentOrigin)) {
-            for (const asset of lastFrames) {
-              const output = { ...createNode("image"), title: `${live.title} · Last frame`, assetId: asset.id,
-                ...(live.parentId ? { parentId: live.parentId } : {}) };
-              output.promptResultOrigin = { assetId: asset.id, ...promptSnapshot(output) };
-              Object.assign(output, imageNodeFit(output, asset));
-              next = applyCommand(next, { type: "batch", commands: [
-                ...placeGeneratedOutput(next, live, output).commands,
-                { type: "connect", edge: { id: randomUUID(), source: live.id, target: output.id, role: "derived" } },
-              ] });
-            }
-          }
           const finishedTask: GenerationTask = {
             ...current,
             ...(job.handle && !current.providerRequestId ? { providerRequestId: job.handle.requestId } : {}),
@@ -1775,6 +1803,7 @@ export class GenerationService {
             progress: 100,
             updatedAt: new Date().toISOString(),
           };
+          for (const frame of lastFrames) next = this.placeLastFrame(next, finishedTask, frame, job);
           if (!missingLastFrameError) {
             delete finishedTask.missingLastFrame;
             delete finishedTask.error;
@@ -1950,6 +1979,7 @@ export class GenerationService {
         }
         return finishTask();
       });
+      if (missingLastFrameError) this.checkedTasks.delete(task.id);
       try {
         this.options.onSuccess?.(projectId, task.id);
       } catch { /* A notification failure cannot change a saved result. */ }
@@ -1988,7 +2018,14 @@ export class GenerationService {
         });
         return;
       }
+      const transient = isTransientPollError(error, signal) ||
+        (error instanceof CloudError && ["DOWNLOAD", "POLL_TIMEOUT", "IN_PROGRESS"].includes(error.code));
+      if (job.handle && transient) this.checkedTasks.delete(task.id);
       if (job.recoverLastFrameOnly) {
+        if (this.recovering.has(task.id) && (transient || signal.aborted || error instanceof CloudError)) {
+          console.warn("Could not retrieve saved video last frame", task.id, error);
+          return;
+        }
         // Keep the already-succeeded primary video task intact; caller/onBackgroundFailure handles the error.
         throw error;
       }

@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { generationNotSubmittedError, generationSubmissionFailure } from "../../../../packages/shared/models/generation-submission";
+import { canResumeCloudTask, generationNotSubmittedError, generationSubmissionFailure } from "../../../../packages/shared/models/generation-submission";
 import type { OpenkinoQuote } from "../generation/openkino-quote";
 import { canvasHtmlSchema } from "../../../../packages/shared/domain/canvas-html";
 import { CanvasEditPreparationError } from "../canvas/canvas-edit-preparation";
@@ -986,13 +986,7 @@ export class CanvasAgentTools {
   private canRecoverTask(task: GenerationTask): boolean {
     if (!task.providerRequestId) return false;
     if (task.config.provider === "local_cli") return task.status === "interrupted";
-    if (task.config.provider === "openkino") {
-      return (
-        task.status === "interrupted" ||
-        (task.kind === "video" && task.status === "succeeded" && task.missingLastFrame === true)
-      );
-    }
-    return false;
+    return canResumeCloudTask(task);
   }
   private audioDefaults() {
     return this.options.audioDefaults?.() ?? defaultConfig("audio");

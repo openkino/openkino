@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import sharp from "sharp";
 import { openkinoCloud } from "../../../../packages/shared/ipc/openkino-cloud";
+import { isLocalMediaHandle } from "../../../../packages/shared/models/generation-submission";
 import { isPrivateOrReservedIp, validateSafeBaseUrl } from "./media-url";
 import { openkinoFetch, redactSecrets, type DnsLookup } from "./openkino-cloud-request";
 import {
@@ -122,6 +123,9 @@ export function openkinoResumeHandle(
   _model?: string,
   baseUrl = openkinoCloud.defaultBaseUrl,
 ): CloudHandle {
+  if (isLocalMediaHandle(requestId)) {
+    throw new CloudError("平台没有返回任务号，无法取回该结果；请到账户用量里核对是否已扣费。", "PROTOCOL");
+  }
   const safe = openkinoHandle(requestId, openkinoStatusUrl(baseUrl, kind, requestId));
   return { ...safe, kind };
 }
@@ -415,7 +419,7 @@ export class OpenkinoMediaClient implements CloudTransport {
       const retryable = Boolean(body) && !isDefiniteClientError && (response.status >= 500 || response.status === 408);
       throw new CloudError(
         redactSecrets(msg, this.secrets),
-        isDefiniteClientError ? "PROVIDER" : `HTTP_${response.status}`,
+        body && isDefiniteClientError ? "PROVIDER" : `HTTP_${response.status}`,
         retryable,
       );
     }
