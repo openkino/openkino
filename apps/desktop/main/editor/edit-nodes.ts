@@ -617,6 +617,8 @@ export class EditNodes {
       transitions: "transition",
       effect: "effect",
       effects: "effect",
+      layer: "layer",
+      layers: "layer",
       filter: "filter",
       filters: "filter",
       sticker: "sticker",
@@ -625,7 +627,7 @@ export class EditNodes {
       sounds: "sound",
       music: "music",
     };
-    const allowedCategories = new Set(["text", "transition", "effect", "filter", "sticker", "sound", "music"]);
+    const allowedCategories = new Set(["text", "transition", "effect", "layer", "filter", "sticker", "sound", "music"]);
     const installableKinds = new Set(["page", "sound"]);
     const category = options.category && options.category !== "all"
       ? (categoryAliases[options.category.toLowerCase()] ?? options.category.toLowerCase())

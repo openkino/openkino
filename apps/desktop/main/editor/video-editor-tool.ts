@@ -40,7 +40,7 @@ const webpageTargetSchema = z.object({ editNodeId: nodeId, nodeId, expectedVersi
 export const editNodeToolSchemas = {
   list_edits: z.object({}).strict(),
   list_edit_library: z.object({
-    category: z.enum(["all", "text", "transition", "transitions", "effect", "effects", "filter", "filters", "sticker", "stickers", "sound", "sounds", "music"]).default("text").describe("Component category: text (editable titles, name cards, lower thirds, chapter & end cards), transition, effect, filter, sticker, sound, music, or all."),
+    category: z.enum(["all", "text", "transition", "transitions", "effect", "effects", "layer", "layers", "filter", "filters", "sticker", "stickers", "sound", "sounds", "music"]).default("text").describe("Component category: text (editable titles, name cards, lower thirds, chapter & end cards), transition, effect, layer, sticker, sound, or all."),
     query: z.string().max(100).optional().describe("Optional search keyword (e.g. lower, chapter, end, title, bubble)."),
     limit: z.number().int().min(1).max(100).default(40).optional(),
   }).strict(),

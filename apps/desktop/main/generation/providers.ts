@@ -1925,6 +1925,13 @@ export class GenerationService {
           for (let index = 0; index < results.length; index++) {
             if (index === 0 && !baseline.assetId && !job.forceVariant && !detachBatchResult) {
               next = fillMediaSlot(live, results[index]);
+              if (results.length > 1 && resultLabels[0]) {
+                next = applyCommand(next, {
+                  type: "patch_node",
+                  id: live.id,
+                  patch: { title: `${generationNodeTitle(live, task.prompt, task.config)} · ${resultLabels[0]}` },
+                });
+              }
               resultNodeIds.push(live.id);
             } else {
               const created = createNode(task.kind);

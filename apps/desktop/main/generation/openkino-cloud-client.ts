@@ -61,11 +61,18 @@ interface MediaSourceItem {
 const STEM_TYPE_LABELS: Readonly<Record<string, string>> = {
   speaker: "人声",
   speech: "人声",
+  voice: "人声",
+  dialogue: "人声",
   vocal: "人声",
   vocals: "人声",
   sfx: "音效",
+  "sound effect": "音效",
+  "sound effects": "音效",
   bgm: "背景音乐",
   music: "背景音乐",
+  "background music": "背景音乐",
+  accompaniment: "背景音乐",
+  instrumental: "背景音乐",
   composite: "合成轨",
 };
 
@@ -77,10 +84,11 @@ function extractMediaItemLabel(rec: Record<string, unknown>): string | undefined
     : typeof rec.title === "string" && rec.title.trim()
       ? rec.title.trim().slice(0, 48)
       : undefined;
-  if (mappedType && description && description.toLowerCase() !== type && description !== mappedType) {
+  const mappedDesc = description ? STEM_TYPE_LABELS[description.toLowerCase()] : undefined;
+  if (mappedType && description && description.toLowerCase() !== type && description !== mappedType && mappedDesc !== mappedType) {
     return `${mappedType}（${description}）`;
   }
-  return mappedType ?? description;
+  return mappedType ?? mappedDesc ?? description;
 }
 
 interface ResolvedRemoteSources {

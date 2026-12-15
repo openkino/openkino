@@ -5,6 +5,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { applyCommand, createNode } from "../packages/shared/domain/domain";
+import { generationModel, generationPreflightIssue } from "../packages/shared/models/generation-ui";
 import { canvasGenerationWorkflowGuidance } from "../packages/shared/domain/canvas-agent-guidance";
 import { nodeActions } from "../packages/shared/domain/canvas-node-actions";
 import { defaultCanvasGrant } from "../packages/shared/domain/canvas-agent";
@@ -1064,14 +1065,35 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
       output_format: "mp3",
     });
 
+    // Shared model preset & preflight both allow empty prompt on seed-stems when 1 audio ref is connected.
+    const stemsPreset = generationModel("audio", "openkino/seed-stems");
+    expect(stemsPreset && "allowEmptyPromptWithMedia" in stemsPreset && stemsPreset.allowEmptyPromptWithMedia).toBe(true);
+    expect(
+      generationPreflightIssue(
+        "audio",
+        stemsTarget.config!,
+        "",
+        [{ edgeId: "e-1", sourceNodeId: voiceRef.id, role: "reference", assetId: wavAsset.id }],
+        store.current.assets,
+      ),
+    ).toBeUndefined();
+
     const stemsTask = await service.generate(stemsTarget.id, true);
     const stemsDone = await service.waitForTask(stemsTask.id, store.current.id);
     expect(stemsDone.status).toBe("succeeded");
     expect(stemsDone.resultAssetIds).toHaveLength(2);
+    // Empty prompt is cleanly omitted from wire request body for seed-stems.
+    expect(postBodies[1]!.body).toEqual({
+      model: "seed-stems",
+      audio_urls: ["https://desktop.openkino.app/v1/media/staged-2"],
+      output_format: "wav",
+    });
     // Voice ref audio was reused from StagedMediaCache (still only 2 uploads total).
     expect(stagedUploads).toHaveLength(2);
+    const primaryStemNode = store.current.nodes.find((n) => n.id === stemsTarget.id);
     const derivedStemNode = store.current.nodes.find((n) => stemsDone.resultNodeIds?.includes(n.id) && n.id !== stemsTarget.id);
-    expect(derivedStemNode?.title).toContain("背景音乐");
+    expect(primaryStemNode?.title).toBe("Track Stems · 人声");
+    expect(derivedStemNode?.title).toBe("Track Stems · 背景音乐");
   });
 
   it("preserves inpaint source image dimensions when mask_url is present and surfaces unknown task status as PROTOCOL", async () => {
