@@ -197,6 +197,7 @@ describe("OpenKino session isolation and cloud media", () => {
     expect(svc.defaultAudioModels.map(m => [m.id, m.unit])).toEqual([
       ["openkino/suno", "track"], ["openkino/suno-sounds", "track"],
       ["openkino/minimax-speech", "1k_chars"], ["openkino/minimax-music-3", "second"],
+      ["openkino/seed-voice", "second"], ["openkino/seed-stems", "second"],
     ]);
     expect(svc.defaultAudioModels![0].creditsPerTrack).toBeGreaterThan(0);
   });

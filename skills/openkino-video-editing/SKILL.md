@@ -53,7 +53,7 @@ Captions: use the same `read_edit` → `apply_edit` path. A completed `canvas_tr
 
 Always add titles, opening cards, lower thirds, chapter cards, end cards, transitions and visual effects directly onto the edit node's timeline instead of baking them into a rendered video:
 
-1. Call `list_edit_library` (`category:"text"` for titles/cards, `"transitions"`, `"effects"`, or `"filters"`) to pick a built-in transparent component (`itemPath`, e.g. `openfilm/text/lower-simple`, `openfilm/text/chapter`, `openfilm/text/end-thanks`).
+1. Call `list_edit_library` (`category:"text"` for titles/cards, `"transition"`, `"effect"`, `"filter"`, `"sticker"`, `"sound"`, or `"music"`) to pick a built-in transparent component (`itemPath`, e.g. `openfilm/text/lower-simple`, `openfilm/text/chapter`, `openfilm/text/end-thanks`).
 2. Call `add_edit_library_item` with `editNodeId` and `itemPath`. It installs the editable HTML component into the edit's `saved/` folder and returns a ready `clip` plus `editableProps` (its `data-props` selectors and CSS variables).
 3. Place the component with `apply_edit` `{op:"insert", clip:{...clip, time:[0, duration], overrides:[{at:"<selector>", text:"..."}, {at:":root", style:{"--color":"#ffffff"}}]}, at:<seconds>, track:{insert:0}}` on a track above the footage (track 0 is on top). Use `props` (`box`, `fade`, `motion`) to position or animate it.
 4. Keep the underlying video/photo clip untouched on its own lower track so the user can open the edit node, see every card on the timeline, and edit copy, color, position or duration directly by hand.
@@ -67,3 +67,11 @@ Report in the user's language: what changed, the export's length and size, which
 ## Talking-head and spoken edits
 
 Lock the spoken timeline first (cuts on complete sentences, never splice across repeated takes mid-sentence), then add title cards, captions, b-roll and music in that order, re-checking speech after each layer. Prefer free local processing (denoise, trim) before any paid audio generation, and confirm with the user before a paid or ambiguous audio change.
+
+## Video voice swap and stem separation
+
+To replace a speaker's voice in a video while keeping timing and background music:
+1. Run `canvas_transcription` on the source video to obtain verbatim dialogue.
+2. If the source has music/ambience to keep, separate its audio with an audio node set to `openkino/seed-stems` (connect the source audio, returns separate `人声`/`音效`/`背景音乐` audio nodes).
+3. Create an audio node set to `openkino/seed-voice`, attach the target voice sample audio (5–10s clean speech, referenced as `@音频1` in the prompt) and the source video (for pacing/lip timing), and put the verbatim dialogue in the prompt (avoid style words like "播音腔" when locking natural timbre).
+4. Mute the original speech in the edit node and layer the new `seed-voice` track plus the separated `背景音乐`/`音效` stems on separate audio tracks so the user can adjust balance on the timeline.

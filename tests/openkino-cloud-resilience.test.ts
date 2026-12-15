@@ -828,9 +828,10 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
         finishExport: async () => [],
         listLibrary: async () => ({
           items: [
-            { id: "text/lower-simple", cat: "text", group: "lower", name: { en: "Lower third", zh: "人物字卡" }, about: "Simple lower third" },
-            { id: "transitions/fade-black", cat: "transitions", group: "basic", name: { en: "Fade" } },
-            { id: "audio/track-1", cat: "audio", group: "music" },
+            { id: "text/looks/bold-shadow", cat: "text", kind: "textstyle", group: "looks", name: { en: "Bold shadow" } },
+            { id: "text/lower-simple", cat: "text", kind: "page", group: "lower", name: { en: "Lower third", zh: "人物字卡" }, about: "Simple lower third" },
+            { id: "transitions/fade-black", cat: "transition", kind: "page", group: "basic", name: { en: "Fade" } },
+            { id: "audio/track-1", cat: "audio", kind: "file", group: "music" },
           ],
         }),
         takeSaved: async (dir, itemPath) => {
@@ -869,12 +870,24 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
       host,
       store.current.id,
       "list_edit_library",
-      { category: "text", query: "lower" },
+      { category: "text" },
       new AbortController().signal,
     );
+    // Excludes non-installable textstyle items (text/looks/*) so only saved/take bundles are returned.
     expect(listResult.structuredContent).toMatchObject({
       total: 1,
       items: [expect.objectContaining({ itemPath: "openfilm/text/lower-simple", category: "text" })],
+    });
+    const transitionsResult = await runEditorTool(
+      host,
+      store.current.id,
+      "list_edit_library",
+      { category: "transitions" },
+      new AbortController().signal,
+    );
+    expect(transitionsResult.structuredContent).toMatchObject({
+      total: 1,
+      items: [expect.objectContaining({ itemPath: "openfilm/transitions/fade-black", category: "transition" })],
     });
 
     const addResult = await runEditorTool(
@@ -902,5 +915,204 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     expect(renderTool.description).toContain("NEVER use this to composite or re-render footage");
     expect(openkinoAgentPrompt).toContain("list_edit_library");
     expect(openkinoAgentPrompt).toContain("never bake footage");
+  });
+
+  it("supports Seed Audio 1.5 seed-voice (audio+video refs staged via upload) and seed-stems (labeled multi-track stems)", async () => {
+    const { root, store } = await makeStore("ok-seed-audio-");
+    const wavPath = path.join(root, "voice.wav");
+    await runMedia("ffmpeg", ["-f", "lavfi", "-i", "sine=frequency=440:duration=2.5", "-ar", "16000", "-ac", "1", wavPath]);
+    const wavAsset = await importAsset(wavPath, store.assetDirectory, "import");
+    const videoPath = path.join(root, "clip.mp4");
+    await writeFile(videoPath, sampleVideo);
+    const videoAsset = await importAsset(videoPath, store.assetDirectory, "import");
+
+    const voiceRef = createNode("audio");
+    voiceRef.title = "Speaker Ref";
+    voiceRef.assetId = wavAsset.id;
+    const videoRef = createNode("video");
+    videoRef.title = "Source Clip";
+    videoRef.assetId = videoAsset.id;
+    const voiceTarget = createNode("audio");
+    voiceTarget.title = "Swapped Voice";
+    voiceTarget.prompt = "用@音频1的声音说：大家好";
+    voiceTarget.config = {
+      provider: "openkino",
+      model: "openkino/seed-voice",
+      mode: "语音生成",
+      ratio: "原声",
+      resolution: "mp3",
+      duration: 0,
+      count: 1,
+    };
+    const stemsTarget = createNode("audio");
+    stemsTarget.title = "Track Stems";
+    stemsTarget.prompt = "";
+    stemsTarget.config = {
+      provider: "openkino",
+      model: "openkino/seed-stems",
+      mode: "音轨分离",
+      ratio: "原声",
+      resolution: "wav",
+      duration: 0,
+      count: 1,
+    };
+    await store.updateDocument(store.current.id, (p) =>
+      applyCommand(p, {
+        type: "batch",
+        commands: [
+          { type: "add_asset", asset: wavAsset },
+          { type: "add_asset", asset: videoAsset },
+          { type: "create_node", node: voiceRef },
+          { type: "create_node", node: videoRef },
+          { type: "create_node", node: voiceTarget },
+          { type: "create_node", node: stemsTarget },
+        ],
+      }),
+    );
+
+    // Agent canvas_set_references allows BOTH audio + video refs on an audio node.
+    const tools = new CanvasAgentTools({
+      store,
+      receiptRoot: path.join(root, "receipts"),
+      imageDefaults: () => ({ provider: "openkino", model: "openkino/nano-banana-3", mode: "标准", ratio: "1:1", resolution: "1K", duration: 0, count: 1 }),
+      generate: async () => { throw new Error("not used"); },
+    });
+    const grant = defaultCanvasGrant(store.current.id);
+    const bound = tools.bind(
+      {
+        id: "session-seed-audio",
+        permissionMode: "acceptEdits",
+        canvasContext: {
+          projectId: store.current.id,
+          access: "edit",
+          selectedNodeIds: [],
+          grant,
+        },
+      },
+      { approve: async () => ({ allow: true }) },
+      new AbortController().signal,
+    );
+    const readRes = await bound.call("canvas_read_nodes", { nodeIds: [voiceTarget.id] });
+    const voiceVersion = (readRes.structuredContent as { nodes: Array<{ version: string }> }).nodes[0]!.version;
+    const linkRes = await bound.call("canvas_set_references", {
+      operationId: randomUUID(),
+      nodeId: voiceTarget.id,
+      expectedVersion: voiceVersion,
+      sourceNodeIds: [voiceRef.id, videoRef.id],
+    });
+    expect(linkRes.isError).toBeFalsy();
+    await store.updateDocument(store.current.id, (p) =>
+      applyCommand(p, {
+        type: "connect",
+        edge: { id: randomUUID(), source: voiceRef.id, target: stemsTarget.id, role: "reference" },
+      }),
+    );
+
+    const stagedUploads: string[] = [];
+    const postBodies: Array<{ path: string; body: Record<string, unknown> }> = [];
+    const wavBytes = await readFile(wavPath);
+    const fetchImpl: typeof fetch = async (url, init) => {
+      const target = String(url);
+      if (target === "https://desktop.openkino.app/v1/media/upload" && init?.method === "POST") {
+        const mime = new Headers(init.headers).get("content-type") ?? "";
+        stagedUploads.push(mime);
+        return Response.json({ url: `https://desktop.openkino.app/v1/media/staged-${stagedUploads.length}` });
+      }
+      if (target === "https://desktop.openkino.app/v1/audio/generations" && init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        postBodies.push({ path: "/audio/generations", body });
+        return Response.json({ task_id: `ok_audio_${postBodies.length}`, status: "submitted" }, { status: 202 });
+      }
+      if (target === "https://desktop.openkino.app/v1/music/tasks/ok_audio_1") {
+        return Response.json({
+          status: "completed",
+          data: [{ url: "https://cdn.example.com/swapped.wav", type: "speaker" }],
+        });
+      }
+      if (target === "https://desktop.openkino.app/v1/music/tasks/ok_audio_2") {
+        return Response.json({
+          status: "completed",
+          data: [
+            { url: "https://cdn.example.com/stem-speaker.wav", type: "speaker", description: "speech" },
+            { url: "https://cdn.example.com/stem-bgm.wav", type: "bgm", description: "background music" },
+          ],
+        });
+      }
+      if (target.startsWith("https://cdn.example.com/")) {
+        return new Response(Uint8Array.from(wavBytes), { headers: { "Content-Type": "audio/wav" } });
+      }
+      throw new Error(`Unexpected fetch: ${target}`);
+    };
+
+    const service = new GenerationService(store, root, {
+      openkinoSessionToken: () => "tok_seed_audio",
+      openkinoClientFactory: (token, opts) => new OpenkinoMediaClient(token, {
+        dnsLookup: async () => ["93.184.216.34"],
+        fetchImpl,
+        stagedMediaCache: opts?.stagedMediaCache,
+      }),
+      pollIntervalMs: 5,
+    });
+    services.push(service);
+
+    const voiceTask = await service.generate(voiceTarget.id, true);
+    expect((await service.waitForTask(voiceTask.id, store.current.id)).status).toBe("succeeded");
+    expect(postBodies[0]!.body).toMatchObject({
+      model: "seed-voice",
+      video_urls: ["https://desktop.openkino.app/v1/media/staged-1"],
+      audio_urls: ["https://desktop.openkino.app/v1/media/staged-2"],
+      output_format: "mp3",
+    });
+
+    const stemsTask = await service.generate(stemsTarget.id, true);
+    const stemsDone = await service.waitForTask(stemsTask.id, store.current.id);
+    expect(stemsDone.status).toBe("succeeded");
+    expect(stemsDone.resultAssetIds).toHaveLength(2);
+    // Voice ref audio was reused from StagedMediaCache (still only 2 uploads total).
+    expect(stagedUploads).toHaveLength(2);
+    const derivedStemNode = store.current.nodes.find((n) => stemsDone.resultNodeIds?.includes(n.id) && n.id !== stemsTarget.id);
+    expect(derivedStemNode?.title).toContain("背景音乐");
+  });
+
+  it("preserves inpaint source image dimensions when mask_url is present and surfaces unknown task status as PROTOCOL", async () => {
+    const uploadedSizes: number[] = [];
+    let pollResponse: Record<string, unknown> = { status: "mystery_state" };
+    const fetchImpl: typeof fetch = async (url, init) => {
+      const target = String(url);
+      if (target === "https://desktop.openkino.app/v1/media/upload" && init?.method === "POST") {
+        const body = init.body as Uint8Array;
+        const meta = await sharp(Buffer.from(body)).metadata();
+        uploadedSizes.push(meta.width ?? 0);
+        return Response.json({ url: `https://desktop.openkino.app/v1/media/inpaint-${uploadedSizes.length}` });
+      }
+      if (target === "https://desktop.openkino.app/v1/images/generations" && init?.method === "POST") {
+        return Response.json({ id: "ok_inpaint:1.0", status: "submitted" }, { status: 202 });
+      }
+      if (target === "https://desktop.openkino.app/v1/tasks/ok_inpaint%3A1.0") {
+        return Response.json(pollResponse);
+      }
+      throw new Error(`Unexpected fetch: ${target}`);
+    };
+    const client = new OpenkinoMediaClient("tok_inpaint", { fetchImpl });
+    const largeDataUri = `data:image/png;base64,${largePng.toString("base64")}`;
+    const distinctMask = await sharp({
+      create: { width: 3000, height: 1500, channels: 3, background: { r: 255, g: 255, b: 255 } },
+    }).png().toBuffer();
+    const maskDataUri = `data:image/png;base64,${distinctMask.toString("base64")}`;
+    const prepared = await client.prepare("openkino/nano-banana-3", {
+      _kind: "image",
+      prompt: "fix object",
+      image_urls: [largeDataUri],
+      mask_url: maskDataUri,
+    });
+    // Both source image and mask preserve exact 3000px width instead of shrinking source to 2048px.
+    expect(uploadedSizes).toEqual([3000, 3000]);
+    const handle = await client.submit("openkino/nano-banana-3", prepared, undefined, { alreadyPrepared: true });
+    // Exact remote task ID with ':' and '.' is preserved without lossy sanitization.
+    expect(handle.requestId).toBe("ok_inpaint:1.0");
+    await expect(client.status(handle)).rejects.toMatchObject({ code: "PROTOCOL" });
+    // When valid media is present, status() succeeds even if status string is non-standard.
+    pollResponse = { status: "finished", data: [{ url: "https://cdn.example.com/out.png" }] };
+    await expect(client.status(handle)).resolves.toEqual({ status: "COMPLETED" });
   });
 });

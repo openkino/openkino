@@ -1334,6 +1334,18 @@ export class GenerationService {
     return task;
   }
 
+  isTaskActive(taskId: string): boolean {
+    return this.jobs.has(taskId);
+  }
+
+  private notifyWalletChanged(): void {
+    try {
+      this.options.onWalletChanged?.();
+    } catch {
+      /* A wallet refresh failure cannot interrupt generation or cleanup. */
+    }
+  }
+
   private emitTelemetry(
     event: string,
     properties: Record<string, string | number | boolean>,
@@ -1480,6 +1492,7 @@ export class GenerationService {
   ): Promise<void> {
     const signal = job.controller.signal;
     const results: MediaAsset[] = [];
+    const resultLabels: Array<string | undefined> = [];
     const lastFrames: MediaAsset[] = [];
     let missingLastFrameError: string | undefined;
     let resultText: string | undefined;
@@ -1610,7 +1623,7 @@ export class GenerationService {
           await this.updateTask(projectId, task.id, {
             providerRequestId: job.handle.requestId,
           });
-          if (!job.remoteCompleted) this.options.onWalletChanged?.();
+          if (!job.remoteCompleted) this.notifyWalletChanged();
         }
         if (!job.remoteCompleted) {
           const deadline = Date.now() + (this.options.maxPollMs ?? 30 * 60_000);
@@ -1657,8 +1670,17 @@ export class GenerationService {
         const isLastFrame = (output: typeof outputs[number]) => task.config.provider === "openkino" && task.kind === "video" && output.kind === "image" && output.role === "last-frame";
         const primaryOutputs = outputs.filter(output => !isLastFrame(output));
         const lastFrameOutputs = outputs.filter(output => isLastFrame(output));
-        const seriesMax = task.config.model === "openkino/kling-image-4" && input?.sequential_image_generation === "auto"
-          ? (input.sequential_image_generation_options as { max_images: number }).max_images
+        const klingParams = task.config.parameters;
+        const klingSeriesEnabled =
+          task.config.model === "openkino/kling-image-4" &&
+          (input?.sequential_image_generation === "auto" || klingParams?.sequential_image_generation === "auto");
+        const rawSeriesMax =
+          (input?.sequential_image_generation_options as { max_images?: number } | undefined)?.max_images ??
+          (typeof klingParams?.sequential_max_images === "number"
+            ? klingParams.sequential_max_images
+            : (klingParams?.sequential_image_generation_options as { max_images?: number } | undefined)?.max_images);
+        const seriesMax = klingSeriesEnabled
+          ? (typeof rawSeriesMax === "number" && Number.isFinite(rawSeriesMax) && rawSeriesMax >= 1 ? rawSeriesMax : 9)
           : undefined;
         const validOutputCount = seriesMax === undefined
           ? primaryOutputs.length === task.config.count
@@ -1679,7 +1701,7 @@ export class GenerationService {
           if (signal.aborted) throw new Error("cancelled");
           const audioMetadata = output.audioMetadata ? platformAudioMetadataSchema.parse(output.audioMetadata) : undefined;
           if (
-            !/^\.(png|jpg|jpeg|webp|gif|avif|svg|mp4|mov|webm|mp3|wav|ogg|m4a|flac)$/.test(
+            !/^\.(png|jpg|jpeg|webp|gif|avif|svg|mp4|mov|webm|mp3|wav|ogg|opus|pcm|m4a|flac)$/.test(
               output.extension,
             )
           )
@@ -1704,6 +1726,7 @@ export class GenerationService {
           );
           if (audioMetadata) asset.audioMetadata = audioMetadata;
           results.push(asset);
+          resultLabels.push(output.label);
           if (asset.kind !== output.kind)
             throw new Error("下载的媒体类型与任务不匹配");
         }
@@ -1921,9 +1944,10 @@ export class GenerationService {
                 ...(reference.sourceMemberId ? { sourceMemberId: reference.sourceMemberId } : {}),
                 ...(reference.sourceOutputIndex !== undefined ? { sourceOutputIndex: reference.sourceOutputIndex } : {}),
               }));
+              const outputLabel = resultLabels[index];
               const output = {
                 ...created,
-                title: `${generationNodeTitle(live, task.prompt, task.config)} · 生成结果`,
+                title: `${generationNodeTitle(live, task.prompt, task.config)} · ${outputLabel ?? "生成结果"}`,
                 prompt: task.prompt,
                 ...(task.promptDocument
                   ? {
@@ -2061,7 +2085,7 @@ export class GenerationService {
         const authoritativeFailure =
           !signal.aborted &&
           error instanceof CloudError &&
-          ["PROVIDER", "HTTP_422", "UPLOAD"].includes(error.code);
+          (error.code === "PROVIDER" || error.code === "UPLOAD" || (!job.handle && error.code === "HTTP_422"));
         const recoverable =
           !uploadFailed &&
           !authoritativeFailure &&
@@ -2092,7 +2116,7 @@ export class GenerationService {
       });
     } finally {
       releaseLocalCliSlot?.();
-      if (task.config.provider === "openkino") this.options.onWalletChanged?.();
+      if (task.config.provider === "openkino") this.notifyWalletChanged();
       if(task.batchId) await this.finishImageBatch(projectId,task.batchId).catch(error=>console.warn("Image batch stacking failed",error));
       if (temporary)
         await fs

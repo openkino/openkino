@@ -40,13 +40,13 @@ const webpageTargetSchema = z.object({ editNodeId: nodeId, nodeId, expectedVersi
 export const editNodeToolSchemas = {
   list_edits: z.object({}).strict(),
   list_edit_library: z.object({
-    category: z.enum(["all", "text", "transitions", "effects", "filters"]).default("text").describe("Component category: text (editable titles, name cards, lower thirds, chapter & end cards), transitions, effects, filters, or all."),
+    category: z.enum(["all", "text", "transition", "transitions", "effect", "effects", "filter", "filters", "sticker", "stickers", "sound", "sounds", "music"]).default("text").describe("Component category: text (editable titles, name cards, lower thirds, chapter & end cards), transition, effect, filter, sticker, sound, music, or all."),
     query: z.string().max(100).optional().describe("Optional search keyword (e.g. lower, chapter, end, title, bubble)."),
     limit: z.number().int().min(1).max(100).default(40).optional(),
   }).strict(),
   add_edit_library_item: z.object({
     editNodeId,
-    itemPath: z.string().regex(/^openfilm\/(text|transitions|effects|filters)\/[A-Za-z0-9_-]+$/).describe("Built-in component path returned by list_edit_library, e.g. openfilm/text/lower-simple or openfilm/text/chapter."),
+    itemPath: z.string().regex(/^openfilm\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_.-]+)+$/).refine((v) => !v.includes(".."), "Invalid path").describe("Built-in component path returned by list_edit_library, e.g. openfilm/text/lower-simple or openfilm/text/chapter."),
   }).strict(),
   create_from_nodes: z.object({
     nodeIds: z.array(nodeId).min(1).max(500),

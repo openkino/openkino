@@ -344,7 +344,7 @@ export const canvasToolDescriptions: Record<CanvasToolName, string> = {
   canvas_preview_generation: "Read the final compiled prompt and exact UTF-16 character count using the submission compiler. Read-only, no generation or charge. OpenKino Cloud nodes request a free live gateway quote and return credits, breakdown and cost. authoredPrompt and compiledPrompt are paged with offset/limit (max4000 per read); each includes text,totalLength,nextOffset. Page ordered source metadata with sourceOffset/sourceLimit; includes source versions and content hashes. Keep fingerprint equal across pages or restart the read. Counts include labels/newlines/references; emoji usually uses2 units. No prompt length budget, truncation, summary or submission restriction is introduced by preview. Preview is not authorization. To use text as guidance, create an image/video draft if needed, read target references/version, then canvas_set_references with ALL existing slots plus {sourceNodeId:textId,role:reference}. No automatic generation.",
   canvas_create_node: "Create a node without submitting a model request. Default to kind=html with html.source for keyframe analysis, reference remake analysis, research reports and other substantive information deliverables unless the user specifies a format. Use text nodes for prompts and brief notes, and config for a text generation draft. Text body writes require text generation permission. Media can reuse an existing project assetId of the same kind, including a historical version. Use the configured defaults from context; for video nodes, omitting config or config.duration defaults to the selected model's maximum duration (pass an explicit duration only when a shorter clip is needed). When deriving a new node from existing canvas nodes, pass derivedFrom.",
   canvas_update_node: "Pass current expectedVersion and a stable operationId; each save is one undoable commit with no generation, render or charge. Text: text is plain or Markdown source (no HTML); patch.textFormat=plain|markdown changes interpretation without rewriting (missing means plain). Body and textFormat need text-write permission; appearance needs edit access only. Text generation setup uses prompt (or promptParts) and config separately from the text body. textAppearance={theme:default|yellow|green|blue|pink|purple,fontSize:small|medium|large} (13/16/20px; missing means default/small); always send the full object, keeping the other token. Read fields=['text','textFormat','textAppearance','textStyle','noteColor']. Media: prompt/config and an assetId of the same kind; when updating a video node's config without duration, keeping the same model preserves its existing duration while switching models defaults to the new model's maximum duration. promptParts keeps reference chips (a plain prompt cannot discard them). favoriteImage/favoriteVideo/favoriteAudio marks the matching ready media as favorite, favoriteText needs nonempty text, false clears. Audio accepts pins,title,x,y,favoriteAudio,prompt,promptParts,config,assetId. pins: absolute list of up to 16 unique lowercase #rrggbb colors; [] clears, omission preserves; reuse the user's existing color meanings. Group/Stack: only title,x,y,pins; x/y moves ALL nested members by the same offset. Membership and size cannot change here (use canvas_manage_nodes); member locks/tasks are checked. Composition: composition saves a full validated schemaVersion=1 document (graphics must be empty); read it with canvas_read_nodes fields=['composition'] or contentPage. compositionPatch (mutually exclusive with composition) edits by stable ID without resending the document: {actions:[{action:'update',collection:'shots'|'audio'|'graphics',id,changes:{...},unset?:[field]}, {action:'add',collection,value:{id,...complete item},beforeId?}, {action:'remove',collection,id}, {action:'assign_id',collection,index,id}]}. changes shallow-merges (nested objects replace in full); add appends unless beforeId is given; assign_id (zero-based index) only names a legacy ID-less item, after reading the document. Actions apply in order and validate together; any failure changes nothing. Saving never renders: render with canvas_run_steps render_composition (needs video grant). Writes up to 64MiB; larger requests return 413. Undo/redo with canvas_edit_history.",
-  canvas_set_references: "Replace ordered image/video/text inputs (this is how to connect/link nodes, including text to text; text targets take role reference only), or the audio input of an audio node (audio sources only, role reference). Supply exactly one of legacy sourceNodeIds or structured references with explicit role, optional sourceMemberId OR sourceOutputIndex. Preserve rich-prompt bindings. Each slot is distinct; missing media or unresolved saved-output references are rejected. Source versions and resolved ordered inputs are frozen before approval and rechecked after approval and at commit, including implicit Stack primaries and batch outputs; unrelated node edits do not invalidate the plan. Historical assets must first be materialized as ordinary media nodes. No generation occurs.",
+  canvas_set_references: "Replace ordered image/video/text inputs (this is how to connect/link nodes, including text to text; text targets take role reference only), or the audio/video inputs of an audio node (audio or video sources, role reference — e.g. voice sample audio + reference video for openkino/seed-voice, or source audio for openkino/seed-stems). Supply exactly one of legacy sourceNodeIds or structured references with explicit role, optional sourceMemberId OR sourceOutputIndex. Preserve rich-prompt bindings. Each slot is distinct; missing media or unresolved saved-output references are rejected. Source versions and resolved ordered inputs are frozen before approval and rechecked after approval and at commit, including implicit Stack primaries and batch outputs; unrelated node edits do not invalidate the plan. Historical assets must first be materialized as ordinary media nodes. No generation occurs.",
   canvas_record_review: "Record an assistant review as a text node linked to the exact image version. Requires an unchanged node version; inspect the image with canvas_inspect_media before judging it. Persists the regions viewed in this turn. This is an assistant assessment, not user acceptance.",
 };
 // One public catalog for both engines. Legacy handlers stay private so saved
@@ -694,6 +694,7 @@ interface Options {
   onNativeIndexChanged?: (projectId: string) => void;
   cancelTask?: (taskId: string, projectId: string) => Promise<void>;
   recoverTask?: (taskId: string, projectId: string, validate: () => void) => Promise<unknown>;
+  isTaskActive?: (taskId: string) => boolean;
   onStepRunsChanged?: (projectId: string) => void;
   queryService?: CanvasQueryService;
   store: ProjectStore;
@@ -1395,12 +1396,14 @@ export class CanvasAgentTools {
     catch (e) { if ((e as NodeJS.ErrnoException).code === "ENOENT") return; throw new Error("操作记录无法读取，已阻止重复执行"); }
   }
   private task(task: GenerationTask) {
+    const active = Boolean(this.options.isTaskActive?.(task.id));
     return { id: task.id, taskVersion: hash([task.id,task.nodeId,task.createdAt]), nodeId: task.nodeId, status: task.status, progress: task.progress,
       kind: task.kind, provider: task.config?.provider, model: task.config?.model,
       ...(task.kind === "text" && task.resultNodeId ? { resultNodeId: task.resultNodeId } : {}),
       ...(task.providerRequestId ? { providerRequestId: task.providerRequestId } : {}),
       ...(task.missingLastFrame ? { missingLastFrame: true } : {}),
-      recoverable: Boolean(this.options.recoverTask && this.canRecoverTask(task)),
+      ...(active && !["queued", "running"].includes(task.status) ? { recovering: true } : {}),
+      recoverable: Boolean(this.options.recoverTask && this.canRecoverTask(task) && !active),
       ...(MOCK_PROVIDER_ENABLED && task.config?.provider === "mock" ? { note: "Mock 固定测试素材；未调用生成模型，也不表示内容符合提示词" } : {}),
       resultAssetIds: task.status === "succeeded" ? task.resultAssetIds : [], resultNodeIds: task.resultNodeIds ?? [],
       error: task.error };
@@ -1982,12 +1985,16 @@ export class CanvasAgentTools {
         const read=()=>ids.map(id=>{const t=this.project(context,signal).tasks.find(t=>t.id===id);if(!t)throw new Error(`任务 ${id} 不在当前绑定项目「${p.name}」（${p.id}）中，或已移除。若它来自 canvas_run_steps，请用 canvas_run_steps action=get 和原 runId 查询；若来自 track_progress 回执，请核对 taskId 原文。查不到任务不代表付费确认被拒或未批准，不要据此重发或下结论。`);return t;});
         let tasks=read();
         const deadline = Date.now() + args.waitMs;
-        const initial=hash(tasks.map(t=>[t.status,t.progress,t.updatedAt]));
-        while (tasks.some(t=>["queued", "running"].includes(t.status)) && Date.now() < deadline && hash(tasks.map(t=>[t.status,t.progress,t.updatedAt]))===initial) {
+        const isPendingTask = (t: GenerationTask) =>
+          ["queued", "running"].includes(t.status) || Boolean(this.options.isTaskActive?.(t.id));
+        const taskSig = (list: GenerationTask[]) =>
+          hash(list.map(t => [t.status, t.progress, t.updatedAt, Boolean(t.missingLastFrame), Boolean(this.options.isTaskActive?.(t.id))]));
+        const initial = taskSig(tasks);
+        while (tasks.some(isPendingTask) && Date.now() < deadline && taskSig(tasks) === initial) {
           await new Promise<void>((resolve) => setTimeout(resolve, Math.min(250, deadline - Date.now())));
           tasks=read();
         }
-        return json(args.taskId ? this.task(tasks[0]) : {projectId:p.id,tasks:tasks.map(t=>this.task(t)),changed:hash(tasks.map(t=>[t.status,t.progress,t.updatedAt]))!==initial});
+        return json(args.taskId ? this.task(tasks[0]) : {projectId:p.id,tasks:tasks.map(t=>this.task(t)),changed:taskSig(tasks)!==initial});
       }
       if (name === "track_progress" && "operationId" in args && !("action" in args)) {
         return json(await this.receipt(this.path(session, context, args.operationId)) ?? { state: "not_found",

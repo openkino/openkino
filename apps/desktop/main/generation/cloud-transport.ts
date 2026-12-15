@@ -22,6 +22,8 @@ export interface CloudOutput {
   url: string;
   kind: "image" | "video" | "audio";
   audioMetadata?: PlatformAudioMetadata;
+  /** Optional display label for multi-track outputs (e.g. stem separation track type/description). */
+  label?: string;
   extension: string;
   /** Present when a secondary output (e.g. video last frame) failed to fetch while primary media succeeded. */
   downloadError?: string;

@@ -1941,6 +1941,7 @@ async function initialize(): Promise<void> {
     onNativeIndexChanged:projectId=>{for(const win of windows.keys())if(!win.isDestroyed())win.webContents.send("studio:native-index",projectId);},
     cancelTask: (taskId, projectId) => jobs.cancel(taskId, projectId),
     recoverTask: (taskId, projectId, validate) => jobs.resume(taskId, projectId, validate),
+    isTaskActive: (taskId) => jobs.isTaskActive(taskId),
     onAgentTouched: (projectId, nodeIds, surface) => {
       for (const [win, selection] of windows) if (!win.isDestroyed() && selection.currentId === projectId)
         win.webContents.send("studio:agent-touched", projectId, nodeIds, surface);
