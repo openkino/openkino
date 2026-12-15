@@ -77,6 +77,7 @@ jobs:
             chmod +x "$RUNNER_TEMP/media-bin/$tool"
           done
           echo "OPENKINO_MEDIA_BIN=$RUNNER_TEMP/media-bin" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/media-bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/media-bin/ffmpeg" -version | head -1
           "$RUNNER_TEMP/media-bin/ffprobe" -version | head -1
       - run: pnpm install --frozen-lockfile --ignore-scripts
