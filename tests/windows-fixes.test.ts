@@ -15,13 +15,13 @@ import { resolveSystemChrome } from "../apps/desktop/main/agent/agent-browser";
 import { wheelZoomFactor } from "../apps/desktop/renderer/canvas/canvas-camera";
 import { nodeActions } from "../packages/shared/domain/canvas-node-actions";
 import { assertNoLocalPaths } from "../packages/shared/domain/cloud-snapshot";
-// @ts-ignore ESM JS module in packages/film
+// @ts-expect-error ESM JS module in packages/film
 import { processorH264 } from "../packages/film/src/encoders.mjs";
-// @ts-ignore ESM JS module in packages/film
+// @ts-expect-error ESM JS module in packages/film
 import { cleanName } from "../packages/film/studio/server/files.mjs";
-// @ts-ignore ESM JS module in scripts/control
+// @ts-expect-error ESM JS module in scripts/control
 import { generationEventHook, pruneGenerationHooks } from "../scripts/control/canvas-agent-hooks.mjs";
-// @ts-ignore ESM JS module in scripts/control
+// @ts-expect-error ESM JS module in scripts/control
 import { isStaleEntry } from "../scripts/control/canvas-control-setup.mjs";
 
 const tempDirs: string[] = [];
@@ -90,24 +90,41 @@ describe("Windows playback, launcher, encoder, and chat-store fixes", () => {
 
   it("refreshes stale Codex models once per launch and CLI change without losing a selected model", async () => {
     const chats = new ChatStore(await makeTempDir("openkino-codex-catalog-"));
-    const catalog = (...ids: string[]) => ({ config: { options: [{
-      id: "model", name: "Model", currentValue: ids[0]!, values: ids.map(value => ({ name: value, value })),
-    }] } });
-    const sol = "gpt-6.2-sol", astra = "gpt-6.3-astra";
+    const catalog = (...ids: string[]) => ({
+      config: {
+        options: [
+          {
+            id: "model",
+            name: "Model",
+            currentValue: ids[0]!,
+            values: ids.map(value => ({ name: value, value })),
+          },
+        ],
+      },
+    });
+    const sol = "gpt-6.2-sol",
+      astra = "gpt-6.3-astra";
     await chats.setCatalog("codex", catalog(sol));
     await chats.setPreferredConfig("codex", "model", sol);
-    let version = "0.177.3", probes = 0;
+    let version = "0.177.3",
+      probes = 0;
     const service = createAgentChatService({
-      chats, currentProjectId: () => "user-proj", turnContext: async () => ({}),
+      chats,
+      currentProjectId: () => "user-proj",
+      turnContext: async () => ({}),
       readCodexVersion: async () => version,
       createRuntime: (_projectId, source) => ({
-        source, prepare: async () => {
+        source,
+        prepare: async () => {
           probes++;
           if (version === "broken") throw new Error("CLI failed");
           await chats.setCatalog("codex", catalog(astra, sol));
         },
-        startTurn: async () => { throw new Error("Unexpected prompt"); },
-        cancel: async () => {}, dispose: async () => {},
+        startTurn: async () => {
+          throw new Error("Unexpected prompt");
+        },
+        cancel: async () => {},
+        dispose: async () => {},
       }),
     });
     const read = (cachedOnly = false) => service.handlers.agentDefaults!("codex-local", cachedOnly);
@@ -150,10 +167,7 @@ describe("Windows playback, launcher, encoder, and chat-store fixes", () => {
       },
     });
 
-    await Promise.all([
-      service.handlers.agentDefaults?.("claude-local"),
-      service.handlers.listChats(),
-    ]);
+    await Promise.all([service.handlers.agentDefaults?.("claude-local"), service.handlers.listChats()]);
 
     const userChats = await chats.listChats("user-proj");
     expect(userChats).toHaveLength(0);
@@ -267,14 +281,17 @@ describe("Windows runtime hardening", () => {
       "win32",
       env,
       target =>
-        target === "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
-        || target === "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+        target === "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" ||
+        target === "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
     );
     expect(chromePreferred).toBe("C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe");
   });
 
   it("readEnvPath prefers explicit PATH over an earlier Windows Path key in merged objects", () => {
-    const merged = { Path: "C:\\Windows\\System32", PATH: "C:\\openkino\\media\\bin;C:\\Windows\\System32" } as NodeJS.ProcessEnv;
+    const merged = {
+      Path: "C:\\Windows\\System32",
+      PATH: "C:\\openkino\\media\\bin;C:\\Windows\\System32",
+    } as NodeJS.ProcessEnv;
     expect(readEnvPath(merged)).toBe("C:\\openkino\\media\\bin;C:\\Windows\\System32");
   });
 
@@ -288,12 +305,18 @@ describe("Windows runtime hardening", () => {
 
   it("nodeActions hides macOS-only Vision tools and renders Ctrl/Del shortcuts on Windows", () => {
     const winFeatures = { faceInference: false, localPersonMatte: false, macChrome: false };
-    const vidActions = nodeActions({ kind: "video", isUpload: true, hasMedia: true, locked: false, canPaste: true, features: winFeatures }, "en");
+    const vidActions = nodeActions(
+      { kind: "video", isUpload: true, hasMedia: true, locked: false, canPaste: true, features: winFeatures },
+      "en",
+    );
     expect(vidActions.some(a => a.id === "reframe_video" || a.id === "person_cutout_video")).toBe(false);
     expect(vidActions.find(a => a.id === "copy")?.shortcut).toBe("Ctrl+C");
     expect(vidActions.find(a => a.id === "delete")?.shortcut).toBe("Del");
 
-    const imgActions = nodeActions({ kind: "image", isUpload: true, hasMedia: true, locked: false, canPaste: true, features: winFeatures }, "en");
+    const imgActions = nodeActions(
+      { kind: "image", isUpload: true, hasMedia: true, locked: false, canPaste: true, features: winFeatures },
+      "en",
+    );
     expect(imgActions.some(a => a.id === "cutout")).toBe(false);
   });
 

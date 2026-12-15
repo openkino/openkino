@@ -17,17 +17,45 @@
 import type { ShownAddress } from "../../../../packages/shared/ipc/app-browser";
 
 const LOADED = new Set(["http:", "https:"]);
-const OUTSIDE = new Set(["mailto:", "tel:", "sms:", "facetime:", "facetime-audio:", "maps:", "itms-apps:", "macappstore:", "ms-windows-store:", "zoommtg:", "msteams:", "slack:", "tg:", "weixin:", "spotify:", "vscode:", "cursor:", "figma:", "notion:", "magnet:"]);
+const OUTSIDE = new Set([
+  "mailto:",
+  "tel:",
+  "sms:",
+  "facetime:",
+  "facetime-audio:",
+  "maps:",
+  "itms-apps:",
+  "macappstore:",
+  "ms-windows-store:",
+  "zoommtg:",
+  "msteams:",
+  "slack:",
+  "tg:",
+  "weixin:",
+  "spotify:",
+  "vscode:",
+  "cursor:",
+  "figma:",
+  "notion:",
+  "magnet:",
+]);
 
 function parse(text: string): URL | null {
-  try { return new URL(text); } catch { return null; }
+  try {
+    return new URL(text);
+  } catch {
+    return null;
+  }
 }
 
 /** Whether a host is this computer or its network (loopback, private, link-local, CGNAT, single-label names). */
 export function isLocalHost(hostname: string): boolean {
-  const host = String(hostname ?? "").toLowerCase().replace(/\.$/, "");
+  const host = String(hostname ?? "")
+    .toLowerCase()
+    .replace(/\.$/, "");
   if (!host) return true;
-  if (host === "localhost" || /\.(localhost|local|internal|lan|home|home\.arpa|localdomain|intranet|corp)$/.test(host)) return true;
+  if (host === "localhost" || /\.(localhost|local|internal|lan|home|home\.arpa|localdomain|intranet|corp)$/.test(host))
+    return true;
   if (!host.includes(".") && !host.includes(":") && !host.startsWith("[")) return true;
   const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
   if (v4) return localV4(v4.slice(1).map(Number));
@@ -36,8 +64,16 @@ export function isLocalHost(hostname: string): boolean {
 }
 
 function localV4([a, b]: number[]): boolean {
-  return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
-    || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    a >= 224
+  );
 }
 
 function localV6(address: string): boolean {
@@ -45,7 +81,11 @@ function localV6(address: string): boolean {
   const dotted = /:(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(address);
   if (dotted) return localV4(dotted.slice(1).map(Number));
   const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(address);
-  if (mapped) { const hi = parseInt(mapped[1], 16), lo = parseInt(mapped[2], 16); return localV4([hi >> 8, hi & 255, lo >> 8, lo & 255]); }
+  if (mapped) {
+    const hi = parseInt(mapped[1], 16),
+      lo = parseInt(mapped[2], 16);
+    return localV4([hi >> 8, hi & 255, lo >> 8, lo & 255]);
+  }
   const first = parseInt(address.split(":")[0] || "0", 16);
   return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80;
 }
@@ -60,16 +100,23 @@ export function navigation(address: string): "load" | "outside" | "refuse" {
 }
 
 /** The address typed text means: an address, a host (https, or http on the local network), else a search. */
-export function typedAddress(text: string, { search = searchAddress }: { search?: (query: string) => string } = {}): string | null {
+export function typedAddress(
+  text: string,
+  { search = searchAddress }: { search?: (query: string) => string } = {},
+): string | null {
   const typed = String(text ?? "").trim();
   if (!typed) return null;
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) || /^(about|mailto|tel):/i.test(typed)) {
     const url = parse(typed);
     return url && navigation(url.href) !== "refuse" ? url.href : null;
   }
-  if (!/\s/.test(typed) && /^(localhost|\[[0-9a-f:.]+\]|[^/?#:]+\.[^/?#:]+|[^/?#:]+:\d{1,5})(:\d{1,5})?([/?#].*)?$/i.test(typed)) {
+  if (
+    !/\s/.test(typed) &&
+    /^(localhost|\[[0-9a-f:.]+\]|[^/?#:]+\.[^/?#:]+|[^/?#:]+:\d{1,5})(:\d{1,5})?([/?#].*)?$/i.test(typed)
+  ) {
     const host = parse(`http://${typed}`);
-    if (host?.hostname && !/[^\x21-\x7e]/.test(host.hostname)) return parse(`${isLocalHost(host.hostname) ? "http" : "https"}://${typed}`)?.href ?? null;
+    if (host?.hostname && !/[^\x21-\x7e]/.test(host.hostname))
+      return parse(`${isLocalHost(host.hostname) ? "http" : "https"}://${typed}`)?.href ?? null;
   }
   return search(typed);
 }
@@ -96,7 +143,17 @@ export function shownAddress(address: string): ShownAddress {
  * Whether a browser request goes out. `own`: origins of the app's own loopback servers, never reached from here.
  * `type`: Electron's resourceType (`mainFrame` = the tab navigating); `top`: the tab's current page.
  */
-export function request({ url: address, type = "other", top = null, own = [] }: { url: string; type?: string; top?: string | null; own?: Iterable<string> }): "allow" | "block" {
+export function request({
+  url: address,
+  type = "other",
+  top = null,
+  own = [],
+}: {
+  url: string;
+  type?: string;
+  top?: string | null;
+  own?: Iterable<string>;
+}): "allow" | "block" {
   const url = parse(address);
   if (!url) return "block";
   const web = ({ "ws:": "http:", "wss:": "https:" } as Record<string, string>)[url.protocol] ?? url.protocol;
@@ -113,11 +170,22 @@ export function request({ url: address, type = "other", top = null, own = [] }: 
   return page && LOADED.has(page.protocol) && isLocalHost(page.hostname) ? "allow" : "block";
 }
 
-const ALLOWED = new Set(["clipboard-sanitized-write", "pointerLock", "background-sync", "sensors", "screen-wake-lock", "mediaKeySystem", "speaker-selection"]);
+const ALLOWED = new Set([
+  "clipboard-sanitized-write",
+  "pointerLock",
+  "background-sync",
+  "sensors",
+  "screen-wake-lock",
+  "mediaKeySystem",
+  "speaker-selection",
+]);
 const ASKED = new Set(["media", "notifications", "clipboard-read"]);
 
 /** What a page may do, by Electron's permission name: `allow`, `ask` the person (site by site), or `deny`. */
-export function permission(name: string, { site, mainFrame = true, secure = false }: { site: string | null; mainFrame?: boolean; secure?: boolean }): "allow" | "ask" | "deny" {
+export function permission(
+  name: string,
+  { site, mainFrame = true, secure = false }: { site: string | null; mainFrame?: boolean; secure?: boolean },
+): "allow" | "ask" | "deny" {
   if (!site) return "deny";
   if (ALLOWED.has(name)) return "allow";
   if (!ASKED.has(name)) return "deny";
@@ -150,7 +218,47 @@ export function readAnswers(raw: unknown): PermissionAnswers {
   return out;
 }
 
-const RUNS = new Set(["app", "apk", "appimage", "bat", "cmd", "com", "command", "cpl", "deb", "dll", "dmg", "exe", "hta", "jar", "js", "jse", "lnk", "mpkg", "msi", "msix", "msp", "pif", "pkg", "ps1", "reg", "rpm", "scr", "sh", "vb", "vbe", "vbs", "workflow", "wsf", "zsh", "terminal", "action", "scpt", "iso", "img"]);
+const RUNS = new Set([
+  "app",
+  "apk",
+  "appimage",
+  "bat",
+  "cmd",
+  "com",
+  "command",
+  "cpl",
+  "deb",
+  "dll",
+  "dmg",
+  "exe",
+  "hta",
+  "jar",
+  "js",
+  "jse",
+  "lnk",
+  "mpkg",
+  "msi",
+  "msix",
+  "msp",
+  "pif",
+  "pkg",
+  "ps1",
+  "reg",
+  "rpm",
+  "scr",
+  "sh",
+  "vb",
+  "vbe",
+  "vbs",
+  "workflow",
+  "wsf",
+  "zsh",
+  "terminal",
+  "action",
+  "scpt",
+  "iso",
+  "img",
+]);
 
 /** Whether a downloaded file of this name runs or installs when opened. */
 export function riskyDownload(name: string): boolean {
@@ -160,8 +268,10 @@ export function riskyDownload(name: string): boolean {
 
 /** A download's name as a safe file name: no folders, no reserved characters, no leading dot, ≤200 chars, type kept. */
 export function downloadName(name: string): string {
-  // eslint-disable-next-line no-control-regex
-  let clean = String(name ?? "").replace(/[\u0000-\u001f\u007f<>:"/\\|?*\u202a-\u202e\u2066-\u2069]/g, "_").replace(/^[.\s]+/, "").replace(/[.\s]+$/, "");
+  let clean = String(name ?? "")
+    .replace(/[\u0000-\u001f\u007f<>:"/\\|?*\u202a-\u202e\u2066-\u2069]/g, "_")
+    .replace(/^[.\s]+/, "")
+    .replace(/[.\s]+$/, "");
   if (!clean) clean = "download";
   if (clean.length > 200) {
     const ext = /\.[a-z0-9]{1,10}$/i.exec(clean)?.[0] ?? "";
@@ -171,9 +281,14 @@ export function downloadName(name: string): string {
 }
 
 /** Windows a page opens become tabs, at most `burst` within `withinMs` and none past `most` tabs. */
-export function popupGate({ burst = 3, withinMs = 10_000, most = 12, now = Date.now }: { burst?: number; withinMs?: number; most?: number; now?: () => number } = {}): (tabsNow: number) => boolean {
+export function popupGate({
+  burst = 3,
+  withinMs = 10_000,
+  most = 12,
+  now = Date.now,
+}: { burst?: number; withinMs?: number; most?: number; now?: () => number } = {}): (tabsNow: number) => boolean {
   let opened: number[] = [];
-  return (tabsNow) => {
+  return tabsNow => {
     const at = now();
     opened = opened.filter(t => at - t < withinMs);
     if (tabsNow >= most || opened.length >= burst) return false;
@@ -184,7 +299,12 @@ export function popupGate({ burst = 3, withinMs = 10_000, most = 12, now = Date.
 
 /** The user agent without the app's and Electron's names: sites serve what they serve Chrome. */
 export function plainUserAgent(userAgent: string): string {
-  return String(userAgent).replace(/\s(?!Chrome\/|Safari\/|Mozilla\/|AppleWebKit\/|Edg\/)[A-Za-z][\w.-]*\/[\w.+-]+(?=\s(?:Chrome|Safari)\/)/g, "").replace(/\sElectron\/[\w.+-]+/g, "");
+  return String(userAgent)
+    .replace(
+      /\s(?!Chrome\/|Safari\/|Mozilla\/|AppleWebKit\/|Edg\/)[A-Za-z][\w.-]*\/[\w.+-]+(?=\s(?:Chrome|Safari)\/)/g,
+      "",
+    )
+    .replace(/\sElectron\/[\w.+-]+/g, "");
 }
 
 /** Standard Accept-Language header matching the user's desktop locale. */
@@ -196,8 +316,14 @@ export function acceptLanguageForLocale(locale?: string): string {
 export function detectSecurityVerification(title: string, bodyText = ""): boolean {
   const t = String(title ?? "").trim();
   const b = String(bodyText ?? "").slice(0, 1200);
-  if (/^(just a moment\.{0,3}|attention required!?|checking your browser|one more step|verify you are human)/i.test(t)) return true;
-  if (/performing security verification|checking your browser before accessing|verify you are human|please complete the security check|cf-turnstile|cloudflare ray id/i.test(b)) return true;
+  if (/^(just a moment\.{0,3}|attention required!?|checking your browser|one more step|verify you are human)/i.test(t))
+    return true;
+  if (
+    /performing security verification|checking your browser before accessing|verify you are human|please complete the security check|cf-turnstile|cloudflare ray id/i.test(
+      b,
+    )
+  )
+    return true;
   return false;
 }
 
@@ -212,7 +338,10 @@ export function readSavedTabs(raw: unknown, { most = 12 }: { most?: number } = {
     const rawUrls = (value as { urls?: unknown }).urls;
     if (!Array.isArray(rawUrls)) continue;
     const urls = rawUrls
-      .filter((u): u is string => typeof u === "string" && u.length <= 4096 && navigation(u) === "load" && u !== "about:blank")
+      .filter(
+        (u): u is string =>
+          typeof u === "string" && u.length <= 4096 && navigation(u) === "load" && u !== "about:blank",
+      )
       .slice(0, most);
     if (!urls.length) continue;
     const rawIndex = Number((value as { activeIndex?: unknown }).activeIndex);
@@ -222,7 +351,8 @@ export function readSavedTabs(raw: unknown, { most = 12 }: { most?: number } = {
   return out;
 }
 
-const RASTER_DATA_FAVICON = /^data:image\/(png|x-icon|vnd\.microsoft\.icon|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/i;
+const RASTER_DATA_FAVICON =
+  /^data:image\/(png|x-icon|vnd\.microsoft\.icon|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/i;
 const RASTER_FAVICON_MIME: Record<string, string> = {
   "image/png": "image/png",
   "image/x-icon": "image/x-icon",
@@ -244,19 +374,54 @@ export function safeFaviconMime(contentType: string | null | undefined): string 
 export function sniffRasterFaviconMime(bytes: Uint8Array): string | null {
   if (bytes.byteLength < 4) return null;
   // PNG: 89 50 4E 47 0D 0A 1A 0A
-  if (bytes.byteLength >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
-    && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return "image/png";
+  if (
+    bytes.byteLength >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  )
+    return "image/png";
   // JPEG: FF D8 FF
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
   // GIF: GIF87a / GIF89a
-  if (bytes.byteLength >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46
-    && bytes[3] === 0x38 && (bytes[4] === 0x37 || bytes[4] === 0x39) && bytes[5] === 0x61) return "image/gif";
+  if (
+    bytes.byteLength >= 6 &&
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38 &&
+    (bytes[4] === 0x37 || bytes[4] === 0x39) &&
+    bytes[5] === 0x61
+  )
+    return "image/gif";
   // WebP: RIFF....WEBP
-  if (bytes.byteLength >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46
-    && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return "image/webp";
+  if (
+    bytes.byteLength >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  )
+    return "image/webp";
   // ICO: 00 00 01 00 (icon) with non-zero image count (bytes[4..5])
-  if (bytes.byteLength >= 6 && bytes[0] === 0x00 && bytes[1] === 0x00 && bytes[2] === 0x01 && bytes[3] === 0x00
-    && (bytes[4] !== 0x00 || bytes[5] !== 0x00)) return "image/x-icon";
+  if (
+    bytes.byteLength >= 6 &&
+    bytes[0] === 0x00 &&
+    bytes[1] === 0x00 &&
+    bytes[2] === 0x01 &&
+    bytes[3] === 0x00 &&
+    (bytes[4] !== 0x00 || bytes[5] !== 0x00)
+  )
+    return "image/x-icon";
   return null;
 }
 
@@ -293,9 +458,14 @@ export function safeFaviconUrls(urls: readonly string[], own: Iterable<string> =
       if (trimmed.length <= 90_000) clean = sanitizeInlineFaviconDataUrl(trimmed);
     } else if (trimmed.length <= 2048) {
       const parsed = parse(trimmed);
-      if (parsed && parsed.protocol === "https:" && parsed.hostname && !isLocalHost(parsed.hostname)
-        && !ownOrigins.has(parsed.origin)
-        && request({ url: parsed.href, type: "image", top: parsed.origin, own }) === "allow") {
+      if (
+        parsed &&
+        parsed.protocol === "https:" &&
+        parsed.hostname &&
+        !isLocalHost(parsed.hostname) &&
+        !ownOrigins.has(parsed.origin) &&
+        request({ url: parsed.href, type: "image", top: parsed.origin, own }) === "allow"
+      ) {
         clean = `${parsed.protocol}//${parsed.host}${parsed.pathname}${parsed.search}`;
       }
     }
