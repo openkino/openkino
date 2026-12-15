@@ -912,8 +912,9 @@ describe("OpenKino Cloud media routing and binary upload", () => {
         return new Response(null, { status: 302, headers: { Location: "https://evil-internal.example/secret" } });
       },
     });
+    const rebindHandle = await rebindClient.submit("openkino/magi-2", { _kind: "video", prompt: "test", count: 1 });
     await expect(
-      rebindClient.submit("openkino/magi-2", { _kind: "video", prompt: "test", count: 1 }),
+      rebindClient.result(rebindHandle, "video"),
     ).rejects.toThrow(/private IP/i);
 
     // QuickTime .mov detection in async status() + multi-item b64_json extraction in async image status()

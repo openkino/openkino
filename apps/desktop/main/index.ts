@@ -1860,6 +1860,8 @@ async function initialize(): Promise<void> {
           exports: mediaVersionIds(project, node).length, durationSeconds: node.edit.summary?.durationSeconds, clips: node.edit.summary?.clips,
         }));
       },
+      listLibrary: options => editNodes!.listLibrary(options),
+      addLibraryItem: (projectId, editNodeId, itemPath) => editNodes!.addLibraryItem(projectId, editNodeId, itemPath),
       createFromNodes: (projectId, nodeIds, options) => editNodes!.createFromNodes(projectId, nodeIds, options),
       addCanvasMedia: (projectId, editNodeId, nodeIds) => editNodes!.addCanvasMedia(projectId, editNodeId, nodeIds),
       captureWebpageStill: (projectId, editNodeId, input, signal, validate) => editNodes!.captureWebpageStill(projectId, editNodeId, input, signal, validate),

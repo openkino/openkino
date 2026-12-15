@@ -655,7 +655,7 @@ export function HistoryPanel(props: HistoryPanelProps) {
               Boolean(props.onFocusSource);
             const canResume =
               item.canResume &&
-              ["interrupted", "failed"].includes(item.status);
+              (["interrupted", "failed"].includes(item.status) || Boolean(item.missingLastFrame));
             const title = item.title ?? (item.kind === "text" && item.resultText !== undefined
               ? t("history.textResultTitle")
               : t("history.taskTitle", { kind: t(`desktop.${item.kind}`), id: item.taskId }));
@@ -850,8 +850,11 @@ export function HistoryPanel(props: HistoryPanelProps) {
                       >
                         {operation === "resume"
                           ? t("history.checking")
-                          : item.config.provider === "local_cli" ? t("history.resumeLocal")
-                          : t("history.resumeRemote")}
+                          : item.missingLastFrame
+                            ? t("history.resumeLastFrame")
+                            : item.config.provider === "local_cli"
+                              ? t("history.resumeLocal")
+                              : t("history.resumeRemote")}
                       </button>
                     )}
                     {props.onRetry && localSource && item.canRetry && (

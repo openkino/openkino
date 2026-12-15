@@ -58,9 +58,14 @@ const identity = (
     selection.taskId,
     selection.assetId ?? null,
   ]);
-const canResume = (task: GenerationTask): boolean =>
-  task.config.provider === "local_cli" && task.status === "interrupted" &&
-  Boolean(task.providerRequestId) && ["image", "video", "audio"].includes(task.kind);
+const canResume = (task: GenerationTask): boolean => {
+  if (!task.providerRequestId || !["image", "video", "audio"].includes(task.kind)) return false;
+  if (task.config.provider === "local_cli") return task.status === "interrupted";
+  if (task.config.provider === "openkino") {
+    return task.status === "interrupted" || (task.kind === "video" && task.status === "succeeded" && task.missingLastFrame === true);
+  }
+  return false;
+};
 const canRetry = (project: Project, task: GenerationTask): boolean => {
   const node = project.nodes.find(item => item.id === (task.resultNodeId ?? task.nodeId));
   return ["failed", "interrupted"].includes(task.status) &&
@@ -74,6 +79,12 @@ const canRetry = (project: Project, task: GenerationTask): boolean => {
 const statusNote = (task: GenerationTask): HistoryItem["statusNote"] => {
   const { provider } = task.config;
   if (provider === "local_cli" && task.status === "interrupted") return { code: "localInterrupted" };
+  if (provider === "openkino" && task.status === "succeeded" && task.missingLastFrame === true) {
+    return { code: "missingLastFrame" };
+  }
+  if (provider === "openkino" && task.status === "interrupted" && task.error) {
+    return { code: "diagnostic", detail: task.error };
+  }
   if (task.kind === "text" && task.status === "interrupted")
     return task.error === undefined ? { code: "textUnknown" } : { code: "diagnostic", detail: task.error };
 };
@@ -100,6 +111,7 @@ const fingerprint = (
     },
     status: task.status,
     providerRequestId: task.providerRequestId ?? null,
+    missingLastFrame: task.missingLastFrame ?? false,
     referenceAssetIds: task.referenceAssetIds,
     inputReferences: task.inputReferences,
     resultAssetIds: task.resultAssetIds,
@@ -635,6 +647,7 @@ export class HistoryService {
           recoverable: available.has(id),
           ...(reasons.has(id) ? { reason: reasons.get(id)! } : {}),
           canResume: canResume(task),
+          ...(task.missingLastFrame ? { missingLastFrame: true as const } : {}),
           canRetry: canRetry(project, task),
         };
       },

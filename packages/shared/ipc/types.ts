@@ -245,6 +245,8 @@ export interface GenerationTask {
   /** Text results live in the task document; they are not media files. */
   resultText?: string;
   providerRequestId?: string;
+  /** Video primary output was saved, but its requested last-frame image failed to fetch and can be recovered separately. */
+  missingLastFrame?: boolean;
   autoRecoveryDisabled?: boolean;
   batchId?: string;
   /** The failed/interrupted historical request explicitly retried by this new task. */

@@ -10,7 +10,7 @@ import { inpaintFiles, inpaintInstruction, prepareInpaintMask, restoreInpaint } 
 import { createStackCommand } from "../../../../packages/shared/domain/stacks";
 import { generationNodeTitle } from "../../../../packages/shared/media/prompt-node-title";
 import { promptSnapshot } from "../../../../packages/shared/media/prompt-generation-state";
-import { OpenkinoMediaClient } from "./openkino-cloud-client";
+import { OpenkinoMediaClient, openkinoResumeHandle, StagedMediaCache } from "./openkino-cloud-client";
 import { buildOpenkinoGenerationRequest } from "./openkino-generation-request";
 import { requestOpenkinoQuote, type OpenkinoQuote } from "./openkino-quote";
 import { generationNotSubmittedError, generationNeedsNativeConfirmation, LOCAL_GENERATION_RECOVERY_STAGE } from "../../../../packages/shared/models/generation-submission";
@@ -189,12 +189,16 @@ export interface GenerationServiceOptions {
    */
   onBackgroundFailure?: (projectId: string, taskId: string, error: unknown) => void;
   /** Native-only injection; tests use an in-memory transport, never paid APIs. */
-  openkinoClientFactory?: (sessionToken: string) => CloudTransport;
+  openkinoClientFactory?: (sessionToken: string, options?: { stagedMediaCache: StagedMediaCache }) => CloudTransport;
   /** Free quote transport injection; production uses the authenticated gateway. */
   openkinoQuote?: typeof requestOpenkinoQuote;
+  /** Shared staged reference URL cache (defaults to an instance-scoped cache). */
+  stagedMediaCache?: StagedMediaCache;
   openkinoSessionToken?: () => string | undefined;
   pollIntervalMs?: number;
   maxPollMs?: number;
+  /** Max consecutive transient polling errors before interrupting (default 6). */
+  maxTransientPollErrors?: number;
   /** Mock progress interval for local tests. */
   mockStepMs?: number;
   /** Synchronous current authority, checked inside the result commit queue. */
@@ -256,6 +260,10 @@ interface GenerationJob {
   client?: CloudTransport;
   handle?: CloudHandle;
   submitting: boolean;
+  /** True once remote generation is confirmed completed (e.g. synchronous submit or completed poll). */
+  remoteCompleted: boolean;
+  /** True when recovering only a missing last-frame image for an already succeeded video task. */
+  recoverLastFrameOnly?: boolean;
   /** Manual generation only; replay outputs retain their existing receipts. */
   inheritInputEdges: boolean;
   forceVariant?: boolean;
@@ -305,6 +313,17 @@ const hasLockedAncestor = (project: Project, node: CanvasNode): boolean => {
   return false;
 };
 
+const isTransientPollError = (error: unknown, signal: AbortSignal): boolean => {
+  if (signal.aborted) return false;
+  if (error instanceof CloudError) {
+    return ["HTTP_408", "HTTP_429", "HTTP_500", "HTTP_502", "HTTP_503", "HTTP_504"].includes(error.code);
+  }
+  if (error instanceof Error) {
+    return error.name !== "AbortError";
+  }
+  return true;
+};
+
 const wait = (milliseconds: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
     if (signal.aborted) return reject(new Error("cancelled"));
@@ -324,6 +343,7 @@ export class GenerationService {
   private preparingVideos = 0;
   private preparationCleanup?: Promise<void>;
   private jobs = new Map<string, GenerationJob>();
+  private readonly stagedMediaCache: StagedMediaCache;
   /** One in-flight invocation per local CLI: each CLI shares one account quota. */
   private localCliSlots = new Map<LocalCli | LocalTextCli, { active: boolean; waiters: Array<{ signal: AbortSignal; resolve: (release: () => void) => void; reject: (error: Error) => void; onAbort: () => void }> }>();
   private shuttingDown = false;
@@ -331,7 +351,13 @@ export class GenerationService {
     private readonly store: ProjectStore,
     private readonly fixtureDirectory: string,
     private readonly options: GenerationServiceOptions = {},
-  ) {}
+  ) {
+    this.stagedMediaCache = options.stagedMediaCache ?? new StagedMediaCache();
+  }
+  private createOpenkinoClient(sessionToken: string): CloudTransport {
+    return this.options.openkinoClientFactory?.(sessionToken, { stagedMediaCache: this.stagedMediaCache })
+      ?? new OpenkinoMediaClient(sessionToken, { stagedMediaCache: this.stagedMediaCache });
+  }
   private sessionToken?: string;
   private sessionRevision = 0;
   paidCredentialVersion(): number {
@@ -343,8 +369,13 @@ export class GenerationService {
     return this.sessionRevision;
   }
   private requestCanvasOpenkinoQuote(sessionToken: string, model: string, input: Record<string, unknown>, signal: AbortSignal): Promise<OpenkinoQuote> {
-    return (this.options.openkinoQuote ?? requestOpenkinoQuote)(sessionToken,
-      buildOpenkinoGenerationRequest(model, input).body, signal);
+    const body = buildOpenkinoGenerationRequest(model, input).body;
+    return (this.options.openkinoQuote ?? requestOpenkinoQuote)(
+      sessionToken,
+      body,
+      signal,
+      { stagedMediaCache: this.stagedMediaCache },
+    );
   }
   async prepareCanvasVideo(projectId: string, nodeId: string, signal: AbortSignal, snapshot?: CanvasVideoInputSnapshot): Promise<CanvasVideoPlan> {
     if (this.shuttingDown) throw new Error("应用正在关闭");
@@ -772,7 +803,7 @@ export class GenerationService {
         throw new Error("OpenKino 账号已变化，请重新确认；尚未提交或扣费。");
       const token = this.sessionToken;
       if (!token) throw new Error("请先登录 OpenKino 账号");
-      client = this.options.openkinoClientFactory?.(token) ?? new OpenkinoMediaClient(token);
+      client = this.createOpenkinoClient(token);
     }
     const assertCredentialUnchanged = () => {
       if (credentialVersion !== undefined && this.paidCredentialVersion() !== credentialVersion)
@@ -1087,16 +1118,27 @@ export class GenerationService {
       referenceSignature = JSON.stringify(orderedReferences(next, created.id));
       return next;
     });
+    const admittedSignature = snapshot
+      ? undefined
+      : generationSignature(this.store.get(project.id), node.id);
     const validateBeforeSubmit = () => {
       assertCredentialUnchanged();
-      if (!request) return;
       const current = this.store.get(project.id);
-      request.validateProject(current);
+      if (request) {
+        request.validateProject(current);
+        if (
+          generationSignature(current, node.id) !==
+          generationSignature(project, node.id)
+        )
+          throw new Error("生成参数或参考图已变化，未提交付费请求，请重新确认后生成。");
+        return;
+      }
       if (
-        generationSignature(current, node.id) !==
-        generationSignature(project, node.id)
-      )
-        throw new Error("生成参数或参考图已变化，分组不会提交此请求。");
+        admittedSignature !== undefined &&
+        generationSignature(current, node.id) !== admittedSignature
+      ) {
+        throw new Error("参考素材上传期间提示词或参考图已变化，未提交付费请求，请重新确认后生成。");
+      }
     };
     if (videoBatch.length) {
       if(agentOrigin)for(const child of videoBatch)if(child.task.id!==task.id)await this.saveAgentOrigin(project.id,child.task.id,agentOrigin,child.task);
@@ -1173,31 +1215,68 @@ export class GenerationService {
     if (this.shuttingDown) throw new Error("应用正在关闭，不能恢复任务");
     const project = this.store.get(projectId);
     const task = project.tasks.find((t) => t.id === taskId);
+    const isMissingLastFrameRecovery = Boolean(
+      task &&
+      task.config.provider === "openkino" &&
+      task.kind === "video" &&
+      task.status === "succeeded" &&
+      task.missingLastFrame === true &&
+      task.providerRequestId,
+    );
+    const isResumableProvider = Boolean(
+      task && (isLocalCliProvider(task.config.provider) || task.config.provider === "openkino"),
+    );
+    const isResumableKind = Boolean(
+      task && (
+        task.config.provider === "openkino"
+          ? ["image", "video", "audio"].includes(task.kind)
+          : ["image", "video", "audio", "text"].includes(task.kind)
+      ),
+    );
     if (
       !task ||
-      !isLocalCliProvider(task.config.provider) ||
-      !["image", "video", "audio", "text"].includes(task.kind) ||
-      task.status !== "interrupted" ||
-      !task.providerRequestId
+      !isResumableProvider ||
+      !isResumableKind ||
+      !task.providerRequestId ||
+      (!isMissingLastFrameRecovery && task.status !== "interrupted")
     )
       throw new Error(
-        "仅能恢复已保存供应商请求 ID 的中断任务；不会重新提交付费请求。",
+        "仅能恢复已保存供应商请求 ID 的中断任务（或缺失尾帧的视频任务）；不会重新提交付费请求。",
       );
-    if (this.jobs.has(taskId)) throw new Error("任务仍在退出，请稍后再恢复");
+    if (this.jobs.has(taskId)) throw new Error("任务仍在运行或退出中，请稍后再恢复");
+    let client: CloudTransport | undefined;
+    let handle: CloudHandle | undefined;
+    if (task.config.provider === "openkino") {
+      const token = this.options.openkinoSessionToken?.();
+      if (!token) throw new Error("请先登录 OpenKino 账号以取回原任务结果");
+      client = this.createOpenkinoClient(token);
+      handle = openkinoResumeHandle(
+        task.providerRequestId,
+        task.kind as "image" | "video" | "audio",
+        task.config.model,
+      );
+    }
     const agentOrigin = await this.readAgentOrigin(projectId, task.id);
     if (this.shuttingDown) throw new Error("应用正在关闭，不能恢复任务");
     validate?.();
     const currentTask = this.store.get(projectId).tasks.find(candidate => candidate.id === taskId);
-    if (!currentTask || currentTask.status !== "interrupted" || currentTask.providerRequestId !== task.providerRequestId)
+    const expectedStatus = isMissingLastFrameRecovery ? "succeeded" : "interrupted";
+    if (
+      !currentTask ||
+      currentTask.status !== expectedStatus ||
+      currentTask.providerRequestId !== task.providerRequestId ||
+      (isMissingLastFrameRecovery && currentTask.missingLastFrame !== true)
+    )
       throw new Error("原任务状态已变化，未启动恢复");
     if (this.jobs.has(taskId)) throw new Error("任务已在恢复中");
     // Reserve synchronously: two simultaneous resume calls cannot start parallel pollers.
     const live = project.nodes.find(
       (node) => node.id === (task.resultNodeId ?? task.nodeId),
     );
-    // Restore only into the exact target frozen at admission. Older tasks have
-    // no fingerprint and remain recoverable in History without touching a node.
+    // Restore only into the exact target frozen at admission. Deleted nodes or older
+    // tasks without a matching fingerprint still recover cleanly into project History.
     const baseline =
+      !isMissingLastFrameRecovery &&
       live && !live.assetId && live.kind === task.kind &&
       task.targetFingerprint === targetFingerprint(project, live.id)
         ? structuredClone(live)
@@ -1206,11 +1285,13 @@ export class GenerationService {
       project.id,
       task,
       baseline,
-      undefined, undefined, undefined,
+      client, undefined, handle,
       baseline
         ? JSON.stringify(orderedReferences(project, baseline.id))
         : undefined,
       undefined, undefined, false, false, agentOrigin,
+      undefined,
+      isMissingLastFrameRecovery,
     );
     return task;
   }
@@ -1239,6 +1320,7 @@ export class GenerationService {
     inheritInputEdges = false,
     agentOrigin?: CanvasAgentTaskOrigin | null,
     preparedVideo?: PreparedCanvasVideo,
+    recoverLastFrameOnly = false,
   ) {
     const job: GenerationJob = {
       projectId,
@@ -1248,6 +1330,8 @@ export class GenerationService {
       client,
       handle,
       submitting: false,
+      remoteCompleted: Boolean(handle?.remoteCompleted),
+      recoverLastFrameOnly,
       inheritInputEdges,
       forceVariant,
       referenceSignature,
@@ -1255,7 +1339,7 @@ export class GenerationService {
       agentOrigin,
       preparedVideo,
     };
-    if (task.status !== "interrupted") {
+    if (task.status !== "interrupted" && !recoverLastFrameOnly) {
       this.emitTelemetry("generation_submitted", {
         kind: task.kind,
         provider: task.config.provider,
@@ -1340,10 +1424,64 @@ export class GenerationService {
     const signal = job.controller.signal;
     const results: MediaAsset[] = [];
     const lastFrames: MediaAsset[] = [];
+    let missingLastFrameError: string | undefined;
     let resultText: string | undefined;
     let temporary: string | undefined;
     let releaseLocalCliSlot: (() => void) | undefined;
     try {
+      if (job.recoverLastFrameOnly) {
+        if (!job.client || !job.handle) throw new Error("尾帧补取缺少远端任务信息");
+        const outputs = await job.client.result(job.handle, "video", signal, { onlyRole: "last-frame" });
+        const frameOutput = outputs.find(o => o.kind === "image" && o.role === "last-frame");
+        if (!frameOutput) throw new Error("远端结果未包含可补取的尾帧图片");
+        if (!/^\.(png|jpg|jpeg|webp|gif|avif|svg)$/.test(frameOutput.extension)) {
+          throw new Error("OpenKino 返回了不支持的尾帧图片扩展名");
+        }
+        temporary = await fs.mkdtemp(path.join(this.store.root, "openkino-lastframe-"));
+        const file = path.join(temporary, `last-frame${frameOutput.extension}`);
+        await job.client.download(frameOutput, file, signal);
+        if (signal.aborted) throw new Error("cancelled");
+        const asset = await importAsset(file, this.store.assetDirectory, "openkino");
+        if (asset.kind !== "image") throw new Error("补取的尾帧不是有效图片");
+        lastFrames.push(asset);
+        await this.store.updateDocument(projectId, (p) => {
+          const current = p.tasks.find((t) => t.id === task.id);
+          if (!current || current.status !== "succeeded" || current.missingLastFrame !== true) return p;
+          let next = applyCommand(p, {
+            type: "add_asset",
+            asset: { ...asset, generationPrompt: promptSnapshot(task) },
+          });
+          const live = next.nodes.find((n) => n.id === (task.resultNodeId ?? task.nodeId));
+          if (live && !hasLockedAncestor(next, live) && this.canApplyAgentResult(job.agentOrigin)) {
+            const output = {
+              ...createNode("image"),
+              title: `${live.title} · Last frame`,
+              assetId: asset.id,
+              ...(live.parentId ? { parentId: live.parentId } : {}),
+            };
+            output.promptResultOrigin = { assetId: asset.id, ...promptSnapshot(output) };
+            Object.assign(output, imageNodeFit(output, asset));
+            next = applyCommand(next, {
+              type: "batch",
+              commands: [
+                ...placeGeneratedOutput(next, live, output).commands,
+                { type: "connect", edge: { id: randomUUID(), source: live.id, target: output.id, role: "derived" } },
+              ],
+            });
+          }
+          const updatedTask: GenerationTask = {
+            ...current,
+            updatedAt: new Date().toISOString(),
+          };
+          delete updatedTask.missingLastFrame;
+          delete updatedTask.error;
+          return applyCommand(next, { type: "set_task", task: updatedTask });
+        });
+        try {
+          this.options.onSuccess?.(projectId, task.id);
+        } catch { /* A notification failure cannot change a saved result. */ }
+        return;
+      }
       if (isLocalCliProvider(task.config.provider))
         releaseLocalCliSlot = await this.acquireLocalCliSlot(task.kind === "text" ? this.localCliTextAdapter(task.config.model).cli : this.localCliAdapter(task.config.model).cli, signal);
       await this.updateTask(projectId, task.id, {
@@ -1401,40 +1539,72 @@ export class GenerationService {
           if (!input) throw new Error("OpenKino 请求输入丢失；不会提交");
           await job.preparedVideo?.validateFiles(signal);
           signal.throwIfAborted();
-          // Uploading references or waiting for a provider slot may outlive the
-          // original click. Recheck native authority immediately before POST.
+          job.validateRequest?.();
+          let submitInput = input;
+          if (job.client.prepare) {
+            await this.updateTask(projectId, task.id, { stage: generationStages.uploading });
+            submitInput = await job.client.prepare(task.config.model, input, signal);
+          }
+          // Uploading references may outlive the original click or approval.
+          // Recheck files, node input fingerprint, and credentials immediately before POST.
+          await job.preparedVideo?.validateFiles(signal);
+          signal.throwIfAborted();
           job.validateRequest?.();
           await this.updateTask(projectId, task.id, { stage: generationStages.submitting });
           signal.throwIfAborted();
           job.validateRequest?.();
           job.submitting = true;
-          // Exactly one POST. Do not retry this call, including on timeouts or process shutdown.
+          // Exactly one POST, carrying task.id as Idempotency-Key. Do not auto-resubmit.
           job.handle = await job.client.submit(
             task.config.model,
-            input,
+            submitInput,
             signal,
+            { idempotencyKey: task.id, alreadyPrepared: Boolean(job.client.prepare) },
           );
           job.submitting = false;
-          // Persist even when a cancellation arrives together with the submit response.
-          if (task.config.parameters?.draft === true)
-            await this.updateTask(projectId, task.id, {
-              providerRequestId: job.handle.requestId,
-            });
-        }
-        const deadline = Date.now() + (this.options.maxPollMs ?? 30 * 60_000);
-        for (;;) {
-          if (signal.aborted) throw new Error("cancelled");
-          const status = await job.client.status(job.handle, signal);
-          if (status.status === "COMPLETED") break;
+          if (job.handle.remoteCompleted) {
+            job.remoteCompleted = true;
+          }
+          // Persist real platform request ID immediately for every cloud task so crashes/disconnects remain recoverable.
           await this.updateTask(projectId, task.id, {
-            progress: status.status === "IN_QUEUE" ? 5 : 30,
-            stage: status.status === "IN_QUEUE" ? generationStages.providerQueued : generationStages.providerRunning,
+            providerRequestId: job.handle.requestId,
           });
-          if (Date.now() >= deadline)
-            throw new Error(
-              "等待 OpenKino 结果超时，请核对用量。不会自动重新提交。",
-            );
-          await wait(this.options.pollIntervalMs ?? 2000, signal);
+        }
+        if (!job.remoteCompleted) {
+          const deadline = Date.now() + (this.options.maxPollMs ?? 30 * 60_000);
+          const maxTransientPollErrors = this.options.maxTransientPollErrors ?? 6;
+          let consecutiveTransientErrors = 0;
+          for (;;) {
+            if (signal.aborted) throw new Error("cancelled");
+            let status: { status: "IN_QUEUE" | "IN_PROGRESS" | "COMPLETED" };
+            try {
+              status = await job.client.status(job.handle, signal);
+              consecutiveTransientErrors = 0;
+            } catch (pollError) {
+              if (!isTransientPollError(pollError, signal)) throw pollError;
+              consecutiveTransientErrors += 1;
+              if (consecutiveTransientErrors > maxTransientPollErrors || Date.now() >= deadline) {
+                throw pollError;
+              }
+              const baseDelay = this.options.pollIntervalMs ?? 2000;
+              const backoffMs = Math.min(30_000, baseDelay * Math.min(16, 2 ** (consecutiveTransientErrors - 1)));
+              await wait(backoffMs, signal);
+              continue;
+            }
+            if (status.status === "COMPLETED") {
+              job.remoteCompleted = true;
+              break;
+            }
+            await this.updateTask(projectId, task.id, {
+              progress: status.status === "IN_QUEUE" ? 5 : 30,
+              stage: status.status === "IN_QUEUE" ? generationStages.providerQueued : generationStages.providerRunning,
+            });
+            if (Date.now() >= deadline)
+              throw new Error(
+                "等待 OpenKino 结果超时，请从历史记录或任务恢复查询原任务，不会自动重新提交。",
+              );
+            await wait(this.options.pollIntervalMs ?? 2000, signal);
+          }
         }
         await this.updateTask(projectId, task.id, { stage: generationStages.readingResult });
         const outputs = await job.client.result(
@@ -1444,6 +1614,7 @@ export class GenerationService {
         );
         const isLastFrame = (output: typeof outputs[number]) => task.config.provider === "openkino" && task.kind === "video" && output.kind === "image" && output.role === "last-frame";
         const primaryOutputs = outputs.filter(output => !isLastFrame(output));
+        const lastFrameOutputs = outputs.filter(output => isLastFrame(output));
         const seriesMax = task.config.model === "openkino/kling-image-4" && input?.sequential_image_generation === "auto"
           ? (input.sequential_image_generation_options as { max_images: number }).max_images
           : undefined;
@@ -1451,8 +1622,8 @@ export class GenerationService {
           ? primaryOutputs.length === task.config.count
           : primaryOutputs.length >= 1 && primaryOutputs.length <= seriesMax;
         if (
-          (task.kind !== "text" && task.kind !== 'audio' && !(task.config.model.includes('layerize')&&outputs.length>=1&&outputs.length<=17) && !validOutputCount) ||
-          (task.kind === 'audio' && (outputs.length < 1 || outputs.length > 100)) ||
+          (task.kind !== "text" && task.kind !== 'audio' && !(task.config.model.includes('layerize')&&primaryOutputs.length>=1&&primaryOutputs.length<=17) && !validOutputCount) ||
+          (task.kind === 'audio' && (primaryOutputs.length < 1 || primaryOutputs.length > 100)) ||
           primaryOutputs.some((o) => o.kind !== task.kind)
         )
           throw new Error(
@@ -1462,7 +1633,7 @@ export class GenerationService {
         temporary = await fs.mkdtemp(
           path.join(this.store.root, "openkino-download-"),
         );
-        for (const [index, output] of outputs.entries()) {
+        for (const [index, output] of primaryOutputs.entries()) {
           if (signal.aborted) throw new Error("cancelled");
           const audioMetadata = output.audioMetadata ? platformAudioMetadataSchema.parse(output.audioMetadata) : undefined;
           if (
@@ -1490,10 +1661,32 @@ export class GenerationService {
             task.config.inpaint?.sourceAssetId,
           );
           if (audioMetadata) asset.audioMetadata = audioMetadata;
-          if (isLastFrame(output)) lastFrames.push(asset);
-          else results.push(asset);
+          results.push(asset);
           if (asset.kind !== output.kind)
             throw new Error("下载的媒体类型与任务不匹配");
+        }
+        // Save primary video even if optional last-frame fetch/import fails; record missingLastFrame for separate recovery.
+        for (const [index, output] of lastFrameOutputs.entries()) {
+          if (signal.aborted) throw new Error("cancelled");
+          if (output.downloadError) {
+            missingLastFrameError = `主视频已保存，尾帧取回失败，可按原任务单独补取（${output.downloadError}）。`;
+            continue;
+          }
+          try {
+            if (!/^\.(png|jpg|jpeg|webp|gif|avif|svg)$/.test(output.extension)) {
+              throw new Error("OpenKino 返回了不支持的尾帧图片扩展名");
+            }
+            const file = path.join(temporary, `last-frame-${index}${output.extension}`);
+            await job.client.download(output, file, signal);
+            if (signal.aborted) throw new Error("cancelled");
+            const asset = await importAsset(file, this.store.assetDirectory, "openkino");
+            if (asset.kind !== "image") throw new Error("下载的尾帧不是有效图片");
+            lastFrames.push(asset);
+          } catch (frameError) {
+            if (signal.aborted) throw frameError;
+            const detail = frameError instanceof Error ? frameError.message : String(frameError);
+            missingLastFrameError = `主视频已保存，尾帧取回失败，可按原任务单独补取（${detail}）。`;
+          }
         }
       } else {
         const runMock = MOCK_PROVIDER_ENABLED ? async () => {
@@ -1567,19 +1760,26 @@ export class GenerationService {
               ] });
             }
           }
+          const finishedTask: GenerationTask = {
+            ...current,
+            ...(job.handle && !current.providerRequestId ? { providerRequestId: job.handle.requestId } : {}),
+            ...(detachedBatchResultId ? { resultNodeIds: [detachedBatchResultId] } : {}),
+            resultAssetIds: results.map((asset) => asset.id),
+            ...((task.kind === "image" || task.kind === 'audio') && results.length > 1 &&
+              resultNodeIds.length === results.length ? { resultNodeIds } : {}),
+            ...(resultText === undefined ? {} : { resultText }),
+            ...(missingLastFrameError ? { missingLastFrame: true, error: missingLastFrameError } : {}),
+            status: "succeeded",
+            progress: 100,
+            updatedAt: new Date().toISOString(),
+          };
+          if (!missingLastFrameError) {
+            delete finishedTask.missingLastFrame;
+            delete finishedTask.error;
+          }
           return applyCommand(next, {
             type: "set_task",
-            task: {
-              ...current,
-              ...(detachedBatchResultId ? { resultNodeIds: [detachedBatchResultId] } : {}),
-              resultAssetIds: results.map((asset) => asset.id),
-              ...((task.kind === "image" || task.kind === 'audio') && results.length > 1 &&
-                resultNodeIds.length === results.length ? { resultNodeIds } : {}),
-              ...(resultText === undefined ? {} : { resultText }),
-              status: "succeeded",
-              progress: 100,
-              updatedAt: new Date().toISOString(),
-            },
+            task: finishedTask,
           });
         };
         const live = next.nodes.find(
@@ -1786,20 +1986,33 @@ export class GenerationService {
         });
         return;
       }
+      if (job.recoverLastFrameOnly) {
+        // Keep the already-succeeded primary video task intact; caller/onBackgroundFailure handles the error.
+        throw error;
+      }
       if (job.client) {
+        const uploadFailed = !job.handle && !job.submitting && error instanceof CloudError && error.code === "UPLOAD";
         const uncertain =
           job.submitting &&
           (!(error instanceof CloudError) || error.submissionUncertain);
-        let explanation =
-          error instanceof Error ? error.message : "OpenKino 任务失败";
-        if (shutdown)
+        const rawDetail = error instanceof Error ? error.message : "OpenKino 任务失败";
+        let explanation = rawDetail;
+        if (uploadFailed) {
+          explanation = rawDetail;
+        } else if (job.remoteCompleted && job.handle) {
+          explanation = shutdown
+            ? "远端已完成，待取回（应用关闭时下载中断，下次可从历史记录直接取回，不会重新生成或重复扣费）。"
+            : signal.aborted
+              ? "远端已完成，待取回（已停止本地下载，可从历史记录按原任务直接取回，不会重新生成或重复扣费）。"
+              : `远端已完成，待取回（结果下载失败：${rawDetail}；可按原任务直接取回，不会重新生成或重复扣费）。`;
+        } else if (shutdown)
           explanation = job.handle
-            ? "应用已停止等待，远端任务未自动取消。不会重新提交或重复扣费。"
+            ? "应用已停止等待，远端任务未自动取消。可从历史记录按原任务取回，不会重新提交或重复扣费。"
             : job.submitting
               ? "应用关闭时提交结果未知，远端可能已经扣费。请核对 OpenKino 用量，不要直接重新生成。"
               : "任务在提交前被中断，未发起 OpenKino 生成请求。";
         else if (signal.aborted && job.handle)
-          explanation = "本地等待已停止，远端任务可能继续并计费，请核对 OpenKino 用量。";
+          explanation = "本地等待已停止，远端任务可能继续并计费，可从历史记录按原任务查询取回。";
         else if (uncertain)
           explanation = `OpenKino 提交结果未知（${error instanceof CloudError ? error.code : "NETWORK"}），远端可能已接受并计费，请核对用量，不要直接重新生成。`;
         else if (signal.aborted)
@@ -1809,8 +2022,9 @@ export class GenerationService {
         const authoritativeFailure =
           !signal.aborted &&
           error instanceof CloudError &&
-          ["PROVIDER", "HTTP_422"].includes(error.code);
+          ["PROVIDER", "HTTP_422", "UPLOAD"].includes(error.code);
         const recoverable =
+          !uploadFailed &&
           !authoritativeFailure &&
           (Boolean(job.handle) || uncertain || shutdown);
         await this.recordTerminalTask(projectId, task.id, {

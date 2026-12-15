@@ -141,6 +141,17 @@ export class FilmHost {
     return this.#api<{ src: string }>(`projects/${id}/caption-tracks/new`, { method: "POST", body: { name, text } });
   }
 
+  /** Studio's built-in library catalog (editable text/title cards, transitions, effects, filters). */
+  async listLibrary(): Promise<{ items?: Array<Record<string, unknown>>; groups?: Record<string, unknown[]> }> {
+    return this.#api<{ items?: Array<Record<string, unknown>>; groups?: Record<string, unknown[]> }>("library");
+  }
+
+  /** Copies a built-in library item (e.g. "openfilm/text/lower-simple") into the edit project and returns its editable clip descriptor. */
+  async takeSaved(dir: string, itemPath: string): Promise<Record<string, unknown>> {
+    const { id } = await this.open(dir);
+    return this.#api<Record<string, unknown>>(`projects/${id}/saved/take`, { method: "POST", body: { path: itemPath } });
+  }
+
   /** Start an export as Studio's export panel asks for one (exports.mjs), its files written into `folder`. */
   async startExport(dir: string, ask: Record<string, unknown>, folder: string): Promise<FilmExportJob> {
     await (await this.ensure()).browser;

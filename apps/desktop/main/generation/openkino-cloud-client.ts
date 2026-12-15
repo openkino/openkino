@@ -1,15 +1,31 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
+import sharp from "sharp";
 import { openkinoCloud } from "../../../../packages/shared/ipc/openkino-cloud";
 import { isPrivateOrReservedIp, validateSafeBaseUrl } from "./media-url";
 import { openkinoFetch, redactSecrets, type DnsLookup } from "./openkino-cloud-request";
-import { CloudError, type CloudHandle, type CloudOutput, type CloudTransport } from "./cloud-transport";
+import {
+  CloudError,
+  type CloudHandle,
+  type CloudOutput,
+  type CloudResultOptions,
+  type CloudSubmitOptions,
+  type CloudTransport,
+} from "./cloud-transport";
 import { buildOpenkinoGenerationRequest } from "./openkino-generation-request";
 
 const GENERATE_TIMEOUT_MS = 8 * 60_000;
+const MEDIA_DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 const MAX_MEDIA_REDIRECTS = 3;
 /** Smaller base64 stubs (e.g. 2-byte dummy fixtures) cannot be valid media files; real images/video/audio are always >= 8 bytes. */
 const MIN_BINARY_UPLOAD_BYTES = 8;
+/** Compress large reference images to at most 2048px on the long edge as JPEG before uploading. */
+const MAX_REFERENCE_IMAGE_EDGE = 2048;
+const REFERENCE_JPEG_QUALITY = 88;
+const REENCODE_JPEG_THRESHOLD_BYTES = 512 * 1024;
+/** Platform temporary upload URLs remain valid for 2 hours; reuse within 90 minutes. */
+const STAGED_MEDIA_TTL_MS = 90 * 60_000;
+const STAGED_MEDIA_MAX_ENTRIES = 500;
 
 const SINGLE_MEDIA_URL_KEYS = [
   "image_url",
@@ -29,13 +45,167 @@ const ARRAY_MEDIA_URL_KEYS = [
   "document_urls",
 ] as const;
 
+interface StagedRequestEnvelope {
+  kind: "image" | "video" | "audio";
+  path: string;
+  body: Record<string, unknown>;
+}
+
+interface MediaSourceItem {
+  url?: string;
+  b64_json?: string;
+}
+
+interface ResolvedRemoteSources {
+  kind: "image" | "video" | "audio";
+  sources: MediaSourceItem[];
+  lastFrameUrl?: string;
+}
+
+/** Account-scoped, content-addressed cache of uploaded reference URLs shared across quotes and batch subtasks. */
+export class StagedMediaCache {
+  private entries = new Map<string, { url: string; expiresAt: number }>();
+
+  constructor(
+    private readonly ttlMs = STAGED_MEDIA_TTL_MS,
+    private readonly maxEntries = STAGED_MEDIA_MAX_ENTRIES,
+  ) {}
+
+  private key(sessionToken: string, contentHash: string): string {
+    const accountHash = createHash("sha256").update(sessionToken.trim()).digest("hex");
+    return `${accountHash}:${contentHash}`;
+  }
+
+  get(sessionToken: string, contentHash: string, now = Date.now()): string | undefined {
+    const cacheKey = this.key(sessionToken, contentHash);
+    const entry = this.entries.get(cacheKey);
+    if (!entry) return undefined;
+    if (entry.expiresAt <= now) {
+      this.entries.delete(cacheKey);
+      return undefined;
+    }
+    return entry.url;
+  }
+
+  set(sessionToken: string, contentHash: string, url: string, now = Date.now()): void {
+    const cacheKey = this.key(sessionToken, contentHash);
+    if (this.entries.has(cacheKey)) this.entries.delete(cacheKey);
+    this.entries.set(cacheKey, { url, expiresAt: now + this.ttlMs });
+    if (this.entries.size > this.maxEntries) {
+      for (const [key, entry] of this.entries) {
+        if (entry.expiresAt <= now) this.entries.delete(key);
+      }
+      while (this.entries.size > this.maxEntries) {
+        const oldest = this.entries.keys().next().value;
+        if (!oldest) break;
+        this.entries.delete(oldest);
+      }
+    }
+  }
+}
+
+export function openkinoStatusUrl(
+  baseUrl: string,
+  kind: "image" | "video" | "audio",
+  requestId: string,
+): string {
+  const root = baseUrl.replace(/\/$/, "");
+  const encoded = encodeURIComponent(requestId);
+  if (kind === "video") return `${root}/videos/generations/${encoded}`;
+  if (kind === "audio") return `${root}/music/tasks/${encoded}`;
+  return `${root}/tasks/${encoded}`;
+}
+
+export function openkinoResumeHandle(
+  requestId: string,
+  kind: "image" | "video" | "audio",
+  _model?: string,
+  baseUrl = openkinoCloud.defaultBaseUrl,
+): CloudHandle {
+  const safe = openkinoHandle(requestId, openkinoStatusUrl(baseUrl, kind, requestId));
+  return { ...safe, kind };
+}
+
+function inferKindFromStatusUrl(statusUrl: string): "image" | "video" | "audio" {
+  if (statusUrl.includes("/videos/generations/")) return "video";
+  if (statusUrl.includes("/music/tasks/") || statusUrl.includes("/music/generations/") || statusUrl.includes("/audio/generations/")) {
+    return "audio";
+  }
+  return "image";
+}
+
+function hasRasterImageMagic(bytes: Buffer): boolean {
+  if (bytes.length < 12) return false;
+  // PNG
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return true;
+  // JPEG
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return true;
+  // WebP
+  if (bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP") return true;
+  // TIFF
+  if (
+    (bytes[0] === 0x49 && bytes[1] === 0x49 && bytes[2] === 0x2a && bytes[3] === 0x00) ||
+    (bytes[0] === 0x4d && bytes[1] === 0x4d && bytes[2] === 0x00 && bytes[3] === 0x2a)
+  ) {
+    return true;
+  }
+  // AVIF / HEIC (ISO BMFF ftyp box)
+  if (bytes.subarray(4, 8).toString("ascii") === "ftyp") return true;
+  return false;
+}
+
+async function compressReferenceImageIfNeeded(
+  bytes: Buffer,
+  mimeType: string,
+  preserveOriginal: boolean,
+): Promise<{ bytes: Buffer; mimeType: string }> {
+  if (
+    preserveOriginal ||
+    bytes.length < 128 ||
+    !mimeType.startsWith("image/") ||
+    mimeType === "image/svg+xml" ||
+    mimeType === "image/gif" ||
+    !hasRasterImageMagic(bytes)
+  ) {
+    return { bytes, mimeType };
+  }
+  const metadata = await sharp(bytes, { limitInputPixels: 100_000_000 }).metadata();
+  const width = metadata.width ?? 0;
+  const height = metadata.height ?? 0;
+  const maxEdge = Math.max(width, height);
+  const needsResize = maxEdge > MAX_REFERENCE_IMAGE_EDGE;
+  const isJpeg = metadata.format === "jpeg" || mimeType === "image/jpeg" || mimeType === "image/jpg";
+  if (!needsResize && isJpeg && bytes.length <= REENCODE_JPEG_THRESHOLD_BYTES) {
+    return { bytes, mimeType: "image/jpeg" };
+  }
+  let pipeline = sharp(bytes, { limitInputPixels: 100_000_000 }).rotate();
+  if (needsResize) {
+    pipeline = pipeline.resize({
+      width: MAX_REFERENCE_IMAGE_EDGE,
+      height: MAX_REFERENCE_IMAGE_EDGE,
+      fit: "inside",
+      withoutEnlargement: true,
+    });
+  }
+  if (metadata.hasAlpha) {
+    pipeline = pipeline.flatten({ background: "#ffffff" });
+  }
+  const compressed = await pipeline
+    .jpeg({ quality: REFERENCE_JPEG_QUALITY, mozjpeg: true })
+    .toBuffer();
+  if (needsResize || compressed.length < bytes.length) {
+    return { bytes: compressed, mimeType: "image/jpeg" };
+  }
+  return { bytes, mimeType };
+}
+
 function extractMediaSources(
   response: Record<string, unknown>,
   kind: "image" | "video" | "audio",
-): Array<{ url?: string; b64_json?: string }> {
-  const fromArray = (items: unknown): Array<{ url?: string; b64_json?: string }> => {
+): MediaSourceItem[] {
+  const fromArray = (items: unknown): MediaSourceItem[] => {
     if (!Array.isArray(items)) return [];
-    const results: Array<{ url?: string; b64_json?: string }> = [];
+    const results: MediaSourceItem[] = [];
     for (const item of items) {
       if (!item || typeof item !== "object") continue;
       const rec = item as Record<string, unknown>;
@@ -155,10 +325,25 @@ function openkinoHandle(requestId: string, statusUrl?: string): CloudHandle {
   return { requestId, statusUrl };
 }
 
+function extractResponseTaskId(response: Record<string, unknown>, headerRequestId?: string | null): string | undefined {
+  const fromBody = typeof response.task_id === "string" && response.task_id.trim()
+    ? response.task_id.trim()
+    : typeof response.id === "string" && response.id.trim()
+      ? response.id.trim()
+      : undefined;
+  if (fromBody) return fromBody;
+  if (typeof headerRequestId === "string" && headerRequestId.trim()) {
+    return headerRequestId.trim();
+  }
+  return undefined;
+}
+
 export class OpenkinoMediaClient implements CloudTransport {
   private outputs = new Map<string, CloudOutput[]>();
   private bytes = new Map<string, Buffer>();
   private pendingTasks = new Map<string, { statusUrl: string; kind: "image" | "video" | "audio" }>();
+  private resolvedSources = new Map<string, ResolvedRemoteSources>();
+  private preparedRequests = new WeakMap<Record<string, unknown>, StagedRequestEnvelope>();
 
   constructor(
     private readonly sessionToken: string,
@@ -166,6 +351,7 @@ export class OpenkinoMediaClient implements CloudTransport {
       fetchImpl?: typeof fetch;
       dnsLookup?: DnsLookup;
       activeSecrets?: Iterable<string>;
+      stagedMediaCache?: StagedMediaCache;
     } = {},
   ) {
     if (!sessionToken.trim() || /[\r\n]/.test(sessionToken)) {
@@ -191,16 +377,21 @@ export class OpenkinoMediaClient implements CloudTransport {
     url: string,
     body?: Record<string, unknown>,
     signal?: AbortSignal,
-  ): Promise<Record<string, unknown>> {
+    options: { idempotencyKey?: string } = {},
+  ): Promise<{ parsed: Record<string, unknown>; requestIdHeader: string | null }> {
     const fetchImpl = await this.resolveFetch();
     const activeSignal = signal
       ? AbortSignal.any([signal, AbortSignal.timeout(GENERATE_TIMEOUT_MS)])
       : AbortSignal.timeout(GENERATE_TIMEOUT_MS);
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (body && options.idempotencyKey?.trim()) {
+      headers["Idempotency-Key"] = options.idempotencyKey.trim().slice(0, 256);
+    }
     const response = await openkinoFetch({
       url,
       sessionToken: this.sessionToken,
       method: body ? "POST" : "GET",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: body ? JSON.stringify(body) : undefined,
       signal: activeSignal,
       fetchImpl,
@@ -220,7 +411,7 @@ export class OpenkinoMediaClient implements CloudTransport {
         : errObj?.message
           ?? (typeof parsed?.message === "string" ? parsed.message : undefined)
           ?? (raw.trim().slice(0, 240) || `HTTP ${response.status}`);
-      const isDefiniteClientError = response.status >= 400 && response.status < 500 && response.status !== 408;
+      const isDefiniteClientError = response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429;
       const retryable = Boolean(body) && !isDefiniteClientError && (response.status >= 500 || response.status === 408);
       throw new CloudError(
         redactSecrets(msg, this.secrets),
@@ -235,82 +426,112 @@ export class OpenkinoMediaClient implements CloudTransport {
         Boolean(body),
       );
     }
-    return parsed;
+    return { parsed, requestIdHeader: response.headers.get("X-OpenKino-Request-Id") };
   }
 
   /**
    * Binary-uploads an inline `data:` URI to OpenKino Cloud `POST /v1/media/upload`
    * and returns the signed HTTPS URL so generation JSON payloads stay compact.
    */
-  private async uploadDataUri(dataUri: string, signal?: AbortSignal): Promise<string> {
+  private async uploadDataUri(
+    dataUri: string,
+    signal: AbortSignal | undefined,
+    meta: { index: number; preserveOriginal?: boolean },
+  ): Promise<string> {
     if (!dataUri.startsWith("data:")) return dataUri;
     const match = /^data:([^;,]+);base64,(.+)$/i.exec(dataUri);
     if (!match) {
       throw new CloudError("Invalid inline media data URI", "INPUT");
     }
-    const mimeType = match[1].trim().toLowerCase();
-    const bytes = Buffer.from(match[2], "base64");
-    if (bytes.length < MIN_BINARY_UPLOAD_BYTES) {
+    const originalMimeType = match[1].trim().toLowerCase();
+    const originalBytes = Buffer.from(match[2], "base64");
+    if (originalBytes.length < MIN_BINARY_UPLOAD_BYTES) {
       return dataUri;
     }
-    const fetchImpl = await this.resolveFetch();
-    const activeSignal = signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(GENERATE_TIMEOUT_MS)])
-      : AbortSignal.timeout(GENERATE_TIMEOUT_MS);
-    const response = await openkinoFetch({
-      url: `${this.baseUrl}/media/upload`,
-      sessionToken: this.sessionToken,
-      method: "POST",
-      headers: { "Content-Type": mimeType },
-      body: Uint8Array.from(bytes),
-      signal: activeSignal,
-      fetchImpl,
-      activeSecrets: this.secrets,
-    });
-    const raw = await response.text();
-    let parsed: Record<string, unknown> | undefined;
+
+    const { bytes, mimeType } = await compressReferenceImageIfNeeded(
+      originalBytes,
+      originalMimeType,
+      Boolean(meta.preserveOriginal),
+    );
+    const contentHash = createHash("sha256").update(mimeType).update("\0").update(bytes).digest("hex");
+    const cachedUrl = this.options.stagedMediaCache?.get(this.sessionToken, contentHash);
+    if (cachedUrl) return cachedUrl;
+
+    const label = mimeType.startsWith("image/")
+      ? `第 ${meta.index} 张参考图`
+      : `第 ${meta.index} 个参考素材`;
+
     try {
-      parsed = JSON.parse(raw) as Record<string, unknown>;
-    } catch {
-      parsed = undefined;
-    }
-    if (!response.ok) {
-      const errObj = parsed?.error as { message?: string } | string | undefined;
-      const msg = typeof errObj === "string"
-        ? errObj
-        : errObj?.message
-          ?? (typeof parsed?.message === "string" ? parsed.message : undefined)
-          ?? (raw.trim().slice(0, 240) || `Media upload failed (HTTP ${response.status})`);
-      const isDefiniteClientError = response.status >= 400 && response.status < 500 && response.status !== 408;
+      const fetchImpl = await this.resolveFetch();
+      const activeSignal = signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(GENERATE_TIMEOUT_MS)])
+        : AbortSignal.timeout(GENERATE_TIMEOUT_MS);
+      const response = await openkinoFetch({
+        url: `${this.baseUrl}/media/upload`,
+        sessionToken: this.sessionToken,
+        method: "POST",
+        headers: { "Content-Type": mimeType },
+        body: Uint8Array.from(bytes),
+        signal: activeSignal,
+        fetchImpl,
+        activeSecrets: this.secrets,
+      });
+      const raw = await response.text();
+      let parsed: Record<string, unknown> | undefined;
+      try {
+        parsed = JSON.parse(raw) as Record<string, unknown>;
+      } catch {
+        parsed = undefined;
+      }
+      if (!response.ok) {
+        const errObj = parsed?.error as { message?: string } | string | undefined;
+        const msg = typeof errObj === "string"
+          ? errObj
+          : errObj?.message
+            ?? (typeof parsed?.message === "string" ? parsed.message : undefined)
+            ?? (raw.trim().slice(0, 240) || `HTTP ${response.status}`);
+        throw new Error(msg);
+      }
+      const uploadedUrl = typeof parsed?.url === "string"
+        ? parsed.url.trim()
+        : typeof (parsed?.data as { url?: unknown } | undefined)?.url === "string"
+          ? ((parsed!.data as { url: string }).url).trim()
+          : "";
+      if (!uploadedUrl) {
+        throw new Error("Media upload succeeded without returning a URL");
+      }
+      this.options.stagedMediaCache?.set(this.sessionToken, contentHash, uploadedUrl);
+      return uploadedUrl;
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      const reason = redactSecrets(
+        error instanceof Error ? error.message : String(error),
+        this.secrets,
+      );
       throw new CloudError(
-        redactSecrets(msg, this.secrets),
-        isDefiniteClientError ? "PROVIDER" : `HTTP_${response.status}`,
-        !isDefiniteClientError && (response.status >= 500 || response.status === 408),
+        `${label}上传失败，未扣费，可重试（${reason}）`,
+        "UPLOAD",
+        false,
       );
     }
-    const uploadedUrl = typeof parsed?.url === "string"
-      ? parsed.url.trim()
-      : typeof (parsed?.data as { url?: unknown } | undefined)?.url === "string"
-        ? ((parsed!.data as { url: string }).url).trim()
-        : "";
-    if (!uploadedUrl) {
-      throw new CloudError("Media upload succeeded without returning a URL", "PROTOCOL");
-    }
-    return uploadedUrl;
   }
 
-  /** Shared binary reference staging for quotes and generation (deduplicated per call). */
+  /** Shared binary reference staging for quotes and generation (deduplicated per call and across shared cache). */
   async stagePayloadMedia(
     payload: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<Record<string, unknown>> {
     const cache = new Map<string, string>();
-    const stageOne = async (value: string): Promise<string> => {
+    let uploadIndex = 0;
+    const stageOne = async (value: string, preserveOriginal = false): Promise<string> => {
       if (!value.startsWith("data:")) return value;
-      const cached = cache.get(value);
+      const cacheKey = `${preserveOriginal ? "raw:" : ""}${value}`;
+      const cached = cache.get(cacheKey);
       if (cached) return cached;
-      const uploaded = await this.uploadDataUri(value, signal);
-      cache.set(value, uploaded);
+      uploadIndex += 1;
+      const uploaded = await this.uploadDataUri(value, signal, { index: uploadIndex, preserveOriginal });
+      cache.set(cacheKey, uploaded);
       return uploaded;
     };
 
@@ -318,7 +539,7 @@ export class OpenkinoMediaClient implements CloudTransport {
     for (const key of SINGLE_MEDIA_URL_KEYS) {
       const current = staged[key];
       if (typeof current === "string" && current.startsWith("data:")) {
-        staged[key] = await stageOne(current);
+        staged[key] = await stageOne(current, key === "mask_url");
       }
     }
     for (const key of ARRAY_MEDIA_URL_KEYS) {
@@ -355,13 +576,33 @@ export class OpenkinoMediaClient implements CloudTransport {
     return staged;
   }
 
+  /** Pre-submit reference upload stage so upload errors never look like uncertain billing and input can be revalidated before POST. */
+  async prepare(
+    model: string,
+    input: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<Record<string, unknown>> {
+    const request = buildOpenkinoGenerationRequest(model, input);
+    const body = request.kind === "audio"
+      ? request.body
+      : await this.stagePayloadMedia(request.body, signal);
+    const envelope: StagedRequestEnvelope = {
+      kind: request.kind,
+      path: request.path,
+      body,
+    };
+    const preparedInput: Record<string, unknown> = { ...input };
+    this.preparedRequests.set(preparedInput, envelope);
+    return preparedInput;
+  }
+
   /**
    * Downloads media from an external CDN URL WITHOUT sending the user's session token.
    * Enforces safe URL checks (HTTPS or loopback, no private IP literal) and safely follows
    * up to 3 HTTPS redirects, re-validating every hop (URL + DNS private IP check).
    */
   private async fetchUnauthenticatedMedia(
-    source: { url?: string; b64_json?: string },
+    source: MediaSourceItem,
     kind: "image" | "video" | "audio",
     signal?: AbortSignal,
   ): Promise<CloudOutput> {
@@ -378,6 +619,9 @@ export class OpenkinoMediaClient implements CloudTransport {
       bytes = Buffer.from(match[2], "base64");
     } else if (typeof source.url === "string" && source.url.trim()) {
       const fetchImpl = await this.resolveFetch();
+      const activeSignal = signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(MEDIA_DOWNLOAD_TIMEOUT_MS)])
+        : AbortSignal.timeout(MEDIA_DOWNLOAD_TIMEOUT_MS);
       let currentUrl = source.url.trim();
       for (let hop = 0; hop <= MAX_MEDIA_REDIRECTS; hop++) {
         const checked = validateSafeBaseUrl(currentUrl);
@@ -396,7 +640,7 @@ export class OpenkinoMediaClient implements CloudTransport {
         // Deliberately omit Authorization header when downloading from external media CDNs.
         const response = await fetchImpl(checked.url.toString(), {
           method: "GET",
-          signal,
+          signal: activeSignal,
           redirect: "manual",
         });
         if (response.type === "opaqueredirect") {
@@ -440,101 +684,86 @@ export class OpenkinoMediaClient implements CloudTransport {
     return { url: token, kind, extension };
   }
 
-  async submit(model: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<CloudHandle> {
-    const request = buildOpenkinoGenerationRequest(model, input);
+  async submit(
+    model: string,
+    input: Record<string, unknown>,
+    signal?: AbortSignal,
+    options?: CloudSubmitOptions,
+  ): Promise<CloudHandle> {
+    const stagedEnvelope = this.preparedRequests.get(input);
+    const request = stagedEnvelope ?? buildOpenkinoGenerationRequest(model, input);
+    const body = stagedEnvelope || options?.alreadyPrepared || request.kind === "audio"
+      ? request.body
+      : await this.stagePayloadMedia(request.body, signal);
+
+    const { parsed: response, requestIdHeader } = await this.requestJson(
+      `${this.baseUrl}${request.path}`,
+      body,
+      signal,
+      { idempotencyKey: options?.idempotencyKey },
+    );
+    const realTaskId = extractResponseTaskId(response, requestIdHeader);
+    const directSources = extractMediaSources(response, request.kind);
+
+    if (directSources.length > 0) {
+      const safeId = realTaskId
+        ? realTaskId.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 240)
+        : `${request.kind}-${randomUUID()}`;
+      const statusUrl = realTaskId
+        ? openkinoStatusUrl(this.baseUrl, request.kind, realTaskId)
+        : undefined;
+      const handle: CloudHandle = {
+        ...openkinoHandle(safeId, statusUrl),
+        remoteCompleted: true,
+        kind: request.kind,
+      };
+      const lastFrameUrl = request.kind === "video" && typeof response.last_frame_url === "string" && response.last_frame_url.trim()
+        ? response.last_frame_url.trim()
+        : undefined;
+      this.resolvedSources.set(handle.requestId, {
+        kind: request.kind,
+        sources: directSources,
+        ...(lastFrameUrl ? { lastFrameUrl } : {}),
+      });
+      return handle;
+    }
+
+    if (realTaskId) {
+      const safeId = realTaskId.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 240);
+      const statusUrl = openkinoStatusUrl(this.baseUrl, request.kind, realTaskId);
+      const handle: CloudHandle = {
+        ...openkinoHandle(safeId, statusUrl),
+        kind: request.kind,
+      };
+      this.pendingTasks.set(handle.requestId, { statusUrl, kind: request.kind });
+      return handle;
+    }
 
     if (request.kind === "audio") {
-      const response = await this.requestJson(`${this.baseUrl}${request.path}`, request.body, signal);
-      const taskId = typeof response.task_id === "string"
-        ? response.task_id
-        : typeof response.id === "string"
-          ? response.id
-          : undefined;
-      const directSources = extractMediaSources(response, "audio");
-      if (directSources.length > 0) {
-        const handle = openkinoHandle(`audio-${randomUUID()}`);
-        const outputs: CloudOutput[] = [];
-        for (const source of directSources) {
-          outputs.push(await this.fetchUnauthenticatedMedia(source, "audio", signal));
-        }
-        this.outputs.set(handle.requestId, outputs);
-        return handle;
-      }
-      if (!taskId) {
-        throw new CloudError("Provider did not return an audio URL or task ID; will not auto-resubmit.", "PROTOCOL", true);
-      }
-      const safeId = taskId.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 240);
-      const statusUrl = `${this.baseUrl}/music/tasks/${encodeURIComponent(taskId)}`;
-      const handle = openkinoHandle(safeId, statusUrl);
-      this.pendingTasks.set(handle.requestId, { statusUrl, kind: "audio" });
-      return handle;
+      throw new CloudError("Provider did not return an audio URL or task ID; will not auto-resubmit.", "PROTOCOL", true);
     }
-
     if (request.kind === "video") {
-      const body = await this.stagePayloadMedia(request.body, signal);
-      const response = await this.requestJson(`${this.baseUrl}${request.path}`, body, signal);
-      const taskId = typeof response.task_id === "string"
-        ? response.task_id
-        : typeof response.id === "string"
-          ? response.id
-          : undefined;
-      const directSources = extractMediaSources(response, "video");
-      if (directSources.length > 0) {
-        const handle = openkinoHandle(`video-${randomUUID()}`);
-        const outputs: CloudOutput[] = [];
-        for (const source of directSources) {
-          outputs.push(await this.fetchUnauthenticatedMedia(source, "video", signal));
-        }
-        if (typeof response.last_frame_url === "string" && response.last_frame_url.trim()) {
-          outputs.push({ ...await this.fetchUnauthenticatedMedia({ url: response.last_frame_url }, "image", signal), role: "last-frame" });
-        }
-        this.outputs.set(handle.requestId, outputs);
-        return handle;
-      }
-      if (!taskId) {
-        throw new CloudError("Provider did not return a video URL or task ID; will not auto-resubmit.", "PROTOCOL", true);
-      }
-      const safeId = taskId.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 240);
-      const statusUrl = `${this.baseUrl}/videos/generations/${encodeURIComponent(taskId)}`;
-      const handle = openkinoHandle(safeId, statusUrl);
-      this.pendingTasks.set(handle.requestId, { statusUrl, kind: "video" });
-      return handle;
-    }
-
-    const body = await this.stagePayloadMedia(request.body, signal);
-    const response = await this.requestJson(`${this.baseUrl}${request.path}`, body, signal);
-    const directItems = extractMediaSources(response, "image");
-    if (directItems.length) {
-      const handle = openkinoHandle(`image-${randomUUID()}`);
-      const outputs: CloudOutput[] = [];
-      for (const item of directItems) {
-        outputs.push(await this.fetchUnauthenticatedMedia(item, "image", signal));
-      }
-      this.outputs.set(handle.requestId, outputs);
-      return handle;
-    }
-    const taskId = typeof response.task_id === "string"
-      ? response.task_id
-      : typeof response.id === "string"
-        ? response.id
-        : undefined;
-    if (taskId) {
-      const safeId = taskId.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 240);
-      const statusUrl = `${this.baseUrl}/tasks/${encodeURIComponent(taskId)}`;
-      const handle = openkinoHandle(safeId, statusUrl);
-      this.pendingTasks.set(handle.requestId, { statusUrl, kind: "image" });
-      return handle;
+      throw new CloudError("Provider did not return a video URL or task ID; will not auto-resubmit.", "PROTOCOL", true);
     }
     throw new CloudError("Provider response contained no image data", "PROVIDER");
   }
 
   async status(handle: CloudHandle, signal?: AbortSignal) {
-    if (this.outputs.has(handle.requestId)) return { status: "COMPLETED" as const };
-    const pending = this.pendingTasks.get(handle.requestId);
+    if (this.outputs.has(handle.requestId) || this.resolvedSources.has(handle.requestId)) {
+      return { status: "COMPLETED" as const };
+    }
+    const pending = this.pendingTasks.get(handle.requestId) ?? (
+      handle.statusUrl
+        ? { statusUrl: handle.statusUrl, kind: handle.kind ?? inferKindFromStatusUrl(handle.statusUrl) }
+        : undefined
+    );
     if (!pending) throw new CloudError("OpenKino task status is unavailable; will not resubmit.", "PROTOCOL");
-    const response = await this.requestJson(pending.statusUrl, undefined, signal);
+    const { parsed: response } = await this.requestJson(pending.statusUrl, undefined, signal);
     const state = String(response.status ?? "").toLowerCase();
-    if (state === "queued" || state === "pending" || state === "submitted" || state === "in_progress" || state === "processing" || state === "running") {
+    if (state === "queued" || state === "pending" || state === "submitted") {
+      return { status: "IN_QUEUE" as const };
+    }
+    if (state === "in_progress" || state === "processing" || state === "running") {
       return { status: "IN_PROGRESS" as const };
     }
     if (state === "failed" || state === "error" || state === "cancelled") {
@@ -546,20 +775,78 @@ export class OpenkinoMediaClient implements CloudTransport {
     }
     const sources = extractMediaSources(response, pending.kind);
     if (!sources.length) throw new CloudError("Provider completed without a media URL", "PROTOCOL");
-    const outputs: CloudOutput[] = [];
-    for (const source of sources) {
-      outputs.push(await this.fetchUnauthenticatedMedia(source, pending.kind, signal));
-    }
-    if (pending.kind === "video" && typeof response.last_frame_url === "string" && response.last_frame_url.trim()) {
-      outputs.push({ ...await this.fetchUnauthenticatedMedia({ url: response.last_frame_url }, "image", signal), role: "last-frame" });
-    }
-    this.outputs.set(handle.requestId, outputs);
+    const lastFrameUrl = pending.kind === "video" && typeof response.last_frame_url === "string" && response.last_frame_url.trim()
+      ? response.last_frame_url.trim()
+      : undefined;
+    this.resolvedSources.set(handle.requestId, {
+      kind: pending.kind,
+      sources,
+      ...(lastFrameUrl ? { lastFrameUrl } : {}),
+    });
     this.pendingTasks.delete(handle.requestId);
     return { status: "COMPLETED" as const };
   }
 
-  async result(handle: CloudHandle, kind: CloudOutput["kind"], signal?: AbortSignal): Promise<CloudOutput[]> {
-    if (!this.outputs.has(handle.requestId)) await this.status(handle, signal);
+  async result(
+    handle: CloudHandle,
+    kind: CloudOutput["kind"],
+    signal?: AbortSignal,
+    options?: CloudResultOptions,
+  ): Promise<CloudOutput[]> {
+    if (options?.onlyRole === "last-frame") {
+      if (!this.resolvedSources.has(handle.requestId)) {
+        const pollState = await this.status(handle, signal);
+        if (pollState.status !== "COMPLETED") {
+          throw new CloudError("远端任务尚未完成，暂无法补取尾帧。", "IN_PROGRESS");
+        }
+      }
+      const resolved = this.resolvedSources.get(handle.requestId);
+      if (!resolved?.lastFrameUrl) {
+        throw new CloudError("远端结果未包含尾帧链接，无法补取尾帧。", "PROTOCOL");
+      }
+      const frame = await this.fetchUnauthenticatedMedia({ url: resolved.lastFrameUrl }, "image", signal);
+      return [{ ...frame, role: "last-frame" }];
+    }
+
+    if (!this.outputs.has(handle.requestId)) {
+      if (!this.resolvedSources.has(handle.requestId)) {
+        const pollState = await this.status(handle, signal);
+        if (pollState.status !== "COMPLETED") {
+          throw new CloudError("OpenKino result is unavailable; will not resubmit.", "PROTOCOL");
+        }
+      }
+      const resolved = this.resolvedSources.get(handle.requestId);
+      if (!resolved) {
+        throw new CloudError("OpenKino result is unavailable; will not resubmit.", "PROTOCOL");
+      }
+      const outputs: CloudOutput[] = [];
+      for (const source of resolved.sources) {
+        outputs.push(await this.fetchUnauthenticatedMedia(source, resolved.kind, signal));
+      }
+      if (resolved.kind === "video" && resolved.lastFrameUrl) {
+        try {
+          outputs.push({
+            ...(await this.fetchUnauthenticatedMedia({ url: resolved.lastFrameUrl }, "image", signal)),
+            role: "last-frame",
+          });
+        } catch (error) {
+          if (signal?.aborted) throw error;
+          const detail = redactSecrets(
+            error instanceof Error ? error.message : String(error),
+            this.secrets,
+          );
+          outputs.push({
+            role: "last-frame",
+            url: "",
+            kind: "image",
+            extension: ".png",
+            downloadError: detail,
+          });
+        }
+      }
+      this.outputs.set(handle.requestId, outputs);
+    }
+
     const outputs = this.outputs.get(handle.requestId);
     if (!outputs?.some(o => o.kind === kind) || outputs.some(o => o.kind !== kind && !(kind === "video" && o.kind === "image" && o.role === "last-frame"))) {
       throw new CloudError("OpenKino result is unavailable; will not resubmit.", "PROTOCOL");

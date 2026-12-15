@@ -365,8 +365,11 @@ it('binary-stages a valid large image so quote JSON stays below the gateway 20 M
   const fetchImpl: typeof fetch = async (url,init) => {
     const target = String(url); calls.push(target);
     if (target.endsWith('/media/upload')) {
-      expect(new Headers(init?.headers).get('Content-Type')).toBe('image/png');
-      expect((init!.body as Uint8Array).byteLength).toBe(bytes.byteLength);
+      expect(new Headers(init?.headers).get('Content-Type')).toBe('image/jpeg');
+      const uploaded = Buffer.from(init!.body as Uint8Array);
+      expect(uploaded.byteLength).toBeLessThan(bytes.byteLength);
+      const uploadedMeta = await sharp(uploaded).metadata();
+      expect(Math.max(uploadedMeta.width ?? 0, uploadedMeta.height ?? 0)).toBeLessThanOrEqual(2048);
       return Response.json({url:'https://media.example.com/signed-reference.png'});
     }
     const raw = String(init?.body);

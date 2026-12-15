@@ -42,7 +42,7 @@ export type HistoryAsset = Pick<
   "id" | "name" | "kind" | "url" | "width" | "height" | "duration"
 >;
 export type HistoryStatusNote =
-  | { code: "localInterrupted" | "textUnknown" }
+  | { code: "localInterrupted" | "textUnknown" | "missingLastFrame" }
   | { code: "diagnostic"; detail: string };
 export type HistoryRestoreWarning = "referencesChanged";
 
@@ -70,6 +70,8 @@ export interface HistoryItem extends HistorySelection {
   recoverable: boolean;
   reason?: HistorySkipReason;
   canResume: boolean;
+  /** Video primary output was saved, but its last frame failed and can be fetched separately. */
+  missingLastFrame?: true;
   /** Native rechecks the full selection before any newly billed request. */
   canRetry: boolean;
 }

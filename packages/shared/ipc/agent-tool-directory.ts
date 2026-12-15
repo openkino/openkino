@@ -3,12 +3,14 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 // Discovery hints only. Runtime schemas remain the sole authority for arguments.
 const entries: Record<string, [string, string, string[]]> = {
   export_edit: ["media", "Export an edit node's film to MP4 as its next canvas version.", ["导出", "成片", "渲染", "export", "render video"]],
-  apply_edit: ["media", "Edit an edit node's film with Studio ops: insert, trim, move, split, remove, volume, speed, fades, captions, size.", ["剪辑", "裁剪", "分割", "删除片段", "调音量", "变速", "淡入淡出", "字幕", "trim", "split", "cut", "edit timeline"]],
+  apply_edit: ["media", "Edit an edit node's film with Studio ops: insert, trim, move, split, remove, volume, speed, fades, captions, size.", ["剪辑", "裁剪", "分割", "删除片段", "调音量", "变速", "淡入淡出", "字幕", "字卡", "标题", "trim", "split", "cut", "edit timeline"]],
+  list_edit_library: ["media", "List the editor's built-in transparent, timeline-editable title/text cards, transitions, effects and filters.", ["字卡", "标题卡", "人名卡", "片头", "片尾", "转场", "特效", "滤镜", "花字", "title card", "lower third", "text card", "transition", "edit library"]],
+  add_edit_library_item: ["media", "Install a built-in transparent editable title/text card, transition or effect into an edit node for timeline placement via apply_edit.", ["添加字卡", "加入标题", "添加转场", "可编辑字卡", "add title card", "add text card", "add transition"]],
   read_edit: ["media", "Read an edit node's film: tracks, clips and its revision.", ["读取剪辑", "时间线", "轨道", "片段", "read timeline", "clips"]],
   add_canvas_media: ["media", "Add canvas media to an existing edit node's media pool without touching its timeline.", ["加入剪辑", "导入素材", "媒体池", "画布素材", "add to edit", "media pool"]],
   load_skill: ["find", "Load one bundled OpenKino creative Skill and its declared references into the conversation; loading a Skill does not grant project access or paid submission authority.", ["Skill", "技能", "workflow", "工作流", "creative skill", "load skill"]],
   canvas_browser: ["media", "Drive the built-in browser tabs the person sees (their logins), or record pages with isolated accounts.", ["浏览器", "内置浏览器", "标签页", "登录账号", "多账号", "上网", "搜索网页", "找素材", "找参考", "网页截图", "browser", "accounts", "web search", "headless browser", "可见窗口", "有头浏览器", "visible browser"]],
-  render_webpage_video: ["media", "Render a saved webpage animation to MP4 and add it to an edit media pool.", ["网页动画", "渲染为视频", "HTML animation", "Three.js"]],
+  render_webpage_video: ["media", "Render a standalone custom code animation (e.g. Three.js) to MP4; never bake footage, captions or standard title cards into one video.", ["网页动画", "Three.js", "自定义代码动画", "HTML animation"]],
   capture_webpage_still: ["media", "Add a saved webpage viewport as a PNG to an edit media pool.", ["网页截图", "网页加入剪辑", "webpage still", "HTML capture"]],
   create_from_nodes: ["media", "Create an edit node (a film) from canvas media, then read_edit → apply_edit → export_edit.", ["剪成片", "剪辑节点", "多轨剪辑", "新建剪辑", "edit node", "assemble", "rough cut"]],
   list_edits: ["media", "List the project's edit nodes and which one the user has open.", ["剪辑节点", "剪辑工程", "edit nodes"]],

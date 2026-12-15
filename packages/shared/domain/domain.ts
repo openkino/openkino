@@ -596,6 +596,7 @@ function assertTask(value: unknown): asserts value is GenerationTask {
       "resultNodeIds",
       "resultText",
       "providerRequestId",
+      "missingLastFrame",
       "falDraft",
       "autoRecoveryDisabled",
       "batchId",
@@ -614,6 +615,7 @@ function assertTask(value: unknown): asserts value is GenerationTask {
     if (value.retryOfTaskId === value.id) fail("A task cannot retry itself");
   }
   if(value.autoRecoveryDisabled !== undefined && typeof value.autoRecoveryDisabled !== "boolean") fail("Invalid automatic recovery preference");
+  if(value.missingLastFrame !== undefined && typeof value.missingLastFrame !== "boolean") fail("Invalid missingLastFrame flag");
   id(value.nodeId, "task.nodeId");
   enumValue(value.kind, ["image", "video", "audio", "text"], "task.kind");
   if (value.resultNodeId !== undefined) {
@@ -1770,8 +1772,16 @@ function execute(
         };
         if (!transitions[previous.status].includes(task.status))
           fail(`Invalid task transition ${previous.status} → ${task.status}`);
+        const completingMissingLastFrame =
+          previous.status === "succeeded" &&
+          previous.missingLastFrame === true &&
+          task.status === "succeeded" &&
+          task.missingLastFrame !== true &&
+          JSON.stringify({ ...previous, missingLastFrame: undefined, error: undefined, updatedAt: "" }) ===
+            JSON.stringify({ ...task, missingLastFrame: undefined, error: undefined, updatedAt: "" });
         if (
           ["succeeded", "failed", "cancelled"].includes(previous.status) &&
+          !completingMissingLastFrame &&
           JSON.stringify(previous) !== JSON.stringify(task)
         )
           fail("Terminal tasks are immutable");

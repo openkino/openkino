@@ -21,6 +21,8 @@ export interface VideoEditorToolHost {
   /** Live selection and playhead in the editor view when this edit node is open. */
   editorSelection?(projectId: string, editNodeId: string): EditorSelection | null | undefined;
   listEdits(projectId: string): EditNodeListing[];
+  listLibrary?(options?: { category?: string; query?: string; limit?: number }): Promise<unknown>;
+  addLibraryItem?(projectId: string, editNodeId: string, itemPath: string): Promise<unknown>;
   createFromNodes(projectId: string, nodeIds: string[], options: CreateFromNodesOptions): Promise<{ nodeId: string; title: string }>;
   addCanvasMedia(projectId: string, editNodeId: string, nodeIds: string[]): Promise<{ added: string[]; alreadyPresent: string[]; skipped: string[] }>;
   readFilm(projectId: string, editNodeId: string): Promise<{ rev: string; doc: unknown; problems?: string[] }>;
@@ -37,6 +39,15 @@ const webpageTargetSchema = z.object({ editNodeId: nodeId, nodeId, expectedVersi
 
 export const editNodeToolSchemas = {
   list_edits: z.object({}).strict(),
+  list_edit_library: z.object({
+    category: z.enum(["all", "text", "transitions", "effects", "filters"]).default("text").describe("Component category: text (editable titles, name cards, lower thirds, chapter & end cards), transitions, effects, filters, or all."),
+    query: z.string().max(100).optional().describe("Optional search keyword (e.g. lower, chapter, end, title, bubble)."),
+    limit: z.number().int().min(1).max(100).default(40).optional(),
+  }).strict(),
+  add_edit_library_item: z.object({
+    editNodeId,
+    itemPath: z.string().regex(/^openfilm\/(text|transitions|effects|filters)\/[A-Za-z0-9_-]+$/).describe("Built-in component path returned by list_edit_library, e.g. openfilm/text/lower-simple or openfilm/text/chapter."),
+  }).strict(),
   create_from_nodes: z.object({
     nodeIds: z.array(nodeId).min(1).max(500),
     title: z.string().min(1).max(200).optional(),
@@ -64,20 +75,22 @@ type WebpageVideoRequest = z.infer<typeof editNodeToolSchemas.render_webpage_vid
 type EditNodeToolName = keyof typeof editNodeToolSchemas;
 
 const OPS = `Ops (Studio's own edit format; clip and track are ids/indexes from read_edit, times in seconds):
-- {op:"insert", clip:{src:"assets/<file>", time:[in,out]}, at, track:n | {insert:n}} — add a clip from the film's assets/ (src as read_edit lists them); track {insert:n} makes a new track at n.
+- {op:"insert", clip:{src:"assets/<file>" | "saved/...", time:[in,out], attrs?, overrides?}, at, track:n | {insert:n}} — add a clip from the film's assets/ or an editable component from add_edit_library_item; track {insert:n} makes a new track at n (track 0 is on top).
 - {op:"remove", clip} · {op:"move", clip, at, track?} · {op:"split", clip, left:{...}, right:{...}}
-- {op:"props", edits:[{clip, prop, value}]} — prop: at, start/end (trim in source seconds), volume, speed, gainDb, fade ([in,out] seconds), track, …; value null removes it.
+- {op:"props", edits:[{clip, prop, value}]} — prop: at, start/end (trim in source seconds), volume, speed, gainDb, fade ([in,out] seconds), box ({x,y,w,h}), overrides, track, …; value null removes it.
 - {op:"track", track, field:"locked"|"hidden"|"muted", value} · {op:"stage", w, h} (film size) · {op:"captions", at, captions:{src:"captions/name.vtt", kind?:"captions"|"subtitles", srclang?, label?}} — or pass timed SRT text as text with optional name; Studio converts it to a WebVTT file and applies the same caption-track op · {op:"keyframes", set}`;
 
 const editNodeToolDescriptions: Record<EditNodeToolName, string> = {
   list_edits: "List this project's edit nodes: nodeId, title, whether the user has it open, export count and length.",
+  list_edit_library: "List the editor's built-in transparent, timeline-editable components (text/title cards, lower thirds, chapter cards, end cards, transitions, effects, filters). Prefer these over rendering code videos so every card stays visible and manually editable on the user's timeline.",
+  add_edit_library_item: "Add a built-in transparent editable component (from list_edit_library) into an edit node's saved/ folder and return its clip descriptor and editableProps. Place it on its own track above the video via apply_edit insert, setting text/colors via clip.overrides so the user can adjust timing, position, text and style directly in the editor.",
   create_from_nodes: "Create an edit node (a film) from canvas video/image/audio or a group. Every medium is linked into the film's assets/; all but unplacedNodeIds land on tracks as a rough assembly: pictures end to end on the first track, standalone audio on its own track from 0, in spatial reading order by default (order=input keeps nodeIds order). Continue with read_edit → apply_edit → export_edit. Opening the editor is optional.",
   add_canvas_media: "Add canvas video/image/audio nodes (or a group's media) to an edit node's assets/ without placing them; the same action as the user's 加入剪辑. Place them afterwards with apply_edit insert. editNodeId omitted: the open edit, or the only one.",
   read_edit: "Read an edit node's film: stage size, tracks and their clips (id, src, at, time [in,out], speed, volume, …), media (local path, probed width/height/duration, and hasTranscript for each internal clip), sources (linked canvas source nodeIds), rev (the revision apply_edit plans against), and editorSelection (selected clips and playhead) when the editor is open.",
-  apply_edit: `Apply ops to an edit node's film as one edit, against base (rev from read_edit). Studio checks every op; when the user changed the film since base, Studio rebases by clip id (rebased:true). Returns the new rev; the canvas card updates. For captions, use the timed SRT returned by transcription as one op: {op:"captions", at:0, text:"<SRT>", name:"Captions", captions:{label:"Captions"}}. This writes the WebVTT beside the film and adds the track through the same edit path.\n${OPS}`,
+  apply_edit: `Apply ops to an edit node's film as one edit, against base (rev from read_edit). Studio checks every op; when the user changed the film since base, Studio rebases by clip id (rebased:true). Returns the new rev; the canvas card updates. Keep video footage, editable title/text cards (from add_edit_library_item), captions ({op:"captions", at:0, text:"<SRT>", name:"Captions", captions:{label:"Captions"}}), and audio on separate timeline tracks so the user can see and adjust every layer in the editor.\n${OPS}`,
   export_edit: "Render an edit node's film to MP4 and put it on the canvas as the next version of its output node. Takes about the film's length for plain cuts; effects take longer.",
   capture_webpage_still: "Render a saved canvas webpage at its initial viewport and add one PNG to the named edit node's assets/. Read the webpage version first. Place it with apply_edit insert when requested.",
-  render_webpage_video: "Render the saved webpage's declared animation to a silent MP4 in the named edit node's assets/. The page must declare html.animation and implement window.renderFrame(seconds). Place it with apply_edit insert when requested.",
+  render_webpage_video: "Render a standalone custom code animation (e.g. Three.js or custom data graphic) to a silent MP4 in the named edit node's assets/. NEVER use this to composite or re-render footage, speech captions, or standard title/text cards into one baked MP4: always edit footage, title cards (list_edit_library → add_edit_library_item → apply_edit), transitions and captions natively on separate tracks in the edit node so the user can inspect and manually adjust them on the timeline.",
   open_edit: "Open the edit node's editor for the user when explicitly requested. Reading, editing and exporting work without opening it.",
 };
 
@@ -91,7 +104,7 @@ export function editorToolCatalog(): Tool[] {
 }
 
 export function editorToolWrites(name: string): boolean {
-  return !["list_edits", "read_edit"].includes(name);
+  return !["list_edits", "list_edit_library", "read_edit"].includes(name);
 }
 
 const text = (value: unknown): ToolResult => ({ content: [{ type: "text", text: JSON.stringify(value) }], structuredContent: value as Record<string, unknown> });
@@ -126,6 +139,11 @@ export async function runEditorTool(host: VideoEditorToolHost, projectId: string
   if (!(name in editNodeToolSchemas)) throw new Error(`没有这个剪辑工具：${name}`);
   const tool = name as EditNodeToolName;
   if (tool === "list_edits") return text({ edits: host.listEdits(projectId) });
+  if (tool === "list_edit_library") {
+    if (!host.listLibrary) throw new Error("此宿主未提供剪辑器内置组件库");
+    const parsed = editNodeToolSchemas.list_edit_library.parse(input ?? {});
+    return text(await host.listLibrary(parsed));
+  }
   if (tool === "create_from_nodes") {
     const { nodeIds, ...options } = editNodeToolSchemas.create_from_nodes.parse(input ?? {});
     const created = await host.createFromNodes(projectId, nodeIds, options);
@@ -146,6 +164,10 @@ export async function runEditorTool(host: VideoEditorToolHost, projectId: string
   const target = resolveEditNode(host, projectId, args.editNodeId);
   if (editorToolWrites(tool)) host.agentFocus?.(projectId, target);
   if (tool === "add_canvas_media") return withEditNodeContext(host, projectId, target, text(await host.addCanvasMedia(projectId, target, args.nodeIds)));
+  if (tool === "add_edit_library_item") {
+    if (!host.addLibraryItem) throw new Error("此宿主未提供剪辑器内置组件库");
+    return withEditNodeContext(host, projectId, target, text(await host.addLibraryItem(projectId, target, args.itemPath)));
+  }
   if (tool === "read_edit") {
     const film = await host.readFilm(projectId, target);
     const editorSelection = host.editorSelection?.(projectId, target);

@@ -31,7 +31,8 @@ type Store = {
   readonly assetDirectory: string;
   readonly root: string;
 };
-export type Film = Pick<FilmHost, "read" | "edit" | "createCaptionTrack" | "startExport" | "finishExport">;
+export type Film = Pick<FilmHost, "read" | "edit" | "createCaptionTrack" | "startExport" | "finishExport"> &
+  Partial<Pick<FilmHost, "listLibrary" | "takeSaved">>;
 type Preparation = {
   locale?(): DesktopLocale;
   mediaChanged?(projectId: string, nodeId: string): void;
@@ -602,6 +603,67 @@ export class EditNodes {
       media,
       sources: node.edit.sources ?? [],
       ...problems?.length ? { problems } : {},
+    };
+  }
+
+  /** Lists Studio's built-in editable timeline components (title/text cards, transitions, effects, filters). */
+  async listLibrary(options: { category?: string; query?: string; limit?: number } = {}) {
+    if (!this.film.listLibrary) throw new Error("此剪辑服务不支持列出内置组件库");
+    const catalog = await this.film.listLibrary();
+    const rawItems = Array.isArray(catalog.items) ? catalog.items : [];
+    const allowedCategories = new Set(["text", "transitions", "effects", "filters"]);
+    const category = options.category && options.category !== "all" ? options.category : undefined;
+    const query = options.query?.trim().toLowerCase() ?? "";
+    const limit = Math.max(1, Math.min(options.limit ?? 40, 100));
+    const filtered = rawItems.filter((entry) => {
+      const cat = typeof entry.cat === "string" ? entry.cat : "";
+      const id = typeof entry.id === "string" ? entry.id : "";
+      if (!id || !allowedCategories.has(cat)) return false;
+      if (category && cat !== category) return false;
+      if (!query) return true;
+      const hay = JSON.stringify([id, entry.name, entry.about, entry.group, entry.tags]).toLowerCase();
+      return hay.includes(query);
+    });
+    return {
+      total: filtered.length,
+      items: filtered.slice(0, limit).map((entry) => {
+        const id = String(entry.id);
+        return {
+          itemPath: id.startsWith("openfilm/") ? id : `openfilm/${id}`,
+          id,
+          category: String(entry.cat),
+          ...(entry.group ? { group: String(entry.group) } : {}),
+          ...(entry.name ? { name: entry.name } : {}),
+          ...(entry.about ? { about: entry.about } : {}),
+        };
+      }),
+    };
+  }
+
+  /** Installs a built-in editable timeline component (e.g. "openfilm/text/lower-simple") into the edit project's saved/ folder. */
+  async addLibraryItem(projectId: string, nodeId: string, itemPath: string) {
+    this.assertEditTarget(projectId, nodeId);
+    if (!this.film.takeSaved) throw new Error("此剪辑服务不支持添加内置组件");
+    if (!/^openfilm\/(text|transitions|effects|filters)\/[A-Za-z0-9_-]+$/.test(itemPath)) {
+      throw new Error("组件路径无效；请先用 list_edit_library 查询可用组件（如 openfilm/text/lower-simple）。");
+    }
+    const dir = this.filmDirectory(projectId, nodeId);
+    const taken = await this.film.takeSaved(dir, itemPath);
+    const clip = taken.clip as { src?: string; time?: [number, number]; attrs?: Record<string, string> } | undefined;
+    let editableProps: unknown[] | undefined;
+    if (typeof clip?.attrs?.["data-props"] === "string") {
+      try {
+        const parsed = JSON.parse(clip.attrs["data-props"]);
+        if (Array.isArray(parsed)) editableProps = parsed;
+      } catch {
+        editableProps = undefined;
+      }
+    }
+    return {
+      itemPath,
+      ...taken,
+      ...(editableProps ? { editableProps } : {}),
+      usageHint: "Use apply_edit with {op:\"insert\", clip, at:<seconds>, track:{insert:0}} to place this transparent editable component on its own timeline track above the video. Override text or CSS vars in clip.overrides (e.g. [{at:\"<selector>\", text:\"...\" }, {at:\":root\", style:{\"--color\":\"#ffffff\"}}]).",
     };
   }
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { openkinoCloud } from "../../../../packages/shared/ipc/openkino-cloud";
-import { OpenkinoMediaClient } from "./openkino-cloud-client";
+import { OpenkinoMediaClient, type StagedMediaCache } from "./openkino-cloud-client";
 import { openkinoFetch, redactSecrets } from "./openkino-cloud-request";
 
 const quoteSchema = z.object({
@@ -30,11 +30,19 @@ export async function requestOpenkinoQuote(
   sessionToken: string,
   body: Record<string, unknown>,
   signal: AbortSignal,
-  options: { fetchImpl?: typeof fetch; activeSecrets?: Iterable<string> } = {},
+  options: {
+    fetchImpl?: typeof fetch;
+    activeSecrets?: Iterable<string>;
+    stagedMediaCache?: StagedMediaCache;
+  } = {},
 ): Promise<OpenkinoQuote> {
   const fetchImpl = options.fetchImpl ?? (await electronFetch());
   const secrets = [sessionToken, ...(options.activeSecrets ?? [])];
-  const client = new OpenkinoMediaClient(sessionToken, {fetchImpl, activeSecrets:secrets});
+  const client = new OpenkinoMediaClient(sessionToken, {
+    fetchImpl,
+    activeSecrets: secrets,
+    stagedMediaCache: options.stagedMediaCache,
+  });
   const payload = await client.stagePayloadMedia(body, signal);
   const response = await openkinoFetch({
     url: `${openkinoCloud.defaultBaseUrl.replace(/\/$/, "")}/quotes`,
