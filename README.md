@@ -209,6 +209,8 @@ pnpm package:desktop   # macOS
 pnpm package:windows   # Windows x64
 ```
 
+`pnpm test` downloads pinned prebuilt `ffmpeg` and `ffprobe` binaries into `.local-data/test-media` (via `pnpm prepare:test-media`) so local tests and CI use the same versions. The packaged app still uses the `prepare:media` runtime above.
+
 ---
 
 ## Architecture

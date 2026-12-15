@@ -209,6 +209,8 @@ pnpm package:desktop   # macOS
 pnpm package:windows   # Windows x64
 ```
 
+`pnpm test` 会通过 `pnpm prepare:test-media` 把固定版本的 `ffmpeg`、`ffprobe` 预编译二进制下载到 `.local-data/test-media`，让本地测试和 CI 使用同一套版本。打包后的应用仍使用上方的 `prepare:media` 运行时。
+
 ---
 
 ## 项目架构

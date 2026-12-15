@@ -26,6 +26,7 @@
     "prepare:media": "node scripts/prepare/prepare-media-runtime.mjs",
     "prepare:agent-browser": "node scripts/prepare/prepare-agent-browser-runtime.mjs",
     "prepare:film": "pnpm --dir packages/film --ignore-workspace install --frozen-lockfile --ignore-scripts",
+    "prepare:test-media": "node scripts/prepare/prepare-test-media.mjs",
     "package:desktop": "pnpm run build && node --use-env-proxy scripts/package/package-desktop.mjs",
     "package:windows": "node --use-env-proxy scripts/package/package-windows.mjs",
     "postinstall": "node --use-env-proxy node_modules/electron/install.js",
@@ -36,7 +37,7 @@
     "lint:fix": "eslint . --fix",
     "lint:staged": "lint-staged",
     "check": "eslint . && prettier --check apps packages/shared scripts tests *.json vite.config.ts eslint.config.mjs .vscode && tsc --noEmit",
-    "pretest": "node scripts/build/prepare-test-worker.mjs && eslint tests && prettier --check tests",
+    "pretest": "node scripts/prepare/prepare-test-media.mjs && node scripts/build/prepare-test-worker.mjs && eslint tests && prettier --check tests",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "prepare:node-runtime": "node scripts/prepare/prepare-node-runtime.mjs"

@@ -4,13 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { importCanvasFiles, importFilesSchema } from "../apps/desktop/main/canvas/canvas-import-files";
+import { executable } from "../apps/desktop/main/media/media";
 import { ProjectStore } from "../apps/desktop/main/canvas/storage";
 
 it("marks an imported local video as an upload in the saved project", async () => {
   const root = await mkdtemp(join(tmpdir(), "openkino-video-import-"));
   try {
     const path = join(root, "clip.mp4");
-    execFileSync("ffmpeg", [
+    execFileSync(await executable("ffmpeg"), [
       "-loglevel",
       "error",
       "-f",

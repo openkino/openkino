@@ -31,8 +31,6 @@ jobs:
           cache-dependency-path: |
             pnpm-lock.yaml
             packages/film/pnpm-lock.yaml
-      - name: Install FFmpeg for media tests
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm prepare:film
       - run: pnpm lint
@@ -67,19 +65,6 @@ jobs:
           cache-dependency-path: |
             pnpm-lock.yaml
             packages/film/pnpm-lock.yaml
-      - name: Install FFmpeg for media tests
-        run: |
-          mkdir -p "$RUNNER_TEMP/media-bin"
-          base="https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1"
-          for tool in ffmpeg ffprobe; do
-            curl -fsSL --retry 3 --retry-delay 2 "$base/$tool-darwin-${{ matrix.arch }}.gz" \
-              | gunzip -c > "$RUNNER_TEMP/media-bin/$tool"
-            chmod +x "$RUNNER_TEMP/media-bin/$tool"
-          done
-          echo "OPENKINO_MEDIA_BIN=$RUNNER_TEMP/media-bin" >> "$GITHUB_ENV"
-          echo "$RUNNER_TEMP/media-bin" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/media-bin/ffmpeg" -version | head -1
-          "$RUNNER_TEMP/media-bin/ffprobe" -version | head -1
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm prepare:film
       - run: pnpm typecheck
@@ -137,8 +122,6 @@ jobs:
           cache-dependency-path: |
             pnpm-lock.yaml
             packages/film/pnpm-lock.yaml
-      - name: Install FFmpeg for media tests
-        run: choco install ffmpeg --no-progress -y
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm prepare:film
       - run: pnpm lint
