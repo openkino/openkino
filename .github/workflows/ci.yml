@@ -45,10 +45,11 @@ jobs:
       matrix:
         include:
           # Standard GitHub-hosted runners, free for public repositories.
-          # macos-15 is Apple Silicon (arm64); macos-15-intel is Intel (x64).
-          - runner: macos-15
+          # macos-26 is Apple Silicon (arm64); macos-26-intel is Intel (x64).
+          # The native Swift VideoToolbox helper needs the macOS 26 SDK.
+          - runner: macos-26
             arch: arm64
-          - runner: macos-15-intel
+          - runner: macos-26-intel
             arch: x64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
@@ -79,7 +80,7 @@ jobs:
   # that package:desktop needs.
   package-macos:
     name: Package macOS arm64 (fresh)
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
