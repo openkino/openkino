@@ -47,4 +47,25 @@ pnpm test
 pnpm build
 ```
 
+## Lint, Formatting, and Editor Setup
+
+ESLint (flat config in `eslint.config.mjs`) and Prettier (`.prettierrc.json`) cover `apps`, `packages/shared`, `scripts`, `tests`, and the root config files. The vendored `packages/film` keeps its own toolchain and is ignored.
+
+```bash
+pnpm lint          # ESLint over the repository
+pnpm lint:fix      # apply ESLint's automatic fixes
+pnpm format        # Prettier-write all configured source paths
+pnpm format:check  # verify Prettier formatting without writing files
+pnpm lint:staged   # lint and format the currently staged files
+pnpm check         # lint + format check + typecheck
+```
+
+`pnpm test` also lints the `tests/` directory with ESLint and runs `prettier --check tests` before Vitest starts, so unit tests follow the same lint and formatting rules as application code.
+
+`pnpm install` runs the `simple-git-hooks` `prepare` script and installs a `pre-commit` hook. The hook runs `lint-staged`: staged JavaScript/TypeScript is fixed with ESLint, then staged code, JSON, CSS, and HTML is formatted with Prettier. Autofixes are re-staged automatically; ESLint errors that remain stop the commit. ESLint warnings (for example `no-explicit-any` and `react-hooks/exhaustive-deps`) are reported but do not block the commit.
+
+The checked-in `.vscode/settings.json` works for both VS Code and Cursor. Install the recommended extensions (`dbaeumer.vscode-eslint` and `esbenp.prettier-vscode`); on save the editor formats with Prettier and runs the ESLint `source.fixAll.eslint` code action. Lint diagnostics come from the same `eslint.config.mjs`.
+
+Prettier is adopted incrementally: files are formatted when they are saved or staged, so an unrelated file may change when you first touch it. Avoid mass-formatting unrelated files in a pull request.
+
 Please keep PRs focused, follow Conventional Commits, avoid introducing telemetry or hardcoded credentials, and preserve human/agent command parity.
