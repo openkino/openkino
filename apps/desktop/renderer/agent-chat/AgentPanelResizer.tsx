@@ -4,12 +4,7 @@ const storageKey = "studio-agent-panel-width";
 export const DEFAULT_AGENT_WIDTH = 480;
 export function clampAgentWidth(width: number, viewport: number, minimumWorkspaceWidth = 320) {
   const max = Math.max(240, Math.min(900, viewport - minimumWorkspaceWidth));
-  return Math.round(
-    Math.min(
-      max,
-      Math.max(Math.min(320, max), Number.isFinite(width) ? width : DEFAULT_AGENT_WIDTH),
-    ),
-  );
+  return Math.round(Math.min(max, Math.max(Math.min(320, max), Number.isFinite(width) ? width : DEFAULT_AGENT_WIDTH)));
 }
 
 export function AgentPanelResizer({ minimumWorkspaceWidth = 320 }: { minimumWorkspaceWidth?: number } = {}) {
@@ -49,9 +44,7 @@ export function AgentPanelResizer({ minimumWorkspaceWidth = 320 }: { minimumWork
   }, [width]);
   useLayoutEffect(() => {
     const resize = () =>
-      setWidth(
-        clampAgentWidth(preferred.current ?? DEFAULT_AGENT_WIDTH, window.innerWidth, minimumWorkspaceWidth),
-      );
+      setWidth(clampAgentWidth(preferred.current ?? DEFAULT_AGENT_WIDTH, window.innerWidth, minimumWorkspaceWidth));
     resize();
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
@@ -79,7 +72,7 @@ export function AgentPanelResizer({ minimumWorkspaceWidth = 320 }: { minimumWork
       aria-valuenow={width}
       tabIndex={0}
       title="拖动调整宽度，双击恢复默认"
-      onPointerDown={(e) => {
+      onPointerDown={e => {
         if (e.button !== 0) return;
         e.preventDefault();
         e.stopPropagation();
@@ -87,7 +80,7 @@ export function AgentPanelResizer({ minimumWorkspaceWidth = 320 }: { minimumWork
         e.currentTarget.setPointerCapture(e.pointerId);
         setDragging(true);
       }}
-      onPointerMove={(e) => {
+      onPointerMove={e => {
         if (!drag.current) return;
         e.preventDefault();
         e.stopPropagation();
@@ -103,15 +96,13 @@ export function AgentPanelResizer({ minimumWorkspaceWidth = 320 }: { minimumWork
         // to this element. Keep the visible width and saved width in sync.
         commit(next);
       }}
-      onPointerUp={(e) => {
+      onPointerUp={e => {
         if (!drag.current) return;
         // A plain click must not persist a width clamped by a narrow window.
-        if (drag.current.moved || e.clientX !== drag.current.x)
-          commit(drag.current.width + drag.current.x - e.clientX);
+        if (drag.current.moved || e.clientX !== drag.current.x) commit(drag.current.width + drag.current.x - e.clientX);
         drag.current = null;
         setDragging(false);
-        if (e.currentTarget.hasPointerCapture(e.pointerId))
-          e.currentTarget.releasePointerCapture(e.pointerId);
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
       }}
       onLostPointerCapture={() => {
         if (drag.current?.moved) commit(drag.current.latest);
@@ -123,7 +114,7 @@ export function AgentPanelResizer({ minimumWorkspaceWidth = 320 }: { minimumWork
         drag.current = null;
         setDragging(false);
       }}
-      onDoubleClick={(e) => {
+      onDoubleClick={e => {
         e.stopPropagation();
         // Reset the preference itself; a narrow window must not save a clamped width as the default.
         preferred.current = DEFAULT_AGENT_WIDTH;
@@ -134,7 +125,7 @@ export function AgentPanelResizer({ minimumWorkspaceWidth = 320 }: { minimumWork
           /* Resizing still works without persistence. */
         }
       }}
-      onKeyDown={(e) => {
+      onKeyDown={e => {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
         e.preventDefault();
         e.stopPropagation();
@@ -143,8 +134,7 @@ export function AgentPanelResizer({ minimumWorkspaceWidth = 320 }: { minimumWork
             ? 320
             : e.key === "End"
               ? 900
-              : width +
-                (e.key === "ArrowLeft" ? 1 : -1) * (e.shiftKey ? 50 : 20),
+              : width + (e.key === "ArrowLeft" ? 1 : -1) * (e.shiftKey ? 50 : 20),
         );
       }}
     />

@@ -251,7 +251,9 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
-.history-agent-receipt { overflow-wrap: anywhere; }
+.history-agent-receipt {
+  overflow-wrap: anywhere;
+}
 .history-resume {
   width: 100%;
   margin-top: 8px;
@@ -456,7 +458,9 @@
   pointer-events: none;
 }
 
-.history-panel strong { font-weight: 500; }
+.history-panel strong {
+  font-weight: 500;
+}
 
 /* Unified Assets Drawer: top 3-tab segmented control & local imports / folders sub-views */
 .assets-top-tabs {
@@ -483,7 +487,9 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: background 120ms ease, color 120ms ease;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
 }
 .assets-top-tabs button:hover:not(:disabled) {
   color: var(--ok-n250);

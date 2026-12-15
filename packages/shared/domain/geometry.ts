@@ -12,8 +12,7 @@ export const MIN_ZOOM = 0.05;
 export const MAX_ZOOM = 8;
 
 function valid(...values: number[]) {
-  if (!values.every(Number.isFinite))
-    throw new Error("Geometry requires finite numbers");
+  if (!values.every(Number.isFinite)) throw new Error("Geometry requires finite numbers");
 }
 function viewportValid(viewport: Viewport) {
   valid(viewport.x, viewport.y, viewport.zoom);
@@ -36,11 +35,7 @@ export function worldToScreen(point: Point, viewport: Viewport): Point {
     y: point.y * viewport.zoom + viewport.y,
   };
 }
-export function zoomAtPoint(
-  viewport: Viewport,
-  screenPoint: Point,
-  nextZoom: number,
-): Viewport {
+export function zoomAtPoint(viewport: Viewport, screenPoint: Point, nextZoom: number): Viewport {
   valid(nextZoom);
   const anchor = screenToWorld(screenPoint, viewport);
   const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZoom));
@@ -58,8 +53,7 @@ export function selectionBounds(nodes: readonly Bounds[]): Bounds | null {
   let bottom = -Infinity;
   for (const node of nodes) {
     valid(node.x, node.y, node.width, node.height);
-    if (node.width < 0 || node.height < 0)
-      throw new Error("Bounds cannot have negative dimensions");
+    if (node.width < 0 || node.height < 0) throw new Error("Bounds cannot have negative dimensions");
     left = Math.min(left, node.x);
     top = Math.min(top, node.y);
     right = Math.max(right, node.x + node.width);
@@ -99,15 +93,9 @@ export function fitViewport(
 export function intersects(a: Bounds, b: Bounds): boolean {
   for (const bounds of [a, b]) {
     valid(bounds.x, bounds.y, bounds.width, bounds.height);
-    if (bounds.width < 0 || bounds.height < 0)
-      throw new Error("Bounds cannot have negative dimensions");
+    if (bounds.width < 0 || bounds.height < 0) throw new Error("Bounds cannot have negative dimensions");
   }
-  return (
-    a.x <= b.x + b.width &&
-    a.x + a.width >= b.x &&
-    a.y <= b.y + b.height &&
-    a.y + a.height >= b.y
-  );
+  return a.x <= b.x + b.width && a.x + a.width >= b.x && a.y <= b.y + b.height && a.y + a.height >= b.y;
 }
 export function normalizeBounds(from: Point, to: Point): Bounds {
   valid(from.x, from.y, to.x, to.y);

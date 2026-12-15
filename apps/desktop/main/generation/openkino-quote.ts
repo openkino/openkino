@@ -55,15 +55,11 @@ export async function requestOpenkinoQuote(
     activeSecrets: secrets,
   });
   const raw = await response.text();
-  if (!response.ok)
-    throw new Error(
-      redactSecrets(`Quote HTTP ${response.status}: ${raw}`, secrets),
-    );
+  if (!response.ok) throw new Error(redactSecrets(`Quote HTTP ${response.status}: ${raw}`, secrets));
   return quoteSchema.parse(JSON.parse(raw));
 }
 
 async function electronFetch(): Promise<typeof fetch> {
   const { net } = await import("electron");
-  return (url, init) =>
-    net.fetch(url as string, init as Parameters<typeof net.fetch>[1]);
+  return (url, init) => net.fetch(url as string, init as Parameters<typeof net.fetch>[1]);
 }

@@ -13,22 +13,29 @@ import { AGENT_SOURCE_OPTIONS, type AgentSourceOption } from "../../../../packag
 import { AgentHalo } from "./agent-presence/AgentPresence";
 import "./agent-chat.css";
 
-
 /** Same order and icons as the Home skill shortcuts the starters mirror. */
 const starterIcons = [Mic, MonitorPlay, Scissors, Clapperboard];
 
 function EmptyAgentState({ onPromptSelect }: { onPromptSelect(prompt: string): void }) {
   const copy = useDesktopCopy();
-  return <div className="openkino-agent-empty-state">
-    <img className="openkino-agent-empty-mark" src={openkinoMark} alt="" aria-hidden="true" />
-    <h1>{copy.agentGreeting}</h1>
-    <div className="openkino-agent-starters">
-      {copy.agentStarters.map(([title, prompt], index) => {
-        const Icon = starterIcons[index];
-        return <button type="button" key={title} title={prompt} onClick={() => onPromptSelect(prompt)}><Icon aria-hidden="true" /><span>{title}</span><ArrowRight aria-hidden="true" /></button>;
-      })}
+  return (
+    <div className="openkino-agent-empty-state">
+      <img className="openkino-agent-empty-mark" src={openkinoMark} alt="" aria-hidden="true" />
+      <h1>{copy.agentGreeting}</h1>
+      <div className="openkino-agent-starters">
+        {copy.agentStarters.map(([title, prompt], index) => {
+          const Icon = starterIcons[index];
+          return (
+            <button type="button" key={title} title={prompt} onClick={() => onPromptSelect(prompt)}>
+              <Icon aria-hidden="true" />
+              <span>{title}</span>
+              <ArrowRight aria-hidden="true" />
+            </button>
+          );
+        })}
+      </div>
     </div>
-  </div>;
+  );
 }
 
 export interface AgentChatPanelProps {
@@ -50,7 +57,21 @@ export interface AgentChatPanelProps {
   onPlatformSignIn?: () => void;
 }
 
-export function AgentChatPanel({ state, actions, project, selection, queue, sourceOptions, chatList, handoff, onLocate, viewingName, focusRequest, onCollapse, onPlatformSignIn }: AgentChatPanelProps) {
+export function AgentChatPanel({
+  state,
+  actions,
+  project,
+  selection,
+  queue,
+  sourceOptions,
+  chatList,
+  handoff,
+  onLocate,
+  viewingName,
+  focusRequest,
+  onCollapse,
+  onPlatformSignIn,
+}: AgentChatPanelProps) {
   const resolvedSourceOptions = sourceOptions ?? AGENT_SOURCE_OPTIONS;
   const copy = useDesktopCopy();
   // Menus portal into the panel so they keep its theme tokens and count as focus inside it.
@@ -58,20 +79,47 @@ export function AgentChatPanel({ state, actions, project, selection, queue, sour
   const [prefill, setPrefill] = useState<string>();
 
   return (
-    <aside ref={setPanel} className="openkino-agent-chat" data-running={state.running} data-testid="agent-panel" aria-label={copy.agentPanel}>
+    <aside
+      ref={setPanel}
+      className="openkino-agent-chat"
+      data-running={state.running}
+      data-testid="agent-panel"
+      aria-label={copy.agentPanel}
+    >
       <header className="openkino-agent-chat-header">
         <div className="openkino-agent-chat-header-row">
           <AgentChatSwitcher state={state} list={chatList} container={panel} />
-          {onCollapse && <button type="button" className="openkino-agent-collapse" aria-label={copy.agentCollapse} title={copy.agentCollapseShortcut} onClick={onCollapse}><PanelRightClose /></button>}
+          {onCollapse && (
+            <button
+              type="button"
+              className="openkino-agent-collapse"
+              aria-label={copy.agentCollapse}
+              title={copy.agentCollapseShortcut}
+              onClick={onCollapse}
+            >
+              <PanelRightClose />
+            </button>
+          )}
         </div>
-        {viewingName && <span className="openkino-agent-chat-context" title={copy.viewing(viewingName)}>
-          <Eye size={14} aria-hidden="true" />
-          <span>{copy.viewing(viewingName)}</span>
-        </span>}
-        <span className="openkino-agent-sr-only" data-testid="agent-session" data-session-id={state.sessionId}>{state.sessionId}</span>
+        {viewingName && (
+          <span className="openkino-agent-chat-context" title={copy.viewing(viewingName)}>
+            <Eye size={14} aria-hidden="true" />
+            <span>{copy.viewing(viewingName)}</span>
+          </span>
+        )}
+        <span className="openkino-agent-sr-only" data-testid="agent-session" data-session-id={state.sessionId}>
+          {state.sessionId}
+        </span>
       </header>
 
-      <AgentMessageList state={state} actions={actions} project={project} onLocate={onLocate} onPlatformSignIn={onPlatformSignIn} empty={<EmptyAgentState onPromptSelect={setPrefill} />} />
+      <AgentMessageList
+        state={state}
+        actions={actions}
+        project={project}
+        onLocate={onLocate}
+        onPlatformSignIn={onPlatformSignIn}
+        empty={<EmptyAgentState onPromptSelect={setPrefill} />}
+      />
 
       <AgentComposer
         state={state}
@@ -82,7 +130,10 @@ export function AgentChatPanel({ state, actions, project, selection, queue, sour
         handoff={handoff}
         prefill={prefill}
         focusRequest={focusRequest}
-        menuContainer={panel}        statusBar={<AgentModelMenu state={state} actions={actions} sourceOptions={resolvedSourceOptions} container={panel} />}
+        menuContainer={panel}
+        statusBar={
+          <AgentModelMenu state={state} actions={actions} sourceOptions={resolvedSourceOptions} container={panel} />
+        }
       />
       {/* Portaled: the panel is display:none while collapsed but the turn keeps running. */}
       <AgentHalo running={state.running} />

@@ -1,23 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { desktopCopy } from "../packages/shared/i18n/desktop-copy";
-import { agentErrorRecovery, canRetryAgentError, suggestedUpgradeModel } from "../apps/desktop/renderer/agent-chat/AgentMessageList";
+import {
+  agentErrorRecovery,
+  canRetryAgentError,
+  suggestedUpgradeModel,
+} from "../apps/desktop/renderer/agent-chat/AgentMessageList";
 import { openkinoAntigravityPrompt } from "../apps/desktop/main/agent/system-prompt";
 
 const antigravityCatalog = {
-  options: [{
-    id: "model",
-    name: "Model",
-    category: "model",
-    currentValue: "gemini-4-neon",
-    values: [
-      { value: "gemini-4-neon", name: "Gemini 4 Neon" },
-      { value: "gemini-4-carbon", name: "Gemini 4 Carbon" },
-      { value: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" },
-      { value: "gemini-pro-orchestrator-neon", name: "Orchestrator (Neon)" },
-      { value: "claude-opus-5-5", name: "Claude Opus 5.5" },
-      { value: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
-    ],
-  }],
+  options: [
+    {
+      id: "model",
+      name: "Model",
+      category: "model",
+      currentValue: "gemini-4-neon",
+      values: [
+        { value: "gemini-4-neon", name: "Gemini 4 Neon" },
+        { value: "gemini-4-carbon", name: "Gemini 4 Carbon" },
+        { value: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" },
+        { value: "gemini-pro-orchestrator-neon", name: "Orchestrator (Neon)" },
+        { value: "claude-opus-5-5", name: "Claude Opus 5.5" },
+        { value: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
+      ],
+    },
+  ],
 };
 
 describe("agent model-error recovery and Antigravity write guidance", () => {
@@ -49,10 +55,12 @@ describe("agent model-error recovery and Antigravity write guidance", () => {
     });
 
     const onOpus = {
-      options: [{
-        ...antigravityCatalog.options[0]!,
-        currentValue: "claude-opus-5-5",
-      }],
+      options: [
+        {
+          ...antigravityCatalog.options[0]!,
+          currentValue: "claude-opus-5-5",
+        },
+      ],
     };
     expect(suggestedUpgradeModel(onOpus)).toEqual({
       optionId: "model",

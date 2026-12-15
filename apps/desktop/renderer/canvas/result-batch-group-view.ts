@@ -12,26 +12,19 @@ function rectOf(node: CanvasNode): BatchRect {
   return { x: node.x, y: node.y, width: node.width, height: node.height };
 }
 
-function extendOnOverflow(
-  group: BatchRect,
-  content: BatchRect,
-  inset: number,
-): BatchRect {
+function extendOnOverflow(group: BatchRect, content: BatchRect, inset: number): BatchRect {
   const margin = Math.max(0, inset);
   const x = content.x < group.x ? content.x - margin : group.x;
   const y = content.y < group.y ? content.y - margin : group.y;
-  const right = content.x + content.width > group.x + group.width
-    ? content.x + content.width + margin
-    : group.x + group.width;
-  const bottom = content.y + content.height > group.y + group.height
-    ? content.y + content.height + margin
-    : group.y + group.height;
+  const right =
+    content.x + content.width > group.x + group.width ? content.x + content.width + margin : group.x + group.width;
+  const bottom =
+    content.y + content.height > group.y + group.height ? content.y + content.height + margin : group.y + group.height;
   return { x, y, width: right - x, height: bottom - y };
 }
 
 function sameRect(left: BatchRect, right: BatchRect): boolean {
-  return left.x === right.x && left.y === right.y &&
-    left.width === right.width && left.height === right.height;
+  return left.x === right.x && left.y === right.y && left.width === right.width && left.height === right.height;
 }
 
 /** Project an expanded batch gallery through its ancestor group frames.
@@ -56,9 +49,7 @@ export function batchGroupFrames(
     // BatchPlacement's groupFrame is optional so callers without a parent group
     // can use the same placement API.
     const directFrame = placement.groupFrame;
-    const bounds = frames.length === 0 && directFrame
-      ? { ...directFrame }
-      : extendOnOverflow(original, content, inset);
+    const bounds = frames.length === 0 && directFrame ? { ...directFrame } : extendOnOverflow(original, content, inset);
     frames.push({ groupId: group.id, bounds, extended: !sameRect(bounds, original) });
     content = bounds;
     parentId = group.parentId;
@@ -67,10 +58,7 @@ export function batchGroupFrames(
 }
 
 /** Combine view-only frames when several galleries share an ancestor. */
-export function mergeGroupFrames(
-  frames: readonly BatchGroupFrame[],
-  nodes: readonly CanvasNode[],
-): BatchGroupFrame[] {
+export function mergeGroupFrames(frames: readonly BatchGroupFrame[], nodes: readonly CanvasNode[]): BatchGroupFrame[] {
   const byId = new Map(nodes.map(node => [node.id, node]));
   const merged = new Map<string, BatchGroupFrame>();
   for (const frame of frames) {
@@ -81,10 +69,8 @@ export function mergeGroupFrames(
     }
     const x = Math.min(previous.bounds.x, frame.bounds.x);
     const y = Math.min(previous.bounds.y, frame.bounds.y);
-    const right = Math.max(previous.bounds.x + previous.bounds.width,
-      frame.bounds.x + frame.bounds.width);
-    const bottom = Math.max(previous.bounds.y + previous.bounds.height,
-      frame.bounds.y + frame.bounds.height);
+    const right = Math.max(previous.bounds.x + previous.bounds.width, frame.bounds.x + frame.bounds.width);
+    const bottom = Math.max(previous.bounds.y + previous.bounds.height, frame.bounds.y + frame.bounds.height);
     merged.set(frame.groupId, {
       groupId: frame.groupId,
       bounds: { x, y, width: right - x, height: bottom - y },
@@ -122,11 +108,19 @@ export function inlineStackGroupFrames(
   const frames = nodes.flatMap(stack => {
     if (!expandedStackIds.has(stack.id) || !stack.stackInline || !stack.parentId) return [];
     const visible = inlineStackFootprint(stack, membersByStack.get(stack.id) ?? [], true);
-    return batchGroupFrames(stack, { cards: [], bounds: {
-      x: stack.x, y: stack.y,
-      width: Math.max(stack.width, visible.width),
-      height: Math.max(stack.height, visible.height),
-    } }, nodes);
+    return batchGroupFrames(
+      stack,
+      {
+        cards: [],
+        bounds: {
+          x: stack.x,
+          y: stack.y,
+          width: Math.max(stack.width, visible.width),
+          height: Math.max(stack.height, visible.height),
+        },
+      },
+      nodes,
+    );
   });
   return mergeGroupFrames(frames, nodes);
 }

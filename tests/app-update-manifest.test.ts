@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  compareSemver,
-  isAllowedDownloadUrl,
-  resolveManualUpdate,
-} from "../apps/desktop/main/app/app-update-manifest";
+import { compareSemver, isAllowedDownloadUrl, resolveManualUpdate } from "../apps/desktop/main/app/app-update-manifest";
 
 const sampleManifest = {
   available: true,
@@ -81,9 +77,7 @@ describe("resolveManualUpdate", () => {
   it("returns null for same, older, unavailable, or invalid manifests", () => {
     expect(resolveManualUpdate(sampleManifest, "0.2.0", "win32", "x64")).toBeNull();
     expect(resolveManualUpdate(sampleManifest, "0.3.0", "win32", "x64")).toBeNull();
-    expect(
-      resolveManualUpdate({ ...sampleManifest, version: "0.2.0-beta.1" }, "0.2.0", "darwin", "arm64"),
-    ).toBeNull();
+    expect(resolveManualUpdate({ ...sampleManifest, version: "0.2.0-beta.1" }, "0.2.0", "darwin", "arm64")).toBeNull();
     expect(resolveManualUpdate({ ...sampleManifest, available: false }, "0.1.0", "win32", "x64")).toBeNull();
     expect(resolveManualUpdate({ ...sampleManifest, version: "not-semver" }, "0.1.0", "win32", "x64")).toBeNull();
     expect(resolveManualUpdate(sampleManifest, "bad-version", "win32", "x64")).toBeNull();
@@ -114,15 +108,19 @@ describe("resolveManualUpdate", () => {
   });
 
   it("respects a custom siteOrigin and normalizes trailing slashes", () => {
-    expect(
-      resolveManualUpdate(sampleManifest, "0.1.0", "darwin", "arm64", "https://staging.openkino.app/"),
-    ).toEqual({
+    expect(resolveManualUpdate(sampleManifest, "0.1.0", "darwin", "arm64", "https://staging.openkino.app/")).toEqual({
       version: "0.2.0",
       downloadUrl: "https://staging.openkino.app/api/releases/download?file=OpenKino-0.2.0-arm64.dmg",
     });
 
     expect(
-      resolveManualUpdate({ available: true, version: "0.2.0" }, "0.1.0", "win32", "x64", "https://staging.openkino.app/"),
+      resolveManualUpdate(
+        { available: true, version: "0.2.0" },
+        "0.1.0",
+        "win32",
+        "x64",
+        "https://staging.openkino.app/",
+      ),
     ).toEqual({
       version: "0.2.0",
       downloadUrl: "https://staging.openkino.app/download/",
@@ -132,7 +130,9 @@ describe("resolveManualUpdate", () => {
 
 describe("isAllowedDownloadUrl", () => {
   it("allows https URLs on the OpenKino origin and rejects other origins or schemes", () => {
-    expect(isAllowedDownloadUrl("https://openkino.app/api/releases/download?file=OpenKino-0.2.0-win32-x64.zip")).toBe(true);
+    expect(isAllowedDownloadUrl("https://openkino.app/api/releases/download?file=OpenKino-0.2.0-win32-x64.zip")).toBe(
+      true,
+    );
     expect(isAllowedDownloadUrl("https://openkino.app/download/")).toBe(true);
     expect(isAllowedDownloadUrl("http://openkino.app/download/")).toBe(false);
     expect(isAllowedDownloadUrl("https://openkino.app.evil.example/download/")).toBe(false);

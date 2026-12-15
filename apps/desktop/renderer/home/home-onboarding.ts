@@ -17,7 +17,16 @@ export const homeSkills = [
   { id: "storyboard-film", label: "分镜成片", prompt: skillDrafts["storyboard-film"] },
 ] as const;
 
-export type AgentEntryRequest = { id: string; projectId: string; text: string; submit: boolean; recovered?: boolean; model?: import('./home-models').HomeAgentModel; options?: unknown; nodeIds?: string[] };
+export type AgentEntryRequest = {
+  id: string;
+  projectId: string;
+  text: string;
+  submit: boolean;
+  recovered?: boolean;
+  model?: import("./home-models").HomeAgentModel;
+  options?: unknown;
+  nodeIds?: string[];
+};
 const entryKey = (projectId: string) => `openkino:agent-entry:${projectId}`;
 export function saveAgentEntry(request: AgentEntryRequest) {
   // Recovery is always draft-only. Restart/reconnect never replays inference.
@@ -28,13 +37,24 @@ export function clearAgentEntry(projectId: string, requestId: string) {
   try {
     const value = JSON.parse(localStorage.getItem(entryKey(projectId)) ?? "null");
     if (value?.id === requestId) localStorage.removeItem(entryKey(projectId));
-  } catch { /* Unavailable local UI state only means the notice may reappear. */ }
+  } catch {
+    /* Unavailable local UI state only means the notice may reappear. */
+  }
 }
 export function readAgentEntry(projectId: string): AgentEntryRequest | undefined {
   try {
     const value = JSON.parse(localStorage.getItem(entryKey(projectId)) ?? "null");
-    if (value?.projectId === projectId && typeof value.id === "string" && typeof value.text === "string" && value.text.trim())
+    if (
+      value?.projectId === projectId &&
+      typeof value.id === "string" &&
+      typeof value.text === "string" &&
+      value.text.trim()
+    )
       return { ...value, submit: false, recovered: true };
-  } catch { /* Old/invalid local UI state does not prevent opening a project. */ }
+  } catch {
+    /* Old/invalid local UI state does not prevent opening a project. */
+  }
 }
-export const homeProjectName = (text: string) => deriveProjectNameFromPrompt(text, 20) ?? (Array.from(text.trim().replace(/\s+/g, " ")).slice(0, 20).join("").trimEnd() || "未命名项目");
+export const homeProjectName = (text: string) =>
+  deriveProjectNameFromPrompt(text, 20) ??
+  (Array.from(text.trim().replace(/\s+/g, " ")).slice(0, 20).join("").trimEnd() || "未命名项目");

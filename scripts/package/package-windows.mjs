@@ -31,8 +31,14 @@ const out = args.out || join(root, "release", "win-test");
 const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const electronVersion = pkg.devDependencies.electron;
 
-const sha256 = async (file) => createHash("sha256").update(await readFile(file)).digest("hex");
-const sha512 = async (file) => `sha512-${createHash("sha512").update(await readFile(file)).digest("base64")}`;
+const sha256 = async file =>
+  createHash("sha256")
+    .update(await readFile(file))
+    .digest("hex");
+const sha512 = async file =>
+  `sha512-${createHash("sha512")
+    .update(await readFile(file))
+    .digest("base64")}`;
 
 async function downloadIfMissing(urls, dest) {
   if (existsSync(dest)) return;
@@ -85,7 +91,10 @@ await downloadIfMissing(
 );
 await downloadIfMissing(
   [
-    { url: `https://npmmirror.com/mirrors/electron/${electronVersion}/electron-v${electronVersion}-win32-x64.zip`, noProxy: true },
+    {
+      url: `https://npmmirror.com/mirrors/electron/${electronVersion}/electron-v${electronVersion}-win32-x64.zip`,
+      noProxy: true,
+    },
     `https://github.com/electron/electron/releases/download/v${electronVersion}/electron-v${electronVersion}-win32-x64.zip`,
   ],
   electronZip,
@@ -101,16 +110,20 @@ await downloadIfMissing(
 );
 
 const prebuiltFfmpegDir = join(staging, "ffmpeg-bin");
-const hasPrebuiltFfmpeg = existsSync(join(prebuiltFfmpegDir, "ffmpeg.exe")) && existsSync(join(prebuiltFfmpegDir, "ffprobe.exe"));
+const hasPrebuiltFfmpeg =
+  existsSync(join(prebuiltFfmpegDir, "ffmpeg.exe")) && existsSync(join(prebuiltFfmpegDir, "ffprobe.exe"));
 const ffmpegArchiveName = "ffmpeg-n8.1-latest-win64-lgpl-8.1.zip";
 const ffmpegZip = join(staging, "ffmpeg", ffmpegArchiveName);
 if (!hasPrebuiltFfmpeg) {
-  const ffmpegUrl = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-lgpl-8.1.zip";
+  const ffmpegUrl =
+    "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-lgpl-8.1.zip";
   await downloadIfMissing(ffmpegUrl, ffmpegZip);
 }
 
 const electronSums = await readFile(electronSumsFile, "utf8");
-const electronSumMatch = electronSums.match(new RegExp(`^([0-9a-f]{64}) \\*electron-v${electronVersion}-win32-x64\\.zip$`, "m"));
+const electronSumMatch = electronSums.match(
+  new RegExp(`^([0-9a-f]{64}) \\*electron-v${electronVersion}-win32-x64\\.zip$`, "m"),
+);
 if (!electronSumMatch) throw new Error(`Missing SHASUMS256 entry for electron-v${electronVersion}-win32-x64.zip`);
 
 const pinnedChecks = {
@@ -118,7 +131,7 @@ const pinnedChecks = {
   [nodeZip]: "7df0bc9375723f4a86b3aa1b7cc73342423d9677a8df4538aca31a049e309c29",
 };
 for (const [file, expected] of Object.entries(pinnedChecks)) {
-  if (await sha256(file) !== expected) throw new Error(`Checksum mismatch: ${file}`);
+  if ((await sha256(file)) !== expected) throw new Error(`Checksum mismatch: ${file}`);
 }
 
 // 2. Stage win32-x64 native npm dependencies matching package-lock.json.
@@ -155,7 +168,7 @@ for (const entry of nativePackages) {
       stdio: "inherit",
     });
   }
-  if (await sha512(entry.tarball) !== entry.integrity) {
+  if ((await sha512(entry.tarball)) !== entry.integrity) {
     throw new Error(`Integrity mismatch: ${entry.tarball}`);
   }
 }
@@ -165,7 +178,10 @@ process.env.CANVAS_STUDIO_DISTRIBUTION = "openkino";
 process.env.OPENKINO_FAST_BUILD = "1";
 execFileSync("npx", ["vite", "build"], { cwd: root, stdio: "inherit", env: process.env });
 await buildElectron({ platform: "win32" });
-execFileSync(process.execPath, [join(root, "scripts/build/assert-no-dev-mock-provider.mjs")], { cwd: root, stdio: "inherit" });
+execFileSync(process.execPath, [join(root, "scripts/build/assert-no-dev-mock-provider.mjs")], {
+  cwd: root,
+  stdio: "inherit",
+});
 
 // 4. Extract Windows ffmpeg/ffprobe & node.exe into temporary resources dir.
 const resources = await mkdtemp(join(tmpdir(), "openkino-win-resources-"));
@@ -182,7 +198,7 @@ if (hasPrebuiltFfmpeg) {
   }
 } else {
   const ffmpegListing = execFileSync("/usr/bin/unzip", ["-Z1", ffmpegZip], { encoding: "utf8" }).split("\n");
-  const ffmpegPrefix = ffmpegListing.find((line) => line.endsWith("/bin/ffmpeg.exe"))?.replace(/\/bin\/ffmpeg\.exe$/, "");
+  const ffmpegPrefix = ffmpegListing.find(line => line.endsWith("/bin/ffmpeg.exe"))?.replace(/\/bin\/ffmpeg\.exe$/, "");
   if (!ffmpegPrefix) throw new Error(`Could not locate bin/ffmpeg.exe inside ${ffmpegZip}`);
   for (const member of ["bin/ffmpeg.exe", "bin/ffprobe.exe", "LICENSE.txt"]) {
     await unzipEntry(ffmpegZip, `${ffmpegPrefix}/${member}`, join(resources, "media", "bin"));
@@ -194,7 +210,11 @@ for (const member of ["node.exe", "LICENSE"]) {
 
 // Stage Film Studio + Windows headless shell.
 execFileSync(process.execPath, [join(root, "scripts/prepare/stage-film.mjs")], { cwd: root, stdio: "inherit" });
-execFileSync(process.execPath, [join(root, "scripts/prepare/stage-film-browser.mjs"), "--platform", "win32", "--arch", "x64"], { cwd: root, stdio: "inherit" });
+execFileSync(
+  process.execPath,
+  [join(root, "scripts/prepare/stage-film-browser.mjs"), "--platform", "win32", "--arch", "x64"],
+  { cwd: root, stdio: "inherit" },
+);
 
 // The repo installs with pnpm's isolated linker; the packager gets a throwaway flat production tree.
 const stagedRuntime = await stageProductionNodeModules({ platform: "win32", arch: "x64" });
@@ -207,9 +227,15 @@ await pruneStagedNodeModules(stagedRuntime.nodeModules, [
   /\/node_modules\/fsevents(?:\/|$)/,
   /\/node_modules\/@earendil-works\/pi-tui\/native\/(?:darwin|linux)(?:\/|$)/,
 ]);
-for (const requiredModule of ["openai/package.json", "openai/index.mjs", "@earendil-works/pi-ai/dist/api/openai-completions.js"]) {
+for (const requiredModule of [
+  "openai/package.json",
+  "openai/index.mjs",
+  "@earendil-works/pi-ai/dist/api/openai-completions.js",
+]) {
   await access(join(stagedRuntime.nodeModules, requiredModule)).catch(() => {
-    throw new Error(`Missing required cloud Agent runtime module after staging/pruning: node_modules/${requiredModule}`);
+    throw new Error(
+      `Missing required cloud Agent runtime module after staging/pruning: node_modules/${requiredModule}`,
+    );
   });
 }
 
@@ -248,7 +274,10 @@ const [appDir] = await packager({
       metadata.canvasStudioDistribution = "openkino";
       if (args.version) metadata.version = args.version;
       metadata.canvasStudioBuildTime = new Date().toISOString();
-      metadata.canvasStudioBuildCommit = execFileSync("git", ["rev-parse", "--short=7", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+      metadata.canvasStudioBuildCommit = execFileSync("git", ["rev-parse", "--short=7", "HEAD"], {
+        cwd: root,
+        encoding: "utf8",
+      }).trim();
       await writeFile(metadataPath, JSON.stringify(metadata, null, 2) + "\n");
       await cp(stagedRuntime.nodeModules, join(buildPath, "node_modules"), { recursive: true });
       for (const entry of nativePackages) {
@@ -269,10 +298,10 @@ const [appDir] = await packager({
 for (const name of ["lucide-react", "react", "react-dom", "elkjs", "three", "postprocessing"]) {
   const code = await Promise.all(
     (await readdir(join(appDir, "resources/app/dist-electron")))
-      .filter((file) => file.endsWith(".cjs"))
-      .map((file) => readFile(join(appDir, "resources/app/dist-electron", file), "utf8")),
+      .filter(file => file.endsWith(".cjs"))
+      .map(file => readFile(join(appDir, "resources/app/dist-electron", file), "utf8")),
   );
-  if (code.some((text) => new RegExp(`(?:require|import)\\s*\\(\\s*['"]${name}(?:/[^'"]*)?['"]`).test(text))) {
+  if (code.some(text => new RegExp(`(?:require|import)\\s*\\(\\s*['"]${name}(?:/[^'"]*)?['"]`).test(text))) {
     throw new Error(`Cannot trim external runtime dependency: ${name}`);
   }
   await rm(join(appDir, "resources/app/node_modules", name), { recursive: true, force: true });
@@ -319,7 +348,10 @@ if (report.machO.length || report.nonPe.length || report.symlinks.length) {
 }
 execFileSync(
   process.execPath,
-  [join(root, "scripts/package/check-windows-startup-imports.mjs"), join(appDir, "resources/app/dist-electron/main.cjs")],
+  [
+    join(root, "scripts/package/check-windows-startup-imports.mjs"),
+    join(appDir, "resources/app/dist-electron/main.cjs"),
+  ],
   { cwd: root, stdio: "inherit" },
 );
 
@@ -331,8 +363,17 @@ await rm(resources, { recursive: true, force: true });
 
 // Restore host-platform film-browsers staging so local macOS packaging stays clean.
 if (process.platform === "darwin") {
-  execFileSync(process.execPath, [join(root, "scripts/prepare/stage-film-browser.mjs")], { cwd: root, stdio: "inherit" });
+  execFileSync(process.execPath, [join(root, "scripts/prepare/stage-film-browser.mjs")], {
+    cwd: root,
+    stdio: "inherit",
+  });
 }
 
 await stagedRuntime.cleanup();
-console.log(JSON.stringify({ appDir, zip: zipPath, sha256: await sha256(zipPath), size: (await lstat(zipPath)).size, scan: report.pe }, null, 2));
+console.log(
+  JSON.stringify(
+    { appDir, zip: zipPath, sha256: await sha256(zipPath), size: (await lstat(zipPath)).size, scan: report.pe },
+    null,
+    2,
+  ),
+);

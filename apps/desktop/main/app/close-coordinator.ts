@@ -29,17 +29,23 @@ export function createCloseErrorReporter(dependencies: {
   showCloseFailureNotice: (message: string) => Promise<unknown>;
 }): (error: Error) => void {
   let noticePending = false;
-  return (error) => {
+  return error => {
     if (dependencies.refuseCloseDuringFileSelection()) return;
     const code = "code" in error ? error.code : undefined;
     if (code === CLOSE_CANCELLED_BY_USER || code === CLOSE_PREPARE_FAILED || noticePending) return;
     noticePending = true;
     void Promise.resolve()
-      .then(() => code === "AGENT_PROCESS_DRAIN_FAILED"
-        ? dependencies.showAgentCleanupNotice()
-        : dependencies.showCloseFailureNotice(error.message))
-      .catch(() => { /* Diagnostic failure must not prevent a later close retry. */ })
-      .finally(() => { noticePending = false; });
+      .then(() =>
+        code === "AGENT_PROCESS_DRAIN_FAILED"
+          ? dependencies.showAgentCleanupNotice()
+          : dependencies.showCloseFailureNotice(error.message),
+      )
+      .catch(() => {
+        /* Diagnostic failure must not prevent a later close retry. */
+      })
+      .finally(() => {
+        noticePending = false;
+      });
   };
 }
 
@@ -56,11 +62,7 @@ export class CloseCoordinator {
     options: CloseCoordinatorOptions = {},
   ) {
     this.prepareTimeoutMs = options.prepareTimeoutMs ?? 15_000;
-    if (
-      !Number.isSafeInteger(this.prepareTimeoutMs) ||
-      this.prepareTimeoutMs < 1 ||
-      this.prepareTimeoutMs > 15_000
-    )
+    if (!Number.isSafeInteger(this.prepareTimeoutMs) || this.prepareTimeoutMs < 1 || this.prepareTimeoutMs > 15_000)
       throw new RangeError("Renderer preparation timeout must be 1–15000 ms");
   }
 
@@ -80,9 +82,7 @@ export class CloseCoordinator {
 
   private report(error: unknown): void {
     try {
-      this.dependencies.reportError?.(
-        error instanceof Error ? error : new Error(String(error)),
-      );
+      this.dependencies.reportError?.(error instanceof Error ? error : new Error(String(error)));
     } catch {
       // A diagnostic callback must not turn a safe refusal to close into an
       // unhandled rejection, or prevent a subsequent user-initiated retry.
@@ -93,12 +93,7 @@ export class CloseCoordinator {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(
-        () =>
-          reject(
-            new Error(
-              "Renderer did not acknowledge pending edits before the close timeout",
-            ),
-          ),
+        () => reject(new Error("Renderer did not acknowledge pending edits before the close timeout")),
         this.prepareTimeoutMs,
       );
     });
@@ -106,10 +101,7 @@ export class CloseCoordinator {
       // Promise.race installs handlers on both branches. A late rejection after
       // timeout is consumed, and a late true acknowledgement cannot trigger finish.
       return (
-        (await Promise.race([
-          Promise.resolve().then(() => this.dependencies.prepareRenderer()),
-          timeout,
-        ])) === true
+        (await Promise.race([Promise.resolve().then(() => this.dependencies.prepareRenderer()), timeout])) === true
       );
     } finally {
       if (timer !== undefined) clearTimeout(timer);

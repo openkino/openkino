@@ -24,7 +24,16 @@ copyFileSync(join(source, "package.json"), join(runtime, "package.json"));
 copyFileSync(join(source, "pnpm-lock.yaml"), join(runtime, "pnpm-lock.yaml"));
 execFileSync(
   "pnpm",
-  ["--dir", runtime, "--ignore-workspace", "install", "--prod", "--ignore-scripts", "--frozen-lockfile", "--node-linker=hoisted"],
+  [
+    "--dir",
+    runtime,
+    "--ignore-workspace",
+    "install",
+    "--prod",
+    "--ignore-scripts",
+    "--frozen-lockfile",
+    "--node-linker=hoisted",
+  ],
   { cwd: root, stdio: "inherit" },
 );
 const runtimeModules = join(runtime, "node_modules");
@@ -57,5 +66,12 @@ rmSync(runtime, { recursive: true, force: true });
 
 const files = pack.files.length + runtimeFiles;
 const megabytes = Number(execFileSync("du", ["-sk", target], { encoding: "utf8" }).split("\t")[0]) / 1024;
-console.log(JSON.stringify({ staged: relative(root, target), packageFiles: files, dependencies, megabytes: Math.round(megabytes) }));
+console.log(
+  JSON.stringify({
+    staged: relative(root, target),
+    packageFiles: files,
+    dependencies,
+    megabytes: Math.round(megabytes),
+  }),
+);
 statSync(join(target, "studio", "ui", "dist", "index.html")); // the UI must be in the published set

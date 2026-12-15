@@ -24,27 +24,37 @@ export function createElectronFilmHost(dataRoot: string): FilmHost {
       windowsHide: true,
     });
     activeChild = child;
-    child.once("exit", () => { if (activeChild === child) activeChild = null; });
+    child.once("exit", () => {
+      if (activeChild === child) activeChild = null;
+    });
     return {
-      send: (message) => child.send(message as object),
-      onMessage: (listener) => child.on("message", listener),
-      onExit: (listener) => child.on("exit", listener),
+      send: message => child.send(message as object),
+      onMessage: listener => child.on("message", listener),
+      onExit: listener => child.on("exit", listener),
     };
   };
   const host = new FilmHost({
     fork: electronFork,
     // Standalone Node cannot execute scripts inside app.asar; load the unpacked entry in packaged builds.
     entry: path.join(__dirname, "film-studio-process.mjs").replace(/\.asar([\\/])/, ".asar.unpacked$1"),
-    packageDir: app.isPackaged ? path.join(process.resourcesPath, "film") : path.join(app.getAppPath(), "packages", "film"),
+    packageDir: app.isPackaged
+      ? path.join(process.resourcesPath, "film")
+      : path.join(app.getAppPath(), "packages", "film"),
     homeDir: path.join(dataRoot, "film-studio"),
     // The headless shell ships with the app (scripts/stage-film-browser.mjs); dev runs use the same staged copy.
-    browsersDir: app.isPackaged ? path.join(process.resourcesPath, "film-browsers") : path.join(app.getAppPath(), "release", "film-browsers"),
+    browsersDir: app.isPackaged
+      ? path.join(process.resourcesPath, "film-browsers")
+      : path.join(app.getAppPath(), "release", "film-browsers"),
     fontDirs: [path.join(app.getAppPath(), "assets", "fonts"), path.join(dataRoot, "fonts")],
   });
-  app.once("will-quit", () => { void host.stop().catch(() => undefined); });
+  app.once("will-quit", () => {
+    void host.stop().catch(() => undefined);
+  });
   process.once("exit", () => {
     if (activeChild?.pid && process.platform === "win32") {
-      try { spawnSync("taskkill", ["/pid", String(activeChild.pid), "/T", "/F"], { windowsHide: true }); } catch {}
+      try {
+        spawnSync("taskkill", ["/pid", String(activeChild.pid), "/T", "/F"], { windowsHide: true });
+      } catch {}
     } else {
       activeChild?.kill();
     }

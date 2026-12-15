@@ -35,17 +35,29 @@ export function platformFeatures(platform: string): PlatformFeatures {
   const intelMac = mac && typeof process !== "undefined" && process.arch === "x64";
   const nativeMac = mac && !intelMac;
   return {
-    videoEditor: true, localRuntimes: nativeMac, macChrome: mac,
-    faceInference: nativeMac, vst3: nativeMac, hdrExport: nativeMac, heicImport: mac, jianying: mac,
-    webProjectPack: mac, localInterpolation: nativeMac, localPersonMatte: nativeMac,
+    videoEditor: true,
+    localRuntimes: nativeMac,
+    macChrome: mac,
+    faceInference: nativeMac,
+    vst3: nativeMac,
+    hdrExport: nativeMac,
+    heicImport: mac,
+    jianying: mac,
+    webProjectPack: mac,
+    localInterpolation: nativeMac,
+    localPersonMatte: nativeMac,
   };
 }
 
 /** Canvas media operations that need a platform feature; elsewhere they are neither offered nor listed to Agents. */
 const canvasOperationFeature = {
-  reframe_video: "faceInference", person_cutout_video: "localPersonMatte", interpolate_video_local: "localInterpolation",
+  reframe_video: "faceInference",
+  person_cutout_video: "localPersonMatte",
+  interpolate_video_local: "localInterpolation",
 } as const satisfies Record<string, keyof PlatformFeatures>;
 
 export function unsupportedCanvasOperations(features: PlatformFeatures): string[] {
-  return Object.entries(canvasOperationFeature).filter(([, feature]) => !features[feature]).map(([operation]) => operation);
+  return Object.entries(canvasOperationFeature)
+    .filter(([, feature]) => !features[feature])
+    .map(([operation]) => operation);
 }

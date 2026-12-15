@@ -31,7 +31,9 @@ if (process.platform === "darwin") {
     await mkdir(iconset);
     for (const size of [16, 32, 128, 256, 512]) {
       for (const scale of [1, 2]) {
-        await sharp(source).resize(size * scale, size * scale).png()
+        await sharp(source)
+          .resize(size * scale, size * scale)
+          .png()
           .toFile(join(iconset, `icon_${size}x${size}${scale === 2 ? "@2x" : ""}.png`));
       }
     }

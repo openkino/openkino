@@ -1,12 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Users } from "lucide-react";
-import {
-  COMMUNITY_URLS,
-  DiscordIcon,
-  GitHubIcon,
-  WeChatGroupDialog,
-  WeChatIcon,
-} from "./community-links";
+import { COMMUNITY_URLS, DiscordIcon, GitHubIcon, WeChatGroupDialog, WeChatIcon } from "./community-links";
 
 export function HomeCommunityMenu({ english }: { english: boolean }) {
   const [open, setOpen] = useState(false);
@@ -65,7 +59,7 @@ export function HomeCommunityMenu({ english }: { english: boolean }) {
           className="home-sidebar-row home-community-trigger"
           aria-expanded={open}
           aria-haspopup="menu"
-          onClick={() => setOpen((value) => !value)}
+          onClick={() => setOpen(value => !value)}
         >
           <Users size={19} aria-hidden="true" />
           <span>{english ? "Join Community" : "加入社群"}</span>
@@ -81,9 +75,7 @@ export function HomeCommunityMenu({ english }: { english: boolean }) {
             onMouseLeave={scheduleClose}
           >
             <div className="home-community-group">
-              <span className="home-community-heading">
-                {english ? "Official Community" : "官方社区"}
-              </span>
+              <span className="home-community-heading">{english ? "Official Community" : "官方社区"}</span>
               <div className="home-community-icons">
                 <button
                   type="button"
@@ -124,20 +116,12 @@ export function HomeCommunityMenu({ english }: { english: boolean }) {
         )}
       </div>
 
-      <button
-        type="button"
-        className="home-sidebar-row"
-        onClick={() => openExternal(COMMUNITY_URLS.github)}
-      >
+      <button type="button" className="home-sidebar-row" onClick={() => openExternal(COMMUNITY_URLS.github)}>
         <GitHubIcon size={18} />
         <span>Star on GitHub</span>
       </button>
 
-      <WeChatGroupDialog
-        open={wechatOpen}
-        english={english}
-        onClose={() => setWechatOpen(false)}
-      />
+      <WeChatGroupDialog open={wechatOpen} english={english} onClose={() => setWechatOpen(false)} />
     </>
   );
 }

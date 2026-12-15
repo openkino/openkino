@@ -11,7 +11,9 @@
   border-radius: var(--prompt-status-radius, 14px);
   pointer-events: none;
 }
-.prompt-generation-status[data-prompt-state="unknown"] { box-shadow: none; }
+.prompt-generation-status[data-prompt-state="unknown"] {
+  box-shadow: none;
+}
 .prompt-generation-badge {
   position: absolute;
   right: 6px;
@@ -28,21 +30,67 @@
   box-shadow: var(--tap-menu-shadow, 0 4px 16px #0006);
   font-size: 11px;
   line-height: 15px;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
   white-space: nowrap;
   pointer-events: auto;
 }
-[data-prompt-state="unknown"] > .prompt-generation-badge { color: var(--ok-n200); }
-.prompt-generation-badge:focus-visible { outline: 2px solid var(--ok-primary-text); outline-offset: 2px; }
+[data-prompt-state="unknown"] > .prompt-generation-badge {
+  color: var(--ok-n200);
+}
+.prompt-generation-badge:focus-visible {
+  outline: 2px solid var(--ok-primary-text);
+  outline-offset: 2px;
+}
 .prompt-generation-badge:hover,
-.prompt-generation-badge:focus-visible { background: var(--ok-hover); border-color: var(--ok-n500); }
-.prompt-generation-tooltip { display: none; position: absolute; top: calc(100% + 6px); right: 0; width: 220px; padding: 8px 10px; white-space: normal; background: var(--ok-card); color: var(--ok-n050); border: 1px solid var(--ok-outline); border-radius: var(--ok-radius-control); box-shadow: var(--tap-menu-shadow, 0 4px 16px #0006); }
+.prompt-generation-badge:focus-visible {
+  background: var(--ok-hover);
+  border-color: var(--ok-n500);
+}
+.prompt-generation-tooltip {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 220px;
+  padding: 8px 10px;
+  white-space: normal;
+  background: var(--ok-card);
+  color: var(--ok-n050);
+  border: 1px solid var(--ok-outline);
+  border-radius: var(--ok-radius-control);
+  box-shadow: var(--tap-menu-shadow, 0 4px 16px #0006);
+}
 .prompt-generation-badge:focus .prompt-generation-tooltip,
-.prompt-generation-badge:hover .prompt-generation-tooltip { display: block; }
-.prompt-generation-status.compact { position: relative; display: inline-block; inset: auto; box-shadow: none; }
-.prompt-generation-status.compact .prompt-generation-badge { position: relative; right: auto; top: auto; display: inline-block; transform: none; }
-.prompt-generation-status.compact .prompt-generation-tooltip { left: 0; right: auto; }
+.prompt-generation-badge:hover .prompt-generation-tooltip {
+  display: block;
+}
+.prompt-generation-status.compact {
+  position: relative;
+  display: inline-block;
+  inset: auto;
+  box-shadow: none;
+}
+.prompt-generation-status.compact .prompt-generation-badge {
+  position: relative;
+  right: auto;
+  top: auto;
+  display: inline-block;
+  transform: none;
+}
+.prompt-generation-status.compact .prompt-generation-tooltip {
+  left: 0;
+  right: auto;
+}
 /* Keep batch controls below the top-right status, leaving favorites unobscured. */
-.result-batch-root:has(> .prompt-generation-status) > .node-body > .result-batch-root-actions { top: 36px; }
-.inline-stack-media { position: relative; --prompt-status-radius: calc(var(--canvas-card-radius, 14px) - 1px); }
-.result-batch-card { --prompt-status-radius: var(--canvas-card-radius, 14px); }
+.result-batch-root:has(> .prompt-generation-status) > .node-body > .result-batch-root-actions {
+  top: 36px;
+}
+.inline-stack-media {
+  position: relative;
+  --prompt-status-radius: calc(var(--canvas-card-radius, 14px) - 1px);
+}
+.result-batch-card {
+  --prompt-status-radius: var(--canvas-card-radius, 14px);
+}

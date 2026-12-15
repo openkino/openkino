@@ -1,7 +1,7 @@
-import type { ProjectStore } from '../canvas/storage';
-import type { Project } from '../../../../packages/shared/ipc/types';
-import type { CloudSync } from './cloud-sync';
-import type { CloudCommands, CloudOperation } from './cloud-commands';
+import type { ProjectStore } from "../canvas/storage";
+import type { Project } from "../../../../packages/shared/ipc/types";
+import type { CloudSync } from "./cloud-sync";
+import type { CloudCommands, CloudOperation } from "./cloud-commands";
 
 export class CloudAutoSync {
   private timer?: ReturnType<typeof setTimeout>;
@@ -9,8 +9,18 @@ export class CloudAutoSync {
   private waitingForOperation = false;
   private readonly unsubscribe: () => void;
 
-  constructor(private readonly deps: { store: ProjectStore; sync: CloudSync; commands: CloudCommands; loggedIn: () => boolean; delayMs?: number }) {
-    this.unsubscribe = deps.store.subscribeCommitted(project => { void this.changed(project); });
+  constructor(
+    private readonly deps: {
+      store: ProjectStore;
+      sync: CloudSync;
+      commands: CloudCommands;
+      loggedIn: () => boolean;
+      delayMs?: number;
+    },
+  ) {
+    this.unsubscribe = deps.store.subscribeCommitted(project => {
+      void this.changed(project);
+    });
   }
 
   async changed(project: Project) {
@@ -19,7 +29,9 @@ export class CloudAutoSync {
     this.timer = undefined;
     const status = await this.deps.sync.status(project);
     if (!status.autoSync || !this.deps.loggedIn() || !status.dirty) return;
-    this.timer = setTimeout(() => { void this.fire(project.id); }, this.deps.delayMs ?? 120_000);
+    this.timer = setTimeout(() => {
+      void this.fire(project.id);
+    }, this.deps.delayMs ?? 120_000);
   }
 
   notifyOperation(operation: CloudOperation | undefined) {
@@ -38,7 +50,10 @@ export class CloudAutoSync {
 
   private async fire(projectId: string) {
     this.timer = undefined;
-    if (this.deps.commands.cloudOperation()) { this.waitingForOperation = true; return; }
+    if (this.deps.commands.cloudOperation()) {
+      this.waitingForOperation = true;
+      return;
+    }
     if (this.deps.store.currentId !== projectId) return;
     const project = this.deps.store.current;
     const status = await this.deps.sync.status(project);

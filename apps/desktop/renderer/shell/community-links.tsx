@@ -70,7 +70,7 @@ export function WeChatGroupDialog({
       role="dialog"
       aria-modal="true"
       aria-label={english ? "OpenKino WeCom VIP Group" : "OpenKino VIP 内测群"}
-      onPointerDown={(event) => {
+      onPointerDown={event => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
@@ -78,26 +78,14 @@ export function WeChatGroupDialog({
         <div className="home-wechat-head">
           <div>
             <strong>{english ? "OpenKino VIP Group" : "OpenKino VIP 内测群"}</strong>
-            <span>
-              {english
-                ? "Scan with WeChat or WeCom to join"
-                : "使用微信或企业微信扫码加入"}
-            </span>
+            <span>{english ? "Scan with WeChat or WeCom to join" : "使用微信或企业微信扫码加入"}</span>
           </div>
-          <button
-            type="button"
-            className="home-wechat-close"
-            aria-label={english ? "Close" : "关闭"}
-            onClick={onClose}
-          >
+          <button type="button" className="home-wechat-close" aria-label={english ? "Close" : "关闭"} onClick={onClose}>
             <X size={16} aria-hidden="true" />
           </button>
         </div>
         <div className="home-wechat-qr">
-          <img
-            src={wechatGroupQr}
-            alt={english ? "OpenKino VIP Group QR code" : "OpenKino VIP 内测群二维码"}
-          />
+          <img src={wechatGroupQr} alt={english ? "OpenKino VIP Group QR code" : "OpenKino VIP 内测群二维码"} />
         </div>
         <p className="home-wechat-foot">
           {english

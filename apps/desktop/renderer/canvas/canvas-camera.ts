@@ -36,9 +36,17 @@ export function wheelZoomFactor(deltaY: number, unit: number, deltaMode = 0): nu
   return Math.exp(-scaled * gain);
 }
 
-export function wheelViewport(current: Viewport, event: Pick<WheelEvent, "deltaX" | "deltaY"> & { ctrlKey?: boolean; metaKey?: boolean; deltaMode?: number }, unit: number, point: Point): Viewport {
+export function wheelViewport(
+  current: Viewport,
+  event: Pick<WheelEvent, "deltaX" | "deltaY"> & { ctrlKey?: boolean; metaKey?: boolean; deltaMode?: number },
+  unit: number,
+  point: Point,
+): Viewport {
   if (event.ctrlKey || event.metaKey) {
-    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, current.zoom * wheelZoomFactor(event.deltaY, unit, event.deltaMode)));
+    const nextZoom = Math.max(
+      MIN_ZOOM,
+      Math.min(MAX_ZOOM, current.zoom * wheelZoomFactor(event.deltaY, unit, event.deltaMode)),
+    );
     return zoomAtPoint(current, point, nextZoom);
   }
   return { ...current, x: current.x - event.deltaX * unit, y: current.y - event.deltaY * unit };
@@ -48,11 +56,21 @@ export function panViewport(viewport: Viewport, start: Point, point: Point): Vie
   return { ...viewport, x: viewport.x + point.x - start.x, y: viewport.y + point.y - start.y };
 }
 
-export function edgeGeometry(edge: Pick<CanvasEdge, "sourceOutputIndex">, source: Pick<CanvasNode, "kind" | "x" | "y" | "width" | "height" | "config">, target: Pick<CanvasNode, "x" | "y" | "width" | "height">, zoom: number) {
+export function edgeGeometry(
+  edge: Pick<CanvasEdge, "sourceOutputIndex">,
+  source: Pick<CanvasNode, "kind" | "x" | "y" | "width" | "height" | "config">,
+  target: Pick<CanvasNode, "x" | "y" | "width" | "height">,
+  zoom: number,
+) {
   const outputCount = source.kind === "image" ? Math.max(1, source.config?.count ?? 1) : 1;
-  const outputOffset = edge.sourceOutputIndex !== undefined && outputCount > 1
-    ? (edge.sourceOutputIndex - (outputCount - 1) / 2) * 28 / Math.max(zoom, 0.5) : 0;
-  const ax = source.x + source.width + (edge.sourceOutputIndex !== undefined && outputCount > 1 ? 12 + 28 / Math.max(zoom, 0.5) : 0);
+  const outputOffset =
+    edge.sourceOutputIndex !== undefined && outputCount > 1
+      ? ((edge.sourceOutputIndex - (outputCount - 1) / 2) * 28) / Math.max(zoom, 0.5)
+      : 0;
+  const ax =
+    source.x +
+    source.width +
+    (edge.sourceOutputIndex !== undefined && outputCount > 1 ? 12 + 28 / Math.max(zoom, 0.5) : 0);
   const ay = source.y + source.height / 2 + outputOffset;
   const bx = target.x;
   const by = target.y + target.height / 2;
@@ -63,10 +81,17 @@ export function edgeGeometry(edge: Pick<CanvasEdge, "sourceOutputIndex">, source
 
 const isMacPlatform = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
 const plainKey = (event: KeyboardEvent) => !event.metaKey && !event.ctrlKey && !event.altKey;
-const commandDigit = (event: KeyboardEvent, digit: string) => (isMacPlatform ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) && !event.altKey && !event.shiftKey && event.code === `Digit${digit}`;
-export const isFitKey = (event: KeyboardEvent) => commandDigit(event, "1") || (plainKey(event) && (event.key === "1" || (event.shiftKey && event.code === "Digit1")));
-export const isActualSizeKey = (event: KeyboardEvent) => commandDigit(event, "2") || (plainKey(event) && (event.key === "0" || (event.shiftKey && event.code === "Digit0")));
-export const zoomStepFor = (event: KeyboardEvent) => !plainKey(event) ? 0 : ["=", "+"].includes(event.key) ? 1.25 : ["-", "_"].includes(event.key) ? 0.8 : 0;
+const commandDigit = (event: KeyboardEvent, digit: string) =>
+  (isMacPlatform ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
+  !event.altKey &&
+  !event.shiftKey &&
+  event.code === `Digit${digit}`;
+export const isFitKey = (event: KeyboardEvent) =>
+  commandDigit(event, "1") || (plainKey(event) && (event.key === "1" || (event.shiftKey && event.code === "Digit1")));
+export const isActualSizeKey = (event: KeyboardEvent) =>
+  commandDigit(event, "2") || (plainKey(event) && (event.key === "0" || (event.shiftKey && event.code === "Digit0")));
+export const zoomStepFor = (event: KeyboardEvent) =>
+  !plainKey(event) ? 0 : ["=", "+"].includes(event.key) ? 1.25 : ["-", "_"].includes(event.key) ? 0.8 : 0;
 
 export type CanvasImageEdge = 512 | 1024 | "original";
 
@@ -76,12 +101,24 @@ export function canvasImageEdge(node: Pick<CanvasNode, "width" | "height">, zoom
   return needed <= 512 ? 512 : needed <= 1024 ? 1024 : "original";
 }
 
-export function canvasImageSrc(asset: MediaAsset, edge: CanvasImageEdge | undefined, resolve: (id: string, edge: 512 | 1024) => string): string {
+export function canvasImageSrc(
+  asset: MediaAsset,
+  edge: CanvasImageEdge | undefined,
+  resolve: (id: string, edge: 512 | 1024) => string,
+): string {
   return edge !== undefined && edge !== "original" && asset.url.startsWith("studio-media://asset/")
     ? resolve(asset.id, edge)
     : resolveMediaUrl(asset.url);
 }
 
-export function stableCardZoom(props: { liveViewportZoom?: boolean; zoom: number; node: Pick<CanvasNode, "kind" | "width" | "height"> }): number {
-  return props.liveViewportZoom && (props.zoom < 0.4 || props.node.kind === "audio" && (props.node.width * props.zoom < 160 || props.node.height * props.zoom < 100)) ? 0.2 : 1;
+export function stableCardZoom(props: {
+  liveViewportZoom?: boolean;
+  zoom: number;
+  node: Pick<CanvasNode, "kind" | "width" | "height">;
+}): number {
+  return props.liveViewportZoom &&
+    (props.zoom < 0.4 ||
+      (props.node.kind === "audio" && (props.node.width * props.zoom < 160 || props.node.height * props.zoom < 100)))
+    ? 0.2
+    : 1;
 }

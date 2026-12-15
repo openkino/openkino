@@ -1,11 +1,17 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import {
-  desktopLanguageCommand, desktopLocale, type DesktopLanguage,
+  desktopLanguageCommand,
+  desktopLocale,
+  type DesktopLanguage,
 } from "../../../../packages/shared/ipc/desktop-language";
 import { atomicWrite } from "../canvas/storage";
 
-export async function openDesktopLanguage(root: string, _systemLanguages: readonly string[], publish: (state: DesktopLanguage) => void) {
+export async function openDesktopLanguage(
+  root: string,
+  _systemLanguages: readonly string[],
+  publish: (state: DesktopLanguage) => void,
+) {
   const file = path.join(root, "settings", "desktop-language.json");
   let locale: DesktopLanguage["locale"] = "en";
   try {
@@ -26,7 +32,10 @@ export async function openDesktopLanguage(root: string, _systemLanguages: readon
       publish(state);
       return state;
     });
-    pending = write.then(() => undefined, () => undefined);
+    pending = write.then(
+      () => undefined,
+      () => undefined,
+    );
     return write;
   };
   return { read, command };

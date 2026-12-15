@@ -1,9 +1,4 @@
-import type {
-  LibrarySnapshot,
-  LibraryPlacement,
-  LibraryPoint,
-  LibraryElementAttachment,
-} from "../domain/library";
+import type { LibrarySnapshot, LibraryPlacement, LibraryPoint, LibraryElementAttachment } from "../domain/library";
 import type { ShotSource, ShotAnalysis, ShotPlacement } from "../media/video-shots";
 import type { TrimRange } from "../media/media-edits";
 import type {
@@ -16,10 +11,15 @@ import type {
 import type { DownloadResult, HistoryDownloadResult } from "../domain/downloads";
 import type { PromptDocument } from "../media/prompt-document";
 
-export type NodeKind =
-  "image" | "video" | "audio" | "text" | "html" | "playlist" | "group" | "stack";
+export type NodeKind = "image" | "video" | "audio" | "text" | "html" | "playlist" | "group" | "stack";
 /** A local file shown under an Agent reply, like the reference chat's turn file cards. */
-export interface AgentFile { path: string; name: string; size: number; kind: "video" | "audio" | "image"; url: string }
+export interface AgentFile {
+  path: string;
+  name: string;
+  size: number;
+  kind: "video" | "audio" | "image";
+  url: string;
+}
 
 export interface Viewport {
   x: number;
@@ -34,10 +34,10 @@ export interface FalDraft {
   seed?: number;
 }
 export interface MediaAsset {
-  audioMetadata?:import("./platform-audio").PlatformAudioMetadata;
+  audioMetadata?: import("./platform-audio").PlatformAudioMetadata;
   doodleLayer?: import("../media/image-doodle").DoodleLayer;
   cutoutLayer?: import("../media/image-cutout").CutoutLayer;
-  imageEnhancement?:import("../media/image-upscale").ImageEnhancement;
+  imageEnhancement?: import("../media/image-upscale").ImageEnhancement;
   /** Authored input frozen with this output, independent of task retention. */
   generationPrompt?: PromptSnapshot;
   /** Code that rendered this output, frozen with it like generationPrompt: text files inline, media files as project assets (relative path -> asset id). */
@@ -47,7 +47,14 @@ export interface MediaAsset {
   name: string;
   kind: "image" | "video" | "audio" | "font" | "lut" | "model";
   /** glTF statistics and where a model came from (source, license), recorded at import. */
-  model?: { triangles: number; animations: string[]; bounds: [number, number, number]; texturesResized?: boolean; resizedTextureCount?: number; attribution?: { source?: string; url?: string; author?: string; license?: string } };
+  model?: {
+    triangles: number;
+    animations: string[];
+    bounds: [number, number, number];
+    texturesResized?: boolean;
+    resizedTextureCount?: number;
+    attribution?: { source?: string; url?: string; author?: string; license?: string };
+  };
   path: string;
   url: string;
   width?: number;
@@ -142,7 +149,10 @@ export interface CanvasNode {
   textStyle?: "document" | "sticky";
   /** Missing means plain text; conversion is always explicit. Body remains in text. */
   textFormat?: "plain" | "markdown";
-  textAppearance?: { theme: "default" | "yellow" | "green" | "blue" | "pink" | "purple"; fontSize: "small" | "medium" | "large" };
+  textAppearance?: {
+    theme: "default" | "yellow" | "green" | "blue" | "pink" | "purple";
+    fontSize: "small" | "medium" | "large";
+  };
   noteColor?: "yellow" | "green" | "blue" | "pink" | "purple";
   /** A text document folded to a small card; its height is derived again on expand. Stored only as true. */
   collapsed?: boolean;
@@ -172,7 +182,12 @@ export interface CanvasNode {
   editOutput?: {
     sourceEditNodeId: string;
     revision: string;
-    exports: Array<{ id: string; assetId: string; revision: string; motionCheck?: { passed: string; report: string; untracked?: number } }>;
+    exports: Array<{
+      id: string;
+      assetId: string;
+      revision: string;
+      motionCheck?: { passed: string; report: string; untracked?: number };
+    }>;
   };
   favoriteImage?: boolean;
   favoriteAudio?: boolean;
@@ -214,8 +229,7 @@ export interface GenerationReference {
   /** A Text source's authored content, copied into the immutable task request. */
   text?: string;
 }
-export type TaskStatus =
-  "queued" | "running" | "succeeded" | "failed" | "cancelled" | "interrupted";
+export type TaskStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled" | "interrupted";
 export interface GenerationTask {
   falDraft?: FalDraft;
   id: string;
@@ -260,8 +274,7 @@ export interface ElementRecord {
   references?: ElementReference[];
 }
 export type ElementReference =
-  | { id: string; kind: "media"; assetId: string }
-  | { id: string; kind: "text"; title: string; text: string };
+  { id: string; kind: "media"; assetId: string } | { id: string; kind: "text"; title: string; text: string };
 export interface LibraryEntry {
   description?: string;
   id: string;
@@ -301,19 +314,35 @@ export interface Project {
   viewport: Viewport;
 }
 export type Command =
-  | {type:"set_production_plan";nodeId:string;expectedPlanRevision:number;plan:import("../domain/production-plan").ProductionPlan}
-  | {type:"record_production_review";nodeId:string;expectedPlanRevision:number;eventId:string;createdAt:string;author:"human"|"agent";review:import("../domain/production-review").ProductionReviewInput}
-  | { type: "set_node_annotation"; nodeId: string; annotation: import("../domain/node-annotation").NodeAnnotation | null;
-      actor: "human" | "agent"; expected: ReturnType<typeof import("../domain/node-annotation").annotationIdentity> }
+  | {
+      type: "set_production_plan";
+      nodeId: string;
+      expectedPlanRevision: number;
+      plan: import("../domain/production-plan").ProductionPlan;
+    }
+  | {
+      type: "record_production_review";
+      nodeId: string;
+      expectedPlanRevision: number;
+      eventId: string;
+      createdAt: string;
+      author: "human" | "agent";
+      review: import("../domain/production-review").ProductionReviewInput;
+    }
+  | {
+      type: "set_node_annotation";
+      nodeId: string;
+      annotation: import("../domain/node-annotation").NodeAnnotation | null;
+      actor: "human" | "agent";
+      expected: ReturnType<typeof import("../domain/node-annotation").annotationIdentity>;
+    }
   | { type: "batch"; commands: Command[] }
   | { type: "create_node"; node: CanvasNode; autoPlace?: boolean }
   | {
       type: "patch_node";
       id: string;
       expectedConfig?: GenerationConfig | null;
-      patch: Partial<
-        Omit<CanvasNode, "id" | "kind" | "pin" | "pins" | "promptDocument" | "annotation">
-      >;
+      patch: Partial<Omit<CanvasNode, "id" | "kind" | "pin" | "pins" | "promptDocument" | "annotation">>;
     }
   | {
       type: "set_node_prompt";
@@ -392,7 +421,11 @@ export interface BrowserAccount {
   /** Verified raster profile avatar data URL captured from the source browser profile. */
   avatarDataUrl?: string;
 }
-export type BrowserImportSource = { browser: string; label: string; profiles: { directory: string; name: string; avatarDataUrl?: string }[] };
+export type BrowserImportSource = {
+  browser: string;
+  label: string;
+  profiles: { directory: string; name: string; avatarDataUrl?: string }[];
+};
 export type BrowserImportScanInput = { browser: string; profileDirectory: string };
 export type BrowserImportScanResult = { sites: { siteId: string; siteDomain: string; cookieCount: number }[] };
 /** Imports cookies for one target website from a browser profile, into an existing account or a new one named `name`. */
@@ -408,7 +441,8 @@ export type BrowserBatchImportInput = {
   profileDirectory: string;
   sites: { url: string; name: string }[];
 };
-export type BrowserBatchImportErrorCode = "invalid_url" | "duplicate_site" | "no_cookies" | "rejected" | "limit_exceeded" | "unknown";
+export type BrowserBatchImportErrorCode =
+  "invalid_url" | "duplicate_site" | "no_cookies" | "rejected" | "limit_exceeded" | "unknown";
 export type BrowserBatchImportSiteResult = {
   url: string;
   siteDomain: string;
@@ -424,7 +458,12 @@ export type BrowserBatchImportResult = {
   accounts: BrowserAccount[];
 };
 /** The single running long cloud operation, owned by the main process. */
-export interface CloudOperation { kind: "sync" | "restore" | "publish"; projectId: string; startedAt: number; progress?: { phase: string; done: number; total: number; bytes: number } }
+export interface CloudOperation {
+  kind: "sync" | "restore" | "publish";
+  projectId: string;
+  startedAt: number;
+  progress?: { phase: string; done: number; total: number; bytes: number };
+}
 
 export interface CanvasImportRejection {
   name: string;
@@ -438,9 +477,13 @@ export type HomeFilePreview =
   | { path: string; kind: "text"; text: string };
 
 export interface NativeAPI {
-  desktopLanguage(input: import("./desktop-language").DesktopLanguageCommand): Promise<import("./desktop-language").DesktopLanguage>;
+  desktopLanguage(
+    input: import("./desktop-language").DesktopLanguageCommand,
+  ): Promise<import("./desktop-language").DesktopLanguage>;
   onDesktopLanguage(callback: (state: import("./desktop-language").DesktopLanguage) => void): () => void;
-  desktopPower(input: import("./desktop-power").DesktopPowerCommand): Promise<import("./desktop-power").DesktopPowerStatus>;
+  desktopPower(
+    input: import("./desktop-power").DesktopPowerCommand,
+  ): Promise<import("./desktop-power").DesktopPowerStatus>;
   appUpdate: {
     status(): Promise<import("./app-update").AppUpdateSnapshot>;
     check(): Promise<import("./app-update").AppUpdateSnapshot>;
@@ -467,8 +510,12 @@ export interface NativeAPI {
   onAgentEvent?(chatId: string, callback: (event: import("./agent-ipc").SequencedAgentIpcEvent) => void): () => void;
   /** The window's Agent panel is visibly showing this chat until the returned function runs. */
   showAgentChat?(chatId: string): () => void;
-  onAgentShowChat?(callback: (projectId: string, chat: import("./agent-chat-contract").AgentChatState) => void): () => void;
-  fontCommand?(request: import("./font-command").FontCommand): Promise<Awaited<ReturnType<typeof import("../../../apps/desktop/main/media/app-fonts").runFontCommand>>>;
+  onAgentShowChat?(
+    callback: (projectId: string, chat: import("./agent-chat-contract").AgentChatState) => void,
+  ): () => void;
+  fontCommand?(
+    request: import("./font-command").FontCommand,
+  ): Promise<Awaited<ReturnType<typeof import("../../../apps/desktop/main/media/app-fonts").runFontCommand>>>;
   fontPreview?(family: string): Promise<import("../media/font-catalog").FontEnsureReceipt>;
   openAgentLink(url: string): Promise<void>;
   getHomeBanner?(): Promise<unknown>;
@@ -476,8 +523,21 @@ export interface NativeAPI {
   /** Local files an Agent turn produced (answer links, exports), resolved against the project's Agent folder; missing or non-media files are left out. */
   agentFiles(projectId: string, paths: string[]): Promise<AgentFile[]>;
   revealAgentFile(projectId: string, path: string): Promise<void>;
-  onCanvasPrepareEdit(callback: (projectId: string, annotationOperationId?: string) => Promise<boolean | import("../domain/canvas-edit-preparation").CanvasEditPreparation>): () => void;
-  onCanvasView(callback: (projectId: string, request: import("../domain/canvas-view").CanvasViewRequest, id: string) => Promise<import("../domain/canvas-view").CanvasViewState>, cancelRequest: (id: string) => void, projectId?: string): () => void;
+  onCanvasPrepareEdit(
+    callback: (
+      projectId: string,
+      annotationOperationId?: string,
+    ) => Promise<boolean | import("../domain/canvas-edit-preparation").CanvasEditPreparation>,
+  ): () => void;
+  onCanvasView(
+    callback: (
+      projectId: string,
+      request: import("../domain/canvas-view").CanvasViewRequest,
+      id: string,
+    ) => Promise<import("../domain/canvas-view").CanvasViewState>,
+    cancelRequest: (id: string) => void,
+    projectId?: string,
+  ): () => void;
   takeSkillDraft(): Promise<{ skillId: string; prompt: string } | null>;
   takeRemovedLoginNotice?(acknowledged?: boolean): Promise<boolean>;
   onSkillDraft(listener: () => void): () => void;
@@ -486,28 +546,65 @@ export interface NativeAPI {
   homeTrafficLights?: (home: boolean) => void;
   onFocusAgentComposer?: (callback: () => void) => () => void;
   onAgentEscape?: (callback: () => void) => () => void;
-  imageAnnotationDraft?(request: import("../media/image-annotation-draft").AnnotationDraftRequest): Promise<import("../media/image-annotation-draft").AnnotationDraftResult>;
-  nativeIndex?(request:{projectId:string;action:"status"|"start"|"pause"|"resume"|"stop"}): Promise<import("../media/native-vision").NativeIndexResult<import("../media/native-vision").NativeIndexStatus>>;
-  findSimilarImages?(request:{projectId:string;nodeId:string;limit?:number}): Promise<import("../media/native-vision").NativeIndexResult<import("../media/native-vision").SimilarImagesResult>>;
-  onNativeIndexChanged?(callback:(projectId:string)=>void):()=>void;
+  imageAnnotationDraft?(
+    request: import("../media/image-annotation-draft").AnnotationDraftRequest,
+  ): Promise<import("../media/image-annotation-draft").AnnotationDraftResult>;
+  nativeIndex?(request: {
+    projectId: string;
+    action: "status" | "start" | "pause" | "resume" | "stop";
+  }): Promise<import("../media/native-vision").NativeIndexResult<import("../media/native-vision").NativeIndexStatus>>;
+  findSimilarImages?(request: {
+    projectId: string;
+    nodeId: string;
+    limit?: number;
+  }): Promise<import("../media/native-vision").NativeIndexResult<import("../media/native-vision").SimilarImagesResult>>;
+  onNativeIndexChanged?(callback: (projectId: string) => void): () => void;
   readonly desktopId?: string;
   /** What this desktop's platform ships (shared/platform-features). */
   readonly platformFeatures: import("./platform-features").PlatformFeatures;
   desktopSnapshot?(): Promise<import("./desktops").DesktopSnapshot>;
   onDesktops?(callback: (snapshot: import("./desktops").DesktopSnapshot) => void): () => void;
-  canvasStepRuns?(request: import("../domain/canvas-step-runs").DesktopStepRunRequest): Promise<import("../domain/canvas-step-runs").DesktopStepRunList>;
-  runImageBatch?(request:import("../domain/canvas-step-runs").StepRunRequest & {projectId:string}):Promise<import("../domain/canvas-step-runs").DesktopStepRunList>;
+  canvasStepRuns?(
+    request: import("../domain/canvas-step-runs").DesktopStepRunRequest,
+  ): Promise<import("../domain/canvas-step-runs").DesktopStepRunList>;
+  runImageBatch?(
+    request: import("../domain/canvas-step-runs").StepRunRequest & { projectId: string },
+  ): Promise<import("../domain/canvas-step-runs").DesktopStepRunList>;
   onCanvasStepRuns?(callback: (projectId: string) => void): () => void;
   /** An Agent write committed nodes on this project; the canvas may glide to them. */
   onAgentTouched?(callback: (projectId: string, nodeIds: string[], surface: "canvas" | "editor") => void): () => void;
   /** Returns local Claude Code model metadata only; credentials never cross IPC. */
   annotationAnalysisConfig?(): Promise<import("../media/annotation-analysis-control").AnnotationAnalysisConfig>;
-  startAnnotationAnalysis?(request: import("../media/annotation-analysis-control").AnnotationAnalysisStart): Promise<import("../media/annotation-analysis-control").AnnotationAnalysisStatus | undefined>;
-  annotationAnalysisStatus?(projectId:string): Promise<import("../media/annotation-analysis-control").AnnotationAnalysisStatus | undefined>;
-  cancelAnnotationAnalysis?(request:{projectId:string;runId:string}): Promise<import("../media/annotation-analysis-control").AnnotationAnalysisStatus | undefined>;
-  importAnnotations?(request: import("../media/annotation-import-operation").AnnotationImportRequest): Promise<import("../media/annotation-import-operation").AnnotationImportReceipt>;
-  annotationImportReceipt?(request: {projectId:string;operationId:string}): Promise<import("../media/annotation-import-operation").AnnotationImportReceipt>;
-  queryCanvas?: (request: { projectId: string; query: unknown }) => Promise<{ resultSetId: string; nextCursor: string | null; totalCount: number; items: { id: string; ocrText?:string; matchEvidence?:{field?:string;snippet?:string;seconds?:number;assetId?:string}[] }[] } | { error: "BUDGET_EXCEEDED" }>;
+  startAnnotationAnalysis?(
+    request: import("../media/annotation-analysis-control").AnnotationAnalysisStart,
+  ): Promise<import("../media/annotation-analysis-control").AnnotationAnalysisStatus | undefined>;
+  annotationAnalysisStatus?(
+    projectId: string,
+  ): Promise<import("../media/annotation-analysis-control").AnnotationAnalysisStatus | undefined>;
+  cancelAnnotationAnalysis?(request: {
+    projectId: string;
+    runId: string;
+  }): Promise<import("../media/annotation-analysis-control").AnnotationAnalysisStatus | undefined>;
+  importAnnotations?(
+    request: import("../media/annotation-import-operation").AnnotationImportRequest,
+  ): Promise<import("../media/annotation-import-operation").AnnotationImportReceipt>;
+  annotationImportReceipt?(request: {
+    projectId: string;
+    operationId: string;
+  }): Promise<import("../media/annotation-import-operation").AnnotationImportReceipt>;
+  queryCanvas?: (request: { projectId: string; query: unknown }) => Promise<
+    | {
+        resultSetId: string;
+        nextCursor: string | null;
+        totalCount: number;
+        items: {
+          id: string;
+          ocrText?: string;
+          matchEvidence?: { field?: string; snippet?: string; seconds?: number; assetId?: string }[];
+        }[];
+      }
+    | { error: "BUDGET_EXCEEDED" }
+  >;
   dragWindow(action: "start" | "move" | "end" | "toggle-maximize", screenX: number, screenY: number): Promise<void>;
   getRuntimeInfo(): Promise<import("./runtime-info").RuntimeInfo>;
   getStorageSummary(): Promise<import("./desktop-diagnostics").StorageSummary>;
@@ -516,11 +613,11 @@ export interface NativeAPI {
   runDiagnostics(): Promise<import("./desktop-diagnostics").DiagnosticsReport>;
   getLoginItem(): Promise<import("./desktop-diagnostics").LoginItemStatus>;
   setLoginItem(openAtLogin: boolean): Promise<import("./desktop-diagnostics").LoginItemStatus>;
-  platformAuth(input:import('./platform').PlatformAuth):Promise<import('./platform').PlatformResult>;
-  onPlatformAccountChanged?(callback:()=>void):()=>void;
-  onOpenPlatformAccount?(callback:()=>void):()=>void;
-  platformCommand(input:import('./platform').PlatformCommand):Promise<import('./platform').PlatformResult>;
-  platformOpenWebsite(checkoutUrl?:string):Promise<void>;
+  platformAuth(input: import("./platform").PlatformAuth): Promise<import("./platform").PlatformResult>;
+  onPlatformAccountChanged?(callback: () => void): () => void;
+  onOpenPlatformAccount?(callback: () => void): () => void;
+  platformCommand(input: import("./platform").PlatformCommand): Promise<import("./platform").PlatformResult>;
+  platformOpenWebsite(checkoutUrl?: string): Promise<void>;
   revealAgentWorkspace?(projectId: string): Promise<void>;
   revealNodeInFinder?(request: { projectId: string; nodeId: string }): Promise<void>;
   revealAssetInFinder(request: { projectId: string; assetId: string; editNodeId?: string }): Promise<void>;
@@ -547,16 +644,31 @@ export interface NativeAPI {
   onCloseCancelled(callback: () => void): () => void;
   onWindowInactive(callback: () => void): () => void;
   loadProject(): Promise<Project>;
-  editHistory(projectId: string): Promise<{canUndo: boolean; canRedo: boolean}>;
+  editHistory(projectId: string): Promise<{ canUndo: boolean; canRedo: boolean }>;
   copyText(text: string): Promise<void>;
-  copyCanvasNodes(input: { sourceProjectId: string; nodeIds: string[] }): Promise<{ sequence: number; sourceProjectId: string }>;
+  copyCanvasNodes(input: {
+    sourceProjectId: string;
+    nodeIds: string[];
+  }): Promise<{ sequence: number; sourceProjectId: string }>;
   canvasClipboardInfo(): Promise<{ sequence: number; sourceProjectId: string } | null>;
-  pasteCanvasNodes(input: { projectId: string; sequence: number; point: LibraryPoint; occupied: import("../domain/geometry").Bounds[] }): Promise<LibraryPlacement>;
+  pasteCanvasNodes(input: {
+    projectId: string;
+    sequence: number;
+    point: LibraryPoint;
+    occupied: import("../domain/geometry").Bounds[];
+  }): Promise<LibraryPlacement>;
   dispatch(
     command: Command,
-    expected?: { projectId: string; revision?: number; unstackId?: string; addToGroup?: { nodeIds: string[]; targetGroupId: string } },
+    expected?: {
+      projectId: string;
+      revision?: number;
+      unstackId?: string;
+      addToGroup?: { nodeIds: string[]; targetGroupId: string };
+    },
   ): Promise<Project>;
-  onProject(callback: (project: Project, navigation?: { focusNodeId: string } | { showCanvas: true }) => void): () => void;
+  onProject(
+    callback: (project: Project, navigation?: { focusNodeId: string } | { showCanvas: true }) => void,
+  ): () => void;
   newProject(name: string): Promise<Project>;
   listProjects(): Promise<
     { id: string; name: string; updatedAt: string; nodeCount: number; thumbnailAssetId?: string }[]
@@ -574,8 +686,8 @@ export interface NativeAPI {
   cloudCancel(): Promise<void>;
   cloudListProjects(): Promise<any[]>;
   cloudListSnapshots(projectLocalId: string): Promise<any[]>;
-  cloudRestore(snapshotId: string): Promise<{projectId:string}>;
-  cloudDeleteSnapshot(snapshotId: string): Promise<{deleted:true}>;
+  cloudRestore(snapshotId: string): Promise<{ projectId: string }>;
+  cloudDeleteSnapshot(snapshotId: string): Promise<{ deleted: true }>;
   shareStatus(): Promise<any>;
   sharePublish(options?: { nodeIds?: string[]; shareId?: string }): Promise<any>;
   shareSetAnonymous(allow: boolean, shareId?: string): Promise<any>;
@@ -586,22 +698,73 @@ export interface NativeAPI {
   onCloudOperation(callback: (operation: CloudOperation | null) => void): () => void;
   importMedia(kind?: "image" | "video"): Promise<MediaAsset[]>;
   measureCanvasHtmlCard(request: { projectId: string; nodeId: string; revision: number }): Promise<number>;
-  prepareCanvasHtmlCard(request: { projectId: string; nodeId: string; preview?: boolean }): Promise<{ id: string; url: string; partition: string; sourceRevision?: string; snapshotUrl?: string }>;
-  captureCanvasHtmlCard(request: { projectId: string; nodeId: string; guestId: number }): Promise<Awaited<ReturnType<typeof import("../../../apps/desktop/main/canvas/canvas-html").saveCanvasWebpageImage>>>;
-  snapshotCanvasHtmlCard(request: { projectId: string; nodeId: string; guestId: number }): Promise<{ url: string; sourceRevision: string }>;
+  prepareCanvasHtmlCard(request: {
+    projectId: string;
+    nodeId: string;
+    preview?: boolean;
+  }): Promise<{ id: string; url: string; partition: string; sourceRevision?: string; snapshotUrl?: string }>;
+  captureCanvasHtmlCard(request: {
+    projectId: string;
+    nodeId: string;
+    guestId: number;
+  }): Promise<
+    Awaited<ReturnType<typeof import("../../../apps/desktop/main/canvas/canvas-html").saveCanvasWebpageImage>>
+  >;
+  snapshotCanvasHtmlCard(request: {
+    projectId: string;
+    nodeId: string;
+    guestId: number;
+  }): Promise<{ url: string; sourceRevision: string }>;
   releaseCanvasHtmlCard(id: string): Promise<void>;
   onCanvasHtmlPreviewEscape(callback: (id: string) => void): () => void;
-  renderCanvasHtmlVideo(request: { projectId: string; nodeId: string; editNodeId: string }): Promise<Awaited<ReturnType<import("../../../apps/desktop/main/editor/edit-nodes").EditNodes["renderWebpageVideo"]>>>;
+  renderCanvasHtmlVideo(request: {
+    projectId: string;
+    nodeId: string;
+    editNodeId: string;
+  }): Promise<
+    Awaited<ReturnType<import("../../../apps/desktop/main/editor/edit-nodes").EditNodes["renderWebpageVideo"]>>
+  >;
   importPaths(paths: string[]): Promise<MediaAsset[]>;
   pickImportFiles(): Promise<string[]>;
   pickFeedbackScreenshots(): Promise<string[]>;
   /** Zips the description, screenshots and local logs, reveals the ZIP in Finder and returns its path. */
   createFeedbackBundle(description: string, screenshots: string[]): Promise<string>;
   /** Submits feedback directly to the configured cloud feedback endpoint and returns a ticket ID. */
-  submitFeedback?(input: { description: string; contact?: string; screenshots: string[]; includeLogs: boolean }): Promise<{ ticketId: string }>;
-  importCanvasFiles(request: { projectId: string; operationId: string; paths: string[]; x?: number; y?: number; parentId?: string }): Promise<Awaited<ReturnType<typeof import("../../../apps/desktop/main/canvas/canvas-import-files").importCanvasFiles>> & { rejected: CanvasImportRejection[] }>;
-  importFiles(request: { projectId: string; operationId: string; paths: string[] }): Promise<Awaited<ReturnType<typeof import("../../../apps/desktop/main/canvas/canvas-import-files").importCanvasFiles>>>;
-  pasteClipboardResource(request: { projectId: string; operationId: string; x: number; y: number; parentId?: string }): Promise<{ kind: "nodes" | "empty" | "textTooLarge" } | { kind: "imported"; nodeIds: string[]; rejected: CanvasImportRejection[] }>;
+  submitFeedback?(input: {
+    description: string;
+    contact?: string;
+    screenshots: string[];
+    includeLogs: boolean;
+  }): Promise<{ ticketId: string }>;
+  importCanvasFiles(request: {
+    projectId: string;
+    operationId: string;
+    paths: string[];
+    x?: number;
+    y?: number;
+    parentId?: string;
+  }): Promise<
+    Awaited<ReturnType<typeof import("../../../apps/desktop/main/canvas/canvas-import-files").importCanvasFiles>> & {
+      rejected: CanvasImportRejection[];
+    }
+  >;
+  importFiles(request: {
+    projectId: string;
+    operationId: string;
+    paths: string[];
+  }): Promise<
+    Awaited<ReturnType<typeof import("../../../apps/desktop/main/canvas/canvas-import-files").importCanvasFiles>>
+  >;
+  pasteClipboardResource(request: {
+    projectId: string;
+    operationId: string;
+    x: number;
+    y: number;
+    parentId?: string;
+  }): Promise<
+    | { kind: "nodes" | "empty" | "textTooLarge" }
+    | { kind: "imported"; nodeIds: string[]; rejected: CanvasImportRejection[] }
+  >;
   prepareClipboardAttachments(): Promise<string[]>;
   previewHomeFiles(paths: string[]): Promise<HomeFilePreview[]>;
   canPasteClipboardResource(): Promise<boolean>;
@@ -624,19 +787,34 @@ export interface NativeAPI {
   resumeTask(taskId: string, projectId?: string): Promise<GenerationTask>;
   cancelTask(taskId: string, projectId?: string): Promise<void>;
   getSettings(): Promise<ProviderSettings>;
-  localAsrModel(input:import("../media/local-asr-model").LocalAsrModelCommand):Promise<import("../media/local-asr-model").LocalAsrModelStatus>;
-  canvasTranscription(input: import("../domain/canvas-transcript").CanvasTranscriptionInput): Promise<import("../domain/canvas-transcript").CanvasTranscriptionReceipt>;
-  runtimeResource(input:import("./runtime-resources").RuntimeResourceCommand):Promise<import("./runtime-resources").RuntimeResourceStatus[]>;
-  agentUsage?(input?:import("./agent-usage").AgentUsageRequest):Promise<import("./agent-usage").AgentUsageSnapshot>;
-  agentSignIn?(input:import("./agent-usage").AgentSignInRequest):Promise<import("./agent-usage").AgentUsageSnapshot>;
-  localMediaEdit(input:import("../media/local-media").DesktopLocalMediaRequest):Promise<import("../media/local-media").DesktopLocalMediaResult>;
-  cancelLocalMedia(input:{projectId:string;operationId:string}):Promise<{cancelled:boolean}>;
-  localMediaStatus(input:{projectId:string;operationId:string}):Promise<import("../media/local-media").DesktopLocalMediaResult>;
-  localMediaCapabilities():Promise<{interpolation:{supported:boolean;reason?:string}}>;
-  localCliMediaStatus(cli: import("../media/local-cli-media").LocalCli | "claude"): Promise<import("../media/local-cli-media").LocalCliStatus>;
+  localAsrModel(
+    input: import("../media/local-asr-model").LocalAsrModelCommand,
+  ): Promise<import("../media/local-asr-model").LocalAsrModelStatus>;
+  canvasTranscription(
+    input: import("../domain/canvas-transcript").CanvasTranscriptionInput,
+  ): Promise<import("../domain/canvas-transcript").CanvasTranscriptionReceipt>;
+  runtimeResource(
+    input: import("./runtime-resources").RuntimeResourceCommand,
+  ): Promise<import("./runtime-resources").RuntimeResourceStatus[]>;
+  agentUsage?(input?: import("./agent-usage").AgentUsageRequest): Promise<import("./agent-usage").AgentUsageSnapshot>;
+  agentSignIn?(input: import("./agent-usage").AgentSignInRequest): Promise<import("./agent-usage").AgentUsageSnapshot>;
+  localMediaEdit(
+    input: import("../media/local-media").DesktopLocalMediaRequest,
+  ): Promise<import("../media/local-media").DesktopLocalMediaResult>;
+  cancelLocalMedia(input: { projectId: string; operationId: string }): Promise<{ cancelled: boolean }>;
+  localMediaStatus(input: {
+    projectId: string;
+    operationId: string;
+  }): Promise<import("../media/local-media").DesktopLocalMediaResult>;
+  localMediaCapabilities(): Promise<{ interpolation: { supported: boolean; reason?: string } }>;
+  localCliMediaStatus(
+    cli: import("../media/local-cli-media").LocalCli | "claude",
+  ): Promise<import("../media/local-cli-media").LocalCliStatus>;
   externalAgentStatus(): Promise<import("./external-agent").ExternalAgentStatus>;
   respondExternalEditApproval(requestId: string, allow: boolean): Promise<void>;
-  onExternalAgentConnections?(callback: (status: import("./external-agent").ExternalAgentConnections) => void): () => void;
+  onExternalAgentConnections?(
+    callback: (status: import("./external-agent").ExternalAgentConnections) => void,
+  ): () => void;
   onExternalAgentActivity?(callback: (event: ExternalAgentActivityEvent) => void): () => void;
   /** Atomically persist global consumption before showing the one-time hint. */
   claimEmptyCanvasSuggestion?(): Promise<boolean>;
@@ -652,11 +830,21 @@ export interface NativeAPI {
     onChange(callback: (list: import("./connectors").ConnectorStatus[]) => void): () => void;
   };
   getGenerationApprovals(): Promise<import("../models/generation-authorization").GenerationApprovals>;
-  setGenerationApproval(kind: keyof import("../models/generation-authorization").GenerationApprovals, on: boolean): Promise<import("../models/generation-authorization").GenerationApprovals>;
+  setGenerationApproval(
+    kind: keyof import("../models/generation-authorization").GenerationApprovals,
+    on: boolean,
+  ): Promise<import("../models/generation-authorization").GenerationApprovals>;
   diagnoseExternalAgent(): Promise<{ ok: boolean; detail: string }>;
-  connectLocalAgents(client?: import("./external-agent").ExternalAgentClient | "auto"): Promise<import("./external-agent").ExternalAgentSetupResult>;
+  connectLocalAgents(
+    client?: import("./external-agent").ExternalAgentClient | "auto",
+  ): Promise<import("./external-agent").ExternalAgentSetupResult>;
   checkLocalAgents(): Promise<import("./external-agent").ExternalAgentSetupResult>;
-  pruneLocalAgents(apply: boolean): Promise<{ applied: boolean; stale: { client: string; name: string; launcher: string }[]; hooks: { matcher: string; launcher: string }[]; unchecked: string[] }>;
+  pruneLocalAgents(apply: boolean): Promise<{
+    applied: boolean;
+    stale: { client: string; name: string; launcher: string }[];
+    hooks: { matcher: string; launcher: string }[];
+    unchecked: string[];
+  }>;
   revokeExternalAgent(bindingId: string): Promise<void>;
   setExternalAgentAccess(bindingId: string, access: "read" | "edit"): Promise<void>;
   copyImage(assetId: string, projectId: string): Promise<void>;
@@ -666,26 +854,57 @@ export interface NativeAPI {
   exportAssets(assetIds: string[], projectId?: string): Promise<DownloadResult>;
   queryHistory(query: HistoryQuery): Promise<HistoryPage>;
   restoreHistory(input: HistoryRestoreRequest): Promise<HistoryRestoreResult>;
-  downloadHistory(
-    selections: HistorySelection[],
-  ): Promise<HistoryDownloadResult>;
+  downloadHistory(selections: HistorySelection[]): Promise<HistoryDownloadResult>;
   resumeHistoryTask(selection: HistorySelection): Promise<void>;
-  revokeExportDirectory(input:{projectId:string;directoryId:string}):Promise<void>;
-  alignDoodleDraft(input: import("../media/image-doodle").DoodleAlignInput):Promise<import("../media/image-doodle").DoodleMark[]>;
-  previewCutout(input:import("zod").infer<typeof import("../media/image-cutout").desktopCutoutPreviewSchema>):Promise<import("../media/image-cutout").CutoutPreview>;
-  inspectCutout(input:import("zod").infer<typeof import("../media/image-cutout").desktopCutoutDetailSchema>):Promise<import("../media/image-cutout").CutoutDetail>;
-  commitCutout(input:{projectId:string;nodeId:string;expectedVersion:string;operationId:string;previewId:string;previewVersion?:number}):Promise<import("../media/image-cutout").CutoutCommitResult>;
-  closeCutout():Promise<void>;
-  prepareImageEnhance(input:import("zod").infer<typeof import("../media/image-upscale").desktopEnhancePrepareSchema>):Promise<import("../media/image-upscale").ImageEnhanceInfo>;
-  commitImageEnhance(input:import("zod").infer<typeof import("../media/image-upscale").desktopEnhanceCommitSchema>):Promise<import("../media/image-cutout").CutoutCommitResult>;
-  cancelImageEnhance(input:{projectId:string;operationId:string}):Promise<{cancelled:boolean}>;
-  imageEnhanceStatus(input:{projectId:string;operationId:string}):Promise<import("../media/image-cutout").CutoutCommitResult>;
-  cutoutStatus(input:{projectId:string;operationId:string}):Promise<import("../media/image-cutout").CutoutCommitResult>;
-  prepareImageAnnotation(input:import("../media/image-annotation-save").AnnotationSaveSource):Promise<import("../media/image-annotation-save").AnnotationSaveInfo>;
-  commitImageAnnotation(input:import("../media/image-annotation-save").AnnotationSaveCommit):Promise<import("../media/image-annotation-save").AnnotationSaveResult>;
-  imageAnnotationSaveStatus(input:import("../media/image-annotation-save").AnnotationSaveStatus):Promise<import("../media/image-annotation-save").AnnotationSaveResult>;
-  cancelImageAnnotationSave(input:import("../media/image-annotation-save").AnnotationSaveStatus):Promise<{cancelled:boolean}>;
-  acknowledgeImageAnnotationSave(input:import("../media/image-annotation-save").AnnotationSaveStatus):Promise<{acknowledged:true}>;
+  revokeExportDirectory(input: { projectId: string; directoryId: string }): Promise<void>;
+  alignDoodleDraft(
+    input: import("../media/image-doodle").DoodleAlignInput,
+  ): Promise<import("../media/image-doodle").DoodleMark[]>;
+  previewCutout(
+    input: import("zod").infer<typeof import("../media/image-cutout").desktopCutoutPreviewSchema>,
+  ): Promise<import("../media/image-cutout").CutoutPreview>;
+  inspectCutout(
+    input: import("zod").infer<typeof import("../media/image-cutout").desktopCutoutDetailSchema>,
+  ): Promise<import("../media/image-cutout").CutoutDetail>;
+  commitCutout(input: {
+    projectId: string;
+    nodeId: string;
+    expectedVersion: string;
+    operationId: string;
+    previewId: string;
+    previewVersion?: number;
+  }): Promise<import("../media/image-cutout").CutoutCommitResult>;
+  closeCutout(): Promise<void>;
+  prepareImageEnhance(
+    input: import("zod").infer<typeof import("../media/image-upscale").desktopEnhancePrepareSchema>,
+  ): Promise<import("../media/image-upscale").ImageEnhanceInfo>;
+  commitImageEnhance(
+    input: import("zod").infer<typeof import("../media/image-upscale").desktopEnhanceCommitSchema>,
+  ): Promise<import("../media/image-cutout").CutoutCommitResult>;
+  cancelImageEnhance(input: { projectId: string; operationId: string }): Promise<{ cancelled: boolean }>;
+  imageEnhanceStatus(input: {
+    projectId: string;
+    operationId: string;
+  }): Promise<import("../media/image-cutout").CutoutCommitResult>;
+  cutoutStatus(input: {
+    projectId: string;
+    operationId: string;
+  }): Promise<import("../media/image-cutout").CutoutCommitResult>;
+  prepareImageAnnotation(
+    input: import("../media/image-annotation-save").AnnotationSaveSource,
+  ): Promise<import("../media/image-annotation-save").AnnotationSaveInfo>;
+  commitImageAnnotation(
+    input: import("../media/image-annotation-save").AnnotationSaveCommit,
+  ): Promise<import("../media/image-annotation-save").AnnotationSaveResult>;
+  imageAnnotationSaveStatus(
+    input: import("../media/image-annotation-save").AnnotationSaveStatus,
+  ): Promise<import("../media/image-annotation-save").AnnotationSaveResult>;
+  cancelImageAnnotationSave(
+    input: import("../media/image-annotation-save").AnnotationSaveStatus,
+  ): Promise<{ cancelled: boolean }>;
+  acknowledgeImageAnnotationSave(
+    input: import("../media/image-annotation-save").AnnotationSaveStatus,
+  ): Promise<{ acknowledged: true }>;
   editImage(input: {
     assetId: string;
     projectId?: string;
@@ -706,56 +925,28 @@ export interface NativeAPI {
     height?: number;
     grid?: number;
   }): Promise<MediaAsset[]>;
-  captureFrame(
-    assetId: string,
-    time: number,
-    projectId?: string,
-  ): Promise<MediaAsset>;
+  captureFrame(assetId: string, time: number, projectId?: string): Promise<MediaAsset>;
   captureVisibleFrame(input: {
     assetId: string;
     projectId: string;
     time: number;
     png: Uint8Array;
   }): Promise<MediaAsset>;
-  trimVideo(input: {
-    assetId: string;
-    projectId: string;
-    in: number;
-    out: number;
-  }): Promise<MediaAsset>;
-  trimAudio(input: {
-    assetId: string;
-    projectId: string;
-    in: number;
-    out: number;
-  }): Promise<MediaAsset>;
-  extractAudio(input: {
-    assetId: string;
-    projectId: string;
-  }): Promise<MediaAsset>;
-  analyzeVideoShots(
-    input: ShotSource & { threshold?: number },
-  ): Promise<ShotAnalysis>;
-  renderVideoShots(
-    input: ShotSource & { segments: TrimRange[] },
-  ): Promise<ShotPlacement>;
+  trimVideo(input: { assetId: string; projectId: string; in: number; out: number }): Promise<MediaAsset>;
+  trimAudio(input: { assetId: string; projectId: string; in: number; out: number }): Promise<MediaAsset>;
+  extractAudio(input: { assetId: string; projectId: string }): Promise<MediaAsset>;
+  analyzeVideoShots(input: ShotSource & { threshold?: number }): Promise<ShotAnalysis>;
+  renderVideoShots(input: ShotSource & { segments: TrimRange[] }): Promise<ShotPlacement>;
   librarySnapshot(): Promise<LibrarySnapshot>;
-  editLibrary(
-    input: import("../domain/library").CatalogMutation,
-  ): Promise<LibrarySnapshot>;
-  importLibraryAssets(
-    assetIds: string[],
-    projectId: string,
-  ): Promise<MediaAsset[]>;
+  editLibrary(input: import("../domain/library").CatalogMutation): Promise<LibrarySnapshot>;
+  importLibraryAssets(assetIds: string[], projectId: string): Promise<MediaAsset[]>;
   useLibraryElement(
     sourceProjectId: string,
     elementId: string,
     projectId: string,
     point: LibraryPoint,
   ): Promise<LibraryPlacement>;
-  attachLibraryElements(
-    input: LibraryElementAttachment,
-  ): Promise<LibraryPlacement>;
+  attachLibraryElements(input: LibraryElementAttachment): Promise<LibraryPlacement>;
   useLibraryTemplate(
     sourceProjectId: string,
     templateId: string,

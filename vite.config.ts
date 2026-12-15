@@ -6,17 +6,25 @@ import { fileURLToPath } from "node:url";
 
 const REPO_ROOT = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig(({ command }) => {
-  const nonce =
-    command === "serve" ? randomBytes(18).toString("base64") : undefined;
+  const nonce = command === "serve" ? randomBytes(18).toString("base64") : undefined;
   const localPlatformSources = process.env.STUDIO_PLATFORM_ORIGIN
     ? " http://localhost:* http://127.0.0.1:* http://[::1]:*"
     : "";
   return {
     root: path.resolve(REPO_ROOT, "apps/desktop"),
-    define: { __OPENKINO_DISTRIBUTION__: JSON.stringify(process.env.CANVAS_STUDIO_DISTRIBUTION==='openkino') },
+    define: { __OPENKINO_DISTRIBUTION__: JSON.stringify(process.env.CANVAS_STUDIO_DISTRIBUTION === "openkino") },
     plugins: [
       react(),
-      {name:'desktop-distribution-receipt',generateBundle(){this.emitFile({type:'asset',fileName:'distribution.json',source:JSON.stringify({distribution:process.env.CANVAS_STUDIO_DISTRIBUTION??null})});}},
+      {
+        name: "desktop-distribution-receipt",
+        generateBundle() {
+          this.emitFile({
+            type: "asset",
+            fileName: "distribution.json",
+            source: JSON.stringify({ distribution: process.env.CANVAS_STUDIO_DISTRIBUTION ?? null }),
+          });
+        },
+      },
       {
         name: "studio-dev-script-nonce",
         transformIndexHtml(html) {
@@ -48,7 +56,11 @@ export default defineConfig(({ command }) => {
             groups: [
               { name: "vendor-react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 30 },
               { name: "vendor-icons", test: /node_modules[\\/]lucide-react[\\/]/, priority: 25 },
-              { name: "vendor-markdown", test: /node_modules[\\/](react-markdown|remark-|rehype-|unified|mdast-|hast-|micromark)/, priority: 20 },
+              {
+                name: "vendor-markdown",
+                test: /node_modules[\\/](react-markdown|remark-|rehype-|unified|mdast-|hast-|micromark)/,
+                priority: 20,
+              },
               { name: "vendor-zod", test: /node_modules[\\/]zod[\\/]/, priority: 15 },
             ],
           },

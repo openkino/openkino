@@ -7,11 +7,7 @@ import {
   verifyElementSelection,
   type ElementSelectionSnapshot,
 } from "../../../../packages/shared/domain/element-picking";
-import {
-  flushProjectDraftsForElementPicker,
-  hasProjectDrafts,
-  registerProjectDraft,
-} from "./draft-registry";
+import { flushProjectDraftsForElementPicker, hasProjectDrafts, registerProjectDraft } from "./draft-registry";
 
 export type ElementCanvasPickRequest = {
   projectId: string;
@@ -20,9 +16,7 @@ export type ElementCanvasPickRequest = {
   signal: AbortSignal;
 };
 export type ElementCanvasPickResult = { project: Project; nodeIds: string[] };
-export type ElementCanvasPicker = (
-  request: ElementCanvasPickRequest,
-) => Promise<ElementCanvasPickResult | null>;
+export type ElementCanvasPicker = (request: ElementCanvasPickRequest) => Promise<ElementCanvasPickResult | null>;
 export interface ElementCanvasPickerView {
   selection: string[];
   eligibleIds: string[];
@@ -71,14 +65,10 @@ export function useElementCanvasPicker(project: Project | undefined): {
   const active = useRef<PickSession | undefined>(undefined);
   const [, refresh] = useState(0);
   const render = useCallback(() => {
-    if (mounted.current) refresh((value) => value + 1);
+    if (mounted.current) refresh(value => value + 1);
   }, []);
   const finish = useCallback(
-    (
-      session: PickSession,
-      result: ElementCanvasPickResult | null,
-      error?: Error,
-    ) => {
+    (session: PickSession, result: ElementCanvasPickResult | null, error?: Error) => {
       if (session.settled) return;
       session.settled = true;
       session.signal.removeEventListener("abort", session.abort);
@@ -113,22 +103,12 @@ export function useElementCanvasPicker(project: Project | undefined): {
   });
 
   const pick = useCallback<ElementCanvasPicker>(
-    (request) => {
+    request => {
       const shown = current.current.project;
-      if (
-        !mounted.current ||
-        active.current ||
-        !shown ||
-        shown.id !== request.projectId ||
-        request.signal.aborted
-      )
+      if (!mounted.current || active.current || !shown || shown.id !== request.projectId || request.signal.aborted)
         return Promise.resolve(null);
-      const eligible = new Set(
-        elementSelectionCandidates(shown).map((node) => node.nodeId),
-      );
-      const selection = [
-        ...new Set(request.initialSelection.filter((id) => eligible.has(id))),
-      ];
+      const eligible = new Set(elementSelectionCandidates(shown).map(node => node.nodeId));
+      const selection = [...new Set(request.initialSelection.filter(id => eligible.has(id)))];
       const snapshot = updateElementSelection(undefined, shown, selection);
       let resolve!: PickSession["resolve"], reject!: PickSession["reject"];
       const promise = new Promise<ElementCanvasPickResult | null>((yes, no) => {
@@ -156,13 +136,9 @@ export function useElementCanvasPicker(project: Project | undefined): {
       render();
       void (async () => {
         try {
-          const flushed = await flushProjectDraftsForElementPicker(
-            session.projectId,
-            session.elementId,
-          );
+          const flushed = await flushProjectDraftsForElementPicker(session.projectId, session.elementId);
           if (!valid(session)) return;
-          if (!flushed)
-            throw new ElementCanvasPickPreparationError();
+          if (!flushed) throw new ElementCanvasPickPreparationError();
           // The editor already guards the flush stage via its pending session.
           // Once that selective flush has finished, add a separate barrier so
           // ordinary quit/switch/undo cannot dismiss a still-open picker.
@@ -173,14 +149,10 @@ export function useElementCanvasPicker(project: Project | undefined): {
           );
           const fresh = await window.studio.loadProject();
           if (!valid(session)) return;
-          if (fresh.id !== session.projectId)
-            throw new ElementCanvasPickPreparationError();
+          if (fresh.id !== session.projectId) throw new ElementCanvasPickPreparationError();
           try {
             if (session.snapshot) {
-              verifyElementSelection(
-                session.snapshot,
-                current.current.project!,
-              );
+              verifyElementSelection(session.snapshot, current.current.project!);
               verifyElementSelection(session.snapshot, fresh);
             }
           } catch {
@@ -189,12 +161,7 @@ export function useElementCanvasPicker(project: Project | undefined): {
           session.pending = false;
           render();
         } catch {
-          if (valid(session))
-            finish(
-              session,
-              null,
-              new ElementCanvasPickPreparationError(),
-            );
+          if (valid(session)) finish(session, null, new ElementCanvasPickPreparationError());
         }
       })();
       return promise;
@@ -207,25 +174,16 @@ export function useElementCanvasPicker(project: Project | undefined): {
     ? {
         selection: [...session.selection],
         eligibleIds:
-          project?.id === session.projectId
-            ? elementSelectionCandidates(project).map((node) => node.nodeId)
-            : [],
+          project?.id === session.projectId ? elementSelectionCandidates(project).map(node => node.nodeId) : [],
         pending: session.pending,
         error: session.error ? t(session.error) : "",
-        onSelection: (nodeIds) => {
+        onSelection: nodeIds => {
           if (!valid(session) || session.pending) return;
           try {
             const shown = current.current.project!;
-            if (
-              nodeIds.length > 10_000 ||
-              new Set(nodeIds).size !== nodeIds.length
-            )
+            if (nodeIds.length > 10_000 || new Set(nodeIds).size !== nodeIds.length)
               throw new Error("Invalid selection");
-            const snapshot = updateElementSelection(
-              session.snapshot,
-              shown,
-              nodeIds,
-            );
+            const snapshot = updateElementSelection(session.snapshot, shown, nodeIds);
             session.selection = [...nodeIds];
             session.snapshot = snapshot;
             session.error = undefined;
@@ -245,16 +203,13 @@ export function useElementCanvasPicker(project: Project | undefined): {
           session.error = undefined;
           render();
           try {
-            if (hasProjectDrafts(session.projectId))
-              throw new Error("catalog.pickDraft");
+            if (hasProjectDrafts(session.projectId)) throw new Error("catalog.pickDraft");
             if (!session.snapshot) throw new Error("catalog.pickStale");
             verifyElementSelection(session.snapshot, current.current.project!);
             const fresh = await window.studio.loadProject();
             if (!valid(session)) return;
-            if (hasProjectDrafts(session.projectId))
-              throw new Error("catalog.pickDraft");
-            if (fresh.id !== session.projectId)
-              throw new Error("Wrong project");
+            if (hasProjectDrafts(session.projectId)) throw new Error("catalog.pickDraft");
+            if (fresh.id !== session.projectId) throw new Error("Wrong project");
             verifyElementSelection(session.snapshot, current.current.project!);
             verifyElementSelection(session.snapshot, fresh);
             finish(session, {

@@ -1,8 +1,19 @@
 import { pickWebFilePaths } from "../../canvas/web-file-picker";
 
 /** Native dialogs of the canvas's shadow window, answered in this tab (electron/canvas-web-session.ts askWebDialog). */
-type MessageOptions = { type?: string; title?: string; message: string; detail?: string; buttons: string[]; defaultId?: number; cancelId?: number; checkboxLabel?: string; checkboxChecked?: boolean };
-type DialogRequest = { kind: "message"; options: MessageOptions } | { kind: "open"; options: { multiple: boolean; extensions: string[] } };
+type MessageOptions = {
+  type?: string;
+  title?: string;
+  message: string;
+  detail?: string;
+  buttons: string[];
+  defaultId?: number;
+  cancelId?: number;
+  checkboxLabel?: string;
+  checkboxChecked?: boolean;
+};
+type DialogRequest =
+  { kind: "message"; options: MessageOptions } | { kind: "open"; options: { multiple: boolean; extensions: string[] } };
 
 const STYLE = `
 .openkino-web-dialog-backdrop{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:rgb(0 0 0 / .45)}
@@ -78,9 +89,15 @@ function showMessage(options: MessageOptions): Promise<{ response: number; check
   });
 }
 
-export async function answerWebDialog(request: DialogRequest, upload: (file: File) => string | Promise<string>): Promise<unknown> {
+export async function answerWebDialog(
+  request: DialogRequest,
+  upload: (file: File) => string | Promise<string>,
+): Promise<unknown> {
   if (request.kind === "message") return showMessage(request.options);
-  const filePaths = await pickWebFilePaths(upload, { multiple: request.options.multiple, accept: request.options.extensions.map(extension => `.${extension}`).join(",") || undefined });
+  const filePaths = await pickWebFilePaths(upload, {
+    multiple: request.options.multiple,
+    accept: request.options.extensions.map(extension => `.${extension}`).join(",") || undefined,
+  });
   return { filePaths };
 }
 

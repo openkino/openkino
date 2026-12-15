@@ -5,7 +5,9 @@ import type { Command, Project } from "../ipc/types";
  * No inferred graph/position; a labelled reconstructed node is archived atomically. */
 export function recoverHistoryTrash(project: Project): { command: Command; count: number } {
   const live = new Set(project.nodes.map(n => n.id));
-  const owned = new Set([...project.nodes, ...(project.trash ?? []).flatMap(e => e.nodes)].map(n => n.assetId).filter(Boolean));
+  const owned = new Set(
+    [...project.nodes, ...(project.trash ?? []).flatMap(e => e.nodes)].map(n => n.assetId).filter(Boolean),
+  );
   const commands: Command[] = [];
   let count = 0;
   for (const task of project.tasks) {
@@ -21,9 +23,10 @@ export function recoverHistoryTrash(project: Project): { command: Command; count
       // Exact reference identities are unavailable; do not silently attach substitutes.
       if (task.promptDocument) node.promptDocument = structuredClone(task.promptDocument);
       commands.push({ type: "create_node", node }, { type: "delete_nodes", ids: [node.id] });
-      owned.add(assetId); count++;
-      if (count === 400) return {command:{type:"batch",commands},count};
+      owned.add(assetId);
+      count++;
+      if (count === 400) return { command: { type: "batch", commands }, count };
     }
   }
-  return {command:{type:"batch",commands},count};
+  return { command: { type: "batch", commands }, count };
 }

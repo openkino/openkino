@@ -17,7 +17,10 @@ const soundAnnotation = /^(?:\[[^\[\]]*\]|\([^()]*\)|（[^（）]*）|【[^【�
  */
 export type TranscriptionEngine = "local";
 export type TranscriptionProvider = "local";
-export type RoutedWhisperWords = WhisperWords & { metadata?: { engine: "local"; provider: TranscriptionProvider }; parts?: TranscriptionPart[] };
+export type RoutedWhisperWords = WhisperWords & {
+  metadata?: { engine: "local"; provider: TranscriptionProvider };
+  parts?: TranscriptionPart[];
+};
 
 function recognizedPart(start: number, end: number): TranscriptionPart {
   return { start: Math.round(start * 1000), end: Math.round(end * 1000), engine: "local:whisper" };
@@ -29,7 +32,11 @@ async function calibrate(file: string, result: WhisperWords, signal: AbortSignal
     const info = await (await import("../media/media")).probe(file, { signal, timeoutMs: 30000 });
     if (!info.duration || !Number.isFinite(info.duration)) return result;
     const chunks: Buffer[] = [];
-    await runMedia("ffmpeg", ["-v", "error", "-nostdin", "-i", file, "-vn", "-ac", "1", "-ar", "8000", "-f", "f32le", "-"], { signal, timeoutMs: 180000, onStdout: c => chunks.push(c) });
+    await runMedia(
+      "ffmpeg",
+      ["-v", "error", "-nostdin", "-i", file, "-vn", "-ac", "1", "-ar", "8000", "-f", "f32le", "-"],
+      { signal, timeoutMs: 180000, onStdout: c => chunks.push(c) },
+    );
     const bytes = Buffer.concat(chunks);
     const pcm = new Float32Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.length / 4));
     const words = calibrateTranscriptWords(result.words, pcmToPeaks(pcm, 8000, info.duration), info.duration);
@@ -48,9 +55,14 @@ export const TRANSCRIPTION_PART_SECONDS = 1140;
 // The real ten-minute Whisper run returned a 600.640 s tail for a 600.000 s
 // source. Keep recognizer/encoder padding out of the source and next part.
 function sourceDuration(result: RoutedWhisperWords, duration: number): RoutedWhisperWords {
-  return { ...result,
-    words: result.words.filter(word => word.start < duration).map(word => ({ ...word, end: Math.min(word.end, duration) })),
-    segments: result.segments.filter(segment => segment.start < duration).map(segment => ({ ...segment, end: Math.min(segment.end, duration) })),
+  return {
+    ...result,
+    words: result.words
+      .filter(word => word.start < duration)
+      .map(word => ({ ...word, end: Math.min(word.end, duration) })),
+    segments: result.segments
+      .filter(segment => segment.start < duration)
+      .map(segment => ({ ...segment, end: Math.min(segment.end, duration) })),
   };
 }
 
@@ -69,14 +81,41 @@ export async function transcribeForEditor(input: Parameters<typeof transcribeOnc
     const merged: RoutedWhisperWords = { language: input.language ?? "", model: "", words: [], segments: [], parts };
     for (let start = 0; start < info.duration; start += TRANSCRIPTION_PART_SECONDS) {
       const part = path.join(directory, `part-${start}.m4a`);
-      await runMedia("ffmpeg", ["-v", "error", "-nostdin", "-ss", String(start), "-t", String(TRANSCRIPTION_PART_SECONDS), "-i", input.file, "-vn", "-ar", "16000", "-ac", "1", "-c:a", "aac", "-b:a", "64k", part], { signal: input.signal, timeoutMs: 600000 });
+      await runMedia(
+        "ffmpeg",
+        [
+          "-v",
+          "error",
+          "-nostdin",
+          "-ss",
+          String(start),
+          "-t",
+          String(TRANSCRIPTION_PART_SECONDS),
+          "-i",
+          input.file,
+          "-vn",
+          "-ar",
+          "16000",
+          "-ac",
+          "1",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "64k",
+          part,
+        ],
+        { signal: input.signal, timeoutMs: 600000 },
+      );
       const end = Math.min(start + TRANSCRIPTION_PART_SECONDS, info.duration);
       const result = sourceDuration(await transcribeOnce({ ...input, file: part }), end - start);
       parts.push(recognizedPart(start, end));
-      merged.language ||= result.language; merged.model = result.model;
+      merged.language ||= result.language;
+      merged.model = result.model;
       merged.metadata = result.metadata;
       merged.words.push(...result.words.map(word => ({ ...word, start: word.start + start, end: word.end + start })));
-      merged.segments.push(...result.segments.map(segment => ({ ...segment, start: segment.start + start, end: segment.end + start })));
+      merged.segments.push(
+        ...result.segments.map(segment => ({ ...segment, start: segment.start + start, end: segment.end + start })),
+      );
     }
     return merged;
   } finally {
@@ -84,7 +123,14 @@ export async function transcribeForEditor(input: Parameters<typeof transcribeOnc
   }
 }
 
-async function transcribeOnce(input: { file: string; language?: string; engine?: TranscriptionEngine; runtimeRoot: string; dataRoot: string; signal: AbortSignal }): Promise<RoutedWhisperWords> {
+async function transcribeOnce(input: {
+  file: string;
+  language?: string;
+  engine?: TranscriptionEngine;
+  runtimeRoot: string;
+  dataRoot: string;
+  signal: AbortSignal;
+}): Promise<RoutedWhisperWords> {
   const { file, runtimeRoot, dataRoot, signal } = input;
   signal.throwIfAborted();
   const common = { signal, vad: false, preserveTimeline: true, runtimeRoot, dataRoot };
@@ -93,15 +139,43 @@ async function transcribeOnce(input: { file: string; language?: string; engine?:
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), "editor-asr-"));
     try {
       const sample = path.join(directory, "sample.wav");
-      await runMedia("ffmpeg", ["-v", "error", "-nostdin", "-t", String(LANGUAGE_SAMPLE_SECONDS), "-i", file, "-vn", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", sample], { signal });
+      await runMedia(
+        "ffmpeg",
+        [
+          "-v",
+          "error",
+          "-nostdin",
+          "-t",
+          String(LANGUAGE_SAMPLE_SECONDS),
+          "-i",
+          file,
+          "-vn",
+          "-ar",
+          "16000",
+          "-ac",
+          "1",
+          "-c:a",
+          "pcm_s16le",
+          sample,
+        ],
+        { signal },
+      );
       ({ language } = await transcribeWords({ ...common, source: sample, model: "base" }));
     } finally {
       await fs.rm(directory, { recursive: true, force: true });
     }
   }
-  const result = await transcribeWords({ ...common, source: file, ...(language === "zh" ? { language, prompt: "以下是普通话的句子。" } : language ? { language } : {}) });
+  const result = await transcribeWords({
+    ...common,
+    source: file,
+    ...(language === "zh" ? { language, prompt: "以下是普通话的句子。" } : language ? { language } : {}),
+  });
   const calibrated = await calibrate(file, withChinesePunctuation(withoutSoundAnnotations(result)), signal);
-  return { ...calibrated, segments: splitTranscriptSegments(calibrated.words, calibrated.segments), metadata: { engine: "local", provider: "local" } };
+  return {
+    ...calibrated,
+    segments: splitTranscriptSegments(calibrated.words, calibrated.segments),
+    metadata: { engine: "local", provider: "local" },
+  };
 }
 
 type TranscriptWord = WhisperWords["words"][number];
@@ -111,7 +185,8 @@ const PAUSE_SPLIT_SECONDS = 0.5;
 const MAX_CJK_SEGMENT_CHARS = 12;
 const MAX_LATIN_SEGMENT_CHARS = 42;
 const CJK_CHAR = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
-const NO_SPACE_AFTER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}，。？！：；、（）【】《》“”‘’]/u;
+const NO_SPACE_AFTER =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}，。？！：；、（）【】《》“”‘’]/u;
 const LEADING_PUNCT = /^[,.?!:;，。？！：；、)\]）】》”’]/u;
 const SENTENCE_END_PUNCT = /[。！？.!?]$/u;
 const CLAUSE_PUNCT = /[，、；,;]$/u;
@@ -119,7 +194,7 @@ const TRAILING_CUE_PUNCT = /[，、；。,;]+$/u;
 const RAW_SPLIT_PUNCT = /([。！？；，、!?;,]+|\.(?!\d))/gu;
 const punctuationOnly = /^[,.?!:;，。？！：；、]+$/u;
 
-const segmentLimit = (text: string) => CJK_CHAR.test(text) ? MAX_CJK_SEGMENT_CHARS : MAX_LATIN_SEGMENT_CHARS;
+const segmentLimit = (text: string) => (CJK_CHAR.test(text) ? MAX_CJK_SEGMENT_CHARS : MAX_LATIN_SEGMENT_CHARS);
 const charCount = (text: string) => Array.from(text).length;
 const cleanCueText = (text: string) => text.replace(TRAILING_CUE_PUNCT, "").trim();
 
@@ -147,7 +222,12 @@ function sliceByChars(text: string, limit: number): string[] {
   while (offset < chars.length) {
     let take = Math.min(limit, chars.length - offset);
     if (offset + take < chars.length && take > 1 && LEADING_PUNCT.test(chars[offset + take])) take -= 1;
-    chunks.push(chars.slice(offset, offset + take).join("").trim());
+    chunks.push(
+      chars
+        .slice(offset, offset + take)
+        .join("")
+        .trim(),
+    );
     offset += take;
   }
   return chunks.filter(Boolean);
@@ -172,7 +252,7 @@ function splitLongText(text: string): string[] {
     }
     if (current) chunks.push(current);
     return chunks
-      .flatMap(chunk => charCount(cleanCueText(chunk)) > limit ? sliceByChars(chunk, limit) : [chunk])
+      .flatMap(chunk => (charCount(cleanCueText(chunk)) > limit ? sliceByChars(chunk, limit) : [chunk]))
       .map(cleanCueText)
       .filter(Boolean);
   }
@@ -241,7 +321,10 @@ export function splitTranscriptSegments(
         if (charCount(cleanCueText(candidate)) > segmentLimit(candidate)) {
           let clauseBreak = -1;
           for (let i = buffer.length - 2; i >= 0; i--) {
-            if (CLAUSE_PUNCT.test(buffer[i].text.trim())) { clauseBreak = i; break; }
+            if (CLAUSE_PUNCT.test(buffer[i].text.trim())) {
+              clauseBreak = i;
+              break;
+            }
           }
           if (clauseBreak >= 0) {
             flush(buffer.slice(0, clauseBreak + 1));
@@ -262,7 +345,10 @@ export function splitTranscriptSegments(
 
       const trimmed = word.text.trim();
       const limit = segmentLimit(text);
-      if (SENTENCE_END_PUNCT.test(trimmed) || (CLAUSE_PUNCT.test(trimmed) && charCount(cleanCueText(text)) >= Math.floor(limit / 2))) {
+      if (
+        SENTENCE_END_PUNCT.test(trimmed) ||
+        (CLAUSE_PUNCT.test(trimmed) && charCount(cleanCueText(text)) >= Math.floor(limit / 2))
+      ) {
         flush(buffer, text);
         buffer = [];
         text = "";
@@ -317,12 +403,17 @@ export function withChinesePunctuation(result: WhisperWords): WhisperWords {
       words.push({ ...word, text: toChinesePunctuation(word.text) });
     }
   }
-  return { ...result, words, segments: result.segments.map(segment => ({ ...segment, text: toChinesePunctuation(segment.text) })) };
+  return {
+    ...result,
+    words,
+    segments: result.segments.map(segment => ({ ...segment, text: toChinesePunctuation(segment.text) })),
+  };
 }
 
 export function withoutSoundAnnotations(result: WhisperWords): WhisperWords {
   const segments = result.segments.filter(segment => !soundAnnotation.test(segment.text.trim()));
-  const spoken = (word: WhisperWords["words"][number]) => !soundAnnotation.test(word.text.trim()) &&
+  const spoken = (word: WhisperWords["words"][number]) =>
+    !soundAnnotation.test(word.text.trim()) &&
     segments.some(segment => word.start >= segment.start - 0.05 && word.start < segment.end + 0.05);
   return { ...result, segments, words: result.words.filter(spoken) };
 }
@@ -331,22 +422,31 @@ export function withoutSoundAnnotations(result: WhisperWords): WhisperWords {
 export const editorTranscriptionResult = (words: RoutedWhisperWords) => ({
   languageCode: words.language || null,
   parts: words.parts,
-  utterances: words.segments.map(segment => ({
-    start: Math.round(segment.start * 1000),
-    end: Math.round(segment.end * 1000),
-    text: segment.text,
-    speaker: null,
-    words: words.words
-      .filter(word => (word.end > segment.start || word.start === segment.start) && word.start < segment.end && word.text.trim())
-      // Whisper emits zero-length tokens for quickly spoken words. Keep them so the words match the text,
-      // spanning up to the next word (or segment end) so cutting that word removes real frames.
-      .reduce<{ start: number; end: number; text: string }[]>((kept, word, index, list) => {
-        const ms = (seconds: number) => Math.round(seconds * 1000);
-        // A word never starts before the previous one ends, so same-start tokens keep their spoken order.
-        const start = Math.max(ms(word.start), kept.at(-1)?.end ?? 0), measured = ms(word.end);
-        const end = measured > start ? measured : Math.max(start + 1, Math.min(ms(list[index + 1]?.start ?? segment.end), ms(segment.end)));
-        kept.push({ start, end, text: word.text });
-        return kept;
-      }, []),
-  })).filter(utterance => utterance.words.length > 0 && utterance.end > utterance.start),
+  utterances: words.segments
+    .map(segment => ({
+      start: Math.round(segment.start * 1000),
+      end: Math.round(segment.end * 1000),
+      text: segment.text,
+      speaker: null,
+      words: words.words
+        .filter(
+          word =>
+            (word.end > segment.start || word.start === segment.start) && word.start < segment.end && word.text.trim(),
+        )
+        // Whisper emits zero-length tokens for quickly spoken words. Keep them so the words match the text,
+        // spanning up to the next word (or segment end) so cutting that word removes real frames.
+        .reduce<{ start: number; end: number; text: string }[]>((kept, word, index, list) => {
+          const ms = (seconds: number) => Math.round(seconds * 1000);
+          // A word never starts before the previous one ends, so same-start tokens keep their spoken order.
+          const start = Math.max(ms(word.start), kept.at(-1)?.end ?? 0),
+            measured = ms(word.end);
+          const end =
+            measured > start
+              ? measured
+              : Math.max(start + 1, Math.min(ms(list[index + 1]?.start ?? segment.end), ms(segment.end)));
+          kept.push({ start, end, text: word.text });
+          return kept;
+        }, []),
+    }))
+    .filter(utterance => utterance.words.length > 0 && utterance.end > utterance.start),
 });

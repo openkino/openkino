@@ -1,9 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Copy, CreditCard, Layers, LogOut, Receipt, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import {
+  ArrowUpRight,
+  Copy,
+  CreditCard,
+  Layers,
+  LogOut,
+  Receipt,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 import openkinoMark from "../../../../assets/brand/openkino-mark.svg";
 import { desktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
 import { openkinoCloud } from "../../../../packages/shared/ipc/openkino-cloud";
-import { formatPlatformCredits, formatPlatformUsd, type PlatformResult } from "../../../../packages/shared/ipc/platform";
+import {
+  formatPlatformCredits,
+  formatPlatformUsd,
+  type PlatformResult,
+} from "../../../../packages/shared/ipc/platform";
 import { useDesktopLanguage } from "../shared-ui/desktop-language";
 import type { CreditsTab } from "./PlatformCreditsModal";
 import { platformUiMessage } from "./PlatformPanel";
@@ -61,7 +75,7 @@ export function AccountSettings({
       polling = true;
       void window.studio
         .platformAuth({ action: "google-poll" })
-        .then(async (result) => {
+        .then(async result => {
           if (!active) return;
           if (result.authenticated) {
             setDeviceLogin(undefined);
@@ -71,7 +85,7 @@ export function AccountSettings({
             setDeviceLogin(result.deviceLogin);
           }
         })
-        .catch((error) => {
+        .catch(error => {
           if (active) {
             setDeviceLogin(undefined);
             setNotice({ tone: "error", text: platformUiMessage(error, locale) });
@@ -111,9 +125,11 @@ export function AccountSettings({
   const debtUnits = account?.wallet?.debt ?? 0;
   const email = account?.email ?? "";
   const [brokenAvatar, setBrokenAvatar] = useState<string>();
-  const preferredAvatar = account?.authenticated ? (account.avatarDataUrl || account.avatarUrl) : undefined;
+  const preferredAvatar = account?.authenticated ? account.avatarDataUrl || account.avatarUrl : undefined;
   const avatarSrc = preferredAvatar && preferredAvatar !== brokenAvatar ? preferredAvatar : undefined;
-  useEffect(() => { setBrokenAvatar(undefined); }, [account?.avatarDataUrl, account?.avatarUrl]);
+  useEffect(() => {
+    setBrokenAvatar(undefined);
+  }, [account?.avatarDataUrl, account?.avatarUrl]);
 
   return (
     <div className="account-page" data-testid="settings-account-page">
@@ -122,16 +138,27 @@ export function AccountSettings({
           <div className="account-loading" aria-busy={!notice}>
             <div className="account-brand-row">
               <span className={`account-mark${avatarSrc ? " account-mark-avatar" : ""}`} aria-hidden="true">
-                {avatarSrc
-                  ? <img src={avatarSrc} alt="" referrerPolicy="no-referrer" onError={() => setBrokenAvatar(avatarSrc)} />
-                  : <img src={openkinoMark} alt="" />}
+                {avatarSrc ? (
+                  <img src={avatarSrc} alt="" referrerPolicy="no-referrer" onError={() => setBrokenAvatar(avatarSrc)} />
+                ) : (
+                  <img src={openkinoMark} alt="" />
+                )}
               </span>
               <div className="account-identity">
                 <h3>OpenKino</h3>
-                <p>{notice ? desktopMessage(locale, "platform.accountReadFailed") : desktopMessage(locale, "platform.accountReading")}</p>
+                <p>
+                  {notice
+                    ? desktopMessage(locale, "platform.accountReadFailed")
+                    : desktopMessage(locale, "platform.accountReading")}
+                </p>
               </div>
               {notice && (
-                <button type="button" className="account-btn-ghost" disabled={busy || refreshing} onClick={() => void loadAccount()}>
+                <button
+                  type="button"
+                  className="account-btn-ghost"
+                  disabled={busy || refreshing}
+                  onClick={() => void loadAccount()}
+                >
                   <RefreshCw size={13} aria-hidden="true" />
                   <span>{desktopMessage(locale, "platform.retry")}</span>
                 </button>
@@ -142,9 +169,11 @@ export function AccountSettings({
           <>
             <div className="account-brand-row">
               <span className={`account-mark${avatarSrc ? " account-mark-avatar" : ""}`} aria-hidden="true">
-                {avatarSrc
-                  ? <img src={avatarSrc} alt="" referrerPolicy="no-referrer" onError={() => setBrokenAvatar(avatarSrc)} />
-                  : <img src={openkinoMark} alt="" />}
+                {avatarSrc ? (
+                  <img src={avatarSrc} alt="" referrerPolicy="no-referrer" onError={() => setBrokenAvatar(avatarSrc)} />
+                ) : (
+                  <img src={openkinoMark} alt="" />
+                )}
               </span>
               <div className="account-identity">
                 <div className="account-identity-head">
@@ -236,13 +265,23 @@ export function AccountSettings({
 
             <div className="account-quick-links">
               {onOpenCredits && (
-                <button type="button" className="account-quick-btn" data-testid="account-rates-button" onClick={() => onOpenCredits("rates")}>
+                <button
+                  type="button"
+                  className="account-quick-btn"
+                  data-testid="account-rates-button"
+                  onClick={() => onOpenCredits("rates")}
+                >
                   <Layers size={14} aria-hidden="true" />
                   <span>{zh ? "模型费率" : "Model rates"}</span>
                 </button>
               )}
               {onOpenCredits && (
-                <button type="button" className="account-quick-btn" data-testid="account-history-button" onClick={() => onOpenCredits("history")}>
+                <button
+                  type="button"
+                  className="account-quick-btn"
+                  data-testid="account-history-button"
+                  onClick={() => onOpenCredits("history")}
+                >
                   <Receipt size={14} aria-hidden="true" />
                   <span>{zh ? "账单记录" : "Billing history"}</span>
                 </button>
@@ -267,9 +306,11 @@ export function AccountSettings({
           <>
             <div className="account-brand-row">
               <span className={`account-mark${avatarSrc ? " account-mark-avatar" : ""}`} aria-hidden="true">
-                {avatarSrc
-                  ? <img src={avatarSrc} alt="" referrerPolicy="no-referrer" onError={() => setBrokenAvatar(avatarSrc)} />
-                  : <img src={openkinoMark} alt="" />}
+                {avatarSrc ? (
+                  <img src={avatarSrc} alt="" referrerPolicy="no-referrer" onError={() => setBrokenAvatar(avatarSrc)} />
+                ) : (
+                  <img src={openkinoMark} alt="" />
+                )}
               </span>
               <div className="account-identity">
                 <div className="account-identity-head">

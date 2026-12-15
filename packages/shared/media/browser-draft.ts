@@ -1,36 +1,68 @@
 import { z } from "zod";
-import { CODE_DRAFT_MAX_SECONDS, CODE_DRAFT_MAX_SIDE, CODE_DRAFT_MAX_PIXELS, CODE_DRAFT_MAX_ASSET_URL_CHARS } from "./code-draft-limits";
+import {
+  CODE_DRAFT_MAX_SECONDS,
+  CODE_DRAFT_MAX_SIDE,
+  CODE_DRAFT_MAX_PIXELS,
+  CODE_DRAFT_MAX_ASSET_URL_CHARS,
+} from "./code-draft-limits";
 import { browserDraftDomInjectionScript } from "./browser-draft-dom";
 
 /** Pinned offline runtimes the host can inject; versions are persisted in each scene. */
 export const browserDraftLibraries = ["brush-2.2.3", "three-0.182.0"] as const;
-const assetId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/).refine(value => !["constructor", "prototype", "__proto__"].includes(value));
+const assetId = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/)
+  .refine(value => !["constructor", "prototype", "__proto__"].includes(value));
 /** Code-native scene contract. Asset aliases remain stable across project imports. */
-export const browserDraftSchema = z.object({
-  version: z.literal(1),
-  width: z.number().int().min(64).max(CODE_DRAFT_MAX_SIDE),
-  height: z.number().int().min(64).max(CODE_DRAFT_MAX_SIDE),
-  duration: z.number().finite().min(0).max(CODE_DRAFT_MAX_SECONDS),
-  fps: z.number().finite().positive(),
-  title: z.string().min(1).max(200),
-  markup: z.string().max(160_000),
-  css: z.string().max(80_000),
-  script: z.string().max(160_000),
-  assets: z.record(assetId, assetId).optional(),
-  fonts: z.record(assetId, assetId).optional().describe("Font-family aliases mapped to current-project font assets (TTF/OTF/WOFF/WOFF2). Host generates offline @font-face rules; use the alias in CSS or Canvas font."),
-  models: z.record(assetId, assetId).optional().describe("glTF model aliases mapped to current-project model assets (GLB). Requires three-0.182.0; load with await loadModel(alias)."),
-  libraries: z.array(z.enum(browserDraftLibraries)).max(browserDraftLibraries.length).refine(names => new Set(names).size === names.length, "绘图库不能重复").optional(),
-}).strict().superRefine((scene, ctx) => {
-  if (scene.width * scene.height > CODE_DRAFT_MAX_PIXELS) ctx.addIssue({ code: "custom", message: "浏览器草稿超过像素限制" });
-  if (JSON.stringify(scene).length > 480_000) ctx.addIssue({ code: "custom", message: "浏览器草稿源超过限制" });
-  if (scene.models && Object.keys(scene.models).length && !scene.libraries?.includes("three-0.182.0")) ctx.addIssue({ code: "custom", message: "模型需要 three-0.182.0 绘图库" });
-});
+export const browserDraftSchema = z
+  .object({
+    version: z.literal(1),
+    width: z.number().int().min(64).max(CODE_DRAFT_MAX_SIDE),
+    height: z.number().int().min(64).max(CODE_DRAFT_MAX_SIDE),
+    duration: z.number().finite().min(0).max(CODE_DRAFT_MAX_SECONDS),
+    fps: z.number().finite().positive(),
+    title: z.string().min(1).max(200),
+    markup: z.string().max(160_000),
+    css: z.string().max(80_000),
+    script: z.string().max(160_000),
+    assets: z.record(assetId, assetId).optional(),
+    fonts: z
+      .record(assetId, assetId)
+      .optional()
+      .describe(
+        "Font-family aliases mapped to current-project font assets (TTF/OTF/WOFF/WOFF2). Host generates offline @font-face rules; use the alias in CSS or Canvas font.",
+      ),
+    models: z
+      .record(assetId, assetId)
+      .optional()
+      .describe(
+        "glTF model aliases mapped to current-project model assets (GLB). Requires three-0.182.0; load with await loadModel(alias).",
+      ),
+    libraries: z
+      .array(z.enum(browserDraftLibraries))
+      .max(browserDraftLibraries.length)
+      .refine(names => new Set(names).size === names.length, "绘图库不能重复")
+      .optional(),
+  })
+  .strict()
+  .superRefine((scene, ctx) => {
+    if (scene.width * scene.height > CODE_DRAFT_MAX_PIXELS)
+      ctx.addIssue({ code: "custom", message: "浏览器草稿超过像素限制" });
+    if (JSON.stringify(scene).length > 480_000) ctx.addIssue({ code: "custom", message: "浏览器草稿源超过限制" });
+    if (scene.models && Object.keys(scene.models).length && !scene.libraries?.includes("three-0.182.0"))
+      ctx.addIssue({ code: "custom", message: "模型需要 three-0.182.0 绘图库" });
+  });
 export type BrowserDraft = z.infer<typeof browserDraftSchema>;
-const escape = (value: string) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const escape = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const jsUrl = (value: string) => `data:text/javascript;charset=utf-8,${encodeURIComponent(value)}`;
 
 /** The editor hosts this opaque, script-only document in its sandboxed iframe. */
-export function browserDraftDocument(input: BrowserDraft, images: ReadonlyMap<string, string> = new Map(), libraries: ReadonlyMap<string, string> = new Map()): string {
+export function browserDraftDocument(
+  input: BrowserDraft,
+  images: ReadonlyMap<string, string> = new Map(),
+  libraries: ReadonlyMap<string, string> = new Map(),
+): string {
   return authoredDocument(input, images, libraries, "editor");
 }
 
@@ -40,7 +72,11 @@ export function browserDraftDocument(input: BrowserDraft, images: ReadonlyMap<st
  * canvas-draft-select {ids}, canvas-draft-focus, canvas-draft-visibility,
  * canvas-draft-seen, canvas-draft-snapshot, canvas-draft-camera-pose. Out: tree/shots/select/context/
  * dblclick/key/seen/frame/snapshot/view state messages. */
-export function browserDraftViewerDocument(input: BrowserDraft, images: ReadonlyMap<string, string> = new Map(), libraries: ReadonlyMap<string, string> = new Map()): string {
+export function browserDraftViewerDocument(
+  input: BrowserDraft,
+  images: ReadonlyMap<string, string> = new Map(),
+  libraries: ReadonlyMap<string, string> = new Map(),
+): string {
   return authoredDocument(input, images, libraries, "viewer");
 }
 
@@ -410,41 +446,67 @@ addEventListener('message',async event=>{
 });
 })();`;
 
-function authoredDocument(input: BrowserDraft, images: ReadonlyMap<string, string>, libraries: ReadonlyMap<string, string>, mode: "editor" | "capture" | "viewer"): string {
+function authoredDocument(
+  input: BrowserDraft,
+  images: ReadonlyMap<string, string>,
+  libraries: ReadonlyMap<string, string>,
+  mode: "editor" | "capture" | "viewer",
+): string {
   const capture = mode === "capture";
   const scene = browserDraftSchema.parse(input);
   let embeddedLength = 0;
   const checkBudget = (url: string) => {
     embeddedLength += url.length;
-    if (embeddedLength > CODE_DRAFT_MAX_ASSET_URL_CHARS) throw new Error("草稿内嵌素材超过 256 MiB URL 内存预算，请缩小素材或拆分图层");
+    if (embeddedLength > CODE_DRAFT_MAX_ASSET_URL_CHARS)
+      throw new Error("草稿内嵌素材超过 256 MiB URL 内存预算，请缩小素材或拆分图层");
   };
-  const resolved = Object.fromEntries(Object.entries(scene.assets ?? {}).map(([name, id]) => {
-    const url = images.get(id);
-    if (!url || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(url)) throw new Error("浏览器草稿图片引用未解析");
-    checkBudget(url);
-    return [name, url];
-  }));
-  const fontFaces = Object.entries(scene.fonts ?? {}).map(([name, id]) => {
-    const url = images.get(id);
-    if (!url || !/^data:font\/(?:ttf|otf|woff|woff2);base64,[A-Za-z0-9+/=]+$/.test(url)) throw new Error("浏览器草稿字体引用未解析");
-    checkBudget(url);
-    return `@font-face{font-family:${JSON.stringify(name)};src:url("${url}");font-display:block;}`;
-  }).join("");
-  const models = Object.fromEntries(Object.entries(scene.models ?? {}).map(([name, id]) => {
-    const url = images.get(id);
-    if (!url || !/^data:model\/gltf-binary;base64,[A-Za-z0-9+/=]+$/.test(url)) throw new Error("浏览器草稿模型引用未解析");
-    checkBudget(url);
-    return [name, url];
-  }));
+  const resolved = Object.fromEntries(
+    Object.entries(scene.assets ?? {}).map(([name, id]) => {
+      const url = images.get(id);
+      if (!url || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(url)) throw new Error("浏览器草稿图片引用未解析");
+      checkBudget(url);
+      return [name, url];
+    }),
+  );
+  const fontFaces = Object.entries(scene.fonts ?? {})
+    .map(([name, id]) => {
+      const url = images.get(id);
+      if (!url || !/^data:font\/(?:ttf|otf|woff|woff2);base64,[A-Za-z0-9+/=]+$/.test(url))
+        throw new Error("浏览器草稿字体引用未解析");
+      checkBudget(url);
+      return `@font-face{font-family:${JSON.stringify(name)};src:url("${url}");font-display:block;}`;
+    })
+    .join("");
+  const models = Object.fromEntries(
+    Object.entries(scene.models ?? {}).map(([name, id]) => {
+      const url = images.get(id);
+      if (!url || !/^data:model\/gltf-binary;base64,[A-Za-z0-9+/=]+$/.test(url))
+        throw new Error("浏览器草稿模型引用未解析");
+      checkBudget(url);
+      return [name, url];
+    }),
+  );
   // GLB bytes are decoded once per alias; the parsed glTF is shared, so clone
   // (THREE_ADDONS.SkeletonUtils.clone) before adding a model twice.
-  const modelLoader = Object.keys(models).length ? `const models=Object.freeze(${JSON.stringify(models)}),loaded=new Map();window.models=Object.freeze(Object.keys(models));window.loadModel=name=>{if(!Object.hasOwn(models,name))return Promise.reject(new Error('未知模型别名'));if(!loaded.has(name))loaded.set(name,(async()=>{const text=atob(models[name].slice(models[name].indexOf(',')+1)),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);return new window.THREE_ADDONS.GLTFLoader().parseAsync(bytes.buffer,'');})());return loaded.get(name);};` : "";
-  const bindings = modelLoader + `window.assets=Object.freeze(${JSON.stringify(resolved)});window.assetUrl=name=>{if(!Object.hasOwn(window.assets,name))throw new Error('未知图片别名');return window.assets[name];};for(const image of document.querySelectorAll('img[data-asset]'))image.src=window.assetUrl(image.dataset.asset);`;
-  const libraryScripts = (scene.libraries ?? []).map(name => {
-    const source = libraries.get(name);
-    if (!source) throw new Error("草稿绘图库未加载");
-    return `<script src="${escape(jsUrl(source))}"></script>`;
-  }).join("") + (scene.libraries?.includes("three-0.182.0") ? `<script src="${escape(jsUrl(mode === "viewer" ? viewerHarness(scene.duration) : captureInspectionHarness(scene.duration, capture)))}"></script>` : (mode === "viewer" ? `<script src="${escape(jsUrl(browserDraftDomInjectionScript))}"></script>` : ""));
+  const modelLoader = Object.keys(models).length
+    ? `const models=Object.freeze(${JSON.stringify(models)}),loaded=new Map();window.models=Object.freeze(Object.keys(models));window.loadModel=name=>{if(!Object.hasOwn(models,name))return Promise.reject(new Error('未知模型别名'));if(!loaded.has(name))loaded.set(name,(async()=>{const text=atob(models[name].slice(models[name].indexOf(',')+1)),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);return new window.THREE_ADDONS.GLTFLoader().parseAsync(bytes.buffer,'');})());return loaded.get(name);};`
+    : "";
+  const bindings =
+    modelLoader +
+    `window.assets=Object.freeze(${JSON.stringify(resolved)});window.assetUrl=name=>{if(!Object.hasOwn(window.assets,name))throw new Error('未知图片别名');return window.assets[name];};for(const image of document.querySelectorAll('img[data-asset]'))image.src=window.assetUrl(image.dataset.asset);`;
+  const libraryScripts =
+    (scene.libraries ?? [])
+      .map(name => {
+        const source = libraries.get(name);
+        if (!source) throw new Error("草稿绘图库未加载");
+        return `<script src="${escape(jsUrl(source))}"></script>`;
+      })
+      .join("") +
+    (scene.libraries?.includes("three-0.182.0")
+      ? `<script src="${escape(jsUrl(mode === "viewer" ? viewerHarness(scene.duration) : captureInspectionHarness(scene.duration, capture)))}"></script>`
+      : mode === "viewer"
+        ? `<script src="${escape(jsUrl(browserDraftDomInjectionScript))}"></script>`
+        : "");
   const boot = `
     (()=>{
     const fontsReady=Promise.all(${JSON.stringify(Object.keys(scene.fonts ?? {}))}.map(name=>document.fonts.load('16px '+JSON.stringify(name))));
@@ -461,7 +523,10 @@ function authoredDocument(input: BrowserDraft, images: ReadonlyMap<string, strin
         window.__canvasDraftDom?.afterSeek?.(time);
         return time;
     };
-    ${capture ? `const inspect=window.__canvasDraftInspect;delete window.__canvasDraftInspect;Object.defineProperty(window,'__canvasDraft',{value:Object.freeze({ready:true,seek,inspect:typeof inspect==='function'?inspect:()=>({items:[],shots:[],duration:${scene.duration}})}),writable:false,configurable:false});` : `
+    ${
+      capture
+        ? `const inspect=window.__canvasDraftInspect;delete window.__canvasDraftInspect;Object.defineProperty(window,'__canvasDraft',{value:Object.freeze({ready:true,seek,inspect:typeof inspect==='function'?inspect:()=>({items:[],shots:[],duration:${scene.duration}})}),writable:false,configurable:false});`
+        : `
     window.addEventListener('message', async event => {
       if(event.source!==parent || event.data?.type!=='canvas-draft-seek') return;
       const id=event.data.id;
@@ -470,18 +535,25 @@ function authoredDocument(input: BrowserDraft, images: ReadonlyMap<string, strin
         parent.postMessage({type:'canvas-draft-frame',id,time},'*');
       }catch(error){parent.postMessage({type:'canvas-draft-frame',id,error:String(error.message||error)},'*');}
     });
-    parent.postMessage({type:'canvas-draft-ready'},'*');`}
+    parent.postMessage({type:'canvas-draft-ready'},'*');`
+    }
     })();
   `;
   // The top-level capture has no iframe modal restrictions. This parser-blocking
   // guard precedes even authored markup data scripts; it introduces no globals.
-  const captureGuard = capture ? `<script src="${escape(jsUrl("Object.defineProperty(window,'print',{value:()=>undefined,writable:false,configurable:false});"))}"></script>` : "";
+  const captureGuard = capture
+    ? `<script src="${escape(jsUrl("Object.defineProperty(window,'print',{value:()=>undefined,writable:false,configurable:false});"))}"></script>`
+    : "";
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src data:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src blob:; media-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">${captureGuard}<style>${fontFaces}html,body{margin:0;padding:0;width:${scene.width}px;height:${scene.height}px;overflow:hidden}${mode === "viewer" ? "html{background:#000}" : ""}*{box-sizing:border-box}${scene.css.replace(/<\/style/gi, "<\\/style")}</style></head><body>${scene.markup}<script src="${escape(jsUrl(bindings))}"></script>${libraryScripts}<script src="${escape(jsUrl(scene.script))}"></script><script src="${escape(jsUrl(boot))}"></script></body></html>`;
 }
 
 /** Capture runs in its own opaque data-origin BrowserWindow, with no app preload
  * or Node access. Keeping the authored document top-level avoids an additional
  * iframe surface whose compositing can lag behind the seek acknowledgement. */
-export function browserDraftCaptureDocument(scene: BrowserDraft, images: ReadonlyMap<string, string> = new Map(), libraries: ReadonlyMap<string, string> = new Map()): string {
+export function browserDraftCaptureDocument(
+  scene: BrowserDraft,
+  images: ReadonlyMap<string, string> = new Map(),
+  libraries: ReadonlyMap<string, string> = new Map(),
+): string {
   return authoredDocument(scene, images, libraries, "capture");
 }

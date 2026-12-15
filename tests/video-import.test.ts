@@ -10,7 +10,17 @@ it("marks an imported local video as an upload in the saved project", async () =
   const root = await mkdtemp(join(tmpdir(), "openkino-video-import-"));
   try {
     const path = join(root, "clip.mp4");
-    execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "color=size=64x64:duration=1", "-c:v", "mpeg4", path]);
+    execFileSync("ffmpeg", [
+      "-loglevel",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=size=64x64:duration=1",
+      "-c:v",
+      "mpeg4",
+      path,
+    ]);
     const store = new ProjectStore(root);
     const project = await store.initialize();
     const input = importFilesSchema.parse({ operationId: "video", paths: [path] });

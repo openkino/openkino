@@ -37,13 +37,9 @@ export interface HistorySelection {
   assetId?: string;
   fingerprint: string;
 }
-export type HistoryAsset = Pick<
-  MediaAsset,
-  "id" | "name" | "kind" | "url" | "width" | "height" | "duration"
->;
+export type HistoryAsset = Pick<MediaAsset, "id" | "name" | "kind" | "url" | "width" | "height" | "duration">;
 export type HistoryStatusNote =
-  | { code: "localInterrupted" | "textUnknown" | "missingLastFrame" }
-  | { code: "diagnostic"; detail: string };
+  { code: "localInterrupted" | "textUnknown" | "missingLastFrame" } | { code: "diagnostic"; detail: string };
 export type HistoryRestoreWarning = "referencesChanged";
 
 export interface HistoryItem extends HistorySelection {

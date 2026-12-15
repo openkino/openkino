@@ -1,5 +1,5 @@
 import { gatewayQuote as quote } from "./gateway-quote";
-import sharp from 'sharp';
+import sharp from "sharp";
 import { importAsset, runMedia } from "../apps/desktop/main/media/media";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import os from "node:os";
@@ -7,9 +7,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyCommand, createNode } from "../packages/shared/domain/domain";
 import { ProjectStore } from "../apps/desktop/main/canvas/storage";
-import {
-  GenerationService,
-} from "../apps/desktop/main/generation/providers";
+import { GenerationService } from "../apps/desktop/main/generation/providers";
 import { OpenkinoMediaClient } from "../apps/desktop/main/generation/openkino-cloud-client";
 import { buildOpenkinoGenerationRequest } from "../apps/desktop/main/generation/openkino-generation-request";
 import { requestOpenkinoQuote } from "../apps/desktop/main/generation/openkino-quote";
@@ -35,9 +33,7 @@ describe("OpenKino quote boundary", () => {
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe("https://desktop.openkino.app/v1/quotes");
     expect(init?.method).toBe("POST");
-    expect(new Headers(init?.headers).get("Authorization")).toBe(
-      "Bearer desktop-session-token",
-    );
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer desktop-session-token");
     expect(JSON.parse(String(init?.body))).toEqual(body);
     expect(init?.redirect).toBe("manual");
   });
@@ -46,26 +42,27 @@ describe("OpenKino quote boundary", () => {
     const response = {
       credits: 7.5,
       breakdown: {
-        unit_credits: 0.5, quantity: 5, input_seconds: 10, input_billing: "max_output_input",
-        reference_count: 0, reference_credits: 0, markup_bps: 10_000, internal_units: 75,
+        unit_credits: 0.5,
+        quantity: 5,
+        input_seconds: 10,
+        input_billing: "max_output_input",
+        reference_count: 0,
+        reference_credits: 0,
+        markup_bps: 10_000,
+        internal_units: 75,
       },
     };
-    await expect(requestOpenkinoQuote("test-session", { model: "kling-4.0", duration: 5 }, signal, {
-      fetchImpl: async () => Response.json(response),
-    })).resolves.toEqual(response);
+    await expect(
+      requestOpenkinoQuote("test-session", { model: "kling-4.0", duration: 5 }, signal, {
+        fetchImpl: async () => Response.json(response),
+      }),
+    ).resolves.toEqual(response);
   });
 
   it("rejects incomplete contracts instead of inventing a credit estimate", async () => {
-    const fetchImpl = vi.fn<typeof fetch>(async () =>
-      Response.json({ credits: 137 }),
-    );
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ credits: 137 }));
     await expect(
-      requestOpenkinoQuote(
-        "desktop-session-token",
-        { model: "happywan" },
-        signal,
-        { fetchImpl },
-      ),
+      requestOpenkinoQuote("desktop-session-token", { model: "happywan" }, signal, { fetchImpl }),
     ).rejects.toThrow();
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
@@ -78,12 +75,7 @@ describe("OpenKino quote boundary", () => {
         }),
     );
     await expect(
-      requestOpenkinoQuote(
-        "desktop-session-token",
-        { model: "happywan" },
-        signal,
-        { fetchImpl },
-      ),
+      requestOpenkinoQuote("desktop-session-token", { model: "happywan" }, signal, { fetchImpl }),
     ).rejects.toThrow("Quote HTTP 400: unsupported resolution [REDACTED]");
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
@@ -142,9 +134,7 @@ describe("Generation and quote request parity", () => {
     const calls: Array<{ url: string; body: unknown }> = [];
     const fetchImpl: typeof fetch = async (url, init) => {
       calls.push({ url: String(url), body: JSON.parse(String(init?.body)) });
-      return Response.json(
-        String(url).endsWith("/quotes") ? quote : { task_id: "mock-job" },
-      );
+      return Response.json(String(url).endsWith("/quotes") ? quote : { task_id: "mock-job" });
     };
     const request = buildOpenkinoGenerationRequest(model, input);
     await requestOpenkinoQuote("desktop-session-token", request.body, signal, {
@@ -153,7 +143,7 @@ describe("Generation and quote request parity", () => {
     await new OpenkinoMediaClient("desktop-session-token", {
       fetchImpl,
     }).submit(model, input, signal);
-    expect(calls.map((call) => call.url)).toEqual([
+    expect(calls.map(call => call.url)).toEqual([
       "https://desktop.openkino.app/v1/quotes",
       `https://desktop.openkino.app/v1${request.path}`,
     ]);
@@ -167,8 +157,7 @@ const roots: string[] = [];
 const services: GenerationService[] = [];
 afterEach(async () => {
   for (const service of services.splice(0)) await service.dispose();
-  for (const root of roots.splice(0))
-    await rm(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
 });
 
 async function preparedService(openkinoQuote: typeof requestOpenkinoQuote) {
@@ -187,9 +176,7 @@ async function preparedService(openkinoQuote: typeof requestOpenkinoQuote) {
     duration: 10,
     count: 2,
   };
-  await store.updateDocument(store.current.id, (project) =>
-    applyCommand(project, { type: "create_node", node }),
-  );
+  await store.updateDocument(store.current.id, project => applyCommand(project, { type: "create_node", node }));
   const generationClient = vi.fn();
   const service = new GenerationService(store, root, {
     openkinoSessionToken: () => "desktop-session-token",
@@ -207,35 +194,73 @@ describe("Prepared video quote", () => {
     const store = new ProjectStore(root);
     await store.initialize();
     const file = path.join(root, "source.mp4");
-    await runMedia("ffmpeg", ["-f", "lavfi", "-i", "color=c=blue:s=128x128:d=2", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:v", "libx264", "-c:a", "aac", file]);
+    await runMedia("ffmpeg", [
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=blue:s=128x128:d=2",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=440:duration=2",
+      "-c:v",
+      "libx264",
+      "-c:a",
+      "aac",
+      file,
+    ]);
     const bytes = await readFile(file);
     const asset = await importAsset(file, store.assetDirectory, "import");
     const source = { ...createNode("video"), assetId: asset.id };
     const node = createNode("video");
     node.prompt = "";
-    node.config = {provider:"openkino",model:"openkino/seed-dubbing",mode:"视频配音",duration:-1,count:1,resolution:"auto",ratio:"auto",parameters:{target_language:"zh"}};
-    await store.updateDocument(store.current.id, project => applyCommand(project, { type: "batch", commands: [
-      {type:"add_asset", asset}, {type:"create_node",node:source}, {type:"create_node",node},
-      {type:"connect",edge:{id:"ref",source:source.id,target:node.id,role:"reference"}},
-    ] }));
+    node.config = {
+      provider: "openkino",
+      model: "openkino/seed-dubbing",
+      mode: "视频配音",
+      duration: -1,
+      count: 1,
+      resolution: "auto",
+      ratio: "auto",
+      parameters: { target_language: "zh" },
+    };
+    await store.updateDocument(store.current.id, project =>
+      applyCommand(project, {
+        type: "batch",
+        commands: [
+          { type: "add_asset", asset },
+          { type: "create_node", node: source },
+          { type: "create_node", node },
+          { type: "connect", edge: { id: "ref", source: source.id, target: node.id, role: "reference" } },
+        ],
+      }),
+    );
     const bodies: unknown[] = [];
     const client = new OpenkinoMediaClient("mock", {
       dnsLookup: async () => ["93.184.216.34"],
       fetchImpl: async (url, init) => {
         switch (new URL(String(url)).pathname) {
-          case "/v1/media/upload": return Response.json({url:"https://cdn.example.com/input.mp4"});
+          case "/v1/media/upload":
+            return Response.json({ url: "https://cdn.example.com/input.mp4" });
           case "/v1/videos/generations":
             bodies.push(JSON.parse(String(init!.body)));
-            return Response.json({task_id:"dub"});
-          case "/v1/videos/generations/dub": return Response.json({status:"completed",data:[{url:"https://cdn.example.com/dub.mp4"}]});
-          case "/dub.mp4": return new Response(Uint8Array.from(bytes), {headers:{"Content-Type":"video/mp4"}});
-          default: throw Error(String(url));
+            return Response.json({ task_id: "dub" });
+          case "/v1/videos/generations/dub":
+            return Response.json({ status: "completed", data: [{ url: "https://cdn.example.com/dub.mp4" }] });
+          case "/dub.mp4":
+            return new Response(Uint8Array.from(bytes), { headers: { "Content-Type": "video/mp4" } });
+          default:
+            throw Error(String(url));
         }
       },
     });
     const service = new GenerationService(store, root, {
-      openkinoClientFactory: () => client, openkinoSessionToken: () => "mock",
-      openkinoQuote: async (_, body) => { bodies.push(body); return quote; },
+      openkinoClientFactory: () => client,
+      openkinoSessionToken: () => "mock",
+      openkinoQuote: async (_, body) => {
+        bodies.push(body);
+        return quote;
+      },
     });
     services.push(service);
     const plan = await service.prepareCanvasVideo(store.current.id, node.id, signal);
@@ -246,8 +271,12 @@ describe("Prepared video quote", () => {
     expect(finished.error).toBeUndefined();
     expect(finished.status).toBe("succeeded");
     expect(bodies).toEqual([
-      {model:"seed-dubbing",target_language:"zh",video_urls:["data:video/mp4;base64," + bytes.toString("base64")]},
-      {model:"seed-dubbing",target_language:"zh",video_urls:["https://cdn.example.com/input.mp4"]},
+      {
+        model: "seed-dubbing",
+        target_language: "zh",
+        video_urls: ["data:video/mp4;base64," + bytes.toString("base64")],
+      },
+      { model: "seed-dubbing", target_language: "zh", video_urls: ["https://cdn.example.com/input.mp4"] },
     ]);
     const result = store.current.assets[finished.resultAssetIds[0]];
     expect(store.current.nodes.find(n => n.id === node.id)!.assetId).toBe(result.id);
@@ -273,9 +302,27 @@ describe("Prepared video quote", () => {
     const { service, store, generationClient } = await preparedService(openkinoQuote);
     const node = createNode(kind);
     node.prompt = "Rain";
-    node.config = kind === "image"
-      ? { provider: "openkino", model: "openkino/kling-image-4", mode: "标准", ratio: "1:1", resolution: "2K", duration: 0, count: 2 }
-      : { provider: "openkino", model: "openkino/suno", mode: "歌词成曲", ratio: "原声", resolution: "wav", duration: 0, count: 1, parameters: { max_mode: true, style: "ambient", title: "Rain", version: "v6" } };
+    node.config =
+      kind === "image"
+        ? {
+            provider: "openkino",
+            model: "openkino/kling-image-4",
+            mode: "标准",
+            ratio: "1:1",
+            resolution: "2K",
+            duration: 0,
+            count: 2,
+          }
+        : {
+            provider: "openkino",
+            model: "openkino/suno",
+            mode: "歌词成曲",
+            ratio: "原声",
+            resolution: "wav",
+            duration: 0,
+            count: 1,
+            parameters: { max_mode: true, style: "ambient", title: "Rain", version: "v6" },
+          };
     await store.updateDocument(store.current.id, project => applyCommand(project, { type: "create_node", node }));
     expect(await service.quoteCanvasGeneration(store.current.id, node.id, signal)).toEqual(quote);
     expect(await service.quoteCanvasNonVideo(store.current.id, node.id, signal)).toEqual(quote);
@@ -307,7 +354,11 @@ describe("Prepared video quote", () => {
   it("quotes the historical retry snapshot rather than current node inputs", async () => {
     const openkinoQuote = vi.fn<typeof requestOpenkinoQuote>(async () => quote);
     const { service, node, store, generationClient } = await preparedService(openkinoQuote);
-    const historical = { config: { ...node.config!, duration: 5, count: 1 }, prompt: "Historical rain", references: [] };
+    const historical = {
+      config: { ...node.config!, duration: 5, count: 1 },
+      prompt: "Historical rain",
+      references: [],
+    };
     const plan = await service.quoteCanvasVideo(store.current.id, node.id, signal, historical);
     expect(plan.config.count).toBe(1);
     expect(openkinoQuote.mock.calls[0][1]).toMatchObject({ prompt: "Historical rain", duration: 5 });
@@ -316,16 +367,9 @@ describe("Prepared video quote", () => {
   });
   it("shows the gateway's exact per-job credits and request count before approval", async () => {
     const openkinoQuote = vi.fn<typeof requestOpenkinoQuote>(async () => quote);
-    const { service, node, store, generationClient } =
-      await preparedService(openkinoQuote);
-    const plan = await service.prepareCanvasVideo(
-      store.current.id,
-      node.id,
-      signal,
-    );
-    expect(plan.cost).toBe(
-      "每段 12.3 积分，共 2 段（网关报价，按实际账单结算）；仅本次，不自动重试",
-    );
+    const { service, node, store, generationClient } = await preparedService(openkinoQuote);
+    const plan = await service.prepareCanvasVideo(store.current.id, node.id, signal);
+    expect(plan.cost).toBe("每段 12.3 积分，共 2 段（网关报价，按实际账单结算）；仅本次，不自动重试");
     expect(openkinoQuote).toHaveBeenCalledOnce();
     expect(openkinoQuote.mock.calls[0][0]).toBe("desktop-session-token");
     expect(openkinoQuote.mock.calls[0][1]).toMatchObject({
@@ -343,43 +387,54 @@ describe("Prepared video quote", () => {
     const openkinoQuote = vi.fn<typeof requestOpenkinoQuote>(async () => {
       throw new Error("Unsupported resolution");
     });
-    const { root, service, node, store, generationClient } =
-      await preparedService(openkinoQuote);
-    await expect(
-      service.prepareCanvasVideo(store.current.id, node.id, signal),
-    ).rejects.toThrow("Unsupported resolution");
+    const { root, service, node, store, generationClient } = await preparedService(openkinoQuote);
+    await expect(service.prepareCanvasVideo(store.current.id, node.id, signal)).rejects.toThrow(
+      "Unsupported resolution",
+    );
     expect(await readdir(path.join(root, "agent-video-prepared"))).toEqual([]);
     expect(generationClient).not.toHaveBeenCalled();
     expect(store.current.tasks).toEqual([]);
   });
 });
 
-it('binary-stages a valid large image so quote JSON stays below the gateway 20 MiB limit', async () => {
-  const bytes = await sharp({create:{width:2400,height:2400,channels:3,background:'#356879'}}).png({compressionLevel:0}).toBuffer();
-  const input = {_kind:'image',prompt:'Keep the scene',count:1,resolution:'2K',aspect_ratio:'auto',image_urls:[`data:image/png;base64,${bytes.toString('base64')}`]};
-  const model = 'openkino/seedream-5.5';
-  const request = buildOpenkinoGenerationRequest(model,input);
-  expect(Buffer.byteLength(JSON.stringify(request.body))).toBeGreaterThan(20*1024*1024);
+it("binary-stages a valid large image so quote JSON stays below the gateway 20 MiB limit", async () => {
+  const bytes = await sharp({ create: { width: 2400, height: 2400, channels: 3, background: "#356879" } })
+    .png({ compressionLevel: 0 })
+    .toBuffer();
+  const input = {
+    _kind: "image",
+    prompt: "Keep the scene",
+    count: 1,
+    resolution: "2K",
+    aspect_ratio: "auto",
+    image_urls: [`data:image/png;base64,${bytes.toString("base64")}`],
+  };
+  const model = "openkino/seedream-5.5";
+  const request = buildOpenkinoGenerationRequest(model, input);
+  expect(Buffer.byteLength(JSON.stringify(request.body))).toBeGreaterThan(20 * 1024 * 1024);
   const calls: string[] = [];
-  const bodies: Record<string,unknown>[] = [];
-  const fetchImpl: typeof fetch = async (url,init) => {
-    const target = String(url); calls.push(target);
-    if (target.endsWith('/media/upload')) {
-      expect(new Headers(init?.headers).get('Content-Type')).toBe('image/jpeg');
+  const bodies: Record<string, unknown>[] = [];
+  const fetchImpl: typeof fetch = async (url, init) => {
+    const target = String(url);
+    calls.push(target);
+    if (target.endsWith("/media/upload")) {
+      expect(new Headers(init?.headers).get("Content-Type")).toBe("image/jpeg");
       const uploaded = Buffer.from(init!.body as Uint8Array);
       expect(uploaded.byteLength).toBeLessThan(bytes.byteLength);
       const uploadedMeta = await sharp(uploaded).metadata();
       expect(Math.max(uploadedMeta.width ?? 0, uploadedMeta.height ?? 0)).toBeLessThanOrEqual(2048);
-      return Response.json({url:'https://media.example.com/signed-reference.png'});
+      return Response.json({ url: "https://media.example.com/signed-reference.png" });
     }
     const raw = String(init?.body);
-    if (Buffer.byteLength(raw)>20*1024*1024) return new Response('Content Too Large',{status:413});
+    if (Buffer.byteLength(raw) > 20 * 1024 * 1024) return new Response("Content Too Large", { status: 413 });
     bodies.push(JSON.parse(raw));
-    return Response.json(target.endsWith('/quotes') ? quote : {task_id:'image-task'});
+    return Response.json(target.endsWith("/quotes") ? quote : { task_id: "image-task" });
   };
-  await expect(requestOpenkinoQuote('desktop-session-token',request.body,signal,{fetchImpl})).resolves.toEqual(quote);
-  expect(calls).toEqual(['https://desktop.openkino.app/v1/media/upload','https://desktop.openkino.app/v1/quotes']);
-  expect(bodies[0].image_urls).toEqual(['https://media.example.com/signed-reference.png']);
-  await new OpenkinoMediaClient('desktop-session-token', {fetchImpl}).submit(model,input,signal);
+  await expect(requestOpenkinoQuote("desktop-session-token", request.body, signal, { fetchImpl })).resolves.toEqual(
+    quote,
+  );
+  expect(calls).toEqual(["https://desktop.openkino.app/v1/media/upload", "https://desktop.openkino.app/v1/quotes"]);
+  expect(bodies[0].image_urls).toEqual(["https://media.example.com/signed-reference.png"]);
+  await new OpenkinoMediaClient("desktop-session-token", { fetchImpl }).submit(model, input, signal);
   expect(bodies[0]).toEqual(bodies[1]);
 });

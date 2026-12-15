@@ -15,16 +15,34 @@ const { state, FakeView, fakeSession } = vi.hoisted(() => {
     url = "";
     windowOpenHandler: ((details: { url: string }) => { action: "deny" | "allow" }) | null = null;
     navigationHistory = { canGoBack: () => false, canGoForward: () => false };
-    isDestroyed() { return this.destroyed; }
-    getZoomFactor() { return this.zoom; }
-    setZoomFactor(z: number) { this.zoom = z; }
-    getURL() { return this.url; }
-    getUserAgent() { return "Mozilla/5.0 OpenKino/0.1.1 Chrome/152.0.0.0 Electron/44.9.3 Safari/537.36"; }
+    isDestroyed() {
+      return this.destroyed;
+    }
+    getZoomFactor() {
+      return this.zoom;
+    }
+    setZoomFactor(z: number) {
+      this.zoom = z;
+    }
+    getURL() {
+      return this.url;
+    }
+    getUserAgent() {
+      return "Mozilla/5.0 OpenKino/0.1.1 Chrome/152.0.0.0 Electron/44.9.3 Safari/537.36";
+    }
     setUserAgent() {}
     setWebRTCIPHandlingPolicy() {}
-    setWindowOpenHandler(fn: (details: { url: string }) => { action: "deny" | "allow" }) { this.windowOpenHandler = fn; }
-    async loadURL(u: string) { this.url = u; this.emit("did-finish-load"); }
-    close() { this.destroyed = true; this.emit("destroyed"); }
+    setWindowOpenHandler(fn: (details: { url: string }) => { action: "deny" | "allow" }) {
+      this.windowOpenHandler = fn;
+    }
+    async loadURL(u: string) {
+      this.url = u;
+      this.emit("did-finish-load");
+    }
+    close() {
+      this.destroyed = true;
+      this.emit("destroyed");
+    }
     focus() {}
     stop() {}
     reload() {}
@@ -35,14 +53,23 @@ const { state, FakeView, fakeSession } = vi.hoisted(() => {
     visible = false;
     bounds = { x: 0, y: 0, width: 0, height: 0 };
     bg = "";
-    constructor() { s.views.push(this); }
-    setBackgroundColor(c: string) { this.bg = c; }
-    setVisible(v: boolean) { this.visible = v; }
-    setBounds(b: { x: number; y: number; width: number; height: number }) { this.bounds = b; }
+    constructor() {
+      s.views.push(this);
+    }
+    setBackgroundColor(c: string) {
+      this.bg = c;
+    }
+    setVisible(v: boolean) {
+      this.visible = v;
+    }
+    setBounds(b: { x: number; y: number; width: number; height: number }) {
+      this.bounds = b;
+    }
   }
 
   const fsess = Object.assign(new EE(), {
-    clearStorageData: async () => {}, clearCache: async () => {},
+    clearStorageData: async () => {},
+    clearCache: async () => {},
     getUserAgent: () => "Mozilla/5.0 OpenKino/0.1.1 Chrome/152.0.0.0 Electron/44.9.3 Safari/537.36",
     setUserAgent: () => {},
     setPermissionRequestHandler: () => {},
@@ -78,10 +105,23 @@ describe("built-in browser floating dock lifecycle & zoom sync", () => {
       const win = {
         isDestroyed: () => false,
         getContentBounds: () => ({ x: 0, y: 0, width: 1200, height: 800 }),
-        webContents: { isDestroyed: () => false, zoom: 1, getZoomFactor() { return this.zoom; } },
+        webContents: {
+          isDestroyed: () => false,
+          zoom: 1,
+          getZoomFactor() {
+            return this.zoom;
+          },
+        },
         contentView: {
-          addChildView(v: any) { const i = children.indexOf(v); if (i >= 0) children.splice(i, 1); children.push(v); },
-          removeChildView(v: any) { const i = children.indexOf(v); if (i >= 0) children.splice(i, 1); },
+          addChildView(v: any) {
+            const i = children.indexOf(v);
+            if (i >= 0) children.splice(i, 1);
+            children.push(v);
+          },
+          removeChildView(v: any) {
+            const i = children.indexOf(v);
+            if (i >= 0) children.splice(i, 1);
+          },
         },
       };
 
@@ -166,7 +206,9 @@ describe("built-in browser floating dock lifecycle & zoom sync", () => {
     try {
       const commit = vi.fn();
       const browser = createAppBrowser({
-        dataDir: dir, ownOrigins: () => [], tell: () => {},
+        dataDir: dir,
+        ownOrigins: () => [],
+        tell: () => {},
         importDownload: async (_project, _file, validate) => {
           validate();
           commit();
@@ -180,16 +222,21 @@ describe("built-in browser floating dock lifecycle & zoom sync", () => {
         if (!allowed) throw new Error("Grant revoked");
       });
       const item = Object.assign(new EventEmitter(), {
-        getFilename: () => "clip.mp4", getURL: () => "https://example.com/clip.mp4",
-        getSavePath: () => join(dir, "clip.mp4"), setSavePath: vi.fn(),
-        getTotalBytes: () => 1, getReceivedBytes: () => 1,
+        getFilename: () => "clip.mp4",
+        getURL: () => "https://example.com/clip.mp4",
+        getSavePath: () => join(dir, "clip.mp4"),
+        setSavePath: vi.fn(),
+        getTotalBytes: () => 1,
+        getReceivedBytes: () => 1,
       });
       fakeSession.emit("will-download", { preventDefault: vi.fn() }, item, wc);
       expect(item.setSavePath).toHaveBeenCalledOnce();
       allowed = false;
       browser.drivenBy("project", tab, "second", () => {});
       item.emit("done", {}, "completed");
-      await vi.waitFor(() => expect(browser.state("project").downloads[0]).toMatchObject({ state: "failed", error: "Grant revoked" }));
+      await vi.waitFor(() =>
+        expect(browser.state("project").downloads[0]).toMatchObject({ state: "failed", error: "Grant revoked" }),
+      );
       expect(commit).not.toHaveBeenCalled();
       browser.closeAll();
     } finally {

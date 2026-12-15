@@ -2,10 +2,7 @@ import sharp, { type OverlayOptions } from "sharp";
 import type { CanvasVideoPreview } from "../canvas/canvas-video-preview";
 
 /** Only numeric labels enter SVG. Source names/canvas text never become markup. */
-export async function videoContactSheet(
-  frames: CanvasVideoPreview["frames"],
-  signal?: AbortSignal,
-) {
+export async function videoContactSheet(frames: CanvasVideoPreview["frames"], signal?: AbortSignal) {
   if (!frames.length || frames.length > 12) throw new Error("视频概览帧数无效");
   const columns = Math.min(4, frames.length),
     rows = Math.ceil(frames.length / columns);

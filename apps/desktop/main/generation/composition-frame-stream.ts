@@ -25,9 +25,7 @@ export function compositionFrameStream(options: {
   };
   function start() {
     const controller = new AbortController(),
-      signal = options.signal
-        ? AbortSignal.any([controller.signal, options.signal])
-        : controller.signal;
+      signal = options.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal;
     let request:
       | {
           frame: number;
@@ -51,15 +49,14 @@ export function compositionFrameStream(options: {
       .produce(async (frame, data) => {
         while (!request) {
           signal.throwIfAborted();
-          await new Promise<void>((resolve) => {
+          await new Promise<void>(resolve => {
             wake = resolve;
           });
           wake = undefined;
         }
         signal.throwIfAborted();
         if (frame < request.frame) return;
-        if (frame !== request.frame)
-          throw Error("Graphics stream frame clock mismatch");
+        if (frame !== request.frame) throw Error("Graphics stream frame clock mismatch");
         last = frame;
         pixels = data;
         const pending = request;
@@ -67,13 +64,13 @@ export function compositionFrameStream(options: {
         pending.resolve(data);
       }, signal)
       .then(
-        (stats) => {
+        stats => {
           receipt.cacheHits = stats.cacheHits;
           receipt.capturedFrames = stats.capturedFrames;
           receipt.warmupFrames = stats.warmupFrames;
           receipt.reusedFrames = stats.reusedFrames;
         },
-        (error) => {
+        error => {
           failure = error;
           request?.reject(error);
           request = undefined;
@@ -97,8 +94,7 @@ export function compositionFrameStream(options: {
         signal.throwIfAborted();
         if (failure) throw failure;
         if (frame === last && pixels) return Promise.resolve(pixels);
-        if (finished)
-          throw Error("Graphics stream ended before requested frame");
+        if (finished) throw Error("Graphics stream ended before requested frame");
         if (request) throw Error("Graphics stream already reading a frame");
         return new Promise<Buffer>((resolve, reject) => {
           request = { frame, resolve, reject };
@@ -118,8 +114,7 @@ export function compositionFrameStream(options: {
     height: options.height,
     async readFrame(frame) {
       if (closed) throw Error("Graphics stream is closed");
-      if (!Number.isSafeInteger(frame) || frame < 0)
-        throw Error("Invalid graphics stream frame");
+      if (!Number.isSafeInteger(frame) || frame < 0) throw Error("Invalid graphics stream frame");
       const n = Math.min(frame, options.count - 1);
       if (state && n < state.last) {
         await state.stop();

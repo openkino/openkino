@@ -27,26 +27,38 @@ describe("Built-in Agent single-desktop project isolation", () => {
 
       // Single window runtime selection source of truth.
       const selection = { currentId: projectA.id };
-      const runInWindow = <T,>(action: () => T) => store.withSelection(selection, action);
+      const runInWindow = <T>(action: () => T) => store.withSelection(selection, action);
       await runInWindow(() => store.select(projectA.id));
 
-      const canvasTools = new CanvasAgentTools({ store, receiptRoot: path.join(root, "receipts"), imageDefaults: () => hostedGenerationConfig("image"), generate: vi.fn() });
+      const canvasTools = new CanvasAgentTools({
+        store,
+        receiptRoot: path.join(root, "receipts"),
+        imageDefaults: () => hostedGenerationConfig("image"),
+        generate: vi.fn(),
+      });
 
       const control = createDesktopControl({
         desktopLanguage: vi.fn(),
-        implicit: { projectId: projectA.id, clientId: randomUUID(), navigationToken: () => runInWindow(() => store.navigationToken) },
-        windows: () => selection.currentId === projectA.id
-          ? [{ windowId: 1, projectId: projectA.id, name: projectA.name, desktopId: "d1", desktopNumber: 1 }]
-          : [],
+        implicit: {
+          projectId: projectA.id,
+          clientId: randomUUID(),
+          navigationToken: () => runInWindow(() => store.navigationToken),
+        },
+        windows: () =>
+          selection.currentId === projectA.id
+            ? [{ windowId: 1, projectId: projectA.id, name: projectA.name, desktopId: "d1", desktopNumber: 1 }]
+            : [],
         connect: async ({ windowId, projectId, access, clientId }) => {
           if (projectId !== projectA.id || windowId !== 1) throw new Error("内置 Agent 不能连接其他画布");
           const navigation = runInWindow(() => store.navigationToken);
-          const valid = () => selection.currentId === projectId && runInWindow(() => store.navigationToken) === navigation;
-          const invalidReason = () => selection.currentId !== projectId
-            ? "原窗口已切换到其他项目"
-            : runInWindow(() => store.navigationToken) !== navigation
-              ? "原窗口切换过项目后又打开了此项目，旧绑定按设计失效"
-              : undefined;
+          const valid = () =>
+            selection.currentId === projectId && runInWindow(() => store.navigationToken) === navigation;
+          const invalidReason = () =>
+            selection.currentId !== projectId
+              ? "原窗口已切换到其他项目"
+              : runInWindow(() => store.navigationToken) !== navigation
+                ? "原窗口切换过项目后又打开了此项目，旧绑定按设计失效"
+                : undefined;
           const grant = defaultCanvasGrant(projectId, access);
           const session: CanvasToolSession = {
             id: `internal-${access}-${projectId}-${clientId}`,
@@ -55,15 +67,18 @@ describe("Built-in Agent single-desktop project isolation", () => {
             permissionMode: "acceptEdits",
             canvasContext: { projectId, selectedNodeIds: [], access, grant },
           };
-          const bound = runInWindow(() => canvasTools.bind(session, { approve: async () => ({ allow: true }) }, new AbortController().signal));
+          const bound = runInWindow(() =>
+            canvasTools.bind(session, { approve: async () => ({ allow: true }) }, new AbortController().signal),
+          );
           return {
             bound,
             valid,
             invalidReason,
-            run: action => runInWindow(() => {
-              if (!valid()) throw new ToolRecoveryError("BINDING_REVOKED", invalidReason() ?? "画布绑定已失效");
-              return action();
-            }),
+            run: action =>
+              runInWindow(() => {
+                if (!valid()) throw new ToolRecoveryError("BINDING_REVOKED", invalidReason() ?? "画布绑定已失效");
+                return action();
+              }),
             dispose: () => bound.dispose(),
           };
         },
@@ -122,9 +137,13 @@ describe("Built-in Agent single-desktop project isolation", () => {
       // Pause the real command at entry to the store queue, after tool authorization.
       const dispatch = store.dispatch.bind(store);
       let resume!: () => void;
-      const paused = new Promise<void>(resolve => { resume = resolve; });
+      const paused = new Promise<void>(resolve => {
+        resume = resolve;
+      });
       let entered!: () => void;
-      const ready = new Promise<void>(resolve => { entered = resolve; });
+      const ready = new Promise<void>(resolve => {
+        entered = resolve;
+      });
       vi.spyOn(store, "dispatch").mockImplementationOnce(async (...args) => {
         entered();
         await paused;
@@ -132,7 +151,10 @@ describe("Built-in Agent single-desktop project isolation", () => {
       });
       const before = store.get(projectA.id);
       const pending = control.call("canvas_create_node", {
-        operationId: "op-in-flight", kind: "text", title: "Delayed", text: "Never persisted",
+        operationId: "op-in-flight",
+        kind: "text",
+        title: "Delayed",
+        text: "Never persisted",
       });
       await ready;
       // Switch A -> B -> A: old binding is revoked on switch and stays revoked even after returning to A.
@@ -190,10 +212,15 @@ describe("Built-in Agent single-desktop project isolation", () => {
       const projectA = store.current;
       const projectB = await store.create("Project B");
       const selection = { currentId: projectA.id };
-      const runInWindow = <T,>(action: () => T) => store.withSelection(selection, action);
+      const runInWindow = <T>(action: () => T) => store.withSelection(selection, action);
       await runInWindow(() => store.select(projectA.id));
 
-      const canvasTools = new CanvasAgentTools({ store, receiptRoot: path.join(root, "receipts"), imageDefaults: () => hostedGenerationConfig("image"), generate: vi.fn() });
+      const canvasTools = new CanvasAgentTools({
+        store,
+        receiptRoot: path.join(root, "receipts"),
+        imageDefaults: () => hostedGenerationConfig("image"),
+        generate: vi.fn(),
+      });
       const openProject = vi.fn(async (id: string) => {
         await runInWindow(() => store.select(id));
         return 1;
@@ -205,13 +232,24 @@ describe("Built-in Agent single-desktop project isolation", () => {
         projects: () => store.list(),
         activeProject: () => ({ projectId: selection.currentId }),
         openProject,
-        windows: () => [{ windowId: 1, projectId: selection.currentId, name: store.get(selection.currentId).name, desktopId: "d1", desktopNumber: 1 }],
+        windows: () => [
+          {
+            windowId: 1,
+            projectId: selection.currentId,
+            name: store.get(selection.currentId).name,
+            desktopId: "d1",
+            desktopNumber: 1,
+          },
+        ],
         connect: async ({ windowId, projectId, access, clientId: cid }) => {
           if (access === "edit" && cid && !authorizedClients.has(`${cid}:${projectId}`)) {
             throw new Error("需要用户授权编辑");
           }
           const navigation = runInWindow(() => store.navigationToken);
-          const valid = () => windowId === 1 && selection.currentId === projectId && runInWindow(() => store.navigationToken) === navigation;
+          const valid = () =>
+            windowId === 1 &&
+            selection.currentId === projectId &&
+            runInWindow(() => store.navigationToken) === navigation;
           const grant = defaultCanvasGrant(projectId, access);
           const session: CanvasToolSession = {
             id: `external-${access}-${projectId}-${cid}`,
@@ -220,7 +258,9 @@ describe("Built-in Agent single-desktop project isolation", () => {
             permissionMode: access === "edit" ? "acceptEdits" : "plan",
             canvasContext: { projectId, selectedNodeIds: [], access, grant },
           };
-          const bound = runInWindow(() => canvasTools.bind(session, { approve: async () => ({ allow: true }) }, new AbortController().signal));
+          const bound = runInWindow(() =>
+            canvasTools.bind(session, { approve: async () => ({ allow: true }) }, new AbortController().signal),
+          );
           return { bound, valid, run: action => runInWindow(action), dispose: () => bound.dispose() };
         },
       });
@@ -239,7 +279,8 @@ describe("Built-in Agent single-desktop project isolation", () => {
       authorizedClients.add(`${clientId}:${projectB.id}`);
       const allowed = await external.call("target_project", { projectId: projectB.id, access: "edit", clientId });
       expect(allowed.isError, JSON.stringify(allowed)).toBeFalsy();
-      const bindingId = parseToolPayload(allowed as { content: Array<{ type: string; text?: string }> }).bindingId as string;
+      const bindingId = parseToolPayload(allowed as { content: Array<{ type: string; text?: string }> })
+        .bindingId as string;
       const writeB = await external.call("canvas_create_node", {
         bindingId,
         operationId: "ext-b-1",

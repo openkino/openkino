@@ -1,4 +1,13 @@
-import { createContext, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  createContext,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { ChevronDown, ChevronUp, Search, X } from "lucide-react";
 import { useDesktopMessage } from "../shared-ui/desktop-language";
 
@@ -22,18 +31,42 @@ function splitByMatches(text: string, query: string) {
 
 export function highlightFindText(text: string, query: string): ReactNode {
   if (!query) return text;
-  return splitByMatches(text, query).map((piece, index) => piece.match ? <mark key={index} className={MATCH_CLASS} data-testid="agent-find-match">{piece.text}</mark> : piece.text);
+  return splitByMatches(text, query).map((piece, index) =>
+    piece.match ? (
+      <mark key={index} className={MATCH_CLASS} data-testid="agent-find-match">
+        {piece.text}
+      </mark>
+    ) : (
+      piece.text
+    ),
+  );
 }
 
-type HastNode = { type: string; tagName?: string; value?: string; properties?: Record<string, unknown>; children?: HastNode[] };
+type HastNode = {
+  type: string;
+  tagName?: string;
+  value?: string;
+  properties?: Record<string, unknown>;
+  children?: HastNode[];
+};
 
 function highlightHast(node: HastNode, query: string) {
   if (!node.children) return;
   node.children = node.children.flatMap((child): HastNode[] => {
-    if (child.type !== "text") { highlightHast(child, query); return [child]; }
-    return splitByMatches(child.value!, query).map(piece => piece.match
-      ? { type: "element", tagName: "mark", properties: { className: MATCH_CLASS, "data-testid": "agent-find-match" }, children: [{ type: "text", value: piece.text }] }
-      : { type: "text", value: piece.text });
+    if (child.type !== "text") {
+      highlightHast(child, query);
+      return [child];
+    }
+    return splitByMatches(child.value!, query).map(piece =>
+      piece.match
+        ? {
+            type: "element",
+            tagName: "mark",
+            properties: { className: MATCH_CLASS, "data-testid": "agent-find-match" },
+            children: [{ type: "text", value: piece.text }],
+          }
+        : { type: "text", value: piece.text },
+    );
   });
 }
 
@@ -42,7 +75,8 @@ export function rehypeFindHighlight(query: string) {
 }
 
 // Text inside a folded turn stays mounted but out of sight, so it is not a match the reader can reach.
-const reachableMarks = (viewport: HTMLElement) => [...viewport.querySelectorAll<HTMLElement>(`mark.${MATCH_CLASS}`)].filter(mark => !mark.closest("[hidden]"));
+const reachableMarks = (viewport: HTMLElement) =>
+  [...viewport.querySelectorAll<HTMLElement>(`mark.${MATCH_CLASS}`)].filter(mark => !mark.closest("[hidden]"));
 
 function markActive(marks: readonly HTMLElement[], activeIndex: number) {
   marks.forEach((mark, index) => {
@@ -51,7 +85,11 @@ function markActive(marks: readonly HTMLElement[], activeIndex: number) {
   });
 }
 
-export function useAgentChatFind({ frameRef, viewportRef, onRevealMatch }: {
+export function useAgentChatFind({
+  frameRef,
+  viewportRef,
+  onRevealMatch,
+}: {
   frameRef: RefObject<HTMLDivElement | null>;
   viewportRef: RefObject<HTMLDivElement | null>;
   onRevealMatch: (mark: HTMLElement) => void;
@@ -81,7 +119,8 @@ export function useAgentChatFind({ frameRef, viewportRef, onRevealMatch }: {
   // which would otherwise take an Enter or Esc typed in the find bar as its answer.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.isComposing || !frameRef.current!.closest(".openkino-agent-chat")!.contains(event.target as Node)) return;
+      if (event.isComposing || !frameRef.current!.closest(".openkino-agent-chat")!.contains(event.target as Node))
+        return;
       const { open, matchCount, step, close } = latest.current;
       if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "f") {
         // The canvas listens for the same key on window to open its own search.
@@ -115,7 +154,12 @@ export function useAgentChatFind({ frameRef, viewportRef, onRevealMatch }: {
   useEffect(() => {
     if (!activeQuery) return;
     const observer = new MutationObserver(() => setRevision(value => value + 1));
-    observer.observe(viewportRef.current!, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    observer.observe(viewportRef.current!, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["hidden"],
+    });
     return () => observer.disconnect();
   }, [activeQuery, viewportRef]);
 
@@ -130,13 +174,16 @@ export function useAgentChatFind({ frameRef, viewportRef, onRevealMatch }: {
     if (queryChanged && marks.length) onRevealMatch(marks[nextIndex]!);
   }, [activeIndex, activeQuery, onRevealMatch, revision, viewportRef]);
 
-  const step = useCallback((direction: 1 | -1) => {
-    const marks = reachableMarks(viewportRef.current!);
-    const nextIndex = (activeIndex + direction + marks.length) % marks.length;
-    markActive(marks, nextIndex);
-    setActiveIndex(nextIndex);
-    onRevealMatch(marks[nextIndex]!);
-  }, [activeIndex, onRevealMatch, viewportRef]);
+  const step = useCallback(
+    (direction: 1 | -1) => {
+      const marks = reachableMarks(viewportRef.current!);
+      const nextIndex = (activeIndex + direction + marks.length) % marks.length;
+      markActive(marks, nextIndex);
+      setActiveIndex(nextIndex);
+      onRevealMatch(marks[nextIndex]!);
+    },
+    [activeIndex, onRevealMatch, viewportRef],
+  );
 
   const latest = useRef({ open, matchCount, step, close });
   latest.current = { open, matchCount, step, close };

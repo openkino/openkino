@@ -1,7 +1,4 @@
-type Bounds = Pick<
-  DOMRect,
-  "left" | "right" | "top" | "bottom" | "width" | "height"
->;
+type Bounds = Pick<DOMRect, "left" | "right" | "top" | "bottom" | "width" | "height">;
 type Slot = { edgeId: string; rect: Bounds };
 
 /** Hit-test the actual clipped strip, including its gaps and end padding. A gap
@@ -13,16 +10,9 @@ export function referencePointerTarget(
   slots: Slot[],
   source: string,
 ): string | undefined {
-  if (
-    strip.width <= 0 ||
-    strip.height <= 0 ||
-    x < strip.left ||
-    x > strip.right ||
-    y < strip.top ||
-    y > strip.bottom
-  )
+  if (strip.width <= 0 || strip.height <= 0 || x < strip.left || x > strip.right || y < strip.top || y > strip.bottom)
     return;
-  const from = slots.findIndex((slot) => slot.edgeId === source);
+  const from = slots.findIndex(slot => slot.edgeId === source);
   if (from < 0 || !slots.length) return;
   for (let index = 0; index < slots.length; index++) {
     const slot = slots[index];
@@ -54,9 +44,7 @@ type SortCallbacks<T extends { edgeId: string }> = {
  * This local sort instead captures one primary pointer, and resolves targets
  * from live geometry rather than event.target (which stays the captured button).
  * The controller never mutates the document's reference order. */
-export function createReferencePointerSort<T extends { edgeId: string }>(
-  callbacks: SortCallbacks<T>,
-) {
+export function createReferencePointerSort<T extends { edgeId: string }>(callbacks: SortCallbacks<T>) {
   let gesture:
     | {
         intent: T;
@@ -83,11 +71,7 @@ export function createReferencePointerSort<T extends { edgeId: string }>(
       current.x,
       current.y,
       strip.getBoundingClientRect(),
-      [
-        ...strip.querySelectorAll<HTMLButtonElement>(
-          "[data-reference-edge-id]",
-        ),
-      ].map((anchor) => ({
+      [...strip.querySelectorAll<HTMLButtonElement>("[data-reference-edge-id]")].map(anchor => ({
         edgeId: anchor.dataset.referenceEdgeId!,
         rect: anchor.getBoundingClientRect(),
       })),
@@ -108,18 +92,11 @@ export function createReferencePointerSort<T extends { edgeId: string }>(
       strip = callbacks.strip();
     if (!current?.active || !strip) return 0;
     const rect = strip.getBoundingClientRect();
-    if (
-      current.x < rect.left ||
-      current.x > rect.right ||
-      current.y < rect.top ||
-      current.y > rect.bottom
-    )
-      return 0;
+    if (current.x < rect.left || current.x > rect.right || current.y < rect.top || current.y > rect.bottom) return 0;
     const right = rect.right - current.x,
       left = current.x - rect.left;
     if (left < 24 && strip.scrollLeft > 0) return -Math.ceil((24 - left) / 3);
-    if (right < 24 && strip.scrollLeft < strip.scrollWidth - strip.clientWidth)
-      return Math.ceil((24 - right) / 3);
+    if (right < 24 && strip.scrollLeft < strip.scrollWidth - strip.clientWidth) return Math.ceil((24 - right) / 3);
     return 0;
   };
   const tick = (now: number) => {
@@ -137,17 +114,12 @@ export function createReferencePointerSort<T extends { edgeId: string }>(
     const delta = lastFrame ? Math.min(32, now - lastFrame) / (1000 / 60) : 1;
     lastFrame = now;
     const previous = strip.scrollLeft;
-    strip.scrollLeft = Math.max(
-      0,
-      Math.min(strip.scrollWidth - strip.clientWidth, previous + speed * delta),
-    );
+    strip.scrollLeft = Math.max(0, Math.min(strip.scrollWidth - strip.clientWidth, previous + speed * delta));
     update();
-    if (strip.scrollLeft !== previous && scrollSpeed() && frame === undefined)
-      frame = requestAnimationFrame(tick);
+    if (strip.scrollLeft !== previous && scrollSpeed() && frame === undefined) frame = requestAnimationFrame(tick);
   };
   const scheduleScroll = () => {
-    if (scrollSpeed() && frame === undefined)
-      frame = requestAnimationFrame(tick);
+    if (scrollSpeed() && frame === undefined) frame = requestAnimationFrame(tick);
     else if (!scrollSpeed() && frame !== undefined) {
       cancelAnimationFrame(frame);
       frame = undefined;
@@ -174,8 +146,7 @@ export function createReferencePointerSort<T extends { edgeId: string }>(
     detach();
     if (current) {
       try {
-        if (current.anchor.hasPointerCapture?.(current.id))
-          current.anchor.releasePointerCapture(current.id);
+        if (current.anchor.hasPointerCapture?.(current.id)) current.anchor.releasePointerCapture(current.id);
       } catch {
         /* The browser can release capture before our pointerup. */
       }
@@ -191,10 +162,7 @@ export function createReferencePointerSort<T extends { edgeId: string }>(
     if (
       !gesture?.active ||
       !strip ||
-      !(
-        event.target === window ||
-        (event.target instanceof Node && event.target.contains(strip))
-      )
+      !(event.target === window || (event.target instanceof Node && event.target.contains(strip)))
     )
       return;
     if (!callbacks.valid(gesture.intent)) {
@@ -211,19 +179,13 @@ export function createReferencePointerSort<T extends { edgeId: string }>(
     if (!gesture || event.pointerId !== gesture.id) return;
     event.stopPropagation();
     event.preventDefault();
-    if (
-      !callbacks.valid(gesture.intent) ||
-      (event.pointerType === "mouse" && event.buttons === 0)
-    ) {
+    if (!callbacks.valid(gesture.intent) || (event.pointerType === "mouse" && event.buttons === 0)) {
       cancel();
       return;
     }
     gesture.x = event.clientX;
     gesture.y = event.clientY;
-    if (
-      !gesture.active &&
-      Math.hypot(gesture.x - gesture.startX, gesture.y - gesture.startY) >= 5
-    )
+    if (!gesture.active && Math.hypot(gesture.x - gesture.startX, gesture.y - gesture.startY) >= 5)
       gesture.active = true;
     update();
     scheduleScroll();
@@ -286,13 +248,7 @@ export function createReferencePointerSort<T extends { edgeId: string }>(
       if (gesture && !callbacks.valid(gesture.intent)) cancel();
     },
     start(event: PointerEvent, anchor: HTMLButtonElement, intent: T) {
-      if (
-        gesture ||
-        event.button !== 0 ||
-        event.buttons !== 1 ||
-        event.isPrimary === false ||
-        !callbacks.valid(intent)
-      )
+      if (gesture || event.button !== 0 || event.buttons !== 1 || event.isPrimary === false || !callbacks.valid(intent))
         return false;
       const rect = anchor.getBoundingClientRect();
       suppressClick = true;

@@ -2,7 +2,11 @@ import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { app, autoUpdater as nativeUpdater, BrowserWindow, net, powerMonitor, shell } from "electron";
 import { autoUpdater } from "electron-updater";
-import { APP_UPDATE_EVENT, type AppUpdateSnapshot, type AppUpdateState } from "../../../../packages/shared/ipc/app-update";
+import {
+  APP_UPDATE_EVENT,
+  type AppUpdateSnapshot,
+  type AppUpdateState,
+} from "../../../../packages/shared/ipc/app-update";
 import { AppUpdateController, UPDATE_CHECK_INTERVAL_MS, UPDATE_POLL_TICK_MS } from "./app-update";
 import { isAllowedDownloadUrl, OPENKINO_SITE_ORIGIN, resolveManualUpdate } from "./app-update-manifest";
 
@@ -29,11 +33,17 @@ function createUpdateLogger(): UpdateLogger {
   const logDirectory = path.join(app.getPath("userData"), "logs");
   mkdirSync(logDirectory, { recursive: true });
   const logFile = path.join(logDirectory, "app-update.log");
-  const write = (level: string) => (...args: unknown[]) => {
-    const line = args.map(arg => arg instanceof Error ? arg.stack ?? arg.message : typeof arg === "string" ? arg : JSON.stringify(arg)).join(" ");
-    appendFileSync(logFile, `${new Date().toISOString()} ${level} ${line}\n`);
-    (level === "error" ? console.error : console.log)(`[app-update] ${line}`);
-  };
+  const write =
+    (level: string) =>
+    (...args: unknown[]) => {
+      const line = args
+        .map(arg =>
+          arg instanceof Error ? (arg.stack ?? arg.message) : typeof arg === "string" ? arg : JSON.stringify(arg),
+        )
+        .join(" ");
+      appendFileSync(logFile, `${new Date().toISOString()} ${level} ${line}\n`);
+      (level === "error" ? console.error : console.log)(`[app-update] ${line}`);
+    };
   return { info: write("info"), warn: write("warn"), error: write("error"), debug: write("debug") };
 }
 
@@ -66,9 +76,20 @@ function startManualAppUpdates(log: UpdateLogger): AppUpdates {
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const manifest: unknown = await response.json();
-        const available = resolveManualUpdate(manifest, currentVersion, process.platform, process.arch, OPENKINO_SITE_ORIGIN);
+        const available = resolveManualUpdate(
+          manifest,
+          currentVersion,
+          process.platform,
+          process.arch,
+          OPENKINO_SITE_ORIGIN,
+        );
         if (available) {
-          return set({ kind: "available", version: available.version, downloadUrl: available.downloadUrl, manualOnly: true });
+          return set({
+            kind: "available",
+            version: available.version,
+            downloadUrl: available.downloadUrl,
+            manualOnly: true,
+          });
         }
         return set({ kind: "up-to-date", checkedAt: new Date().toISOString() });
       } catch (error) {
@@ -114,13 +135,20 @@ function startManualAppUpdates(log: UpdateLogger): AppUpdates {
  * electron-updater. Packaged builds without that feed (Windows portable zips and
  * unsigned builds) poll `/api/releases/current` and prompt for a manual download.
  */
-export function startAppUpdates(quitForUpdate: (install: () => void, cancelled: (reason: string) => void) => void): AppUpdates {
+export function startAppUpdates(
+  quitForUpdate: (install: () => void, cancelled: (reason: string) => void) => void,
+): AppUpdates {
   if (!app.isPackaged) {
-    const snapshot: AppUpdateSnapshot = { currentVersion: app.getVersion(), state: { kind: "disabled", reason: "unpackaged" } };
+    const snapshot: AppUpdateSnapshot = {
+      currentVersion: app.getVersion(),
+      state: { kind: "disabled", reason: "unpackaged" },
+    };
     return {
       snapshot: () => snapshot,
       check: async () => snapshot,
-      install: () => { throw new Error("开发版不支持应用内更新"); },
+      install: () => {
+        throw new Error("开发版不支持应用内更新");
+      },
     };
   }
   const log = createUpdateLogger();
@@ -130,7 +158,7 @@ export function startAppUpdates(quitForUpdate: (install: () => void, cancelled: 
   autoUpdater.logger = log;
   autoUpdater.autoDownload = false;
   // One-time bridge from the old 21.x numbering to 0.x; 0.x builds never downgrade.
-  autoUpdater.allowDowngrade = Number(app.getVersion().split('.')[0]) >= 21;
+  autoUpdater.allowDowngrade = Number(app.getVersion().split(".")[0]) >= 21;
   // The feed tells builds apart by this; without it electron-updater sends "electron-builder".
   autoUpdater.requestHeaders = { "User-Agent": `OpenKino/${app.getVersion()}` };
   // Lets Squirrel verify and stage the zip right after download, while the app is fully alive.

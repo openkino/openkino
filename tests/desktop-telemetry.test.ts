@@ -51,10 +51,7 @@ describe("DesktopTelemetry", () => {
       expect(saved).toBe(t1.anonymousId);
 
       t1.captureStartup();
-      expect(first.requests.map((r) => r.body.event)).toEqual([
-        "desktop_first_launch",
-        "desktop_opened",
-      ]);
+      expect(first.requests.map(r => r.body.event)).toEqual(["desktop_first_launch", "desktop_opened"]);
       expect(first.requests[0].url).toBe("https://desktop.openkino.app/ph/e");
       expect(first.requests[0].body.distinct_id).toBe(t1.anonymousId);
       expect(first.requests[0].body.properties).toMatchObject({
@@ -77,7 +74,7 @@ describe("DesktopTelemetry", () => {
       expect(t2.isFirstLaunch).toBe(false);
       expect(t2.anonymousId).toBe(t1.anonymousId);
       t2.captureStartup();
-      expect(second.requests.map((r) => r.body.event)).toEqual(["desktop_opened"]);
+      expect(second.requests.map(r => r.body.event)).toEqual(["desktop_opened"]);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -227,7 +224,7 @@ describe("DesktopTelemetry", () => {
       for (const event of RENDERER_TELEMETRY_EVENTS) {
         expect(telemetry.captureRendererEvent(event, { view: "canvas" })).toBe(true);
       }
-      expect(rec.requests.map((r) => r.body.event)).toEqual([...RENDERER_TELEMETRY_EVENTS]);
+      expect(rec.requests.map(r => r.body.event)).toEqual([...RENDERER_TELEMETRY_EVENTS]);
 
       expect(telemetry.captureRendererEvent("arbitrary_event", { foo: "bar" })).toBe(false);
       expect(telemetry.captureRendererEvent("desktop_first_launch")).toBe(false);
@@ -273,7 +270,7 @@ describe("DesktopTelemetry", () => {
       expect(() => http500.capture("desktop_opened")).not.toThrow();
 
       // Let microtasks flush so any unhandled rejection would surface in vitest.
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise(resolve => setTimeout(resolve, 20));
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

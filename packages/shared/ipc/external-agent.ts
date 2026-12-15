@@ -43,14 +43,27 @@ export interface ExternalAgentStatus {
 }
 
 export interface ExternalAgentSetupResult {
-  results: { client: "claude" | "codex" | "agy" | "grok"; status: "registered" | "not_registered" | "not_installed" | "conflict" | "check_failed" | "removed"; code?: string; nextAction?: string }[];
+  results: {
+    client: "claude" | "codex" | "agy" | "grok";
+    status: "registered" | "not_registered" | "not_installed" | "conflict" | "check_failed" | "removed";
+    code?: string;
+    nextAction?: string;
+  }[];
   nextAction: string;
 }
 export type ExternalAgentClient = ExternalAgentSetupResult["results"][number]["client"];
-export const externalAgentClients = ["claude", "codex", "agy", "grok"] as const satisfies readonly ExternalAgentClient[];
+export const externalAgentClients = [
+  "claude",
+  "codex",
+  "agy",
+  "grok",
+] as const satisfies readonly ExternalAgentClient[];
 
 /** Push payload contains connection metadata only; no launcher or bearer. */
-export type ExternalAgentConnections = Pick<ExternalAgentStatus, "state" | "bindings" | "currentWindowId" | "pendingApprovals">;
+export type ExternalAgentConnections = Pick<
+  ExternalAgentStatus,
+  "state" | "bindings" | "currentWindowId" | "pendingApprovals"
+>;
 
 // Must match the clientName values in scripts/canvas-control.mjs waitForTasks.
 const eventWaiterNames = new Set(["OpenKino task wait", "OpenKino task discovery"]);
@@ -62,12 +75,24 @@ export function isEventWaiterBinding(binding: Pick<ExternalAgentBinding, "client
 }
 
 export function connectedExternalAgents(status?: ExternalAgentConnections): ExternalAgentBinding[] {
-  return status?.state === "ready" ? status.bindings.filter(binding => !isEventWaiterBinding(binding)
-    && (status.currentWindowId === undefined || binding.windowId === status.currentWindowId)) : [];
+  return status?.state === "ready"
+    ? status.bindings.filter(
+        binding =>
+          !isEventWaiterBinding(binding) &&
+          (status.currentWindowId === undefined || binding.windowId === status.currentWindowId),
+      )
+    : [];
 }
 export function externalAgentBrand(name = ""): "claude" | "openai" | "antigravity" | "grok" | "generic" {
-  return /claude|anthropic/i.test(name) ? "claude" : /codex|chatgpt|openai/i.test(name) ? "openai"
-    : /antigravity|\bagy\b/i.test(name) ? "antigravity" : /grok/i.test(name) ? "grok" : "generic";
+  return /claude|anthropic/i.test(name)
+    ? "claude"
+    : /codex|chatgpt|openai/i.test(name)
+      ? "openai"
+      : /antigravity|\bagy\b/i.test(name)
+        ? "antigravity"
+        : /grok/i.test(name)
+          ? "grok"
+          : "generic";
 }
 /** OpenKino cannot see an Agent exit (CLI calls are one-shot processes), so a
  * binding with no request for this long is shown as idle, never removed. */
@@ -78,6 +103,7 @@ export function externalAgentIdleMinutes(binding: ExternalAgentBinding, now = Da
 }
 export function externalAgentConnectionLabel(binding: ExternalAgentBinding, now = Date.now()): string {
   const idle = externalAgentIdleMinutes(binding, now);
-  return idle === undefined ? `已连接：${binding.clientName || "外部 Agent"} · ${binding.projectName}`
+  return idle === undefined
+    ? `已连接：${binding.clientName || "外部 Agent"} · ${binding.projectName}`
     : `空闲：${binding.clientName || "外部 Agent"} · ${binding.projectName} · ${idle} 分钟无请求`;
 }

@@ -4,10 +4,14 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 const listeners = new Set<(inset: number) => void>();
-ipcRenderer.on("film:titlebar-inset", (_event, inset: number) => { for (const listener of listeners) listener(inset); });
+ipcRenderer.on("film:titlebar-inset", (_event, inset: number) => {
+  for (const listener of listeners) listener(inset);
+});
 type AgentActivity = { bindingId: string; clientName?: string; clipIds: string[] };
 const agentListeners = new Set<(activity: AgentActivity) => void>();
-ipcRenderer.on("film:agent-activity", (_event, activity: AgentActivity) => { for (const listener of agentListeners) listener(activity); });
+ipcRenderer.on("film:agent-activity", (_event, activity: AgentActivity) => {
+  for (const listener of agentListeners) listener(activity);
+});
 ipcRenderer.on("languagechange", () => window.dispatchEvent(new Event("languagechange")));
 
 contextBridge.exposeInMainWorld("openfilmHost", {
@@ -17,7 +21,9 @@ contextBridge.exposeInMainWorld("openfilmHost", {
   getLanguage: () => ipcRenderer.sendSync("film:language") as string,
   hasRemoteLibrary: ipcRenderer.sendSync("film:has-remote-library") as boolean,
   // A video exported here also becomes the edit node's next version on the canvas, as an Agent's export_edit does.
-  videoExportsQueued: (jobIds: string[], rev: string) => { void ipcRenderer.invoke("film:video-exports-queued", jobIds, rev); },
+  videoExportsQueued: (jobIds: string[], rev: string) => {
+    void ipcRenderer.invoke("film:video-exports-queued", jobIds, rev);
+  },
   // The top bar's back button: the canvas this edit node sits on shows again (OpenKino 0.1's back-to-canvas).
   back: () => ipcRenderer.send("film:back"),
   // The project's first frame has painted: the host can now reveal the native view.
@@ -39,12 +45,21 @@ contextBridge.exposeInMainWorld("openfilmHost", {
   },
   // An external Agent's calls on this edit node: Studio flies its named cursor to the clip each call names.
   agentActivity: {
-    subscribe: (listener: (activity: AgentActivity) => void) => { agentListeners.add(listener); return () => { agentListeners.delete(listener); }; },
+    subscribe: (listener: (activity: AgentActivity) => void) => {
+      agentListeners.add(listener);
+      return () => {
+        agentListeners.delete(listener);
+      };
+    },
   },
   // What is selected in Studio and where the playhead is, forwarded for Agent context.
-  onSelection: (selection: unknown) => { ipcRenderer.send("film:selection", selection); },
+  onSelection: (selection: unknown) => {
+    ipcRenderer.send("film:selection", selection);
+  },
   titlebar: {
     inset: ipcRenderer.sendSync("film:titlebar-inset") as number,
-    onChange: (listener: (inset: number) => void) => { listeners.add(listener); },
+    onChange: (listener: (inset: number) => void) => {
+      listeners.add(listener);
+    },
   },
 });

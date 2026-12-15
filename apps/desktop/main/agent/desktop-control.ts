@@ -1,11 +1,16 @@
 import { withToolDirectory } from "../../../../packages/shared/ipc/agent-tool-directory";
 import { desktopLanguageCommand, type DesktopLanguage } from "../../../../packages/shared/ipc/desktop-language";
-import {modelObjectSchema} from '../../../../packages/shared/ipc/mcp-object-schema';
+import { modelObjectSchema } from "../../../../packages/shared/ipc/mcp-object-schema";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { AGENT_SOURCE_OPTIONS } from "../../../../packages/shared/ipc/agent-source-options";
 import type { AgentSource } from "../../../../packages/shared/ipc/agent-chat-contract";
-import { publicCanvasToolCatalog, canvasAgentInstructions, callPublicCanvasTool, type CanvasAgentTools } from "./canvas-agent-tools";
+import {
+  publicCanvasToolCatalog,
+  canvasAgentInstructions,
+  callPublicCanvasTool,
+  type CanvasAgentTools,
+} from "./canvas-agent-tools";
 import type { LocalMcpService } from "./canvas-agent-mcp";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { ExternalAgentBinding } from "../../../../packages/shared/ipc/external-agent";
@@ -14,7 +19,15 @@ import { ToolRecoveryError, notCommitted, toolFailure } from "../../../../packag
 import { browserViewGuidance } from "../../../../packages/shared/ipc/browser-view-guidance";
 import type { createAgentChatService } from "./ipc-hub";
 
-export interface ControlWindow { windowId: number; projectId: string; name: string; desktopId?: string; desktopNumber?: number; desktopName?: string; desktopColor?: string }
+export interface ControlWindow {
+  windowId: number;
+  projectId: string;
+  name: string;
+  desktopId?: string;
+  desktopNumber?: number;
+  desktopName?: string;
+  desktopColor?: string;
+}
 export interface ControlBinding {
   bound: ReturnType<CanvasAgentTools["bind"]>;
   valid(): boolean;
@@ -23,9 +36,26 @@ export interface ControlBinding {
   run<T>(action: () => T): T;
   dispose(): void;
 }
-const target = z.object({ windowId: z.number().int().positive().optional(), projectId: z.string().regex(/^[A-Za-z0-9_-]{1,160}$/), access: z.enum(["read", "edit"]).default("read"), clientId: z.string().uuid().optional().describe("Stable UUID for this Agent. Reuse across reconnects; different Agents must use different UUIDs.") }).strict();
+const target = z
+  .object({
+    windowId: z.number().int().positive().optional(),
+    projectId: z.string().regex(/^[A-Za-z0-9_-]{1,160}$/),
+    access: z.enum(["read", "edit"]).default("read"),
+    clientId: z
+      .string()
+      .uuid()
+      .optional()
+      .describe("Stable UUID for this Agent. Reuse across reconnects; different Agents must use different UUIDs."),
+  })
+  .strict();
 const namedTarget = target.extend({
-  clientName: z.string().trim().min(1).max(120).optional().describe("Human-readable Agent/client name, e.g. Claude Code · storyboard. Self-reported, not verified identity."),
+  clientName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .optional()
+    .describe("Human-readable Agent/client name, e.g. Claude Code · storyboard. Self-reported, not verified identity."),
   clientVersion: z.string().trim().min(1).max(80).optional(),
 });
 const binding = z.object({ bindingId: z.string().uuid() }).strict();
@@ -33,75 +63,194 @@ const openViewInput = binding;
 const agentChat = binding.extend({ chatId: z.string().uuid() }).strict();
 const agentChatInputs = {
   agent_chat_list: binding,
-  agent_chat_send: binding.extend({
-    chatId: z.string().uuid().optional().describe("Continue this chat; omit to start a new chat."),
-    text: z.string().trim().min(1).max(100_000),
-    source: z.enum(AGENT_SOURCE_OPTIONS.map(option => option.source) as [AgentSource, ...AgentSource[]]).optional().describe("New chats only: which agent runs it (see agent_chat_list sources). Default claude-local."),
-    model: z.string().min(1).max(120).optional().describe("New chats only: a model id of that source from agent_chat_list. Default its first model."),
-    clientRequestId: z.string().uuid().describe("Fresh UUID per message; resend the same one after a lost reply to get the same turn instead of a second one."),
-  }).strict(),
+  agent_chat_send: binding
+    .extend({
+      chatId: z.string().uuid().optional().describe("Continue this chat; omit to start a new chat."),
+      text: z.string().trim().min(1).max(100_000),
+      source: z
+        .enum(AGENT_SOURCE_OPTIONS.map(option => option.source) as [AgentSource, ...AgentSource[]])
+        .optional()
+        .describe("New chats only: which agent runs it (see agent_chat_list sources). Default claude-local."),
+      model: z
+        .string()
+        .min(1)
+        .max(120)
+        .optional()
+        .describe("New chats only: a model id of that source from agent_chat_list. Default its first model."),
+      clientRequestId: z
+        .string()
+        .uuid()
+        .describe(
+          "Fresh UUID per message; resend the same one after a lost reply to get the same turn instead of a second one.",
+        ),
+    })
+    .strict(),
   agent_chat_wait: agentChat.extend({ timeoutSeconds: z.number().int().min(1).max(600).default(120) }).strict(),
-  agent_chat_read: agentChat.extend({
-    before: z.number().int().min(0).optional().describe("Message index to page back from (nextBefore of the previous read). Omit for the latest."),
-    limit: z.number().int().min(1).max(50).default(20),
-  }).strict(),
+  agent_chat_read: agentChat
+    .extend({
+      before: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe("Message index to page back from (nextBefore of the previous read). Omit for the latest."),
+      limit: z.number().int().min(1).max(50).default(20),
+    })
+    .strict(),
   agent_chat_cancel: agentChat,
 } as const;
-const json = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }], structuredContent: value as Record<string, unknown> });
+const json = (value: unknown) => ({
+  content: [{ type: "text" as const, text: JSON.stringify(value) }],
+  structuredContent: value as Record<string, unknown>,
+});
 const schema = (value: z.ZodType) => z.toJSONSchema(value, { target: "draft-7", io: "input" }) as Tool["inputSchema"];
 // Model providers reject root oneOf even with type:object. The host still
 // validates the complete discriminated command before reading or setting it.
-const scopedPlatform = z.object({
-  action: z.enum(["account", "models", "media_runtime"]),
-  includeHistory: z.boolean().optional(),
-  kind: z.enum(["image", "video", "audio"]).optional(),
-}).strict();
+const scopedPlatform = z
+  .object({
+    action: z.enum(["account", "models", "media_runtime"]),
+    includeHistory: z.boolean().optional(),
+    kind: z.enum(["image", "video", "audio"]).optional(),
+  })
+  .strict();
 const desktopLanguageSchema = modelObjectSchema(schema(desktopLanguageCommand));
 const agentChatTools: Tool[] = [
-  { name: "agent_chat_list", description: "List the bound project's built-in Agent chats, and the agent sources/models a new chat can use." },
-  { name: "agent_chat_send", description: "Hand a task to OpenKino's built-in Agent (needs an edit binding). Starts a new chat or continues one; returns as soon as the turn starts with { chatId, turnId, status }. A running chat takes the text as a mid-turn message when its agent supports that, otherwise the call fails without effect: wait and send again. The chat shows live in the project's Agent panel. Follow it with agent_chat_wait." },
-  { name: "agent_chat_wait", description: "Wait until the chat's turn ends (done / failed / stopped), a card or form needs the user in OpenKino (waiting_user, reported once; ask the user to answer it in the app, then wait again), or timeoutSeconds pass (running). Returns the turn's assistant reply so far." },
-  { name: "agent_chat_read", description: "Read a chat's messages, newest page first: text, plus tool names and states (no tool output)." },
-  { name: "agent_chat_cancel", description: "Stop the chat's running turn, like the Stop button (needs an edit binding)." },
-].map(tool => withToolDirectory({ ...tool, inputSchema: schema(agentChatInputs[tool.name as keyof typeof agentChatInputs]) }));
-function withBindingSchema(input: Tool['inputSchema']): Tool['inputSchema'] {
-  const bindingProperty = { type: 'string', format: 'uuid', description: 'From target_project' };
+  {
+    name: "agent_chat_list",
+    description: "List the bound project's built-in Agent chats, and the agent sources/models a new chat can use.",
+  },
+  {
+    name: "agent_chat_send",
+    description:
+      "Hand a task to OpenKino's built-in Agent (needs an edit binding). Starts a new chat or continues one; returns as soon as the turn starts with { chatId, turnId, status }. A running chat takes the text as a mid-turn message when its agent supports that, otherwise the call fails without effect: wait and send again. The chat shows live in the project's Agent panel. Follow it with agent_chat_wait.",
+  },
+  {
+    name: "agent_chat_wait",
+    description:
+      "Wait until the chat's turn ends (done / failed / stopped), a card or form needs the user in OpenKino (waiting_user, reported once; ask the user to answer it in the app, then wait again), or timeoutSeconds pass (running). Returns the turn's assistant reply so far.",
+  },
+  {
+    name: "agent_chat_read",
+    description: "Read a chat's messages, newest page first: text, plus tool names and states (no tool output).",
+  },
+  {
+    name: "agent_chat_cancel",
+    description: "Stop the chat's running turn, like the Stop button (needs an edit binding).",
+  },
+].map(tool =>
+  withToolDirectory({ ...tool, inputSchema: schema(agentChatInputs[tool.name as keyof typeof agentChatInputs]) }),
+);
+function withBindingSchema(input: Tool["inputSchema"]): Tool["inputSchema"] {
+  const bindingProperty = { type: "string", format: "uuid", description: "From target_project" };
   // Union branches describe the same argument object. Strict branches must
   // recognize the wrapper's bindingId too; adding it only at the root makes
   // every branch reject otherwise valid external calls.
   const extend = (node: Record<string, unknown>): Record<string, unknown> => ({
     ...node,
-    ...(node.type === 'object' || node.properties || node === input ? {
-      properties: { ...(node.properties as Record<string, unknown> | undefined), bindingId: bindingProperty },
-    } : {}),
-    ...Object.fromEntries(['oneOf', 'anyOf', 'allOf'].filter(key => Array.isArray(node[key])).map(key =>
-      [key, (node[key] as unknown[]).map(branch => branch && typeof branch === 'object' ? extend(branch as Record<string, unknown>) : branch)])),
+    ...(node.type === "object" || node.properties || node === input
+      ? {
+          properties: { ...(node.properties as Record<string, unknown> | undefined), bindingId: bindingProperty },
+        }
+      : {}),
+    ...Object.fromEntries(
+      ["oneOf", "anyOf", "allOf"]
+        .filter(key => Array.isArray(node[key]))
+        .map(key => [
+          key,
+          (node[key] as unknown[]).map(branch =>
+            branch && typeof branch === "object" ? extend(branch as Record<string, unknown>) : branch,
+          ),
+        ]),
+    ),
   });
-  return { ...extend(input), type: 'object', required: [...(input.required ?? []), 'bindingId'] } as Tool['inputSchema'];
+  return {
+    ...extend(input),
+    type: "object",
+    required: [...(input.required ?? []), "bindingId"],
+  } as Tool["inputSchema"];
 }
 
 /** The exact tools/list of a desktop control; the build-time snapshot served before the app starts uses the same function. */
-export function desktopControlTools(flags: { implicit: boolean; agentChats: boolean; desktopLanguage: boolean; openView: boolean }): Tool[] {
+export function desktopControlTools(flags: {
+  implicit: boolean;
+  agentChats: boolean;
+  desktopLanguage: boolean;
+  openView: boolean;
+}): Tool[] {
   const projectTools: Tool[] = [
     { name: "list_projects", description: "List local OpenKino projects.", inputSchema: schema(z.object({}).strict()) },
-    { name: "get_active_project", description: "Read a summary of the active project without creating a binding.", inputSchema: schema(z.object({}).strict()) },
-    { name: "target_project", description: "Target a project, automatically opening a window if needed outside headless mode, read its summary, and return a binding for subsequent calls.", inputSchema: schema(namedTarget) },
-    { name: "create_project", description: "Create a local project and return its persisted snapshot.", inputSchema: schema(z.object({ name: z.string().trim().min(1).max(200) }).strict()) },
-    { name: "desktop_confirm", description: "After the user explicitly agrees in chat, approve a pending CONFIRMATION_REQUIRED request by its confirmationId; then repeat the original call unchanged. Never call it without the user's consent.", inputSchema: schema(z.object({ confirmationId: z.string().regex(/^[0-9a-f]{8}$/) }).strict()) },
-    { name: "desktop_release", description: "Revoke a desktop binding and cancel its pending work.", inputSchema: schema(binding) },
-    ...(flags.openView ? [{ name: "desktop_open_view", description: "Open the bound project beside the chat: returns one local URL for the built-in browser. With an edit binding it is the full editable OpenKino workspace, the same canvas and video editor as the desktop; with a read binding it is a live read-only view. The URL expires when the binding ends. " + browserViewGuidance, inputSchema: schema(openViewInput) }] : []),
+    {
+      name: "get_active_project",
+      description: "Read a summary of the active project without creating a binding.",
+      inputSchema: schema(z.object({}).strict()),
+    },
+    {
+      name: "target_project",
+      description:
+        "Target a project, automatically opening a window if needed outside headless mode, read its summary, and return a binding for subsequent calls.",
+      inputSchema: schema(namedTarget),
+    },
+    {
+      name: "create_project",
+      description: "Create a local project and return its persisted snapshot.",
+      inputSchema: schema(z.object({ name: z.string().trim().min(1).max(200) }).strict()),
+    },
+    {
+      name: "desktop_confirm",
+      description:
+        "After the user explicitly agrees in chat, approve a pending CONFIRMATION_REQUIRED request by its confirmationId; then repeat the original call unchanged. Never call it without the user's consent.",
+      inputSchema: schema(z.object({ confirmationId: z.string().regex(/^[0-9a-f]{8}$/) }).strict()),
+    },
+    {
+      name: "desktop_release",
+      description: "Revoke a desktop binding and cancel its pending work.",
+      inputSchema: schema(binding),
+    },
+    ...(flags.openView
+      ? [
+          {
+            name: "desktop_open_view",
+            description:
+              "Open the bound project beside the chat: returns one local URL for the built-in browser. With an edit binding it is the full editable OpenKino workspace, the same canvas and video editor as the desktop; with a read binding it is a live read-only view. The URL expires when the binding ends. " +
+              browserViewGuidance,
+            inputSchema: schema(openViewInput),
+          },
+        ]
+      : []),
   ].map(tool => withToolDirectory(tool));
-  const canvasTools: Tool[] = publicCanvasToolCatalog().map(({ inputSchema: input, ...tool }) => ({ ...tool, inputSchema: flags.implicit ? input : withBindingSchema(input) })).map(tool => "_meta" in tool && tool._meta ? tool : withToolDirectory(tool));
-  if (flags.implicit) return canvasTools.map(tool => tool.name === "canvas_platform"
-    ? { ...tool, inputSchema: schema(scopedPlatform), description: "Read account, models or media_runtime information." }
-    : tool);
+  const canvasTools: Tool[] = publicCanvasToolCatalog()
+    .map(({ inputSchema: input, ...tool }) => ({
+      ...tool,
+      inputSchema: flags.implicit ? input : withBindingSchema(input),
+    }))
+    .map(tool => ("_meta" in tool && tool._meta ? tool : withToolDirectory(tool)));
+  if (flags.implicit)
+    return canvasTools.map(tool =>
+      tool.name === "canvas_platform"
+        ? {
+            ...tool,
+            inputSchema: schema(scopedPlatform),
+            description: "Read account, models or media_runtime information.",
+          }
+        : tool,
+    );
   // Forms render only in OpenKino's own Agent panel; an external terminal agent would wait on a card nobody sees.
-  const languageTools = flags.desktopLanguage ? [withToolDirectory({
-    name: "desktop_language",
-    description: "Read or set the app language across local OpenKino desktop windows. Setting it requires an edit binding and an explicit user request.",
-    inputSchema: withBindingSchema(desktopLanguageSchema),
-  })] : [];
-  return [...projectTools, ...(flags.agentChats ? agentChatTools : []), ...languageTools, ...canvasTools.filter(tool => tool.name !== "canvas_request_form")];
+  const languageTools = flags.desktopLanguage
+    ? [
+        withToolDirectory({
+          name: "desktop_language",
+          description:
+            "Read or set the app language across local OpenKino desktop windows. Setting it requires an edit binding and an explicit user request.",
+          inputSchema: withBindingSchema(desktopLanguageSchema),
+        }),
+      ]
+    : [];
+  return [
+    ...projectTools,
+    ...(flags.agentChats ? agentChatTools : []),
+    ...languageTools,
+    ...canvasTools.filter(tool => tool.name !== "canvas_request_form"),
+  ];
 }
 
 /** Bindings remain explicit across clients, focus changes and CLI invocations. */
@@ -115,27 +264,51 @@ export function createDesktopControl(options: {
   confirm?(confirmationId: string): unknown;
   openProject?(projectId: string): Promise<number>;
   /** Read-only and editable URLs for the client's local browser. */
-  openView?(binding: ExternalAgentBinding, mode: "read" | "edit", valid: () => boolean, signal?: AbortSignal): Promise<{ url: string }>;
+  openView?(
+    binding: ExternalAgentBinding,
+    mode: "read" | "edit",
+    valid: () => boolean,
+    signal?: AbortSignal,
+  ): Promise<{ url: string }>;
   revokeView?(bindingId: string): void;
   /** The built-in Agent's chats, for outside Agents only: the built-in Agent itself never gets these tools. */
   agentChats?: ReturnType<typeof createAgentChatService>["external"];
   headless?: boolean;
   /** The built-in Agent: one fixed project, bound on first use, so tools take no bindingId and there is no target_project step. */
   implicit?: { projectId: string; clientId: string; navigationToken(): symbol | undefined };
-  connect(destination: z.infer<typeof namedTarget> & { windowId: number }, signal?: AbortSignal): Promise<ControlBinding>;
+  connect(
+    destination: z.infer<typeof namedTarget> & { windowId: number },
+    signal?: AbortSignal,
+  ): Promise<ControlBinding>;
   changed?(): void;
   activity?(event: ExternalAgentActivityEvent): void;
   /** The user or the Agent ended this binding for good (not a window close). */
   released?(binding: ExternalAgentBinding): void;
-}): LocalMcpService & { snapshot(): { bindings: ExternalAgentBinding[]; lastRequestAt?: string }; readonly activeCalls: number; prune(): void; reauthorizeImplicit(): void; revoke(id: string): void; setAccess(id: string, access: "read" | "edit"): Promise<void> } {
+}): LocalMcpService & {
+  snapshot(): { bindings: ExternalAgentBinding[]; lastRequestAt?: string };
+  readonly activeCalls: number;
+  prune(): void;
+  reauthorizeImplicit(): void;
+  revoke(id: string): void;
+  setAccess(id: string, access: "read" | "edit"): Promise<void>;
+} {
   let activeCalls = 0;
   const bindings = new Map<string, ControlBinding>();
   const metadata = new Map<string, ExternalAgentBinding>();
   const changing = new Set<string>();
-  type ConnectResult = { bindingId: string; windowId: number; projectId: string; access: "read" | "edit"; instructions: string };
+  type ConnectResult = {
+    bindingId: string;
+    windowId: number;
+    projectId: string;
+    access: "read" | "edit";
+    instructions: string;
+  };
   const pending = new Map<string, { promise: Promise<ConnectResult>; controller: AbortController; waiters: number }>();
   const changingControllers = new Map<string, AbortController>();
-  const waitForConnection = async (entry: { promise: Promise<ConnectResult>; controller: AbortController; waiters: number }, signal?: AbortSignal) => {
+  const waitForConnection = async (
+    entry: { promise: Promise<ConnectResult>; controller: AbortController; waiters: number },
+    signal?: AbortSignal,
+  ) => {
     entry.waiters++;
     let cancel!: () => void;
     const cancelled = new Promise<never>((_resolve, reject) => {
@@ -143,10 +316,16 @@ export function createDesktopControl(options: {
       signal?.addEventListener("abort", cancel, { once: true });
       if (signal?.aborted) cancel();
     });
-    try { return await Promise.race([entry.promise, cancelled]); }
-    finally { signal?.removeEventListener("abort", cancel); if (--entry.waiters === 0) entry.controller.abort(); }
+    try {
+      return await Promise.race([entry.promise, cancelled]);
+    } finally {
+      signal?.removeEventListener("abort", cancel);
+      if (--entry.waiters === 0) entry.controller.abort();
+    }
   };
-  const instructions = "每个 Agent 用独立且稳定的 clientId(UUID)连接；重连保留同一 clientId，恢复其操作回执。复用 bindingId，参数或版本冲突不需要重连。desktop_release 仅撤销该 clientId 的绑定及待处理工作。clientId 是本机协作身份，不是认证密钥。\n" + canvasAgentInstructions;
+  const instructions =
+    "每个 Agent 用独立且稳定的 clientId(UUID)连接；重连保留同一 clientId，恢复其操作回执。复用 bindingId，参数或版本冲突不需要重连。desktop_release 仅撤销该 clientId 的绑定及待处理工作。clientId 是本机协作身份，不是认证密钥。\n" +
+    canvasAgentInstructions;
   let lastRequestAt: string | undefined;
   let closed = false;
   let implicitBindingId: string | undefined;
@@ -161,7 +340,8 @@ export function createDesktopControl(options: {
   const dormant = new Map<string, ExternalAgentBinding>();
   const resuming = new Map<string, Promise<ControlBinding>>();
   const remember = (id: string, reason: string) => {
-    revoked.delete(id); revoked.set(id, reason);
+    revoked.delete(id);
+    revoked.set(id, reason);
     if (revoked.size > 200) revoked.delete(revoked.keys().next().value!);
   };
   const revoke = (id: string, reason = "已由 desktop_release 断开", release = false) => {
@@ -169,26 +349,40 @@ export function createDesktopControl(options: {
     const info = metadata.get(id) ?? dormant.get(id);
     if (bindings.has(id) || dormant.has(id)) remember(id, reason);
     options.revokeView?.(id);
-    bindings.get(id)?.dispose(); bindings.delete(id); metadata.delete(id); dormant.delete(id);
+    bindings.get(id)?.dispose();
+    bindings.delete(id);
+    metadata.delete(id);
+    dormant.delete(id);
     if (release && info) options.released?.(info);
     options.changed?.();
   };
   const prune = () => {
-    for (const [id, entry] of bindings) if (!entry.valid()) {
-      const info = metadata.get(id);
-      const reason = entry.invalidReason?.() ?? "原窗口或项目已变化";
-      if (options.implicit) {
-        if (id === implicitBindingId) implicitBindingId = undefined;
-        revoke(id, reason);
-        continue;
+    for (const [id, entry] of bindings)
+      if (!entry.valid()) {
+        const info = metadata.get(id);
+        const reason = entry.invalidReason?.() ?? "原窗口或项目已变化";
+        if (options.implicit) {
+          if (id === implicitBindingId) implicitBindingId = undefined;
+          revoke(id, reason);
+          continue;
+        }
+        if (!info?.clientId || closed) {
+          revoke(id, reason);
+          continue;
+        }
+        options.revokeView?.(id);
+        entry.dispose();
+        bindings.delete(id);
+        metadata.delete(id);
+        dormant.delete(id);
+        dormant.set(id, info);
+        if (dormant.size > 200) {
+          const oldest = dormant.keys().next().value!;
+          dormant.delete(oldest);
+          remember(oldest, "长时间未恢复，已清理");
+        }
+        options.changed?.();
       }
-      if (!info?.clientId || closed) { revoke(id, reason); continue; }
-      options.revokeView?.(id);
-      entry.dispose(); bindings.delete(id); metadata.delete(id);
-      dormant.delete(id); dormant.set(id, info);
-      if (dormant.size > 200) { const oldest = dormant.keys().next().value!; dormant.delete(oldest); remember(oldest, "长时间未恢复，已清理"); }
-      options.changed?.();
-    }
   };
   const bindTarget = async (args: z.infer<typeof namedTarget>, signal?: AbortSignal) => {
     if (!args.windowId) args.windowId = options.windows().find(window => window.projectId === args.projectId)?.windowId;
@@ -198,7 +392,13 @@ export function createDesktopControl(options: {
     }
     const targetArgs = { ...args, windowId: args.windowId ?? 0 };
     for (const [bindingId, info] of metadata) {
-      if (info.clientId === targetArgs.clientId && info.windowId === targetArgs.windowId && info.projectId === targetArgs.projectId && info.access === targetArgs.access && bindings.get(bindingId)?.valid()) {
+      if (
+        info.clientId === targetArgs.clientId &&
+        info.windowId === targetArgs.windowId &&
+        info.projectId === targetArgs.projectId &&
+        info.access === targetArgs.access &&
+        bindings.get(bindingId)?.valid()
+      ) {
         if (targetArgs.clientName) info.clientName = targetArgs.clientName;
         if (targetArgs.clientVersion) info.clientVersion = targetArgs.clientVersion;
         options.changed?.();
@@ -217,19 +417,41 @@ export function createDesktopControl(options: {
     const connecting = (async () => {
       const entry = await options.connect(targetArgs, controller.signal);
       // The Agent picked a window itself; its dormant bindings for this project are superseded.
-      if (targetArgs.clientId) for (const [id, info] of dormant)
-        if (info.clientId === targetArgs.clientId && info.projectId === targetArgs.projectId && info.access === targetArgs.access) { dormant.delete(id); remember(id, "同一 Agent 已重新连接此项目"); }
-      if (closed || controller.signal.aborted || !entry.valid()) { entry.dispose(); throw new ToolRecoveryError("BINDING_REVOKED", "窗口、项目或连接请求已变化，请重新连接"); }
+      if (targetArgs.clientId)
+        for (const [id, info] of dormant)
+          if (
+            info.clientId === targetArgs.clientId &&
+            info.projectId === targetArgs.projectId &&
+            info.access === targetArgs.access
+          ) {
+            dormant.delete(id);
+            remember(id, "同一 Agent 已重新连接此项目");
+          }
+      if (closed || controller.signal.aborted || !entry.valid()) {
+        entry.dispose();
+        throw new ToolRecoveryError("BINDING_REVOKED", "窗口、项目或连接请求已变化，请重新连接");
+      }
       const bindingId = randomUUID();
       bindings.set(bindingId, entry);
-      metadata.set(bindingId, { bindingId, ...targetArgs, projectName: options.windows().find(w => w.windowId === targetArgs.windowId && w.projectId === targetArgs.projectId)?.name ?? targetArgs.projectId, connectedAt: new Date().toISOString() });
+      metadata.set(bindingId, {
+        bindingId,
+        ...targetArgs,
+        projectName:
+          options.windows().find(w => w.windowId === targetArgs.windowId && w.projectId === targetArgs.projectId)
+            ?.name ?? targetArgs.projectId,
+        connectedAt: new Date().toISOString(),
+      });
       options.changed?.();
       return { bindingId, ...targetArgs, instructions };
     })();
     const attempt = { promise: connecting, controller, waiters: 0 };
     pending.set(key, attempt);
-    void connecting.finally(() => { if (pending.get(key) === attempt) pending.delete(key); }).catch(() => {});
-    return { ...await waitForConnection(attempt, signal), reused: false };
+    void connecting
+      .finally(() => {
+        if (pending.get(key) === attempt) pending.delete(key);
+      })
+      .catch(() => {});
+    return { ...(await waitForConnection(attempt, signal)), reused: false };
   };
   const resume = (id: string, info: ExternalAgentBinding) => {
     const existing = resuming.get(id);
@@ -237,9 +459,23 @@ export function createDesktopControl(options: {
     const attempt = (async () => {
       const open = options.windows().filter(window => window.projectId === info.projectId);
       const window = open.find(window => window.windowId === info.windowId) ?? open[0];
-      if (!window) throw new ToolRecoveryError("PROJECT_NOT_OPEN", `项目「${info.projectName}」当前没有打开的窗口，本次未执行。请用户在 OpenKino 中打开该项目后重试。`);
-      const next = await options.connect({ windowId: window.windowId, projectId: info.projectId, access: info.access, clientId: info.clientId, clientName: info.clientName, clientVersion: info.clientVersion });
-      if (closed || dormant.get(id) !== info || !next.valid()) { next.dispose(); throw new ToolRecoveryError("BINDING_REVOKED", "恢复连接期间窗口或连接又发生了变化，本次未执行"); }
+      if (!window)
+        throw new ToolRecoveryError(
+          "PROJECT_NOT_OPEN",
+          `项目「${info.projectName}」当前没有打开的窗口，本次未执行。请用户在 OpenKino 中打开该项目后重试。`,
+        );
+      const next = await options.connect({
+        windowId: window.windowId,
+        projectId: info.projectId,
+        access: info.access,
+        clientId: info.clientId,
+        clientName: info.clientName,
+        clientVersion: info.clientVersion,
+      });
+      if (closed || dormant.get(id) !== info || !next.valid()) {
+        next.dispose();
+        throw new ToolRecoveryError("BINDING_REVOKED", "恢复连接期间窗口或连接又发生了变化，本次未执行");
+      }
       dormant.delete(id);
       bindings.set(id, next);
       metadata.set(id, { ...info, windowId: window.windowId, projectName: window.name });
@@ -247,43 +483,89 @@ export function createDesktopControl(options: {
       return next;
     })();
     resuming.set(id, attempt);
-    void attempt.catch(() => {}).finally(() => { if (resuming.get(id) === attempt) resuming.delete(id); });
+    void attempt
+      .catch(() => {})
+      .finally(() => {
+        if (resuming.get(id) === attempt) resuming.delete(id);
+      });
     return attempt;
   };
-  const tools = desktopControlTools({ implicit: Boolean(options.implicit), agentChats: Boolean(options.agentChats), desktopLanguage: Boolean(options.desktopLanguage), openView: Boolean(options.openView) });
-  const service: LocalMcpService & { snapshot(): { bindings: ExternalAgentBinding[]; lastRequestAt?: string }; readonly activeCalls: number; prune(): void; reauthorizeImplicit(): void; revoke(id: string): void; setAccess(id: string, access: "read" | "edit"): Promise<void> } = {
-    snapshot() { prune(); return { bindings: [...metadata.values(), ...dormant.values()].map(value => {
-      const window = options.windows().find(window => window.windowId === value.windowId);
-      return { ...value, projectName: window?.name ?? value.projectName, desktopId: window?.desktopId, desktopName: window?.desktopName, desktopColor: window?.desktopColor };
-    }), lastRequestAt }; },
+  const tools = desktopControlTools({
+    implicit: Boolean(options.implicit),
+    agentChats: Boolean(options.agentChats),
+    desktopLanguage: Boolean(options.desktopLanguage),
+    openView: Boolean(options.openView),
+  });
+  const service: LocalMcpService & {
+    snapshot(): { bindings: ExternalAgentBinding[]; lastRequestAt?: string };
+    readonly activeCalls: number;
+    prune(): void;
+    reauthorizeImplicit(): void;
+    revoke(id: string): void;
+    setAccess(id: string, access: "read" | "edit"): Promise<void>;
+  } = {
+    snapshot() {
+      prune();
+      return {
+        bindings: [...metadata.values(), ...dormant.values()].map(value => {
+          const window = options.windows().find(window => window.windowId === value.windowId);
+          return {
+            ...value,
+            projectName: window?.name ?? value.projectName,
+            desktopId: window?.desktopId,
+            desktopName: window?.desktopName,
+            desktopColor: window?.desktopColor,
+          };
+        }),
+        lastRequestAt,
+      };
+    },
     prune,
     reauthorizeImplicit() {
       if (!options.implicit) return;
       prune();
       turnToken = options.implicit.navigationToken();
     },
-    revoke(id) { revoke(binding.parse({ bindingId: id }).bindingId, "用户在 OpenKino 中撤销了此连接", true); },
+    revoke(id) {
+      revoke(binding.parse({ bindingId: id }).bindingId, "用户在 OpenKino 中撤销了此连接", true);
+    },
     async setAccess(id, requestedAccess) {
       binding.parse({ bindingId: id });
       const access = z.enum(["read", "edit"]).parse(requestedAccess);
       prune();
-      const previous = bindings.get(id), info = metadata.get(id);
+      const previous = bindings.get(id),
+        info = metadata.get(id);
       if (!previous || !info || closed) throw new Error("连接已失效，请刷新连接状态");
       if (changing.has(id)) throw new Error("正在修改此连接权限");
       if (info.access === access) return;
       changing.add(id);
-      const controller = new AbortController(); changingControllers.set(id, controller);
+      const controller = new AbortController();
+      changingControllers.set(id, controller);
       try {
-        const next = await options.connect({ windowId: info.windowId, projectId: info.projectId, clientId: info.clientId, clientName: info.clientName, clientVersion: info.clientVersion, access }, controller.signal);
+        const next = await options.connect(
+          {
+            windowId: info.windowId,
+            projectId: info.projectId,
+            clientId: info.clientId,
+            clientName: info.clientName,
+            clientVersion: info.clientVersion,
+            access,
+          },
+          controller.signal,
+        );
         if (closed || bindings.get(id) !== previous || !previous.valid() || !next.valid()) {
-          next.dispose(); throw new Error("连接已变化，请刷新连接状态");
+          next.dispose();
+          throw new Error("连接已变化，请刷新连接状态");
         }
         previous.dispose();
         options.revokeView?.(id);
         bindings.set(id, next);
         metadata.set(id, { ...info, access });
         options.changed?.();
-      } finally { changing.delete(id); changingControllers.delete(id); }
+      } finally {
+        changing.delete(id);
+        changingControllers.delete(id);
+      }
     },
     tools,
     async call(name, input, signal) {
@@ -292,14 +574,18 @@ export function createDesktopControl(options: {
         if (closed) throw new ToolRecoveryError("BINDING_REVOKED", "桌面控制已关闭");
         lastRequestAt = new Date().toISOString();
         prune();
-        if (!tools.some(tool => tool.name === name)) throw notCommitted(new Error(`未知工具 ${name}，请改用 tools/list 返回的工具`));
+        if (!tools.some(tool => tool.name === name))
+          throw notCommitted(new Error(`未知工具 ${name}，请改用 tools/list 返回的工具`));
         if (options.implicit) {
           if (name === "canvas_platform") scopedPlatform.parse(input);
           if (!turnToken || options.implicit.navigationToken() !== turnToken)
             throw new ToolRecoveryError("BINDING_REVOKED", "画布已切换，请在当前项目发起新一轮");
           let bindingId = implicitBindingId;
           if (!bindingId) {
-            const bound = await bindTarget({ projectId: options.implicit.projectId, clientId: options.implicit.clientId, access: "edit" }, signal);
+            const bound = await bindTarget(
+              { projectId: options.implicit.projectId, clientId: options.implicit.clientId, access: "edit" },
+              signal,
+            );
             implicitBindingId = bound.bindingId;
             bindingId = bound.bindingId;
           }
@@ -308,19 +594,30 @@ export function createDesktopControl(options: {
         if (name === "list_projects") {
           z.object({}).strict().parse(input);
           // windows carries the windowId/desktopNumber that target_project and setup/doctor need.
-          return json({ projects: options.projects ? options.projects() : options.windows().map(window => ({ id: window.projectId, name: window.name })), windows: options.windows() });
+          return json({
+            projects: options.projects
+              ? options.projects()
+              : options.windows().map(window => ({ id: window.projectId, name: window.name })),
+            windows: options.windows(),
+          });
         }
         if (name === "get_active_project") {
           z.object({}).strict().parse(input);
-          return json(options.activeProject ? options.activeProject() : options.windows()[0] ?? { projectId: null });
+          return json(options.activeProject ? options.activeProject() : (options.windows()[0] ?? { projectId: null }));
         }
         if (name === "create_project") {
-          const args = z.object({ name: z.string().trim().min(1).max(200) }).strict().parse(input);
+          const args = z
+            .object({ name: z.string().trim().min(1).max(200) })
+            .strict()
+            .parse(input);
           if (!options.createProject) throw new Error("项目创建服务不可用");
           return json(await options.createProject(args.name));
         }
         if (name === "desktop_confirm") {
-          const args = z.object({ confirmationId: z.string().regex(/^[0-9a-f]{8}$/) }).strict().parse(input);
+          const args = z
+            .object({ confirmationId: z.string().regex(/^[0-9a-f]{8}$/) })
+            .strict()
+            .parse(input);
           return json(options.confirm!(args.confirmationId));
         }
         if (name === "target_project") {
@@ -331,11 +628,17 @@ export function createDesktopControl(options: {
         const { bindingId, ...args } = input;
         const id = binding.parse({ bindingId }).bindingId;
         const sleeping = dormant.get(id);
-        if (sleeping && name === "desktop_release") { revoke(id, undefined, true); return json({ disconnected: true }); }
+        if (sleeping && name === "desktop_release") {
+          revoke(id, undefined, true);
+          return json({ disconnected: true });
+        }
         const entry = bindings.get(id) ?? (sleeping ? await resume(id, sleeping) : undefined);
         if (!entry) {
           const reason = revoked.get(id) ?? "未找到此绑定：应用可能已重启，或 bindingId 有误";
-          throw new ToolRecoveryError("BINDING_REVOKED", `绑定已失效（${reason}），请先 list_projects / target_project；不自动重试写入`);
+          throw new ToolRecoveryError(
+            "BINDING_REVOKED",
+            `绑定已失效（${reason}），请先 list_projects / target_project；不自动重试写入`,
+          );
         }
         const info = metadata.get(id);
         if (info) {
@@ -345,72 +648,147 @@ export function createDesktopControl(options: {
           if (stale && name !== "desktop_release") options.changed?.();
         }
         if (name === "desktop_release") {
-          binding.parse(input); revoke(id, undefined, true); return json({ disconnected: true });
+          binding.parse(input);
+          revoke(id, undefined, true);
+          return json({ disconnected: true });
         }
         if (name === "desktop_language") {
           const request = desktopLanguageCommand.parse(args);
           if (!entry.valid()) throw new ToolRecoveryError("BINDING_REVOKED", "绑定已失效，请重新连接");
-          if (request.action === "set" && info?.access !== "edit") throw notCommitted(new Error("An edit binding is required to change the app language."));
+          if (request.action === "set" && info?.access !== "edit")
+            throw notCommitted(new Error("An edit binding is required to change the app language."));
           return json(await options.desktopLanguage!(request));
         }
         if (name === "desktop_open_view") {
           openViewInput.parse(input);
           const valid = () => bindings.get(id) === entry && entry.valid();
           if (!valid()) throw new ToolRecoveryError("BINDING_REVOKED", "绑定已失效，请重新连接");
-          return json({ guidance: browserViewGuidance, ...await options.openView!(info!, info!.access, valid, signal) });
+          return json({
+            guidance: browserViewGuidance,
+            ...(await options.openView!(info!, info!.access, valid, signal)),
+          });
         }
         if (name in agentChatInputs) {
           if (!entry.valid()) throw new ToolRecoveryError("BINDING_REVOKED", "绑定已失效，请重新连接");
-          const chatsApi = options.agentChats!, projectId = info!.projectId;
-          if ((name === "agent_chat_send" || name === "agent_chat_cancel") && info!.access !== "edit") throw notCommitted(new Error("需要 edit 绑定才能让内置 Agent 执行或停止；用 target_project access:\"edit\" 重新连接（需用户在 OpenKino 中同意）"));
-          if (name === "agent_chat_list") { agentChatInputs.agent_chat_list.parse(input); return json({ chats: await chatsApi.list(projectId), sources: chatsApi.sources() }); }
-          if (name === "agent_chat_send") { const { bindingId: _, ...send } = agentChatInputs.agent_chat_send.parse(input); return json(await chatsApi.send(projectId, { ...send, ...(info!.clientName ? { clientName: info!.clientName } : {}) })); }
-          if (name === "agent_chat_wait") { const wait = agentChatInputs.agent_chat_wait.parse(input); return json(await chatsApi.wait(projectId, wait.chatId, wait.timeoutSeconds * 1000, signal)); }
-          if (name === "agent_chat_read") { const read = agentChatInputs.agent_chat_read.parse(input); return json(await chatsApi.read(projectId, read.chatId, read.before, read.limit)); }
+          const chatsApi = options.agentChats!,
+            projectId = info!.projectId;
+          if ((name === "agent_chat_send" || name === "agent_chat_cancel") && info!.access !== "edit")
+            throw notCommitted(
+              new Error(
+                '需要 edit 绑定才能让内置 Agent 执行或停止；用 target_project access:"edit" 重新连接（需用户在 OpenKino 中同意）',
+              ),
+            );
+          if (name === "agent_chat_list") {
+            agentChatInputs.agent_chat_list.parse(input);
+            return json({ chats: await chatsApi.list(projectId), sources: chatsApi.sources() });
+          }
+          if (name === "agent_chat_send") {
+            const { bindingId: _, ...send } = agentChatInputs.agent_chat_send.parse(input);
+            return json(
+              await chatsApi.send(projectId, {
+                ...send,
+                ...(info!.clientName ? { clientName: info!.clientName } : {}),
+              }),
+            );
+          }
+          if (name === "agent_chat_wait") {
+            const wait = agentChatInputs.agent_chat_wait.parse(input);
+            return json(await chatsApi.wait(projectId, wait.chatId, wait.timeoutSeconds * 1000, signal));
+          }
+          if (name === "agent_chat_read") {
+            const read = agentChatInputs.agent_chat_read.parse(input);
+            return json(await chatsApi.read(projectId, read.chatId, read.before, read.limit));
+          }
           const cancel = agentChatInputs.agent_chat_cancel.parse(input);
           return json(await chatsApi.cancel(projectId, cancel.chatId));
         }
-        const nodeIds = new Set<string>(), clipIds = new Set<string>();
+        const nodeIds = new Set<string>(),
+          clipIds = new Set<string>();
         const collect = (value: unknown) => {
           if (!value || typeof value !== "object") return;
           for (const [key, item] of Object.entries(value)) {
             if (key === "clip" && typeof item === "string") clipIds.add(item);
-            else if ((key === "id" || key === "nodeId" || key.endsWith("NodeId")) && typeof item === "string") nodeIds.add(item);
+            else if ((key === "id" || key === "nodeId" || key.endsWith("NodeId")) && typeof item === "string")
+              nodeIds.add(item);
             else if ((key === "nodeIds" || key.endsWith("NodeIds")) && Array.isArray(item)) {
               for (const candidate of item) if (typeof candidate === "string") nodeIds.add(candidate);
-            }
-            else if (Array.isArray(item)) item.forEach(collect);
+            } else if (Array.isArray(item)) item.forEach(collect);
           }
         };
         collect(args);
         const emit = (phase: "start" | "end", ok?: boolean, code?: string) => {
           if (!info || name.startsWith("desktop_")) return;
           // UI telemetry cannot change a tool's execution or recovery receipt.
-          try { options.activity?.({ phase, bindingId: id, clientName: info.clientName, windowId: info.windowId,
-            projectId: info.projectId, tool: name, nodeIds: [...nodeIds], clipIds: [...clipIds], ...(typeof args.editNodeId === "string" ? { editNodeId: args.editNodeId } : {}), at: new Date().toISOString(), ...(ok === undefined ? {} : { ok }), ...(code ? { code } : {}) }); } catch {}
+          try {
+            options.activity?.({
+              phase,
+              bindingId: id,
+              clientName: info.clientName,
+              windowId: info.windowId,
+              projectId: info.projectId,
+              tool: name,
+              nodeIds: [...nodeIds],
+              clipIds: [...clipIds],
+              ...(typeof args.editNodeId === "string" ? { editNodeId: args.editNodeId } : {}),
+              at: new Date().toISOString(),
+              ...(ok === undefined ? {} : { ok }),
+              ...(code ? { code } : {}),
+            });
+          } catch {}
         };
-        let ok = false, code: string | undefined;
+        let ok = false,
+          code: string | undefined;
         emit("start");
         try {
           const result = await entry.run(() => callPublicCanvasTool(entry.bound, name, args, signal));
           ok = !result.isError;
-          if (!ok) { const text = result.content.find(content => content.type === "text"); try { code = text?.type === "text" ? JSON.parse(text.text).code : undefined; } catch {} }
-          if (name === "canvas_create_node" && ok) for (const content of result.content) {
-            if (content.type !== "text") continue;
-            try { const value = JSON.parse(content.text); collect(value.result ?? value); } catch {}
+          if (!ok) {
+            const text = result.content.find(content => content.type === "text");
+            try {
+              code = text?.type === "text" ? JSON.parse(text.text).code : undefined;
+            } catch {}
           }
+          if (name === "canvas_create_node" && ok)
+            for (const content of result.content) {
+              if (content.type !== "text") continue;
+              try {
+                const value = JSON.parse(content.text);
+                collect(value.result ?? value);
+              } catch {}
+            }
           return result;
-        } finally { emit("end", ok, code); }
+        } finally {
+          emit("end", ok, code);
+        }
       } catch (error) {
-        if (name === "target_project" && error instanceof z.ZodError) return { isError: true, ...json({
-          code: "INVALID_INPUT", committed: false, retrySafe: false, message: error.message,
-          nextAction: "Use list_projects, then target_project with projectId and optional access/clientId. This request did not connect.",
-        }) };
+        if (name === "target_project" && error instanceof z.ZodError)
+          return {
+            isError: true,
+            ...json({
+              code: "INVALID_INPUT",
+              committed: false,
+              retrySafe: false,
+              message: error.message,
+              nextAction:
+                "Use list_projects, then target_project with projectId and optional access/clientId. This request did not connect.",
+            }),
+          };
         return toolFailure(error, { invalidInput: error instanceof z.ZodError });
-      } finally { activeCalls--; lastRequestAt = new Date().toISOString(); }
+      } finally {
+        activeCalls--;
+        lastRequestAt = new Date().toISOString();
+      }
     },
-    get activeCalls() { return activeCalls; },
-    dispose() { closed = true; for (const attempt of pending.values()) attempt.controller.abort(); for (const controller of changingControllers.values()) controller.abort(); dormant.clear(); for (const id of bindings.keys()) revoke(id, "桌面控制已关闭"); },
+    get activeCalls() {
+      return activeCalls;
+    },
+    dispose() {
+      closed = true;
+      for (const attempt of pending.values()) attempt.controller.abort();
+      for (const controller of changingControllers.values()) controller.abort();
+      dormant.clear();
+      for (const id of bindings.keys()) revoke(id, "桌面控制已关闭");
+    },
   };
   return service;
 }

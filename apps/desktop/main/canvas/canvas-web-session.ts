@@ -24,11 +24,27 @@ export type WebMessage =
 
 /** The browser stands in for a native dialog of its shadow window (see showWindowMessageBox in main.ts). */
 export type WebDialogRequest =
-  | { kind: "message"; options: { type?: string; title?: string; message: string; detail?: string; buttons: string[]; defaultId?: number; cancelId?: number; checkboxLabel?: string; checkboxChecked?: boolean } }
+  | {
+      kind: "message";
+      options: {
+        type?: string;
+        title?: string;
+        message: string;
+        detail?: string;
+        buttons: string[];
+        defaultId?: number;
+        cancelId?: number;
+        checkboxLabel?: string;
+        checkboxChecked?: boolean;
+      };
+    }
   | { kind: "open"; options: { multiple: boolean; extensions: string[] } };
 export const WEB_DIALOG_CHANNEL = "openkino-web:dialog";
 export const WEB_DOWNLOAD_CHANNEL = "openkino-web:download";
-const dialogHosts = new WeakMap<BrowserWindow, { ask(request: WebDialogRequest): Promise<unknown>; saved: Set<string> }>();
+const dialogHosts = new WeakMap<
+  BrowserWindow,
+  { ask(request: WebDialogRequest): Promise<unknown>; saved: Set<string> }
+>();
 /** Ask the tab behind a shadow window; settles when the user answers in the page. */
 export function askWebDialog(shadow: BrowserWindow, request: WebDialogRequest): Promise<unknown> {
   return dialogHosts.get(shadow)!.ask(request);
@@ -45,9 +61,15 @@ export function webSavePath(shadow: BrowserWindow, file: string) {
  * window on the project. Events that drive the canvas view (open an edit node) go to all of them, as
  * studio:project does, so a browser tab follows the desktop window it was opened from.
  */
-export function projectViews<W>(windows: Map<W, { currentId: string; desktopId: string }>, projectId: string, owner?: W): W[] {
+export function projectViews<W>(
+  windows: Map<W, { currentId: string; desktopId: string }>,
+  projectId: string,
+  owner?: W,
+): W[] {
   const group = owner && windows.get(owner);
-  return [...windows].filter(([, selection]) => selection.currentId === projectId && (!group || selection.desktopId === group.desktopId)).map(([win]) => win);
+  return [...windows]
+    .filter(([, selection]) => selection.currentId === projectId && (!group || selection.desktopId === group.desktopId))
+    .map(([win]) => win);
 }
 
 export function desktopBrowserChannel(channel: string) {
@@ -56,16 +78,25 @@ export function desktopBrowserChannel(channel: string) {
 
 const webSendChannels = new Set(["agent:subscribe", "agent:shown", "agent:hidden", "studio:home-traffic-lights"]);
 
-export const encodeWire = (value: unknown) => JSON.stringify(value, (_key, item) =>
-  item === undefined ? { $undefined: true }
-  : item instanceof Uint8Array ? { $bytes: Buffer.from(item).toString("base64") }
-  : item && typeof item === "object" && (item as { type?: string }).type === "Buffer" && Array.isArray((item as { data?: unknown }).data) ? { $bytes: Buffer.from((item as { data: number[] }).data).toString("base64") }
-  : item);
-export const decodeWire = (text: string) => JSON.parse(text, (_key, item) => {
-  if (!item || typeof item !== "object" || Object.keys(item).length !== 1) return item;
-  if (item.$undefined === true) return undefined;
-  return typeof item.$bytes === "string" ? new Uint8Array(Buffer.from(item.$bytes, "base64")) : item;
-});
+export const encodeWire = (value: unknown) =>
+  JSON.stringify(value, (_key, item) =>
+    item === undefined
+      ? { $undefined: true }
+      : item instanceof Uint8Array
+        ? { $bytes: Buffer.from(item).toString("base64") }
+        : item &&
+            typeof item === "object" &&
+            (item as { type?: string }).type === "Buffer" &&
+            Array.isArray((item as { data?: unknown }).data)
+          ? { $bytes: Buffer.from((item as { data: number[] }).data).toString("base64") }
+          : item,
+  );
+export const decodeWire = (text: string) =>
+  JSON.parse(text, (_key, item) => {
+    if (!item || typeof item !== "object" || Object.keys(item).length !== 1) return item;
+    if (item.$undefined === true) return undefined;
+    return typeof item.$bytes === "string" ? new Uint8Array(Buffer.from(item.$bytes, "base64")) : item;
+  });
 
 /** A save that also wrote siblings (a project export's assets folder) downloads its whole folder as one zip. */
 async function downloadable(file: string): Promise<string> {
@@ -91,7 +122,8 @@ export function unpackWebZip(upload: string, extensions: string[]): string[] {
       const entryPath = path.resolve(directory, entry.name);
       if (!entryPath.startsWith(rootReal + path.sep)) continue;
       if (entry.isDirectory()) walk(entryPath);
-      else if (extensions.some(extension => entry.name.toLowerCase().endsWith(`.${extension.toLowerCase()}`))) found.push(entryPath);
+      else if (extensions.some(extension => entry.name.toLowerCase().endsWith(`.${extension.toLowerCase()}`)))
+        found.push(entryPath);
     }
   };
   walk(folder);
@@ -100,9 +132,14 @@ export function unpackWebZip(upload: string, extensions: string[]): string[] {
 }
 
 export async function attachWebSession(socket: WebSocket, shadow: BrowserWindow, valid: () => boolean) {
-  if (socket.readyState !== socket.OPEN) { shadow.destroy(); return; }
+  if (socket.readyState !== socket.OPEN) {
+    shadow.destroy();
+    return;
+  }
   const contents = shadow.webContents;
-  const deliver = (message: unknown) => { if (socket.readyState === socket.OPEN) socket.send(encodeWire(message)); };
+  const deliver = (message: unknown) => {
+    if (socket.readyState === socket.OPEN) socket.send(encodeWire(message));
+  };
   contents.send = (channel: string, ...args: unknown[]) => {
     if (channel.startsWith("studio:app-browser") || channel === "studio:browser-accounts-changed") return;
     deliver({ t: "event", channel, args });
@@ -112,11 +149,12 @@ export async function attachWebSession(socket: WebSocket, shadow: BrowserWindow,
   let nextDialog = 0;
   dialogHosts.set(shadow, {
     saved,
-    ask: request => new Promise(resolve => {
-      const id = ++nextDialog;
-      answers.set(id, resolve);
-      deliver({ t: "event", channel: WEB_DIALOG_CHANNEL, args: [id, request] });
-    }),
+    ask: request =>
+      new Promise(resolve => {
+        const id = ++nextDialog;
+        answers.set(id, resolve);
+        deliver({ t: "event", channel: WEB_DIALOG_CHANNEL, args: [id, request] });
+      }),
   });
   // Saved files are complete once the request that wrote them settles.
   const downloadSaved = async () => {
@@ -138,16 +176,33 @@ export async function attachWebSession(socket: WebSocket, shadow: BrowserWindow,
         answer(message.value);
         return;
       }
-      if (!message || typeof message.channel !== "string" || !Array.isArray(message.args)) throw new Error("Invalid request");
+      if (!message || typeof message.channel !== "string" || !Array.isArray(message.args))
+        throw new Error("Invalid request");
       if (message.t === "send" && webSendChannels.has(message.channel)) {
         mirrorSend(contents, message.channel, message.args);
         return;
       }
-      const blockedWebChannels = new Set(["studio:saveSettings", "studio:deleteProject", "studio:writeFeedbackBundle", "platformAuth", "connectors:connect", "connectors:disconnect"]);
-      if (message.t !== "invoke" || !Number.isSafeInteger(message.id) || blockedWebChannels.has(message.channel) || desktopBrowserChannel(message.channel)) throw new Error("Invalid invocation");
-      void mirrorInvoke(contents, message.channel, message.args).then(
-        value => deliver({ t: "result", id: message.id, value }),
-        error => deliver({ t: "error", id: message.id, message: error instanceof Error ? error.message : String(error) }))
+      const blockedWebChannels = new Set([
+        "studio:saveSettings",
+        "studio:deleteProject",
+        "studio:writeFeedbackBundle",
+        "platformAuth",
+        "connectors:connect",
+        "connectors:disconnect",
+      ]);
+      if (
+        message.t !== "invoke" ||
+        !Number.isSafeInteger(message.id) ||
+        blockedWebChannels.has(message.channel) ||
+        desktopBrowserChannel(message.channel)
+      )
+        throw new Error("Invalid invocation");
+      void mirrorInvoke(contents, message.channel, message.args)
+        .then(
+          value => deliver({ t: "result", id: message.id, value }),
+          error =>
+            deliver({ t: "error", id: message.id, message: error instanceof Error ? error.message : String(error) }),
+        )
         .then(downloadSaved)
         .catch(() => {});
     } catch (error) {
@@ -160,5 +215,7 @@ export async function attachWebSession(socket: WebSocket, shadow: BrowserWindow,
     answers.clear();
     if (!shadow.isDestroyed()) shadow.destroy();
   });
-  shadow.once("closed", () => { if (socket.readyState === socket.OPEN) socket.close(1001, "OpenKino window closed"); });
+  shadow.once("closed", () => {
+    if (socket.readyState === socket.OPEN) socket.close(1001, "OpenKino window closed");
+  });
 }

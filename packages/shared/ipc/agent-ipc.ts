@@ -1,6 +1,12 @@
 import type { AgentElicitationAnswer, AgentSource } from "./agent-chat-contract";
 export type AgentIpcRequest =
-  | { chatId: string; method: "send"; text: string; attachments?: import("./agent-chat-contract").AgentAttachment[]; references?: import("./agent-chat-contract").AgentUserReference[] }
+  | {
+      chatId: string;
+      method: "send";
+      text: string;
+      attachments?: import("./agent-chat-contract").AgentAttachment[];
+      references?: import("./agent-chat-contract").AgentUserReference[];
+    }
   | { chatId: string; method: "cancel" }
   | { chatId: string; method: "steer"; text: string; references?: import("./agent-chat-contract").AgentUserReference[] }
   | { chatId: string; method: "resolveApproval"; id: string; approved: boolean; always?: boolean; feedback?: string }

@@ -5,7 +5,7 @@ export function getGifMetadataFromBytes(data: Uint8Array) {
   let frameCount = 0;
   for (let i = 0; i < data.length - 6; i++) {
     if (data[i] === 33 && data[i + 1] === 249 && data[i + 2] === 4) {
-      const delayCentiseconds = data[i + 4] | data[i + 5] << 8;
+      const delayCentiseconds = data[i + 4] | (data[i + 5] << 8);
       const effectiveDelay = delayCentiseconds === 0 ? 10 : delayCentiseconds;
       totalDelayMs += effectiveDelay * 10;
       frameCount += 1;

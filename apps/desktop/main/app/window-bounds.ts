@@ -1,4 +1,9 @@
-export interface WindowRectangle { x: number; y: number; width: number; height: number }
+export interface WindowRectangle {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 function minimumSize(workArea: WindowRectangle): [number, number] {
   return [Math.min(900, workArea.width), Math.min(620, workArea.height)];
@@ -24,7 +29,10 @@ export function initialWindowBounds(workArea: WindowRectangle) {
   return {
     x: workArea.x + Math.floor((workArea.width - width) / 2),
     y: workArea.y + Math.floor((workArea.height - height) / 2),
-    width, height, minWidth, minHeight,
+    width,
+    height,
+    minWidth,
+    minHeight,
   };
 }
 
@@ -51,10 +59,24 @@ interface DisplaySource {
 /** Check settled geometry, never fight native maximize/fullscreen or a custom drag. */
 export function attachWindowBounds(target: ManagedWindow, displays: DisplaySource) {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let disposed = false, applying = false, dragging = false;
-  const clearTimer = () => { if (timer) clearTimeout(timer); timer = undefined; };
+  let disposed = false,
+    applying = false,
+    dragging = false;
+  const clearTimer = () => {
+    if (timer) clearTimeout(timer);
+    timer = undefined;
+  };
   const fit = () => {
-    if (disposed || applying || dragging || target.isDestroyed() || target.isFullScreen() || target.isMaximized() || target.isMinimized()) return;
+    if (
+      disposed ||
+      applying ||
+      dragging ||
+      target.isDestroyed() ||
+      target.isFullScreen() ||
+      target.isMaximized() ||
+      target.isMinimized()
+    )
+      return;
     const current = target.getBounds();
     // Electron chooses the largest intersection, or the nearest display if off-screen.
     const workArea = displays.getDisplayMatching(current).workArea;
@@ -64,16 +86,26 @@ export function attachWindowBounds(target: ManagedWindow, displays: DisplaySourc
     applying = true;
     try {
       // Lower a previous display's minimum before shrinking to a smaller work area.
-      if (minimum[0] !== previousMinimum[0] || minimum[1] !== previousMinimum[1])
-        target.setMinimumSize(...minimum);
-      if (next.x !== current.x || next.y !== current.y || next.width !== current.width || next.height !== current.height)
+      if (minimum[0] !== previousMinimum[0] || minimum[1] !== previousMinimum[1]) target.setMinimumSize(...minimum);
+      if (
+        next.x !== current.x ||
+        next.y !== current.y ||
+        next.width !== current.width ||
+        next.height !== current.height
+      )
         target.setBounds(next);
-    } finally { applying = false; }
+    } finally {
+      applying = false;
+    }
   };
   const schedule = () => {
     if (disposed || applying) return;
     clearTimer();
-    if (!dragging) timer = setTimeout(() => { timer = undefined; fit(); }, 250);
+    if (!dragging)
+      timer = setTimeout(() => {
+        timer = undefined;
+        fit();
+      }, 250);
   };
   const windowEvents: WindowEvent[] = ["move", "resize", "unmaximize", "leave-full-screen", "restore"];
   const displayEvents: DisplayEvent[] = ["display-added", "display-removed", "display-metrics-changed"];

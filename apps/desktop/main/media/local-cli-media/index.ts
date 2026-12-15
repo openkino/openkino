@@ -9,10 +9,13 @@ export type { LocalCliAdapter, LocalCliReference, LocalCliRunRequest, LocalCliRu
 
 const adapters: Record<LocalCli, LocalCliAdapter> = { codex: codexAdapter, antigravity: antigravityAdapter };
 
-export function adapterFor(cli: LocalCli): LocalCliAdapter { return adapters[cli]; }
+export function adapterFor(cli: LocalCli): LocalCliAdapter {
+  return adapters[cli];
+}
 
 export async function localCliMediaStatus(cli: unknown): Promise<LocalCliStatus> {
   if (cli === "claude") return localTextStatus("claude");
-  if (typeof cli !== "string" || !Object.hasOwn(adapters, cli)) return { available: false, detail: hostMessage("localCli.unknownCli") };
+  if (typeof cli !== "string" || !Object.hasOwn(adapters, cli))
+    return { available: false, detail: hostMessage("localCli.unknownCli") };
   return adapters[cli as LocalCli].status();
 }

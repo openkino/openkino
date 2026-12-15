@@ -3,21 +3,9 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import type {
-  RenderCompositionOptions,
-  CompositionRenderReceipt,
-  CompositionProgress,
-} from "./composition-render";
-import {
-  compositionTiming,
-  compositionPreflight,
-  contentHash,
-  fileHash,
-} from "./composition-contract";
-import {
-  prepareCompositionAudio,
-  measureCompositionAudio,
-} from "./composition-audio";
+import type { RenderCompositionOptions, CompositionRenderReceipt, CompositionProgress } from "./composition-render";
+import { compositionTiming, compositionPreflight, contentHash, fileHash } from "./composition-contract";
+import { prepareCompositionAudio, measureCompositionAudio } from "./composition-audio";
 import { checkCompositionVolumes } from "./composition-resources";
 import { runMedia } from "../media/media";
 import type { CompositionRenderRequest } from "../../../../packages/shared/media/composition/render";
@@ -25,45 +13,27 @@ import type { CompositionDocument } from "../../../../packages/shared/media/comp
 
 /** Never split a browser layer's history between workers. Layers spanning a
  * proposed boundary defer the cut until their original end. */
-export function compositionParallelRanges(
-  doc: CompositionDocument,
-  request: CompositionRenderRequest,
-) {
+export function compositionParallelRanges(doc: CompositionDocument, request: CompositionRenderRequest) {
   const t = compositionTiming(doc, request),
     target = Math.max(1, Math.round(t.fps * 5));
   const candidates = [
     ...new Set([
-      ...doc.graphics.flatMap((g) => [
-        Math.round(g.start * t.fps),
-        Math.round(g.end * t.fps),
-      ]),
-      ...Array.from(
-        { length: Math.ceil(t.frames / target) },
-        (_, i) => t.startFrame + (i + 1) * target,
-      ),
+      ...doc.graphics.flatMap(g => [Math.round(g.start * t.fps), Math.round(g.end * t.fps)]),
+      ...Array.from({ length: Math.ceil(t.frames / target) }, (_, i) => t.startFrame + (i + 1) * target),
     ]),
   ].sort((a, b) => a - b);
   const cuts = [t.startFrame];
   for (const cut of candidates) {
-    if (cut <= cuts.at(-1)! || cut >= t.endFrame || cut - cuts.at(-1)! < target)
-      continue;
-    if (
-      doc.graphics.some(
-        (g) =>
-          Math.round(g.start * t.fps) < cut && Math.round(g.end * t.fps) > cut,
-      )
-    )
-      continue;
+    if (cut <= cuts.at(-1)! || cut >= t.endFrame || cut - cuts.at(-1)! < target) continue;
+    if (doc.graphics.some(g => Math.round(g.start * t.fps) < cut && Math.round(g.end * t.fps) > cut)) continue;
     cuts.push(cut);
   }
   cuts.push(t.endFrame);
-  return cuts
-    .slice(0, -1)
-    .map((start, i) => ({
-      start,
-      end: cuts[i + 1],
-      frames: cuts[i + 1] - start,
-    }));
+  return cuts.slice(0, -1).map((start, i) => ({
+    start,
+    end: cuts[i + 1],
+    frames: cuts[i + 1] - start,
+  }));
 }
 
 /** Parallel local ranges use the ordinary validated renderer and independent
@@ -75,35 +45,23 @@ export async function renderCompositionParallel(context: {
   assets: Readonly<Record<string, string>>;
   preflight: Awaited<ReturnType<typeof compositionPreflight>>;
   workers: number;
-  render: (
-    options: RenderCompositionOptions,
-  ) => Promise<CompositionRenderReceipt>;
+  render: (options: RenderCompositionOptions) => Promise<CompositionRenderReceipt>;
   progress: (value: CompositionProgress) => void;
   request: CompositionRenderRequest;
 }): Promise<CompositionRenderReceipt> {
   const { options, base, assets, preflight, progress } = context;
   const t = compositionTiming(options.doc, context.request),
     doc = options.doc;
-  const cacheDir =
-    options.cacheMode === "bypass" || options.cacheMaxBytes === 0
-      ? undefined
-      : options.cacheDir;
+  const cacheDir = options.cacheMode === "bypass" || options.cacheMaxBytes === 0 ? undefined : options.cacheDir;
   const controller = new AbortController(),
-    signal = options.signal
-      ? AbortSignal.any([options.signal, controller.signal])
-      : controller.signal;
-  const directory = await fs.mkdtemp(
-    path.join(os.tmpdir(), "canvas-composition-parallel-"),
-  );
-  const temporary = path.join(
-    path.dirname(options.out),
-    `.composition-${randomUUID()}.${base.encoding.container}`,
-  );
+    signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "canvas-composition-parallel-"));
+  const temporary = path.join(path.dirname(options.out), `.composition-${randomUUID()}.${base.encoding.container}`);
   const sidecar = temporary + ".manifest.json";
   let published = false,
     complete = false;
   const ranges = compositionParallelRanges(doc, context.request);
-  const segmentFrames = Math.max(...ranges.map((r) => r.frames));
+  const segmentFrames = Math.max(...ranges.map(r => r.frames));
   const count = ranges.length,
     workers = Math.min(count, Math.max(1, Math.floor(context.workers)));
   try {
@@ -119,9 +77,7 @@ export async function renderCompositionParallel(context: {
         bytes: storage.output * 2,
         role: "最终输出及素材目录",
       },
-      ...(cacheDir
-        ? [{ directory: cacheDir, bytes: storage.cache, role: "缓存目录" }]
-        : []),
+      ...(cacheDir ? [{ directory: cacheDir, bytes: storage.cache, role: "缓存目录" }] : []),
     ]);
     const master =
       options._preparedAudioMaster ??
@@ -148,16 +104,13 @@ export async function renderCompositionParallel(context: {
         if (index >= count) return;
         const from = ranges[index].start - t.startFrame,
           frames = ranges[index].frames;
-        const file = path.join(
-          directory,
-          `part-${String(index).padStart(5, "0")}.${base.encoding.container}`,
-        );
+        const file = path.join(directory, `part-${String(index).padStart(5, "0")}.${base.encoding.container}`);
         const receipt = await context.render({
           ...options,
           _serial: true,
           _preparedAudioMaster: master,
           _validatedPreflight: preflight,
-          resolveAssetPath: (id) => assets[id],
+          resolveAssetPath: id => assets[id],
           _pixelClock: { start: t.start, offset: from },
           out: file,
           signal,
@@ -167,11 +120,8 @@ export async function renderCompositionParallel(context: {
             end: t.startFrame + from + frames,
             unit: "frames",
           },
-          onProgress: (p) => {
-            done[index] = Math.max(
-              done[index],
-              Math.min(frames, Math.floor(p.ratio * frames)),
-            );
+          onProgress: p => {
+            done[index] = Math.max(done[index], Math.min(frames, Math.floor(p.ratio * frames)));
             const frame = done.reduce((a, b) => a + b, 0);
             progress({
               ...p,
@@ -196,26 +146,20 @@ export async function renderCompositionParallel(context: {
     };
     const results = await Promise.allSettled(
       Array.from({ length: workers }, () =>
-        worker().catch((error) => {
+        worker().catch(error => {
           controller.abort(error);
           throw error;
         }),
       ),
     );
-    for (const result of results)
-      if (result.status === "rejected") throw result.reason;
+    for (const result of results) if (result.status === "rejected") throw result.reason;
     signal.throwIfAborted();
     // Explicit video durations prevent AAC encoder padding from moving cuts.
     const concat = path.join(directory, "parts.ffconcat");
     await fs.writeFile(
       concat,
       "ffconcat version 1.0\n" +
-        parts
-          .map(
-            (p) =>
-              `file '${path.basename(p.file)}'\nduration ${(p.frames / t.fps).toPrecision(17)}\n`,
-          )
-          .join(""),
+        parts.map(p => `file '${path.basename(p.file)}'\nduration ${(p.frames / t.fps).toPrecision(17)}\n`).join(""),
       { flag: "wx" },
     );
     const encoders = await runMedia("ffmpeg", ["-hide_banner", "-encoders"], {
@@ -266,8 +210,7 @@ export async function renderCompositionParallel(context: {
         break;
       } catch (error) {
         signal.throwIfAborted();
-        if (audioEncoder !== "aac_at" || !/aac_at/i.test(String(error)))
-          throw error;
+        if (audioEncoder !== "aac_at" || !/aac_at/i.test(String(error))) throw error;
         audioEncoder = "aac";
         await fs.rm(temporary, { force: true });
       }
@@ -282,35 +225,26 @@ export async function renderCompositionParallel(context: {
     });
     const measured = await measureCompositionAudio(temporary, signal);
     const info = JSON.parse(
-      await runMedia(
-        "ffprobe",
-        ["-v", "error", "-show_streams", "-of", "json", temporary],
-        { signal },
-      ),
+      await runMedia("ffprobe", ["-v", "error", "-show_streams", "-of", "json", temporary], { signal }),
     );
-    const video = info.streams?.find(
-        (s: { codec_type: string }) => s.codec_type === "video",
-      ),
-      audio = info.streams?.find(
-        (s: { codec_type: string }) => s.codec_type === "audio",
-      );
+    const video = info.streams?.find((s: { codec_type: string }) => s.codec_type === "video"),
+      audio = info.streams?.find((s: { codec_type: string }) => s.codec_type === "audio");
     if (
       Number(video?.nb_frames) !== t.frames ||
       !audio ||
       video.width !== t.width ||
       video.height !== t.height ||
-      ![video.start_time,video.duration,audio.start_time,audio.duration].every(v=>Number.isFinite(Number(v))) ||
+      ![video.start_time, video.duration, audio.start_time, audio.duration].every(v => Number.isFinite(Number(v))) ||
       Math.abs(Number(video.start_time)) > 1e-6 ||
-      Math.abs(Number(video.duration)-t.duration) > 1e-5 ||
-      Math.abs(Number(audio.start_time)) > 1/48000 ||
-      Number(audio.duration) < t.duration-1/48000
+      Math.abs(Number(video.duration) - t.duration) > 1e-5 ||
+      Math.abs(Number(audio.start_time)) > 1 / 48000 ||
+      Number(audio.duration) < t.duration - 1 / 48000
     )
       throw Error(
         `Parallel composition output frames, dimensions or audio are incomplete: expected ${t.frames} ${t.width}x${t.height} from0 for${t.duration}s, actual ${video?.nb_frames} ${video?.width}x${video?.height} from${video?.start_time} for${video?.duration}s, audio=${audio?.start_time}/${audio?.duration}s`,
       );
     for (const [id, asset] of Object.entries(preflight.assets))
-      if ((await fileHash(assets[id])) !== asset.sha256)
-        throw Error(`合成资源在渲染中改变：${id}`);
+      if ((await fileHash(assets[id])) !== asset.sha256) throw Error(`合成资源在渲染中改变：${id}`);
     const encoding = {
       ...base.encoding,
       actualBitrate: Number(video.bit_rate) || undefined,
@@ -341,16 +275,13 @@ export async function renderCompositionParallel(context: {
         segments: count,
         clock: "original-document",
         audioMaster: "whole-film-once",
-        videoStartSeconds:Number(video.start_time),
-        videoDurationSeconds:Number(video.duration),
-        audioStartSeconds:Number(audio.start_time),
-        audioDurationSeconds:Number(audio.duration),
+        videoStartSeconds: Number(video.start_time),
+        videoDurationSeconds: Number(video.duration),
+        audioStartSeconds: Number(audio.start_time),
+        audioDurationSeconds: Number(audio.duration),
       },
     };
-    const graphics = new Map<
-      string,
-      NonNullable<CompositionRenderReceipt["graphics"]>[number]
-    >();
+    const graphics = new Map<string, NonNullable<CompositionRenderReceipt["graphics"]>[number]>();
     for (const part of parts)
       for (const g of part.receipt.graphics ?? []) {
         const row = graphics.get(g.layer) ?? {

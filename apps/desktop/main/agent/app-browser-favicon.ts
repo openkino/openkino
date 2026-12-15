@@ -1,7 +1,13 @@
 import { lookup as defaultDnsLookup } from "node:dns/promises";
 import https, { type RequestOptions } from "node:https";
 import type { ClientRequest, IncomingMessage } from "node:http";
-import { isLocalHost, safeFaviconMime, safeFaviconUrls, sanitizeInlineFaviconDataUrl, sniffRasterFaviconMime } from "./app-browser-policy";
+import {
+  isLocalHost,
+  safeFaviconMime,
+  safeFaviconUrls,
+  sanitizeInlineFaviconDataUrl,
+  sniffRasterFaviconMime,
+} from "./app-browser-policy";
 
 export const FAVICON_MAX_BYTES = 65_536;
 export const FAVICON_MAX_REDIRECTS = 3;
@@ -20,10 +26,7 @@ export type FetchFaviconOptions = {
   timeoutMs?: number;
 };
 
-type HopOutcome =
-  | { kind: "redirect"; location: string }
-  | { kind: "data"; dataUrl: string }
-  | { kind: "reject" };
+type HopOutcome = { kind: "redirect"; location: string } | { kind: "data"; dataUrl: string } | { kind: "reject" };
 
 function fetchPinnedHttpsHop(
   target: URL,
@@ -87,7 +90,10 @@ function fetchPinnedHttpsHop(
           const loc = Array.isArray(locHeader) ? locHeader[0] : locHeader;
           res.resume();
           res.destroy();
-          if (!loc) { finish({ kind: "reject" }); return; }
+          if (!loc) {
+            finish({ kind: "reject" });
+            return;
+          }
           finish({ kind: "redirect", location: loc });
           return;
         }
@@ -98,7 +104,8 @@ function fetchPinnedHttpsHop(
           return;
         }
         const ctHeader = res.headers["content-type"];
-        const rawCt = (Array.isArray(ctHeader) ? ctHeader[0] : ctHeader ?? "").split(";", 1)[0]?.trim().toLowerCase() ?? "";
+        const rawCt =
+          (Array.isArray(ctHeader) ? ctHeader[0] : (ctHeader ?? "")).split(";", 1)[0]?.trim().toLowerCase() ?? "";
         const headerMime = safeFaviconMime(rawCt);
         if (!headerMime && rawCt && rawCt !== "application/octet-stream" && rawCt !== "binary/octet-stream") {
           res.resume();
@@ -107,7 +114,7 @@ function fetchPinnedHttpsHop(
           return;
         }
         const clHeader = res.headers["content-length"];
-        const cl = Number(Array.isArray(clHeader) ? clHeader[0] : clHeader ?? "0");
+        const cl = Number(Array.isArray(clHeader) ? clHeader[0] : (clHeader ?? "0"));
         if (Number.isFinite(cl) && cl > maxBytes) {
           res.resume();
           res.destroy();
@@ -131,10 +138,16 @@ function fetchPinnedHttpsHop(
         });
         res.on("end", () => {
           if (settled) return;
-          if (total === 0) { finish({ kind: "reject" }); return; }
+          if (total === 0) {
+            finish({ kind: "reject" });
+            return;
+          }
           const buf = Buffer.concat(chunks, total);
           const sniffed = sniffRasterFaviconMime(buf);
-          if (!sniffed) { finish({ kind: "reject" }); return; }
+          if (!sniffed) {
+            finish({ kind: "reject" });
+            return;
+          }
           finish({ kind: "data", dataUrl: `data:${sniffed};base64,${buf.toString("base64")}` });
         });
         res.on("error", () => finish({ kind: "reject" }));
@@ -175,12 +188,23 @@ export async function fetchSafeFaviconDataUrl(
     if (checked.startsWith("data:")) return hop === 0 ? sanitizeInlineFaviconDataUrl(checked, maxBytes) : null;
 
     let target: URL;
-    try { target = new URL(checked); } catch { return null; }
+    try {
+      target = new URL(checked);
+    } catch {
+      return null;
+    }
     if (target.protocol !== "https:") return null;
 
     let resolved: ResolvedAddress[];
-    try { resolved = await lookup(target.hostname); } catch { return null; }
-    if (!resolved.length || resolved.some(entry => isLocalHost(entry.family === 6 ? `[${entry.address}]` : entry.address))) {
+    try {
+      resolved = await lookup(target.hostname);
+    } catch {
+      return null;
+    }
+    if (
+      !resolved.length ||
+      resolved.some(entry => isLocalHost(entry.family === 6 ? `[${entry.address}]` : entry.address))
+    ) {
       return null;
     }
 

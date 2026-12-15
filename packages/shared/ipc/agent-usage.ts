@@ -90,7 +90,10 @@ export function computeQuotaDisplay(
   if (mode === "used") {
     return {
       pct: 100 - remainingPct,
-      expectedPct: pace.expectedRemainingPct !== undefined ? Math.max(0, Math.min(100, 100 - pace.expectedRemainingPct)) : undefined,
+      expectedPct:
+        pace.expectedRemainingPct !== undefined
+          ? Math.max(0, Math.min(100, 100 - pace.expectedRemainingPct))
+          : undefined,
       trend: pace.trend,
     };
   }
@@ -101,7 +104,11 @@ export function computeQuotaDisplay(
   };
 }
 
-export function formatResetCountdown(resetsAt: string | undefined, locale: string, nowMs = Date.now()): string | undefined {
+export function formatResetCountdown(
+  resetsAt: string | undefined,
+  locale: string,
+  nowMs = Date.now(),
+): string | undefined {
   if (!resetsAt) return undefined;
   const resetMs = Date.parse(resetsAt);
   if (!Number.isFinite(resetMs)) return undefined;
@@ -113,14 +120,16 @@ export function formatResetCountdown(resetsAt: string | undefined, locale: strin
   const mins = totalMins % 60;
   const zh = locale === "zh-CN";
   if (days > 0) {
-    return zh
-      ? (hours > 0 ? `${days} 天 ${hours} 小时` : `${days} 天`)
-      : (hours > 0 ? `${days}d ${hours}h` : `${days}d`);
+    return zh ? (hours > 0 ? `${days} 天 ${hours} 小时` : `${days} 天`) : hours > 0 ? `${days}d ${hours}h` : `${days}d`;
   }
   if (hours > 0) {
     return zh
-      ? (mins > 0 ? `${hours} 小时 ${mins} 分钟` : `${hours} 小时`)
-      : (mins > 0 ? `${hours}h ${mins}m` : `${hours}h`);
+      ? mins > 0
+        ? `${hours} 小时 ${mins} 分钟`
+        : `${hours} 小时`
+      : mins > 0
+        ? `${hours}h ${mins}m`
+        : `${hours}h`;
   }
   return zh ? `${mins} 分钟` : `${mins}m`;
 }
@@ -185,31 +194,30 @@ export function parseAntigravityUsageJson(raw: string): AgentQuotaWindow[] {
 export function parseCodexRateLimits(result: unknown): AgentQuotaWindow[] {
   if (!result || typeof result !== "object") return [];
   const root = result as Record<string, unknown>;
-  const limits = (root.rateLimits && typeof root.rateLimits === "object"
-    ? root.rateLimits
-    : root) as Record<string, unknown>;
+  const limits = (root.rateLimits && typeof root.rateLimits === "object" ? root.rateLimits : root) as Record<
+    string,
+    unknown
+  >;
   const windows: AgentQuotaWindow[] = [];
 
   const addBucket = (key: string, bucket: unknown, fallbackLabel: string, fallbackWindowMs: number) => {
     if (!bucket || typeof bucket !== "object") return;
     const b = bucket as Record<string, unknown>;
-    const used = typeof b.usedPercent === "number"
-      ? b.usedPercent
-      : typeof b.used_percent === "number"
-        ? b.used_percent
-        : undefined;
+    const used =
+      typeof b.usedPercent === "number"
+        ? b.usedPercent
+        : typeof b.used_percent === "number"
+          ? b.used_percent
+          : undefined;
     if (used === undefined) return;
-    const mins = typeof b.windowDurationMins === "number"
-      ? b.windowDurationMins
-      : typeof b.window_minutes === "number"
-        ? b.window_minutes
-        : undefined;
+    const mins =
+      typeof b.windowDurationMins === "number"
+        ? b.windowDurationMins
+        : typeof b.window_minutes === "number"
+          ? b.window_minutes
+          : undefined;
     const windowMs = mins && mins > 0 ? mins * 60_000 : fallbackWindowMs;
-    const label = mins && mins >= 6 * 24 * 60
-      ? "Weekly"
-      : mins && mins <= 12 * 60
-        ? "Session"
-        : fallbackLabel;
+    const label = mins && mins >= 6 * 24 * 60 ? "Weekly" : mins && mins <= 12 * 60 ? "Session" : fallbackLabel;
     windows.push({
       id: `codex-${key}`,
       label,
@@ -229,7 +237,8 @@ export function parseAntigravityAccountLabel(stdout: string): string | undefined
 }
 
 export function parseCodexCreditBalance(result: unknown): AgentQuotaProvider["creditBalance"] {
-  const response = result as { rateLimits?: { credits?: { unlimited?: boolean; hasCredits?: boolean; balance?: unknown } } } | undefined;
+  const response = result as
+    { rateLimits?: { credits?: { unlimited?: boolean; hasCredits?: boolean; balance?: unknown } } } | undefined;
   const credits = response?.rateLimits?.credits;
   if (credits?.unlimited === true) return "unlimited";
   if (credits?.hasCredits !== true) return undefined;

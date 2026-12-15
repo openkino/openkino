@@ -8,25 +8,33 @@ import type { CanvasNode, Project } from "../ipc/types";
  * media versions are the exports; the timeline itself lives in the editor's
  * database under `projectId`.
  */
-export const editNodeSchema = z.object({
-  /** Editor project id (UUID). */
-  projectId: z.string().uuid(),
-  /** The node this editor project was made for; a copy gets its own package when it is created. */
-  owner: z.string().min(1).max(200),
-  /** Persisted first timeline frame used by the canvas card. */
-  coverAssetId: z.string().min(1).max(200).optional(),
-  /** Last cover capture failure, shown on the canvas card. */
-  coverError: z.string().max(1000).optional(),
-  /** Cached for the card; the editor database stays authoritative. */
-  summary: z.object({
-    durationSeconds: z.number().min(0).max(1e6),
-    clips: z.number().int().min(0).max(1e6),
-  }).strict().optional(),
-  /** Content fingerprint of the timeline as of the last summary; an export recorded under another one is stale. */
-  timelineFingerprint: z.string().regex(/^[0-9a-f]{16}$/).optional(),
-  /** Canvas nodes whose media is on the timeline, as of the last summary. */
-  sources: z.array(z.string().min(1).max(200)).max(2000).optional(),
-}).strict();
+export const editNodeSchema = z
+  .object({
+    /** Editor project id (UUID). */
+    projectId: z.string().uuid(),
+    /** The node this editor project was made for; a copy gets its own package when it is created. */
+    owner: z.string().min(1).max(200),
+    /** Persisted first timeline frame used by the canvas card. */
+    coverAssetId: z.string().min(1).max(200).optional(),
+    /** Last cover capture failure, shown on the canvas card. */
+    coverError: z.string().max(1000).optional(),
+    /** Cached for the card; the editor database stays authoritative. */
+    summary: z
+      .object({
+        durationSeconds: z.number().min(0).max(1e6),
+        clips: z.number().int().min(0).max(1e6),
+      })
+      .strict()
+      .optional(),
+    /** Content fingerprint of the timeline as of the last summary; an export recorded under another one is stale. */
+    timelineFingerprint: z
+      .string()
+      .regex(/^[0-9a-f]{16}$/)
+      .optional(),
+    /** Canvas nodes whose media is on the timeline, as of the last summary. */
+    sources: z.array(z.string().min(1).max(200)).max(2000).optional(),
+  })
+  .strict();
 export type EditNodeState = z.infer<typeof editNodeSchema>;
 
 /** The one form of an export's source version for a timeline fingerprint (v2: clip-order independent). */
@@ -37,12 +45,14 @@ export const timelineExportRevision = (fingerprint: string) => `timeline:v2:${fi
 export function editExportStale(project: Pick<Project, "nodes">, node: CanvasNode): boolean {
   const current = node.edit?.timelineFingerprint;
   if (!current || !node.assetId) return false;
-  const receipt = project.nodes.flatMap(item => item.editOutput?.sourceEditNodeId === node.id ? item.editOutput.exports : [])
+  const receipt = project.nodes
+    .flatMap(item => (item.editOutput?.sourceEditNodeId === node.id ? item.editOutput.exports : []))
     .find(item => item.assetId === node.assetId);
   return receipt?.revision !== timelineExportRevision(current);
 }
 
-export const isEditNode = (node: Pick<CanvasNode, "edit"> | undefined): node is CanvasNode & { edit: EditNodeState } => Boolean(node?.edit);
+export const isEditNode = (node: Pick<CanvasNode, "edit"> | undefined): node is CanvasNode & { edit: EditNodeState } =>
+  Boolean(node?.edit);
 
 /** Canvas reading order: groups first in their own order, then top to bottom, left to right. */
 export function readingOrder(project: Pick<Project, "nodes">, ids: readonly string[]): CanvasNode[] {
@@ -53,7 +63,11 @@ export function readingOrder(project: Pick<Project, "nodes">, ids: readonly stri
     if (seen.has(node.id)) return;
     seen.add(node.id);
     if (node.kind === "group" || node.kind === "stack") {
-      const members = project.nodes.filter(child => child.parentId === node.id || (node.kind === "stack" && child.stackId === node.id && child.id === node.stackPrimaryId));
+      const members = project.nodes.filter(
+        child =>
+          child.parentId === node.id ||
+          (node.kind === "stack" && child.stackId === node.id && child.id === node.stackPrimaryId),
+      );
       for (const child of sortSpatially(members)) add(child);
       return;
     }
@@ -81,11 +95,20 @@ export function editNodeTitle(project: Pick<Project, "nodes">, ids: readonly str
 
 /** Identifies one composition edit (key order does not matter); same result in every process. */
 export function compositionRevision(value: unknown): string {
-  const stable = (input: unknown): unknown => Array.isArray(input) ? input.map(stable)
-    : input && typeof input === "object" ? Object.fromEntries(Object.keys(input).sort().map(key => [key, stable((input as Record<string, unknown>)[key])])) : input;
+  const stable = (input: unknown): unknown =>
+    Array.isArray(input)
+      ? input.map(stable)
+      : input && typeof input === "object"
+        ? Object.fromEntries(
+            Object.keys(input)
+              .sort()
+              .map(key => [key, stable((input as Record<string, unknown>)[key])]),
+          )
+        : input;
   const text = JSON.stringify(stable(value));
   // Two FNV-1a passes with different seeds: a change detector, not a security hash.
-  let a = 0x811c9dc5, b = 0x9747b28c;
+  let a = 0x811c9dc5,
+    b = 0x9747b28c;
   for (let index = 0; index < text.length; index++) {
     const code = text.charCodeAt(index);
     a = Math.imul(a ^ code, 0x01000193);
@@ -96,6 +119,7 @@ export function compositionRevision(value: unknown): string {
 
 /** Edit nodes (not themselves in ids) whose timeline uses any of these nodes. */
 export function editNodesUsing(project: Pick<Project, "nodes">, ids: readonly string[]): CanvasNode[] {
-  return project.nodes.filter(node => node.edit && !ids.includes(node.id) && node.edit.sources?.some(source => ids.includes(source)));
+  return project.nodes.filter(
+    node => node.edit && !ids.includes(node.id) && node.edit.sources?.some(source => ids.includes(source)),
+  );
 }
-

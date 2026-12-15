@@ -20,15 +20,10 @@ export async function buildCompositionKernels(outdir = "dist-electron/native") {
       headers = dir;
       break;
     } catch {}
-  if (!headers)
-    throw Error(
-      "Native composition build requires installed Node-API headers (OPENKINO_NODE_INCLUDE)",
-    );
+  if (!headers) throw Error("Native composition build requires installed Node-API headers (OPENKINO_NODE_INCLUDE)");
   await mkdir(outdir, { recursive: true });
   const output = path.resolve(outdir, "composition-kernels.node");
-  const temporary = await mkdtemp(
-    path.join(path.resolve(outdir), ".composition-kernels-"),
-  );
+  const temporary = await mkdtemp(path.join(path.resolve(outdir), ".composition-kernels-"));
   try {
     const candidate = path.join(temporary, "composition-kernels.node");
     execFileSync(
@@ -46,9 +41,7 @@ export async function buildCompositionKernels(outdir = "dist-electron/native") {
         "-I",
         headers,
         "-DNAPI_VERSION=8",
-        fileURLToPath(
-          new URL("../../native/composition-pixels.c", import.meta.url),
-        ),
+        fileURLToPath(new URL("../../native/composition-pixels.c", import.meta.url)),
         "-o",
         candidate,
       ],
@@ -60,8 +53,5 @@ export async function buildCompositionKernels(outdir = "dist-electron/native") {
   }
   return output;
 }
-if (
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-)
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
   await buildCompositionKernels(process.argv[2]);

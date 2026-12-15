@@ -1,4 +1,6 @@
-.subject-picker-shade { z-index: 205; }
+.subject-picker-shade {
+  z-index: 205;
+}
 .subject-picker {
   width: min(596px, calc(100vw - 32px));
   height: min(442px, calc(100vh - 64px));
@@ -19,31 +21,52 @@
   align-items: center;
   justify-content: space-between;
 }
-.subject-picker h2 { margin: 0; font-size: 16px; font-weight: 600; }
-.subject-picker-close {
-  width: 28px; height: 28px;
-  display: grid; place-items: center;
-  border-radius: 6px; color: var(--ok-n400);
+.subject-picker h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
 }
-.subject-picker-close:hover:not(:disabled) { background: var(--ok-n800); color: white; }
+.subject-picker-close {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--ok-n400);
+}
+.subject-picker-close:hover:not(:disabled) {
+  background: var(--ok-n800);
+  color: white;
+}
 .subject-picker-tabs {
-  display: flex; align-items: flex-end;
-  gap: 22px; height: 38px; padding: 0 22px;
+  display: flex;
+  align-items: flex-end;
+  gap: 22px;
+  height: 38px;
+  padding: 0 22px;
   border-bottom: 1px solid var(--ok-n800);
 }
 .subject-picker-tabs button {
-  height: 38px; padding: 0 3px;
-  color: var(--ok-n500); font-size: 12px;
+  height: 38px;
+  padding: 0 3px;
+  color: var(--ok-n500);
+  font-size: 12px;
 }
 .subject-picker-tabs button[aria-current] {
   border-bottom: 2px solid var(--ok-n100);
   color: var(--ok-n100);
 }
-.subject-picker-tabs button:disabled { opacity: .45; cursor: default; }
+.subject-picker-tabs button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .subject-picker-error {
-  margin: 9px 18px 0; padding: 8px 10px;
-  background: #512827; color: #ffb9b1;
-  border-radius: 6px; font-size: 11px;
+  margin: 9px 18px 0;
+  padding: 8px 10px;
+  background: #512827;
+  color: #ffb9b1;
+  border-radius: 6px;
+  font-size: 11px;
 }
 .subject-picker-grid {
   display: grid;
@@ -55,7 +78,8 @@
   padding: 16px 20px;
   overflow: auto;
 }
-.subject-picker-create, .subject-picker-card {
+.subject-picker-create,
+.subject-picker-card {
   min-width: 0;
   min-height: 142px;
   display: flex;
@@ -74,50 +98,105 @@
   border-style: dashed;
   font-size: 12px;
 }
-.subject-picker-create:hover:not(:disabled), .subject-picker-card:hover:not(:disabled) {
+.subject-picker-create:hover:not(:disabled),
+.subject-picker-card:hover:not(:disabled) {
   border-color: var(--ok-n550);
   background: var(--ok-n800);
 }
-.subject-picker-card { gap: 4px; padding: 4px 4px 8px; }
-.subject-picker-card:disabled { opacity: .55; cursor: default; }
-.subject-picker-card[aria-pressed="true"] { border-color: var(--ok-n150); }
+.subject-picker-card {
+  gap: 4px;
+  padding: 4px 4px 8px;
+}
+.subject-picker-card:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.subject-picker-card[aria-pressed="true"] {
+  border-color: var(--ok-n150);
+}
 .subject-picker-preview {
   position: relative;
-  height: 94px; width: 100%;
-  display: grid; place-items: center;
+  height: 94px;
+  width: 100%;
+  display: grid;
+  place-items: center;
   overflow: hidden;
   background: var(--ok-n950);
   color: var(--ok-n550);
   border-radius: var(--ok-radius-control);
 }
-.subject-picker-preview img { width: 100%; height: 100%; object-fit: cover; }
-.subject-picker-check {
-  position: absolute; top: 5px; right: 5px;
-  width: 19px; height: 19px;
-  display: grid; place-items: center;
-  border-radius: 50%; background: var(--ok-n050); color: var(--ok-n975);
+.subject-picker-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
-.subject-picker-card strong, .subject-picker-card small {
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.subject-picker-check {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 19px;
+  height: 19px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ok-n050);
+  color: var(--ok-n975);
+}
+.subject-picker-card strong,
+.subject-picker-card small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0 3px;
 }
-.subject-picker-card strong { font-size: 11px; font-weight: 600; }
-.subject-picker-card small { font-size: 9px; color: var(--ok-n500); }
-.subject-picker-loading { display: flex; align-items: center; gap: 6px; color: var(--ok-n500); font-size: 11px; }
+.subject-picker-card strong {
+  font-size: 11px;
+  font-weight: 600;
+}
+.subject-picker-card small {
+  font-size: 9px;
+  color: var(--ok-n500);
+}
+.subject-picker-loading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ok-n500);
+  font-size: 11px;
+}
 .subject-picker > footer {
   flex: 0 0 56px;
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 0 20px; border-top: 1px solid var(--ok-n800);
-  color: var(--ok-n450); font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  border-top: 1px solid var(--ok-n800);
+  color: var(--ok-n450);
+  font-size: 11px;
 }
-.subject-picker > footer > div { display: flex; gap: 8px; }
+.subject-picker > footer > div {
+  display: flex;
+  gap: 8px;
+}
 .subject-picker > footer button {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 8px 16px; border-radius: var(--ok-radius-control);
-  background: var(--ok-n800); color: var(--ok-n200); font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: var(--ok-radius-control);
+  background: var(--ok-n800);
+  color: var(--ok-n200);
+  font-size: 11px;
 }
 .subject-picker > footer button.subject-picker-done {
-  background: var(--ok-primary-button-bg); color: var(--ok-primary-button-fg); border-radius: var(--ok-radius-control);
+  background: var(--ok-primary-button-bg);
+  color: var(--ok-primary-button-fg);
+  border-radius: var(--ok-radius-control);
 }
-.subject-picker > footer button.subject-picker-done:hover { background: var(--ok-primary-button-bg-hover); }
-.subject-picker > footer button:disabled { opacity: .4; cursor: default; }
+.subject-picker > footer button.subject-picker-done:hover {
+  background: var(--ok-primary-button-bg-hover);
+}
+.subject-picker > footer button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

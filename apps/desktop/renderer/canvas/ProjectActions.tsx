@@ -9,19 +9,45 @@ export function openProjectActions(event: MouseEvent<HTMLElement>) {
   menu.querySelector<HTMLElement>("summary")?.focus();
 }
 
-export function ProjectActions({ id, name, onDelete }: { id: string; name: string; onDelete: (id: string) => Promise<boolean> }) {
+export function ProjectActions({
+  id,
+  name,
+  onDelete,
+}: {
+  id: string;
+  name: string;
+  onDelete: (id: string) => Promise<boolean>;
+}) {
   const copy = useDesktopCopy();
   const [busy, setBusy] = useState(false);
-  return <details className="project-actions" onKeyDown={event => {
-    if (event.key === "Escape") { event.stopPropagation(); event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); }
-  }}>
-    <summary aria-label={copy.projectActions(name)}>···</summary>
-    <button disabled={busy} onClick={async event => {
-      const menu = event.currentTarget.closest("details");
-      if (busy) return;
-      setBusy(true);
-      try { await onDelete(id); if (menu) menu.open = false; }
-      finally { setBusy(false); }
-    }}>{copy.deleteProject}</button>
-  </details>;
+  return (
+    <details
+      className="project-actions"
+      onKeyDown={event => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          event.currentTarget.open = false;
+          event.currentTarget.querySelector("summary")?.focus();
+        }
+      }}
+    >
+      <summary aria-label={copy.projectActions(name)}>···</summary>
+      <button
+        disabled={busy}
+        onClick={async event => {
+          const menu = event.currentTarget.closest("details");
+          if (busy) return;
+          setBusy(true);
+          try {
+            await onDelete(id);
+            if (menu) menu.open = false;
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {copy.deleteProject}
+      </button>
+    </details>
+  );
 }

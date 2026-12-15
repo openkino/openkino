@@ -3,9 +3,10 @@ import { useMemo, useReducer } from "react";
 function storedIds(key: string): Set<string> {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
-    if (Array.isArray(value) && value.every(id => typeof id === "string"))
-      return new Set<string>(value);
-  } catch { /* Ignore unavailable or invalid local preferences. */ }
+    if (Array.isArray(value) && value.every(id => typeof id === "string")) return new Set<string>(value);
+  } catch {
+    /* Ignore unavailable or invalid local preferences. */
+  }
   return new Set<string>();
 }
 
@@ -33,7 +34,9 @@ export function useCollapsedStacks(projectId: string) {
       try {
         localStorage.setItem(collapsedKey, JSON.stringify([...collapsed]));
         localStorage.setItem(expandedKey, JSON.stringify([...expanded]));
-      } catch { /* Session still works. */ }
+      } catch {
+        /* Session still works. */
+      }
       refresh();
     },
   };

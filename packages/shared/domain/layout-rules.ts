@@ -6,8 +6,11 @@ export function layoutSubmissionTimes(tasks: Project["tasks"]) {
   for (const task of tasks) {
     const time = Date.parse(task.createdAt);
     if (!Number.isFinite(time)) continue;
-    for (const id of new Set([task.nodeId, ...(task.resultNodeIds ?? []),
-      ...(task.resultNodeId ? [task.resultNodeId] : [])]))
+    for (const id of new Set([
+      task.nodeId,
+      ...(task.resultNodeIds ?? []),
+      ...(task.resultNodeId ? [task.resultNodeId] : []),
+    ]))
       submitted.set(id, Math.max(submitted.get(id) ?? -Infinity, time));
   }
   return submitted;
@@ -19,7 +22,7 @@ export function packBlocks(sizes: { width: number; height: number }[], gap: numb
   const area = sizes.reduce((sum, s) => sum + (s.width + gap) * (s.height + gap), 0);
   const ideal = Math.sqrt(area * ratio);
   let prefix = 0;
-  const widths = new Set([ideal * .65, ideal * .85, ideal, ideal * 1.25, ideal * 1.6]);
+  const widths = new Set([ideal * 0.65, ideal * 0.85, ideal, ideal * 1.25, ideal * 1.6]);
   for (const s of sizes) {
     prefix += s.width + (prefix ? gap : 0);
     widths.add(prefix);
@@ -33,7 +36,10 @@ export function packBlocks(sizes: { width: number; height: number }[], gap: numb
     const starts = [0];
     let used = 0;
     sizes.forEach((s, i) => {
-      if (used && used + gap + s.width > limit) { starts.push(i); used = 0; }
+      if (used && used + gap + s.width > limit) {
+        starts.push(i);
+        used = 0;
+      }
       used += (used ? gap : 0) + s.width;
     });
     starts.push(sizes.length);
@@ -41,8 +47,10 @@ export function packBlocks(sizes: { width: number; height: number }[], gap: numb
     // least the average row and every row is at least the shortest card. A limit that cannot
     // beat the current best is skipped; ties still run, so the chosen layout is unchanged.
     const rowCount = starts.length - 1;
-    const lowerBound = Math.max((totalWidth + (sizes.length - rowCount) * gap) / rowCount / ratio,
-      rowCount * minHeight + (rowCount - 1) * gap);
+    const lowerBound = Math.max(
+      (totalWidth + (sizes.length - rowCount) * gap) / rowCount / ratio,
+      rowCount * minHeight + (rowCount - 1) * gap,
+    );
     if (best && lowerBound > best.score * (1 + 1e-9) + 1e-9) continue;
     const rowWidth = (from: number, to: number) => {
       let sum = 0;
@@ -59,19 +67,18 @@ export function packBlocks(sizes: { width: number; height: number }[], gap: numb
     for (let pass = 0; pass < sizes.length; pass++) {
       let changed = false;
       for (let i = starts.length - 3; i >= 0; i--) {
-        const from = starts[i], split = starts[i + 1], to = starts[i + 2];
-        const widthA = rowWidth(from, split), widthB = rowWidth(split, to);
+        const from = starts[i],
+          split = starts[i + 1],
+          to = starts[i + 2];
+        const widthA = rowWidth(from, split),
+          widthB = rowWidth(split, to);
         const before = widthA ** 2 + widthB ** 2;
         const height = rowHeight(from, split) + rowHeight(split, to);
-        const candidates = [
-          ...(split - from > 1 ? [split - 1] : []),
-          ...(to - split > 1 ? [split + 1] : []),
-        ];
+        const candidates = [...(split - from > 1 ? [split - 1] : []), ...(to - split > 1 ? [split + 1] : [])];
         for (const moved of candidates) {
           const cost = rowWidth(from, moved) ** 2 + rowWidth(moved, to) ** 2;
           const forwardTie = cost === before && moved < split && widthA > widthB;
-          if ((cost < before || forwardTie) &&
-              rowHeight(from, moved) + rowHeight(moved, to) <= height) {
+          if ((cost < before || forwardTie) && rowHeight(from, moved) + rowHeight(moved, to) <= height) {
             starts[i + 1] = moved;
             changed = true;
             break;
@@ -80,7 +87,8 @@ export function packBlocks(sizes: { width: number; height: number }[], gap: numb
       }
       if (!changed) break;
     }
-    let y = 0, width = 0;
+    let y = 0,
+      width = 0;
     const positions: { x: number; y: number }[] = Array(sizes.length);
     const rows: number[][] = [];
     for (let r = 0; r + 1 < starts.length; r++) {
@@ -124,13 +132,28 @@ export const LAYOUT = {
   peerThreshold: 6,
 } as const;
 
-export interface LayoutSize { width: number; height: number }
-export interface LayoutRect extends LayoutSize { x: number; y: number }
+export interface LayoutSize {
+  width: number;
+  height: number;
+}
+export interface LayoutRect extends LayoutSize {
+  x: number;
+  y: number;
+}
 
 /** Positions include the card title above its stored body rectangle. */
-export function packCards(sizes: readonly LayoutSize[], compact = false, ratio: number = LAYOUT.ratio, alignRight = false) {
-  const packed = packBlocks(sizes.map(s => ({ width: s.width, height: s.height + LAYOUT.title })),
-    compact ? LAYOUT.compactGap : LAYOUT.nodeGap, ratio, alignRight);
+export function packCards(
+  sizes: readonly LayoutSize[],
+  compact = false,
+  ratio: number = LAYOUT.ratio,
+  alignRight = false,
+) {
+  const packed = packBlocks(
+    sizes.map(s => ({ width: s.width, height: s.height + LAYOUT.title })),
+    compact ? LAYOUT.compactGap : LAYOUT.nodeGap,
+    ratio,
+    alignRight,
+  );
   return { ...packed, positions: packed.positions.map(p => ({ x: p.x, y: p.y + LAYOUT.title })) };
 }
 
@@ -175,23 +198,33 @@ export function simpleGraphLayout(
   const blocks: { width: number; height: number; points: Map<string, { x: number; y: number }> }[] = [];
   for (const n of nodes) {
     if (seen.has(n.id)) continue;
-    const component = new Set([n.id]), pending = [n.id];
-    for (const id of pending) for (const other of [...(incoming.get(id) ?? []), ...(outgoing.get(id) ?? [])])
-      if (!component.has(other)) { component.add(other); pending.push(other); }
+    const component = new Set([n.id]),
+      pending = [n.id];
+    for (const id of pending)
+      for (const other of [...(incoming.get(id) ?? []), ...(outgoing.get(id) ?? [])])
+        if (!component.has(other)) {
+          component.add(other);
+          pending.push(other);
+        }
     const members = nodes.filter(item => component.has(item.id));
     const sources = members.filter(item => !incoming.has(item.id));
     if (sources.length !== 1) return undefined;
     const source = sources[0];
     const outputs = members.filter(item => item.id !== source.id);
-    if (outputs.some(item => incoming.get(item.id)?.size !== 1 ||
-        !incoming.get(item.id)?.has(source.id) || outgoing.has(item.id))) return undefined;
+    if (
+      outputs.some(
+        item => incoming.get(item.id)?.size !== 1 || !incoming.get(item.id)?.has(source.id) || outgoing.has(item.id),
+      )
+    )
+      return undefined;
     const points = new Map<string, { x: number; y: number }>([[source.id, { x: 0, y: LAYOUT.title }]]);
     const positions = sourceColumn({ ...source, x: 0, y: LAYOUT.title }, outputs);
     outputs.forEach((item, i) => points.set(item.id, positions[i]));
     blocks.push({
-      width: outputs.length ? source.width + LAYOUT.layerGap + Math.max(...outputs.map(item => item.width)) : source.width,
-      height: Math.max(source.height + LAYOUT.title,
-        ...outputs.map((item, i) => positions[i].y + item.height)),
+      width: outputs.length
+        ? source.width + LAYOUT.layerGap + Math.max(...outputs.map(item => item.width))
+        : source.width,
+      height: Math.max(source.height + LAYOUT.title, ...outputs.map((item, i) => positions[i].y + item.height)),
       points,
     });
     for (const item of members) seen.add(item.id);
@@ -199,10 +232,11 @@ export function simpleGraphLayout(
   const packed = packBlocks(blocks, LAYOUT.componentGap, ratio);
   const positions = new Map<string, { x: number; y: number }>();
   blocks.forEach((block, i) => {
-    for (const [id, p] of block.points) positions.set(id, {
-      x: p.x + packed.positions[i].x, y: p.y + packed.positions[i].y,
-    });
+    for (const [id, p] of block.points)
+      positions.set(id, {
+        x: p.x + packed.positions[i].x,
+        y: p.y + packed.positions[i].y,
+      });
   });
   return { width: packed.width, height: packed.height, positions };
 }
-

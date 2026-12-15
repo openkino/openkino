@@ -28,8 +28,7 @@ export function isNativeBuildInfo(value: unknown): value is NativeBuildInfo {
     candidate.version.length > 0 &&
     candidate.version.length <= 100 &&
     (candidate.revision === null ||
-      (typeof candidate.revision === "string" &&
-        /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(candidate.revision))) &&
+      (typeof candidate.revision === "string" && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(candidate.revision))) &&
     (candidate.dirty === null || typeof candidate.dirty === "boolean") &&
     isTimestamp(candidate.builtAt)
   );
@@ -53,10 +52,8 @@ export function isRuntimeInfo(value: unknown): value is RuntimeInfo {
     candidate.appVersion.length <= 100 &&
     (candidate.build === null || isNativeBuildInfo(candidate.build)) &&
     (candidate.mode === "packaged" || candidate.mode === "development") &&
-    (candidate.dataDirectory === "default" ||
-      candidate.dataDirectory === "custom") &&
-    (candidate.renderer === "bundled" ||
-      candidate.renderer === "development-server") &&
+    (candidate.dataDirectory === "default" || candidate.dataDirectory === "custom") &&
+    (candidate.renderer === "bundled" || candidate.renderer === "development-server") &&
     isTimestamp(candidate.startedAt)
   );
 }

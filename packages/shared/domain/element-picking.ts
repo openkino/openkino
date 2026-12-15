@@ -38,10 +38,8 @@ const boundedText = (value: unknown, limit: number): value is string =>
   typeof value === "string" && value.length <= limit;
 const mediaKind = (value: unknown): value is "image" | "video" | "audio" =>
   value === "image" || value === "video" || value === "audio";
-const invalidSelection = () =>
-  new Error("请选择 1–10000 个不重复且有效的画布节点。");
-const invalidSnapshot = () =>
-  new Error("元素选择快照无效，请重新选择画布内容。");
+const invalidSelection = () => new Error("请选择 1–10000 个不重复且有效的画布节点。");
+const invalidSnapshot = () => new Error("元素选择快照无效，请重新选择画布内容。");
 
 function projectNodes(project: Project): Map<string, CanvasNode> {
   if (
@@ -61,12 +59,9 @@ function projectNodes(project: Project): Map<string, CanvasNode> {
   return nodes;
 }
 
-function contentOf(
-  node: CanvasNode,
-  project: Project,
-): ElementSelectionNode | undefined {
-  if(node.stackId) return;
-  node=effectiveMediaNode(project,node);
+function contentOf(node: CanvasNode, project: Project): ElementSelectionNode | undefined {
+  if (node.stackId) return;
+  node = effectiveMediaNode(project, node);
   if (!boundedText(node.title, 1_000)) return;
   if (node.kind === "text") {
     const text = node.text === undefined ? "" : node.text;
@@ -78,15 +73,9 @@ function contentOf(
       text,
     });
   }
-  if (
-    !mediaKind(node.kind) ||
-    !safeId(node.assetId) ||
-    !Object.hasOwn(project.assets, node.assetId)
-  )
-    return;
+  if (!mediaKind(node.kind) || !safeId(node.assetId) || !Object.hasOwn(project.assets, node.assetId)) return;
   const asset = project.assets[node.assetId];
-  if (!record(asset) || asset.id !== node.assetId || asset.kind !== node.kind)
-    return;
+  if (!record(asset) || asset.id !== node.assetId || asset.kind !== node.kind) return;
   return Object.freeze({
     nodeId: node.id,
     kind: node.kind,
@@ -99,11 +88,9 @@ function contentOf(
  * A generating node with a previous asset remains readable. If generation later
  * replaces that binding, verification fails rather than picking the new output.
  */
-export function elementSelectionCandidates(
-  project: Project,
-): readonly ElementSelectionNode[] {
+export function elementSelectionCandidates(project: Project): readonly ElementSelectionNode[] {
   return Object.freeze(
-    [...projectNodes(project).values()].flatMap((node) => {
+    [...projectNodes(project).values()].flatMap(node => {
       const content = contentOf(node, project);
       return content ? [content] : [];
     }),
@@ -111,11 +98,7 @@ export function elementSelectionCandidates(
 }
 
 function checkedIds(nodeIds: readonly string[]): string[] {
-  if (
-    !Array.isArray(nodeIds) ||
-    !nodeIds.length ||
-    nodeIds.length > ELEMENT_SELECTION_MAX_NODES
-  )
+  if (!Array.isArray(nodeIds) || !nodeIds.length || nodeIds.length > ELEMENT_SELECTION_MAX_NODES)
     throw invalidSelection();
   const ids: string[] = [],
     seen = new Set<string>();
@@ -128,10 +111,7 @@ function checkedIds(nodeIds: readonly string[]): string[] {
   return ids;
 }
 
-function fingerprint(
-  projectId: string,
-  nodes: readonly ElementSelectionNode[],
-): string {
+function fingerprint(projectId: string, nodes: readonly ElementSelectionNode[]): string {
   return JSON.stringify({ projectId, nodes });
 }
 
@@ -139,19 +119,13 @@ function fingerprint(
  * Call at the moment of selection, not after an asynchronous confirmation read.
  * Keep an existing baseline for nodes that remain selected when adding another.
  */
-export function captureElementSelection(
-  project: Project,
-  nodeIds: readonly string[],
-): ElementSelectionSnapshot {
+export function captureElementSelection(project: Project, nodeIds: readonly string[]): ElementSelectionSnapshot {
   const ids = checkedIds(nodeIds),
     byId = projectNodes(project),
-    nodes = ids.map((id) => {
+    nodes = ids.map(id => {
       const node = byId.get(id),
         content = node && contentOf(node, project);
-      if (!content)
-        throw new Error(
-          "所选节点已删除、素材尚未就绪或类型不匹配，请重新选择；分组不会自动展开。",
-        );
+      if (!content) throw new Error("所选节点已删除、素材尚未就绪或类型不匹配，请重新选择；分组不会自动展开。");
       return content;
     });
   return Object.freeze({
@@ -162,29 +136,20 @@ export function captureElementSelection(
   });
 }
 
-function checkedSnapshot(
-  snapshot: ElementSelectionSnapshot,
-): ElementSelectionNode[] {
+function checkedSnapshot(snapshot: ElementSelectionSnapshot): ElementSelectionNode[] {
   if (
     !record(snapshot) ||
-    Object.keys(snapshot).sort().join(",") !==
-      "fingerprint,nodeIds,nodes,projectId" ||
+    Object.keys(snapshot).sort().join(",") !== "fingerprint,nodeIds,nodes,projectId" ||
     !safeId(snapshot.projectId) ||
     typeof snapshot.fingerprint !== "string"
   )
     throw invalidSnapshot();
   const ids = checkedIds(snapshot.nodeIds);
-  if (!Array.isArray(snapshot.nodes) || snapshot.nodes.length !== ids.length)
-    throw invalidSnapshot();
+  if (!Array.isArray(snapshot.nodes) || snapshot.nodes.length !== ids.length) throw invalidSnapshot();
   const canonical: ElementSelectionNode[] = [];
   for (let index = 0; index < ids.length; index++) {
     const node = snapshot.nodes[index];
-    if (
-      !record(node) ||
-      node.nodeId !== ids[index] ||
-      !boundedText(node.title, 1_000)
-    )
-      throw invalidSnapshot();
+    if (!record(node) || node.nodeId !== ids[index] || !boundedText(node.title, 1_000)) throw invalidSnapshot();
     if (node.kind === "text") {
       if (
         Object.keys(node).sort().join(",") !== "kind,nodeId,text,title" ||
@@ -212,8 +177,7 @@ function checkedSnapshot(
       });
     }
   }
-  if (snapshot.fingerprint !== fingerprint(snapshot.projectId, canonical))
-    throw invalidSnapshot();
+  if (snapshot.fingerprint !== fingerprint(snapshot.projectId, canonical)) throw invalidSnapshot();
   return canonical;
 }
 
@@ -227,24 +191,18 @@ export function updateElementSelection(
   project: Project,
   nodeIds: readonly string[],
 ): ElementSelectionSnapshot | undefined {
-  const retained = new Map(
-    previous
-      ? checkedSnapshot(previous).map((node) => [node.nodeId, node])
-      : [],
-  );
-  if (previous && previous.projectId !== project?.id)
-    throw new Error("当前项目已切换，请重新选择元素引用。");
+  const retained = new Map(previous ? checkedSnapshot(previous).map(node => [node.nodeId, node]) : []);
+  if (previous && previous.projectId !== project?.id) throw new Error("当前项目已切换，请重新选择元素引用。");
   if (!Array.isArray(nodeIds)) throw invalidSelection();
   const ids = nodeIds.length ? checkedIds(nodeIds) : [],
     byId = projectNodes(project);
   if (!ids.length) return;
-  const nodes = ids.map((id) => {
+  const nodes = ids.map(id => {
     const original = retained.get(id);
     if (original) return Object.freeze(original);
     const node = byId.get(id),
       content = node && contentOf(node, project);
-    if (!content)
-      throw new Error("新增选择的节点无法引用，请重新选择就绪的媒体或文字。");
+    if (!content) throw new Error("新增选择的节点无法引用，请重新选择就绪的媒体或文字。");
     return content;
   });
   return Object.freeze({
@@ -268,12 +226,9 @@ export function verifyElementSelection(
   fresh: Project,
 ): readonly ElementSelectionNode[] {
   checkedSnapshot(snapshot);
-  if (snapshot.projectId !== fresh?.id)
-    throw new Error("当前项目已切换，请重新选择元素引用。");
+  if (snapshot.projectId !== fresh?.id) throw new Error("当前项目已切换，请重新选择元素引用。");
   const current = captureElementSelection(fresh, snapshot.nodeIds);
   if (snapshot.fingerprint !== current.fingerprint)
-    throw new Error(
-      "所选节点的标题、文字、类型或素材已变化，请重新选择后确认。",
-    );
+    throw new Error("所选节点的标题、文字、类型或素材已变化，请重新选择后确认。");
   return current.nodes;
 }

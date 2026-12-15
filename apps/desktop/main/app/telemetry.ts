@@ -42,9 +42,7 @@ export function isAllowedRendererTelemetryEvent(event: unknown): event is Render
   return typeof event === "string" && ALLOWED_RENDERER_EVENTS.has(event);
 }
 
-export function sanitizeTelemetryProperties(
-  raw?: TelemetryProperties,
-): Record<string, TelemetryPropertyValue> {
+export function sanitizeTelemetryProperties(raw?: TelemetryProperties): Record<string, TelemetryPropertyValue> {
   const clean: Record<string, TelemetryPropertyValue> = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return clean;
   for (const [key, value] of Object.entries(raw)) {
@@ -61,9 +59,7 @@ export function sanitizeTelemetryProperties(
 }
 
 export function hashDesktopUserId(userId: string): string {
-  return createHash("sha256")
-    .update(`openkino-desktop-uid:${userId}`)
-    .digest("hex");
+  return createHash("sha256").update(`openkino-desktop-uid:${userId}`).digest("hex");
 }
 
 function loadOrCreateInstallId(dataRoot: string): { id: string; firstLaunch: boolean } {
@@ -125,9 +121,10 @@ export class DesktopTelemetry {
 
   /** Associates events with a salted/pseudonymous ID (never raw email or raw userId). */
   identify(saltedDistinctId: string | undefined): void {
-    const next = typeof saltedDistinctId === "string" && saltedDistinctId.trim()
-      ? saltedDistinctId.trim().slice(0, TELEMETRY_MAX_STRING_LENGTH)
-      : undefined;
+    const next =
+      typeof saltedDistinctId === "string" && saltedDistinctId.trim()
+        ? saltedDistinctId.trim().slice(0, TELEMETRY_MAX_STRING_LENGTH)
+        : undefined;
     this.identifiedId = next;
     if (!next || next === this.lastIdentifiedSent || !this.enabled) return;
     this.lastIdentifiedSent = next;

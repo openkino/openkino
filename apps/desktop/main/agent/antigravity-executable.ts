@@ -35,8 +35,11 @@ export async function findAntigravityExecutable() {
 export async function resolveAntigravityExecutable() {
   const executable = await findAntigravityExecutable();
   if (!executable) {
-    if (!platformFeatures(process.platform).localRuntimes) throw new Error("未找到本机 Antigravity CLI，请先安装 agy 后重试");
-    throw new Error(`需要先下载 Antigravity 组件（${(RUNTIME_RESOURCES.antigravity.source.bytes / 1e6).toFixed(0)} MB）才能使用 Antigravity`);
+    if (!platformFeatures(process.platform).localRuntimes)
+      throw new Error("未找到本机 Antigravity CLI，请先安装 agy 后重试");
+    throw new Error(
+      `需要先下载 Antigravity 组件（${(RUNTIME_RESOURCES.antigravity.source.bytes / 1e6).toFixed(0)} MB）才能使用 Antigravity`,
+    );
   }
   return executable;
 }

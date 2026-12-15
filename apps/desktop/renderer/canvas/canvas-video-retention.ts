@@ -2,7 +2,10 @@
 export class CanvasVideoRetention {
   private idle = new Map<object, { release: () => void; timer: ReturnType<typeof setTimeout> }>();
 
-  constructor(private limit = 8, private delay = 15_000) {}
+  constructor(
+    private limit = 8,
+    private delay = 15_000,
+  ) {}
 
   cancel(owner: object) {
     const entry = this.idle.get(owner);

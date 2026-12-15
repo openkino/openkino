@@ -12,7 +12,11 @@ type LoginMessage = {
 };
 
 /** Codex owns its existing account store and the OAuth callback. */
-export async function signInCodex(executable: string, openBrowser: (url: string) => Promise<void>, timeoutMs = 10 * 60_000) {
+export async function signInCodex(
+  executable: string,
+  openBrowser: (url: string) => Promise<void>,
+  timeoutMs = 10 * 60_000,
+) {
   const env = await localCliEnvironment(executable);
   const timeout = AbortSignal.timeout(timeoutMs);
   const child = spawn(executable, ["app-server"], {
@@ -23,9 +27,10 @@ export async function signInCodex(executable: string, openBrowser: (url: string)
   });
   const lines = createInterface({ input: child.stdout });
   const messages = lines[Symbol.asyncIterator]();
-  const send = (message: object) => new Promise<void>((resolve, reject) => {
-    child.stdin.write(JSON.stringify(message) + "\n", error => error ? reject(error) : resolve());
-  });
+  const send = (message: object) =>
+    new Promise<void>((resolve, reject) => {
+      child.stdin.write(JSON.stringify(message) + "\n", error => (error ? reject(error) : resolve()));
+    });
   const receive = async (matches: (message: LoginMessage) => boolean) => {
     for (;;) {
       const { value, done } = await messages.next();
@@ -40,18 +45,30 @@ export async function signInCodex(executable: string, openBrowser: (url: string)
     throw new Error(`Codex app-server exited during sign-in (${code ?? signal})`);
   });
   const authenticate = async () => {
-    await send({ id: 1, method: "initialize", params: { clientInfo: { name: "openkino", title: "OpenKino", version: "1.0.0" } } });
+    await send({
+      id: 1,
+      method: "initialize",
+      params: { clientInfo: { name: "openkino", title: "OpenKino", version: "1.0.0" } },
+    });
     await receive(message => message.id === 1);
     await send({ method: "initialized" });
     await send({ id: 2, method: "account/login/start", params: { type: "chatgpt" } });
     const { result } = await receive(message => message.id === 2);
-    if (result?.type !== "chatgpt" || !result.loginId) throw new Error("Codex app-server did not start browser sign-in");
+    if (result?.type !== "chatgpt" || !result.loginId)
+      throw new Error("Codex app-server did not start browser sign-in");
     const url = new URL(result.authUrl);
-    if (url.protocol !== "https:" || !["auth.openai.com", "chatgpt.com"].includes(url.hostname) || url.username || url.password) {
+    if (
+      url.protocol !== "https:" ||
+      !["auth.openai.com", "chatgpt.com"].includes(url.hostname) ||
+      url.username ||
+      url.password
+    ) {
       throw new Error("Codex app-server returned an unexpected sign-in origin");
     }
     await openBrowser(url.href);
-    const { params } = await receive(message => message.method === "account/login/completed" && message.params?.loginId === result.loginId);
+    const { params } = await receive(
+      message => message.method === "account/login/completed" && message.params?.loginId === result.loginId,
+    );
     if (!params!.success) throw new Error(params!.error ?? "Codex sign-in was not completed");
   };
   try {

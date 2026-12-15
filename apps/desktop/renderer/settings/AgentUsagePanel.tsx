@@ -61,7 +61,9 @@ export function useAgentQuotaDisplayMode(): [AgentQuotaDisplayMode, (next: Agent
 }
 
 export function useAgentUsage(enabled: boolean) {
-  const [snapshot, setSnapshotState] = useState<AgentUsageSnapshot | undefined>(() => (enabled ? readCachedUsageSnapshot() : undefined));
+  const [snapshot, setSnapshotState] = useState<AgentUsageSnapshot | undefined>(() =>
+    enabled ? readCachedUsageSnapshot() : undefined,
+  );
   const [loading, setLoading] = useState(false);
 
   const setSnapshot = useCallback((next: AgentUsageSnapshot) => {
@@ -69,19 +71,22 @@ export function useAgentUsage(enabled: boolean) {
     setSnapshotState(next);
   }, []);
 
-  const refresh = useCallback(async (forceRefresh = false) => {
-    const fn = window.studio.agentUsage;
-    if (!enabled || !fn) return;
-    setLoading(true);
-    try {
-      const next = await fn({ forceRefresh });
-      setSnapshot(next);
-    } catch {
-      // Keep prior snapshot on transient CLI probe failure.
-    } finally {
-      setLoading(false);
-    }
-  }, [enabled, setSnapshot]);
+  const refresh = useCallback(
+    async (forceRefresh = false) => {
+      const fn = window.studio.agentUsage;
+      if (!enabled || !fn) return;
+      setLoading(true);
+      try {
+        const next = await fn({ forceRefresh });
+        setSnapshot(next);
+      } catch {
+        // Keep prior snapshot on transient CLI probe failure.
+      } finally {
+        setLoading(false);
+      }
+    },
+    [enabled, setSnapshot],
+  );
 
   useEffect(() => {
     if (!enabled) return;
@@ -110,9 +115,7 @@ export function AgentQuotaRows({
     return null;
   }
 
-  const modeLabel = mode === "used"
-    ? (zh ? "已用" : "Used")
-    : (zh ? "剩余" : "Left");
+  const modeLabel = mode === "used" ? (zh ? "已用" : "Used") : zh ? "剩余" : "Left";
 
   return (
     <div
@@ -126,20 +129,31 @@ export function AgentQuotaRows({
         <span className="agent-usage-col-label is-right">{modeLabel}</span>
         <span className="agent-usage-col-label">
           {mode === "used"
-            ? (zh ? "已使用额度 · 重置倒计时" : "Used quota · Reset countdown")
-            : (zh ? "剩余可用额度 · 重置倒计时" : "Remaining quota · Reset countdown")}
+            ? zh
+              ? "已使用额度 · 重置倒计时"
+              : "Used quota · Reset countdown"
+            : zh
+              ? "剩余可用额度 · 重置倒计时"
+              : "Remaining quota · Reset countdown"}
         </span>
       </div>
       {provider.windows.map(win => {
         const metrics = computeQuotaDisplay(win, mode);
         const countdown = formatResetCountdown(win.resetsAt, locale);
         const lowWarning = mode === "used" ? metrics.pct >= 85 : metrics.pct <= 15;
-        const pctLabel = mode === "used"
-          ? (zh ? `已用 ${metrics.pct}%` : `${metrics.pct}% used`)
-          : (zh ? `剩余 ${metrics.pct}%` : `${metrics.pct}% remaining`);
+        const pctLabel =
+          mode === "used"
+            ? zh
+              ? `已用 ${metrics.pct}%`
+              : `${metrics.pct}% used`
+            : zh
+              ? `剩余 ${metrics.pct}%`
+              : `${metrics.pct}% remaining`;
         return (
           <div className="agent-usage-row" key={win.id} data-quota-window={win.id}>
-            <span className="agent-usage-window-label" title={win.label}>{win.label}</span>
+            <span className="agent-usage-window-label" title={win.label}>
+              {win.label}
+            </span>
             <span className="agent-usage-pct-cell" title={pctLabel}>
               <strong className="agent-usage-pct">{metrics.pct}%</strong>
               {metrics.trend === "fast" && (
@@ -176,8 +190,12 @@ export function AgentQuotaRows({
                   style={{ left: `${metrics.expectedPct}%` }}
                   title={
                     mode === "used"
-                      ? (zh ? `按时间均速预计已用 ${Math.round(metrics.expectedPct)}%` : `Linear pace mark: ${Math.round(metrics.expectedPct)}% used`)
-                      : (zh ? `按时间均速预计剩余 ${Math.round(metrics.expectedPct)}%` : `Linear pace mark: ${Math.round(metrics.expectedPct)}% remaining`)
+                      ? zh
+                        ? `按时间均速预计已用 ${Math.round(metrics.expectedPct)}%`
+                        : `Linear pace mark: ${Math.round(metrics.expectedPct)}% used`
+                      : zh
+                        ? `按时间均速预计剩余 ${Math.round(metrics.expectedPct)}%`
+                        : `Linear pace mark: ${Math.round(metrics.expectedPct)}% remaining`
                   }
                 />
               )}

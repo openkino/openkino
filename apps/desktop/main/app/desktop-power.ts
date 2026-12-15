@@ -4,7 +4,11 @@ import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
-import { desktopPowerCommandSchema, type DesktopPowerReceipt, type DesktopPowerStatus } from "../../../../packages/shared/ipc/desktop-power";
+import {
+  desktopPowerCommandSchema,
+  type DesktopPowerReceipt,
+  type DesktopPowerStatus,
+} from "../../../../packages/shared/ipc/desktop-power";
 
 const exec = promisify(execFile);
 const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
@@ -16,7 +20,10 @@ export async function readSystemSleepDisabled(): Promise<boolean> {
   return match[1] === "1";
 }
 
-interface Session { lease: string; receipt: string }
+interface Session {
+  lease: string;
+  receipt: string;
+}
 interface Options {
   root: string;
   helper: string;
@@ -50,15 +57,22 @@ export class DesktopPower {
         this.session = undefined;
       }
       return await this.status();
-    } finally { this.changing = false; }
+    } finally {
+      this.changing = false;
+    }
   }
 
   private async status(): Promise<DesktopPowerStatus> {
-    if (!this.supported) return { supported: false, enabled: false, systemSleepDisabled: false, previouslyEnabled: false };
+    if (!this.supported)
+      return { supported: false, enabled: false, systemSleepDisabled: false, previouslyEnabled: false };
     const systemSleepDisabled = await this.readSystem();
     const receipt = this.session ? await this.readReceipt(this.session) : undefined;
-    return { supported: true, enabled: receipt?.state === "active" && systemSleepDisabled,
-      systemSleepDisabled, previouslyEnabled: receipt?.previouslyEnabled === true };
+    return {
+      supported: true,
+      enabled: receipt?.state === "active" && systemSleepDisabled,
+      systemSleepDisabled,
+      previouslyEnabled: receipt?.previouslyEnabled === true,
+    };
   }
 
   private async enable(): Promise<void> {
@@ -70,8 +84,18 @@ export class DesktopPower {
       if (this.options.launch) await this.options.launch(session);
       else {
         const command = `${shellQuote(this.options.helper)} ${process.pid} ${shellQuote(session.lease)} ${shellQuote(session.receipt)} >/dev/null 2>&1 &`;
-        await exec("/usr/bin/osascript", ["-e", "with timeout of 300 seconds", "-e",
-          `do shell script ${JSON.stringify(command)} with administrator privileges`, "-e", "end timeout"], { timeout: 310_000 });
+        await exec(
+          "/usr/bin/osascript",
+          [
+            "-e",
+            "with timeout of 300 seconds",
+            "-e",
+            `do shell script ${JSON.stringify(command)} with administrator privileges`,
+            "-e",
+            "end timeout",
+          ],
+          { timeout: 310_000 },
+        );
       }
       await this.waitForReceipt(session, "active");
       this.session = session;
@@ -84,8 +108,12 @@ export class DesktopPower {
 
   private async readReceipt(session: Session): Promise<DesktopPowerReceipt | undefined> {
     let data: string;
-    try { data = await readFile(session.receipt, "utf8"); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined; throw error; }
+    try {
+      data = await readFile(session.receipt, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+      throw error;
+    }
     const receipt = JSON.parse(data) as DesktopPowerReceipt;
     if (receipt.state === "failed") throw new Error(receipt.error);
     return receipt;

@@ -70,7 +70,7 @@ export function DiagnosticsSettings() {
   useEffect(() => {
     let active = true;
     void window.studio.getSettings().then(
-      (settings) => {
+      settings => {
         if (active) setTelemetryEnabled(settings.telemetryEnabled !== false);
       },
       () => {
@@ -114,16 +114,19 @@ export function DiagnosticsSettings() {
     let active = true;
     setChecking(true);
     setCheckError(undefined);
-    void window.studio.runDiagnostics().then(
-      (next) => {
-        if (active) setReport(next);
-      },
-      (cause) => {
-        if (active) setCheckError(cause instanceof Error ? cause.message : String(cause));
-      },
-    ).finally(() => {
-      if (active) setChecking(false);
-    });
+    void window.studio
+      .runDiagnostics()
+      .then(
+        next => {
+          if (active) setReport(next);
+        },
+        cause => {
+          if (active) setCheckError(cause instanceof Error ? cause.message : String(cause));
+        },
+      )
+      .finally(() => {
+        if (active) setChecking(false);
+      });
     return () => {
       active = false;
     };
@@ -144,11 +147,11 @@ export function DiagnosticsSettings() {
     }
   };
 
-  const checksById = new Map(report?.checks.map((item) => [item.id, item]) ?? []);
+  const checksById = new Map(report?.checks.map(item => [item.id, item]) ?? []);
   const orderedChecks = report
     ? [
-        ...CHECK_ORDER.map((id) => checksById.get(id)).filter((item): item is DiagnosticCheckItem => Boolean(item)),
-        ...report.checks.filter((item) => !CHECK_ORDER.includes(item.id)),
+        ...CHECK_ORDER.map(id => checksById.get(id)).filter((item): item is DiagnosticCheckItem => Boolean(item)),
+        ...report.checks.filter(item => !CHECK_ORDER.includes(item.id)),
       ]
     : [];
 
@@ -196,7 +199,10 @@ export function DiagnosticsSettings() {
         )}
       </section>
 
-      <section className="settings-card settings-diag-export" aria-label={en ? "Export diagnostic bundle" : "一键导出诊断包"}>
+      <section
+        className="settings-card settings-diag-export"
+        aria-label={en ? "Export diagnostic bundle" : "一键导出诊断包"}
+      >
         <div className="settings-diag-export-copy">
           <h3>{en ? "Export diagnostic bundle" : "一键导出诊断包"}</h3>
           <p>
@@ -207,8 +213,12 @@ export function DiagnosticsSettings() {
           {exported && (
             <p className="settings-diag-exported" role="status">
               {en
-                ? (window.studio.platformFeatures.macChrome ? "Saved and revealed in Finder." : "Saved and revealed in File Explorer.")
-                : (window.studio.platformFeatures.macChrome ? "已导出并在访达中定位。" : "已导出并在文件资源管理器中定位。")}
+                ? window.studio.platformFeatures.macChrome
+                  ? "Saved and revealed in Finder."
+                  : "Saved and revealed in File Explorer."
+                : window.studio.platformFeatures.macChrome
+                  ? "已导出并在访达中定位。"
+                  : "已导出并在文件资源管理器中定位。"}
             </p>
           )}
           {exportError && (
@@ -230,11 +240,7 @@ export function DiagnosticsSettings() {
           ) : (
             <Download size={14} aria-hidden="true" />
           )}
-          <span>
-            {exporting
-              ? en ? "Exporting…" : "导出中…"
-              : en ? "Export ZIP" : "导出诊断包"}
-          </span>
+          <span>{exporting ? (en ? "Exporting…" : "导出中…") : en ? "Export ZIP" : "导出诊断包"}</span>
         </button>
       </section>
 
@@ -266,7 +272,7 @@ export function DiagnosticsSettings() {
           </p>
         ) : (
           <ul className="settings-diag-list">
-            {orderedChecks.map((item) => {
+            {orderedChecks.map(item => {
               const Icon = CHECK_ICONS[item.id];
               const label = CHECK_LABELS[item.id];
               const statusLabel = STATUS_LABELS[item.status];
@@ -276,9 +282,7 @@ export function DiagnosticsSettings() {
                     <Icon size={16} />
                   </span>
                   <span className="settings-diag-item-main">
-                    <span className="settings-diag-item-name">
-                      {en ? label.en : label.zh}
-                    </span>
+                    <span className="settings-diag-item-name">{en ? label.en : label.zh}</span>
                     <span className="settings-diag-item-detail" title={item.detail}>
                       {item.detail}
                     </span>

@@ -18,11 +18,7 @@ export function HomeOnboarding({
   const [step, setStep] = useState(() => {
     try {
       const value = localStorage.getItem(homeOnboardingKey);
-      return value === "done"
-        ? 0
-        : value === "seen"
-          ? Number(sessionStorage.getItem(homeOnboardingKey) ?? 0)
-          : 1;
+      return value === "done" ? 0 : value === "seen" ? Number(sessionStorage.getItem(homeOnboardingKey) ?? 0) : 1;
     } catch {
       return 1;
     }
@@ -61,11 +57,7 @@ export function HomeOnboarding({
       {step === 1 ? (
         <>
           <strong>{copy.pickAvailableModel}</strong>
-          <p>
-            {modelName
-              ? copy.currentModel(modelName)
-              : copy.connectModelHint}
-          </p>
+          <p>{modelName ? copy.currentModel(modelName) : copy.connectModelHint}</p>
           <div className="home-inline-actions">
             <button disabled={busy} onClick={onModelSetup}>
               {copy.signInOrChooseModel}
@@ -78,9 +70,7 @@ export function HomeOnboarding({
       ) : (
         <>
           <strong>{copy.startWithIdea}</strong>
-          <p>
-            {copy.startWithIdeaHint}
-          </p>
+          <p>{copy.startWithIdeaHint}</p>
           <div className="home-inline-actions">
             <button disabled={busy} onClick={() => advance(1)}>
               {copy.back}

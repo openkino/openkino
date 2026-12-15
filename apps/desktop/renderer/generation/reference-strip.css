@@ -165,8 +165,7 @@
   outline: 1px solid var(--ok-n100);
   outline-offset: 1px;
 }
-.reference-strip:not([data-frame-slots])
-  .reference-strip-handle:active:not(:disabled):not([aria-disabled="true"]) {
+.reference-strip:not([data-frame-slots]) .reference-strip-handle:active:not(:disabled):not([aria-disabled="true"]) {
   cursor: grabbing;
 }
 .reference-strip-handle:disabled,
@@ -248,7 +247,33 @@
   box-sizing: border-box;
   color: var(--ok-n200);
 }
-.reference-hover-card.is-audio { justify-content: center; }
-.reference-hover-card strong { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 600; color: #fff; white-space: nowrap; }
-.reference-hover-card em { margin-left: auto; font-style: normal; font-weight: 400; color: var(--ok-n400); font-variant-numeric: tabular-nums; }
-.reference-hover-card p { margin: 0; overflow: hidden; font-size: 12px; line-height: 1.5; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; }
+.reference-hover-card.is-audio {
+  justify-content: center;
+}
+.reference-hover-card strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+}
+.reference-hover-card em {
+  margin-left: auto;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--ok-n400);
+  font-variant-numeric: tabular-nums;
+}
+.reference-hover-card p {
+  margin: 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+}

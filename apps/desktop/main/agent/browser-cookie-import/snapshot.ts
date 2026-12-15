@@ -22,7 +22,10 @@ export function createSnapshot(source: string) {
     if (before !== state(source) || wal !== state(`${source}-wal`)) {
       throw new Error("Chromium cookies database changed while creating a snapshot");
     }
-    if (statSync(source).size !== statSync(databasePath).size || (wal && statSync(`${source}-wal`).size !== statSync(`${databasePath}-wal`).size)) {
+    if (
+      statSync(source).size !== statSync(databasePath).size ||
+      (wal && statSync(`${source}-wal`).size !== statSync(`${databasePath}-wal`).size)
+    ) {
       throw new Error("Chromium cookies database changed while creating a snapshot");
     }
     ready = true;

@@ -23,10 +23,12 @@ describe("HostedParameterFields", () => {
             { key: "draft_task_id", label: "草稿任务", type: "text" },
           ]}
           value={params}
-          onChange={async (next) => {
+          onChange={async next => {
             submissions.push(next);
             if (submissions.length === 1) {
-              await new Promise<void>((resolve) => { releaseFirstSave = resolve; });
+              await new Promise<void>(resolve => {
+                releaseFirstSave = resolve;
+              });
             }
             setParams(next);
           }}
@@ -38,7 +40,9 @@ describe("HostedParameterFields", () => {
     document.body.appendChild(host);
     const root = createRoot(host);
     try {
-      await act(async () => { root.render(<Harness />); });
+      await act(async () => {
+        root.render(<Harness />);
+      });
 
       const textInput = host.querySelector<HTMLInputElement>('input[type="text"]')!;
       await act(async () => {
@@ -53,21 +57,26 @@ describe("HostedParameterFields", () => {
       expect(applyButton.disabled).toBe(false);
 
       // Start delayed audio toggle save; Apply must immediately disable to block stale merges.
-      await act(async () => { offButton.click(); });
+      await act(async () => {
+        offButton.click();
+      });
       expect(submissions).toEqual([{ generate_audio: false }]);
       expect(applyButton.disabled).toBe(true);
 
-      await act(async () => { releaseFirstSave(); });
+      await act(async () => {
+        releaseFirstSave();
+      });
       expect(textInput.value).toBe("draft-123");
       expect(applyButton.disabled).toBe(false);
 
-      await act(async () => { applyButton.click(); });
-      expect(submissions).toEqual([
-        { generate_audio: false },
-        { generate_audio: false, draft_task_id: "draft-123" },
-      ]);
+      await act(async () => {
+        applyButton.click();
+      });
+      expect(submissions).toEqual([{ generate_audio: false }, { generate_audio: false, draft_task_id: "draft-123" }]);
     } finally {
-      await act(async () => { root.unmount(); });
+      await act(async () => {
+        root.unmount();
+      });
       host.remove();
     }
   });
@@ -102,7 +111,9 @@ describe("DurationInput", () => {
       expect(input.getAttribute("aria-invalid")).toBe("false");
       expect(onChange).toHaveBeenCalledWith(10);
     } finally {
-      await act(async () => { root.unmount(); });
+      await act(async () => {
+        root.unmount();
+      });
       host.remove();
     }
   });

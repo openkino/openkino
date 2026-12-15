@@ -1,4 +1,7 @@
-export async function pickWebFilePaths(upload: (file: File) => string | Promise<string>, options: { multiple: boolean; accept?: string }) {
+export async function pickWebFilePaths(
+  upload: (file: File) => string | Promise<string>,
+  options: { multiple: boolean; accept?: string },
+) {
   const input = document.createElement("input");
   input.type = "file";
   input.hidden = true;

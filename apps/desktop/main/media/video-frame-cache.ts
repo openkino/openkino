@@ -8,8 +8,7 @@ export const VIDEO_FRAME_CACHE_LIMITS = {
   bytes: 256 * 1024 ** 2,
   entryBytes: 3 * 1024 ** 2,
 } as const;
-const digest = (value: string | Buffer) =>
-  createHash("sha256").update(value).digest("hex");
+const digest = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 const frameSchema = z
   .object({
     requestedTime: z.number().finite().nonnegative(),
@@ -57,8 +56,7 @@ export class VideoFrameCache {
     }
     abort(signal);
     const value = hash.digest("hex");
-    if (this.identities.size >= 128)
-      this.identities.delete(this.identities.keys().next().value!);
+    if (this.identities.size >= 128) this.identities.delete(this.identities.keys().next().value!);
     this.identities.set(identity, value);
     return value;
   }
@@ -68,18 +66,14 @@ export class VideoFrameCache {
   }
   saveProbe(key: string, value: Buffer) {
     if (value.length > 128 * 1024) return;
-    if (this.probes.size >= 64)
-      this.probes.delete(this.probes.keys().next().value!);
+    if (this.probes.size >= 64) this.probes.delete(this.probes.keys().next().value!);
     this.probes.set(key, Buffer.from(value));
   }
-  private async read(
-    key: string,
-  ): Promise<CachedVideoFrame | null | undefined> {
+  private async read(key: string): Promise<CachedVideoFrame | null | undefined> {
     try {
       const file = path.join(this.directory, key + ".json"),
         stat = await fs.lstat(file);
-      if (!stat.isFile() || stat.size > VIDEO_FRAME_CACHE_LIMITS.entryBytes)
-        return;
+      if (!stat.isFile() || stat.size > VIDEO_FRAME_CACHE_LIMITS.entryBytes) return;
       const entry = JSON.parse(await fs.readFile(file, "utf8"));
       const frame = frameSchema.nullable().parse(entry.frame);
       if (
@@ -100,8 +94,7 @@ export class VideoFrameCache {
         frame,
         checksum: digest(JSON.stringify(frame)),
       });
-      if (Buffer.byteLength(bytes) > VIDEO_FRAME_CACHE_LIMITS.entryBytes)
-        return;
+      if (Buffer.byteLength(bytes) > VIDEO_FRAME_CACHE_LIMITS.entryBytes) return;
       await fs.mkdir(this.directory, { recursive: true, mode: 0o700 });
       const file = path.join(this.directory, key + ".json"),
         temporary = path.join(this.directory, randomUUID() + ".tmp");
@@ -113,8 +106,8 @@ export class VideoFrameCache {
       }
       const entries = await Promise.all(
         (await fs.readdir(this.directory))
-          .filter((name) => /^[a-f0-9]{64}\.json$/.test(name))
-          .map(async (name) => {
+          .filter(name => /^[a-f0-9]{64}\.json$/.test(name))
+          .map(async name => {
             const info = await fs.lstat(path.join(this.directory, name));
             return { name, size: info.size, time: info.mtimeMs };
           }),
@@ -123,11 +116,7 @@ export class VideoFrameCache {
       let total = entries.reduce((sum, entry) => sum + entry.size, 0),
         count = entries.length;
       for (const entry of entries) {
-        if (
-          total <= VIDEO_FRAME_CACHE_LIMITS.bytes &&
-          count <= VIDEO_FRAME_CACHE_LIMITS.entries
-        )
-          break;
+        if (total <= VIDEO_FRAME_CACHE_LIMITS.bytes && count <= VIDEO_FRAME_CACHE_LIMITS.entries) break;
         await fs.rm(path.join(this.directory, entry.name), { force: true });
         total -= entry.size;
         count--;
@@ -156,7 +145,7 @@ export class VideoFrameCache {
         users: 0,
         promise: Promise.resolve()
           .then(() => decode(controller.signal))
-          .then(async (frame) => {
+          .then(async frame => {
             controller.signal.throwIfAborted();
             await this.write(key, frame);
             return frame;
@@ -174,21 +163,19 @@ export class VideoFrameCache {
     current.users++;
     let release!: () => void;
     try {
-      const frame = await new Promise<CachedVideoFrame | null>(
-        (resolve, reject) => {
-          const cancelled = () =>
-            reject(
-              signal?.reason ??
-                Object.assign(new Error("视频预览已取消"), {
-                  name: "AbortError",
-                }),
-            );
-          release = () => signal?.removeEventListener("abort", cancelled);
-          signal?.addEventListener("abort", cancelled, { once: true });
-          if (signal?.aborted) cancelled();
-          void current.promise.then(resolve, reject);
-        },
-      );
+      const frame = await new Promise<CachedVideoFrame | null>((resolve, reject) => {
+        const cancelled = () =>
+          reject(
+            signal?.reason ??
+              Object.assign(new Error("视频预览已取消"), {
+                name: "AbortError",
+              }),
+          );
+        release = () => signal?.removeEventListener("abort", cancelled);
+        signal?.addEventListener("abort", cancelled, { once: true });
+        if (signal?.aborted) cancelled();
+        void current.promise.then(resolve, reject);
+      });
       abort(signal);
       return { frame: frame && { ...frame }, status };
     } finally {

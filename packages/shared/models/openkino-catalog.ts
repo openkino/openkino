@@ -1,4 +1,4 @@
-import snapshot from './openkino-catalog.snapshot.json';
+import snapshot from "./openkino-catalog.snapshot.json";
 
 /** Wire contract of the gateway's GET /v1/models. */
 export interface ModelCapabilities {
@@ -46,7 +46,7 @@ export interface ModelCapabilities {
 export interface OpenkinoCatalogModel {
   id: string;
   name: string;
-  kind: 'chat' | 'image' | 'video' | 'audio';
+  kind: "chat" | "image" | "video" | "audio";
   context_window?: number;
   max_output_tokens?: number;
   capabilities?: ModelCapabilities;
@@ -55,7 +55,10 @@ export interface OpenkinoCatalogModel {
   credits_per_generation?: number;
   credits_per_1k_chars?: number;
 }
-export interface OpenkinoCatalog { object: 'list'; data: OpenkinoCatalogModel[] }
+export interface OpenkinoCatalog {
+  object: "list";
+  data: OpenkinoCatalogModel[];
+}
 let catalog = snapshot as OpenkinoCatalog;
 const listeners = new Set<() => void>();
 export const openkinoCatalog = (): OpenkinoCatalog => catalog;
@@ -65,9 +68,18 @@ export function setOpenkinoCatalog(value: OpenkinoCatalog): void {
 }
 export function onOpenkinoCatalogChanged(listener: () => void): () => void {
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return () => {
+    listeners.delete(listener);
+  };
 }
 export function openkinoCatalogDescription(model: OpenkinoCatalogModel): string {
   const c = model.capabilities!;
-  return [c.resolutions?.join(' / '), c.min_duration_sec === undefined ? '' : `${c.min_duration_sec}–${c.max_duration_sec}s`, c.aspect_ratios?.join(' / '), c.modes.join(' / ')].filter(Boolean).join(' · ');
+  return [
+    c.resolutions?.join(" / "),
+    c.min_duration_sec === undefined ? "" : `${c.min_duration_sec}–${c.max_duration_sec}s`,
+    c.aspect_ratios?.join(" / "),
+    c.modes.join(" / "),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

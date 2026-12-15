@@ -46,7 +46,7 @@ export function Select({
   triggerRef,
   stopPropagation = false,
 }: SelectProps) {
-  const selected = options.find((opt) => opt.value === value);
+  const selected = options.find(opt => opt.value === value);
   const displayLabel = selected?.label ?? placeholder ?? value;
   const triggerClass = ["ok-select-trigger", className].filter(Boolean).join(" ");
   const contentClass = ["ok-select-content", popoverClassName].filter(Boolean).join(" ");
@@ -74,11 +74,12 @@ export function Select({
           aria-label={ariaLabel}
           {...stop}
         >
-          {leading && <span className="ok-select-leading" aria-hidden="true">{leading}</span>}
-          <span
-            className={selected ? "ok-select-value" : "ok-select-value is-placeholder"}
-            lang={selected?.lang}
-          >
+          {leading && (
+            <span className="ok-select-leading" aria-hidden="true">
+              {leading}
+            </span>
+          )}
+          <span className={selected ? "ok-select-value" : "ok-select-value is-placeholder"} lang={selected?.lang}>
             {displayLabel}
           </span>
           <ChevronDown size={size === "sm" ? 12 : 14} className="ok-select-chevron" aria-hidden="true" />
@@ -92,10 +93,10 @@ export function Select({
           align={align}
           sideOffset={5}
           collisionPadding={8}
-          onPointerDown={stopPropagation ? (e) => e.stopPropagation() : undefined}
-          onWheel={(e) => e.stopPropagation()}
+          onPointerDown={stopPropagation ? e => e.stopPropagation() : undefined}
+          onWheel={e => e.stopPropagation()}
         >
-          {options.map((opt) => {
+          {options.map(opt => {
             const active = opt.value === value;
             return (
               <DropdownMenu.Item
@@ -108,7 +109,9 @@ export function Select({
                 }}
               >
                 <span className="ok-select-item-text">
-                  <span className="ok-select-item-label" lang={opt.lang}>{opt.label}</span>
+                  <span className="ok-select-item-label" lang={opt.lang}>
+                    {opt.label}
+                  </span>
                   {opt.description && <small className="ok-select-item-desc">{opt.description}</small>}
                 </span>
                 {active && <Check size={13} className="ok-select-check" aria-hidden="true" />}

@@ -1,10 +1,10 @@
 /** Shared vector geometry for source builds and the installed Previs renderer. */
 export const imageToolIcons = {
   coloredPencil: [
-    ["path", { d: "M3 5h4v12l-2 4-2-4Z", stroke: "#e6a26c", fill: "#e6a26c", fillOpacity: .12 }],
-    ["path", { d: "M10 2h4v15l-2 4-2-4Z", stroke: "#90bea0", fill: "#90bea0", fillOpacity: .12 }],
-    ["path", { d: "M17 7h4v10l-2 4-2-4Z", stroke: "#91b8df", fill: "#91b8df", fillOpacity: .12 }],
-    ["path", { d: "M3 16h4M10 16h4M17 16h4", stroke: "currentColor", opacity: .6 }],
+    ["path", { d: "M3 5h4v12l-2 4-2-4Z", stroke: "#e6a26c", fill: "#e6a26c", fillOpacity: 0.12 }],
+    ["path", { d: "M10 2h4v15l-2 4-2-4Z", stroke: "#90bea0", fill: "#90bea0", fillOpacity: 0.12 }],
+    ["path", { d: "M17 7h4v10l-2 4-2-4Z", stroke: "#91b8df", fill: "#91b8df", fillOpacity: 0.12 }],
+    ["path", { d: "M3 16h4M10 16h4M17 16h4", stroke: "currentColor", opacity: 0.6 }],
   ],
   minimalSketch: [
     ["path", { d: "m13 13 6-9a1.8 1.8 0 0 1 3 2l-7 8-3 1Z" }],

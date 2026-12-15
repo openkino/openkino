@@ -1,29 +1,17 @@
 import { desktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
-import { generationSubmissionFailure, LOCAL_GENERATION_RECOVERY_STAGE } from "../../../../packages/shared/models/generation-submission";
+import {
+  generationSubmissionFailure,
+  LOCAL_GENERATION_RECOVERY_STAGE,
+} from "../../../../packages/shared/models/generation-submission";
 import type { DesktopMessageId } from "../../../../packages/shared/i18n/locales/desktop.en";
 import { useDesktopLanguage } from "../shared-ui/desktop-language";
 import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import {
-  Check,
-  Download,
-  Expand,
-  Grid2X2,
-  List,
-  Minus,
-  Plus,
-  PlusSquare,
-  RefreshCw,
-  Search,
-  X,
-} from "lucide-react";
+import { Check, Download, Expand, Grid2X2, List, Minus, Plus, PlusSquare, RefreshCw, Search, X } from "lucide-react";
 import type { Project } from "../../../../packages/shared/ipc/types";
 import { MOCK_PROVIDER_ENABLED } from "../../../../packages/shared/models/mock-provider";
 import type { HistoryDownloadResult } from "../../../../packages/shared/domain/downloads";
-import {
-  HISTORY_SELECTION_LIMIT,
-  selectionFromHistory,
-} from "../../../../packages/shared/domain/history";
+import { HISTORY_SELECTION_LIMIT, selectionFromHistory } from "../../../../packages/shared/domain/history";
 import type {
   HistoryItem,
   HistoryPage,
@@ -48,17 +36,11 @@ export interface HistoryPanelProps {
   project: Project;
   onClose: () => Promise<boolean | void> | boolean | void;
   onApply: (selections: HistorySelection[]) => Promise<HistoryApplyResult>;
-  onDownload: (
-    selections: HistorySelection[],
-  ) => Promise<HistoryDownloadResult>;
+  onDownload: (selections: HistorySelection[]) => Promise<HistoryDownloadResult>;
   /** Root owns project binding, draft barriers and original-request-only resume. */
   onResume: (selection: HistorySelection) => Promise<boolean | void>;
   onRetry?: (selection: HistorySelection) => Promise<boolean>;
-  onFocusSource?: (
-    sourceProjectId: string,
-    nodeId: string,
-    signal?: AbortSignal,
-  ) => Promise<boolean | void>;
+  onFocusSource?: (sourceProjectId: string, nodeId: string, signal?: AbortSignal) => Promise<boolean | void>;
   disabled?: boolean;
   query?: (query: HistoryQuery) => Promise<HistoryPage>;
   onExpandedChange?: (expanded: boolean) => void;
@@ -82,21 +64,28 @@ const available = (item: HistoryItem) =>
     item.recoverable &&
     (item.kind === "text"
       ? item.status === "succeeded" && item.resultText?.trim()
-      : item.asset &&
-        item.assetId === item.asset.id &&
-        item.asset.kind === item.kind),
+      : item.asset && item.assetId === item.asset.id && item.asset.kind === item.kind),
   );
-type Feedback = { id: DesktopMessageId; count?: number; reasons?: HistorySkipReason[]; warnings?: HistoryRestoreWarning[] };
+type Feedback = {
+  id: DesktopMessageId;
+  count?: number;
+  reasons?: HistorySkipReason[];
+  warnings?: HistoryRestoreWarning[];
+};
 
 export function HistoryPanel(props: HistoryPanelProps) {
   const { project, disabled = false } = props;
   const locale = useDesktopLanguage()?.locale ?? "en";
   const t = (id: DesktopMessageId, values?: Record<string, unknown>) => desktopMessage(locale, id, values);
   const reasonLabel = (reason: HistorySkipReason) => t(`history.reason.${reason}`);
-  const feedback = ({ id, count, reasons, warnings }: Feedback) => [t(id, {
-    count: count?.toLocaleString(locale),
-    reasons: reasons && new Intl.ListFormat(locale).format([...new Set(reasons)].map(reasonLabel)),
-  }), ...(warnings ?? []).map(warning => t(`history.note.${warning}`))].join(" ");
+  const feedback = ({ id, count, reasons, warnings }: Feedback) =>
+    [
+      t(id, {
+        count: count?.toLocaleString(locale),
+        reasons: reasons && new Intl.ListFormat(locale).format([...new Set(reasons)].map(reasonLabel)),
+      }),
+      ...(warnings ?? []).map(warning => t(`history.note.${warning}`)),
+    ].join(" ");
   const latest = useRef(props);
   latest.current = props;
   const scope = useRef({ projectId: project.id, epoch: 0, alive: true });
@@ -109,9 +98,7 @@ export function HistoryPanel(props: HistoryPanelProps) {
   const root = useRef<HTMLElement>(null),
     focusAbort = useRef<AbortController | undefined>(undefined);
   const pendingRef = useRef<object | undefined>(undefined);
-  const [operation, setOperation] = useState<
-      "apply" | "download" | "resume" | "retry" | "focus" | "close"
-    >(),
+  const [operation, setOperation] = useState<"apply" | "download" | "resume" | "retry" | "focus" | "close">(),
     [operationError, setOperationError] = useState<Feedback>(),
     [notice, setNotice] = useState<Feedback>();
   const [expanded, setExpanded] = useState(false),
@@ -120,9 +107,7 @@ export function HistoryPanel(props: HistoryPanelProps) {
     [thumbnailSize, setThumbnailSize] = useState(96);
   const compactSnapshot = useRef<HistoryPage | undefined>(undefined);
   const [details, setDetails] = useState<{ id: string; requestKey: string }>();
-  const detailTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined,
-  );
+  const detailTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const expandedRef = useRef(expanded);
   const changeExpanded = (next: boolean) => {
     if (expandedRef.current === next) return;
@@ -131,16 +116,10 @@ export function HistoryPanel(props: HistoryPanelProps) {
     setExpanded(next);
     latest.current.onExpandedChange?.(next);
   };
-  const [selection, setSelection] = useState<Map<string, HistorySelection>>(
-    new Map(),
-  );
+  const [selection, setSelection] = useState<Map<string, HistorySelection>>(new Map());
   const selected = useRef(selection);
   selected.current = selection;
-  const updateSelection = (
-    update: (
-      old: Map<string, HistorySelection>,
-    ) => Map<string, HistorySelection>,
-  ) => {
+  const updateSelection = (update: (old: Map<string, HistorySelection>) => Map<string, HistorySelection>) => {
     const next = update(selected.current);
     selected.current = next;
     setSelection(next);
@@ -148,13 +127,11 @@ export function HistoryPanel(props: HistoryPanelProps) {
   const [searchDraft, setSearchDraft] = useState(""),
     [search, setSearch] = useState(""),
     [composing, setComposing] = useState(false);
-  const [kind, setKind] = useState<"text" | "image" | "video" | "audio">(
-      "image",
-    ),
+  const [kind, setKind] = useState<"text" | "image" | "video" | "audio">("image"),
     [scopeChoice, setScopeChoice] = useState<HistoryQuery["scope"]>("all");
   const [refresh, setRefresh] = useState(0);
   const activeScope = props.scope ?? scopeChoice;
-  const queryScope = props.scope !== undefined ? props.scope : (expanded ? scopeChoice : "all");
+  const queryScope = props.scope !== undefined ? props.scope : expanded ? scopeChoice : "all";
   const queryKind = expanded ? "all" : kind;
   const switchScope = (next: HistoryQuery["scope"]) => {
     if (props.onScopeChange) props.onScopeChange(next);
@@ -167,8 +144,7 @@ export function HistoryPanel(props: HistoryPanelProps) {
     index: number;
   }>({ key: baseKey, cursors: [undefined], index: 0 });
   const pageIndex = navigation.key === baseKey ? navigation.index : 0;
-  const cursor =
-    navigation.key === baseKey ? navigation.cursors[pageIndex] : undefined;
+  const cursor = navigation.key === baseKey ? navigation.cursors[pageIndex] : undefined;
   const requestKey = JSON.stringify([baseKey, cursor]);
   const requestScope = useRef({ key: requestKey, epoch: 0 });
   if (requestScope.current.key !== requestKey)
@@ -180,20 +156,19 @@ export function HistoryPanel(props: HistoryPanelProps) {
     [loading, setLoading] = useState(false),
     [queryError, setQueryError] = useState<string>();
   const data = page?.key === requestKey ? page.data : undefined;
-  const taskVersion = JSON.stringify(
-    [project.tasks.map((task) => [
+  const taskVersion = JSON.stringify([
+    project.tasks.map(task => [
       task.id,
       task.status,
       task.progress,
       task.updatedAt,
       task.resultAssetIds,
       task.resultText,
-    ])],
-  );
+    ]),
+  ]);
   const blocked = disabled || Boolean(operation),
     busy = blocked || loading;
-  const current = (epoch: number) =>
-    scope.current.alive && scope.current.epoch === epoch;
+  const current = (epoch: number) => scope.current.alive && scope.current.epoch === epoch;
   useEffect(() => {
     scope.current.alive = true;
     return () => {
@@ -237,40 +212,24 @@ export function HistoryPanel(props: HistoryPanelProps) {
     };
     Promise.resolve()
       .then(() => (latest.current.query ?? window.studio.queryHistory)(query))
-      .then((result) => {
-        if (
-          stale ||
-          epoch !== requestScope.current.epoch ||
-          !scope.current.alive
-        )
-          return;
+      .then(result => {
+        if (stale || epoch !== requestScope.current.epoch || !scope.current.alive) return;
         if (
           !result ||
           !Array.isArray(result.items) ||
           result.items.length > PAGE_SIZE ||
           !Number.isSafeInteger(result.total) ||
           result.total < result.items.length ||
-          new Set(result.items.map((item) => item.id)).size !==
-            result.items.length
+          new Set(result.items.map(item => item.id)).size !== result.items.length
         )
           throw new Error("Invalid history page");
         setPage({ key: requestKey, data: result });
       })
       .catch(() => {
-        if (
-          !stale &&
-          epoch === requestScope.current.epoch &&
-          scope.current.alive
-        )
-          setQueryError(requestKey);
+        if (!stale && epoch === requestScope.current.epoch && scope.current.alive) setQueryError(requestKey);
       })
       .finally(() => {
-        if (
-          !stale &&
-          epoch === requestScope.current.epoch &&
-          scope.current.alive
-        )
-          setLoading(false);
+        if (!stale && epoch === requestScope.current.epoch && scope.current.alive) setLoading(false);
       });
     return () => {
       stale = true;
@@ -287,8 +246,7 @@ export function HistoryPanel(props: HistoryPanelProps) {
     setOperationError(undefined);
     try {
       const accepted = await latest.current.onClose();
-      if (current(epoch) && accepted === false)
-        setOperationError({ id: "history.closeBusy" });
+      if (current(epoch) && accepted === false) setOperationError({ id: "history.closeBusy" });
     } catch {
       if (current(epoch)) setOperationError({ id: "history.closeFailed" });
     } finally {
@@ -310,11 +268,7 @@ export function HistoryPanel(props: HistoryPanelProps) {
         return;
       event.preventDefault();
       event.stopPropagation();
-      if (
-        (pendingRef.current && operation !== "focus") ||
-        latest.current.disabled
-      )
-        return;
+      if ((pendingRef.current && operation !== "focus") || latest.current.disabled) return;
       if (expanded) changeExpanded(false);
       else void close();
     };
@@ -322,16 +276,13 @@ export function HistoryPanel(props: HistoryPanelProps) {
     return () => document.removeEventListener("keydown", key, true);
   }, [expanded, operation]);
   const keep = (request: HistorySelection[]) =>
-    updateSelection((old) => {
+    updateSelection(old => {
       const next = new Map(old);
-      for (const item of request)
-        if (!next.has(identity(item)))
-          next.set(identity(item), selectionFromHistory(item));
+      for (const item of request) if (!next.has(identity(item))) next.set(identity(item), selectionFromHistory(item));
       return next;
     });
   const runApply = async (request: HistorySelection[]) => {
-    if (pendingRef.current || latest.current.disabled || !request.length)
-      return;
+    if (pendingRef.current || latest.current.disabled || !request.length) return;
     const copies = request.map(selectionFromHistory),
       token = {},
       epoch = scope.current.epoch;
@@ -340,24 +291,21 @@ export function HistoryPanel(props: HistoryPanelProps) {
     setOperationError(undefined);
     setNotice(undefined);
     try {
-      const result = await latest.current.onApply(
-        copies.map(selectionFromHistory),
-      );
+      const result = await latest.current.onApply(copies.map(selectionFromHistory));
       if (!current(epoch)) return;
       const outcome = reconcileHistoryApply(copies, result);
-      updateSelection((old) => {
-        const next = new Map(
-          [...old].filter(([, value]) => !outcome.applied.has(version(value))),
-        );
-        for (const failed of outcome.failed)
-          if (!next.has(identity(failed))) next.set(identity(failed), failed);
+      updateSelection(old => {
+        const next = new Map([...old].filter(([, value]) => !outcome.applied.has(version(value))));
+        for (const failed of outcome.failed) if (!next.has(identity(failed))) next.set(identity(failed), failed);
         return next;
       });
       if (outcome.failed.length) {
         setSelectMode(true);
-        setOperationError(
-          { id: "history.applySkipped", count: outcome.failed.length, reasons: result.skipped.map(item => item.reason) },
-        );
+        setOperationError({
+          id: "history.applySkipped",
+          count: outcome.failed.length,
+          reasons: result.skipped.map(item => item.reason),
+        });
       } else {
         setSelectMode(false);
         changeExpanded(false);
@@ -367,14 +315,12 @@ export function HistoryPanel(props: HistoryPanelProps) {
           ? { id: "history.applied", count: outcome.applied.size, warnings: result.warnings }
           : { id: "history.applyNone" },
       );
-      setRefresh((value) => value + 1);
+      setRefresh(value => value + 1);
     } catch {
       if (current(epoch)) {
         keep(copies);
         setSelectMode(true);
-        setOperationError(
-          { id: "history.applyFailed" },
-        );
+        setOperationError({ id: "history.applyFailed" });
       }
     } finally {
       if (pendingRef.current === token) pendingRef.current = undefined;
@@ -389,7 +335,7 @@ export function HistoryPanel(props: HistoryPanelProps) {
       return;
     }
     if (selected.current.has(id)) {
-      updateSelection((old) => {
+      updateSelection(old => {
         const next = new Map(old);
         next.delete(id);
         return next;
@@ -401,13 +347,11 @@ export function HistoryPanel(props: HistoryPanelProps) {
       setOperationError({ id: "history.selectLimit", count: HISTORY_SELECTION_LIMIT });
       return;
     }
-    updateSelection((old) => new Map(old).set(id, selectionFromHistory(item)));
+    updateSelection(old => new Map(old).set(id, selectionFromHistory(item)));
   };
   const run = async (
     type: "download" | "resume" | "retry" | "focus",
-    work: (
-      signal: AbortSignal,
-    ) => Promise<boolean | void | HistoryDownloadResult>,
+    work: (signal: AbortSignal) => Promise<boolean | void | HistoryDownloadResult>,
     downloads?: HistorySelection[],
   ) => {
     if (pendingRef.current || disabled) return;
@@ -432,27 +376,17 @@ export function HistoryPanel(props: HistoryPanelProps) {
           !Number.isSafeInteger(result.filesExported) ||
           result.filesExported < 0 ||
           result.filesExported > result.completedSelections.length ||
-          (!result.cancelled &&
-            result.completedSelections.length > 0 &&
-            result.filesExported === 0)
+          (!result.cancelled && result.completedSelections.length > 0 && result.filesExported === 0)
         )
           throw new Error("Invalid export acknowledgement");
         const requested = new Set((downloads ?? []).map(version)),
-          acknowledged = [
-            ...result.completedSelections,
-            ...result.skipped.map((item) => item.selection),
-          ];
-        if (
-          acknowledged.some((selection) => !requested.has(version(selection)))
-        )
+          acknowledged = [...result.completedSelections, ...result.skipped.map(item => item.selection)];
+        if (acknowledged.some(selection => !requested.has(version(selection))))
           throw new Error("Unmatched export acknowledgement");
-        reconcileHistoryApply(
-          result.cancelled ? acknowledged : (downloads ?? []),
-          {
-            appliedSelections: result.completedSelections,
-            skipped: result.skipped,
-          },
-        );
+        reconcileHistoryApply(result.cancelled ? acknowledged : (downloads ?? []), {
+          appliedSelections: result.completedSelections,
+          skipped: result.skipped,
+        });
         setNotice(
           result.cancelled
             ? result.filesExported
@@ -461,13 +395,15 @@ export function HistoryPanel(props: HistoryPanelProps) {
             : { id: "history.downloaded", count: result.filesExported },
         );
         if (result.skipped.length)
-          setOperationError(
-            { id: "history.downloadSkipped", count: result.skipped.length, reasons: result.skipped.map(item => item.reason) },
-          );
+          setOperationError({
+            id: "history.downloadSkipped",
+            count: result.skipped.length,
+            reasons: result.skipped.map(item => item.reason),
+          });
         return;
       }
       if (success === false || (type === "retry" && success !== true)) {
-        if (type === "retry") setRefresh((value) => value + 1);
+        if (type === "retry") setRefresh(value => value + 1);
         setOperationError(
           type === "resume"
             ? { id: "history.resumeUnconfirmed" }
@@ -475,11 +411,10 @@ export function HistoryPanel(props: HistoryPanelProps) {
               ? { id: "history.retryUnconfirmed" }
               : { id: "history.sourceUnavailable" },
         );
-      } else if (type === "focus" && success === true)
-        changeExpanded(false);
+      } else if (type === "focus" && success === true) changeExpanded(false);
       else if (type === "resume" || type === "retry") {
         setNotice(type === "retry" ? { id: "history.retryStarted" } : { id: "history.resumeStarted" });
-        setRefresh((value) => value + 1);
+        setRefresh(value => value + 1);
       }
     } catch (error) {
       if (current(epoch) && !controller.signal.aborted) {
@@ -495,13 +430,13 @@ export function HistoryPanel(props: HistoryPanelProps) {
             ? { id: "history.resumeFailed" }
             : type === "download"
               ? { id: "history.downloadFailed" }
-            : type === "retry"
+              : type === "retry"
                 ? staleRetry
                   ? { id: "history.retryStale" }
                   : alreadyRetried
                     ? { id: "history.retryDuplicate" }
                     : { id: "history.retryUnconfirmed" }
-              : { id: "history.locateFailed" },
+                : { id: "history.locateFailed" },
         );
       }
     } finally {
@@ -514,21 +449,14 @@ export function HistoryPanel(props: HistoryPanelProps) {
   };
   const reloadFirst = () => {
     setNavigation({ key: baseKey, cursors: [undefined], index: 0 });
-    setRefresh((value) => value + 1);
+    setRefresh(value => value + 1);
   };
   const showDetails = (node: HTMLElement, itemId: string) => {
     clearTimeout(detailTimer.current);
-    const focusedDetails = document.activeElement?.closest(
-      ".history-result-details",
-    );
+    const focusedDetails = document.activeElement?.closest(".history-result-details");
     // Hover must not unmount a details control that currently owns keyboard
     // focus. Explicitly focusing another card still switches its details.
-    if (
-      focusedDetails &&
-      root.current?.contains(focusedDetails) &&
-      !node.contains(focusedDetails)
-    )
-      return;
+    if (focusedDetails && root.current?.contains(focusedDetails) && !node.contains(focusedDetails)) return;
     const rect = node.getBoundingClientRect();
     // backdrop-filter/transform intentionally make the panel the fixed-position
     // containing block. Convert viewport coordinates to that panel's coordinates.
@@ -547,10 +475,8 @@ export function HistoryPanel(props: HistoryPanelProps) {
     clearTimeout(detailTimer.current);
     detailTimer.current = setTimeout(
       () =>
-        setDetails((value) => {
-          const focusedCard = document.activeElement?.closest<HTMLElement>(
-            ".history-result-card",
-          );
+        setDetails(value => {
+          const focusedCard = document.activeElement?.closest<HTMLElement>(".history-result-card");
           return value &&
             value.requestKey === requestScope.current.key &&
             focusedCard?.dataset.historyId === value.id &&
@@ -563,7 +489,7 @@ export function HistoryPanel(props: HistoryPanelProps) {
   };
   const toggleSelect = () => {
     if (pendingRef.current || disabled) return;
-    setSelectMode((value) => !value);
+    setSelectMode(value => !value);
     if (selectMode) updateSelection(() => new Map());
     setOperationError(undefined);
   };
@@ -604,20 +530,9 @@ export function HistoryPanel(props: HistoryPanelProps) {
       </span>
     ) : item.asset && item.recoverable ? (
       item.asset.kind === "image" ? (
-        <img
-          src={resolveMediaUrl(item.asset.url)}
-          alt={item.asset.name}
-          draggable={false}
-          loading="lazy"
-        />
+        <img src={resolveMediaUrl(item.asset.url)} alt={item.asset.name} draggable={false} loading="lazy" />
       ) : item.asset.kind === "video" ? (
-        <video
-          src={resolveMediaUrl(item.asset.url)}
-          muted
-          playsInline
-          preload="metadata"
-          tabIndex={-1}
-        />
+        <video src={resolveMediaUrl(item.asset.url)} muted playsInline preload="metadata" tabIndex={-1} />
       ) : (
         <span className="history-audio-placeholder">
           <KindIcon kind="audio" size={26} />
@@ -636,43 +551,42 @@ export function HistoryPanel(props: HistoryPanelProps) {
           <time dateTime={date ?? undefined}>{date ?? t("history.unknownDate")}</time>
         </h3>
         <div className="history-date-grid">
-          {records.map((item) => {
+          {records.map(item => {
             const choice = selection.get(identity(item));
-            const stale = Boolean(
-              choice && choice.fingerprint !== item.fingerprint,
-            );
+            const stale = Boolean(choice && choice.fingerprint !== item.fingerprint);
             // Only the hovered/focused card needs its details tree. Hidden
             // tooltips otherwise recreate hundreds of DOM nodes on every page.
-            const detailsOpen =
-              !background &&
-              details?.id === item.id &&
-              details.requestKey === requestKey;
+            const detailsOpen = !background && details?.id === item.id && details.requestKey === requestKey;
             const sourceId = item.sourceNodeId || item.nodeId;
             const localSource = item.sourceProjectId === project.id;
             const canFocus =
-              localSource &&
-              project.nodes.some((node) => node.id === sourceId) &&
-              Boolean(props.onFocusSource);
+              localSource && project.nodes.some(node => node.id === sourceId) && Boolean(props.onFocusSource);
             const canResume =
-              item.canResume &&
-              (["interrupted", "failed"].includes(item.status) || Boolean(item.missingLastFrame));
-            const title = item.title ?? (item.kind === "text" && item.resultText !== undefined
-              ? t("history.textResultTitle")
-              : t("history.taskTitle", { kind: t(`desktop.${item.kind}`), id: item.taskId }));
-            const statusLabel = t(item.recoveringLocalResult ? "history.progress.recoveringLocal" : `history.status.${item.status}`);
-            const modelDescription = item.config.provider === "mock"
-              ? MOCK_PROVIDER_ENABLED
-                ? item.kind === "text" ? t("history.mockText") : t("history.mockMedia")
-                : item.kind === "text" ? t("history.pastTestText") : t("history.pastTestMedia")
-              : item.config.model;
+              item.canResume && (["interrupted", "failed"].includes(item.status) || Boolean(item.missingLastFrame));
+            const title =
+              item.title ??
+              (item.kind === "text" && item.resultText !== undefined
+                ? t("history.textResultTitle")
+                : t("history.taskTitle", { kind: t(`desktop.${item.kind}`), id: item.taskId }));
+            const statusLabel = t(
+              item.recoveringLocalResult ? "history.progress.recoveringLocal" : `history.status.${item.status}`,
+            );
+            const modelDescription =
+              item.config.provider === "mock"
+                ? MOCK_PROVIDER_ENABLED
+                  ? item.kind === "text"
+                    ? t("history.mockText")
+                    : t("history.mockMedia")
+                  : item.kind === "text"
+                    ? t("history.pastTestText")
+                    : t("history.pastTestMedia")
+                : item.config.model;
             const metadata = [
               title,
               item.prompt,
               modelDescription,
               t(`desktop.${item.kind}`),
-              item.asset?.width && item.asset.height
-                ? `${item.asset.width} × ${item.asset.height}`
-                : "",
+              item.asset?.width && item.asset.height ? `${item.asset.width} × ${item.asset.height}` : "",
               item.asset?.duration ? `${item.asset.duration.toFixed(1)}s` : "",
               item.kind !== "text" ? item.config.ratio : "",
               item.kind !== "text" ? item.config.resolution : "",
@@ -690,23 +604,14 @@ export function HistoryPanel(props: HistoryPanelProps) {
                 }
                 data-history-id={background ? undefined : item.id}
                 tabIndex={!background && !available(item) ? 0 : undefined}
-                onPointerEnter={
-                  background
-                    ? undefined
-                    : (event) => showDetails(event.currentTarget, item.id)
-                }
-                onFocus={
-                  background
-                    ? undefined
-                    : (event) => showDetails(event.currentTarget, item.id)
-                }
+                onPointerEnter={background ? undefined : event => showDetails(event.currentTarget, item.id)}
+                onFocus={background ? undefined : event => showDetails(event.currentTarget, item.id)}
                 onPointerLeave={background ? undefined : deferHideDetails}
                 onBlur={
                   background
                     ? undefined
-                    : (event) => {
-                        if (!event.currentTarget.contains(event.relatedTarget))
-                          deferHideDetails();
+                    : event => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) deferHideDetails();
                       }
                 }
               >
@@ -718,14 +623,8 @@ export function HistoryPanel(props: HistoryPanelProps) {
                       ? undefined
                       : t(selectMode ? "history.chooseResult" : "history.restoreResult", { title: title })
                   }
-                  aria-pressed={
-                    !background && selectMode ? Boolean(choice) : undefined
-                  }
-                  disabled={
-                    background ||
-                    busy ||
-                    (!available(item) && !(selectMode && choice))
-                  }
+                  aria-pressed={!background && selectMode ? Boolean(choice) : undefined}
+                  disabled={background || busy || (!available(item) && !(selectMode && choice))}
                   title={metadata}
                   onClick={() => choose(item)}
                 >
@@ -742,22 +641,26 @@ export function HistoryPanel(props: HistoryPanelProps) {
                       </span>
                     )}
                     {item.config.provider === "mock" && (
-                      <span className="history-mock-badge">{MOCK_PROVIDER_ENABLED ? "Mock" : t("history.pastTest")}</span>
+                      <span className="history-mock-badge">
+                        {MOCK_PROVIDER_ENABLED ? "Mock" : t("history.pastTest")}
+                      </span>
                     )}
                     {item.status !== "succeeded" && (
-                      <span
-                        className="history-task-status"
-                        data-status={item.status}
-                      >
+                      <span className="history-task-status" data-status={item.status}>
                         {!item.recoveringLocalResult && statusLabel}
-                        {["queued", "running"].includes(item.status) && item.config.provider !== "agent" && <GenerationProgress progress={item.progress} status={item.status} config={item.config} stage={item.recoveringLocalResult ? LOCAL_GENERATION_RECOVERY_STAGE : undefined} createdAt={item.createdAt} />}
+                        {["queued", "running"].includes(item.status) && item.config.provider !== "agent" && (
+                          <GenerationProgress
+                            progress={item.progress}
+                            status={item.status}
+                            config={item.config}
+                            stage={item.recoveringLocalResult ? LOCAL_GENERATION_RECOVERY_STAGE : undefined}
+                            createdAt={item.createdAt}
+                          />
+                        )}
                       </span>
                     )}
                   </span>
-                  <span
-                    className="history-list-prompt"
-                    title={item.prompt || title}
-                  >
+                  <span className="history-list-prompt" title={item.prompt || title}>
                     {item.prompt || title}
                   </span>
                 </button>
@@ -770,9 +673,13 @@ export function HistoryPanel(props: HistoryPanelProps) {
                   >
                     <strong>{title}</strong>
                     <span data-status={item.status}>{statusLabel}</span>
-                    {item.statusNote && <p className="error-text history-status-note">{item.statusNote.code === "diagnostic"
-                      ? item.statusNote.detail
-                      : desktopMessage(locale, `history.note.${item.statusNote.code}`)}</p>}
+                    {item.statusNote && (
+                      <p className="error-text history-status-note">
+                        {item.statusNote.code === "diagnostic"
+                          ? item.statusNote.detail
+                          : desktopMessage(locale, `history.note.${item.statusNote.code}`)}
+                      </p>
+                    )}
                     {item.resultText !== undefined && (
                       <pre
                         aria-label={t("history.resultText", { title: title })}
@@ -796,14 +703,12 @@ export function HistoryPanel(props: HistoryPanelProps) {
                       mappingLabel={t("history.references", { title: title })}
                       emptyText={t("history.noPrompt")}
                     />
-                    {item.inputReferences?.some(
-                      (reference) => reference.text !== undefined,
-                    ) && (
+                    {item.inputReferences?.some(reference => reference.text !== undefined) && (
                       <details>
                         <summary>{t("history.originalText")}</summary>
                         {item.inputReferences
-                          .filter((reference) => reference.text !== undefined)
-                          .map((reference) => (
+                          .filter(reference => reference.text !== undefined)
+                          .map(reference => (
                             <pre
                               key={reference.edgeId}
                               style={{
@@ -821,32 +726,24 @@ export function HistoryPanel(props: HistoryPanelProps) {
                     )}
                     <small>{modelDescription}</small>
                     <small>
-                      {[t(`desktop.${item.kind}`),
+                      {[
+                        t(`desktop.${item.kind}`),
                         item.asset?.width && item.asset.height ? `${item.asset.width} × ${item.asset.height}` : "",
                         item.asset?.duration ? `${item.asset.duration.toFixed(1)}s` : "",
                         item.kind !== "text" ? item.config.ratio : "",
-                        item.kind !== "text" ? item.config.resolution : ""].filter(Boolean).join(" · ")}
+                        item.kind !== "text" ? item.config.resolution : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </small>
                     <small>{item.sourceProjectName}</small>
-                    {stale && (
-                      <p className="error-text">
-                        {t("history.staleSelection")}
-                      </p>
-                    )}
-                    {item.reason && (
-                      <p className="error-text">
-                        {reasonLabel(item.reason)}
-                      </p>
-                    )}
+                    {stale && <p className="error-text">{t("history.staleSelection")}</p>}
+                    {item.reason && <p className="error-text">{reasonLabel(item.reason)}</p>}
                     {canResume && (
                       <button
                         className="secondary history-resume"
                         disabled={busy}
-                        onClick={() =>
-                          void run("resume", () =>
-                            latest.current.onResume(selectionFromHistory(item)),
-                          )
-                        }
+                        onClick={() => void run("resume", () => latest.current.onResume(selectionFromHistory(item)))}
                       >
                         {operation === "resume"
                           ? t("history.checking")
@@ -858,7 +755,11 @@ export function HistoryPanel(props: HistoryPanelProps) {
                       </button>
                     )}
                     {props.onRetry && localSource && item.canRetry && (
-                      <button className="secondary history-retry" disabled={busy} onClick={()=>void run("retry",()=>latest.current.onRetry!(selectionFromHistory(item)))}>
+                      <button
+                        className="secondary history-retry"
+                        disabled={busy}
+                        onClick={() => void run("retry", () => latest.current.onRetry!(selectionFromHistory(item)))}
+                      >
                         {t(item.kind === "image" ? "history.retryImage" : "history.retryClip")}
                       </button>
                     )}
@@ -874,12 +775,8 @@ export function HistoryPanel(props: HistoryPanelProps) {
                       }
                       onClick={() => {
                         if (canFocus)
-                          void run("focus", (signal) =>
-                            latest.current.onFocusSource!(
-                              item.sourceProjectId,
-                              sourceId,
-                              signal,
-                            ),
+                          void run("focus", signal =>
+                            latest.current.onFocusSource!(item.sourceProjectId, sourceId, signal),
                           );
                       }}
                     >
@@ -901,13 +798,13 @@ export function HistoryPanel(props: HistoryPanelProps) {
         placeholder={t("history.searchHistory")}
         value={searchDraft}
         disabled={background || blocked}
-        onChange={(event) => setSearchDraft(event.target.value)}
+        onChange={event => setSearchDraft(event.target.value)}
         onCompositionStart={() => setComposing(true)}
-        onCompositionEnd={(event) => {
+        onCompositionEnd={event => {
           setComposing(false);
           setSearchDraft(event.currentTarget.value);
         }}
-        onKeyDown={(event) => {
+        onKeyDown={event => {
           if (
             event.key === "Enter" &&
             !event.nativeEvent.isComposing &&
@@ -954,22 +851,18 @@ export function HistoryPanel(props: HistoryPanelProps) {
             label={listView ? t("history.thumbnails") : t("history.list")}
             active={listView}
             disabled={background || blocked}
-            onClick={() => setListView((value) => !value)}
+            onClick={() => setListView(value => !value)}
           >
             {listView ? <Grid2X2 size={15} /> : <List size={15} />}
           </IconButton>
-          <IconButton
-            label={t("history.expand")}
-            disabled={background || blocked}
-            onClick={() => changeExpanded(true)}
-          >
+          <IconButton label={t("history.expand")} disabled={background || blocked} onClick={() => changeExpanded(true)}>
             <Expand size={15} />
           </IconButton>
         </div>
       </header>
       {props.topTabs}
       <div className="history-kind-tabs" role="group" aria-label={t("history.kinds")}>
-        {(["image", "video", "audio", "text"] as const).map((value) => (
+        {(["image", "video", "audio", "text"] as const).map(value => (
           <button
             key={value}
             aria-pressed={kind === value}
@@ -989,30 +882,24 @@ export function HistoryPanel(props: HistoryPanelProps) {
       <button
         disabled={busy || pageIndex === 0}
         onClick={() =>
-          setNavigation((old) =>
-            old.key === baseKey
-              ? { ...old, index: Math.max(0, old.index - 1) }
-              : old,
-          )
+          setNavigation(old => (old.key === baseKey ? { ...old, index: Math.max(0, old.index - 1) } : old))
         }
       >
         {t("history.previous")}
       </button>
       <span>
-        {t("history.page", { page: (pageIndex + 1).toLocaleString(locale), total: data?.total.toLocaleString(locale) ?? "—" })}
+        {t("history.page", {
+          page: (pageIndex + 1).toLocaleString(locale),
+          total: data?.total.toLocaleString(locale) ?? "—",
+        })}
       </span>
       <button
         disabled={busy || !data?.nextCursor}
         onClick={() => {
           if (!data?.nextCursor || busy) return;
-          setNavigation((old) => ({
+          setNavigation(old => ({
             key: baseKey,
-            cursors: [
-              ...(old.key === baseKey
-                ? old.cursors.slice(0, pageIndex + 1)
-                : [undefined]),
-              data.nextCursor,
-            ],
+            cursors: [...(old.key === baseKey ? old.cursors.slice(0, pageIndex + 1) : [undefined]), data.nextCursor],
             index: pageIndex + 1,
           }));
         }}
@@ -1034,19 +921,13 @@ export function HistoryPanel(props: HistoryPanelProps) {
       >
         <PlusSquare size={17} />
       </IconButton>
-      {[...selection.values()].every((item) => Boolean(item.assetId)) && (
+      {[...selection.values()].every(item => Boolean(item.assetId)) && (
         <IconButton
           label={t("desktop.download")}
           disabled={busy}
           onClick={() => {
-            const request = [...selected.current.values()].map(
-              selectionFromHistory,
-            );
-            void run(
-              "download",
-              () => latest.current.onDownload(request),
-              request,
-            );
+            const request = [...selected.current.values()].map(selectionFromHistory);
+            void run("download", () => latest.current.onDownload(request), request);
           }}
         >
           <Download size={17} />
@@ -1067,44 +948,28 @@ export function HistoryPanel(props: HistoryPanelProps) {
       {expanded && (
         <>
           <aside
-            className={
-              "drawer history-panel history-panel-backdrop" +
-              (listView ? " history-list-view" : "")
-            }
+            className={"drawer history-panel history-panel-backdrop" + (listView ? " history-list-view" : "")}
             aria-hidden="true"
             inert
           >
             {compactHeader(true)}
-            <div className="history-panel-scroll">
-              {cards(compactSnapshot.current?.items ?? [], true)}
-            </div>
+            <div className="history-panel-scroll">{cards(compactSnapshot.current?.items ?? [], true)}</div>
           </aside>
-          <div
-            className="history-expanded-shade"
-            aria-hidden="true"
-            onPointerDown={(event) => event.stopPropagation()}
-          />
+          <div className="history-expanded-shade" aria-hidden="true" onPointerDown={event => event.stopPropagation()} />
         </>
       )}
       <aside
         ref={root}
         className={
-          "drawer history-panel" +
-          (expanded
-            ? " history-panel-expanded"
-            : listView
-              ? " history-list-view"
-              : "")
+          "drawer history-panel" + (expanded ? " history-panel-expanded" : listView ? " history-list-view" : "")
         }
-        style={
-          { "--history-thumbnail-size": `${thumbnailSize}px` } as CSSProperties
-        }
+        style={{ "--history-thumbnail-size": `${thumbnailSize}px` } as CSSProperties}
         aria-label={t("history.panel")}
         aria-busy={busy}
         role={expanded ? "dialog" : undefined}
         aria-modal={expanded ? true : undefined}
-        onPointerDown={(event) => event.stopPropagation()}
-        onKeyDown={(event) => event.stopPropagation()}
+        onPointerDown={event => event.stopPropagation()}
+        onKeyDown={event => event.stopPropagation()}
       >
         {expanded ? (
           <>
@@ -1116,9 +981,7 @@ export function HistoryPanel(props: HistoryPanelProps) {
                   <IconButton
                     label={t("history.decrease")}
                     disabled={blocked || thumbnailSize <= 64}
-                    onClick={() =>
-                      setThumbnailSize((value) => Math.max(64, value - 16))
-                    }
+                    onClick={() => setThumbnailSize(value => Math.max(64, value - 16))}
                   >
                     <Minus size={14} />
                   </IconButton>
@@ -1130,25 +993,17 @@ export function HistoryPanel(props: HistoryPanelProps) {
                     step={16}
                     value={thumbnailSize}
                     disabled={blocked}
-                    onChange={(event) =>
-                      setThumbnailSize(Number(event.target.value))
-                    }
+                    onChange={event => setThumbnailSize(Number(event.target.value))}
                   />
                   <IconButton
                     label={t("history.increase")}
                     disabled={blocked || thumbnailSize >= 192}
-                    onClick={() =>
-                      setThumbnailSize((value) => Math.min(192, value + 16))
-                    }
+                    onClick={() => setThumbnailSize(value => Math.min(192, value + 16))}
                   >
                     <Plus size={14} />
                   </IconButton>
                 </div>
-                <IconButton
-                  label={t("history.collapse")}
-                  disabled={blocked}
-                  onClick={() => changeExpanded(false)}
-                >
+                <IconButton label={t("history.collapse")} disabled={blocked} onClick={() => changeExpanded(false)}>
                   <X size={18} />
                 </IconButton>
               </div>

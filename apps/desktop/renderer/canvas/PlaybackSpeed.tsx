@@ -16,21 +16,23 @@ export function PlaybackSpeed({ player }: { player: RefObject<HTMLVideoElement |
     video.addEventListener("ratechange", sync);
     return () => video.removeEventListener("ratechange", sync);
   }, [player]);
-  return <Select
-    className="playback-speed"
-    size="sm"
-    align="end"
-    stopPropagation
-    aria-label={t("video.playbackSpeed")}
-    title={t("video.choosePlaybackSpeed")}
-    value={String(speed)}
-    options={speedOptions}
-    onChange={nextVal => {
-      if (!player.current) return;
-      const next = Number(nextVal);
-      if (!speeds.includes(next)) return;
-      player.current.playbackRate = next;
-      setSpeed(next);
-    }}
-  />;
+  return (
+    <Select
+      className="playback-speed"
+      size="sm"
+      align="end"
+      stopPropagation
+      aria-label={t("video.playbackSpeed")}
+      title={t("video.choosePlaybackSpeed")}
+      value={String(speed)}
+      options={speedOptions}
+      onChange={nextVal => {
+        if (!player.current) return;
+        const next = Number(nextVal);
+        if (!speeds.includes(next)) return;
+        player.current.playbackRate = next;
+        setSpeed(next);
+      }}
+    />
+  );
 }

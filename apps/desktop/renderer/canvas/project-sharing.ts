@@ -10,13 +10,14 @@ const json = (value: object): string => {
   return text;
 };
 const same = (previous: unknown, next: unknown): boolean =>
-  previous === next || (typeof previous === "object" && previous !== null && typeof next === "object" && next !== null
-    ? json(previous) === json(next) : false);
+  previous === next ||
+  (typeof previous === "object" && previous !== null && typeof next === "object" && next !== null
+    ? json(previous) === json(next)
+    : false);
 
 function shareArray(previous: unknown[], next: unknown[]): unknown[] {
   const byId = new Map<unknown, unknown>();
-  for (const item of previous)
-    if (item && typeof item === "object" && "id" in item) byId.set(item.id, item);
+  for (const item of previous) if (item && typeof item === "object" && "id" in item) byId.set(item.id, item);
   let reused = previous.length === next.length;
   const result = next.map((item, index) => {
     const candidate = item && typeof item === "object" && "id" in item ? byId.get(item.id) : previous[index];
@@ -47,17 +48,28 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * replaced by the previous object. Inputs are treated as immutable. */
 export function shareUnchanged(previous: Project | undefined, next: Project): Project {
   if (!previous || previous === next || previous.id !== next.id) return next;
-  const before = previous as unknown as Record<string, unknown>, after = next as unknown as Record<string, unknown>;
+  const before = previous as unknown as Record<string, unknown>,
+    after = next as unknown as Record<string, unknown>;
   const keys = Object.keys(after);
   let reused = keys.length === Object.keys(before).length;
   const result: Record<string, unknown> = {};
   for (const key of keys) {
-    const old = before[key], value = after[key];
-    const shared = Array.isArray(old) && Array.isArray(value) ? shareArray(old, value)
-      : isRecord(old) && isRecord(value) ? (key === "assets" ? shareRecord(old, value) : same(old, value) ? old : value)
-        : old === value ? old : value;
+    const old = before[key],
+      value = after[key];
+    const shared =
+      Array.isArray(old) && Array.isArray(value)
+        ? shareArray(old, value)
+        : isRecord(old) && isRecord(value)
+          ? key === "assets"
+            ? shareRecord(old, value)
+            : same(old, value)
+              ? old
+              : value
+          : old === value
+            ? old
+            : value;
     if (shared !== old) reused = false;
     result[key] = shared;
   }
-  return reused ? previous : result as unknown as Project;
+  return reused ? previous : (result as unknown as Project);
 }

@@ -69,12 +69,10 @@ export function AddNodeDrawer({
       className="drawer add-node-drawer"
       aria-label={menuCopy.addNode}
       aria-busy={busy}
-      onPointerDown={(event) => event.stopPropagation()}
+      onPointerDown={event => event.stopPropagation()}
     >
       <header>
-        <strong role={busy ? "status" : undefined}>
-          {busy ? menuCopy.creatingNode : menuCopy.addNode}
-        </strong>
+        <strong role={busy ? "status" : undefined}>{busy ? menuCopy.creatingNode : menuCopy.addNode}</strong>
         <IconButton label={t("catalog.closeDrawer")} onClick={onClose}>
           <X size={16} />
         </IconButton>
@@ -90,7 +88,7 @@ export function AddNodeDrawer({
               autoFocus
               onClick={onCreateSticky}
             />
-            {ADD_NODE_KINDS.map((kind) => (
+            {ADD_NODE_KINDS.map(kind => (
               <DrawerRow
                 key={kind}
                 icon={<KindIcon kind={kind} size={17} />}

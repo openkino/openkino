@@ -7,20 +7,26 @@ const MAX_BYTES = 1024 * 1024;
 export function useVideoPoster(assetId: string, assetURL: string, frame: VideoPosterFrame = "first") {
   const key = `${assetId}\n${assetURL}\n${frame}`;
   const [attempt, setAttempt] = useState(0);
-  const resource = useMemo(() => ({
-    status: "loading" as "loading" | "ready" | "failed",
-    url: undefined as string | undefined,
-  }), [key, attempt]);
+  const resource = useMemo(
+    () => ({
+      status: "loading" as "loading" | "ready" | "failed",
+      url: undefined as string | undefined,
+    }),
+    [key, attempt],
+  );
   const releaseURL = () => {
     if (resource.url) URL.revokeObjectURL(resource.url);
     resource.url = undefined;
   };
   // Activity disconnects passive/layout effects while retaining its DOM. Keep
   // decoded covers valid until the asset changes or the component is deleted.
-  useInsertionEffect(() => () => {
-    if (resource.url) URL.revokeObjectURL(resource.url);
-    resource.url = undefined;
-  }, [resource]);
+  useInsertionEffect(
+    () => () => {
+      if (resource.url) URL.revokeObjectURL(resource.url);
+      resource.url = undefined;
+    },
+    [resource],
+  );
   const retryLocked = useRef(true);
   const latest = useRef({ key, attempt });
   latest.current = { key, attempt };
@@ -78,8 +84,7 @@ export function useVideoPoster(assetId: string, assetURL: string, frame: VideoPo
         if (!active || settled) return;
         if (!response.ok) {
           const seconds = Number(response.headers.get("Retry-After"));
-          if (Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 60)
-            retryAt = Date.now() + seconds * 1000;
+          if (Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 60) retryAt = Date.now() + seconds * 1000;
           throw new Error("Local video poster unavailable");
         }
         const length = Number(response.headers.get("Content-Length"));
@@ -92,11 +97,7 @@ export function useVideoPoster(assetId: string, assetURL: string, frame: VideoPo
           throw new Error("Invalid local video poster response");
         const blob = await response.blob();
         if (!active || settled) return;
-        if (
-          blob.type !== "image/jpeg" ||
-          blob.size !== length ||
-          blob.size > MAX_BYTES
-        )
+        if (blob.type !== "image/jpeg" || blob.size !== length || blob.size > MAX_BYTES)
           throw new Error("Invalid local video poster body");
         resource.url = URL.createObjectURL(blob);
         image = new Image();
@@ -118,17 +119,12 @@ export function useVideoPoster(assetId: string, assetURL: string, frame: VideoPo
       release();
     };
   }, [key, assetId, attempt, resource]);
-  const status =
-    state.key === key && state.attempt === attempt ? state.status : "loading";
-  const retrySeconds =
-    status === "failed"
-      ? Math.max(0, Math.ceil(((state.retryAt ?? 0) - Date.now()) / 1000))
-      : 0;
+  const status = state.key === key && state.attempt === attempt ? state.status : "loading";
+  const retrySeconds = status === "failed" ? Math.max(0, Math.ceil(((state.retryAt ?? 0) - Date.now()) / 1000)) : 0;
   useEffect(() => {
-    if (status !== "failed" || !state.retryAt || state.retryAt <= Date.now())
-      return;
+    if (status !== "failed" || !state.retryAt || state.retryAt <= Date.now()) return;
     const timer = setInterval(() => {
-      refreshClock((value) => value + 1);
+      refreshClock(value => value + 1);
       if (Date.now() >= state.retryAt!) clearInterval(timer);
     }, 1000);
     return () => clearInterval(timer);
@@ -144,7 +140,7 @@ export function useVideoPoster(assetId: string, assetURL: string, frame: VideoPo
       return;
     // Synchronous lock covers repeated events before React commits disabled UI.
     retryLocked.current = true;
-    setAttempt((value) => value + 1);
+    setAttempt(value => value + 1);
   };
   return {
     status,

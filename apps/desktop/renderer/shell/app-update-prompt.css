@@ -43,7 +43,9 @@
 .app-update-dismiss {
   color: var(--ok-fg-secondary);
 }
-.app-update-error { border-color: #7a3b3b; }
+.app-update-error {
+  border-color: #7a3b3b;
+}
 .app-update-error-detail {
   margin-top: 6px;
   color: #ffacac;

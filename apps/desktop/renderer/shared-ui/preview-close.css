@@ -14,4 +14,6 @@
   color: var(--ok-n250);
   -webkit-app-region: no-drag;
 }
-.preview-close:not(:disabled):hover { background: var(--ok-n900); }
+.preview-close:not(:disabled):hover {
+  background: var(--ok-n900);
+}

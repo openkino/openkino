@@ -18,10 +18,7 @@ export function useNodeDraft(
   dispatch: Dispatch,
 ) {
   const key = `${node.id}:${field}`;
-  const state = useMemo(
-    () => getProjectTextDraft(projectId, key, node[field] ?? ""),
-    [projectId, key],
-  );
+  const state = useMemo(() => getProjectTextDraft(projectId, key, node[field] ?? ""), [projectId, key]);
   useInsertionEffect(() => retainProjectTextDraft(projectId, key, state), [projectId, key, state]);
   const [value, setValue] = useState(state.value),
     [conflict, setConflict] = useState(state.conflict),
@@ -37,7 +34,7 @@ export function useNodeDraft(
       // revision CAS closes the gap between this read and the native write.
       const current = await window.studio.loadProject();
       if (current.id !== projectId) return false;
-      const live = current.nodes.find((item) => item.id === node.id);
+      const live = current.nodes.find(item => item.id === node.id);
       if (!live) {
         state.markConflict();
         return false;
@@ -56,16 +53,13 @@ export function useNodeDraft(
         { projectId, revision: current.revision },
       );
       return Boolean(
-        saved &&
-        saved.id === projectId &&
-        saved.nodes.find((item) => item.id === node.id)?.[field] === writing,
+        saved && saved.id === projectId && saved.nodes.find(item => item.id === node.id)?.[field] === writing,
       );
     }),
   );
   const flush = async (): Promise<boolean> => {
     clearTimeout(timer.current);
-    if (field === "title" && state.dirty)
-      state.change(state.value.trim() || kindLabels[node.kind]);
+    if (field === "title" && state.dirty) state.change(state.value.trim() || kindLabels[node.kind]);
     const saved = await state.flush();
     if (alive.current) setFailed(!saved);
     return saved;
@@ -83,14 +77,12 @@ export function useNodeDraft(
     };
     const unsubscribe = state.subscribe(sync);
     sync();
-    const unregister = registerProjectDraft(projectId, key, () =>
-      flushRef.current(),
-    );
+    const unregister = registerProjectDraft(projectId, key, () => flushRef.current());
     return () => {
       alive.current = false;
       unsubscribe();
       clearTimeout(timer.current);
-      void flushRef.current().then((saved) => {
+      void flushRef.current().then(saved => {
         if (saved) {
           unregister();
           releaseProjectTextDraft(projectId, key, state);
@@ -117,7 +109,7 @@ export function useNodeDraft(
       await state.reload(async () => {
         const current = await window.studio.loadProject();
         if (current.id !== projectId) throw new Error("项目已切换");
-        const live = current.nodes.find((item) => item.id === node.id);
+        const live = current.nodes.find(item => item.id === node.id);
         if (!live) throw new Error("节点已移除");
         return live[field] ?? "";
       });

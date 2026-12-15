@@ -53,13 +53,20 @@ export function canonicalToolName(name: string): string {
 // shown on failed rows and permission cards ("Read the canvas" + a Failed badge).
 // ---------------------------------------------------------------------------------------------
 
-type StepId = AgentActivityMessageId extends infer Id ? Id extends `agentActivity.step.${infer Key}` ? Key : never : never;
+type StepId = AgentActivityMessageId extends infer Id
+  ? Id extends `agentActivity.step.${infer Key}`
+    ? Key
+    : never
+  : never;
 type StepState = "running" | "done" | "other";
 export type ToolIconKind = "generate" | "command" | "web" | "search" | "edit" | "read" | "skill" | "other";
-interface Step { id: StepId; icon: ToolIconKind }
+interface Step {
+  id: StepId;
+  icon: ToolIconKind;
+}
 
 const step = (id: StepId, icon: ToolIconKind): Step => ({ id, icon });
-const each = <T,>(names: string[], value: T): Record<string, T> => Object.fromEntries(names.map(name => [name, value]));
+const each = <T>(names: string[], value: T): Record<string, T> => Object.fromEntries(names.map(name => [name, value]));
 
 const COMMAND_TOOLS = new Set(["Bash", "bash"]);
 const READ_FILE = step("agent.readFile", "read");
@@ -153,7 +160,11 @@ function resolveStep(tool: ToolActivity): Step | undefined {
     case "read_file":
       return MEDIA_FILE.test(getFilePathArg(args)) ? VIEW_MEDIA : READ_FILE;
     case "canvas_edit_history":
-      return action === "undo" ? step("history.undo", "edit") : action === "redo" ? step("history.redo", "edit") : step("history.read", "read");
+      return action === "undo"
+        ? step("history.undo", "edit")
+        : action === "redo"
+          ? step("history.redo", "edit")
+          : step("history.read", "read");
     case "desktop_language":
       return action === "set" ? step("project.setLanguage", "other") : step("project.readLanguage", "read");
     // Claude Code first streams a call with empty input, so kind can still be missing while it runs.
@@ -161,7 +172,9 @@ function resolveStep(tool: ToolActivity): Step | undefined {
       return GENERATE_STEPS[getStringArg(args, "kind")] ?? step("generate.media", "generate");
     case "track_progress":
       if (action === "cancel") return step("task.cancel", "other");
-      return action === "wait" || "afterSeq" in args || "types" in args ? step("task.wait", "read") : step("task.check", "read");
+      return action === "wait" || "afterSeq" in args || "types" in args
+        ? step("task.wait", "read")
+        : step("task.check", "read");
   }
   return TOOL_STEPS[tool.name];
 }
@@ -169,7 +182,12 @@ function resolveStep(tool: ToolActivity): Step | undefined {
 /** Changes an apply_edit call sends to Studio: each props edit counts, every other op is one change. */
 function timelineChanges(tool: ToolActivity): number {
   const ops = (toRecord(tool.args) ?? {}).ops;
-  return Array.isArray(ops) ? ops.reduce((sum: number, op) => sum + (Array.isArray(toRecord(op)?.edits) ? (toRecord(op)!.edits as unknown[]).length : 1), 0) : 0;
+  return Array.isArray(ops)
+    ? ops.reduce(
+        (sum: number, op) => sum + (Array.isArray(toRecord(op)?.edits) ? (toRecord(op)!.edits as unknown[]).length : 1),
+        0,
+      )
+    : 0;
 }
 
 /** An unlisted tool keeps its own name, made readable: `some_new_tool` → "Some new tool". */
@@ -182,14 +200,20 @@ function readableToolName(name: string): string {
 function stepMessage(tools: ToolActivity[], state: StepState, locale: DesktopLocale): string {
   const first = tools[0]!;
   const resolved = resolveStep(first);
-  if (!resolved) return desktopMessage(locale, "agentActivity.step.unknown", { state, name: readableToolName(first.name) });
-  const count = resolved.id === "editor.timeline" ? { count: tools.reduce((sum, tool) => sum + timelineChanges(tool), 0) } : {};
+  if (!resolved)
+    return desktopMessage(locale, "agentActivity.step.unknown", { state, name: readableToolName(first.name) });
+  const count =
+    resolved.id === "editor.timeline" ? { count: tools.reduce((sum, tool) => sum + timelineChanges(tool), 0) } : {};
   return desktopMessage(locale, `agentActivity.step.${resolved.id}`, { state, ...count });
 }
 
 function toolLabel(tool: ToolActivity, state: StepState, locale: DesktopLocale): string {
   // Claude Code asks the model to describe each shell command; that sentence says more than "Ran a command".
-  const description = COMMAND_TOOLS.has(tool.name) ? getStringArg(toRecord(tool.args) ?? {}, "description").replaceAll(/\s+/g, " ").trim() : "";
+  const description = COMMAND_TOOLS.has(tool.name)
+    ? getStringArg(toRecord(tool.args) ?? {}, "description")
+        .replaceAll(/\s+/g, " ")
+        .trim()
+    : "";
   return description || stepMessage([tool], state, locale);
 }
 
@@ -202,14 +226,17 @@ function groupSummary(tools: ToolActivity[], locale: DesktopLocale): string {
   const groups = new Map<string, ToolActivity[]>();
   for (const tool of finished) {
     const key = resolveStep(tool)?.id ?? `tool:${tool.name}`;
-    groups.set(key, [...groups.get(key) ?? [], tool]);
+    groups.set(key, [...(groups.get(key) ?? []), tool]);
   }
   const clauses = [...groups.values()].map(calls => {
     const label = stepMessage(calls, "done", locale);
-    return calls.length > 1 && resolveStep(calls[0]!)?.id !== "editor.timeline" ? desktopMessage(locale, "agentActivity.summary.repeat", { label, count: calls.length }) : label;
+    return calls.length > 1 && resolveStep(calls[0]!)?.id !== "editor.timeline"
+      ? desktopMessage(locale, "agentActivity.summary.repeat", { label, count: calls.length })
+      : label;
   });
   const shown = clauses.slice(0, SUMMARY_CLAUSES);
-  if (clauses.length > SUMMARY_CLAUSES) shown.push(desktopMessage(locale, "agentActivity.summary.more", { count: clauses.length - SUMMARY_CLAUSES }));
+  if (clauses.length > SUMMARY_CLAUSES)
+    shown.push(desktopMessage(locale, "agentActivity.summary.more", { count: clauses.length - SUMMARY_CLAUSES }));
   return shown.join(desktopMessage(locale, "agentActivity.summary.separator"));
 }
 
@@ -262,12 +289,20 @@ function formatSearchArgs(args: Rec): string {
 
 const TOOL_ARG_FORMATTERS: Readonly<Record<string, (args: Rec) => string>> = {
   ...each(["Bash", "bash"], formatBashArgs),
-  ...each(["Read", "read", "read_file", "Edit", "edit", "MultiEdit", "NotebookEdit", "Write", "write", "View Image"], getFilePathArg),
+  ...each(
+    ["Read", "read", "read_file", "Edit", "edit", "MultiEdit", "NotebookEdit", "Write", "write", "View Image"],
+    getFilePathArg,
+  ),
   ...each(["Grep", "grep", "Glob", "find", "ls"], formatSearchArgs),
 };
 
 function formatGenericArgs(args: Rec): string {
-  return Object.entries(args).map(([key, value]) => `${key}: ${typeof value === "string" ? value : JSON.stringify(value, null, 2) ?? String(value)}`).join("\n");
+  return Object.entries(args)
+    .map(
+      ([key, value]) =>
+        `${key}: ${typeof value === "string" ? value : (JSON.stringify(value, null, 2) ?? String(value))}`,
+    )
+    .join("\n");
 }
 
 export function formatToolArgs(toolName: string, args: unknown): string {
@@ -284,7 +319,12 @@ export function summarizeToolArgs(toolName: string, args: unknown): string {
   const identifying = COMMAND_TOOLS.has(toolName) ? getStringArg(record, "command") : formatToolArgs(toolName, args);
   const oneLine = identifying.replace(/^\$ /, "").split("\n")[0]!;
   if (TOOL_ARG_FORMATTERS[toolName]) return truncate(oneLine, 120);
-  return truncate(Object.entries(record).map(([key, value]) => `${key}=${typeof value === "string" ? value : JSON.stringify(value)}`).join(", "), 120);
+  return truncate(
+    Object.entries(record)
+      .map(([key, value]) => `${key}=${typeof value === "string" ? value : JSON.stringify(value)}`)
+      .join(", "),
+    120,
+  );
 }
 
 type ToolPart = Extract<AgentPart, { type: "tool" }>;
@@ -315,13 +355,18 @@ function unwrapResultString(result: unknown): string | null {
   if (typeof result === "string") return result;
   const record = toRecord(result);
   if (!record) return null;
-  return [record.output, record.content, record.text].find((value): value is string => typeof value === "string") ?? null;
+  return (
+    [record.output, record.content, record.text].find((value): value is string => typeof value === "string") ?? null
+  );
 }
 
 function formatTextResult(text: string, detectMarkdown: boolean): FormattedResult {
   if (!text.trim()) return { content: "", type: "empty" };
   if (typeof readSerializedResult(text) !== "string") return { content: text, type: "json" };
-  return { content: text, type: text.includes("](") || (detectMarkdown && MD_DETECT_RE.test(text.slice(0, 500))) ? "markdown" : "text" };
+  return {
+    content: text,
+    type: text.includes("](") || (detectMarkdown && MD_DETECT_RE.test(text.slice(0, 500))) ? "markdown" : "text",
+  };
 }
 
 export function formatToolResult(result: unknown): FormattedResult {
@@ -331,8 +376,11 @@ export function formatToolResult(result: unknown): FormattedResult {
   if (Array.isArray(envelope?.content)) value = envelope;
   const content = Array.isArray(value) ? value : toRecord(value)?.content;
   if (Array.isArray(content)) {
-    const textBlocks = content.filter((block): block is { type: "text"; text: string } => toRecord(block)?.type === "text" && typeof toRecord(block)?.text === "string");
-    if (textBlocks.length > 0) return formatTextResult(textBlocks.map((block) => block.text).join("\n"), false);
+    const textBlocks = content.filter(
+      (block): block is { type: "text"; text: string } =>
+        toRecord(block)?.type === "text" && typeof toRecord(block)?.text === "string",
+    );
+    if (textBlocks.length > 0) return formatTextResult(textBlocks.map(block => block.text).join("\n"), false);
   }
   const text = unwrapResultString(value);
   if (text !== null) return formatTextResult(text, true);
@@ -345,22 +393,34 @@ export function formatToolErrorDetail(result: unknown, openkinoLocale?: DesktopL
   if (typeof value === "string") return value;
   const record = toRecord(value);
   if (!record) return null;
-  if (openkinoLocale && record.code === "INVALID_INPUT" && record.committed === false && record.retrySafe === false && Array.isArray(record.issues)) {
+  if (
+    openkinoLocale &&
+    record.code === "INVALID_INPUT" &&
+    record.committed === false &&
+    record.retrySafe === false &&
+    Array.isArray(record.issues)
+  ) {
     const issues = safeParseJson(record.detail);
-    if (Array.isArray(issues) && issues.every(issue => typeof toRecord(issue)?.code === "string" && Array.isArray(toRecord(issue)?.path))) {
+    if (
+      Array.isArray(issues) &&
+      issues.every(issue => typeof toRecord(issue)?.code === "string" && Array.isArray(toRecord(issue)?.path))
+    ) {
       return formatInvalidInput(issues, openkinoLocale).message;
     }
   }
-  const direct = [record.error, record.message, record.stderr].find((detail): detail is string => typeof detail === "string");
+  const direct = [record.error, record.message, record.stderr].find(
+    (detail): detail is string => typeof detail === "string",
+  );
   if (direct) return direct;
   if (typeof record.exit_code === "number" && record.exit_code !== 0) return `exit code ${record.exit_code}`;
   const blocks = Array.isArray(record.content) ? record.content : [];
-  const text = blocks.flatMap((block) => (toRecord(block)?.type === "text" ? [String(toRecord(block)!.text)] : [])).join("\n");
+  const text = blocks
+    .flatMap(block => (toRecord(block)?.type === "text" ? [String(toRecord(block)!.text)] : []))
+    .join("\n");
   if (!text) return null;
   const body = toRecord(safeParseJson(text));
-  return body ? formatToolErrorDetail(body, openkinoLocale) ?? text : text;
+  return body ? (formatToolErrorDetail(body, openkinoLocale) ?? text) : text;
 }
-
 
 /**
  * Normalises a OpenKino tool part to the shape the label logic reads: canonical name, Codex's
@@ -372,10 +432,16 @@ export function adaptToolPart(part: ToolPartInput): ToolActivity {
   const input = toRecord(part.input);
   let args: unknown = typeof input?.tool === "string" && toRecord(input.arguments) ? input.arguments : part.input;
   if (name === "Bash" && !toRecord(args)?.command) args = { ...toRecord(args), command: part.name };
-  if (name === "View Image" && !toRecord(args)?.path) args = { ...toRecord(args), path: part.name.slice("View Image ".length) };
+  if (name === "View Image" && !toRecord(args)?.path)
+    args = { ...toRecord(args), path: part.name.slice("View Image ".length) };
   const output = toRecord(part.output);
-  const result = output && "result" in output && "error" in output ? output.error ?? output.result : part.output;
-  return { name, args, result, status: part.status === "running" ? "calling" : part.status === "done" ? "completed" : "error" };
+  const result = output && "result" in output && "error" in output ? (output.error ?? output.result) : part.output;
+  return {
+    name,
+    args,
+    result,
+    status: part.status === "running" ? "calling" : part.status === "done" ? "completed" : "error",
+  };
 }
 
 export function runningToolLabel(part: ToolPartInput, locale: DesktopLocale): string {
@@ -402,7 +468,11 @@ export function toolIconKind(part: ToolPartInput): ToolIconKind {
 
 /** Label for a standalone tool name (permission cards), before any arguments exist. */
 export function toolNameLabel(name: string, locale: DesktopLocale): string {
-  return toolLabel({ name: canonicalToolName(name), args: undefined, result: undefined, status: "completed" }, "other", locale);
+  return toolLabel(
+    { name: canonicalToolName(name), args: undefined, result: undefined, status: "completed" },
+    "other",
+    locale,
+  );
 }
 
 // collectTurnFileReferences: files a finished turn produced, from answer links/inline paths and export results.
@@ -414,22 +484,33 @@ function readResultField(result: unknown, key: string): string | undefined {
   for (let step = 0; step < 12 && pending.length > 0; step += 1) {
     const value = pending.shift();
     if (typeof value === "string") {
-      try { pending.push(JSON.parse(value)); } catch { /* plain text */ }
+      try {
+        pending.push(JSON.parse(value));
+      } catch {
+        /* plain text */
+      }
       continue;
     }
-    if (Array.isArray(value)) { pending.push(...value); continue; }
+    if (Array.isArray(value)) {
+      pending.push(...value);
+      continue;
+    }
     const record = toRecord(value);
     if (!record) continue;
     if (typeof record[key] === "string") return record[key] as string;
-    pending.push(...[record.structuredContent, record.content, record.text, record.result].filter(entry => entry !== undefined));
+    pending.push(
+      ...[record.structuredContent, record.content, record.text, record.result].filter(entry => entry !== undefined),
+    );
   }
   return undefined;
 }
 
 function answerFileReferences(text: string) {
   const found: string[] = [];
-  for (const match of text.matchAll(/\]\(([^)\s]+)\)/g)) if (!NON_FILE_LINK.test(match[1]!) && TURN_MEDIA_FILE.test(match[1]!)) found.push(match[1]!);
-  for (const match of text.matchAll(/`([^`\n]{1,1024})`/g)) if (TURN_MEDIA_FILE.test(match[1]!.trim()) && !/\s/.test(match[1]!.trim())) found.push(match[1]!.trim());
+  for (const match of text.matchAll(/\]\(([^)\s]+)\)/g))
+    if (!NON_FILE_LINK.test(match[1]!) && TURN_MEDIA_FILE.test(match[1]!)) found.push(match[1]!);
+  for (const match of text.matchAll(/`([^`\n]{1,1024})`/g))
+    if (TURN_MEDIA_FILE.test(match[1]!.trim()) && !/\s/.test(match[1]!.trim())) found.push(match[1]!.trim());
   return found;
 }
 
@@ -441,11 +522,17 @@ export function collectTurnFileReferences(answerTexts: string[], tools: ToolPart
   const exported = tools.flatMap(part => {
     const name = canonicalToolName(part.name);
     const activity = adaptToolPart(part);
-    if ((name !== "export" && !(name === "track_progress" && toRecord(activity.args)?.target === "export")) || settledToolStatus(part) !== "completed") return [];
+    if (
+      (name !== "export" && !(name === "track_progress" && toRecord(activity.args)?.target === "export")) ||
+      settledToolStatus(part) !== "completed"
+    )
+      return [];
     const path = readResultField(activity.result, "outputPath") ?? readResultField(activity.result, "path");
     return path && TURN_MEDIA_FILE.test(path) ? [path] : [];
   });
   return exported.slice(-1);
 }
 
-export function isLocalFileLink(href: string) { return !NON_FILE_LINK.test(href); }
+export function isLocalFileLink(href: string) {
+  return !NON_FILE_LINK.test(href);
+}

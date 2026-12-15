@@ -15,11 +15,22 @@ export function installIpcMirror() {
   installed = true;
   const handle = ipcMain.handle.bind(ipcMain);
   const removeHandler = ipcMain.removeHandler.bind(ipcMain);
-  ipcMain.handle = (channel, listener) => { handle(channel, listener); handlers.set(channel, listener as InvokeHandler); };
-  ipcMain.removeHandler = channel => { removeHandler(channel); handlers.delete(channel); };
+  ipcMain.handle = (channel, listener) => {
+    handle(channel, listener);
+    handlers.set(channel, listener as InvokeHandler);
+  };
+  ipcMain.removeHandler = channel => {
+    removeHandler(channel);
+    handlers.delete(channel);
+  };
 }
 
-const eventFrom = (sender: WebContents) => ({ sender, senderFrame: sender.mainFrame, processId: sender.getProcessId(), frameId: sender.mainFrame.routingId });
+const eventFrom = (sender: WebContents) => ({
+  sender,
+  senderFrame: sender.mainFrame,
+  processId: sender.getProcessId(),
+  frameId: sender.mainFrame.routingId,
+});
 
 /** ipcRenderer.invoke from `sender`. */
 export async function mirrorInvoke(sender: WebContents, channel: string, args: unknown[]) {
@@ -30,12 +41,20 @@ export async function mirrorInvoke(sender: WebContents, channel: string, args: u
 
 /** ipcRenderer.send from `sender`: delivered to ipcMain.on listeners exactly as Electron does. */
 export function mirrorSend(sender: WebContents, channel: string, args: unknown[]) {
-  ipcMain.emit(channel, { ...eventFrom(sender), reply: (reply: string, ...values: unknown[]) => sender.send(reply, ...values) } as unknown as IpcMainEvent, ...args);
+  ipcMain.emit(
+    channel,
+    {
+      ...eventFrom(sender),
+      reply: (reply: string, ...values: unknown[]) => sender.send(reply, ...values),
+    } as unknown as IpcMainEvent,
+    ...args,
+  );
 }
 
 /** ipcRenderer.sendSync from `sender`: the ipcMain.on listener's event.returnValue. */
 export function mirrorSendSync(sender: WebContents, channel: string, args: unknown[]) {
   const event = { ...eventFrom(sender), returnValue: undefined as unknown };
-  if (!ipcMain.emit(channel, event as unknown as IpcMainEvent, ...args)) throw new Error(`No sync listener registered for '${channel}'`);
+  if (!ipcMain.emit(channel, event as unknown as IpcMainEvent, ...args))
+    throw new Error(`No sync listener registered for '${channel}'`);
   return event.returnValue;
 }

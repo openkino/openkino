@@ -11,11 +11,17 @@ import { doodleMarksSchema, doodleLayerSchema, type DoodleLayer } from "../../..
 import { compositeDoodleFile } from "../canvas/doodle-composite";
 import type { MediaAsset, NativeAPI } from "../../../../packages/shared/ipc/types";
 import { mediaOperationSignal, trackMediaOperation, throwIfMediaOperationAborted } from "./media-operation";
-import { displayedImageSize, imageCoordinateSpaceSchema, imageTransformSchema, imageFormatSchema,imageResizeFitSchema } from "../../../../packages/shared/media/image-editing";
+import {
+  displayedImageSize,
+  imageCoordinateSpaceSchema,
+  imageTransformSchema,
+  imageFormatSchema,
+  imageResizeFitSchema,
+} from "../../../../packages/shared/media/image-editing";
 import { preservesDoodleLayer } from "../../../../packages/shared/media/image-layer-edit";
 import { editLayeredImage } from "../canvas/layered-image-edit";
 import { fontMimeTypes, validateFont, FONT_MAX_BYTES } from "./font-assets";
-import {processMediaCapabilities,type InstalledMediaCapabilities} from "./media-capabilities";
+import { processMediaCapabilities, type InstalledMediaCapabilities } from "./media-capabilities";
 import { normalizeModel } from "../canvas/model-assets";
 import os from "node:os";
 
@@ -38,16 +44,20 @@ const types: Record<string, { kind: MediaAsset["kind"]; mime: string; demuxer?: 
   ".m4a": { kind: "audio", mime: "audio/mp4", demuxer: "mov" },
   ".ogg": { kind: "audio", mime: "audio/ogg", demuxer: "ogg" },
   ".flac": { kind: "audio", mime: "audio/flac", demuxer: "flac" },
-  ...Object.fromEntries(Object.entries(fontMimeTypes).map(([ext,mime]) => [ext,{kind:"font" as const,mime}])),
+  ...Object.fromEntries(Object.entries(fontMimeTypes).map(([ext, mime]) => [ext, { kind: "font" as const, mime }])),
 };
 // Portable verification follows the same audio/video format catalog as import.
-export const localMediaDemuxers = [...new Set(Object.values(types).flatMap(type => type.demuxer?.split(",") ?? []))].join(",");
-export const mediaURL = (id: string) =>
-  `studio-media://asset/${encodeURIComponent(id)}`;
+export const localMediaDemuxers = [
+  ...new Set(Object.values(types).flatMap(type => type.demuxer?.split(",") ?? [])),
+].join(",");
+export const mediaURL = (id: string) => `studio-media://asset/${encodeURIComponent(id)}`;
 
-const incompleteAssetPattern = /^\.[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:png|jpe?g|webp|gif|avif|svg|mp4|mov|webm|mkv|nut|mp3|wav|m4a|ogg|flac|ttf|otf|woff2?|cube|glb)\.(\d+)\.[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.tmp$/i;
-const publishedAssetPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:png|jpe?g|webp|gif|avif|svg|mp4|mov|webm|mkv|nut|mp3|wav|m4a|ogg|flac|ttf|otf|woff2?|cube|glb)$/i;
-const pendingAssetPattern = /^\.([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:png|jpe?g|webp|gif|avif|svg|mp4|mov|webm|mkv|nut|mp3|wav|m4a|ogg|flac|ttf|otf|woff2?|cube|glb))\.pending$/i;
+const incompleteAssetPattern =
+  /^\.[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:png|jpe?g|webp|gif|avif|svg|mp4|mov|webm|mkv|nut|mp3|wav|m4a|ogg|flac|ttf|otf|woff2?|cube|glb)\.(\d+)\.[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.tmp$/i;
+const publishedAssetPattern =
+  /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:png|jpe?g|webp|gif|avif|svg|mp4|mov|webm|mkv|nut|mp3|wav|m4a|ogg|flac|ttf|otf|woff2?|cube|glb)$/i;
+const pendingAssetPattern =
+  /^\.([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:png|jpe?g|webp|gif|avif|svg|mp4|mov|webm|mkv|nut|mp3|wav|m4a|ogg|flac|ttf|otf|woff2?|cube|glb))\.pending$/i;
 
 function pendingMarker(directory: string, file: string): string | undefined {
   if (path.resolve(path.dirname(file)) !== path.resolve(directory)) return;
@@ -81,8 +91,7 @@ async function syncDirectoryTolerant(directory: string): Promise<void> {
     await syncDirectory(directory);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    if (!["EINVAL", "ENOTSUP", "EISDIR", "EPERM"].includes(code ?? ""))
-      throw error;
+    if (!["EINVAL", "ENOTSUP", "EISDIR", "EPERM"].includes(code ?? "")) throw error;
   }
 }
 
@@ -155,8 +164,7 @@ async function publishAsset<T>(
         // Keep the marker if the published media could not be removed.
       }
     }
-    if (finalRemoved && markerPrepared)
-      await fs.rm(marker, { force: true }).catch(() => undefined);
+    if (finalRemoved && markerPrepared) await fs.rm(marker, { force: true }).catch(() => undefined);
     throw error;
   }
 }
@@ -166,14 +174,20 @@ export async function completeAssetPublications(
   directory: string,
   assets: Iterable<Pick<MediaAsset, "path">>,
 ): Promise<void> {
-  const markers = [...new Set([...assets]
-    .map((asset) => pendingMarker(directory, asset.path))
-    .filter((marker): marker is string => Boolean(marker)))];
-  const results = await Promise.allSettled(markers.map((marker) => fs.rm(marker, { force: true })));
-  const failures = results.filter((result): result is PromiseRejectedResult =>
-    result.status === "rejected");
+  const markers = [
+    ...new Set(
+      [...assets]
+        .map(asset => pendingMarker(directory, asset.path))
+        .filter((marker): marker is string => Boolean(marker)),
+    ),
+  ];
+  const results = await Promise.allSettled(markers.map(marker => fs.rm(marker, { force: true })));
+  const failures = results.filter((result): result is PromiseRejectedResult => result.status === "rejected");
   if (failures.length)
-    throw new AggregateError(failures.map((result) => result.reason), "已登记素材标记清理失败");
+    throw new AggregateError(
+      failures.map(result => result.reason),
+      "已登记素材标记清理失败",
+    );
 }
 
 /** A failed unrecorded operation may discard only its own new media. */
@@ -198,7 +212,7 @@ export async function inspectPendingAssetPublications(
     const match = pendingAssetPattern.exec(entry.name);
     if (!match) continue;
     const marker = path.join(directory, entry.name);
-    if (!await isAbandonedPublicationMarker(marker)) continue;
+    if (!(await isAbandonedPublicationMarker(marker))) continue;
     const file = path.join(directory, match[1]);
     const stat = await fs.lstat(file).catch(error => {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
@@ -216,7 +230,7 @@ export async function inspectPendingAssetPublications(
 /** Describe an intact, abandoned app-owned file without copying or deleting it. */
 export async function describePendingAsset(directory: string, file: string): Promise<MediaAsset> {
   const marker = pendingMarker(directory, file);
-  if (!path.isAbsolute(file) || !marker || !await isAbandonedPublicationMarker(marker))
+  if (!path.isAbsolute(file) || !marker || !(await isAbandonedPublicationMarker(marker)))
     throw new Error("此素材没有可恢复的异常中断标记");
   const ext = path.extname(file).toLowerCase();
   const type = types[ext];
@@ -225,21 +239,25 @@ export async function describePendingAsset(directory: string, file: string): Pro
     throw new Error("待恢复素材不是有效媒体文件或超过 4GB 限制");
   let metadata: { width?: number; height?: number; duration?: number };
   if (type.kind === "lut") {
-    parseCube(await fs.readFile(file, "utf8")); metadata = {};
+    parseCube(await fs.readFile(file, "utf8"));
+    metadata = {};
   } else if (type.kind === "image") {
     const image = await sharp(file, { limitInputPixels: 100_000_000 }).metadata();
-    if (!image.width || !image.height)
-      throw new Error("待恢复图片无法读取尺寸");
+    if (!image.width || !image.height) throw new Error("待恢复图片无法读取尺寸");
     metadata = { width: image.width, height: image.height };
   } else {
     const timed = await probe(file);
-    if (!timed.duration)
-      throw new Error("待恢复媒体没有可读取的时长");
+    if (!timed.duration) throw new Error("待恢复媒体没有可读取的时长");
     metadata = { width: timed.width, height: timed.height, duration: timed.duration };
   }
   const after = await fs.lstat(file);
-  if (!after.isFile() || before.dev !== after.dev || before.ino !== after.ino ||
-      before.size !== after.size || before.mtimeMs !== after.mtimeMs)
+  if (
+    !after.isFile() ||
+    before.dev !== after.dev ||
+    before.ino !== after.ino ||
+    before.size !== after.size ||
+    before.mtimeMs !== after.mtimeMs
+  )
     throw new Error("待恢复媒体在检查期间发生变化，请重新检查文件");
   const id = path.basename(file, ext);
   return {
@@ -301,7 +319,7 @@ export async function executable(command: string): Promise<string> {
     ...String(process.env.PATH ?? "")
       .split(path.delimiter)
       .filter(Boolean)
-      .map((dir) => path.join(dir, name)),
+      .map(dir => path.join(dir, name)),
   ];
   for (const candidate of candidates) {
     try {
@@ -331,40 +349,63 @@ export interface MediaRuntimeInfo extends InstalledMediaCapabilities {
   version: string;
   hasVideoToolbox: boolean;
   hasAacAt: boolean;
-  processMedia:ReturnType<typeof processMediaCapabilities>;
+  processMedia: ReturnType<typeof processMediaCapabilities>;
 }
-let mediaRuntimeCache: {key: string; result: Promise<MediaRuntimeInfo>} | undefined;
+let mediaRuntimeCache: { key: string; result: Promise<MediaRuntimeInfo> } | undefined;
 export function mediaRuntimeInfo(): Promise<MediaRuntimeInfo> {
   const key = JSON.stringify([mediaBinDirectories(), process.env.PATH]);
   if (mediaRuntimeCache?.key === key) return mediaRuntimeCache.result;
   const result = (async (): Promise<MediaRuntimeInfo> => {
     const [ffmpeg, ffprobe] = await Promise.all([executable("ffmpeg"), executable("ffprobe")]);
     const [version, encoderList, decoderList, filterList, muxerList] = await Promise.all([
-      runMedia(ffmpeg, ["-version"]), runMedia(ffmpeg, ["-hide_banner", "-encoders"]),
-      runMedia(ffmpeg, ["-hide_banner", "-decoders"]),runMedia(ffmpeg, ["-hide_banner", "-filters"]),runMedia(ffmpeg, ["-hide_banner", "-muxers"]),
+      runMedia(ffmpeg, ["-version"]),
+      runMedia(ffmpeg, ["-hide_banner", "-encoders"]),
+      runMedia(ffmpeg, ["-hide_banner", "-decoders"]),
+      runMedia(ffmpeg, ["-hide_banner", "-filters"]),
+      runMedia(ffmpeg, ["-hide_banner", "-muxers"]),
     ]);
-    const names=(list:string,pattern:RegExp)=>[...new Set([...list.matchAll(pattern)].flatMap(m=>m[1].split(",")))].sort();
-    const installed={encoders:names(encoderList,/^\s*[VAS][A-Z.]{5}\s+(\w+)\s/gm),decoders:names(decoderList,/^\s*[VAS][A-Z.]{5}\s+(\w+)\s/gm),
-      filters:names(filterList,/^\s*[TSC.]{2,3}\s+(\w+)\s/gm),muxers:names(muxerList,/^\s*E\s+([a-z0-9_,]+)\s/gm)};
-    const bundled = (file: string) => bundledMediaBinDirectories().some(dir => path.resolve(dir, path.basename(file)) === path.resolve(file));
-    return {ffmpeg, ffprobe, source: bundled(ffmpeg) && bundled(ffprobe) ? "bundled" : "system",
-      version: version.split(/\r?\n/)[0],...installed,processMedia:processMediaCapabilities(installed),hasVideoToolbox: installed.encoders.includes("h264_videotoolbox"), hasAacAt: installed.encoders.includes("aac_at")};
+    const names = (list: string, pattern: RegExp) =>
+      [...new Set([...list.matchAll(pattern)].flatMap(m => m[1].split(",")))].sort();
+    const installed = {
+      encoders: names(encoderList, /^\s*[VAS][A-Z.]{5}\s+(\w+)\s/gm),
+      decoders: names(decoderList, /^\s*[VAS][A-Z.]{5}\s+(\w+)\s/gm),
+      filters: names(filterList, /^\s*[TSC.]{2,3}\s+(\w+)\s/gm),
+      muxers: names(muxerList, /^\s*E\s+([a-z0-9_,]+)\s/gm),
+    };
+    const bundled = (file: string) =>
+      bundledMediaBinDirectories().some(dir => path.resolve(dir, path.basename(file)) === path.resolve(file));
+    return {
+      ffmpeg,
+      ffprobe,
+      source: bundled(ffmpeg) && bundled(ffprobe) ? "bundled" : "system",
+      version: version.split(/\r?\n/)[0],
+      ...installed,
+      processMedia: processMediaCapabilities(installed),
+      hasVideoToolbox: installed.encoders.includes("h264_videotoolbox"),
+      hasAacAt: installed.encoders.includes("aac_at"),
+    };
   })();
-  mediaRuntimeCache = {key, result};
-  void result.catch(() => { if (mediaRuntimeCache?.result === result) mediaRuntimeCache = undefined; });
+  mediaRuntimeCache = { key, result };
+  void result.catch(() => {
+    if (mediaRuntimeCache?.result === result) mediaRuntimeCache = undefined;
+  });
   return result;
 }
 type H264EncoderOptions = {
-  crf?: number; preset?: string; pixFmt?: string;
-  tune?: string; x264Params?: string;
+  crf?: number;
+  preset?: string;
+  pixFmt?: string;
+  tune?: string;
+  x264Params?: string;
   profile?: "baseline" | "main" | "high";
-  gop?: number; bframes?: number;
+  gop?: number;
+  bframes?: number;
 };
 type H264Encoder = "libx264" | "h264_videotoolbox" | "h264_mf" | "libopenh264";
 const h264EncoderCache = new Map<string, Promise<H264Encoder>>();
 /** Resolve capabilities per actual executable, sharing concurrent probes and retrying failures. */
 export async function h264EncoderArgs(options: H264EncoderOptions = {}): Promise<string[]> {
-  const {crf, preset, pixFmt, tune, x264Params, profile, gop, bframes} = options;
+  const { crf, preset, pixFmt, tune, x264Params, profile, gop, bframes } = options;
   if (crf !== undefined && (!Number.isFinite(crf) || crf < 0 || crf > 51))
     throw new Error("H.264 CRF 必须在 0 到 51 之间");
   const binary = await executable("ffmpeg");
@@ -376,10 +417,31 @@ export async function h264EncoderArgs(options: H264EncoderOptions = {}): Promise
       if (/\bh264_videotoolbox\b/.test(encoders)) return "h264_videotoolbox";
       if (/\bh264_mf\b/.test(encoders)) {
         // Verify Media Foundation H.264 works on this Windows installation (Windows N / broken drivers lack it).
-        const ok = await runMedia(binary, [
-          "-hide_banner", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=160x96:r=30",
-          "-frames:v", "2", "-c:v", "h264_mf", "-pix_fmt", "yuv420p", "-f", "null", "-",
-        ], { timeoutMs: 15_000 }).then(() => true, () => false);
+        const ok = await runMedia(
+          binary,
+          [
+            "-hide_banner",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=s=160x96:r=30",
+            "-frames:v",
+            "2",
+            "-c:v",
+            "h264_mf",
+            "-pix_fmt",
+            "yuv420p",
+            "-f",
+            "null",
+            "-",
+          ],
+          { timeoutMs: 15_000 },
+        ).then(
+          () => true,
+          () => false,
+        );
         if (ok) return "h264_mf";
       }
       if (/\blibopenh264\b/.test(encoders)) return "libopenh264";
@@ -387,7 +449,9 @@ export async function h264EncoderArgs(options: H264EncoderOptions = {}): Promise
     })();
     h264EncoderCache.set(binary, encoder);
     const pending = encoder;
-    void pending.catch(() => { if (h264EncoderCache.get(binary) === pending) h264EncoderCache.delete(binary); });
+    void pending.catch(() => {
+      if (h264EncoderCache.get(binary) === pending) h264EncoderCache.delete(binary);
+    });
   }
   const selected = await encoder;
   const args = ["-c:v", selected];
@@ -417,28 +481,34 @@ export async function h264EncoderArgs(options: H264EncoderOptions = {}): Promise
     args.push("-b:v", q <= 18 ? "10M" : q <= 22 ? "6M" : "4M");
   }
   if (pixFmt !== undefined) args.push("-pix_fmt", pixFmt);
-  if (profile !== undefined && (selected === "libx264" || selected === "h264_videotoolbox")) args.push("-profile:v", profile);
+  if (profile !== undefined && (selected === "libx264" || selected === "h264_videotoolbox"))
+    args.push("-profile:v", profile);
   if (gop !== undefined) args.push("-g", String(gop));
-  if (bframes !== undefined && (selected === "libx264" || selected === "h264_videotoolbox")) args.push("-bf", String(bframes));
+  if (bframes !== undefined && (selected === "libx264" || selected === "h264_videotoolbox"))
+    args.push("-bf", String(bframes));
   return args;
 }
 export function runMedia(
   name: string,
   args: string[],
-  options: { signal?: AbortSignal; timeoutMs?: number; onStdout?: (chunk: Buffer) => void; onStderr?: (chunk: Buffer) => void; cwd?:string;
-    input?: (write: (chunk: Buffer) => Promise<void>, signal: AbortSignal) => Promise<void> } = {},
+  options: {
+    signal?: AbortSignal;
+    timeoutMs?: number;
+    onStdout?: (chunk: Buffer) => void;
+    onStderr?: (chunk: Buffer) => void;
+    cwd?: string;
+    input?: (write: (chunk: Buffer) => Promise<void>, signal: AbortSignal) => Promise<void>;
+  } = {},
 ): Promise<string> {
   return trackMediaOperation(async () => {
     const scopeSignal = mediaOperationSignal();
     const signal =
-      options.signal && scopeSignal
-        ? AbortSignal.any([options.signal, scopeSignal])
-        : (options.signal ?? scopeSignal);
+      options.signal && scopeSignal ? AbortSignal.any([options.signal, scopeSignal]) : (options.signal ?? scopeSignal);
     signal?.throwIfAborted();
     const binary = await executable(name);
     signal?.throwIfAborted();
     return new Promise<string>((resolve, reject) => {
-      const child = spawn(binary, args, { shell: false, windowsHide: true,cwd:options.cwd });
+      const child = spawn(binary, args, { shell: false, windowsHide: true, cwd: options.cwd });
       let output = "";
       let errors = "";
       let failure: Error | undefined;
@@ -450,12 +520,7 @@ export function runMedia(
         child.kill("SIGKILL");
         // close, not kill(), is the point at which no child can write into cleanup paths.
       };
-      const abort = () =>
-        terminate(
-          signal?.reason instanceof Error
-            ? signal.reason
-            : new Error(`${name} 已取消`),
-        );
+      const abort = () => terminate(signal?.reason instanceof Error ? signal.reason : new Error(`${name} 已取消`));
       // timeoutMs=0 disables the deadline; long deadlines rearm in chunks because Node overflows timers above 2^31-1 ms.
       let timer: ReturnType<typeof setTimeout> | undefined;
       if (options.timeoutMs !== 0) {
@@ -470,29 +535,49 @@ export function runMedia(
       signal?.addEventListener("abort", abort, { once: true });
       if (signal?.aborted) abort();
       // Await each write callback: frame producers cannot outrun the encoder.
-      child.stdin.on("error", () => { /* close carries FFmpeg's actionable stderr */ });
-      if (options.input) producer = options.input(chunk => new Promise<void>((done, fail) => {
-        child.stdin.write(chunk, error => error ? fail(error) : done());
-      }), inputController.signal).then(() => { child.stdin.end(); }).catch(error => {
-        // EPIPE is secondary to the child's stderr (e.g. ENOSPC).
-        if (error?.code !== "EPIPE" && error?.code !== "ERR_STREAM_DESTROYED" && !inputController.signal.aborted)
-          terminate(error instanceof Error ? error : new Error(String(error)));
+      child.stdin.on("error", () => {
+        /* close carries FFmpeg's actionable stderr */
       });
+      if (options.input)
+        producer = options
+          .input(
+            chunk =>
+              new Promise<void>((done, fail) => {
+                child.stdin.write(chunk, error => (error ? fail(error) : done()));
+              }),
+            inputController.signal,
+          )
+          .then(() => {
+            child.stdin.end();
+          })
+          .catch(error => {
+            // EPIPE is secondary to the child's stderr (e.g. ENOSPC).
+            if (error?.code !== "EPIPE" && error?.code !== "ERR_STREAM_DESTROYED" && !inputController.signal.aborted)
+              terminate(error instanceof Error ? error : new Error(String(error)));
+          });
       child.stdout.on("data", (d: Buffer) => {
         if (options.onStdout) {
-          try { options.onStdout(d); } catch (error) { terminate(error instanceof Error ? error : new Error(String(error))); }
+          try {
+            options.onStdout(d);
+          } catch (error) {
+            terminate(error instanceof Error ? error : new Error(String(error)));
+          }
         } else output = (output + d.toString()).slice(-2_000_000);
       });
       child.stderr.on("data", (d: Buffer) => {
         if (options.onStderr) {
-          try { options.onStderr(d); } catch (error) { terminate(error instanceof Error ? error : new Error(String(error))); }
+          try {
+            options.onStderr(d);
+          } catch (error) {
+            terminate(error instanceof Error ? error : new Error(String(error)));
+          }
         }
         errors = (errors + d.toString()).slice(-5000);
       });
-      child.once("error", (error) => {
+      child.once("error", error => {
         failure ??= error;
       });
-      child.once("close", async (code) => {
+      child.once("close", async code => {
         inputController.abort(new Error(`${name} 输入已关闭`));
         await producer;
         clearTimeout(timer);
@@ -504,7 +589,10 @@ export function runMedia(
     });
   });
 }
-export async function probe(file: string, signalOrOptions?: AbortSignal | {signal?:AbortSignal;timeoutMs?:number}): Promise<{
+export async function probe(
+  file: string,
+  signalOrOptions?: AbortSignal | { signal?: AbortSignal; timeoutMs?: number },
+): Promise<{
   width?: number;
   height?: number;
   duration?: number;
@@ -512,19 +600,13 @@ export async function probe(file: string, signalOrOptions?: AbortSignal | {signa
   fps?: number;
 }> {
   const value = JSON.parse(
-    await runMedia("ffprobe", [
-      "-v",
-      "error",
-      "-show_streams",
-      "-show_format",
-      "-of",
-      "json",
-      file,
-    ], signalOrOptions && "aborted" in signalOrOptions ? { signal: signalOrOptions } : signalOrOptions),
+    await runMedia(
+      "ffprobe",
+      ["-v", "error", "-show_streams", "-show_format", "-of", "json", file],
+      signalOrOptions && "aborted" in signalOrOptions ? { signal: signalOrOptions } : signalOrOptions,
+    ),
   );
-  const video = value.streams?.find(
-    (s: { codec_type: string }) => s.codec_type === "video",
-  );
+  const video = value.streams?.find((s: { codec_type: string }) => s.codec_type === "video");
   const rotationRaw =
     video?.side_data_list?.find((item: { rotation?: unknown }) => item?.rotation !== undefined)?.rotation ??
     video?.tags?.rotate;
@@ -539,14 +621,14 @@ export async function probe(file: string, signalOrOptions?: AbortSignal | {signa
       : undefined,
     width: rotated ? video?.height : video?.width,
     height: rotated ? video?.width : video?.height,
-    duration: value.format?.format_name === "nut" && video?.codec_name === "rawvideo" &&
-      !value.streams.some((stream: {codec_type:string}) => stream.codec_type === "audio")
-      ? Number(value.format.duration) + Number(video.avg_frame_rate.split("/")[1]) / Number(video.avg_frame_rate.split("/")[0])
-      : Number(value.format?.duration) || undefined,
-    audio:
-      value.streams?.some(
-        (s: { codec_type: string }) => s.codec_type === "audio",
-      ) ?? false,
+    duration:
+      value.format?.format_name === "nut" &&
+      video?.codec_name === "rawvideo" &&
+      !value.streams.some((stream: { codec_type: string }) => stream.codec_type === "audio")
+        ? Number(value.format.duration) +
+          Number(video.avg_frame_rate.split("/")[1]) / Number(video.avg_frame_rate.split("/")[0])
+        : Number(value.format?.duration) || undefined,
+    audio: value.streams?.some((s: { codec_type: string }) => s.codec_type === "audio") ?? false,
   };
 }
 export async function importAsset(
@@ -564,33 +646,33 @@ export async function importAsset(
     throw new Error("媒体文件为空、不是文件，或超过 4GB 限制");
   if (type.kind === "font" && stat.size > FONT_MAX_BYTES) throw Error("字体超过 32 MiB");
   const id = randomUUID();
-  const { path: destination, value: metadata } = await publishAsset(
-    directory,
-    `${id}${ext}`,
-    async (temporary) => {
-      await assetCopier.copy(file, temporary);
-      // External media can change between the initial stat and copy. The
-      // metadata must describe the exact app-owned bytes we will publish.
-      const copied = await fs.stat(temporary);
-      if (!copied.isFile() || copied.size > 4 * 1024 ** 3 || copied.size === 0)
-        throw new Error("媒体文件为空、不是文件，或超过 4GB 限制");
-      if (type.kind === "lut") { parseCube(await fs.readFile(temporary, "utf8")); return {}; }
-      if (type.kind === "image") {
-        const value = await sharp(temporary, {
-          limitInputPixels: 100_000_000,
-        }).metadata();
-        return { width: value.width, height: value.height };
-      }
-      if (type.kind === "font") {
-        if (copied.size > FONT_MAX_BYTES) throw Error("字体超过 32 MiB");
-        validateFont(await fs.readFile(temporary), ext); return {};
-      }
-      const value = await probe(temporary);
-      if (!value.duration) throw new Error("媒体文件没有可读取的时长");
-      if (type.kind === 'audio' && !value.audio) throw new Error('音频文件没有可读取的音轨');
-      return { width: value.width, height: value.height, duration: value.duration, hasAudio: value.audio };
-    },
-  );
+  const { path: destination, value: metadata } = await publishAsset(directory, `${id}${ext}`, async temporary => {
+    await assetCopier.copy(file, temporary);
+    // External media can change between the initial stat and copy. The
+    // metadata must describe the exact app-owned bytes we will publish.
+    const copied = await fs.stat(temporary);
+    if (!copied.isFile() || copied.size > 4 * 1024 ** 3 || copied.size === 0)
+      throw new Error("媒体文件为空、不是文件，或超过 4GB 限制");
+    if (type.kind === "lut") {
+      parseCube(await fs.readFile(temporary, "utf8"));
+      return {};
+    }
+    if (type.kind === "image") {
+      const value = await sharp(temporary, {
+        limitInputPixels: 100_000_000,
+      }).metadata();
+      return { width: value.width, height: value.height };
+    }
+    if (type.kind === "font") {
+      if (copied.size > FONT_MAX_BYTES) throw Error("字体超过 32 MiB");
+      validateFont(await fs.readFile(temporary), ext);
+      return {};
+    }
+    const value = await probe(temporary);
+    if (!value.duration) throw new Error("媒体文件没有可读取的时长");
+    if (type.kind === "audio" && !value.audio) throw new Error("音频文件没有可读取的音轨");
+    return { width: value.width, height: value.height, duration: value.duration, hasAudio: value.audio };
+  });
   return {
     id,
     name: path.basename(file),
@@ -610,27 +692,34 @@ async function importModelAsset(file: string, directory: string, source: MediaAs
   try {
     const normalized = await normalizeModel(file, work);
     const id = randomUUID();
-    const { path: destination } = await publishAsset(directory, `${id}.glb`, async (temporary) => {
+    const { path: destination } = await publishAsset(directory, `${id}.glb`, async temporary => {
       await fs.copyFile(normalized.file, temporary, fsConstants.COPYFILE_EXCL);
       return {};
     });
-    return { id, name: path.basename(file), kind: "model", path: destination, url: mediaURL(id), model: normalized.model, createdAt: new Date().toISOString(), source };
-  } finally { await fs.rm(work, { recursive: true, force: true }); }
+    return {
+      id,
+      name: path.basename(file),
+      kind: "model",
+      path: destination,
+      url: mediaURL(id),
+      model: normalized.model,
+      createdAt: new Date().toISOString(),
+      source,
+    };
+  } finally {
+    await fs.rm(work, { recursive: true, force: true });
+  }
 }
 
 /** Persist a bitmap copied from another app as an app-owned local image. */
-export async function importClipboardPng(
-  png: Buffer,
-  directory: string,
-): Promise<MediaAsset> {
-  if (!png.length || png.length > 100 * 1024 * 1024)
-    throw new Error("剪贴板图片为空或超过 100 MiB");
+export async function importClipboardPng(png: Buffer, directory: string): Promise<MediaAsset> {
+  if (!png.length || png.length > 100 * 1024 * 1024) throw new Error("剪贴板图片为空或超过 100 MiB");
   const metadata = await sharp(png, { limitInputPixels: 100_000_000 }).metadata();
-  if (!metadata.width || !metadata.height)
-    throw new Error("剪贴板图片无法读取");
+  if (!metadata.width || !metadata.height) throw new Error("剪贴板图片无法读取");
   const id = randomUUID();
   const { path: file } = await publishAsset(directory, `${id}.png`, temporary =>
-    fs.writeFile(temporary, png, { flag: "wx", mode: 0o600 }));
+    fs.writeFile(temporary, png, { flag: "wx", mode: 0o600 }),
+  );
   return {
     id,
     name: "剪贴板图片.png",
@@ -655,12 +744,10 @@ export async function mediaResponse(
   if (!asset) return new Response("Not found", { status: 404 });
   const resolved = await fs.realpath(asset.path).catch(() => "");
   const root = await fs.realpath(directory);
-  if (!resolved.startsWith(`${root}${path.sep}`))
-    return new Response("Forbidden", { status: 403 });
+  if (!resolved.startsWith(`${root}${path.sep}`)) return new Response("Forbidden", { status: 403 });
   const stat = await fs.stat(resolved);
   const headers: Record<string, string> = {
-    "Content-Type":
-      types[path.extname(resolved)]?.mime ?? "application/octet-stream",
+    "Content-Type": types[path.extname(resolved)]?.mime ?? "application/octet-stream",
     "Accept-Ranges": "bytes",
     "Cache-Control": cacheControl,
     "Access-Control-Allow-Origin": "*",
@@ -681,12 +768,7 @@ export async function mediaResponse(
       start = Number(matched[1]);
       if (matched[2]) end = Math.min(Number(matched[2]), end);
     }
-    if (
-      !Number.isSafeInteger(start) ||
-      !Number.isSafeInteger(end) ||
-      start > end ||
-      start < 0
-    )
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end || start < 0)
       return new Response(null, {
         status: 416,
         headers: { "Content-Range": `bytes */${stat.size}` },
@@ -698,9 +780,7 @@ export async function mediaResponse(
   return new Response(
     request.method === "HEAD"
       ? null
-      : (Readable.toWeb(
-          createReadStream(resolved, { start, end }),
-        ) as ReadableStream<Uint8Array>),
+      : (Readable.toWeb(createReadStream(resolved, { start, end })) as ReadableStream<Uint8Array>),
     { status, headers },
   );
 }
@@ -712,147 +792,170 @@ export async function editImageAsset(
   onDependencies?: (assets: MediaAsset[]) => void | Promise<void>,
 ): Promise<MediaAsset[]> {
   return trackMediaOperation(async () => {
-  const check = throwIfMediaOperationAborted;
-  check();
-  if (asset.kind !== "image") throw new Error("此操作只支持图片");
-  if ((asset.doodleLayer && preservesDoodleLayer(input.operation)) || (input.operation === "doodle" && (asset.doodleLayer?.version === 2 || input.marks?.some(mark => mark.frame))))
-    return editLayeredImage(asset, input, directory, baseAsset, onDependencies, { editPlain: editImageAsset, publish: importAsset, discard: discardPublishedAsset });
-  const metadata = await sharp(asset.path, { limitInputPixels: 100_000_000 }).metadata();
-  check();
-  const coordinateSpace = imageCoordinateSpaceSchema.parse(input.coordinateSpace ?? "stored");
-  const oriented = coordinateSpace === "display" || input.operation === "transform" || input.operation === "convert";
-  const format = input.operation === "convert" ? imageFormatSchema.parse(input.format) : "png";
-  if (input.operation === "convert" && ((input.quality !== undefined && (!Number.isInteger(input.quality) || input.quality < 1 || input.quality > 100)) || (input.background !== undefined && !/^#[0-9a-fA-F]{6}$/.test(input.background))))
-    throw new Error("导出质量或背景颜色无效");
-  const { width, height } = oriented
-    ? displayedImageSize(metadata.width!, metadata.height!, metadata.orientation)
-    : { width: metadata.width!, height: metadata.height! };
-  const transform = input.operation === "transform" ? imageTransformSchema.parse({
-    rotation: input.rotation, flipHorizontal: input.flipHorizontal, flipVertical: input.flipVertical,
-  }) : undefined;
-  const integer = (v: number | undefined, fallback: number, max: number) => {
-    const n = v ?? fallback;
-    if (!Number.isInteger(n) || n < 1 || n > max)
-      throw new Error("图片尺寸超出有效范围");
-    return n;
-  };
-  const temporary = await fs.mkdtemp(path.join(directory, ".image-"));
-  const files: string[] = [];
-  let completed: MediaAsset[] = [];
-  let doodleLayer: DoodleLayer | undefined;
-  try {
+    const check = throwIfMediaOperationAborted;
     check();
-    // Decode orientation before extract/rotate. Sharp merges repeated rotate calls,
-    // so a separate buffer keeps EXIF and the user's rotation independent.
-    const source = oriented && input.operation !== "doodle" ? await sharp(asset.path, { limitInputPixels: 100_000_000 }).rotate().png().toBuffer() : asset.path;
+    if (asset.kind !== "image") throw new Error("此操作只支持图片");
+    if (
+      (asset.doodleLayer && preservesDoodleLayer(input.operation)) ||
+      (input.operation === "doodle" && (asset.doodleLayer?.version === 2 || input.marks?.some(mark => mark.frame)))
+    )
+      return editLayeredImage(asset, input, directory, baseAsset, onDependencies, {
+        editPlain: editImageAsset,
+        publish: importAsset,
+        discard: discardPublishedAsset,
+      });
+    const metadata = await sharp(asset.path, { limitInputPixels: 100_000_000 }).metadata();
     check();
-    if (input.operation === "split") {
-      const grid = input.grid ?? 2;
-      if (![2, 3, 4].includes(grid) || width < grid || height < grid)
-        throw new Error("切分只支持 2×2、3×3、4×4，图片尺寸不能小于网格");
-      for (let y = 0; y < grid; y++)
-        for (let x = 0; x < grid; x++) {
-          check();
-          const left = Math.floor((x * width) / grid),
-            top = Math.floor((y * height) / grid);
-          const file = path.join(
-            temporary,
-            `tile-${y + 1}-${x + 1}.png`,
-          );
-          await sharp(source, { limitInputPixels: 100_000_000 })
-            .extract({
-              left,
-              top,
-              width: Math.floor(((x + 1) * width) / grid) - left,
-              height: Math.floor(((y + 1) * height) / grid) - top,
-            })
-            .png()
-            .toFile(file);
-          files.push(file);
-        }
-    } else {
-      let pipeline = sharp(source, { limitInputPixels: 100_000_000 });
-      const file = path.join(
-        temporary,
-        `edited-${input.operation}.${format === "jpeg" ? "jpg" : format}`,
-      );
-      if (input.operation === "doodle") {
-        // Reject malformed marks before decoding the entire source image.
-        const marks = doodleMarksSchema.parse(input.marks).map(mark=>({...mark,id:mark.id ?? randomUUID()}));
-        if(!marks.length && !asset.doodleLayer) throw new Error("请先添加标注");
-        const original=asset.doodleLayer ? baseAsset : asset;
-        if(!original || original.kind!=="image" || original.doodleLayer || original.id!==(asset.doodleLayer?.baseAssetId ?? asset.id)) throw new Error("可编辑标注的原图缺失，请重新读取");
-        doodleLayer=doodleLayerSchema.parse({version:1,baseAssetId:original.id,marks});
-        const composed = path.join(temporary, "doodle-composition.png");
-        await compositeDoodleFile(original.path, marks, composed);
-        check();
-        pipeline = sharp(composed);
-      } else if (input.operation === "convert") {
-        if (format === "jpeg") pipeline = pipeline.flatten({ background: input.background ?? "#ffffff" });
-      } else if (transform) {
-        // Sharp applies flip/flop before rotation regardless of call order.
-        // Materialize the rotation so the public contract is rotate THEN flip.
-        if (transform.rotation) pipeline = sharp(await pipeline.rotate(transform.rotation).png().toBuffer());
-        if (transform.flipHorizontal) pipeline = pipeline.flop();
-        if (transform.flipVertical) pipeline = pipeline.flip();
-      } else if (input.operation === "resize") {
-        const w = integer(input.width, width, 16384),
-          h = integer(input.height, height, 16384);
-        if (w * h > 100_000_000) throw new Error("图片总像素超过 1 亿");
-        pipeline = pipeline.resize(w, h, { fit: imageResizeFitSchema.parse(input.fit??"fill") });
-      } else if (input.operation === "crop") {
-        const left = input.x ?? 0,
-          top = input.y ?? 0;
-        if (
-          !Number.isInteger(left) ||
-          !Number.isInteger(top) ||
-          left < 0 ||
-          top < 0
-        )
-          throw new Error("裁剪位置无效");
-        const w = integer(input.width, width - left, width),
-          h = integer(input.height, height - top, height);
-        if (left + w > width || top + h > height)
-          throw new Error("裁剪超出图片边界");
-        pipeline = pipeline.extract({ left, top, width: w, height: h });
-      } else throw new Error("不支持的图片操作");
-      await (format === "jpeg" ? pipeline.jpeg({ quality: input.quality ?? 90, chromaSubsampling: "4:4:4" })
-        : format === "webp" ? pipeline.webp({ quality: input.quality ?? 90 }) : pipeline.png()).toFile(file);
+    const coordinateSpace = imageCoordinateSpaceSchema.parse(input.coordinateSpace ?? "stored");
+    const oriented = coordinateSpace === "display" || input.operation === "transform" || input.operation === "convert";
+    const format = input.operation === "convert" ? imageFormatSchema.parse(input.format) : "png";
+    if (
+      input.operation === "convert" &&
+      ((input.quality !== undefined &&
+        (!Number.isInteger(input.quality) || input.quality < 1 || input.quality > 100)) ||
+        (input.background !== undefined && !/^#[0-9a-fA-F]{6}$/.test(input.background)))
+    )
+      throw new Error("导出质量或背景颜色无效");
+    const { width, height } = oriented
+      ? displayedImageSize(metadata.width!, metadata.height!, metadata.orientation)
+      : { width: metadata.width!, height: metadata.height! };
+    const transform =
+      input.operation === "transform"
+        ? imageTransformSchema.parse({
+            rotation: input.rotation,
+            flipHorizontal: input.flipHorizontal,
+            flipVertical: input.flipVertical,
+          })
+        : undefined;
+    const integer = (v: number | undefined, fallback: number, max: number) => {
+      const n = v ?? fallback;
+      if (!Number.isInteger(n) || n < 1 || n > max) throw new Error("图片尺寸超出有效范围");
+      return n;
+    };
+    const temporary = await fs.mkdtemp(path.join(directory, ".image-"));
+    const files: string[] = [];
+    let completed: MediaAsset[] = [];
+    let doodleLayer: DoodleLayer | undefined;
+    try {
       check();
-      files.push(file);
+      // Decode orientation before extract/rotate. Sharp merges repeated rotate calls,
+      // so a separate buffer keeps EXIF and the user's rotation independent.
+      const source =
+        oriented && input.operation !== "doodle"
+          ? await sharp(asset.path, { limitInputPixels: 100_000_000 }).rotate().png().toBuffer()
+          : asset.path;
+      check();
+      if (input.operation === "split") {
+        const grid = input.grid ?? 2;
+        if (![2, 3, 4].includes(grid) || width < grid || height < grid)
+          throw new Error("切分只支持 2×2、3×3、4×4，图片尺寸不能小于网格");
+        for (let y = 0; y < grid; y++)
+          for (let x = 0; x < grid; x++) {
+            check();
+            const left = Math.floor((x * width) / grid),
+              top = Math.floor((y * height) / grid);
+            const file = path.join(temporary, `tile-${y + 1}-${x + 1}.png`);
+            await sharp(source, { limitInputPixels: 100_000_000 })
+              .extract({
+                left,
+                top,
+                width: Math.floor(((x + 1) * width) / grid) - left,
+                height: Math.floor(((y + 1) * height) / grid) - top,
+              })
+              .png()
+              .toFile(file);
+            files.push(file);
+          }
+      } else {
+        let pipeline = sharp(source, { limitInputPixels: 100_000_000 });
+        const file = path.join(temporary, `edited-${input.operation}.${format === "jpeg" ? "jpg" : format}`);
+        if (input.operation === "doodle") {
+          // Reject malformed marks before decoding the entire source image.
+          const marks = doodleMarksSchema.parse(input.marks).map(mark => ({ ...mark, id: mark.id ?? randomUUID() }));
+          if (!marks.length && !asset.doodleLayer) throw new Error("请先添加标注");
+          const original = asset.doodleLayer ? baseAsset : asset;
+          if (
+            !original ||
+            original.kind !== "image" ||
+            original.doodleLayer ||
+            original.id !== (asset.doodleLayer?.baseAssetId ?? asset.id)
+          )
+            throw new Error("可编辑标注的原图缺失，请重新读取");
+          doodleLayer = doodleLayerSchema.parse({ version: 1, baseAssetId: original.id, marks });
+          const composed = path.join(temporary, "doodle-composition.png");
+          await compositeDoodleFile(original.path, marks, composed);
+          check();
+          pipeline = sharp(composed);
+        } else if (input.operation === "convert") {
+          if (format === "jpeg") pipeline = pipeline.flatten({ background: input.background ?? "#ffffff" });
+        } else if (transform) {
+          // Sharp applies flip/flop before rotation regardless of call order.
+          // Materialize the rotation so the public contract is rotate THEN flip.
+          if (transform.rotation) pipeline = sharp(await pipeline.rotate(transform.rotation).png().toBuffer());
+          if (transform.flipHorizontal) pipeline = pipeline.flop();
+          if (transform.flipVertical) pipeline = pipeline.flip();
+        } else if (input.operation === "resize") {
+          const w = integer(input.width, width, 16384),
+            h = integer(input.height, height, 16384);
+          if (w * h > 100_000_000) throw new Error("图片总像素超过 1 亿");
+          pipeline = pipeline.resize(w, h, { fit: imageResizeFitSchema.parse(input.fit ?? "fill") });
+        } else if (input.operation === "crop") {
+          const left = input.x ?? 0,
+            top = input.y ?? 0;
+          if (!Number.isInteger(left) || !Number.isInteger(top) || left < 0 || top < 0) throw new Error("裁剪位置无效");
+          const w = integer(input.width, width - left, width),
+            h = integer(input.height, height - top, height);
+          if (left + w > width || top + h > height) throw new Error("裁剪超出图片边界");
+          pipeline = pipeline.extract({ left, top, width: w, height: h });
+        } else throw new Error("不支持的图片操作");
+        await (
+          format === "jpeg"
+            ? pipeline.jpeg({ quality: input.quality ?? 90, chromaSubsampling: "4:4:4" })
+            : format === "webp"
+              ? pipeline.webp({ quality: input.quality ?? 90 })
+              : pipeline.png()
+        ).toFile(file);
+        check();
+        files.push(file);
+      }
+      // Wait for every parallel import before rolling back. Promise.all would
+      // reject while other tiles were still publishing their final files.
+      check();
+      const imported = await Promise.allSettled(files.map(file => importAsset(file, directory, "edit", asset.id)));
+      const failures = imported.filter((result): result is PromiseRejectedResult => result.status === "rejected");
+      completed = imported
+        .filter((result): result is PromiseFulfilledResult<MediaAsset> => result.status === "fulfilled")
+        .map(result => result.value);
+      check();
+      if (failures.length) {
+        if (failures.length === 1) throw failures[0].reason;
+        throw new AggregateError(
+          failures.map(result => result.reason),
+          "图片切分失败",
+        );
+      }
+      await fs.rm(temporary, { recursive: true, force: true });
+      check();
+      return completed.map(result => (doodleLayer ? { ...result, doodleLayer } : result));
+    } catch (error) {
+      const cleanup = await Promise.allSettled(completed.map(result => discardPublishedAsset(directory, result.path)));
+      const failures: unknown[] = cleanup
+        .filter((result): result is PromiseRejectedResult => result.status === "rejected")
+        .map(result => result.reason);
+      try {
+        await fs.rm(temporary, { recursive: true, force: true });
+      } catch (cleanupError) {
+        failures.push(cleanupError);
+      }
+      if (failures.length)
+        throw new AggregateError([error, ...failures], error instanceof Error ? error.message : String(error), {
+          cause: error,
+        });
+      throw error;
     }
-    // Wait for every parallel import before rolling back. Promise.all would
-    // reject while other tiles were still publishing their final files.
-    check();
-    const imported = await Promise.allSettled(
-      files.map((file) => importAsset(file, directory, "edit", asset.id)),
-    );
-    const failures = imported.filter((result): result is PromiseRejectedResult =>
-      result.status === "rejected");
-    completed = imported.filter((result): result is PromiseFulfilledResult<MediaAsset> =>
-      result.status === "fulfilled").map((result) => result.value);
-    check();
-    if (failures.length) {
-      if (failures.length === 1) throw failures[0].reason;
-      throw new AggregateError(failures.map((result) => result.reason), "图片切分失败");
-    }
-    await fs.rm(temporary, { recursive: true, force: true });
-    check();
-    return completed.map(result=>doodleLayer ? {...result,doodleLayer} : result);
-  } catch (error) {
-    const cleanup = await Promise.allSettled(completed.map(result => discardPublishedAsset(directory, result.path)));
-    const failures: unknown[] = cleanup.filter((result): result is PromiseRejectedResult => result.status === "rejected").map(result => result.reason);
-    try { await fs.rm(temporary, { recursive: true, force: true }); } catch (cleanupError) { failures.push(cleanupError); }
-    if (failures.length) throw new AggregateError([error, ...failures], error instanceof Error ? error.message : String(error), { cause: error });
-    throw error;
-  }
   });
 }
-export async function captureVideoFrame(
-  asset: MediaAsset,
-  time: number,
-  directory: string,
-): Promise<MediaAsset> {
+export async function captureVideoFrame(asset: MediaAsset, time: number, directory: string): Promise<MediaAsset> {
   if (
     !asset ||
     asset.kind !== "video" ||
@@ -865,40 +968,20 @@ export async function captureVideoFrame(
     throw new Error("无效的视频或帧时间");
   const root = await fs.realpath(directory);
   const source = await fs.realpath(asset.path);
-  if (!source.startsWith(`${root}${path.sep}`))
-    throw new Error("只能提取项目素材目录内的视频帧");
+  if (!source.startsWith(`${root}${path.sep}`)) throw new Error("只能提取项目素材目录内的视频帧");
   const stat = await fs.stat(source);
   if (!stat.isFile() || !stat.size || stat.size > 4 * 1024 ** 3)
     throw new Error("源视频为空、不是文件，或超过 4GB 限制");
-  const localInput = [
-    "-protocol_whitelist",
-    "file",
-    "-format_whitelist",
-    "mov,matroska,webm",
-  ];
+  const localInput = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm"];
   const metadata = JSON.parse(
-    await runMedia("ffprobe", [
-      "-v",
-      "error",
-      ...localInput,
-      "-show_streams",
-      "-show_format",
-      "-of",
-      "json",
-      source,
-    ]),
+    await runMedia("ffprobe", ["-v", "error", ...localInput, "-show_streams", "-show_format", "-of", "json", source]),
   );
   const stream = metadata.streams?.find(
     (value: { codec_type?: string; disposition?: { attached_pic?: number } }) =>
       value.codec_type === "video" && value.disposition?.attached_pic !== 1,
   );
   const actualDuration = Number(metadata.format?.duration);
-  if (
-    !stream ||
-    !Number.isInteger(stream.index) ||
-    !Number.isFinite(actualDuration) ||
-    actualDuration <= 0
-  )
+  if (!stream || !Number.isInteger(stream.index) || !Number.isFinite(actualDuration) || actualDuration <= 0)
     throw new Error("素材中没有可读取的视频流或时长");
   if (Math.abs(actualDuration - asset.duration!) > 0.001)
     throw new Error("源视频实际时长与素材记录不符，请重新导入素材");
@@ -909,21 +992,14 @@ export async function captureVideoFrame(
   // video end over container duration; otherwise an EOF seek can return no frame.
   const videoEnd =
     Number.isFinite(streamDuration) && streamDuration > 0
-      ? Math.max(
-          0,
-          (Number.isFinite(streamStart) ? streamStart : formatStart) -
-            formatStart,
-        ) + streamDuration
+      ? Math.max(0, (Number.isFinite(streamStart) ? streamStart : formatStart) - formatStart) + streamDuration
       : actualDuration;
-  const [numerator, denominator] = String(
-    stream.avg_frame_rate ?? stream.r_frame_rate,
-  )
+  const [numerator, denominator] = String(stream.avg_frame_rate ?? stream.r_frame_rate)
     .split("/")
     .map(Number);
   const fps = numerator / denominator;
   const lastFrame = time === asset.duration;
-  if (!lastFrame && time > videoEnd + 1e-9)
-    throw new Error("该时间已超过视频画面时长；请选择末帧或更早的时间");
+  if (!lastFrame && time > videoEnd + 1e-9) throw new Error("该时间已超过视频画面时长；请选择末帧或更早的时间");
   const temporary = await fs.mkdtemp(path.join(root, ".frame-"));
   try {
     const file = path.join(temporary, "video-frame.png");
@@ -941,9 +1017,7 @@ export async function captureVideoFrame(
         source,
         "-map",
         `0:${stream.index}`,
-        ...(tail
-          ? ["-t", String(videoEnd - start + 0.001)]
-          : ["-frames:v", "1"]),
+        ...(tail ? ["-t", String(videoEnd - start + 0.001)] : ["-frames:v", "1"]),
         "-fps_mode",
         "passthrough",
         "-f",
@@ -954,7 +1028,7 @@ export async function captureVideoFrame(
         file,
       ]);
       return fs.stat(file).then(
-        (value) => value.isFile() && value.size > 0,
+        value => value.isFile() && value.size > 0,
         () => false,
       );
     };
@@ -973,18 +1047,9 @@ export async function captureVideoFrame(
     // A time inside the final displayed frame can lie after its presentation
     // timestamp. Recover only within its measured frame interval, not a fixed
     // 50 ms clamp (which returned an earlier frame on 60/120 fps videos).
-    if (
-      !captured &&
-      !lastFrame &&
-      Number.isFinite(fps) &&
-      fps > 0 &&
-      time >= videoEnd - 1 / fps - 1e-6
-    )
+    if (!captured && !lastFrame && Number.isFinite(fps) && fps > 0 && time >= videoEnd - 1 / fps - 1e-6)
       captured = await captureTail();
-    if (!captured)
-      throw new Error(
-        "指定时间没有可解码的视频帧；未创建替代图片，请检查视频流时长",
-      );
+    if (!captured) throw new Error("指定时间没有可解码的视频帧；未创建替代图片，请检查视频流时长");
     const result = await importAsset(file, root, "edit", asset.id);
     return {
       ...result,

@@ -12,11 +12,31 @@ const en = {
   sticky: desktopMessage("en", "desktop.canvas.menu.sticky"),
   stickyHint: desktopMessage("en", "desktop.canvas.menu.stickyHint"),
   kinds: {
-    text: { label: desktopMessage("en", "desktop.canvas.menu.kinds.text.label"), generate: desktopMessage("en", "desktop.canvas.menu.kinds.text.generate"), hint: desktopMessage("en", "desktop.canvas.menu.kinds.text.hint") },
-    html: { label: desktopMessage("en", "desktop.canvas.menu.kinds.html.label"), hint: desktopMessage("en", "desktop.canvas.menu.kinds.html.hint"), generate: desktopMessage("en", "desktop.canvas.menu.kinds.html.label") },
-    image: { label: desktopMessage("en", "desktop.canvas.menu.kinds.image.label"), generate: desktopMessage("en", "desktop.canvas.menu.kinds.image.generate"), hint: desktopMessage("en", "desktop.canvas.menu.kinds.image.hint") },
-    video: { label: desktopMessage("en", "desktop.canvas.menu.kinds.video.label"), generate: desktopMessage("en", "desktop.canvas.menu.kinds.video.generate"), hint: desktopMessage("en", "desktop.canvas.menu.kinds.video.hint") },
-    audio: { label: desktopMessage("en", "desktop.canvas.menu.kinds.audio.label"), generate: desktopMessage("en", "desktop.canvas.menu.kinds.audio.generate"), hint: desktopMessage("en", "desktop.canvas.menu.kinds.audio.hint") },
+    text: {
+      label: desktopMessage("en", "desktop.canvas.menu.kinds.text.label"),
+      generate: desktopMessage("en", "desktop.canvas.menu.kinds.text.generate"),
+      hint: desktopMessage("en", "desktop.canvas.menu.kinds.text.hint"),
+    },
+    html: {
+      label: desktopMessage("en", "desktop.canvas.menu.kinds.html.label"),
+      hint: desktopMessage("en", "desktop.canvas.menu.kinds.html.hint"),
+      generate: desktopMessage("en", "desktop.canvas.menu.kinds.html.label"),
+    },
+    image: {
+      label: desktopMessage("en", "desktop.canvas.menu.kinds.image.label"),
+      generate: desktopMessage("en", "desktop.canvas.menu.kinds.image.generate"),
+      hint: desktopMessage("en", "desktop.canvas.menu.kinds.image.hint"),
+    },
+    video: {
+      label: desktopMessage("en", "desktop.canvas.menu.kinds.video.label"),
+      generate: desktopMessage("en", "desktop.canvas.menu.kinds.video.generate"),
+      hint: desktopMessage("en", "desktop.canvas.menu.kinds.video.hint"),
+    },
+    audio: {
+      label: desktopMessage("en", "desktop.canvas.menu.kinds.audio.label"),
+      generate: desktopMessage("en", "desktop.canvas.menu.kinds.audio.generate"),
+      hint: desktopMessage("en", "desktop.canvas.menu.kinds.audio.hint"),
+    },
   },
   emptyEdit: desktopMessage("en", "desktop.canvas.menu.emptyEdit"),
   emptyEditHint: desktopMessage("en", "desktop.canvas.menu.emptyEditHint"),
@@ -68,11 +88,31 @@ const zh: typeof en = {
   sticky: desktopMessage("zh-CN", "desktop.canvas.menu.sticky"),
   stickyHint: desktopMessage("zh-CN", "desktop.canvas.menu.stickyHint"),
   kinds: {
-    text: { label: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.text.label"), generate: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.text.generate"), hint: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.text.hint") },
-    html: { label: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.html.label"), hint: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.html.hint"), generate: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.html.label") },
-    image: { label: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.image.label"), generate: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.image.generate"), hint: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.image.hint") },
-    video: { label: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.video.label"), generate: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.video.generate"), hint: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.video.hint") },
-    audio: { label: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.audio.label"), generate: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.audio.generate"), hint: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.audio.hint") },
+    text: {
+      label: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.text.label"),
+      generate: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.text.generate"),
+      hint: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.text.hint"),
+    },
+    html: {
+      label: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.html.label"),
+      hint: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.html.hint"),
+      generate: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.html.label"),
+    },
+    image: {
+      label: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.image.label"),
+      generate: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.image.generate"),
+      hint: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.image.hint"),
+    },
+    video: {
+      label: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.video.label"),
+      generate: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.video.generate"),
+      hint: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.video.hint"),
+    },
+    audio: {
+      label: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.audio.label"),
+      generate: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.audio.generate"),
+      hint: desktopMessage("zh-CN", "desktop.canvas.menu.kinds.audio.hint"),
+    },
   },
   emptyEdit: desktopMessage("zh-CN", "desktop.canvas.menu.emptyEdit"),
   emptyEditHint: desktopMessage("zh-CN", "desktop.canvas.menu.emptyEditHint"),

@@ -65,8 +65,9 @@ async function fetchAntigravityProvider(): Promise<AgentQuotaProvider> {
     const windows = parseAntigravityUsageJson(stdout);
     if (windows.length === 0) return base;
 
-    const status = await execFileAsync(executable, ["login", "--status"], { ...cliOptions, timeout: 5_000 })
-      .catch(() => undefined);
+    const status = await execFileAsync(executable, ["login", "--status"], { ...cliOptions, timeout: 5_000 }).catch(
+      () => undefined,
+    );
     const accountLabel = status && parseAntigravityAccountLabel(status.stdout);
     return { ...base, authenticated: true, accountLabel, windows, fetchedAt: new Date().toISOString() };
   };
@@ -109,7 +110,7 @@ async function fetchCodexProvider(resources: RuntimeResources): Promise<AgentQuo
   base.installed = true;
 
   const env = await localCliEnvironment(executable);
-  return new Promise<AgentQuotaProvider>((resolve) => {
+  return new Promise<AgentQuotaProvider>(resolve => {
     let settled = false;
     let accountResult: Record<string, unknown> | undefined;
     let rateLimitsResult: unknown;
@@ -126,7 +127,9 @@ async function fetchCodexProvider(resources: RuntimeResources): Promise<AgentQuo
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      try { child.kill(); } catch {}
+      try {
+        child.kill();
+      } catch {}
       resolve(provider);
     };
 
@@ -138,7 +141,8 @@ async function fetchCodexProvider(resources: RuntimeResources): Promise<AgentQuo
         const creditBalance = parseCodexCreditBalance(rateLimitsResult);
         const authenticated = Boolean(account) || windows.length > 0 || creditBalance !== undefined;
         const email = typeof account?.email === "string" && account.email.trim() ? account.email.trim() : undefined;
-        const plan = typeof account?.planType === "string" && account.planType.trim() ? account.planType.trim() : undefined;
+        const plan =
+          typeof account?.planType === "string" && account.planType.trim() ? account.planType.trim() : undefined;
         const accountLabel = [email, plan].filter(Boolean).join(" · ") || undefined;
         finish({
           ...base,
@@ -179,7 +183,9 @@ async function fetchCodexProvider(resources: RuntimeResources): Promise<AgentQuo
           if (msg.id === 1 && msg.result) {
             child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "initialized", params: {} }) + "\n");
             child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "account/read", params: {} }) + "\n");
-            child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 3, method: "account/rateLimits/read", params: {} }) + "\n");
+            child.stdin.write(
+              JSON.stringify({ jsonrpc: "2.0", id: 3, method: "account/rateLimits/read", params: {} }) + "\n",
+            );
           } else if (msg.id === 2) {
             accountResult = (msg.result && typeof msg.result === "object" ? msg.result : {}) as Record<string, unknown>;
             maybeComplete();
@@ -235,10 +241,11 @@ async function fetchClaudeProvider(resources: RuntimeResources): Promise<AgentQu
     });
     const status = JSON.parse(stdout.trim()) as { loggedIn?: boolean; email?: string; subscriptionType?: string };
     loggedIn = Boolean(status.loggedIn);
-    accountLabel = [status.email, status.subscriptionType]
-      .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
-      .map(value => value.trim())
-      .join(" · ") || undefined;
+    accountLabel =
+      [status.email, status.subscriptionType]
+        .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+        .map(value => value.trim())
+        .join(" · ") || undefined;
   } catch {
     return base;
   }
@@ -249,9 +256,19 @@ async function fetchClaudeProvider(resources: RuntimeResources): Promise<AgentQu
     const { stdout } = await execFileAsync(
       executable,
       [
-        "-p", "/usage", "--output-format", "stream-json", "--verbose", "--no-session-persistence",
-        "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
-        "--settings", '{"disableAllHooks":true}', "--tools", "",
+        "-p",
+        "/usage",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--no-session-persistence",
+        "--strict-mcp-config",
+        "--mcp-config",
+        '{"mcpServers":{}}',
+        "--settings",
+        '{"disableAllHooks":true}',
+        "--tools",
+        "",
       ],
       {
         cwd: tmpdir(),

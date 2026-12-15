@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Download, Globe, LoaderCircle, Lock, MoreHorizontal, Plus, RotateCw, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Download,
+  Globe,
+  LoaderCircle,
+  Lock,
+  MoreHorizontal,
+  Plus,
+  RotateCw,
+  X,
+} from "lucide-react";
 import { SUPPORTED_BROWSER_SITES, matchSupportedBrowserSite } from "../../../../packages/shared/domain/browser-sites";
 import type { AppBrowserState, AppBrowserTab } from "../../../../packages/shared/ipc/app-browser";
 import type { PlatformResult } from "../../../../packages/shared/ipc/platform";
@@ -42,7 +53,8 @@ const COPY = {
     retry: "Retry",
     crashedTitle: "Page crashed",
     emptyTitle: "Enter a URL or search term above",
-    emptyHint: "Logins are shared across tabs in all projects. Downloaded images, videos and audio land directly on the canvas.",
+    emptyHint:
+      "Logins are shared across tabs in all projects. Downloaded images, videos and audio land directly on the canvas.",
     quickSitesTitle: "Creative & social references",
     manageLogins: "Manage & import browser logins",
   },
@@ -89,39 +101,73 @@ function useBrowserCopy() {
 
 function pageBounds(element: HTMLElement) {
   const rect = element.getBoundingClientRect();
-  return { x: Math.round(rect.left), y: Math.round(rect.top), width: Math.round(rect.width), height: Math.round(rect.height) };
+  return {
+    x: Math.round(rect.left),
+    y: Math.round(rect.top),
+    width: Math.round(rect.width),
+    height: Math.round(rect.height),
+  };
 }
 
 function covered(area: HTMLElement): boolean {
   const box = area.getBoundingClientRect();
-  return [...document.querySelectorAll<HTMLElement>('[aria-modal="true"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], dialog[open], [data-video-approval]')].some(other => {
+  return [
+    ...document.querySelectorAll<HTMLElement>(
+      '[aria-modal="true"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], dialog[open], [data-video-approval]',
+    ),
+  ].some(other => {
     if (other.closest(".app-browser") || other.closest('[hidden], [aria-hidden="true"]')) return false;
     if (other.dataset.videoApproval !== undefined) return true;
     const r = other.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 && r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
+    return (
+      r.width > 0 &&
+      r.height > 0 &&
+      r.left < box.right &&
+      r.right > box.left &&
+      r.top < box.bottom &&
+      r.bottom > box.top
+    );
   });
 }
 
 /** Subscribes to the project's built-in browser tab state (single source of truth in main process). */
 export function useAppBrowserState(projectId: string | undefined, enabled: boolean): AppBrowserState {
-  const [state, setState] = useState<AppBrowserState>({ projectId: projectId ?? "", active: null, tabs: [], downloads: [] });
+  const [state, setState] = useState<AppBrowserState>({
+    projectId: projectId ?? "",
+    active: null,
+    tabs: [],
+    downloads: [],
+  });
   useEffect(() => {
     if (!enabled || !projectId || typeof studio().appBrowser !== "function") {
       setState({ projectId: projectId ?? "", active: null, tabs: [], downloads: [] });
       return;
     }
     let alive = true;
-    const off = studio().onAppBrowser?.(next => { if (alive && next.projectId === projectId) setState(next); });
-    void studio().appBrowser?.({ action: "state" }).then(next => {
-      if (alive && next) setState(next as AppBrowserState);
+    const off = studio().onAppBrowser?.(next => {
+      if (alive && next.projectId === projectId) setState(next);
     });
-    return () => { alive = false; off?.(); };
+    void studio()
+      .appBrowser?.({ action: "state" })
+      .then(next => {
+        if (alive && next) setState(next as AppBrowserState);
+      });
+    return () => {
+      alive = false;
+      off?.();
+    };
   }, [projectId, enabled]);
-  return state.projectId === (projectId ?? "") ? state : { projectId: projectId ?? "", active: null, tabs: [], downloads: [] };
+  return state.projectId === (projectId ?? "")
+    ? state
+    : { projectId: projectId ?? "", active: null, tabs: [], downloads: [] };
 }
 
 /** Browser tabs + "+" button embedded inside the canvas titlebar beside the project chip. */
-export function AppBrowserHeaderTabs({ state, browserOpen, onBrowserOpenChange }: {
+export function AppBrowserHeaderTabs({
+  state,
+  browserOpen,
+  onBrowserOpenChange,
+}: {
   state: AppBrowserState;
   browserOpen: boolean;
   onBrowserOpenChange: (open: boolean) => boolean | Promise<boolean> | void;
@@ -154,10 +200,11 @@ export function AppBrowserHeaderTabs({ state, browserOpen, onBrowserOpenChange }
     if (fromIndex < toIndex) toIndex -= 1;
     if (toIndex !== fromIndex) void studio().appBrowser?.({ action: "reorder", tabId: sourceId, toIndex });
   };
-  return <div className="app-browser-tabs" role="tablist" aria-label={copy.ariaBrowser}>
-    <div className="app-browser-tab-list">
-      {state.tabs.length > 0
-        ? state.tabs.map(item => (
+  return (
+    <div className="app-browser-tabs" role="tablist" aria-label={copy.ariaBrowser}>
+      <div className="app-browser-tab-list">
+        {state.tabs.length > 0 ? (
+          state.tabs.map(item => (
             <TabChip
               key={item.id}
               tab={item}
@@ -166,11 +213,18 @@ export function AppBrowserHeaderTabs({ state, browserOpen, onBrowserOpenChange }
               dropSide={dropTarget?.id === item.id ? dropTarget.side : null}
               onSelect={select}
               onClose={close}
-              onDragStartTab={id => { draggingIdRef.current = id; setDraggingId(id); setDropTarget(null); }}
+              onDragStartTab={id => {
+                draggingIdRef.current = id;
+                setDraggingId(id);
+                setDropTarget(null);
+              }}
               onDragOverTab={(targetId, side) => {
                 const src = draggingIdRef.current;
-                if (!src || src === targetId) { setDropTarget(null); return; }
-                setDropTarget(prev => prev?.id === targetId && prev.side === side ? prev : { id: targetId, side });
+                if (!src || src === targetId) {
+                  setDropTarget(null);
+                  return;
+                }
+                setDropTarget(prev => (prev?.id === targetId && prev.side === side ? prev : { id: targetId, side }));
               }}
               onDropTab={(targetId, side, transferId) => {
                 const src = draggingIdRef.current || transferId;
@@ -179,20 +233,48 @@ export function AppBrowserHeaderTabs({ state, browserOpen, onBrowserOpenChange }
                 setDraggingId(null);
                 setDropTarget(null);
               }}
-              onDragEndTab={() => { draggingIdRef.current = null; setDraggingId(null); setDropTarget(null); }}
+              onDragEndTab={() => {
+                draggingIdRef.current = null;
+                setDraggingId(null);
+                setDropTarget(null);
+              }}
             />
           ))
-        : <div className="app-browser-tab app-browser-tab-resident" role="tab" aria-selected={false} title={copy.browserTab} onClick={open}>
+        ) : (
+          <div
+            className="app-browser-tab app-browser-tab-resident"
+            role="tab"
+            aria-selected={false}
+            title={copy.browserTab}
+            onClick={open}
+          >
             <Globe size={12} />
             <span className="title">{copy.browserTab}</span>
-          </div>}
+          </div>
+        )}
+      </div>
+      <button
+        type="button"
+        className="app-browser-icon app-browser-new-tab"
+        title={copy.newTab}
+        aria-label={copy.newTab}
+        onClick={open}
+      >
+        <Plus size={14} />
+      </button>
     </div>
-    <button type="button" className="app-browser-icon app-browser-new-tab" title={copy.newTab} aria-label={copy.newTab} onClick={open}><Plus size={14} /></button>
-  </div>;
+  );
 }
 
 /** Full-workspace browser viewport shown only when the browser is open (single source of truth: main's state.active). */
-export function AppBrowserViewport({ state, open, visible, agentOpen = false, onOpenBrowserAccounts, onLocateDownloadNode }: {
+export function AppBrowserViewport({
+  state,
+  open,
+  visible,
+  agentOpen = false,
+  onOpenBrowserAccounts,
+  onLocateDownloadNode,
+}: {
   state: AppBrowserState;
   open: boolean;
   visible: boolean;
@@ -212,7 +294,7 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
   const placeSeq = useRef(0);
   const snapshotting = useRef(false);
   const snapshotRaf = useRef<number | null>(null);
-  const tab = open ? state.tabs.find(t => t.id === state.active) ?? null : null;
+  const tab = open ? (state.tabs.find(t => t.id === state.active) ?? null) : null;
   const tabId = tab?.id ?? null;
   const shown = visible && open && Boolean(tab);
   const pageShown = Boolean(shown && tab && !tab.failed && !tab.crashed && tab.address.state !== "none");
@@ -223,33 +305,44 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
     if (!shown || pageShown) return;
     let alive = true;
     const refreshAccounts = () => {
-      void studio().browserAccounts?.list().then(accounts => {
-        if (!alive || !Array.isArray(accounts)) return;
-        const ids = new Set<string>();
-        const urls = new Map<string, string>();
-        for (const account of accounts) {
-          const matched = matchSupportedBrowserSite(account.url);
-          if (!matched) continue;
-          if (account.active === true && Boolean(account.lastLoginAt) && !account.pendingLogin) {
-            if (account.credentialSource !== "imported") ids.add(matched.id);
-            if (account.url) urls.set(matched.id, account.url);
-          } else if (!urls.has(matched.id) && account.url && Boolean(account.lastLoginAt)) {
-            urls.set(matched.id, account.url);
+      void studio()
+        .browserAccounts?.list()
+        .then(accounts => {
+          if (!alive || !Array.isArray(accounts)) return;
+          const ids = new Set<string>();
+          const urls = new Map<string, string>();
+          for (const account of accounts) {
+            const matched = matchSupportedBrowserSite(account.url);
+            if (!matched) continue;
+            if (account.active === true && Boolean(account.lastLoginAt) && !account.pendingLogin) {
+              if (account.credentialSource !== "imported") ids.add(matched.id);
+              if (account.url) urls.set(matched.id, account.url);
+            } else if (!urls.has(matched.id) && account.url && Boolean(account.lastLoginAt)) {
+              urls.set(matched.id, account.url);
+            }
           }
-        }
-        setConnectedSiteIds(ids);
-        setSiteOpenUrls(urls);
-      }).catch(() => undefined);
+          setConnectedSiteIds(ids);
+          setSiteOpenUrls(urls);
+        })
+        .catch(() => undefined);
     };
     refreshAccounts();
     const offChanged = studio().browserAccounts?.onChange?.(refreshAccounts);
-    return () => { alive = false; offChanged?.(); };
+    return () => {
+      alive = false;
+      offChanged?.();
+    };
   }, [shown, pageShown]);
 
   useEffect(() => {
     if (!shown) return;
-    const offFocus = studio().onAppBrowserFocusAddress?.(() => { address.current?.focus(); address.current?.select(); });
-    return () => { offFocus?.(); };
+    const offFocus = studio().onAppBrowserFocusAddress?.(() => {
+      address.current?.focus();
+      address.current?.select();
+    });
+    return () => {
+      offFocus?.();
+    };
   }, [shown]);
 
   // Keep main process informed whether host focus is inside the Agent sidebar so Cmd+W/R yield cleanly.
@@ -257,7 +350,9 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
     if (!shown) return;
     let lastScope: "browser" | "agent" | null = null;
     const syncScope = () => {
-      const inAgent = Boolean(document.activeElement?.closest('.agent-panel, .openkino-agent-chat, [data-testid="agent-panel"]'));
+      const inAgent = Boolean(
+        document.activeElement?.closest('.agent-panel, .openkino-agent-chat, [data-testid="agent-panel"]'),
+      );
       const next: "browser" | "agent" = inAgent ? "agent" : "browser";
       if (next !== lastScope) {
         lastScope = next;
@@ -281,8 +376,8 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
       if (event.repeat || event.defaultPrevented || event.altKey || event.shiftKey) return;
       const isMac = /mac/i.test(navigator.platform || "");
       const primary = isMac
-        ? (event.metaKey && !event.ctrlKey)
-        : ((event.metaKey || event.ctrlKey) && !(event.metaKey && event.ctrlKey));
+        ? event.metaKey && !event.ctrlKey
+        : (event.metaKey || event.ctrlKey) && !(event.metaKey && event.ctrlKey);
       if (!primary) return;
       if (document.querySelector('[aria-modal="true"], [role="dialog"], [role="alertdialog"], dialog[open]')) return;
       const activeEl = document.activeElement;
@@ -307,7 +402,10 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
         event.preventDefault();
         event.stopPropagation();
         void studio().appBrowser?.({ action: "open" });
-        requestAnimationFrame(() => { address.current?.focus(); address.current?.select(); });
+        requestAnimationFrame(() => {
+          address.current?.focus();
+          address.current?.select();
+        });
       } else if (key === "[") {
         event.preventDefault();
         event.stopPropagation();
@@ -326,7 +424,9 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
   useEffect(() => {
     setTyped(null);
     if (shown && tabId && tabRef.current?.address.state === "none") {
-      requestAnimationFrame(() => { address.current?.focus(); });
+      requestAnimationFrame(() => {
+        address.current?.focus();
+      });
     }
   }, [tabId, shown, tab?.address.state]);
 
@@ -341,7 +441,10 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
     if (!shown || !area || !tabId) {
       ++placeSeq.current;
       snapshotting.current = false;
-      if (snapshotRaf.current !== null) { cancelAnimationFrame(snapshotRaf.current); snapshotRaf.current = null; }
+      if (snapshotRaf.current !== null) {
+        cancelAnimationFrame(snapshotRaf.current);
+        snapshotRaf.current = null;
+      }
       hiddenByCover.current = false;
       setFrozenFrame(null);
       void studio().appBrowser?.({ action: "place", bounds: null, floatingAgentDock: false });
@@ -355,37 +458,45 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
     }
     const seq = ++placeSeq.current;
     snapshotting.current = false;
-    if (snapshotRaf.current !== null) { cancelAnimationFrame(snapshotRaf.current); snapshotRaf.current = null; }
+    if (snapshotRaf.current !== null) {
+      cancelAnimationFrame(snapshotRaf.current);
+      snapshotRaf.current = null;
+    }
     hiddenByCover.current = nowCovered;
     if (!nowCovered) {
-      void studio().appBrowser?.({
-        action: "place",
-        bounds: pageBounds(area),
-        raise: true,
-        floatingAgentDock: !agentOpen,
-      }).then(() => {
-        if (placeSeq.current === seq) setFrozenFrame(null);
-      });
+      void studio()
+        .appBrowser?.({
+          action: "place",
+          bounds: pageBounds(area),
+          raise: true,
+          floatingAgentDock: !agentOpen,
+        })
+        .then(() => {
+          if (placeSeq.current === seq) setFrozenFrame(null);
+        });
       return;
     }
     if (!wasCovered && pageShown) {
       // Snapshot the live webpage first so overlapping hover menus/dropdowns float over the real page instead of a black box.
       snapshotting.current = true;
-      void studio().appBrowser?.({ action: "snapshot" }).then(frame => {
-        if (placeSeq.current !== seq) return;
-        snapshotting.current = false;
-        setFrozenFrame(typeof frame === "string" && frame.startsWith("data:image/") ? frame : null);
-        snapshotRaf.current = requestAnimationFrame(() => {
-          snapshotRaf.current = null;
+      void studio()
+        .appBrowser?.({ action: "snapshot" })
+        .then(frame => {
           if (placeSeq.current !== seq) return;
+          snapshotting.current = false;
+          setFrozenFrame(typeof frame === "string" && frame.startsWith("data:image/") ? frame : null);
+          snapshotRaf.current = requestAnimationFrame(() => {
+            snapshotRaf.current = null;
+            if (placeSeq.current !== seq) return;
+            void studio().appBrowser?.({ action: "place", bounds: null, floatingAgentDock: false });
+          });
+        })
+        .catch(() => {
+          if (placeSeq.current !== seq) return;
+          snapshotting.current = false;
+          setFrozenFrame(null);
           void studio().appBrowser?.({ action: "place", bounds: null, floatingAgentDock: false });
         });
-      }).catch(() => {
-        if (placeSeq.current !== seq) return;
-        snapshotting.current = false;
-        setFrozenFrame(null);
-        void studio().appBrowser?.({ action: "place", bounds: null, floatingAgentDock: false });
-      });
       return;
     }
     void studio().appBrowser?.({ action: "place", bounds: null, floatingAgentDock: false });
@@ -395,7 +506,10 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
     if (!shown || !pageArea.current) {
       ++placeSeq.current;
       snapshotting.current = false;
-      if (snapshotRaf.current !== null) { cancelAnimationFrame(snapshotRaf.current); snapshotRaf.current = null; }
+      if (snapshotRaf.current !== null) {
+        cancelAnimationFrame(snapshotRaf.current);
+        snapshotRaf.current = null;
+      }
       void studio().appBrowser?.({ action: "place", bounds: null });
       return;
     }
@@ -404,12 +518,22 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
     const observer = new ResizeObserver(place);
     observer.observe(area);
     window.addEventListener("resize", place);
-    const mutations = new MutationObserver(() => { if (covered(area) !== hiddenByCover.current) place(); });
-    mutations.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-modal", "aria-hidden", "role", "hidden", "open", "style", "class"] });
+    const mutations = new MutationObserver(() => {
+      if (covered(area) !== hiddenByCover.current) place();
+    });
+    mutations.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["aria-modal", "aria-hidden", "role", "hidden", "open", "style", "class"],
+    });
     return () => {
       ++placeSeq.current;
       snapshotting.current = false;
-      if (snapshotRaf.current !== null) { cancelAnimationFrame(snapshotRaf.current); snapshotRaf.current = null; }
+      if (snapshotRaf.current !== null) {
+        cancelAnimationFrame(snapshotRaf.current);
+        snapshotRaf.current = null;
+      }
       observer.disconnect();
       window.removeEventListener("resize", place);
       mutations.disconnect();
@@ -422,7 +546,9 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
   const go = (text: string) => {
     if (!text.trim()) return;
     setTyped(null);
-    void studio().appBrowser?.({ action: "go", tabId: tab.id, text }).then(() => studio().appBrowser?.({ action: "focus" }));
+    void studio()
+      .appBrowser?.({ action: "go", tabId: tab.id, text })
+      .then(() => studio().appBrowser?.({ action: "focus" }));
   };
   const menu = (event: React.MouseEvent<HTMLButtonElement>) => {
     const r = event.currentTarget.getBoundingClientRect();
@@ -431,38 +557,148 @@ export function AppBrowserViewport({ state, open, visible, agentOpen = false, on
   const shownText = typed ?? tab.address.text ?? "";
   const downloads = state.downloads.filter(d => d.state !== "cancelled");
 
-  return <section className="app-browser" aria-label={copy.ariaBrowser}>
-    <div className="app-browser-body">
-      <div className="app-browser-bar" data-loading={tab.loading || undefined}>
-        <button type="button" className="app-browser-icon" aria-label={copy.back} disabled={!tab.back} onClick={() => void studio().appBrowser?.({ action: "back", tabId: tab.id })}><ArrowLeft size={15} /></button>
-        <button type="button" className="app-browser-icon" aria-label={copy.forward} disabled={!tab.forward} onClick={() => void studio().appBrowser?.({ action: "forward", tabId: tab.id })}><ArrowRight size={15} /></button>
-        <button type="button" className="app-browser-icon" aria-label={tab.loading ? copy.stop : copy.reload} onClick={() => void studio().appBrowser?.({ action: tab.loading ? "stop" : "reload", tabId: tab.id })}>{tab.loading ? <X size={15} /> : <RotateCw size={14} />}</button>
-        <form className="app-browser-address" data-state={tab.address.state ?? "none"} onSubmit={event => { event.preventDefault(); go(shownText); }}>
-          {tab.address.state === "secure" && <Lock size={12} aria-label={copy.secure} />}
-          {tab.address.state === "insecure" && <span className="app-browser-insecure">{copy.insecure}</span>}
-          <input ref={address} value={shownText} placeholder={copy.addressPlaceholder} spellCheck={false} aria-label={copy.addressLabel} onChange={event => setTyped(event.target.value)} onFocus={event => event.target.select()} onKeyDown={event => { if (event.key === "Escape") { setTyped(null); event.currentTarget.blur(); } }} />
-        </form>
-        <BrowserBarProfileButton tabAddress={tab.address.text} tabHost={tab.address.host} />
-        <button type="button" className="app-browser-icon" title={copy.more} aria-label={copy.more} onClick={menu}><MoreHorizontal size={15} /></button>
+  return (
+    <section className="app-browser" aria-label={copy.ariaBrowser}>
+      <div className="app-browser-body">
+        <div className="app-browser-bar" data-loading={tab.loading || undefined}>
+          <button
+            type="button"
+            className="app-browser-icon"
+            aria-label={copy.back}
+            disabled={!tab.back}
+            onClick={() => void studio().appBrowser?.({ action: "back", tabId: tab.id })}
+          >
+            <ArrowLeft size={15} />
+          </button>
+          <button
+            type="button"
+            className="app-browser-icon"
+            aria-label={copy.forward}
+            disabled={!tab.forward}
+            onClick={() => void studio().appBrowser?.({ action: "forward", tabId: tab.id })}
+          >
+            <ArrowRight size={15} />
+          </button>
+          <button
+            type="button"
+            className="app-browser-icon"
+            aria-label={tab.loading ? copy.stop : copy.reload}
+            onClick={() => void studio().appBrowser?.({ action: tab.loading ? "stop" : "reload", tabId: tab.id })}
+          >
+            {tab.loading ? <X size={15} /> : <RotateCw size={14} />}
+          </button>
+          <form
+            className="app-browser-address"
+            data-state={tab.address.state ?? "none"}
+            onSubmit={event => {
+              event.preventDefault();
+              go(shownText);
+            }}
+          >
+            {tab.address.state === "secure" && <Lock size={12} aria-label={copy.secure} />}
+            {tab.address.state === "insecure" && <span className="app-browser-insecure">{copy.insecure}</span>}
+            <input
+              ref={address}
+              value={shownText}
+              placeholder={copy.addressPlaceholder}
+              spellCheck={false}
+              aria-label={copy.addressLabel}
+              onChange={event => setTyped(event.target.value)}
+              onFocus={event => event.target.select()}
+              onKeyDown={event => {
+                if (event.key === "Escape") {
+                  setTyped(null);
+                  event.currentTarget.blur();
+                }
+              }}
+            />
+          </form>
+          <BrowserBarProfileButton tabAddress={tab.address.text} tabHost={tab.address.host} />
+          <button type="button" className="app-browser-icon" title={copy.more} aria-label={copy.more} onClick={menu}>
+            <MoreHorizontal size={15} />
+          </button>
+        </div>
+        {tab.driver && !tab.held && (
+          <div className="app-browser-agent" role="status">
+            <span>
+              <LoaderCircle size={13} className="spin" />
+              {copy.agentDriving(tab.driver)}
+            </span>
+            <button
+              type="button"
+              onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: true })}
+            >
+              {copy.takeOver}
+            </button>
+          </div>
+        )}
+        {tab.held && (
+          <div className="app-browser-agent held" role="status">
+            <span>{copy.agentHeld}</span>
+            <button
+              type="button"
+              onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: false })}
+            >
+              {copy.handBack}
+            </button>
+          </div>
+        )}
+        <div ref={pageArea} className="app-browser-page" data-page-shown={pageShown || undefined}>
+          {pageShown && frozenFrame && (
+            <img className="app-browser-frozen" src={frozenFrame} alt="" aria-hidden="true" draggable={false} />
+          )}
+          {!pageShown && (
+            <EmptyPage
+              tab={tab}
+              zh={zh}
+              connectedSiteIds={connectedSiteIds}
+              siteOpenUrls={siteOpenUrls}
+              onNavigate={go}
+              onOpenBrowserAccounts={onOpenBrowserAccounts}
+            />
+          )}
+        </div>
+        {downloads.length > 0 && (
+          <footer className="app-browser-footer">
+            <div className="app-browser-downloads">
+              <Download size={13} />
+              {downloads.slice(-3).map(d => {
+                const locateId = d.state === "imported" && onLocateDownloadNode ? d.nodeIds?.[0] : undefined;
+                const canClick = Boolean(d.path || locateId);
+                return (
+                  <button
+                    type="button"
+                    key={d.id}
+                    title={d.error ?? d.path ?? d.name}
+                    disabled={!canClick}
+                    onClick={() => {
+                      if (d.path) void studio().appBrowser?.({ action: "reveal_download", downloadId: d.id });
+                      else if (locateId) onLocateDownloadNode?.(locateId);
+                    }}
+                  >
+                    <span className="name">{d.name}</span>
+                    <span className={"state " + d.state}>
+                      {d.state === "progressing"
+                        ? d.total
+                          ? `${Math.round((d.received / d.total) * 100)}%`
+                          : copy.downloading
+                        : d.state === "imported"
+                          ? copy.imported
+                          : d.state === "completed"
+                            ? copy.completed
+                            : d.state === "failed"
+                              ? copy.failed
+                              : copy.interrupted}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </footer>
+        )}
       </div>
-      {tab.driver && !tab.held && <div className="app-browser-agent" role="status"><span><LoaderCircle size={13} className="spin" />{copy.agentDriving(tab.driver)}</span><button type="button" onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: true })}>{copy.takeOver}</button></div>}
-      {tab.held && <div className="app-browser-agent held" role="status"><span>{copy.agentHeld}</span><button type="button" onClick={() => void studio().appBrowser?.({ action: "take_over", tabId: tab.id, held: false })}>{copy.handBack}</button></div>}
-      <div ref={pageArea} className="app-browser-page" data-page-shown={pageShown || undefined}>
-        {pageShown && frozenFrame && <img className="app-browser-frozen" src={frozenFrame} alt="" aria-hidden="true" draggable={false} />}
-        {!pageShown && <EmptyPage tab={tab} zh={zh} connectedSiteIds={connectedSiteIds} siteOpenUrls={siteOpenUrls} onNavigate={go} onOpenBrowserAccounts={onOpenBrowserAccounts} />}
-      </div>
-      {downloads.length > 0 && <footer className="app-browser-footer">
-        <div className="app-browser-downloads"><Download size={13} />{downloads.slice(-3).map(d => {
-          const locateId = d.state === "imported" && onLocateDownloadNode ? d.nodeIds?.[0] : undefined;
-          const canClick = Boolean(d.path || locateId);
-          return <button type="button" key={d.id} title={d.error ?? d.path ?? d.name} disabled={!canClick} onClick={() => {
-            if (d.path) void studio().appBrowser?.({ action: "reveal_download", downloadId: d.id });
-            else if (locateId) onLocateDownloadNode?.(locateId);
-          }}><span className="name">{d.name}</span><span className={"state " + d.state}>{d.state === "progressing" ? (d.total ? `${Math.round(d.received / d.total * 100)}%` : copy.downloading) : d.state === "imported" ? copy.imported : d.state === "completed" ? copy.completed : d.state === "failed" ? copy.failed : copy.interrupted}</span></button>;
-        })}</div>
-      </footer>}
-    </div>
-  </section>;
+    </section>
+  );
 }
 
 function siteAccountHue(seed: string): number {
@@ -491,49 +727,97 @@ function BrowserBarProfileButton({ tabAddress, tabHost }: { tabAddress?: string;
   const copy = useBrowserCopy();
   const [account, setAccount] = useState<PlatformResult>();
   const [brokenAvatar, setBrokenAvatar] = useState<string>();
-  const [browserAccounts, setBrowserAccounts] = useState<Array<{ id: string; name: string; url?: string; active?: boolean; lastLoginAt?: string | null; pendingLogin?: boolean; avatarDataUrl?: string }>>([]);
+  const [browserAccounts, setBrowserAccounts] = useState<
+    Array<{
+      id: string;
+      name: string;
+      url?: string;
+      active?: boolean;
+      lastLoginAt?: string | null;
+      pendingLogin?: boolean;
+      avatarDataUrl?: string;
+    }>
+  >([]);
   useEffect(() => {
     let alive = true;
     let seq = 0;
     const refresh = () => {
       const id = ++seq;
-      void studio().platformCommand?.({ action: "account" }).then(next => {
-        if (alive && id === seq) setAccount(next);
-      }).catch(() => undefined);
+      void studio()
+        .platformCommand?.({ action: "account" })
+        .then(next => {
+          if (alive && id === seq) setAccount(next);
+        })
+        .catch(() => undefined);
     };
     refresh();
     window.addEventListener("focus", refresh);
     const off = studio().onPlatformAccountChanged?.(refresh);
-    return () => { alive = false; window.removeEventListener("focus", refresh); off?.(); };
+    return () => {
+      alive = false;
+      window.removeEventListener("focus", refresh);
+      off?.();
+    };
   }, []);
   useEffect(() => {
     let alive = true;
     let seq = 0;
     const refreshSiteAccounts = () => {
       const id = ++seq;
-      void studio().browserAccounts?.list().then(list => {
-        if (alive && id === seq && Array.isArray(list)) setBrowserAccounts(list);
-      }).catch(() => undefined);
+      void studio()
+        .browserAccounts?.list()
+        .then(list => {
+          if (alive && id === seq && Array.isArray(list)) setBrowserAccounts(list);
+        })
+        .catch(() => undefined);
     };
     refreshSiteAccounts();
     const off = studio().browserAccounts?.onChange?.(refreshSiteAccounts);
-    return () => { alive = false; off?.(); };
+    return () => {
+      alive = false;
+      off?.();
+    };
   }, []);
   const activeSiteAccount = (() => {
-    const host = tabHost || (() => { try { return tabAddress ? new URL(tabAddress).hostname : ""; } catch { return ""; } })();
+    const host =
+      tabHost ||
+      (() => {
+        try {
+          return tabAddress ? new URL(tabAddress).hostname : "";
+        } catch {
+          return "";
+        }
+      })();
     if (!host) return null;
     const matchedSite = matchSupportedBrowserSite(host);
-    return browserAccounts.find(acct => {
-      if (acct.active !== true || !acct.lastLoginAt || acct.pendingLogin) return false;
-      if (matchedSite && matchSupportedBrowserSite(acct.url)?.id === matchedSite.id) return true;
-      try { return acct.url ? sameSiteHost(host, new URL(acct.url).hostname) : false; } catch { return false; }
-    }) ?? null;
+    return (
+      browserAccounts.find(acct => {
+        if (acct.active !== true || !acct.lastLoginAt || acct.pendingLogin) return false;
+        if (matchedSite && matchSupportedBrowserSite(acct.url)?.id === matchedSite.id) return true;
+        try {
+          return acct.url ? sameSiteHost(host, new URL(acct.url).hostname) : false;
+        } catch {
+          return false;
+        }
+      }) ?? null
+    );
   })();
   const signedIn = account?.authenticated === true;
-  const siteAvatarSrc = activeSiteAccount?.avatarDataUrl && activeSiteAccount.avatarDataUrl !== brokenAvatar ? activeSiteAccount.avatarDataUrl : undefined;
-  const preferredAvatar = signedIn ? (account?.avatarDataUrl || account?.avatarUrl) : undefined;
+  const siteAvatarSrc =
+    activeSiteAccount?.avatarDataUrl && activeSiteAccount.avatarDataUrl !== brokenAvatar
+      ? activeSiteAccount.avatarDataUrl
+      : undefined;
+  const preferredAvatar = signedIn ? account?.avatarDataUrl || account?.avatarUrl : undefined;
   const avatarSrc = preferredAvatar && preferredAvatar !== brokenAvatar ? preferredAvatar : undefined;
-  useEffect(() => { setBrokenAvatar(undefined); }, [account?.email, account?.avatarDataUrl, account?.avatarUrl, activeSiteAccount?.id, activeSiteAccount?.avatarDataUrl]);
+  useEffect(() => {
+    setBrokenAvatar(undefined);
+  }, [
+    account?.email,
+    account?.avatarDataUrl,
+    account?.avatarUrl,
+    activeSiteAccount?.id,
+    activeSiteAccount?.avatarDataUrl,
+  ]);
   const initial = Array.from((account?.name || account?.email || "U").trim())[0]?.toUpperCase() || "U";
   const label = activeSiteAccount
     ? copy.profileAccount(activeSiteAccount.name)
@@ -554,27 +838,45 @@ function BrowserBarProfileButton({ tabAddress, tabHost }: { tabAddress?: string;
       aria-label={label}
       onClick={openMenu}
     >
-      {activeSiteAccount
-        ? siteAvatarSrc
-          ? <span className="platform-account-avatar app-browser-profile-avatar app-browser-site-account-avatar" aria-hidden="true">
-              <img key={siteAvatarSrc} src={siteAvatarSrc} alt="" onError={() => setBrokenAvatar(siteAvatarSrc)} />
-            </span>
-          : <span
-              className="platform-account-avatar app-browser-profile-avatar app-browser-site-account-avatar"
-              style={{ background: `hsl(${siteAccountHue(activeSiteAccount.id)} 56% 36%)` }}
-              aria-hidden="true"
-            >
-              <span>{siteAccountInitial(activeSiteAccount.name)}</span>
-            </span>
-        : signedIn
-          ? <span className="platform-account-avatar app-browser-profile-avatar" aria-hidden="true">
-              {avatarSrc
-                ? <img key={avatarSrc} src={avatarSrc} alt="" referrerPolicy="no-referrer" onError={() => setBrokenAvatar(avatarSrc)} />
-                : <span>{initial}</span>}
-            </span>
-          : <span className="platform-account-avatar platform-account-avatar-guest app-browser-profile-avatar" aria-hidden="true">
-              <GuestAvatarGlyph size={13} />
-            </span>}
+      {activeSiteAccount ? (
+        siteAvatarSrc ? (
+          <span
+            className="platform-account-avatar app-browser-profile-avatar app-browser-site-account-avatar"
+            aria-hidden="true"
+          >
+            <img key={siteAvatarSrc} src={siteAvatarSrc} alt="" onError={() => setBrokenAvatar(siteAvatarSrc)} />
+          </span>
+        ) : (
+          <span
+            className="platform-account-avatar app-browser-profile-avatar app-browser-site-account-avatar"
+            style={{ background: `hsl(${siteAccountHue(activeSiteAccount.id)} 56% 36%)` }}
+            aria-hidden="true"
+          >
+            <span>{siteAccountInitial(activeSiteAccount.name)}</span>
+          </span>
+        )
+      ) : signedIn ? (
+        <span className="platform-account-avatar app-browser-profile-avatar" aria-hidden="true">
+          {avatarSrc ? (
+            <img
+              key={avatarSrc}
+              src={avatarSrc}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={() => setBrokenAvatar(avatarSrc)}
+            />
+          ) : (
+            <span>{initial}</span>
+          )}
+        </span>
+      ) : (
+        <span
+          className="platform-account-avatar platform-account-avatar-guest app-browser-profile-avatar"
+          aria-hidden="true"
+        >
+          <GuestAvatarGlyph size={13} />
+        </span>
+      )}
     </button>
   );
 }
@@ -604,7 +906,9 @@ function TabChip({
 }) {
   const copy = useBrowserCopy();
   const [brokenFavicon, setBrokenFavicon] = useState<string | null>(null);
-  useEffect(() => { setBrokenFavicon(null); }, [tab.favicon]);
+  useEffect(() => {
+    setBrokenFavicon(null);
+  }, [tab.favicon]);
   const title = tab.title || tab.address.host || copy.newTab;
   const favicon = tab.favicon && tab.favicon !== brokenFavicon ? tab.favicon : null;
   const matchedSite = matchSupportedBrowserSite(tab.address.host);
@@ -612,44 +916,67 @@ function TabChip({
     const r = event.currentTarget.getBoundingClientRect();
     return event.clientX >= r.left + r.width / 2 ? "after" : "before";
   };
-  return <div
-    className="app-browser-tab"
-    role="tab"
-    aria-selected={active}
-    data-dragging={dragging || undefined}
-    data-drop-side={dropSide || undefined}
-    title={title}
-    draggable
-    onClick={() => onSelect(tab.id)}
-    onAuxClick={event => { if (event.button === 1) onClose(tab.id); }}
-    onDragStart={event => {
-      event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData("text/plain", tab.id);
-      onDragStartTab(tab.id);
-    }}
-    onDragOver={event => {
-      event.preventDefault();
-      event.dataTransfer.dropEffect = "move";
-      onDragOverTab(tab.id, sideFor(event));
-    }}
-    onDrop={event => {
-      event.preventDefault();
-      onDropTab(tab.id, sideFor(event), event.dataTransfer.getData("text/plain") || undefined);
-    }}
-    onDragEnd={onDragEndTab}
-  >
-    {tab.loading
-      ? <LoaderCircle size={12} className="spin" />
-      : tab.driver
-        ? <span className="app-browser-driven" aria-label={copy.agentActive} />
-        : favicon
-          ? <img className="app-browser-favicon" src={favicon} alt="" referrerPolicy="no-referrer" draggable={false} onError={() => setBrokenFavicon(favicon)} />
-          : matchedSite
-            ? <BrowserSiteLogo siteId={matchedSite.id} size="xs" />
-            : <Globe size={12} />}
-    <span className="title">{title}</span>
-    <button type="button" draggable={false} aria-label={copy.closeTab} onClick={event => { event.stopPropagation(); onClose(tab.id); }}><X size={12} /></button>
-  </div>;
+  return (
+    <div
+      className="app-browser-tab"
+      role="tab"
+      aria-selected={active}
+      data-dragging={dragging || undefined}
+      data-drop-side={dropSide || undefined}
+      title={title}
+      draggable
+      onClick={() => onSelect(tab.id)}
+      onAuxClick={event => {
+        if (event.button === 1) onClose(tab.id);
+      }}
+      onDragStart={event => {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", tab.id);
+        onDragStartTab(tab.id);
+      }}
+      onDragOver={event => {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        onDragOverTab(tab.id, sideFor(event));
+      }}
+      onDrop={event => {
+        event.preventDefault();
+        onDropTab(tab.id, sideFor(event), event.dataTransfer.getData("text/plain") || undefined);
+      }}
+      onDragEnd={onDragEndTab}
+    >
+      {tab.loading ? (
+        <LoaderCircle size={12} className="spin" />
+      ) : tab.driver ? (
+        <span className="app-browser-driven" aria-label={copy.agentActive} />
+      ) : favicon ? (
+        <img
+          className="app-browser-favicon"
+          src={favicon}
+          alt=""
+          referrerPolicy="no-referrer"
+          draggable={false}
+          onError={() => setBrokenFavicon(favicon)}
+        />
+      ) : matchedSite ? (
+        <BrowserSiteLogo siteId={matchedSite.id} size="xs" />
+      ) : (
+        <Globe size={12} />
+      )}
+      <span className="title">{title}</span>
+      <button
+        type="button"
+        draggable={false}
+        aria-label={copy.closeTab}
+        onClick={event => {
+          event.stopPropagation();
+          onClose(tab.id);
+        }}
+      >
+        <X size={12} />
+      </button>
+    </div>
+  );
 }
 
 function EmptyPage({
@@ -668,8 +995,32 @@ function EmptyPage({
   onOpenBrowserAccounts?: () => void;
 }) {
   const copy = useBrowserCopy();
-  if (tab.failed) return <div className="app-browser-empty"><strong>{tab.failed.code === "refused" ? copy.refusedTitle : copy.failedTitle}</strong><p>{tab.failed.address}</p>{tab.failed.code !== "refused" && <><p className="detail">{tab.failed.text} ({tab.failed.code})</p><button type="button" onClick={() => void studio().appBrowser?.({ action: "reload", tabId: tab.id })}>{copy.retry}</button></>}</div>;
-  if (tab.crashed) return <div className="app-browser-empty"><strong>{copy.crashedTitle}</strong><button type="button" onClick={() => void studio().appBrowser?.({ action: "reload", tabId: tab.id })}>{copy.reload}</button></div>;
+  if (tab.failed)
+    return (
+      <div className="app-browser-empty">
+        <strong>{tab.failed.code === "refused" ? copy.refusedTitle : copy.failedTitle}</strong>
+        <p>{tab.failed.address}</p>
+        {tab.failed.code !== "refused" && (
+          <>
+            <p className="detail">
+              {tab.failed.text} ({tab.failed.code})
+            </p>
+            <button type="button" onClick={() => void studio().appBrowser?.({ action: "reload", tabId: tab.id })}>
+              {copy.retry}
+            </button>
+          </>
+        )}
+      </div>
+    );
+  if (tab.crashed)
+    return (
+      <div className="app-browser-empty">
+        <strong>{copy.crashedTitle}</strong>
+        <button type="button" onClick={() => void studio().appBrowser?.({ action: "reload", tabId: tab.id })}>
+          {copy.reload}
+        </button>
+      </div>
+    );
   return (
     <div className="app-browser-empty app-browser-newtab">
       <div className="app-browser-newtab-head">

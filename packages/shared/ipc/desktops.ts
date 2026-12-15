@@ -28,7 +28,9 @@ export function desktopDefaultName(number: number, locale: DesktopLocale) {
 }
 
 export function desktopDisplayName(desktop: Pick<DesktopIdentity, "number" | "name">, locale: DesktopLocale) {
-  return desktop.name === desktopDefaultName(desktop.number, "zh-CN") ? desktopDefaultName(desktop.number, locale) : desktop.name;
+  return desktop.name === desktopDefaultName(desktop.number, "zh-CN")
+    ? desktopDefaultName(desktop.number, locale)
+    : desktop.name;
 }
 
 export function desktopLabel(desktop: Pick<DesktopIdentity, "number" | "name">, locale: DesktopLocale = "zh-CN") {

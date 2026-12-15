@@ -17,10 +17,13 @@ export function useNodeDeletionConfirmation(project: Project | undefined) {
     setPrompt(undefined);
     request?.resolve(confirmed);
   }, []);
-  useEffect(() => () => {
-    pending.current?.resolve(false);
-    pending.current = null;
-  }, []);
+  useEffect(
+    () => () => {
+      pending.current?.resolve(false);
+      pending.current = null;
+    },
+    [],
+  );
   useEffect(() => {
     if (prompt && (project?.id !== prompt.projectId || project.revision !== prompt.revision)) settle(false);
   }, [project?.id, project?.revision, prompt, settle]);
@@ -38,15 +41,21 @@ export function useNodeDeletionConfirmation(project: Project | undefined) {
   return {
     confirmDeletion,
     pending: Boolean(prompt),
-    dialog: prompt ? <Modal title={t("usedMedia.deleteTitle")} onClose={() => settle(false)}>
-      <div className="node-deletion-confirmation">
-        <p>{t("usedMedia.deletePrompt", { count: prompt.count })}</p>
-        <p className="muted">{t("usedMedia.undoHint")}</p>
-        <footer className="modal-actions">
-          <button type="button" className="secondary" autoFocus onClick={() => settle(false)}>{t("desktop.cancel")}</button>
-          <button type="button" className="primary" onClick={() => settle(true)}>{t("usedMedia.confirmDelete")}</button>
-        </footer>
-      </div>
-    </Modal> : null,
+    dialog: prompt ? (
+      <Modal title={t("usedMedia.deleteTitle")} onClose={() => settle(false)}>
+        <div className="node-deletion-confirmation">
+          <p>{t("usedMedia.deletePrompt", { count: prompt.count })}</p>
+          <p className="muted">{t("usedMedia.undoHint")}</p>
+          <footer className="modal-actions">
+            <button type="button" className="secondary" autoFocus onClick={() => settle(false)}>
+              {t("desktop.cancel")}
+            </button>
+            <button type="button" className="primary" onClick={() => settle(true)}>
+              {t("usedMedia.confirmDelete")}
+            </button>
+          </footer>
+        </div>
+      </Modal>
+    ) : null,
   };
 }

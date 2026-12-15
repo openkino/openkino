@@ -1,17 +1,101 @@
-.modal:has(> .audio-editor) { width: min(520px, calc(100vw - 32px)); }
-.audio-editor { display: flex; flex-direction: column; gap: 20px; padding: 8px 32px 28px; color: var(--ok-fg); outline: none; }
-.audio-editor-close { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.audio-editor p { margin: 0; color: var(--ok-fg-muted); font-size: var(--ok-font-xs); overflow-wrap: anywhere; }
-.audio-editor .audio-editor-source { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.audio-editor-selection { position: relative; height: 24px; background: var(--ok-field); border-radius: var(--ok-radius-control); overflow: hidden; }
-.audio-editor-selection span { position: absolute; height: 100%; background: var(--ok-n100); opacity: .5; }
-.audio-editor-boundaries { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-.audio-editor label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--ok-font-xs); color: var(--ok-fg-muted); }
-.audio-editor input { width: 96px; min-width: 0; height: 30px; padding: 0 10px; border: 0; border-radius: var(--ok-radius-control); background: var(--ok-field); color: var(--ok-fg); font-size: var(--ok-font-sm); text-align: right; font-variant-numeric: tabular-nums; }
-.audio-editor button:disabled { opacity: .4; cursor: default; }
-.audio-editor [role="alert"] { color: var(--ok-destructive); font-size: var(--ok-font-sm); }
-.audio-editor footer { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
-.audio-editor footer button { height: 32px; padding: 0 14px; border-radius: var(--ok-radius-control); font-size: var(--ok-font-sm); }
-.audio-editor .audio-editor-secondary { color: var(--ok-fg-muted); }
-.audio-editor .audio-editor-secondary:hover:not(:disabled) { color: var(--ok-fg); }
-.audio-editor .audio-editor-primary { display: flex; align-items: center; gap: 8px; background: var(--primary-bg); color: var(--primary-text); }
+.modal:has(> .audio-editor) {
+  width: min(520px, calc(100vw - 32px));
+}
+.audio-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 8px 32px 28px;
+  color: var(--ok-fg);
+  outline: none;
+}
+.audio-editor-close {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.audio-editor p {
+  margin: 0;
+  color: var(--ok-fg-muted);
+  font-size: var(--ok-font-xs);
+  overflow-wrap: anywhere;
+}
+.audio-editor .audio-editor-source {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.audio-editor-selection {
+  position: relative;
+  height: 24px;
+  background: var(--ok-field);
+  border-radius: var(--ok-radius-control);
+  overflow: hidden;
+}
+.audio-editor-selection span {
+  position: absolute;
+  height: 100%;
+  background: var(--ok-n100);
+  opacity: 0.5;
+}
+.audio-editor-boundaries {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.audio-editor label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--ok-font-xs);
+  color: var(--ok-fg-muted);
+}
+.audio-editor input {
+  width: 96px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--ok-radius-control);
+  background: var(--ok-field);
+  color: var(--ok-fg);
+  font-size: var(--ok-font-sm);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.audio-editor button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.audio-editor [role="alert"] {
+  color: var(--ok-destructive);
+  font-size: var(--ok-font-sm);
+}
+.audio-editor footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+.audio-editor footer button {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--ok-radius-control);
+  font-size: var(--ok-font-sm);
+}
+.audio-editor .audio-editor-secondary {
+  color: var(--ok-fg-muted);
+}
+.audio-editor .audio-editor-secondary:hover:not(:disabled) {
+  color: var(--ok-fg);
+}
+.audio-editor .audio-editor-primary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--primary-bg);
+  color: var(--primary-text);
+}

@@ -2,12 +2,28 @@
    The host (home, canvas, Agent panel) imports this via styles.css - never its own hex values. */
 :root {
   /* Neutral dark scale. */
-  --ok-n025: #fafafa; --ok-n050: #f2f2f2; --ok-n100: #eaeaea; --ok-n150: #e2e2e2;
-  --ok-n200: #dadada; --ok-n250: #d0d0d0; --ok-n300: #c4c4c4; --ok-n350: #b8b8b8;
-  --ok-n400: #aaaaaa; --ok-n450: #9c9c9c; --ok-n500: #8e8e8e; --ok-n550: #7e7e7e;
-  --ok-n600: #6f6f6f; --ok-n650: #606060; --ok-n700: #525252; --ok-n750: #444444;
-  --ok-n800: #363636; --ok-n850: #2e2e2e; --ok-n900: #262626; --ok-n950: #1e1e1e;
-  --ok-n975: #171717; --ok-n990: #0e0e0e;
+  --ok-n025: #fafafa;
+  --ok-n050: #f2f2f2;
+  --ok-n100: #eaeaea;
+  --ok-n150: #e2e2e2;
+  --ok-n200: #dadada;
+  --ok-n250: #d0d0d0;
+  --ok-n300: #c4c4c4;
+  --ok-n350: #b8b8b8;
+  --ok-n400: #aaaaaa;
+  --ok-n450: #9c9c9c;
+  --ok-n500: #8e8e8e;
+  --ok-n550: #7e7e7e;
+  --ok-n600: #6f6f6f;
+  --ok-n650: #606060;
+  --ok-n700: #525252;
+  --ok-n750: #444444;
+  --ok-n800: #363636;
+  --ok-n850: #2e2e2e;
+  --ok-n900: #262626;
+  --ok-n950: #1e1e1e;
+  --ok-n975: #171717;
+  --ok-n990: #0e0e0e;
   --ok-canvas: var(--ok-n990);
   --ok-surface: var(--ok-n975);
   --ok-card: var(--ok-n950);
@@ -64,7 +80,9 @@
   --ok-icon: 16px;
   --ok-chrome-button: 32px;
   --ok-chrome-bar-height: 42px;
-  --ok-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  --ok-font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei UI", "Microsoft YaHei", "Helvetica Neue", sans-serif;
   --ok-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --ok-font-sm: 12px;
   --ok-font: 13px;

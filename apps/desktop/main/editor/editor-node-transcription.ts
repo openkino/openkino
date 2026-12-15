@@ -4,8 +4,19 @@ export class TranscriptionConsentDeclined extends DOMException {
   }
 }
 
-export type PendingTranscription = { assetId: string; contentSha256: string; status: string; assetType?: "audio" | "video" };
-export type TranscriptionEvent = { projectId: string; assetId: string; status: string; requestId: string; created: boolean };
+export type PendingTranscription = {
+  assetId: string;
+  contentSha256: string;
+  status: string;
+  assetType?: "audio" | "video";
+};
+export type TranscriptionEvent = {
+  projectId: string;
+  assetId: string;
+  status: string;
+  requestId: string;
+  created: boolean;
+};
 
 export function createLocalTranscriptionResume(deps: {
   active(projectId: string, assetId: string): TranscriptionEvent | undefined;
@@ -19,8 +30,16 @@ export function createLocalTranscriptionResume(deps: {
     if (active) return { ...active, created: false };
     const source = await deps.source(projectId, asset.assetId);
     if (source.contentSha256 !== asset.contentSha256) throw new Error(`Transcription source changed: ${asset.assetId}`);
-    await deps.updateProject(projectId, "prepare_transcription_source", { assetId: asset.assetId, path: source.path, contentSha256: asset.contentSha256 });
-    const current = await deps.updateProject(projectId, "set_transcription_status", { assetId: asset.assetId, status: asset.status, expectedStatus: asset.status });
+    await deps.updateProject(projectId, "prepare_transcription_source", {
+      assetId: asset.assetId,
+      path: source.path,
+      contentSha256: asset.contentSha256,
+    });
+    const current = await deps.updateProject(projectId, "set_transcription_status", {
+      assetId: asset.assetId,
+      status: asset.status,
+      expectedStatus: asset.status,
+    });
     if (current.outcome === "superseded" || current.outcome === "complete") return null;
     return deps.start(projectId, asset, source.path);
   };
@@ -31,7 +50,9 @@ export function createLocalTranscriptionResume(deps: {
       const key = JSON.stringify([request.projectId, asset.assetId]);
       const previous = admissions.get(key);
       let finish!: () => void;
-      const admission = new Promise<void>(resolve => { finish = resolve; });
+      const admission = new Promise<void>(resolve => {
+        finish = resolve;
+      });
       admissions.set(key, admission);
       try {
         if (previous) await previous;

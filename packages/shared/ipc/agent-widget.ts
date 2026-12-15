@@ -4,17 +4,41 @@
  * Field types: radio, checkbox, input, multiline, number, upload, gallery.
  */
 
-export interface WidgetOption { value: string; label: string; }
-export interface WidgetVisualOption { value: string; name: string; media?: string; nodeId?: string; assetId?: string; }
-interface FieldBase { id: string; label: string; required: boolean; }
+export interface WidgetOption {
+  value: string;
+  label: string;
+}
+export interface WidgetVisualOption {
+  value: string;
+  name: string;
+  media?: string;
+  nodeId?: string;
+  assetId?: string;
+}
+interface FieldBase {
+  id: string;
+  label: string;
+  required: boolean;
+}
 export type WidgetField =
-  | FieldBase & { kind: "single" | "multi"; options: WidgetOption[]; allowOther: boolean; defaultValue?: string; otherLabel?: string; otherPlaceholder?: string }
-  | FieldBase & { kind: "text"; placeholder: string; defaultValue: string; url: boolean }
-  | FieldBase & { kind: "textarea"; placeholder: string; defaultValue: string; rows: number }
-  | FieldBase & { kind: "number"; min?: number; max?: number; step: number; defaultValue?: number; unit: string }
-  | FieldBase & { kind: "files"; accept: string; multiple: boolean }
-  | FieldBase & { kind: "visual"; options: WidgetVisualOption[]; multiple: boolean; readonly: boolean };
-export interface ReplyWidget { title?: string; submitLabel?: string; fields: WidgetField[]; }
+  | (FieldBase & {
+      kind: "single" | "multi";
+      options: WidgetOption[];
+      allowOther: boolean;
+      defaultValue?: string;
+      otherLabel?: string;
+      otherPlaceholder?: string;
+    })
+  | (FieldBase & { kind: "text"; placeholder: string; defaultValue: string; url: boolean })
+  | (FieldBase & { kind: "textarea"; placeholder: string; defaultValue: string; rows: number })
+  | (FieldBase & { kind: "number"; min?: number; max?: number; step: number; defaultValue?: number; unit: string })
+  | (FieldBase & { kind: "files"; accept: string; multiple: boolean })
+  | (FieldBase & { kind: "visual"; options: WidgetVisualOption[]; multiple: boolean; readonly: boolean });
+export interface ReplyWidget {
+  title?: string;
+  submitLabel?: string;
+  fields: WidgetField[];
+}
 export type ReplySegment = { type: "text"; text: string } | { type: "widget"; widget: ReplyWidget; raw: string };
 
 const FORM_FENCE = /(^|\n)(`{3,}|~{3,})openkino-form[ \t]*\r?\n([\s\S]*?)\r?\n\2[ \t]*(?=\r?\n|$)/gi;
@@ -195,15 +219,32 @@ export type WidgetValue = string | string[] | undefined;
 export function answerText(field: WidgetField, value: WidgetValue): string {
   if (value === undefined) return "";
   const values = Array.isArray(value) ? value : [value];
-  if (field.kind === "single" || field.kind === "multi") return values.map(item => field.options.find(option => option.value === item)?.label ?? item).filter(Boolean).join(", ");
-  if (field.kind === "visual") return values.map(item => { const option = field.options.find(entry => entry.value === item); return option?.name || item; }).filter(Boolean).join(", ");
+  if (field.kind === "single" || field.kind === "multi")
+    return values
+      .map(item => field.options.find(option => option.value === item)?.label ?? item)
+      .filter(Boolean)
+      .join(", ");
+  if (field.kind === "visual")
+    return values
+      .map(item => {
+        const option = field.options.find(entry => entry.value === item);
+        return option?.name || item;
+      })
+      .filter(Boolean)
+      .join(", ");
   return values.join(", ").trim();
 }
 
 /** The answer message: one "标签：值" line per answered question. */
 export function formatWidgetAnswers(answers: Array<{ label: string; value: string }>): string {
-  return answers.filter(answer => answer.value.trim()).map(answer => {
-    const label = answer.label.trim().replace(/(?:[:：]\s*)+$/u, "").trim();
-    return label ? `${label}：${answer.value}` : answer.value;
-  }).join("\n");
+  return answers
+    .filter(answer => answer.value.trim())
+    .map(answer => {
+      const label = answer.label
+        .trim()
+        .replace(/(?:[:：]\s*)+$/u, "")
+        .trim();
+      return label ? `${label}：${answer.value}` : answer.value;
+    })
+    .join("\n");
 }

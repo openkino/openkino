@@ -215,12 +215,7 @@
       "name": "Nano Banana 3",
       "kind": "image",
       "capabilities": {
-        "resolutions": [
-          "1K",
-          "2K",
-          "4K",
-          "8K"
-        ],
+        "resolutions": ["1K", "2K", "4K", "8K"],
         "default_resolution": "1K",
         "upscale_default_resolution": "2K",
         "aspect_ratios": [
@@ -250,19 +245,8 @@
         "supports_first_frame": false,
         "supports_last_frame": false,
         "supports_mask": true,
-        "output_formats": [
-          "png",
-          "jpeg",
-          "svg"
-        ],
-        "modes": [
-          "text_to_image",
-          "image_edit",
-          "inpaint_mask",
-          "upscale",
-          "layer_decomposition",
-          "svg"
-        ]
+        "output_formats": ["png", "jpeg", "svg"],
+        "modes": ["text_to_image", "image_edit", "inpaint_mask", "upscale", "layer_decomposition", "svg"]
       },
       "credits_per_image": 0.8
     },
@@ -273,12 +257,7 @@
       "name": "Nano Banana 3 Extended",
       "kind": "image",
       "capabilities": {
-        "resolutions": [
-          "1K",
-          "2K",
-          "4K",
-          "8K"
-        ],
+        "resolutions": ["1K", "2K", "4K", "8K"],
         "default_resolution": "1K",
         "upscale_default_resolution": "2K",
         "aspect_ratios": [
@@ -308,17 +287,8 @@
         "supports_first_frame": false,
         "supports_last_frame": false,
         "supports_mask": false,
-        "output_formats": [
-          "png",
-          "jpeg",
-          "svg"
-        ],
-        "modes": [
-          "text_to_image",
-          "image_edit",
-          "upscale",
-          "svg_layering"
-        ]
+        "output_formats": ["png", "jpeg", "svg"],
+        "modes": ["text_to_image", "image_edit", "upscale", "svg_layering"]
       },
       "credits_per_image": 0.8
     },
@@ -329,26 +299,9 @@
       "name": "Seedream 5.5",
       "kind": "image",
       "capabilities": {
-        "resolutions": [
-          "1K",
-          "1.5K",
-          "2K",
-          "4K"
-        ],
+        "resolutions": ["1K", "1.5K", "2K", "4K"],
         "default_resolution": "2K",
-        "aspect_ratios": [
-          "auto",
-          "1:1",
-          "4:3",
-          "3:4",
-          "16:9",
-          "9:16",
-          "3:2",
-          "2:3",
-          "21:9",
-          "2:1",
-          "1:2"
-        ],
+        "aspect_ratios": ["auto", "1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3", "21:9", "2:1", "1:2"],
         "default_aspect_ratio": "auto",
         "default_n": 1,
         "max_n": 1,
@@ -359,15 +312,8 @@
         "supports_last_frame": false,
         "supports_mask": false,
         "supports_exact_pixels": true,
-        "output_formats": [
-          "png",
-          "jpeg"
-        ],
-        "modes": [
-          "text_to_image",
-          "image_edit",
-          "layer_decomposition"
-        ]
+        "output_formats": ["png", "jpeg"],
+        "modes": ["text_to_image", "image_edit", "layer_decomposition"]
       },
       "credits_per_image": 0.336
     },
@@ -378,11 +324,7 @@
       "name": "GPT Image 2.6 Flare",
       "kind": "image",
       "capabilities": {
-        "resolutions": [
-          "1k",
-          "2k",
-          "4k"
-        ],
+        "resolutions": ["1k", "2k", "4k"],
         "default_resolution": "1k",
         "aspect_ratios": [
           "auto",
@@ -413,21 +355,8 @@
         "supports_mask": true,
         "supports_markup": true,
         "supports_exact_pixels": true,
-        "output_formats": [
-          "png",
-          "jpeg",
-          "webp",
-          "gif",
-          "svg"
-        ],
-        "modes": [
-          "text_to_image",
-          "image_edit",
-          "inpaint_mask",
-          "markup_edit",
-          "gif",
-          "svg"
-        ]
+        "output_formats": ["png", "jpeg", "webp", "gif", "svg"],
+        "modes": ["text_to_image", "image_edit", "inpaint_mask", "markup_edit", "gif", "svg"]
       },
       "credits_per_image": 2.02292
     },
@@ -438,11 +367,7 @@
       "name": "GPT Image 2.6 Sunburst",
       "kind": "image",
       "capabilities": {
-        "resolutions": [
-          "1k",
-          "2k",
-          "4k"
-        ],
+        "resolutions": ["1k", "2k", "4k"],
         "default_resolution": "1k",
         "aspect_ratios": [
           "auto",
@@ -473,21 +398,8 @@
         "supports_mask": true,
         "supports_markup": true,
         "supports_exact_pixels": true,
-        "output_formats": [
-          "png",
-          "jpeg",
-          "webp",
-          "gif",
-          "svg"
-        ],
-        "modes": [
-          "text_to_image",
-          "image_edit",
-          "inpaint_mask",
-          "markup_edit",
-          "gif",
-          "svg"
-        ]
+        "output_formats": ["png", "jpeg", "webp", "gif", "svg"],
+        "modes": ["text_to_image", "image_edit", "inpaint_mask", "markup_edit", "gif", "svg"]
       },
       "credits_per_image": 2.02292
     },
@@ -498,11 +410,7 @@
       "name": "GPT Image 2",
       "kind": "image",
       "capabilities": {
-        "resolutions": [
-          "1k",
-          "2k",
-          "4k"
-        ],
+        "resolutions": ["1k", "2k", "4k"],
         "default_resolution": "1k",
         "aspect_ratios": [
           "auto",
@@ -532,16 +440,8 @@
         "supports_last_frame": false,
         "supports_mask": true,
         "supports_exact_pixels": true,
-        "output_formats": [
-          "png",
-          "jpeg",
-          "webp"
-        ],
-        "modes": [
-          "text_to_image",
-          "image_edit",
-          "inpaint_mask"
-        ]
+        "output_formats": ["png", "jpeg", "webp"],
+        "modes": ["text_to_image", "image_edit", "inpaint_mask"]
       },
       "credits_per_image": 0.8
     },
@@ -552,13 +452,7 @@
       "name": "FLUX 3 Image",
       "kind": "image",
       "capabilities": {
-        "resolutions": [
-          "768sq",
-          "1k",
-          "1.5k",
-          "2k",
-          "4k"
-        ],
+        "resolutions": ["768sq", "1k", "1.5k", "2k", "4k"],
         "default_resolution": "1k",
         "aspect_ratios": [
           "auto",
@@ -587,10 +481,7 @@
         "supports_first_frame": false,
         "supports_last_frame": false,
         "supports_mask": false,
-        "modes": [
-          "text_to_image",
-          "image_edit"
-        ]
+        "modes": ["text_to_image", "image_edit"]
       },
       "credits_per_image": 0.576
     },
@@ -601,23 +492,9 @@
       "name": "Kling Image 4.0",
       "kind": "image",
       "capabilities": {
-        "resolutions": [
-          "2K",
-          "4K",
-          "8K"
-        ],
+        "resolutions": ["2K", "4K", "8K"],
         "default_resolution": "2K",
-        "aspect_ratios": [
-          "auto",
-          "16:9",
-          "9:16",
-          "1:1",
-          "4:3",
-          "3:4",
-          "3:2",
-          "2:3",
-          "21:9"
-        ],
+        "aspect_ratios": ["auto", "16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9"],
         "default_aspect_ratio": "auto",
         "default_n": 1,
         "max_n": 9,
@@ -627,14 +504,8 @@
         "supports_first_frame": false,
         "supports_last_frame": false,
         "supports_mask": false,
-        "output_formats": [
-          "png"
-        ],
-        "modes": [
-          "text_to_image",
-          "image_edit",
-          "series"
-        ]
+        "output_formats": ["png"],
+        "modes": ["text_to_image", "image_edit", "series"]
       },
       "credits_per_image": 0.68572
     },
@@ -647,15 +518,7 @@
       "capabilities": {
         "resolutions": [],
         "default_resolution": null,
-        "aspect_ratios": [
-          "1:1",
-          "16:9",
-          "9:16",
-          "4:3",
-          "3:4",
-          "3:2",
-          "2:3"
-        ],
+        "aspect_ratios": ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"],
         "default_aspect_ratio": null,
         "default_n": 1,
         "max_n": 1,
@@ -665,13 +528,8 @@
         "supports_first_frame": false,
         "supports_last_frame": false,
         "supports_mask": false,
-        "output_formats": [
-          "webp"
-        ],
-        "modes": [
-          "text_to_image",
-          "image_edit"
-        ]
+        "output_formats": ["webp"],
+        "modes": ["text_to_image", "image_edit"]
       },
       "credits_per_image": 0.0576
     },
@@ -685,18 +543,9 @@
         "min_duration_sec": 4,
         "default_duration_sec": 5,
         "max_duration_sec": 30,
-        "resolutions": [
-          "1080p"
-        ],
+        "resolutions": ["1080p"],
         "default_resolution": "1080p",
-        "aspect_ratios": [
-          "16:9",
-          "9:16",
-          "1:1",
-          "4:3",
-          "3:4",
-          "21:9"
-        ],
+        "aspect_ratios": ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
         "default_n": 1,
         "max_n": 1,
         "max_image_refs": 10,
@@ -708,11 +557,7 @@
         "supports_draft": false,
         "supports_audio_toggle": true,
         "default_audio": true,
-        "modes": [
-          "text_to_video",
-          "image_to_video",
-          "reference"
-        ]
+        "modes": ["text_to_video", "image_to_video", "reference"]
       },
       "credits_per_second": 0.96
     },
@@ -727,22 +572,9 @@
         "default_duration_sec": 5,
         "max_duration_sec": 30,
         "supports_auto_duration": true,
-        "resolutions": [
-          "480p",
-          "720p",
-          "1080p",
-          "4k"
-        ],
+        "resolutions": ["480p", "720p", "1080p", "4k"],
         "default_resolution": "720p",
-        "aspect_ratios": [
-          "adaptive",
-          "16:9",
-          "4:3",
-          "1:1",
-          "3:4",
-          "9:16",
-          "21:9"
-        ],
+        "aspect_ratios": ["adaptive", "16:9", "4:3", "1:1", "3:4", "9:16", "21:9"],
         "default_aspect_ratio": "adaptive",
         "default_n": 1,
         "max_n": 1,
@@ -756,18 +588,8 @@
         "supports_draft": true,
         "supports_audio_toggle": true,
         "default_audio": true,
-        "output_formats": [
-          "mp4",
-          "mov"
-        ],
-        "modes": [
-          "text_to_video",
-          "image_to_video",
-          "reference",
-          "edit",
-          "extend",
-          "draft"
-        ]
+        "output_formats": ["mp4", "mov"],
+        "modes": ["text_to_video", "image_to_video", "reference", "edit", "extend", "draft"]
       },
       "credits_per_second": 2.592
     },
@@ -782,20 +604,9 @@
         "default_duration_sec": 5,
         "max_duration_sec": 30,
         "supports_auto_duration": true,
-        "resolutions": [
-          "480p",
-          "720p"
-        ],
+        "resolutions": ["480p", "720p"],
         "default_resolution": "720p",
-        "aspect_ratios": [
-          "adaptive",
-          "16:9",
-          "4:3",
-          "1:1",
-          "3:4",
-          "9:16",
-          "21:9"
-        ],
+        "aspect_ratios": ["adaptive", "16:9", "4:3", "1:1", "3:4", "9:16", "21:9"],
         "default_aspect_ratio": "adaptive",
         "default_n": 1,
         "max_n": 1,
@@ -809,17 +620,8 @@
         "supports_return_last_frame": true,
         "supports_audio_toggle": true,
         "default_audio": true,
-        "output_formats": [
-          "mp4",
-          "mov"
-        ],
-        "modes": [
-          "text_to_video",
-          "image_to_video",
-          "reference",
-          "edit",
-          "extend"
-        ]
+        "output_formats": ["mp4", "mov"],
+        "modes": ["text_to_video", "image_to_video", "reference", "edit", "extend"]
       },
       "credits_per_second": 1.70304
     },
@@ -833,18 +635,9 @@
         "min_duration_sec": 3,
         "default_duration_sec": 5,
         "max_duration_sec": 30,
-        "resolutions": [
-          "720p",
-          "1080p"
-        ],
+        "resolutions": ["720p", "1080p"],
         "default_resolution": "720p",
-        "aspect_ratios": [
-          "auto",
-          "16:9",
-          "9:16",
-          "1:1",
-          "21:9"
-        ],
+        "aspect_ratios": ["auto", "16:9", "9:16", "1:1", "21:9"],
         "default_n": 1,
         "max_n": 1,
         "max_image_refs": 10,
@@ -856,13 +649,7 @@
         "supports_keyframes": true,
         "max_keyframes": 8,
         "supports_draft": false,
-        "modes": [
-          "text_to_video",
-          "image_to_video",
-          "reference",
-          "edit",
-          "extend"
-        ]
+        "modes": ["text_to_video", "image_to_video", "reference", "edit", "extend"]
       },
       "credits_per_second": 1.68
     },
@@ -876,17 +663,9 @@
         "min_duration_sec": 3,
         "default_duration_sec": 5,
         "max_duration_sec": 20,
-        "resolutions": [
-          "720p"
-        ],
+        "resolutions": ["720p"],
         "default_resolution": "720p",
-        "aspect_ratios": [
-          "auto",
-          "16:9",
-          "9:16",
-          "1:1",
-          "21:9"
-        ],
+        "aspect_ratios": ["auto", "16:9", "9:16", "1:1", "21:9"],
         "default_n": 1,
         "max_n": 1,
         "max_image_refs": 10,
@@ -896,13 +675,7 @@
         "supports_last_frame": false,
         "supports_keyframes": false,
         "supports_draft": false,
-        "modes": [
-          "text_to_video",
-          "image_to_video",
-          "reference",
-          "edit",
-          "extend"
-        ]
+        "modes": ["text_to_video", "image_to_video", "reference", "edit", "extend"]
       },
       "credits_per_second": 1.02858
     },
@@ -917,21 +690,9 @@
         "default_duration_sec": 5,
         "max_duration_sec": 45,
         "supports_auto_duration": true,
-        "resolutions": [
-          "480P",
-          "720P",
-          "1080P"
-        ],
+        "resolutions": ["480P", "720P", "1080P"],
         "default_resolution": "1080P",
-        "aspect_ratios": [
-          "adaptive",
-          "21:9",
-          "16:9",
-          "4:3",
-          "1:1",
-          "3:4",
-          "9:16"
-        ],
+        "aspect_ratios": ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"],
         "default_aspect_ratio": "adaptive",
         "default_n": 1,
         "max_n": 1,
@@ -945,13 +706,7 @@
         "supports_return_last_frame": true,
         "supports_audio_toggle": true,
         "default_audio": true,
-        "modes": [
-          "text_to_video",
-          "image_to_video",
-          "reference",
-          "edit",
-          "extend"
-        ]
+        "modes": ["text_to_video", "image_to_video", "reference", "edit", "extend"]
       },
       "credits_per_second": 2.05715
     },
@@ -965,19 +720,9 @@
         "min_duration_sec": 1,
         "default_duration_sec": 5,
         "max_duration_sec": 16,
-        "resolutions": [
-          "540p",
-          "720p",
-          "1080p"
-        ],
+        "resolutions": ["540p", "720p", "1080p"],
         "default_resolution": "720p",
-        "aspect_ratios": [
-          "16:9",
-          "9:16",
-          "4:3",
-          "3:4",
-          "1:1"
-        ],
+        "aspect_ratios": ["16:9", "9:16", "4:3", "3:4", "1:1"],
         "default_aspect_ratio": "16:9",
         "default_n": 1,
         "max_n": 1,
@@ -990,10 +735,7 @@
         "supports_draft": false,
         "supports_audio_toggle": true,
         "default_audio": true,
-        "modes": [
-          "text_to_video",
-          "image_to_video"
-        ]
+        "modes": ["text_to_video", "image_to_video"]
       },
       "credits_per_second": 1.44
     },
@@ -1007,19 +749,9 @@
         "min_duration_sec": 2,
         "default_duration_sec": 10,
         "max_duration_sec": 10,
-        "resolutions": [
-          "720p"
-        ],
+        "resolutions": ["720p"],
         "default_resolution": "720p",
-        "aspect_ratios": [
-          "1:1",
-          "16:9",
-          "9:16",
-          "4:3",
-          "3:4",
-          "3:2",
-          "2:3"
-        ],
+        "aspect_ratios": ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"],
         "default_aspect_ratio": null,
         "default_n": 1,
         "max_n": 1,
@@ -1030,10 +762,7 @@
         "supports_last_frame": false,
         "supports_keyframes": false,
         "supports_draft": false,
-        "modes": [
-          "text_to_video",
-          "reference"
-        ]
+        "modes": ["text_to_video", "reference"]
       },
       "credits_per_second": 0.144
     },
@@ -1053,23 +782,10 @@
         "max_audio_refs": 0,
         "supports_first_frame": false,
         "supports_last_frame": false,
-        "output_formats": [
-          "mp3",
-          "m4a",
-          "wav"
-        ],
-        "versions": [
-          "v6",
-          "v6-wild",
-          "v6-mini"
-        ],
+        "output_formats": ["mp3", "m4a", "wav"],
+        "versions": ["v6", "v6-wild", "v6-mini"],
         "default_version": "v6",
-        "modes": [
-          "inspiration",
-          "custom",
-          "instrumental",
-          "max_mode"
-        ]
+        "modes": ["inspiration", "custom", "instrumental", "max_mode"]
       },
       "credits_per_generation": 0.816
     },
@@ -1086,21 +802,10 @@
         "max_audio_refs": 0,
         "supports_first_frame": false,
         "supports_last_frame": false,
-        "output_formats": [
-          "mp3",
-          "m4a",
-          "wav"
-        ],
-        "versions": [
-          "v6",
-          "v6-wild",
-          "v6-mini"
-        ],
+        "output_formats": ["mp3", "m4a", "wav"],
+        "versions": ["v6", "v6-wild", "v6-mini"],
         "default_version": "v6",
-        "sound_types": [
-          "one-shot",
-          "loop"
-        ],
+        "sound_types": ["one-shot", "loop"],
         "musical_keys": [
           "C",
           "Cm",
@@ -1127,9 +832,7 @@
           "B",
           "Bm"
         ],
-        "modes": [
-          "sound_effect"
-        ]
+        "modes": ["sound_effect"]
       },
       "credits_per_generation": 0.12
     },
@@ -1146,9 +849,7 @@
         "max_audio_refs": 0,
         "supports_first_frame": false,
         "supports_last_frame": false,
-        "output_formats": [
-          "mp3"
-        ],
+        "output_formats": ["mp3"],
         "voices": [
           "Wise_Woman",
           "Friendly_Person",
@@ -1169,15 +870,7 @@
           "Exuberant_Girl"
         ],
         "default_voice": "Wise_Woman",
-        "emotions": [
-          "happy",
-          "sad",
-          "angry",
-          "fearful",
-          "disgusted",
-          "surprised",
-          "neutral"
-        ],
+        "emotions": ["happy", "sad", "angry", "fearful", "disgusted", "surprised", "neutral"],
         "languages": [
           "auto",
           "Chinese",
@@ -1219,9 +912,7 @@
           "Afrikaans"
         ],
         "max_prompt_chars": 10000,
-        "modes": [
-          "text_to_speech"
-        ]
+        "modes": ["text_to_speech"]
       },
       "credits_per_1k_chars": 1.2
     },
@@ -1238,16 +929,11 @@
         "max_audio_refs": 0,
         "supports_first_frame": false,
         "supports_last_frame": false,
-        "output_formats": [
-          "wav"
-        ],
+        "output_formats": ["wav"],
         "min_duration_sec": 1,
         "default_duration_sec": 60,
         "max_duration_sec": 300,
-        "modes": [
-          "lyrics",
-          "instrumental"
-        ]
+        "modes": ["lyrics", "instrumental"]
       },
       "credits_per_second": 0.024
     },
@@ -1264,16 +950,9 @@
         "max_audio_refs": 6,
         "supports_first_frame": false,
         "supports_last_frame": false,
-        "output_formats": [
-          "mp3",
-          "wav",
-          "pcm",
-          "ogg_opus"
-        ],
+        "output_formats": ["mp3", "wav", "pcm", "ogg_opus"],
         "max_prompt_chars": 10000,
-        "modes": [
-          "generate"
-        ]
+        "modes": ["generate"]
       },
       "credits_per_second": 0.03,
       "credits_by_tier": {
@@ -1295,16 +974,9 @@
         "max_audio_refs": 1,
         "supports_first_frame": false,
         "supports_last_frame": false,
-        "output_formats": [
-          "mp3",
-          "wav",
-          "pcm",
-          "ogg_opus"
-        ],
+        "output_formats": ["mp3", "wav", "pcm", "ogg_opus"],
         "max_prompt_chars": 10000,
-        "modes": [
-          "separate"
-        ]
+        "modes": ["separate"]
       },
       "credits_per_second": 0.01
     },
@@ -1322,20 +994,11 @@
         "default_n": 1,
         "supports_first_frame": false,
         "supports_last_frame": false,
-        "modes": [
-          "dubbing"
-        ],
-        "dialogue_enhancements": [
-          "off",
-          "low",
-          "medium",
-          "high"
-        ],
+        "modes": ["dubbing"],
+        "dialogue_enhancements": ["off", "low", "medium", "high"],
         "supports_keyframes": false,
         "supports_draft": false,
-        "resolutions": [
-          "auto"
-        ],
+        "resolutions": ["auto"],
         "default_resolution": null,
         "aspect_ratios": [],
         "default_aspect_ratio": null,

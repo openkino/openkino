@@ -1,6 +1,7 @@
 export const OPENKINO_SITE_ORIGIN = "https://openkino.app";
 
-const SEMVER_PATTERN = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+const SEMVER_PATTERN =
+  /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
 type ParsedSemver = {
   major: number;
@@ -94,14 +95,10 @@ export function resolveManualUpdate(
   if (compareSemver(version, currentVersion) <= 0) return null;
 
   const entryKey =
-    platform === "win32" ? "winX64"
-    : platform === "darwin" ? (arch === "x64" ? "macIntel" : "macArm64")
-    : undefined;
+    platform === "win32" ? "winX64" : platform === "darwin" ? (arch === "x64" ? "macIntel" : "macArm64") : undefined;
   const entry = entryKey ? record[entryKey] : undefined;
   const rawUrl =
-    entry && typeof entry === "object" && !Array.isArray(entry)
-      ? (entry as Record<string, unknown>).url
-      : undefined;
+    entry && typeof entry === "object" && !Array.isArray(entry) ? (entry as Record<string, unknown>).url : undefined;
 
   return {
     version,

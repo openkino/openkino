@@ -3,9 +3,7 @@
 .canvas-node-content {
   display: contents;
 }
-.canvas:has(> .input-reference-picker)
-  .canvas-node-shell:has(> .reference-node-ineligible)
-  .node:not(.node-group) {
+.canvas:has(> .input-reference-picker) .canvas-node-shell:has(> .reference-node-ineligible) .node:not(.node-group) {
   opacity: 0.55;
 }
 .reference-picker-active .canvas-node-content *,

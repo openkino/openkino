@@ -1,6 +1,6 @@
 import { build } from "esbuild";
 import { fileURLToPath } from "node:url";
-import {buildCompositionKernels} from './build-composition-kernels.mjs';
+import { buildCompositionKernels } from "./build-composition-kernels.mjs";
 await buildCompositionKernels();
 
 // Integration tests execute the real query and media-analysis workers. Prepare

@@ -5,7 +5,11 @@ import path from "node:path";
 import { redactFeedbackText } from "../apps/desktop/main/app/feedback-bundle";
 import { LocalCipher, type KeyProtector } from "../apps/desktop/main/app/local-cipher";
 import { openDesktopLanguage } from "../apps/desktop/main/app/desktop-language";
-import { clearTempCacheDirs, readStorageSummary, runDesktopDiagnostics } from "../apps/desktop/main/app/desktop-diagnostics";
+import {
+  clearTempCacheDirs,
+  readStorageSummary,
+  runDesktopDiagnostics,
+} from "../apps/desktop/main/app/desktop-diagnostics";
 
 describe("OpenKino security & English defaults", () => {
   it("redacts local home paths and credentials from diagnostic logs", () => {
@@ -35,8 +39,8 @@ describe("OpenKino security & English defaults", () => {
 
       const mockProtector: KeyProtector = {
         isEncryptionAvailable: () => true,
-        encryptString: (plain) => Buffer.from(`SEALED:${plain}`, "utf8"),
-        decryptString: (buf) => buf.toString("utf8").replace(/^SEALED:/, ""),
+        encryptString: plain => Buffer.from(`SEALED:${plain}`, "utf8"),
+        decryptString: buf => buf.toString("utf8").replace(/^SEALED:/, ""),
       };
       const migrated = new LocalCipher(keyFile, mockProtector);
       expect(migrated.decryptString(ciphertext)).toBe("top-secret-session");
@@ -53,7 +57,7 @@ describe("OpenKino security & English defaults", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "openkino-locale-"));
     try {
       const published: string[] = [];
-      const lang = await openDesktopLanguage(dir, ["zh-CN", "zh-Hans"], (state) => published.push(state.locale));
+      const lang = await openDesktopLanguage(dir, ["zh-CN", "zh-Hans"], state => published.push(state.locale));
       expect(lang.read().locale).toBe("en");
 
       await lang.command({ action: "set", locale: "zh-CN" });
@@ -111,14 +115,15 @@ describe("OpenKino security & English defaults", () => {
     try {
       const report = await runDesktopDiagnostics({
         dataDir: dir,
-        checkFfmpeg: async () => "ffmpeg version 7.1 Copyright (c) 2000-2024 the FFmpeg developers\nconfiguration: --enable-gpl",
+        checkFfmpeg: async () =>
+          "ffmpeg version 7.1 Copyright (c) 2000-2024 the FFmpeg developers\nconfiguration: --enable-gpl",
         checkMcpBridge: async () => ({ ready: true, detail: "MCP bridge ready" }),
         secureStorageAvailable: true,
         env: { HTTPS_PROXY: "http://alice:super-secret-password@proxy.internal:8080" },
       });
 
       expect(Number.isFinite(Date.parse(report.checkedAt))).toBe(true);
-      expect(report.checks.map((c) => c.id)).toEqual([
+      expect(report.checks.map(c => c.id)).toEqual([
         "dataDir",
         "diskSpace",
         "ffmpeg",
@@ -127,7 +132,7 @@ describe("OpenKino security & English defaults", () => {
         "networkProxy",
       ]);
 
-      const byId = Object.fromEntries(report.checks.map((c) => [c.id, c]));
+      const byId = Object.fromEntries(report.checks.map(c => [c.id, c]));
       expect(byId.dataDir).toEqual({ id: "dataDir", status: "ok", detail: dir });
       expect(byId.ffmpeg.status).toBe("ok");
       expect(byId.ffmpeg.detail).toContain("ffmpeg version 7.1");

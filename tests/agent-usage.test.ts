@@ -21,14 +21,32 @@ describe("built-in agent quota parsers & pace math", () => {
             {
               name: "Gemini Models",
               buckets: [
-                { id: "gemini-weekly", name: "Weekly Limit Remaining", window: "weekly", remaining_fraction: 0.132, reset_time: "2026-12-16T08:54:47Z" },
-                { id: "gemini-5h", name: "Five Hour Limit Remaining", window: "5h", remaining_fraction: 0.941, reset_time: "2026-12-11T05:00:00Z" },
+                {
+                  id: "gemini-weekly",
+                  name: "Weekly Limit Remaining",
+                  window: "weekly",
+                  remaining_fraction: 0.132,
+                  reset_time: "2026-12-16T08:54:47Z",
+                },
+                {
+                  id: "gemini-5h",
+                  name: "Five Hour Limit Remaining",
+                  window: "5h",
+                  remaining_fraction: 0.941,
+                  reset_time: "2026-12-11T05:00:00Z",
+                },
               ],
             },
             {
               name: "Claude and GPT models",
               buckets: [
-                { id: "3p-weekly", name: "Weekly Limit Remaining", window: "weekly", remaining_fraction: 0.5, reset_time: "2026-12-17T07:53:54Z" },
+                {
+                  id: "3p-weekly",
+                  name: "Weekly Limit Remaining",
+                  window: "weekly",
+                  remaining_fraction: 0.5,
+                  reset_time: "2026-12-17T07:53:54Z",
+                },
               ],
             },
           ],
@@ -46,7 +64,9 @@ describe("built-in agent quota parsers & pace math", () => {
   });
 
   it("reads the Google account from Antigravity login status", () => {
-    expect(parseAntigravityAccountLabel("Signed in as creator@example.com (Google OAuth).\n")).toBe("creator@example.com");
+    expect(parseAntigravityAccountLabel("Signed in as creator@example.com (Google OAuth).\n")).toBe(
+      "creator@example.com",
+    );
     expect(parseAntigravityAccountLabel("Not signed in.\n")).toBeUndefined();
   });
 
@@ -77,7 +97,13 @@ describe("built-in agent quota parsers & pace math", () => {
         limits: [
           { kind: "session", group: "session", percent: 0, resets_at: "2026-12-11T04:00:00Z" },
           { kind: "weekly_all", group: "weekly", percent: 85, resets_at: "2026-12-13T10:00:00Z" },
-          { kind: "weekly_scoped", group: "weekly", percent: 40, resets_at: "2026-12-13T10:00:00Z", scope: { model: { display_name: "Sonnet" } } },
+          {
+            kind: "weekly_scoped",
+            group: "weekly",
+            percent: 40,
+            resets_at: "2026-12-13T10:00:00Z",
+            scope: { model: { display_name: "Sonnet" } },
+          },
         ],
       },
     });

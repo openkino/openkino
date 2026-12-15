@@ -28,13 +28,13 @@ export function StorageSettings() {
   useEffect(() => {
     let active = true;
     void window.studio.getStorageSummary().then(
-      (next) => {
+      next => {
         if (active) {
           setSummary(next);
           setError(undefined);
         }
       },
-      (cause) => {
+      cause => {
         if (active) setError(cause instanceof Error ? cause.message : String(cause));
       },
     );
@@ -107,11 +107,7 @@ export function StorageSettings() {
       <div className="settings-card-header">
         <h3>{heading}</h3>
       </div>
-      <SettingsRow
-        icon={HardDrive}
-        name={en ? "Workspace directory" : "工作区目录"}
-        hint={workspaceHint}
-      >
+      <SettingsRow icon={HardDrive} name={en ? "Workspace directory" : "工作区目录"} hint={workspaceHint}>
         <button
           type="button"
           className="settings-card-action"
@@ -124,11 +120,7 @@ export function StorageSettings() {
           <span>{en ? "Open folder" : "打开目录"}</span>
         </button>
       </SettingsRow>
-      <SettingsRow
-        icon={Trash2}
-        name={en ? "Temporary cache & logs" : "临时缓存与日志"}
-        hint={cacheHint}
-      >
+      <SettingsRow icon={Trash2} name={en ? "Temporary cache & logs" : "临时缓存与日志"} hint={cacheHint}>
         <button
           type="button"
           className="settings-card-action"
@@ -142,11 +134,7 @@ export function StorageSettings() {
           ) : (
             <Trash2 size={14} aria-hidden="true" />
           )}
-          <span>
-            {clearing
-              ? en ? "Clearing…" : "清理中…"
-              : en ? "Clear cache" : "清理缓存"}
-          </span>
+          <span>{clearing ? (en ? "Clearing…" : "清理中…") : en ? "Clear cache" : "清理缓存"}</span>
         </button>
       </SettingsRow>
       {error && (

@@ -3,21 +3,53 @@
  */
 export type FontSource = "google" | "bundled";
 export interface FontCatalogEntry {
-  id: string; family: string; aliases: string[]; source: FontSource;
+  id: string;
+  family: string;
+  aliases: string[];
+  source: FontSource;
   /** cached means a persisted variant is indexed; ensure verifies its bytes and requested style. */
   status: "bundled" | "cached" | "downloadable";
 }
-export interface FontListRequest { query?: string; limit?: number; offset?: number }
-export interface FontListResult { fonts: FontCatalogEntry[]; total: number; offset: number; hasMore: boolean }
-export interface FontEnsureRequest { family: string; weight?: number; style?: "normal" | "italic" }
-export interface FontFaceReceipt {
-  family: string; weight: number; style: "normal" | "italic";
-  format: "woff2" | "truetype"; url: string; filePath: string; unicodeRange?: string;
+export interface FontListRequest {
+  query?: string;
+  limit?: number;
+  offset?: number;
 }
-export interface FontLicenseReceipt { kind: string; sourceUrl: string; filePath: string; text: string }
+export interface FontListResult {
+  fonts: FontCatalogEntry[];
+  total: number;
+  offset: number;
+  hasMore: boolean;
+}
+export interface FontEnsureRequest {
+  family: string;
+  weight?: number;
+  style?: "normal" | "italic";
+}
+export interface FontFaceReceipt {
+  family: string;
+  weight: number;
+  style: "normal" | "italic";
+  format: "woff2" | "truetype";
+  url: string;
+  filePath: string;
+  unicodeRange?: string;
+}
+export interface FontLicenseReceipt {
+  kind: string;
+  sourceUrl: string;
+  filePath: string;
+  text: string;
+}
 export interface FontEnsureReceipt {
-  receiptId: string; family: string; source: FontSource; cacheHit: boolean;
-  persisted: true; fetchedAt: string; faces: FontFaceReceipt[]; license: FontLicenseReceipt;
+  receiptId: string;
+  family: string;
+  source: FontSource;
+  cacheHit: boolean;
+  persisted: true;
+  fetchedAt: string;
+  faces: FontFaceReceipt[];
+  license: FontLicenseReceipt;
 }
 const CHINESE_ALIASES: Record<string, string[]> = {
   "Noto Sans SC": ["思源黑体", "思源黑体简体", "简体中文", "黑体"],
@@ -33,7 +65,9 @@ const CHINESE_ALIASES: Record<string, string[]> = {
   "Zhi Mang Xing": ["志莽行书", "行书", "书法", "中文"],
   "Liu Jian Mao Cao": ["刘建毛草", "草书", "书法", "中文"],
   "Long Cang": ["龙藏体", "手写", "中文"],
-  "Lobster": ["龙虾体"], "Roboto": ["罗博托"], "Pacifico": ["手写英文"],
+  Lobster: ["龙虾体"],
+  Roboto: ["罗博托"],
+  Pacifico: ["手写英文"],
 };
 const GOOGLE_FONT_FAMILIES = [
   "ABeeZee",
@@ -1838,20 +1872,39 @@ const GOOGLE_FONT_FAMILIES = [
   "Zeyada",
   "Zhi Mang Xing",
   "Zilla Slab",
-  "Zilla Slab Highlight"
+  "Zilla Slab Highlight",
 ] as const;
 export const GOOGLE_FONT_CATALOG: readonly FontCatalogEntry[] = GOOGLE_FONT_FAMILIES.map(family => ({
-  id: `google:${family}`, family, aliases: CHINESE_ALIASES[family] ?? [], source: "google", status: "downloadable",
+  id: `google:${family}`,
+  family,
+  aliases: CHINESE_ALIASES[family] ?? [],
+  source: "google",
+  status: "downloadable",
 }));
 export function fontSearchKey(value: string): string {
-  return value.normalize("NFKC").toLocaleLowerCase("en-US").replace(/[\s_-]+/g, "");
+  return value
+    .normalize("NFKC")
+    .toLocaleLowerCase("en-US")
+    .replace(/[\s_-]+/g, "");
 }
-export function listFontCatalog(request: FontListRequest = {}, catalog: readonly FontCatalogEntry[] = GOOGLE_FONT_CATALOG): FontListResult {
-  if (request.query !== undefined && (typeof request.query !== "string" || request.query.length > 200)) throw new Error("字体搜索词无效");
+export function listFontCatalog(
+  request: FontListRequest = {},
+  catalog: readonly FontCatalogEntry[] = GOOGLE_FONT_CATALOG,
+): FontListResult {
+  if (request.query !== undefined && (typeof request.query !== "string" || request.query.length > 200))
+    throw new Error("字体搜索词无效");
   const offset = request.offset ?? 0;
   const limit = request.limit ?? 100;
-  if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 2000) throw new Error("字体分页参数无效");
+  if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 2000)
+    throw new Error("字体分页参数无效");
   const query = fontSearchKey(request.query ?? "");
-  const matches = catalog.filter(font => !query || [font.family, ...font.aliases].some(value => fontSearchKey(value).includes(query)));
-  return {fonts: matches.slice(offset, offset + limit).map(font => ({...font, aliases: [...font.aliases]})), total: matches.length, offset, hasMore: offset + limit < matches.length};
+  const matches = catalog.filter(
+    font => !query || [font.family, ...font.aliases].some(value => fontSearchKey(value).includes(query)),
+  );
+  return {
+    fonts: matches.slice(offset, offset + limit).map(font => ({ ...font, aliases: [...font.aliases] })),
+    total: matches.length,
+    offset,
+    hasMore: offset + limit < matches.length,
+  };
 }

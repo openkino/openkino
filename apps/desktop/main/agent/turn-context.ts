@@ -18,13 +18,8 @@ export interface BuildTurnContextInput {
 
 const referenceCategory = (kind: NodeKind): string => kind;
 
-export function buildTurnContext({
-  selection,
-  viewingNodeId,
-  references,
-  project,
-}: BuildTurnContextInput): string {
-  const nodes = new Map(project.nodes.map((node) => [node.id, node]));
+export function buildTurnContext({ selection, viewingNodeId, references, project }: BuildTurnContextInput): string {
+  const nodes = new Map(project.nodes.map(node => [node.id, node]));
   const lines = [
     "<editor_state>",
     "[canvas]",
@@ -42,14 +37,12 @@ export function buildTurnContext({
   lines.push("selected:");
   for (const nodeId of selection.nodeIds) {
     const node = nodes.get(nodeId)!;
-    lines.push(
-      `- id=${JSON.stringify(node.id)} title=${JSON.stringify(node.title)} kind=${node.kind}`,
-    );
+    lines.push(`- id=${JSON.stringify(node.id)} title=${JSON.stringify(node.title)} kind=${node.kind}`);
   }
   const viewing = viewingNodeId ? nodes.get(viewingNodeId) : undefined;
   if (viewing) {
     lines.push(
-      "viewing (open over the canvas right now; \"this\" in the user's message most likely means it):",
+      'viewing (open over the canvas right now; "this" in the user\'s message most likely means it):',
       `- id=${JSON.stringify(viewing.id)} title=${JSON.stringify(viewing.title)} kind=${viewing.kind}${viewing.assetId ? ` asset=${JSON.stringify(viewing.assetId)}` : ""}`,
     );
   }
@@ -60,9 +53,7 @@ export function buildTurnContext({
     const category = referenceCategory(node.kind);
     const assetPart = node.assetId ? `, asset: ${node.assetId}` : "";
     const rolePart = reference.role ? `, role: ${reference.role}` : "";
-    lines.push(
-      `${index + 1}. @[${node.title}] → ${category} (item: ${node.id}${assetPart}${rolePart})`,
-    );
+    lines.push(`${index + 1}. @[${node.title}] → ${category} (item: ${node.id}${assetPart}${rolePart})`);
     lines.push(
       `   canonical: ${JSON.stringify({
         category,

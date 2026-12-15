@@ -49,9 +49,14 @@ function admitNext() {
 
 function acquire(signal?: AbortSignal): Promise<() => void> {
   return new Promise((resolve, reject) => {
-    if (signal?.aborted) { reject(cancellation(signal)); return; }
+    if (signal?.aborted) {
+      reject(cancellation(signal));
+      return;
+    }
     const waiter: Waiter = {
-      signal, resolve, reject,
+      signal,
+      resolve,
+      reject,
       abort: () => {
         const index = waiting.indexOf(waiter);
         if (index < 0) return;
@@ -85,7 +90,8 @@ export async function withDoodleResourceBudget<T>(request: DoodleResourceRequest
     if (availableBytes < requiredBytes) {
       throw Object.assign(new Error("磁盘可用空间不足，未启动标注合成；请释放空间后重试"), {
         code: "DOODLE_INSUFFICIENT_DISK_SPACE",
-        requiredBytes: requiredBytes.toString(), availableBytes: availableBytes.toString(),
+        requiredBytes: requiredBytes.toString(),
+        availableBytes: availableBytes.toString(),
       });
     }
     check(signal);

@@ -8,17 +8,50 @@ import { layoutNameFamilies } from "./layout-names";
 import { textNodeHeight } from "../media/text-layout";
 import type { CanvasNode, Command, Project } from "../ipc/types";
 const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/);
-export const outputPlacementSchema = z.object({
-  destination: z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("group"), nodeId: id, expectedVersion: z.string().length(64) }).strict(),
-    z.object({ kind: z.literal("beside"), nodeId: id, expectedVersion: z.string().length(64) }).strict(),
-    z.object({ kind: z.literal("new_group"), title: z.string().min(1).max(200).refine(s => !s.includes("\0")) }).strict(),
-  ]),
-  naming: z.union([
-    z.object({ title: z.string().min(1).max(200).refine(s => !s.includes("\0")) }).strict(),
-    z.object({ prefix: z.string().max(150).refine(s => !s.includes("\0")), start: z.number().int().min(0).max(999999).default(1), padding: z.number().int().min(1).max(6).default(2) }).strict(),
-  ]).optional().describe("For one result use title for its exact name, without a number. For a batch use prefix/start/padding to append sequence numbers."),
-}).strict();
+export const outputPlacementSchema = z
+  .object({
+    destination: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("group"), nodeId: id, expectedVersion: z.string().length(64) }).strict(),
+      z.object({ kind: z.literal("beside"), nodeId: id, expectedVersion: z.string().length(64) }).strict(),
+      z
+        .object({
+          kind: z.literal("new_group"),
+          title: z
+            .string()
+            .min(1)
+            .max(200)
+            .refine(s => !s.includes("\0")),
+        })
+        .strict(),
+    ]),
+    naming: z
+      .union([
+        z
+          .object({
+            title: z
+              .string()
+              .min(1)
+              .max(200)
+              .refine(s => !s.includes("\0")),
+          })
+          .strict(),
+        z
+          .object({
+            prefix: z
+              .string()
+              .max(150)
+              .refine(s => !s.includes("\0")),
+            start: z.number().int().min(0).max(999999).default(1),
+            padding: z.number().int().min(1).max(6).default(2),
+          })
+          .strict(),
+      ])
+      .optional()
+      .describe(
+        "For one result use title for its exact name, without a number. For a batch use prefix/start/padding to append sequence numbers.",
+      ),
+  })
+  .strict();
 export type OutputPlacement = z.infer<typeof outputPlacementSchema>;
 
 /** Generation inserts against the live document before committing nodes and tasks. */
@@ -40,7 +73,9 @@ export function placeGeneratedOutput(project: Project, source: CanvasNode, outpu
   };
   const occupied = ancestors ? project.nodes.filter(n => !ancestors.has(n.id)) : project.nodes;
   const node = placeMediaGroup([beside], occupied, right, {
-    anchor: source, preserveOffsets: parent !== undefined, submissionTimes: layoutSubmissionTimes(project.tasks),
+    anchor: source,
+    preserveOffsets: parent !== undefined,
+    submissionTimes: layoutSubmissionTimes(project.tasks),
   })[0];
   const commands: Command[] = [{ type: "create_node", node }, ...growGeneratedOutputGroups(project, node)];
   return { node, commands };
@@ -65,75 +100,136 @@ export function growGeneratedOutputGroups(project: Project, output: CanvasNode):
 }
 
 /** Compose placement into the same commit that publishes the new nodes/assets. */
-export function placeCanvasOutputs(project: Project, commands: Command[], placement: OutputPlacement | undefined, stableId: string) {
-  const nodes = commands.flatMap(c => c.type === "create_node" ? [structuredClone(c.node)] : []);
+export function placeCanvasOutputs(
+  project: Project,
+  commands: Command[],
+  placement: OutputPlacement | undefined,
+  stableId: string,
+) {
+  const nodes = commands.flatMap(c => (c.type === "create_node" ? [structuredClone(c.node)] : []));
   const submissionTimes = layoutSubmissionTimes(project.tasks);
-  const connections = commands.flatMap(c => c.type === "connect" ? [c.edge] : []);
+  const connections = commands.flatMap(c => (c.type === "connect" ? [c.edge] : []));
   const sourceOptions = (anchor: Project["nodes"][number] | undefined, outputs = nodes) => {
     if (!anchor || !outputs.every(n => connections.some(e => e.source === anchor.id && e.target === n.id)))
       return { submissionTimes };
     const families = layoutNameFamilies([...project.nodes, ...outputs]);
     const first = outputs[0];
-    const sameFamily = (n: Project["nodes"][number]) => n.kind === first.kind &&
-      families.get(n.id) === families.get(first.id);
+    const sameFamily = (n: Project["nodes"][number]) =>
+      n.kind === first.kind && families.get(n.id) === families.get(first.id);
     const edges = [...project.edges, ...connections];
     const isPeer = (n: Project["nodes"][number]) => {
       const incoming = edges.filter(e => e.target === n.id);
-      return sameFamily(n) && n.parentId === anchor.parentId && !n.stackId &&
-        incoming.length > 0 && incoming.every(e => e.source === anchor.id) && !edges.some(e => e.source === n.id);
+      return (
+        sameFamily(n) &&
+        n.parentId === anchor.parentId &&
+        !n.stackId &&
+        incoming.length > 0 &&
+        incoming.every(e => e.source === anchor.id) &&
+        !edges.some(e => e.source === n.id)
+      );
     };
-    return { anchor, submissionTimes, ...(["image", "video"].includes(first.kind) && outputs.every(isPeer)
-      ? { sourcePeers: project.nodes.filter(isPeer) } : {}) };
+    return {
+      anchor,
+      submissionTimes,
+      ...(["image", "video"].includes(first.kind) && outputs.every(isPeer)
+        ? { sourcePeers: project.nodes.filter(isPeer) }
+        : {}),
+    };
   };
   if (!placement) {
     if (!nodes.length) return commands;
     const newIds = new Set(nodes.map(n => n.id));
-    const sources = [...new Set(commands.flatMap(c => c.type === "connect" && newIds.has(c.edge.target) &&
-      !newIds.has(c.edge.source) ? [c.edge.source] : []))];
+    const sources = [
+      ...new Set(
+        commands.flatMap(c =>
+          c.type === "connect" && newIds.has(c.edge.target) && !newIds.has(c.edge.source) ? [c.edge.source] : [],
+        ),
+      ),
+    ];
     const anchor = sources.length === 1 ? project.nodes.find(n => n.id === sources[0]) : undefined;
     const placed = new Map(placeMediaGroup(nodes, project.nodes, Infinity, sourceOptions(anchor)).map(n => [n.id, n]));
-    return commands.map(c => c.type === "create_node" ? { ...c, node: placed.get(c.node.id)! } : c);
+    return commands.map(c => (c.type === "create_node" ? { ...c, node: placed.get(c.node.id)! } : c));
   }
   if (!nodes.length) throw new Error("结果落位需要新建节点");
   const naming = placement.naming;
-  if (naming && "title" in naming && nodes.length !== 1) throw new Error("精确名称只支持一个结果；多个结果请使用 prefix/start/padding 编号");
+  if (naming && "title" in naming && nodes.length !== 1)
+    throw new Error("精确名称只支持一个结果；多个结果请使用 prefix/start/padding 编号");
   const dest = placement.destination;
   const target = dest.kind === "new_group" ? undefined : project.nodes.find(n => n.id === dest.nodeId);
-  if (dest.kind !== "new_group" && (!target || target.stackId || dest.kind === "group" && target.kind !== "group")) throw new Error("落位目标不存在、隐藏或不是分组");
+  if (dest.kind !== "new_group" && (!target || target.stackId || (dest.kind === "group" && target.kind !== "group")))
+    throw new Error("落位目标不存在、隐藏或不是分组");
   const existingChildren = target ? project.nodes.filter(n => n.parentId === target.id) : [];
-  const named = nodes.map((n, i) => ({ ...n,
-    ...(naming ? { title: "title" in naming ? naming.title : `${naming.prefix}${String(naming.start + i).padStart(naming.padding, "0")}` } : {}) }));
+  const named = nodes.map((n, i) => ({
+    ...n,
+    ...(naming
+      ? {
+          title:
+            "title" in naming
+              ? naming.title
+              : `${naming.prefix}${String(naming.start + i).padStart(naming.padding, "0")}`,
+        }
+      : {}),
+  }));
   let placed = named;
   let newGroup: ReturnType<typeof createNode> | undefined;
   if (dest.kind === "beside") placed = placeMediaGroup(named, project.nodes, Infinity, sourceOptions(target, named));
   else {
-    const local = [...(dest.kind === "group" ? existingChildren : []), ...named]
-      .map(n => ({ ...n, parentId: undefined }));
+    const local = [...(dest.kind === "group" ? existingChildren : []), ...named].map(n => ({
+      ...n,
+      parentId: undefined,
+    }));
     const plan = packedMediaPositions(local, false, submissionTimes);
     const positions = new Map(plan.ordered.map((n, i) => [n.id, plan.positions[i]]));
-    const origin = target ?? { x: Math.min(...named.map(n => n.x)) - LAYOUT.groupX,
-      y: Math.min(...named.map(n => n.y)) - LAYOUT.groupY - LAYOUT.title };
-    placed = named.map(n => ({ ...n, x: origin.x + LAYOUT.groupX + positions.get(n.id)!.x,
-      y: origin.y + LAYOUT.groupY + positions.get(n.id)!.y }));
+    const origin = target ?? {
+      x: Math.min(...named.map(n => n.x)) - LAYOUT.groupX,
+      y: Math.min(...named.map(n => n.y)) - LAYOUT.groupY - LAYOUT.title,
+    };
+    placed = named.map(n => ({
+      ...n,
+      x: origin.x + LAYOUT.groupX + positions.get(n.id)!.x,
+      y: origin.y + LAYOUT.groupY + positions.get(n.id)!.y,
+    }));
     if (dest.kind === "new_group") {
-      newGroup = { ...createNode("group", origin.x, origin.y), id: `${stableId}-group`, title: dest.title,
-        width: Math.max(240, plan.width + LAYOUT.groupWidth), height: Math.max(160, plan.height + LAYOUT.groupHeight) };
-      const [frame] = avoidMediaOverlap([newGroup], project.nodes.filter(n => !n.stackId));
+      newGroup = {
+        ...createNode("group", origin.x, origin.y),
+        id: `${stableId}-group`,
+        title: dest.title,
+        width: Math.max(240, plan.width + LAYOUT.groupWidth),
+        height: Math.max(160, plan.height + LAYOUT.groupHeight),
+      };
+      const [frame] = avoidMediaOverlap(
+        [newGroup],
+        project.nodes.filter(n => !n.stackId),
+      );
       placed = placed.map(n => ({ ...n, x: n.x + frame.x - newGroup!.x, y: n.y + frame.y - newGroup!.y }));
       newGroup = frame;
     } else {
       const ancestors = new Set<string>();
-      for (let parent = target; parent; parent = project.nodes.find(n => n.id === parent!.parentId)) ancestors.add(parent.id);
-      placed = avoidMediaOverlap(placed, project.nodes.filter(n => !ancestors.has(n.id) && !n.stackId));
+      for (let parent = target; parent; parent = project.nodes.find(n => n.id === parent!.parentId))
+        ancestors.add(parent.id);
+      placed = avoidMediaOverlap(
+        placed,
+        project.nodes.filter(n => !ancestors.has(n.id) && !n.stackId),
+      );
     }
   }
   const byId = new Map(placed.map(n => [n.id, n]));
-  const result = commands.map(c => c.type === "create_node" ? { ...c, node: byId.get(c.node.id)! } : c);
+  const result = commands.map(c => (c.type === "create_node" ? { ...c, node: byId.get(c.node.id)! } : c));
   const next = applyCommand(project, { type: "batch", commands: result });
-  if (dest.kind === "group") result.push(createAddToGroupCommand(next, placed.map(n => n.id), dest.nodeId).command);
+  if (dest.kind === "group")
+    result.push(
+      createAddToGroupCommand(
+        next,
+        placed.map(n => n.id),
+        dest.nodeId,
+      ).command,
+    );
   else if (newGroup) {
     const group = newGroup;
-    result.push({ type: "create_node", node: group }, ...placed.map(n => ({ type: "patch_node" as const, id: n.id, patch: { parentId: group.id } })));
+    result.push(
+      { type: "create_node", node: group },
+      ...placed.map(n => ({ type: "patch_node" as const, id: n.id, patch: { parentId: group.id } })),
+    );
   }
   return result;
 }

@@ -9,10 +9,18 @@
   min-width: 0;
   white-space: nowrap;
 }
-.node-search > header { flex-shrink: 0; }
-.node-search .drawer-search { flex-shrink: 0; }
-.node-search .drawer-search input { min-width: 0; }
-.node-search .drawer-search:focus-within { border-color: var(--ok-n600); }
+.node-search > header {
+  flex-shrink: 0;
+}
+.node-search .drawer-search {
+  flex-shrink: 0;
+}
+.node-search .drawer-search input {
+  min-width: 0;
+}
+.node-search .drawer-search:focus-within {
+  border-color: var(--ok-n600);
+}
 .node-search-tools {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -22,7 +30,9 @@
   border-bottom: 1px solid var(--ok-border-subtle);
   flex-shrink: 0;
 }
-.node-search-tools:empty { display: none; }
+.node-search-tools:empty {
+  display: none;
+}
 .node-search-tools button {
   min-height: 28px;
   padding: 5px 7px;
@@ -33,9 +43,17 @@
   font-size: 10px;
   line-height: 16px;
 }
-.node-search-tools button:hover:not(:disabled) { background: var(--ok-n850); color: var(--ok-n100); }
-.node-search-tools button:disabled { opacity: .4; }
-.node-search button:focus-visible { outline: 1px solid var(--ok-n400); outline-offset: -2px; }
+.node-search-tools button:hover:not(:disabled) {
+  background: var(--ok-n850);
+  color: var(--ok-n100);
+}
+.node-search-tools button:disabled {
+  opacity: 0.4;
+}
+.node-search button:focus-visible {
+  outline: 1px solid var(--ok-n400);
+  outline-offset: -2px;
+}
 .node-search .node-search-load-more {
   flex-shrink: 0;
   min-height: 32px;
@@ -46,8 +64,12 @@
   color: var(--ok-n300);
   font-size: 11px;
 }
-.node-search .node-search-load-more:hover:not(:disabled) { background: var(--ok-n800); }
-.node-search .node-search-load-more:disabled { color: var(--ok-n550); }
+.node-search .node-search-load-more:hover:not(:disabled) {
+  background: var(--ok-n800);
+}
+.node-search .node-search-load-more:disabled {
+  color: var(--ok-n550);
+}
 .node-search .node-search-summary {
   margin: 0 16px 8px;
   font-size: 10px;
@@ -127,4 +149,6 @@
   font-size: 10px;
 }
 
-.node-search strong { font-weight: 500; }
+.node-search strong {
+  font-weight: 500;
+}

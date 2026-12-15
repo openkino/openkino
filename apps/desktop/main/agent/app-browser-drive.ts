@@ -237,30 +237,72 @@ globalThis.__openkinoDrive = { screenshotBlocked, focusedSecret, outline, find, 
 
 /** Keys by the names an agent writes them: what the protocol needs of each. */
 const KEYS: Record<string, { key: string; code: string; keyCode: number; text?: string }> = {
-  enter: { key: 'Enter', code: 'Enter', keyCode: 13, text: '\r' }, return: { key: 'Enter', code: 'Enter', keyCode: 13, text: '\r' },
-  tab: { key: 'Tab', code: 'Tab', keyCode: 9 }, escape: { key: 'Escape', code: 'Escape', keyCode: 27 }, esc: { key: 'Escape', code: 'Escape', keyCode: 27 },
-  backspace: { key: 'Backspace', code: 'Backspace', keyCode: 8 }, delete: { key: 'Delete', code: 'Delete', keyCode: 46 },
-  space: { key: ' ', code: 'Space', keyCode: 32, text: ' ' },
-  arrowup: { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 }, arrowdown: { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 },
-  arrowleft: { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37 }, arrowright: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
-  up: { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 }, down: { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 },
-  left: { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37 }, right: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
-  home: { key: 'Home', code: 'Home', keyCode: 36 }, end: { key: 'End', code: 'End', keyCode: 35 },
-  pageup: { key: 'PageUp', code: 'PageUp', keyCode: 33 }, pagedown: { key: 'PageDown', code: 'PageDown', keyCode: 34 },
-  ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`f${i + 1}`, { key: `F${i + 1}`, code: `F${i + 1}`, keyCode: 112 + i }])),
+  enter: { key: "Enter", code: "Enter", keyCode: 13, text: "\r" },
+  return: { key: "Enter", code: "Enter", keyCode: 13, text: "\r" },
+  tab: { key: "Tab", code: "Tab", keyCode: 9 },
+  escape: { key: "Escape", code: "Escape", keyCode: 27 },
+  esc: { key: "Escape", code: "Escape", keyCode: 27 },
+  backspace: { key: "Backspace", code: "Backspace", keyCode: 8 },
+  delete: { key: "Delete", code: "Delete", keyCode: 46 },
+  space: { key: " ", code: "Space", keyCode: 32, text: " " },
+  arrowup: { key: "ArrowUp", code: "ArrowUp", keyCode: 38 },
+  arrowdown: { key: "ArrowDown", code: "ArrowDown", keyCode: 40 },
+  arrowleft: { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37 },
+  arrowright: { key: "ArrowRight", code: "ArrowRight", keyCode: 39 },
+  up: { key: "ArrowUp", code: "ArrowUp", keyCode: 38 },
+  down: { key: "ArrowDown", code: "ArrowDown", keyCode: 40 },
+  left: { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37 },
+  right: { key: "ArrowRight", code: "ArrowRight", keyCode: 39 },
+  home: { key: "Home", code: "Home", keyCode: 36 },
+  end: { key: "End", code: "End", keyCode: 35 },
+  pageup: { key: "PageUp", code: "PageUp", keyCode: 33 },
+  pagedown: { key: "PageDown", code: "PageDown", keyCode: 34 },
+  ...Object.fromEntries(
+    Array.from({ length: 12 }, (_, i) => [`f${i + 1}`, { key: `F${i + 1}`, code: `F${i + 1}`, keyCode: 112 + i }]),
+  ),
 };
-const MODIFIERS: Record<string, number> = { alt: 1, option: 1, ctrl: 2, control: 2, meta: 4, cmd: 4, command: 4, super: 4, shift: 8 };
+const MODIFIERS: Record<string, number> = {
+  alt: 1,
+  option: 1,
+  ctrl: 2,
+  control: 2,
+  meta: 4,
+  cmd: 4,
+  command: 4,
+  super: 4,
+  shift: 8,
+};
 /** macOS's editing commands, which a key with ⌘ reaches only through the menu: given to the protocol by name */
-const MAC_COMMANDS: Record<string, string | undefined> = { a: 'selectAll', c: 'copy', x: 'cut', z: 'undo', 'shift+z': 'redo' };
+const MAC_COMMANDS: Record<string, string | undefined> = {
+  a: "selectAll",
+  c: "copy",
+  x: "cut",
+  z: "undo",
+  "shift+z": "redo",
+};
 
-export type ParsedKey = { key: string; code: string; keyCode: number; text?: string; modifiers: number; commands: string[] };
+export type ParsedKey = {
+  key: string;
+  code: string;
+  keyCode: number;
+  text?: string;
+  modifiers: number;
+  commands: string[];
+};
 
 /**
  * A key as an Agent names it (`Enter`, `ArrowDown`, `cmd+a`, `ctrl+shift+Tab`, `a`) → what is pressed, or an error.
  * Pasting is the person's: it would give the page what they copied.
  */
-export function parseKey(combo: string, { mac = process.platform === "darwin" }: { mac?: boolean } = {}): { error: string } | ParsedKey {
-  const parts = String(combo ?? "").trim().split(/\+(?!$)/).map(p => p.trim()).filter(Boolean);
+export function parseKey(
+  combo: string,
+  { mac = process.platform === "darwin" }: { mac?: boolean } = {},
+): { error: string } | ParsedKey {
+  const parts = String(combo ?? "")
+    .trim()
+    .split(/\+(?!$)/)
+    .map(p => p.trim())
+    .filter(Boolean);
   if (!parts.length) return { error: "No key named." };
   const last = parts.pop()!;
   let modifiers = 0;
@@ -273,25 +315,50 @@ export function parseKey(combo: string, { mac = process.platform === "darwin" }:
   let def: { key: string; code: string; keyCode: number; text?: string };
   if (named) def = { ...named };
   else if ([...last].length === 1) {
-    const ch = last, upper = ch.toUpperCase();
+    const ch = last,
+      upper = ch.toUpperCase();
     const shifted = Boolean(modifiers & 8) && /[a-z]/i.test(ch);
     const code = /[a-z]/i.test(ch) ? `Key${upper}` : /\d/.test(ch) ? `Digit${ch}` : "";
-    def = { key: shifted ? upper : ch, code, keyCode: /[a-z0-9]/i.test(ch) ? upper.charCodeAt(0) : 0, text: shifted ? upper : ch };
-  } else return { error: `"${last}" is no key this knows (Enter, Tab, Escape, Backspace, Delete, arrows, Home, End, PageUp, PageDown, Space, F1–F12, or one character).` };
+    def = {
+      key: shifted ? upper : ch,
+      code,
+      keyCode: /[a-z0-9]/i.test(ch) ? upper.charCodeAt(0) : 0,
+      text: shifted ? upper : ch,
+    };
+  } else
+    return {
+      error: `"${last}" is no key this knows (Enter, Tab, Escape, Backspace, Delete, arrows, Home, End, PageUp, PageDown, Space, F1–F12, or one character).`,
+    };
   const lower = last.toLowerCase();
-  if ((modifiers & 6) && lower === "v") return { error: "Pasting is the person's to do (it would give the page what they copied). Type the text instead." };
+  if (modifiers & 6 && lower === "v")
+    return { error: "Pasting is the person's to do (it would give the page what they copied). Type the text instead." };
   // A key with ⌘ or Ctrl types nothing.
   if (modifiers & 6) delete def.text;
-  const commands = mac && (modifiers & 4) ? [MAC_COMMANDS[`${modifiers & 8 ? "shift+" : ""}${lower}`]].filter((c): c is string => Boolean(c)) : [];
+  const commands =
+    mac && modifiers & 4
+      ? [MAC_COMMANDS[`${modifiers & 8 ? "shift+" : ""}${lower}`]].filter((c): c is string => Boolean(c))
+      : [];
   return { ...def, modifiers, commands };
 }
 
 /** What the driver needs of a tab's WebContents (a test stands a fake in). */
 export type DrivenContents = {
   isDestroyed(): boolean;
-  debugger: { isAttached(): boolean; attach(version: string): void; detach(): void; sendCommand(method: string, params?: object): Promise<any> };
+  debugger: {
+    isAttached(): boolean;
+    attach(version: string): void;
+    detach(): void;
+    sendCommand(method: string, params?: object): Promise<any>;
+  };
   executeJavaScriptInIsolatedWorld(world: number, scripts: { code: string }[], userGesture?: boolean): Promise<any>;
-  capturePage(rect?: undefined, opts?: { stayHidden?: boolean; stayAwake?: boolean }): Promise<{ isEmpty(): boolean; getSize(): { width: number; height: number }; resize(o: { width: number; height: number; quality: "good" }): { toJPEG(q: number): Buffer } }>;
+  capturePage(
+    rect?: undefined,
+    opts?: { stayHidden?: boolean; stayAwake?: boolean },
+  ): Promise<{
+    isEmpty(): boolean;
+    getSize(): { width: number; height: number };
+    resize(o: { width: number; height: number; quality: "good" }): { toJPEG(q: number): Buffer };
+  }>;
 };
 export type HeldForm = { action: string; button: string | null; fields: { name: string; value: string }[] };
 
@@ -299,7 +366,10 @@ export type HeldForm = { action: string; button: string | null; fields: { name: 
 const DEFAULT_IDLE_DETACH_MS = 2_500;
 
 /** The driver of one tab's page. */
-export function driverOf(contents: DrivenContents, { idleDetachMs = DEFAULT_IDLE_DETACH_MS }: { idleDetachMs?: number } = {}) {
+export function driverOf(
+  contents: DrivenContents,
+  { idleDetachMs = DEFAULT_IDLE_DETACH_MS }: { idleDetachMs?: number } = {},
+) {
   let attaching: Promise<void> | null = null;
   let idle: ReturnType<typeof setTimeout> | null = null;
   const dbg = contents.debugger;
@@ -311,11 +381,18 @@ export function driverOf(contents: DrivenContents, { idleDetachMs = DEFAULT_IDLE
         if (!dbg.isAttached()) dbg.attach("1.3");
         // The page behaves as one in front, whatever has the keyboard (the person may be writing in the chat).
         await dbg.sendCommand("Emulation.setFocusEmulationEnabled", { enabled: true });
-      })().finally(() => { attaching = null; });
+      })().finally(() => {
+        attaching = null;
+      });
       await attaching;
     }
     if (idle) clearTimeout(idle);
-    idle = setTimeout(() => { if (!contents.isDestroyed() && dbg.isAttached()) dbg.detach(); }, Math.max(50, idleDetachMs));
+    idle = setTimeout(
+      () => {
+        if (!contents.isDestroyed() && dbg.isAttached()) dbg.detach();
+      },
+      Math.max(50, idleDetachMs),
+    );
     idle.unref?.();
     return dbg.sendCommand(method, params);
   }
@@ -325,10 +402,24 @@ export function driverOf(contents: DrivenContents, { idleDetachMs = DEFAULT_IDLE
     if (contents.isDestroyed()) throw new Error("The tab is gone.");
     // A page that goes somewhere else meanwhile may never answer.
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<never>((_, fail) => { timer = setTimeout(() => fail(new Error("The page did not answer (it may be loading). Wait for it, then try again.")), PAGE_MS); });
+    const late = new Promise<never>((_, fail) => {
+      timer = setTimeout(
+        () => fail(new Error("The page did not answer (it may be loading). Wait for it, then try again.")),
+        PAGE_MS,
+      );
+    });
     try {
-      return await Promise.race([contents.executeJavaScriptInIsolatedWorld(WORLD, [{ code: `${PAGE};globalThis.__openkinoDrive.${fn}(${JSON.stringify(args)})` }], false), late]);
-    } finally { clearTimeout(timer); }
+      return await Promise.race([
+        contents.executeJavaScriptInIsolatedWorld(
+          WORLD,
+          [{ code: `${PAGE};globalThis.__openkinoDrive.${fn}(${JSON.stringify(args)})` }],
+          false,
+        ),
+        late,
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   const mouse = (e: object) => cdp("Input.dispatchMouseEvent", e);
@@ -349,8 +440,12 @@ export function driverOf(contents: DrivenContents, { idleDetachMs = DEFAULT_IDLE
     /** An action of the Agent's: input to the page, with a form it sends by POST held (`held`: what it would send). */
     async act(run: () => Promise<void>): Promise<{ held: HeldForm | null }> {
       await page("arm", { ms: 2500 });
-      try { await run(); } finally { await sleep(150); }
-      const held = await page("heldForm") as HeldForm | null;
+      try {
+        await run();
+      } finally {
+        await sleep(150);
+      }
+      const held = (await page("heldForm")) as HeldForm | null;
       await page("disarm");
       return { held };
     },
@@ -358,10 +453,22 @@ export function driverOf(contents: DrivenContents, { idleDetachMs = DEFAULT_IDLE
     send: () => page("send"),
     drop: () => page("drop"),
 
-    async click(x: number, y: number, { button = "left", count = 1, modifiers = 0 }: { button?: string; count?: number; modifiers?: number } = {}) {
+    async click(
+      x: number,
+      y: number,
+      { button = "left", count = 1, modifiers = 0 }: { button?: string; count?: number; modifiers?: number } = {},
+    ) {
       await mouse({ type: "mouseMoved", x, y, modifiers });
       for (let n = 1; n <= count; n++) {
-        await mouse({ type: "mousePressed", x, y, button, clickCount: n, buttons: button === "left" ? 1 : button === "right" ? 2 : 4, modifiers });
+        await mouse({
+          type: "mousePressed",
+          x,
+          y,
+          button,
+          clickCount: n,
+          buttons: button === "left" ? 1 : button === "right" ? 2 : 4,
+          modifiers,
+        });
         await mouse({ type: "mouseReleased", x, y, button, clickCount: n, buttons: 0, modifiers });
       }
     },
@@ -377,8 +484,19 @@ export function driverOf(contents: DrivenContents, { idleDetachMs = DEFAULT_IDLE
     insertText: (text: string) => cdp("Input.insertText", { text }),
     /** A key pressed and let go (parseKey's). */
     async key(k: ParsedKey) {
-      const base = { key: k.key, code: k.code, windowsVirtualKeyCode: k.keyCode, nativeVirtualKeyCode: k.keyCode, modifiers: k.modifiers };
-      await cdp("Input.dispatchKeyEvent", { ...base, type: k.text ? "keyDown" : "rawKeyDown", ...(k.text ? { text: k.text, unmodifiedText: k.text } : {}), ...(k.commands.length ? { commands: k.commands } : {}) });
+      const base = {
+        key: k.key,
+        code: k.code,
+        windowsVirtualKeyCode: k.keyCode,
+        nativeVirtualKeyCode: k.keyCode,
+        modifiers: k.modifiers,
+      };
+      await cdp("Input.dispatchKeyEvent", {
+        ...base,
+        type: k.text ? "keyDown" : "rawKeyDown",
+        ...(k.text ? { text: k.text, unmodifiedText: k.text } : {}),
+        ...(k.commands.length ? { commands: k.commands } : {}),
+      });
       await cdp("Input.dispatchKeyEvent", { ...base, type: "keyUp" });
     },
 
@@ -388,17 +506,19 @@ export function driverOf(contents: DrivenContents, { idleDetachMs = DEFAULT_IDLE
      */
     async screenshot({ hidden = false }: { hidden?: boolean } = {}) {
       const checkPage = async () => {
-        if (await page("screenshotBlocked") !== false) throw new Error("Screenshots are unavailable on pages with private fields or embedded frames.");
+        if ((await page("screenshotBlocked")) !== false)
+          throw new Error("Screenshots are unavailable on pages with private fields or embedded frames.");
       };
       await checkPage();
-      const size = await page("view") as { width: number; height: number };
+      const size = (await page("view")) as { width: number; height: number };
       const image = await contents.capturePage(undefined, { stayHidden: hidden, stayAwake: true });
       await checkPage();
       if (image.isEmpty()) throw new Error("The page has not been drawn yet. Wait for it to load, then try again.");
       const width = Math.max(1, size.width || image.getSize().width);
       const height = Math.max(1, size.height || image.getSize().height);
       const fit = Math.min(1, SHOT_MOST / Math.max(width, height));
-      const w = Math.max(1, Math.round(width * fit)), h = Math.max(1, Math.round(height * fit));
+      const w = Math.max(1, Math.round(width * fit)),
+        h = Math.max(1, Math.round(height * fit));
       const out = image.resize({ width: w, height: h, quality: "good" });
       return { data: out.toJPEG(82).toString("base64"), mimeType: "image/jpeg", width: w, height: h, scale: 1 / fit };
     },

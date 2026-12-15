@@ -7,8 +7,11 @@ export async function agentNetworkEnvironment(
   const env = { ...inherited };
   // Explicit HTTP(S) proxy configuration wins over the desktop/system configuration.
   // Do not let ALL_PROXY (often socks5://) suppress HTTP proxy resolution: undici's EnvHttpProxyAgent only honors HTTP(S)_PROXY.
-  if (["HTTPS_PROXY", "https_proxy"].some((key) => env[key])) return env;
-  const entries = (await resolveProxy(endpoint)).split(";").map(entry => entry.trim()).filter(Boolean);
+  if (["HTTPS_PROXY", "https_proxy"].some(key => env[key])) return env;
+  const entries = (await resolveProxy(endpoint))
+    .split(";")
+    .map(entry => entry.trim())
+    .filter(Boolean);
   if (!entries.length || entries.every(entry => entry === "DIRECT")) return env;
   const httpEntry = entries.map(entry => /^(PROXY|HTTPS)\s+([^\s/]+:\d+)$/.exec(entry)).find(Boolean);
   if (!httpEntry) {
@@ -27,8 +30,16 @@ export async function embeddedAgentNetworkEnvironment(
   resolveProxy: (url: string) => Promise<string>,
   inherited: NodeJS.ProcessEnv = process.env,
 ): Promise<NodeJS.ProcessEnv> {
-  const keys = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
-    "http_proxy", "https_proxy", "all_proxy", "no_proxy"];
+  const keys = [
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "ALL_PROXY",
+    "NO_PROXY",
+    "http_proxy",
+    "https_proxy",
+    "all_proxy",
+    "no_proxy",
+  ];
   const selected = Object.fromEntries(keys.filter(key => inherited[key]).map(key => [key, inherited[key]]));
   let env = await agentNetworkEnvironment("https://api.anthropic.com", resolveProxy, selected);
   if (!env.HTTPS_PROXY && !env.https_proxy) {
@@ -40,8 +51,16 @@ export async function embeddedAgentNetworkEnvironment(
   if (proxy && !env.http_proxy && !env.HTTP_PROXY) env.HTTP_PROXY = proxy;
   // The backend, Canvas MCP, OAuth callbacks and local model gateways must not
   // take a trip through the VPN. Preserve the user's existing bypasses as well.
-  const bypasses = [...new Set([env.NO_PROXY, env.no_proxy, "localhost,127.0.0.1,::1"]
-    .filter(Boolean).flatMap(value => value!.split(",").map(part => part.trim()).filter(Boolean)))].join(",");
+  const bypasses = [
+    ...new Set(
+      [env.NO_PROXY, env.no_proxy, "localhost,127.0.0.1,::1"].filter(Boolean).flatMap(value =>
+        value!
+          .split(",")
+          .map(part => part.trim())
+          .filter(Boolean),
+      ),
+    ),
+  ].join(",");
   env.NO_PROXY = bypasses;
   env.no_proxy = bypasses;
   return env;

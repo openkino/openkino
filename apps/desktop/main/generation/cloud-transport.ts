@@ -42,11 +42,7 @@ export interface CloudResultOptions {
 }
 export interface CloudTransport {
   /** Optional pre-submit media upload stage; runs before final validation and paid submission. */
-  prepare?(
-    model: string,
-    input: Record<string, unknown>,
-    signal?: AbortSignal,
-  ): Promise<Record<string, unknown>>;
+  prepare?(model: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<Record<string, unknown>>;
   submit(
     model: string,
     input: Record<string, unknown>,
@@ -60,9 +56,5 @@ export interface CloudTransport {
     signal?: AbortSignal,
     options?: CloudResultOptions,
   ): Promise<CloudOutput[]>;
-  download(
-    output: CloudOutput,
-    destination: string,
-    signal?: AbortSignal,
-  ): Promise<void>;
+  download(output: CloudOutput, destination: string, signal?: AbortSignal): Promise<void>;
 }

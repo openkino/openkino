@@ -4,10 +4,22 @@ import path from "node:path";
 // The cloud Agent (apps/desktop/main/agent/pi-agent.ts) talks openai-completions to the platform gateway, so `openai` is
 // required at runtime and MUST NEVER be pruned. pi-ai imports its other provider SDKs lazily per API, so packages reachable
 // only through unused providers never load. pi's docs and examples are not runtime files.
-const UNUSED_PROVIDER_ROOTS = ["@anthropic-ai/sdk", "@google/genai", "@aws-sdk/client-bedrock-runtime", "@smithy/node-http-handler"];
+const UNUSED_PROVIDER_ROOTS = [
+  "@anthropic-ai/sdk",
+  "@google/genai",
+  "@aws-sdk/client-bedrock-runtime",
+  "@smithy/node-http-handler",
+];
 const PI_AI = "node_modules/@earendil-works/pi-ai";
 // The SDK entry (dist/index.js) never reaches dist/bundle, which serves pi's own CLI and rpc-entry.
-const PI_DOCS = ["node_modules/@earendil-works/pi-coding-agent/docs", "node_modules/@earendil-works/pi-coding-agent/examples", "node_modules/@earendil-works/pi-coding-agent/CHANGELOG.md", "node_modules/@earendil-works/pi-coding-agent/dist/bundle", "node_modules/@earendil-works/pi-ai/README.md", "node_modules/@earendil-works/pi-coding-agent/node_modules/diff/release-notes.md"];
+const PI_DOCS = [
+  "node_modules/@earendil-works/pi-coding-agent/docs",
+  "node_modules/@earendil-works/pi-coding-agent/examples",
+  "node_modules/@earendil-works/pi-coding-agent/CHANGELOG.md",
+  "node_modules/@earendil-works/pi-coding-agent/dist/bundle",
+  "node_modules/@earendil-works/pi-ai/README.md",
+  "node_modules/@earendil-works/pi-coding-agent/node_modules/diff/release-notes.md",
+];
 // Source maps and typings of pi's own packages are not runtime files.
 const PI_DEV_FILE = /^\/node_modules\/@earendil-works\/.+\.(?:map|d\.ts)$/;
 
@@ -30,7 +42,11 @@ function closure(packages, roots, skip) {
     for (const name of Object.keys({ ...entry.dependencies, ...entry.optionalDependencies })) {
       if (skip(key, name)) continue;
       // Optional dependencies for other platforms are absent from the lock.
-      if (entry.optionalDependencies?.[name] && !Object.keys(packages).some(candidate => candidate.endsWith(`node_modules/${name}`))) continue;
+      if (
+        entry.optionalDependencies?.[name] &&
+        !Object.keys(packages).some(candidate => candidate.endsWith(`node_modules/${name}`))
+      )
+        continue;
       stack.push(resolveDependency(packages, key, name));
     }
   }
@@ -63,5 +79,7 @@ export async function omitUnusedPiPackages(lockPath, appRoot) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
   const [lockPath, appRoot] = process.argv.slice(2);
-  console.log(JSON.stringify({ omitted: (await omitUnusedPiPackages(path.resolve(lockPath), path.resolve(appRoot))).length }));
+  console.log(
+    JSON.stringify({ omitted: (await omitUnusedPiPackages(path.resolve(lockPath), path.resolve(appRoot))).length }),
+  );
 }

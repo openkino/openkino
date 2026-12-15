@@ -24,7 +24,10 @@ export function agentChatTitle(chat: AgentChatState, newChat = desktopAgentMenuC
   const custom = chat.title?.trim();
   if (custom) return custom;
   const firstUser = chat.messages.find(message => message.role === "user");
-  const text = firstUser?.parts.flatMap(part => (part.type === "text" ? [part.text] : [])).join(" ").trim();
+  const text = firstUser?.parts
+    .flatMap(part => (part.type === "text" ? [part.text] : []))
+    .join(" ")
+    .trim();
   return text || newChat;
 }
 
@@ -47,7 +50,10 @@ export function agentChatAge(updatedAt: number, now: number): AgentChatAge {
   return "earlier";
 }
 
-export function groupAgentChatsByAge(chats: readonly AgentChatState[], now: number): { age: AgentChatAge; rows: AgentChatState[] }[] {
+export function groupAgentChatsByAge(
+  chats: readonly AgentChatState[],
+  now: number,
+): { age: AgentChatAge; rows: AgentChatState[] }[] {
   const byAge = new Map<AgentChatAge, AgentChatState[]>();
   const newestFirst = [...chats].sort((a, b) => agentChatUpdatedAt(b) - agentChatUpdatedAt(a));
   for (const chat of newestFirst) {
@@ -62,7 +68,12 @@ export function groupAgentChatsByAge(chats: readonly AgentChatState[], now: numb
   });
 }
 
-export function adjacentAgentChatId(chats: readonly AgentChatState[], currentSessionId: string, step: 1 | -1, now: number): string | undefined {
+export function adjacentAgentChatId(
+  chats: readonly AgentChatState[],
+  currentSessionId: string,
+  step: 1 | -1,
+  now: number,
+): string | undefined {
   const order = groupAgentChatsByAge(chats, now).flatMap(group => group.rows);
   const index = order.findIndex(chat => chat.sessionId === currentSessionId);
   if (order.length < 2 || index < 0) return undefined;
@@ -73,10 +84,20 @@ function visibleChats(chats: readonly AgentChatState[], current: AgentChatState)
   const merged = chats.some(chat => chat.sessionId === current.sessionId)
     ? chats.map(chat => (chat.sessionId === current.sessionId ? { ...chat, ...current } : chat))
     : [current, ...chats];
-  return merged.filter(chat => chat.messages.length > 0 || Boolean(chat.title?.trim()) || chat.sessionId === current.sessionId);
+  return merged.filter(
+    chat => chat.messages.length > 0 || Boolean(chat.title?.trim()) || chat.sessionId === current.sessionId,
+  );
 }
 
-export function AgentChatSwitcher({ state, list, container }: { state: AgentChatState; list: AgentChatList; container: HTMLElement | null }) {
+export function AgentChatSwitcher({
+  state,
+  list,
+  container,
+}: {
+  state: AgentChatState;
+  list: AgentChatList;
+  container: HTMLElement | null;
+}) {
   const copy = useDesktopCopy();
   const menuCopy = desktopAgentMenuCopy(useDesktopLanguage()?.locale ?? "en");
   const [openedAt, setOpenedAt] = useState<number | null>(null);
@@ -112,7 +133,9 @@ export function AgentChatSwitcher({ state, list, container }: { state: AgentChat
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "t") {
         // Yield Cmd/Ctrl+T to the active built-in browser unless focus is explicitly inside the Agent panel.
         const browserVisible = Boolean(document.querySelector(".app-browser"));
-        const inAgentPanel = Boolean(document.activeElement?.closest('.agent-panel, .openkino-agent-chat, [data-testid="agent-panel"]'));
+        const inAgentPanel = Boolean(
+          document.activeElement?.closest('.agent-panel, .openkino-agent-chat, [data-testid="agent-panel"]'),
+        );
         if (browserVisible && !inAgentPanel) return;
         event.preventDefault();
         create();
@@ -145,14 +168,31 @@ export function AgentChatSwitcher({ state, list, container }: { state: AgentChat
         }}
       >
         <Menu.Trigger asChild>
-          <button ref={trigger} type="button" className="openkino-agent-switcher-trigger" data-testid="agent-chat-switcher">
+          <button
+            ref={trigger}
+            type="button"
+            className="openkino-agent-switcher-trigger"
+            data-testid="agent-chat-switcher"
+          >
             <span className="openkino-agent-chat-title">{agentChatTitle(state, menuCopy.untitledChat)}</span>
-            <span className="openkino-agent-chat-dot" data-testid="agent-status" data-running={state.running} aria-hidden="true" />
+            <span
+              className="openkino-agent-chat-dot"
+              data-testid="agent-status"
+              data-running={state.running}
+              aria-hidden="true"
+            />
             <ChevronDown aria-hidden="true" />
           </button>
         </Menu.Trigger>
         <Menu.Portal container={container}>
-          <Menu.Content className="openkino-agent-menu openkino-agent-chat-menu" data-testid="agent-chat-list" align="start" sideOffset={4} collisionPadding={8} collisionBoundary={container ?? undefined}>
+          <Menu.Content
+            className="openkino-agent-menu openkino-agent-chat-menu"
+            data-testid="agent-chat-list"
+            align="start"
+            sideOffset={4}
+            collisionPadding={8}
+            collisionBoundary={container ?? undefined}
+          >
             <div className="openkino-agent-chat-menu-rows">
               {groups.map(({ age, rows: groupRows }) => {
                 const heading = menuCopy.chatAge[age];
@@ -160,7 +200,11 @@ export function AgentChatSwitcher({ state, list, container }: { state: AgentChat
                 return (
                   <Menu.Group key={age} data-chat-age={age} aria-labelledby={heading ? headingId : undefined}>
                     {heading && (
-                      <Menu.Label id={headingId} className="openkino-agent-menu-label" data-testid="agent-chat-group-label">
+                      <Menu.Label
+                        id={headingId}
+                        className="openkino-agent-menu-label"
+                        data-testid="agent-chat-group-label"
+                      >
                         {heading}
                       </Menu.Label>
                     )}
@@ -170,7 +214,12 @@ export function AgentChatSwitcher({ state, list, container }: { state: AgentChat
                       const name = agentChatTitle(chat, menuCopy.untitledChat);
                       const isRenaming = renamingId === chat.sessionId;
                       return (
-                        <div key={chat.sessionId} className="openkino-agent-chat-row" data-active={active} data-running={busy}>
+                        <div
+                          key={chat.sessionId}
+                          className="openkino-agent-chat-row"
+                          data-active={active}
+                          data-running={busy}
+                        >
                           {isRenaming ? (
                             <input
                               ref={renameInputRef}
@@ -214,7 +263,11 @@ export function AgentChatSwitcher({ state, list, container }: { state: AgentChat
                             >
                               <span className="openkino-agent-menu-label-text">{name}</span>
                               {busy && (
-                                <span className="openkino-agent-chat-row-activity" data-testid="agent-chat-row-status" data-chat-activity="working">
+                                <span
+                                  className="openkino-agent-chat-row-activity"
+                                  data-testid="agent-chat-row-status"
+                                  data-chat-activity="working"
+                                >
                                   <span className="openkino-agent-chat-dot" data-running="true" aria-hidden="true" />
                                   <span>{copy.running}</span>
                                 </span>
@@ -266,7 +319,14 @@ export function AgentChatSwitcher({ state, list, container }: { state: AgentChat
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>
-      <button type="button" className="openkino-agent-new-chat" data-testid="agent-new-chat" aria-label={copy.newChat} title={copy.newChat} onClick={create}>
+      <button
+        type="button"
+        className="openkino-agent-new-chat"
+        data-testid="agent-new-chat"
+        aria-label={copy.newChat}
+        title={copy.newChat}
+        onClick={create}
+      >
         <SquarePen aria-hidden="true" />
       </button>
     </div>

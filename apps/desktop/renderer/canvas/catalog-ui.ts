@@ -15,44 +15,29 @@ export interface FolderScope {
   sourceProjectId: string;
   folderId: string;
 }
-export function catalogEntries(
-  catalog: LibrarySnapshot,
-  scope: FolderScope | undefined,
-  query: string,
-  kind = "all",
-) {
+export function catalogEntries(catalog: LibrarySnapshot, scope: FolderScope | undefined, query: string, kind = "all") {
   const search = query.trim().toLocaleLowerCase();
   return catalog.entries.filter(
     ({ entry, asset, sourceProjectId, sourceProjectName }) =>
-      (!scope ||
-        (sourceProjectId === scope.sourceProjectId &&
-          entry.folderId === scope.folderId)) &&
+      (!scope || (sourceProjectId === scope.sourceProjectId && entry.folderId === scope.folderId)) &&
       (kind === "all" || asset.kind === kind) &&
       `${entry.name} ${sourceProjectName}`.toLocaleLowerCase().includes(search),
   );
 }
-export function folderTrail(
-  folders: LibraryFolder[],
-  folderId?: string,
-): LibraryFolder[] {
+export function folderTrail(folders: LibraryFolder[], folderId?: string): LibraryFolder[] {
   const result: LibraryFolder[] = [],
     visited = new Set<string>();
   while (folderId) {
-    if (visited.has(folderId))
-      throw new Error("文件夹结构存在循环，请重新加载素材库");
+    if (visited.has(folderId)) throw new Error("文件夹结构存在循环，请重新加载素材库");
     visited.add(folderId);
-    const folder = folders.find((item) => item.id === folderId);
+    const folder = folders.find(item => item.id === folderId);
     if (!folder) throw new Error("文件夹已不存在，请返回全部素材");
     result.unshift(folder);
     folderId = folder.parentId;
   }
   return result;
 }
-export function catalogDialogMutation(
-  input: CatalogMutation,
-  name: string,
-  parentId?: string,
-): CatalogMutation {
+export function catalogDialogMutation(input: CatalogMutation, name: string, parentId?: string): CatalogMutation {
   const change = input.change;
   if (!change.next) return input;
   if (!name.trim()) throw new Error("请输入名称");

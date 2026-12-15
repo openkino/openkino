@@ -15,6 +15,8 @@ export function useImageNodeFit(project: Project | undefined, dispatch: Dispatch
     const command = tracker.current.command(project);
     if (!command) return;
     attempted.current = key;
-    void dispatch(command, { projectId: project.id, revision: project.revision }).then(saved => { if (saved) tracker.current?.accept(saved); });
+    void dispatch(command, { projectId: project.id, revision: project.revision }).then(saved => {
+      if (saved) tracker.current?.accept(saved);
+    });
   }, [project, dispatch]);
 }
