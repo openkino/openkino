@@ -67,6 +67,8 @@ jobs:
           cache-dependency-path: |
             pnpm-lock.yaml
             packages/film/pnpm-lock.yaml
+      - name: Install FFmpeg for media tests
+        run: brew install ffmpeg
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm prepare:film
       - run: pnpm typecheck
