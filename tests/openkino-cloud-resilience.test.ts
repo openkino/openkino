@@ -129,7 +129,9 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
       throw new Error(`Unexpected fetch: ${init?.method} ${target}`);
     };
 
+    const walletRefreshes: number[] = [];
     const service1 = new GenerationService(store, root, {
+      onWalletChanged: () => walletRefreshes.push(pollCalls),
       openkinoSessionToken: () => "tok_session_1",
       openkinoClientFactory: (token, opts) => new OpenkinoMediaClient(token, {
         dnsLookup: async () => ["93.184.216.34"],
@@ -148,6 +150,7 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     expect(postHeaders).toEqual([submitted.id]);
     expect(interrupted.status).toBe("interrupted");
     expect(interrupted.providerRequestId).toBe("ok_job_real_001");
+    expect(walletRefreshes).toEqual([0, 3]);
 
     // Simulate deleting the canvas node and reopening the store from disk (app restart).
     await store.updateDocument(store.current.id, (p) =>

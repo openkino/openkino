@@ -182,6 +182,7 @@ export interface GenerationServiceOptions {
   /** Test injection for local CLI adapters; production uses electron/local-cli-media. */
   localCliAdapters?: Partial<Record<LocalCli, LocalCliAdapter>>;
   onSuccess?: (projectId: string, taskId: string) => void;
+  onWalletChanged?: () => void;
   /**
    * A job ended without a durable terminal record (e.g. ENOSPC). Generate/Resume
    * return before the job settles, so this is where its error reaches the user.
@@ -1569,6 +1570,7 @@ export class GenerationService {
           await this.updateTask(projectId, task.id, {
             providerRequestId: job.handle.requestId,
           });
+          if (!job.remoteCompleted) this.options.onWalletChanged?.();
         }
         if (!job.remoteCompleted) {
           const deadline = Date.now() + (this.options.maxPollMs ?? 30 * 60_000);
@@ -2053,6 +2055,7 @@ export class GenerationService {
       });
     } finally {
       releaseLocalCliSlot?.();
+      if (task.config.provider === "openkino") this.options.onWalletChanged?.();
       if(task.batchId) await this.finishImageBatch(projectId,task.batchId).catch(error=>console.warn("Image batch stacking failed",error));
       if (temporary)
         await fs

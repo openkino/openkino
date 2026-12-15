@@ -1581,13 +1581,8 @@ async function initialize(): Promise<void> {
     path.join(app.getAppPath(), "public", "fixtures"),
     {
       openkinoSessionToken: () => platform.sessionToken(),
-      onSuccess: (projectId, taskId) => {
-        completionNotifications.completed(projectId, taskId);
-        const task = store.snapshot(projectId).tasks.find(item => item.id === taskId);
-        if (task?.config.provider === "openkino") {
-          publishPlatformAccount();
-        }
-      },
+      onSuccess: (projectId, taskId) => completionNotifications.completed(projectId, taskId),
+      onWalletChanged: publishPlatformAccount,
       onTelemetry: (event, properties) => telemetry?.capture(event, properties),
       // The store could not record this task's end, so the canvas cannot show it;
       // the native error box is the one place the user sees the original error.

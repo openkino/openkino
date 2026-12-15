@@ -27,6 +27,12 @@ export function PlatformCreditsButton({onClick,account,onAccount,expanded}:{onCl
   const displayBalance=balance!==undefined?platformDisplayCredits(balance):undefined;
   const signedOut=account?.authenticated===false;
   const signedIn=account?.authenticated===true;
+  const reserved=signedIn ? account.wallet?.reserved : undefined;
+  const hasHold=reserved!==undefined && reserved>0;
+  const held=hasHold ? formatPlatformCredits(reserved,locale) : undefined;
+  const heldLabel=locale==='zh-CN' ? `冻结 ${held}` : `${held} held`;
+  const label=displayBalance!==undefined ? copy.creditBalance(displayBalance) : signedOut ? copy.signInForCredits : copy.viewCredits;
+  const description=hasHold ? `${label} · ${heldLabel}${locale==='zh-CN' ? '，确认失败后自动解冻。' : '. Held credits are released if the task fails.'}` : label;
   const preferredAvatar=signedIn?(account?.avatarDataUrl||account?.avatarUrl):undefined;
   const avatarSrc=preferredAvatar&&preferredAvatar!==brokenAvatar?preferredAvatar:undefined;
   useEffect(()=>{setBrokenAvatar(undefined);},[account?.avatarDataUrl,account?.avatarUrl]);
@@ -42,9 +48,10 @@ export function PlatformCreditsButton({onClick,account,onAccount,expanded}:{onCl
     refresh();
     window.addEventListener('focus',refresh);
     const remove=window.studio.onPlatformAccountChanged?.(refresh);
-    return()=>{active=false;window.removeEventListener('focus',refresh);remove?.();};
-  },[onAccount]);
-  return <button data-popover-anchor onClick={onClick} aria-expanded={expanded} title={displayBalance!==undefined?copy.creditBalance(displayBalance):signedOut?copy.signInForCredits:copy.viewCredits} aria-label={displayBalance!==undefined?copy.creditBalance(displayBalance):signedOut?copy.signIn:copy.viewCredits} style={{display:'inline-flex',alignItems:'center',gap:6,fontVariantNumeric:'tabular-nums'}}>
+    const timer=hasHold ? window.setInterval(refresh,60_000) : undefined;
+    return()=>{active=false;window.clearInterval(timer);window.removeEventListener('focus',refresh);remove?.();};
+  },[onAccount,hasHold]);
+  return <button data-popover-anchor onClick={onClick} aria-expanded={expanded} title={description} aria-label={description} style={{display:'inline-flex',alignItems:'center',gap:6,fontVariantNumeric:'tabular-nums'}}>
     {signedIn
       ? <span className="platform-account-avatar" data-avatar-state="signed-in" aria-hidden="true">
           {avatarSrc
@@ -55,5 +62,6 @@ export function PlatformCreditsButton({onClick,account,onAccount,expanded}:{onCl
           <GuestAvatarGlyph size={12}/>
         </span>}
     <span>{signedOut?copy.signIn:balance!==undefined?formatPlatformCredits(balance,locale):'—'}</span>
+    {hasHold && <small style={{whiteSpace:'nowrap'}}>· {heldLabel}</small>}
   </button>;
 }
