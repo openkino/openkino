@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { explainGenerationQuote } from '../../../../packages/shared/models/quote-explanation';
 import {
   canResumeCloudTask,
   generationNotSubmittedError,
@@ -1104,7 +1105,7 @@ export const canvasToolDescriptions: Record<CanvasToolName, string> = {
   canvas_view_composition:
     'Read-only exact-frame composition inspection at original document times. Requires current expectedVersion. Returns full-resolution lossless PNG, actual frame/PTS and dependency manifest fingerprint; preserves transition handles and graphic local clocks. No generation, provider call or project mutation.',
   canvas_preview_generation:
-    'Read the final compiled prompt and exact UTF-16 character count using the submission compiler. Read-only, no generation or charge. OpenKino Cloud nodes request a free live gateway quote and return credits, breakdown and cost. authoredPrompt and compiledPrompt are paged with offset/limit (max4000 per read); each includes text,totalLength,nextOffset. Page ordered source metadata with sourceOffset/sourceLimit; includes source versions and content hashes. Keep fingerprint equal across pages or restart the read. Counts include labels/newlines/references; emoji usually uses2 units. No prompt length budget, truncation, summary or submission restriction is introduced by preview. Preview is not authorization. To use text as guidance, create an image/video draft if needed, read target references/version, then canvas_set_references with ALL existing slots plus {sourceNodeId:textId,role:reference}. No automatic generation.',
+    'Read the final compiled prompt and exact UTF-16 character count using the submission compiler. Read-only, no generation or charge. OpenKino Cloud nodes request a free live gateway quote and return credits, breakdown and cost (cost.costNote explains per-second video quotes; video edit that follows the input duration reserves the longest model output regardless of the node duration). authoredPrompt and compiledPrompt are paged with offset/limit (max4000 per read); each includes text,totalLength,nextOffset. Page ordered source metadata with sourceOffset/sourceLimit; includes source versions and content hashes. Keep fingerprint equal across pages or restart the read. Counts include labels/newlines/references; emoji usually uses2 units. No prompt length budget, truncation, summary or submission restriction is introduced by preview. Preview is not authorization. To use text as guidance, create an image/video draft if needed, read target references/version, then canvas_set_references with ALL existing slots plus {sourceNodeId:textId,role:reference}. No automatic generation.',
   canvas_create_node:
     "Create a node without submitting a model request. Default to kind=html with html.source for keyframe analysis, reference remake analysis, research reports and other substantive information deliverables unless the user specifies a format. Use text nodes for prompts and brief notes, and config for a text generation draft. Text body writes require text generation permission. Media can reuse an existing project assetId of the same kind, including a historical version. Use the configured defaults from context; for video nodes, omitting config or config.duration defaults to the selected model's maximum duration (pass an explicit duration only when a shorter clip is needed). When deriving a new node from existing canvas nodes, pass derivedFrom.",
   canvas_update_node:
@@ -4059,7 +4060,11 @@ export class CanvasAgentTools {
         assertMockProviderAvailable(node.config?.provider);
         const quote =
           node.config?.provider === 'openkino' ? await this.options.quoteGeneration!(p.id, node.id, signal) : undefined;
-        const cost = quote ? { credits: quote.credits, breakdown: quote.breakdown } : undefined;
+        const costNote =
+          quote && node.config ? explainGenerationQuote(quote, node.kind, node.config)?.detail : undefined;
+        const cost = quote
+          ? { credits: quote.credits, breakdown: quote.breakdown, ...(costNote ? { costNote } : {}) }
+          : undefined;
         if (node.kind === 'audio' && node.config)
           return json({
             projectId: p.id,

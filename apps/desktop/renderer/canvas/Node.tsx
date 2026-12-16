@@ -95,6 +95,7 @@ import {
   videoEditingUsesSourceDuration,
 } from '../../../../packages/shared/media/video-editing-config';
 import { orderedReferences, canvasMentionReferences } from '../../../../packages/shared/domain/references';
+import { explainGenerationQuote, type QuoteExplanation } from '../../../../packages/shared/models/quote-explanation';
 import {
   videoFrameCount,
   videoInputCommand,
@@ -2091,7 +2092,11 @@ function LocalNodeComposer({
     incoming.map(({ edgeId, assetId, role }) => [edgeId, assetId, role]),
     charPriced ? (node.prompt ?? '').trim() : !(node.prompt ?? '').trim(),
   ]);
-  const [cloudQuote, setCloudQuote] = useState<{ key: string; value: number | string }>();
+  const [cloudQuote, setCloudQuote] = useState<{
+    key: string;
+    value: number | string;
+    explanation?: QuoteExplanation;
+  }>();
   const quoteLoading = locale === 'zh-CN' ? '报价中…' : 'Getting quote…';
   useEffect(() => {
     if (!cloudQuoteEnabled) return;
@@ -2099,7 +2104,12 @@ function LocalNodeComposer({
     const timer = setTimeout(() => {
       void window.studio.quoteGeneration(project.id, node.id).then(
         quote => {
-          if (active) setCloudQuote({ key: quoteKey, value: quote!.credits });
+          if (active)
+            setCloudQuote({
+              key: quoteKey,
+              value: quote!.credits,
+              explanation: explainGenerationQuote(quote!, node.kind, config, locale),
+            });
         },
         error => {
           if (active)
@@ -2113,8 +2123,11 @@ function LocalNodeComposer({
     };
   }, [cloudQuoteEnabled, quoteKey]);
   const quoteValue = cloudQuote?.key === quoteKey ? cloudQuote.value : quoteLoading;
+  const quoteExplanation = cloudQuote?.key === quoteKey ? cloudQuote.explanation : undefined;
   const quoteText =
-    typeof quoteValue === 'number' ? `≈ ${quoteValue} ${locale === 'zh-CN' ? '积分' : 'credits'}` : quoteValue;
+    typeof quoteValue === 'number'
+      ? `≈ ${quoteValue} ${locale === 'zh-CN' ? '积分' : 'credits'}${quoteExplanation?.short ? ` · ${quoteExplanation.short}` : ''}`
+      : quoteValue;
 
   const login = async () => {
     if (loginPending) return;
@@ -2881,7 +2894,7 @@ function LocalNodeComposer({
           </div>
         )}
         {billingSummary && (
-          <div className='generation-billing' role='note' title={billingSummary}>
+          <div className='generation-billing' role='note' title={quoteExplanation?.detail ?? billingSummary}>
             {billingSummary}
           </div>
         )}
