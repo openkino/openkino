@@ -127,6 +127,7 @@ const TOOL_STEPS: Readonly<Record<string, Step>> = {
   canvas_transcription: step("media.transcribe", "read"),
   ...each(["canvas_capture_webpage", "capture_webpage_still"], step("media.captureWebpage", "edit")),
   render_webpage_video: step("media.renderWebpage", "edit"),
+  canvas_share_webpage: step("media.shareWebpage", "web"),
   canvas_browser: step("media.browser", "web"),
   canvas_fonts: step("media.fonts", "other"),
   multicam_sync: step("media.multicam", "edit"),

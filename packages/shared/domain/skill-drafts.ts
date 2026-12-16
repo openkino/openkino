@@ -11,6 +11,8 @@ export const skillDrafts: Record<string, string> = {
       `使用「${title}」技能（${id}）：请先确认当前项目，再询问我关于${title}的目标和需求。`,
     ]),
   ),
+  "openkino-video-report":
+    "使用「视频分析网页报告」技能（openkino-video-report）：请分析我拖入的视频，提取逐字稿、关键帧与音频波动，生成带同步播放和可点击跳帧波形曲线的互动网页报告（并可按需导出 9:16 竖屏短视频）。请先等我拖入或导入视频素材。",
 };
 
 const marketSkillId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

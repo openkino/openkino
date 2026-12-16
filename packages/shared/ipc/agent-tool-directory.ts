@@ -569,6 +569,11 @@ const entries: Record<string, [string, string, string[]]> = {
     "Convert a saved webpage viewport to a PNG image node; original webpage stays editable.",
     ["网页转图", "网页截图", "HTML to PNG", "webpage"],
   ],
+  canvas_share_webpage: [
+    "media",
+    "Publish a canvas HTML webpage node to desktop.openkino.app as a standalone mobile-friendly webpage after explicit user confirmation.",
+    ["分享网页", "发布网页", "独立网页", "公开链接", "share webpage", "publish webpage", "canvas_share_webpage"],
+  ],
   canvas_inspect_media: [
     "verify",
     "Inspect saved media locally for free: view image/video frames, analyze audio (transcript, beats, loudness, waveform), read PDF/text, render a saved webpage, or preview composition frames.",

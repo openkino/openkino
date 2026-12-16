@@ -2675,6 +2675,18 @@ async function initialize(): Promise<void> {
     embeddedBrowserCredentials,
     videoEditor: editorToolHost,
     platformCommand: (input, validate) => platform.command(input, validate),
+    sharePublish: async options => {
+      options.signal?.throwIfAborted();
+      const onAbort = () => cloudCommands.cloudCancel();
+      options.signal?.addEventListener("abort", onAbort, { once: true });
+      try {
+        telemetry?.capture("cloud_share_triggered");
+        const { share } = await cloudCommands.sharePublish(options);
+        return share;
+      } finally {
+        options.signal?.removeEventListener("abort", onAbort);
+      }
+    },
     videoPreviewBusy: () => quitting || closeInProgress || nativeOperations.finishing || nativeOperations.recovering,
     nativeVisionBusy: () => quitting || closeInProgress || nativeOperations.finishing || nativeOperations.recovering,
     onNativeIndexChanged: projectId => {
@@ -4342,7 +4354,7 @@ async function initialize(): Promise<void> {
   register("cloudRestore", (id: string) => cloudCommands.cloudRestore(id));
   register("cloudDeleteSnapshot", (id: string) => cloudCommands.cloudDeleteSnapshot(id));
   register("shareStatus", () => cloudCommands.shareStatus());
-  register("sharePublish", async (options?: { nodeIds?: string[]; shareId?: string }) => {
+  register("sharePublish", async (options?: Parameters<typeof cloudCommands.sharePublish>[0]) => {
     telemetry?.capture("cloud_share_triggered");
     return cloudCommands.sharePublish(options);
   });

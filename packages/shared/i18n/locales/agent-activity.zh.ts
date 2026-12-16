@@ -235,6 +235,9 @@ export const agentActivityMessages = {
       { running: ["正在把网页渲染成视频"], done: ["已把网页渲染成视频"], other: ["把网页渲染成视频"] },
     ],
   ],
+  "agentActivity.step.media.shareWebpage": [
+    ["state", "select", { running: ["正在分享网页"], done: ["已分享网页"], other: ["分享网页"] }],
+  ],
   "agentActivity.step.media.browser": [
     ["state", "select", { running: ["正在使用浏览器"], done: ["已使用浏览器"], other: ["使用浏览器"] }],
   ],

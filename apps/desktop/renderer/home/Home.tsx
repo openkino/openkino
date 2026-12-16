@@ -6,6 +6,7 @@ import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HomeTaskOptions } from "../../../../packages/shared/domain/home-composer";
 import { HomeAttachmentChips } from "./HomeComposerTools";
+import type { SkillDraft } from "./skill-draft-consumer";
 import { useHomeInspiration } from "./home-inspiration";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import {
@@ -68,6 +69,8 @@ type Props = {
   /** Which home page shows; the window keeps it across reloads. */
   section?: HomeSection;
   onSection?: (section: HomeSection) => void;
+  pendingSkillDraft?: SkillDraft | null;
+  onSkillDraftConsumed?: () => void;
   onModelSetup: () => void;
   onSettings?: (page?: SettingsPage) => void;
   onCredits?: () => void;
@@ -120,6 +123,8 @@ export function Home({
   settings,
   section = "home",
   onSection,
+  pendingSkillDraft,
+  onSkillDraftConsumed,
   onModelSetup,
   onSettings,
   onCredits,
@@ -359,6 +364,13 @@ export function Home({
       /* Preserve live draft. */
     }
   };
+  useEffect(() => {
+    if (!pendingSkillDraft) return;
+    change(pendingSkillDraft.prompt);
+    onSection?.("home");
+    onSkillDraftConsumed?.();
+    requestAnimationFrame(() => input.current?.focus());
+  }, [pendingSkillDraft]);
   const perform = async (action: () => Promise<unknown>) => {
     if (lock.current) return;
     lock.current = true;

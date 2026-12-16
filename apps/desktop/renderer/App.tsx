@@ -10,6 +10,7 @@ import { TopBar } from "./canvas/TopBar";
 import { RailBrandMenu } from "./canvas/RailBrandMenu";
 import { AppBrowserHeaderTabs, AppBrowserViewport, useAppBrowserState } from "./canvas/AppBrowserPanel";
 import { Home } from "./home/Home";
+import { consumePendingSkillDraft, type SkillDraft } from "./home/skill-draft-consumer";
 import { TabStrip } from "./shell/TabStrip";
 import { DeletedProjects } from "./canvas/DeletedProjects";
 import { ProjectActions, openProjectActions } from "./canvas/ProjectActions";
@@ -856,13 +857,30 @@ export function App() {
       rest.splice(Math.min(index, rest.length), 0, id);
       return rest;
     });
-  useEffect(
-    () =>
-      window.studio.onSkillDraft?.(() => {
-        void openHome();
-      }),
-    [],
-  );
+  const [pendingSkillDraft, setPendingSkillDraft] = useState<SkillDraft | null>(null);
+  const openHomeRef = useRef(openHome);
+  openHomeRef.current = openHome;
+  useEffect(() => {
+    let active = true;
+    const receive = () => {
+      void consumePendingSkillDraft(
+        window.studio.takeSkillDraft,
+        draft => {
+          setPendingSkillDraft(draft);
+          setHomeSection("home");
+          if (projectRef.current) void openHomeRef.current();
+          else setHomeOpen(true);
+        },
+        () => active,
+      );
+    };
+    receive();
+    const remove = window.studio.onSkillDraft?.(receive);
+    return () => {
+      active = false;
+      remove?.();
+    };
+  }, []);
   const enterAgentTask = (text: string, submit = false) => {
     if (!projectRef.current) return;
     const request = { id: uid(), projectId: projectRef.current.id, text, submit };
@@ -2096,6 +2114,8 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           settings={settings}
           section={homeSection}
           onSection={setHomeSection}
+          pendingSkillDraft={pendingSkillDraft}
+          onSkillDraftConsumed={() => setPendingSkillDraft(null)}
           onSettings={openSettings}
           onCredits={() => openCreditsCenter("topup")}
           onAccount={

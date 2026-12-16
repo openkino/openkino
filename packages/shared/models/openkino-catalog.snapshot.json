@@ -29,6 +29,15 @@
       "max_output_tokens": 128000
     },
     {
+      "id": "gpt-6.3-astra",
+      "object": "model",
+      "owned_by": "openkino",
+      "name": "GPT-6.3 Astra",
+      "kind": "chat",
+      "context_window": 922000,
+      "max_output_tokens": 128000
+    },
+    {
       "id": "gpt-6.2-sol",
       "object": "model",
       "owned_by": "openkino",

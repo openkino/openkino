@@ -17,6 +17,8 @@ import { canvasHtmlSharedDocument } from "../../../../packages/shared/domain/can
 import { canvasHtmlRevision } from "./canvas-node-version";
 import { captureCanvasHtml } from "./canvas-html";
 
+export type ShareViewMode = "canvas" | "page";
+
 export interface ShareReceipt {
   id: string;
   projectId: string;
@@ -24,6 +26,11 @@ export interface ShareReceipt {
   url?: string;
   anonymous: boolean;
   revoked?: boolean;
+  viewMode?: ShareViewMode;
+  description?: string | null;
+  coverHash?: string | null;
+  coverUrl?: string;
+  skillId?: string | null;
   manifestHash: string;
   blobHashes: string[];
   createdAt: string;
@@ -47,6 +54,12 @@ export interface SharePublishOptions {
   shareId?: string;
   /** Create a selection share; groups are re-resolved to their current descendants on every publish. */
   nodeIds?: string[];
+  /** Standalone webpage rendering mode ('page') or read-only canvas viewer ('canvas'). */
+  viewMode?: ShareViewMode;
+  /** Optional summary (<= 200 characters) for social preview cards and page metadata. */
+  description?: string;
+  /** Optional skill ID (e.g. 'openkino-video-report') for the 'Make one like this' footer CTA. */
+  skillId?: string;
   signal?: AbortSignal;
   onProgress?: (progress: SharePublishProgress) => void;
 }
@@ -79,6 +92,10 @@ export const MIME: Record<string, string> = {
   ".flac": "audio/flac",
 };
 const HASH = /^[a-f0-9]{64}$/;
+const SOCIAL_COVER_WIDTH = 1200;
+const SOCIAL_COVER_HEIGHT = 630;
+const MAX_SHARE_DESCRIPTION = 200;
+const SHARE_SKILL_ID = /^[a-z0-9][a-z0-9_-]{0,79}$/i;
 /** Videos always need a poster frame; images only when larger than the 960px preview. */
 export const needsSharePreview = (asset: Pick<MediaAsset, "kind" | "width" | "height">) =>
   asset.kind === "video" || (asset.kind === "image" && ((asset.width ?? 961) > 960 || (asset.height ?? 0) > 960));
@@ -302,6 +319,9 @@ export class ShareService {
     const htmlPosters = new Map<string, string>();
     const pages: CloudBlobEntry[] = [];
     let three: CloudBlobEntry | undefined;
+    let coverHash: string | undefined;
+    const isSingleHtmlPageShare =
+      options.viewMode === "page" && sharedNodes.length === 1 && Boolean(sharedNodes[0]?.html?.source);
     for (const node of sharedNodes) {
       if (!node.html?.source) continue;
       const revision = canvasHtmlRevision(node.html);
@@ -323,6 +343,33 @@ export class ShareService {
       const posterHash = createHash("sha256").update(snapshot).digest("hex");
       pages.push({ hash: posterHash, bytes: snapshot.length, data: snapshot, mime: "image/webp" });
       htmlPosters.set(node.id, posterHash);
+      if (isSingleHtmlPageShare) {
+        const coverFile = path.join(
+          this.options.dataRoot,
+          "cache",
+          "webpage-snapshots",
+          `${revision}.cover-${SOCIAL_COVER_WIDTH}x${SOCIAL_COVER_HEIGHT}.jpg`,
+        );
+        let cover = await fs.readFile(coverFile).catch(() => undefined);
+        if (!cover) {
+          const coverFrame = await captureCanvasHtml({
+            project: sharedProject,
+            node,
+            assetDirectory: this.options.assetDirectory,
+            width: SOCIAL_COVER_WIDTH,
+            height: SOCIAL_COVER_HEIGHT,
+            signal,
+          });
+          cover = await sharp(coverFrame.png)
+            .resize(SOCIAL_COVER_WIDTH, SOCIAL_COVER_HEIGHT, { fit: "cover", position: "top" })
+            .jpeg({ quality: 86, mozjpeg: true })
+            .toBuffer();
+          await fs.mkdir(path.dirname(coverFile), { recursive: true });
+          await fs.writeFile(coverFile, cover);
+        }
+        coverHash = createHash("sha256").update(cover).digest("hex");
+        pages.push({ hash: coverHash, bytes: cover.length, data: cover, mime: "image/jpeg" });
+      }
       if (node.html.three && !three) {
         const data = Buffer.from((await import("../generation/three-runtime")).threeRuntimeSource);
         three = {
@@ -395,6 +442,14 @@ export class ShareService {
       }
     }
     options.onProgress?.({ phase: "publish", done: 0, total: 1, bytes: 0 });
+    const normalizedDescription =
+      typeof options.description === "string"
+        ? [...options.description.trim()].slice(0, MAX_SHARE_DESCRIPTION).join("")
+        : undefined;
+    const normalizedSkillId = options.skillId?.trim();
+    if (normalizedSkillId && !SHARE_SKILL_ID.test(normalizedSkillId)) {
+      throw new Error(`无效的技能标识：${normalizedSkillId}`);
+    }
     const response = await this.options.platform.accountFetch(
       "shares",
       {
@@ -406,6 +461,10 @@ export class ShareService {
           manifestHash,
           blobHashes: all.map(item => item.hash),
           ...(options.shareId ? { shareId: options.shareId } : scope === "selection" ? { scope } : {}),
+          ...(options.viewMode ? { viewMode: options.viewMode } : {}),
+          ...(normalizedDescription !== undefined ? { description: normalizedDescription } : {}),
+          ...(coverHash ? { coverHash } : {}),
+          ...(normalizedSkillId ? { skillId: normalizedSkillId } : {}),
         }),
       },
       signal,
@@ -415,13 +474,17 @@ export class ShareService {
       throw Error(detail.error || `分享创建失败（HTTP ${response.status}）`);
     }
     const payload = (await response.json()) as Partial<ShareReceipt> & { share?: Partial<ShareReceipt> };
-    if (!response.ok)
-      throw new Error(String((payload as { error?: unknown }).error ?? `分享创建失败 (${response.status})`));
     const share = payload.share ?? payload;
     const receipt: ShareReceipt = {
       ...share,
       scope,
       ...(scope === "selection" ? { selection: { nodeIds } } : {}),
+      ...(options.viewMode ? { viewMode: (share.viewMode ?? options.viewMode) as ShareViewMode } : {}),
+      ...(normalizedDescription !== undefined
+        ? { description: (share.description ?? normalizedDescription) || null }
+        : {}),
+      ...(coverHash ? { coverHash: share.coverHash ?? coverHash } : {}),
+      ...(normalizedSkillId ? { skillId: share.skillId ?? normalizedSkillId } : {}),
       revoked: false,
       id: String(share.id ?? options.shareId ?? randomUUID()),
       projectId: project.id,

@@ -12,6 +12,7 @@ import { pathToFileURL } from "node:url";
 import { afterEach, expect, it } from "vitest";
 import { AGENT_SOURCE_OPTIONS } from "../packages/shared/ipc/agent-source-options";
 import { openkinoCloud } from "../packages/shared/ipc/openkino-cloud";
+import { modelVendor } from "../packages/shared/models/generation-model-groups";
 import {
   buildOpenkinoMediaInput,
   configuredGeneration,
@@ -29,6 +30,31 @@ it("ships gateway capabilities including NB3-ext and the audited duration ranges
   expect(models.find(m => m.id === "magi-2")?.capabilities?.max_duration_sec).toBe(30);
   expect(models.find(m => m.id === "happywan")?.capabilities?.max_duration_sec).toBe(45);
   expect(models.find(m => m.id === "kling-4.0")?.capabilities?.supports_keyframes).toBe(true);
+});
+
+it("includes gpt-6.3-astra in the bundled catalog snapshot and cloud Agent picker with gateway schema parity", () => {
+  const entry = openkinoCatalog().data.find(m => m.id === "gpt-6.3-astra");
+  expect(entry).toEqual({
+    id: "gpt-6.3-astra",
+    object: "model",
+    owned_by: "openkino",
+    name: "GPT-6.3 Astra",
+    kind: "chat",
+    context_window: 922000,
+    max_output_tokens: 128000,
+  });
+  expect(openkinoCloud.defaultChatModels.find(m => m.id === "gpt-6.3-astra")).toEqual({
+    id: "gpt-6.3-astra",
+    name: "GPT-6.3 Astra",
+    contextWindow: 922000,
+    maxOutputTokens: 128000,
+  });
+  const cloudSource = AGENT_SOURCE_OPTIONS.find(option => option.source === "cloud")!;
+  expect(cloudSource.models.find(m => m.id === "gpt-6.3-astra")).toEqual({
+    id: "gpt-6.3-astra",
+    label: "GPT-6.3 Astra",
+  });
+  expect(modelVendor("gpt-6.3-astra", "GPT-6.3 Astra")?.key).toBe("openai");
 });
 it("reads the gateway model contract and updates the shared source", async () => {
   const catalog = structuredClone(snapshot) as OpenkinoCatalog;

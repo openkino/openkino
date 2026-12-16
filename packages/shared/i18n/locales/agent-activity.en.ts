@@ -403,6 +403,9 @@ export const agentActivityMessages = {
       },
     ],
   ],
+  "agentActivity.step.media.shareWebpage": [
+    ["state", "select", { running: ["Sharing a web page"], done: ["Shared a web page"], other: ["Share a web page"] }],
+  ],
   "agentActivity.step.media.browser": [
     ["state", "select", { running: ["Using the browser"], done: ["Used the browser"], other: ["Use the browser"] }],
   ],

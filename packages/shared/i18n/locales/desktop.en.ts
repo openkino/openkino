@@ -3,6 +3,7 @@ import { agentActivityMessages } from "./agent-activity.en";
 import { shellMessages } from "./shell.en";
 import { settingsNavMessages } from "./settings-nav.en";
 import { canvasRailMessages } from "./canvas-rail.en";
+import { webpageShareMessages } from "./webpage-share.en";
 
 const developmentMessages = {
   "imageEdit.mockCapabilities": ["Mock capabilities"],
@@ -3864,6 +3865,7 @@ const productionMessages = {
   ...shellMessages,
   ...settingsNavMessages,
   ...canvasRailMessages,
+  ...webpageShareMessages,
 } satisfies Messages;
 
 export const messages = {

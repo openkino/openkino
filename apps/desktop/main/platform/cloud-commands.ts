@@ -108,7 +108,16 @@ export class CloudCommands {
   async shareStatus() {
     return this.deps.share.status(this.project().id);
   }
-  async sharePublish(options: { nodeIds?: string[]; shareId?: string } = {}) {
+  async sharePublish(
+    options: {
+      title?: string;
+      nodeIds?: string[];
+      shareId?: string;
+      viewMode?: "canvas" | "page";
+      description?: string;
+      skillId?: string;
+    } = {},
+  ) {
     const p = this.project();
     const id = p.id;
     const c = this.enter("publish", id);

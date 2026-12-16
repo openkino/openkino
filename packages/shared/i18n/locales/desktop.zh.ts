@@ -3,6 +3,7 @@ import { agentActivityMessages } from "./agent-activity.zh";
 import { shellMessages } from "./shell.zh";
 import { settingsNavMessages } from "./settings-nav.zh";
 import { canvasRailMessages } from "./canvas-rail.zh";
+import { webpageShareMessages } from "./webpage-share.zh";
 import type { DesktopDevelopmentMessageId, DesktopMessageId } from "./desktop.en";
 
 const developmentMessages = {
@@ -3475,6 +3476,7 @@ const productionMessages = {
   ...shellMessages,
   ...settingsNavMessages,
   ...canvasRailMessages,
+  ...webpageShareMessages,
 } satisfies Record<Exclude<DesktopMessageId, DesktopDevelopmentMessageId>, Messages[string]>;
 
 export const messages = {

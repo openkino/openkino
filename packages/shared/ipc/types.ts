@@ -592,7 +592,10 @@ export interface NativeAPI {
     projectId: string;
     operationId: string;
   }): Promise<import("../media/annotation-import-operation").AnnotationImportReceipt>;
-  queryCanvas?: (request: { projectId: string; query: unknown }) => Promise<
+  queryCanvas?: (request: {
+    projectId: string;
+    query: unknown;
+  }) => Promise<
     | {
         resultSetId: string;
         nextCursor: string | null;
@@ -689,7 +692,14 @@ export interface NativeAPI {
   cloudRestore(snapshotId: string): Promise<{ projectId: string }>;
   cloudDeleteSnapshot(snapshotId: string): Promise<{ deleted: true }>;
   shareStatus(): Promise<any>;
-  sharePublish(options?: { nodeIds?: string[]; shareId?: string }): Promise<any>;
+  sharePublish(options?: {
+    title?: string;
+    nodeIds?: string[];
+    shareId?: string;
+    viewMode?: "canvas" | "page";
+    description?: string;
+    skillId?: string;
+  }): Promise<any>;
   shareSetAnonymous(allow: boolean, shareId?: string): Promise<any>;
   shareRevoke(shareId?: string): Promise<any>;
   shareComments(shareId?: string): Promise<any>;
@@ -839,7 +849,9 @@ export interface NativeAPI {
     client?: import("./external-agent").ExternalAgentClient | "auto",
   ): Promise<import("./external-agent").ExternalAgentSetupResult>;
   checkLocalAgents(): Promise<import("./external-agent").ExternalAgentSetupResult>;
-  pruneLocalAgents(apply: boolean): Promise<{
+  pruneLocalAgents(
+    apply: boolean,
+  ): Promise<{
     applied: boolean;
     stale: { client: string; name: string; launcher: string }[];
     hooks: { matcher: string; launcher: string }[];
