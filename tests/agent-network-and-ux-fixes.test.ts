@@ -29,11 +29,13 @@ describe('Cloud Agent network resilience (ECONNRESET + proxy resolution)', () =>
 
   it('submits a model POST only once when the server disconnects after receipt', async () => {
     const received: string[] = [];
-    const server = createServer(async req => {
-      let body = '';
-      for await (const chunk of req) body += chunk;
-      received.push(body);
-      req.socket.destroy();
+    const server = createServer(req => {
+      void (async () => {
+        let body = '';
+        for await (const chunk of req) body += chunk;
+        received.push(body);
+        req.socket.destroy();
+      })();
     });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');

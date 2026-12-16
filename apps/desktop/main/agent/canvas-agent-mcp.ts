@@ -1,4 +1,4 @@
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { creativeSkillsGuidance } from '../../../../packages/shared/domain/creative-skills';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -85,7 +85,7 @@ export async function startLocalMcpBridge(service: LocalMcpService, signal: Abor
   let closed = false;
   let host = '';
   let compactTools: Tool[] | undefined;
-  const server = createServer(async (req, res) => {
+  const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     const supplied = Buffer.from(req.headers.authorization ?? '');
     if (
       closed ||
@@ -270,6 +270,9 @@ export async function startLocalMcpBridge(service: LocalMcpService, signal: Abor
       else if (!res.headersSent) res.writeHead(400).end();
       else res.end();
     }
+  };
+  const server = createServer((req, res) => {
+    void handleRequest(req, res);
   });
   let closePromise: Promise<void> | undefined;
   const close = () =>

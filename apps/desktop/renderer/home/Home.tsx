@@ -286,10 +286,13 @@ export function Home({
       }
     };
     void refreshCodex();
-    window.addEventListener('focus', refreshCodex);
+    const onFocus = () => {
+      void refreshCodex();
+    };
+    window.addEventListener('focus', onFocus);
     return () => {
       active = false;
-      window.removeEventListener('focus', refreshCodex);
+      window.removeEventListener('focus', onFocus);
     };
   }, []);
   // The same menu as the panel's; its choices become what the new chat starts with.

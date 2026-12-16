@@ -222,13 +222,16 @@ export function ExternalAgentPanel() {
       if (live.current) setStatus(previous => ({ detail: '', ...previous, ...value }));
       void refresh();
     });
-    window.addEventListener('focus', refresh);
+    const onFocus = () => {
+      void refresh();
+    };
+    window.addEventListener('focus', onFocus);
     return () => {
       live.current = false;
       if (copiedTimer.current) clearTimeout(copiedTimer.current);
       unsubscribe?.();
       unsubscribeConnections?.();
-      window.removeEventListener('focus', refresh);
+      window.removeEventListener('focus', onFocus);
     };
   }, [refresh, locale]);
   const copyPromptForAgent = (agentId?: string, agentLabel?: string) => {

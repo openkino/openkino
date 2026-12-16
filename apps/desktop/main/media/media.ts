@@ -578,14 +578,16 @@ export function runMedia(
       child.once('error', error => {
         failure ??= error;
       });
-      child.once('close', async code => {
-        inputController.abort(new Error(`${name} 输入已关闭`));
-        await producer;
-        clearTimeout(timer);
-        signal?.removeEventListener('abort', abort);
-        if (failure) reject(failure);
-        else if (code === 0) resolve(output);
-        else reject(new Error(`${name} 处理失败：${errors.slice(-1500)}`));
+      child.once('close', code => {
+        void (async () => {
+          inputController.abort(new Error(`${name} 输入已关闭`));
+          await producer;
+          clearTimeout(timer);
+          signal?.removeEventListener('abort', abort);
+          if (failure) reject(failure);
+          else if (code === 0) resolve(output);
+          else reject(new Error(`${name} 处理失败：${errors.slice(-1500)}`));
+        })();
       });
     });
   });

@@ -120,7 +120,7 @@ async function createMockCloudServer(options: { authToken: string; samplePng: Bu
   };
 
   let origin = '';
-  const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
+  const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     const sendJson = (status: number, body: unknown, extraHeaders: Record<string, string> = {}) => {
       res.writeHead(status, { 'Content-Type': 'application/json', ...extraHeaders }).end(JSON.stringify(body));
     };
@@ -376,6 +376,9 @@ async function createMockCloudServer(options: { authToken: string; samplePng: Bu
     }
 
     sendJson(404, { error: 'not_found' });
+  };
+  const server = createServer((req, res) => {
+    void handleRequest(req, res);
   });
 
   await new Promise<void>((resolve, reject) => {

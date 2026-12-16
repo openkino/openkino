@@ -1102,7 +1102,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, Props>(function Promp
                 count: candidates.length,
                 selectedIndex,
                 onHighlight: setActiveIndex,
-                onSelect: index => chooseReference(candidates[index]),
+                onSelect: index => void chooseReference(candidates[index]),
                 onClose: () => closeMention(true),
               }
             : props.menu;

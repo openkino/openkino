@@ -1350,13 +1350,13 @@ export function createAppBrowser(o: AppBrowserOptions) {
               api.open(projectId, tab.host, link, { front: false });
             },
           },
-          { label: w.copyLink, click: () => clipboard.writeText(link) },
+          { label: w.copyLink, click: () => void clipboard.writeText(link) },
           { type: 'separator' },
         );
       if (params.mediaType === 'image' && params.srcURL && navigation(params.srcURL) === 'load')
         items.push(
           { label: w.saveImage, click: () => page.downloadURL(params.srcURL) },
-          { label: w.copyImage, click: () => clipboard.writeText(params.srcURL) },
+          { label: w.copyImage, click: () => void clipboard.writeText(params.srcURL) },
           { type: 'separator' },
         );
       if (params.isEditable)
