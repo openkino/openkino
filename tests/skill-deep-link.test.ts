@@ -74,7 +74,7 @@ describe("openkino://skills/openkino-video-report deep link", () => {
     active1 = false;
 
     // Mount 2 mounts while Mount 1's takeSkillDraft() is still in flight.
-    let active2 = true;
+    const active2 = true;
     const applied2: SkillDraft[] = [];
     const p2 = consumePendingSkillDraft(
       takeSkillDraft,
