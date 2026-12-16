@@ -3413,7 +3413,7 @@ export const zhCN: Words = {
     ownOne: '这条字幕有单独的样式。',
     ownSome: '其中 {n} 条有单独的样式。',
     pastEnd: '这里在影片结束之后，字幕放在这里看不到。',
-    autoMade: "已按配音的文字稿加上字幕，剪辑后会自动跟上。",
+    autoMade: "已按配音的文字稿加上字幕轨（默认隐藏，不会导出）；打开轨道的显示后才会出现在成片里。",
     stepAuto: '识别字幕',
     stepRemake: '重新生成字幕',
     stepTranslate: '翻译字幕',

@@ -71,7 +71,7 @@ function timedWords(line, words) {
  *                                    given) as a new caption track's file (captions/<name>.vtt, a number added when taken)
  *   GET  caption-tracks/speech?clips=a,b → { text }: the same, written nowhere (a caption track made again of it)
  *   POST caption-tracks/sync         { name?, label? } → { made?, updated? }: the captions of what is said kept in step
- *                                    with the film (syncSpeechCaptions): the track's file made, or written again
+ *                                    with the film (syncSpeechCaptions): the track's file made (hidden), or written again
  *   POST caption-tracks/new          { name?, text? } → { src, text }: a new caption track's file, of a WebVTT or SRT
  *                                    file's text (importedVtt) or none; put in the film by the caller
  *   POST caption-tracks/translate    { src | text, language, name? } → { src, text }: a caption track's cues (or a
@@ -235,7 +235,7 @@ async function subtitlesTrack(root, name, clips = null) {
 /**
  * The captions of what is said kept in step with the film, from its transcripts as they are (a voice made with its
  * words timed has one; nothing is transcribed here). With no such track in the film, and none made before (a file of
- * them in captions/ the film has no track for is one the person took out), a track of them is put on top once
+ * them in captions/ the film has no track for is one the person took out), a hidden track of them is put on top once
  * something is said. One in the film still as Studio wrote it (untouchedSpeech) is written again when what is said
  * changes, its look kept (a cue's own look goes: the cues are new); one the person changed by hand is theirs. Either
  * write is Studio's own, so the agents are told of it (person-edits.mjs studioWrote).
@@ -274,8 +274,14 @@ export async function syncSpeechCaptions(root, { name, label }) {
     if (vtt && madeOfSpeech(vtt)) return {};
   }
   const made = await subtitlesTrack(root, name ?? label);
-  await editProjectFilm(root, null, [{ op: 'captions', at: 0, captions: { src: made.src, kind: 'captions', label } }]);
+  /* OpenKino: made by Studio, not asked for, so it goes in hidden — a hidden caption track is neither previewed nor
+     exported (captions.mjs captionTrackCues). The person turns it on with the track's eye, the agent with
+     {op:'track', field:'hidden', value:false}; only then is it drawn into the film. */
+  await editProjectFilm(root, null, [
+    { op: 'captions', at: 0, captions: { src: made.src, kind: 'captions', label } },
+    { op: 'track', track: 0, field: 'hidden', value: true },
+  ]);
   /* made by Studio, not asked for: the agent is told, so a film.html it wrote from an earlier copy is not a surprise */
-  studioWrote(root, `track\0${made.src}`, `Studio added a caption track of what is said to film.html: ${made.src}.`);
+  studioWrote(root, `track\0${made.src}`, `Studio added a hidden caption track of what is said to film.html: ${made.src} (not exported until shown).`);
   return { made: made.src };
 }
