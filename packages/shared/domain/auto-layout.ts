@@ -17,6 +17,7 @@ export function measuredWebpageHeight(node: CanvasNode, measurement?: WebpageMea
   if (node.html.animation) return animationCardHeight(node.width, node.html.animation);
   if (measurement?.width === node.width && measurement.content === canvasHtmlContent(node.html))
     return measurement.height;
+  return undefined;
 }
 
 /** Project only the visible card sizes. Persist positions and group frames, never these HTML heights. */

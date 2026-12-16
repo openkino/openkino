@@ -146,6 +146,7 @@ export function CanvasHtmlCard({
       }
       guest.src = card.url;
       container.append(guest);
+      return undefined;
     }, failed);
     return () => {
       active = false;

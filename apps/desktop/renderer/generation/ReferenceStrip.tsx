@@ -434,6 +434,7 @@ export function ReferenceStrip({
           );
         },
       );
+    return undefined;
   };
 
   const activationTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

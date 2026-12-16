@@ -377,6 +377,7 @@ function folderDropAt(clientX: number, clientY: number, dragged: ReadonlySet<str
     const card = element.closest<HTMLElement>('.node-folder[data-node-id]');
     if (card && !dragged.has(card.dataset.nodeId!)) return card;
   }
+  return undefined;
 }
 
 function paintedCanvasNodeAt(
@@ -5798,6 +5799,7 @@ export function Canvas(props: Props) {
               const command = normalizeFavoriteVideoNamesCommand(fresh);
               if (command && !(await dispatch(command, { projectId: fresh.id, revision: fresh.revision })))
                 return { id: 'videoFavorites.namesNotSaved' };
+              return undefined;
             }}
             onPlaySequence={props.onPlayFavoriteSequence}
             onClose={() => onDrawer(null)}

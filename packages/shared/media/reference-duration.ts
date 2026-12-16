@@ -63,6 +63,7 @@ export function referenceDuration(buffer: ArrayBuffer, mime: string): number | u
           }
           i += n;
         }
+        return undefined;
       };
       return scan(0, b.length);
     }
@@ -97,6 +98,7 @@ export function referenceDuration(buffer: ArrayBuffer, mime: string): number | u
       return frames ? positive(seconds) : undefined;
     }
   } catch {
-    return;
+    return undefined;
   }
+  return undefined;
 }

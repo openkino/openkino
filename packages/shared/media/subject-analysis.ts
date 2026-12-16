@@ -121,6 +121,7 @@ export function subjectAt(o: SubjectObservation, time: number, target: SubjectTa
     const box = boxes.find(b => b.kind === kind && b.confidence >= (target.minConfidence ?? 0));
     if (box) return box;
   }
+  return undefined;
 }
 /** Match the footage reader's source-frame floor and physical EOF hold. */
 export function subjectSourceTime(o: SubjectObservation, time: number) {

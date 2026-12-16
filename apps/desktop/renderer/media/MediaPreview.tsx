@@ -437,6 +437,7 @@ function PreviewVideo({
         active = false;
       };
     }
+    return undefined;
   }, [asset.id, asset.url, autoPlay]);
   const hasDuration = Number.isFinite(duration) && duration > 0;
   const progress = hasDuration ? Math.min(100, (current / duration) * 100) : 0;

@@ -6,6 +6,7 @@ export const MOCK_TEXT_MODEL = 'Mock Text';
 
 export function mockProviderIssue(provider: GenerationConfig['provider'] | undefined): string | undefined {
   if (!MOCK_PROVIDER_ENABLED && provider === 'mock') return MOCK_PROVIDER_UNAVAILABLE;
+  return undefined;
 }
 
 export function assertMockProviderAvailable(provider: GenerationConfig['provider'] | undefined): void {

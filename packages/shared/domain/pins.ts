@@ -38,6 +38,7 @@ export function isPinColors(value: unknown): value is string[] {
 const legacyColor = (value: string): string | undefined => {
   if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase();
   if (/^#[0-9a-f]{3}$/i.test(value)) return '#' + [...value.slice(1).toLowerCase()].map(part => part + part).join('');
+  return undefined;
 };
 
 /** New pins are authoritative, including []. Unknown legacy values stay stored

@@ -112,6 +112,7 @@ export function videoModeRatios(model: string, mode?: string): string[] | undefi
     if (modeSpecific) return [...modeSpecific];
     return [...spec.ratios];
   }
+  return undefined;
 }
 
 function canonicalOpenkinoResolution(raw: string, spec?: OpenkinoModelSpec): string {

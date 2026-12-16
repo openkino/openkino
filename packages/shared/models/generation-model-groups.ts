@@ -145,6 +145,7 @@ export function modelReferenceRequirement(
 ): { references: 'images' | 'multimodal' | 'none'; minReferences: number } | undefined {
   const spec = openkinoModelSpec(id);
   if (spec) return { references: spec.references, minReferences: 0 };
+  return undefined;
 }
 
 /** Presentation-only capability summary from catalog metadata; unknown values are omitted. */

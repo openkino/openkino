@@ -84,6 +84,7 @@ export function resultBatchForRoot(project: BatchProject, rootId: string): Resul
     const batch = validBatch(project, task);
     if (batch) return batch;
   }
+  return undefined;
 }
 
 /** A renderer-only projection; project nodes, edges and task receipts stay put. */

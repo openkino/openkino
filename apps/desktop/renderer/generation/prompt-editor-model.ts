@@ -108,6 +108,7 @@ export function promptMentionQuery(
     }
     offset += length;
   }
+  return undefined;
 }
 
 /** The shortest tail, from 8 characters up, that no other id shares. */

@@ -196,6 +196,7 @@ async function open(client: any, params: { cwd: string; mcpServers: any[]; sessi
                 block: true,
                 reason: `${file} is in OpenKino's shared media storage, which is read-only for tools. Write derived files under the working directory and import them through openkino_desktop tools.`,
               };
+            return undefined;
           });
         },
       },

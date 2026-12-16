@@ -645,6 +645,7 @@ export function App() {
       } catch (e) {
         notify(projectSaveError(e));
       }
+      return undefined;
     },
     [receive, notify, project?.id, nodeDeletion.confirmDeletion],
   );
@@ -1648,6 +1649,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
     } catch (e) {
       notifyEditError(e);
     }
+    return undefined;
   };
   // The edit node exists before home closes, so home hands straight over to the editor without an empty-canvas frame.
   const newEdit = async () => {

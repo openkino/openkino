@@ -75,6 +75,7 @@ export function referenceVideoInfo(
       return { width, height, fps, frameCount: frames };
     }
   } catch {
-    return;
+    return undefined;
   }
+  return undefined;
 }

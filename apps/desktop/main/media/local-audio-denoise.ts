@@ -23,6 +23,7 @@ async function modelDirectory(): Promise<string | undefined> {
       /* Missing/unverified model uses the explicitly labelled conventional fallback. */
     }
   }
+  return undefined;
 }
 
 /** Main-process renderer; callers own asset persistence, receipts and unfinished-file cleanup. */

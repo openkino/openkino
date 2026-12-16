@@ -54,6 +54,7 @@ export function readAgentEntry(projectId: string): AgentEntryRequest | undefined
   } catch {
     /* Old/invalid local UI state does not prevent opening a project. */
   }
+  return undefined;
 }
 export const homeProjectName = (text: string) =>
   deriveProjectNameFromPrompt(text, 20) ??

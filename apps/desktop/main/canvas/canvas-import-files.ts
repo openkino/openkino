@@ -165,6 +165,7 @@ async function sameRenderSourceAsset(project: Project, name: string, file: strin
   if (!ids.size) return undefined;
   const digest = await sha256(file);
   for (const id of ids) if ((await sha256(project.assets[id].path)) === digest) return id;
+  return undefined;
 }
 
 /** Every regular file under the render source folder: media become project assets, the rest is read as UTF-8 text. */

@@ -2650,6 +2650,7 @@ async function initialize(): Promise<void> {
         const origin = shown ? videoEditor!.originOf(shown) : undefined;
         if (origin?.projectId === projectId) return origin.nodeId;
       }
+      return undefined;
     },
     listEdits: projectId => {
       const project = store.get(projectId);

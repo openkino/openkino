@@ -123,6 +123,7 @@ export function createCanvasHtmlCards(dataRoot: string) {
     const id = new URL(url || 'about:blank').hostname;
     const card = cards.get(id);
     if (card?.owner === owner && card.attached && card.page.url === url) return { id, card };
+    return undefined;
   };
   return {
     attachOwner(owner: WebContents, onPreviewMenu: PreviewMenu) {

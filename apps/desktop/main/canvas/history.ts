@@ -80,6 +80,7 @@ const statusNote = (task: GenerationTask): HistoryItem['statusNote'] => {
   }
   if (task.kind === 'text' && task.status === 'interrupted')
     return task.error === undefined ? { code: 'textUnknown' } : { code: 'diagnostic', detail: task.error };
+  return undefined;
 };
 const fingerprint = (project: Project, task: GenerationTask, assetId?: string) =>
   hash({
@@ -359,6 +360,7 @@ export class HistoryService {
     } catch (error) {
       return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing-file' : 'unsafe-file';
     }
+    return undefined;
   }
 
   private async prepare(selected: HistorySelection[]): Promise<{ prepared: Prepared[]; skipped: HistorySkipped[] }> {
@@ -418,6 +420,7 @@ export class HistoryService {
       const reason = this.sameFile(token);
       if (reason) return reason;
     }
+    return undefined;
   }
 
   async query(input: HistoryQuery): Promise<HistoryPage> {

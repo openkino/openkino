@@ -9,6 +9,7 @@ export function projectDeletionBlocker(state: {
   if (state.windowOpen) return '项目正在窗口中打开，请先将该窗口切换到其他项目，再删除。';
   if (state.desktopOpen) return '项目仍由桌面使用，请先将该桌面切换到其他项目，再删除。';
   if (state.localWorkRunning) return '项目有运行中或排队中的本地媒体任务，请等待任务结束后再删除。';
+  return undefined;
 }
 
 /** Renderer IPC only. Intentionally absent from the Agent tool catalog. */
