@@ -63,7 +63,55 @@ export type CreateFromNodesOptions = {
 
 /** A film's clip as Studio reads it (packages/film src/film-doc.mjs). */
 type FilmClip = { id: string; src: string; at?: number; time?: number[]; speed?: number };
-type FilmDoc = { stage?: { w: number; h: number }; tracks: Array<{ clips: FilmClip[]; hidden?: boolean }> };
+type FilmCaptions = { src: string; kind?: 'captions' | 'subtitles'; srclang?: string; label?: string };
+type FilmDoc = {
+  stage?: { w: number; h: number };
+  tracks: Array<{ clips: FilmClip[]; hidden?: boolean; captions?: FilmCaptions }>;
+};
+
+/** Studio's mark on a caption track it made by itself from the clips' transcripts (packages/film src/captions.mjs SPEECH_NOTE). */
+const SPEECH_CAPTIONS_NOTE = 'NOTE Captions of what is said in the film, made again of it after cuts.';
+
+/** One caption track as `read_edit` reports it: where it sits, whether it is shown (and so exported), and its origin. */
+export type EditCaptionTrack = {
+  track: number;
+  src: string;
+  kind: 'captions' | 'subtitles';
+  label?: string;
+  srclang?: string;
+  hidden: boolean;
+  /** A visible caption track is drawn into the exported film; a hidden one is not. */
+  exported: boolean;
+  /** Made by Studio from the clips' speech transcripts (ASR), not written by the user or an Agent. */
+  autoTranscript: boolean;
+  cueCount?: number;
+};
+
+/** The film's caption tracks with their on/off state; `readVtt` returns the track file's text or null when missing. */
+export async function captionTracksOf(
+  doc: { tracks?: ReadonlyArray<{ hidden?: boolean; captions?: FilmCaptions }> },
+  readVtt: (src: string) => Promise<string | null>,
+): Promise<EditCaptionTrack[]> {
+  const out: EditCaptionTrack[] = [];
+  for (const [index, track] of (doc.tracks ?? []).entries()) {
+    const captions = track.captions;
+    if (!captions?.src) continue;
+    const text = await readVtt(captions.src).catch(() => null);
+    const hidden = track.hidden === true;
+    out.push({
+      track: index,
+      src: captions.src,
+      kind: captions.kind === 'subtitles' ? 'subtitles' : 'captions',
+      ...(captions.label ? { label: captions.label } : {}),
+      ...(captions.srclang ? { srclang: captions.srclang } : {}),
+      hidden,
+      exported: !hidden,
+      autoTranscript: text != null && text.split(/\r?\n/).some(line => line.startsWith(SPEECH_CAPTIONS_NOTE)),
+      ...(text != null ? { cueCount: (text.match(/-->/g) ?? []).length } : {}),
+    });
+  }
+  return out;
+}
 
 function editorProjectId(projectId: string): string {
   const uuid = projectId.replace(/^project-/, '');
@@ -996,10 +1044,16 @@ export class EditNodes {
         });
       }
     }
+    const captionTracks = await captionTracksOf(doc, async src => {
+      const abs = path.resolve(dir, src);
+      if (!abs.startsWith(path.resolve(dir) + path.sep)) return null;
+      return readFile(abs, 'utf8').catch(() => null);
+    });
     return {
       rev,
       doc,
       media,
+      captionTracks,
       sources: node.edit.sources ?? [],
       ...(problems?.length ? { problems } : {}),
     };

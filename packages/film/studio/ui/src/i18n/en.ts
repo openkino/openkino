@@ -3414,7 +3414,7 @@ export const en = {
     ownOne: 'This caption has a look of its own.',
     ownSome: '{n} of these have a look of their own.',
     pastEnd: 'That\'s after the film ends: a caption there would never be seen.',
-    autoMade: "Captions added from what is said; they follow your cuts.",
+    autoMade: "Captions track added from what is said, hidden by default and not exported; show the track to put them in the film.",
     stepAuto: 'Make captions',
     stepRemake: 'Make captions again',
     stepTranslate: 'Translate captions',
