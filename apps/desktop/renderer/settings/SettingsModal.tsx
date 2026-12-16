@@ -44,6 +44,8 @@ import './settings.css';
 
 import { DesktopPowerSettings } from './DesktopPowerSettings';
 import { LaunchAtLoginSettings } from './LaunchAtLoginSettings';
+import { TurnWebhookSettings } from './TurnWebhookSettings';
+import { ExternalApprovalSettings } from './ExternalApprovalSettings';
 import { RemoteEditSettings } from './RemoteEditSettings';
 import { GenerationApprovalSettings } from './GenerationApprovalSettings';
 import { ConnectorSettings } from './ConnectorSettings';
@@ -492,6 +494,8 @@ export function SettingsModal({
               <section hidden={page !== 'agent'} aria-label={pageLabels.agent}>
                 <RuntimeResourceSettings agents />
                 <ExternalAgentPanel />
+                <TurnWebhookSettings />
+                <ExternalApprovalSettings />
               </section>
               <section hidden={page !== 'services'} aria-label={pageLabels.services}>
                 <ConnectorSettings standalone />

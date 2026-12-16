@@ -92,6 +92,8 @@ import { CanvasAgentTools } from './agent/canvas-agent-tools';
 import { ChatStore as PersistentAgentChatStore } from './agent/chat-store';
 import { ChatWindows } from './agent/chat-windows';
 import { AgentIpcHub, createAgentChatService } from './agent/ipc-hub';
+import { TurnWebhookSettings, createTurnWebhookNotifier } from './agent/turn-webhook';
+import { ExternalApprovalSettings } from './agent/external-approvals';
 import { AgentReplyForms } from './agent/reply-forms';
 import { replyFormExtensions } from '../../../packages/shared/ipc/agent-reply-form';
 import { mediaPickerExtensions } from '../../../packages/shared/media/media-picker';
@@ -585,10 +587,17 @@ function confirmPaymentInClient(input: PaymentApproval | CanvasVideoPlan, signal
 }
 
 /** A canvas tool's approval request as the Agent panel's permission card. */
-const panelPermission = (request: { title: string; description?: string; detail?: string }) => ({
+const panelPermission = (request: {
+  title: string;
+  description?: string;
+  detail?: string;
+  paid?: { credits?: number };
+}) => ({
   toolName: '',
   title: request.title,
   ...(request.description ? { description: request.description } : { target: request.detail }),
+  // Marks a card that spends credits, so outside Agents never answer it as a free permission.
+  ...(request.paid ? { paid: request.paid } : {}),
 });
 
 /** The chat each window's Agent panel visibly shows now (agent:shown / agent:hidden, page reload or crash, window close). */
@@ -1640,8 +1649,17 @@ async function initialize(): Promise<void> {
   });
   const settings = new SettingsStore(path.join(root, 'settings.json'));
   await settings.load();
+  const turnWebhook = new TurnWebhookSettings(path.join(root, 'agent', 'turn-webhook.json'), localCipher);
+  await turnWebhook.load();
+  register('turnWebhook:get', () => turnWebhook.status());
+  register('turnWebhook:save', (input: unknown) => turnWebhook.save(input && typeof input === 'object' ? input : {}));
+  const externalApprovals = new ExternalApprovalSettings(path.join(root, 'agent', 'external-approvals.json'));
+  await externalApprovals.load();
+  register('externalApprovals:get', () => externalApprovals.get());
+  register('externalApprovals:save', (input: unknown) => externalApprovals.save(input));
   agentChatService = createAgentChatService({
     chats: agentChatStore,
+    externalApprovalPolicy: () => externalApprovals.get(),
     currentProjectId: () => store.currentId,
     defaultAgent: () => resolveDefaultAgentSelection(settings.get()),
     createRuntime: createAgentRuntime,
@@ -1668,6 +1686,11 @@ async function initialize(): Promise<void> {
       if (!target) throw new Error('Open the requested project in OpenKino to answer this form');
       target.webContents.send('agent:show-chat', projectId, chat);
     },
+    // Settings → Agent → Turn webhook: wakes an external supervisor the moment a turn ends or waits on the user.
+    onTurnEvent: createTurnWebhookNotifier({
+      target: () => turnWebhook.target(),
+      projectName: projectId => store.get(projectId).name,
+    }),
     onTurnStarted: (projectId, text, meta) => {
       const candidate = deriveProjectNameFromPrompt(text);
       if (candidate) void store.autoRenameIfUntitled(projectId, candidate);

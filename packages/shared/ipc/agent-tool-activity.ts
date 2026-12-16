@@ -101,6 +101,8 @@ const TOOL_STEPS: Readonly<Record<string, Step>> = {
   agent_chat_send: step('chat.send', 'other'),
   agent_chat_wait: step('chat.wait', 'other'),
   agent_chat_cancel: step('chat.stop', 'other'),
+  agent_chat_pending_approvals: step('chat.approvals', 'read'),
+  agent_chat_respond_approval: step('chat.respondApproval', 'other'),
   // Canvas.
   canvas_get_context: step('canvas.overview', 'read'),
   canvas_query: step('canvas.search', 'search'),

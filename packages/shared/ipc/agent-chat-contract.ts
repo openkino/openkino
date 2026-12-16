@@ -13,6 +13,13 @@ export interface PermissionApprovalPayload {
   reason?: string;
   /** The agent offers a standing allow for this kind of call. */ allowAlways?: boolean;
   /** The runtime can hand the user's adjustment text back to the agent with the refusal. */ allowAdjust?: boolean;
+  /** Approving may spend credits (a non-video generation); `credits` is the gateway quote when there is one. */
+  paid?: { credits?: number };
+}
+/** An Agent outside OpenKino that answered the card through MCP instead of the user. */
+export interface AgentApprovalDecider {
+  clientId: string;
+  clientName?: string;
 }
 export type AgentPart =
   | {
@@ -50,6 +57,7 @@ export type AgentPart =
       state: 'pending' | 'approved' | 'denied' | 'cancelled';
       /** Set when the user refused with an adjustment for the agent. */ feedback?: string;
       /** When the card was answered or cancelled; the turn did not work while it waited. */ decidedAt?: number;
+      /** Set when an outside Agent answered instead of the user. */ decidedBy?: AgentApprovalDecider;
     }
   | {
       type: 'approval';
@@ -59,6 +67,7 @@ export type AgentPart =
       state: 'pending' | 'approved' | 'denied' | 'cancelled';
       /** Set when the user refused with an adjustment for the agent. */ feedback?: string;
       /** When the card was answered or cancelled; the turn did not work while it waited. */ decidedAt?: number;
+      /** Set when an outside Agent answered instead of the user. */ decidedBy?: AgentApprovalDecider;
     };
 /** A canvas node the user attached with an explicit @ mention. */
 export interface AgentUserReference {

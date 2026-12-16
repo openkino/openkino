@@ -98,6 +98,20 @@ const agentChatInputs = {
     })
     .strict(),
   agent_chat_cancel: agentChat,
+  agent_chat_pending_approvals: agentChat,
+  agent_chat_respond_approval: agentChat
+    .extend({
+      approvalId: z.string().min(1).max(200).describe('id from agent_chat_pending_approvals'),
+      approved: z.boolean().describe('true approves the card, false refuses it'),
+      feedback: z
+        .string()
+        .trim()
+        .min(1)
+        .max(2000)
+        .optional()
+        .describe('Refusals only: what the built-in Agent should change, where the card offers adjustments.'),
+    })
+    .strict(),
 } as const;
 const json = (value: unknown) => ({
   content: [{ type: 'text' as const, text: JSON.stringify(value) }],
@@ -136,6 +150,16 @@ const agentChatTools: Tool[] = [
   {
     name: 'agent_chat_cancel',
     description: "Stop the chat's running turn, like the Stop button (needs an edit binding).",
+  },
+  {
+    name: 'agent_chat_pending_approvals',
+    description:
+      "List the approval cards and forms the chat's turn is waiting on (after agent_chat_wait returns waiting_user): id, kind (payment / permission / form), paid, quoted credits, title, related nodeIds, and whether the user's Settings let you approve it (approvable). Also returns that policy.",
+  },
+  {
+    name: 'agent_chat_respond_approval',
+    description:
+      "Approve or refuse one pending card by id, exactly as the user clicking it in the Agent panel (needs an edit binding and a clientId; the card records which client answered). Only works when the user turned on External Agent approvals in OpenKino Settings: non-paid and paid cards are separate switches and a paid card must be fully quoted within the user's per-card credit limit. Forms cannot be answered. A refused call answers nothing and says why.",
   },
 ].map(tool =>
   withToolDirectory({ ...tool, inputSchema: schema(agentChatInputs[tool.name as keyof typeof agentChatInputs]) }),
@@ -673,6 +697,12 @@ export function createDesktopControl(options: {
           if (!entry.valid()) throw new ToolRecoveryError('BINDING_REVOKED', '绑定已失效，请重新连接');
           const chatsApi = options.agentChats!,
             projectId = info!.projectId;
+          if (name === 'agent_chat_respond_approval' && info!.access !== 'edit')
+            throw notCommitted(
+              new Error(
+                '需要 edit 绑定才能答复审批卡；用 target_project access:"edit" 重新连接（需用户在 OpenKino 中同意）',
+              ),
+            );
           if ((name === 'agent_chat_send' || name === 'agent_chat_cancel') && info!.access !== 'edit')
             throw notCommitted(
               new Error(
@@ -699,6 +729,25 @@ export function createDesktopControl(options: {
           if (name === 'agent_chat_read') {
             const read = agentChatInputs.agent_chat_read.parse(input);
             return json(await chatsApi.read(projectId, read.chatId, read.before, read.limit));
+          }
+          if (name === 'agent_chat_pending_approvals') {
+            const pending = agentChatInputs.agent_chat_pending_approvals.parse(input);
+            return json(await chatsApi.pendingApprovals(projectId, pending.chatId));
+          }
+          if (name === 'agent_chat_respond_approval') {
+            const { chatId, approvalId, approved, feedback } = agentChatInputs.agent_chat_respond_approval.parse(input);
+            if (!info!.clientId)
+              throw notCommitted(
+                new Error('答复审批卡需要可记录的身份：target_project 时传入稳定的 clientId（UUID）后重试；未答复'),
+              );
+            return json(
+              await chatsApi.respondApproval(
+                projectId,
+                chatId,
+                { approvalId, approved, ...(feedback ? { feedback } : {}) },
+                { clientId: info!.clientId, ...(info!.clientName ? { clientName: info!.clientName } : {}) },
+              ),
+            );
           }
           const cancel = agentChatInputs.agent_chat_cancel.parse(input);
           return json(await chatsApi.cancel(projectId, cancel.chatId));

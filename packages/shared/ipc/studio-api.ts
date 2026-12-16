@@ -235,6 +235,10 @@ export function createStudioApi(
     runDiagnostics: () => invoke('runDiagnostics'),
     getLoginItem: () => invoke('getLoginItem'),
     setLoginItem: (openAtLogin: boolean) => invoke('setLoginItem', openAtLogin),
+    getTurnWebhook: () => invoke('turnWebhook:get'),
+    getExternalApprovals: () => invoke('externalApprovals:get'),
+    saveExternalApprovals: input => invoke('externalApprovals:save', input),
+    saveTurnWebhook: input => invoke('turnWebhook:save', input),
     videoEditor: request => invoke('videoEditor', request),
     appBrowser: request => invoke('appBrowser', request),
     onAppBrowser: callback => {

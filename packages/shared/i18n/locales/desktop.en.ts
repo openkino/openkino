@@ -3206,6 +3206,7 @@ const productionMessages = {
   'agentApproval.record.denied': ['Denied: ', ['heading']],
   'agentApproval.record.cancelled': ['Cancelled: ', ['heading']],
   'agentApproval.record.adjusted': ['Changes requested: ', ['heading'], ' (', ['feedback'], ')'],
+  'agentApproval.record.decidedBy': [' · answered by ', ['client']],
   'agentForm.yes': ['Yes'],
   'agentForm.no': ['No'],
   'agentForm.number': ['Enter a number.'],

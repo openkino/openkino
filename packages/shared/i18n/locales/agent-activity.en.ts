@@ -242,6 +242,28 @@ export const agentActivityMessages = {
       },
     ],
   ],
+  'agentActivity.step.chat.approvals': [
+    [
+      'state',
+      'select',
+      {
+        running: ['Reading pending approval cards'],
+        done: ['Read pending approval cards'],
+        other: ['Read pending approval cards'],
+      },
+    ],
+  ],
+  'agentActivity.step.chat.respondApproval': [
+    [
+      'state',
+      'select',
+      {
+        running: ['Answering an approval card'],
+        done: ['Answered an approval card'],
+        other: ['Answer an approval card'],
+      },
+    ],
+  ],
   'agentActivity.step.canvas.overview': [
     ['state', 'select', { running: ['Reading the canvas'], done: ['Read the canvas'], other: ['Read the canvas'] }],
   ],

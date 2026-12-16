@@ -72,8 +72,17 @@ export function projectViews<W>(
     .map(([win]) => win);
 }
 
+/**
+ * Channels only the desktop window may call: browser sign-ins, the turn webhook (its URL can carry a token) and
+ * whether outside Agents may answer approval cards.
+ */
 export function desktopBrowserChannel(channel: string) {
-  return channel === 'studio:appBrowser' || channel.startsWith('studio:browserAccounts:');
+  return (
+    channel === 'studio:appBrowser' ||
+    channel.startsWith('studio:browserAccounts:') ||
+    channel.startsWith('studio:turnWebhook:') ||
+    channel.startsWith('studio:externalApprovals:')
+  );
 }
 
 const webSendChannels = new Set(['agent:subscribe', 'agent:shown', 'agent:hidden', 'studio:home-traffic-lights']);

@@ -142,6 +142,16 @@ export const agentActivityMessages = {
       { running: ['正在停止其他 Agent 对话'], done: ['已停止其他 Agent 对话'], other: ['停止其他 Agent 对话'] },
     ],
   ],
+  'agentActivity.step.chat.approvals': [
+    [
+      'state',
+      'select',
+      { running: ['正在查看待确认的卡片'], done: ['已查看待确认的卡片'], other: ['查看待确认的卡片'] },
+    ],
+  ],
+  'agentActivity.step.chat.respondApproval': [
+    ['state', 'select', { running: ['正在答复审批卡'], done: ['已答复审批卡'], other: ['答复审批卡'] }],
+  ],
   'agentActivity.step.canvas.overview': [
     ['state', 'select', { running: ['正在读取画布'], done: ['已读取画布'], other: ['读取画布'] }],
   ],

@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events';
 import { AGENT_SOURCE_OPTIONS } from '../../../../packages/shared/ipc/agent-source-options';
 import { notCommitted } from '../../../../packages/shared/ipc/agent-tool-errors';
 import type {
+  AgentApprovalDecider,
   AgentAttachment,
   AgentChatState,
   AgentElicitation,
@@ -18,6 +19,15 @@ import type { AgentRuntime, RuntimeContext } from './runtime';
 import type { AgentReplyForms } from './reply-forms';
 import type { AgentReplyFormRequest, AgentReplyFormResult } from '../../../../packages/shared/ipc/agent-reply-form';
 import type { AgentFormOption } from '../../../../packages/shared/ipc/agent-chat-contract';
+import type { AgentTurnEvent } from './turn-webhook';
+import {
+  DEFAULT_EXTERNAL_APPROVAL_POLICY,
+  externalApprovalRefusal,
+  summarizeApproval,
+  summarizeForm,
+  type PendingCard,
+} from './external-approvals';
+import type { ExternalApprovalPolicy } from '../../../../packages/shared/ipc/external-approvals';
 
 export type AgentStalledEvent = {
   type: 'stalled';
@@ -320,6 +330,13 @@ export interface AgentChatServiceOptions {
   defaultAgent?(): { source: AgentSource; model: string };
   /** A chat's turn settled; a long production finishes while the user is elsewhere. */
   onTurnEnded?(outcome: 'done' | 'failed' | 'stopped', chatId: string, projectId: string): void;
+  /**
+   * For observers outside the app (the turn webhook): fires once when a turn's record settles and once when a
+   * running turn starts a new stretch of cards/forms waiting on the user. Errors are swallowed; it never delays a turn.
+   */
+  onTurnEvent?(event: AgentTurnEvent): void;
+  /** What outside Agents may answer for the user (Settings → Agent); everything is refused when absent. */
+  externalApprovalPolicy?(): ExternalApprovalPolicy;
 }
 
 export type AgentTurnStatus = 'running' | 'done' | 'failed' | 'stopped';
@@ -367,6 +384,8 @@ export function createAgentChatService({
   onUserWaiting,
   onTurnStarted,
   onTurnEnded,
+  onTurnEvent,
+  externalApprovalPolicy = () => DEFAULT_EXTERNAL_APPROVAL_POLICY,
   defaultAgent,
 }: AgentChatServiceOptions) {
   // The last turn of each chat, memory only like the turn itself; external callers wait on it.
@@ -382,6 +401,36 @@ export function createAgentChatService({
   };
   const runtimes = new Map<string, AgentRuntime>();
   const chatProjects = new Map<string, string>();
+  // Reads the reply after the event and hands it on; nothing here may throw into or wait inside a turn.
+  const reportTurnEvent = (record: TurnRecord, chatId: string, projectId: string, status: AgentTurnEvent['status']) => {
+    if (!onTurnEvent) return;
+    // Read synchronously: by the time the transcript loads, a card may already be answered.
+    const cards = status === 'waiting_user' ? pendingCards(chatId) : [];
+    void (async () => {
+      const chat = await chats.state(projectId, chatId);
+      const lastUser = chat.messages.map(message => message.role).lastIndexOf('user');
+      const reply =
+        chat.messages
+          .slice(lastUser + 1)
+          .filter(message => message.role === 'assistant')
+          .map(textOf)
+          .filter(Boolean)
+          .at(-1) ?? '';
+      onTurnEvent({
+        event: status === 'waiting_user' ? 'waiting_user' : 'turn_finished',
+        status,
+        projectId,
+        chatId,
+        turnId: record.turnId,
+        source: chat.source,
+        model: chat.model,
+        startedAt: record.startedAt,
+        ...(record.endedAt ? { endedAt: record.endedAt } : {}),
+        reply,
+        ...(status === 'waiting_user' ? { cards } : {}),
+      });
+    })().catch(() => {});
+  };
   // Each turn gets a fresh object; async tool work retains it even after the chat starts another turn.
   const activeTurns = new Map<string, { projectId: string; chatId: string }>();
   const invocationTurn = new AsyncLocalStorage<{ projectId: string; chatId: string }>();
@@ -395,11 +444,21 @@ export function createAgentChatService({
   // One episode per stretch in which a chat has cards/forms waiting, so an external wait reports each stretch once.
   const waitingEpisodes = new Map<string, number>();
   let episodeSeq = 0;
+  const pendingCards = (chatId: string): PendingCard[] => [
+    ...approvals.pendingIn(chatId).map(summarizeApproval),
+    ...[...elicitations].flatMap(([id, pending]) =>
+      pending.chatId === chatId ? [summarizeForm(id, pending.request)] : [],
+    ),
+  ];
   const waitingIn = (chatId: string) =>
     approvals.waitingFor(chatId) + [...elicitations.values()].filter(pending => pending.chatId === chatId).length;
   const notifyWaiting = (chatId: string) => {
     if (!waitingIn(chatId)) waitingEpisodes.delete(chatId);
-    else if (!waitingEpisodes.has(chatId)) waitingEpisodes.set(chatId, ++episodeSeq);
+    else if (!waitingEpisodes.has(chatId)) {
+      waitingEpisodes.set(chatId, ++episodeSeq);
+      const record = turns.get(chatId);
+      if (record?.status === 'running') reportTurnEvent(record, chatId, chatProjects.get(chatId)!, 'waiting_user');
+    }
     onUserWaiting?.(approvalsWaiting + elicitations.size, chatId, chatProjects.get(chatId)!);
     changed(chatId);
   };
@@ -434,6 +493,7 @@ export function createAgentChatService({
   // An adapter asks one question at a time and blocks its turn until the answer comes back.
   type PendingElicitation = {
     chatId: string;
+    request?: Omit<AgentElicitation, 'id'>;
     validate?(answer: AgentElicitationAnswer): Promise<void>;
     resolve(answer: AgentElicitationAnswer): void;
   };
@@ -463,7 +523,7 @@ export function createAgentChatService({
         reject(new Error(`Agent chat ${chatId} already has a pending form`));
         return;
       }
-      elicitations.set(id, { chatId, resolve, validate });
+      elicitations.set(id, { chatId, request, resolve, validate });
       if (request) chats.publishElicitation(projectId, chatId, { id, ...request });
     });
   const settleElicitations = (chatId: string, answer: AgentElicitationAnswer) => {
@@ -620,6 +680,7 @@ export function createAgentChatService({
       .then(outcome => {
         record.status = outcome;
         record.endedAt = Date.now();
+        reportTurnEvent(record, chatId, projectId, outcome);
       })
       .finally(() => {
         running.delete(chatId);
@@ -925,6 +986,55 @@ export function createAgentChatService({
         await chatIn(projectId, chatId);
         await handlers.cancel(chatId);
         return { chatId, stopRequested: running.has(chatId) };
+      },
+      /** The cards and forms the chat's turn is blocked on, with what the user lets outside Agents answer. */
+      async pendingApprovals(projectId: string, chatId: string) {
+        await chatIn(projectId, chatId);
+        const policy = externalApprovalPolicy();
+        return {
+          chatId,
+          cards: pendingCards(chatId).map(card => ({
+            ...card,
+            ...(externalApprovalRefusal(card, true, policy) === undefined
+              ? { approvable: true }
+              : { approvable: false }),
+          })),
+          policy,
+        };
+      },
+      /** Answers a card as the user's click would, if the user's policy allows it; the card records who answered. */
+      async respondApproval(
+        projectId: string,
+        chatId: string,
+        input: { approvalId: string; approved: boolean; feedback?: string },
+        decidedBy: AgentApprovalDecider,
+      ) {
+        await chatIn(projectId, chatId);
+        const card = pendingCards(chatId).find(item => item.id === input.approvalId);
+        if (!card)
+          throw notCommitted(
+            new Error(
+              `卡片 ${input.approvalId} 不在此对话的待处理列表中（可能已被回答或已取消）；用 agent_chat_pending_approvals 重新读取`,
+            ),
+          );
+        const refusal = externalApprovalRefusal(card, input.approved, externalApprovalPolicy());
+        if (refusal) throw notCommitted(new Error(refusal));
+        if (input.feedback !== undefined && input.approved)
+          throw notCommitted(new Error('feedback is only sent with a refusal (approved: false)'));
+        try {
+          approvals.resolve(input.approvalId, input.approved, false, input.feedback, decidedBy);
+        } catch (error) {
+          throw notCommitted(error instanceof Error ? error : new Error(String(error)));
+        }
+        return {
+          chatId,
+          approvalId: input.approvalId,
+          state: input.approved ? 'approved' : 'denied',
+          kind: card.kind,
+          paid: card.paid,
+          ...(card.credits !== undefined ? { credits: card.credits } : {}),
+          decidedBy,
+        };
       },
     };
   }
