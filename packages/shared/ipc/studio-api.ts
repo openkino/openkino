@@ -407,7 +407,8 @@ export function createStudioApi(
       list: () => invoke("connectors:list"),
       connect: id => invoke("connectors:connect", id),
       cancel: id => invoke("connectors:cancel", id),
-      disconnect: id => invoke("connectors:disconnect", id),
+      disconnect: (id, accountId) => invoke("connectors:disconnect", id, accountId),
+      pickFiles: (id, accountId) => invoke("connectors:pickFiles", id, accountId),
       onChange: callback => {
         const listener = (_event: unknown, list: import("./connectors").ConnectorStatus[]) => callback(list);
         transport.on("studio:connectors", listener);

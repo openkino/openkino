@@ -233,6 +233,21 @@ import {
   canvasShareWebpageToolDescription,
   executeCanvasShareWebpage,
 } from "./canvas-share-webpage-tool";
+import {
+  connectorToolDescriptions,
+  executeGoogleDriveImportFile,
+  executeGoogleDriveListFiles,
+  executeGoogleDriveUploadFile,
+  executeListConnectors,
+  executeManageConnectors,
+  googleDriveImportFileSchema,
+  googleDriveListFilesSchema,
+  googleDriveUploadFileSchema,
+  isConnectorToolName,
+  listConnectorsSchema,
+  manageConnectorsSchema,
+  type ConnectorToolsHost,
+} from "./connector-agent-tools";
 import type { SharePublishOptions, ShareReceipt } from "../canvas/canvas-share";
 
 const canvasWorkflowGuidance = baseCanvasWorkflowGuidance + canvasEventWorkflowGuidance;
@@ -752,6 +767,11 @@ export const canvasToolSchemas = {
     .object({ ...target, operationId: importFilesSchema.shape.operationId, viewport: webpageViewport.optional() })
     .strict(),
   canvas_share_webpage: canvasShareWebpageSchema,
+  list_connectors: listConnectorsSchema,
+  manage_connectors: manageConnectorsSchema,
+  google_drive_list_files: googleDriveListFilesSchema,
+  google_drive_import_file: googleDriveImportFileSchema,
+  google_drive_upload_file: googleDriveUploadFileSchema,
   canvas_view_local_media: z
     .object({
       nodeId: id.optional(),
@@ -1066,6 +1086,11 @@ export const canvasToolDescriptions: Record<CanvasToolName, string> = {
   canvas_capture_webpage:
     "Save a PNG image node beside a saved HTML node without changing it. Pass nodeId, current expectedVersion, stable operationId and optional viewport={width,height}. Captures the initial rendered viewport, not the user's live tab or a scrolling page. Returns the source revision, actual image dimensions, diagnostics and committed asset/node IDs. Local only, no charge; requires image output permission.",
   canvas_share_webpage: canvasShareWebpageToolDescription,
+  list_connectors: connectorToolDescriptions.list_connectors,
+  manage_connectors: connectorToolDescriptions.manage_connectors,
+  google_drive_list_files: connectorToolDescriptions.google_drive_list_files,
+  google_drive_import_file: connectorToolDescriptions.google_drive_import_file,
+  google_drive_upload_file: connectorToolDescriptions.google_drive_upload_file,
   canvas_view_local_media:
     "Free read-only local audio/video/PDF evidence; current project sources only, never uploads or downloads models. Chat attachments live in the project workspace: pass workspaceFile (relative path) with kind document+pages, or audio/video+range (up to 120 s per call).",
   canvas_view_image:
@@ -1319,6 +1344,8 @@ const readOnlyCanvasTools = new Set([
   "multicam_sync",
   "load_skill",
   "list_edits",
+  "list_connectors",
+  "google_drive_list_files",
 ]);
 export const isReadOnlyMcpTool = (name: string) =>
   readOnlyCanvasTools.has(name) || (editorToolNames.has(name) && !editorToolWrites(name));
@@ -1485,7 +1512,8 @@ async function callPublicCanvasToolWithInput(
       const { kind, ...rest } = args as z.infer<typeof publicCanvasToolSchemas.canvas_generate_media>;
       return bound.call("canvas_generate_media", { ...rest, kind });
     }
-    if (name === "canvas_request_form" || name === "canvas_share_webpage") return bound.call(name, args, signal);
+    if (name === "canvas_request_form" || name === "canvas_share_webpage" || isConnectorToolName(name))
+      return bound.call(name, args, signal);
     return bound.call(name as CanvasToolName, args);
   } catch (error) {
     // Only synchronous input validation happens here for run requests:
@@ -1780,6 +1808,11 @@ const canvasGrantApprovalTools = [
   "canvas_edit_history",
   "canvas_capture_webpage",
   "canvas_share_webpage",
+  "list_connectors",
+  "manage_connectors",
+  "google_drive_list_files",
+  "google_drive_import_file",
+  "google_drive_upload_file",
 ] as const satisfies readonly PublicCanvasToolName[];
 
 /** Ordinary local writes covered by edit access. Mixed/destructive tools stay conservative. */
@@ -1839,6 +1872,7 @@ interface Options {
   videoEditor?: VideoEditorToolHost;
   platformCommand?: (input: PlatformCommand, validate: () => void) => Promise<PlatformResult>;
   sharePublish?: (options: SharePublishOptions) => Promise<ShareReceipt>;
+  connectors?: ConnectorToolsHost;
   videoPreviewBusy?: () => boolean;
   nativeVisionBusy?: () => boolean;
   onNativeIndexChanged?: (projectId: string) => void;
@@ -4297,6 +4331,88 @@ export class CanvasAgentTools {
             this.assertBound(context, signal);
             this.authorize(session, context, name, args, grantRevision);
             return sharePublish(options);
+          },
+        });
+        this.assertBound(context, signal);
+        return json(result);
+      }
+      if (name === "list_connectors") {
+        if (!this.options.connectors) throw new Error("连接器服务不可用");
+        const result = await executeListConnectors(this.options.connectors, signal);
+        this.assertBound(context, signal);
+        return json(result);
+      }
+      if (name === "manage_connectors") {
+        if (!this.options.connectors) throw new Error("连接器服务不可用");
+        const grantRevision =
+          args.action === "status" ? undefined : this.authorize(session, context, name, args).revision;
+        const result = await executeManageConnectors(args, {
+          host: this.options.connectors,
+          signal,
+          confirm: async request => {
+            const approval = await sink.approve({
+              id: randomUUID(),
+              title: request.title,
+              detail: request.detail,
+            });
+            this.assertBound(context, signal);
+            return approval.allow;
+          },
+          beforeMutate: () => {
+            this.assertBound(context, signal);
+            if (grantRevision !== undefined) this.authorize(session, context, name, args, grantRevision);
+          },
+        });
+        this.assertBound(context, signal);
+        return json(result);
+      }
+      if (name === "google_drive_list_files") {
+        if (!this.options.connectors) throw new Error("连接器服务不可用");
+        const result = await executeGoogleDriveListFiles(args, {
+          host: this.options.connectors,
+          signal,
+        });
+        this.assertBound(context, signal);
+        return json(result);
+      }
+      if (name === "google_drive_import_file") {
+        if (!this.options.connectors) throw new Error("连接器服务不可用");
+        const grantRevision = this.authorize(session, context, name, args).revision;
+        await this.options.beforeWrite?.(p.id);
+        this.assertBound(context, signal);
+        const result = await executeGoogleDriveImportFile(args, {
+          host: this.options.connectors,
+          store: this.options.store,
+          projectId: p.id,
+          signal,
+          validate: () => {
+            this.assertBound(context, signal);
+            this.authorize(session, context, name, args, grantRevision);
+          },
+        });
+        this.assertBound(context, signal);
+        if (result.nodeIds?.length) this.options.onAgentTouched?.(p.id, result.nodeIds, "canvas");
+        return json(result);
+      }
+      if (name === "google_drive_upload_file") {
+        if (!this.options.connectors) throw new Error("连接器服务不可用");
+        const grantRevision = this.authorize(session, context, name, args).revision;
+        const result = await executeGoogleDriveUploadFile(args, {
+          project: p,
+          host: this.options.connectors,
+          signal,
+          confirm: async request => {
+            const approval = await sink.approve({
+              id: randomUUID(),
+              title: request.title,
+              detail: request.detail,
+            });
+            this.assertBound(context, signal);
+            return approval.allow;
+          },
+          beforeUpload: () => {
+            this.assertBound(context, signal);
+            this.authorize(session, context, name, args, grantRevision);
           },
         });
         this.assertBound(context, signal);

@@ -238,6 +238,37 @@ export const agentActivityMessages = {
   "agentActivity.step.media.shareWebpage": [
     ["state", "select", { running: ["正在分享网页"], done: ["已分享网页"], other: ["分享网页"] }],
   ],
+  "agentActivity.step.connector.list": [
+    ["state", "select", { running: ["正在查看连接器"], done: ["已查看连接器"], other: ["查看连接器"] }],
+  ],
+  "agentActivity.step.connector.manage": [
+    ["state", "select", { running: ["正在管理连接器"], done: ["已管理连接器"], other: ["管理连接器"] }],
+  ],
+  "agentActivity.step.connector.driveList": [
+    [
+      "state",
+      "select",
+      {
+        running: ["正在读取 Google Drive 文件"],
+        done: ["已读取 Google Drive 文件"],
+        other: ["读取 Google Drive 文件"],
+      },
+    ],
+  ],
+  "agentActivity.step.connector.driveImport": [
+    [
+      "state",
+      "select",
+      { running: ["正在从 Google Drive 导入"], done: ["已从 Google Drive 导入"], other: ["从 Google Drive 导入"] },
+    ],
+  ],
+  "agentActivity.step.connector.driveUpload": [
+    [
+      "state",
+      "select",
+      { running: ["正在上传到 Google Drive"], done: ["已上传到 Google Drive"], other: ["上传到 Google Drive"] },
+    ],
+  ],
   "agentActivity.step.media.browser": [
     ["state", "select", { running: ["正在使用浏览器"], done: ["已使用浏览器"], other: ["使用浏览器"] }],
   ],
