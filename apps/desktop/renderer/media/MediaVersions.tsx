@@ -13,7 +13,6 @@ import { ImageComparison } from '../canvas/ImageComparison';
 export function MediaVersions({
   project,
   node,
-  draft,
   dispatch,
   fillPrompt,
   notify,

@@ -1,6 +1,6 @@
-import { access, readFile, unlink, writeFile } from 'node:fs/promises';
+import { access, readFile, writeFile } from 'node:fs/promises';
 import { constants, existsSync, readFileSync } from 'node:fs';
-import { join, resolve, dirname, sep } from 'node:path';
+import { join, resolve, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';

@@ -220,17 +220,6 @@ export function SettingsModal({
     { id: 'local_cli', name: modelCopy.localCliProvider },
   ];
   const t = useDesktopMessage();
-  const pages = [
-    'general',
-    'account',
-    'agent',
-    'services',
-    'models',
-    'resources',
-    'browser',
-    'diagnostics',
-    'about',
-  ] as const;
   const [provider, setProvider] = useState<ProviderSettings['provider']>(
     MOCK_PROVIDER_ENABLED && !intent && initial?.provider === 'mock' ? 'mock' : 'openkino',
   );

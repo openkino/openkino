@@ -14,7 +14,6 @@ import { useCommittedCallbacks } from './use-committed-callbacks';
 import { Download, Image, SquarePlay, Trash2 } from 'lucide-react';
 import type { CanvasNode, GenerationTask, MediaAsset } from '../../../../packages/shared/ipc/types';
 import './stack.css';
-import { favoriteSummary } from '../../../../packages/shared/domain/favorite-title';
 import { latestTaskForMediaNode } from '../../../../packages/shared/domain/slot-tasks';
 import { GenerationProgress } from '../generation/GenerationProgress';
 import { INLINE_STACK_GAP } from './canvas-spatial';
@@ -81,7 +80,6 @@ function StackCardContent({
   onCancelTask,
   selectedMemberIds = [],
   onSelectMember,
-  onUnstack,
   renderMedia,
   renderTools,
   onConnect,
@@ -129,14 +127,14 @@ function StackCardContent({
   onView?(member: CanvasNode): void;
 }) {
   const t = useDesktopMessage();
-  const press = useRef<{
+  const _press = useRef<{
     pointerId: number;
     x: number;
     y: number;
     moved: boolean;
     plain: boolean;
   } | null>(null);
-  const cancelled = useRef(false);
+  const _cancelled = useRef(false);
   const inlineRef = useRef<HTMLDivElement>(null);
   const relocatedToolbar = useRef<ToolbarLayout | undefined>(undefined);
   const updateToolbarLayout = useRef<(() => void) | undefined>(undefined);

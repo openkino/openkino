@@ -91,7 +91,6 @@ export const MIME: Record<string, string> = {
   '.ogg': 'audio/ogg',
   '.flac': 'audio/flac',
 };
-const HASH = /^[a-f0-9]{64}$/;
 const SOCIAL_COVER_WIDTH = 1200;
 const SOCIAL_COVER_HEIGHT = 630;
 const MAX_SHARE_DESCRIPTION = 200;

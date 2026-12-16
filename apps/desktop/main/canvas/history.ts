@@ -466,9 +466,6 @@ export class HistoryService {
           });
         }
       }
-      if (query.kind === 'all' || query.kind === 'image') {
-        const taskAssets = new Set(project.tasks.flatMap(task => task.resultAssetIds));
-      }
     }
     rows.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const queryKey = hash({
@@ -508,7 +505,7 @@ export class HistoryService {
     const checked = await this.prepare(chosen),
       reasons = new Map(checked.skipped.map(entry => [identity(entry.selection), entry.reason]));
     const available = new Set(checked.prepared.map(entry => identity(entry.selection)));
-    const items: HistoryItem[] = page.map(({ project, task, taskId, assetId, id, fingerprint }) => {
+    const items: HistoryItem[] = page.map(({ project, task, assetId, id, fingerprint }) => {
       const source = assetId ? project.assets[assetId] : undefined;
       let asset: HistoryAsset | undefined;
       if (source && available.has(id)) {

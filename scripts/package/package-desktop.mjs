@@ -3,7 +3,7 @@ import { packager } from '@electron/packager';
 import { createReadStream } from 'node:fs';
 import { access, copyFile, cp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { signDesktopApp, desktopSigningConfig } from './sign-desktop.mjs';

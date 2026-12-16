@@ -68,13 +68,11 @@ import {
 import { CanvasCardScene, cardIntersectsViewport } from './CanvasCardScene';
 import { canvasImagePreviewURL } from '../../../../packages/shared/domain/canvas-image-preview';
 import { videoPosterURL } from '../../../../packages/shared/media/video-posters';
-import type { ComponentProps, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
+import type { ComponentProps, PointerEvent as ReactPointerEvent } from 'react';
 import {
-  ArrowUp,
   AtSign,
   AudioLines,
   Clipboard,
-  Gauge,
   Image as ImageIcon,
   LoaderCircle,
   Music,
@@ -82,7 +80,6 @@ import {
   RotateCw,
   Scaling,
   UserRound,
-  ZoomIn,
   BookOpen,
   Captions,
   ChevronDown,
@@ -103,16 +100,12 @@ import {
   Group,
   History,
   HardDriveDownload,
-  Box,
   Layers,
   LayoutGrid,
   Link2,
   LocateFixed,
   Map,
-  Maximize,
   MessageCircle,
-  Move,
-  PanelRightClose,
   Play,
   Plus,
   PlusSquare,
@@ -132,29 +125,14 @@ import {
   Unlink,
   Ungroup,
   Upload,
-  X,
   Film,
   Grab,
   Mouse,
   MouseLeft,
 } from 'lucide-react';
 import { CANVAS_TEXT_MAX_LABEL } from '../../../../packages/shared/domain/canvas-text-limit';
-import {
-  ColoredPencilIcon,
-  MinimalSketchIcon,
-  DoodleIcon,
-  RelightIcon,
-  ViewAngleIcon,
-  EditImageIcon,
-} from './ImageToolIcons';
-import type {
-  CanvasNode,
-  Command,
-  MediaAsset,
-  NodeKind,
-  Project,
-  Viewport,
-} from '../../../../packages/shared/ipc/types';
+import { ColoredPencilIcon, MinimalSketchIcon, DoodleIcon } from './ImageToolIcons';
+import type { CanvasNode, Command, NodeKind, Project, Viewport } from '../../../../packages/shared/ipc/types';
 import { applyCommand, createNode, createProject, duplicateNodes } from '../../../../packages/shared/domain/domain';
 import type { GenerationSetupIntent } from '../../../../packages/shared/models/generation-ui';
 import { createAddToGroupCommand, createGroupingCommand } from '../../../../packages/shared/domain/grouping';
@@ -173,7 +151,6 @@ import {
   createAddStackMemberCommand,
   createStackCommand,
   createUnstackCommand,
-  stackMembers,
 } from '../../../../packages/shared/domain/stacks';
 import { StackCard } from './StackView';
 import { createShotStack, shotVideoCounts } from '../../../../packages/shared/domain/shot-stack';
@@ -232,7 +209,6 @@ import {
 } from './canvas-gesture-commands';
 import {
   canvasFitBounds,
-  canvasPaintOrder,
   canvasCurveVisible,
   existingSelection,
   selectionFromScreenBox,
@@ -240,7 +216,6 @@ import {
   panViewportToRevealBounds,
   selectedBoundsCoveredByOverlay,
   selectedBoundsClippedAfterShrink,
-  visibleCanvasNodes,
   visibleSelectionBounds,
 } from './canvas-spatial';
 
@@ -886,7 +861,6 @@ export function minimapProjection(
 // menu (page zoom), so canvas zoom uses bare +/−. Older keys (1, 0, ⇧1, ⇧0,
 // ⌃⌥T, ⌥⌘F) keep working.
 const isMacPlatform = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
-const plainKey = (e: KeyboardEvent) => !e.metaKey && !e.ctrlKey && !e.altKey;
 const commandDigit = (e: KeyboardEvent, digit: string) =>
   (isMacPlatform ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) &&
   !e.altKey &&

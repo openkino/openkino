@@ -53,7 +53,6 @@ import {
   Square,
   Volume2,
   VolumeX,
-  X,
   Folder as FolderIcon,
 } from 'lucide-react';
 import type {
@@ -66,7 +65,6 @@ import type {
   Project,
 } from '../../../../packages/shared/ipc/types';
 import { defaultConfig } from '../../../../packages/shared/domain/domain';
-import { canvasLinkScheme } from '../../../../packages/shared/domain/canvas-link';
 import { modelParameterFields } from '../../../../packages/shared/ipc/platform-generation';
 import type { GenerationSetupIntent } from '../../../../packages/shared/models/generation-ui';
 import { MOCK_PROVIDER_ENABLED, mockProviderIssue } from '../../../../packages/shared/models/mock-provider';
@@ -112,7 +110,6 @@ import {
   modelCapabilityChips,
   modelInputBlocker,
 } from '../../../../packages/shared/models/generation-model-groups';
-import openkinoMark from '../../../../assets/brand/openkino-mark.svg';
 import { PromptEditor, type PromptEditorHandle } from '../generation/PromptEditor';
 import { countPromptCharacters, hasDanglingPromptMention } from '../generation/prompt-editor-model';
 import { usePromptDraft } from './use-prompt-draft';

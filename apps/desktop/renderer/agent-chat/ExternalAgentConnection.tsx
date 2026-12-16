@@ -1,7 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Copy, Terminal } from 'lucide-react';
-import { Modal } from '../canvas/ui';
 import { desktopExternalAgentCopy } from '../../../../packages/shared/i18n/desktop-external-agent-copy';
 import type { DesktopLocale } from '../../../../packages/shared/ipc/desktop-language';
 import type { ExternalAgentBinding, ExternalAgentStatus } from '../../../../packages/shared/ipc/external-agent';

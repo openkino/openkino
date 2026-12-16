@@ -26,7 +26,6 @@ export const queryRelations = [
   'contrast',
   'contains',
 ] as const;
-const kinds = z.enum(['image', 'video', 'audio', 'text', 'html', 'playlist', 'group', 'stack']);
 const field = z
   .enum([
     'id',

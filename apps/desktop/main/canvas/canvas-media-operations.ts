@@ -34,15 +34,14 @@ import { subjectAnalysisSchema } from '../../../../packages/shared/media/subject
 import { readAnalysisText } from '../generation/analysis-text';
 import { compositionRevision } from '../../../../packages/shared/domain/edit-node';
 import { canvasOutputs } from './canvas-shortcut-plans';
-import { importAsset, discardPublishedAsset } from '../media/media';
 
 /** Resolve all graphics before heavy work and bind every draft/font/image to the receipt. */
 export async function compositionProjectInputs(
   project: Project,
   resolveAsset: (id: string) => Promise<string>,
   bindNode: (id: string, version: string) => void,
-  signal?: AbortSignal,
-  progress?: (p: StepProgress) => void,
+  _signal?: AbortSignal,
+  _progress?: (p: StepProgress) => void,
 ) {
   return async (doc: ReturnType<typeof publicCompositionDocumentSchema.parse>) => {
     const dependencies: Record<string, unknown> = Object.create(null),

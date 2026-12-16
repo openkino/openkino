@@ -1086,7 +1086,7 @@ export function generationBillingSummary(
   config: GenerationConfig,
   referenceCount: number,
   locale: DesktopLocale = 'zh-CN',
-  presentation: 'full' | 'canvas' = 'full',
+  _presentation: 'full' | 'canvas' = 'full',
 ) {
   if (MOCK_PROVIDER_ENABLED && config.provider === 'mock') return 'Mock · 0';
   if (isLocalCliProvider(config.provider))

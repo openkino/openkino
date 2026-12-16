@@ -564,7 +564,7 @@ export class LibraryService {
       const edgeMap = new Map(edges.map((edge, index) => [edge.id, stableId(`edge-${index}`)]));
       const x = Math.min(...template.nodes.map(node => node.x));
       const y = Math.min(...template.nodes.map(node => node.y));
-      for (const [index, node] of nodes.entries()) {
+      for (const node of nodes) {
         node.id = nodeMap.get(node.id)!;
         node.x = node.x - x + input.point.x;
         node.y = node.y - y + input.point.y;
@@ -1011,7 +1011,6 @@ export class LibraryService {
       { x: 0, y: 0 },
     );
     if (copy.command.type !== 'batch') throw new Error('模板复制操作无效');
-    const newNodeIds = new Set(copy.nodeIds);
     for (const command of copy.command.commands) {
       if (command.type !== 'create_node') continue;
       // A valid placement can cross the world origin by more than the domain's

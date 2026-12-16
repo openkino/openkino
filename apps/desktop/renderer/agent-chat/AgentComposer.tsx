@@ -4,7 +4,7 @@ import type { DesktopMessageId } from '../../../../packages/shared/i18n/locales/
 import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as Menu from '@radix-ui/react-dropdown-menu';
-import { ArrowUp, AtSign, Check, File as FileIcon, Paperclip, Plus, Square, X } from 'lucide-react';
+import { ArrowUp, AtSign, File as FileIcon, Paperclip, Plus, Square, X } from 'lucide-react';
 import type {
   AgentAttachment,
   AgentChatActions,

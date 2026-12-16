@@ -3,7 +3,7 @@ import { DesktopLanguagePicker } from '../shell/DesktopLanguagePicker';
 import { desktopCopy, type DesktopCopy } from '../../../../packages/shared/i18n/desktop-copy';
 import { useDesktopLanguage } from '../shared-ui/desktop-language';
 import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { HomeTaskOptions } from '../../../../packages/shared/domain/home-composer';
 import { HomeAttachmentChips } from './HomeComposerTools';
 import type { SkillDraft } from './skill-draft-consumer';
@@ -92,7 +92,6 @@ const skillIcons: Record<(typeof homeSkills)[number]['id'], LucideIcon> = {
   'video-shot-breakdown': Scissors,
   'storyboard-film': Clapperboard,
 };
-const sameSource = (a?: HomeAgentModel, b?: HomeAgentModel) => a && b && a.source === b.source;
 
 /** Project cards show the calendar day of the last edit (YYYY-MM-DD, local time). */
 function projectDate(value: string) {
@@ -172,7 +171,6 @@ export function Home({
   const [projectQuery, setProjectQuery] = useState('');
   const [projectView, setProjectView] = useState<'all' | 'trash'>('all');
   const content = useRef<HTMLDivElement>(null);
-  const backToTop = () => content.current!.scrollTo({ top: 0, behavior: 'smooth' });
   const [modelStatus, setModelStatus] = useState(''),
     [account, setAccount] = useState(''),
     [magpieIcon, setMagpieIcon] = useState<string | null>(null);

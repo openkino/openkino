@@ -26,19 +26,7 @@ import { ExternalAgentActivity } from './agent-chat/ExternalAgentActivity';
 import { CanvasStepRunActivity } from './canvas/CanvasStepRunActivity';
 import type { LocalMediaDialogOperation } from './settings/LocalMediaDialog';
 import { flushSync } from 'react-dom';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  ArrowDownToLine,
-  Check,
-  Code2,
-  ChevronDown,
-  FolderOpen,
-  LoaderCircle,
-  Plus,
-  Settings2,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowDownToLine, Check, FolderOpen, Plus, Settings2, X } from 'lucide-react';
 import type {
   CanvasImportRejection,
   CanvasNode,
@@ -75,7 +63,6 @@ import { DEFAULT_AGENT_WIDTH } from './agent-chat/AgentPanelResizer';
 import { Drawer } from './canvas/Drawer';
 import { VideoEditorWorkspace } from './editor/VideoEditorWorkspace';
 import type { EditNodeCreated } from '../../../packages/shared/ipc/video-editor';
-import { WindowDragStrip } from './shell/WindowDragStrip';
 import { MediaPreview } from './media/MediaPreview';
 import { SubjectPicker } from './generation/SubjectPicker';
 const SettingsModal = lazy(() => import('./settings/SettingsModal').then(m => ({ default: m.SettingsModal })));
@@ -105,7 +92,6 @@ import { duplicateOffsetNearSource, placeMediaGroup } from '../../../packages/sh
 import { placeCanvasOutputs } from '../../../packages/shared/domain/canvas-output-placement';
 import { resultBatchProjection } from '../../../packages/shared/domain/result-batch';
 import { visibleSelectionBounds } from './canvas/canvas-spatial';
-import { generationModel, generationFingerprint } from '../../../packages/shared/models/generation-ui';
 import { initialReferenceRole } from '../../../packages/shared/domain/references';
 import { videoFrameCount } from '../../../packages/shared/media/video-inputs';
 import {

@@ -76,14 +76,6 @@ export function useExpandedRow(rowId: string) {
   return [expanded, toggle] as const;
 }
 
-const WaveDots = () => (
-  <span className='openkino-agent-wave' aria-hidden='true'>
-    <i />
-    <i />
-    <i />
-  </span>
-);
-
 /** Shown from the moment a send starts until the turn has something live of its own to show. */
 export function AgentWorkingLine({ label, since, tip }: { label: string; since?: number; tip: string }) {
   const [mounted] = useState(Date.now);

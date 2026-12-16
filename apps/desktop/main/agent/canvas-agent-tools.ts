@@ -1175,8 +1175,6 @@ export const publicCanvasToolSchemas = {
   canvas_generate_media: canvasToolSchemas.canvas_generate_media,
 };
 export type PublicCanvasToolName = keyof typeof publicCanvasToolSchemas;
-const savedVersionHint =
-  ' A successful save may return version for its exact persisted node; use it as expectedVersion for the next source preview or patch without rereading the whole source. If absent or rejected as stale, read the current node. A replayed receipt keeps the original version and may be stale.';
 const localOutputPermissionHelp =
   '本地免费后期仍需输出写入权限；缺授权返回 paid:false、requiredPermission=local_video_output|local_image_output|local_text_output|local_project_write 和 authorizationEntry。由 Agent 重新调用 target_project，使用原 projectId、clientId 和 access="edit"；内置 Agent 限当前项目，外部 Agent 可能需用户批准编辑请求。后续调用使用返回的 bindingId。不要将此错误解释为需要付费，不要自动重试不确定写入。 ';
 canvasToolDescriptions.canvas_media_operation =
@@ -3218,7 +3216,7 @@ export class CanvasAgentTools {
     project: Project,
     viewed: ViewedImages,
     groupId?: string,
-    context?: CanvasAgentContext,
+    _context?: CanvasAgentContext,
   ) {
     if (name === 'canvas_rename_project' && args.expectedRevision !== project.revision)
       throw new Error('画布已变更，请重新读取后再重命名');

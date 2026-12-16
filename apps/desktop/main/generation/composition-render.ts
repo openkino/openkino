@@ -324,8 +324,7 @@ export function buildCompositionGraph(
       filters.push(`${chain.join(',')}[a${i}]`);
       audioLabels.push(`[a${i}]`);
     });
-    const audioEncoder = inputs.audioEncoder ?? 'aac_at',
-      tp = doc.finish.audioMastering?.truePeak ?? doc.finish.loudness?.truePeak ?? 0;
+    const tp = doc.finish.audioMastering?.truePeak ?? doc.finish.loudness?.truePeak ?? 0;
     // Leave extra headroom for AAC inter-sample reconstruction at every
     // final audio exit, including the direct (non-parallel) renderer.
     const limit = 10 ** (Math.min(tp, -2) / 20);

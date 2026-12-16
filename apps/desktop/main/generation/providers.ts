@@ -16,7 +16,6 @@ import { requestOpenkinoQuote, type OpenkinoQuote } from './openkino-quote';
 import {
   canResumeCloudTask,
   generationNotSubmittedError,
-  generationNeedsNativeConfirmation,
   LOCAL_GENERATION_RECOVERY_STAGE,
 } from '../../../../packages/shared/models/generation-submission';
 import { generationStages } from '../../../../packages/shared/models/generation-stage';

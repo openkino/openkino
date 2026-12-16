@@ -21,7 +21,7 @@ export function promptMediaSlots(
   references: readonly GenerationReference[],
   assets: Record<string, Pick<MediaAsset, 'kind'>>,
   model?: string,
-  prompt = '',
+  _prompt = '',
 ) {
   const slots: Record<PromptMediaKind, GenerationReference[]> = { image: [], video: [], audio: [] };
   for (const reference of references) {

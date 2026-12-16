@@ -1,11 +1,4 @@
-import type {
-  GenerationConfig,
-  GenerationReference,
-  GenerationTask,
-  MediaAsset,
-  Project,
-  TaskStatus,
-} from '../ipc/types';
+import type { GenerationConfig, GenerationReference, MediaAsset, Project, TaskStatus } from '../ipc/types';
 import type { PromptDocument } from '../media/prompt-document';
 
 export const HISTORY_PAGE_LIMIT = 100;

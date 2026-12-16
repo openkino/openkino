@@ -695,8 +695,6 @@ MCP stdout is reserved exclusively for protocol messages.`);
       return false;
     }
   };
-  const unavailable =
-    'OpenKino connection unavailable. Open OpenKino and check its external Agent diagnostics. No write was retried. If a prior write is uncertain, reconnect to the same project and query track_progress with the original operationId.';
   if (command === 'wait') {
     const result = await waitWithReconnect(waitOptions, options =>
       withClient(client =>

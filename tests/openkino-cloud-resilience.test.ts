@@ -875,7 +875,7 @@ describe('OpenKino 0.1.5 cloud generation resilience', () => {
   });
 
   it('exposes built-in transparent editable timeline components (list_edit_library / add_edit_library_item) and guides Agents away from baking footage into code videos', async () => {
-    const { root, store } = await makeStore('ok-edit-lib-');
+    const { store } = await makeStore('ok-edit-lib-');
     const editNode = createNode('video');
     editNode.title = 'Timeline Cut';
     delete editNode.config;

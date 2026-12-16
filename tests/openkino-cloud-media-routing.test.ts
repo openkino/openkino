@@ -17,7 +17,6 @@ import {
   generationPreflightIssue,
   normalizeGenerationConfigProvider,
   providerRequestPlan,
-  videoModeRatios,
 } from '../packages/shared/models/generation-ui';
 import {
   intRange,

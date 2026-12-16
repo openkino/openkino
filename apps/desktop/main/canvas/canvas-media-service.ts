@@ -8,7 +8,6 @@ import { displayedImageSize } from '../../../../packages/shared/media/image-edit
 import { createNode } from '../../../../packages/shared/domain/domain';
 import { placeMediaGroup } from '../../../../packages/shared/media/media-placement';
 import { placeCanvasOutputs, type OutputPlacement } from '../../../../packages/shared/domain/canvas-output-placement';
-import { canvasOutputs } from './canvas-shortcut-plans';
 import { imageNodeFit } from '../../../../packages/shared/media/image-node-fit';
 import {
   canvasFrameTime,

@@ -44,8 +44,6 @@ import {
   shell,
 } from 'electron';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { bundledSkillFiles, syncSkills, userSkillRoots } from './agent/skill-install';
 import {
   installExternalAgentLauncher,
@@ -215,7 +213,7 @@ import {
   h264EncoderArgs,
 } from './media/media';
 import { SettingsStore, GenerationService } from './generation/providers';
-import { askOnce, NonVideoAuthorization } from './generation/generation-authorization';
+import { NonVideoAuthorization } from './generation/generation-authorization';
 import {
   NON_VIDEO_AUTHORIZATION_TITLE,
   NON_VIDEO_AUTHORIZATION_DETAIL,
@@ -302,7 +300,6 @@ import type {
   BrowserImportInput,
   BrowserImportScanInput,
   Command,
-  GenerationTask,
   MediaAsset,
   Project,
 } from '../../../packages/shared/ipc/types';
@@ -403,10 +400,6 @@ const pendingCanvasLinks: string[] = [];
 let focusPlatformReturn: (() => void) | undefined;
 let pendingPlatformReturn = false;
 const canvasLinkQueue = new CanvasLinkQueue((value, signal) => openCanvasLink!(value, signal));
-
-function requestCanvasLink(value: string, signal?: AbortSignal): Promise<number> {
-  return canvasLinkQueue.request(value, signal);
-}
 
 function receiveCanvasLink(value: string) {
   if (brand.protocolScheme === 'openkino' && isPlatformReturnLink(value)) {
@@ -525,7 +518,7 @@ function publishDesktops() {
   const connections = externalControl?.snapshot().bindings ?? [];
   for (const [target, selection] of windows)
     if (!target.isDestroyed()) {
-      const desktop = desktops.get(selection.desktopId);
+      const _desktop = desktops.get(selection.desktopId);
       const project = projects.find(project => project.id === selection.currentId);
       if (!webShadows.has(target))
         target.setTitle(`${project?.name ?? desktopMessage(locale(), 'native.canvasWindow')} — ${titleAppName}`);
@@ -1682,7 +1675,7 @@ async function initialize(): Promise<void> {
     },
     // A production runs for many minutes; the user who switched away hears when it is done or has stopped on an error.
     onTurnEnded: (() => {
-      let notice: Notification | undefined; // held so the click handler outlives garbage collection
+      let _notice: Notification | undefined; // held so the click handler outlives garbage collection
       return (outcome: 'done' | 'failed' | 'stopped', chatId: string, projectId: string) => {
         if (
           outcome === 'stopped' ||
@@ -1691,7 +1684,7 @@ async function initialize(): Promise<void> {
           chatWindows.showing(chatId).some(win => win.isFocused())
         )
           return;
-        const notification = (notice = new Notification(
+        const notification = (_notice = new Notification(
           outcome === 'done'
             ? { title: `${distribution.appName} · Agent 已完成`, body: '这一轮做完了，点击回来查看结果。' }
             : { title: `${distribution.appName} · Agent 停下了`, body: '这一轮出错停下了，点击回来查看原因。' },
@@ -1704,7 +1697,7 @@ async function initialize(): Promise<void> {
     // A turn waiting on a card makes no progress, so an unattended run must be visible outside the window.
     onUserWaiting: (() => {
       let shown = 0;
-      let notice: Notification | undefined; // held so the click handler outlives garbage collection
+      let _notice: Notification | undefined; // held so the click handler outlives garbage collection
       return (count: number, chatId: string, projectId: string) => {
         app.dock?.setBadge(count ? String(count) : '');
         if (
@@ -1713,7 +1706,7 @@ async function initialize(): Promise<void> {
           Notification.isSupported() &&
           !chatWindows.showing(chatId).some(win => win.isFocused())
         ) {
-          const notification = (notice = new Notification({
+          const notification = (_notice = new Notification({
             title: `${distribution.appName} · Agent 在等你确认`,
             body: 'Agent 面板里有操作或问题等你回复，回复前任务不会继续。',
           }));
@@ -2179,7 +2172,6 @@ async function initialize(): Promise<void> {
   });
   const agentProfileDirectory = () => path.join(dataRoot, 'agent', 'profile');
   let removedLoginNoticePending = false;
-  const purgeRemovedAccountLogins = async () => false;
   const cloudCommands = new CloudCommands({
     store,
     sync: cloudSync,
@@ -5617,7 +5609,7 @@ if (ownsInstance)
       app.setName(titleAppName);
       return purged;
     })
-    .then(async purged => {
+    .then(async () => {
       await initialize();
     })
     .catch(async error => {
