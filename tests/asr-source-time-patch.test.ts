@@ -29,6 +29,8 @@ describe('asr source-time JSON patch', () => {
   it('applies onto the pinned whisper.cpp checkout when that checkout is present', () => {
     const source = 'release/asr-whisper-cpp';
     if (!fs.existsSync(path.join(source, 'examples/cli/cli.cpp'))) return;
-    execFileSync('git', ['apply', '--check', '--directory', source, patch], { encoding: 'utf8' });
+    expect(() =>
+      execFileSync('git', ['apply', '--check', '--directory', source, patch], { encoding: 'utf8' }),
+    ).not.toThrow();
   });
 });

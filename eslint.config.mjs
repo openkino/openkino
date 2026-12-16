@@ -4,6 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import prettier from 'eslint-config-prettier/flat';
 import globals from 'globals';
 import stylistic from '@stylistic/eslint-plugin';
+import vitest from '@vitest/eslint-plugin';
 
 export default tseslint.config(
   {
@@ -110,6 +111,22 @@ export default tseslint.config(
         { blankLine: 'always', prev: 'function', next: '*' },
         { blankLine: 'always', prev: '*', next: 'function' },
       ],
+    },
+  },
+  {
+    rules: {
+      eqeqeq: ['error', 'smart'],
+    },
+  },
+  {
+    files: ['tests/**/*.test.{ts,tsx,js}'],
+    ...vitest.configs.recommended,
+    rules: {
+      ...vitest.configs.recommended.rules,
+      // Vitest supports expect(actual, message).
+      'vitest/valid-expect': ['error', { maxArgs: 2 }],
+      // Table-driven tests intentionally assert inside kind/outcome branches.
+      'vitest/no-conditional-expect': 'off',
     },
   },
   prettier,

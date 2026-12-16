@@ -101,6 +101,7 @@
     "@types/yauzl": "3.4.0",
     "@types/yazl": "3.3.1",
     "@vitejs/plugin-react": "^6.0.0",
+    "@vitest/eslint-plugin": "^1.6.28",
     "electron": "44.3.0",
     "esbuild": "0.28.2",
     "eslint": "^10.17.0",
