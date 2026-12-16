@@ -45,15 +45,15 @@ export function nextFollowingEnd(intent: FollowIntent) {
 
 /** A reader input that can move the transcript, seen before its scroll event lands. */
 export type ReaderGesture =
-  { kind: "wheel"; deltaY: number; zoom: boolean } | { kind: "key"; key: string; shift: boolean };
+  { kind: 'wheel'; deltaY: number; zoom: boolean } | { kind: 'key'; key: string; shift: boolean };
 
-const KEYS_AWAY_FROM_END = new Set(["PageUp", "Home", "ArrowUp"]);
+const KEYS_AWAY_FROM_END = new Set(['PageUp', 'Home', 'ArrowUp']);
 
 /** Gestures that cannot leave the tail must not strand a following view without a scroll event. */
 export function readerGestureLeavesEnd(gesture: ReaderGesture, geometry: ScrollGeometry) {
   const upward =
-    gesture.kind === "wheel"
+    gesture.kind === 'wheel'
       ? !gesture.zoom && gesture.deltaY < 0
-      : KEYS_AWAY_FROM_END.has(gesture.key) || (gesture.key === " " && gesture.shift);
+      : KEYS_AWAY_FROM_END.has(gesture.key) || (gesture.key === ' ' && gesture.shift);
   return upward && geometry.scrollTop > 0;
 }

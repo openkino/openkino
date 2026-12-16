@@ -81,7 +81,7 @@ button.primary:hover:not(:disabled) {
   display: block;
   text-align: left;
 }
-.production-plan-layout > nav button[aria-pressed="true"] {
+.production-plan-layout > nav button[aria-pressed='true'] {
   border-color: #b3a78d;
   background: #b3a78d20;
 }
@@ -101,7 +101,7 @@ button.primary:hover:not(:disabled) {
   display: block;
   margin-top: 8px;
 }
-.production-plan-dialog input:not([type="checkbox"]),
+.production-plan-dialog input:not([type='checkbox']),
 .production-plan-dialog textarea,
 .production-plan-dialog select {
   box-sizing: border-box;
@@ -163,7 +163,7 @@ button.primary:hover:not(:disabled) {
   padding: 12px;
   margin: 12px 0;
 }
-.production-plan-dialog fieldset > label:has(input[type="checkbox"]) {
+.production-plan-dialog fieldset > label:has(input[type='checkbox']) {
   display: inline-flex;
   flex-direction: row;
   align-items: center;
@@ -215,7 +215,7 @@ button.primary:hover:not(:disabled) {
   line-height: 1.7;
   color: #bbb;
 }
-.production-plan-dialog [role="alert"],
+.production-plan-dialog [role='alert'],
 .production-plan-dialog p.production-plan-warning {
   color: #e5bb7d;
 }

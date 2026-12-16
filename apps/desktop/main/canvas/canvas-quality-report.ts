@@ -1,50 +1,50 @@
-import { promises as fs, statSync } from "node:fs";
-import path from "node:path";
-import type { z } from "zod";
-import { createNode } from "../../../../packages/shared/domain/domain";
+import { promises as fs, statSync } from 'node:fs';
+import path from 'node:path';
+import type { z } from 'zod';
+import { createNode } from '../../../../packages/shared/domain/domain';
 import {
   compositionDuration,
   publicCompositionDocumentSchema,
   compositionAssetIds,
-} from "../../../../packages/shared/media/composition/document";
+} from '../../../../packages/shared/media/composition/document';
 import {
   qualityReportOptionsSchema,
   qualityBindingSchema,
   type QualityBinding,
   type QualityReport,
-} from "../../../../packages/shared/media/quality-report";
-import type { mediaOperationSchema, StepProgress } from "../../../../packages/shared/domain/canvas-step-runs";
-import type { CanvasNode, Project } from "../../../../packages/shared/ipc/types";
-import { effectiveMediaNode } from "../../../../packages/shared/media/media-slot";
-import type { ProjectStore } from "./storage";
-import { canvasNodeVersion } from "./canvas-node-version";
-import { canvasOutputs } from "./canvas-shortcut-plans";
-import { CanvasMediaNotCommitted } from "./canvas-media-service";
+} from '../../../../packages/shared/media/quality-report';
+import type { mediaOperationSchema, StepProgress } from '../../../../packages/shared/domain/canvas-step-runs';
+import type { CanvasNode, Project } from '../../../../packages/shared/ipc/types';
+import { effectiveMediaNode } from '../../../../packages/shared/media/media-slot';
+import type { ProjectStore } from './storage';
+import { canvasNodeVersion } from './canvas-node-version';
+import { canvasOutputs } from './canvas-shortcut-plans';
+import { CanvasMediaNotCommitted } from './canvas-media-service';
 import {
   hashQualityFile,
   qualityHash,
   sourceQualityMedia,
   measureEncodedLoudness,
   measureEncoding,
-} from "../media/quality-media";
+} from '../media/quality-media';
 import {
   measureTimelineQuality,
   validateQualityFrameGrid,
   type GraphicInput,
   type AlignmentInput,
   type SourceMedia,
-} from "../generation/composition-quality";
-import { measureGraphicSafety } from "../media/quality-graphics";
-import { qualitySongClock } from "../media/quality-clock";
-import { runMedia } from "../media/media";
+} from '../generation/composition-quality';
+import { measureGraphicSafety } from '../media/quality-graphics';
+import { qualitySongClock } from '../media/quality-clock';
+import { runMedia } from '../media/media';
 import {
   readAnalysisText,
   compactAnalysisText,
   analysisReference,
   ANALYSIS_INLINE_BYTES,
-} from "../generation/analysis-text";
+} from '../generation/analysis-text';
 
-type Args = Extract<z.infer<typeof mediaOperationSchema>, { operation: "quality_report" }>;
+type Args = Extract<z.infer<typeof mediaOperationSchema>, { operation: 'quality_report' }>;
 const fileStamp = (file: string) => {
   const s = statSync(file);
   return `${s.dev}:${s.ino}:${s.size}:${s.mtimeMs}:${s.ctimeMs}`;
@@ -55,15 +55,15 @@ const fileStamp = (file: string) => {
 export function qualityReportStatus(
   project: Project,
   node: CanvasNode,
-): { status: "current" | "stale"; reasons: string[]; compositionHash: string; renderAssetId: string } | undefined {
-  if (!node.text?.trimStart().startsWith("{") || !node.text.includes('"openkino-quality-report"')) return;
+): { status: 'current' | 'stale'; reasons: string[]; compositionHash: string; renderAssetId: string } | undefined {
+  if (!node.text?.trimStart().startsWith('{') || !node.text.includes('"openkino-quality-report"')) return;
   let binding: QualityBinding;
   try {
     const report = (analysisReference(node.text)?.summary ?? JSON.parse(node.text)) as QualityReport;
-    if (report.kind !== "openkino-quality-report" || report.schemaVersion !== 1) return;
+    if (report.kind !== 'openkino-quality-report' || report.schemaVersion !== 1) return;
     const parsed = qualityBindingSchema.safeParse(report.binding);
     if (!parsed.success)
-      return { status: "stale", reasons: ["invalid_report_binding"], compositionHash: "", renderAssetId: "" };
+      return { status: 'stale', reasons: ['invalid_report_binding'], compositionHash: '', renderAssetId: '' };
     binding = parsed.data;
   } catch {
     return;
@@ -72,13 +72,13 @@ export function qualityReportStatus(
     composition = project.nodes.find(n => n.id === binding.compositionNodeId),
     render = project.nodes.find(n => n.id === binding.renderNodeId);
   if (!composition || qualityHash(composition.composition) !== binding.compositionHash)
-    reasons.push("composition_changed_or_missing");
+    reasons.push('composition_changed_or_missing');
   if (
     !render ||
     effectiveMediaNode(project, render).assetId !== binding.renderAssetId ||
     !project.assets[binding.renderAssetId]
   )
-    reasons.push("render_changed_or_missing");
+    reasons.push('render_changed_or_missing');
   for (const dep of binding.dependencies) {
     const n = project.nodes.find(n => n.id === dep.nodeId);
     if (!n || canvasNodeVersion(project, n) !== dep.version) reasons.push(`dependency_changed:${dep.nodeId}`);
@@ -94,7 +94,7 @@ export function qualityReportStatus(
       }
   }
   return {
-    status: reasons.length ? "stale" : "current",
+    status: reasons.length ? 'stale' : 'current',
     reasons,
     compositionHash: binding.compositionHash,
     renderAssetId: binding.renderAssetId,
@@ -145,7 +145,7 @@ export async function executeCanvasQualityReport(input: {
   const jsonNode = async (target: { nodeId: string; expectedVersion: string }) => {
     const n = node(target),
       text = await readAnalysisText(n, store.assetDirectory);
-    if (typeof text !== "string") throw Error(`Quality evidence must be a text JSON node: ${n.id}`);
+    if (typeof text !== 'string') throw Error(`Quality evidence must be a text JSON node: ${n.id}`);
     return JSON.parse(text) as unknown;
   };
   const resolve = async (id: string) => {
@@ -156,10 +156,10 @@ export async function executeCanvasQualityReport(input: {
     const root = await fs.realpath(store.assetDirectory),
       file = await fs.realpath(a.path);
     if (path.dirname(file) !== root || !(await fs.stat(file)).isFile())
-      throw Error("Quality inputs must be project-owned local asset files");
+      throw Error('Quality inputs must be project-owned local asset files');
     const stamp = fileStamp(file),
       sha256 = await hashQualityFile(file, signal);
-    if (fileStamp(file) !== stamp) throw Error("Quality input changed while hashing");
+    if (fileStamp(file) !== stamp) throw Error('Quality input changed while hashing');
     assets.set(id, { metadataHash: qualityHash(a), sha256, file, stamp });
     validate(store.get(project.id));
     return file;
@@ -177,18 +177,18 @@ export async function executeCanvasQualityReport(input: {
     validateQualityFrameGrid(doc);
     if (
       effectiveMediaNode(project, render).assetId !== options.render.assetId ||
-      project.assets[options.render.assetId]?.kind !== "video"
+      project.assets[options.render.assetId]?.kind !== 'video'
     )
-      throw Error("Quality render asset must be the current persisted video on the specified render node");
+      throw Error('Quality render asset must be the current persisted video on the specified render node');
     const file = await resolve(options.render.assetId),
       lyrics =
-        typeof options.lyrics === "string"
+        typeof options.lyrics === 'string'
           ? options.lyrics
           : options.lyrics
             ? await readAnalysisText(node(options.lyrics), store.assetDirectory)
             : undefined;
-    if (options.lyrics && typeof options.lyrics !== "string" && typeof lyrics !== "string")
-      throw Error("Lyrics node has no text");
+    if (options.lyrics && typeof options.lyrics !== 'string' && typeof lyrics !== 'string')
+      throw Error('Lyrics node has no text');
     const analysis = options.songAnalysis ? await jsonNode(options.songAnalysis) : undefined,
       graphics: GraphicInput[] = [],
       alignments: AlignmentInput[] = [],
@@ -204,7 +204,7 @@ export async function executeCanvasQualityReport(input: {
         throw Error(`Unknown alignment shotId: ${a.shotId}`);
     const ids = compositionAssetIds(doc);
     for (const [i, id] of ids.entries()) {
-      progress(i, Math.max(1, ids.length), "检查源素材和文件指纹");
+      progress(i, Math.max(1, ids.length), '检查源素材和文件指纹');
       const f = await resolve(id);
       if (doc.shots.some(s => s.assetId === id))
         try {
@@ -218,7 +218,7 @@ export async function executeCanvasQualityReport(input: {
           };
         }
     }
-    progress(0, 1, "测量成片响度与编码");
+    progress(0, 1, '测量成片响度与编码');
     const timeline = measureTimelineQuality({ doc, options, lyrics, analysis, graphics, alignments, sourceMedia });
     const loudness = await measureEncodedLoudness(file, options, signal),
       encoding = await measureEncoding(file, doc, options, signal);
@@ -230,9 +230,9 @@ export async function executeCanvasQualityReport(input: {
       signal,
       images,
       songOffset: clock.offset,
-      progress: (done, total) => progress(done, total, "测量内容图层关键帧安全区"),
+      progress: (done, total) => progress(done, total, '测量内容图层关键帧安全区'),
     });
-    const ffmpegVersion = (await runMedia("ffmpeg", ["-version"], { signal })).split(/\r?\n/)[0];
+    const ffmpegVersion = (await runMedia('ffmpeg', ['-version'], { signal })).split(/\r?\n/)[0];
     validate(store.get(project.id));
     const metrics = [...timeline, safeArea, loudness, encoding],
       binding: QualityBinding = {
@@ -250,13 +250,13 @@ export async function executeCanvasQualityReport(input: {
         })),
       };
     const report: QualityReport = {
-      kind: "openkino-quality-report",
+      kind: 'openkino-quality-report',
       schemaVersion: 1,
       createdAt: new Date().toISOString(),
       binding,
       inputManifestHash: qualityHash({ binding, options }),
       parameters: options,
-      measurement: { engine: "quality-report-v1", ffmpegVersion },
+      measurement: { engine: 'quality-report-v1', ffmpegVersion },
       scope: {
         songStart: clock.offset,
         songEnd: clock.offset + Math.round(compositionDuration(doc) * doc.fps) / doc.fps,
@@ -266,24 +266,24 @@ export async function executeCanvasQualityReport(input: {
         clock,
       },
       metrics,
-      verdict: metrics.some(m => m.status === "fail")
-        ? "fail"
-        : metrics.some(m => m.status === "unknown")
-          ? "needs_review"
-          : "machine_checks_passed",
-      visualReview: "pending",
-      humanComparableToReference: "pending",
+      verdict: metrics.some(m => m.status === 'fail')
+        ? 'fail'
+        : metrics.some(m => m.status === 'unknown')
+          ? 'needs_review'
+          : 'machine_checks_passed',
+      visualReview: 'pending',
+      humanComparableToReference: 'pending',
     };
     const reportNode = {
-      ...createNode("text", source.x + source.width + 96, source.y),
+      ...createNode('text', source.x + source.width + 96, source.y),
       id: `${stableId}-0`,
-      title: "质量报告",
+      title: '质量报告',
       text: JSON.stringify(report, null, 2),
       workFile: true,
     };
     if (Buffer.byteLength(reportNode.text) > ANALYSIS_INLINE_BYTES) {
       const file = path.join(store.assetDirectory, `${stableId}.analysis.json`);
-      const handle = await fs.open(file, "wx", 0o600);
+      const handle = await fs.open(file, 'wx', 0o600);
       analysisFile = file;
       try {
         await handle.writeFile(reportNode.text);
@@ -293,22 +293,22 @@ export async function executeCanvasQualityReport(input: {
       }
       reportNode.text = await compactAnalysisText(file, reportNode.text, store.assetDirectory);
     }
-    progress(0, 1, "保存质量报告");
+    progress(0, 1, '保存质量报告');
     const saved = await store.dispatchPrepared(
       () => ({
-        type: "batch",
+        type: 'batch',
         commands: [
-          { type: "create_node", node: reportNode, autoPlace: true },
+          { type: 'create_node', node: reportNode, autoPlace: true },
           ...[...nodes.keys()].map((source, i) => ({
-            type: "connect" as const,
-            edge: { id: `${stableId}-derived-${i}`, source, target: reportNode.id, role: "derived" as const },
+            type: 'connect' as const,
+            edge: { id: `${stableId}-derived-${i}`, source, target: reportNode.id, role: 'derived' as const },
           })),
         ],
       }),
       project.id,
       validate,
     );
-    progress(1, 1, "质量报告已保存");
+    progress(1, 1, '质量报告已保存');
     const summary = {
       verdict: report.verdict,
       compositionHash: binding.compositionHash,
@@ -326,7 +326,7 @@ export async function executeCanvasQualityReport(input: {
       operationId: args.operationId,
       projectId: project.id,
       revision: saved.revision,
-      status: "completed",
+      status: 'completed',
       committed: true,
       undoable: true,
       paid: false,
@@ -335,8 +335,8 @@ export async function executeCanvasQualityReport(input: {
       outputs: canvasOutputs(saved, [reportNode.id]),
       summary,
       ...(analysisFile ? { analysisFile } : {}),
-      technicalChecks: [{ operation: "quality_report", persisted: true, ...summary }],
-      effectReview: { status: "not_reviewed" },
+      technicalChecks: [{ operation: 'quality_report', persisted: true, ...summary }],
+      effectReview: { status: 'not_reviewed' },
     };
   } catch (error) {
     if (store.get(project.id).nodes.some(n => n.id === `${stableId}-0`)) throw error;

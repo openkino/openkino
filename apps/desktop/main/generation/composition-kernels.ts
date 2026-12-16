@@ -1,7 +1,7 @@
-import { createRequire } from "node:module";
-import path from "node:path";
-import { readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 type Kernels = {
   abi?: number;
@@ -13,22 +13,22 @@ let binaryHash: string | undefined;
 // reference implementation; no compilation or downloaded code at runtime.
 try {
   const directory =
-    typeof __dirname === "string" && path.basename(__dirname) !== "electron"
+    typeof __dirname === 'string' && path.basename(__dirname) !== 'electron'
       ? __dirname
-      : path.resolve("dist-electron");
-  const file = path.join(directory, "native/composition-kernels.node");
-  loaded = createRequire(path.join(directory, "composition-kernels-loader.cjs"))(file) as Kernels;
-  if (loaded.abi !== 1 || typeof loaded.run !== "function") loaded = undefined;
-  binaryHash = createHash("sha256").update(readFileSync(file)).digest("hex");
+      : path.resolve('dist-electron');
+  const file = path.join(directory, 'native/composition-kernels.node');
+  loaded = createRequire(path.join(directory, 'composition-kernels-loader.cjs'))(file) as Kernels;
+  if (loaded.abi !== 1 || typeof loaded.run !== 'function') loaded = undefined;
+  binaryHash = createHash('sha256').update(readFileSync(file)).digest('hex');
 } catch {
   loaded = undefined;
   /* Portable reference path. */
 }
 export function compositionKernels(bytes = 0) {
-  return process.env.OPENKINO_COMPOSITION_REFERENCE === "1" || bytes > 256 * 1024 * 1024 ? undefined : loaded;
+  return process.env.OPENKINO_COMPOSITION_REFERENCE === '1' || bytes > 256 * 1024 * 1024 ? undefined : loaded;
 }
 export function compositionKernelBackend() {
-  return compositionKernels() ? { kind: "native-node-api8", sha256: binaryHash } : { kind: "javascript" };
+  return compositionKernels() ? { kind: 'native-node-api8', sha256: binaryHash } : { kind: 'javascript' };
 }
 export function rgbaHasAlpha(rgba: Buffer) {
   const native = compositionKernels();

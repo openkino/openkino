@@ -1,8 +1,8 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import { createHash } from "node:crypto";
-import { z } from "zod";
-import { atomicWrite } from "./storage";
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { atomicWrite } from './storage';
 import {
   annotationSaveSourceSchema,
   annotationSaveCommitSchema,
@@ -12,13 +12,13 @@ import {
   type AnnotationSaveStatus,
   type AnnotationSaveInfo,
   type AnnotationSaveResult,
-} from "../../../../packages/shared/media/image-annotation-save";
+} from '../../../../packages/shared/media/image-annotation-save';
 interface Host {
   prepare(source: AnnotationSaveSource): Promise<AnnotationSaveInfo> | AnnotationSaveInfo;
   commit(request: AnnotationSaveCommit, signal: AbortSignal): Promise<AnnotationSaveResult>;
   status(request: AnnotationSaveStatus): Promise<AnnotationSaveResult>;
 }
-const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const journalSchema = annotationSaveStatusSchema
   .extend({
     schemaVersion: z.literal(1),
@@ -49,18 +49,18 @@ export class ImageAnnotationSaves {
     return hash([request.projectId, request.nodeId, request.operationId]);
   }
   private file(key: string) {
-    return path.join(this.root, key + ".json");
+    return path.join(this.root, key + '.json');
   }
   private operationFile(request: AnnotationSaveStatus) {
-    return path.join(this.root, "operations", this.operationKey(request) + ".json");
+    return path.join(this.root, 'operations', this.operationKey(request) + '.json');
   }
   private async load(file: string) {
     try {
       const stat = await fs.lstat(file);
-      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 8192) throw Error("标注保存记录无效；原记录已保留");
-      return journalSchema.parse(JSON.parse(await fs.readFile(file, "utf8")));
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 8192) throw Error('标注保存记录无效；原记录已保留');
+      return journalSchema.parse(JSON.parse(await fs.readFile(file, 'utf8')));
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
       throw error;
     }
   }
@@ -115,9 +115,9 @@ export class ImageAnnotationSaves {
   }
   private async inspect(request: AnnotationSaveStatus): Promise<AnnotationSaveResult> {
     if (this.intents.has(this.operationKey(request)))
-      return { state: "pending", message: "正在处理或清理标注保存；请等待原操作结束" };
+      return { state: 'pending', message: '正在处理或清理标注保存；请等待原操作结束' };
     const record = await this.load(this.operationFile(request));
-    if (record?.failedMessage !== undefined) return { state: "failed", message: record.failedMessage };
+    if (record?.failedMessage !== undefined) return { state: 'failed', message: record.failedMessage };
     return this.host.status({ projectId: request.projectId, nodeId: request.nodeId, operationId: request.operationId });
   }
   async status(input: unknown) {
@@ -130,7 +130,7 @@ export class ImageAnnotationSaves {
       fingerprint = hash(request);
     const existingIntent = this.intents.get(operationKey);
     if (existingIntent) {
-      if (existingIntent.fingerprint !== fingerprint) return Promise.reject(Error("同一标注保存操作的参数已变化"));
+      if (existingIntent.fingerprint !== fingerprint) return Promise.reject(Error('同一标注保存操作的参数已变化'));
       return existingIntent.promise;
     }
     // Install cancellation synchronously, before the first load, validation or
@@ -151,17 +151,17 @@ export class ImageAnnotationSaves {
       await this.durable(this.operationFile(record), record);
       const latest = await this.load(this.file(key));
       if (latest?.operationId === record.operationId) await this.durable(this.file(key), record);
-      return { state: "failed" as const, message: record.failedMessage };
+      return { state: 'failed' as const, message: record.failedMessage };
     };
     const promise = this.serialize<{ promise: Promise<AnnotationSaveResult> }>(key, async () => {
       const priorOperation = await this.load(this.operationFile(request));
       if (priorOperation) {
-        if (priorOperation.fingerprint !== fingerprint) throw Error("同一标注保存操作的参数已变化");
+        if (priorOperation.fingerprint !== fingerprint) throw Error('同一标注保存操作的参数已变化');
         // This branch only observes an old admitted ID, never starts media.
         return {
           promise: Promise.resolve(
             priorOperation.failedMessage !== undefined
-              ? { state: "failed" as const, message: priorOperation.failedMessage }
+              ? { state: 'failed' as const, message: priorOperation.failedMessage }
               : await this.host.status({
                   projectId: request.projectId,
                   nodeId: request.nodeId,
@@ -172,7 +172,7 @@ export class ImageAnnotationSaves {
       }
       const previous = await this.load(this.file(key));
       if (previous?.operationId === request.operationId) {
-        if (previous.fingerprint !== fingerprint) throw Error("同一标注保存操作的参数已变化");
+        if (previous.fingerprint !== fingerprint) throw Error('同一标注保存操作的参数已变化');
         // A legacy node pointer is already historical admission evidence. It
         // cannot be reclassified as fresh merely because the new index is absent.
         return {
@@ -188,12 +188,12 @@ export class ImageAnnotationSaves {
         nodeId: request.nodeId,
         operationId: request.operationId,
       });
-      if (oldReceipt.state !== "not_found") {
+      if (oldReceipt.state !== 'not_found') {
         fresh = false;
         return {
           promise: Promise.resolve({
-            state: "uncertain" as const,
-            message: "该操作已有回执但缺少参数记录，不能验证本次参数；请查询原操作，没有重新提交",
+            state: 'uncertain' as const,
+            message: '该操作已有回执但缺少参数记录，不能验证本次参数；请查询原操作，没有重新提交',
           }),
         };
       }
@@ -203,13 +203,13 @@ export class ImageAnnotationSaves {
       fresh = true;
       signal.throwIfAborted();
       if (this.active.has(key) || (previous && !previous.acknowledged))
-        throw Error("请先核对并处理上一次标注保存；没有创建新操作");
+        throw Error('请先核对并处理上一次标注保存；没有创建新操作');
       const info = await this.host.prepare({
         projectId: request.projectId,
         nodeId: request.nodeId,
         assetId: request.assetId,
       });
-      if (info.expectedVersion !== request.expectedVersion) throw Error("图片来源版本已变化，请重新打开标注编辑器");
+      if (info.expectedVersion !== request.expectedVersion) throw Error('图片来源版本已变化，请重新打开标注编辑器');
       signal.throwIfAborted();
       await this.durable(this.operationFile(request), record);
       await this.durable(this.file(key), record);
@@ -217,14 +217,14 @@ export class ImageAnnotationSaves {
       this.active.set(key, request.operationId);
       const work = Promise.resolve()
         .then(async () => {
-          if (signal.aborted) return persistFailure("已取消标注保存，未提交图片；草稿保留");
+          if (signal.aborted) return persistFailure('已取消标注保存，未提交图片；草稿保留');
           try {
             const result = await this.host.commit(request, signal);
-            return result.state === "failed"
-              ? await persistFailure(result.message ?? "标注保存未提交；草稿保留")
+            return result.state === 'failed'
+              ? await persistFailure(result.message ?? '标注保存未提交；草稿保留')
               : result;
           } catch (error) {
-            return { state: "uncertain" as const, message: String(error) };
+            return { state: 'uncertain' as const, message: String(error) };
           }
         })
         .finally(() => {
@@ -240,7 +240,7 @@ export class ImageAnnotationSaves {
         try {
           return await persistFailure(String(error));
         } catch (writeError) {
-          return { state: "uncertain" as const, message: `${String(error)}；保存记录未确认：${String(writeError)}` };
+          return { state: 'uncertain' as const, message: `${String(error)}；保存记录未确认：${String(writeError)}` };
         }
       })
       .finally(() => {
@@ -262,13 +262,13 @@ export class ImageAnnotationSaves {
     return this.serialize(key, async () => {
       validate();
       const result = await this.inspect(request);
-      if (result.state !== "completed" && result.state !== "failed")
-        throw Error("原标注保存状态尚未确定，不能开始新的保存");
+      if (result.state !== 'completed' && result.state !== 'failed')
+        throw Error('原标注保存状态尚未确定，不能开始新的保存');
       const record = await this.load(this.file(key));
       validate();
       if (record?.operationId === request.operationId)
         await this.durable(this.file(key), { ...record, acknowledged: true });
-      else if (!(await this.load(this.operationFile(request)))) throw Error("标注保存记录已变化，请重新核对");
+      else if (!(await this.load(this.operationFile(request)))) throw Error('标注保存记录已变化，请重新核对');
       return { acknowledged: true as const };
     });
   }

@@ -6,11 +6,11 @@ export interface StorageSummary {
   totalBytes: number;
 }
 
-export type DiagnosticCheckId = "dataDir" | "diskSpace" | "ffmpeg" | "mcpBridge" | "secureStorage" | "networkProxy";
+export type DiagnosticCheckId = 'dataDir' | 'diskSpace' | 'ffmpeg' | 'mcpBridge' | 'secureStorage' | 'networkProxy';
 
 export interface DiagnosticCheckItem {
   id: DiagnosticCheckId;
-  status: "ok" | "warn" | "error";
+  status: 'ok' | 'warn' | 'error';
   detail: string;
 }
 

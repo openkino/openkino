@@ -1,29 +1,29 @@
-import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 // Display names only: the desktop shows which Agent is connected, never trusts it.
 const known = [
-  [/^(?:agy|antigravity(?:[-_ ]cli)?)(?:[-_ ]mcp(?:[-_ ]client)?)?$/i, "Antigravity CLI"],
-  [/^grok(?:[-_ ]cli)?(?:[-_ ]mcp(?:[-_ ]client)?)?$/i, "Grok"],
-  [/claude|anthropic/i, "Claude Code"],
-  [/codex|openai|chatgpt/i, "Codex"],
+  [/^(?:agy|antigravity(?:[-_ ]cli)?)(?:[-_ ]mcp(?:[-_ ]client)?)?$/i, 'Antigravity CLI'],
+  [/^grok(?:[-_ ]cli)?(?:[-_ ]mcp(?:[-_ ]client)?)?$/i, 'Grok'],
+  [/claude|anthropic/i, 'Claude Code'],
+  [/codex|openai|chatgpt/i, 'Codex'],
 ];
 
 /** Map a reported MCP clientInfo.name or process name to a known Agent. */
 export function knownAgentName(name) {
-  if (typeof name !== "string" || !name.trim()) return undefined;
+  if (typeof name !== 'string' || !name.trim()) return undefined;
   return known.find(([pattern]) => pattern.test(name.trim()))?.[1];
 }
 
 const parentOf = pid => {
   try {
-    const [ppid, ...command] = execFileSync("ps", ["-o", "ppid=,command=", "-p", String(pid)], {
-      encoding: "utf8",
+    const [ppid, ...command] = execFileSync('ps', ['-o', 'ppid=,command=', '-p', String(pid)], {
+      encoding: 'utf8',
       timeout: 1000,
     })
       .trim()
       .split(/\s+/);
-    return { ppid: Number(ppid), command: command.join(" ") };
+    return { ppid: Number(ppid), command: command.join(' ') };
   } catch {
     return undefined;
   }
@@ -41,14 +41,14 @@ export function detectHostAgent(env = process.env, pid = process.ppid, parent = 
 export function hostAgentProcess(env = process.env, pid = process.ppid, parent = parentOf) {
   return (
     nearestAgentProcess(pid, parent) ??
-    (env.CLAUDECODE === "1" || env.CLAUDE_CODE_ENTRYPOINT
-      ? { name: "Claude Code" }
-      : Object.keys(env).some(key => key.startsWith("CODEX_"))
-        ? { name: "Codex" }
-        : env.ANTIGRAVITY_CLI === "1" || env.AGY_CLI === "1"
-          ? { name: "Antigravity CLI" }
-          : env.GROK_CLI === "1"
-            ? { name: "Grok" }
+    (env.CLAUDECODE === '1' || env.CLAUDE_CODE_ENTRYPOINT
+      ? { name: 'Claude Code' }
+      : Object.keys(env).some(key => key.startsWith('CODEX_'))
+        ? { name: 'Codex' }
+        : env.ANTIGRAVITY_CLI === '1' || env.AGY_CLI === '1'
+          ? { name: 'Antigravity CLI' }
+          : env.GROK_CLI === '1'
+            ? { name: 'Grok' }
             : undefined)
   );
 }
@@ -61,9 +61,9 @@ function nearestAgentProcess(pid, parent) {
     // an Agent's prompt may mention OpenKino, and the OpenKino launcher is not an Agent.
     // Node-launched CLIs (`node …/bin/codex`) name themselves in the second word.
     const command = info.command.trim().split(/\s+/);
-    const executable = command[0]?.split("/").pop();
+    const executable = command[0]?.split('/').pop();
     const words = [command[0]];
-    if (/^node(?:js)?(?:\.exe)?$/i.test(executable ?? "") && command[1] && !command[1].startsWith("-"))
+    if (/^node(?:js)?(?:\.exe)?$/i.test(executable ?? '') && command[1] && !command[1].startsWith('-'))
       words.push(command[1]);
     const name = words.some(word => /OpenKino|canvas-control/i.test(word))
       ? undefined
@@ -71,9 +71,9 @@ function nearestAgentProcess(pid, parent) {
           .map(word =>
             knownAgentName(
               word
-                .split("/")
+                .split('/')
                 .pop()
-                ?.replace(/\.(?:[cm]?js|exe)$/i, ""),
+                ?.replace(/\.(?:[cm]?js|exe)$/i, ''),
             ),
           )
           .find(Boolean);
@@ -85,9 +85,9 @@ function nearestAgentProcess(pid, parent) {
 
 const startedAt = pid => {
   try {
-    return execFileSync("ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8", timeout: 1000 }).trim();
+    return execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', timeout: 1000 }).trim();
   } catch {
-    return "";
+    return '';
   }
 };
 
@@ -95,6 +95,6 @@ const startedAt = pid => {
  * every CLI call from that Agent reuses one binding instead of adding another. */
 export function agentClientId(host, started = host?.pid && startedAt(host.pid)) {
   if (!host?.pid || !started) return undefined;
-  const h = createHash("sha256").update(`openkino-agent:${host.name}:${host.pid}:${started}`).digest("hex");
+  const h = createHash('sha256').update(`openkino-agent:${host.name}:${host.pid}:${started}`).digest('hex');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${(8 | (parseInt(h[16], 16) & 3)).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }

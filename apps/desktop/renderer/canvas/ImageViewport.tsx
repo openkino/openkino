@@ -1,5 +1,5 @@
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import { Select } from "../shared-ui/Select";
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import { Select } from '../shared-ui/Select';
 import {
   createContext,
   useEffect,
@@ -8,19 +8,19 @@ import {
   useState,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
-} from "react";
+} from 'react';
 import {
   applyImageViewportCommand,
   createImageViewport,
   resizeImageViewport,
   type ImageViewportCommand,
-} from "../../../../packages/shared/media/image-viewport";
+} from '../../../../packages/shared/media/image-viewport';
 import {
   ImageViewportError,
   type ImageViewportSnapshot,
-} from "../../../../packages/shared/media/image-viewport-control";
-import { registerImageViewportController } from "./image-viewport-registry";
-import "./image-viewport.css";
+} from '../../../../packages/shared/media/image-viewport-control';
+import { registerImageViewportController } from './image-viewport-registry';
+import './image-viewport.css';
 
 interface Props {
   source: { projectId: string; nodeId: string; assetId: string };
@@ -36,7 +36,7 @@ const dpr = () =>
   Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
 const editing = (target: EventTarget | null) =>
   target instanceof Element &&
-  Boolean(target.closest("input,textarea,select,[contenteditable=true],[role=alertdialog]"));
+  Boolean(target.closest('input,textarea,select,[contenteditable=true],[role=alertdialog]'));
 /** Selection chrome stays CSS-sized; saved annotation geometry never uses it. */
 export const imageViewportHandleUnitContext = createContext<number>(1);
 /** Cancel child edits synchronously before releasing the viewport's busy guard. */
@@ -50,6 +50,7 @@ export function ImageViewport(props: Props) {
     <ImageViewportSurface key={`${props.source.projectId}:${props.source.nodeId}:${props.source.assetId}`} {...props} />
   );
 }
+
 function ImageViewportSurface(props: Props) {
   const t = useDesktopMessage();
   const [editorId] = useState(() => crypto.randomUUID());
@@ -79,7 +80,7 @@ function ImageViewportSurface(props: Props) {
   const gesture = useRef<
     | {
         id: number;
-        mode: "pan" | "edit";
+        mode: 'pan' | 'edit';
         clientX: number;
         clientY: number;
         center: { x: number; y: number };
@@ -90,7 +91,7 @@ function ImageViewportSurface(props: Props) {
   const [space, setSpace] = useState(false),
     spaceRef = useRef(false),
     [panning, setPanning] = useState(false),
-    [notice, setNotice] = useState("");
+    [notice, setNotice] = useState('');
   const textBusy = () =>
     composing.current ||
     Boolean(
@@ -111,12 +112,12 @@ function ImageViewportSurface(props: Props) {
       ...(busy
         ? {
             busyReason: !ready.current
-              ? t("imageViewport.measuring")
+              ? t('imageViewport.measuring')
               : gesture.current
-                ? t("imageViewport.finishGesture")
+                ? t('imageViewport.finishGesture')
                 : text
-                  ? t("imageViewport.finishText")
-                  : (current.current.disabledReason ?? t("imageViewport.notReady")),
+                  ? t('imageViewport.finishText')
+                  : (current.current.disabledReason ?? t('imageViewport.notReady')),
           }
         : {}),
     };
@@ -126,8 +127,8 @@ function ImageViewportSurface(props: Props) {
     setView(next);
   };
   const execute = (command: ImageViewportCommand) => {
-    if (command.action !== "get_state" && read().busy)
-      throw new ImageViewportError("VIEWPORT_BUSY", read().busyReason ?? t("imageViewport.finishOperation"));
+    if (command.action !== 'get_state' && read().busy)
+      throw new ImageViewportError('VIEWPORT_BUSY', read().busyReason ?? t('imageViewport.finishOperation'));
     publish(applyImageViewportCommand(live.current, command));
     return read();
   };
@@ -143,7 +144,7 @@ function ImageViewportSurface(props: Props) {
           // Viewing can wait for image/draft readiness; closing delegates durable
           // draft recovery to the editor rather than trapping a pending receipt.
           if (gesture.current || textBusy() || current.current.nativeBusy)
-            return { closed: false, code: "VIEWPORT_BUSY", message: t("imageViewport.finishOperationOrText") };
+            return { closed: false, code: 'VIEWPORT_BUSY', message: t('imageViewport.finishOperationOrText') };
           signal.throwIfAborted();
           return current.current.onCloseViewport(signal);
         },
@@ -163,7 +164,7 @@ function ImageViewportSurface(props: Props) {
         height = top + (bar.getBoundingClientRect().height || 48) + 12;
       // CSSOM may serialize fractional px with fewer decimal places than the
       // measured DOMRect. This is chrome readiness, not image-pixel geometry.
-      const appliedTop = Number.parseFloat(stage.current?.style.top ?? "");
+      const appliedTop = Number.parseFloat(stage.current?.style.top ?? '');
       chromeReady.current = Boolean(tools) && Number.isFinite(appliedTop) && Math.abs(appliedTop - height) < 0.005;
       if (!chromeReady.current) {
         ready.current = false;
@@ -178,7 +179,7 @@ function ImageViewportSurface(props: Props) {
     // at first mount. Only identity changes rebind/measure here; our own chrome
     // updates and annotation DOM changes must not form a mutation loop.
     const findTools = () => {
-      const next = scope.querySelector<HTMLElement>(".doodle-toolbar") ?? undefined;
+      const next = scope.querySelector<HTMLElement>('.doodle-toolbar') ?? undefined;
       if (next === tools) return;
       if (tools) observer.unobserve?.(tools);
       tools = next;
@@ -192,12 +193,12 @@ function ImageViewportSurface(props: Props) {
     refreshChrome.current();
     const mutations = new MutationObserver(findTools);
     mutations.observe(scope, { childList: true, subtree: true });
-    window.addEventListener("resize", measure);
+    window.addEventListener('resize', measure);
     return () => {
       refreshChrome.current = () => {};
       mutations.disconnect();
       observer.disconnect();
-      window.removeEventListener("resize", measure);
+      window.removeEventListener('resize', measure);
     };
   }, []);
   useLayoutEffect(() => {
@@ -228,17 +229,17 @@ function ImageViewportSurface(props: Props) {
       watchDensity();
     };
     const watchDensity = () => {
-      media?.removeEventListener?.("change", densityChanged);
+      media?.removeEventListener?.('change', densityChanged);
       media = window.matchMedia?.(`(resolution: ${dpr()}dppx)`);
-      media?.addEventListener?.("change", densityChanged);
+      media?.addEventListener?.('change', densityChanged);
     };
     watchDensity();
-    window.addEventListener("resize", measure);
+    window.addEventListener('resize', measure);
     return () => {
       refreshStage.current = () => {};
       observer.disconnect();
-      window.removeEventListener("resize", measure);
-      media?.removeEventListener?.("change", densityChanged);
+      window.removeEventListener('resize', measure);
+      media?.removeEventListener?.('change', densityChanged);
     };
   }, []);
   // Recovery can mount the toolbar in this very commit. Reconcile its chrome
@@ -263,7 +264,7 @@ function ImageViewportSurface(props: Props) {
     if (!element) return;
     const keyDown = (event: KeyboardEvent) => {
       if (
-        event.code !== "Space" ||
+        event.code !== 'Space' ||
         event.isComposing ||
         composing.current ||
         event.ctrlKey ||
@@ -278,7 +279,7 @@ function ImageViewportSurface(props: Props) {
       // still sees the held physical key after focus moves to the stage.
       spaceRef.current = true;
       setSpace(true);
-      if (!(event.target instanceof Element && event.target.closest("button"))) {
+      if (!(event.target instanceof Element && event.target.closest('button'))) {
         event.preventDefault();
         event.stopPropagation();
       }
@@ -288,7 +289,7 @@ function ImageViewportSurface(props: Props) {
       setSpace(false);
     };
     const keyUp = (event: KeyboardEvent) => {
-      if (event.code === "Space") releaseSpace();
+      if (event.code === 'Space') releaseSpace();
     };
     const blur = () => {
       releaseSpace();
@@ -296,15 +297,15 @@ function ImageViewportSurface(props: Props) {
       const active = gesture.current;
       gesture.current = undefined;
       setPanning(false);
-      if (active?.mode === "pan" && element.hasPointerCapture?.(active.id)) element.releasePointerCapture(active.id);
+      if (active?.mode === 'pan' && element.hasPointerCapture?.(active.id)) element.releasePointerCapture(active.id);
     };
     const hidden = () => {
-      if (document.visibilityState === "hidden") blur();
+      if (document.visibilityState === 'hidden') blur();
     };
     const wheel = (event: WheelEvent) => {
       if (
         event.target instanceof Element &&
-        event.target.closest("button,input,select,textarea,.doodle-toolbar,.doodle-layers,.image-viewport-controls")
+        event.target.closest('button,input,select,textarea,.doodle-toolbar,.doodle-layers,.image-viewport-controls')
       )
         return;
       event.preventDefault();
@@ -318,13 +319,13 @@ function ImageViewportSurface(props: Props) {
             gain = event.deltaMode === 0 && Math.abs(scaled) < 40 ? 0.01 : 0.002,
             rect = element.getBoundingClientRect();
           actions.current.execute({
-            action: "set_zoom",
+            action: 'set_zoom',
             zoom: Math.max(0.05, Math.min(16, state.zoom * Math.exp(-scaled * gain))),
             anchor: { x: event.clientX - rect.left, y: event.clientY - rect.top },
           });
         } else
           actions.current.execute({
-            action: "pan",
+            action: 'pan',
             dx: (event.deltaX * unit) / state.cssScale,
             dy: (event.deltaY * unit) / state.cssScale,
           });
@@ -332,23 +333,23 @@ function ImageViewportSurface(props: Props) {
         setNotice(error instanceof Error ? error.message : String(error));
       }
     };
-    document.addEventListener("keydown", keyDown, true);
-    document.addEventListener("keyup", keyUp, true);
-    document.addEventListener("visibilitychange", hidden);
-    window.addEventListener("blur", blur);
-    element.addEventListener("wheel", wheel, { passive: false });
+    document.addEventListener('keydown', keyDown, true);
+    document.addEventListener('keyup', keyUp, true);
+    document.addEventListener('visibilitychange', hidden);
+    window.addEventListener('blur', blur);
+    element.addEventListener('wheel', wheel, { passive: false });
     return () => {
-      document.removeEventListener("keydown", keyDown, true);
-      document.removeEventListener("keyup", keyUp, true);
-      document.removeEventListener("visibilitychange", hidden);
-      window.removeEventListener("blur", blur);
-      element.removeEventListener("wheel", wheel);
+      document.removeEventListener('keydown', keyDown, true);
+      document.removeEventListener('keyup', keyUp, true);
+      document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('blur', blur);
+      element.removeEventListener('wheel', wheel);
     };
   }, []);
   const run = (command: ImageViewportCommand) => {
     try {
       execute(command);
-      setNotice("");
+      setNotice('');
     } catch (error) {
       setNotice(error instanceof Error ? error.message : String(error));
     }
@@ -356,7 +357,7 @@ function ImageViewportSurface(props: Props) {
   const finish = (event: ReactPointerEvent<HTMLDivElement>) => {
     const active = gesture.current;
     if (!active || active.id !== event.pointerId) return;
-    if (active.mode === "pan") {
+    if (active.mode === 'pan') {
       event.preventDefault();
       event.stopPropagation();
     }
@@ -367,13 +368,13 @@ function ImageViewportSurface(props: Props) {
   const left = view.stage.width / 2 - view.center.x * view.cssScale,
     top = view.stage.height / 2 - view.center.y * view.cssScale;
   return (
-    <div ref={shell} className="image-viewport-shell">
+    <div ref={shell} className='image-viewport-shell'>
       <div
         ref={stage}
-        className={`image-viewport${space || view.panMode ? " image-viewport-hand" : ""}${panning ? " image-viewport-panning" : ""}`}
+        className={`image-viewport${space || view.panMode ? ' image-viewport-hand' : ''}${panning ? ' image-viewport-panning' : ''}`}
         style={{ top: chrome.height }}
         tabIndex={0}
-        aria-label={t("imageViewport.viewport")}
+        aria-label={t('imageViewport.viewport')}
         data-editor-id={editorId}
         data-css-scale={view.cssScale}
         onCompositionStartCapture={() => {
@@ -385,7 +386,7 @@ function ImageViewportSurface(props: Props) {
         onPointerDownCapture={event => {
           if (
             event.target instanceof Element &&
-            event.target.closest("button,input,select,textarea,.doodle-toolbar,.doodle-layers,.image-viewport-controls")
+            event.target.closest('button,input,select,textarea,.doodle-toolbar,.doodle-layers,.image-viewport-controls')
           )
             return;
           if (event.button !== 0 || gesture.current || current.current.disabled) return;
@@ -393,7 +394,7 @@ function ImageViewportSurface(props: Props) {
           const pan = spaceRef.current || live.current.panMode;
           gesture.current = {
             id: event.pointerId,
-            mode: pan ? "pan" : "edit",
+            mode: pan ? 'pan' : 'edit',
             clientX: event.clientX,
             clientY: event.clientY,
             center: { ...live.current.center },
@@ -408,12 +409,12 @@ function ImageViewportSurface(props: Props) {
         }}
         onPointerMoveCapture={event => {
           const active = gesture.current;
-          if (!active || active.id !== event.pointerId || active.mode !== "pan") return;
+          if (!active || active.id !== event.pointerId || active.mode !== 'pan') return;
           event.preventDefault();
           event.stopPropagation();
           publish(
             applyImageViewportCommand(live.current, {
-              action: "locate",
+              action: 'locate',
               x: active.center.x - (event.clientX - active.clientX) / active.scale,
               y: active.center.y - (event.clientY - active.clientY) / active.scale,
             }),
@@ -424,13 +425,13 @@ function ImageViewportSurface(props: Props) {
         onLostPointerCapture={finish}
       >
         <div
-          className="image-viewport-image"
+          className='image-viewport-image'
           style={{
             left,
             top,
             width: props.width * view.cssScale,
             height: props.height * view.cssScale,
-            imageRendering: view.mode === "absolute" && view.zoom > 1 ? "pixelated" : "auto",
+            imageRendering: view.mode === 'absolute' && view.zoom > 1 ? 'pixelated' : 'auto',
           }}
         >
           <imageViewportCancelContext.Provider value={registerCancel.current}>
@@ -442,43 +443,43 @@ function ImageViewportSurface(props: Props) {
       </div>
       <div
         ref={controls}
-        className="image-viewport-controls"
+        className='image-viewport-controls'
         style={{ top: chrome.top }}
-        role="toolbar"
-        aria-label={t("imageViewport.toolbar")}
+        role='toolbar'
+        aria-label={t('imageViewport.toolbar')}
       >
         <label>
-          {t("imageViewport.zoom")}
+          {t('imageViewport.zoom')}
           <Select
-            size="sm"
-            aria-label={t("imageViewport.imageZoom")}
-            title={t("imageViewport.pixelsHelp")}
-            value={view.mode === "fit" ? "fit" : [1, 2, 4].includes(view.zoom) ? String(view.zoom) : "custom"}
+            size='sm'
+            aria-label={t('imageViewport.imageZoom')}
+            title={t('imageViewport.pixelsHelp')}
+            value={view.mode === 'fit' ? 'fit' : [1, 2, 4].includes(view.zoom) ? String(view.zoom) : 'custom'}
             disabled={!measured || props.disabled || panning}
-            onChange={next => run(next === "fit" ? { action: "fit" } : { action: "set_zoom", zoom: Number(next) })}
+            onChange={next => run(next === 'fit' ? { action: 'fit' } : { action: 'set_zoom', zoom: Number(next) })}
             options={[
-              { value: "fit", label: t("imageViewport.fit") },
-              { value: "1", label: t("imageViewport.pixels") },
-              { value: "2", label: "200%" },
-              { value: "4", label: "400%" },
-              ...(view.mode === "absolute" && ![1, 2, 4].includes(view.zoom)
-                ? [{ value: "custom", label: `${Math.round(view.zoom * 100)}%` }]
+              { value: 'fit', label: t('imageViewport.fit') },
+              { value: '1', label: t('imageViewport.pixels') },
+              { value: '2', label: '200%' },
+              { value: '4', label: '400%' },
+              ...(view.mode === 'absolute' && ![1, 2, 4].includes(view.zoom)
+                ? [{ value: 'custom', label: `${Math.round(view.zoom * 100)}%` }]
                 : []),
             ]}
           />
         </label>
         <button
-          type="button"
-          aria-label={t("imageViewport.pan")}
+          type='button'
+          aria-label={t('imageViewport.pan')}
           aria-pressed={view.panMode}
           disabled={!measured || props.disabled || panning}
-          onClick={() => run({ action: "set_pan_mode", enabled: !view.panMode })}
+          onClick={() => run({ action: 'set_pan_mode', enabled: !view.panMode })}
         >
-          {t("imageViewport.hand")}
+          {t('imageViewport.hand')}
         </button>
         <span>{Math.round(view.zoom * 100)}%</span>
-        <small>{t("imageViewport.shortcuts")}</small>
-        {notice && <span role="status">{notice}</span>}
+        <small>{t('imageViewport.shortcuts')}</small>
+        {notice && <span role='status'>{notice}</span>}
       </div>
     </div>
   );

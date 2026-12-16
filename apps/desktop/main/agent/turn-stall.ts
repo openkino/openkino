@@ -1,4 +1,4 @@
-import type { ChatStore } from "./chat-store";
+import type { ChatStore } from './chat-store';
 
 /** Turn-local silence tracking, shared by ACP and SDK streams. Never persisted. */
 export function watchTurnStall(store: ChatStore, projectId: string, chatId: string, thresholdMs = 180_000) {
@@ -10,8 +10,8 @@ export function watchTurnStall(store: ChatStore, projectId: string, chatId: stri
   const unsubscribe = store.onChange(event => {
     if (event.chatId !== chatId) return;
     const part = event.part;
-    if (part.type !== "tool" && part.type !== "approval") return;
-    if (part.type === "tool" ? part.status === "running" : part.state === "pending") {
+    if (part.type !== 'tool' && part.type !== 'approval') return;
+    if (part.type === 'tool' ? part.status === 'running' : part.state === 'pending') {
       blocking.add(part.id);
       clear();
     } else blocking.delete(part.id);

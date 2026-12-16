@@ -1,7 +1,7 @@
-import type { DesktopLocale } from "../ipc/desktop-language";
-import { desktopMessage } from "../i18n/desktop-i18n";
-import { z } from "zod";
-import type { CanvasNode, Project } from "../ipc/types";
+import type { DesktopLocale } from '../ipc/desktop-language';
+import { desktopMessage } from '../i18n/desktop-i18n';
+import { z } from 'zod';
+import type { CanvasNode, Project } from '../ipc/types';
 
 /**
  * An edit node is a video node that owns a multi-track editor project. Its
@@ -42,7 +42,7 @@ export const timelineExportRevision = (fingerprint: string) => `timeline:v2:${fi
 
 /** The card's export is not known to match the timeline last summarized: only a receipt carrying that
  * timeline's fingerprint proves it current, so earlier receipt forms count as outdated until re-exported. */
-export function editExportStale(project: Pick<Project, "nodes">, node: CanvasNode): boolean {
+export function editExportStale(project: Pick<Project, 'nodes'>, node: CanvasNode): boolean {
   const current = node.edit?.timelineFingerprint;
   if (!current || !node.assetId) return false;
   const receipt = project.nodes
@@ -51,22 +51,22 @@ export function editExportStale(project: Pick<Project, "nodes">, node: CanvasNod
   return receipt?.revision !== timelineExportRevision(current);
 }
 
-export const isEditNode = (node: Pick<CanvasNode, "edit"> | undefined): node is CanvasNode & { edit: EditNodeState } =>
+export const isEditNode = (node: Pick<CanvasNode, 'edit'> | undefined): node is CanvasNode & { edit: EditNodeState } =>
   Boolean(node?.edit);
 
 /** Canvas reading order: groups first in their own order, then top to bottom, left to right. */
-export function readingOrder(project: Pick<Project, "nodes">, ids: readonly string[]): CanvasNode[] {
+export function readingOrder(project: Pick<Project, 'nodes'>, ids: readonly string[]): CanvasNode[] {
   const byId = new Map(project.nodes.map(node => [node.id, node]));
   const expanded: CanvasNode[] = [];
   const seen = new Set<string>();
   const add = (node: CanvasNode) => {
     if (seen.has(node.id)) return;
     seen.add(node.id);
-    if (node.kind === "group" || node.kind === "stack") {
+    if (node.kind === 'group' || node.kind === 'stack') {
       const members = project.nodes.filter(
         child =>
           child.parentId === node.id ||
-          (node.kind === "stack" && child.stackId === node.id && child.id === node.stackPrimaryId),
+          (node.kind === 'stack' && child.stackId === node.id && child.id === node.stackPrimaryId),
       );
       for (const child of sortSpatially(members)) add(child);
       return;
@@ -86,11 +86,11 @@ function sortSpatially(nodes: CanvasNode[]): CanvasNode[] {
   });
 }
 
-export function editNodeTitle(project: Pick<Project, "nodes">, ids: readonly string[], locale: DesktopLocale): string {
+export function editNodeTitle(project: Pick<Project, 'nodes'>, ids: readonly string[], locale: DesktopLocale): string {
   const roots = ids.map(id => project.nodes.find(node => node.id === id)).filter(Boolean) as CanvasNode[];
-  const group = roots.length === 1 && roots[0].kind === "group" ? roots[0] : undefined;
-  const base = group?.title ?? readingOrder(project, ids)[0]?.title ?? desktopMessage(locale, "edit.title");
-  return desktopMessage(locale, "edit.sourceTitle", { title: base.slice(0, 80) });
+  const group = roots.length === 1 && roots[0].kind === 'group' ? roots[0] : undefined;
+  const base = group?.title ?? readingOrder(project, ids)[0]?.title ?? desktopMessage(locale, 'edit.title');
+  return desktopMessage(locale, 'edit.sourceTitle', { title: base.slice(0, 80) });
 }
 
 /** Identifies one composition edit (key order does not matter); same result in every process. */
@@ -98,7 +98,7 @@ export function compositionRevision(value: unknown): string {
   const stable = (input: unknown): unknown =>
     Array.isArray(input)
       ? input.map(stable)
-      : input && typeof input === "object"
+      : input && typeof input === 'object'
         ? Object.fromEntries(
             Object.keys(input)
               .sort()
@@ -114,11 +114,11 @@ export function compositionRevision(value: unknown): string {
     a = Math.imul(a ^ code, 0x01000193);
     b = Math.imul(b ^ code, 0x5bd1e995);
   }
-  return `${(a >>> 0).toString(16).padStart(8, "0")}${(b >>> 0).toString(16).padStart(8, "0")}${text.length.toString(16)}`;
+  return `${(a >>> 0).toString(16).padStart(8, '0')}${(b >>> 0).toString(16).padStart(8, '0')}${text.length.toString(16)}`;
 }
 
 /** Edit nodes (not themselves in ids) whose timeline uses any of these nodes. */
-export function editNodesUsing(project: Pick<Project, "nodes">, ids: readonly string[]): CanvasNode[] {
+export function editNodesUsing(project: Pick<Project, 'nodes'>, ids: readonly string[]): CanvasNode[] {
   return project.nodes.filter(
     node => node.edit && !ids.includes(node.id) && node.edit.sources?.some(source => ids.includes(source)),
   );

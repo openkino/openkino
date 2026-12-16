@@ -29,19 +29,19 @@ import {
   type DownloadItem,
   type Session,
   type WebContents,
-} from "electron";
-import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFile, writeFileSync } from "node:fs";
-import { join } from "node:path";
+} from 'electron';
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFile, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type {
   AppBrowserBounds,
   AppBrowserDownload,
   AppBrowserState,
-} from "../../../../packages/shared/ipc/app-browser";
-import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
-import type { HeldForm } from "./app-browser-drive";
-import { fetchSafeFaviconDataUrl } from "./app-browser-favicon";
+} from '../../../../packages/shared/ipc/app-browser';
+import type { DesktopLocale } from '../../../../packages/shared/ipc/desktop-language';
+import type { HeldForm } from './app-browser-drive';
+import { fetchSafeFaviconDataUrl } from './app-browser-favicon';
 import {
   acceptLanguageForLocale,
   downloadName,
@@ -60,9 +60,9 @@ import {
   siteOf,
   typedAddress,
   type SavedProjectTabs,
-} from "./app-browser-policy";
+} from './app-browser-policy';
 
-const BROWSER_BG = "#1a1a1a";
+const BROWSER_BG = '#1a1a1a';
 const DOCK_WIDTH = 44;
 const DOCK_HEIGHT = 88;
 const DOCK_INSET_RIGHT = 14;
@@ -74,9 +74,9 @@ const CURSOR_IDLE_MS = 3_500;
 const CURSOR_GLIDE_MS = 180;
 
 function floatingAgentDockHtml(locale: DesktopLocale): string {
-  const zh = locale === "zh-CN";
-  const openAgentTitle = zh ? "打开 Agent" : "Open Agent";
-  const browserSettingsTitle = zh ? "浏览器设置与登录态" : "Browser settings & logins";
+  const zh = locale === 'zh-CN';
+  const openAgentTitle = zh ? '打开 Agent' : 'Open Agent';
+  const browserSettingsTitle = zh ? '浏览器设置与登录态' : 'Browser settings & logins';
   return `<!doctype html>
 <html>
 <head>
@@ -281,96 +281,96 @@ function agentCursorHtml(): string {
 </html>`;
 }
 
-export const BROWSER_PARTITION = "persist:openkino-browser";
+export const BROWSER_PARTITION = 'persist:openkino-browser';
 const MOST_TABS = 12;
 const DOWNLOADS_KEPT = 8;
 const DRIVEN_MS = 12_000;
 const FIRST_BOUNDS = { x: 0, y: 0, width: 1280, height: 800 };
 const MEDIA = /\.(png|jpe?g|webp|gif|avif|svg|heic|heif|mp4|mov|webm|mkv|m4v|mp3|wav|m4a|aac|ogg|flac)$/i;
-const mac = process.platform === "darwin";
+const mac = process.platform === 'darwin';
 
 const COPY = {
   en: {
     ask: {
-      camera: "Allow {host} to use your camera?",
-      microphone: "Allow {host} to use your microphone?",
-      "camera+microphone": "Allow {host} to use your camera and microphone?",
-      notifications: "Allow {host} to show notifications?",
-      "clipboard-read": "Allow {host} to read what you copied?",
+      camera: 'Allow {host} to use your camera?',
+      microphone: 'Allow {host} to use your microphone?',
+      'camera+microphone': 'Allow {host} to use your camera and microphone?',
+      notifications: 'Allow {host} to show notifications?',
+      'clipboard-read': 'Allow {host} to read what you copied?',
     } as Record<string, string>,
-    allow: "Allow",
+    allow: 'Allow',
     deny: "Don't allow",
-    remember: "Remember my choice for this site",
-    outside: "Open this link in another app?",
-    open: "Open",
-    cancel: "Cancel",
+    remember: 'Remember my choice for this site',
+    outside: 'Open this link in another app?',
+    open: 'Open',
+    cancel: 'Cancel',
     risky: '"{name}" can run code on this computer',
-    riskyDetail: "Only keep it if you trust {host}.",
-    keep: "Keep",
+    riskyDetail: 'Only keep it if you trust {host}.',
+    keep: 'Keep',
     discard: "Don't download",
-    send: "{agent} wants to submit a form on {host}",
-    sendTo: "Destination: {address}",
-    sendButton: "Button: {button}",
-    sendFields: "Fields to submit:",
-    sendYes: "Submit",
+    send: '{agent} wants to submit a form on {host}',
+    sendTo: 'Destination: {address}',
+    sendButton: 'Button: {button}',
+    sendFields: 'Fields to submit:',
+    sendYes: 'Submit',
     sendNo: "Don't submit",
-    agent: "Agent",
+    agent: 'Agent',
     menu: {
-      back: "Back",
-      forward: "Forward",
-      reload: "Reload",
-      openLink: "Open link in new tab",
-      copyLink: "Copy link",
-      copyImage: "Copy image address",
-      saveImage: "Save image to canvas",
-      cut: "Cut",
-      copy: "Copy",
-      paste: "Paste",
+      back: 'Back',
+      forward: 'Forward',
+      reload: 'Reload',
+      openLink: 'Open link in new tab',
+      copyLink: 'Copy link',
+      copyImage: 'Copy image address',
+      saveImage: 'Save image to canvas',
+      cut: 'Cut',
+      copy: 'Copy',
+      paste: 'Paste',
     },
   },
-  "zh-CN": {
+  'zh-CN': {
     ask: {
-      camera: "允许 {host} 使用摄像头吗？",
-      microphone: "允许 {host} 使用麦克风吗？",
-      "camera+microphone": "允许 {host} 使用摄像头和麦克风吗？",
-      notifications: "允许 {host} 显示通知吗？",
-      "clipboard-read": "允许 {host} 读取你复制的内容吗？",
+      camera: '允许 {host} 使用摄像头吗？',
+      microphone: '允许 {host} 使用麦克风吗？',
+      'camera+microphone': '允许 {host} 使用摄像头和麦克风吗？',
+      notifications: '允许 {host} 显示通知吗？',
+      'clipboard-read': '允许 {host} 读取你复制的内容吗？',
     } as Record<string, string>,
-    allow: "允许",
-    deny: "不允许",
-    remember: "对这个网站记住我的选择",
-    outside: "用其他应用打开这个链接吗？",
-    open: "打开",
-    cancel: "取消",
-    risky: "「{name}」能在这台电脑上运行程序",
-    riskyDetail: "只有信任 {host} 时才保留它。",
-    keep: "保留",
-    discard: "不下载",
-    send: "{agent} 想在 {host} 上提交一个表单",
-    sendTo: "提交到：{address}",
-    sendButton: "按钮：{button}",
-    sendFields: "要提交的内容：",
-    sendYes: "提交",
-    sendNo: "不提交",
-    agent: "Agent",
+    allow: '允许',
+    deny: '不允许',
+    remember: '对这个网站记住我的选择',
+    outside: '用其他应用打开这个链接吗？',
+    open: '打开',
+    cancel: '取消',
+    risky: '「{name}」能在这台电脑上运行程序',
+    riskyDetail: '只有信任 {host} 时才保留它。',
+    keep: '保留',
+    discard: '不下载',
+    send: '{agent} 想在 {host} 上提交一个表单',
+    sendTo: '提交到：{address}',
+    sendButton: '按钮：{button}',
+    sendFields: '要提交的内容：',
+    sendYes: '提交',
+    sendNo: '不提交',
+    agent: 'Agent',
     menu: {
-      back: "后退",
-      forward: "前进",
-      reload: "重新加载",
-      openLink: "在新标签页中打开链接",
-      copyLink: "复制链接",
-      copyImage: "复制图片地址",
-      saveImage: "把图片存到画布",
-      cut: "剪切",
-      copy: "复制",
-      paste: "粘贴",
+      back: '后退',
+      forward: '前进',
+      reload: '重新加载',
+      openLink: '在新标签页中打开链接',
+      copyLink: '复制链接',
+      copyImage: '复制图片地址',
+      saveImage: '把图片存到画布',
+      cut: '剪切',
+      copy: '复制',
+      paste: '粘贴',
     },
   },
 };
 
 /** Fail-closed confirmation dialog options: cancel/deny is always index 0, defaultId=0, cancelId=0; allow requires response === 1. */
 export function failClosedDialogOptions(o: {
-  type?: Electron.MessageBoxOptions["type"];
+  type?: Electron.MessageBoxOptions['type'];
   title?: string;
   message: string;
   detail?: string;
@@ -379,8 +379,8 @@ export function failClosedDialogOptions(o: {
   checkboxLabel?: string;
 }): Electron.MessageBoxOptions {
   return {
-    type: o.type ?? "question",
-    title: o.title ?? "OpenKino",
+    type: o.type ?? 'question',
+    title: o.title ?? 'OpenKino',
     message: o.message,
     detail: o.detail,
     buttons: [o.denyLabel, o.allowLabel],
@@ -401,7 +401,7 @@ type Tab = {
   docGeneration: number;
   loading: boolean;
   typed: string | null;
-  failed: { code: number | "refused"; text: string; address: string } | null;
+  failed: { code: number | 'refused'; text: string; address: string } | null;
   crashed: boolean;
   /** The window the view is attached to now, and whether it is visible there. */
   host: BrowserWindow | null;
@@ -410,7 +410,7 @@ type Tab = {
   driver: { name: string; timer: ReturnType<typeof setTimeout> } | null;
   held: boolean;
   /** Who last acted on this tab (human vs Agent and whether that Agent has canvas edit access). */
-  lastActor: { kind: "human" } | { kind: "agent"; canWriteCanvas: (() => void) | undefined };
+  lastActor: { kind: 'human' } | { kind: 'agent'; canWriteCanvas: (() => void) | undefined };
   /** While an Agent acts (`heldUntil`), a form the page sends by POST waits for the person; `allowed` is the one they let through. */
   posts: {
     heldUntil: number;
@@ -448,14 +448,14 @@ export type AppBrowserOptions = {
 
 export function createAppBrowser(o: AppBrowserOptions) {
   const log = o.log ?? (() => {});
-  const words = () => COPY[o.locale?.() === "zh-CN" ? "zh-CN" : "en"];
-  const dir = join(o.dataDir, "browser");
-  const answersFile = join(dir, "permissions.json");
-  const tabsFile = join(dir, "tabs.json");
+  const words = () => COPY[o.locale?.() === 'zh-CN' ? 'zh-CN' : 'en'];
+  const dir = join(o.dataDir, 'browser');
+  const answersFile = join(dir, 'permissions.json');
+  const tabsFile = join(dir, 'tabs.json');
   let answers = readAnswers(
     (() => {
       try {
-        return JSON.parse(readFileSync(answersFile, "utf8"));
+        return JSON.parse(readFileSync(answersFile, 'utf8'));
       } catch {
         return null;
       }
@@ -464,7 +464,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
   const savedTabs: Record<string, SavedProjectTabs> = readSavedTabs(
     (() => {
       try {
-        return JSON.parse(readFileSync(tabsFile, "utf8"));
+        return JSON.parse(readFileSync(tabsFile, 'utf8'));
       } catch {
         return null;
       }
@@ -494,7 +494,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       let activeIndex = 0;
       for (const tab of p.tabs) {
         const safe = shownAddress(addressOf(tab)).text;
-        if (!safe || navigation(safe) !== "load" || safe === "about:blank") continue;
+        if (!safe || navigation(safe) !== 'load' || safe === 'about:blank') continue;
         if (tab.id === p.active) activeIndex = urls.length;
         urls.push(safe);
       }
@@ -535,7 +535,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     glideResolve: (() => void) | null;
   };
   const agentCursors = new Map<BrowserWindow, AgentCursorEntry>();
-  const hostFocusScopes = new Map<BrowserWindow, "browser" | "agent">();
+  const hostFocusScopes = new Map<BrowserWindow, 'browser' | 'agent'>();
   let lastBounds = FIRST_BOUNDS;
 
   function applyFloatingDockBounds(
@@ -553,7 +553,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
   }
 
   function ensureFloatingDock(win: BrowserWindow) {
-    const currentLocale: DesktopLocale = o.locale?.() === "zh-CN" ? "zh-CN" : "en";
+    const currentLocale: DesktopLocale = o.locale?.() === 'zh-CN' ? 'zh-CN' : 'en';
     const existing = floatingDocks.get(win);
     if (existing) {
       if (existing.locale !== currentLocale && !existing.view.webContents.isDestroyed()) {
@@ -582,28 +582,28 @@ export function createAppBrowser(o: AppBrowserOptions) {
         devTools: false,
       },
     });
-    view.setBackgroundColor("#00000000");
+    view.setBackgroundColor('#00000000');
     view.setVisible(false);
     win.contentView.addChildView(view);
     const entry = { view, shown: false, bounds: null as AppBrowserBounds | null, locale: currentLocale };
     const wc = view.webContents;
     const handleDockAction = (url: string) => {
       if (win.isDestroyed()) return;
-      if (url === "https://dock.openkino.invalid/toggle-agent") {
+      if (url === 'https://dock.openkino.invalid/toggle-agent') {
         o.toggleAgentPanel?.(win);
-      } else if (url === "https://dock.openkino.invalid/browser-settings") {
+      } else if (url === 'https://dock.openkino.invalid/browser-settings') {
         o.openBrowserSettings?.(win);
       }
     };
     wc.setWindowOpenHandler(({ url }) => {
       handleDockAction(url);
-      return { action: "deny" };
+      return { action: 'deny' };
     });
-    wc.on("will-navigate", (event, url) => {
+    wc.on('will-navigate', (event, url) => {
       event.preventDefault();
       handleDockAction(url);
     });
-    wc.on("did-finish-load", () => {
+    wc.on('did-finish-load', () => {
       if (!win.isDestroyed() && entry.bounds) applyFloatingDockBounds(win, entry);
     });
     void wc
@@ -687,7 +687,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
         devTools: false,
       },
     });
-    view.setBackgroundColor("#00000000");
+    view.setBackgroundColor('#00000000');
     view.setVisible(false);
     win.contentView.addChildView(view);
     const entry: AgentCursorEntry = {
@@ -698,22 +698,22 @@ export function createAppBrowser(o: AppBrowserOptions) {
       tabId: null,
       x: 0,
       y: 0,
-      label: "Agent",
+      label: 'Agent',
       hideTimer: null,
       glideTimer: null,
       glideResolve: null,
     };
     const wc = view.webContents;
-    wc.setWindowOpenHandler(() => ({ action: "deny" }));
-    wc.on("will-navigate", event => {
+    wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+    wc.on('will-navigate', event => {
       event.preventDefault();
     });
-    wc.on("did-finish-load", () => {
+    wc.on('did-finish-load', () => {
       entry.ready = true;
       if (!win.isDestroyed() && entry.shown) {
         const placed = placements.get(win);
         if (placed?.bounds) applyCursorBounds(win, entry, placed.bounds);
-        if (typeof wc.executeJavaScript === "function") {
+        if (typeof wc.executeJavaScript === 'function') {
           void wc
             .executeJavaScript(`window.__openkinoCursor?.("move", ${JSON.stringify(entry.label)})`)
             .catch(() => undefined);
@@ -739,6 +739,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       if (cursor.projectId === projectId && (!tabId || cursor.tabId === tabId)) hideCursorEntry(cursor);
     }
   }
+
   const asking = new Map<string, Promise<{ allow: boolean; remember: boolean }>>();
 
   const projectOf = (projectId: string) => {
@@ -768,7 +769,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     return p?.tabs.find(t => t.id === (tabId ?? p.active)) ?? null;
   };
   const addressOf = (tab: Tab) =>
-    tab.typed ?? tab.failed?.address ?? (tab.view.webContents.isDestroyed() ? "" : tab.view.webContents.getURL());
+    tab.typed ?? tab.failed?.address ?? (tab.view.webContents.isDestroyed() ? '' : tab.view.webContents.getURL());
   /** The window a project's dialogs belong to: the one that last placed it, else the focused one. */
   const windowFor = (projectId: string) => {
     let found: BrowserWindow | null = null;
@@ -781,6 +782,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
   };
 
   const told = new Set<string>();
+
   function tell(projectId: string) {
     if (told.has(projectId)) return;
     told.add(projectId);
@@ -791,6 +793,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
   }
 
   let ses: Session | null = null;
+
   function theSession() {
     if (ses) return ses;
     const s = session.fromPartition(BROWSER_PARTITION);
@@ -806,37 +809,37 @@ export function createAppBrowser(o: AppBrowserOptions) {
     s.setPermissionCheckHandler((contents, name, origin, details) => {
       const entry = contents ? byContents.get(contents.id) : null;
       if (!entry || !contents || contents.isDestroyed()) return false;
-      const page = pageOf(contents, origin || details.requestingUrl || "", details.isMainFrame);
+      const page = pageOf(contents, origin || details.requestingUrl || '', details.isMainFrame);
       const verdict = permission(name, page);
-      if (verdict !== "ask") return verdict === "allow";
+      if (verdict !== 'ask') return verdict === 'allow';
       return permissionKeys(name, details as { mediaType?: string }).every(
-        key => answers[page.site ?? ""]?.[key] === "allow",
+        key => answers[page.site ?? '']?.[key] === 'allow',
       );
     });
     s.setDevicePermissionHandler(() => false);
     s.webRequest.onBeforeRequest((details, callback) => {
-      const page = details.webContents && !details.webContents.isDestroyed() ? details.webContents.getURL() : "";
+      const page = details.webContents && !details.webContents.isDestroyed() ? details.webContents.getURL() : '';
       if (
         request({
           url: details.url,
           type: details.resourceType,
           top: page || details.referrer || null,
           own: o.ownOrigins(),
-        }) === "block"
+        }) === 'block'
       ) {
         callback({ cancel: true });
         return;
       }
       // A form sent by POST while an Agent acts on the tab, some other way than the page's form (which the driver holds
       // in the page): it waits here for the person.
-      const entry = typeof details.webContentsId === "number" ? byContents.get(details.webContentsId) : null;
+      const entry = typeof details.webContentsId === 'number' ? byContents.get(details.webContentsId) : null;
       const posts = entry?.tab.posts;
       const now = Date.now();
       if (
         entry &&
         posts &&
-        details.method === "POST" &&
-        (details.resourceType === "mainFrame" || details.resourceType === "subFrame") &&
+        details.method === 'POST' &&
+        (details.resourceType === 'mainFrame' || details.resourceType === 'subFrame') &&
         posts.heldUntil > now
       ) {
         if (
@@ -865,7 +868,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       }
       callback({ cancel: false });
     });
-    s.on("will-download", (event, item, contents) => download(event, item, contents));
+    s.on('will-download', (event, item, contents) => download(event, item, contents));
     return s;
   }
 
@@ -876,28 +879,28 @@ export function createAppBrowser(o: AppBrowserOptions) {
     return {
       site,
       mainFrame: isMainFrame !== false && site === siteOf(top),
-      secure: state === "secure" || state === "local",
+      secure: state === 'secure' || state === 'local',
     };
   }
 
   async function decide(contents: WebContents | null, name: string, details: Record<string, unknown>) {
     const entry = contents ? byContents.get(contents.id) : null;
     if (!entry || !contents || contents.isDestroyed()) return false;
-    if (name === "openExternal") {
-      void openOutside(entry.projectId, String(details?.externalURL ?? ""), contents);
+    if (name === 'openExternal') {
+      void openOutside(entry.projectId, String(details?.externalURL ?? ''), contents);
       return false;
     }
-    const page = pageOf(contents, String(details?.requestingUrl ?? ""), details?.isMainFrame as boolean | undefined);
+    const page = pageOf(contents, String(details?.requestingUrl ?? ''), details?.isMainFrame as boolean | undefined);
     const verdict = permission(name, page);
-    if (verdict !== "ask" || !page.site) return verdict === "allow";
+    if (verdict !== 'ask' || !page.site) return verdict === 'allow';
     const site = page.site;
     const keys = permissionKeys(name, details as { mediaTypes?: string[] });
-    if (keys.some(key => answers[site]?.[key] === "deny" || entry.tab.refusedHere.has(key))) return false;
-    const open = keys.filter(key => answers[site]?.[key] !== "allow");
+    if (keys.some(key => answers[site]?.[key] === 'deny' || entry.tab.refusedHere.has(key))) return false;
+    const open = keys.filter(key => answers[site]?.[key] !== 'allow');
     if (open.length) {
       const answer = await ask(entry.projectId, site, open);
       if (answer.remember) {
-        for (const key of open) (answers[site] ??= {})[key] = answer.allow ? "allow" : "deny";
+        for (const key of open) (answers[site] ??= {})[key] = answer.allow ? 'allow' : 'deny';
         keepAnswers();
       } else if (!answer.allow) for (const key of open) entry.tab.refusedHere.add(key);
       if (!answer.allow) return false;
@@ -906,7 +909,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
   }
 
   function ask(projectId: string, site: string, keys: string[]) {
-    const what = keys.includes("camera") && keys.includes("microphone") ? "camera+microphone" : keys[0];
+    const what = keys.includes('camera') && keys.includes('microphone') ? 'camera+microphone' : keys[0];
     const id = `${site} ${what}`;
     const open = asking.get(id);
     if (open) return open;
@@ -914,7 +917,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     const answered = messageBox(
       projectId,
       failClosedDialogOptions({
-        message: (w.ask[what] ?? w.ask.notifications).replaceAll("{host}", shownAddress(site).host),
+        message: (w.ask[what] ?? w.ask.notifications).replaceAll('{host}', shownAddress(site).host),
         detail: site,
         denyLabel: w.deny,
         allowLabel: w.allow,
@@ -930,12 +933,12 @@ export function createAppBrowser(o: AppBrowserOptions) {
   async function systemAccess(keys: string[]) {
     if (!mac) return true;
     for (const key of keys)
-      if ((key === "camera" || key === "microphone") && !(await systemPreferences.askForMediaAccess(key))) return false;
+      if ((key === 'camera' || key === 'microphone') && !(await systemPreferences.askForMediaAccess(key))) return false;
     return true;
   }
 
   async function openOutside(projectId: string, address: string, contents: WebContents) {
-    if (navigation(address) !== "outside" || contents.isDestroyed()) return;
+    if (navigation(address) !== 'outside' || contents.isDestroyed()) return;
     const id = `outside ${address}`;
     if (asking.has(id)) return;
     const w = words();
@@ -969,9 +972,9 @@ export function createAppBrowser(o: AppBrowserOptions) {
       const w = words();
       const win = windowFor(entry.projectId);
       const options: Electron.MessageBoxSyncOptions = failClosedDialogOptions({
-        type: "warning",
-        message: w.risky.replaceAll("{name}", name),
-        detail: w.riskyDetail.replaceAll("{host}", shownAddress(item.getURL()).host || shownAddress(page).host),
+        type: 'warning',
+        message: w.risky.replaceAll('{name}', name),
+        detail: w.riskyDetail.replaceAll('{host}', shownAddress(item.getURL()).host || shownAddress(page).host),
         denyLabel: w.discard,
         allowLabel: w.keep,
       });
@@ -981,9 +984,9 @@ export function createAppBrowser(o: AppBrowserOptions) {
       }
     }
     const media = MEDIA.test(name);
-    const agentTriggered = entry.tab.lastActor.kind === "agent" || entry.tab.posts.heldUntil > Date.now();
+    const agentTriggered = entry.tab.lastActor.kind === 'agent' || entry.tab.posts.heldUntil > Date.now();
     const agentCanWrite =
-      entry.tab.lastActor.kind === "agent" ? entry.tab.lastActor.canWriteCanvas : entry.tab.posts.canWriteCanvas;
+      entry.tab.lastActor.kind === 'agent' ? entry.tab.lastActor.canWriteCanvas : entry.tab.posts.canWriteCanvas;
     const canImportToCanvas = media && (!agentTriggered || !!agentCanWrite);
     if (media && agentTriggered && !canImportToCanvas) {
       event.preventDefault();
@@ -991,59 +994,59 @@ export function createAppBrowser(o: AppBrowserOptions) {
       const row: AppBrowserDownload = {
         id: randomUUID(),
         name,
-        state: "failed",
+        state: 'failed',
         received: 0,
         total: item.getTotalBytes(),
         path: null,
-        error: "Edit access is required for an Agent to download media onto the canvas.",
+        error: 'Edit access is required for an Agent to download media onto the canvas.',
       };
       p.downloads.push(row);
       if (p.downloads.length > DOWNLOADS_KEPT) p.downloads.shift();
       tell(entry.projectId);
       return;
     }
-    const folder = canImportToCanvas ? join(dir, "downloads", randomUUID()) : app.getPath("downloads");
+    const folder = canImportToCanvas ? join(dir, 'downloads', randomUUID()) : app.getPath('downloads');
     mkdirSync(folder, { recursive: true });
     item.setSavePath(canImportToCanvas ? join(folder, name) : uniquePath(folder, name));
     const p = projectOf(entry.projectId);
     const row: AppBrowserDownload = {
       id: randomUUID(),
       name,
-      state: "progressing",
+      state: 'progressing',
       received: 0,
       total: item.getTotalBytes(),
       path: null,
     };
     p.downloads.push(row);
     if (p.downloads.length > DOWNLOADS_KEPT) p.downloads.shift();
-    const update = (state: AppBrowserDownload["state"], pathOverride?: string | null) => {
+    const update = (state: AppBrowserDownload['state'], pathOverride?: string | null) => {
       const nextPath = pathOverride !== undefined ? pathOverride : item.getSavePath() || null;
       Object.assign(row, { state, received: item.getReceivedBytes(), total: item.getTotalBytes(), path: nextPath });
       tell(entry.projectId);
     };
-    item.on("updated", (_event, state) => update(state === "interrupted" ? "interrupted" : "progressing"));
-    item.once("done", (_event, state) => {
+    item.on('updated', (_event, state) => update(state === 'interrupted' ? 'interrupted' : 'progressing'));
+    item.once('done', (_event, state) => {
       const path = item.getSavePath();
-      if (state !== "completed") {
+      if (state !== 'completed') {
         update(state);
         return;
       }
       if (!canImportToCanvas) {
-        markFromWeb(path, item.getURL(), () => update("completed"));
+        markFromWeb(path, item.getURL(), () => update('completed'));
         return;
       }
-      update("completed");
+      update('completed');
       o.importDownload(entry.projectId, { path, url: item.getURL(), page }, () => {
-        if (projects.get(entry.projectId) !== p) throw new Error("The browser project was closed.");
+        if (projects.get(entry.projectId) !== p) throw new Error('The browser project was closed.');
         if (agentTriggered) agentCanWrite!();
       }).then(
         nodeIds => {
           row.nodeIds = nodeIds;
-          update("imported", null);
+          update('imported', null);
         },
         error => {
           row.error = error instanceof Error ? error.message : String(error);
-          update("failed", null);
+          update('failed', null);
         },
       );
     });
@@ -1051,9 +1054,9 @@ export function createAppBrowser(o: AppBrowserOptions) {
   }
 
   function uniquePath(folder: string, name: string) {
-    const dot = name.lastIndexOf(".");
+    const dot = name.lastIndexOf('.');
     const stem = dot > 0 ? name.slice(0, dot) : name,
-      ext = dot > 0 ? name.slice(dot) : "";
+      ext = dot > 0 ? name.slice(dot) : '';
     for (let n = 0; ; n++) {
       const candidate = join(folder, n ? `${stem} (${n})${ext}` : name);
       if (!existsSync(candidate)) return candidate;
@@ -1064,17 +1067,17 @@ export function createAppBrowser(o: AppBrowserOptions) {
   function markFromWeb(path: string, address: string, then: () => void) {
     if (mac)
       execFile(
-        "/usr/bin/xattr",
-        ["-w", "com.apple.quarantine", `0081;${Math.floor(Date.now() / 1000).toString(16)};OpenKino;`, path],
+        '/usr/bin/xattr',
+        ['-w', 'com.apple.quarantine', `0081;${Math.floor(Date.now() / 1000).toString(16)};OpenKino;`, path],
         error => {
           if (error) log(`browser: download not marked (${error.message})`);
           then();
         },
       );
-    else if (process.platform === "win32")
+    else if (process.platform === 'win32')
       writeFile(
         `${path}:Zone.Identifier`,
-        `[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=${siteOf(address) ?? "about:internet"}\r\n`,
+        `[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=${siteOf(address) ?? 'about:internet'}\r\n`,
         error => {
           if (error) log(`browser: download not marked (${error.message})`);
           then();
@@ -1083,12 +1086,12 @@ export function createAppBrowser(o: AppBrowserOptions) {
     else then();
   }
 
-  app.on("select-client-certificate", (event, contents, _url, _list, callback) => {
+  app.on('select-client-certificate', (event, contents, _url, _list, callback) => {
     if (!contents || !byContents.has(contents.id)) return;
     event.preventDefault();
     (callback as (certificate?: Electron.Certificate) => void)();
   });
-  app.on("certificate-error", (event, contents, _url, _error, _certificate, callback) => {
+  app.on('certificate-error', (event, contents, _url, _error, _certificate, callback) => {
     if (!byContents.has(contents.id)) return;
     event.preventDefault();
     callback(false);
@@ -1130,7 +1133,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
         safeDialogs: true,
         spellcheck: false,
         enableWebSQL: false,
-        autoplayPolicy: "document-user-activation-required",
+        autoplayPolicy: 'document-user-activation-required',
         devTools: !app.isPackaged,
       },
     });
@@ -1140,7 +1143,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     const tab: Tab = {
       id: randomUUID(),
       view,
-      title: "",
+      title: '',
       favicon: null,
       faviconSite: null,
       faviconSeq: 0,
@@ -1154,14 +1157,14 @@ export function createAppBrowser(o: AppBrowserOptions) {
       refusedHere: new Set(),
       driver: null,
       held: false,
-      lastActor: { kind: "human" },
-      posts: { heldUntil: 0, by: "", allowed: 0, allowedUntil: 0, allowedAction: null, canWriteCanvas: undefined },
+      lastActor: { kind: 'human' },
+      posts: { heldUntil: 0, by: '', allowed: 0, allowedUntil: 0, allowedAction: null, canWriteCanvas: undefined },
     };
     // Attached from the start, out of sight, so an Agent can read and capture it before it is first shown.
     attach(tab, owner);
     const page = view.webContents;
     byContents.set(page.id, { projectId, tab });
-    page.setWebRTCIPHandlingPolicy("default_public_interface_only");
+    page.setWebRTCIPHandlingPolicy('default_public_interface_only');
     const changed = () => tell(projectId);
 
     const blocksPublicToLocal = (targetUrl: string) => {
@@ -1170,58 +1173,58 @@ export function createAppBrowser(o: AppBrowserOptions) {
       return Boolean(fromHost && !isLocalHost(fromHost) && toHost && isLocalHost(toHost));
     };
     page.setWindowOpenHandler(({ url, disposition }) => {
-      if (blocksPublicToLocal(url)) return { action: "deny" };
+      if (blocksPublicToLocal(url)) return { action: 'deny' };
       const verdict = navigation(url);
       const p = projectOf(projectId);
-      if (verdict === "load" && p.may(p.tabs.length))
+      if (verdict === 'load' && p.may(p.tabs.length))
         setImmediate(() => {
           if (p.tabs.includes(tab) && projects.get(projectId) === p)
-            api.open(projectId, tab.host, url, { front: disposition !== "background-tab" });
+            api.open(projectId, tab.host, url, { front: disposition !== 'background-tab' });
         });
-      else if (verdict === "outside") void openOutside(projectId, url, page);
-      return { action: "deny" };
+      else if (verdict === 'outside') void openOutside(projectId, url, page);
+      return { action: 'deny' };
     });
     const guard = (event: { preventDefault: () => void }, url: string) => {
       if (blocksPublicToLocal(url)) {
         event.preventDefault();
         tab.typed = null;
         resetFavicon(tab);
-        tab.failed = { code: "refused", text: "refused", address: url };
+        tab.failed = { code: 'refused', text: 'refused', address: url };
         show();
         changed();
         return;
       }
       const verdict = navigation(url);
-      if (verdict === "load") return;
+      if (verdict === 'load') return;
       event.preventDefault();
-      if (verdict === "outside") void openOutside(projectId, url, page);
+      if (verdict === 'outside') void openOutside(projectId, url, page);
     };
-    page.on("will-navigate", (event, url) => guard(event, url));
-    page.on("will-redirect", (event, url, _inPage, isMainFrame) => {
+    page.on('will-navigate', (event, url) => guard(event, url));
+    page.on('will-redirect', (event, url, _inPage, isMainFrame) => {
       if (isMainFrame) guard(event, url);
     });
-    page.on("will-attach-webview", event => event.preventDefault());
-    page.on("will-prevent-unload", event => event.preventDefault());
-    page.on("select-bluetooth-device", (event, _devices, callback) => {
+    page.on('will-attach-webview', event => event.preventDefault());
+    page.on('will-prevent-unload', event => event.preventDefault());
+    page.on('select-bluetooth-device', (event, _devices, callback) => {
       event.preventDefault();
-      callback("");
+      callback('');
     });
-    page.on("did-start-loading", () => {
+    page.on('did-start-loading', () => {
       tab.loading = true;
       changed();
     });
-    page.on("did-stop-loading", () => {
+    page.on('did-stop-loading', () => {
       tab.loading = false;
       tab.typed = null;
       changed();
     });
-    page.on("did-start-navigation", details => {
+    page.on('did-start-navigation', details => {
       if (!details.isMainFrame || details.isSameDocument) return;
       tab.failed = null;
       show();
       changed();
     });
-    page.on("did-navigate", (_event, url) => {
+    page.on('did-navigate', (_event, url) => {
       tab.docGeneration += 1;
       // Invalidate any in-flight favicon fetch on every main-document navigation (even same-origin).
       tab.faviconSeq += 1;
@@ -1234,17 +1237,17 @@ export function createAppBrowser(o: AppBrowserOptions) {
       syncSavedTabs(projectId);
       changed();
     });
-    page.on("did-navigate-in-page", (_event, _url, isMainFrame) => {
+    page.on('did-navigate-in-page', (_event, _url, isMainFrame) => {
       if (isMainFrame) {
         syncSavedTabs(projectId);
         changed();
       }
     });
-    page.on("page-title-updated", (_event, title) => {
+    page.on('page-title-updated', (_event, title) => {
       tab.title = String(title).slice(0, 300);
       changed();
     });
-    page.on("page-favicon-updated", (_event, favicons) => {
+    page.on('page-favicon-updated', (_event, favicons) => {
       if (tab.failed || tab.crashed || page.isDestroyed()) return;
       // Always advance sequence so even empty or rejected candidate lists cancel stale earlier fetches.
       const seq = ++tab.faviconSeq;
@@ -1263,7 +1266,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
         for (const candidate of candidates) {
           if (tab.faviconSeq !== seq || tab.docGeneration !== gen || tab.failed || tab.crashed || page.isDestroyed())
             return;
-          const dataUrl = candidate.startsWith("data:")
+          const dataUrl = candidate.startsWith('data:')
             ? candidate
             : await fetchFaviconDataUrl(candidate).catch(() => null);
           if (tab.faviconSeq !== seq || tab.docGeneration !== gen || tab.failed || tab.crashed || page.isDestroyed())
@@ -1291,7 +1294,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
         }
       })();
     });
-    page.on("did-fail-load", (_event, code, text, address, isMainFrame) => {
+    page.on('did-fail-load', (_event, code, text, address, isMainFrame) => {
       if (!isMainFrame || code === -3) return;
       tab.typed = null;
       resetFavicon(tab);
@@ -1299,17 +1302,17 @@ export function createAppBrowser(o: AppBrowserOptions) {
       show();
       changed();
     });
-    page.on("render-process-gone", (_event, details) => {
-      if (details.reason === "clean-exit") return;
+    page.on('render-process-gone', (_event, details) => {
+      if (details.reason === 'clean-exit') return;
       tab.crashed = true;
       resetFavicon(tab);
       log(`browser: a tab's page is gone (${details.reason})`);
       show();
       changed();
     });
-    page.on("before-input-event", (event, input) => {
+    page.on('before-input-event', (event, input) => {
       if (
-        input.type !== "keyDown" ||
+        input.type !== 'keyDown' ||
         input.isAutoRepeat ||
         !(mac ? input.meta : input.control) ||
         input.alt ||
@@ -1325,20 +1328,20 @@ export function createAppBrowser(o: AppBrowserOptions) {
             api.open(projectId, tab.host, null);
             o.focusAddress?.(projectId);
           },
-          "[": () => api.back(projectId, tab.id),
-          "]": () => api.forward(projectId, tab.id),
+          '[': () => api.back(projectId, tab.id),
+          ']': () => api.forward(projectId, tab.id),
         } as Record<string, (() => void) | undefined>
       )[input.key.toLowerCase()];
       if (!act) return;
       event.preventDefault();
       act();
     });
-    page.on("context-menu", (_event, params) => {
+    page.on('context-menu', (_event, params) => {
       // An Agent's right click is not the person's: no menu over their screen.
       if (tab.posts.heldUntil > Date.now()) return;
       const w = words().menu;
       const items: Electron.MenuItemConstructorOptions[] = [];
-      const link = params.linkURL && navigation(params.linkURL) === "load" ? params.linkURL : null;
+      const link = params.linkURL && navigation(params.linkURL) === 'load' ? params.linkURL : null;
       if (link)
         items.push(
           {
@@ -1348,22 +1351,22 @@ export function createAppBrowser(o: AppBrowserOptions) {
             },
           },
           { label: w.copyLink, click: () => clipboard.writeText(link) },
-          { type: "separator" },
+          { type: 'separator' },
         );
-      if (params.mediaType === "image" && params.srcURL && navigation(params.srcURL) === "load")
+      if (params.mediaType === 'image' && params.srcURL && navigation(params.srcURL) === 'load')
         items.push(
           { label: w.saveImage, click: () => page.downloadURL(params.srcURL) },
           { label: w.copyImage, click: () => clipboard.writeText(params.srcURL) },
-          { type: "separator" },
+          { type: 'separator' },
         );
       if (params.isEditable)
         items.push(
-          { label: w.cut, role: "cut", enabled: params.editFlags.canCut },
-          { label: w.copy, role: "copy", enabled: params.editFlags.canCopy },
-          { label: w.paste, role: "paste", enabled: params.editFlags.canPaste },
-          { type: "separator" },
+          { label: w.cut, role: 'cut', enabled: params.editFlags.canCut },
+          { label: w.copy, role: 'copy', enabled: params.editFlags.canCopy },
+          { label: w.paste, role: 'paste', enabled: params.editFlags.canPaste },
+          { type: 'separator' },
         );
-      else if (params.selectionText) items.push({ label: w.copy, role: "copy" }, { type: "separator" });
+      else if (params.selectionText) items.push({ label: w.copy, role: 'copy' }, { type: 'separator' });
       items.push(
         { label: w.back, enabled: page.navigationHistory.canGoBack(), click: () => api.back(projectId, tab.id) },
         {
@@ -1375,7 +1378,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       );
       Menu.buildFromTemplate(items).popup();
     });
-    page.once("destroyed", () => {
+    page.once('destroyed', () => {
       byContents.delete(page.id);
       if (tab.driver) clearTimeout(tab.driver.timer);
     });
@@ -1396,8 +1399,8 @@ export function createAppBrowser(o: AppBrowserOptions) {
     for (const [projectId, p] of projects)
       for (const tab of p.tabs) {
         const at = front.get(tab);
-        const currentUrl = tab.view.webContents.isDestroyed() ? "" : tab.view.webContents.getURL();
-        const on = at && !tab.failed && !tab.crashed && shownAddress(currentUrl).state !== "none";
+        const currentUrl = tab.view.webContents.isDestroyed() ? '' : tab.view.webContents.getURL();
+        const on = at && !tab.failed && !tab.crashed && shownAddress(currentUrl).state !== 'none';
         if (on) {
           const moved = tab.host !== at.win;
           attach(tab, at.win);
@@ -1467,14 +1470,14 @@ export function createAppBrowser(o: AppBrowserOptions) {
   function load(projectId: string, tab: Tab, address: string) {
     const page = tab.view.webContents;
     const verdict = navigation(address);
-    if (verdict === "outside") {
+    if (verdict === 'outside') {
       void openOutside(projectId, address, page);
       return;
     }
-    if (verdict === "refuse" || request({ url: address, type: "mainFrame", own: o.ownOrigins() }) === "block") {
+    if (verdict === 'refuse' || request({ url: address, type: 'mainFrame', own: o.ownOrigins() }) === 'block') {
       tab.typed = null;
       resetFavicon(tab);
-      tab.failed = { code: "refused", text: "refused", address };
+      tab.failed = { code: 'refused', text: 'refused', address };
       show();
       tell(projectId);
       return;
@@ -1536,7 +1539,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       if (front || !p.active) p.active = tab.id;
       const address = text ? typedAddress(text) : null;
       if (address) load(projectId, tab, address);
-      else if (text) tab.failed = { code: "refused", text: "refused", address: String(text).slice(0, 300) };
+      else if (text) tab.failed = { code: 'refused', text: 'refused', address: String(text).slice(0, 300) };
       show();
       syncSavedTabs(projectId);
       tell(projectId);
@@ -1578,7 +1581,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       owner: BrowserWindow | null,
       tabId: string | null,
       text: string,
-      actor: Tab["lastActor"] = { kind: "human" },
+      actor: Tab['lastActor'] = { kind: 'human' },
     ) {
       const tab = tabOf(projectId, tabId);
       const address = typedAddress(text);
@@ -1591,7 +1594,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       if (!address) {
         tab.typed = null;
         resetFavicon(tab);
-        tab.failed = { code: "refused", text: "refused", address: String(text).slice(0, 300) };
+        tab.failed = { code: 'refused', text: 'refused', address: String(text).slice(0, 300) };
         show();
         tell(projectId);
         return tab.id;
@@ -1610,7 +1613,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     reload(projectId: string, tabId: string | null) {
       const tab = tabOf(projectId, tabId);
       if (!tab || tab.view.webContents.isDestroyed()) return;
-      if (tab.failed && tab.failed.code !== "refused") load(projectId, tab, tab.failed.address);
+      if (tab.failed && tab.failed.code !== 'refused') load(projectId, tab, tab.failed.address);
       else {
         tab.crashed = false;
         tab.view.webContents.reload();
@@ -1644,7 +1647,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       try {
         const img = await tab.view.webContents.capturePage();
         if (img.isEmpty()) return null;
-        return `data:image/jpeg;base64,${img.toJPEG(85).toString("base64")}`;
+        return `data:image/jpeg;base64,${img.toJPEG(85).toString('base64')}`;
       } catch {
         return null;
       }
@@ -1723,7 +1726,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     drivenBy(projectId: string, tabId: string, name: string, canWriteCanvas?: () => void) {
       const tab = tabOf(projectId, tabId);
       if (!tab) return;
-      tab.lastActor = { kind: "agent", canWriteCanvas };
+      tab.lastActor = { kind: 'agent', canWriteCanvas };
       const was = tab.driver?.name;
       if (tab.driver) clearTimeout(tab.driver.timer);
       tab.driver = {
@@ -1742,7 +1745,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       tab.held = held;
       if (held) {
         hideCursorsFor(projectId, tabId);
-        tab.lastActor = { kind: "human" };
+        tab.lastActor = { kind: 'human' };
         if (tab.driver) {
           clearTimeout(tab.driver.timer);
           tab.driver = null;
@@ -1754,7 +1757,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     showCursor(
       projectId: string,
       tabId: string,
-      event: { x: number; y: number; kind: "move" | "click" | "scroll" | "type"; label?: string; animate?: boolean },
+      event: { x: number; y: number; kind: 'move' | 'click' | 'scroll' | 'type'; label?: string; animate?: boolean },
     ): Promise<void> {
       const tab = tabOf(projectId, tabId);
       if (!tab || !tab.shown || !tab.host || tab.host.isDestroyed() || tab.held) return Promise.resolve();
@@ -1766,7 +1769,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       stopCursorGlide(cursor);
       const targetX = Math.max(0, Math.round(event.x));
       const targetY = Math.max(0, Math.round(event.y));
-      const label = (event.label?.trim() || "Agent").slice(0, 12);
+      const label = (event.label?.trim() || 'Agent').slice(0, 12);
       const wasShownHere = cursor.shown && cursor.projectId === projectId && cursor.tabId === tabId;
       const startX = wasShownHere ? cursor.x : Math.max(0, targetX - 42);
       const startY = wasShownHere ? cursor.y : Math.max(0, targetY + 28);
@@ -1782,7 +1785,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
 
       const triggerPulse = () => {
         if (!cursor.ready || cursor.view.webContents.isDestroyed()) return;
-        if (typeof cursor.view.webContents.executeJavaScript === "function") {
+        if (typeof cursor.view.webContents.executeJavaScript === 'function') {
           void cursor.view.webContents
             .executeJavaScript(`window.__openkinoCursor?.(${JSON.stringify(event.kind)}, ${JSON.stringify(label)})`)
             .catch(() => undefined);
@@ -1845,7 +1848,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
       const tab = tabOf(projectId, tabId);
       // Each action starts afresh: a yes given to an earlier one lets nothing of this one through.
       if (tab) {
-        tab.lastActor = { kind: "agent", canWriteCanvas };
+        tab.lastActor = { kind: 'agent', canWriteCanvas };
         tab.posts = {
           heldUntil: Date.now() + ms,
           by: String(agent).slice(0, 60),
@@ -1882,21 +1885,21 @@ export function createAppBrowser(o: AppBrowserOptions) {
       form: HeldForm;
     }): Promise<boolean> {
       const w = words();
-      const host = shownAddress(address).host || shownAddress(form.action).host || "";
+      const host = shownAddress(address).host || shownAddress(form.action).host || '';
       const to = shownAddress(form.action).text || String(form.action).slice(0, 300);
       const fields = form.fields
         .filter(f => f.value)
         .slice(0, 12)
         .map(f => `${f.name}: ${f.value}`);
       const detail = [
-        w.sendTo.replace("{address}", to),
-        ...(form.button ? [w.sendButton.replace("{button}", form.button)] : []),
-        ...(fields.length ? ["", w.sendFields, ...fields] : []),
-      ].join("\n");
+        w.sendTo.replace('{address}', to),
+        ...(form.button ? [w.sendButton.replace('{button}', form.button)] : []),
+        ...(fields.length ? ['', w.sendFields, ...fields] : []),
+      ].join('\n');
       return messageBox(
         projectId,
         failClosedDialogOptions({
-          message: w.send.replaceAll("{agent}", agent || w.agent).replaceAll("{host}", host),
+          message: w.send.replaceAll('{agent}', agent || w.agent).replaceAll('{host}', host),
           detail,
           denyLabel: w.sendNo,
           allowLabel: w.sendYes,
@@ -1904,30 +1907,30 @@ export function createAppBrowser(o: AppBrowserOptions) {
       ).then(({ response }) => response === 1);
     },
     /** Track whether host renderer keyboard focus is currently inside the Agent sidebar so browser shortcuts yield cleanly. */
-    setHostFocusScope(win: BrowserWindow, scope: "browser" | "agent") {
+    setHostFocusScope(win: BrowserWindow, scope: 'browser' | 'agent') {
       hostFocusScopes.set(win, scope);
     },
     /** Intercept window-level menu shortcuts (Cmd/Ctrl+W, Cmd/Ctrl+R) while the built-in browser is visibly open in `win` and focus is not in the Agent panel. */
     handleHostShortcut(win: BrowserWindow, input: Electron.Input): boolean {
       if (
-        input.type !== "keyDown" ||
+        input.type !== 'keyDown' ||
         input.isAutoRepeat ||
         !(mac ? input.meta : input.control) ||
         input.alt ||
         input.shift
       )
         return false;
-      if (hostFocusScopes.get(win) === "agent") return false;
+      if (hostFocusScopes.get(win) === 'agent') return false;
       const placed = placements.get(win);
       if (!placed?.bounds) return false;
       const tab = tabOf(placed.projectId, null);
       if (!tab) return false;
       const key = input.key.toLowerCase();
-      if (key === "w") {
+      if (key === 'w') {
         api.close(placed.projectId, tab.id);
         return true;
       }
-      if (key === "r") {
+      if (key === 'r') {
         api.reload(placed.projectId, tab.id);
         return true;
       }

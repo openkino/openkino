@@ -1,32 +1,32 @@
-import { useEffect, useId, useRef, useState } from "react";
-import * as Menu from "@radix-ui/react-dropdown-menu";
-import { ChevronDown, Pencil, SquarePen, Trash2 } from "lucide-react";
-import type { AgentChatState } from "../../../../packages/shared/ipc/agent-chat-contract";
-import { desktopAgentMenuCopy } from "../../../../packages/shared/i18n/desktop-agent-menu-copy";
-import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
+import { useEffect, useId, useRef, useState } from 'react';
+import * as Menu from '@radix-ui/react-dropdown-menu';
+import { ChevronDown, Pencil, SquarePen, Trash2 } from 'lucide-react';
+import type { AgentChatState } from '../../../../packages/shared/ipc/agent-chat-contract';
+import { desktopAgentMenuCopy } from '../../../../packages/shared/i18n/desktop-agent-menu-copy';
+import { useDesktopCopy, useDesktopLanguage } from '../shared-ui/desktop-language';
 
 export interface AgentChatList {
   chats: AgentChatState[];
-  defaultSource?: AgentChatState["source"];
+  defaultSource?: AgentChatState['source'];
   defaultModel?: string;
   refresh(): void | Promise<void>;
   select(chatId: string): void | Promise<void>;
-  create(source: AgentChatState["source"], model: string): void | Promise<void>;
+  create(source: AgentChatState['source'], model: string): void | Promise<void>;
   rename?(chatId: string, title: string): void | Promise<void>;
   delete?(chatId: string): void | Promise<void>;
 }
 
 const DAY_MS = 86_400_000;
-const CHAT_AGE_ORDER = ["undated", "today", "yesterday", "previous-7-days", "earlier"] as const;
+const CHAT_AGE_ORDER = ['undated', 'today', 'yesterday', 'previous-7-days', 'earlier'] as const;
 export type AgentChatAge = (typeof CHAT_AGE_ORDER)[number];
 
-export function agentChatTitle(chat: AgentChatState, newChat = desktopAgentMenuCopy("zh-CN").untitledChat): string {
+export function agentChatTitle(chat: AgentChatState, newChat = desktopAgentMenuCopy('zh-CN').untitledChat): string {
   const custom = chat.title?.trim();
   if (custom) return custom;
-  const firstUser = chat.messages.find(message => message.role === "user");
+  const firstUser = chat.messages.find(message => message.role === 'user');
   const text = firstUser?.parts
-    .flatMap(part => (part.type === "text" ? [part.text] : []))
-    .join(" ")
+    .flatMap(part => (part.type === 'text' ? [part.text] : []))
+    .join(' ')
     .trim();
   return text || newChat;
 }
@@ -42,12 +42,12 @@ function startOfLocalDay(time: number): number {
 }
 
 export function agentChatAge(updatedAt: number, now: number): AgentChatAge {
-  if (!updatedAt) return "undated";
+  if (!updatedAt) return 'undated';
   const days = Math.round((startOfLocalDay(now) - startOfLocalDay(updatedAt)) / DAY_MS);
-  if (days <= 0) return "today";
-  if (days === 1) return "yesterday";
-  if (days <= 7) return "previous-7-days";
-  return "earlier";
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days <= 7) return 'previous-7-days';
+  return 'earlier';
 }
 
 export function groupAgentChatsByAge(
@@ -99,10 +99,10 @@ export function AgentChatSwitcher({
   container: HTMLElement | null;
 }) {
   const copy = useDesktopCopy();
-  const menuCopy = desktopAgentMenuCopy(useDesktopLanguage()?.locale ?? "en");
+  const menuCopy = desktopAgentMenuCopy(useDesktopLanguage()?.locale ?? 'en');
   const [openedAt, setOpenedAt] = useState<number | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameDraft, setRenameDraft] = useState("");
+  const [renameDraft, setRenameDraft] = useState('');
   const groupId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const renameInputRef = useRef<HTMLInputElement>(null);
@@ -130,9 +130,9 @@ export function AgentChatSwitcher({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat || !trigger.current!.checkVisibility()) return;
-      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "t") {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 't') {
         // Yield Cmd/Ctrl+T to the active built-in browser unless focus is explicitly inside the Agent panel.
-        const browserVisible = Boolean(document.querySelector(".app-browser"));
+        const browserVisible = Boolean(document.querySelector('.app-browser'));
         const inAgentPanel = Boolean(
           document.activeElement?.closest('.agent-panel, .openkino-agent-chat, [data-testid="agent-panel"]'),
         );
@@ -141,23 +141,23 @@ export function AgentChatSwitcher({
         create();
         return;
       }
-      if (event.ctrlKey && !event.metaKey && !event.altKey && event.key === "Tab") {
+      if (event.ctrlKey && !event.metaKey && !event.altKey && event.key === 'Tab') {
         event.preventDefault();
         const step: 1 | -1 = event.shiftKey ? -1 : 1;
         const nextId = adjacentAgentChatId(rows, state.sessionId, step, Date.now());
         if (nextId) void list.select(nextId);
       }
     };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   });
 
   const revealCurrent = (node: HTMLElement | null) => {
-    node?.scrollIntoView?.({ block: "nearest" });
+    node?.scrollIntoView?.({ block: 'nearest' });
   };
 
   return (
-    <div className="openkino-agent-switcher" data-chat-selector="">
+    <div className='openkino-agent-switcher' data-chat-selector=''>
       <Menu.Root
         modal={false}
         open={openedAt !== null}
@@ -170,30 +170,30 @@ export function AgentChatSwitcher({
         <Menu.Trigger asChild>
           <button
             ref={trigger}
-            type="button"
-            className="openkino-agent-switcher-trigger"
-            data-testid="agent-chat-switcher"
+            type='button'
+            className='openkino-agent-switcher-trigger'
+            data-testid='agent-chat-switcher'
           >
-            <span className="openkino-agent-chat-title">{agentChatTitle(state, menuCopy.untitledChat)}</span>
+            <span className='openkino-agent-chat-title'>{agentChatTitle(state, menuCopy.untitledChat)}</span>
             <span
-              className="openkino-agent-chat-dot"
-              data-testid="agent-status"
+              className='openkino-agent-chat-dot'
+              data-testid='agent-status'
               data-running={state.running}
-              aria-hidden="true"
+              aria-hidden='true'
             />
-            <ChevronDown aria-hidden="true" />
+            <ChevronDown aria-hidden='true' />
           </button>
         </Menu.Trigger>
         <Menu.Portal container={container}>
           <Menu.Content
-            className="openkino-agent-menu openkino-agent-chat-menu"
-            data-testid="agent-chat-list"
-            align="start"
+            className='openkino-agent-menu openkino-agent-chat-menu'
+            data-testid='agent-chat-list'
+            align='start'
             sideOffset={4}
             collisionPadding={8}
             collisionBoundary={container ?? undefined}
           >
-            <div className="openkino-agent-chat-menu-rows">
+            <div className='openkino-agent-chat-menu-rows'>
               {groups.map(({ age, rows: groupRows }) => {
                 const heading = menuCopy.chatAge[age];
                 const headingId = `${groupId}-${age}`;
@@ -202,8 +202,8 @@ export function AgentChatSwitcher({
                     {heading && (
                       <Menu.Label
                         id={headingId}
-                        className="openkino-agent-menu-label"
-                        data-testid="agent-chat-group-label"
+                        className='openkino-agent-menu-label'
+                        data-testid='agent-chat-group-label'
                       >
                         {heading}
                       </Menu.Label>
@@ -216,26 +216,26 @@ export function AgentChatSwitcher({
                       return (
                         <div
                           key={chat.sessionId}
-                          className="openkino-agent-chat-row"
+                          className='openkino-agent-chat-row'
                           data-active={active}
                           data-running={busy}
                         >
                           {isRenaming ? (
                             <input
                               ref={renameInputRef}
-                              type="text"
-                              className="openkino-agent-chat-rename-input"
-                              data-testid="agent-chat-rename-input"
+                              type='text'
+                              className='openkino-agent-chat-rename-input'
+                              data-testid='agent-chat-rename-input'
                               data-chat-id={chat.sessionId}
                               value={renameDraft}
                               aria-label={menuCopy.renameChat}
                               onChange={event => setRenameDraft(event.target.value)}
                               onKeyDown={event => {
                                 event.stopPropagation();
-                                if (event.key === "Enter") {
+                                if (event.key === 'Enter') {
                                   event.preventDefault();
                                   commitRename(chat.sessionId);
-                                } else if (event.key === "Escape") {
+                                } else if (event.key === 'Escape') {
                                   event.preventDefault();
                                   setRenamingId(null);
                                 }
@@ -245,41 +245,41 @@ export function AgentChatSwitcher({
                           ) : (
                             <Menu.Item
                               ref={active ? revealCurrent : undefined}
-                              className="openkino-agent-menu-item openkino-agent-chat-row-item"
+                              className='openkino-agent-menu-item openkino-agent-chat-row-item'
                               data-chat-id={chat.sessionId}
                               data-active={active}
-                              aria-current={active ? "true" : undefined}
+                              aria-current={active ? 'true' : undefined}
                               textValue={name}
                               onSelect={() => void list.select(chat.sessionId)}
                               onKeyDown={event => {
-                                if (event.key === "Delete" && !busy) {
+                                if (event.key === 'Delete' && !busy) {
                                   event.preventDefault();
                                   remove(chat.sessionId);
-                                } else if (event.key === "F2") {
+                                } else if (event.key === 'F2') {
                                   event.preventDefault();
                                   startRename(chat);
                                 }
                               }}
                             >
-                              <span className="openkino-agent-menu-label-text">{name}</span>
+                              <span className='openkino-agent-menu-label-text'>{name}</span>
                               {busy && (
                                 <span
-                                  className="openkino-agent-chat-row-activity"
-                                  data-testid="agent-chat-row-status"
-                                  data-chat-activity="working"
+                                  className='openkino-agent-chat-row-activity'
+                                  data-testid='agent-chat-row-status'
+                                  data-chat-activity='working'
                                 >
-                                  <span className="openkino-agent-chat-dot" data-running="true" aria-hidden="true" />
+                                  <span className='openkino-agent-chat-dot' data-running='true' aria-hidden='true' />
                                   <span>{copy.running}</span>
                                 </span>
                               )}
                             </Menu.Item>
                           )}
                           {!isRenaming && (
-                            <span className="openkino-agent-chat-row-actions">
+                            <span className='openkino-agent-chat-row-actions'>
                               <button
-                                type="button"
-                                className="openkino-agent-chat-row-more"
-                                data-testid="agent-chat-rename"
+                                type='button'
+                                className='openkino-agent-chat-row-more'
+                                data-testid='agent-chat-rename'
                                 data-chat-id={chat.sessionId}
                                 title={menuCopy.rename}
                                 aria-label={menuCopy.rename}
@@ -289,12 +289,12 @@ export function AgentChatSwitcher({
                                   startRename(chat);
                                 }}
                               >
-                                <Pencil aria-hidden="true" />
+                                <Pencil aria-hidden='true' />
                               </button>
                               <button
-                                type="button"
-                                className="openkino-agent-chat-row-more openkino-agent-menu-item-destructive"
-                                data-testid="agent-chat-delete"
+                                type='button'
+                                className='openkino-agent-chat-row-more openkino-agent-menu-item-destructive'
+                                data-testid='agent-chat-delete'
                                 data-chat-id={chat.sessionId}
                                 title={menuCopy.delete}
                                 aria-label={menuCopy.delete}
@@ -305,7 +305,7 @@ export function AgentChatSwitcher({
                                   if (!busy) remove(chat.sessionId);
                                 }}
                               >
-                                <Trash2 aria-hidden="true" />
+                                <Trash2 aria-hidden='true' />
                               </button>
                             </span>
                           )}
@@ -320,14 +320,14 @@ export function AgentChatSwitcher({
         </Menu.Portal>
       </Menu.Root>
       <button
-        type="button"
-        className="openkino-agent-new-chat"
-        data-testid="agent-new-chat"
+        type='button'
+        className='openkino-agent-new-chat'
+        data-testid='agent-new-chat'
         aria-label={copy.newChat}
         title={copy.newChat}
         onClick={create}
       >
-        <SquarePen aria-hidden="true" />
+        <SquarePen aria-hidden='true' />
       </button>
     </div>
   );

@@ -187,7 +187,7 @@
   border-radius: var(--ok-radius-control);
 }
 .canvas-titlebar .project-name:hover,
-.canvas-titlebar .project-name[aria-expanded="true"] {
+.canvas-titlebar .project-name[aria-expanded='true'] {
   background: var(--ok-hover);
 }
 .canvas-titlebar .project-chip button:focus-visible {
@@ -281,12 +281,12 @@
   font-size: var(--ok-font-sm);
 }
 .home-language .ok-select-trigger:hover:not(:disabled),
-.home-language .ok-select-trigger[data-state="open"] {
+.home-language .ok-select-trigger[data-state='open'] {
   background: var(--home-surface-2);
   border-color: var(--ok-border-subtle);
   color: var(--home-t1);
 }
-.home-language [role="alert"] {
+.home-language [role='alert'] {
   position: absolute;
   top: 100%;
   right: 0;
@@ -314,7 +314,7 @@
   border-radius: var(--ok-radius-chrome);
   white-space: nowrap;
 }
-.home-header .home-tabs [aria-current="page"] {
+.home-header .home-tabs [aria-current='page'] {
   background: var(--home-surface-2);
   color: var(--home-t1);
 }
@@ -460,9 +460,9 @@
     opacity: 0;
   }
 }
-.home[data-window-hidden="true"] h1,
-.home[data-window-hidden="true"] .home-composer,
-.home[data-window-hidden="true"] .home-typing-placeholder i {
+.home[data-window-hidden='true'] h1,
+.home[data-window-hidden='true'] .home-composer,
+.home[data-window-hidden='true'] .home-typing-placeholder i {
   animation-play-state: paused;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -659,7 +659,7 @@
 .home-model-menu button:hover {
   background: var(--ok-hover);
 }
-.home-model-menu [aria-checked="true"] {
+.home-model-menu [aria-checked='true'] {
   background: var(--ok-hover-strong);
 }
 .home-model-menu button:focus-visible {
@@ -945,23 +945,23 @@
   width: min(100%, var(--home-page));
   margin-top: calc(28 * var(--u));
 }
-.home [data-tone="ink"] {
+.home [data-tone='ink'] {
   background: linear-gradient(145deg, var(--home-surface-2), var(--home-bg));
 }
-.home [data-tone="graphite"] {
+.home [data-tone='graphite'] {
   background: linear-gradient(200deg, color-mix(in srgb, var(--home-t3) 55%, var(--home-bg)), var(--home-surface));
 }
-.home [data-tone="moss"] {
+.home [data-tone='moss'] {
   background: linear-gradient(145deg, color-mix(in srgb, var(--home-green) 34%, var(--home-bg)), var(--home-surface));
 }
-.home [data-tone="mint"] {
+.home [data-tone='mint'] {
   background: radial-gradient(
     circle at 75% 20%,
     color-mix(in srgb, var(--home-green) 62%, var(--home-bg)),
     var(--home-surface) 72%
   );
 }
-.home [data-tone="pale"] {
+.home [data-tone='pale'] {
   background: linear-gradient(
     160deg,
     color-mix(in srgb, var(--home-t1) 72%, var(--home-bg)),
@@ -1080,10 +1080,10 @@
   background: #0009;
   color: var(--home-t1);
 }
-.home-promo-page[data-direction="previous"] {
+.home-promo-page[data-direction='previous'] {
   left: calc(10 * var(--u));
 }
-.home-promo-page[data-direction="next"] {
+.home-promo-page[data-direction='next'] {
   right: calc(10 * var(--u));
 }
 /* lucide sizes are fixed attributes; these keep the icons in step with the text. */

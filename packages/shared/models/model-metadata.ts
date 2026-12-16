@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 const text = z.string().trim().min(1).max(300);
 /** Where a downloaded or supplied model came from; shown on the node, read by the Agent. */

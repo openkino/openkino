@@ -1,29 +1,29 @@
-import type { HomeFilePreview } from "../../../packages/shared/ipc/types";
-import { createElectronFilmHost } from "./editor/film-host-electron";
-import { resolvedFilmLibraryUrl } from "./editor/film-host";
-import { validFeedbackScreenshots, writeFeedbackBundle } from "./app/feedback-bundle";
-import { openkinoCloud } from "../../../packages/shared/ipc/openkino-cloud";
-import { resolveDefaultAgentSelection } from "../../../packages/shared/ipc/agent-source-options";
-import { hostMessage, setHostLocale } from "./app/host-message";
+import type { HomeFilePreview } from '../../../packages/shared/ipc/types';
+import { createElectronFilmHost } from './editor/film-host-electron';
+import { resolvedFilmLibraryUrl } from './editor/film-host';
+import { validFeedbackScreenshots, writeFeedbackBundle } from './app/feedback-bundle';
+import { openkinoCloud } from '../../../packages/shared/ipc/openkino-cloud';
+import { resolveDefaultAgentSelection } from '../../../packages/shared/ipc/agent-source-options';
+import { hostMessage, setHostLocale } from './app/host-message';
 import {
   canvasHtmlScheme,
   createCanvasHtmlCards,
   measureCanvasHtmlCard,
   saveCanvasWebpageImage,
-} from "./canvas/canvas-html";
-import { appViewMenuRoles } from "./app/app-menu-roles";
-import { startAppUpdates, type AppUpdates } from "./app/app-update-runtime";
+} from './canvas/canvas-html';
+import { appViewMenuRoles } from './app/app-menu-roles';
+import { startAppUpdates, type AppUpdates } from './app/app-update-runtime';
 import {
   CanvasEditPreparations,
   CanvasEditPreparationError,
   assertCanvasEditPrepared,
-} from "./canvas/canvas-edit-preparation";
-import { withoutGltfCompanions } from "./canvas/model-assets";
-import { configureAppFonts, appFonts, runFontCommand } from "./media/app-fonts";
-import { DesktopPower } from "./app/desktop-power";
-import { fontCommandSchema } from "../../../packages/shared/ipc/font-command";
-import { installedMagpieIcon } from "./app/magpie-icon";
-import { homeFileImporter } from "./app/home-file-import";
+} from './canvas/canvas-edit-preparation';
+import { withoutGltfCompanions } from './canvas/model-assets';
+import { configureAppFonts, appFonts, runFontCommand } from './media/app-fonts';
+import { DesktopPower } from './app/desktop-power';
+import { fontCommandSchema } from '../../../packages/shared/ipc/font-command';
+import { installedMagpieIcon } from './app/magpie-icon';
+import { homeFileImporter } from './app/home-file-import';
 import {
   app,
   BrowserWindow,
@@ -42,80 +42,80 @@ import {
   session as electronSession,
   webContents,
   shell,
-} from "electron";
-import path from "node:path";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { bundledSkillFiles, syncSkills, userSkillRoots } from "./agent/skill-install";
+} from 'electron';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { bundledSkillFiles, syncSkills, userSkillRoots } from './agent/skill-install';
 import {
   installExternalAgentLauncher,
   externalAgentInstructions,
   connectLocalAgents,
   checkLocalAgents,
   pruneLocalAgents,
-} from "./agent/external-agent-setup";
-import { executeLauncher } from "./app/script-launcher";
+} from './agent/external-agent-setup';
+import { executeLauncher } from './app/script-launcher';
 import {
   externalAgentClients,
   isEventWaiterBinding,
   type ExternalAgentClient,
   type ExternalAgentStatus,
-} from "../../../packages/shared/ipc/external-agent";
+} from '../../../packages/shared/ipc/external-agent';
 import {
   checkGenerationPreflight,
   generationNotSubmittedError,
   generationNeedsNativeConfirmation,
   videoGenerationCancelledError,
-} from "../../../packages/shared/models/generation-submission";
-import { promises as fs, mkdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { desktopDistribution, desktopDataRoot, windowAppName } from "./platform/desktop-distribution";
-import { appBuildInfo } from "./app/app-build-info";
-import { DesktopRegistry } from "./app/desktops";
-import { desktopLabel, type DesktopSnapshot } from "../../../packages/shared/ipc/desktops";
-import { randomUUID } from "node:crypto";
-import { z } from "zod";
-import { placeMediaGroup } from "../../../packages/shared/media/media-placement";
-import sharp from "sharp";
-import { doodleAlignInputSchema } from "../../../packages/shared/media/image-doodle";
-import { desktopEnhanceCommitSchema, desktopEnhanceStatusSchema } from "../../../packages/shared/media/image-upscale";
-import { ImageAnnotationSaves } from "./canvas/image-annotation-saves";
+} from '../../../packages/shared/models/generation-submission';
+import { promises as fs, mkdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { desktopDistribution, desktopDataRoot, windowAppName } from './platform/desktop-distribution';
+import { appBuildInfo } from './app/app-build-info';
+import { DesktopRegistry } from './app/desktops';
+import { desktopLabel, type DesktopSnapshot } from '../../../packages/shared/ipc/desktops';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { placeMediaGroup } from '../../../packages/shared/media/media-placement';
+import sharp from 'sharp';
+import { doodleAlignInputSchema } from '../../../packages/shared/media/image-doodle';
+import { desktopEnhanceCommitSchema, desktopEnhanceStatusSchema } from '../../../packages/shared/media/image-upscale';
+import { ImageAnnotationSaves } from './canvas/image-annotation-saves';
 import {
   annotationSaveSourceSchema,
   annotationSaveCommitSchema,
   annotationSaveStatusSchema,
-} from "../../../packages/shared/media/image-annotation-save";
-import { AsyncLocalStorage } from "node:async_hooks";
-import { deleteProjectFromUI, projectDeletionBlocker } from "./canvas/project-deletion";
-import { showProjectDeletionConfirmation } from "./canvas/project-deletion-dialog";
-import { WindowDragController } from "./app/window-drag";
-import { attachWindowBounds, initialWindowBounds } from "./app/window-bounds";
-import { CanvasAgentTools } from "./agent/canvas-agent-tools";
-import { ChatStore as PersistentAgentChatStore } from "./agent/chat-store";
-import { ChatWindows } from "./agent/chat-windows";
-import { AgentIpcHub, createAgentChatService } from "./agent/ipc-hub";
-import { AgentReplyForms } from "./agent/reply-forms";
-import { replyFormExtensions } from "../../../packages/shared/ipc/agent-reply-form";
-import { mediaPickerExtensions } from "../../../packages/shared/media/media-picker";
-import { signInClaude } from "./agent/claude-sign-in";
-import { signInCodex } from "./agent/codex-sign-in";
-import { embeddedAgentNetworkEnvironment } from "./agent/agent-network";
-import { configureCliNetworkEnvironment } from "./app/discover-executable";
-import { signInAntigravity } from "./agent/antigravity-sign-in";
-import { AcpRuntime } from "./agent/acp-runtime";
-import { buildTurnContext } from "./agent/turn-context";
-import type { AgentRuntime } from "./agent/runtime";
-import type { AgentSource } from "../../../packages/shared/ipc/agent-chat-contract";
-import { CanvasQueryError, parseCanvasQuery } from "../../../packages/shared/domain/canvas-query";
+} from '../../../packages/shared/media/image-annotation-save';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { deleteProjectFromUI, projectDeletionBlocker } from './canvas/project-deletion';
+import { showProjectDeletionConfirmation } from './canvas/project-deletion-dialog';
+import { WindowDragController } from './app/window-drag';
+import { attachWindowBounds, initialWindowBounds } from './app/window-bounds';
+import { CanvasAgentTools } from './agent/canvas-agent-tools';
+import { ChatStore as PersistentAgentChatStore } from './agent/chat-store';
+import { ChatWindows } from './agent/chat-windows';
+import { AgentIpcHub, createAgentChatService } from './agent/ipc-hub';
+import { AgentReplyForms } from './agent/reply-forms';
+import { replyFormExtensions } from '../../../packages/shared/ipc/agent-reply-form';
+import { mediaPickerExtensions } from '../../../packages/shared/media/media-picker';
+import { signInClaude } from './agent/claude-sign-in';
+import { signInCodex } from './agent/codex-sign-in';
+import { embeddedAgentNetworkEnvironment } from './agent/agent-network';
+import { configureCliNetworkEnvironment } from './app/discover-executable';
+import { signInAntigravity } from './agent/antigravity-sign-in';
+import { AcpRuntime } from './agent/acp-runtime';
+import { buildTurnContext } from './agent/turn-context';
+import type { AgentRuntime } from './agent/runtime';
+import type { AgentSource } from '../../../packages/shared/ipc/agent-chat-contract';
+import { CanvasQueryError, parseCanvasQuery } from '../../../packages/shared/domain/canvas-query';
 import {
   deriveProjectNameFromFile,
   deriveProjectNameFromPrompt,
-} from "../../../packages/shared/domain/project-auto-name";
-import { isPairedClient } from "./agent/paired-clients";
-import { createDesktopControl } from "./agent/desktop-control";
-import { ToolRecoveryError } from "../../../packages/shared/ipc/agent-tool-errors";
-import { createCanvasLocalView } from "./canvas/canvas-local-view";
-import { installIpcMirror } from "./app/ipc-mirror";
+} from '../../../packages/shared/domain/project-auto-name';
+import { isPairedClient } from './agent/paired-clients';
+import { createDesktopControl } from './agent/desktop-control';
+import { ToolRecoveryError } from '../../../packages/shared/ipc/agent-tool-errors';
+import { createCanvasLocalView } from './canvas/canvas-local-view';
+import { installIpcMirror } from './app/ipc-mirror';
 import {
   askWebDialog,
   attachWebSession,
@@ -123,82 +123,82 @@ import {
   projectViews,
   unpackWebZip,
   webSavePath,
-} from "./canvas/canvas-web-session";
-import { showVideoApproval } from "./generation/video-approval";
-import { externalEditApprovalOptions, ExternalEditApprovals } from "./agent/external-edit-approval";
-import { AgentResultAuthority } from "./agent/agent-result-authority";
-import { mcpRequester, startLocalMcpBridge } from "./agent/canvas-agent-mcp";
-import { createChatConfirmations } from "./agent/chat-confirmations";
-import { createConnectorService, type ConnectorService } from "./agent/connectors";
-import { createCloudConnectorService, type CloudConnectorService } from "./platform/cloud-connectors";
-import type { ConnectorToolsHost } from "./agent/connector-agent-tools";
+} from './canvas/canvas-web-session';
+import { showVideoApproval } from './generation/video-approval';
+import { externalEditApprovalOptions, ExternalEditApprovals } from './agent/external-edit-approval';
+import { AgentResultAuthority } from './agent/agent-result-authority';
+import { mcpRequester, startLocalMcpBridge } from './agent/canvas-agent-mcp';
+import { createChatConfirmations } from './agent/chat-confirmations';
+import { createConnectorService, type ConnectorService } from './agent/connectors';
+import { createCloudConnectorService, type CloudConnectorService } from './platform/cloud-connectors';
+import type { ConnectorToolsHost } from './agent/connector-agent-tools';
 import {
   CONNECTORS,
   cloudConnectorIds,
   isCloudConnectorId,
   unifiedConnectorIds,
-} from "../../../packages/shared/ipc/connectors";
-import { CANVAS_TEXT_MAX_BYTES } from "../../../packages/shared/domain/canvas-text-limit";
-import { videoPaymentApproval, type PaymentApproval } from "../../../packages/shared/ipc/payment-approval";
-import type { CanvasVideoPlan } from "../../../packages/shared/domain/canvas-generation-plan";
-import { defaultCanvasGrant, type CanvasAgentGrant } from "../../../packages/shared/domain/canvas-agent";
-import { safeUserCommand } from "./app/renderer-commands";
-import { assertMockProviderAvailable } from "../../../packages/shared/models/mock-provider";
-import type { CanvasToolSession } from "../../../packages/shared/domain/canvas-tool-runtime";
-import { assertCanvasAddToGroupCommand, assertCanvasUnstackCommand } from "./canvas/canvas-node-lifecycle";
-import { CanvasViewBridge } from "./canvas/canvas-view-bridge";
-import brand from "../../../packages/shared/brand.json";
+} from '../../../packages/shared/ipc/connectors';
+import { CANVAS_TEXT_MAX_BYTES } from '../../../packages/shared/domain/canvas-text-limit';
+import { videoPaymentApproval, type PaymentApproval } from '../../../packages/shared/ipc/payment-approval';
+import type { CanvasVideoPlan } from '../../../packages/shared/domain/canvas-generation-plan';
+import { defaultCanvasGrant, type CanvasAgentGrant } from '../../../packages/shared/domain/canvas-agent';
+import { safeUserCommand } from './app/renderer-commands';
+import { assertMockProviderAvailable } from '../../../packages/shared/models/mock-provider';
+import type { CanvasToolSession } from '../../../packages/shared/domain/canvas-tool-runtime';
+import { assertCanvasAddToGroupCommand, assertCanvasUnstackCommand } from './canvas/canvas-node-lifecycle';
+import { CanvasViewBridge } from './canvas/canvas-view-bridge';
+import brand from '../../../packages/shared/brand.json';
 import {
   parseCanvasLink,
   parseSkillLink,
   canvasLinkScheme,
   setCanvasLinkScheme,
   hasCanvasLinkScheme,
-} from "../../../packages/shared/domain/canvas-link";
-import { createSkillDraftInbox } from "./agent/skill-draft-inbox";
-import { isPlatformReturnLink } from "../../../packages/shared/ipc/platform-return-link";
-import { CanvasLinkQueue } from "./canvas/canvas-link-queue";
-import { configuredGeneration } from "../../../packages/shared/models/generation-ui";
-import { openDesktopLanguage } from "./app/desktop-language";
-import { NativeIndexError } from "./media/native-vision-index";
+} from '../../../packages/shared/domain/canvas-link';
+import { createSkillDraftInbox } from './agent/skill-draft-inbox';
+import { isPlatformReturnLink } from '../../../packages/shared/ipc/platform-return-link';
+import { CanvasLinkQueue } from './canvas/canvas-link-queue';
+import { configuredGeneration } from '../../../packages/shared/models/generation-ui';
+import { openDesktopLanguage } from './app/desktop-language';
+import { NativeIndexError } from './media/native-vision-index';
 import {
   DESKTOP_LANGUAGE_CHANGED,
   desktopLanguageCommand,
   type DesktopLocale,
-} from "../../../packages/shared/ipc/desktop-language";
-import { desktopCopy } from "../../../packages/shared/i18n/desktop-copy";
-import { desktopMessage } from "../../../packages/shared/i18n/desktop-i18n";
-import { ProjectStore } from "./canvas/storage";
-import { headlessIdleDeadline } from "./app/headless-idle";
-import { AnnotationImportOperations } from "./generation/annotation-import-operations";
+} from '../../../packages/shared/ipc/desktop-language';
+import { desktopCopy } from '../../../packages/shared/i18n/desktop-copy';
+import { desktopMessage } from '../../../packages/shared/i18n/desktop-i18n';
+import { ProjectStore } from './canvas/storage';
+import { headlessIdleDeadline } from './app/headless-idle';
+import { AnnotationImportOperations } from './generation/annotation-import-operations';
 import {
   nativeIndexRequestSchema,
   similarImagesRequestSchema,
   type NativeIndexResult,
-} from "../../../packages/shared/media/native-vision";
-import { AnnotationAnalysisExecutor } from "./generation/annotation-analysis-executor";
-import { createClaudeAnnotationProvider } from "./generation/annotation-claude-provider";
-import { installPortableProject } from "./canvas/portable-project";
-import { ProjectTransfer } from "./canvas/project-transfer";
-import { CanvasMediaService } from "./canvas/canvas-media-service";
-import { configureYtDlpResource, downloadUrlMedia } from "./media/yt-dlp-downloader";
-import { AgentUsageService } from "./agent/agent-usage";
-import { codexVersion, resolveCodexExecutable } from "./agent/codex-executable";
-import { resolveClaudeExecutable } from "./agent/claude-launch";
-import { configureAntigravityResource, resolveAntigravityExecutable } from "./agent/antigravity-executable";
-import { ExportDirectories } from "./app/export-directories";
-import { canvasNodeVersion } from "./canvas/canvas-node-version";
-import { localAsrModels } from "./media/local-asr-model";
-import { RuntimeResources } from "./app/runtime-resources";
-import { configureImageUpscaleResources } from "./media/image-upscale";
-import { CanvasTranscriptions } from "./canvas/canvas-transcription";
-import { desktopLocalMediaSchema } from "../../../packages/shared/media/local-media";
-import { localVTAvailability } from "./media/local-vt-video";
+} from '../../../packages/shared/media/native-vision';
+import { AnnotationAnalysisExecutor } from './generation/annotation-analysis-executor';
+import { createClaudeAnnotationProvider } from './generation/annotation-claude-provider';
+import { installPortableProject } from './canvas/portable-project';
+import { ProjectTransfer } from './canvas/project-transfer';
+import { CanvasMediaService } from './canvas/canvas-media-service';
+import { configureYtDlpResource, downloadUrlMedia } from './media/yt-dlp-downloader';
+import { AgentUsageService } from './agent/agent-usage';
+import { codexVersion, resolveCodexExecutable } from './agent/codex-executable';
+import { resolveClaudeExecutable } from './agent/claude-launch';
+import { configureAntigravityResource, resolveAntigravityExecutable } from './agent/antigravity-executable';
+import { ExportDirectories } from './app/export-directories';
+import { canvasNodeVersion } from './canvas/canvas-node-version';
+import { localAsrModels } from './media/local-asr-model';
+import { RuntimeResources } from './app/runtime-resources';
+import { configureImageUpscaleResources } from './media/image-upscale';
+import { CanvasTranscriptions } from './canvas/canvas-transcription';
+import { desktopLocalMediaSchema } from '../../../packages/shared/media/local-media';
+import { localVTAvailability } from './media/local-vt-video';
 import {
   createAnnotationAnalysisHost,
   startAnnotationAnalysisWithApproval,
-} from "./generation/annotation-analysis-host";
-import { localNodeRuntime } from "./app/local-node-runtime";
+} from './generation/annotation-analysis-host';
+import { localNodeRuntime } from './app/local-node-runtime';
 import {
   bundledMediaBinDirectories,
   importAsset,
@@ -213,90 +213,90 @@ import {
   captureVideoFrame,
   runMedia,
   h264EncoderArgs,
-} from "./media/media";
-import { SettingsStore, GenerationService } from "./generation/providers";
-import { askOnce, NonVideoAuthorization } from "./generation/generation-authorization";
+} from './media/media';
+import { SettingsStore, GenerationService } from './generation/providers';
+import { askOnce, NonVideoAuthorization } from './generation/generation-authorization';
 import {
   NON_VIDEO_AUTHORIZATION_TITLE,
   NON_VIDEO_AUTHORIZATION_DETAIL,
-} from "../../../packages/shared/models/generation-authorization";
-import { approveVideoGeneration } from "./generation/video-generation-approval";
-import { LocalCipher } from "./app/local-cipher";
-import { PlatformService } from "./platform/platform";
+} from '../../../packages/shared/models/generation-authorization';
+import { approveVideoGeneration } from './generation/video-generation-approval';
+import { LocalCipher } from './app/local-cipher';
+import { PlatformService } from './platform/platform';
 import {
   PLATFORM_DOCS_URL_EN,
   PLATFORM_DOCS_URL_ZH,
   PLATFORM_PRICING_URL,
   platformCommandSchema,
-} from "../../../packages/shared/ipc/platform";
-import { GenerationNotifications } from "./generation/generation-notifications";
-import { assertPromptProviderSupport } from "../../../packages/shared/media/prompt-document";
-import { createRuntimeInfo } from "./app/runtime-info";
-import { DesktopTelemetry } from "./app/telemetry";
-import { clearTempCacheDirs, readStorageSummary, runDesktopDiagnostics } from "./app/desktop-diagnostics";
-import { FilmEditorView } from "./editor/film-editor-view";
-import { createAppBrowser, failClosedDialogOptions, type AppBrowser } from "./agent/app-browser";
-import { createAppBrowserAgent, type AppBrowserAgent } from "./agent/app-browser-agent";
-import { driverOf as appBrowserDriverOf } from "./agent/app-browser-drive";
+} from '../../../packages/shared/ipc/platform';
+import { GenerationNotifications } from './generation/generation-notifications';
+import { assertPromptProviderSupport } from '../../../packages/shared/media/prompt-document';
+import { createRuntimeInfo } from './app/runtime-info';
+import { DesktopTelemetry } from './app/telemetry';
+import { clearTempCacheDirs, readStorageSummary, runDesktopDiagnostics } from './app/desktop-diagnostics';
+import { FilmEditorView } from './editor/film-editor-view';
+import { createAppBrowser, failClosedDialogOptions, type AppBrowser } from './agent/app-browser';
+import { createAppBrowserAgent, type AppBrowserAgent } from './agent/app-browser-agent';
+import { driverOf as appBrowserDriverOf } from './agent/app-browser-drive';
 import {
   clearSessionCookiesForSite,
   parseCookieFile,
   readSessionCookies,
   setSessionCookies,
-} from "./agent/app-browser-cookies";
-import { ownLoopbackOrigins } from "./app/own-loopback";
-import { appBrowserRequestSchema } from "../../../packages/shared/ipc/app-browser";
-import { screenToWorld } from "../../../packages/shared/domain/geometry";
+} from './agent/app-browser-cookies';
+import { ownLoopbackOrigins } from './app/own-loopback';
+import { appBrowserRequestSchema } from '../../../packages/shared/ipc/app-browser';
+import { screenToWorld } from '../../../packages/shared/domain/geometry';
 import {
   cookieMatchesTargetSite,
   detectBrowserImportSources,
   normalizeCookieImportTargetUrl,
-} from "./agent/browser-cookie-import";
-import type { EmbeddedBrowserCredentials } from "./agent/agent-browser";
-import { EditNodes } from "./editor/edit-nodes";
-import { type VideoEditorToolHost } from "./editor/video-editor-tool";
-import { isEditNode } from "../../../packages/shared/domain/edit-node";
-import { mediaVersionIds } from "../../../packages/shared/media/media-versions";
-import { classifyCanvasImportPaths, importCanvasFiles, importFilesSchema } from "./canvas/canvas-import-files";
+} from './agent/browser-cookie-import';
+import type { EmbeddedBrowserCredentials } from './agent/agent-browser';
+import { EditNodes } from './editor/edit-nodes';
+import type { VideoEditorToolHost } from './editor/video-editor-tool';
+import { isEditNode } from '../../../packages/shared/domain/edit-node';
+import { mediaVersionIds } from '../../../packages/shared/media/media-versions';
+import { classifyCanvasImportPaths, importCanvasFiles, importFilesSchema } from './canvas/canvas-import-files';
 import {
   canvasNodesClipboardType,
   readClipboardResource,
   stageClipboardFiles,
   writeClipboardResource,
-} from "./app/clipboard-resources";
-import { videoEditorRequestSchema } from "../../../packages/shared/ipc/video-editor";
-import { transcribeForEditor } from "./editor/video-editor-asr";
-import { trimVideoAsset, extractVideoAudio } from "./editor/video-edit";
-import { trimAudioAsset } from "./editor/audio-edit";
-import { persistVisibleFrame } from "./canvas/visible-frame";
+} from './app/clipboard-resources';
+import { videoEditorRequestSchema } from '../../../packages/shared/ipc/video-editor';
+import { transcribeForEditor } from './editor/video-editor-asr';
+import { trimVideoAsset, extractVideoAudio } from './editor/video-edit';
+import { trimAudioAsset } from './editor/audio-edit';
+import { persistVisibleFrame } from './canvas/visible-frame';
 import {
   CLOSE_CANCELLED_BY_USER,
   CloseCoordinator,
   closeError,
   createCloseErrorReporter,
-} from "./app/close-coordinator";
-import { NativeOperations } from "./app/native-operations";
-import { LibraryService } from "./canvas/library";
-import { HistoryService } from "./canvas/history";
-import { DesktopDownloads, historyDownloadResult, publicDownload } from "./app/downloads";
-import type { HistorySelection } from "../../../packages/shared/domain/history";
-import { HISTORY_PAGE_LIMIT } from "../../../packages/shared/domain/history";
-import { ShotWorkflow } from "./canvas/shot-workflow";
-import { VideoPosterService, videoPosterResponse } from "./media/video-posters";
-import { VideoPlaybackRenditions } from "./media/video-playback";
-import { CanvasImagePreviews } from "./canvas/canvas-image-previews";
-import { ClaudeConnectionStore } from "./agent/claude-connection";
-import { applyCommand, createNode } from "../../../packages/shared/domain/domain";
-import { createGenerationCopy } from "../../../packages/shared/models/generate-new-node";
-import { activeTasksForMediaNode } from "../../../packages/shared/domain/slot-tasks";
-import { activePaidTaskCount, activePaidTaskNotice } from "../../../packages/shared/domain/active-paid-tasks";
-import { localCliMediaStatus } from "./media/local-cli-media";
-import { generationFingerprint } from "../../../packages/shared/models/generation-ui";
-import { copyImageToClipboard } from "./canvas/copy-image";
-import { CloudSync } from "./platform/cloud-sync";
-import { CloudAutoSync } from "./platform/cloud-auto-sync";
-import { ShareService } from "./canvas/canvas-share";
-import { CloudCommands } from "./platform/cloud-commands";
+} from './app/close-coordinator';
+import { NativeOperations } from './app/native-operations';
+import { LibraryService } from './canvas/library';
+import { HistoryService } from './canvas/history';
+import { DesktopDownloads, historyDownloadResult, publicDownload } from './app/downloads';
+import type { HistorySelection } from '../../../packages/shared/domain/history';
+import { HISTORY_PAGE_LIMIT } from '../../../packages/shared/domain/history';
+import { ShotWorkflow } from './canvas/shot-workflow';
+import { VideoPosterService, videoPosterResponse } from './media/video-posters';
+import { VideoPlaybackRenditions } from './media/video-playback';
+import { CanvasImagePreviews } from './canvas/canvas-image-previews';
+import { ClaudeConnectionStore } from './agent/claude-connection';
+import { applyCommand, createNode } from '../../../packages/shared/domain/domain';
+import { createGenerationCopy } from '../../../packages/shared/models/generate-new-node';
+import { activeTasksForMediaNode } from '../../../packages/shared/domain/slot-tasks';
+import { activePaidTaskCount, activePaidTaskNotice } from '../../../packages/shared/domain/active-paid-tasks';
+import { localCliMediaStatus } from './media/local-cli-media';
+import { generationFingerprint } from '../../../packages/shared/models/generation-ui';
+import { copyImageToClipboard } from './canvas/copy-image';
+import { CloudSync } from './platform/cloud-sync';
+import { CloudAutoSync } from './platform/cloud-auto-sync';
+import { ShareService } from './canvas/canvas-share';
+import { CloudCommands } from './platform/cloud-commands';
 import type {
   BrowserBatchImportInput,
   BrowserImportInput,
@@ -305,16 +305,16 @@ import type {
   GenerationTask,
   MediaAsset,
   Project,
-} from "../../../packages/shared/ipc/types";
-import { platformFeatures } from "../../../packages/shared/ipc/platform-features";
+} from '../../../packages/shared/ipc/types';
+import { platformFeatures } from '../../../packages/shared/ipc/platform-features';
 
 // The launching terminal or harness may close stdout/stderr while the app keeps running; a log line must not
 // become an uncaught main-process exception (a modal alert that blocks the main thread).
 for (const stream of [process.stdout, process.stderr])
-  stream.on("error", (error: NodeJS.ErrnoException) => {
-    if (error.code !== "EPIPE") throw error;
+  stream.on('error', (error: NodeJS.ErrnoException) => {
+    if (error.code !== 'EPIPE') throw error;
   });
-const appMetadata = JSON.parse(readFileSync(path.join(app.getAppPath(), "package.json"), "utf8"));
+const appMetadata = JSON.parse(readFileSync(path.join(app.getAppPath(), 'package.json'), 'utf8'));
 if (!app.isPackaged) process.chdir(app.getAppPath());
 const distribution = desktopDistribution(appMetadata);
 // Only the released app owns the plain openkino / openkino-NN MCP names; acceptance and staging packages keep the build flag.
@@ -322,8 +322,8 @@ const publicOpenkinoRelease = distribution.openkino && distribution.registerProt
 const titleAppName = windowAppName(distribution.appName, process.execPath, app.isPackaged);
 app.setName(distribution.credentialIdentity);
 // Keep native OS chrome (Windows 11 DWM titlebar, context menus, dialogs) aligned with OpenKino's dark UI.
-nativeTheme.themeSource = "dark";
-if (process.platform === "win32") app.setAppUserModelId("app.openkino.desktop");
+nativeTheme.themeSource = 'dark';
+if (process.platform === 'win32') app.setAppUserModelId('app.openkino.desktop');
 setCanvasLinkScheme(distribution.linkScheme);
 const runtimeInfo = createRuntimeInfo({
   appVersion: app.getVersion(),
@@ -334,7 +334,7 @@ const runtimeInfo = createRuntimeInfo({
 });
 const dataRoot = desktopDataRoot(
   distribution,
-  app.getPath("appData"),
+  app.getPath('appData'),
   process.env.STUDIO_DATA_DIR || appMetadata.canvasStudioAcceptanceDataDirectory,
 );
 // The film editor's Studio: started on first use by the edit tools or the editor view.
@@ -347,22 +347,22 @@ const runtimeResources = new RuntimeResources({
 const codexExecutable = () => resolveCodexExecutable(runtimeResources);
 const claudeExecutable = () => resolveClaudeExecutable(runtimeResources);
 configureAntigravityResource(runtimeResources, dataRoot);
-configureYtDlpResource(signal => runtimeResources.ensure("ytdlp", signal));
-process.env.OPENKINO_NATIVE_FONT_HOME = path.join(dataRoot, "pop-storage", "font-home");
+configureYtDlpResource(signal => runtimeResources.ensure('ytdlp', signal));
+process.env.OPENKINO_NATIVE_FONT_HOME = path.join(dataRoot, 'pop-storage', 'font-home');
 /** The node a window has open over its canvas (preview, text document or edit), or undefined when its canvas is not mounted on that project. */
 let viewedCanvasNode: ((owner: BrowserWindow, projectId: string) => Promise<string | undefined>) | undefined;
 // UI acceptance uses an isolated data root and never steals the user's window.
 const hiddenAcceptance =
-  !app.isPackaged && Boolean(process.env.STUDIO_DATA_DIR) && process.env.STUDIO_HIDDEN_ACCEPTANCE === "1";
-const headlessStartup = process.argv.includes("--headless");
-mkdirSync(path.join(dataRoot, "electron"), { recursive: true });
-app.setPath("userData", path.join(dataRoot, "electron"));
+  !app.isPackaged && Boolean(process.env.STUDIO_DATA_DIR) && process.env.STUDIO_HIDDEN_ACCEPTANCE === '1';
+const headlessStartup = process.argv.includes('--headless');
+mkdirSync(path.join(dataRoot, 'electron'), { recursive: true });
+app.setPath('userData', path.join(dataRoot, 'electron'));
 const ownsInstance = app.requestSingleInstanceLock();
 if (!ownsInstance) app.quit();
 protocol.registerSchemesAsPrivileged([
   { scheme: canvasHtmlScheme, privileges: { secure: true, standard: true, stream: true } },
   {
-    scheme: "studio-media",
+    scheme: 'studio-media',
     privileges: {
       secure: true,
       standard: true,
@@ -378,41 +378,45 @@ let openCanvasLink: ((value: string, signal?: AbortSignal, owner?: BrowserWindow
 let canvasLinksReady = false;
 const skillDraftInbox = createSkillDraftInbox();
 // Startup notices can precede the settings read; after it, use the live language service.
-let locale: () => DesktopLocale = () => "en";
+let locale: () => DesktopLocale = () => 'en';
 setHostLocale(() => locale());
+
 function showUnknownSkill() {
   void app.whenReady().then(() => {
     const currentLocale = locale();
     return dialog.showMessageBox({
-      type: "info",
-      title: desktopMessage(currentLocale, "native.skillUnavailable.title"),
-      message: desktopMessage(currentLocale, "native.skillUnavailable.message"),
-      buttons: [desktopMessage(currentLocale, "native.gotIt")],
+      type: 'info',
+      title: desktopMessage(currentLocale, 'native.skillUnavailable.title'),
+      message: desktopMessage(currentLocale, 'native.skillUnavailable.message'),
+      buttons: [desktopMessage(currentLocale, 'native.gotIt')],
     });
   });
 }
+
 // argv precedes any open-url events. Seed once so startup replay cannot replace
 // a newer click or reinsert a draft already consumed by the renderer.
 for (const value of ownsInstance ? process.argv : []) {
   const skill = parseSkillLink(value);
-  if (skill && skillDraftInbox.offer(skill.skillId) === "unknown") showUnknownSkill();
+  if (skill && skillDraftInbox.offer(skill.skillId) === 'unknown') showUnknownSkill();
 }
 const pendingCanvasLinks: string[] = [];
 let focusPlatformReturn: (() => void) | undefined;
 let pendingPlatformReturn = false;
 const canvasLinkQueue = new CanvasLinkQueue((value, signal) => openCanvasLink!(value, signal));
+
 function requestCanvasLink(value: string, signal?: AbortSignal): Promise<number> {
   return canvasLinkQueue.request(value, signal);
 }
+
 function receiveCanvasLink(value: string) {
-  if (brand.protocolScheme === "openkino" && isPlatformReturnLink(value)) {
+  if (brand.protocolScheme === 'openkino' && isPlatformReturnLink(value)) {
     if (!canvasLinksReady) pendingPlatformReturn = true;
     else focusPlatformReturn?.();
     return;
   }
   const skill = parseSkillLink(value);
   if (skill) {
-    if (skillDraftInbox.offer(skill.skillId) === "unknown") {
+    if (skillDraftInbox.offer(skill.skillId) === 'unknown') {
       showUnknownSkill();
       return;
     }
@@ -421,9 +425,9 @@ function receiveCanvasLink(value: string) {
       if (win.isMinimized()) win.restore();
       win.show();
       win.moveTop();
-      if (process.platform === "darwin") app.focus({ steal: true });
+      if (process.platform === 'darwin') app.focus({ steal: true });
       win.focus();
-      if (canvasLinksReady) win.webContents.send("studio:skill-draft");
+      if (canvasLinksReady) win.webContents.send('studio:skill-draft');
     }
     return;
   }
@@ -434,14 +438,16 @@ function receiveCanvasLink(value: string) {
   }
   void canvasLinkQueue.interactive(value).catch(error => {
     dialog.showErrorBox(
-      desktopMessage(locale(), "native.canvasLinkFailed"),
+      desktopMessage(locale(), 'native.canvasLinkFailed'),
       error instanceof Error ? error.message : String(error),
     );
   });
 }
+
 const pendingProjectFiles: string[] = [];
+
 function receiveProjectFile(file: string) {
-  if (!file.toLowerCase().endsWith(".canvas.json")) return;
+  if (!file.toLowerCase().endsWith('.canvas.json')) return;
   if (!canvasLinksReady) {
     pendingProjectFiles.push(file);
     return;
@@ -453,11 +459,12 @@ function receiveProjectFile(file: string) {
       else dialog.showErrorBox(distribution.appName, String(error));
     });
 }
-app.on("open-file", (event, file) => {
+
+app.on('open-file', (event, file) => {
   event.preventDefault();
   receiveProjectFile(file);
 });
-app.on("open-url", (event, value) => {
+app.on('open-url', (event, value) => {
   event.preventDefault();
   receiveCanvasLink(value);
 });
@@ -467,7 +474,7 @@ const directorContexts = new Map<
   number,
   {
     projectId: string;
-    context: Pick<import("../../../packages/shared/domain/canvas-agent").CanvasAgentContext, "selectedNodeIds">;
+    context: Pick<import('../../../packages/shared/domain/canvas-agent').CanvasAgentContext, 'selectedNodeIds'>;
   }
 >();
 installIpcMirror();
@@ -479,15 +486,16 @@ const editIntent = new Map<string, string>();
 const editIntentKey = (selection: { desktopId: string; currentId: string }) =>
   `${selection.desktopId}|${selection.currentId}`;
 /** Where a canvas tab's "save as" writes before the tab downloads the file (outside the data root). */
-const webDownloadDirectory = path.join(app.getPath("temp"), "OpenKino web downloads");
+const webDownloadDirectory = path.join(app.getPath('temp'), 'OpenKino web downloads');
 const webUploadOwners = new WeakMap<BrowserWindow, (path: string) => boolean>();
 const desktopWindows = () => [...windows].filter(([win]) => !webShadows.has(win) && !win.isDestroyed());
 const openingProjects = new Map<string, number>();
 const desktops = new DesktopRegistry(dataRoot);
+
 function desktopSnapshot(target: BrowserWindow, projects = store.desktopSummaries()): DesktopSnapshot {
   const bindings = externalControl?.snapshot().bindings ?? [];
   return {
-    currentId: windows.get(target)?.desktopId ?? "",
+    currentId: windows.get(target)?.desktopId ?? '',
     desktops: desktops
       .all()
       .map(desktop => {
@@ -497,7 +505,7 @@ function desktopSnapshot(target: BrowserWindow, projects = store.desktopSummarie
         return {
           ...desktop,
           projectId,
-          projectName: project?.name ?? "项目不可用",
+          projectName: project?.name ?? '项目不可用',
           windowId: live?.[0].id,
           agentCount: bindings.filter(binding => binding.windowId === live?.[0].id && !isEventWaiterBinding(binding))
             .length,
@@ -507,7 +515,9 @@ function desktopSnapshot(target: BrowserWindow, projects = store.desktopSummarie
       .filter(desktop => desktop.windowId !== undefined),
   };
 }
+
 const externalEditApprovals = new ExternalEditApprovals(() => queueMicrotask(publishDesktops));
+
 function publishDesktops() {
   const projects = store.desktopSummaries();
   // Snapshot prunes invalid bindings and retains their existing recovery reasons.
@@ -518,9 +528,9 @@ function publishDesktops() {
       const desktop = desktops.get(selection.desktopId);
       const project = projects.find(project => project.id === selection.currentId);
       if (!webShadows.has(target))
-        target.setTitle(`${project?.name ?? desktopMessage(locale(), "native.canvasWindow")} — ${titleAppName}`);
-      target.webContents.send("studio:desktops", desktopSnapshot(target, projects));
-      target.webContents.send("studio:external-agent-connections", {
+        target.setTitle(`${project?.name ?? desktopMessage(locale(), 'native.canvasWindow')} — ${titleAppName}`);
+      target.webContents.send('studio:desktops', desktopSnapshot(target, projects));
+      target.webContents.send('studio:external-agent-connections', {
         state: externalStatus.state,
         bindings: connections,
         currentWindowId: target.id,
@@ -528,18 +538,21 @@ function publishDesktops() {
       });
     }
 }
+
 // Generation confirmations block submission; surface the sheet when the
 // window is minimized or behind other apps so it is not silently waiting.
 function confirmGeneration(options: Electron.MessageBoxOptions) {
   const win = getWindow();
   if (!webShadows.has(win)) {
     if (win.isMinimized()) win.restore();
-    if (!win.isFocused()) app.dock?.bounce("informational");
+    if (!win.isFocused()) app.dock?.bounce('informational');
   }
   return nativeOperations.confirm(() => showWindowMessageBox(win, options));
 }
+
 /** With no OpenKino window to show, ask in the Agent client's own UI (MCP elicitation), or in its chat via desktop_confirm. */
 const chatConfirmations = createChatConfirmations();
+
 /** What an external Agent gets when it connects: the whole document grew linearly into its
  * context (1.9 MB at 5000 nodes, 11-13 stress); nodes are read by canvas_get_context/canvas_query. */
 function projectSummary(project: Project) {
@@ -553,31 +566,34 @@ function projectSummary(project: Project) {
     nodeCount: project.nodes.length,
     nodeKinds,
     edgeCount: project.edges.length,
-    read: "canvas_get_context (paged nodes, models) or canvas_query",
+    read: 'canvas_get_context (paged nodes, models) or canvas_query',
   };
 }
+
 async function confirmInClient(message: string, detail: string, label: string, signal: AbortSignal): Promise<boolean> {
   return chatConfirmations.confirmInClient(message, detail, label, signal, mcpRequester.getStore()?.elicit);
 }
+
 /** Paid requests are summarized without per-attempt ids (a video plan's planId is new on every
  * submit), so the retry after desktop_confirm matches the approved code. */
 function confirmPaymentInClient(input: PaymentApproval | CanvasVideoPlan, signal: AbortSignal) {
-  const card = "items" in input ? input : videoPaymentApproval(input);
+  const card = 'items' in input ? input : videoPaymentApproval(input);
   const lines = card.items.map(
     item =>
-      `${item.title} · ${item.model} · ${item.parameters}${item.credits === undefined ? "" : ` · ${item.credits} 积分`}`,
+      `${item.title} · ${item.model} · ${item.parameters}${item.credits === undefined ? '' : ` · ${item.credits} 积分`}`,
   );
-  const total = card.totalCredits === undefined ? "" : `\n合计 ${card.totalCredits} 积分`;
+  const total = card.totalCredits === undefined ? '' : `\n合计 ${card.totalCredits} 积分`;
   return confirmInClient(
     card.heading,
-    `${lines.join("\n")}${total}${card.unpricedCount ? `\n另有 ${card.unpricedCount} 项由供应商计费` : ""}`,
-    "确认付费生成",
+    `${lines.join('\n')}${total}${card.unpricedCount ? `\n另有 ${card.unpricedCount} 项由供应商计费` : ''}`,
+    '确认付费生成',
     signal,
   );
 }
+
 /** A canvas tool's approval request as the Agent panel's permission card. */
 const panelPermission = (request: { title: string; description?: string; detail?: string }) => ({
-  toolName: "",
+  toolName: '',
   title: request.title,
   ...(request.description ? { description: request.description } : { target: request.detail }),
 });
@@ -588,6 +604,7 @@ const chatWindows = new ChatWindows<BrowserWindow>();
 const chatWindow = (chatId: string, projectId: string) =>
   chatWindows.showing(chatId)[0] ??
   [...windows.keys()].find(win => !win.isDestroyed() && windows.get(win)!.currentId === projectId);
+
 /** Brings a window forward, as clicking one of the app's notifications does; it may have closed since the notice. */
 function revealWindow(win: BrowserWindow | undefined) {
   if (!win || win.isDestroyed()) return;
@@ -600,6 +617,7 @@ function revealWindow(win: BrowserWindow | undefined) {
 function getWindow(): BrowserWindow {
   return (windowContext.getStore() ?? BrowserWindow.getFocusedWindow() ?? primaryWindow)!;
 }
+
 const HOME_TEXT_PREVIEW = /\.(txt|md|markdown|json|csv|tsv|srt|vtt|ass|log|ya?ml|xml|html?|js|ts|py)$/i;
 let store: ProjectStore;
 let agentChatStore: PersistentAgentChatStore;
@@ -609,29 +627,31 @@ let connectors: ConnectorService;
 let cloudConnectors: CloudConnectorService | undefined;
 // QuickLook thumbnails for Agent reference chips (images and video posters), keyed by file.
 const referenceThumbnails = new Map<string, Promise<string | undefined>>();
+
 function referenceThumbnail(assetPath: string): Promise<string | undefined> {
   const resolved = path.resolve(assetPath);
   const rel = path.relative(path.resolve(store.assetDirectory), resolved);
-  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return Promise.resolve(undefined);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return Promise.resolve(undefined);
   let pending = referenceThumbnails.get(resolved);
   if (!pending) {
     if (referenceThumbnails.size > 500) referenceThumbnails.clear();
     pending = nativeImage
       .createThumbnailFromPath(resolved, { width: 480, height: 480 })
-      .then(image => (image.isEmpty() ? undefined : `data:image/jpeg;base64,${image.toJPEG(72).toString("base64")}`))
+      .then(image => (image.isEmpty() ? undefined : `data:image/jpeg;base64,${image.toJPEG(72).toString('base64')}`))
       .catch(() => undefined);
     referenceThumbnails.set(resolved, pending);
   }
   return pending;
 }
+
 let jobs: GenerationService;
 let videoPosters: VideoPosterService | undefined;
 let quitting = false;
 const externalControlLifetime = new AbortController();
 let externalControl: ReturnType<typeof createDesktopControl> | undefined;
-let externalStatus: Omit<ExternalAgentStatus, "bindings"> = {
-  state: "disabled",
-  detail: "本次启动已禁用外部 Agent 连接。",
+let externalStatus: Omit<ExternalAgentStatus, 'bindings'> = {
+  state: 'disabled',
+  detail: '本次启动已禁用外部 Agent 连接。',
 };
 const externalGrants = new Map<string, CanvasAgentGrant>();
 const externalGrantUsers = new Map<string, number>();
@@ -639,6 +659,7 @@ const externalBindings = new Map<string, Set<() => boolean>>();
 const agentResultAuthority = new AgentResultAuthority();
 let closeCoordinator: CloseCoordinator | undefined;
 const closeRequests = new Map<BrowserWindow, { id: string; resolve: (saved: boolean) => void }>();
+
 function prepareWindow(target: BrowserWindow): Promise<boolean> {
   // A gone renderer can never answer prepare-close; its unsaved state is already lost.
   if (target.isDestroyed() || target.webContents.isCrashed()) return Promise.resolve(true);
@@ -646,9 +667,10 @@ function prepareWindow(target: BrowserWindow): Promise<boolean> {
     closeRequests.get(target)?.resolve(false);
     const id = randomUUID();
     closeRequests.set(target, { id, resolve });
-    target.webContents.send("studio:prepare-close", id);
+    target.webContents.send('studio:prepare-close', id);
   });
 }
+
 let closeInProgress = false;
 // The close flow's last step: a plain quit, or Squirrel's quitAndInstall for restart-to-update.
 let finishQuit = () => app.quit();
@@ -656,13 +678,14 @@ let updateQuitCancelled: ((reason: string) => void) | undefined;
 // Set once Squirrel's quitAndInstall owns shutdown; window-all-closed must not race it with app.quit.
 let installingUpdate = false;
 let appUpdates: AppUpdates;
+
 function quitForUpdate(install: () => void, cancelled: (reason: string) => void): void {
-  if (closeInProgress) throw new Error("OpenKino 正在退出，请等退出完成或取消后再重启更新。");
+  if (closeInProgress) throw new Error('OpenKino 正在退出，请等退出完成或取消后再重启更新。');
   if (refuseCloseDuringFileSelection())
     throw new Error(
       nativeOperations.choosingFile
-        ? "请先完成或取消文件选择，再重启更新。"
-        : "请先完成或取消当前操作确认，再重启更新。",
+        ? '请先完成或取消文件选择，再重启更新。'
+        : '请先完成或取消当前操作确认，再重启更新。',
     );
   finishQuit = () => {
     installingUpdate = true;
@@ -671,15 +694,16 @@ function quitForUpdate(install: () => void, cancelled: (reason: string) => void)
   updateQuitCancelled = cancelled;
   requestClose();
 }
+
 async function checkForUpdatesFromMenu(): Promise<void> {
   const { currentVersion, state } = await appUpdates.check();
   const currentLocale = locale();
-  if (state.kind === "ready") {
+  if (state.kind === 'ready') {
     const { response } = await dialog.showMessageBox({
-      type: "info",
-      message: desktopMessage(currentLocale, "native.update.ready", { version: state.version }),
-      detail: desktopMessage(currentLocale, "native.update.restartDetail"),
-      buttons: [desktopMessage(currentLocale, "native.later"), desktopMessage(currentLocale, "native.update.restart")],
+      type: 'info',
+      message: desktopMessage(currentLocale, 'native.update.ready', { version: state.version }),
+      detail: desktopMessage(currentLocale, 'native.update.restartDetail'),
+      buttons: [desktopMessage(currentLocale, 'native.later'), desktopMessage(currentLocale, 'native.update.restart')],
       defaultId: 1,
       cancelId: 0,
       noLink: true,
@@ -687,15 +711,15 @@ async function checkForUpdatesFromMenu(): Promise<void> {
     if (response === 1) appUpdates.install();
     return;
   }
-  if (state.kind === "available") {
-    const zh = currentLocale === "zh-CN";
+  if (state.kind === 'available') {
+    const zh = currentLocale === 'zh-CN';
     const { response } = await dialog.showMessageBox({
-      type: "info",
+      type: 'info',
       message: zh ? `新版本 v${state.version} 已发布` : `OpenKino ${state.version} is available`,
       detail: zh
         ? `当前版本 ${currentVersion}。点击「下载新版」前往浏览器下载最新版本。`
         : `Current version: ${currentVersion}. Click Download to open the latest installer in your browser.`,
-      buttons: [desktopMessage(currentLocale, "native.later"), zh ? "下载新版" : "Download"],
+      buttons: [desktopMessage(currentLocale, 'native.later'), zh ? '下载新版' : 'Download'],
       defaultId: 1,
       cancelId: 0,
       noLink: true,
@@ -704,30 +728,31 @@ async function checkForUpdatesFromMenu(): Promise<void> {
     return;
   }
   const detail =
-    state.kind === "up-to-date"
-      ? desktopMessage(currentLocale, "native.update.upToDate", { version: currentVersion })
-      : state.kind === "downloading"
-        ? desktopMessage(currentLocale, "native.update.downloading", { version: state.version, percent: state.percent })
-        : state.kind === "staging"
-          ? desktopMessage(currentLocale, "native.update.staging", { version: state.version })
-          : state.kind === "installing"
-            ? desktopMessage(currentLocale, "native.update.installing", { version: state.version })
-            : state.kind === "error"
-              ? desktopMessage(currentLocale, "native.update.failed", { error: state.message })
-              : state.kind === "disabled"
+    state.kind === 'up-to-date'
+      ? desktopMessage(currentLocale, 'native.update.upToDate', { version: currentVersion })
+      : state.kind === 'downloading'
+        ? desktopMessage(currentLocale, 'native.update.downloading', { version: state.version, percent: state.percent })
+        : state.kind === 'staging'
+          ? desktopMessage(currentLocale, 'native.update.staging', { version: state.version })
+          : state.kind === 'installing'
+            ? desktopMessage(currentLocale, 'native.update.installing', { version: state.version })
+            : state.kind === 'error'
+              ? desktopMessage(currentLocale, 'native.update.failed', { error: state.message })
+              : state.kind === 'disabled'
                 ? desktopMessage(
                     currentLocale,
-                    state.reason === "unpackaged" ? "native.update.unpackaged" : "native.update.noChannel",
+                    state.reason === 'unpackaged' ? 'native.update.unpackaged' : 'native.update.noChannel',
                   )
-                : desktopMessage(currentLocale, "native.update.current", { version: currentVersion });
+                : desktopMessage(currentLocale, 'native.update.current', { version: currentVersion });
   await dialog.showMessageBox({
-    type: state.kind === "error" ? "warning" : "info",
-    message: desktopMessage(currentLocale, "native.update.check"),
+    type: state.kind === 'error' ? 'warning' : 'info',
+    message: desktopMessage(currentLocale, 'native.update.check'),
     detail,
-    buttons: [desktopMessage(currentLocale, "native.ok")],
+    buttons: [desktopMessage(currentLocale, 'native.ok')],
     noLink: true,
   });
 }
+
 let closeAfterRecovery: Promise<void> | undefined;
 const nativeOperations = new NativeOperations();
 const pendingGenerations = new Set<string>();
@@ -737,19 +762,21 @@ const windowBounds = new WeakMap<BrowserWindow, ReturnType<typeof attachWindowBo
 
 function asset(id: string, project = store.current): MediaAsset {
   const result = project.assets[id];
-  if (!result) throw new Error("媒体不存在");
+  if (!result) throw new Error('媒体不存在');
   return result;
 }
+
 function requireProject(projectId?: string): void {
-  if (projectId !== undefined && projectId !== store.currentId) throw new Error("画布已切换；旧请求未应用到其他项目。");
+  if (projectId !== undefined && projectId !== store.currentId) throw new Error('画布已切换；旧请求未应用到其他项目。');
 }
+
 async function addAssets(assets: MediaAsset[], projectId: string): Promise<MediaAsset[]> {
   if (assets.length) {
     try {
       await store.update(projectId, p =>
         applyCommand(p, {
-          type: "batch",
-          commands: assets.map(a => ({ type: "add_asset", asset: a })),
+          type: 'batch',
+          commands: assets.map(a => ({ type: 'add_asset', asset: a })),
         }),
       );
     } catch (error) {
@@ -758,29 +785,31 @@ async function addAssets(assets: MediaAsset[], projectId: string): Promise<Media
   }
   return assets;
 }
+
 async function throwAfterCleaningUnrecorded(assets: MediaAsset[], projectId: string, error: unknown): Promise<never> {
   // An onChange callback can throw after the project commit. Keep any file
   // already referenced by that project, even though the caller saw failure.
-  let recorded: Project["assets"];
+  let recorded: Project['assets'];
   try {
     recorded = store.get(projectId).assets;
   } catch {
-    throw new AggregateError([error], "操作失败，无法确认项目记录；已保留复制的素材以避免误删");
+    throw new AggregateError([error], '操作失败，无法确认项目记录；已保留复制的素材以避免误删');
   }
   const cleanup = await Promise.allSettled(
     assets.filter(asset => !recorded[asset.id]).map(asset => discardPublishedAsset(store.assetDirectory, asset.path)),
   );
-  const failures = cleanup.filter(result => result.status === "rejected");
+  const failures = cleanup.filter(result => result.status === 'rejected');
   if (failures.length)
     throw new AggregateError(
       [error, ...failures.map(result => result.reason)],
-      "操作失败，部分未登记素材未能清理；请检查项目素材目录",
+      '操作失败，部分未登记素材未能清理；请检查项目素材目录',
     );
   throw error;
 }
+
 async function importPaths(paths: unknown): Promise<MediaAsset[]> {
-  if (!Array.isArray(paths) || paths.length > 100 || paths.some(p => typeof p !== "string" || !path.isAbsolute(p)))
-    throw new Error("无效的导入文件列表");
+  if (!Array.isArray(paths) || paths.length > 100 || paths.some(p => typeof p !== 'string' || !path.isAbsolute(p)))
+    throw new Error('无效的导入文件列表');
   const projectId = store.currentId;
   const assets: MediaAsset[] = [];
   try {
@@ -803,42 +832,47 @@ async function importPaths(paths: unknown): Promise<MediaAsset[]> {
   if (candidate) void store.autoRenameIfUntitled(projectId, candidate);
   return added;
 }
+
 let telemetry: DesktopTelemetry | undefined;
+
 function captureMediaImported(kinds: string[]): void {
   if (!telemetry || !kinds.length) return;
   const counts = new Map<string, number>();
   for (const kind of kinds) counts.set(kind, (counts.get(kind) ?? 0) + 1);
-  for (const [kind, count] of counts) telemetry.capture("media_imported", { kind, count });
+  for (const [kind, count] of counts) telemetry.capture('media_imported', { kind, count });
 }
+
 function captureCanvasCommand(command: Command): void {
   if (!telemetry) return;
-  if (command.type === "batch") {
+  if (command.type === 'batch') {
     for (const item of command.commands) captureCanvasCommand(item);
     return;
   }
-  if (command.type === "create_node") {
-    telemetry.capture("canvas_node_created", { kind: command.node.kind });
-  } else if (command.type === "delete_nodes") {
-    if (command.ids.length > 0) telemetry.capture("canvas_node_deleted", { count: command.ids.length });
-  } else if (command.type === "connect") {
-    telemetry.capture("canvas_edge_connected", { role: command.edge.role });
+  if (command.type === 'create_node') {
+    telemetry.capture('canvas_node_created', { kind: command.node.kind });
+  } else if (command.type === 'delete_nodes') {
+    if (command.ids.length > 0) telemetry.capture('canvas_node_deleted', { count: command.ids.length });
+  } else if (command.type === 'connect') {
+    telemetry.capture('canvas_edge_connected', { role: command.edge.role });
   }
 }
+
 let videoEditor: FilmEditorView | undefined;
 let appBrowser: AppBrowser | undefined;
 let appBrowserAgent: AppBrowserAgent | undefined;
 let editNodes: EditNodes | undefined;
 type BrowserAccountsController = ReturnType<
-  typeof import("./agent/agent-browser").createAgentBrowserRunner
->["accounts"];
+  typeof import('./agent/agent-browser').createAgentBrowserRunner
+>['accounts'];
+
 /** Builds a crisp circular 16pt (@2x = 32px) NativeImage for macOS/Windows native menus. */
 function circularMenuAvatarIcon(dataUrl?: string): Electron.NativeImage | undefined {
-  if (!dataUrl || !dataUrl.startsWith("data:image/")) return undefined;
+  if (!dataUrl || !dataUrl.startsWith('data:image/')) return undefined;
   try {
     const raw = nativeImage.createFromDataURL(dataUrl);
     if (raw.isEmpty()) return undefined;
     const size = 32;
-    const resized = raw.resize({ width: size, height: size, quality: "best" });
+    const resized = raw.resize({ width: size, height: size, quality: 'best' });
     const bitmap = Buffer.from(resized.toBitmap());
     const half = (size - 1) / 2;
     const radius = size / 2;
@@ -858,6 +892,7 @@ function circularMenuAvatarIcon(dataUrl?: string): Electron.NativeImage | undefi
     return undefined;
   }
 }
+
 /** The browser panel's ⋯ menu, native so it shows above the web page. */
 async function appBrowserMenu(
   owner: BrowserWindow,
@@ -866,7 +901,7 @@ async function appBrowserMenu(
   browserAccounts: BrowserAccountsController,
 ): Promise<void> {
   const browser = appBrowser!;
-  const zh = locale() === "zh-CN";
+  const zh = locale() === 'zh-CN';
   const currentState = browser.state(projectId);
   const currentTab = currentState.tabs.find(t => t.id === currentState.active);
   const currentSite = currentTab?.address.text ? normalizeCookieImportTargetUrl(currentTab.address.text) : null;
@@ -875,7 +910,7 @@ async function appBrowserMenu(
     result: { imported: number; rejected: number; skipped?: number; undecryptable?: number; firstError?: string },
   ) =>
     dialog.showMessageBox(owner, {
-      type: result.imported ? "info" : "warning",
+      type: result.imported ? 'info' : 'warning',
       title,
       message: zh ? `已导入 ${result.imported} 条站点 Cookie` : `Imported ${result.imported} site cookies`,
       detail:
@@ -884,25 +919,25 @@ async function appBrowserMenu(
             ? zh
               ? `跳过 ${result.skipped} 条（已过期或不可迁移）`
               : `Skipped ${result.skipped} (expired or non-transferable)`
-            : "",
+            : '',
           result.undecryptable
             ? zh
               ? `${result.undecryptable} 条无法解密`
               : `${result.undecryptable} could not be decrypted`
-            : "",
+            : '',
           result.rejected
             ? zh
               ? `浏览器拒收 ${result.rejected} 条：${result.firstError}`
               : `Browser rejected ${result.rejected}: ${result.firstError}`
-            : "",
-          !result.imported && !result.rejected && result.firstError ? result.firstError : "",
+            : '',
+          !result.imported && !result.rejected && result.firstError ? result.firstError : '',
         ]
           .filter(Boolean)
-          .join("\n") || undefined,
+          .join('\n') || undefined,
     });
   const importFrom = async (source: string, profileDirectory: string, profileName: string) => {
     if (!currentSite) {
-      owner.webContents.send("studio:app-browser-open-settings");
+      owner.webContents.send('studio:app-browser-open-settings');
       return;
     }
     const batch = await browserAccounts.importBatch({
@@ -911,7 +946,7 @@ async function appBrowserMenu(
       sites: [{ url: currentSite.url, name: `${currentSite.siteDomain} · ${profileName}` }],
     });
     const item = batch.results[0];
-    const noCookies = item?.errorCode === "no_cookies";
+    const noCookies = item?.errorCode === 'no_cookies';
     const detailError = noCookies
       ? zh
         ? `该浏览器配置中未找到 ${currentSite.siteDomain} 可解密的有效 Cookie。`
@@ -927,40 +962,40 @@ async function appBrowserMenu(
   };
   const importFile = async () => {
     const picked = await dialog.showOpenDialog(owner, {
-      title: zh ? "选择导出的 Cookie 文件" : "Choose exported cookie file",
-      properties: ["openFile"],
-      filters: [{ name: "Cookie", extensions: ["json", "txt"] }],
+      title: zh ? '选择导出的 Cookie 文件' : 'Choose exported cookie file',
+      properties: ['openFile'],
+      filters: [{ name: 'Cookie', extensions: ['json', 'txt'] }],
     });
     if (picked.canceled) return;
     const filePath = picked.filePaths[0];
-    const parsed = parseCookieFile(await fs.readFile(filePath, "utf8"));
+    const parsed = parseCookieFile(await fs.readFile(filePath, 'utf8'));
     const result = await browserAccounts.importCookieFile(parsed, path.basename(filePath));
-    await report(zh ? "从 Cookie 文件导入" : "Import from cookie file", result);
+    await report(zh ? '从 Cookie 文件导入' : 'Import from cookie file', result);
   };
   const clearData = async () => {
     const { response } = await dialog.showMessageBox(
       owner,
       failClosedDialogOptions({
-        type: "warning",
-        title: zh ? "清除浏览数据" : "Clear browsing data",
+        type: 'warning',
+        title: zh ? '清除浏览数据' : 'Clear browsing data',
         message: zh
-          ? "清除内置浏览器的全部登录、Cookie、缓存和网站权限？"
-          : "Clear all logins, cookies, cache and site permissions in the built-in browser?",
+          ? '清除内置浏览器的全部登录、Cookie、缓存和网站权限？'
+          : 'Clear all logins, cookies, cache and site permissions in the built-in browser?',
         detail: zh
-          ? "所有项目的标签页和已保存的浏览器账号登录态都会被清除。"
-          : "Tabs across all projects and all saved browser account logins will be cleared.",
-        denyLabel: zh ? "取消" : "Cancel",
-        allowLabel: zh ? "清除" : "Clear",
+          ? '所有项目的标签页和已保存的浏览器账号登录态都会被清除。'
+          : 'Tabs across all projects and all saved browser account logins will be cleared.',
+        denyLabel: zh ? '取消' : 'Cancel',
+        allowLabel: zh ? '清除' : 'Clear',
       }),
     );
     if (response !== 1) return;
     await browserAccounts.clearAll();
   };
-  const sources = process.platform === "darwin" ? await detectBrowserImportSources() : [];
+  const sources = process.platform === 'darwin' ? await detectBrowserImportSources() : [];
   const run = (work: () => Promise<unknown>) => () => {
     work().catch(error =>
       dialog.showErrorBox(
-        zh ? "内置浏览器" : "Built-in Browser",
+        zh ? '内置浏览器' : 'Built-in Browser',
         error instanceof Error ? error.message : String(error),
       ),
     );
@@ -977,8 +1012,8 @@ async function appBrowserMenu(
                 const icon = circularMenuAvatarIcon(profile.avatarDataUrl);
                 return {
                   label: (source.profiles.length > 1 ? `${source.label} · ${profile.name}` : source.label).replaceAll(
-                    "&",
-                    "&&",
+                    '&',
+                    '&&',
                   ),
                   ...(icon ? { icon } : {}),
                   click: run(() => importFrom(source.browser, profile.directory, profile.name)),
@@ -990,31 +1025,32 @@ async function appBrowserMenu(
       : [];
   const items: Electron.MenuItemConstructorOptions[] = [
     {
-      label: zh ? "新标签页" : "New tab",
+      label: zh ? '新标签页' : 'New tab',
       click: () => {
         browser.open(projectId, owner, null);
       },
     },
-    { type: "separator" },
+    { type: 'separator' },
     ...importMenuItem,
     {
-      label: zh ? "管理浏览器登录账号…" : "Manage browser accounts…",
+      label: zh ? '管理浏览器登录账号…' : 'Manage browser accounts…',
       click: () => {
-        owner.webContents.send("studio:app-browser-open-settings");
+        owner.webContents.send('studio:app-browser-open-settings');
       },
     },
-    { label: zh ? "从 Cookie 文件导入…" : "Import from cookie file…", click: run(importFile) },
+    { label: zh ? '从 Cookie 文件导入…' : 'Import from cookie file…', click: run(importFile) },
     {
-      label: zh ? "打开下载文件夹" : "Open Downloads folder",
+      label: zh ? '打开下载文件夹' : 'Open Downloads folder',
       click: () => {
-        void shell.openPath(app.getPath("downloads"));
+        void shell.openPath(app.getPath('downloads'));
       },
     },
-    { type: "separator" },
-    { label: zh ? "清除浏览数据…" : "Clear browsing data…", click: run(clearData) },
+    { type: 'separator' },
+    { label: zh ? '清除浏览数据…' : 'Clear browsing data…', click: run(clearData) },
   ];
   Menu.buildFromTemplate(items).popup({ window: owner, x: Math.round(at.x), y: Math.round(at.y) });
 }
+
 function hideWindowEditor(owner: BrowserWindow): void {
   const editor = videoEditor!;
   const shown = editor.visibleProject(owner);
@@ -1026,13 +1062,16 @@ function hideWindowEditor(owner: BrowserWindow): void {
   editor.hide(owner);
   if (origin) void editNodes!.refreshSummary(origin.projectId, origin.nodeId);
 }
+
 async function currentEditorState(owner: BrowserWindow): Promise<string | undefined> {
   const editorId = videoEditor?.visibleProject(owner);
   const origin = editorId ? videoEditor?.originOf(editorId) : undefined;
   const node = origin && store.get(origin.projectId).nodes.find(node => node.id === origin.nodeId);
   return node ? `用户打开的剪辑节点：${JSON.stringify({ nodeId: node.id, title: node.title })}` : undefined;
 }
+
 let pruneInternalControls: () => void = () => {};
+
 async function syncDesktopProject(selection: { desktopId: string; currentId: string }): Promise<void> {
   pruneInternalControls();
   if (desktops.get(selection.desktopId).projectId === selection.currentId) {
@@ -1053,14 +1092,14 @@ function register(name: string, handler: (...args: any[]) => unknown): void {
       (webShadows.has(target) && desktopBrowserChannel(`studio:${name}`)) ||
       event.senderFrame !== target.webContents.mainFrame
     )
-      throw new Error("不受信任的 IPC 来源");
+      throw new Error('不受信任的 IPC 来源');
     return windowContext.run(target, () =>
       store.withSelection(selection, () =>
         nativeOperations.run(name, () => {
           const result = handler(...args);
           // Only these handlers change the window's selected project. Preserve
           // other handlers' synchronous errors/results and recovery's shared Promise.
-          if (webShadows.has(target) || !["selectProject", "newProject", "openProject"].includes(name)) return result;
+          if (webShadows.has(target) || !['selectProject', 'newProject', 'openProject'].includes(name)) return result;
           return Promise.resolve(result).then(async value => {
             await syncDesktopProject(selection);
             return value;
@@ -1070,6 +1109,7 @@ function register(name: string, handler: (...args: any[]) => unknown): void {
     );
   });
 }
+
 function requestClose(): void {
   if (refuseCloseDuringFileSelection()) return;
   if (nativeOperations.recovering) {
@@ -1090,18 +1130,20 @@ function requestClose(): void {
     if (!closed) {
       closeInProgress = false;
       finishQuit = () => app.quit();
-      updateQuitCancelled?.("退出流程被取消或出错，OpenKino 保持运行");
+      updateQuitCancelled?.('退出流程被取消或出错，OpenKino 保持运行');
       updateQuitCancelled = undefined;
       nativeOperations.reset();
       for (const target of windows.keys()) {
         closeRequests.get(target)?.resolve(false);
-        if (!target.isDestroyed()) target.webContents.send("studio:close-cancelled");
+        if (!target.isDestroyed()) target.webContents.send('studio:close-cancelled');
       }
       closeRequests.clear();
     }
   });
 }
+
 let fileSelectionCloseNotice = false;
+
 function refuseCloseDuringFileSelection(): boolean {
   if (!nativeOperations.choosingFile && !nativeOperations.awaitingConfirmation) return false;
   if (!fileSelectionCloseNotice) {
@@ -1111,12 +1153,12 @@ function refuseCloseDuringFileSelection(): boolean {
       const currentLocale = locale();
       void dialog
         .showMessageBox({
-          type: "info",
+          type: 'info',
           message: desktopMessage(
             currentLocale,
-            nativeOperations.choosingFile ? "native.quit.pendingFileSelection" : "native.quit.pendingConfirmation",
+            nativeOperations.choosingFile ? 'native.quit.pendingFileSelection' : 'native.quit.pendingConfirmation',
           ),
-          buttons: [desktopMessage(currentLocale, "native.gotIt")],
+          buttons: [desktopMessage(currentLocale, 'native.gotIt')],
           noLink: true,
         })
         .then(
@@ -1134,15 +1176,16 @@ function refuseCloseDuringFileSelection(): boolean {
   }
   return true;
 }
+
 // A browser tab of the canvas (a web shadow window) answers these in the page instead of a native sheet.
 async function showWindowMessageBox(
   target: BrowserWindow,
   options: Electron.MessageBoxOptions,
 ): Promise<Electron.MessageBoxReturnValue> {
   if (!(target && webShadows.has(target))) return dialog.showMessageBox(target, options);
-  const buttons = options.buttons?.length ? options.buttons : ["好"];
+  const buttons = options.buttons?.length ? options.buttons : ['好'];
   const answer = (await askWebDialog(target, {
-    kind: "message",
+    kind: 'message',
     options: {
       type: options.type,
       title: options.title,
@@ -1157,37 +1200,39 @@ async function showWindowMessageBox(
   })) as Electron.MessageBoxReturnValue | undefined;
   return answer ?? { response: options.cancelId ?? buttons.length - 1, checkboxChecked: false };
 }
+
 function showOpenDialog(target: BrowserWindow | undefined, options: Electron.OpenDialogOptions) {
   if (!(target && webShadows.has(target)))
     return nativeOperations.chooseFile(() =>
       target ? dialog.showOpenDialog(target, options) : dialog.showOpenDialog(options),
     );
   // A browser cannot hand over a folder of this machine, only files it uploads.
-  if (options.properties?.includes("openDirectory"))
-    throw new Error("网页版不能选择本机文件夹，请在 OpenKino 窗口操作");
+  if (options.properties?.includes('openDirectory'))
+    throw new Error('网页版不能选择本机文件夹，请在 OpenKino 窗口操作');
   const ownsUpload = webUploadOwners.get(target)!;
   return nativeOperations.chooseFile(async () => {
     const extensions = (options.filters ?? [])
       .flatMap(filter => filter.extensions)
-      .filter(extension => extension !== "*");
+      .filter(extension => extension !== '*');
     // A zip downloaded from a tab's "save as" (a project with its assets) is accepted for the folder it stands for.
     const answer = (await askWebDialog(target, {
-      kind: "open",
+      kind: 'open',
       options: {
-        multiple: !!options.properties?.includes("multiSelections"),
-        extensions: extensions.length ? [...extensions, "zip"] : [],
+        multiple: !!options.properties?.includes('multiSelections'),
+        extensions: extensions.length ? [...extensions, 'zip'] : [],
       },
     })) as { filePaths: string[] } | undefined;
     const picked = answer?.filePaths ?? [];
-    if (!picked.every(ownsUpload)) throw new Error("所选文件不是本网页上传的文件");
+    if (!picked.every(ownsUpload)) throw new Error('所选文件不是本网页上传的文件');
     const filePaths = picked.flatMap(file =>
-      extensions.length && !extensions.includes("zip") && file.toLowerCase().endsWith(".zip")
+      extensions.length && !extensions.includes('zip') && file.toLowerCase().endsWith('.zip')
         ? unpackWebZip(file, extensions)
         : [file],
     );
     return { canceled: filePaths.length === 0, filePaths };
   });
 }
+
 function showSaveDialog(target: BrowserWindow | undefined, options: Electron.SaveDialogOptions) {
   if (!(target && webShadows.has(target)))
     return nativeOperations.chooseFile(() =>
@@ -1199,22 +1244,25 @@ function showSaveDialog(target: BrowserWindow | undefined, options: Electron.Sav
   mkdirSync(folder, { recursive: true });
   return Promise.resolve({
     canceled: false,
-    filePath: webSavePath(target, path.join(folder, path.basename(options.defaultPath ?? "OpenKino"))),
+    filePath: webSavePath(target, path.join(folder, path.basename(options.defaultPath ?? 'OpenKino'))),
   });
 }
+
 let releaseRenderer!: () => void;
 const rendererReady = new Promise<void>(resolve => {
   releaseRenderer = resolve;
 });
+
 async function loadRenderer(target: BrowserWindow): Promise<void> {
   await rendererReady;
   // Only the same native-owned entry used at startup; no URL/path from IPC.
   if (process.env.VITE_DEV_SERVER_URL) await target.loadURL(process.env.VITE_DEV_SERVER_URL);
-  else await target.loadFile(path.join(app.getAppPath(), "dist", "index.html"));
+  else await target.loadFile(path.join(app.getAppPath(), 'dist', 'index.html'));
   await target.webContents.executeJavaScript(
-    "new Promise(resolve => requestAnimationFrame(() => requestIdleCallback(() => resolve())))",
+    'new Promise(resolve => requestAnimationFrame(() => requestIdleCallback(() => resolve())))',
   );
 }
+
 async function webDesktopId(projectId: string): Promise<string> {
   return (
     (primaryWindow && !primaryWindow.isDestroyed() ? windows.get(primaryWindow)?.desktopId : undefined) ??
@@ -1222,6 +1270,7 @@ async function webDesktopId(projectId: string): Promise<string> {
     (await desktops.ensurePrimary(projectId)).id
   );
 }
+
 /** A browser tab of the canvas acts through this hidden window: same registry, selection and handlers as a real one. */
 async function createWebShadowWindow(projectId: string): Promise<BrowserWindow> {
   store.snapshot(projectId);
@@ -1230,42 +1279,45 @@ async function createWebShadowWindow(projectId: string): Promise<BrowserWindow> 
     show: false,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, devTools: false },
   });
-  await shadow.loadURL("about:blank");
+  await shadow.loadURL('about:blank');
   webShadows.add(shadow);
   windows.set(shadow, { currentId: projectId, desktopId });
-  shadow.once("closed", () => {
+  shadow.once('closed', () => {
     webShadows.delete(shadow);
     windows.delete(shadow);
     publishDesktops();
   });
   return shadow;
 }
+
 async function switchMainProject(win: BrowserWindow, open: (validate: () => void) => Promise<Project>) {
   const selection = windows.get(win)!;
   return windowContext.run(win, () =>
     store.withSelection(selection, () =>
-      nativeOperations.run("selectProject", async () => {
+      nativeOperations.run('selectProject', async () => {
         const navigation = store.navigationToken;
         const validate = () => {
           if (win.isDestroyed() || navigation !== store.navigationToken || quitting || closeInProgress)
-            throw new CanvasEditPreparationError("unavailable");
+            throw new CanvasEditPreparationError('unavailable');
         };
         validate();
-        if (closeRequests.has(win)) throw new CanvasEditPreparationError("busy");
+        if (closeRequests.has(win)) throw new CanvasEditPreparationError('busy');
         try {
-          if (!(await prepareWindow(win))) throw new CanvasEditPreparationError("drafts");
+          if (!(await prepareWindow(win))) throw new CanvasEditPreparationError('drafts');
           validate();
           const project = await open(validate);
           await syncDesktopProject(selection);
-          if (selection.currentId === project.id) win.webContents.send("studio:project", project, { showCanvas: true });
+          if (selection.currentId === project.id) win.webContents.send('studio:project', project, { showCanvas: true });
         } finally {
-          if (!win.isDestroyed() && !closeInProgress) win.webContents.send("studio:close-cancelled");
+          if (!win.isDestroyed() && !closeInProgress) win.webContents.send('studio:close-cancelled');
         }
       }),
     ),
   );
 }
+
 let creatingMainWindow: Promise<BrowserWindow> | undefined;
+
 async function ensureMainWindow(
   projectId = store.currentId,
   options: { deferRenderer?: boolean; background?: boolean } = {},
@@ -1304,6 +1356,7 @@ async function ensureMainWindow(
     else openingProjects.delete(projectId);
   }
 }
+
 async function createStudioWindowForProject(
   projectId: string,
   deferRenderer: boolean,
@@ -1315,14 +1368,14 @@ async function createStudioWindowForProject(
     show: !hiddenAcceptance && !background,
     ...initialWindowBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea),
     title: distribution.appName,
-    backgroundColor: "#080808",
+    backgroundColor: '#080808',
     ...(platformFeatures(process.platform).macChrome
-      ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 14, y: 16 } }
+      ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 16 } }
       : // Native frame keeps the platform's own window controls; the app menu stays one Alt press away.
         { autoHideMenuBar: true }),
     webPreferences: {
       devTools: !app.isPackaged,
-      preload: path.join(app.getAppPath(), "dist-electron", "preload.cjs"),
+      preload: path.join(app.getAppPath(), 'dist-electron', 'preload.cjs'),
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
@@ -1347,27 +1400,27 @@ async function createStudioWindowForProject(
         const validate = () => {
           requireProject(projectId);
           if (guest.isDestroyed() || store.navigationToken !== navigation)
-            throw new Error("网页预览已关闭或画布已切换");
+            throw new Error('网页预览已关闭或画布已切换');
         };
         try {
           validate();
           const project = store.get(projectId);
           const node = project.nodes.find(node => node.id === nodeId);
-          if (!node?.html) throw new Error("网页节点不存在");
+          if (!node?.html) throw new Error('网页节点不存在');
           const frame = await webpageCards!.capture(owner, project, node, guest.id);
           await editNodes!.addWebpageStill(projectId, editNodeId, { ...frame, nodeId }, { validate });
-          if (!target.isDestroyed()) await dialog.showMessageBox(target, { message: "网页画面已加入剪辑素材库" });
+          if (!target.isDestroyed()) await dialog.showMessageBox(target, { message: '网页画面已加入剪辑素材库' });
         } catch (error) {
           if (!target.isDestroyed())
             await dialog.showMessageBox(target, {
-              type: "error",
+              type: 'error',
               message: error instanceof Error ? error.message : String(error),
             });
         }
       };
       Menu.buildFromTemplate([
         {
-          label: "将当前画面加入剪辑",
+          label: '将当前画面加入剪辑',
           enabled: Boolean(edits.length),
           submenu: edits.map(edit => ({
             label: edit.title,
@@ -1379,33 +1432,33 @@ async function createStudioWindowForProject(
   });
   windowBounds.set(target, attachWindowBounds(target, screen));
   // SIGTERM to the whole process group (logout, pkill) can kill the renderer before quit asks it to prepare.
-  target.webContents.on("render-process-gone", () => {
+  target.webContents.on('render-process-gone', () => {
     closeRequests.get(target)?.resolve(true);
     closeRequests.delete(target);
     chatWindows.close(target);
   });
   // A replaced canvas document runs no React cleanup for its native child views.
-  target.webContents.on("did-navigate", () => {
+  target.webContents.on('did-navigate', () => {
     chatWindows.close(target);
     hideWindowEditor(target);
   });
   const notifyWindowInactive = () => {
-    if (!target.webContents.isDestroyed()) target.webContents.send("studio:window-inactive");
+    if (!target.webContents.isDestroyed()) target.webContents.send('studio:window-inactive');
   };
-  target.on("blur", notifyWindowInactive);
-  target.on("hide", notifyWindowInactive);
-  target.on("minimize", notifyWindowInactive);
-  target.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  target.webContents.on("before-input-event", (event, input) => {
+  target.on('blur', notifyWindowInactive);
+  target.on('hide', notifyWindowInactive);
+  target.on('minimize', notifyWindowInactive);
+  target.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  target.webContents.on('before-input-event', (event, input) => {
     if (appBrowser?.handleHostShortcut(target, input)) event.preventDefault();
   });
-  target.on("page-title-updated", event => event.preventDefault());
-  target.once("closed", () => {
+  target.on('page-title-updated', event => event.preventDefault());
+  target.once('closed', () => {
     videoEditor?.disposeWindow(target);
     appBrowser?.disposeWindow(target);
   });
-  target.webContents.on("did-finish-load", publishDesktops);
-  target.webContents.on("will-navigate", event => event.preventDefault());
+  target.webContents.on('did-finish-load', publishDesktops);
+  target.webContents.on('will-navigate', event => event.preventDefault());
 
   windows.set(target, { currentId: projectId, desktopId: desktop.id });
   publishDesktops();
@@ -1417,11 +1470,11 @@ async function createStudioWindowForProject(
       return (
         (
           await dialog.showMessageBox(target, {
-            type: "warning",
-            message: desktopMessage(currentLocale, "native.windowClose.unsaved"),
+            type: 'warning',
+            message: desktopMessage(currentLocale, 'native.windowClose.unsaved'),
             buttons: [
-              desktopMessage(currentLocale, "desktop.cancel"),
-              desktopMessage(currentLocale, "native.windowClose.discard"),
+              desktopMessage(currentLocale, 'desktop.cancel'),
+              desktopMessage(currentLocale, 'native.windowClose.discard'),
             ],
             defaultId: 0,
             cancelId: 0,
@@ -1430,13 +1483,13 @@ async function createStudioWindowForProject(
       );
     },
     finish: async () => {
-      if (refuseCloseDuringFileSelection()) throw new Error("文件选择尚未结束，取消关闭窗口。");
+      if (refuseCloseDuringFileSelection()) throw new Error('文件选择尚未结束，取消关闭窗口。');
       await nativeOperations.waitForPending();
       await store.flush();
       target.destroy();
     },
   });
-  target.on("close", event => {
+  target.on('close', event => {
     if (quitting) return;
     event.preventDefault();
     if (refuseCloseDuringFileSelection()) return;
@@ -1449,10 +1502,10 @@ async function createStudioWindowForProject(
     void windowContext
       .run(target, () => coordinator.request())
       .then(closed => {
-        if (!closed && !target.isDestroyed()) target.webContents.send("studio:close-cancelled");
+        if (!closed && !target.isDestroyed()) target.webContents.send('studio:close-cancelled');
       });
   });
-  target.on("closed", () => {
+  target.on('closed', () => {
     closeRequests.get(target)?.resolve(true);
     closeRequests.delete(target);
     windows.delete(target);
@@ -1476,13 +1529,13 @@ async function createStudioWindowForProject(
 }
 
 async function initialize(): Promise<void> {
-  if (process.platform === "darwin") {
-    app.dock?.setIcon(path.join(app.getAppPath(), "assets/brand/openkino-icon.png"));
+  if (process.platform === 'darwin') {
+    app.dock?.setIcon(path.join(app.getAppPath(), 'assets/brand/openkino-icon.png'));
   }
   if (hiddenAcceptance || headlessStartup) app.dock?.hide();
   const root = dataRoot;
   // Seal secrets with AES-256-GCM; protect the master key in OS key storage (Keychain/DPAPI) when available.
-  const localCipher = new LocalCipher(path.join(root, "local.key"), safeStorage);
+  const localCipher = new LocalCipher(path.join(root, 'local.key'), safeStorage);
   const language = await openDesktopLanguage(root, app.getPreferredSystemLanguages(), state => {
     for (const target of windows.keys())
       if (!target.isDestroyed()) target.webContents.send(DESKTOP_LANGUAGE_CHANGED, state);
@@ -1490,36 +1543,36 @@ async function initialize(): Promise<void> {
     installAppMenu();
   });
   locale = () => language.read().locale;
-  ipcMain.on("film:language", event => {
+  ipcMain.on('film:language', event => {
     event.returnValue = locale();
   });
-  ipcMain.on("film:has-remote-library", event => {
+  ipcMain.on('film:has-remote-library', event => {
     event.returnValue = Boolean(resolvedFilmLibraryUrl());
   });
   const desktopText = () => desktopCopy(locale());
-  register("desktopLanguage", input => {
+  register('desktopLanguage', input => {
     const request = desktopLanguageCommand.parse(input);
-    if (request.action === "set" && webShadows.has(getWindow())) throw new Error(desktopText().desktopLanguageOnly);
+    if (request.action === 'set' && webShadows.has(getWindow())) throw new Error(desktopText().desktopLanguageOnly);
     return language.command(request);
   });
-  configureImageUpscaleResources(signal => runtimeResources.ensure("upscale", signal));
-  register("runtimeResource", input => runtimeResources.command(input));
+  configureImageUpscaleResources(signal => runtimeResources.ensure('upscale', signal));
+  register('runtimeResource', input => runtimeResources.command(input));
   const agentUsageService = new AgentUsageService(runtimeResources);
-  register("agentUsage", (input?: { forceRefresh?: boolean }) => agentUsageService.getSnapshot(input));
-  const desktopPower = new DesktopPower({ root, helper: path.join(__dirname, "native", "openkino-power") });
-  register("desktopPower", input => desktopPower.command(input));
+  register('agentUsage', (input?: { forceRefresh?: boolean }) => agentUsageService.getSnapshot(input));
+  const desktopPower = new DesktopPower({ root, helper: path.join(__dirname, 'native', 'openkino-power') });
+  register('desktopPower', input => desktopPower.command(input));
   appUpdates = startAppUpdates(quitForUpdate);
-  register("appUpdate:status", () => appUpdates.snapshot());
-  register("appUpdate:check", () => appUpdates.check());
-  register("appUpdate:install", () => appUpdates.install());
+  register('appUpdate:status', () => appUpdates.snapshot());
+  register('appUpdate:check', () => appUpdates.check());
+  register('appUpdate:install', () => appUpdates.install());
   // net.fetch follows the system proxy; Node fetch in the main process does not.
   configureAppFonts(root, app.getAppPath(), (input, init) =>
     net.fetch(input instanceof URL ? input.href : input, init),
   );
-  register("fontCommand", runFontCommand);
-  register("fontPreview", (family: string) => {
-    const request = fontCommandSchema.parse({ action: "ensure", family });
-    if (request.action !== "ensure") throw Error("字体请求无效");
+  register('fontCommand', runFontCommand);
+  register('fontPreview', (family: string) => {
+    const request = fontCommandSchema.parse({ action: 'ensure', family });
+    if (request.action !== 'ensure') throw Error('字体请求无效');
     return appFonts().ensure(request);
   });
   store = new ProjectStore(root, {
@@ -1538,7 +1591,7 @@ async function initialize(): Promise<void> {
   const editMediaChanged = ({ projectId, nodeId }: { projectId: string; nodeId: string }) => {
     for (const [target, selection] of windows)
       if (!target.isDestroyed() && selection.currentId === projectId)
-        target.webContents.send("studio:edit-node", { type: "media_changed", projectId, nodeId });
+        target.webContents.send('studio:edit-node', { type: 'media_changed', projectId, nodeId });
   };
   configureCliNetworkEnvironment(() =>
     embeddedAgentNetworkEnvironment(url => electronSession.defaultSession.resolveProxy(url)),
@@ -1546,7 +1599,7 @@ async function initialize(): Promise<void> {
   agentChatStore = new PersistentAgentChatStore(root, (projectId, chatId, event) => {
     const emitted = agentIpcHub.emit(chatId, event);
     for (const [win, selection] of windows)
-      if (!win.isDestroyed() && selection.currentId === projectId) win.webContents.send("agent:event", chatId, emitted);
+      if (!win.isDestroyed() && selection.currentId === projectId) win.webContents.send('agent:event', chatId, emitted);
   });
   const resolveActiveSecrets = () => {
     const token = platform.sessionToken();
@@ -1554,17 +1607,17 @@ async function initialize(): Promise<void> {
   };
   const resolvePiCloud = async () => {
     const authToken = platform.sessionToken();
-    if (!authToken) throw new Error("Sign in to OpenKino to use cloud models.");
+    if (!authToken) throw new Error('Sign in to OpenKino to use cloud models.');
     return { baseUrl: openkinoCloud.defaultBaseUrl, authToken, models: [...openkinoCloud.defaultChatModels] };
   };
   const createAgentRuntime = (projectId: string, source: AgentSource, model: string): AgentRuntime => {
-    if (source === "claude-local")
-      return new AcpRuntime(agentChatStore, projectId, model, "claude", undefined, claudeExecutable);
-    if (source === "codex-local")
-      return new AcpRuntime(agentChatStore, projectId, model, "codex", undefined, codexExecutable);
-    if (source === "antigravity-local")
-      return new AcpRuntime(agentChatStore, projectId, model, "antigravity", undefined, resolveAntigravityExecutable);
-    return new AcpRuntime(agentChatStore, projectId, model, "pi", undefined, undefined, resolvePiCloud);
+    if (source === 'claude-local')
+      return new AcpRuntime(agentChatStore, projectId, model, 'claude', undefined, claudeExecutable);
+    if (source === 'codex-local')
+      return new AcpRuntime(agentChatStore, projectId, model, 'codex', undefined, codexExecutable);
+    if (source === 'antigravity-local')
+      return new AcpRuntime(agentChatStore, projectId, model, 'antigravity', undefined, resolveAntigravityExecutable);
+    return new AcpRuntime(agentChatStore, projectId, model, 'pi', undefined, undefined, resolvePiCloud);
   };
   const listUnifiedConnectors = async (signal?: AbortSignal) => [
     ...(cloudConnectors ? await cloudConnectors.list(signal) : []),
@@ -1573,12 +1626,12 @@ async function initialize(): Promise<void> {
   const broadcastConnectors = () => {
     void listUnifiedConnectors()
       .then(list => {
-        for (const win of windows.keys()) if (!win.isDestroyed()) win.webContents.send("studio:connectors", list);
+        for (const win of windows.keys()) if (!win.isDestroyed()) win.webContents.send('studio:connectors', list);
       })
       .catch(() => undefined);
   };
   connectors = createConnectorService({
-    root: path.join(root, "connectors"),
+    root: path.join(root, 'connectors'),
     crypt: localCipher,
     openBrowser: url => shell.openExternal(url),
     approve: (chatId, payload) => agentChatService.requestChatPermission(chatId, payload),
@@ -1589,10 +1642,10 @@ async function initialize(): Promise<void> {
         .restartSessions()
         .then(() => listUnifiedConnectors())
         .then(list => {
-          for (const win of windows.keys()) if (!win.isDestroyed()) win.webContents.send("studio:connectors", list);
+          for (const win of windows.keys()) if (!win.isDestroyed()) win.webContents.send('studio:connectors', list);
         }),
   });
-  const settings = new SettingsStore(path.join(root, "settings.json"));
+  const settings = new SettingsStore(path.join(root, 'settings.json'));
   await settings.load();
   agentChatService = createAgentChatService({
     chats: agentChatStore,
@@ -1604,14 +1657,14 @@ async function initialize(): Promise<void> {
       project: projectId => store.get(projectId),
       thumbnail: async file => {
         const image = await nativeImage.createThumbnailFromPath(file, { width: 480, height: 320 });
-        return image.isEmpty() ? undefined : `data:image/jpeg;base64,${image.toJPEG(80).toString("base64")}`;
+        return image.isEmpty() ? undefined : `data:image/jpeg;base64,${image.toJPEG(80).toString('base64')}`;
       },
       chooseFiles: async field => {
         const result = await showOpenDialog(getWindow(), {
-          title: "选择交给 Agent 的文件",
-          properties: field.multiple ? ["openFile", "multiSelections"] : ["openFile"],
+          title: '选择交给 Agent 的文件',
+          properties: field.multiple ? ['openFile', 'multiSelections'] : ['openFile'],
           filters: [
-            { name: "支持的文件", extensions: replyFormExtensions(field.accept).map(extension => extension.slice(1)) },
+            { name: '支持的文件', extensions: replyFormExtensions(field.accept).map(extension => extension.slice(1)) },
           ],
         });
         return result.canceled ? [] : result.filePaths;
@@ -1619,33 +1672,33 @@ async function initialize(): Promise<void> {
     }),
     onShowChat: (projectId, chat) => {
       const target = [...windows.keys()].find(win => !win.isDestroyed() && windows.get(win)!.currentId === projectId);
-      if (!target) throw new Error("Open the requested project in OpenKino to answer this form");
-      target.webContents.send("agent:show-chat", projectId, chat);
+      if (!target) throw new Error('Open the requested project in OpenKino to answer this form');
+      target.webContents.send('agent:show-chat', projectId, chat);
     },
     onTurnStarted: (projectId, text, meta) => {
       const candidate = deriveProjectNameFromPrompt(text);
       if (candidate) void store.autoRenameIfUntitled(projectId, candidate);
-      if (meta) telemetry?.capture("agent_turn_sent", { runtime: meta.runtime, model: meta.model });
+      if (meta) telemetry?.capture('agent_turn_sent', { runtime: meta.runtime, model: meta.model });
     },
     // A production runs for many minutes; the user who switched away hears when it is done or has stopped on an error.
     onTurnEnded: (() => {
       let notice: Notification | undefined; // held so the click handler outlives garbage collection
-      return (outcome: "done" | "failed" | "stopped", chatId: string, projectId: string) => {
+      return (outcome: 'done' | 'failed' | 'stopped', chatId: string, projectId: string) => {
         if (
-          outcome === "stopped" ||
+          outcome === 'stopped' ||
           quitting ||
           !Notification.isSupported() ||
           chatWindows.showing(chatId).some(win => win.isFocused())
         )
           return;
         const notification = (notice = new Notification(
-          outcome === "done"
-            ? { title: `${distribution.appName} · Agent 已完成`, body: "这一轮做完了，点击回来查看结果。" }
-            : { title: `${distribution.appName} · Agent 停下了`, body: "这一轮出错停下了，点击回来查看原因。" },
+          outcome === 'done'
+            ? { title: `${distribution.appName} · Agent 已完成`, body: '这一轮做完了，点击回来查看结果。' }
+            : { title: `${distribution.appName} · Agent 停下了`, body: '这一轮出错停下了，点击回来查看原因。' },
         ));
-        notification.on("click", () => revealWindow(chatWindow(chatId, projectId)));
+        notification.on('click', () => revealWindow(chatWindow(chatId, projectId)));
         notification.show();
-        app.dock?.bounce("informational");
+        app.dock?.bounce('informational');
       };
     })(),
     // A turn waiting on a card makes no progress, so an unattended run must be visible outside the window.
@@ -1653,7 +1706,7 @@ async function initialize(): Promise<void> {
       let shown = 0;
       let notice: Notification | undefined; // held so the click handler outlives garbage collection
       return (count: number, chatId: string, projectId: string) => {
-        app.dock?.setBadge(count ? String(count) : "");
+        app.dock?.setBadge(count ? String(count) : '');
         if (
           count > shown &&
           !quitting &&
@@ -1662,11 +1715,11 @@ async function initialize(): Promise<void> {
         ) {
           const notification = (notice = new Notification({
             title: `${distribution.appName} · Agent 在等你确认`,
-            body: "Agent 面板里有操作或问题等你回复，回复前任务不会继续。",
+            body: 'Agent 面板里有操作或问题等你回复，回复前任务不会继续。',
           }));
-          notification.on("click", () => revealWindow(chatWindow(chatId, projectId)));
+          notification.on('click', () => revealWindow(chatWindow(chatId, projectId)));
           notification.show();
-          app.dock?.bounce("critical");
+          app.dock?.bounce('critical');
         }
         shown = count;
       };
@@ -1685,15 +1738,15 @@ async function initialize(): Promise<void> {
         references,
         project: store.get(projectId),
       });
-      const cwd = path.join(root, "agent", "projects", projectId);
+      const cwd = path.join(root, 'agent', 'projects', projectId);
       const mcpServers = await connectors.sessionServers(chatId);
       const services = mcpServers
         .map(server => `${CONNECTORS.find(item => item.id === server.name)!.name} as mcp__${server.name}__*`)
-        .join(", ");
+        .join(', ');
       // Only services the user connected are attached; their grant lives in OpenKino, so the Agent never handles a key.
       const connected = services
         ? `\n\nConnected creative services (Remote MCP, already authorized by the user in OpenKino): ${services}. Read account, credits and cost estimates first. Ids a service asks for (project_id and the like) come from that service's own tools, never from OpenKino. OpenKino itself asks the user before any call the service does not mark read-only, so do not ask again in chat, and never retry a refused or failed paid call on your own. Bring finished media onto the canvas with openkino_desktop canvas_download_url.`
-        : "";
+        : '';
       return {
         turnContext: `${editorState ? `${canvas}\n\n${editorState}` : canvas}${connected}`,
         mcpServers,
@@ -1701,91 +1754,91 @@ async function initialize(): Promise<void> {
         cwd,
         binDirectories: bundledMediaBinDirectories(),
         node: await localNodeRuntime(cwd),
-        readDirectories: ["assets", "pop", "source-frames"].map(name => path.join(root, name)),
+        readDirectories: ['assets', 'pop', 'source-frames'].map(name => path.join(root, name)),
         mcpUrl: connection.url,
         mcpToken: connection.token,
-        appRoot: app.getAppPath().replace(/\.asar$/, ".asar.unpacked"),
-        codexHome: path.join(root, "agent", "codex-home"),
+        appRoot: app.getAppPath().replace(/\.asar$/, '.asar.unpacked'),
+        codexHome: path.join(root, 'agent', 'codex-home'),
       };
     },
     // Antigravity's authenticate reuses a signed-in account unless the user requested a switch.
     signIn: async (source, switchAccount) =>
-      source === "claude-local"
+      source === 'claude-local'
         ? signInClaude(await claudeExecutable())
-        : source === "antigravity-local"
+        : source === 'antigravity-local'
           ? signInAntigravity(await resolveAntigravityExecutable(), switchAccount)
           : signInCodex(await codexExecutable(), url => shell.openExternal(url)),
     readCodexVersion: async () => codexVersion(await codexExecutable()),
     prewarmLocalSessions: true,
   });
   agentIpcHub = new AgentIpcHub(agentChatService.handlers);
-  register("agentSignIn", async (input: { id: "claude" | "codex" | "antigravity"; switchAccount?: boolean }) => {
-    if (input?.id !== "claude" && input?.id !== "codex" && input?.id !== "antigravity")
-      throw new Error("未知的本机 Agent");
+  register('agentSignIn', async (input: { id: 'claude' | 'codex' | 'antigravity'; switchAccount?: boolean }) => {
+    if (input?.id !== 'claude' && input?.id !== 'codex' && input?.id !== 'antigravity')
+      throw new Error('未知的本机 Agent');
     await agentChatService.signInSource(`${input.id}-local`, input.switchAccount === true);
     return agentUsageService.getSnapshot({ forceRefresh: true });
   });
-  app.once("will-quit", () => {
+  app.once('will-quit', () => {
     void agentChatService.disposeAll();
   });
   // Home's roomier title row sits the traffic lights lower; every other page keeps them at the window default.
   // Traffic lights are macOS-only (setWindowButtonPosition does not exist elsewhere).
-  if (process.platform === "darwin")
-    ipcMain.on("studio:home-traffic-lights", (event, home: boolean) => {
+  if (process.platform === 'darwin')
+    ipcMain.on('studio:home-traffic-lights', (event, home: boolean) => {
       BrowserWindow.fromWebContents(event.sender)!.setWindowButtonPosition(home ? { x: 20, y: 24 } : { x: 14, y: 16 });
     });
-  ipcMain.handle("agent:invoke", (event, request) => {
+  ipcMain.handle('agent:invoke', (event, request) => {
     const target = BrowserWindow.fromWebContents(event.sender);
     const selection = target && windows.get(target);
     if (!target || !selection || event.senderFrame !== target.webContents.mainFrame)
-      throw new Error("不受信任的 Agent IPC 来源");
-    if (request?.method === "pickElicitationFiles" && request.uploadedPaths !== undefined) {
+      throw new Error('不受信任的 Agent IPC 来源');
+    if (request?.method === 'pickElicitationFiles' && request.uploadedPaths !== undefined) {
       const ownsUpload = webUploadOwners.get(target);
       const files: unknown = request.uploadedPaths;
       if (
         !ownsUpload ||
         !Array.isArray(files) ||
         files.length > 100 ||
-        files.some(file => typeof file !== "string" || !ownsUpload(file))
+        files.some(file => typeof file !== 'string' || !ownsUpload(file))
       )
-        throw new Error("回复表单需要当前网页选择并上传的文件");
+        throw new Error('回复表单需要当前网页选择并上传的文件');
     }
     return windowContext.run(target, () => store.withSelection(selection, () => agentIpcHub.invoke(request)));
   });
   // A panel that (re)subscribes gets the turn's current state as its first event, in sequence with the stream.
-  ipcMain.on("agent:subscribe", (event, chatId: string) => {
+  ipcMain.on('agent:subscribe', (event, chatId: string) => {
     const target = BrowserWindow.fromWebContents(event.sender);
     if (!target || !windows.get(target) || event.senderFrame !== target.webContents.mainFrame)
-      throw new Error("不受信任的 Agent IPC 来源");
+      throw new Error('不受信任的 Agent IPC 来源');
     event.sender.send(
-      "agent:event",
+      'agent:event',
       chatId,
-      agentIpcHub.emit(chatId, { type: "running", running: agentChatService.isRunning(chatId) }),
+      agentIpcHub.emit(chatId, { type: 'running', running: agentChatService.isRunning(chatId) }),
     );
     const live = agentChatStore.live(chatId);
-    event.sender.send("agent:event", chatId, agentIpcHub.emit(chatId, { type: "stalled", stalled: live.stalled }));
+    event.sender.send('agent:event', chatId, agentIpcHub.emit(chatId, { type: 'stalled', stalled: live.stalled }));
     if (live.plan)
-      event.sender.send("agent:event", chatId, agentIpcHub.emit(chatId, { type: "plan", plan: live.plan }));
+      event.sender.send('agent:event', chatId, agentIpcHub.emit(chatId, { type: 'plan', plan: live.plan }));
     if (live.elicitation)
       event.sender.send(
-        "agent:event",
+        'agent:event',
         chatId,
-        agentIpcHub.emit(chatId, { type: "elicitation", elicitation: live.elicitation }),
+        agentIpcHub.emit(chatId, { type: 'elicitation', elicitation: live.elicitation }),
       );
   });
   for (const [channel, apply] of [
-    ["agent:shown", chatWindows.show],
-    ["agent:hidden", chatWindows.hide],
+    ['agent:shown', chatWindows.show],
+    ['agent:hidden', chatWindows.hide],
   ] as const)
     ipcMain.on(channel, (event, chatId: string) => {
       const target = BrowserWindow.fromWebContents(event.sender);
       if (!target || !windows.get(target) || event.senderFrame !== target.webContents.mainFrame)
-        throw new Error("不受信任的 Agent IPC 来源");
+        throw new Error('不受信任的 Agent IPC 来源');
       apply.call(chatWindows, target, chatId);
     });
   await desktops.initialize();
   await cleanupIncompleteAssetImports(store.assetDirectory).catch(error =>
-    console.warn("Could not clean incomplete asset imports", error),
+    console.warn('Could not clean incomplete asset imports', error),
   );
   let pendingAssets: string[] = [];
   try {
@@ -1797,11 +1850,11 @@ async function initialize(): Promise<void> {
     // Their presence alone is not a corrupt project and must not block every
     // launch. Actual inspection/storage failures still warn.
   } catch {
-    store.recoveryWarnings.push(desktopMessage(locale(), "native.recovery.inspectFailed"));
+    store.recoveryWarnings.push(desktopMessage(locale(), 'native.recovery.inspectFailed'));
   }
   videoPosters = new VideoPosterService(store.assetDirectory);
   const imagePreviews = new CanvasImagePreviews(store.assetDirectory);
-  const videoPlayback = new VideoPlaybackRenditions(path.join(dataRoot, "cache", "video-playback"));
+  const videoPlayback = new VideoPlaybackRenditions(path.join(dataRoot, 'cache', 'video-playback'));
   const library = new LibraryService(store);
   const history = new HistoryService(store, () => language.read().locale);
   const downloads = new DesktopDownloads(store, {
@@ -1815,12 +1868,12 @@ async function initialize(): Promise<void> {
       const currentLocale = locale();
       const result = await nativeOperations.confirm(() =>
         showWindowMessageBox(getWindow(), {
-          type: "warning",
-          message: desktopMessage(currentLocale, "native.replaceExport.message"),
-          detail: desktopMessage(currentLocale, "native.replaceExport.detail", { filePath }),
+          type: 'warning',
+          message: desktopMessage(currentLocale, 'native.replaceExport.message'),
+          detail: desktopMessage(currentLocale, 'native.replaceExport.detail', { filePath }),
           buttons: [
-            desktopMessage(currentLocale, "desktop.cancel"),
-            desktopMessage(currentLocale, "native.replaceExport.confirm"),
+            desktopMessage(currentLocale, 'desktop.cancel'),
+            desktopMessage(currentLocale, 'native.replaceExport.confirm'),
           ],
           defaultId: 0,
           cancelId: 0,
@@ -1832,11 +1885,11 @@ async function initialize(): Promise<void> {
   });
   const exportDirectories = new ExportDirectories(store, downloads, async () => {
     const result = await showOpenDialog(getWindow(), {
-      title: "选择本次 Agent 交付目录",
+      title: '选择本次 Agent 交付目录',
       message:
-        "仅允许当前画布连接在此目录新建媒体或 ZIP 文件；不替换现有文件，不使用子目录。1小时、连接断开或撤销后失效。",
-      buttonLabel: "授权交付目录",
-      properties: ["openDirectory", "createDirectory"],
+        '仅允许当前画布连接在此目录新建媒体或 ZIP 文件；不替换现有文件，不使用子目录。1小时、连接断开或撤销后失效。',
+      buttonLabel: '授权交付目录',
+      properties: ['openDirectory', 'createDirectory'],
     });
     return result.canceled ? undefined : result.filePaths[0];
   });
@@ -1846,17 +1899,17 @@ async function initialize(): Promise<void> {
       return confirmInClient(
         NON_VIDEO_AUTHORIZATION_TITLE,
         NON_VIDEO_AUTHORIZATION_DETAIL,
-        "授权非视频 AI 操作",
+        '授权非视频 AI 操作',
         externalControlLifetime.signal,
       );
     const currentLocale = locale();
     const result = await confirmGeneration({
-      type: "question",
-      message: desktopMessage(currentLocale, "native.nonVideoAuthorization.message"),
-      detail: desktopMessage(currentLocale, "native.nonVideoAuthorization.detail"),
+      type: 'question',
+      message: desktopMessage(currentLocale, 'native.nonVideoAuthorization.message'),
+      detail: desktopMessage(currentLocale, 'native.nonVideoAuthorization.detail'),
       buttons: [
-        desktopMessage(currentLocale, "desktop.cancel"),
-        desktopMessage(currentLocale, "native.nonVideoAuthorization.confirm"),
+        desktopMessage(currentLocale, 'desktop.cancel'),
+        desktopMessage(currentLocale, 'native.nonVideoAuthorization.confirm'),
       ],
       defaultId: 0,
       cancelId: 0,
@@ -1864,14 +1917,14 @@ async function initialize(): Promise<void> {
     return result.response === 1;
   });
   const authorizeNonVideoGeneration = async (confirm?: () => Promise<boolean>) => {
-    if (!(await nonVideoAuthorization.ensure(confirm))) throw generationNotSubmittedError("已取消非视频 AI 授权");
+    if (!(await nonVideoAuthorization.ensure(confirm))) throw generationNotSubmittedError('已取消非视频 AI 授权');
   };
   let platformLoginWindow: BrowserWindow | undefined;
   const publishPlatformAccount = () => {
     telemetry?.identifyUser(platform.userId, platform.analyticsDistinctId);
     cloudConnectors?.invalidateCache();
     for (const [target] of windows)
-      if (!target.isDestroyed()) target.webContents.send("studio:platform-account-changed");
+      if (!target.isDestroyed()) target.webContents.send('studio:platform-account-changed');
   };
   const focusPlatformLogin = () => {
     publishPlatformAccount();
@@ -1879,7 +1932,7 @@ async function initialize(): Promise<void> {
     if (win && !win.isDestroyed()) {
       if (win.isMinimized()) win.restore();
       win.show();
-      if (process.platform === "darwin") app.focus({ steal: true });
+      if (process.platform === 'darwin') app.focus({ steal: true });
       win.focus();
     }
   };
@@ -1889,24 +1942,24 @@ async function initialize(): Promise<void> {
     if (win.isMinimized()) win.restore();
     win.show();
     win.moveTop();
-    if (process.platform === "darwin") app.focus({ steal: true });
+    if (process.platform === 'darwin') app.focus({ steal: true });
     win.focus();
   };
   const openkinoPlatform = !distribution.staging;
   const developmentPlatform = !app.isPackaged && process.env.STUDIO_PLATFORM_ORIGIN;
   if (developmentPlatform && !process.env.STUDIO_DATA_DIR)
-    throw Error("Local platform testing requires an isolated STUDIO_DATA_DIR");
+    throw Error('Local platform testing requires an isolated STUDIO_DATA_DIR');
   const e2eSessionFile = process.env.OPENKINO_E2E_SESSION_FILE;
   if (
     e2eSessionFile !== undefined &&
     (app.isPackaged || !openkinoPlatform || developmentPlatform || !process.env.STUDIO_DATA_DIR)
   ) {
     throw Error(
-      "OPENKINO_E2E_SESSION_FILE requires an unpackaged OpenKino with an isolated STUDIO_DATA_DIR and the default platform origin",
+      'OPENKINO_E2E_SESSION_FILE requires an unpackaged OpenKino with an isolated STUDIO_DATA_DIR and the default platform origin',
     );
   }
-  const platformOrigin = developmentPlatform || "https://desktop.openkino.app";
-  const platformRoot = path.join(root, developmentPlatform ? "platform-local" : "platform");
+  const platformOrigin = developmentPlatform || 'https://desktop.openkino.app';
+  const platformRoot = path.join(root, developmentPlatform ? 'platform-local' : 'platform');
   const platform = new PlatformService(
     platformRoot,
     store,
@@ -1930,7 +1983,7 @@ async function initialize(): Promise<void> {
   );
   await platform.load(e2eSessionFile);
   cloudConnectors = createCloudConnectorService({
-    root: path.join(root, "connectors"),
+    root: path.join(root, 'connectors'),
     origin: () => platform.platformOrigin,
     getAuthToken: () => platform.sessionToken(),
     getUserId: () => platform.userId,
@@ -1976,7 +2029,7 @@ async function initialize(): Promise<void> {
     const { width, height } = flat.getSize();
     const scale = Math.min(1, max / Math.max(width, height));
     return scale < 1
-      ? flat.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: "best" })
+      ? flat.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'best' })
       : flat;
   };
   const makeSharePreview = async (assetPath: string) => {
@@ -1987,15 +2040,15 @@ async function initialize(): Promise<void> {
   const studioMedia = async (request: Request): Promise<Response> => {
     try {
       const url = new URL(request.url);
-      if (url.protocol !== "studio-media:") return new Response("Not found", { status: 404 });
-      if (url.hostname === "poster") {
+      if (url.protocol !== 'studio-media:') return new Response('Not found', { status: 404 });
+      if (url.hostname === 'poster') {
         return videoPosterResponse(videoPosters!, id => store.findAssetOwner(id), request);
       }
-      if (url.hostname === "image-preview") return imagePreviews.response(id => store.findAsset(id), request);
-      if (url.hostname === "agent-file") {
-        const file = url.searchParams.get("path");
-        if (!file || !mediaKindOf(file)) return new Response("Not found", { status: 404 });
-        const allowedRoots = [path.join(dataRoot, "agent"), store.assetDirectory];
+      if (url.hostname === 'image-preview') return imagePreviews.response(id => store.findAsset(id), request);
+      if (url.hostname === 'agent-file') {
+        const file = url.searchParams.get('path');
+        if (!file || !mediaKindOf(file)) return new Response('Not found', { status: 404 });
+        const allowedRoots = [path.join(dataRoot, 'agent'), store.assetDirectory];
         let matchedRoot: string | undefined;
         try {
           const realFile = await fs.realpath(file);
@@ -2007,24 +2060,24 @@ async function initialize(): Promise<void> {
             }
           }
         } catch {
-          return new Response("Not found", { status: 404 });
+          return new Response('Not found', { status: 404 });
         }
-        if (!matchedRoot) return new Response("Forbidden", { status: 403 });
+        if (!matchedRoot) return new Response('Forbidden', { status: 403 });
         return await mediaResponse({ path: file }, request, matchedRoot);
       }
-      if (url.hostname === "snapshot") {
+      if (url.hostname === 'snapshot') {
         const name = decodeURIComponent(url.pathname.slice(1));
-        if (!/^[a-f0-9]{64}\.webp$/.test(name)) return new Response("Not found", { status: 404 });
+        if (!/^[a-f0-9]{64}\.webp$/.test(name)) return new Response('Not found', { status: 404 });
         return await mediaResponse(
-          { path: path.join(dataRoot, "cache", "webpage-snapshots", name) },
+          { path: path.join(dataRoot, 'cache', 'webpage-snapshots', name) },
           request,
-          path.join(dataRoot, "cache", "webpage-snapshots"),
+          path.join(dataRoot, 'cache', 'webpage-snapshots'),
         );
       }
-      if (url.hostname !== "asset") return new Response("Not found", { status: 404 });
+      if (url.hostname !== 'asset') return new Response('Not found', { status: 404 });
       const id = decodeURIComponent(url.pathname.slice(1));
       const asset = store.findAsset(id);
-      if (asset?.kind === "video") {
+      if (asset?.kind === 'video') {
         const file = await videoPlayback.file(asset);
         return await mediaResponse(
           { path: file },
@@ -2034,8 +2087,8 @@ async function initialize(): Promise<void> {
       }
       return await mediaResponse(asset, request, store.assetDirectory);
     } catch (error) {
-      console.error("[studio-media]", request.url, error);
-      return new Response("Media unavailable", { status: 404 });
+      console.error('[studio-media]', request.url, error);
+      return new Response('Media unavailable', { status: 404 });
     }
   };
   const canvasLocalView = createCanvasLocalView({
@@ -2043,8 +2096,8 @@ async function initialize(): Promise<void> {
     dataRoot,
     makePreview: makeSharePreview,
     web: {
-      distDirectory: path.join(app.getAppPath(), "dist"),
-      uploadDirectory: path.join(dataRoot, "local-view", "uploads"),
+      distDirectory: path.join(app.getAppPath(), 'dist'),
+      uploadDirectory: path.join(dataRoot, 'local-view', 'uploads'),
       downloadDirectory: webDownloadDirectory,
       media: studioMedia,
       connect: async (projectId, socket, valid, ownsUpload) => {
@@ -2054,10 +2107,10 @@ async function initialize(): Promise<void> {
       },
       desktopIdFor: webDesktopId,
     },
-    staticDirectory: path.join(app.getAppPath(), "dist-electron", "local-view"),
-    previewDirectory: path.join(dataRoot, "local-view", "previews"),
+    staticDirectory: path.join(app.getAppPath(), 'dist-electron', 'local-view'),
+    previewDirectory: path.join(dataRoot, 'local-view', 'previews'),
   });
-  app.once("will-quit", () => {
+  app.once('will-quit', () => {
     void canvasLocalView.close();
   });
   const shareService = new ShareService({
@@ -2073,47 +2126,47 @@ async function initialize(): Promise<void> {
     },
     makeDisplay: async (assetPath, kind, signal) => {
       const resolved = path.resolve(assetPath);
-      if (kind === "image") {
+      if (kind === 'image') {
         const source = nativeImage.createFromPath(resolved);
         if (source.isEmpty()) return undefined;
         const size = source.getSize();
         const extension = path.extname(resolved).toLowerCase();
         const stat = await fs.stat(resolved);
         if (
-          (extension === ".jpg" || extension === ".jpeg" || extension === ".webp") &&
+          (extension === '.jpg' || extension === '.jpeg' || extension === '.webp') &&
           size.width <= 2048 &&
           size.height <= 2048 &&
           stat.size <= 1.5 * 1024 * 1024
         )
           return undefined;
         const image = await shareThumbnail(resolved, 2048);
-        return image.isEmpty() ? undefined : { data: image.toJPEG(85), mime: "image/jpeg" };
+        return image.isEmpty() ? undefined : { data: image.toJPEG(85), mime: 'image/jpeg' };
       }
-      if (kind !== "video") return undefined;
-      const temporary = await fs.mkdtemp(path.join(dataRoot, "cloud", "shares", ".display-"));
-      const output = path.join(temporary, "display.mp4");
+      if (kind !== 'video') return undefined;
+      const temporary = await fs.mkdtemp(path.join(dataRoot, 'cloud', 'shares', '.display-'));
+      const output = path.join(temporary, 'display.mp4');
       await runMedia(
-        "ffmpeg",
+        'ffmpeg',
         [
-          "-v",
-          "error",
-          "-nostdin",
-          "-i",
+          '-v',
+          'error',
+          '-nostdin',
+          '-i',
           resolved,
-          "-map",
-          "0:v:0",
-          "-map",
-          "0:a:0?",
-          "-vf",
+          '-map',
+          '0:v:0',
+          '-map',
+          '0:a:0?',
+          '-vf',
           "scale=-2:'min(720,ih)'",
-          ...(await h264EncoderArgs({ crf: 24, pixFmt: "yuv420p" })),
-          "-c:a",
-          "aac",
-          "-b:a",
-          "128k",
-          "-movflags",
-          "+faststart",
-          "-y",
+          ...(await h264EncoderArgs({ crf: 24, pixFmt: 'yuv420p' })),
+          '-c:a',
+          'aac',
+          '-b:a',
+          '128k',
+          '-movflags',
+          '+faststart',
+          '-y',
           output,
         ],
         { signal, timeoutMs: 1_800_000 },
@@ -2121,10 +2174,10 @@ async function initialize(): Promise<void> {
         await fs.rm(temporary, { recursive: true, force: true });
         throw error;
       });
-      return { file: output, mime: "video/mp4" };
+      return { file: output, mime: 'video/mp4' };
     },
   });
-  const agentProfileDirectory = () => path.join(dataRoot, "agent", "profile");
+  const agentProfileDirectory = () => path.join(dataRoot, 'agent', 'profile');
   let removedLoginNoticePending = false;
   const purgeRemovedAccountLogins = async () => false;
   const cloudCommands = new CloudCommands({
@@ -2133,7 +2186,7 @@ async function initialize(): Promise<void> {
     share: shareService,
     onOperation: operation => {
       for (const win of BrowserWindow.getAllWindows())
-        if (!win.isDestroyed()) win.webContents.send("studio:cloud-operation", operation ?? null);
+        if (!win.isDestroyed()) win.webContents.send('studio:cloud-operation', operation ?? null);
       cloudAutoSync.notifyOperation(operation);
     },
     loggedIn: () => platform.signedIn,
@@ -2145,41 +2198,41 @@ async function initialize(): Promise<void> {
     loggedIn: () => platform.signedIn,
   });
   void cloudAutoSync.changed(store.current);
-  app.once("will-quit", () => cloudAutoSync.dispose());
-  void fs.rm(path.join(dataRoot, "agent", "profile", "session.json"), { force: true }).catch(() => {});
-  register("takeSkillDraft", () => skillDraftInbox.take() ?? null);
+  app.once('will-quit', () => cloudAutoSync.dispose());
+  void fs.rm(path.join(dataRoot, 'agent', 'profile', 'session.json'), { force: true }).catch(() => {});
+  register('takeSkillDraft', () => skillDraftInbox.take() ?? null);
   // Cleared only on acknowledgement: the renderer that first asks may be reloaded.
-  register("takeRemovedLoginNotice", (acknowledged?: boolean) => {
+  register('takeRemovedLoginNotice', (acknowledged?: boolean) => {
     if (acknowledged === true) removedLoginNoticePending = false;
     return removedLoginNoticePending;
   });
-  register("platformAuth", async input => {
-    if (input?.action === "google-start") platformLoginWindow = getWindow();
+  register('platformAuth', async input => {
+    if (input?.action === 'google-start') platformLoginWindow = getWindow();
     const result = await platform.authenticate(input);
     telemetry?.identifyUser(platform.userId, platform.analyticsDistinctId);
-    if (input?.action === "logout" || input?.action === "google-cancel") publishPlatformAccount();
-    if (result.authenticated && input?.action !== "google-poll") {
+    if (input?.action === 'logout' || input?.action === 'google-cancel') publishPlatformAccount();
+    if (result.authenticated && input?.action !== 'google-poll') {
       const win = getWindow();
       if (win && !win.isDestroyed()) {
         if (win.isMinimized()) win.restore();
         win.show();
-        if (process.platform === "darwin") app.focus({ steal: true });
+        if (process.platform === 'darwin') app.focus({ steal: true });
         win.focus();
       }
     }
     return result;
   });
-  register("platformCommand", async input => {
+  register('platformCommand', async input => {
     const args = platformCommandSchema.parse(input);
-    const projectId = "projectId" in args ? args.projectId : undefined;
+    const projectId = 'projectId' in args ? args.projectId : undefined;
     const validate = () => {
-      if (projectId && store.currentId !== projectId) throw Error("画布已切换，请重新操作");
+      if (projectId && store.currentId !== projectId) throw Error('画布已切换，请重新操作');
     };
     // The Platform panel's Generate shows the quote; that click is the user's own consent.
     validate();
     return platform.command(args, validate);
   });
-  register("platformOpenWebsite", async (checkoutUrl?: unknown) => {
+  register('platformOpenWebsite', async (checkoutUrl?: unknown) => {
     if (checkoutUrl === undefined) return shell.openExternal(await platform.accountWebsiteUrl());
     if (
       checkoutUrl === PLATFORM_PRICING_URL ||
@@ -2187,9 +2240,9 @@ async function initialize(): Promise<void> {
       checkoutUrl === PLATFORM_DOCS_URL_EN
     )
       return shell.openExternal(checkoutUrl);
-    if (typeof checkoutUrl !== "string") throw Error("无效支付地址");
+    if (typeof checkoutUrl !== 'string') throw Error('无效支付地址');
     const url = new URL(checkoutUrl);
-    if (!platform.trustedCheckoutUrl(url.href)) throw Error("不受信任的支付地址，请先刷新当前账号订单");
+    if (!platform.trustedCheckoutUrl(url.href)) throw Error('不受信任的支付地址，请先刷新当前账号订单');
     return shell.openExternal(url.href);
   });
   const activeNotifications = new Set<Notification>();
@@ -2197,22 +2250,22 @@ async function initialize(): Promise<void> {
     if (quitting || !Notification.isSupported()) return;
     const notification = new Notification({
       title: `${distribution.appName} · 生成完成`,
-      body: `${count === 1 ? "新的生成结果" : `${count} 个生成任务的结果`}已保存到本地，点击返回画布查看。`,
+      body: `${count === 1 ? '新的生成结果' : `${count} 个生成任务的结果`}已保存到本地，点击返回画布查看。`,
     });
     activeNotifications.add(notification);
-    notification.on("click", () => {
+    notification.on('click', () => {
       if (!getWindow() || getWindow().isDestroyed()) return;
       if (getWindow().isMinimized()) getWindow().restore();
       getWindow().show();
       getWindow().focus();
       app.focus({ steal: true });
     });
-    notification.on("close", () => activeNotifications.delete(notification));
-    notification.on("failed", () => activeNotifications.delete(notification));
+    notification.on('close', () => activeNotifications.delete(notification));
+    notification.on('failed', () => activeNotifications.delete(notification));
     notification.show();
-    if (getWindow() && !getWindow().isFocused()) app.dock?.bounce("informational");
+    if (getWindow() && !getWindow().isFocused()) app.dock?.bounce('informational');
   });
-  jobs = new GenerationService(store, path.join(app.getAppPath(), "public", "fixtures"), {
+  jobs = new GenerationService(store, path.join(app.getAppPath(), 'public', 'fixtures'), {
     openkinoSessionToken: () => platform.sessionToken(),
     onSuccess: (projectId, taskId) => completionNotifications.completed(projectId, taskId),
     onWalletChanged: publishPlatformAccount,
@@ -2221,8 +2274,8 @@ async function initialize(): Promise<void> {
     // the native error box is the one place the user sees the original error.
     onBackgroundFailure: (_projectId, taskId, error) =>
       dialog.showErrorBox(
-        desktopMessage(locale(), "native.generationStateFailed.title"),
-        desktopMessage(locale(), "native.generationStateFailed.detail", {
+        desktopMessage(locale(), 'native.generationStateFailed.title'),
+        desktopMessage(locale(), 'native.generationStateFailed.detail', {
           taskId,
           error: error instanceof Error ? error.message : String(error),
         }),
@@ -2230,55 +2283,55 @@ async function initialize(): Promise<void> {
     canApplyAgentResult: ({ sessionId, projectId }) => {
       const grant = externalGrants.get(sessionId);
       if (grant && grant.projectId !== projectId) return false;
-      if (sessionId.startsWith("external-"))
+      if (sessionId.startsWith('external-'))
         return agentResultAuthority.canApply(sessionId, externalBindings.get(sessionId));
-      if (sessionId.startsWith(`internal-edit-${projectId}-`)) return grant ? grant.access === "edit" : true;
-      return grant?.access === "edit";
+      if (sessionId.startsWith(`internal-edit-${projectId}-`)) return grant ? grant.access === 'edit' : true;
+      return grant?.access === 'edit';
     },
   });
-  const claudeConnection = new ClaudeConnectionStore(path.join(root, "claude-connection.json"));
+  const claudeConnection = new ClaudeConnectionStore(path.join(root, 'claude-connection.json'));
   await claudeConnection.load();
   const canvasFlushes = new CanvasEditPreparations();
   const canvasMedia = new CanvasMediaService(store);
   const projectTransfer = new ProjectTransfer(store, {
     chooseImport: async () => {
       const result = await showOpenDialog(getWindow(), {
-        properties: ["openFile"],
-        filters: [{ name: desktopText().projectFile(distribution.appName), extensions: ["json"] }],
+        properties: ['openFile'],
+        filters: [{ name: desktopText().projectFile(distribution.appName), extensions: ['json'] }],
       });
       return result.canceled ? undefined : result.filePaths[0];
     },
     chooseExport: async suggestedName => {
       const result = await showSaveDialog(getWindow(), {
         defaultPath: suggestedName,
-        filters: [{ name: desktopText().projectFile(distribution.appName), extensions: ["json"] }],
+        filters: [{ name: desktopText().projectFile(distribution.appName), extensions: ['json'] }],
       });
       return result.canceled ? undefined : result.filePath;
     },
   });
   const writeClipboardPng = async (png: Buffer) => {
-    await clipboard.write([new ClipboardItem({ "image/png": new Blob([new Uint8Array(png)], { type: "image/png" }) })]);
+    await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]);
   };
   const asrRuntimeRoot = app.isPackaged
-    ? path.join(process.resourcesPath, "asr")
-    : path.join(app.getAppPath(), "release", "asr");
+    ? path.join(process.resourcesPath, 'asr')
+    : path.join(app.getAppPath(), 'release', 'asr');
   const asrModels = localAsrModels(asrRuntimeRoot, dataRoot, (input, init) =>
     net.fetch(input instanceof URL ? input.href : input, init),
   );
   videoEditor = new FilmEditorView({
-    preload: path.join(app.getAppPath(), "dist-electron", "film-editor-preload.cjs"),
+    preload: path.join(app.getAppPath(), 'dist-electron', 'film-editor-preload.cjs'),
     editorUrl: dir => filmHost.editorUrl(dir),
     warmUrl: () => filmHost.warmUrl(),
     language: locale(),
     onStatus: (owner, status) => {
-      if (!owner.isDestroyed()) owner.webContents.send("studio:video-editor-status", status);
+      if (!owner.isDestroyed()) owner.webContents.send('studio:video-editor-status', status);
     },
   });
   editNodes = new EditNodes(store, filmHost, importAsset, {
     locale,
     mediaChanged: (projectId, nodeId) => editMediaChanged({ projectId, nodeId }),
     onExportCompleted: ({ ok, durationMs }) =>
-      telemetry?.capture("editor_export_completed", { ok, duration_ms: durationMs }),
+      telemetry?.capture('editor_export_completed', { ok, duration_ms: durationMs }),
   });
   appBrowser = createAppBrowser({
     dataDir: dataRoot,
@@ -2289,7 +2342,7 @@ async function initialize(): Promise<void> {
     ],
     tell: (projectId, state) => {
       for (const [win, selection] of windows)
-        if (selection.currentId === projectId && !win.isDestroyed()) win.webContents.send("studio:app-browser", state);
+        if (selection.currentId === projectId && !win.isDestroyed()) win.webContents.send('studio:app-browser', state);
     },
     importDownload: async (projectId, file, validate) => {
       // Near the middle of what the canvas shows now.
@@ -2309,13 +2362,13 @@ async function initialize(): Promise<void> {
     focusAddress: projectId => {
       for (const [win, selection] of windows)
         if (selection.currentId === projectId && !win.isDestroyed())
-          win.webContents.send("studio:app-browser-focus-address");
+          win.webContents.send('studio:app-browser-focus-address');
     },
     toggleAgentPanel: win => {
-      if (!win.isDestroyed()) win.webContents.send("studio:toggle-agent-panel");
+      if (!win.isDestroyed()) win.webContents.send('studio:toggle-agent-panel');
     },
     openBrowserSettings: win => {
-      if (!win.isDestroyed()) win.webContents.send("studio:app-browser-open-settings");
+      if (!win.isDestroyed()) win.webContents.send('studio:app-browser-open-settings');
     },
     log: line => console.warn(line),
   });
@@ -2327,7 +2380,7 @@ async function initialize(): Promise<void> {
       close: (projectId, tabId) => browser.close(projectId, tabId),
       select: (projectId, tabId) => browser.select(projectId, tabId),
       go: (projectId, tabId, text, canWriteCanvas) => {
-        browser.go(projectId, null, tabId, text, { kind: "agent", canWriteCanvas });
+        browser.go(projectId, null, tabId, text, { kind: 'agent', canWriteCanvas });
       },
       back: (projectId, tabId) => browser.back(projectId, tabId),
       forward: (projectId, tabId) => browser.forward(projectId, tabId),
@@ -2344,42 +2397,42 @@ async function initialize(): Promise<void> {
     show: (projectId, tabId) => {
       for (const [win, selection] of windows)
         if (selection.currentId === projectId && !win.isDestroyed())
-          win.webContents.send("studio:app-browser-show", tabId);
+          win.webContents.send('studio:app-browser-show', tabId);
     },
     paceMs: 380,
     log: line => console.warn(line),
   });
-  ipcMain.on("film:back", event => {
-    videoEditor!.ownerOfPage(event.sender).webContents.send("studio:video-editor-back");
+  ipcMain.on('film:back', event => {
+    videoEditor!.ownerOfPage(event.sender).webContents.send('studio:video-editor-back');
   });
-  ipcMain.on("film:title", event => {
+  ipcMain.on('film:title', event => {
     const origin = videoEditor!.tryOriginOfPage(event.sender);
     event.returnValue = origin
-      ? (store.snapshot(origin.projectId).nodes.find(node => node.id === origin.nodeId)?.title ?? "")
-      : "";
+      ? (store.snapshot(origin.projectId).nodes.find(node => node.id === origin.nodeId)?.title ?? '')
+      : '';
   });
-  ipcMain.handle("film:rename", (event, name: string) => {
+  ipcMain.handle('film:rename', (event, name: string) => {
     const { projectId, nodeId } = videoEditor!.originOfPage(event.sender);
     return editNodes!.rename(projectId, nodeId, name);
   });
-  ipcMain.handle("film:canvas-media", async event => {
+  ipcMain.handle('film:canvas-media', async event => {
     const { projectId, nodeId } = videoEditor!.originOfPage(event.sender);
     return Promise.all(
       (await editNodes!.canvasMedia(projectId, nodeId)).map(async ({ file, ...item }) => ({
         ...item,
-        thumb: item.kind === "audio" ? undefined : await referenceThumbnail(file),
+        thumb: item.kind === 'audio' ? undefined : await referenceThumbnail(file),
       })),
     );
   });
-  ipcMain.handle("film:canvas-add", async (event, ids: string[]) => {
+  ipcMain.handle('film:canvas-add', async (event, ids: string[]) => {
     const { projectId, nodeId } = videoEditor!.originOfPage(event.sender);
     await editNodes!.addCanvasMedia(projectId, nodeId, ids);
   });
   // The editor's 资产库: every project's media results, the list Home's and the canvas's 资产 show (one page, newest first).
-  ipcMain.handle("film:library-media", async event => {
+  ipcMain.handle('film:library-media', async event => {
     const { projectId, nodeId } = videoEditor!.originOfPage(event.sender);
-    const page = await history.query({ scope: "all", projectId, limit: HISTORY_PAGE_LIMIT });
-    const items = page.items.filter(item => item.asset && ["image", "video", "audio"].includes(item.asset.kind));
+    const page = await history.query({ scope: 'all', projectId, limit: HISTORY_PAGE_LIMIT });
+    const items = page.items.filter(item => item.asset && ['image', 'video', 'audio'].includes(item.asset.kind));
     return Promise.all(
       items.map(async item => {
         const source = { projectId: item.sourceProjectId, assetId: item.asset!.id };
@@ -2387,10 +2440,10 @@ async function initialize(): Promise<void> {
         return {
           id: `${source.projectId}/${source.assetId}`,
           name: item.title || asset.name,
-          kind: asset.kind as "image" | "video" | "audio",
+          kind: asset.kind as 'image' | 'video' | 'audio',
           ...(asset.duration ? { durationMs: Math.round(asset.duration * 1000) } : {}),
           thumb:
-            asset.kind === "audio"
+            asset.kind === 'audio'
               ? undefined
               : await referenceThumbnail(
                   path.isAbsolute(asset.path) ? asset.path : path.join(store.assetDirectory, asset.path),
@@ -2400,63 +2453,63 @@ async function initialize(): Promise<void> {
       }),
     );
   });
-  ipcMain.handle("film:library-add", async (event, ids: string[]) => {
+  ipcMain.handle('film:library-add', async (event, ids: string[]) => {
     const { projectId, nodeId } = videoEditor!.originOfPage(event.sender);
     await editNodes!.addLibraryMedia(
       projectId,
       nodeId,
       ids.map(id => {
-        const [sourceProjectId, assetId] = id.split("/");
+        const [sourceProjectId, assetId] = id.split('/');
         return { projectId: sourceProjectId, assetId };
       }),
     );
   });
-  ipcMain.handle("film:video-exports-queued", (event, jobIds: string[], rev: string) => {
+  ipcMain.handle('film:video-exports-queued', (event, jobIds: string[], rev: string) => {
     const { projectId, nodeId } = videoEditor!.originOfPage(event.sender);
     for (const jobId of jobIds)
       void editNodes!
         .takeStudioExport(projectId, nodeId, jobId, rev)
-        .catch(error => console.error("剪辑台导出未能回到画布", jobId, error));
+        .catch(error => console.error('剪辑台导出未能回到画布', jobId, error));
   });
-  register("mirroredEdit", () => {
+  register('mirroredEdit', () => {
     const view = getWindow(),
       selection = windows.get(view);
     if (!selection || !webShadows.has(view)) return null;
     const nodeId = editIntent.get(editIntentKey(selection));
     return nodeId && store.snapshot(selection.currentId).nodes.some(node => node.id === nodeId) ? { nodeId } : null;
   });
-  register("appBrowser", async (input: unknown) => {
+  register('appBrowser', async (input: unknown) => {
     const request = appBrowserRequestSchema.parse(input);
     const owner = getWindow();
     const projectId = windows.get(owner)!.currentId;
     const browser = appBrowser!;
-    if (request.action === "state") return browser.state(projectId);
-    if (request.action === "open") return browser.open(projectId, owner, request.text ?? null);
-    if (request.action === "close") return browser.close(projectId, request.tabId);
-    if (request.action === "select") return browser.select(projectId, request.tabId);
-    if (request.action === "reorder") return browser.reorder(projectId, request.tabId, request.toIndex);
-    if (request.action === "go") return browser.go(projectId, owner, request.tabId ?? null, request.text);
-    if (request.action === "back") return browser.back(projectId, request.tabId ?? null);
-    if (request.action === "forward") return browser.forward(projectId, request.tabId ?? null);
-    if (request.action === "reload") return browser.reload(projectId, request.tabId ?? null);
-    if (request.action === "stop") return browser.stop(projectId, request.tabId ?? null);
-    if (request.action === "focus") return browser.focus(projectId);
-    if (request.action === "place")
+    if (request.action === 'state') return browser.state(projectId);
+    if (request.action === 'open') return browser.open(projectId, owner, request.text ?? null);
+    if (request.action === 'close') return browser.close(projectId, request.tabId);
+    if (request.action === 'select') return browser.select(projectId, request.tabId);
+    if (request.action === 'reorder') return browser.reorder(projectId, request.tabId, request.toIndex);
+    if (request.action === 'go') return browser.go(projectId, owner, request.tabId ?? null, request.text);
+    if (request.action === 'back') return browser.back(projectId, request.tabId ?? null);
+    if (request.action === 'forward') return browser.forward(projectId, request.tabId ?? null);
+    if (request.action === 'reload') return browser.reload(projectId, request.tabId ?? null);
+    if (request.action === 'stop') return browser.stop(projectId, request.tabId ?? null);
+    if (request.action === 'focus') return browser.focus(projectId);
+    if (request.action === 'place')
       return browser.place(owner, projectId, request.bounds, {
         raise: request.raise,
         floatingAgentDock: request.floatingAgentDock,
       });
-    if (request.action === "snapshot") return browser.snapshot(projectId);
-    if (request.action === "focus_scope") return browser.setHostFocusScope(owner, request.scope);
-    if (request.action === "take_over") return browser.takeOver(projectId, request.tabId, request.held);
-    if (request.action === "reveal_download") {
+    if (request.action === 'snapshot') return browser.snapshot(projectId);
+    if (request.action === 'focus_scope') return browser.setHostFocusScope(owner, request.scope);
+    if (request.action === 'take_over') return browser.takeOver(projectId, request.tabId, request.held);
+    if (request.action === 'reveal_download') {
       const download = browser.download(projectId, request.downloadId);
       if (download?.path) shell.showItemInFolder(download.path);
       return;
     }
-    if (request.action === "menu") return appBrowserMenu(owner, projectId, request, canvasTools.browser.accounts);
-    if (request.action === "profile_menu") {
-      const zh = locale() === "zh-CN";
+    if (request.action === 'menu') return appBrowserMenu(owner, projectId, request, canvasTools.browser.accounts);
+    if (request.action === 'profile_menu') {
+      const zh = locale() === 'zh-CN';
       const summary = platform.accountSummary;
       const items: Electron.MenuItemConstructorOptions[] = [];
       const currentState = browser.state(projectId);
@@ -2476,55 +2529,55 @@ async function initialize(): Promise<void> {
           for (const acct of siteAccounts) {
             const icon = circularMenuAvatarIcon(acct.avatarDataUrl);
             items.push({
-              label: acct.name.replaceAll("&", "&&"),
-              type: "radio",
+              label: acct.name.replaceAll('&', '&&'),
+              type: 'radio',
               checked: acct.active === true,
               ...(icon ? { icon } : {}),
               click: () => {
                 void canvasTools.browser.accounts.activate(acct.id).catch((error: unknown) => {
                   dialog.showErrorBox(
-                    zh ? "内置浏览器" : "Built-in Browser",
+                    zh ? '内置浏览器' : 'Built-in Browser',
                     error instanceof Error ? error.message : String(error),
                   );
                 });
               },
             });
           }
-          items.push({ type: "separator" });
+          items.push({ type: 'separator' });
         }
       }
       if (summary) {
         const platformIcon = circularMenuAvatarIcon(summary.avatarDataUrl);
         items.push(
           {
-            label: (summary.name ? `${summary.name} · ${summary.email}` : summary.email).replaceAll("&", "&&"),
+            label: (summary.name ? `${summary.name} · ${summary.email}` : summary.email).replaceAll('&', '&&'),
             enabled: false,
             ...(platformIcon ? { icon: platformIcon } : {}),
           },
           {
-            label: zh ? "账号与积分…" : "Account && credits…",
+            label: zh ? '账号与积分…' : 'Account && credits…',
             click: () => {
-              if (!owner.isDestroyed()) owner.webContents.send("studio:open-platform-account");
+              if (!owner.isDestroyed()) owner.webContents.send('studio:open-platform-account');
             },
           },
         );
       } else {
         items.push(
-          { label: zh ? "游客（未登录）" : "Guest (not signed in)", enabled: false },
+          { label: zh ? '游客（未登录）' : 'Guest (not signed in)', enabled: false },
           {
-            label: zh ? "使用 Google 登录 OpenKino…" : "Sign in with Google…",
+            label: zh ? '使用 Google 登录 OpenKino…' : 'Sign in with Google…',
             click: () => {
-              if (!owner.isDestroyed()) owner.webContents.send("studio:open-platform-account");
+              if (!owner.isDestroyed()) owner.webContents.send('studio:open-platform-account');
             },
           },
         );
       }
       items.push(
-        { type: "separator" },
+        { type: 'separator' },
         {
-          label: zh ? "管理与导入网站登录态…" : "Manage && import browser logins…",
+          label: zh ? '管理与导入网站登录态…' : 'Manage && import browser logins…',
           click: () => {
-            if (!owner.isDestroyed()) owner.webContents.send("studio:app-browser-open-settings");
+            if (!owner.isDestroyed()) owner.webContents.send('studio:app-browser-open-settings');
           },
         },
       );
@@ -2532,22 +2585,22 @@ async function initialize(): Promise<void> {
       return;
     }
   });
-  register("videoEditor", async (input: unknown) => {
+  register('videoEditor', async (input: unknown) => {
     const request = videoEditorRequestSchema.parse(input);
     const owner = getWindow();
-    if (request.action === "status") return videoEditor!.status(owner);
-    if (request.action === "warm") {
-      void videoEditor!.warm(owner).catch(error => console.error("[openkino] videoEditor warm failed:", error));
+    if (request.action === 'status') return videoEditor!.status(owner);
+    if (request.action === 'warm') {
+      void videoEditor!.warm(owner).catch(error => console.error('[openkino] videoEditor warm failed:', error));
       return { ok: true };
     }
-    if (request.action === "resize") return videoEditor!.resize(owner, request.bounds);
-    if (request.action === "cover") return videoEditor!.cover(owner, request.covered);
-    if (request.action === "agent_panel") return;
-    if (request.action === "agent_running") return videoEditor!.agentRunning(owner, request.running);
-    if (request.action === "hide") return hideWindowEditor(owner);
+    if (request.action === 'resize') return videoEditor!.resize(owner, request.bounds);
+    if (request.action === 'cover') return videoEditor!.cover(owner, request.covered);
+    if (request.action === 'agent_panel') return;
+    if (request.action === 'agent_running') return videoEditor!.agentRunning(owner, request.running);
+    if (request.action === 'hide') return hideWindowEditor(owner);
     requireProject(request.projectId);
-    if (request.action === "media_previews") return [];
-    if (request.action === "open") {
+    if (request.action === 'media_previews') return [];
+    if (request.action === 'open') {
       const { projectId, nodeId } = request;
       const opened = windows.get(owner);
       if (opened && !webShadows.has(owner))
@@ -2565,19 +2618,19 @@ async function initialize(): Promise<void> {
       editNodes!.watchTimeline(projectId, nodeId);
       return status;
     }
-    if (request.action === "create_from_nodes")
+    if (request.action === 'create_from_nodes')
       return editNodes!.createFromNodes(request.projectId, request.nodeIds, { order: request.order });
-    if (request.action === "create_empty")
+    if (request.action === 'create_empty')
       return editNodes!.createEmpty(
         request.projectId,
         { x: request.x, y: request.y },
         desktopText().edit,
         request.parentId,
       );
-    if (request.action === "add_media")
+    if (request.action === 'add_media')
       return editNodes!.addCanvasMedia(request.projectId, request.editNodeId, request.nodeIds);
-    if (request.action === "format") return editNodes!.format(request.projectId, request.nodeId);
-    if (request.action === "set_ratio") return editNodes!.setRatio(request.projectId, request.nodeId, request.ratio);
+    if (request.action === 'format') return editNodes!.format(request.projectId, request.nodeId);
+    if (request.action === 'set_ratio') return editNodes!.setRatio(request.projectId, request.nodeId, request.ratio);
     return editNodes!.exportFilm(request.projectId, request.nodeId);
   });
   const editorToolHost: VideoEditorToolHost = {
@@ -2588,7 +2641,7 @@ async function initialize(): Promise<void> {
     agentFocus: (projectId, nodeId) => {
       for (const [win, selection] of windows)
         if (!win.isDestroyed() && selection.currentId === projectId)
-          win.webContents.send("studio:agent-touched", projectId, [nodeId], "editor");
+          win.webContents.send('studio:agent-touched', projectId, [nodeId], 'editor');
     },
     openEditNode: projectId => {
       const owner = windowContext.getStore();
@@ -2623,14 +2676,14 @@ async function initialize(): Promise<void> {
     renderWebpageVideo: (projectId, editNodeId, input, signal, validate) =>
       editNodes!.renderWebpageVideo(projectId, editNodeId, input, signal, validate),
     open: async (projectId, nodeId) => {
-      if (!getWindow()) throw new Error("HEADLESS_UI_REQUIRED: open_edit 需要 OpenKino 桌面窗口；请先打开桌面。");
+      if (!getWindow()) throw new Error('HEADLESS_UI_REQUIRED: open_edit 需要 OpenKino 桌面窗口；请先打开桌面。');
       const bound = windowContext.getStore(),
         boundSelection = bound && windows.get(bound);
       // A browser tab that connects after this event reads the intent instead (mirroredEdit).
       if (boundSelection)
         editIntent.set(editIntentKey({ desktopId: boundSelection.desktopId, currentId: projectId }), nodeId);
       for (const target of projectViews(windows, projectId, windowContext.getStore()))
-        if (!target.isDestroyed()) target.webContents.send("studio:edit-node", { type: "open", projectId, nodeId });
+        if (!target.isDestroyed()) target.webContents.send('studio:edit-node', { type: 'open', projectId, nodeId });
     },
   };
   const embeddedBrowserCredentials: EmbeddedBrowserCredentials = {
@@ -2642,13 +2695,13 @@ async function initialize(): Promise<void> {
         null;
       const selection = targetWin ? windows.get(targetWin) : undefined;
       const projectId = selection?.currentId ?? store.list()[0]?.id;
-      if (!projectId) throw new Error("No open project available for the built-in browser.");
+      if (!projectId) throw new Error('No open project available for the built-in browser.');
       const tabId = browser.open(projectId, targetWin, url, { front: true });
       if (!tabId)
-        throw new Error("This project has reached the maximum number of browser tabs (12). Close a tab first.");
+        throw new Error('This project has reached the maximum number of browser tabs (12). Close a tab first.');
       for (const [win, bound] of windows) {
         if (bound.currentId === projectId && !win.isDestroyed()) {
-          win.webContents.send("studio:app-browser-open-tab", tabId);
+          win.webContents.send('studio:app-browser-open-tab', tabId);
         }
       }
     },
@@ -2693,18 +2746,18 @@ async function initialize(): Promise<void> {
     clearBrowserStorage: () => browser.clearData(),
     onAccountsChanged: () => {
       for (const win of windows.keys()) {
-        if (!win.isDestroyed()) win.webContents.send("studio:browser-accounts-changed");
+        if (!win.isDestroyed()) win.webContents.send('studio:browser-accounts-changed');
       }
     },
     vault: {
       encrypt: plaintext => {
         if (!safeStorage.isEncryptionAvailable())
-          throw new Error("System keychain encryption is unavailable for saving browser account snapshots.");
+          throw new Error('System keychain encryption is unavailable for saving browser account snapshots.');
         return safeStorage.encryptString(plaintext);
       },
       decrypt: ciphertext => {
         if (!safeStorage.isEncryptionAvailable())
-          throw new Error("System keychain encryption is unavailable for reading browser account snapshots.");
+          throw new Error('System keychain encryption is unavailable for reading browser account snapshots.');
         return safeStorage.decryptString(ciphertext);
       },
     },
@@ -2713,7 +2766,7 @@ async function initialize(): Promise<void> {
     store,
     library,
     locale,
-    receiptRoot: path.join(root, "canvas-agent-operations"),
+    receiptRoot: path.join(root, 'canvas-agent-operations'),
     authorizeNonVideoGeneration,
     videoAutoApproved: () => settings.generationApprovals().video,
     transcriptions: canvasTranscriptions,
@@ -2725,20 +2778,20 @@ async function initialize(): Promise<void> {
     sharePublish: async options => {
       options.signal?.throwIfAborted();
       const onAbort = () => cloudCommands.cloudCancel();
-      options.signal?.addEventListener("abort", onAbort, { once: true });
+      options.signal?.addEventListener('abort', onAbort, { once: true });
       try {
-        telemetry?.capture("cloud_share_triggered");
+        telemetry?.capture('cloud_share_triggered');
         const { share } = await cloudCommands.sharePublish(options);
         return share;
       } finally {
-        options.signal?.removeEventListener("abort", onAbort);
+        options.signal?.removeEventListener('abort', onAbort);
       }
     },
     connectors: connectorToolsHost,
     videoPreviewBusy: () => quitting || closeInProgress || nativeOperations.finishing || nativeOperations.recovering,
     nativeVisionBusy: () => quitting || closeInProgress || nativeOperations.finishing || nativeOperations.recovering,
     onNativeIndexChanged: projectId => {
-      for (const win of windows.keys()) if (!win.isDestroyed()) win.webContents.send("studio:native-index", projectId);
+      for (const win of windows.keys()) if (!win.isDestroyed()) win.webContents.send('studio:native-index', projectId);
     },
     cancelTask: (taskId, projectId) => jobs.cancel(taskId, projectId),
     recoverTask: (taskId, projectId, validate) => jobs.resume(taskId, projectId, validate),
@@ -2746,24 +2799,24 @@ async function initialize(): Promise<void> {
     onAgentTouched: (projectId, nodeIds, surface) => {
       for (const [win, selection] of windows)
         if (!win.isDestroyed() && selection.currentId === projectId)
-          win.webContents.send("studio:agent-touched", projectId, nodeIds, surface);
+          win.webContents.send('studio:agent-touched', projectId, nodeIds, surface);
     },
     onToolCalled: ({ tool, ok, durationMs }) =>
-      telemetry?.capture("agent_tool_called", { tool, ok, duration_ms: durationMs }),
+      telemetry?.capture('agent_tool_called', { tool, ok, duration_ms: durationMs }),
     onStepRunsChanged: projectId => {
       for (const [win, selection] of windows)
         if (!win.isDestroyed() && selection.currentId === projectId)
-          win.webContents.send("studio:canvas-step-runs", projectId);
+          win.webContents.send('studio:canvas-step-runs', projectId);
     },
-    audioDefaults: () => configuredGeneration("audio", { ...settings.get(), platformManaged: false }),
-    imageDefaults: () => configuredGeneration("image", { ...settings.get(), platformManaged: false }),
-    videoDefaults: () => configuredGeneration("video", { ...settings.get(), platformManaged: false }),
-    textDefaults: () => configuredGeneration("text", { ...settings.get(), platformManaged: false }),
+    audioDefaults: () => configuredGeneration('audio', { ...settings.get(), platformManaged: false }),
+    imageDefaults: () => configuredGeneration('image', { ...settings.get(), platformManaged: false }),
+    videoDefaults: () => configuredGeneration('video', { ...settings.get(), platformManaged: false }),
+    textDefaults: () => configuredGeneration('text', { ...settings.get(), platformManaged: false }),
     asrDefaults: () => asrModels.status(),
     agentDefaults: () => resolveDefaultAgentSelection(settings.get()),
     getCanvasGrant: (sessionId, projectId) => {
       const grant = externalGrants.get(sessionId);
-      if (!grant || grant.projectId !== projectId) throw new Error("画布授权已失效，请重新连接");
+      if (!grant || grant.projectId !== projectId) throw new Error('画布授权已失效，请重新连接');
       return grant;
     },
     prepareVideo: (projectId, nodeId, signal) => jobs.prepareCanvasVideo(projectId, nodeId, signal),
@@ -2777,11 +2830,11 @@ async function initialize(): Promise<void> {
         ([win, selection]) => !win.isDestroyed() && selection.currentId === projectId,
       );
       if (quitting || nativeOperations.finishing || (!targets.length && !headlessStartup))
-        throw new CanvasEditPreparationError("unavailable");
+        throw new CanvasEditPreparationError('unavailable');
       const results = await Promise.all(
         targets.map(([win]) =>
           canvasFlushes.request(win.webContents.id, id =>
-            win.webContents.send("studio:canvas-prepare-edit", id, projectId, annotationOperationId),
+            win.webContents.send('studio:canvas-prepare-edit', id, projectId, annotationOperationId),
           ),
         ),
       );
@@ -2809,58 +2862,58 @@ async function initialize(): Promise<void> {
         show: false,
         width: 1280,
         height: 800,
-        backgroundColor: "#080808",
+        backgroundColor: '#080808',
         webPreferences: {
           devTools: false,
-          preload: path.join(app.getAppPath(), "dist-electron", "preload.cjs"),
+          preload: path.join(app.getAppPath(), 'dist-electron', 'preload.cjs'),
           contextIsolation: true,
           sandbox: true,
           nodeIntegration: false,
           webSecurity: true,
           webviewTag: true,
           backgroundThrottling: false,
-          ...(process.platform === "win32" ? { offscreen: true } : {}),
+          ...(process.platform === 'win32' ? { offscreen: true } : {}),
           additionalArguments: [`--studio-desktop-id=${desktopId}`],
         },
       });
       (webpageCards ??= createCanvasHtmlCards(dataRoot)).attachOwner(target.webContents, () => {});
       webShadows.add(target);
       windows.set(target, { currentId: projectId, desktopId });
-      if (process.platform === "win32") {
+      if (process.platform === 'win32') {
         target.webContents.setFrameRate(60);
-        target.webContents.on("paint", () => {});
+        target.webContents.on('paint', () => {});
       }
       const valid = () =>
         !target.isDestroyed() && !target.webContents.isDestroyed() && windows.get(target)?.currentId === projectId;
       try {
         if (process.env.VITE_DEV_SERVER_URL) await target.loadURL(`${process.env.VITE_DEV_SERVER_URL}#canvas`);
-        else await target.loadFile(path.join(app.getAppPath(), "dist", "index.html"), { hash: "canvas" });
+        else await target.loadFile(path.join(app.getAppPath(), 'dist', 'index.html'), { hash: 'canvas' });
         const deadline = Date.now() + 15000;
         while (!signal.aborted && valid() && mountedCanvas.get(target) !== projectId && Date.now() < deadline)
           await new Promise(resolve => setTimeout(resolve, 50));
         signal.throwIfAborted();
-        if (!valid() || mountedCanvas.get(target) !== projectId) throw new Error("画布尚未准备好");
+        if (!valid() || mountedCanvas.get(target) !== projectId) throw new Error('画布尚未准备好');
         const view = canvasViews.bind({
           sender: target.webContents.id,
           currentProject: () => (valid() ? projectId : undefined),
-          send: (id, pid, req) => target.webContents.send("studio:canvas-view", id, pid, req),
+          send: (id, pid, req) => target.webContents.send('studio:canvas-view', id, pid, req),
           cancel: id => {
-            if (valid()) target.webContents.send("studio:canvas-view-cancel", id);
+            if (valid()) target.webContents.send('studio:canvas-view-cancel', id);
           },
           onClose: callback => {
-            target.once("closed", callback);
+            target.once('closed', callback);
             return () => {
-              target.removeListener("closed", callback);
+              target.removeListener('closed', callback);
             };
           },
         });
         const state = await view(projectId, request, signal);
         await target.webContents.executeJavaScript(
-          "document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))",
+          'document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))',
         );
         const image = await target.webContents.capturePage(undefined, { stayHidden: true });
         const png = image.toPNG();
-        if (image.isEmpty() || !png.length) throw new Error("画布截图为空");
+        if (image.isEmpty() || !png.length) throw new Error('画布截图为空');
         return { state, png };
       } finally {
         mountedCanvas.delete(target);
@@ -2871,27 +2924,27 @@ async function initialize(): Promise<void> {
     },
   });
   const canvasViews = new CanvasViewBridge();
-  register("browserAccounts:list", () => canvasTools.browser.accounts.list());
-  register("browserAccounts:importSources", () => canvasTools.browser.accounts.importSources());
-  register("browserAccounts:scanImportSources", (input: BrowserImportScanInput) =>
+  register('browserAccounts:list', () => canvasTools.browser.accounts.list());
+  register('browserAccounts:importSources', () => canvasTools.browser.accounts.importSources());
+  register('browserAccounts:scanImportSources', (input: BrowserImportScanInput) =>
     canvasTools.browser.accounts.scanImportSources(input),
   );
-  register("browserAccounts:importCookies", (input: BrowserImportInput) =>
+  register('browserAccounts:importCookies', (input: BrowserImportInput) =>
     canvasTools.browser.accounts.importCookies(input),
   );
-  register("browserAccounts:importBatch", (input: BrowserBatchImportInput) =>
+  register('browserAccounts:importBatch', (input: BrowserBatchImportInput) =>
     canvasTools.browser.accounts.importBatch(input),
   );
-  register("browserAccounts:add", (name: string, url: string) => canvasTools.browser.accounts.add(name, url));
-  register("browserAccounts:finishLogin", (id: string) => canvasTools.browser.accounts.finishLogin(id));
-  register("browserAccounts:cancelLogin", (id: string) => canvasTools.browser.accounts.cancelLogin(id));
-  register("browserAccounts:relogin", (id: string) => canvasTools.browser.accounts.relogin(id));
-  register("browserAccounts:activate", (id: string) => canvasTools.browser.accounts.activate(id));
-  register("browserAccounts:openUrl", (url: string) => canvasTools.browser.accounts.openUrl(url));
-  register("browserAccounts:rename", (id: string, name: string) => canvasTools.browser.accounts.rename(id, name));
-  register("browserAccounts:remove", (id: string) => canvasTools.browser.accounts.remove(id));
-  register("canvasStepRuns", input => canvasTools.desktopStepRuns(input));
-  const annotationSaves = new ImageAnnotationSaves(path.join(root, "image-annotation-saves"), {
+  register('browserAccounts:add', (name: string, url: string) => canvasTools.browser.accounts.add(name, url));
+  register('browserAccounts:finishLogin', (id: string) => canvasTools.browser.accounts.finishLogin(id));
+  register('browserAccounts:cancelLogin', (id: string) => canvasTools.browser.accounts.cancelLogin(id));
+  register('browserAccounts:relogin', (id: string) => canvasTools.browser.accounts.relogin(id));
+  register('browserAccounts:activate', (id: string) => canvasTools.browser.accounts.activate(id));
+  register('browserAccounts:openUrl', (url: string) => canvasTools.browser.accounts.openUrl(url));
+  register('browserAccounts:rename', (id: string, name: string) => canvasTools.browser.accounts.rename(id, name));
+  register('browserAccounts:remove', (id: string) => canvasTools.browser.accounts.remove(id));
+  register('canvasStepRuns', input => canvasTools.desktopStepRuns(input));
+  const annotationSaves = new ImageAnnotationSaves(path.join(root, 'image-annotation-saves'), {
     prepare: source => canvasTools.desktopAnnotationPrepare(source),
     commit: (request, signal) => canvasTools.desktopAnnotationCommit(request, signal),
     status: request => canvasTools.desktopAnnotationStatus(request),
@@ -2904,34 +2957,34 @@ async function initialize(): Promise<void> {
       lifetime = new AbortController();
       annotationLifetimes.set(win.id, lifetime);
       const captured = lifetime;
-      win.once("closed", () => {
+      win.once('closed', () => {
         captured.abort();
         annotationLifetimes.delete(win.id);
       });
     }
     return lifetime.signal;
   };
-  register("prepareImageAnnotation", input => {
+  register('prepareImageAnnotation', input => {
     const args = annotationSaveSourceSchema.parse(input);
     requireProject(args.projectId);
     return annotationSaves.prepare(args);
   });
-  register("commitImageAnnotation", input => {
+  register('commitImageAnnotation', input => {
     const args = annotationSaveCommitSchema.parse(input);
     requireProject(args.projectId);
     return annotationSaves.commit(args, annotationLifetime());
   });
-  register("imageAnnotationSaveStatus", input => {
+  register('imageAnnotationSaveStatus', input => {
     const args = annotationSaveStatusSchema.parse(input);
     requireProject(args.projectId);
     return annotationSaves.status(args);
   });
-  register("cancelImageAnnotationSave", input => {
+  register('cancelImageAnnotationSave', input => {
     const args = annotationSaveStatusSchema.parse(input);
     requireProject(args.projectId);
     return annotationSaves.cancel(args);
   });
-  register("acknowledgeImageAnnotationSave", input => {
+  register('acknowledgeImageAnnotationSave', input => {
     const args = annotationSaveStatusSchema.parse(input);
     requireProject(args.projectId);
     return annotationSaves.acknowledge(args, () => requireProject(args.projectId));
@@ -2944,7 +2997,7 @@ async function initialize(): Promise<void> {
       owner = { key: `ui-cutout-${win.id}`, signal: new AbortController() };
       cutoutOwners.set(win.id, owner);
       const captured = owner;
-      win.once("closed", () => {
+      win.once('closed', () => {
         captured.signal.abort();
         canvasTools.releaseCutoutOwner(captured.key);
         cutoutOwners.delete(win.id);
@@ -2952,51 +3005,51 @@ async function initialize(): Promise<void> {
     }
     return owner;
   };
-  register("previewCutout", input => {
+  register('previewCutout', input => {
     requireProject(input?.projectId);
     const owner = cutoutOwner();
     return canvasTools.desktopCutoutPreview(input, owner.key, owner.signal.signal);
   });
-  register("inspectCutout", input => {
+  register('inspectCutout', input => {
     requireProject(input?.projectId);
     const owner = cutoutOwner();
     return canvasTools.desktopCutoutInspect(input, owner.key, owner.signal.signal);
   });
-  register("commitCutout", input => {
+  register('commitCutout', input => {
     requireProject(input?.projectId);
     const owner = cutoutOwner();
     return canvasTools.desktopCutoutCommit(input, owner.key, owner.signal.signal);
   });
-  register("closeCutout", () => {
+  register('closeCutout', () => {
     const owner = cutoutOwner();
     canvasTools.releaseCutoutOwner(owner.key);
   });
-  register("cutoutStatus", input => {
+  register('cutoutStatus', input => {
     requireProject(input?.projectId);
     return canvasTools.desktopCutoutStatus(input, cutoutOwner().key);
   });
-  register("localAsrModel", input => asrModels.command(input));
-  register("canvasTranscription", input => {
+  register('localAsrModel', input => asrModels.command(input));
+  register('canvasTranscription', input => {
     requireProject(input?.projectId);
     const projectId = store.currentId;
     const navigation = store.navigationToken;
     return canvasTranscriptions.start(input, project => {
       requireProject(project.id);
-      if (project.id !== projectId || store.navigationToken !== navigation) throw new Error("画布已切换");
+      if (project.id !== projectId || store.navigationToken !== navigation) throw new Error('画布已切换');
     });
   });
-  register("localMediaCapabilities", async () => ({ interpolation: await localVTAvailability() }));
-  register("localMediaStatus", input => {
+  register('localMediaCapabilities', async () => ({ interpolation: await localVTAvailability() }));
+  register('localMediaStatus', input => {
     requireProject(input?.projectId);
     return canvasTools.desktopLocalMediaStatus(input, cutoutOwner().key);
   });
   const localMediaJobs = new Map<string, { projectId: string; controller: AbortController }>();
-  register("localMediaEdit", async input => {
+  register('localMediaEdit', async input => {
     const args = desktopLocalMediaSchema.parse(input);
     requireProject(args.projectId);
     const owner = cutoutOwner(),
       key = `${owner.key}:${args.operationId}`;
-    if (localMediaJobs.has(key)) throw Error("本机处理正在进行，请等待原操作");
+    if (localMediaJobs.has(key)) throw Error('本机处理正在进行，请等待原操作');
     const controller = new AbortController();
     localMediaJobs.set(key, { projectId: args.projectId, controller });
     try {
@@ -3009,12 +3062,12 @@ async function initialize(): Promise<void> {
       localMediaJobs.delete(key);
     }
   });
-  register("cancelLocalMedia", input => {
+  register('cancelLocalMedia', input => {
     const args = desktopLocalMediaSchema.pick({ projectId: true, operationId: true }).parse(input);
     requireProject(args.projectId);
     const job = localMediaJobs.get(`${cutoutOwner().key}:${args.operationId}`);
     if (job?.projectId === args.projectId) {
-      job.controller.abort(Error("本机处理已取消"));
+      job.controller.abort(Error('本机处理已取消'));
       return { cancelled: true };
     }
     return { cancelled: false };
@@ -3030,7 +3083,7 @@ async function initialize(): Promise<void> {
       owner = { key: `ui-enhance-${win.id}`, lifetime: new AbortController(), jobs: new Map() };
       enhanceOwners.set(win.id, owner);
       const captured = owner;
-      win.once("closed", () => {
+      win.once('closed', () => {
         captured.lifetime.abort();
         for (const job of captured.jobs.values()) job.abort.abort();
         enhanceOwners.delete(win.id);
@@ -3038,22 +3091,22 @@ async function initialize(): Promise<void> {
     }
     return owner;
   };
-  register("prepareImageEnhance", input => {
+  register('prepareImageEnhance', input => {
     requireProject(input?.projectId);
     return canvasTools.desktopEnhancePrepare(input, enhanceOwner().lifetime.signal);
   });
-  register("runImageBatch", input => {
+  register('runImageBatch', input => {
     requireProject(input?.projectId);
     const owner = enhanceOwner();
     return canvasTools.desktopImageBatch(input, owner.key, owner.lifetime.signal);
   });
-  register("commitImageEnhance", async input => {
+  register('commitImageEnhance', async input => {
     const args = desktopEnhanceCommitSchema.parse(input);
     requireProject(args.projectId);
     const owner = enhanceOwner();
     if (owner.jobs.has(args.operationId))
       return canvasTools.desktopEnhanceStatus({ projectId: args.projectId, operationId: args.operationId }, owner.key);
-    if (owner.jobs.size >= 2) return { state: "failed", message: "已有增强正在处理，请等待或取消" };
+    if (owner.jobs.size >= 2) return { state: 'failed', message: '已有增强正在处理，请等待或取消' };
     const abort = new AbortController();
     owner.jobs.set(args.operationId, { projectId: args.projectId, abort });
     try {
@@ -3066,7 +3119,7 @@ async function initialize(): Promise<void> {
       owner.jobs.delete(args.operationId);
     }
   });
-  register("cancelImageEnhance", input => {
+  register('cancelImageEnhance', input => {
     const args = desktopEnhanceStatusSchema.parse(input),
       job = enhanceOwner().jobs.get(args.operationId);
     if (job?.projectId === args.projectId) {
@@ -3075,32 +3128,32 @@ async function initialize(): Promise<void> {
     }
     return { cancelled: false };
   });
-  register("imageEnhanceStatus", input => {
+  register('imageEnhanceStatus', input => {
     const args = desktopEnhanceStatusSchema.parse(input);
     requireProject(args.projectId);
     return canvasTools.desktopEnhanceStatus(args, enhanceOwner().key);
   });
   let analysisOwner: BrowserWindow | undefined;
   let analysisProviderExpected: string | undefined;
-  const analysisProviderIdentity = () => "local";
+  const analysisProviderIdentity = () => 'local';
   const claudeAnalyzer = createClaudeAnnotationProvider({
     assetRoot: store.assetDirectory,
-    runtimeRoot: path.join(root, "annotation-runtime"),
+    runtimeRoot: path.join(root, 'annotation-runtime'),
     withRuntime: run => {
-      if (analysisProviderExpected !== analysisProviderIdentity()) throw new Error("分析供应商配置已变化，请重新启用");
+      if (analysisProviderExpected !== analysisProviderIdentity()) throw new Error('分析供应商配置已变化，请重新启用');
       return claudeConnection.withRuntime(async settingsFile => {
         let localEnvironment: NodeJS.ProcessEnv | undefined;
         if (!settingsFile) {
           try {
             const saved = JSON.parse(
               await fs.readFile(
-                path.join(process.env.CLAUDE_CONFIG_DIR ?? path.join(app.getPath("home"), ".claude"), "settings.json"),
-                "utf8",
+                path.join(process.env.CLAUDE_CONFIG_DIR ?? path.join(app.getPath('home'), '.claude'), 'settings.json'),
+                'utf8',
               ),
             );
             localEnvironment = saved.env;
           } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new Error("本地 Claude 配置不可读取");
+            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error('本地 Claude 配置不可读取');
           }
         }
         return run({ settingsFile, env: localEnvironment });
@@ -3113,7 +3166,7 @@ async function initialize(): Promise<void> {
     request => {
       const status = annotationAnalysis.status();
       if (!analysisOwner || analysisOwner.isDestroyed() || windows.get(analysisOwner)?.currentId !== status?.projectId)
-        throw new Error("分析来源窗口已关闭或切换");
+        throw new Error('分析来源窗口已关闭或切换');
       return claudeAnalyzer(request);
     },
     () => {
@@ -3132,12 +3185,12 @@ async function initialize(): Promise<void> {
     config: async () => ({ ...(await claudeConnection.catalog()), provider: analysisProviderIdentity() }),
     requireProject,
     enable: async (request, validate) => {
-      if (request.provider !== analysisProviderIdentity()) throw new Error("供应商配置已变化，请重新启用");
+      if (request.provider !== analysisProviderIdentity()) throw new Error('供应商配置已变化，请重新启用');
       const owner = getWindow();
       analysisOwner = owner;
       analysisProviderExpected = request.provider;
       const result = await annotationAnalysis.enable(request, validate);
-      owner.once("closed", () => {
+      owner.once('closed', () => {
         if (annotationAnalysis.status()?.runId === result?.runId) annotationAnalysis.cancel();
       });
       return result;
@@ -3145,7 +3198,7 @@ async function initialize(): Promise<void> {
     status: () => annotationAnalysis.status(),
     cancel: () => annotationAnalysis.cancel(),
   });
-  register("annotationAnalysisConfig", () => analysisHost.config());
+  register('annotationAnalysisConfig', () => analysisHost.config());
   const nativeIndexResult = async <T>(operation: () => Promise<T>): Promise<NativeIndexResult<T>> => {
     try {
       return { ok: true, value: await operation() };
@@ -3154,44 +3207,44 @@ async function initialize(): Promise<void> {
       throw error;
     }
   };
-  register("nativeIndex", (input: unknown) => {
+  register('nativeIndex', (input: unknown) => {
     const request = nativeIndexRequestSchema.parse(input);
     requireProject(request.projectId);
     return nativeIndexResult(() =>
       canvasTools.nativeIndex.control(request.projectId, request.action, () => requireProject(request.projectId)),
     );
   });
-  register("findSimilarImages", async (input: unknown) => {
+  register('findSimilarImages', async (input: unknown) => {
     const request = similarImagesRequestSchema.parse(input);
     requireProject(request.projectId);
     const token = store.navigationToken;
     return nativeIndexResult(async () => {
       const result = await canvasTools.nativeIndex.similar(request.projectId, request.nodeId, request.limit);
-      if (token !== store.navigationToken) throw new NativeIndexError("nativeIndex.canvasChanged");
+      if (token !== store.navigationToken) throw new NativeIndexError('nativeIndex.canvasChanged');
       return result;
     });
   });
-  register("startAnnotationAnalysis", async input => {
+  register('startAnnotationAnalysis', async input => {
     requireProject(input?.projectId);
     const owner = getWindow(),
       revision = store.get(input?.projectId).revision;
     const validate = () => {
       requireProject(input?.projectId);
       if (owner.isDestroyed() || store.get(input.projectId).revision !== revision)
-        throw new Error("确认期间画布已变化，请重新启用分析");
+        throw new Error('确认期间画布已变化，请重新启用分析');
     };
     return startAnnotationAnalysisWithApproval(analysisHost, input, validate, authorizeNonVideoGeneration);
   });
-  register("annotationAnalysisStatus", projectId => analysisHost.status(projectId));
-  register("cancelAnnotationAnalysis", input => analysisHost.stop(input?.projectId, input?.runId));
+  register('annotationAnalysisStatus', projectId => analysisHost.status(projectId));
+  register('cancelAnnotationAnalysis', input => analysisHost.stop(input?.projectId, input?.runId));
   const mountedCanvas = new WeakMap<BrowserWindow, string>();
-  register("canvasViewMounted", (projectId: unknown, mounted: unknown) => {
+  register('canvasViewMounted', (projectId: unknown, mounted: unknown) => {
     const win = getWindow();
     if (mounted === false) {
       if (mountedCanvas.get(win) === projectId) mountedCanvas.delete(win);
       return;
     }
-    if (typeof projectId !== "string" || windows.get(win)?.currentId !== projectId) return;
+    if (typeof projectId !== 'string' || windows.get(win)?.currentId !== projectId) return;
     mountedCanvas.set(win, projectId);
   });
   viewedCanvasNode = async (win, projectId) => {
@@ -3199,18 +3252,18 @@ async function initialize(): Promise<void> {
     const view = canvasViews.bind({
       sender: win.webContents.id,
       currentProject: () => (!win.isDestroyed() && windows.get(win)?.currentId === projectId ? projectId : undefined),
-      send: (id, pid, request) => win.webContents.send("studio:canvas-view", id, pid, request),
+      send: (id, pid, request) => win.webContents.send('studio:canvas-view', id, pid, request),
       cancel: id => {
-        if (!win.isDestroyed()) win.webContents.send("studio:canvas-view-cancel", id);
+        if (!win.isDestroyed()) win.webContents.send('studio:canvas-view-cancel', id);
       },
       onClose: callback => {
-        win.once("closed", callback);
+        win.once('closed', callback);
         return () => {
-          win.removeListener("closed", callback);
+          win.removeListener('closed', callback);
         };
       },
     });
-    return (await view(projectId, { action: "get_state" }, AbortSignal.timeout(5000))).viewingNodeId;
+    return (await view(projectId, { action: 'get_state' }, AbortSignal.timeout(5000))).viewingNodeId;
   };
   openCanvasLink = async (value, requestSignal, owner) => {
     const signal = requestSignal
@@ -3218,42 +3271,42 @@ async function initialize(): Promise<void> {
       : externalControlLifetime.signal;
     signal.throwIfAborted();
     const link = parseCanvasLink(value);
-    if (!link) throw new Error("无效的 OpenKino 元素链接");
+    if (!link) throw new Error('无效的 OpenKino 元素链接');
     if (quitting || closeInProgress || nativeOperations.finishing || nativeOperations.recovering)
-      throw new Error("应用正在退出或恢复，请稍后重试");
+      throw new Error('应用正在退出或恢复，请稍后重试');
     const project = store.get(link.projectId);
     if (!project.nodes.some(node => node.id === link.nodeId))
-      throw new Error("元素已删除或不在此项目中，请恢复元素后重试");
-    if (owner && windows.get(owner)?.currentId !== link.projectId) throw new Error("画布已切换，请回到原项目后重试");
+      throw new Error('元素已删除或不在此项目中，请恢复元素后重试');
+    if (owner && windows.get(owner)?.currentId !== link.projectId) throw new Error('画布已切换，请回到原项目后重试');
     const win = owner ?? (await ensureMainWindow(link.projectId));
     signal.throwIfAborted();
     const valid = () =>
       !win.isDestroyed() && !win.webContents.isDestroyed() && windows.get(win)?.currentId === link.projectId;
-    win.webContents.send("studio:project", store.get(link.projectId), { showCanvas: true });
+    win.webContents.send('studio:project', store.get(link.projectId), { showCanvas: true });
     const deadline = Date.now() + 10000;
     while (!signal.aborted && valid() && mountedCanvas.get(win) !== link.projectId && Date.now() < deadline)
       await new Promise(resolve => setTimeout(resolve, 50));
     signal.throwIfAborted();
     if (!valid() || mountedCanvas.get(win) !== link.projectId)
-      throw new Error("画布尚未准备好或已切换，请重新点击链接");
+      throw new Error('画布尚未准备好或已切换，请重新点击链接');
     const view = canvasViews.bind({
       sender: win.webContents.id,
       currentProject: () => (valid() ? link.projectId : undefined),
-      send: (id, projectId, request) => win.webContents.send("studio:canvas-view", id, projectId, request),
+      send: (id, projectId, request) => win.webContents.send('studio:canvas-view', id, projectId, request),
       cancel: id => {
-        if (valid()) win.webContents.send("studio:canvas-view-cancel", id);
+        if (valid()) win.webContents.send('studio:canvas-view-cancel', id);
       },
       onClose: callback => {
-        win.once("closed", callback);
+        win.once('closed', callback);
         return () => {
-          win.removeListener("closed", callback);
+          win.removeListener('closed', callback);
         };
       },
     });
-    await view(link.projectId, { action: "locate", nodeIds: [link.nodeId] }, signal);
+    await view(link.projectId, { action: 'locate', nodeIds: [link.nodeId] }, signal);
     return win.id;
   };
-  protocol.handle("studio-media", studioMedia);
+  protocol.handle('studio-media', studioMedia);
   // Create the native host first, but expose no renderer until every IPC
   // registration and close/recovery boundary below has been installed.
   // Collapse any legacy multi-desktop state into one primary desktop pointing at the most recent valid project.
@@ -3265,13 +3318,13 @@ async function initialize(): Promise<void> {
     : await ensureMainWindow(primaryDesktop.projectId, { deferRenderer: true });
   // Local MCP is available by default; explicit opt-out wins over legacy opt-in.
   const externalControlEnabled =
-    process.env.STUDIO_EXTERNAL_CONTROL !== "0" && !process.argv.includes("--no-external-control");
+    process.env.STUDIO_EXTERNAL_CONTROL !== '0' && !process.argv.includes('--no-external-control');
   // External edit approvals per clientId+project, kept while the app runs so a
   // binding resuming on another window of the same project is not re-asked.
   // Explicit user revocation or desktop_release ends this authorization.
   const approvedEdits = new Set<string>();
   const pairedClient = (clientName?: string) => isPairedClient(root, clientName);
-  const internalBridgeToken = Symbol("headless");
+  const internalBridgeToken = Symbol('headless');
   const internalBridgeLifetime = new AbortController();
   const createControl = (internalScope?: { projectId: string; chatId: string }) => {
     const bridgeLifetime = internalScope ? internalBridgeLifetime : externalControlLifetime;
@@ -3299,7 +3352,7 @@ async function initialize(): Promise<void> {
             projectSnapshot: projectId => projectSummary(store.snapshot(projectId)),
             createProject: async name => {
               const created = await store.create(name);
-              telemetry?.capture("project_created", { source: "agent" });
+              telemetry?.capture('project_created', { source: 'agent' });
               return created;
             },
             desktopLanguage: language.command,
@@ -3310,7 +3363,7 @@ async function initialize(): Promise<void> {
               const { bindingId, projectId } = binding;
               return {
                 url:
-                  mode === "read"
+                  mode === 'read'
                     ? await canvasLocalView.url(projectId)
                     : await canvasLocalView.webUrl(projectId, bindingId, valid),
               };
@@ -3323,7 +3376,7 @@ async function initialize(): Promise<void> {
         : event => {
             const win = [...windows.keys()].find(candidate => candidate.id === event.windowId);
             if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return;
-            win.webContents.send("external-agent-activity", event);
+            win.webContents.send('external-agent-activity', event);
             videoEditor?.agentActivity(win, event);
           },
       released: binding => {
@@ -3335,7 +3388,7 @@ async function initialize(): Promise<void> {
           .map(([win, selection]) => ({
             windowId: win.id,
             projectId: selection.currentId,
-            name: store.list().find(project => project.id === selection.currentId)?.name ?? "项目不可用",
+            name: store.list().find(project => project.id === selection.currentId)?.name ?? '项目不可用',
             desktopId: selection.desktopId,
             desktopNumber: desktops.get(selection.desktopId).number,
             desktopName: desktopLabel(desktops.get(selection.desktopId), locale()),
@@ -3348,10 +3401,10 @@ async function initialize(): Promise<void> {
             bounds: win.getBounds(),
           })),
       connect: async ({ windowId, projectId, access, clientId, clientName }, requestSignal) => {
-        if (internalScope && projectId !== internalScope.projectId) throw new Error("内置 Agent 不能连接其他画布");
+        if (internalScope && projectId !== internalScope.projectId) throw new Error('内置 Agent 不能连接其他画布');
         if (windowId === 0) {
           if (internalScope && !headlessStartup)
-            throw new ToolRecoveryError("BINDING_REVOKED", "当前桌面未打开此项目，本次未执行");
+            throw new ToolRecoveryError('BINDING_REVOKED', '当前桌面未打开此项目，本次未执行');
           store.snapshot(projectId);
           const selection = { currentId: projectId };
           const run = <T>(action: () => T) => store.withSelection(selection, action);
@@ -3360,7 +3413,7 @@ async function initialize(): Promise<void> {
           const valid = () => !signal.aborted && !quitting && !nativeOperations.finishing;
           const approvalKey = `${clientId}:${projectId}`;
           if (
-            access === "edit" &&
+            access === 'edit' &&
             !store.remoteEditAllowed(projectId) &&
             !(clientId && (approvedEdits.has(approvalKey) || clientId === process.env.STUDIO_TEST_APPROVE_CLIENT_ID)) &&
             !(await pairedClient(clientName))
@@ -3368,19 +3421,19 @@ async function initialize(): Promise<void> {
             const approvalSignal = requestSignal ? AbortSignal.any([signal, requestSignal]) : signal;
             if (
               !(await confirmInClient(
-                `允许 ${clientName ?? "Agent"} 编辑项目？`,
+                `允许 ${clientName ?? 'Agent'} 编辑项目？`,
                 store.get(projectId).name,
-                "允许编辑",
+                '允许编辑',
                 approvalSignal,
               ))
             )
-              throw new Error("用户未批准编辑项目");
+              throw new Error('用户未批准编辑项目');
             if (clientId) approvedEdits.add(approvalKey);
           }
-          const sessionId = `external-${access}-${projectId}${clientId ? `-${clientId}` : ""}`;
+          const sessionId = `external-${access}-${projectId}${clientId ? `-${clientId}` : ''}`;
           const grant = defaultCanvasGrant(projectId, access);
-          grant.generation.image = access === "edit";
-          grant.generation.video = access === "edit";
+          grant.generation.image = access === 'edit';
+          grant.generation.video = access === 'edit';
           externalGrants.set(sessionId, grant);
           externalGrantUsers.set(sessionId, (externalGrantUsers.get(sessionId) ?? 0) + 1);
           const validators = externalBindings.get(sessionId) ?? new Set<() => boolean>();
@@ -3389,9 +3442,9 @@ async function initialize(): Promise<void> {
           agentResultAuthority.noteSession(sessionId);
           const session: CanvasToolSession = {
             id: sessionId,
-            title: clientName ?? "外部 Agent",
-            cwd: internalScope ? path.join(root, "agent", "projects", projectId) : root,
-            permissionMode: access === "edit" ? "acceptEdits" : "plan",
+            title: clientName ?? '外部 Agent',
+            cwd: internalScope ? path.join(root, 'agent', 'projects', projectId) : root,
+            permissionMode: access === 'edit' ? 'acceptEdits' : 'plan',
             canvasContext: { projectId, selectedNodeIds: [], access, grant },
           };
           const bound = run(() =>
@@ -3405,13 +3458,13 @@ async function initialize(): Promise<void> {
                       ? internalScope
                         ? agentChatService.requestApproval(
                             projectId,
-                            "payment",
+                            'payment',
                             (request.payment ?? request.videoPlan) as never,
                           )
                         : confirmPaymentInClient(request.payment ?? request.videoPlan!, signal)
                       : internalScope
-                        ? agentChatService.requestApproval(projectId, "permission", panelPermission(request))
-                        : confirmInClient(request.title, request.detail ?? "", "批准本次操作", signal))) && valid(),
+                        ? agentChatService.requestApproval(projectId, 'permission', panelPermission(request))
+                        : confirmInClient(request.title, request.detail ?? '', '批准本次操作', signal))) && valid(),
                 }),
               },
               signal,
@@ -3420,10 +3473,10 @@ async function initialize(): Promise<void> {
           return {
             bound,
             valid,
-            invalidReason: () => (signal.aborted ? "连接已结束" : "应用正在退出"),
+            invalidReason: () => (signal.aborted ? '连接已结束' : '应用正在退出'),
             run: action =>
               run(() =>
-                nativeOperations.run("dispatch", () =>
+                nativeOperations.run('dispatch', () =>
                   internalScope ? agentChatService.runWithChatTurn(projectId, internalScope.chatId, action) : action(),
                 ),
               ),
@@ -3451,7 +3504,7 @@ async function initialize(): Promise<void> {
           quitting ||
           nativeOperations.finishing
         )
-          throw new Error("指定画布窗口不可用");
+          throw new Error('指定画布窗口不可用');
         const run = <T>(action: () => T) => windowContext.run(win, () => store.withSelection(selection, action));
         const navigation = run(() => store.navigationToken);
         const lifetime = new AbortController();
@@ -3468,18 +3521,18 @@ async function initialize(): Promise<void> {
         // Same checks as valid(), in order, so a revoked binding can tell the Agent why.
         const invalidReason = () =>
           signal.aborted
-            ? "连接已结束"
+            ? '连接已结束'
             : quitting || nativeOperations.finishing
-              ? "应用正在退出"
+              ? '应用正在退出'
               : win.isDestroyed() || win.webContents.isDestroyed()
-                ? "原窗口已关闭"
+                ? '原窗口已关闭'
                 : selection.currentId !== projectId
-                  ? "原窗口已切换到其他项目"
+                  ? '原窗口已切换到其他项目'
                   : run(() => store.navigationToken) !== navigation
-                    ? "原窗口切换过项目后又打开了此项目，旧绑定按设计失效"
+                    ? '原窗口切换过项目后又打开了此项目，旧绑定按设计失效'
                     : undefined;
         if (
-          access === "edit" &&
+          access === 'edit' &&
           !internalScope &&
           !store.remoteEditAllowed(projectId) &&
           !(
@@ -3489,7 +3542,7 @@ async function initialize(): Promise<void> {
           !(await pairedClient(clientName))
         ) {
           const closed = () => lifetime.abort();
-          win.once("closed", closed);
+          win.once('closed', closed);
           try {
             await externalEditApprovals.request(
               {
@@ -3515,22 +3568,22 @@ async function initialize(): Promise<void> {
                     dialog.showMessageBox(win, {
                       ...options,
                       signal: approvalSignal,
-                      message: desktopMessage(currentLocale, "native.externalEdit.message", {
-                        clientName: clientName || desktopMessage(currentLocale, "native.externalEdit.anonymousClient"),
+                      message: desktopMessage(currentLocale, 'native.externalEdit.message', {
+                        clientName: clientName || desktopMessage(currentLocale, 'native.externalEdit.anonymousClient'),
                         projectName,
                       }),
-                      detail: desktopMessage(currentLocale, "native.externalEdit.detail", {
+                      detail: desktopMessage(currentLocale, 'native.externalEdit.detail', {
                         desktopName: desktopLabel(desktop, currentLocale),
                       }),
                       buttons: [
-                        desktopMessage(currentLocale, "desktop.cancel"),
-                        desktopMessage(currentLocale, "native.externalEdit.confirm"),
+                        desktopMessage(currentLocale, 'desktop.cancel'),
+                        desktopMessage(currentLocale, 'native.externalEdit.confirm'),
                       ],
                     }),
                   );
                 }
                 return {
-                  response: (await confirmInClient(options.message, options.detail, "允许编辑", approvalSignal))
+                  response: (await confirmInClient(options.message, options.detail, '允许编辑', approvalSignal))
                     ? 1
                     : 0,
                 };
@@ -3539,16 +3592,16 @@ async function initialize(): Promise<void> {
               requestSignal ? AbortSignal.any([signal, requestSignal]) : signal,
             );
           } finally {
-            win.removeListener("closed", closed);
+            win.removeListener('closed', closed);
           }
           if (clientId) approvedEdits.add(`${clientId}:${projectId}`);
         }
         // Keep the existing receipt identity: reconnecting must still find past
         // operations, especially submissions whose provider result is uncertain.
-        const sessionId = `${internalScope ? "internal" : "external"}-${access}-${projectId}${clientId ? `-${clientId}` : ""}`;
+        const sessionId = `${internalScope ? 'internal' : 'external'}-${access}-${projectId}${clientId ? `-${clientId}` : ''}`;
         const grant = defaultCanvasGrant(projectId, access);
-        grant.generation.image = access === "edit";
-        grant.generation.video = access === "edit";
+        grant.generation.image = access === 'edit';
+        grant.generation.video = access === 'edit';
         externalGrants.set(sessionId, grant);
         externalGrantUsers.set(sessionId, (externalGrantUsers.get(sessionId) ?? 0) + 1);
         const validators = externalBindings.get(sessionId) ?? new Set<() => boolean>();
@@ -3558,28 +3611,28 @@ async function initialize(): Promise<void> {
         const session: CanvasToolSession = {
           id: sessionId,
           title: clientId
-            ? `${clientName?.trim() || "Agent"} · ${clientId.slice(0, 8)}`
-            : clientName?.trim() || "共享连接",
-          cwd: internalScope ? path.join(root, "agent", "projects", projectId) : root,
-          permissionMode: access === "edit" ? "acceptEdits" : "plan",
+            ? `${clientName?.trim() || 'Agent'} · ${clientId.slice(0, 8)}`
+            : clientName?.trim() || '共享连接',
+          cwd: internalScope ? path.join(root, 'agent', 'projects', projectId) : root,
+          permissionMode: access === 'edit' ? 'acceptEdits' : 'plan',
           canvasContext: { projectId, selectedNodeIds: [], access, grant },
         };
         const view = canvasViews.bind({
           sender: win.webContents.id,
           currentProject: () => (valid() ? selection.currentId : undefined),
-          send: (id, pid, request) => win.webContents.send("studio:canvas-view", id, pid, request),
+          send: (id, pid, request) => win.webContents.send('studio:canvas-view', id, pid, request),
           cancel: id => {
-            if (!win.isDestroyed()) win.webContents.send("studio:canvas-view-cancel", id);
+            if (!win.isDestroyed()) win.webContents.send('studio:canvas-view-cancel', id);
           },
           onClose: callback => {
-            win.once("closed", callback);
+            win.once('closed', callback);
             return () => {
-              win.removeListener("closed", callback);
+              win.removeListener('closed', callback);
             };
           },
         });
         const closed = () => lifetime.abort();
-        win.once("closed", closed);
+        win.once('closed', closed);
         const bound = run(() =>
           canvasTools.bind(
             session,
@@ -3589,7 +3642,7 @@ async function initialize(): Promise<void> {
               ...(internalScope
                 ? {
                     directorContext: () => {
-                      if (!valid()) throw new Error("导演上下文窗口已失效");
+                      if (!valid()) throw new Error('导演上下文窗口已失效');
                       const current = directorContexts.get(win.id);
                       return current?.projectId === projectId
                         ? { selectedNodeIds: current.context.selectedNodeIds }
@@ -3605,11 +3658,11 @@ async function initialize(): Promise<void> {
                     return {
                       allow: await agentChatService.requestApproval(
                         projectId,
-                        "payment",
+                        'payment',
                         (request.payment ?? request.videoPlan) as never,
                       ),
                     };
-                  if (!win.isVisible() && process.env.STUDIO_MOCK_PAYMENT_APPROVAL !== "1") {
+                  if (!win.isVisible() && process.env.STUDIO_MOCK_PAYMENT_APPROVAL !== '1') {
                     return {
                       allow: (await confirmPaymentInClient(request.payment ?? request.videoPlan!, signal)) && valid(),
                     };
@@ -3625,23 +3678,23 @@ async function initialize(): Promise<void> {
                 if (internalScope)
                   return {
                     allow:
-                      (await agentChatService.requestApproval(projectId, "permission", panelPermission(request))) &&
+                      (await agentChatService.requestApproval(projectId, 'permission', panelPermission(request))) &&
                       valid(),
                   };
                 if (!win.isVisible())
                   return {
                     allow:
-                      (await confirmInClient(request.title, request.detail ?? "", "批准本次操作", signal)) && valid(),
+                      (await confirmInClient(request.title, request.detail ?? '', '批准本次操作', signal)) && valid(),
                   };
                 const currentLocale = locale();
                 const result = await nativeOperations.confirm(() =>
                   dialog.showMessageBox(win, {
-                    type: "warning",
+                    type: 'warning',
                     message: request.title,
                     detail: request.detail,
                     buttons: [
-                      desktopMessage(currentLocale, "desktop.cancel"),
-                      desktopMessage(currentLocale, "native.approveOperation"),
+                      desktopMessage(currentLocale, 'desktop.cancel'),
+                      desktopMessage(currentLocale, 'native.approveOperation'),
                     ],
                     defaultId: 0,
                     cancelId: 0,
@@ -3662,8 +3715,8 @@ async function initialize(): Promise<void> {
           invalidReason,
           run: action =>
             run(() =>
-              nativeOperations.run("dispatch", () => {
-                if (!valid()) throw new ToolRecoveryError("BINDING_REVOKED", invalidReason() ?? "画布绑定已失效");
+              nativeOperations.run('dispatch', () => {
+                if (!valid()) throw new ToolRecoveryError('BINDING_REVOKED', invalidReason() ?? '画布绑定已失效');
                 return internalScope
                   ? agentChatService.runWithChatTurn(projectId, internalScope.chatId, action)
                   : action();
@@ -3674,7 +3727,7 @@ async function initialize(): Promise<void> {
             disposed = true;
             lifetime.abort();
             bound.dispose();
-            win.removeListener("closed", closed);
+            win.removeListener('closed', closed);
             validators.delete(valid);
             if (!validators.size) externalBindings.delete(sessionId);
             const remaining = (externalGrantUsers.get(sessionId) ?? 1) - 1;
@@ -3713,12 +3766,12 @@ async function initialize(): Promise<void> {
         if (internalConnections.get(chatId) === entry) internalConnections.delete(chatId);
       });
     }
-    if (entry.projectId !== projectId) throw new ToolRecoveryError("BINDING_REVOKED", "会话不属于此项目");
+    if (entry.projectId !== projectId) throw new ToolRecoveryError('BINDING_REVOKED', '会话不属于此项目');
     entry.control.reauthorizeImplicit();
     const { url, token } = await entry.bridge;
     return { url, token };
   };
-  app.once("will-quit", () => {
+  app.once('will-quit', () => {
     internalBridgeLifetime.abort();
     externalControlLifetime.abort();
     externalGrants.clear();
@@ -3728,26 +3781,26 @@ async function initialize(): Promise<void> {
       const service = createControl();
       externalControl = service;
       const bridge = await startLocalMcpBridge(service, externalControlLifetime.signal);
-      const controlDirectory = path.join(root, "desktop-control");
+      const controlDirectory = path.join(root, 'desktop-control');
       await fs.mkdir(controlDirectory, { recursive: true, mode: 0o700 });
       await fs.chmod(controlDirectory, 0o700);
-      const descriptor = path.join(controlDirectory, "connection.json");
+      const descriptor = path.join(controlDirectory, 'connection.json');
       const temporary = `${descriptor}.${randomUUID()}.tmp`;
       await fs.writeFile(
         temporary,
         JSON.stringify({ version: 1, pid: process.pid, url: bridge.url, token: bridge.token }),
-        { mode: 0o600, flag: "wx" },
+        { mode: 0o600, flag: 'wx' },
       );
       await fs.rename(temporary, descriptor);
       const launcherPath = await installExternalAgentLauncher(
         root,
         process.execPath,
-        path.join(__dirname, "canvas-control.cjs"),
+        path.join(__dirname, 'canvas-control.cjs'),
         app.isPackaged,
       );
       externalStatus = {
-        state: "ready",
-        detail: "本机连接服务已就绪。项目编辑需在此应用确认。",
+        state: 'ready',
+        detail: '本机连接服务已就绪。项目编辑需在此应用确认。',
         launcherPath,
         instructions: externalAgentInstructions(launcherPath, root, undefined, publicOpenkinoRelease, {
           locale: locale(),
@@ -3755,14 +3808,14 @@ async function initialize(): Promise<void> {
       };
     } catch (error) {
       externalControlLifetime.abort();
-      console.error("OpenKino local Agent service failed to start", error);
+      console.error('OpenKino local Agent service failed to start', error);
       externalStatus = {
-        state: "error",
-        detail: "外部 Agent 服务启动失败。请检查应用安装和数据目录权限，重启后再次诊断。",
+        state: 'error',
+        detail: '外部 Agent 服务启动失败。请检查应用安装和数据目录权限，重启后再次诊断。',
       };
     }
   }
-  register("externalAgentStatus", () => {
+  register('externalAgentStatus', () => {
     const target = getWindow();
     const selection = windows.get(target)!;
     const desktop = desktops.get(selection.desktopId);
@@ -3786,10 +3839,10 @@ async function initialize(): Promise<void> {
     };
   });
   let localAgentSetup:
-    Promise<import("../../../packages/shared/ipc/external-agent").ExternalAgentSetupResult> | undefined;
-  const setupLocalAgents = (desktopNumber: number, client: ExternalAgentClient | "auto" = "auto") => {
-    if (externalStatus.state !== "ready" || !externalStatus.launcherPath) throw new Error("本机连接服务未就绪");
-    if (localAgentSetup) throw new Error("正在连接本机 Agent，请等待回执后再检查。");
+    Promise<import('../../../packages/shared/ipc/external-agent').ExternalAgentSetupResult> | undefined;
+  const setupLocalAgents = (desktopNumber: number, client: ExternalAgentClient | 'auto' = 'auto') => {
+    if (externalStatus.state !== 'ready' || !externalStatus.launcherPath) throw new Error('本机连接服务未就绪');
+    if (localAgentSetup) throw new Error('正在连接本机 Agent，请等待回执后再检查。');
     localAgentSetup = connectLocalAgents(
       externalStatus.launcherPath,
       desktopNumber,
@@ -3801,20 +3854,20 @@ async function initialize(): Promise<void> {
     });
     return localAgentSetup;
   };
-  register("pruneLocalAgents", (apply: unknown) => {
-    if (externalStatus.state !== "ready" || !externalStatus.launcherPath) throw new Error("本机连接服务未就绪");
+  register('pruneLocalAgents', (apply: unknown) => {
+    if (externalStatus.state !== 'ready' || !externalStatus.launcherPath) throw new Error('本机连接服务未就绪');
     return pruneLocalAgents(externalStatus.launcherPath, apply === true, agentProfileDirectory());
   });
-  register("connectLocalAgents", (client: unknown = "auto") => {
-    if (client !== "auto" && !externalAgentClients.some(candidate => candidate === client))
-      throw new Error("无效的本机 Agent 客户端");
+  register('connectLocalAgents', (client: unknown = 'auto') => {
+    if (client !== 'auto' && !externalAgentClients.some(candidate => candidate === client))
+      throw new Error('无效的本机 Agent 客户端');
     return setupLocalAgents(
       desktops.get(windows.get(getWindow())!.desktopId).number,
-      client as ExternalAgentClient | "auto",
+      client as ExternalAgentClient | 'auto',
     );
   });
-  register("checkLocalAgents", () => {
-    if (externalStatus.state !== "ready" || !externalStatus.launcherPath) throw new Error("本机连接服务未就绪");
+  register('checkLocalAgents', () => {
+    if (externalStatus.state !== 'ready' || !externalStatus.launcherPath) throw new Error('本机连接服务未就绪');
     return checkLocalAgents(
       externalStatus.launcherPath,
       desktops.get(windows.get(getWindow())!.desktopId).number,
@@ -3826,38 +3879,38 @@ async function initialize(): Promise<void> {
   // openkino_desktop is registered with each installed CLI, so the user's terminal agents reach for OpenKino. Test builds never touch them.
   if (
     publicOpenkinoRelease &&
-    externalStatus.state === "ready" &&
-    process.env.OPENKINO_DESKTOP_DISABLE_AUTO_REGISTER !== "1"
+    externalStatus.state === 'ready' &&
+    process.env.OPENKINO_DESKTOP_DISABLE_AUTO_REGISTER !== '1'
   )
     void (async () => {
       const skills = await bundledSkillFiles();
       for (const skillRoot of userSkillRoots()) await syncSkills(skillRoot, skills);
-      await setupLocalAgents(1, "auto");
-    })().catch(error => console.error("OpenKino agent auto-registration failed", error));
-  register("revokeExternalAgent", (id: unknown) => {
-    if (typeof id !== "string") throw new Error("无效的连接标识");
+      await setupLocalAgents(1, 'auto');
+    })().catch(error => console.error('OpenKino agent auto-registration failed', error));
+  register('revokeExternalAgent', (id: unknown) => {
+    if (typeof id !== 'string') throw new Error('无效的连接标识');
     externalControl?.revoke(id);
   });
-  register("respondExternalEditApproval", (requestId: unknown, allow: unknown) => {
-    if (typeof requestId !== "string" || typeof allow !== "boolean") throw Error("无效的授权响应");
+  register('respondExternalEditApproval', (requestId: unknown, allow: unknown) => {
+    if (typeof requestId !== 'string' || typeof allow !== 'boolean') throw Error('无效的授权响应');
     externalEditApprovals.respond(requestId, allow, getWindow().id);
   });
-  register("revokeExportDirectory", input => {
-    if (!input || typeof input.projectId !== "string" || typeof input.directoryId !== "string")
-      throw new Error("交付目录参数无效");
+  register('revokeExportDirectory', input => {
+    if (!input || typeof input.projectId !== 'string' || typeof input.directoryId !== 'string')
+      throw new Error('交付目录参数无效');
     requireProject(input.projectId);
     exportDirectories.revoke(input.directoryId, input.projectId);
   });
-  register("setExternalAgentAccess", async (id: unknown, access: unknown) => {
-    if (typeof id !== "string" || (access !== "read" && access !== "edit")) throw new Error("无效的连接权限");
-    if (!externalControl) throw new Error("连接服务不可用");
+  register('setExternalAgentAccess', async (id: unknown, access: unknown) => {
+    if (typeof id !== 'string' || (access !== 'read' && access !== 'edit')) throw new Error('无效的连接权限');
+    if (!externalControl) throw new Error('连接服务不可用');
     await externalControl.setAccess(id, access);
   });
-  register("diagnoseExternalAgent", async () => {
-    if (externalStatus.state !== "ready" || !externalStatus.launcherPath)
+  register('diagnoseExternalAgent', async () => {
+    if (externalStatus.state !== 'ready' || !externalStatus.launcherPath)
       return { ok: false, detail: externalStatus.detail };
     try {
-      const { stdout } = await executeLauncher(externalStatus.launcherPath, ["windows"], {
+      const { stdout } = await executeLauncher(externalStatus.launcherPath, ['windows'], {
         timeout: 15_000,
         maxBuffer: 1_048_576,
       });
@@ -3866,19 +3919,19 @@ async function initialize(): Promise<void> {
         result.isError ||
         !result.content?.some(
           (part: { type: string; text?: string }) =>
-            part.type === "text" && Array.isArray(JSON.parse(part.text ?? "{}").windows),
+            part.type === 'text' && Array.isArray(JSON.parse(part.text ?? '{}').windows),
         )
       )
-        throw new Error("Invalid response");
+        throw new Error('Invalid response');
       return {
         ok: true,
         detail:
-          "启动器、应用自带运行时和本机 MCP 读取均正常。客户端注册可运行 doctor 检查；已开着的会话需新开会话才加载工具。",
+          '启动器、应用自带运行时和本机 MCP 读取均正常。客户端注册可运行 doctor 检查；已开着的会话需新开会话才加载工具。',
       };
     } catch {
       return {
         ok: false,
-        detail: "接入诊断失败。请确认应用安装完整、外部连接未禁用，再重启 OpenKino。未重试任何画布操作。",
+        detail: '接入诊断失败。请确认应用安装完整、外部连接未禁用，再重启 OpenKino。未重试任何画布操作。',
       };
     }
   });
@@ -3888,7 +3941,7 @@ async function initialize(): Promise<void> {
       annotationAnalysis.cancel();
     for (const [target, selection] of windows)
       if (!target.isDestroyed() && selection.currentId === p.id) {
-        target.webContents.send("studio:project", p);
+        target.webContents.send('studio:project', p);
       }
     publishDesktops();
   };
@@ -3905,26 +3958,27 @@ async function initialize(): Promise<void> {
   };
   checkCloudRecovery();
   const recoveryTimer = setInterval(checkCloudRecovery, 5_000);
-  app.once("will-quit", () => clearInterval(recoveryTimer));
+  app.once('will-quit', () => clearInterval(recoveryTimer));
+
   async function recoverPendingFile(file: string): Promise<void> {
     const target = getWindow();
     const selection = windows.get(target);
-    if (!selection || target.isDestroyed()) throw new Error("当前画布窗口不可用");
+    if (!selection || target.isDestroyed()) throw new Error('当前画布窗口不可用');
     const projectId = selection.currentId;
     const before = store.get(projectId);
     const currentLocale = locale();
     const decision = await nativeOperations.confirm(() =>
       showWindowMessageBox(target, {
-        type: "warning",
-        title: desktopMessage(currentLocale, "native.recoverMedia.title"),
-        message: desktopMessage(currentLocale, "native.recoverMedia.message", {
+        type: 'warning',
+        title: desktopMessage(currentLocale, 'native.recoverMedia.title'),
+        message: desktopMessage(currentLocale, 'native.recoverMedia.message', {
           file: path.basename(file),
           project: before.name,
         }),
-        detail: desktopMessage(currentLocale, "native.recoverMedia.detail"),
+        detail: desktopMessage(currentLocale, 'native.recoverMedia.detail'),
         buttons: [
-          desktopMessage(currentLocale, "desktop.cancel"),
-          desktopMessage(currentLocale, "native.recoverMedia.confirm"),
+          desktopMessage(currentLocale, 'desktop.cancel'),
+          desktopMessage(currentLocale, 'native.recoverMedia.confirm'),
         ],
         defaultId: 0,
         cancelId: 0,
@@ -3933,12 +3987,12 @@ async function initialize(): Promise<void> {
     );
     if (decision.response !== 1) return;
     if (target.isDestroyed() || windows.get(target)?.currentId !== projectId)
-      throw new Error("画布已切换，请重新选择恢复目标");
+      throw new Error('画布已切换，请重新选择恢复目标');
     const recovered = await describePendingAsset(store.assetDirectory, file);
     let recoveredNodeId: string | undefined;
     await store.updateDocument(projectId, project => {
       if (target.isDestroyed() || windows.get(target)?.currentId !== projectId || project.revision !== before.revision)
-        throw new Error("画布已变化，请重新核对后恢复素材");
+        throw new Error('画布已变化，请重新核对后恢复素材');
       if (
         store
           .all()
@@ -3948,14 +4002,14 @@ async function initialize(): Promise<void> {
             ),
           )
       )
-        throw new Error("素材已登记到项目，不能重复恢复");
-      if (recovered.kind === "font" || recovered.kind === "model") throw Error("请通过本地文件导入字体或模型资产");
+        throw new Error('素材已登记到项目，不能重复恢复');
+      if (recovered.kind === 'font' || recovered.kind === 'model') throw Error('请通过本地文件导入字体或模型资产');
       const node = createNode(
         recovered.kind,
         (230 - project.viewport.x) / project.viewport.zoom,
         (200 - project.viewport.y) / project.viewport.zoom,
       );
-      node.title = recovered.kind === "image" ? "恢复的图片" : recovered.kind === "video" ? "恢复的视频" : "恢复的音频";
+      node.title = recovered.kind === 'image' ? '恢复的图片' : recovered.kind === 'video' ? '恢复的视频' : '恢复的音频';
       node.assetId = recovered.id;
       if (recovered.width && recovered.height) {
         node.height = 200;
@@ -3968,23 +4022,24 @@ async function initialize(): Promise<void> {
       );
       recoveredNodeId = placed.id;
       return applyCommand(project, {
-        type: "batch",
+        type: 'batch',
         commands: [
-          { type: "add_asset", asset: recovered },
-          { type: "create_node", node: placed },
+          { type: 'add_asset', asset: recovered },
+          { type: 'create_node', node: placed },
         ],
       });
     });
     pendingAssets = pendingAssets.filter(pending => pending !== file);
     installAppMenu();
     if (recoveredNodeId && !target.isDestroyed() && windows.get(target)?.currentId === projectId)
-      target.webContents.send("studio:project", store.get(projectId), { focusNodeId: recoveredNodeId });
+      target.webContents.send('studio:project', store.get(projectId), { focusNodeId: recoveredNodeId });
   }
+
   function installAppMenu(): void {
     const text = desktopText();
     const buildInfo = appBuildInfo(appMetadata, app.getVersion(), locale());
     app.setAboutPanelOptions({
-      applicationName: "OpenKino",
+      applicationName: 'OpenKino',
       applicationVersion: buildInfo.version,
       version: buildInfo.aboutVersion,
     });
@@ -3993,8 +4048,8 @@ async function initialize(): Promise<void> {
         {
           label: titleAppName,
           submenu: [
-            { role: "about" },
-            { type: "separator" },
+            { role: 'about' },
+            { type: 'separator' },
             { label: buildInfo.versionLabel, enabled: false },
             { label: buildInfo.buildTimeLabel, enabled: false },
             {
@@ -4005,18 +4060,18 @@ async function initialize(): Promise<void> {
                 );
               },
             },
-            { type: "separator" },
+            { type: 'separator' },
             ...(platformFeatures(process.platform).macChrome
               ? ([
-                  { role: "services" },
-                  { type: "separator" },
-                  { role: "hide" },
-                  { role: "hideOthers" },
-                  { role: "unhide" },
-                  { type: "separator" },
+                  { role: 'services' },
+                  { type: 'separator' },
+                  { role: 'hide' },
+                  { role: 'hideOthers' },
+                  { role: 'unhide' },
+                  { type: 'separator' },
                 ] as const)
               : []),
-            { role: "quit" },
+            { role: 'quit' },
           ],
         },
         {
@@ -4034,7 +4089,7 @@ async function initialize(): Promise<void> {
                           label: text.restoreRecoveredMedia,
                           click: () => {
                             void Promise.resolve()
-                              .then(() => nativeOperations.run("recoverPendingAsset", () => recoverPendingFile(file)))
+                              .then(() => nativeOperations.run('recoverPendingAsset', () => recoverPendingFile(file)))
                               .catch(error => dialog.showErrorBox(desktopText().restoreMediaFailed, String(error)));
                           },
                         },
@@ -4043,37 +4098,38 @@ async function initialize(): Promise<void> {
                   },
                 ]
               : []),
-            { role: "close" },
+            { role: 'close' },
           ],
         },
-        { role: "editMenu" },
+        { role: 'editMenu' },
         {
           label: text.viewMenu,
           submenu: appViewMenuRoles(app.isPackaged).map(role => {
-            if (role !== "resetZoom" && role !== "zoomIn" && role !== "zoomOut") return { role };
-            const action = role === "resetZoom" ? "fit" : role === "zoomIn" ? "in" : "out";
+            if (role !== 'resetZoom' && role !== 'zoomIn' && role !== 'zoomOut') return { role };
+            const action = role === 'resetZoom' ? 'fit' : role === 'zoomIn' ? 'in' : 'out';
             return {
-              label: role === "resetZoom" ? text.actualSize : role === "zoomIn" ? text.zoomIn : text.zoomOut,
+              label: role === 'resetZoom' ? text.actualSize : role === 'zoomIn' ? text.zoomIn : text.zoomOut,
               accelerator:
-                role === "resetZoom"
-                  ? "CommandOrControl+0"
-                  : role === "zoomIn"
-                    ? "CommandOrControl+Plus"
-                    : "CommandOrControl+-",
+                role === 'resetZoom'
+                  ? 'CommandOrControl+0'
+                  : role === 'zoomIn'
+                    ? 'CommandOrControl+Plus'
+                    : 'CommandOrControl+-',
               click: () => {
                 const contents = webContents.getFocusedWebContents();
                 if (contents && !contents.isDestroyed())
                   contents.setZoomLevel(
-                    action === "fit" ? 0 : contents.getZoomLevel() + (action === "in" ? 0.5 : -0.5),
+                    action === 'fit' ? 0 : contents.getZoomLevel() + (action === 'in' ? 0.5 : -0.5),
                   );
               },
             };
           }),
         },
-        { role: "windowMenu" },
+        { role: 'windowMenu' },
       ]),
     );
   }
+
   installAppMenu();
   electronSession.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
     const owner = BrowserWindow.fromWebContents(contents);
@@ -4082,7 +4138,7 @@ async function initialize(): Promise<void> {
         owner &&
         !owner.isDestroyed() &&
         windows.has(owner) &&
-        permission === "fullscreen" &&
+        permission === 'fullscreen' &&
         details.isMainFrame &&
         details.requestingUrl === contents.mainFrame.url,
       ),
@@ -4091,23 +4147,23 @@ async function initialize(): Promise<void> {
   store.onWarning = message => {
     if (getWindow())
       void showWindowMessageBox(getWindow(), {
-        type: "warning",
+        type: 'warning',
         title: desktopText().storageNotice,
         message,
       });
   };
-  register("loadProject", async () => {
+  register('loadProject', async () => {
     await store.flush();
     return store.current;
   });
-  register("claimEmptyCanvasSuggestion", () => store.claimEmptyCanvasSuggestion());
-  register("getRemoteEditAllowed", (projectId: string) => store.remoteEditAllowed(projectId));
-  register("setRemoteEditAllowed", (projectId: string, allowed: boolean) =>
+  register('claimEmptyCanvasSuggestion', () => store.claimEmptyCanvasSuggestion());
+  register('getRemoteEditAllowed', (projectId: string) => store.remoteEditAllowed(projectId));
+  register('setRemoteEditAllowed', (projectId: string, allowed: boolean) =>
     store.setRemoteEditAllowed(projectId, allowed),
   );
   // Renderer-only for web mirrors; Agent tools route through confirm-gated CanvasAgentTools.
-  register("connectors:list", () => listUnifiedConnectors());
-  register("connectors:connect", async (id: unknown) => {
+  register('connectors:list', () => listUnifiedConnectors());
+  register('connectors:connect', async (id: unknown) => {
     const parsed = z.enum(unifiedConnectorIds).parse(id);
     if (isCloudConnectorId(parsed)) {
       await cloudConnectors!.connect(parsed);
@@ -4115,7 +4171,7 @@ async function initialize(): Promise<void> {
     }
     await connectors.connect(parsed);
   });
-  register("connectors:cancel", (id: unknown) => {
+  register('connectors:cancel', (id: unknown) => {
     const parsed = z.enum(unifiedConnectorIds).parse(id);
     if (isCloudConnectorId(parsed)) {
       cloudConnectors!.cancel(parsed);
@@ -4123,7 +4179,7 @@ async function initialize(): Promise<void> {
     }
     connectors.cancel(parsed);
   });
-  register("connectors:disconnect", async (id: unknown, accountId?: unknown) => {
+  register('connectors:disconnect', async (id: unknown, accountId?: unknown) => {
     const parsed = z.enum(unifiedConnectorIds).parse(id);
     const parsedAccountId = z.string().trim().min(1).max(160).optional().parse(accountId);
     if (isCloudConnectorId(parsed)) {
@@ -4132,26 +4188,26 @@ async function initialize(): Promise<void> {
     }
     await connectors.disconnect(parsed);
   });
-  register("connectors:pickFiles", async (id: unknown, accountId?: unknown) => {
+  register('connectors:pickFiles', async (id: unknown, accountId?: unknown) => {
     const parsed = z.enum(cloudConnectorIds).parse(id);
     const parsedAccountId = z.string().trim().min(1).max(160).optional().parse(accountId);
-    if (parsed === "google-drive") return cloudConnectors!.openGoogleDrivePicker({ accountId: parsedAccountId });
+    if (parsed === 'google-drive') return cloudConnectors!.openGoogleDrivePicker({ accountId: parsedAccountId });
     throw new Error(`Unsupported picker connector: ${parsed}`);
   });
-  register("getGenerationApprovals", () => settings.generationApprovals());
-  register("setGenerationApproval", (kind: unknown, on: unknown) =>
-    settings.setGenerationApproval(z.enum(["nonVideo", "video"]).parse(kind), z.boolean().parse(on)),
+  register('getGenerationApprovals', () => settings.generationApprovals());
+  register('setGenerationApproval', (kind: unknown, on: unknown) =>
+    settings.setGenerationApproval(z.enum(['nonVideo', 'video']).parse(kind), z.boolean().parse(on)),
   );
-  register("desktopSnapshot", () => desktopSnapshot(getWindow()));
-  app.once("will-quit", () => {
+  register('desktopSnapshot', () => desktopSnapshot(getWindow()));
+  app.once('will-quit', () => {
     canvasTools.disposeQueries();
   });
   const queryUiOwners = new Map<number, { navigation: symbol; owner: string }>();
-  register("queryCanvas", async request => {
-    if (!request || request.projectId !== store.currentId) throw new Error("画布已切换，请重新搜索");
+  register('queryCanvas', async request => {
+    if (!request || request.projectId !== store.currentId) throw new Error('画布已切换，请重新搜索');
     const query = parseCanvasQuery(request.query);
     const win = getWindow();
-    if (!win || win.isDestroyed()) throw new Error("画布窗口已关闭");
+    if (!win || win.isDestroyed()) throw new Error('画布窗口已关闭');
     const navigation = store.navigationToken;
     let state = queryUiOwners.get(win.id);
     const firstBinding = !state;
@@ -4160,7 +4216,7 @@ async function initialize(): Promise<void> {
       state = { navigation, owner: randomUUID() };
       queryUiOwners.set(win.id, state);
       if (firstBinding)
-        win.once("closed", () => {
+        win.once('closed', () => {
           const current = queryUiOwners.get(win.id);
           if (current) canvasTools.queries.release(current.owner);
           queryUiOwners.delete(win.id);
@@ -4172,30 +4228,30 @@ async function initialize(): Promise<void> {
     if (!query.resultSetId && !canvasTools.queries.isSynced(metadata)) canvasTools.queries.sync(store.current);
     try {
       const result = await canvasTools.queries.query(owner, metadata, request.query, new AbortController().signal);
-      if (win.isDestroyed() || navigation !== store.navigationToken) throw new Error("画布已切换，搜索结果已失效");
+      if (win.isDestroyed() || navigation !== store.navigationToken) throw new Error('画布已切换，搜索结果已失效');
       return result;
     } catch (error) {
-      if (error instanceof CanvasQueryError && error.code === "BUDGET_EXCEEDED") return { error: error.code };
+      if (error instanceof CanvasQueryError && error.code === 'BUDGET_EXCEEDED') return { error: error.code };
       throw error;
     }
   });
-  register("dragWindow", (action, x, y) => {
+  register('dragWindow', (action, x, y) => {
     const target = getWindow();
     windowDrag.handle(target, action, x, y);
-    if (action === "start") windowBounds.get(target)?.setDragging(true);
-    else if (action === "end" || action === "toggle-maximize") windowBounds.get(target)?.setDragging(false);
+    if (action === 'start') windowBounds.get(target)?.setDragging(true);
+    else if (action === 'end' || action === 'toggle-maximize') windowBounds.get(target)?.setDragging(false);
   });
-  register("editHistory", (projectId: string) => {
+  register('editHistory', (projectId: string) => {
     requireProject(projectId);
     return store.editHistory(projectId);
   });
-  register("imageAnnotationDraft", request => {
+  register('imageAnnotationDraft', request => {
     requireProject(request?.projectId);
     return canvasTools.annotationDrafts.execute(request, () => requireProject(request.projectId));
   });
-  register("copyText", (text: unknown) => {
-    if (typeof text !== "string" || text.length > CANVAS_TEXT_MAX_BYTES) throw new Error("无效的文本内容");
-    clipboard.writeText(text);
+  register('copyText', (text: unknown) => {
+    if (typeof text !== 'string' || text.length > CANVAS_TEXT_MAX_BYTES) throw new Error('无效的文本内容');
+    return clipboard.writeText(text);
   });
   let canvasCopyWrites = Promise.resolve();
   const canvasClipboardInfo = async () => {
@@ -4210,28 +4266,28 @@ async function initialize(): Promise<void> {
     }
     return null;
   };
-  register("canvasClipboardInfo", canvasClipboardInfo);
-  register("pasteCanvasNodes", async input => {
+  register('canvasClipboardInfo', canvasClipboardInfo);
+  register('pasteCanvasNodes', async input => {
     const navigation = store.navigationToken;
     const target = getWindow();
     const info = await canvasClipboardInfo();
-    if (!info || info.sequence !== input?.sequence) throw new Error(desktopMessage(locale(), "clipboard.nodesChanged"));
+    if (!info || info.sequence !== input?.sequence) throw new Error(desktopMessage(locale(), 'clipboard.nodesChanged'));
     return library.pasteCanvasNodes(
       input,
       () => {
         if (target.isDestroyed() || navigation !== store.navigationToken)
-          throw new Error(desktopMessage(locale(), "clipboard.destinationChanged"));
+          throw new Error(desktopMessage(locale(), 'clipboard.destinationChanged'));
       },
       locale(),
     );
   });
-  register("copyCanvasNodes", async input => {
+  register('copyCanvasNodes', async input => {
     const info = library.copyCanvasNodes(input?.sourceProjectId, input?.nodeIds, locale());
     const files = (info as typeof info & { files: { path: string; name: string }[] }).files;
     const writing = canvasCopyWrites.then(async () =>
       writeClipboardResource(
         info.sequence,
-        await stageClipboardFiles(path.join(app.getPath("temp"), "openkino-clipboard"), info.sequence, files),
+        await stageClipboardFiles(path.join(app.getPath('temp'), 'openkino-clipboard'), info.sequence, files),
         (info as typeof info & { text?: string }).text,
       ),
     );
@@ -4239,10 +4295,10 @@ async function initialize(): Promise<void> {
     await writing;
     return info;
   });
-  register("recoverRenderer", (...args: unknown[]) => {
-    if (args.length) throw new Error("恢复界面不接受参数。");
+  register('recoverRenderer', (...args: unknown[]) => {
+    if (args.length) throw new Error('恢复界面不接受参数。');
     if (!getWindow() || getWindow().isDestroyed() || closeInProgress || quitting)
-      throw new Error("应用正在关闭，无法恢复界面。");
+      throw new Error('应用正在关闭，无法恢复界面。');
     const target = getWindow();
     const frame = target.webContents.mainFrame;
     return nativeOperations.recover(async () => {
@@ -4253,7 +4309,7 @@ async function initialize(): Promise<void> {
         closeInProgress ||
         quitting
       )
-        throw new Error("原窗口不可用，无法恢复界面。");
+        throw new Error('原窗口不可用，无法恢复界面。');
       await store.flush();
       if (
         target.isDestroyed() ||
@@ -4262,23 +4318,23 @@ async function initialize(): Promise<void> {
         closeInProgress ||
         quitting
       )
-        throw new Error("原窗口不可用，无法恢复界面。");
+        throw new Error('原窗口不可用，无法恢复界面。');
       await loadRenderer(target);
     }, target.id);
   });
-  register("finishClose", (id: string, saved: boolean) => {
+  register('finishClose', (id: string, saved: boolean) => {
     const target = getWindow();
     const request = closeRequests.get(target);
     if (request?.id !== id) return;
     closeRequests.delete(target);
     request.resolve(saved === true);
   });
-  register("listProjects", () => store.list());
-  register("listDeletedProjects", () => store.listDeletedProjects());
-  register("deleteProject", async (id: unknown, source: unknown) => {
+  register('listProjects', () => store.list());
+  register('listDeletedProjects', () => store.listDeletedProjects());
+  register('deleteProject', async (id: unknown, source: unknown) => {
     const owner = getWindow();
     const selection = windows.get(owner)!;
-    let mayRebindHome = source === "home" && selection.currentId === id && !webShadows.has(owner);
+    let mayRebindHome = source === 'home' && selection.currentId === id && !webShadows.has(owner);
     const canRebindHome = (projectId: string) =>
       mayRebindHome &&
       selection.currentId === projectId &&
@@ -4325,23 +4381,23 @@ async function initialize(): Promise<void> {
           }
         : undefined,
     );
-    if (deleted && typeof id === "string") appBrowser?.closeProject(id);
+    if (deleted && typeof id === 'string') appBrowser?.closeProject(id);
     return deleted;
   });
-  register("restoreProject", (id: unknown) => {
-    if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(id)) throw new Error("项目 ID 无效");
+  register('restoreProject', (id: unknown) => {
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,160}$/.test(id)) throw new Error('项目 ID 无效');
     return store.restoreProject(id);
   });
-  register("importAnnotations", (request: unknown) => annotationImports.execute(request));
-  register("annotationImportReceipt", (request: unknown) => annotationImports.get(request));
-  register("selectProject", async (id: unknown) => {
-    if (typeof id !== "string" || id.length > 160) throw new Error("项目 ID 无效");
+  register('importAnnotations', (request: unknown) => annotationImports.execute(request));
+  register('annotationImportReceipt', (request: unknown) => annotationImports.get(request));
+  register('selectProject', async (id: unknown) => {
+    if (typeof id !== 'string' || id.length > 160) throw new Error('项目 ID 无效');
     const selected = await store.select(id);
-    telemetry?.capture("project_opened", { source: "select" });
+    telemetry?.capture('project_opened', { source: 'select' });
     return selected;
   });
   register(
-    "dispatch",
+    'dispatch',
     async (
       command: Command,
       expected?: {
@@ -4357,16 +4413,16 @@ async function initialize(): Promise<void> {
         (expected.projectId !== store.currentId ||
           (expected.revision !== undefined && (!Number.isSafeInteger(expected.revision) || expected.revision < 0)))
       )
-        throw new Error("项目已切换或版本无效，请重新检查提案");
+        throw new Error('项目已切换或版本无效，请重新检查提案');
       if (
         expected?.unstackId !== undefined &&
-        (typeof expected.unstackId !== "string" ||
+        (typeof expected.unstackId !== 'string' ||
           !/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/.test(expected.unstackId) ||
           expected.revision === undefined)
       )
-        throw new Error("拆开堆叠需要明确的容器 ID 和项目版本");
+        throw new Error('拆开堆叠需要明确的容器 ID 和项目版本');
       if (expected?.addToGroup !== undefined && (expected.revision === undefined || expected.unstackId !== undefined))
-        throw new Error("加入分组需要项目版本，不能同时拆开堆叠");
+        throw new Error('加入分组需要项目版本，不能同时拆开堆叠');
       const dispatched = await store.dispatch(
         command,
         expected?.projectId ?? store.currentId,
@@ -4388,80 +4444,80 @@ async function initialize(): Promise<void> {
       return dispatched;
     },
   );
-  register("newProject", async (name: unknown) => {
-    if (typeof name !== "string" || name.length > 200) throw new Error("项目名称无效");
+  register('newProject', async (name: unknown) => {
+    if (typeof name !== 'string' || name.length > 200) throw new Error('项目名称无效');
     const created = await store.create(name.trim() || desktopText().untitledProject);
-    telemetry?.capture("project_created", { source: "manual" });
+    telemetry?.capture('project_created', { source: 'manual' });
     return created;
   });
-  register("openProject", async () => {
+  register('openProject', async () => {
     const origin = store.currentId;
     const opened = await projectTransfer.open({
       validate: () => {
-        if (store.currentId !== origin) throw new Error("画布已切换，请重新选择项目");
+        if (store.currentId !== origin) throw new Error('画布已切换，请重新选择项目');
       },
     });
-    if (opened) telemetry?.capture("project_opened", { source: "import" });
+    if (opened) telemetry?.capture('project_opened', { source: 'import' });
     return opened;
   });
-  register("exportProject", async () => {
+  register('exportProject', async () => {
     const p = store.current;
     const result = await projectTransfer.save(p, {
       validate: () => {
-        if (store.currentId !== p.id) throw new Error("画布已切换，导出已取消");
+        if (store.currentId !== p.id) throw new Error('画布已切换，导出已取消');
       },
     });
-    return result.status === "exported" ? result.path : null;
+    return result.status === 'exported' ? result.path : null;
   });
-  register("cloudStatus", () => cloudCommands.cloudStatus());
-  register("cloudSetAutoSync", async (enabled: boolean) => {
+  register('cloudStatus', () => cloudCommands.cloudStatus());
+  register('cloudSetAutoSync', async (enabled: boolean) => {
     const status = await cloudCommands.cloudSetAutoSync(enabled);
     await cloudAutoSync.changed(store.current);
     return status;
   });
-  register("cloudSync", () => {
-    telemetry?.capture("cloud_backup_triggered");
+  register('cloudSync', () => {
+    telemetry?.capture('cloud_backup_triggered');
     return cloudCommands.cloudSync();
   });
-  register("cloudCancel", () => cloudCommands.cloudCancel());
-  register("cloudOperation", () => cloudCommands.cloudOperation());
-  register("cloudListProjects", () => cloudCommands.cloudListProjects());
-  register("cloudListSnapshots", (id: string) => cloudCommands.cloudListSnapshots(id));
-  register("cloudRestore", (id: string) => cloudCommands.cloudRestore(id));
-  register("cloudDeleteSnapshot", (id: string) => cloudCommands.cloudDeleteSnapshot(id));
-  register("shareStatus", () => cloudCommands.shareStatus());
-  register("sharePublish", async (options?: Parameters<typeof cloudCommands.sharePublish>[0]) => {
-    telemetry?.capture("cloud_share_triggered");
+  register('cloudCancel', () => cloudCommands.cloudCancel());
+  register('cloudOperation', () => cloudCommands.cloudOperation());
+  register('cloudListProjects', () => cloudCommands.cloudListProjects());
+  register('cloudListSnapshots', (id: string) => cloudCommands.cloudListSnapshots(id));
+  register('cloudRestore', (id: string) => cloudCommands.cloudRestore(id));
+  register('cloudDeleteSnapshot', (id: string) => cloudCommands.cloudDeleteSnapshot(id));
+  register('shareStatus', () => cloudCommands.shareStatus());
+  register('sharePublish', async (options?: Parameters<typeof cloudCommands.sharePublish>[0]) => {
+    telemetry?.capture('cloud_share_triggered');
     return cloudCommands.sharePublish(options);
   });
-  register("shareSetAnonymous", (allow: boolean, shareId?: string) => cloudCommands.shareSetAnonymous(allow, shareId));
-  register("shareRevoke", (shareId?: string) => cloudCommands.shareRevoke(shareId));
-  register("shareComments", (shareId?: string) => cloudCommands.shareComments(shareId));
-  register("shareDeleteComment", (id: string, shareId?: string) => cloudCommands.shareDeleteComment(id, shareId));
-  register("importMedia", async (kind?: unknown) => {
-    if (kind !== undefined && kind !== "image" && kind !== "video") throw new Error("不支持的上传类型");
+  register('shareSetAnonymous', (allow: boolean, shareId?: string) => cloudCommands.shareSetAnonymous(allow, shareId));
+  register('shareRevoke', (shareId?: string) => cloudCommands.shareRevoke(shareId));
+  register('shareComments', (shareId?: string) => cloudCommands.shareComments(shareId));
+  register('shareDeleteComment', (id: string, shareId?: string) => cloudCommands.shareDeleteComment(id, shareId));
+  register('importMedia', async (kind?: unknown) => {
+    if (kind !== undefined && kind !== 'image' && kind !== 'video') throw new Error('不支持的上传类型');
     const projectId = store.currentId;
     const result = await showOpenDialog(getWindow()!, {
-      properties: kind ? ["openFile"] : ["openFile", "multiSelections"],
+      properties: kind ? ['openFile'] : ['openFile', 'multiSelections'],
       filters: [
         {
-          name: desktopText().mediaPicker[kind ?? "all"],
+          name: desktopText().mediaPicker[kind ?? 'all'],
           extensions: mediaPickerExtensions(kind),
         },
       ],
     });
     if (result.canceled) return [];
-    if (kind && result.filePaths.length !== 1) throw new Error("请选择一个媒体文件");
+    if (kind && result.filePaths.length !== 1) throw new Error('请选择一个媒体文件');
     requireProject(projectId);
     return importPaths(result.filePaths);
   });
-  register("importPaths", (paths, expectedProjectId?: string) => {
+  register('importPaths', (paths, expectedProjectId?: string) => {
     requireProject(expectedProjectId);
     return importPaths(paths);
   });
   const importReceipts = new Map<string, Promise<unknown>>();
   register(
-    "importCanvasFiles",
+    'importCanvasFiles',
     async (request: {
       projectId: string;
       operationId: string;
@@ -4496,7 +4552,7 @@ async function initialize(): Promise<void> {
               operationId: request.operationId,
               projectId: request.projectId,
               revision: store.get(request.projectId).revision,
-              status: "completed" as const,
+              status: 'completed' as const,
               committed: false,
               undoable: false,
               outputs: [],
@@ -4515,7 +4571,7 @@ async function initialize(): Promise<void> {
       return receipt;
     },
   );
-  register("measureCanvasHtmlCard", async (request: unknown) => {
+  register('measureCanvasHtmlCard', async (request: unknown) => {
     const { projectId, nodeId, revision } = z
       .object({ projectId: z.string(), nodeId: z.string(), revision: z.number().int() })
       .strict()
@@ -4523,10 +4579,10 @@ async function initialize(): Promise<void> {
     requireProject(projectId);
     const project = store.get(projectId);
     const node = project.nodes.find(candidate => candidate.id === nodeId);
-    if (!node?.html || project.revision !== revision) throw new Error("画布已更改，请重新整理");
+    if (!node?.html || project.revision !== revision) throw new Error('画布已更改，请重新整理');
     return measureCanvasHtmlCard(project, node, store.assetDirectory);
   });
-  register("prepareCanvasHtmlCard", async (request: unknown) => {
+  register('prepareCanvasHtmlCard', async (request: unknown) => {
     const { projectId, nodeId, preview } = z
       .object({ projectId: z.string(), nodeId: z.string(), preview: z.boolean().optional() })
       .strict()
@@ -4535,12 +4591,12 @@ async function initialize(): Promise<void> {
     const owner = getWindow()!.webContents;
     const project = store.get(projectId);
     const node = project.nodes.find(candidate => candidate.id === nodeId);
-    if (!node?.html) throw new Error("网页节点不存在");
+    if (!node?.html) throw new Error('网页节点不存在');
     return webpageCards!.prepare(owner, project, node, store.assetDirectory, preview === true, () =>
       requireProject(projectId),
     );
   });
-  register("captureCanvasHtmlCard", async (request: unknown) => {
+  register('captureCanvasHtmlCard', async (request: unknown) => {
     const { projectId, nodeId, guestId } = z
       .object({ projectId: z.string(), nodeId: z.string(), guestId: z.number().int().positive() })
       .strict()
@@ -4550,15 +4606,15 @@ async function initialize(): Promise<void> {
     const owner = getWindow()!.webContents;
     const project = store.get(projectId);
     const node = project.nodes.find(candidate => candidate.id === nodeId);
-    if (!node?.html) throw new Error("网页节点不存在");
+    if (!node?.html) throw new Error('网页节点不存在');
     const frame = await webpageCards!.capture(owner, project, node, guestId);
     const operationId = randomUUID();
     return saveCanvasWebpageImage(store, project, node, frame, operationId, operationId, () => {
       requireProject(projectId);
-      if (owner.isDestroyed() || store.navigationToken !== navigation) throw new Error("画布已切换，未保存网页图片");
+      if (owner.isDestroyed() || store.navigationToken !== navigation) throw new Error('画布已切换，未保存网页图片');
     });
   });
-  register("snapshotCanvasHtmlCard", async (request: unknown) => {
+  register('snapshotCanvasHtmlCard', async (request: unknown) => {
     const { projectId, nodeId, guestId } = z
       .object({ projectId: z.string(), nodeId: z.string(), guestId: z.number().int().positive() })
       .strict()
@@ -4567,10 +4623,10 @@ async function initialize(): Promise<void> {
     const owner = getWindow()!.webContents;
     const project = store.get(projectId);
     const node = project.nodes.find(candidate => candidate.id === nodeId);
-    if (!node?.html) throw new Error("网页节点不存在");
+    if (!node?.html) throw new Error('网页节点不存在');
     return webpageCards!.snapshot(owner, project, node, guestId);
   });
-  register("renderCanvasHtmlVideo", async (request: unknown) => {
+  register('renderCanvasHtmlVideo', async (request: unknown) => {
     const { projectId, nodeId, editNodeId } = z
       .object({ projectId: z.string(), nodeId: z.string(), editNodeId: z.string() })
       .strict()
@@ -4580,7 +4636,7 @@ async function initialize(): Promise<void> {
     const owner = getWindow()!.webContents;
     const project = store.get(projectId);
     const node = project.nodes.find(candidate => candidate.id === nodeId);
-    if (!node?.html) throw new Error("网页节点不存在");
+    if (!node?.html) throw new Error('网页节点不存在');
     return editNodes!.renderWebpageVideo(
       projectId,
       editNodeId,
@@ -4588,47 +4644,47 @@ async function initialize(): Promise<void> {
       undefined,
       () => {
         requireProject(projectId);
-        if (owner.isDestroyed() || store.navigationToken !== navigation) throw new Error("画布已切换，未保存网页动画");
+        if (owner.isDestroyed() || store.navigationToken !== navigation) throw new Error('画布已切换，未保存网页动画');
       },
     );
   });
-  register("releaseCanvasHtmlCard", (request: unknown) => {
+  register('releaseCanvasHtmlCard', (request: unknown) => {
     const id = z.string().uuid().parse(request);
     webpageCards!.release(getWindow()!.webContents, id);
   });
-  register("pickImportFiles", async () => {
+  register('pickImportFiles', async () => {
     const result = await showOpenDialog(getWindow(), {
       title: desktopText().pickImportFiles,
-      properties: ["openFile", "multiSelections"],
+      properties: ['openFile', 'multiSelections'],
     });
     return result.canceled ? [] : result.filePaths;
   });
   const importHomeFiles = homeFileImporter(store, requireProject);
-  register("importFiles", async (input: unknown) => {
+  register('importFiles', async (input: unknown) => {
     const result = await importHomeFiles(input);
     if (result.committed) captureMediaImported(result.files.map(file => file.kind));
     return result;
   });
-  register("pickFeedbackScreenshots", async () => {
+  register('pickFeedbackScreenshots', async () => {
     const result = await showOpenDialog(getWindow(), {
-      properties: ["openFile", "multiSelections"],
-      filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }],
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
     });
     return result.canceled ? [] : result.filePaths;
   });
-  register("createFeedbackBundle", async (description: unknown, screenshots: unknown) => {
+  register('createFeedbackBundle', async (description: unknown, screenshots: unknown) => {
     if (
-      typeof description !== "string" ||
+      typeof description !== 'string' ||
       !description.trim() ||
       !Array.isArray(screenshots) ||
-      screenshots.some(file => typeof file !== "string")
+      screenshots.some(file => typeof file !== 'string')
     )
-      throw new Error("无效的反馈内容");
+      throw new Error('无效的反馈内容');
     const bundle = await writeFeedbackBundle({
       description,
       screenshots: screenshots as string[],
       now: new Date(),
-      logDirectories: [...new Set([path.join(app.getPath("userData"), "logs"), app.getPath("logs")])],
+      logDirectories: [...new Set([path.join(app.getPath('userData'), 'logs'), app.getPath('logs')])],
       environment: {
         appVersion: app.getVersion(),
         electron: process.versions.electron,
@@ -4636,28 +4692,28 @@ async function initialize(): Promise<void> {
         arch: process.arch,
         locale: app.getLocale(),
       },
-      outputDirectory: path.join(dataRoot, "feedback"),
+      outputDirectory: path.join(dataRoot, 'feedback'),
       activeSecrets: resolveActiveSecrets(),
     });
     shell.showItemInFolder(bundle);
     return bundle;
   });
-  register("submitFeedback", async (raw: unknown) => {
+  register('submitFeedback', async (raw: unknown) => {
     const input = raw as {
       description?: unknown;
       contact?: unknown;
       screenshots?: unknown;
       includeLogs?: unknown;
     } | null;
-    const description = typeof input?.description === "string" ? input.description.trim() : "";
-    const contact = typeof input?.contact === "string" ? input.contact.trim().slice(0, 200) : "";
+    const description = typeof input?.description === 'string' ? input.description.trim() : '';
+    const contact = typeof input?.contact === 'string' ? input.contact.trim().slice(0, 200) : '';
     const screenshots =
-      Array.isArray(input?.screenshots) && input.screenshots.every(file => typeof file === "string")
+      Array.isArray(input?.screenshots) && input.screenshots.every(file => typeof file === 'string')
         ? (input.screenshots as string[])
         : [];
     const includeLogs = input?.includeLogs !== false;
-    if (!description || description.length > 2000) throw new Error("无效的反馈内容");
-    const endpoint = process.env.OPENKINO_FEEDBACK_URL?.trim() || "https://openkino.app/api/feedback";
+    if (!description || description.length > 2000) throw new Error('无效的反馈内容');
+    const endpoint = process.env.OPENKINO_FEEDBACK_URL?.trim() || 'https://openkino.app/api/feedback';
     const environment = {
       appVersion: app.getVersion(),
       electron: process.versions.electron,
@@ -4666,37 +4722,37 @@ async function initialize(): Promise<void> {
       locale: app.getLocale(),
     };
     const form = new FormData();
-    form.set("description", description);
-    if (contact) form.set("contact", contact);
-    form.set("environment", JSON.stringify(environment));
+    form.set('description', description);
+    if (contact) form.set('contact', contact);
+    form.set('environment', JSON.stringify(environment));
     for (const file of await validFeedbackScreenshots(screenshots)) {
       const data = await fs.readFile(file);
-      form.append("screenshots", new Blob([data]), path.basename(file));
+      form.append('screenshots', new Blob([data]), path.basename(file));
     }
     let tempBundleDir: string | undefined;
     try {
       if (includeLogs) {
-        tempBundleDir = path.join(app.getPath("temp"), `openkino-fb-${randomUUID()}`);
+        tempBundleDir = path.join(app.getPath('temp'), `openkino-fb-${randomUUID()}`);
         const zipPath = await writeFeedbackBundle({
           description,
           contact,
           screenshots: [],
           includeLogs: true,
           now: new Date(),
-          logDirectories: [...new Set([path.join(app.getPath("userData"), "logs"), app.getPath("logs")])],
+          logDirectories: [...new Set([path.join(app.getPath('userData'), 'logs'), app.getPath('logs')])],
           environment,
           outputDirectory: tempBundleDir,
           activeSecrets: resolveActiveSecrets(),
         });
         const zipBytes = await fs.readFile(zipPath);
         if (zipBytes.byteLength <= 10 * 1024 * 1024) {
-          form.set("bundle", new Blob([zipBytes], { type: "application/zip" }), path.basename(zipPath));
+          form.set('bundle', new Blob([zipBytes], { type: 'application/zip' }), path.basename(zipPath));
         }
       }
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 25000);
       try {
-        const response = await net.fetch(endpoint, { method: "POST", body: form, signal: controller.signal });
+        const response = await net.fetch(endpoint, { method: 'POST', body: form, signal: controller.signal });
         const payload = (await response.json().catch(() => ({}))) as {
           ok?: boolean;
           ticketId?: string;
@@ -4713,51 +4769,51 @@ async function initialize(): Promise<void> {
       if (tempBundleDir) await fs.rm(tempBundleDir, { recursive: true, force: true }).catch(() => undefined);
     }
   });
-  register("canPasteClipboardResource", async () => {
+  register('canPasteClipboardResource', async () => {
     const resource = await readClipboardResource(async () => Boolean(await canvasClipboardInfo()));
-    return resource.kind === "text" ? Boolean(resource.text) : resource.kind !== "empty";
+    return resource.kind === 'text' ? Boolean(resource.text) : resource.kind !== 'empty';
   });
-  register("prepareClipboardAttachments", async () => {
+  register('prepareClipboardAttachments', async () => {
     const resource = await readClipboardResource(async () => Boolean(await canvasClipboardInfo()));
-    if (resource.kind === "files") return resource.paths;
-    if (resource.kind !== "image") throw new Error("剪贴板中没有可作为首页附件的文件或图片");
-    const stamp = new Date().toLocaleTimeString("en-GB", { hour12: false }).replaceAll(":", ".");
-    const folder = path.join(app.getPath("temp"), `openkino-paste-${randomUUID()}`);
+    if (resource.kind === 'files') return resource.paths;
+    if (resource.kind !== 'image') throw new Error('剪贴板中没有可作为首页附件的文件或图片');
+    const stamp = new Date().toLocaleTimeString('en-GB', { hour12: false }).replaceAll(':', '.');
+    const folder = path.join(app.getPath('temp'), `openkino-paste-${randomUUID()}`);
     await fs.mkdir(folder, { mode: 0o700 });
-    const file = path.join(folder, `${hostMessage("desktop.pastedImageName", { time: stamp })}.png`);
+    const file = path.join(folder, `${hostMessage('desktop.pastedImageName', { time: stamp })}.png`);
     const png = await sharp(resource.data, { limitInputPixels: 100_000_000 }).rotate().png().toBuffer();
     await fs.writeFile(file, png, { mode: 0o600 });
     return [file];
   });
   // Home attachments preview like the Agent composer: media play, text shows its opening, other documents use the OS thumbnail.
-  register("previewHomeFiles", async (paths: unknown) => {
+  register('previewHomeFiles', async (paths: unknown) => {
     if (
       !Array.isArray(paths) ||
       paths.length > 100 ||
-      paths.some(value => typeof value !== "string" || !path.isAbsolute(value))
+      paths.some(value => typeof value !== 'string' || !path.isAbsolute(value))
     )
-      throw new Error("无效的首页附件路径");
+      throw new Error('无效的首页附件路径');
     const previews: HomeFilePreview[] = [];
     for (const file of paths as string[]) {
       if (!(await fs.stat(file)).isFile()) continue;
       const kind = mediaKindOf(file);
       const url = `studio-media://agent-file/?path=${encodeURIComponent(file)}`;
-      if (kind === "image" || kind === "video") previews.push({ path: file, kind, url });
-      else if (kind === "audio") previews.push({ path: file, kind, url, duration: (await probe(file)).duration });
+      if (kind === 'image' || kind === 'video') previews.push({ path: file, kind, url });
+      else if (kind === 'audio') previews.push({ path: file, kind, url, duration: (await probe(file)).duration });
       else if (HOME_TEXT_PREVIEW.test(file)) {
-        const handle = await fs.open(file, "r");
+        const handle = await fs.open(file, 'r');
         const { buffer, bytesRead } = await handle.read(Buffer.alloc(2048), 0, 2048, 0).finally(() => handle.close());
         previews.push({
           path: file,
-          kind: "text",
+          kind: 'text',
           text: buffer
             .subarray(0, bytesRead)
-            .toString("utf8")
-            .replace(/\uFFFD+$/, "")
+            .toString('utf8')
+            .replace(/\uFFFD+$/, '')
             .trim()
             .slice(0, 400),
         });
-      } else if (process.platform === "darwin" || process.platform === "win32") {
+      } else if (process.platform === 'darwin' || process.platform === 'win32') {
         // The OS has no thumbnail for some types (zip, unknown binaries); those keep the file icon.
         const image = await nativeImage
           .createThumbnailFromPath(file, { width: 480, height: 360 })
@@ -4765,8 +4821,8 @@ async function initialize(): Promise<void> {
         if (image && !image.isEmpty())
           previews.push({
             path: file,
-            kind: "document",
-            url: `data:image/jpeg;base64,${image.toJPEG(80).toString("base64")}`,
+            kind: 'document',
+            url: `data:image/jpeg;base64,${image.toJPEG(80).toString('base64')}`,
           });
       }
     }
@@ -4774,7 +4830,7 @@ async function initialize(): Promise<void> {
   });
   // parentId: the folder the canvas is inside; pasted nodes belong to it.
   register(
-    "pasteClipboardResource",
+    'pasteClipboardResource',
     async (request: { projectId: string; operationId: string; x: number; y: number; parentId?: string }) => {
       const receiptKey = `${request.projectId}:${request.operationId}`;
       const prior = importReceipts.get(receiptKey);
@@ -4782,29 +4838,29 @@ async function initialize(): Promise<void> {
       const receipt = (async () => {
         requireProject(request.projectId);
         const resource = await readClipboardResource(async () => Boolean(await canvasClipboardInfo()));
-        if (resource.kind === "nodes" || resource.kind === "empty") return resource;
-        if (resource.kind === "text") {
-          if (!resource.text) return { kind: "empty" as const };
-          if (Buffer.byteLength(resource.text, "utf8") > CANVAS_TEXT_MAX_BYTES)
-            return { kind: "textTooLarge" as const };
-          const node = createNode("text", request.x, request.y);
-          node.title = desktopMessage(locale(), "clipboard.pastedTextTitle");
+        if (resource.kind === 'nodes' || resource.kind === 'empty') return resource;
+        if (resource.kind === 'text') {
+          if (!resource.text) return { kind: 'empty' as const };
+          if (Buffer.byteLength(resource.text, 'utf8') > CANVAS_TEXT_MAX_BYTES)
+            return { kind: 'textTooLarge' as const };
+          const node = createNode('text', request.x, request.y);
+          node.title = desktopMessage(locale(), 'clipboard.pastedTextTitle');
           node.text = resource.text;
           node.parentId = request.parentId;
           const saved = await store.dispatch(
-            { type: "create_node", node },
+            { type: 'create_node', node },
             request.projectId,
             undefined,
             true,
             project => requireProject(project.id),
           );
-          return { kind: "imported" as const, nodeIds: [node.id], revision: saved.revision, rejected: [] };
+          return { kind: 'imported' as const, nodeIds: [node.id], revision: saved.revision, rejected: [] };
         }
         const paths =
-          resource.kind === "files"
+          resource.kind === 'files'
             ? resource.paths
-            : [path.join(app.getPath("temp"), `canvas-paste-${randomUUID()}.png`)];
-        if (resource.kind === "image") {
+            : [path.join(app.getPath('temp'), `canvas-paste-${randomUUID()}.png`)];
+        if (resource.kind === 'image') {
           const png = await sharp(resource.data, { limitInputPixels: 100_000_000 }).rotate().png().toBuffer();
           await fs.writeFile(paths[0], png);
         }
@@ -4830,7 +4886,7 @@ async function initialize(): Promise<void> {
                 operationId: request.operationId,
                 projectId: request.projectId,
                 revision: store.get(request.projectId).revision,
-                status: "completed" as const,
+                status: 'completed' as const,
                 committed: false,
                 undoable: false,
                 outputs: [],
@@ -4839,20 +4895,20 @@ async function initialize(): Promise<void> {
                 files: [],
               };
           if (result.committed) captureMediaImported(result.files.map(file => file.kind));
-          return { kind: "imported" as const, ...result, rejected: classification.rejected };
+          return { kind: 'imported' as const, ...result, rejected: classification.rejected };
         } finally {
-          if (resource.kind === "image") await fs.rm(paths[0], { force: true });
+          if (resource.kind === 'image') await fs.rm(paths[0], { force: true });
         }
       })();
       importReceipts.set(receiptKey, receipt);
       return receipt;
     },
   );
-  register("quoteGeneration", (projectId: string, nodeId: string) => {
+  register('quoteGeneration', (projectId: string, nodeId: string) => {
     requireProject(projectId);
     return jobs.quoteCanvasGeneration(projectId, nodeId, new AbortController().signal);
   });
-  register("generate", async (id: string, allowPaid = false, projectId?: string, expectedFingerprint?: string) => {
+  register('generate', async (id: string, allowPaid = false, projectId?: string, expectedFingerprint?: string) => {
     const node = checkGenerationPreflight(() => {
       requireProject(projectId);
       const before = store.current;
@@ -4860,22 +4916,22 @@ async function initialize(): Promise<void> {
       assertMockProviderAvailable(node?.config?.provider);
       if (
         node?.config &&
-        (node.config.provider !== "mock" || expectedFingerprint !== undefined) &&
-        (typeof expectedFingerprint !== "string" || generationFingerprint(before, id) !== expectedFingerprint)
+        (node.config.provider !== 'mock' || expectedFingerprint !== undefined) &&
+        (typeof expectedFingerprint !== 'string' || generationFingerprint(before, id) !== expectedFingerprint)
       )
-        throw new Error("生成输入已变化或缺少本次确认，请核对节点和引用后重新点击生成；未提交模型请求。");
+        throw new Error('生成输入已变化或缺少本次确认，请核对节点和引用后重新点击生成；未提交模型请求。');
       if (node?.config) assertPromptProviderSupport(node.config.provider, node.promptDocument, node.config.model);
       return node;
     });
-    if (!node?.config || node.config.provider === "mock" || allowPaid !== true) return jobs.generate(id);
+    if (!node?.config || node.config.provider === 'mock' || allowPaid !== true) return jobs.generate(id);
     checkGenerationPreflight(() => {
-      if (pendingGenerations.has(id)) throw new Error("此节点正在提交生成请求，请核对原任务；本次未重复提交。");
-      if (nativeOperations.finishing) throw new Error("应用正在退出，未提交生成请求。");
+      if (pendingGenerations.has(id)) throw new Error('此节点正在提交生成请求，请核对原任务；本次未重复提交。');
+      if (nativeOperations.finishing) throw new Error('应用正在退出，未提交生成请求。');
     });
     pendingGenerations.add(id);
     try {
       if (
-        node.kind === "video" &&
+        node.kind === 'video' &&
         generationNeedsNativeConfirmation(node.kind, node.config, settings.generationApprovals().video)
       ) {
         const credentialVersion = jobs.paidCredentialVersion();
@@ -4906,7 +4962,7 @@ async function initialize(): Promise<void> {
     }
   });
   register(
-    "generateVariant",
+    'generateVariant',
     async (sourceId: string, allowPaid: boolean, projectId: string, expectedFingerprint?: string) => {
       const { before, source, slotKey } = checkGenerationPreflight(() => {
         requireProject(projectId);
@@ -4915,33 +4971,33 @@ async function initialize(): Promise<void> {
         assertMockProviderAvailable(source?.config?.provider);
         if (
           source?.config &&
-          (source.config.provider !== "mock" || expectedFingerprint !== undefined) &&
-          (typeof expectedFingerprint !== "string" || generationFingerprint(before, sourceId) !== expectedFingerprint)
+          (source.config.provider !== 'mock' || expectedFingerprint !== undefined) &&
+          (typeof expectedFingerprint !== 'string' || generationFingerprint(before, sourceId) !== expectedFingerprint)
         )
-          throw new Error("生成输入已变化或缺少本次确认，请核对节点和引用后重新点击生成；未创建候选或提交请求。");
+          throw new Error('生成输入已变化或缺少本次确认，请核对节点和引用后重新点击生成；未创建候选或提交请求。');
         if (
           !source?.config ||
-          !["image", "video", "audio"].includes(source.kind) ||
-          (source.kind === "video" && (!source.stackId || !source.assetId))
+          !['image', 'video', 'audio'].includes(source.kind) ||
+          (source.kind === 'video' && (!source.stackId || !source.assetId))
         )
-          throw new Error("只能从图片、视频或音频节点生成新候选。");
-        if (source.config.provider !== "mock" && allowPaid !== true)
-          throw new Error("真实生成需要本次明确的提交操作，未创建节点或请求。");
+          throw new Error('只能从图片、视频或音频节点生成新候选。');
+        if (source.config.provider !== 'mock' && allowPaid !== true)
+          throw new Error('真实生成需要本次明确的提交操作，未创建节点或请求。');
         assertPromptProviderSupport(source.config.provider, source.promptDocument, source.config.model);
         const slotKey = `${projectId}:${source.stackId ?? source.id}`;
         if (
           pendingSlotGenerations.has(slotKey) ||
-          (source.kind !== "image" && activeTasksForMediaNode(before, source).length)
+          (source.kind !== 'image' && activeTasksForMediaNode(before, source).length)
         )
-          throw new Error("此素材槽位已有生成任务，请等待完成；未重复创建节点或提交请求。");
-        if (nativeOperations.finishing) throw new Error("应用正在退出，未提交生成请求。");
+          throw new Error('此素材槽位已有生成任务，请等待完成；未重复创建节点或提交请求。');
+        if (nativeOperations.finishing) throw new Error('应用正在退出，未提交生成请求。');
         return { before, source, slotKey };
       });
       pendingSlotGenerations.add(slotKey);
       let copyId: string | undefined;
       try {
         if (
-          source.kind === "video" &&
+          source.kind === 'video' &&
           generationNeedsNativeConfirmation(source.kind, source.config!, settings.generationApprovals().video)
         ) {
           const credentialVersion = jobs.paidCredentialVersion();
@@ -4964,7 +5020,7 @@ async function initialize(): Promise<void> {
         const copy = createGenerationCopy(before, sourceId, Boolean(source.assetId));
         await store.dispatch(copy.command, projectId, undefined, true, current => {
           if (generationFingerprint(current, sourceId) !== generationFingerprint(before, sourceId))
-            throw new Error("生成输入已变化，未创建候选或提交请求。");
+            throw new Error('生成输入已变化，未创建候选或提交请求。');
         });
         copyId = copy.nodeIds[0];
         const task = await jobs.generate(copyId, allowPaid);
@@ -4983,7 +5039,7 @@ async function initialize(): Promise<void> {
             candidate.stackId === source.stackId &&
             !latest.tasks.some(task => task.nodeId === copyId || task.resultNodeId === copyId)
           ) {
-            await store.dispatch({ type: "delete_nodes", ids: [copyId] }, projectId).catch(() => undefined);
+            await store.dispatch({ type: 'delete_nodes', ids: [copyId] }, projectId).catch(() => undefined);
           }
         }
         throw error;
@@ -4992,42 +5048,42 @@ async function initialize(): Promise<void> {
       }
     },
   );
-  register("resumeTask", (id: string, projectId?: string) => {
+  register('resumeTask', (id: string, projectId?: string) => {
     requireProject(projectId);
     return jobs.resume(id);
   });
   const pendingRetries = new Set<string>();
-  register("retryTask", async (selection: HistorySelection) => {
+  register('retryTask', async (selection: HistorySelection) => {
     await store.flush();
     const { taskId: id, sourceProjectId: projectId } = history.validateRetry(selection);
     requireProject(projectId);
-    if (pendingRetries.has(id)) throw new Error("此任务正在提交重试");
+    if (pendingRetries.has(id)) throw new Error('此任务正在提交重试');
     const task = store.get(projectId).tasks.find(t => t.id === id);
     if (
       !task ||
-      !["failed", "interrupted"].includes(task.status) ||
-      !["image", "video", "audio"].includes(task.kind) ||
-      task.config.provider === "mock"
+      !['failed', 'interrupted'].includes(task.status) ||
+      !['image', 'video', 'audio'].includes(task.kind) ||
+      task.config.provider === 'mock'
     )
-      throw new Error("该任务不能重试");
+      throw new Error('该任务不能重试');
     pendingRetries.add(id);
     try {
       const credentialVersion = jobs.paidCredentialVersion();
-      if (nativeOperations.finishing) throw new Error("应用正在退出，未提交重试。");
-      if (task.kind === "video") {
+      if (nativeOperations.finishing) throw new Error('应用正在退出，未提交重试。');
+      if (task.kind === 'video') {
         if (
           !(await approveVideoGeneration(
             {
               id: task.nodeId,
               title: desktopText().video,
-              kind: "video",
+              kind: 'video',
               config: { ...task.config, count: 1 },
               prompt: task.prompt,
             },
             options => confirmGeneration(options),
             locale(),
             () => {
-              if (!task.inputReferences) throw new Error("旧任务缺少完整输入快照，请手动核对素材后生成");
+              if (!task.inputReferences) throw new Error('旧任务缺少完整输入快照，请手动核对素材后生成');
               return jobs.quoteCanvasVideo(projectId, task.resultNodeId ?? task.nodeId, new AbortController().signal, {
                 config: { ...task.config, count: 1 },
                 prompt: task.prompt,
@@ -5046,74 +5102,76 @@ async function initialize(): Promise<void> {
       pendingRetries.delete(id);
     }
   });
-  register("cancelTask", (id: string, projectId?: string) => {
+  register('cancelTask', (id: string, projectId?: string) => {
     requireProject(projectId);
     return jobs.cancel(id, store.currentId);
   });
-  register("getRuntimeInfo", () => runtimeInfo);
+  register('getRuntimeInfo', () => runtimeInfo);
   const tempCacheDirectories = () => [
     ...new Set([
-      path.join(dataRoot, "temp"),
-      path.join(dataRoot, "logs"),
-      path.join(dataRoot, "feedback"),
-      path.join(app.getPath("userData"), "Cache"),
-      path.join(app.getPath("userData"), "Code Cache"),
-      path.join(app.getPath("userData"), "GPUCache"),
+      path.join(dataRoot, 'temp'),
+      path.join(dataRoot, 'logs'),
+      path.join(dataRoot, 'feedback'),
+      path.join(app.getPath('userData'), 'Cache'),
+      path.join(app.getPath('userData'), 'Code Cache'),
+      path.join(app.getPath('userData'), 'GPUCache'),
     ]),
   ];
-  register("getStorageSummary", () => readStorageSummary(dataRoot, tempCacheDirectories()));
-  register("openDataDirectory", async () => {
+  register('getStorageSummary', () => readStorageSummary(dataRoot, tempCacheDirectories()));
+  register('openDataDirectory', async () => {
     await shell.openPath(dataRoot);
   });
-  register("clearTempCache", () => clearTempCacheDirs(dataRoot, tempCacheDirectories()));
-  register("runDiagnostics", () =>
+  register('clearTempCache', () => clearTempCacheDirs(dataRoot, tempCacheDirectories()));
+  register('runDiagnostics', () =>
     runDesktopDiagnostics({
       dataDir: dataRoot,
       checkFfmpeg: async () => {
-        const out = await runMedia("ffmpeg", ["-version"], { timeoutMs: 4000 });
-        return out.split(/\r?\n/)[0]?.trim() || "FFmpeg ready";
+        const out = await runMedia('ffmpeg', ['-version'], { timeoutMs: 4000 });
+        return out.split(/\r?\n/)[0]?.trim() || 'FFmpeg ready';
       },
       checkMcpBridge: async () => ({
-        ready: externalStatus.state === "ready",
+        ready: externalStatus.state === 'ready',
         detail:
-          locale() === "en"
-            ? externalStatus.state === "ready"
-              ? "Loopback MCP bridge ready"
+          locale() === 'en'
+            ? externalStatus.state === 'ready'
+              ? 'Loopback MCP bridge ready'
               : `Bridge ${externalStatus.state}`
             : externalStatus.detail,
       }),
       secureStorageAvailable: safeStorage.isEncryptionAvailable(),
     }),
   );
-  register("getLoginItem", () => {
-    const supported = process.platform === "darwin" || process.platform === "win32";
+  register('getLoginItem', () => {
+    const supported = process.platform === 'darwin' || process.platform === 'win32';
     return { supported, openAtLogin: supported ? Boolean(app.getLoginItemSettings().openAtLogin) : false };
   });
-  register("setLoginItem", (openAtLogin: unknown) => {
+  register('setLoginItem', (openAtLogin: unknown) => {
     const next = z.boolean().parse(openAtLogin);
-    const supported = process.platform === "darwin" || process.platform === "win32";
+    const supported = process.platform === 'darwin' || process.platform === 'win32';
     if (supported) app.setLoginItemSettings({ openAtLogin: next });
     return { supported, openAtLogin: supported ? Boolean(app.getLoginItemSettings().openAtLogin) : false };
   });
-  register("getMagpieIcon", () => installedMagpieIcon((file, options) => app.getFileIcon(file, options)));
+  register('getMagpieIcon', () => installedMagpieIcon((file, options) => app.getFileIcon(file, options)));
+
   async function revealProjectFile(projectId: string, directory: string, assetPath: string) {
     const [root, file] = await Promise.all([fs.realpath(directory), fs.realpath(assetPath)]);
-    if (!file.startsWith(root + path.sep)) throw new Error("文件不在资源目录中");
-    if (!(await fs.stat(file)).isFile()) throw new Error("素材路径不是文件");
+    if (!file.startsWith(root + path.sep)) throw new Error('文件不在资源目录中');
+    if (!(await fs.stat(file)).isFile()) throw new Error('素材路径不是文件');
     requireProject(projectId);
     shell.showItemInFolder(file);
   }
-  register("revealNodeInFinder", (request: { projectId?: unknown; nodeId?: unknown }) => {
-    if (typeof request?.projectId !== "string" || typeof request?.nodeId !== "string") throw new Error("节点参数无效");
+
+  register('revealNodeInFinder', (request: { projectId?: unknown; nodeId?: unknown }) => {
+    if (typeof request?.projectId !== 'string' || typeof request?.nodeId !== 'string') throw new Error('节点参数无效');
     requireProject(request.projectId);
     const project = store.current;
     const node = project.nodes.find(item => item.id === request.nodeId);
-    if (!node) throw new Error("节点不存在");
+    if (!node) throw new Error('节点不存在');
     const assetPath = node.assetId ? project.assets[node.assetId]?.path : undefined;
-    if (!assetPath) throw new Error("该节点没有本地文件");
+    if (!assetPath) throw new Error('该节点没有本地文件');
     return revealProjectFile(project.id, store.assetDirectory, assetPath);
   });
-  register("revealAssetInFinder", async (request: unknown) => {
+  register('revealAssetInFinder', async (request: unknown) => {
     const { projectId, assetId, editNodeId } = z
       .object({ projectId: z.string(), assetId: z.string(), editNodeId: z.string().optional() })
       .strict()
@@ -5122,10 +5180,10 @@ async function initialize(): Promise<void> {
     if (editNodeId === undefined) return revealProjectFile(projectId, store.assetDirectory, asset(assetId).path);
 
     // Film media lives in the film folder's assets/ (hard links of the canvas files).
-    shell.showItemInFolder(path.join(editNodes!.filmDirectory(projectId, editNodeId), "assets"));
+    shell.showItemInFolder(path.join(editNodes!.filmDirectory(projectId, editNodeId), 'assets'));
   });
-  register("getSettings", () => ({ ...settings.get(), platformManaged: false }));
-  register("copyImage", async (id: string, projectId: string) => {
+  register('getSettings', () => ({ ...settings.get(), platformManaged: false }));
+  register('copyImage', async (id: string, projectId: string) => {
     requireProject(projectId);
     const currentLocale = locale();
     const source = asset(id),
@@ -5137,44 +5195,44 @@ async function initialize(): Promise<void> {
       () => {
         requireProject(projectId);
         if (JSON.stringify(asset(id)) !== frozen)
-          throw new Error(desktopMessage(currentLocale, "clipboard.imageChanged"));
+          throw new Error(desktopMessage(currentLocale, 'clipboard.imageChanged'));
       },
       currentLocale,
     );
   });
-  register("saveSettings", async input => {
+  register('saveSettings', async input => {
     const saved = await settings.save(input);
     const next = { ...saved, platformManaged: false };
     for (const win of windows.keys()) {
-      if (!win.isDestroyed()) win.webContents.send("studio:settings-changed", next);
+      if (!win.isDestroyed()) win.webContents.send('studio:settings-changed', next);
     }
     return next;
   });
-  register("localCliMediaStatus", (cli: unknown) => localCliMediaStatus(cli));
-  register("exportAssets", async (ids: string[], projectId?: string) => {
+  register('localCliMediaStatus', (cli: unknown) => localCliMediaStatus(cli));
+  register('exportAssets', async (ids: string[], projectId?: string) => {
     requireProject(projectId);
-    if (!Array.isArray(ids) || !ids.length || ids.length > 500 || ids.some(id => typeof id !== "string"))
-      throw new Error("导出列表无效");
+    if (!Array.isArray(ids) || !ids.length || ids.length > 500 || ids.some(id => typeof id !== 'string'))
+      throw new Error('导出列表无效');
     const p = store.current;
     const assets = [...new Set(ids)].map(id => asset(id, p));
     return publicDownload(await downloads.save(assets));
   });
-  register("queryHistory", input => history.query(input));
-  register("restoreHistory", input => history.restore(input));
-  register("downloadHistory", async (selected: HistorySelection[]) => {
+  register('queryHistory', input => history.query(input));
+  register('restoreHistory', input => history.restore(input));
+  register('downloadHistory', async (selected: HistorySelection[]) => {
     const resolution = await history.resolveExportAssets(selected);
     return historyDownloadResult(
       resolution,
       resolution.assets.length ? await downloads.save(resolution.assets) : undefined,
     );
   });
-  register("resumeHistoryTask", async (selected: HistorySelection) => {
+  register('resumeHistoryTask', async (selected: HistorySelection) => {
     await store.flush();
     const source = history.validateResume(selected);
     // No async gap between semantic validation and reserving the native job.
     await jobs.resume(source.taskId, source.sourceProjectId);
   });
-  register("alignDoodleDraft", async input => {
+  register('alignDoodleDraft', async input => {
     const parsed = doodleAlignInputSchema.parse(input);
     requireProject(parsed.projectId);
     const result = await canvasMedia.alignDoodleDraft(
@@ -5182,12 +5240,12 @@ async function initialize(): Promise<void> {
       parsed.assetId,
       parsed.marks,
       parsed.ids,
-      "action" in parsed ? parsed.action : parsed.alignment,
+      'action' in parsed ? parsed.action : parsed.alignment,
     );
     requireProject(parsed.projectId);
     return result;
   });
-  register("editImage", async input => {
+  register('editImage', async input => {
     requireProject(input?.projectId);
     const p = store.current;
     const { projectId: _projectId, ...operation } = input;
@@ -5204,14 +5262,14 @@ async function initialize(): Promise<void> {
     const registered = await addAssets([...dependencies, ...outputs], p.id);
     return registered.slice(dependencies.length);
   });
-  register("captureFrame", async (id: string, time: number, projectId?: string) => {
+  register('captureFrame', async (id: string, time: number, projectId?: string) => {
     const p = store.current;
-    if (projectId !== undefined && projectId !== p.id) throw new Error("画布已切换，请重新选择视频");
+    if (projectId !== undefined && projectId !== p.id) throw new Error('画布已切换，请重新选择视频');
     return (await addAssets([await captureVideoFrame(asset(id, p), time, store.assetDirectory)], p.id))[0];
   });
-  register("trimVideo", async input => {
+  register('trimVideo', async input => {
     const p = store.current;
-    if (!input || input.projectId !== p.id) throw new Error("画布已切换，请重新选择视频");
+    if (!input || input.projectId !== p.id) throw new Error('画布已切换，请重新选择视频');
     const result = await trimVideoAsset(
       asset(input.assetId, p),
       { in: input.in, out: input.out },
@@ -5219,9 +5277,9 @@ async function initialize(): Promise<void> {
     );
     return (await addAssets([result], p.id))[0];
   });
-  register("trimAudio", async input => {
+  register('trimAudio', async input => {
     const p = store.current;
-    if (!input || input.projectId !== p.id) throw new Error("画布已切换，请重新选择音频");
+    if (!input || input.projectId !== p.id) throw new Error('画布已切换，请重新选择音频');
     const result = await trimAudioAsset(
       asset(input.assetId, p),
       { in: input.in, out: input.out },
@@ -5229,22 +5287,22 @@ async function initialize(): Promise<void> {
     );
     return (await addAssets([result], p.id))[0];
   });
-  register("extractAudio", async input => {
+  register('extractAudio', async input => {
     const p = store.current;
-    if (!input || input.projectId !== p.id) throw new Error("画布已切换，请重新选择视频");
+    if (!input || input.projectId !== p.id) throw new Error('画布已切换，请重新选择视频');
     const result = await extractVideoAudio(asset(input.assetId, p), store.assetDirectory);
     return (await addAssets([result], p.id))[0];
   });
-  register("analyzeVideoShots", input => shots.analyze(input));
-  register("renderVideoShots", input => shots.render(input));
-  register("librarySnapshot", () => library.snapshot());
-  register("editLibrary", input => library.edit(input));
-  register("importLibraryAssets", (ids, projectId) => library.importAssets(ids, projectId));
-  register("useLibraryElement", (source, id, projectId, point) => library.useElement(source, id, projectId, point));
-  register("attachLibraryElements", input => library.attachElements(input));
-  register("useLibraryTemplate", (source, id, projectId, point) => library.useTemplate(source, id, projectId, point));
-  register("captureVisibleFrame", async input => {
-    if (!input || input.projectId !== store.currentId) throw new Error("画布已切换，请重新选择视频。");
+  register('analyzeVideoShots', input => shots.analyze(input));
+  register('renderVideoShots', input => shots.render(input));
+  register('librarySnapshot', () => library.snapshot());
+  register('editLibrary', input => library.edit(input));
+  register('importLibraryAssets', (ids, projectId) => library.importAssets(ids, projectId));
+  register('useLibraryElement', (source, id, projectId, point) => library.useElement(source, id, projectId, point));
+  register('attachLibraryElements', input => library.attachElements(input));
+  register('useLibraryTemplate', (source, id, projectId, point) => library.useTemplate(source, id, projectId, point));
+  register('captureVisibleFrame', async input => {
+    if (!input || input.projectId !== store.currentId) throw new Error('画布已切换，请重新选择视频。');
     const p = store.current;
     const result = await persistVisibleFrame(
       asset(input.assetId, p),
@@ -5253,28 +5311,28 @@ async function initialize(): Promise<void> {
     );
     return (await addAssets([result], p.id))[0];
   });
-  register("canvasEditReady", (id: string, result: unknown) => {
+  register('canvasEditReady', (id: string, result: unknown) => {
     canvasFlushes.ready(getWindow()?.webContents.id, id, result);
   });
-  register("canvasViewReady", (id: string, state: unknown, error?: string) => {
-    if (typeof id !== "string" || (error !== undefined && typeof error !== "string"))
-      throw new Error("画布视图回执无效");
+  register('canvasViewReady', (id: string, state: unknown, error?: string) => {
+    if (typeof id !== 'string' || (error !== undefined && typeof error !== 'string'))
+      throw new Error('画布视图回执无效');
     canvasViews.reply(getWindow().webContents.id, id, state, error);
   });
   // Files an Agent reply points at (the Agent already reads and writes the whole disk): answer links are relative to the project's Agent folder.
   const agentFilePath = async (projectId: unknown, value: unknown) => {
-    if (typeof projectId !== "string" || typeof value !== "string" || value.length > 4096)
-      throw new Error("无效文件路径");
-    const raw = value.startsWith("file://") ? fileURLToPath(value) : decodeURI(value);
-    return fs.realpath(path.resolve(dataRoot, "agent", "projects", projectId, raw)).catch(() => undefined);
+    if (typeof projectId !== 'string' || typeof value !== 'string' || value.length > 4096)
+      throw new Error('无效文件路径');
+    const raw = value.startsWith('file://') ? fileURLToPath(value) : decodeURI(value);
+    return fs.realpath(path.resolve(dataRoot, 'agent', 'projects', projectId, raw)).catch(() => undefined);
   };
-  register("agentFiles", async (projectId, paths) => {
-    if (!Array.isArray(paths) || paths.length > 50) throw new Error("无效文件列表");
+  register('agentFiles', async (projectId, paths) => {
+    if (!Array.isArray(paths) || paths.length > 50) throw new Error('无效文件列表');
     const files = [];
     for (const value of paths) {
       const file = await agentFilePath(projectId, value);
       const kind = file && mediaKindOf(file);
-      if (!file || (kind !== "video" && kind !== "audio" && kind !== "image")) continue;
+      if (!file || (kind !== 'video' && kind !== 'audio' && kind !== 'image')) continue;
       const stat = await fs.stat(file);
       if (!stat.isFile()) continue;
       files.push({
@@ -5287,36 +5345,36 @@ async function initialize(): Promise<void> {
     }
     return files;
   });
-  register("revealAgentFile", async (projectId, value) => {
+  register('revealAgentFile', async (projectId, value) => {
     const file = await agentFilePath(projectId, value);
-    if (!file) throw new Error("文件不存在");
+    if (!file) throw new Error('文件不存在');
     shell.showItemInFolder(file);
   });
-  register("openAgentLink", async value => {
-    if (typeof value !== "string" || value.length > 2048) throw new Error("无效链接");
+  register('openAgentLink', async value => {
+    if (typeof value !== 'string' || value.length > 2048) throw new Error('无效链接');
     if (hasCanvasLinkScheme(value)) {
       await canvasLinkQueue.interactive(value);
       return;
     }
     const url = new URL(value);
-    if (!["https:", "http:"].includes(url.protocol) || !url.hostname || url.username || url.password)
-      throw new Error("仅支持打开网页链接");
+    if (!['https:', 'http:'].includes(url.protocol) || !url.hostname || url.username || url.password)
+      throw new Error('仅支持打开网页链接');
     await shell.openExternal(url.toString());
   });
-  register("trackEvent", (event: unknown, properties?: unknown) => {
+  register('trackEvent', (event: unknown, properties?: unknown) => {
     telemetry?.captureRendererEvent(
       event,
-      properties && typeof properties === "object" && !Array.isArray(properties)
+      properties && typeof properties === 'object' && !Array.isArray(properties)
         ? (properties as Record<string, unknown>)
         : undefined,
     );
   });
-  register("getHomeBanner", async () => {
+  register('getHomeBanner', async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 4000);
     try {
-      const response = await net.fetch("https://openkino.app/banner.json", {
-        cache: "no-store",
+      const response = await net.fetch('https://openkino.app/banner.json', {
+        cache: 'no-store',
         signal: controller.signal,
       });
       return response.ok ? await response.json() : null;
@@ -5332,13 +5390,13 @@ async function initialize(): Promise<void> {
     confirmDiscard: async () => {
       const currentLocale = locale();
       const result = await showWindowMessageBox(getWindow(), {
-        type: "warning",
-        title: desktopMessage(currentLocale, "native.quit.unfinished.title"),
-        message: desktopMessage(currentLocale, "native.quit.unfinished.message"),
-        detail: desktopMessage(currentLocale, "native.quit.unfinished.detail"),
+        type: 'warning',
+        title: desktopMessage(currentLocale, 'native.quit.unfinished.title'),
+        message: desktopMessage(currentLocale, 'native.quit.unfinished.message'),
+        detail: desktopMessage(currentLocale, 'native.quit.unfinished.detail'),
         buttons: [
-          desktopMessage(currentLocale, "native.quit.cancel"),
-          desktopMessage(currentLocale, "native.quit.unfinished.discard"),
+          desktopMessage(currentLocale, 'native.quit.cancel'),
+          desktopMessage(currentLocale, 'native.quit.unfinished.discard'),
         ],
         defaultId: 0,
         cancelId: 0,
@@ -5359,13 +5417,13 @@ async function initialize(): Promise<void> {
           try {
             const currentLocale = locale();
             decision = await showWindowMessageBox(getWindow(), {
-              type: "warning",
-              title: desktopMessage(currentLocale, "native.quit.generations.title"),
+              type: 'warning',
+              title: desktopMessage(currentLocale, 'native.quit.generations.title'),
               message: notice.message,
               detail: notice.detail,
               buttons: [
-                desktopMessage(currentLocale, "native.quit.generations.wait"),
-                desktopMessage(currentLocale, "native.quit.generations.interrupt"),
+                desktopMessage(currentLocale, 'native.quit.generations.wait'),
+                desktopMessage(currentLocale, 'native.quit.generations.interrupt'),
               ],
               defaultId: 0,
               cancelId: 0,
@@ -5376,7 +5434,7 @@ async function initialize(): Promise<void> {
             clearInterval(watch);
           }
           if (!settled.signal.aborted && decision.response !== 1)
-            throw closeError(CLOSE_CANCELLED_BY_USER, "用户选择等待生成任务，取消退出。");
+            throw closeError(CLOSE_CANCELLED_BY_USER, '用户选择等待生成任务，取消退出。');
         }
         await canvasTranscriptions.drain();
         // Freeze/cancel native background group admission before waiting for
@@ -5391,7 +5449,7 @@ async function initialize(): Promise<void> {
         await canvasTools.closeBrowser();
         await Promise.allSettled([jobs.dispose(), nativeOperations.waitForPending()]);
         await store.flush();
-        await videoEditor?.stop();
+        videoEditor?.stop();
         await filmHost.stop().catch(() => undefined);
         for (const request of closeRequests.values()) request.resolve(false);
         closeRequests.clear();
@@ -5403,21 +5461,21 @@ async function initialize(): Promise<void> {
       refuseCloseDuringFileSelection,
       showAgentCleanupNotice: () =>
         dialog.showMessageBox({
-          type: "warning",
-          title: desktopMessage(locale(), "native.quit.cancelled"),
-          message: desktopMessage(locale(), "native.quit.agentCleanupFailed"),
-          buttons: [desktopMessage(locale(), "native.gotIt")],
+          type: 'warning',
+          title: desktopMessage(locale(), 'native.quit.cancelled'),
+          message: desktopMessage(locale(), 'native.quit.agentCleanupFailed'),
+          buttons: [desktopMessage(locale(), 'native.gotIt')],
           defaultId: 0,
           cancelId: 0,
           noLink: true,
         }),
       showCloseFailureNotice: message =>
         dialog.showMessageBox({
-          type: "warning",
-          title: desktopMessage(locale(), "native.quit.cancelled"),
-          message: desktopMessage(locale(), "native.quit.failed"),
+          type: 'warning',
+          title: desktopMessage(locale(), 'native.quit.cancelled'),
+          message: desktopMessage(locale(), 'native.quit.failed'),
           detail: message,
-          buttons: [desktopMessage(locale(), "native.gotIt")],
+          buttons: [desktopMessage(locale(), 'native.gotIt')],
           defaultId: 0,
           cancelId: 0,
           noLink: true,
@@ -5428,7 +5486,7 @@ async function initialize(): Promise<void> {
   if (headlessStartup) {
     const idleMs =
       process.env.STUDIO_HEADLESS_IDLE_MS === undefined ? 600_000 : Number(process.env.STUDIO_HEADLESS_IDLE_MS);
-    if (!Number.isFinite(idleMs) || idleMs <= 0) throw new Error("STUDIO_HEADLESS_IDLE_MS must be a positive number");
+    if (!Number.isFinite(idleMs) || idleMs <= 0) throw new Error('STUDIO_HEADLESS_IDLE_MS must be a positive number');
     const shouldExit = headlessIdleDeadline(idleMs);
     const timer = setInterval(
       () => {
@@ -5444,12 +5502,12 @@ async function initialize(): Promise<void> {
       },
       Math.min(1000, idleMs),
     );
-    app.once("will-quit", () => clearInterval(timer));
+    app.once('will-quit', () => clearInterval(timer));
   }
   if (firstWindow && !firstWindow.isDestroyed()) {
     await loadRenderer(firstWindow);
     if (restoreCanvas)
-      firstWindow.webContents.send("studio:project", store.get(windows.get(firstWindow)!.currentId), {
+      firstWindow.webContents.send('studio:project', store.get(windows.get(firstWindow)!.currentId), {
         showCanvas: true,
       });
   }
@@ -5470,16 +5528,16 @@ async function initialize(): Promise<void> {
     ...pendingCanvasLinks.splice(0),
   ])
     receiveCanvasLink(link);
-  if (firstWindow && !firstWindow.isDestroyed()) firstWindow.webContents.send("studio:skill-draft");
+  if (firstWindow && !firstWindow.isDestroyed()) firstWindow.webContents.send('studio:skill-draft');
   if (store.recoveryWarnings.length)
     void showWindowMessageBox(getWindow(), {
-      type: "warning",
-      title: desktopMessage(locale(), "native.recovery.title"),
-      message: desktopMessage(locale(), "native.recovery.message"),
-      detail: store.recoveryWarnings.join("\n"),
+      type: 'warning',
+      title: desktopMessage(locale(), 'native.recovery.title'),
+      message: desktopMessage(locale(), 'native.recovery.message'),
+      detail: store.recoveryWarnings.join('\n'),
       buttons: pendingAssets.length
-        ? [desktopMessage(locale(), "native.later"), desktopText().revealRecoveredMedia]
-        : [desktopMessage(locale(), "native.gotIt")],
+        ? [desktopMessage(locale(), 'native.later'), desktopText().revealRecoveredMedia]
+        : [desktopMessage(locale(), 'native.gotIt')],
       defaultId: 0,
       cancelId: 0,
       noLink: true,
@@ -5487,14 +5545,15 @@ async function initialize(): Promise<void> {
       .then(({ response }) => {
         if (response === 1 && pendingAssets[0]) shell.showItemInFolder(pendingAssets[0]);
       })
-      .catch(error => console.warn("Could not show local recovery warning", error));
+      .catch(error => console.warn('Could not show local recovery warning', error));
 }
 
-app.on("before-quit", event => {
+app.on('before-quit', event => {
   if (quitting || !store) return;
   event.preventDefault();
   requestClose();
 });
+
 function onDesktopWindowsClosed() {
   if (quitting || installingUpdate) return;
   if (headlessStartup) {
@@ -5509,11 +5568,13 @@ function onDesktopWindowsClosed() {
   const projectId = bindings[0]?.projectId ?? desktops.primary()?.projectId ?? store.currentId;
   void ensureMainWindow(projectId, { background: true });
 }
-app.on("window-all-closed", onDesktopWindowsClosed);
-app.on("will-quit", () => {
+
+app.on('window-all-closed', onDesktopWindowsClosed);
+app.on('will-quit', () => {
   appBrowser?.closeAll();
   videoPosters?.dispose();
 });
+
 // Dock click brings back the window kept hidden for a bound external Agent.
 async function showStudioWindow() {
   await rendererReady;
@@ -5525,19 +5586,20 @@ async function showStudioWindow() {
   target.focus();
   return target;
 }
-app.on("activate", () => {
+
+app.on('activate', () => {
   if (!canvasLinksReady || hiddenAcceptance) return;
   if (BrowserWindow.getAllWindows().some(window => window.isVisible())) return;
   void showStudioWindow();
 });
-app.on("second-instance", (_event, argv, cwd) => {
-  if (argv.includes("--headless")) return;
+app.on('second-instance', (_event, argv, cwd) => {
+  if (argv.includes('--headless')) return;
   const links = argv.filter(arg => hasCanvasLinkScheme(arg));
   if (links.length) {
     links.forEach(receiveCanvasLink);
     return;
   }
-  const file = argv.find(arg => arg.toLowerCase().endsWith(".canvas.json"));
+  const file = argv.find(arg => arg.toLowerCase().endsWith('.canvas.json'));
   if (file) {
     receiveProjectFile(path.resolve(cwd, file));
     return;
@@ -5560,13 +5622,13 @@ if (ownsInstance)
     .catch(async error => {
       const detail = (error as Error).stack ?? String(error);
       const diagnostic = `${new Date().toISOString()} OpenKino ${app.getVersion()} (${process.platform} ${process.getSystemVersion()}, ${process.arch})\n${detail}\n`;
-      console.error("Desktop initialization failed", diagnostic);
+      console.error('Desktop initialization failed', diagnostic);
       try {
-        await fs.appendFile(path.join(headlessStartup ? dataRoot : app.getPath("logs"), "startup.log"), diagnostic, {
+        await fs.appendFile(path.join(headlessStartup ? dataRoot : app.getPath('logs'), 'startup.log'), diagnostic, {
           mode: 0o600,
         });
       } catch (logError) {
-        console.error("Could not write the startup log", logError);
+        console.error('Could not write the startup log', logError);
       }
       if (headlessStartup) {
         app.exit(1);
@@ -5574,7 +5636,7 @@ if (ownsInstance)
       }
       if (!hiddenAcceptance)
         dialog.showErrorBox(
-          desktopMessage(locale(), "native.startupFailed", { appName: distribution.appName }),
+          desktopMessage(locale(), 'native.startupFailed', { appName: distribution.appName }),
           detail,
         );
       quitting = true;

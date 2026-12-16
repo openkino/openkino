@@ -7,13 +7,13 @@ import {
   useState,
   type ReactNode,
   type RefObject,
-} from "react";
-import { ChevronDown, ChevronUp, Search, X } from "lucide-react";
-import { useDesktopMessage } from "../shared-ui/desktop-language";
+} from 'react';
+import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
+import { useDesktopMessage } from '../shared-ui/desktop-language';
 
-export const AgentFindQueryContext = createContext("");
+export const AgentFindQueryContext = createContext('');
 
-const MATCH_CLASS = "openkino-agent-find-match";
+const MATCH_CLASS = 'openkino-agent-find-match';
 
 function splitByMatches(text: string, query: string) {
   const lower = text.toLowerCase();
@@ -33,7 +33,7 @@ export function highlightFindText(text: string, query: string): ReactNode {
   if (!query) return text;
   return splitByMatches(text, query).map((piece, index) =>
     piece.match ? (
-      <mark key={index} className={MATCH_CLASS} data-testid="agent-find-match">
+      <mark key={index} className={MATCH_CLASS} data-testid='agent-find-match'>
         {piece.text}
       </mark>
     ) : (
@@ -53,19 +53,19 @@ type HastNode = {
 function highlightHast(node: HastNode, query: string) {
   if (!node.children) return;
   node.children = node.children.flatMap((child): HastNode[] => {
-    if (child.type !== "text") {
+    if (child.type !== 'text') {
       highlightHast(child, query);
       return [child];
     }
     return splitByMatches(child.value!, query).map(piece =>
       piece.match
         ? {
-            type: "element",
-            tagName: "mark",
-            properties: { className: MATCH_CLASS, "data-testid": "agent-find-match" },
-            children: [{ type: "text", value: piece.text }],
+            type: 'element',
+            tagName: 'mark',
+            properties: { className: MATCH_CLASS, 'data-testid': 'agent-find-match' },
+            children: [{ type: 'text', value: piece.text }],
           }
-        : { type: "text", value: piece.text },
+        : { type: 'text', value: piece.text },
     );
   });
 }
@@ -76,12 +76,12 @@ export function rehypeFindHighlight(query: string) {
 
 // Text inside a folded turn stays mounted but out of sight, so it is not a match the reader can reach.
 const reachableMarks = (viewport: HTMLElement) =>
-  [...viewport.querySelectorAll<HTMLElement>(`mark.${MATCH_CLASS}`)].filter(mark => !mark.closest("[hidden]"));
+  [...viewport.querySelectorAll<HTMLElement>(`mark.${MATCH_CLASS}`)].filter(mark => !mark.closest('[hidden]'));
 
 function markActive(marks: readonly HTMLElement[], activeIndex: number) {
   marks.forEach((mark, index) => {
-    if (index === activeIndex) mark.setAttribute("data-active", "true");
-    else mark.removeAttribute("data-active");
+    if (index === activeIndex) mark.setAttribute('data-active', 'true');
+    else mark.removeAttribute('data-active');
   });
 }
 
@@ -95,22 +95,22 @@ export function useAgentChatFind({
   onRevealMatch: (mark: HTMLElement) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState('');
   const [matchCount, setMatchCount] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
   // Bumped when the transcript's DOM changes: streaming text, a fold opening, a turn folding away.
   const [revision, setRevision] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
-  const previousQueryRef = useRef("");
-  const activeQuery = open ? query : "";
+  const previousQueryRef = useRef('');
+  const activeQuery = open ? query : '';
 
   const close = useCallback(() => {
-    const panel = frameRef.current!.closest<HTMLElement>(".openkino-agent-chat")!;
+    const panel = frameRef.current!.closest<HTMLElement>('.openkino-agent-chat')!;
     const previous = previousFocusRef.current;
     previousFocusRef.current = null;
     setOpen(false);
-    setQuery("");
+    setQuery('');
     if (previous?.isConnected && panel.contains(previous)) previous.focus({ preventScroll: true });
     else panel.querySelector<HTMLElement>('[data-testid="agent-input"]')!.focus({ preventScroll: true });
   }, [frameRef]);
@@ -119,10 +119,10 @@ export function useAgentChatFind({
   // which would otherwise take an Enter or Esc typed in the find bar as its answer.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.isComposing || !frameRef.current!.closest(".openkino-agent-chat")!.contains(event.target as Node))
+      if (event.isComposing || !frameRef.current!.closest('.openkino-agent-chat')!.contains(event.target as Node))
         return;
       const { open, matchCount, step, close } = latest.current;
-      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "f") {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f') {
         // The canvas listens for the same key on window to open its own search.
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -135,20 +135,20 @@ export function useAgentChatFind({
         setOpen(true);
         return;
       }
-      if (open && event.key === "Escape") {
+      if (open && event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
         close();
         return;
       }
-      if (event.target !== inputRef.current || !["Enter", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+      if (event.target !== inputRef.current || !['Enter', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
       event.stopImmediatePropagation();
-      if (event.key !== "Enter") return;
+      if (event.key !== 'Enter') return;
       event.preventDefault();
       if (matchCount > 0) step(event.shiftKey ? -1 : 1);
     };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [frameRef]);
 
   useEffect(() => {
@@ -158,7 +158,7 @@ export function useAgentChatFind({
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["hidden"],
+      attributeFilter: ['hidden'],
     });
     return () => observer.disconnect();
   }, [activeQuery, viewportRef]);
@@ -213,63 +213,63 @@ export function AgentChatFindBar({
 
   return (
     <div
-      className="openkino-agent-find-bar"
-      role="search"
-      aria-label={t("agentFind.title")}
-      data-testid="agent-find-bar"
+      className='openkino-agent-find-bar'
+      role='search'
+      aria-label={t('agentFind.title')}
+      data-testid='agent-find-bar'
       onMouseDown={event => {
         // A click on the bar's padding must not drop focus out of the panel, or Esc stops closing it.
-        if ((event.target as Element).closest("button, input")) return;
+        if ((event.target as Element).closest('button, input')) return;
         event.preventDefault();
         inputRef.current!.focus();
       }}
     >
-      <Search className="openkino-agent-find-icon" aria-hidden="true" />
+      <Search className='openkino-agent-find-icon' aria-hidden='true' />
       <input
         ref={inputRef}
-        type="text"
-        className="openkino-agent-find-input"
-        data-testid="agent-find-input"
+        type='text'
+        className='openkino-agent-find-input'
+        data-testid='agent-find-input'
         value={query}
-        placeholder={t("agentFind.query")}
-        aria-label={t("agentFind.query")}
+        placeholder={t('agentFind.query')}
+        aria-label={t('agentFind.query')}
         onChange={event => onQueryChange(event.target.value)}
       />
-      <span className="openkino-agent-find-count" data-testid="agent-find-count" aria-live="polite">
-        {t("agentFind.count", { index: matchCount ? activeIndex + 1 : 0, count: matchCount })}
+      <span className='openkino-agent-find-count' data-testid='agent-find-count' aria-live='polite'>
+        {t('agentFind.count', { index: matchCount ? activeIndex + 1 : 0, count: matchCount })}
       </span>
-      <span className="openkino-agent-find-divider" aria-hidden="true" />
+      <span className='openkino-agent-find-divider' aria-hidden='true' />
       <button
-        type="button"
-        className="openkino-agent-icon-btn"
-        data-testid="agent-find-prev"
-        aria-label={t("agentFind.previous")}
-        title={t("agentFind.previousShortcut")}
+        type='button'
+        className='openkino-agent-icon-btn'
+        data-testid='agent-find-prev'
+        aria-label={t('agentFind.previous')}
+        title={t('agentFind.previousShortcut')}
         disabled={matchCount === 0}
         onClick={() => onStep(-1)}
       >
-        <ChevronUp aria-hidden="true" />
+        <ChevronUp aria-hidden='true' />
       </button>
       <button
-        type="button"
-        className="openkino-agent-icon-btn"
-        data-testid="agent-find-next"
-        aria-label={t("agentFind.next")}
-        title={t("agentFind.nextShortcut")}
+        type='button'
+        className='openkino-agent-icon-btn'
+        data-testid='agent-find-next'
+        aria-label={t('agentFind.next')}
+        title={t('agentFind.nextShortcut')}
         disabled={matchCount === 0}
         onClick={() => onStep(1)}
       >
-        <ChevronDown aria-hidden="true" />
+        <ChevronDown aria-hidden='true' />
       </button>
       <button
-        type="button"
-        className="openkino-agent-icon-btn"
-        data-testid="agent-find-close"
-        aria-label={t("agentFind.close")}
-        title={t("agentFind.closeShortcut")}
+        type='button'
+        className='openkino-agent-icon-btn'
+        data-testid='agent-find-close'
+        aria-label={t('agentFind.close')}
+        title={t('agentFind.closeShortcut')}
         onClick={onClose}
       >
-        <X aria-hidden="true" />
+        <X aria-hidden='true' />
       </button>
     </div>
   );

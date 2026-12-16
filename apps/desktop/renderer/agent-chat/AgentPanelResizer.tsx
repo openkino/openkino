@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from 'react';
 
-const storageKey = "studio-agent-panel-width";
+const storageKey = 'studio-agent-panel-width';
 export const DEFAULT_AGENT_WIDTH = 480;
 export function clampAgentWidth(width: number, viewport: number, minimumWorkspaceWidth = 320) {
   const max = Math.max(240, Math.min(900, viewport - minimumWorkspaceWidth));
@@ -40,21 +40,21 @@ export function AgentPanelResizer({ minimumWorkspaceWidth = 320 }: { minimumWork
     const panel = handle.current?.parentElement;
     if (!panel) return;
     panel.style.width = `${width}px`;
-    document.documentElement.style.setProperty("--agent-panel-width", `${width}px`);
+    document.documentElement.style.setProperty('--agent-panel-width', `${width}px`);
   }, [width]);
   useLayoutEffect(() => {
     const resize = () =>
       setWidth(clampAgentWidth(preferred.current ?? DEFAULT_AGENT_WIDTH, window.innerWidth, minimumWorkspaceWidth));
     resize();
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
   }, [minimumWorkspaceWidth]);
   useLayoutEffect(() => {
     if (!dragging) return;
     const previousCursor = document.body.style.cursor;
     const previousSelect = document.body.style.userSelect;
-    document.body.style.cursor = "col-resize";
-    document.body.style.userSelect = "none";
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
     return () => {
       document.body.style.cursor = previousCursor;
       document.body.style.userSelect = previousSelect;
@@ -63,15 +63,15 @@ export function AgentPanelResizer({ minimumWorkspaceWidth = 320 }: { minimumWork
   return (
     <div
       ref={handle}
-      className={`agent-panel-resizer${dragging ? " dragging" : ""}`}
-      role="separator"
-      aria-label="调整 Agent 侧栏宽度"
-      aria-orientation="vertical"
+      className={`agent-panel-resizer${dragging ? ' dragging' : ''}`}
+      role='separator'
+      aria-label='调整 Agent 侧栏宽度'
+      aria-orientation='vertical'
       aria-valuemin={clampAgentWidth(0, window.innerWidth, minimumWorkspaceWidth)}
       aria-valuemax={clampAgentWidth(10000, window.innerWidth, minimumWorkspaceWidth)}
       aria-valuenow={width}
       tabIndex={0}
-      title="拖动调整宽度，双击恢复默认"
+      title='拖动调整宽度，双击恢复默认'
       onPointerDown={e => {
         if (e.button !== 0) return;
         e.preventDefault();
@@ -126,15 +126,15 @@ export function AgentPanelResizer({ minimumWorkspaceWidth = 320 }: { minimumWork
         }
       }}
       onKeyDown={e => {
-        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
         e.preventDefault();
         e.stopPropagation();
         commit(
-          e.key === "Home"
+          e.key === 'Home'
             ? 320
-            : e.key === "End"
+            : e.key === 'End'
               ? 900
-              : width + (e.key === "ArrowLeft" ? 1 : -1) * (e.shiftKey ? 50 : 20),
+              : width + (e.key === 'ArrowLeft' ? 1 : -1) * (e.shiftKey ? 50 : 20),
         );
       }}
     />

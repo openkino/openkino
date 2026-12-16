@@ -1,7 +1,7 @@
-import { effectiveMediaNode } from "../media/media-slot";
-import { orderedReferences } from "./references";
-import type { CanvasNode, Project } from "../ipc/types";
-import { canvasMoveMembers } from "./canvas-layout";
+import { effectiveMediaNode } from '../media/media-slot';
+import { orderedReferences } from './references';
+import type { CanvasNode, Project } from '../ipc/types';
+import { canvasMoveMembers } from './canvas-layout';
 
 export function canvasNodeAncestors(project: Project, node: CanvasNode) {
   const result: { id: string; locked?: boolean }[] = [];
@@ -9,7 +9,7 @@ export function canvasNodeAncestors(project: Project, node: CanvasNode) {
   const seen = new Set<string>(),
     visiting = new Set<string>();
   const visit = (current: CanvasNode) => {
-    if (visiting.has(current.id)) throw new Error("节点分组或堆叠关系无效");
+    if (visiting.has(current.id)) throw new Error('节点分组或堆叠关系无效');
     if (seen.has(current.id)) return;
     visiting.add(current.id);
     result.push({ id: current.id, locked: current.locked });
@@ -32,7 +32,7 @@ export function canvasNodeSnapshot(project: Project, node: CanvasNode) {
     displayAssetId: effectiveMediaNode(project, node).assetId,
     references: orderedReferences(project, node.id),
     ancestors: canvasNodeAncestors(project, node),
-    ...(node.kind === "stack" || node.kind === "group"
+    ...(node.kind === 'stack' || node.kind === 'group'
       ? {
           members: canvasMoveMembers(project, node)
             .filter(member => member.id !== node.id)

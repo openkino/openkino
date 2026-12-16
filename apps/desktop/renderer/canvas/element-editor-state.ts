@@ -1,6 +1,6 @@
-import { elementReferences } from "../../../../packages/shared/domain/catalog-records";
-import type { ElementRecord, ElementReference, MediaAsset, Project } from "../../../../packages/shared/ipc/types";
-import { CANVAS_TEXT_MAX_BYTES } from "../../../../packages/shared/domain/canvas-text-limit";
+import { elementReferences } from '../../../../packages/shared/domain/catalog-records';
+import type { ElementRecord, ElementReference, MediaAsset, Project } from '../../../../packages/shared/ipc/types';
+import { CANVAS_TEXT_MAX_BYTES } from '../../../../packages/shared/domain/canvas-text-limit';
 
 export const ELEMENT_EDITOR_LIMITS = {
   name: 512,
@@ -13,7 +13,7 @@ export function withElementReferences(element: ElementRecord, references: Elemen
   return {
     ...structuredClone(element),
     references: structuredClone(references),
-    assetIds: [...new Set(references.flatMap(ref => (ref.kind === "media" ? [ref.assetId] : [])))],
+    assetIds: [...new Set(references.flatMap(ref => (ref.kind === 'media' ? [ref.assetId] : [])))],
   };
 }
 export function createElementDraft(initial: ElementRecord): ElementRecord {
@@ -25,27 +25,29 @@ export function elementDraftIsDirty(initial: ElementRecord, draft: ElementRecord
 export function elementCanvasCandidates(project: Project) {
   return project.nodes.filter(
     node =>
-      node.kind === "text" ||
-      (["image", "video", "audio"].includes(node.kind) &&
+      node.kind === 'text' ||
+      (['image', 'video', 'audio'].includes(node.kind) &&
         node.assetId &&
         project.assets[node.assetId]?.kind === node.kind),
   );
 }
+
 function append(element: ElementRecord, additions: ElementReference[]) {
   const references = [...elementReferences(element), ...additions];
-  if (references.length > ELEMENT_EDITOR_LIMITS.references) throw new Error("元素引用超过 10000 项上限。");
-  if (new Set(references.map(ref => ref.id)).size !== references.length) throw new Error("引用标识重复，请重试。");
+  if (references.length > ELEMENT_EDITOR_LIMITS.references) throw new Error('元素引用超过 10000 项上限。');
+  if (new Set(references.map(ref => ref.id)).size !== references.length) throw new Error('引用标识重复，请重试。');
   return withElementReferences(element, references);
 }
+
 export function appendElementMedia(element: ElementRecord, assets: MediaAsset[], newId: () => string): ElementRecord {
-  if (assets.some(asset => !["image", "video", "audio"].includes(asset.kind)))
-    throw new Error("元素仅支持图片、视频、音频和文本引用。");
+  if (assets.some(asset => !['image', 'video', 'audio'].includes(asset.kind)))
+    throw new Error('元素仅支持图片、视频、音频和文本引用。');
   const seen = new Set(element.assetIds);
   const additions: ElementReference[] = [];
   for (const asset of assets) {
     if (seen.has(asset.id)) continue;
     seen.add(asset.id);
-    additions.push({ id: newId(), kind: "media", assetId: asset.id });
+    additions.push({ id: newId(), kind: 'media', assetId: asset.id });
   }
   return append(element, additions);
 }
@@ -58,23 +60,23 @@ export function appendElementCanvas(
 ): ElementRecord {
   const candidates = new Map(elementCanvasCandidates(project).map(node => [node.id, node]));
   if (new Set(nodeIds).size !== nodeIds.length || nodeIds.some(id => !candidates.has(id)))
-    throw new Error("部分画布节点已删除或素材尚未就绪，请重新选择。");
+    throw new Error('部分画布节点已删除或素材尚未就绪，请重新选择。');
   // Deduplicate against the canonical reference list, including legacy records.
   // Build one batch so every selected node does not clone all preceding refs.
-  const seen = new Set(elementReferences(element).flatMap(ref => (ref.kind === "media" ? [ref.assetId] : [])));
+  const seen = new Set(elementReferences(element).flatMap(ref => (ref.kind === 'media' ? [ref.assetId] : [])));
   const additions: ElementReference[] = [];
   for (const id of nodeIds) {
     const node = candidates.get(id)!;
-    if (node.kind === "text")
+    if (node.kind === 'text')
       additions.push({
         id: newId(),
-        kind: "text",
+        kind: 'text',
         title: node.title,
-        text: node.text ?? "",
+        text: node.text ?? '',
       });
     else if (!seen.has(node.assetId!)) {
       seen.add(node.assetId!);
-      additions.push({ id: newId(), kind: "media", assetId: node.assetId! });
+      additions.push({ id: newId(), kind: 'media', assetId: node.assetId! });
     }
   }
   return append(element, additions);
@@ -83,7 +85,7 @@ export function moveElementReference(element: ElementRecord, id: string, directi
   const refs = elementReferences(element),
     index = refs.findIndex(ref => ref.id === id),
     target = index + direction;
-  if (index < 0) throw new Error("引用已不存在。");
+  if (index < 0) throw new Error('引用已不存在。');
   if (target < 0 || target >= refs.length) return createElementDraft(element);
   [refs[index], refs[target]] = [refs[target], refs[index]];
   return withElementReferences(element, refs);
@@ -101,16 +103,16 @@ export function editElementText(
 ): ElementRecord {
   const refs = elementReferences(element),
     index = refs.findIndex(ref => ref.id === id);
-  if (index < 0 || refs[index].kind !== "text") throw new Error("只能编辑文本引用。");
+  if (index < 0 || refs[index].kind !== 'text') throw new Error('只能编辑文本引用。');
   refs[index] = { ...refs[index], ...patch } as ElementReference;
   return withElementReferences(element, refs);
 }
 export function addElementText(element: ElementRecord, newId: () => string, title: string): ElementRecord {
-  return append(element, [{ id: newId(), kind: "text", title, text: "" }]);
+  return append(element, [{ id: newId(), kind: 'text', title, text: '' }]);
 }
 export class ElementSaveError extends Error {
   constructor(
-    readonly messageId: `catalog.elementValidation.${"name" | "description" | "references" | "missingMedia" | "text"}`,
+    readonly messageId: `catalog.elementValidation.${'name' | 'description' | 'references' | 'missingMedia' | 'text'}`,
   ) {
     super(messageId);
   }
@@ -120,18 +122,18 @@ export function prepareElementSave(element: ElementRecord, assets: Record<string
   const next = createElementDraft(element);
   next.name = next.name.trim();
   if (!next.name || next.name.length > ELEMENT_EDITOR_LIMITS.name)
-    throw new ElementSaveError("catalog.elementValidation.name");
+    throw new ElementSaveError('catalog.elementValidation.name');
   if (next.description.length > ELEMENT_EDITOR_LIMITS.description)
-    throw new ElementSaveError("catalog.elementValidation.description");
+    throw new ElementSaveError('catalog.elementValidation.description');
   const refs = elementReferences(next);
   if (refs.length > ELEMENT_EDITOR_LIMITS.references || new Set(refs.map(ref => ref.id)).size !== refs.length)
-    throw new ElementSaveError("catalog.elementValidation.references");
+    throw new ElementSaveError('catalog.elementValidation.references');
   for (const ref of refs) {
-    if (ref.kind === "media") {
-      if (!assets[ref.assetId] || !["image", "video", "audio"].includes(assets[ref.assetId].kind))
-        throw new ElementSaveError("catalog.elementValidation.missingMedia");
+    if (ref.kind === 'media') {
+      if (!assets[ref.assetId] || !['image', 'video', 'audio'].includes(assets[ref.assetId].kind))
+        throw new ElementSaveError('catalog.elementValidation.missingMedia');
     } else if (ref.title.length > ELEMENT_EDITOR_LIMITS.title || ref.text.length > ELEMENT_EDITOR_LIMITS.text)
-      throw new ElementSaveError("catalog.elementValidation.text");
+      throw new ElementSaveError('catalog.elementValidation.text');
   }
   return next;
 }
@@ -157,7 +159,7 @@ export class ElementEditorSession {
   }
   begin(): symbol | undefined {
     if (!this.active || !this.valid || this.pending) return;
-    return (this.operation = Symbol("element-operation"));
+    return (this.operation = Symbol('element-operation'));
   }
   accepts(token: symbol): boolean {
     return this.active && this.valid && this.operation === token;

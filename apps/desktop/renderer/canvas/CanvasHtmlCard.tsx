@@ -1,19 +1,19 @@
-import { Film, FolderOpen, Globe, ImagePlus, LoaderCircle } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Film, FolderOpen, Globe, ImagePlus, LoaderCircle } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   MEASURE_CANVAS_HTML,
   WAIT_FOR_CANVAS_HTML_MEDIA,
   animationCardHeight,
   canvasHtmlContent,
   webpageCardHeight,
-} from "../../../../packages/shared/domain/canvas-html";
-import type { CanvasNode, Project } from "../../../../packages/shared/ipc/types";
-import { PreviewCloseButton } from "./PreviewCloseButton";
-import { IconButton, Popover } from "./ui";
-import { Select } from "../shared-ui/Select";
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import { WebpageShareModal } from "./WebpageShareModal";
-import "./canvas-html.css";
+} from '../../../../packages/shared/domain/canvas-html';
+import type { CanvasNode, Project } from '../../../../packages/shared/ipc/types';
+import { PreviewCloseButton } from './PreviewCloseButton';
+import { IconButton, Popover } from './ui';
+import { Select } from '../shared-ui/Select';
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import { WebpageShareModal } from './WebpageShareModal';
+import './canvas-html.css';
 
 // Last snapshot seen per webpage node, so a card that is parked (off-screen or at placeholder zoom)
 // keeps its picture without a live page.
@@ -70,11 +70,11 @@ export function CanvasHtmlCard({
   onPreviewCloseRef.current = onPreviewClose;
   const hasPreviewClose = Boolean(onPreviewClose);
 
-  const bodyAriaLabel = t("webpageCard.bodyAria");
+  const bodyAriaLabel = t('webpageCard.bodyAria');
   const bodyAriaLabelRef = useRef(bodyAriaLabel);
   bodyAriaLabelRef.current = bodyAriaLabel;
   useEffect(() => {
-    mount.current?.querySelector("webview")?.setAttribute("aria-label", bodyAriaLabel);
+    mount.current?.querySelector('webview')?.setAttribute('aria-label', bodyAriaLabel);
   }, [bodyAriaLabel]);
   useEffect(() => {
     if (!live) return;
@@ -99,11 +99,11 @@ export function CanvasHtmlCard({
       if (!active) return api.releaseCanvasHtmlCard(card.id);
       id = card.id;
       if (card.snapshotUrl) remember(card.snapshotUrl);
-      const guest = (view = document.createElement("webview"));
-      guest.setAttribute("partition", card.partition);
-      guest.setAttribute("aria-label", bodyAriaLabelRef.current);
+      const guest = (view = document.createElement('webview'));
+      guest.setAttribute('partition', card.partition);
+      guest.setAttribute('aria-label', bodyAriaLabelRef.current);
       guest.tabIndex = hasPreviewClose ? 0 : -1;
-      guest.addEventListener("did-fail-load", event => {
+      guest.addEventListener('did-fail-load', event => {
         if (event.isMainFrame && event.errorCode !== -3) failed(event.errorDescription);
       });
       const measure = () => {
@@ -132,7 +132,7 @@ export function CanvasHtmlCard({
         }, failed);
       };
       {
-        guest.addEventListener("did-stop-loading", () => {
+        guest.addEventListener('did-stop-loading', () => {
           measure();
           if (!onHeightRef.current || observer) return;
           let width = container.clientWidth;
@@ -158,29 +158,29 @@ export function CanvasHtmlCard({
 
   if (!live)
     return (
-      <div className="webpage-card-content">
-        {parkedUrl && <img className="webpage-card-snapshot" src={parkedUrl} alt="" aria-hidden="true" />}
+      <div className='webpage-card-content'>
+        {parkedUrl && <img className='webpage-card-snapshot' src={parkedUrl} alt='' aria-hidden='true' />}
       </div>
     );
   // An animated page lays out in its declared render viewport; card and preview both scale the whole frame to fit.
   const scale = stage && box ? Math.min(box.width / stage.width, box.height / stage.height) : undefined;
   return (
-    <div className="webpage-card-content" ref={frame}>
+    <div className='webpage-card-content' ref={frame}>
       <div
-        className="webpage-card-viewport"
+        className='webpage-card-viewport'
         data-interactive={Boolean(onPreviewClose) || undefined}
         data-ready={ready || undefined}
         ref={mount}
-        data-stage={stage ? "" : undefined}
+        data-stage={stage ? '' : undefined}
         style={
           stage
             ? { width: stage.width, height: stage.height, transform: `translate(-50%, -50%) scale(${scale ?? 0})` }
             : undefined
         }
       />
-      {snapshotUrl && <img className="webpage-card-snapshot" src={snapshotUrl} alt="" aria-hidden="true" />}
+      {snapshotUrl && <img className='webpage-card-snapshot' src={snapshotUrl} alt='' aria-hidden='true' />}
       {error && (
-        <div className="text-content" role="alert">
+        <div className='text-content' role='alert'>
           {error}
         </div>
       )}
@@ -188,7 +188,7 @@ export function CanvasHtmlCard({
   );
 }
 
-export type WebpageOutput = { kind: "image"; assetId: string } | { kind: "video"; assetId: string; editNodeId: string };
+export type WebpageOutput = { kind: 'image'; assetId: string } | { kind: 'video'; assetId: string; editNodeId: string };
 
 type WebpageOutputActionsProps = {
   project: Project;
@@ -203,27 +203,27 @@ export function WebpageOutputActions({ project, node, notify, onOutput, capture 
   const videoPanelId = useId();
   const [videoOpen, setVideoOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [targetId, setTargetId] = useState("");
-  const [pending, setPending] = useState<"image" | "video">();
+  const [targetId, setTargetId] = useState('');
+  const [pending, setPending] = useState<'image' | 'video'>();
   const animation = node.html!.animation;
   const edits = animation && videoOpen ? project.nodes.filter(candidate => candidate.edit) : [];
   const target = edits.find(edit => edit.id === targetId) ?? edits[0];
-  const convert = async (destination: { kind: "image" } | { kind: "video"; edit: CanvasNode }) => {
+  const convert = async (destination: { kind: 'image' } | { kind: 'video'; edit: CanvasNode }) => {
     setPending(destination.kind);
     try {
-      if (destination.kind === "image") {
+      if (destination.kind === 'image') {
         const { assetId } = await capture();
-        onOutput?.(node.id, { kind: "image", assetId });
-        notify(t("webpageCard.capturedImage"));
+        onOutput?.(node.id, { kind: 'image', assetId });
+        notify(t('webpageCard.capturedImage'));
       } else {
         const { assetId, editNodeId } = await window.studio.renderCanvasHtmlVideo({
           projectId: project.id,
           nodeId: node.id,
           editNodeId: destination.edit.id,
         });
-        onOutput?.(node.id, { kind: "video", assetId, editNodeId });
+        onOutput?.(node.id, { kind: 'video', assetId, editNodeId });
         setVideoOpen(false);
-        notify(t("webpageCard.renderedVideo", { title: destination.edit.title }));
+        notify(t('webpageCard.renderedVideo', { title: destination.edit.title }));
       }
     } catch (error) {
       notify(error instanceof Error ? error.message : String(error));
@@ -234,39 +234,39 @@ export function WebpageOutputActions({ project, node, notify, onOutput, capture 
   return (
     <>
       <IconButton
-        label={t(pending === "image" ? "webpageCard.capturingImage" : "webpageCard.captureImage")}
+        label={t(pending === 'image' ? 'webpageCard.capturingImage' : 'webpageCard.captureImage')}
         disabled={Boolean(pending)}
-        onClick={() => void convert({ kind: "image" })}
+        onClick={() => void convert({ kind: 'image' })}
       >
-        {pending === "image" ? <LoaderCircle size={14} className="spin" /> : <ImagePlus size={14} />}
+        {pending === 'image' ? <LoaderCircle size={14} className='spin' /> : <ImagePlus size={14} />}
       </IconButton>
       {animation && (
-        <div className="relative">
+        <div className='relative'>
           <IconButton
-            label={t(pending === "video" ? "webpageCard.renderingVideo" : "webpageCard.renderVideo")}
+            label={t(pending === 'video' ? 'webpageCard.renderingVideo' : 'webpageCard.renderVideo')}
             disabled={Boolean(pending)}
             data-popover-anchor
             aria-expanded={videoOpen}
             aria-controls={videoOpen ? videoPanelId : undefined}
             onClick={() => setVideoOpen(open => !open)}
           >
-            {pending === "video" ? <LoaderCircle size={14} className="spin" /> : <Film size={14} />}
+            {pending === 'video' ? <LoaderCircle size={14} className='spin' /> : <Film size={14} />}
           </IconButton>
           {videoOpen && (
             <Popover
-              label={t("webpageCard.videoOutput")}
-              className="webpage-video-output"
+              label={t('webpageCard.videoOutput')}
+              className='webpage-video-output'
               onClose={() => setVideoOpen(false)}
             >
               <div id={videoPanelId}>
                 {target ? (
                   <>
-                    <div className="webpage-video-target">
+                    <div className='webpage-video-target'>
                       {edits.length > 1 ? (
                         <label>
-                          {t("webpageCard.saveToEditPool")}
+                          {t('webpageCard.saveToEditPool')}
                           <Select
-                            size="sm"
+                            size='sm'
                             value={target.id}
                             disabled={Boolean(pending)}
                             onChange={setTargetId}
@@ -274,18 +274,18 @@ export function WebpageOutputActions({ project, node, notify, onOutput, capture 
                           />
                         </label>
                       ) : (
-                        <span>{t("webpageCard.saveToNamedEditPool", { title: target.title })}</span>
+                        <span>{t('webpageCard.saveToNamedEditPool', { title: target.title })}</span>
                       )}
                       <button
-                        type="button"
+                        type='button'
                         disabled={Boolean(pending)}
-                        onClick={() => void convert({ kind: "video", edit: target })}
+                        onClick={() => void convert({ kind: 'video', edit: target })}
                       >
-                        {t(pending === "video" ? "webpageCard.generatingMp4" : "webpageCard.generateMp4")}
+                        {t(pending === 'video' ? 'webpageCard.generatingMp4' : 'webpageCard.generateMp4')}
                       </button>
                     </div>
-                    <div className="webpage-video-details">
-                      {t("webpageCard.videoDetails", {
+                    <div className='webpage-video-details'>
+                      {t('webpageCard.videoDetails', {
                         duration: animation.durationSeconds,
                         width: animation.width,
                         height: animation.height,
@@ -294,14 +294,14 @@ export function WebpageOutputActions({ project, node, notify, onOutput, capture 
                     </div>
                   </>
                 ) : (
-                  <div className="webpage-video-details">{t("webpageCard.noEditHint")}</div>
+                  <div className='webpage-video-details'>{t('webpageCard.noEditHint')}</div>
                 )}
               </div>
             </Popover>
           )}
         </div>
       )}
-      <IconButton label={t("webpageShare.modalTitle")} disabled={Boolean(pending)} onClick={() => setShareOpen(true)}>
+      <IconButton label={t('webpageShare.modalTitle')} disabled={Boolean(pending)} onClick={() => setShareOpen(true)}>
         <Globe size={14} />
       </IconButton>
       {shareOpen && (
@@ -328,15 +328,15 @@ export function CanvasHtmlPreview({
   project: Project;
   node: CanvasNode;
   outputs: readonly WebpageOutput[];
-  onOutput: WebpageOutputActionsProps["onOutput"];
-  notify: WebpageOutputActionsProps["notify"];
+  onOutput: WebpageOutputActionsProps['onOutput'];
+  notify: WebpageOutputActionsProps['notify'];
   onClose: () => void;
 }) {
   const t = useDesktopMessage();
   const preview = useRef<HTMLElement>(null);
   const [finderOpen, setFinderOpen] = useState(false);
   const revealLabel = t(
-    window.studio.platformFeatures.macChrome ? "webpageCard.revealInFinder" : "webpageCard.revealInExplorer",
+    window.studio.platformFeatures.macChrome ? 'webpageCard.revealInFinder' : 'webpageCard.revealInExplorer',
   );
   const reveal = (output: WebpageOutput) => {
     setFinderOpen(false);
@@ -344,7 +344,7 @@ export function CanvasHtmlPreview({
       .revealAssetInFinder({
         projectId: project.id,
         assetId: output.assetId,
-        ...(output.kind === "video" ? { editNodeId: output.editNodeId } : {}),
+        ...(output.kind === 'video' ? { editNodeId: output.editNodeId } : {}),
       })
       .catch(error => notify(error instanceof Error ? error.message : String(error)));
   };
@@ -359,13 +359,13 @@ export function CanvasHtmlPreview({
 
   return (
     <section
-      className="text-document-editor webpage-preview"
-      role="dialog"
+      className='text-document-editor webpage-preview'
+      role='dialog'
       aria-label={node.title}
       ref={preview}
       tabIndex={-1}
       onKeyDown={event => {
-        if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
         event.preventDefault();
         event.stopPropagation();
         onClose();
@@ -373,12 +373,12 @@ export function CanvasHtmlPreview({
     >
       <header>
         <span>{node.title}</span>
-        <div className="webpage-preview-actions">
+        <div className='webpage-preview-actions'>
           {outputs.length > 0 && (
-            <div className="relative">
+            <div className='relative'>
               <button
-                type="button"
-                className="preview-close"
+                type='button'
+                className='preview-close'
                 aria-label={revealLabel}
                 title={revealLabel}
                 data-popover-anchor
@@ -388,26 +388,26 @@ export function CanvasHtmlPreview({
                   else setFinderOpen(open => !open);
                 }}
               >
-                <FolderOpen size={18} aria-hidden="true" />
+                <FolderOpen size={18} aria-hidden='true' />
               </button>
               {finderOpen && (
-                <Popover label={revealLabel} className="webpage-finder-menu" onClose={() => setFinderOpen(false)}>
+                <Popover label={revealLabel} className='webpage-finder-menu' onClose={() => setFinderOpen(false)}>
                   {outputs.map(output => (
-                    <button key={output.kind} type="button" role="menuitem" onClick={() => reveal(output)}>
-                      {t(output.kind === "image" ? "webpageCard.outputImage" : "webpageCard.outputVideo")}
+                    <button key={output.kind} type='button' role='menuitem' onClick={() => reveal(output)}>
+                      {t(output.kind === 'image' ? 'webpageCard.outputImage' : 'webpageCard.outputVideo')}
                     </button>
                   ))}
                 </Popover>
               )}
             </div>
           )}
-          <PreviewCloseButton label={t("webpageCard.closePreview")} onClick={onClose} />
+          <PreviewCloseButton label={t('webpageCard.closePreview')} onClick={onClose} />
         </div>
       </header>
       <div
-        className="node-toolbar text-node-toolbar webpage-preview-toolbar"
-        role="toolbar"
-        aria-label={t("canvasUi.webpageToolbar")}
+        className='node-toolbar text-node-toolbar webpage-preview-toolbar'
+        role='toolbar'
+        aria-label={t('canvasUi.webpageToolbar')}
       >
         <WebpageOutputActions
           project={project}
@@ -415,8 +415,8 @@ export function CanvasHtmlPreview({
           notify={notify}
           onOutput={onOutput}
           capture={() => {
-            const guest = preview.current!.querySelector<Electron.WebviewTag>("webview");
-            if (!guest) throw new Error(t("webpageCard.bodyNotLoaded"));
+            const guest = preview.current!.querySelector<Electron.WebviewTag>('webview');
+            if (!guest) throw new Error(t('webpageCard.bodyNotLoaded'));
             return window.studio.captureCanvasHtmlCard({
               projectId: project.id,
               nodeId: node.id,

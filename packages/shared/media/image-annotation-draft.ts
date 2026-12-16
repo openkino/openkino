@@ -1,6 +1,6 @@
-import { z } from "zod";
-import { doodleMarksSchema, doodleFrameSchema } from "./image-doodle";
-import type { DoodleMark } from "./image-doodle";
+import { z } from 'zod';
+import { doodleMarksSchema, doodleFrameSchema } from './image-doodle';
+import type { DoodleMark } from './image-doodle';
 export const annotationMarksSignature = (marks: readonly DoodleMark[]) =>
   JSON.stringify(
     marks.map(mark => ({
@@ -24,7 +24,7 @@ export const annotationDraftMarksSchema = z
     z
       .object({
         id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$/),
-        tool: z.enum(["brush", "rectangle", "ellipse", "text", "arrow"]),
+        tool: z.enum(['brush', 'rectangle', 'ellipse', 'text', 'arrow']),
         color: z.string().regex(/^#[0-9a-f]{6}$/i),
         width: z.number().finite().min(1).max(100),
         points: z
@@ -47,15 +47,15 @@ export const annotationDraftMarksSchema = z
   .max(500)
   .superRefine((marks, ctx) => {
     const validation = marks.map(mark =>
-      mark.tool === "text" && typeof mark.text === "string" && !mark.text.trim() ? { ...mark, text: "draft" } : mark,
+      mark.tool === 'text' && typeof mark.text === 'string' && !mark.text.trim() ? { ...mark, text: 'draft' } : mark,
     );
     if (!doodleMarksSchema.safeParse(validation).success)
-      ctx.addIssue({ code: "custom", message: "标注草稿几何、文字或ID无效" });
+      ctx.addIssue({ code: 'custom', message: '标注草稿几何、文字或ID无效' });
   });
 export const annotationDraftToolSchema = z
   .object({
     nodeId: id,
-    action: z.enum(["read", "save", "discard"]),
+    action: z.enum(['read', 'save', 'discard']),
     sourceAssetId: id.optional(),
     marks: annotationDraftMarksSchema.optional(),
     expectedDraftVersion: z.number().int().min(0).optional(),
@@ -68,25 +68,25 @@ export const annotationDraftToolSchema = z
   })
   .strict()
   .superRefine((args, ctx) => {
-    const bad = (message: string) => ctx.addIssue({ code: "custom", message });
-    if (args.action === "read") {
+    const bad = (message: string) => ctx.addIssue({ code: 'custom', message });
+    if (args.action === 'read') {
       if ([args.sourceAssetId, args.marks, args.expectedDraftVersion, args.operationId].some(v => v !== undefined))
-        bad("读取草稿不接受写入参数");
+        bad('读取草稿不接受写入参数');
     } else {
       if ([args.offset, args.limit, args.includePoints, args.pointOffset, args.pointLimit].some(v => v !== undefined))
-        bad("写入草稿不接受分页参数");
+        bad('写入草稿不接受分页参数');
       if (args.expectedDraftVersion === undefined || args.operationId === undefined)
-        bad("写入草稿需要当前草稿版本和operationId");
-      if (args.action === "save" && (!args.sourceAssetId || args.marks === undefined))
-        bad("保存草稿需要源图片与完整标注");
-      if (args.action === "discard" && (args.sourceAssetId !== undefined || args.marks !== undefined))
-        bad("放弃草稿不接受源图片或标注参数");
+        bad('写入草稿需要当前草稿版本和operationId');
+      if (args.action === 'save' && (!args.sourceAssetId || args.marks === undefined))
+        bad('保存草稿需要源图片与完整标注');
+      if (args.action === 'discard' && (args.sourceAssetId !== undefined || args.marks !== undefined))
+        bad('放弃草稿不接受源图片或标注参数');
     }
   });
 export const annotationDraftRequestSchema = annotationDraftToolSchema.safeExtend({ projectId: id });
 export type AnnotationDraftRequest = z.infer<typeof annotationDraftRequestSchema>;
 export interface AnnotationDraftResult {
-  state: "empty" | "saved" | "source_changed";
+  state: 'empty' | 'saved' | 'source_changed';
   projectId: string;
   nodeId: string;
   version: number;
@@ -113,4 +113,4 @@ export const annotationDraftRecordSchema = z
     signature: z.string().regex(/^[a-f0-9]{64}$/),
   })
   .strict()
-  .refine(record => (record.sourceAssetId === undefined) === (record.marks === undefined), "草稿记录不完整");
+  .refine(record => (record.sourceAssetId === undefined) === (record.marks === undefined), '草稿记录不完整');

@@ -11,7 +11,7 @@
   border-radius: var(--prompt-status-radius, 14px);
   pointer-events: none;
 }
-.prompt-generation-status[data-prompt-state="unknown"] {
+.prompt-generation-status[data-prompt-state='unknown'] {
   box-shadow: none;
 }
 .prompt-generation-badge {
@@ -36,7 +36,7 @@
   white-space: nowrap;
   pointer-events: auto;
 }
-[data-prompt-state="unknown"] > .prompt-generation-badge {
+[data-prompt-state='unknown'] > .prompt-generation-badge {
   color: var(--ok-n200);
 }
 .prompt-generation-badge:focus-visible {

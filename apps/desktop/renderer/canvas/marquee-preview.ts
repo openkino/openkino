@@ -1,5 +1,5 @@
-import type { Bounds } from "../../../../packages/shared/domain/geometry";
-import { FrameUpdate } from "./frame-update";
+import type { Bounds } from '../../../../packages/shared/domain/geometry';
+import { FrameUpdate } from './frame-update';
 
 /** Pointer paint stays outside React's media-node tree; only membership changes
  * require a selection update. Keep the latest rectangle once per paint. */
@@ -16,8 +16,8 @@ export class MarqueePreview {
         const parent = host();
         if (!parent) return;
         if (!this.element) {
-          this.element = document.createElement("div");
-          this.element.className = "selection-box";
+          this.element = document.createElement('div');
+          this.element.className = 'selection-box';
           parent.append(this.element);
         }
         Object.assign(this.element.style, {

@@ -25,7 +25,7 @@
 /* A spread shadow paints the shell around the surface's rounded hole, so nodes panned under the frame are hidden
    while the dot grid keeps one origin with the camera. */
 .app:has(> .shell-tabstrip) .canvas::after {
-  content: "";
+  content: '';
   position: absolute;
   z-index: 20;
   inset: var(--canvas-surface-top) var(--canvas-surface-inset) var(--canvas-surface-inset) var(--canvas-toolbar-width);
@@ -158,11 +158,11 @@
 .shell-tab-home:hover,
 .shell-tab-new:hover,
 .shell-tab-all > button:hover,
-.shell-tab-all > button[aria-expanded="true"] {
+.shell-tab-all > button[aria-expanded='true'] {
   background: var(--ok-hover);
   color: var(--ok-fg);
 }
-.shell-tab-home[aria-current="page"] {
+.shell-tab-home[aria-current='page'] {
   background: var(--ok-shell-field);
   color: var(--ok-fg);
 }
@@ -193,7 +193,7 @@
 }
 /* Hairline dividers between neighbouring tabs, hidden next to the hovered or current tab. */
 .shell-tab + .shell-tab::before {
-  content: "";
+  content: '';
   position: absolute;
   left: -3px;
   top: 8px;
@@ -409,7 +409,7 @@
   margin-inline: 6px 8px;
 }
 .shell-tabstrip .platform-credits-anchor > button:hover,
-.shell-tabstrip .platform-credits-anchor > button[aria-expanded="true"],
+.shell-tabstrip .platform-credits-anchor > button[aria-expanded='true'],
 .shell-tabstrip .shell-tab-account:hover,
 .shell-tabstrip .shell-tab-feedback:hover {
   background: var(--ok-hover-strong);
@@ -476,7 +476,7 @@
   color: var(--ok-fg-muted);
 }
 .shell-feedback-field textarea,
-.shell-feedback-field input[type="text"] {
+.shell-feedback-field input[type='text'] {
   padding: 10px 12px;
   box-sizing: border-box;
   border: 1px solid var(--ok-border);
@@ -490,11 +490,11 @@
   height: 112px;
   resize: none;
 }
-.shell-feedback-field input[type="text"] {
+.shell-feedback-field input[type='text'] {
   height: 38px;
 }
 .shell-feedback-field textarea:focus,
-.shell-feedback-field input[type="text"]:focus {
+.shell-feedback-field input[type='text']:focus {
   border-color: var(--ok-outline);
 }
 .shell-feedback-field small {
@@ -516,7 +516,7 @@
   cursor: pointer;
   color: var(--ok-shell-text);
 }
-.shell-feedback-optin input[type="checkbox"] {
+.shell-feedback-optin input[type='checkbox'] {
   margin: 3px 0 0;
   accent-color: var(--ok-primary-button-bg);
   flex: none;

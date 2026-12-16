@@ -1,25 +1,25 @@
 #!/usr/bin/env node
-import { readFile } from "node:fs/promises";
-import { watch } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { randomUUID } from "node:crypto";
-import { spawn } from "node:child_process";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { CallToolRequestSchema, ElicitRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { ControlError, controlProfile, manageClients, pruneClients, selectedClients } from "./canvas-control-setup.mjs";
+import { readFile } from 'node:fs/promises';
+import { watch } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { CallToolRequestSchema, ElicitRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { ControlError, controlProfile, manageClients, pruneClients, selectedClients } from './canvas-control-setup.mjs';
 
-import { summarizeTools, discoverTools } from "./canvas-tool-discovery.mjs";
-import { actionHelp, compactToolResult } from "./canvas-action-help.mjs";
-import { createImageOutput } from "./canvas-image-output.mjs";
-import { agentClientId, hostAgentProcess, knownAgentName } from "./canvas-agent-identity.mjs";
-import { externalServerInstructions } from "../../packages/shared/ipc/browser-view-guidance.ts";
-import { formatExternalAgentInstructions } from "../../packages/shared/ipc/external-agent-instructions.mjs";
-import brand from "../../packages/shared/brand.json" with { type: "json" };
+import { summarizeTools, discoverTools } from './canvas-tool-discovery.mjs';
+import { actionHelp, compactToolResult } from './canvas-action-help.mjs';
+import { createImageOutput } from './canvas-image-output.mjs';
+import { agentClientId, hostAgentProcess, knownAgentName } from './canvas-agent-identity.mjs';
+import { externalServerInstructions } from '../../packages/shared/ipc/browser-view-guidance.ts';
+import { formatExternalAgentInstructions } from '../../packages/shared/ipc/external-agent-instructions.mjs';
+import brand from '../../packages/shared/brand.json' with { type: 'json' };
 
 const args = process.argv.slice(2);
 let currentRoot;
@@ -27,23 +27,23 @@ let currentCommand;
 const take = name => {
   const index = args.indexOf(name);
   if (index < 0) return undefined;
-  if (!args[index + 1] || args[index + 1].startsWith("--"))
-    throw new ControlError("INVALID_ARGUMENTS", `Missing ${name} value`, "Run --help for syntax.");
+  if (!args[index + 1] || args[index + 1].startsWith('--'))
+    throw new ControlError('INVALID_ARGUMENTS', `Missing ${name} value`, 'Run --help for syntax.');
   return args.splice(index, 2)[1];
 };
 
-const terminalTaskStatuses = new Set(["succeeded", "failed", "cancelled", "interrupted"]);
+const terminalTaskStatuses = new Set(['succeeded', 'failed', 'cancelled', 'interrupted']);
 const taskIdPattern = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/;
 
 // Claude hooks wrap responses differently across SDK/MCP versions. Only collect
 // named task handles. Node IDs, operation IDs and arbitrary strings are not task handles.
 export function parseWaitHook(input) {
-  const hook = typeof input === "string" ? JSON.parse(input) : input;
+  const hook = typeof input === 'string' ? JSON.parse(input) : input;
   const taskIds = new Set(),
     projectIds = new Set();
   const visit = (value, depth = 0) => {
     if (depth > 24 || value == null) return;
-    if (typeof value === "string") {
+    if (typeof value === 'string') {
       if (/^\s*[[{]/.test(value)) {
         try {
           visit(JSON.parse(value), depth + 1);
@@ -55,12 +55,12 @@ export function parseWaitHook(input) {
       for (const item of value) visit(item, depth + 1);
       return;
     }
-    if (typeof value !== "object") return;
-    if (typeof value.taskId === "string") taskIds.add(value.taskId);
-    if (Array.isArray(value.taskIds)) for (const id of value.taskIds) if (typeof id === "string") taskIds.add(id);
+    if (typeof value !== 'object') return;
+    if (typeof value.taskId === 'string') taskIds.add(value.taskId);
+    if (Array.isArray(value.taskIds)) for (const id of value.taskIds) if (typeof id === 'string') taskIds.add(id);
     // Serialized task records (canvas_generate_media returns { task: { id, taskVersion, ... } }).
-    if (typeof value.id === "string" && typeof value.taskVersion === "string") taskIds.add(value.id);
-    if (typeof value.projectId === "string") projectIds.add(value.projectId);
+    if (typeof value.id === 'string' && typeof value.taskVersion === 'string') taskIds.add(value.id);
+    if (typeof value.projectId === 'string') projectIds.add(value.projectId);
     for (const child of Object.values(value)) visit(child, depth + 1);
   };
   visit(hook?.tool_response);
@@ -74,14 +74,14 @@ export function parseWaitHook(input) {
 function waitData(result) {
   if (result?.isError)
     throw new ControlError(
-      "WAIT_TOOL_FAILED",
-      "OpenKino task wait was rejected.",
+      'WAIT_TOOL_FAILED',
+      'OpenKino task wait was rejected.',
       result.content
-        ?.filter(item => item.type === "text")
+        ?.filter(item => item.type === 'text')
         .map(item => item.text)
-        .join("\n") || "Check the original task and project binding; do not resubmit generation.",
+        .join('\n') || 'Check the original task and project binding; do not resubmit generation.',
     );
-  const text = result?.content?.find(item => item.type === "text")?.text;
+  const text = result?.content?.find(item => item.type === 'text')?.text;
   if (text !== undefined) return JSON.parse(text);
   return result?.data ?? result;
 }
@@ -93,7 +93,7 @@ export async function waitForTasks(
   call,
   now = Date.now,
 ) {
-  if (!taskIds.length) return { exitCode: 0, summary: "", tasks: [] };
+  if (!taskIds.length) return { exitCode: 0, summary: '', tasks: [] };
   if (
     taskIds.length > 50 ||
     taskIds.some(id => !taskIdPattern.test(id)) ||
@@ -103,18 +103,18 @@ export async function waitForTasks(
     timeout > 2147483
   )
     throw new ControlError(
-      "INVALID_ARGUMENTS",
-      "Wait requires 1–50 unique task IDs and timeout >0 and <=2147483 seconds.",
-      "Use wait --task ID[,ID] [--binding-id ID] [--timeout 14400] [--rewake].",
+      'INVALID_ARGUMENTS',
+      'Wait requires 1–50 unique task IDs and timeout >0 and <=2147483 seconds.',
+      'Use wait --task ID[,ID] [--binding-id ID] [--timeout 14400] [--rewake].',
     );
   const deadline = now() + timeout * 1000;
   const invoke = async (name, input) => {
     const remaining = deadline - now();
     if (remaining <= 0)
       throw new ControlError(
-        "WAIT_TIMEOUT",
-        "Timed out waiting for tasks.",
-        "Query the same task IDs; no generation was resubmitted.",
+        'WAIT_TIMEOUT',
+        'Timed out waiting for tasks.',
+        'Query the same task IDs; no generation was resubmitted.',
       );
     let timer;
     try {
@@ -126,9 +126,9 @@ export async function waitForTasks(
               () =>
                 reject(
                   new ControlError(
-                    "WAIT_TIMEOUT",
-                    "Timed out waiting for tasks.",
-                    "Query the same task IDs; no generation was resubmitted.",
+                    'WAIT_TIMEOUT',
+                    'Timed out waiting for tasks.',
+                    'Query the same task IDs; no generation was resubmitted.',
                   ),
                 ),
               remaining,
@@ -142,7 +142,7 @@ export async function waitForTasks(
   };
   let ownsBinding = false;
   if (!bindingId) {
-    const available = (await invoke("list_projects", {})).windows;
+    const available = (await invoke('list_projects', {})).windows;
     if (!projectId) {
       // A bare task handle can be resolved by public, read-only queries. Probe
       // every distinct open project and require one exact, complete match.
@@ -151,33 +151,33 @@ export async function waitForTasks(
       let retained;
       try {
         const projects = new Map(
-          available.filter(window => typeof window.projectId === "string").map(window => [window.projectId, window]),
+          available.filter(window => typeof window.projectId === 'string').map(window => [window.projectId, window]),
         );
         for (const window of projects.values()) {
-          const candidate = await invoke("target_project", {
+          const candidate = await invoke('target_project', {
             windowId: window.windowId,
             projectId: window.projectId,
-            access: "read",
+            access: 'read',
             clientId: randomUUID(),
-            clientName: "OpenKino task discovery",
+            clientName: 'OpenKino task discovery',
           });
-          if (typeof candidate.bindingId !== "string") throw new Error("Missing discovery binding");
+          if (typeof candidate.bindingId !== 'string') throw new Error('Missing discovery binding');
           candidates.push(candidate.bindingId);
           try {
-            const data = await invoke("track_progress", { bindingId: candidate.bindingId, taskIds });
+            const data = await invoke('track_progress', { bindingId: candidate.bindingId, taskIds });
             if (Array.isArray(data.tasks) && taskIds.every(id => data.tasks.some(task => task.id === id)))
               matches.push({ bindingId: candidate.bindingId, projectId: window.projectId });
           } catch (error) {
-            if (!(error instanceof ControlError) || error.code !== "WAIT_TOOL_FAILED") throw error;
+            if (!(error instanceof ControlError) || error.code !== 'WAIT_TOOL_FAILED') throw error;
           }
         }
         if (matches.length !== 1)
           throw new ControlError(
-            matches.length ? "WAIT_TASK_AMBIGUOUS" : "WAIT_TASK_NOT_FOUND",
+            matches.length ? 'WAIT_TASK_AMBIGUOUS' : 'WAIT_TASK_NOT_FOUND',
             matches.length
-              ? "The task IDs match more than one open project."
-              : "No open project contains every requested task ID.",
-            "Pass the original --binding-id or --project-id, or open the original project. Do not resubmit generation.",
+              ? 'The task IDs match more than one open project.'
+              : 'No open project contains every requested task ID.',
+            'Pass the original --binding-id or --project-id, or open the original project. Do not resubmit generation.',
           );
         retained = matches[0].bindingId;
         bindingId = retained;
@@ -185,52 +185,52 @@ export async function waitForTasks(
         ownsBinding = true;
       } finally {
         await Promise.allSettled(
-          candidates.filter(id => id !== retained).map(id => call("target_project", { bindingId: id }, 3000)),
+          candidates.filter(id => id !== retained).map(id => call('target_project', { bindingId: id }, 3000)),
         );
       }
     } else {
       const windows = available.filter(window => window.projectId === projectId);
       if (windows.length !== 1)
         throw new ControlError(
-          "WAIT_PROJECT_AMBIGUOUS",
+          'WAIT_PROJECT_AMBIGUOUS',
           "The task's project is not uniquely open.",
-          "Open exactly one window for the original project, or pass its existing --binding-id.",
+          'Open exactly one window for the original project, or pass its existing --binding-id.',
         );
       bindingId = (
-        await invoke("target_project", {
+        await invoke('target_project', {
           windowId: windows[0].windowId,
           projectId,
-          access: "read",
+          access: 'read',
           clientId: randomUUID(),
-          clientName: "OpenKino task wait",
+          clientName: 'OpenKino task wait',
         })
       ).bindingId;
-      if (typeof bindingId !== "string") throw new Error("Missing wait binding");
+      if (typeof bindingId !== 'string') throw new Error('Missing wait binding');
       ownsBinding = true;
     }
   }
   const tasks = new Map(),
     nodes = new Map();
   const snapshot = async () => {
-    const data = await invoke("track_progress", { bindingId, action: "get", taskIds, waitMs: 0 });
+    const data = await invoke('track_progress', { bindingId, action: 'get', taskIds, waitMs: 0 });
     projectId ??= data.projectId;
     for (const task of data.tasks ?? [])
       if (taskIds.includes(task.id)) tasks.set(task.id, { ...tasks.get(task.id), ...task });
     if (tasks.size !== taskIds.length)
       throw new ControlError(
-        "WAIT_TASK_MISSING",
-        "The original task could not be read.",
-        "Check track_progress with the same IDs and project. Do not resubmit generation.",
+        'WAIT_TASK_MISSING',
+        'The original task could not be read.',
+        'Check track_progress with the same IDs and project. Do not resubmit generation.',
       );
   };
   try {
     // Capture the cursor BEFORE the snapshot so a completion between the initial
     // read and subscription is retained by the event stream.
     // `types` selects the event stream; taskIds alone would read task snapshots, which carry no cursor.
-    let batch = await invoke("track_progress", {
+    let batch = await invoke('track_progress', {
       bindingId,
       taskIds,
-      types: ["task.succeeded", "task.failed", "task.cancelled", "task.interrupted"],
+      types: ['task.succeeded', 'task.failed', 'task.cancelled', 'task.interrupted'],
       waitMs: 0,
     });
     let cursor = batch.lastSeq,
@@ -238,7 +238,7 @@ export async function waitForTasks(
     projectId ??= batch.projectId;
     await snapshot();
     while (taskIds.some(id => !terminalTaskStatuses.has(tasks.get(id)?.status))) {
-      batch = await invoke("track_progress", {
+      batch = await invoke('track_progress', {
         bindingId,
         taskIds,
         afterSeq: cursor,
@@ -257,10 +257,10 @@ export async function waitForTasks(
     }
     const nodeIds = [...new Set([...tasks.values()].map(task => task.nodeId).filter(Boolean))];
     for (let offset = 0; offset < nodeIds.length; offset += 8) {
-      const data = await invoke("canvas_read_nodes", {
+      const data = await invoke('canvas_read_nodes', {
         bindingId,
         nodeIds: nodeIds.slice(offset, offset + 8),
-        fields: ["title"],
+        fields: ['title'],
       });
       for (const node of data.nodes ?? []) nodes.set(node.id ?? node.nodeId, node);
     }
@@ -280,16 +280,16 @@ export async function waitForTasks(
     const summary = results
       .map(
         task =>
-          `${task.status === "succeeded" ? "SUCCESS" : "FAILED"} ${String(task.nodeTitle).replace(/[\r\n]/g, " ")} (${task.taskId}; ${task.status})${task.deepLink ? ` ${task.deepLink}` : ""}${task.error === undefined ? "" : ` error=${JSON.stringify(task.error)}`}`,
+          `${task.status === 'succeeded' ? 'SUCCESS' : 'FAILED'} ${String(task.nodeTitle).replace(/[\r\n]/g, ' ')} (${task.taskId}; ${task.status})${task.deepLink ? ` ${task.deepLink}` : ''}${task.error === undefined ? '' : ` error=${JSON.stringify(task.error)}`}`,
       )
-      .join("\n");
+      .join('\n');
     return { exitCode: rewake ? 2 : 0, summary, tasks: results };
   } finally {
-    if (ownsBinding) await call("target_project", { bindingId }, 3000).catch(() => {});
+    if (ownsBinding) await call('target_project', { bindingId }, 3000).catch(() => {});
   }
 }
 
-const reconnectableWaitErrors = new Set(["CONNECTION_FAILED", "DESCRIPTOR_UNAVAILABLE", "INVALID_DESCRIPTOR"]);
+const reconnectableWaitErrors = new Set(['CONNECTION_FAILED', 'DESCRIPTOR_UNAVAILABLE', 'INVALID_DESCRIPTOR']);
 /** App restarts rotate the endpoint and drop bindings; rediscover the project until the deadline. */
 export async function waitWithReconnect(
   options,
@@ -321,13 +321,13 @@ export async function waitWithReconnect(
       // explicit disconnect ("连接已结束") is honoured, not retried.
       const aborted =
         error instanceof ControlError &&
-        error.code === "WAIT_TOOL_FAILED" &&
-        /\baborted\b|指定画布窗口不可用|应用正在退出|原窗口已关闭/i.test(error.nextAction ?? "");
+        error.code === 'WAIT_TOOL_FAILED' &&
+        /\baborted\b|指定画布窗口不可用|应用正在退出|原窗口已关闭/i.test(error.nextAction ?? '');
       const retryable =
         error instanceof ControlError &&
         (reconnectableWaitErrors.has(error.code) ||
           aborted ||
-          (reconnecting && ["WAIT_TASK_NOT_FOUND", "WAIT_PROJECT_AMBIGUOUS"].includes(error.code)));
+          (reconnecting && ['WAIT_TASK_NOT_FOUND', 'WAIT_PROJECT_AMBIGUOUS'].includes(error.code)));
       outageSince ??= now();
       if (!retryable || remaining <= retryMs || now() - outageSince >= maxOutageMs) throw error;
       reconnecting = true;
@@ -341,92 +341,92 @@ export async function waitWithReconnect(
 async function main() {
   const activeClients = new Set();
   const defaultDataDir =
-    process.platform === "win32"
-      ? join(process.env.APPDATA || join(homedir(), "AppData", "Roaming"), brand.appName || "OpenKino")
-      : join(homedir(), "Library", "Application Support", brand.appName || "OpenKino");
-  const root = (currentRoot = resolve(take("--data-dir") ?? process.env.STUDIO_DATA_DIR ?? defaultDataDir));
-  const command = (currentCommand = args.shift() ?? "help");
-  if (["guide", "skills", "skill"].includes(command)) {
+    process.platform === 'win32'
+      ? join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), brand.appName || 'OpenKino')
+      : join(homedir(), 'Library', 'Application Support', brand.appName || 'OpenKino');
+  const root = (currentRoot = resolve(take('--data-dir') ?? process.env.STUDIO_DATA_DIR ?? defaultDataDir));
+  const command = (currentCommand = args.shift() ?? 'help');
+  if (['guide', 'skills', 'skill'].includes(command)) {
     const skillsRoot =
-      typeof __dirname === "string"
-        ? join(__dirname, "skills")
-        : fileURLToPath(new URL("../../skills", import.meta.url));
-    const { skills } = JSON.parse(await readFile(join(skillsRoot, "registry.json"), "utf8"));
-    if (command === "skill") {
+      typeof __dirname === 'string'
+        ? join(__dirname, 'skills')
+        : fileURLToPath(new URL('../../skills', import.meta.url));
+    const { skills } = JSON.parse(await readFile(join(skillsRoot, 'registry.json'), 'utf8'));
+    if (command === 'skill') {
       if (args.length !== 1 || !skills.some(skill => skill.id === args[0]))
         throw new ControlError(
-          "INVALID_ARGUMENTS",
-          "Unknown Skill id or invalid arguments.",
-          "Run skills for available ids.",
+          'INVALID_ARGUMENTS',
+          'Unknown Skill id or invalid arguments.',
+          'Run skills for available ids.',
         );
-      console.log(await readFile(join(skillsRoot, args[0], "SKILL.md"), "utf8"));
+      console.log(await readFile(join(skillsRoot, args[0], 'SKILL.md'), 'utf8'));
     } else {
       if (args.length)
-        throw new ControlError("INVALID_ARGUMENTS", "Unexpected arguments.", "Run guide or skills without arguments.");
-      if (command === "guide")
+        throw new ControlError('INVALID_ARGUMENTS', 'Unexpected arguments.', 'Run guide or skills without arguments.');
+      if (command === 'guide')
         console.log(
           formatExternalAgentInstructions(
             controlProfile(root).launcher,
             root,
             undefined,
-            typeof __OPENKINO_DISTRIBUTION__ !== "undefined" &&
+            typeof __OPENKINO_DISTRIBUTION__ !== 'undefined' &&
               __OPENKINO_DISTRIBUTION__ &&
-              brand.protocolScheme === "openkino",
+              brand.protocolScheme === 'openkino',
           ),
         );
-      console.log(skills.map(skill => `${skill.id}\t${skill.description}`).join("\n"));
+      console.log(skills.map(skill => `${skill.id}\t${skill.description}`).join('\n'));
     }
     return;
   }
   const clientId =
-    take("--client-id") ?? process.env.STUDIO_AGENT_CLIENT_ID ?? (command === "mcp" ? randomUUID() : undefined);
-  const toolName = command === "tools" ? take("--name") : undefined;
-  const toolSearch = command === "tools" ? take("--search") : undefined;
-  const toolWorkflow = command === "tools" ? take("--workflow") : undefined;
-  const toolAction = command === "tools" ? take("--action") : undefined;
-  const compactIndex = ["call", "windows"].includes(command) ? args.indexOf("--compact") : -1;
+    take('--client-id') ?? process.env.STUDIO_AGENT_CLIENT_ID ?? (command === 'mcp' ? randomUUID() : undefined);
+  const toolName = command === 'tools' ? take('--name') : undefined;
+  const toolSearch = command === 'tools' ? take('--search') : undefined;
+  const toolWorkflow = command === 'tools' ? take('--workflow') : undefined;
+  const toolAction = command === 'tools' ? take('--action') : undefined;
+  const compactIndex = ['call', 'windows'].includes(command) ? args.indexOf('--compact') : -1;
   const compact = compactIndex >= 0;
   if (compact) args.splice(compactIndex, 1);
-  const imagesDirectory = command === "call" ? take("--images-dir") : undefined;
+  const imagesDirectory = command === 'call' ? take('--images-dir') : undefined;
   let waitOptions;
-  if (command === "wait") {
-    const rawTasks = take("--task"),
-      bindingId = take("--binding-id"),
-      projectId = take("--project-id"),
-      rawTimeout = take("--timeout");
-    const fromHook = args.includes("--from-hook"),
-      rewake = args.includes("--rewake");
-    for (const flag of ["--from-hook", "--rewake"]) {
+  if (command === 'wait') {
+    const rawTasks = take('--task'),
+      bindingId = take('--binding-id'),
+      projectId = take('--project-id'),
+      rawTimeout = take('--timeout');
+    const fromHook = args.includes('--from-hook'),
+      rewake = args.includes('--rewake');
+    for (const flag of ['--from-hook', '--rewake']) {
       const index = args.indexOf(flag);
       if (index >= 0) args.splice(index, 1);
     }
     let hook = {};
     if (fromHook) {
-      let input = "";
+      let input = '';
       for await (const chunk of process.stdin) {
         input += chunk;
         if (Buffer.byteLength(input) > 4 * 1024 * 1024)
           throw new ControlError(
-            "INVALID_ARGUMENTS",
-            "Hook payload exceeds 4 MiB.",
-            "Supply only the original tool response.",
+            'INVALID_ARGUMENTS',
+            'Hook payload exceeds 4 MiB.',
+            'Supply only the original tool response.',
           );
       }
       try {
         hook = parseWaitHook(input);
       } catch {
         throw new ControlError(
-          "INVALID_ARGUMENTS",
-          "Hook input must be JSON.",
-          "Pipe the original PostToolUse hook payload to wait --from-hook.",
+          'INVALID_ARGUMENTS',
+          'Hook input must be JSON.',
+          'Pipe the original PostToolUse hook payload to wait --from-hook.',
         );
       }
     }
-    const taskIds = rawTasks === undefined ? (hook.taskIds ?? []) : rawTasks.split(",");
+    const taskIds = rawTasks === undefined ? (hook.taskIds ?? []) : rawTasks.split(',');
     if (args.length)
-      throw new ControlError("INVALID_ARGUMENTS", "Unexpected wait arguments.", "Run --help for syntax.");
+      throw new ControlError('INVALID_ARGUMENTS', 'Unexpected wait arguments.', 'Run --help for syntax.');
     if (!taskIds.length && fromHook) return;
-    if (!taskIds.length) throw new ControlError("INVALID_ARGUMENTS", "Missing task IDs.", "Use wait --task ID[,ID].");
+    if (!taskIds.length) throw new ControlError('INVALID_ARGUMENTS', 'Missing task IDs.', 'Use wait --task ID[,ID].');
     waitOptions = {
       taskIds,
       bindingId: bindingId ?? hook.bindingId,
@@ -438,26 +438,26 @@ async function main() {
   }
   if (toolAction !== undefined && !toolName)
     throw new ControlError(
-      "INVALID_ARGUMENTS",
-      "--action requires --name TOOL.",
-      "Search capability summaries first; request action parameters only when executing.",
+      'INVALID_ARGUMENTS',
+      '--action requires --name TOOL.',
+      'Search capability summaries first; request action parameters only when executing.',
     );
   if (toolSearch !== undefined && (!toolSearch.trim() || toolSearch.length > 200))
     throw new ControlError(
-      "INVALID_ARGUMENTS",
-      "Search needs 1–200 characters.",
-      "Use tools --search with short Chinese/English keywords.",
+      'INVALID_ARGUMENTS',
+      'Search needs 1–200 characters.',
+      'Use tools --search with short Chinese/English keywords.',
     );
-  const summaryIndex = command === "tools" ? args.indexOf("--summary") : -1;
+  const summaryIndex = command === 'tools' ? args.indexOf('--summary') : -1;
   const toolSummary = summaryIndex >= 0;
   if (toolSummary) args.splice(summaryIndex, 1);
   if (toolName && (toolSummary || toolSearch !== undefined || toolWorkflow !== undefined))
     throw new ControlError(
-      "INVALID_ARGUMENTS",
-      "Use tools --name TOOL alone, or tools --summary/--search KEYWORDS/--workflow WORKFLOW.",
-      "List the compact catalog, then request one exact schema.",
+      'INVALID_ARGUMENTS',
+      'Use tools --name TOOL alone, or tools --summary/--search KEYWORDS/--workflow WORKFLOW.',
+      'List the compact catalog, then request one exact schema.',
     );
-  if (["help", "--help", "-h"].includes(command)) {
+  if (['help', '--help', '-h'].includes(command)) {
     console.log(`OpenKino CLI — run this executable directly, do not cd into it:
   ${controlProfile(root).launcher}
 
@@ -522,44 +522,44 @@ Reuse returned IDs/versions. Read only missing fields; verify edited results.
 MCP stdout is reserved exclusively for protocol messages.`);
     return;
   }
-  if (!["mcp", "windows", "tools", "call", "setup", "doctor", "wait", "remove"].includes(command))
+  if (!['mcp', 'windows', 'tools', 'call', 'setup', 'doctor', 'wait', 'remove'].includes(command))
     throw new ControlError(
-      "INVALID_ARGUMENTS",
-      "Unknown command.",
-      "Use tools --summary, tools --search KEYWORDS, tools --name TOOL, windows, or call TOOL --input FILE.json. Run --help for connection syntax.",
+      'INVALID_ARGUMENTS',
+      'Unknown command.',
+      'Use tools --summary, tools --search KEYWORDS, tools --name TOOL, windows, or call TOOL --input FILE.json. Run --help for connection syntax.',
     );
-  const registrationCommand = ["setup", "doctor", "remove"].includes(command);
+  const registrationCommand = ['setup', 'doctor', 'remove'].includes(command);
   const flag = name => {
     const index = args.indexOf(name);
     if (index < 0) return false;
     args.splice(index, 1);
     return true;
   };
-  const pruneRequested = command === "doctor" && flag("--prune");
-  const pruneApply = pruneRequested && flag("--apply");
-  const desktopNumberArg = registrationCommand ? take("--desktop-number") : undefined;
+  const pruneRequested = command === 'doctor' && flag('--prune');
+  const pruneApply = pruneRequested && flag('--apply');
+  const desktopNumberArg = registrationCommand ? take('--desktop-number') : undefined;
   if (desktopNumberArg !== undefined && !/^[1-9][0-9]*$/.test(desktopNumberArg))
     throw new ControlError(
-      "INVALID_ARGUMENTS",
-      "Invalid desktop number.",
-      "Use --desktop-number with a positive integer.",
+      'INVALID_ARGUMENTS',
+      'Invalid desktop number.',
+      'Use --desktop-number with a positive integer.',
     );
   const desktopNumber = desktopNumberArg === undefined ? undefined : Number(desktopNumberArg);
   const registrationClient = registrationCommand
-    ? (take("--client") ?? (command === "doctor" ? "auto" : "claude"))
+    ? (take('--client') ?? (command === 'doctor' ? 'auto' : 'claude'))
     : undefined;
-  const registrationName = registrationCommand ? take("--name") : undefined;
+  const registrationName = registrationCommand ? take('--name') : undefined;
   if (registrationCommand) selectedClients(registrationClient);
-  if (command !== "call" && args.length)
-    throw new ControlError("INVALID_ARGUMENTS", "Unexpected arguments.", "Run --help for syntax.");
+  if (command !== 'call' && args.length)
+    throw new ControlError('INVALID_ARGUMENTS', 'Unexpected arguments.', 'Run --help for syntax.');
   // Read a fresh descriptor for each request. App restart rotates the endpoint
   // and token; reconnecting transport must never replay an uncertain write.
   const readDescriptor = async () => {
     let descriptor;
     try {
-      descriptor = JSON.parse(await readFile(join(resolve(root), "desktop-control", "connection.json"), "utf8"));
+      descriptor = JSON.parse(await readFile(join(resolve(root), 'desktop-control', 'connection.json'), 'utf8'));
     } catch (error) {
-      if (error.code === "ENOENT") return undefined;
+      if (error.code === 'ENOENT') return undefined;
       throw error;
     }
     if (
@@ -568,9 +568,9 @@ MCP stdout is reserved exclusively for protocol messages.`);
       !/^[a-f0-9]{64}$/.test(descriptor.token)
     )
       throw new ControlError(
-        "INVALID_DESCRIPTOR",
-        "Invalid local desktop connection descriptor.",
-        "Restart the intended OpenKino profile to refresh its local descriptor. No remote endpoint was contacted.",
+        'INVALID_DESCRIPTOR',
+        'Invalid local desktop connection descriptor.',
+        'Restart the intended OpenKino profile to refresh its local descriptor. No remote endpoint was contacted.',
       );
     return descriptor;
   };
@@ -581,7 +581,7 @@ MCP stdout is reserved exclusively for protocol messages.`);
       process.kill(descriptor.pid, 0);
       return descriptor;
     } catch (error) {
-      if (error.code === "ESRCH") return undefined;
+      if (error.code === 'ESRCH') return undefined;
       throw error;
     }
   };
@@ -592,48 +592,48 @@ MCP stdout is reserved exclusively for protocol messages.`);
     starting ??= (async () => {
       let launch;
       try {
-        launch = JSON.parse(await readFile(join(root, "desktop-control", "launch.json"), "utf8"));
+        launch = JSON.parse(await readFile(join(root, 'desktop-control', 'launch.json'), 'utf8'));
       } catch (error) {
-        if (error.code !== "ENOENT") throw error;
+        if (error.code !== 'ENOENT') throw error;
         throw new ControlError(
-          "DESCRIPTOR_UNAVAILABLE",
-          "Desktop control descriptor is unavailable.",
-          "Start the intended OpenKino profile once to install its launcher.",
+          'DESCRIPTOR_UNAVAILABLE',
+          'Desktop control descriptor is unavailable.',
+          'Start the intended OpenKino profile once to install its launcher.',
         );
       }
       const env = { ...process.env, STUDIO_DATA_DIR: root };
       delete env.ELECTRON_RUN_AS_NODE;
       const appBundle =
-        process.platform === "darwin"
+        process.platform === 'darwin'
           ? launch.executable.match(/^(.*?\.app)(?:\/Contents\/MacOS\/[^/]+)?$/)?.[1]
           : undefined;
       const envArgs = Object.entries(env)
-        .filter(([k, v]) => /^(?:STUDIO_|OPENKINO_|TEST_)/.test(k) && typeof v === "string")
-        .flatMap(([k, v]) => ["--env", `${k}=${v}`]);
+        .filter(([k, v]) => /^(?:STUDIO_|OPENKINO_|TEST_)/.test(k) && typeof v === 'string')
+        .flatMap(([k, v]) => ['--env', `${k}=${v}`]);
       const child = appBundle
         ? spawn(
-            "open",
+            'open',
             [
-              "-g",
-              "-j",
-              "-n",
-              "-a",
+              '-g',
+              '-j',
+              '-n',
+              '-a',
               appBundle,
               ...envArgs,
-              "--args",
+              '--args',
               ...(launch.appPath ? [launch.appPath] : []),
-              "--headless",
+              '--headless',
             ],
-            { env, detached: true, stdio: "ignore" },
+            { env, detached: true, stdio: 'ignore' },
           )
-        : spawn(launch.executable, [...(launch.appPath ? [launch.appPath] : []), "--headless"], {
+        : spawn(launch.executable, [...(launch.appPath ? [launch.appPath] : []), '--headless'], {
             env,
             detached: true,
-            stdio: "ignore",
+            stdio: 'ignore',
           });
       await new Promise((resolve, reject) => {
-        child.once("spawn", resolve);
-        child.once("error", reject);
+        child.once('spawn', resolve);
+        child.once('error', reject);
       });
       child.unref();
       const deadline = Date.now() + 20_000;
@@ -643,9 +643,9 @@ MCP stdout is reserved exclusively for protocol messages.`);
         await new Promise(resolve => setTimeout(resolve, 100));
       }
       throw new ControlError(
-        "START_TIMEOUT",
-        "OpenKino did not publish its connection descriptor in time.",
-        "Check the intended profile and its startup logs. No tool call was sent.",
+        'START_TIMEOUT',
+        'OpenKino did not publish its connection descriptor in time.',
+        'Check the intended profile and its startup logs. No tool call was sent.',
       );
     })();
     try {
@@ -656,14 +656,14 @@ MCP stdout is reserved exclusively for protocol messages.`);
   };
   const withClient = async action => {
     const descriptor = await ensureDescriptor();
-    const client = new Client({ name: "openkino-control", version: "1.0.0" });
+    const client = new Client({ name: 'openkino-control', version: '1.0.0' });
     activeClients.add(client);
     try {
       await client.connect(
         new StreamableHTTPClientTransport(new URL(descriptor.url), {
           requestInit: {
-            headers: { Authorization: `Bearer ${descriptor.token}`, "X-OpenKino-Client-Session": randomUUID() },
-            ...(command === "wait" ? {} : { signal: AbortSignal.timeout(600_000) }),
+            headers: { Authorization: `Bearer ${descriptor.token}`, 'X-OpenKino-Client-Session': randomUUID() },
+            ...(command === 'wait' ? {} : { signal: AbortSignal.timeout(600_000) }),
           },
         }),
         { timeout: 10_000 },
@@ -672,11 +672,11 @@ MCP stdout is reserved exclusively for protocol messages.`);
     } catch (error) {
       if (error instanceof ControlError) throw error;
       // The cause, with the bearer token taken out (a transport error can quote the request).
-      const cause = String(error?.message ?? error).replaceAll(descriptor.token, "<token>");
+      const cause = String(error?.message ?? error).replaceAll(descriptor.token, '<token>');
       throw new ControlError(
-        "CONNECTION_FAILED",
+        'CONNECTION_FAILED',
         `The local OpenKino request could not be completed: ${cause}`,
-        "Check doctor and the intended running profile. For uncertain writes, query track_progress with the original operationId; do not replay writes automatically.",
+        'Check doctor and the intended running profile. For uncertain writes, query track_progress with the original operationId; do not replay writes automatically.',
       );
     } finally {
       activeClients.delete(client);
@@ -687,7 +687,7 @@ MCP stdout is reserved exclusively for protocol messages.`);
   const appRunning = async () => {
     try {
       process.kill(
-        JSON.parse(await readFile(join(resolve(root), "desktop-control", "connection.json"), "utf8")).pid,
+        JSON.parse(await readFile(join(resolve(root), 'desktop-control', 'connection.json'), 'utf8')).pid,
         0,
       );
       return true;
@@ -696,8 +696,8 @@ MCP stdout is reserved exclusively for protocol messages.`);
     }
   };
   const unavailable =
-    "OpenKino connection unavailable. Open OpenKino and check its external Agent diagnostics. No write was retried. If a prior write is uncertain, reconnect to the same project and query track_progress with the original operationId.";
-  if (command === "wait") {
+    'OpenKino connection unavailable. Open OpenKino and check its external Agent diagnostics. No write was retried. If a prior write is uncertain, reconnect to the same project and query track_progress with the original operationId.';
+  if (command === 'wait') {
     const result = await waitWithReconnect(waitOptions, options =>
       withClient(client =>
         waitForTasks(options, (name, input, remaining) =>
@@ -713,13 +713,13 @@ MCP stdout is reserved exclusively for protocol messages.`);
         error instanceof ControlError
           ? error
           : new ControlError(
-              "CLI_FAILED",
-              "Task wait failed.",
-              "Query track_progress with the same task IDs. Do not resubmit generation.",
+              'CLI_FAILED',
+              'Task wait failed.',
+              'Query track_progress with the same task IDs. Do not resubmit generation.',
             );
       return {
         exitCode: 2,
-        summary: `UNCONFIRMED ${waitOptions.taskIds.join(",")}: ${safe.code} ${safe.message} ${safe.nextAction}\nThe final status was not observed. Query track_progress with these task IDs before reporting; do not resubmit generation.`,
+        summary: `UNCONFIRMED ${waitOptions.taskIds.join(',')}: ${safe.code} ${safe.message} ${safe.nextAction}\nThe final status was not observed. Query track_progress with these task IDs before reporting; do not resubmit generation.`,
       };
     });
     if (result.summary) (result.exitCode === 2 ? console.error : console.log)(result.summary);
@@ -733,14 +733,14 @@ MCP stdout is reserved exclusively for protocol messages.`);
   if (registrationCommand) {
     const probe = () =>
       withClient(async client => {
-        const result = await client.callTool({ name: "list_projects", arguments: {} }, undefined, { timeout: 10_000 });
+        const result = await client.callTool({ name: 'list_projects', arguments: {} }, undefined, { timeout: 10_000 });
         if (result.isError)
           throw new ControlError(
-            "SERVICE_CHECK_FAILED",
-            "Desktop window discovery failed.",
-            "Check the intended OpenKino profile. No project was bound.",
+            'SERVICE_CHECK_FAILED',
+            'Desktop window discovery failed.',
+            'Check the intended OpenKino profile. No project was bound.',
           );
-        const windows = JSON.parse(result.content.find(c => c.type === "text").text).windows;
+        const windows = JSON.parse(result.content.find(c => c.type === 'text').text).windows;
         const tools = await client.listTools({}, { timeout: 10_000 });
         return { windows, toolCount: tools.tools.length };
       });
@@ -753,7 +753,7 @@ MCP stdout is reserved exclusively for protocol messages.`);
     console.log(JSON.stringify(result, null, 2));
     return;
   }
-  if (command === "mcp") {
+  if (command === 'mcp') {
     // Keep one session per descriptor instead of a full handshake per
     // request. The descriptor is still read every time: an app restart
     // rotates url/token and replaces the session. A failed request drops the
@@ -764,7 +764,7 @@ MCP stdout is reserved exclusively for protocol messages.`);
       // OpenKino asks the Agent's own client to confirm when it has no window to show.
       const elicit = server.getClientCapabilities()?.elicitation?.form !== undefined;
       const client = new Client(
-        { name: "canvas-control", version: "1.0.0" },
+        { name: 'canvas-control', version: '1.0.0' },
         elicit ? { capabilities: { elicitation: { form: {} } } } : undefined,
       );
       if (elicit) client.setRequestHandler(ElicitRequestSchema, request => server.elicitInput(request.params));
@@ -775,8 +775,8 @@ MCP stdout is reserved exclusively for protocol messages.`);
             requestInit: {
               headers: {
                 Authorization: `Bearer ${descriptor.token}`,
-                "X-OpenKino-Client-Session": randomUUID(),
-                ...(elicit ? { "X-OpenKino-Elicitation": "form" } : {}),
+                'X-OpenKino-Client-Session': randomUUID(),
+                ...(elicit ? { 'X-OpenKino-Elicitation': 'form' } : {}),
               },
             },
           }),
@@ -813,35 +813,35 @@ MCP stdout is reserved exclusively for protocol messages.`);
       }
     };
     const server = new Server(
-      { name: "openkino-desktop", version: "1.0.0" },
+      { name: 'openkino-desktop', version: '1.0.0' },
       { capabilities: { tools: { listChanged: true } }, instructions: externalServerInstructions },
     );
     // OpenKino closed: list the tools from the build-time snapshot without starting the app,
     // then tell the client to list again once it is reachable.
     const readToolsSnapshot = async () => {
       for (const candidate of [
-        join(resolve(root), "desktop-control", "tools.json"),
-        join(dirname(resolve(process.argv[1] ?? ".")), "tools.json"),
-        resolve("dist-electron", "tools.json"),
+        join(resolve(root), 'desktop-control', 'tools.json'),
+        join(dirname(resolve(process.argv[1] ?? '.')), 'tools.json'),
+        resolve('dist-electron', 'tools.json'),
       ]) {
         try {
-          return JSON.parse(await readFile(candidate, "utf8")).tools;
+          return JSON.parse(await readFile(candidate, 'utf8')).tools;
         } catch (error) {
-          if (error.code !== "ENOENT") throw error;
+          if (error.code !== 'ENOENT') throw error;
         }
       }
       throw new ControlError(
-        "TOOLS_SNAPSHOT_UNAVAILABLE",
-        "Tool catalog snapshot is unavailable.",
-        "Run npm run build to generate the tool catalog snapshot.",
+        'TOOLS_SNAPSHOT_UNAVAILABLE',
+        'Tool catalog snapshot is unavailable.',
+        'Run npm run build to generate the tool catalog snapshot.',
       );
     };
     let watcher;
     const awaitApp = () => {
       if (watcher) return;
       try {
-        watcher = watch(join(resolve(root), "desktop-control"), (_event, file) => {
-          if (file !== "connection.json") return;
+        watcher = watch(join(resolve(root), 'desktop-control'), (_event, file) => {
+          if (file !== 'connection.json') return;
           void liveDescriptor()
             .then(live => (live ? withSession(client => client.listTools()) : Promise.reject()))
             .then(
@@ -869,7 +869,7 @@ MCP stdout is reserved exclusively for protocol messages.`);
       const reported = server.getClientVersion()?.name,
         clientName = request.params.arguments?.clientName ?? knownAgentName(reported) ?? reported;
       const params =
-        request.params.name === "target_project"
+        request.params.name === 'target_project'
           ? {
               ...request.params,
               arguments: {
@@ -884,22 +884,22 @@ MCP stdout is reserved exclusively for protocol messages.`);
           client.callTool(params, undefined, { timeout: 600_000, signal: extra.signal }),
         );
         // Remember what this session bound so it can unbind when the Agent exits.
-        if (request.params.name === "target_project" && !result.isError) {
+        if (request.params.name === 'target_project' && !result.isError) {
           try {
-            const id = JSON.parse(result.content.find(c => c.type === "text").text).bindingId;
-            if (typeof id === "string") opened.add(id);
+            const id = JSON.parse(result.content.find(c => c.type === 'text').text).bindingId;
+            if (typeof id === 'string') opened.add(id);
           } catch {}
         }
-        if (request.params.name === "desktop_release") {
+        if (request.params.name === 'desktop_release') {
           opened.delete(request.params.arguments?.bindingId);
         }
         return result;
       } catch (error) {
-        if (error instanceof ControlError && error.code === "DESCRIPTOR_UNAVAILABLE" && !(await appRunning()))
-          return { isError: true, content: [{ type: "text", text: notRunning }] };
+        if (error instanceof ControlError && error.code === 'DESCRIPTOR_UNAVAILABLE' && !(await appRunning()))
+          return { isError: true, content: [{ type: 'text', text: notRunning }] };
         return {
           isError: true,
-          content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }],
+          content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
         };
       }
     });
@@ -915,7 +915,7 @@ MCP stdout is reserved exclusively for protocol messages.`);
             ? Promise.allSettled(
                 [...opened].map(bindingId =>
                   withSession(client =>
-                    client.callTool({ name: "desktop_release", arguments: { bindingId } }, undefined, {
+                    client.callTool({ name: 'desktop_release', arguments: { bindingId } }, undefined, {
                       timeout: 3000,
                     }),
                   ),
@@ -927,89 +927,89 @@ MCP stdout is reserved exclusively for protocol messages.`);
         await server.close();
         await Promise.allSettled([...activeClients].map(client => client.close()));
       })());
-    process.once("SIGINT", () => {
+    process.once('SIGINT', () => {
       void shutdown();
     });
-    process.once("SIGTERM", () => {
+    process.once('SIGTERM', () => {
       void shutdown();
     });
-    process.stdin.once("end", () => {
+    process.stdin.once('end', () => {
       void shutdown();
     });
     await server.connect(transport);
     return;
   }
   let result;
-  if (command === "tools") {
+  if (command === 'tools') {
     const catalog = await withClient(client => client.listTools());
     if (toolName) {
       const tool = catalog.tools.find(t => t.name === toolName);
       if (!tool)
         throw new ControlError(
-          "UNKNOWN_TOOL",
-          "The requested tool does not exist in this runtime.",
-          "Run tools --summary and use an exact tool name; no operation was executed.",
+          'UNKNOWN_TOOL',
+          'The requested tool does not exist in this runtime.',
+          'Run tools --summary and use an exact tool name; no operation was executed.',
         );
       result = toolAction === undefined ? { tools: [tool] } : actionHelp(tool, toolAction);
       if (result.error)
         throw new ControlError(
-          "UNKNOWN_ACTION",
-          `Unknown action for this tool. Available actions: ${result.availableActions.join(", ") || "none"}.`,
-          "Use tools --name TOOL for the current full reference. No operation was executed.",
+          'UNKNOWN_ACTION',
+          `Unknown action for this tool. Available actions: ${result.availableActions.join(', ') || 'none'}.`,
+          'Use tools --name TOOL for the current full reference. No operation was executed.',
         );
     } else if (toolWorkflow !== undefined) {
       result = discoverTools(catalog.tools, {
-        action: toolSearch === undefined ? "list" : "search",
+        action: toolSearch === undefined ? 'list' : 'search',
         workflow: toolWorkflow,
         query: toolSearch,
         limit: 100,
       });
       if (result.error)
         throw new ControlError(
-          "INVALID_ARGUMENTS",
-          "Unknown workflow.",
-          "Use core/image/video/media-post/organize/generate/drawing/recover/all. No operation executed.",
+          'INVALID_ARGUMENTS',
+          'Unknown workflow.',
+          'Use core/image/video/media-post/organize/generate/drawing/recover/all. No operation executed.',
         );
     } else if (toolSummary || toolSearch !== undefined) result = summarizeTools(catalog.tools, toolSearch);
     else result = catalog;
   } else {
-    const name = command === "windows" ? "list_projects" : args.shift();
-    if (!name) throw new ControlError("INVALID_ARGUMENTS", "Missing tool name.", "Run --help for syntax.");
-    const file = take("--input");
+    const name = command === 'windows' ? 'list_projects' : args.shift();
+    if (!name) throw new ControlError('INVALID_ARGUMENTS', 'Missing tool name.', 'Run --help for syntax.');
+    const file = take('--input');
     let input;
     if (file && !/^[\s]*[[{]/.test(file)) {
       try {
-        input = await readFile(resolve(file), "utf8");
+        input = await readFile(resolve(file), 'utf8');
       } catch {
         throw new ControlError(
-          "INPUT_FILE_UNREADABLE",
-          "Could not read the argument JSON file; no tool was called.",
+          'INPUT_FILE_UNREADABLE',
+          'Could not read the argument JSON file; no tool was called.',
           'Use call TOOL \'{"key":"value"}\', --input \'{"key":"value"}\', or --input /path/to/arguments.json. Do not reconnect for this error.',
         );
       }
-    } else input = file ?? args.shift() ?? "{}";
-    if (args.length) throw new ControlError("INVALID_ARGUMENTS", "Unexpected arguments.", "Run --help for syntax.");
+    } else input = file ?? args.shift() ?? '{}';
+    if (args.length) throw new ControlError('INVALID_ARGUMENTS', 'Unexpected arguments.', 'Run --help for syntax.');
     let parsed;
     try {
       parsed = JSON.parse(input);
     } catch {
       throw new ControlError(
-        "INVALID_ARGUMENTS",
-        "Tool arguments must be valid JSON.",
-        "Use call TOOL --input FILE.json, with a JSON object.",
+        'INVALID_ARGUMENTS',
+        'Tool arguments must be valid JSON.',
+        'Use call TOOL --input FILE.json, with a JSON object.',
       );
     }
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
       throw new ControlError(
-        "INVALID_ARGUMENTS",
-        "Tool arguments must be a JSON object.",
-        "Use call TOOL --input FILE.json.",
+        'INVALID_ARGUMENTS',
+        'Tool arguments must be a JSON object.',
+        'Use call TOOL --input FILE.json.',
       );
     // Name the host Agent and give it one stable identity per session, so repeated
     // `call target_project` from the same Agent reuse its binding.
-    const host = name === "target_project" ? hostAgentProcess() : undefined;
+    const host = name === 'target_project' ? hostAgentProcess() : undefined;
     const toolArgs =
-      name === "target_project"
+      name === 'target_project'
         ? {
             ...parsed,
             clientId: parsed.clientId ?? clientId ?? agentClientId(host) ?? randomUUID(),
@@ -1029,8 +1029,9 @@ MCP stdout is reserved exclusively for protocol messages.`);
   }
   console.log(JSON.stringify(result, null, compact ? undefined : 2));
 }
+
 if (
-  (typeof require === "function" && typeof module !== "undefined" && require.main === module) ||
+  (typeof require === 'function' && typeof module !== 'undefined' && require.main === module) ||
   (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url)
 )
   main().catch(error => {
@@ -1039,12 +1040,12 @@ if (
       error instanceof ControlError
         ? error
         : new ControlError(
-            "CLI_FAILED",
-            "Canvas control failed.",
-            "Check command arguments and --data-dir. No operation was retried. For uncertain writes, query track_progress with the original operationId.",
+            'CLI_FAILED',
+            'Canvas control failed.',
+            'Check command arguments and --data-dir. No operation was retried. For uncertain writes, query track_progress with the original operationId.',
           );
     const result = {
-      status: "error",
+      status: 'error',
       code: safe.code,
       message: safe.message,
       nextAction: safe.nextAction,
@@ -1053,7 +1054,7 @@ if (
       ...(currentRoot ? controlProfile(currentRoot) : {}),
     };
     // Never contaminate stdio MCP stdout with diagnostics.
-    if (currentCommand === "mcp") console.error(JSON.stringify(result));
+    if (currentCommand === 'mcp') console.error(JSON.stringify(result));
     else console.log(JSON.stringify(result, null, 2));
     process.exitCode = 1;
   });

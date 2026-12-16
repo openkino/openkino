@@ -1,13 +1,13 @@
-import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
-import { useEffect, useId, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, RefObject } from "react";
-import { Check, Tag, X } from "lucide-react";
-import type { CanvasNode, Project } from "../../../../packages/shared/ipc/types";
-import { PIN_COLORS, nodePins, pinColorMessage, pinGroups } from "../../../../packages/shared/domain/pins";
-import type { DesktopMessageId } from "../../../../packages/shared/i18n/locales/desktop.en";
-import { KindIcon, nodeKindMessages } from "./canvas-card/parts";
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import "./pin-controls.css";
+import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
+import { Check, Tag, X } from 'lucide-react';
+import type { CanvasNode, Project } from '../../../../packages/shared/ipc/types';
+import { PIN_COLORS, nodePins, pinColorMessage, pinGroups } from '../../../../packages/shared/domain/pins';
+import type { DesktopMessageId } from '../../../../packages/shared/i18n/locales/desktop.en';
+import { KindIcon, nodeKindMessages } from './canvas-card/parts';
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import './pin-controls.css';
 
 type Result = Promise<boolean | void>;
 interface PinButtonProps {
@@ -24,6 +24,7 @@ interface PinBarProps {
   disabled?: boolean;
 }
 type Scope = { identity: string; epoch: number; alive: boolean };
+
 function usePinScope(identity: string) {
   const scope = useRef<Scope>({ identity, epoch: 0, alive: true });
   if (scope.current.identity !== identity)
@@ -41,20 +42,22 @@ function usePinScope(identity: string) {
   }, []);
   return scope;
 }
+
 const currentScope = (scope: RefObject<Scope>, epoch: number) => scope.current.alive && scope.current.epoch === epoch;
 const ime = (event: ReactKeyboardEvent) => event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+
 function navigateMenu(event: ReactKeyboardEvent<HTMLElement>) {
   if (ime(event)) {
     event.preventDefault();
     event.stopPropagation();
     return;
   }
-  if (event.repeat && ["Enter", " "].includes(event.key)) {
+  if (event.repeat && ['Enter', ' '].includes(event.key)) {
     event.preventDefault();
     event.stopPropagation();
     return;
   }
-  const keys = ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"];
+  const keys = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'];
   if (!keys.includes(event.key)) return;
   const items = [
     ...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"],[role="menuitemcheckbox"]'),
@@ -64,13 +67,14 @@ function navigateMenu(event: ReactKeyboardEvent<HTMLElement>) {
   event.stopPropagation();
   const position = items.indexOf(document.activeElement as HTMLButtonElement);
   const index =
-    event.key === "Home"
+    event.key === 'Home'
       ? 0
-      : event.key === "End"
+      : event.key === 'End'
         ? items.length - 1
-        : (position + (event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1) + items.length) % items.length;
+        : (position + (event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1) + items.length) % items.length;
   items[index].focus();
 }
+
 function useDismiss(open: boolean, container: RefObject<HTMLDivElement | null>, dismiss: (focus?: boolean) => void) {
   const latest = useRef(dismiss);
   latest.current = dismiss;
@@ -80,19 +84,20 @@ function useDismiss(open: boolean, container: RefObject<HTMLDivElement | null>, 
       if (event.target instanceof Node && !container.current?.contains(event.target)) latest.current();
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       event.preventDefault();
       event.stopPropagation();
       latest.current(true);
     };
-    document.addEventListener("pointerdown", pointer, true);
-    document.addEventListener("keydown", key, true);
+    document.addEventListener('pointerdown', pointer, true);
+    document.addEventListener('keydown', key, true);
     return () => {
-      document.removeEventListener("pointerdown", pointer, true);
-      document.removeEventListener("keydown", key, true);
+      document.removeEventListener('pointerdown', pointer, true);
+      document.removeEventListener('keydown', key, true);
     };
   }, [open, container]);
 }
+
 const dotStyle = (color: string): CSSProperties => ({ backgroundColor: color });
 const PIN_BAR_MIN_ROOM = 72;
 const PIN_ROW_HEIGHT = 48;
@@ -100,7 +105,7 @@ const PIN_LIST_HEIGHT = 288;
 
 /** A controlled multi-color menu. Only authoritative node props change checks;
  * native rejection never optimistically claims a pin was saved. */
-export function PinButton({ node, projectId = "", onChange, disabled = false, iconOnly = false }: PinButtonProps) {
+export function PinButton({ node, projectId = '', onChange, disabled = false, iconOnly = false }: PinButtonProps) {
   const t = useDesktopMessage();
   const identity = JSON.stringify([projectId, node.id]);
   const scope = usePinScope(identity),
@@ -159,9 +164,9 @@ export function PinButton({ node, projectId = "", onChange, disabled = false, ic
     try {
       const result = await latest.current.onChange(color);
       if (!currentScope(scope, epoch) || menuEpoch.current !== menuVersion) return;
-      if (result === false) setError("pin.notSaved");
+      if (result === false) setError('pin.notSaved');
     } catch {
-      if (currentScope(scope, epoch) && menuEpoch.current === menuVersion) setError("pin.saveFailed");
+      if (currentScope(scope, epoch) && menuEpoch.current === menuVersion) setError('pin.saveFailed');
     } finally {
       if (request.current === token) request.current = undefined;
       if (currentScope(scope, epoch)) setPending(false);
@@ -169,17 +174,17 @@ export function PinButton({ node, projectId = "", onChange, disabled = false, ic
   };
   return (
     <div
-      className="pin-control"
+      className='pin-control'
       ref={container}
       onPointerDown={event => event.stopPropagation()}
       onKeyDown={event => event.stopPropagation()}
     >
       <button
         ref={trigger}
-        className={"pin-action pin-control-trigger" + (colors.length ? " pinned" : "")}
-        aria-label={t("pin.action")}
-        title={t("pin.action")}
-        aria-haspopup="menu"
+        className={'pin-action pin-control-trigger' + (colors.length ? ' pinned' : '')}
+        aria-label={t('pin.action')}
+        title={t('pin.action')}
+        aria-haspopup='menu'
         aria-expanded={shown}
         aria-controls={shown ? menuId : undefined}
         disabled={disabled || Boolean(node.locked) || pending}
@@ -188,7 +193,7 @@ export function PinButton({ node, projectId = "", onChange, disabled = false, ic
             event.preventDefault();
             return;
           }
-          if (event.key === "ArrowDown") {
+          if (event.key === 'ArrowDown') {
             event.preventDefault();
             setOwner(identity);
             setOpen(true);
@@ -203,13 +208,13 @@ export function PinButton({ node, projectId = "", onChange, disabled = false, ic
         }}
       >
         {iconOnly ? (
-          <Tag size={14} aria-hidden="true" />
+          <Tag size={14} aria-hidden='true' />
         ) : (
           <>
-            <span className="pin-trigger-colors" aria-hidden="true">
+            <span className='pin-trigger-colors' aria-hidden='true'>
               {colors.length ? colors.slice(0, 3).map(color => <i key={color} style={dotStyle(color)} />) : <i />}
             </span>
-            {t("pin.action")}
+            {t('pin.action')}
           </>
         )}
       </button>
@@ -217,44 +222,44 @@ export function PinButton({ node, projectId = "", onChange, disabled = false, ic
         <div
           ref={menu}
           id={menuId}
-          className="popover pin-color-menu"
-          role="menu"
-          aria-label={t("pin.colors")}
+          className='popover pin-color-menu'
+          role='menu'
+          aria-label={t('pin.colors')}
           aria-busy={pending}
           onKeyDown={navigateMenu}
         >
-          <small>{t("pin.action")}</small>
+          <small>{t('pin.action')}</small>
           {choices.map(({ color, label }) => (
             <button
               key={color}
-              type="button"
-              role="menuitemcheckbox"
-              aria-label={t("pin.choose", { color: label })}
+              type='button'
+              role='menuitemcheckbox'
+              aria-label={t('pin.choose', { color: label })}
               aria-checked={colors.includes(color)}
               disabled={pending || Boolean(node.locked)}
               onClick={() => void change(color)}
             >
-              <i className="pin-color-dot" style={dotStyle(color)} aria-hidden="true" />
+              <i className='pin-color-dot' style={dotStyle(color)} aria-hidden='true' />
               <span>{label}</span>
-              {colors.includes(color) && <Check size={14} aria-hidden="true" />}
+              {colors.includes(color) && <Check size={14} aria-hidden='true' />}
             </button>
           ))}
-          <div className="divider" />
+          <div className='divider' />
           <button
-            type="button"
-            role="menuitemcheckbox"
-            aria-label={t("pin.clear")}
+            type='button'
+            role='menuitemcheckbox'
+            aria-label={t('pin.clear')}
             aria-checked={colors.length === 0}
             disabled={pending || Boolean(node.locked)}
             onClick={() => void change(null)}
           >
-            <X size={14} aria-hidden="true" />
-            <span>{t("pin.none")}</span>
-            {colors.length === 0 && <Check size={14} aria-hidden="true" />}
+            <X size={14} aria-hidden='true' />
+            <span>{t('pin.none')}</span>
+            {colors.length === 0 && <Check size={14} aria-hidden='true' />}
           </button>
-          {pending && <p role="status">{t("pin.saving")}</p>}
+          {pending && <p role='status'>{t('pin.saving')}</p>}
           {error && (
-            <p className="pin-controls-error" role="alert">
+            <p className='pin-controls-error' role='alert'>
               {t(error)}
             </p>
           )}
@@ -304,7 +309,7 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
     groups.map(item => [
       item.color,
       item.nodeIds,
-      item.nodeIds.length === 1 ? pinNodeName(byId.get(item.nodeIds[0])!) : "",
+      item.nodeIds.length === 1 ? pinNodeName(byId.get(item.nodeIds[0])!) : '',
     ]),
   );
   useEffect(() => {
@@ -312,9 +317,9 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
     const parent = container.current?.parentElement;
     if (!probe || !parent) return;
     // The bar is centered in the header row between the project title on the left and the top actions on the right.
-    const workspace = container.current!.closest(".workspace")!;
-    const title = workspace.querySelector(".canvas-titlebar .project-chip");
-    const actions = workspace.querySelector(".top-actions");
+    const workspace = container.current!.closest('.workspace')!;
+    const title = workspace.querySelector('.canvas-titlebar .project-chip');
+    const actions = workspace.querySelector('.top-actions');
     const measure = () => {
       const box = parent.getBoundingClientRect();
       const center = box.left + box.width / 2;
@@ -326,27 +331,27 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
       setNamesFit(parent.clientWidth === 0 || probe.getBoundingClientRect().width <= available);
     };
     measure();
-    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
     observer?.observe(parent);
     observer?.observe(probe);
     if (title) observer?.observe(title);
     if (actions) observer?.observe(actions);
-    window.addEventListener("resize", measure);
+    window.addEventListener('resize', measure);
     return () => {
       observer?.disconnect();
-      window.removeEventListener("resize", measure);
+      window.removeEventListener('resize', measure);
     };
   }, [project.id, summaryKey]);
   const showNames = groups.length <= 4 && namesFit;
   const group = groups.find(item => item.color === visible?.color);
   const nodeIds = group?.nodeIds ?? [];
-  const groupSummary = (color: string, count: number) => `${paletteLabel(color)} · ${t("pin.count", { count })}`;
+  const groupSummary = (color: string, count: number) => `${paletteLabel(color)} · ${t('pin.count', { count })}`;
   const hoveredGroup = groups.find(item => item.color === hint?.color);
   const hoveredName =
     hoveredGroup?.nodeIds.length === 1
       ? pinNodeName(byId.get(hoveredGroup.nodeIds[0])!)
       : hoveredGroup && groupSummary(hoveredGroup.color, hoveredGroup.nodeIds.length);
-  const activeIndex = Math.max(0, nodeIds.indexOf(activeNodeId ?? ""));
+  const activeIndex = Math.max(0, nodeIds.indexOf(activeNodeId ?? ''));
   const effectiveScroll = Math.min(
     Math.max(0, scrollTop),
     Math.max(0, nodeIds.length * PIN_ROW_HEIGHT - PIN_LIST_HEIGHT),
@@ -386,7 +391,7 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
     if (!currentScope(scope, restore.epoch) || disabled) return;
     const focused = document.activeElement;
     if (focused && focused !== document.body && !container.current?.contains(focused)) return;
-    [...(container.current?.querySelectorAll<HTMLButtonElement>("[data-pin-color]") ?? [])]
+    [...(container.current?.querySelectorAll<HTMLButtonElement>('[data-pin-color]') ?? [])]
       .find(button => button.dataset.pinColor === restore.color)
       ?.focus();
   }, [pending, visible, project.id, disabled]);
@@ -405,36 +410,36 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
     if (activeNodeId && !nodeIds.includes(activeNodeId)) setActiveNodeId(nodeIds[0]);
     if (focusRow.current && nodeIds.length) {
       focusRow.current = false;
-      [...(menu.current?.querySelectorAll<HTMLButtonElement>("[data-pin-node-id]") ?? [])]
+      [...(menu.current?.querySelectorAll<HTMLButtonElement>('[data-pin-node-id]') ?? [])]
         .find(button => button.dataset.pinNodeId === nodeIds[activeIndex])
         ?.focus();
     }
-  }, [visible?.projectId, visible?.color, activeNodeId, nodeIds.join("\0"), windowStart, windowEnd]);
+  }, [visible?.projectId, visible?.color, activeNodeId, nodeIds.join('\0'), windowStart, windowEnd]);
   const navigateNodes = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (ime(event)) {
       event.preventDefault();
       event.stopPropagation();
       return;
     }
-    if (event.repeat && ["Enter", " "].includes(event.key)) {
+    if (event.repeat && ['Enter', ' '].includes(event.key)) {
       event.preventDefault();
       return;
     }
-    const keys = ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"];
+    const keys = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'];
     if (!keys.includes(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
     if (pending || !nodeIds.length) return;
     const next =
-      event.key === "Home"
+      event.key === 'Home'
         ? 0
-        : event.key === "End"
+        : event.key === 'End'
           ? nodeIds.length - 1
           : Math.max(
               0,
               Math.min(
                 nodeIds.length - 1,
-                activeIndex + (event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1),
+                activeIndex + (event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1),
               ),
             );
     focusRow.current = true;
@@ -453,7 +458,7 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
       latest.current.project.id === project.id &&
       latest.current.project.nodes.some(node => node.id === nodeId && nodePins(node).includes(color));
     if (!valid()) {
-      setError("pin.targetChanged");
+      setError('pin.targetChanged');
       return;
     }
     const token = {},
@@ -468,13 +473,13 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
       const result = await latest.current.onLocate(nodeId, color, abort.signal);
       if (!currentScope(scope, epoch) || menuEpoch.current !== menuVersion) return;
       if (result === false || !valid()) {
-        setError("pin.locateUnavailable");
+        setError('pin.locateUnavailable');
         return;
       }
       close();
       restoreFocus.current = { color, epoch };
     } catch {
-      if (currentScope(scope, epoch) && menuEpoch.current === menuVersion) setError("pin.locateFailed");
+      if (currentScope(scope, epoch) && menuEpoch.current === menuVersion) setError('pin.locateFailed');
     } finally {
       if (request.current === token) request.current = undefined;
       if (controller.current === abort) controller.current = undefined;
@@ -490,21 +495,21 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
   if (!groups.length && !visible && !pending && !error) return null;
   return (
     <div
-      className="pin-bar canvas-overlay"
+      className='pin-bar canvas-overlay'
       ref={container}
       // Too little room between title and actions: hide instead of squeezing into a sliver. Stays mounted so resizing can bring it back.
       style={
         room === undefined
           ? undefined
           : room < PIN_BAR_MIN_ROOM
-            ? { maxWidth: room, visibility: "hidden" }
+            ? { maxWidth: room, visibility: 'hidden' }
             : { maxWidth: room }
       }
-      aria-label={t("pin.navigation")}
+      aria-label={t('pin.navigation')}
       onPointerDown={event => event.stopPropagation()}
       onKeyDown={event => event.stopPropagation()}
     >
-      <div className="pin-bar-colors" role="toolbar" aria-label={t("pin.navigateByColor")}>
+      <div className='pin-bar-colors' role='toolbar' aria-label={t('pin.navigateByColor')}>
         {groups.map(item => {
           const single = item.nodeIds.length === 1 ? byId.get(item.nodeIds[0]) : undefined;
           const name = single ? pinNodeName(single) : undefined;
@@ -512,17 +517,17 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
             <button
               key={item.color}
               data-pin-color={item.color}
-              type="button"
-              className={"pin-bar-color" + (visible?.color === item.color ? " active" : "")}
+              type='button'
+              className={'pin-bar-color' + (visible?.color === item.color ? ' active' : '')}
               aria-label={
                 single
-                  ? t("pin.locate", { name })
-                  : `${t("pin.group", { color: paletteLabel(item.color) })} · ${t("pin.count", { count: item.nodeIds.length })}`
+                  ? t('pin.locate', { name })
+                  : `${t('pin.group', { color: paletteLabel(item.color) })} · ${t('pin.count', { count: item.nodeIds.length })}`
               }
               data-hint={name ?? groupSummary(item.color, item.nodeIds.length)}
               onPointerEnter={event => showHint(event.currentTarget, item.color)}
               onPointerLeave={() => setHint(undefined)}
-              aria-haspopup={single ? undefined : "menu"}
+              aria-haspopup={single ? undefined : 'menu'}
               aria-expanded={single ? undefined : visible?.color === item.color}
               aria-controls={visible?.color === item.color ? menuId : undefined}
               disabled={disabled || pending}
@@ -549,61 +554,61 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
                 );
               }}
             >
-              <i className="pin-color-dot" style={dotStyle(item.color)} aria-hidden="true" />
+              <i className='pin-color-dot' style={dotStyle(item.color)} aria-hidden='true' />
               {single && showNames ? (
-                <span className="pin-bar-name">{name}</span>
+                <span className='pin-bar-name'>{name}</span>
               ) : (
-                <span className="pin-bar-count">{item.nodeIds.length}</span>
+                <span className='pin-bar-count'>{item.nodeIds.length}</span>
               )}
             </button>
           );
         })}
       </div>
       {hint && hoveredName && !disabled && !pending && !visible && (
-        <div className="pin-bar-hint" role="tooltip" style={{ left: hint.left }}>
+        <div className='pin-bar-hint' role='tooltip' style={{ left: hint.left }}>
           {hoveredName}
         </div>
       )}
       {/* Always measure the expanded form so compact mode can recover on resize. */}
-      <div className="pin-bar-colors pin-bar-measure" ref={summaryMeasure} aria-hidden="true">
+      <div className='pin-bar-colors pin-bar-measure' ref={summaryMeasure} aria-hidden='true'>
         {groups.map(item => {
           const single = item.nodeIds.length === 1 ? byId.get(item.nodeIds[0]) : undefined;
           return (
-            <span className="pin-bar-color" key={item.color}>
-              <i className="pin-color-dot" />
-              <span className={single ? "pin-bar-name" : "pin-bar-count"}>
+            <span className='pin-bar-color' key={item.color}>
+              <i className='pin-color-dot' />
+              <span className={single ? 'pin-bar-name' : 'pin-bar-count'}>
                 {single ? pinNodeName(single) : item.nodeIds.length}
               </span>
             </span>
           );
         })}
       </div>
-      {!visible && pending && <p role="status">{t("pin.locating")}</p>}
+      {!visible && pending && <p role='status'>{t('pin.locating')}</p>}
       {!visible && error && (
-        <p className="pin-controls-error" role="alert">
+        <p className='pin-controls-error' role='alert'>
           {t(error)}
         </p>
       )}
       {visible && (
         <div
-          className="popover pin-node-menu"
+          className='popover pin-node-menu'
           ref={menu}
-          role="menu"
+          role='menu'
           id={menuId}
-          aria-label={t("pin.group", { color: paletteLabel(visible.color) })}
+          aria-label={t('pin.group', { color: paletteLabel(visible.color) })}
           aria-busy={pending}
           onKeyDown={navigateNodes}
         >
           <small>{groupSummary(visible.color, nodeIds.length)}</small>
           <div
-            className="pin-node-list"
+            className='pin-node-list'
             ref={list}
             style={{
               height: Math.min(nodeIds.length * PIN_ROW_HEIGHT, PIN_LIST_HEIGHT),
             }}
             onScroll={event => setScrollTop(event.currentTarget.scrollTop)}
           >
-            <div className="pin-node-list-space" style={{ height: nodeIds.length * PIN_ROW_HEIGHT }}>
+            <div className='pin-node-list-space' style={{ height: nodeIds.length * PIN_ROW_HEIGHT }}>
               {renderedIndices.map(index => {
                 const nodeId = nodeIds[index];
                 const node = byId.get(nodeId);
@@ -613,9 +618,9 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
                   <button
                     key={node.id}
                     data-pin-node-id={node.id}
-                    type="button"
-                    role="menuitem"
-                    aria-label={t("pin.locate", { name: pinNodeName(node) })}
+                    type='button'
+                    role='menuitem'
+                    aria-label={t('pin.locate', { name: pinNodeName(node) })}
                     aria-posinset={index + 1}
                     aria-setsize={nodeIds.length}
                     tabIndex={index === activeIndex ? 0 : -1}
@@ -627,33 +632,33 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
                     onFocus={() => setActiveNodeId(node.id)}
                     onClick={() => void locate(node.id)}
                   >
-                    <span className="pin-node-thumbnail" aria-hidden="true">
-                      {asset?.kind === "image" ? (
+                    <span className='pin-node-thumbnail' aria-hidden='true'>
+                      {asset?.kind === 'image' ? (
                         <img
                           src={resolveMediaUrl(asset.url)}
-                          alt=""
+                          alt=''
                           draggable={false}
-                          loading="lazy"
+                          loading='lazy'
                           onError={event => {
-                            event.currentTarget.style.visibility = "hidden";
+                            event.currentTarget.style.visibility = 'hidden';
                           }}
                         />
-                      ) : asset?.kind === "video" ? (
-                        <video src={resolveMediaUrl(asset.url)} muted playsInline preload="metadata" tabIndex={-1} />
+                      ) : asset?.kind === 'video' ? (
+                        <video src={resolveMediaUrl(asset.url)} muted playsInline preload='metadata' tabIndex={-1} />
                       ) : (
                         <KindIcon kind={node.kind} size={18} />
                       )}
                     </span>
-                    <span className="pin-node-name">{pinNodeName(node)}</span>
+                    <span className='pin-node-name'>{pinNodeName(node)}</span>
                   </button>
                 );
               })}
             </div>
           </div>
-          {!group?.nodeIds.length && <p>{t("pin.empty")}</p>}
-          {pending && <p role="status">{t("pin.locating")}</p>}
+          {!group?.nodeIds.length && <p>{t('pin.empty')}</p>}
+          {pending && <p role='status'>{t('pin.locating')}</p>}
           {error && (
-            <p className="pin-controls-error" role="alert">
+            <p className='pin-controls-error' role='alert'>
               {t(error)}
             </p>
           )}

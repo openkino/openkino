@@ -85,10 +85,10 @@
 .settings-nav-item:hover {
   background: var(--ok-hover);
 }
-.settings-nav-item[aria-current="page"] {
+.settings-nav-item[aria-current='page'] {
   background: var(--ok-hover-strong);
 }
-.settings-nav-item[aria-current="page"] svg {
+.settings-nav-item[aria-current='page'] svg {
   color: var(--home-t1);
 }
 .modal:has(form.settings-form) .settings-page-title {
@@ -243,7 +243,7 @@
   color: var(--home-t2);
   background: var(--ok-hover);
 }
-.settings-hint > .settings-hint-trigger[aria-expanded="true"] {
+.settings-hint > .settings-hint-trigger[aria-expanded='true'] {
   color: var(--home-t1);
   background: var(--ok-hover-strong);
 }
@@ -369,13 +369,13 @@
   background: rgba(255, 255, 255, 0.06);
 }
 
-.account-status-badge[data-ready="true"] {
+.account-status-badge[data-ready='true'] {
   color: #6ee7a8;
   background: rgba(60, 207, 122, 0.14);
 }
 
-.account-status-badge[data-ready="true"]::before {
-  content: "";
+.account-status-badge[data-ready='true']::before {
+  content: '';
   width: 6px;
   height: 6px;
   border-radius: 999px;
@@ -636,13 +636,13 @@
   font-size: 12px;
 }
 
-.account-notice[data-tone="success"] {
+.account-notice[data-tone='success'] {
   border-color: rgba(60, 207, 122, 0.3);
   background: rgba(60, 207, 122, 0.1);
   color: #a7f3d0;
 }
 
-.account-notice[data-tone="error"] {
+.account-notice[data-tone='error'] {
   border-color: rgba(244, 63, 94, 0.35);
   background: rgba(244, 63, 94, 0.1);
   color: #fecdd3;
@@ -682,7 +682,7 @@
   background: rgba(255, 255, 255, 0.06);
 }
 
-.account-benefit-state[data-ready="true"] {
+.account-benefit-state[data-ready='true'] {
   color: #6ee7a8;
   background: rgba(60, 207, 122, 0.12);
 }
@@ -868,7 +868,7 @@
   background: rgba(110, 231, 183, 0.12);
   color: #6ee7b7;
 }
-.browser-site-support-tag[data-mode="signin_recommended"] {
+.browser-site-support-tag[data-mode='signin_recommended'] {
   background: rgba(246, 196, 120, 0.12);
   color: #f6c478;
 }
@@ -1153,7 +1153,7 @@
   opacity: 0.55;
   cursor: default;
 }
-.browser-import-site-row input[type="checkbox"] {
+.browser-import-site-row input[type='checkbox'] {
   width: 15px !important;
   height: 15px !important;
   min-height: 0 !important;
@@ -1406,7 +1406,7 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
   background: #e6e8ee;
   transition: width 0.2s ease;
 }
-.settings-download-progress[data-indeterminate="true"] .settings-download-progress-fill {
+.settings-download-progress[data-indeterminate='true'] .settings-download-progress-fill {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -1744,15 +1744,15 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
   background: var(--ok-hover-strong);
   color: var(--home-t2);
 }
-.settings-diag-badge[data-status="ok"] {
+.settings-diag-badge[data-status='ok'] {
   background: rgba(60, 207, 122, 0.14);
   color: #6ee7b7;
 }
-.settings-diag-badge[data-status="warn"] {
+.settings-diag-badge[data-status='warn'] {
   background: rgba(234, 166, 72, 0.16);
   color: #f6c478;
 }
-.settings-diag-badge[data-status="error"] {
+.settings-diag-badge[data-status='error'] {
   background: rgba(248, 113, 113, 0.16);
   color: #fca5a5;
 }
@@ -1877,10 +1877,10 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.settings-service-status[data-state="connected"] {
+.settings-service-status[data-state='connected'] {
   color: #6ee7b7;
 }
-.settings-service-status[data-state="expired"] {
+.settings-service-status[data-state='expired'] {
   color: #f6c478;
 }
 .settings-service-primary {
@@ -2039,7 +2039,7 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
   color: var(--home-t1);
   background: rgba(255, 255, 255, 0.06);
 }
-.settings-segmented button[data-active="true"] {
+.settings-segmented button[data-active='true'] {
   background: #f4f4f6;
   color: #111215;
   font-weight: 600;
@@ -2191,7 +2191,7 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
   background: var(--ok-hover);
   color: var(--ok-fg);
 }
-.settings-picker-option[data-selected="true"] {
+.settings-picker-option[data-selected='true'] {
   background: var(--ok-hover-strong);
   color: var(--ok-fg);
 }
@@ -2426,7 +2426,7 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
     width 0.25s ease,
     background-color 0.2s ease;
 }
-.agent-usage-fill[data-empty="true"] {
+.agent-usage-fill[data-empty='true'] {
   min-width: 0;
 }
 .agent-usage-track.is-codex .agent-usage-fill {

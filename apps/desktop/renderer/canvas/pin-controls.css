@@ -48,7 +48,7 @@
   border-radius: 50%;
   flex: 0 0 auto;
 }
-.pin-color-menu [aria-checked="true"] {
+.pin-color-menu [aria-checked='true'] {
   background: var(--ok-hover);
 }
 .pin-color-menu button:disabled,

@@ -1,14 +1,14 @@
-import type { CompositionDocument } from "../../../../packages/shared/media/composition/document";
-import { compositionDuration } from "../../../../packages/shared/media/composition/document";
-import type { CodeDraft } from "../../../../packages/shared/media/code-draft";
-import type { QualityMetric, QualityEvidence, QualityOptions } from "../../../../packages/shared/media/quality-report";
-import { sourceMap } from "./composition-effects";
-import { interpolate } from "./composition-pixels";
-import { measureLyricQuality } from "../media/quality-lyrics";
-import { readVisualLipSync } from "../media/quality-lip-sync";
-import { measureLipClosures } from "../media/quality-lip-closures";
-import { qualitySongClock } from "../media/quality-clock";
-import { qualitySectionSchema } from "../../../../packages/shared/media/quality-report";
+import type { CompositionDocument } from '../../../../packages/shared/media/composition/document';
+import { compositionDuration } from '../../../../packages/shared/media/composition/document';
+import type { CodeDraft } from '../../../../packages/shared/media/code-draft';
+import type { QualityMetric, QualityEvidence, QualityOptions } from '../../../../packages/shared/media/quality-report';
+import { sourceMap } from './composition-effects';
+import { interpolate } from './composition-pixels';
+import { measureLyricQuality } from '../media/quality-lyrics';
+import { readVisualLipSync } from '../media/quality-lip-sync';
+import { measureLipClosures } from '../media/quality-lip-closures';
+import { qualitySongClock } from '../media/quality-clock';
+import { qualitySectionSchema } from '../../../../packages/shared/media/quality-report';
 
 export type SourceMedia = { duration: number; fps?: number; frames?: number; sha256?: string; reason?: string };
 export type GraphicInput = { id: string; start: number; end: number; draft: CodeDraft };
@@ -35,7 +35,7 @@ export const metric = (
   threshold,
   method,
   violations,
-  status: violations.length ? "fail" : unknown ? "unknown" : "pass",
+  status: violations.length ? 'fail' : unknown ? 'unknown' : 'pass',
   ...(unknown ? { reason: unknown } : {}),
 });
 export const shotId = (doc: CompositionDocument, index: number) => doc.shots[index].id ?? `shot:${index}`;
@@ -45,7 +45,7 @@ export function extractStyleData(script: string): Record<string, unknown> {
   // Generated templates place their data first. Searching arbitrary JS would
   // accept assignments inside comments/strings as if they were real evidence.
   const match = /^\s*(?:window\.)?STYLE_DATA\s*=\s*/.exec(script);
-  if (!match || script[match.index + match[0].length] !== "{") throw Error("STYLE_DATA must be a JSON object literal");
+  if (!match || script[match.index + match[0].length] !== '{') throw Error('STYLE_DATA must be a JSON object literal');
   const begin = match.index + match[0].length;
   let depth = 0,
     quoted = false,
@@ -54,19 +54,19 @@ export function extractStyleData(script: string): Record<string, unknown> {
     const c = script[i];
     if (quoted) {
       if (escape) escape = false;
-      else if (c === "\\") escape = true;
+      else if (c === '\\') escape = true;
       else if (c === '"') quoted = false;
       continue;
     }
     if (c === '"') quoted = true;
-    else if (c === "{") depth++;
-    else if (c === "}" && --depth === 0) {
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) {
       const after = script.slice(i + 1).trimStart();
-      if (after && !after.startsWith(";")) throw Error("STYLE_DATA expression is not a JSON literal assignment");
+      if (after && !after.startsWith(';')) throw Error('STYLE_DATA expression is not a JSON literal assignment');
       return JSON.parse(script.slice(begin, i + 1));
     }
   }
-  throw Error("Unterminated STYLE_DATA JSON");
+  throw Error('Unterminated STYLE_DATA JSON');
 }
 
 function grid(input: TimelineQualityInput): QualityMetric {
@@ -75,12 +75,12 @@ function grid(input: TimelineQualityInput): QualityMetric {
     clock = qualitySongClock(doc, input.analysis);
   if (!tempo)
     return metric(
-      "cutGrid",
+      'cutGrid',
       null,
       { frames: options.thresholds.cutFrames },
-      "confirmed-tempo-grid",
+      'confirmed-tempo-grid',
       [],
-      "Missing confirmed BPM/downbeat; detected beats are not substituted",
+      'Missing confirmed BPM/downbeat; detected beats are not substituted',
     );
   const values = doc.shots.slice(1).map((s, i) => {
     const frame = Math.round(s.start * doc.fps),
@@ -90,45 +90,45 @@ function grid(input: TimelineQualityInput): QualityMetric {
     return { shotId: shotId(doc, i + 1), frame, time, expected, errorFrames: Math.abs(time - expected) * doc.fps };
   });
   return metric(
-    "cutGrid",
+    'cutGrid',
     { tempo, cuts: values, maxFrames: values.reduce((max, v) => Math.max(max, v.errorFrames), 0) },
     { frames: options.thresholds.cutFrames },
-    "confirmed-tempo-grid/output-rounded-boundaries",
-    clock.status === "ambiguous"
+    'confirmed-tempo-grid/output-rounded-boundaries',
+    clock.status === 'ambiguous'
       ? []
       : values
           .filter(
             v => options.thresholds.cutFrames !== undefined && v.errorFrames > options.thresholds.cutFrames + 1e-7,
           )
-          .map(v => ({ ...v, reason: "Cut outside confirmed tempo grid tolerance" })),
+          .map(v => ({ ...v, reason: 'Cut outside confirmed tempo grid tolerance' })),
     options.thresholds.cutFrames === undefined
-      ? "Missing cut-grid tolerance"
-      : clock.status === "ambiguous"
+      ? 'Missing cut-grid tolerance'
+      : clock.status === 'ambiguous'
         ? clock.reason
         : values.some(v => !Number.isFinite(v.errorFrames))
-          ? "Tempo grid is not numerically representable"
+          ? 'Tempo grid is not numerically representable'
           : undefined,
   );
 }
 
 function pacing(input: TimelineQualityInput): QualityMetric {
   const { doc, options } = input,
-    analysis = input.analysis as { sections?: QualityOptions["sections"] } | undefined;
+    analysis = input.analysis as { sections?: QualityOptions['sections'] } | undefined;
   const parsedSections = qualitySectionSchema.array().safeParse(analysis?.sections);
   const sections =
     options.sections ?? doc.quality?.sections ?? (parsedSections.success ? parsedSections.data : undefined);
   if (!sections?.length || !options.pacing?.length)
     return metric(
-      "pacing",
+      'pacing',
       null,
       options.pacing ?? null,
-      "whole-shot-duration-by-section-start",
+      'whole-shot-duration-by-section-start',
       [],
-      "Missing sections or style pacing table",
+      'Missing sections or style pacing table',
     );
   const clock = qualitySongClock(doc, input.analysis);
-  if (clock.status === "ambiguous")
-    return metric("pacing", null, options.pacing, "whole-shot-duration-by-section-start", [], clock.reason);
+  if (clock.status === 'ambiguous')
+    return metric('pacing', null, options.pacing, 'whole-shot-duration-by-section-start', [], clock.reason);
   const start = clock.offset,
     end = start + compositionDuration(doc),
     violations: QualityEvidence[] = [];
@@ -174,7 +174,7 @@ function pacing(input: TimelineQualityInput): QualityMetric {
           violations.push({
             time: section.start,
             frame: Math.round((section.start - start) * doc.fps),
-            reason: "Section average outside style pacing range",
+            reason: 'Section average outside style pacing range',
             ...row,
             expected: rule.averageSeconds,
           });
@@ -182,7 +182,7 @@ function pacing(input: TimelineQualityInput): QualityMetric {
           violations.push({
             time: section.start,
             frame: Math.round((section.start - start) * doc.fps),
-            reason: "Insufficient shot-length bands",
+            reason: 'Insufficient shot-length bands',
             ...row,
             expectedBands: rule.minBands,
           });
@@ -190,13 +190,13 @@ function pacing(input: TimelineQualityInput): QualityMetric {
       return row;
     });
   return metric(
-    "pacing",
+    'pacing',
     values,
     options.pacing,
-    "whole-shot-duration-by-section-start;clipped-overlap-average-also-reported",
+    'whole-shot-duration-by-section-start;clipped-overlap-average-also-reported',
     violations,
     incomplete || !values.length
-      ? "Some sections are cropped, empty or missing a matching pacing row; partial sections cannot pass"
+      ? 'Some sections are cropped, empty or missing a matching pacing row; partial sections cannot pass'
       : undefined,
   );
 }
@@ -255,7 +255,7 @@ function sourceChecks(input: TimelineQualityInput): QualityMetric[] {
         shotId: id,
         frame: first,
         time: first / doc.fps + songOffset,
-        reason: meta?.reason ?? "Missing source frame count/fps; EOF hold cannot be certified",
+        reason: meta?.reason ?? 'Missing source frame count/fps; EOF hold cannot be certified',
       });
     if (heldFrames)
       holds.push({
@@ -266,7 +266,7 @@ function sourceChecks(input: TimelineQualityInput): QualityMetric[] {
         heldFrames,
         sourceDuration: meta.duration,
         requestedSourceEnd: max,
-        reason: "Last source frame held (source exhaustion or explicit flat source map)",
+        reason: 'Last source frame held (source exhaustion or explicit flat source map)',
       });
     ranges.push({
       shotId: id,
@@ -297,40 +297,40 @@ function sourceChecks(input: TimelineQualityInput): QualityMetric[] {
         sourceStart,
         sourceEnd,
         gapSeconds: b.start - a.end,
-        reason: "Repeated source interval; Agent/user must supply editorial reason",
+        reason: 'Repeated source interval; Agent/user must supply editorial reason',
         editorialReason: null,
       });
     }
   return [
     metric(
-      "reuse",
+      'reuse',
       {
         repeats,
         sourceRanges: ranges,
-        identityCoverage: "Same asset and exact byte hash; transcoded or visually similar sources are not deduplicated",
+        identityCoverage: 'Same asset and exact byte hash; transcoded or visually similar sources are not deduplicated',
       },
-      "Inventory only; editorial reasons required, no automatic aesthetic verdict",
-      "asset-byte-hash/decoded-source-frame-interval-intersection",
+      'Inventory only; editorial reasons required, no automatic aesthetic verdict',
+      'asset-byte-hash/decoded-source-frame-interval-intersection',
       [],
       repeats.length
-        ? "Repeated intervals require editorial review"
+        ? 'Repeated intervals require editorial review'
         : ranges.some(r => !sourceMedia[r.assetId]?.sha256)
-          ? "Cross-asset duplicate detection incomplete without content hashes"
+          ? 'Cross-asset duplicate detection incomplete without content hashes'
           : undefined,
     ),
     metric(
-      "heldFrames",
+      'heldFrames',
       { total: holds.reduce((sum, h) => sum + Number(h.heldFrames), 0), shots: holds, missing },
       input.options.thresholds.maxHeldFrames ?? null,
-      "output-frame-source-map-vs-decoded-source-frame-count",
+      'output-frame-source-map-vs-decoded-source-frame-count',
       input.options.thresholds.maxHeldFrames !== undefined &&
         holds.reduce((sum, h) => sum + Number(h.heldFrames), 0) > input.options.thresholds.maxHeldFrames
         ? holds
         : [],
       input.options.thresholds.maxHeldFrames === undefined
-        ? "Inventory only; no held-frame allowance supplied"
+        ? 'Inventory only; no held-frame allowance supplied'
         : missing.length
-          ? "Missing source metadata"
+          ? 'Missing source metadata'
           : undefined,
     ),
   ];
@@ -376,7 +376,7 @@ function lipSync(input: TimelineQualityInput): QualityMetric[] {
     if (
       !a ||
       !Number.isFinite(a.offsetSeconds) ||
-      a.status !== "matched" ||
+      a.status !== 'matched' ||
       !Number.isFinite(a.confidence) ||
       (a.confidence ?? 0) < (options.thresholds.alignmentConfidence ?? 0) ||
       a.ambiguous ||
@@ -394,7 +394,7 @@ function lipSync(input: TimelineQualityInput): QualityMetric[] {
         time: first / doc.fps + songOffset,
         alignment: a ?? null,
         reason:
-          "Missing/ambiguous/low-confidence alignment, mismatched source/reference song, or insufficient measurement resolution",
+          'Missing/ambiguous/low-confidence alignment, mismatched source/reference song, or insufficient measurement resolution',
       });
       continue;
     }
@@ -418,7 +418,7 @@ function lipSync(input: TimelineQualityInput): QualityMetric[] {
           sourceTime,
           expected,
           errorFrames,
-          reason: "Sung source placement exceeds tolerance",
+          reason: 'Sung source placement exceeds tolerance',
         };
     }
     measuredFrames += residuals.length;
@@ -440,26 +440,26 @@ function lipSync(input: TimelineQualityInput): QualityMetric[] {
   const value = { shots: values, coverage: { measuredFrames, requiredFrames: sungFrames }, missing };
   return [
     metric(
-      "lipSyncPlacement",
+      'lipSyncPlacement',
       value,
       { frames: options.thresholds.lipSyncFrames, confidence: options.thresholds.alignmentConfidence },
-      "audio-alignment-with-entire-output-frame-source-map",
+      'audio-alignment-with-entire-output-frame-source-map',
       errors,
       options.thresholds.lipSyncFrames === undefined || options.thresholds.alignmentConfidence === undefined
-        ? "Missing alignment tolerance/confidence threshold"
+        ? 'Missing alignment tolerance/confidence threshold'
         : !sungFrames
-          ? "No sung/alignment annotations; mouth coverage is not established"
+          ? 'No sung/alignment annotations; mouth coverage is not established'
           : missing.length
-            ? "Incomplete audio alignment coverage"
+            ? 'Incomplete audio alignment coverage'
             : undefined,
     ),
     metric(
-      "lipSync",
-      { ...value, visualAdapter: "u28/vision-aperture-vocal-envelope-v1", visual, certifiedFrames: 0 },
+      'lipSync',
+      { ...value, visualAdapter: 'u28/vision-aperture-vocal-envelope-v1', visual, certifiedFrames: 0 },
       { frames: options.thresholds.lipSyncFrames },
-      "visual-mouth-sync-required",
+      'visual-mouth-sync-required',
       [],
-      "Visual lip-sync measurements unavailable, unsupported or indeterminate/uncalibrated; audio placement is not visual mouth synchrony",
+      'Visual lip-sync measurements unavailable, unsupported or indeterminate/uncalibrated; audio placement is not visual mouth synchrony',
     ),
   ];
 }
@@ -485,12 +485,12 @@ export function validateQualityFrameGrid(doc: CompositionDocument) {
       s => !Number.isSafeInteger(Math.round(s.start * doc.fps)) || !Number.isSafeInteger(Math.round(s.end * doc.fps)),
     )
   )
-    throw Error("Quality output frame grid must contain a positive, safely representable integer frame count");
+    throw Error('Quality output frame grid must contain a positive, safely representable integer frame count');
 }
 
 export type Bounds = { left: number; top: number; right: number; bottom: number };
 export function alphaBounds(rgba: Uint8Array, width: number, height: number): Bounds | null {
-  if (rgba.length !== width * height * 4) throw Error("Invalid RGBA frame dimensions");
+  if (rgba.length !== width * height * 4) throw Error('Invalid RGBA frame dimensions');
   let left = width,
     top = height,
     right = 0,
@@ -513,7 +513,7 @@ export type SafeSample = {
   width: number;
   height: number;
   shotId?: string;
-  role?: "content" | "fullFrame";
+  role?: 'content' | 'fullFrame';
   roles?: string[];
   padding?: number;
   overscanClipped?: boolean;
@@ -538,7 +538,7 @@ export function evaluateSafeArea(
           right: ((b.right - pad) * width) / sample.width,
           bottom: ((b.bottom - pad) * height) / sample.height,
         };
-      const m = sample.role === "fullFrame" ? { left: 0, top: 0, right: 0, bottom: 0 } : margin;
+      const m = sample.role === 'fullFrame' ? { left: 0, top: 0, right: 0, bottom: 0 } : margin;
       if (
         bounds.left < m.left ||
         bounds.top < m.top ||
@@ -550,34 +550,34 @@ export function evaluateSafeArea(
           bounds,
           appliedMargins: m,
           reason:
-            sample.role === "fullFrame"
-              ? "Full-frame graphic ink cropped by output frame (including stroke/scale)"
-              : "Rendered content alpha pixels outside safe area",
+            sample.role === 'fullFrame'
+              ? 'Full-frame graphic ink cropped by output frame (including stroke/scale)'
+              : 'Rendered content alpha pixels outside safe area',
         });
       if (sample.overscanClipped)
         missing.push({
           layerId: sample.layerId,
           frame: sample.frame,
           time: sample.time,
-          reason: "Ink reaches overscan boundary; complete ink extent unknown",
+          reason: 'Ink reaches overscan boundary; complete ink extent unknown',
         });
     }
   return metric(
-    "textSafeArea",
+    'textSafeArea',
     {
       samples,
       missing,
       warnings,
       coverage:
-        "cue/cut/animation keyframes; full-frame templates sampled every output frame for scale peaks; not arbitrary-script proof",
+        'cue/cut/animation keyframes; full-frame templates sampled every output frame for scale peaks; not arbitrary-script proof',
     },
     { content: margin ?? null, fullFrame: { left: 0, top: 0, right: 0, bottom: 0 } },
-    "role-separated/padded-dual-background-alpha-bounds",
+    'role-separated/padded-dual-background-alpha-bounds',
     violations,
     !margin
-      ? "Missing style safe margins"
+      ? 'Missing style safe margins'
       : missing.length || !samples.length
-        ? "Missing rendered role evidence"
+        ? 'Missing rendered role evidence'
         : undefined,
   );
 }

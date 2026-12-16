@@ -1,4 +1,4 @@
-import type { GenerationTask } from "../../../../packages/shared/ipc/types";
+import type { GenerationTask } from '../../../../packages/shared/ipc/types';
 
 export const CANVAS_REVEAL_BATCH = 12;
 

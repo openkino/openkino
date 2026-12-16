@@ -1,13 +1,13 @@
-import { promises as fs } from "node:fs";
-import type { FileHandle } from "node:fs/promises";
-import path from "node:path";
-import sharp from "sharp";
-import type { CompositionDocument } from "../../../../packages/shared/media/composition/document";
+import { promises as fs } from 'node:fs';
+import type { FileHandle } from 'node:fs/promises';
+import path from 'node:path';
+import sharp from 'sharp';
+import type { CompositionDocument } from '../../../../packages/shared/media/composition/document';
 import {
   MAX_SOURCE_MAP_POINTS,
   MAX_SOURCE_MAP_SAMPLES_PER_FRAME,
-} from "../../../../packages/shared/media/composition/document";
-import { runMedia } from "../media/media";
+} from '../../../../packages/shared/media/composition/document';
+import { runMedia } from '../media/media';
 import {
   PixelContext,
   clamp,
@@ -18,22 +18,22 @@ import {
   parseCube,
   warp,
   type Cube,
-} from "./composition-pixels";
-import type { CompositionFrames } from "./composition-render";
-import { compositionSourceColor } from "./composition-color";
-import { assertCompositionSpace } from "./composition-resources";
+} from './composition-pixels';
+import type { CompositionFrames } from './composition-render';
+import { compositionSourceColor } from './composition-color';
+import { assertCompositionSpace } from './composition-resources';
 import {
   subjectAt,
   subjectBoxesAt,
   subjectSourceTime,
   type SubjectAnalysis,
-} from "../../../../packages/shared/media/subject-analysis";
-import { timed, timedAsync, type CompositionTiming } from "./composition-profile";
-import { compositionKernels, rgbaHasAlpha } from "./composition-kernels";
+} from '../../../../packages/shared/media/subject-analysis';
+import { timed, timedAsync, type CompositionTiming } from './composition-profile';
+import { compositionKernels, rgbaHasAlpha } from './composition-kernels';
 export type CompositionSubjects = Readonly<Record<string, SubjectAnalysis>>;
 
-type Shot = CompositionDocument["shots"][number];
-type Effect = NonNullable<Shot["effects"]>[number];
+type Shot = CompositionDocument['shots'][number];
+type Effect = NonNullable<Shot['effects']>[number];
 export function needsCompositionPixels(doc: CompositionDocument) {
   return Boolean(
     doc.graphics.some(g => g.behind || g.tracking) ||
@@ -42,8 +42,8 @@ export function needsCompositionPixels(doc: CompositionDocument) {
     doc.finish.print ||
     doc.finish.bloom ||
     doc.finish.chroma ||
-    typeof doc.finish.grain === "object" ||
-    typeof doc.finish.vignette === "object" ||
+    typeof doc.finish.grain === 'object' ||
+    typeof doc.finish.vignette === 'object' ||
     doc.shots.some(
       s =>
         s.follow ||
@@ -54,9 +54,9 @@ export function needsCompositionPixels(doc: CompositionDocument) {
         s.zoom ||
         s.center ||
         s.look ||
-        typeof s.transition === "object" ||
-        s.transition === "whip" ||
-        s.transition === "dither" ||
+        typeof s.transition === 'object' ||
+        s.transition === 'whip' ||
+        s.transition === 'dither' ||
         s.grade?.curves ||
         s.grade?.splitTone ||
         s.grade?.lutAssetId,
@@ -64,10 +64,10 @@ export function needsCompositionPixels(doc: CompositionDocument) {
   );
 }
 export const transition = (shot: Shot) =>
-  typeof shot.transition === "object" ? shot.transition : { kind: shot.transition ?? "cut" };
+  typeof shot.transition === 'object' ? shot.transition : { kind: shot.transition ?? 'cut' };
 const effectsFor = (doc: CompositionDocument, shot?: Shot): Effect[] =>
   shot ? [...(shot.look ? (doc.looks?.[shot.look]?.effects ?? []) : []), ...(shot.effects ?? [])] : [];
-const effect = <K extends Effect["kind"]>(effects: Effect[], kind: K) =>
+const effect = <K extends Effect['kind']>(effects: Effect[], kind: K) =>
   [...effects].reverse().find(e => e.kind === kind) as Extract<Effect, { kind: K }> | undefined;
 const energy = (doc: CompositionDocument, t: number) =>
   doc.energy?.find(e => t >= e.start && t < e.end)?.value ?? doc.effectSettings?.energyDefault ?? 1;
@@ -76,7 +76,7 @@ const energy = (doc: CompositionDocument, t: number) =>
  * timeMap is an explicit source-seconds map and takes precedence over a ramp. */
 export function sourceMap(doc: CompositionDocument, shot: Shot): readonly (readonly [number, number])[] {
   if (shot.timeMap) return shot.timeMap;
-  const ramp = effect(effectsFor(doc, shot), "speedRamp"),
+  const ramp = effect(effectsFor(doc, shot), 'speedRamp'),
     speed = shot.speed ?? 1;
   const duration = shot.duration ?? shot.end - shot.start;
   const samplesPerFrame = doc.effectSettings?.sourceMapSamplesPerFrame ?? 4;
@@ -169,7 +169,7 @@ export function flashEvents(doc: CompositionDocument): Event[] {
   }
   for (const shot of doc.shots) {
     const tr = transition(shot);
-    if (tr.kind === "flash" && tr.flash)
+    if (tr.kind === 'flash' && tr.flash)
       events.push({
         time: shot.start - (shot.offset ?? 0),
         amount: tr.flash.amount,
@@ -237,7 +237,7 @@ export function compositionCamera(
     sourceTime = analysis ? subjectSourceTime(analysis, mapped) : mapped;
   const moveTo = (
     target:
-      NonNullable<Shot["follow"]> | NonNullable<NonNullable<CompositionDocument["hits"]>[number]["punch"]>["target"],
+      NonNullable<Shot['follow']> | NonNullable<NonNullable<CompositionDocument['hits']>[number]['punch']>['target'],
     strength: number,
     offset: readonly number[] = [0, 0],
     smoothing = 0,
@@ -265,12 +265,12 @@ export function compositionCamera(
     }
     moveTo(reframe.target, reframe.strength ?? 1);
   }
-  const push = effect(es, "push");
+  const push = effect(es, 'push');
   if (push)
     zoom *=
       1 +
       push.amount *
-        (push.direction === "out"
+        (push.direction === 'out'
           ? 1 - smooth(u / Math.max(duration, push.minimumDuration ?? 1 / doc.fps))
           : smooth(u / Math.max(duration, push.minimumDuration ?? 1 / doc.fps)));
   else if (shot.push) zoom *= 1 + shot.push * clamp(u / Math.max(1 / doc.fps, duration - 1 / doc.fps));
@@ -293,7 +293,7 @@ export function compositionCamera(
       rotation += (shake.rotation ?? 0) * Math.exp(-dt / shake.decay) * noise(global * frequencies[2], seeds[2]);
     }
   }
-  const shake = effect(es, "shake");
+  const shake = effect(es, 'shake');
   if (shake) {
     const seed = shake.seed ?? doc.seed ?? 0,
       seeds = shake.seeds ?? [seed, seed + 1, seed + 2];
@@ -337,12 +337,12 @@ export function compositionTrackingFrame(
       previous = doc.shots[j - 1],
       tr = transition(next),
       length = tr.duration ?? 0;
-    if (!length || !["whip", "dither"].includes(tr.kind) || Math.abs(previous.end - next.start) > 1 / doc.fps) continue;
+    if (!length || !['whip', 'dither'].includes(tr.kind) || Math.abs(previous.end - next.start) > 1 / doc.fps) continue;
     const p = (t - (next.start - (next.offset ?? 0)) + length / 2) / length;
     if (p < 0 || p >= 1) continue;
     let offsetPixels = 0;
-    if (tr.kind === "whip") {
-      const direction = tr.direction === "left" ? -1 : 1,
+    if (tr.kind === 'whip') {
+      const direction = tr.direction === 'left' ? -1 : 1,
         x = smooth(p) * width;
       offsetPixels = index === j - 1 ? -direction * x : direction * (width - x);
       cam.tx += offsetPixels;
@@ -441,7 +441,7 @@ export async function renderCompositionPixels(options: {
     readers = new Map<number, Reader>(),
     cubes = new Map<string, Cube>();
   const events = flashEvents(doc),
-    output = options.writeFrame ? undefined : await fs.open(options.out, "wx");
+    output = options.writeFrame ? undefined : await fs.open(options.out, 'wx');
   const graphicHandles = new Map<number, FileHandle>(),
     graphicLast = new Map<number, Buffer>();
   const graphicFrame = async (i: number, t: number) => {
@@ -458,7 +458,7 @@ export async function renderCompositionPixels(options: {
     if (sequence.stream) {
       const raw = sequence.stream,
         data = await raw.readFrame(n);
-      if (data.length !== raw.width * raw.height * 4) throw Error("图形源帧不完整");
+      if (data.length !== raw.width * raw.height * 4) throw Error('图形源帧不完整');
       return raw.width === width && raw.height === height
         ? data
         : sharp(data, { raw: { width: raw.width, height: raw.height, channels: 4 } })
@@ -469,16 +469,16 @@ export async function renderCompositionPixels(options: {
     if (sequence.raw) {
       let handle = graphicHandles.get(i);
       if (!handle) {
-        handle = await fs.open(sequence.raw.file, "r");
+        handle = await fs.open(sequence.raw.file, 'r');
         graphicHandles.set(i, handle);
       }
       const raw = sequence.raw,
         size = raw.width * raw.height * 4,
         count = Math.floor((await handle.stat()).size / size);
-      if (!count) throw Error("图形序列没有可读取的帧");
+      if (!count) throw Error('图形序列没有可读取的帧');
       const data = Buffer.allocUnsafe(size);
       if ((await handle.read(data, 0, size, Math.min(n, count - 1) * size)).bytesRead !== size)
-        throw Error("图形源帧不完整");
+        throw Error('图形源帧不完整');
       return raw.width === width && raw.height === height
         ? data
         : sharp(data, { raw: { width: raw.width, height: raw.height, channels: 4 } })
@@ -486,9 +486,9 @@ export async function renderCompositionPixels(options: {
             .raw()
             .toBuffer();
     }
-    const file = path.join(sequence.dir, `${String(n + (sequence.startFrame ?? 0)).padStart(5, "0")}.png`);
+    const file = path.join(sequence.dir, `${String(n + (sequence.startFrame ?? 0)).padStart(5, '0')}.png`);
     const png = await fs.readFile(file).catch(error => {
-      if (error.code === "ENOENT") return undefined;
+      if (error.code === 'ENOENT') return undefined;
       throw error;
     });
     if (png) {
@@ -497,7 +497,7 @@ export async function renderCompositionPixels(options: {
       return rgba;
     }
     const rgba = graphicLast.get(i);
-    if (!rgba) throw Error("图形序列没有可读取的帧");
+    if (!rgba) throw Error('图形序列没有可读取的帧');
     return rgba;
   };
   let wantMatte = false,
@@ -511,16 +511,16 @@ export async function renderCompositionPixels(options: {
       file = options.assets[shot.assetId];
     const probe = JSON.parse(
       await runMedia(
-        "ffprobe",
+        'ffprobe',
         [
-          "-v",
-          "error",
-          "-select_streams",
-          "v:0",
-          "-show_entries",
-          "stream=width,height,avg_frame_rate,r_frame_rate,nb_frames,duration,color_space,color_transfer,color_primaries,color_range:format=duration",
-          "-of",
-          "json",
+          '-v',
+          'error',
+          '-select_streams',
+          'v:0',
+          '-show_entries',
+          'stream=width,height,avg_frame_rate,r_frame_rate,nb_frames,duration,color_space,color_transfer,color_primaries,color_range:format=duration',
+          '-of',
+          'json',
           file,
         ],
         { signal },
@@ -528,8 +528,8 @@ export async function renderCompositionPixels(options: {
     );
     const meta = probe.streams?.[0];
     if (!meta?.width || !meta.height) throw Error(`合成素材没有视频：${shot.assetId}`);
-    const rate = String(meta.avg_frame_rate === "0/0" ? meta.r_frame_rate : meta.avg_frame_rate)
-        .split("/")
+    const rate = String(meta.avg_frame_rate === '0/0' ? meta.r_frame_rate : meta.avg_frame_rate)
+        .split('/')
         .map(Number),
       sourceFps = rate[0] / (rate[1] || 1);
     if (!Number.isFinite(sourceFps) || sourceFps <= 0) throw Error(`合成素材帧率无效：${shot.assetId}`);
@@ -557,37 +557,37 @@ export async function renderCompositionPixels(options: {
     const last = Math.max(first, Math.min(sourceFrames - 1, Math.ceil(maximum * sourceFps + 1e-4)));
     const raw = path.join(options.dir, `source-${index}.rgb`);
     await assertCompositionSpace(options.dir, (last - first + 1) * meta.width * meta.height * 3);
-    await timedAsync(options.profile, "source.decode", () =>
+    await timedAsync(options.profile, 'source.decode', () =>
       runMedia(
-        "ffmpeg",
+        'ffmpeg',
         [
-          "-v",
-          "error",
-          "-nostdin",
-          "-n",
-          "-threads",
-          "1",
-          "-filter_threads",
-          "1",
-          "-protocol_whitelist",
-          "file,pipe",
-          "-ss",
+          '-v',
+          'error',
+          '-nostdin',
+          '-n',
+          '-threads',
+          '1',
+          '-filter_threads',
+          '1',
+          '-protocol_whitelist',
+          'file,pipe',
+          '-ss',
           String(first / sourceFps),
-          "-i",
+          '-i',
           file,
-          "-map",
-          "0:v:0",
-          "-an",
-          "-frames:v",
+          '-map',
+          '0:v:0',
+          '-an',
+          '-frames:v',
           String(last - first + 1),
-          "-vf",
+          '-vf',
           `${compositionSourceColor(meta)},scale=in_color_matrix=bt709:in_range=tv:flags=bicubic,format=rgb24`,
-          "-fps_mode",
-          "passthrough",
-          "-pix_fmt",
-          "rgb24",
-          "-f",
-          "rawvideo",
+          '-fps_mode',
+          'passthrough',
+          '-pix_fmt',
+          'rgb24',
+          '-f',
+          'rawvideo',
           raw,
         ],
         { signal, timeoutMs: 0 },
@@ -597,7 +597,7 @@ export async function renderCompositionPixels(options: {
     if (!Number.isSafeInteger(count) || count < 1) throw Error(`合成素材没有可解码帧：${shot.assetId}`);
     reader = {
       file: raw,
-      handle: await fs.open(raw, "r"),
+      handle: await fs.open(raw, 'r'),
       width: meta.width,
       height: meta.height,
       fps: sourceFps,
@@ -619,7 +619,7 @@ export async function renderCompositionPixels(options: {
     if (reader.cachedIndex !== frame) {
       reader.cached = Buffer.allocUnsafe(reader.width * reader.height * 3);
       const result = await reader.handle.read(reader.cached, 0, reader.cached.length, frame * reader.cached.length);
-      if (result.bytesRead !== reader.cached.length) throw Error("合成源帧不完整");
+      if (result.bytesRead !== reader.cached.length) throw Error('合成源帧不完整');
       reader.cachedIndex = frame;
     }
     const analysis = shot.subjectAnalysis ? options.subjects?.[shot.subjectAnalysis.nodeId] : undefined;
@@ -630,7 +630,7 @@ export async function renderCompositionPixels(options: {
     const matteStarted = performance.now();
     if (wantMatte) {
       if (!analysis) throw Error(`behind requires subjectAnalysis for shot ${shot.id ?? index}`);
-      const sample = analysis.samples.reduce<SubjectAnalysis["samples"][number] | undefined>(
+      const sample = analysis.samples.reduce<SubjectAnalysis['samples'][number] | undefined>(
         (best, s) => (!best || Math.abs(s.seconds - sourceSeconds) < Math.abs(best.seconds - sourceSeconds) ? s : best),
         undefined,
       );
@@ -641,16 +641,16 @@ export async function renderCompositionPixels(options: {
       const key = `${shot.subjectAnalysis!.nodeId}:${sample.seconds}`;
       let decoded = matteCache.get(key);
       if (!decoded) {
-        const bytes = Buffer.from(sample.matte.png, "base64");
+        const bytes = Buffer.from(sample.matte.png, 'base64');
         if (!bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])))
-          throw Error("Person matte must contain PNG pixels");
+          throw Error('Person matte must contain PNG pixels');
         const { data, info } = await sharp(bytes, { limitInputPixels: 512 * 512 })
           .removeAlpha()
-          .toColourspace("srgb")
+          .toColourspace('srgb')
           .raw()
           .toBuffer({ resolveWithObject: true });
         if (info.width !== sample.matte.width || info.height !== sample.matte.height)
-          throw Error("Person matte dimensions do not match analysis");
+          throw Error('Person matte dimensions do not match analysis');
         decoded = { data, width: info.width, height: info.height };
         matteCache.set(key, decoded);
         if (matteCache.size > 4) matteCache.delete(matteCache.keys().next().value!);
@@ -659,7 +659,7 @@ export async function renderCompositionPixels(options: {
       if (renderMattePixels || (next && next.start > shot.end))
         layerMattes.set(index, warp(decoded.data, decoded.width, decoded.height, width, height, cam, false, true));
     }
-    if (wantMatte) options.profile?.("subject.matte", performance.now() - matteStarted);
+    if (wantMatte) options.profile?.('subject.matte', performance.now() - matteStarted);
     const baseGrade = shot.look ? doc.looks?.[shot.look]?.grade : undefined;
     const grade = {
       ...baseGrade,
@@ -671,18 +671,18 @@ export async function renderCompositionPixels(options: {
       cube = cubes.get(grade.lutAssetId);
       if (!cube) {
         const file = options.assets[grade.lutAssetId];
-        if (!file || path.extname(file).toLowerCase() !== ".cube") throw Error("LUT 只能引用项目 .cube 素材");
-        cube = parseCube(await fs.readFile(file, "utf8"));
+        if (!file || path.extname(file).toLowerCase() !== '.cube') throw Error('LUT 只能引用项目 .cube 素材');
+        cube = parseCube(await fs.readFile(file, 'utf8'));
         cubes.set(grade.lutAssetId, cube);
       }
     }
-    const warped = timed(options.profile, "pixels.warp", () => warpFrame(reader, cam, replicate));
-    return timed(options.profile, "pixels.grade", () => gradePixels(warped, grade, cube));
+    const warped = timed(options.profile, 'pixels.warp', () => warpFrame(reader, cam, replicate));
+    return timed(options.profile, 'pixels.grade', () => gradePixels(warped, grade, cube));
   };
   // Kept outside the frame loop to avoid closures over multi-megabyte buffers.
   const warpFrame = (
     reader: Reader,
-    cam: Parameters<typeof import("./composition-pixels").warp>[5],
+    cam: Parameters<typeof import('./composition-pixels').warp>[5],
     replicate: boolean,
   ) => warp(reader.cached!, reader.width, reader.height, width, height, cam, replicate);
   try {
@@ -712,7 +712,7 @@ export async function renderCompositionPixels(options: {
             : [],
         ),
       );
-      options.profile?.("graphics.read", performance.now() - graphicStarted);
+      options.profile?.('graphics.read', performance.now() - graphicStarted);
       let img: Buffer | undefined, matte: Buffer | undefined;
       wantMatte = doc.graphics.some(g => g.behind && t >= g.start && t < g.end);
       // Still validate and decode the required analysis/matte above. This skips
@@ -726,13 +726,13 @@ export async function renderCompositionPixels(options: {
           previous = doc.shots[j - 1],
           tr = transition(next);
         const length = tr.duration ?? 0;
-        if (!length || (tr.kind !== "whip" && tr.kind !== "dither") || Math.abs(previous.end - next.start) > 1 / fps)
+        if (!length || (tr.kind !== 'whip' && tr.kind !== 'dither') || Math.abs(previous.end - next.start) > 1 / fps)
           continue;
         const cut = next.start - (next.offset ?? 0) + (doc.timeOffset ?? 0),
           p = (t + (doc.timeOffset ?? 0) - cut + length / 2) / length;
         if (p < 0 || p >= 1) continue;
-        if (tr.kind === "whip") {
-          const direction = tr.direction === "left" ? -1 : 1,
+        if (tr.kind === 'whip') {
+          const direction = tr.direction === 'left' ? -1 : 1,
             x = smooth(p) * width;
           const a = await layer(j - 1, t, -direction * x, true),
             b = await layer(j, t, direction * (width - x), true);
@@ -759,14 +759,14 @@ export async function renderCompositionPixels(options: {
         img = active ? await layer(current, t) : Buffer.alloc(width * height * 3);
         matte = layerMattes.get(current);
       }
-      const bloom = effect(es, "bloom") ?? doc.finish.bloom;
+      const bloom = effect(es, 'bloom') ?? doc.finish.bloom;
       if (bloom) {
         const input = img;
-        img = await timedAsync(options.profile, "pixels.bloom", () =>
+        img = await timedAsync(options.profile, 'pixels.bloom', () =>
           pixel.bloom(input, bloom.amount, bloom.sigma, bloom.threshold),
         );
       }
-      const print = effect(es, "print") ?? doc.finish.print;
+      const print = effect(es, 'print') ?? doc.finish.print;
       if (print) {
         const preset =
           print.preset && doc.printPresets && Object.hasOwn(doc.printPresets, print.preset)
@@ -777,7 +777,7 @@ export async function renderCompositionPixels(options: {
             `Undefined print preset: ${print.preset}; supply printPresets or resolve it with the originating style Skill`,
           );
         const input = img;
-        img = timed(options.profile, "pixels.print", () =>
+        img = timed(options.profile, 'pixels.print', () =>
           pixel.print(input, { ...preset, ...print, preset: undefined }),
         );
       }
@@ -805,9 +805,9 @@ export async function renderCompositionPixels(options: {
             const alpha = (rgba[r + 3] / 255) * (occlusion ? 1 - occlusion[p] / 255 : 1);
             for (let c = 0; c < 3; c++) img[p + c] = Math.round(img[p + c] * (1 - alpha) + rgba[r + c] * alpha);
           }
-        options.profile?.("graphics.composite", performance.now() - compositeStarted);
+        options.profile?.('graphics.composite', performance.now() - compositeStarted);
       }
-      const ch = effect(es, "chroma") ?? doc.finish.chroma;
+      const ch = effect(es, 'chroma') ?? doc.finish.chroma;
       let chroma = ch?.shift ?? 0;
       for (const hit of doc.hits ?? []) {
         const c = hit.chroma;
@@ -823,7 +823,7 @@ export async function renderCompositionPixels(options: {
         if (!s) continue;
         const tr = transition(s),
           length = tr.duration ?? 0;
-        if (length && (tr.kind === "whip" || tr.kind === "dither")) {
+        if (length && (tr.kind === 'whip' || tr.kind === 'dither')) {
           const p =
             (t + (doc.timeOffset ?? 0) - (s.start - (s.offset ?? 0) + (doc.timeOffset ?? 0)) + length / 2) / length;
           if (p >= 0 && p < 1) chroma = Math.max(chroma, (tr.chroma ?? 0) * (1 - Math.abs(2 * p - 1)));
@@ -831,7 +831,7 @@ export async function renderCompositionPixels(options: {
       }
       if (chroma > (doc.effectSettings?.chromaMinimum ?? 0)) {
         const input = img;
-        img = timed(options.profile, "pixels.chroma", () =>
+        img = timed(options.profile, 'pixels.chroma', () =>
           pixel.split(
             input,
             chroma * scale,
@@ -840,9 +840,9 @@ export async function renderCompositionPixels(options: {
           ),
         );
       }
-      const gr = effect(es, "grain") ?? doc.finish.grain,
-        vi = effect(es, "vignette") ?? doc.finish.vignette;
-      const grain = typeof gr === "number" ? { amount: gr } : gr;
+      const gr = effect(es, 'grain') ?? doc.finish.grain,
+        vi = effect(es, 'vignette') ?? doc.finish.vignette;
+      const grain = typeof gr === 'number' ? { amount: gr } : gr;
       const finishStarted = performance.now();
       img = await pixel.finish(img, {
         time: t + (doc.timeOffset ?? 0),
@@ -857,11 +857,11 @@ export async function renderCompositionPixels(options: {
                   : 1),
             }
           : undefined,
-        vignette: typeof vi === "object" ? vi : undefined,
+        vignette: typeof vi === 'object' ? vi : undefined,
         flashAppearance: doc.effectSettings?.flashAppearance,
         ...flashAt(events, t, doc.fps),
       });
-      options.profile?.("pixels.finish", performance.now() - finishStarted);
+      options.profile?.('pixels.finish', performance.now() - finishStarted);
       if (options.writeFrame) await options.writeFrame(img);
       else await output!.writeFile(img);
       options.onProgress?.(f + 1);

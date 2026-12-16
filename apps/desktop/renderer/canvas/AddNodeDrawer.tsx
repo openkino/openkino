@@ -1,14 +1,14 @@
-import type { ReactNode } from "react";
-import { BookOpen, Music, Scissors, Upload, X } from "lucide-react";
-import type { desktopCanvasMenuCopy } from "../../../../packages/shared/i18n/desktop-canvas-menu-copy";
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import { IconButton, KindIcon } from "./ui";
-import { useDrawerEscape } from "./use-drawer-escape";
-import "./add-node-drawer.css";
+import type { ReactNode } from 'react';
+import { BookOpen, Music, Scissors, Upload, X } from 'lucide-react';
+import type { desktopCanvasMenuCopy } from '../../../../packages/shared/i18n/desktop-canvas-menu-copy';
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import { IconButton, KindIcon } from './ui';
+import { useDrawerEscape } from './use-drawer-escape';
+import './add-node-drawer.css';
 
-export type AddNodeDrawerKind = "text" | "image" | "video" | "audio" | "html";
+export type AddNodeDrawerKind = 'text' | 'image' | 'video' | 'audio' | 'html';
 
-const ADD_NODE_KINDS: readonly AddNodeDrawerKind[] = ["text", "image", "video", "audio", "html"];
+const ADD_NODE_KINDS: readonly AddNodeDrawerKind[] = ['text', 'image', 'video', 'audio', 'html'];
 
 type AddNodeDrawerProps = {
   menuCopy: ReturnType<typeof desktopCanvasMenuCopy>;
@@ -33,17 +33,17 @@ type DrawerRowProps = {
 function DrawerRow({ icon, label, hint, disabled, autoFocus, onClick }: DrawerRowProps) {
   return (
     <button
-      type="button"
-      className="add-node-item"
+      type='button'
+      className='add-node-item'
       title={hint}
       disabled={disabled}
       autoFocus={autoFocus}
       onClick={onClick}
     >
-      <span className="add-node-item-icon" aria-hidden="true">
+      <span className='add-node-item-icon' aria-hidden='true'>
         {icon}
       </span>
-      <span className="add-node-item-text">
+      <span className='add-node-item-text'>
         <strong>{label}</strong>
         <span>{hint}</span>
       </span>
@@ -66,20 +66,20 @@ export function AddNodeDrawer({
 
   return (
     <aside
-      className="drawer add-node-drawer"
+      className='drawer add-node-drawer'
       aria-label={menuCopy.addNode}
       aria-busy={busy}
       onPointerDown={event => event.stopPropagation()}
     >
       <header>
-        <strong role={busy ? "status" : undefined}>{busy ? menuCopy.creatingNode : menuCopy.addNode}</strong>
-        <IconButton label={t("catalog.closeDrawer")} onClick={onClose}>
+        <strong role={busy ? 'status' : undefined}>{busy ? menuCopy.creatingNode : menuCopy.addNode}</strong>
+        <IconButton label={t('catalog.closeDrawer')} onClick={onClose}>
           <X size={16} />
         </IconButton>
       </header>
-      <div className="drawer-scroll add-node-drawer-body">
-        <div className="add-node-section">
-          <div className="add-node-list">
+      <div className='drawer-scroll add-node-drawer-body'>
+        <div className='add-node-section'>
+          <div className='add-node-list'>
             <DrawerRow
               icon={<BookOpen size={17} />}
               label={menuCopy.sticky}
@@ -109,9 +109,9 @@ export function AddNodeDrawer({
             )}
           </div>
         </div>
-        <div className="add-node-section">
-          <span className="add-node-section-title">{menuCopy.addAssets}</span>
-          <div className="add-node-list">
+        <div className='add-node-section'>
+          <span className='add-node-section-title'>{menuCopy.addAssets}</span>
+          <div className='add-node-list'>
             {onGenerateMusic && (
               <DrawerRow
                 icon={<Music size={17} />}

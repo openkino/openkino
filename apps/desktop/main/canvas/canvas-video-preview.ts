@@ -1,10 +1,10 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import sharp from "sharp";
-import type { MediaAsset } from "../../../../packages/shared/ipc/types";
-import { CANVAS_VIDEO_LIMITS } from "../../../../packages/shared/domain/canvas-video-limits";
-import { AgentVideoPreviewError, runAgentVideoTool } from "./canvas-video-decoder";
-import type { VideoFrameCache } from "../media/video-frame-cache";
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import sharp from 'sharp';
+import type { MediaAsset } from '../../../../packages/shared/ipc/types';
+import { CANVAS_VIDEO_LIMITS } from '../../../../packages/shared/domain/canvas-video-limits';
+import { AgentVideoPreviewError, runAgentVideoTool } from './canvas-video-decoder';
+import type { VideoFrameCache } from '../media/video-frame-cache';
 
 export const CANVAS_VIDEO_PREVIEW_LIMITS = Object.freeze({
   frames: 4,
@@ -34,7 +34,7 @@ export interface CanvasVideoPreviewInput {
 
 export interface CanvasVideoPreview {
   assetId: string;
-  crop?: CanvasVideoPreviewInput["crop"];
+  crop?: CanvasVideoPreviewInput['crop'];
   metadata: {
     width: number;
     height: number;
@@ -47,10 +47,10 @@ export interface CanvasVideoPreview {
   };
   frames: {
     frameRef?: string;
-    cacheStatus?: "hit" | "shared" | "decoded";
+    cacheStatus?: 'hit' | 'shared' | 'decoded';
     requestedTime: number;
     actualTime: number;
-    mimeType: "image/jpeg";
+    mimeType: 'image/jpeg';
     data: string;
     width: number;
     height: number;
@@ -67,9 +67,10 @@ export interface CanvasVideoPreview {
 }
 
 const limits = CANVAS_VIDEO_PREVIEW_LIMITS;
-const localInput = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm"];
+const localInput = ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm'];
 let activeRequests = 0;
 const slotWaiters: Array<() => void> = [];
+
 /** Waits for a decoding slot instead of refusing the call; a released slot passes straight to the next waiter. */
 function takeSlot(limit: number, signal?: AbortSignal): Promise<void> {
   if (activeRequests < limit) {
@@ -78,7 +79,7 @@ function takeSlot(limit: number, signal?: AbortSignal): Promise<void> {
   }
   return new Promise((resolve, reject) => {
     const grant = () => {
-      signal?.removeEventListener("abort", abort);
+      signal?.removeEventListener('abort', abort);
       resolve();
     };
     const abort = () => {
@@ -86,9 +87,10 @@ function takeSlot(limit: number, signal?: AbortSignal): Promise<void> {
       reject(signal!.reason);
     };
     slotWaiters.push(grant);
-    signal?.addEventListener("abort", abort, { once: true });
+    signal?.addEventListener('abort', abort, { once: true });
   });
 }
+
 function releaseSlot() {
   const next = slotWaiters.shift();
   if (next) next();
@@ -96,7 +98,7 @@ function releaseSlot() {
 }
 
 function checkAbort(signal?: AbortSignal) {
-  if (signal?.aborted) throw Object.assign(new Error("视频预览已取消"), { name: "AbortError" });
+  if (signal?.aborted) throw Object.assign(new Error('视频预览已取消'), { name: 'AbortError' });
 }
 
 /** In-memory visual evidence only. No project mutation, external URL or audio inference. */
@@ -104,14 +106,14 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
   checkAbort(input?.signal);
   if (
     !input?.asset ||
-    input.asset.kind !== "video" ||
-    typeof input.asset.path !== "string" ||
+    input.asset.kind !== 'video' ||
+    typeof input.asset.path !== 'string' ||
     !path.isAbsolute(input.asset.path) ||
-    typeof input.assetRoot !== "string" ||
+    typeof input.assetRoot !== 'string' ||
     !path.isAbsolute(input.assetRoot) ||
     !/\.(mp4|mov|webm)$/i.test(input.asset.path)
   )
-    throw new AgentVideoPreviewError("仅能读取托管的视频素材");
+    throw new AgentVideoPreviewError('仅能读取托管的视频素材');
   if (
     input.sampling
       ? input.times !== undefined ||
@@ -128,9 +130,9 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
         input.times.length > limits.frames ||
         input.times.some(time => !Number.isFinite(time) || time < 0 || time > CANVAS_VIDEO_LIMITS.videoSeconds)
   )
-    throw new AgentVideoPreviewError("请提供 1 至 4 个有限的非负视频时间点");
+    throw new AgentVideoPreviewError('请提供 1 至 4 个有限的非负视频时间点');
   if (input.previewEdge !== undefined && input.previewEdge !== 480 && input.previewEdge !== 1024)
-    throw new AgentVideoPreviewError("视频预览尺寸无效");
+    throw new AgentVideoPreviewError('视频预览尺寸无效');
   if (
     input.crop &&
     (![input.crop.left, input.crop.top, input.crop.width, input.crop.height].every(Number.isSafeInteger) ||
@@ -141,7 +143,7 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
       input.crop.width > 16384 ||
       input.crop.height > 16384)
   )
-    throw new AgentVideoPreviewError("视频选区必须使用非负整数位置和正整数尺寸");
+    throw new AgentVideoPreviewError('视频选区必须使用非负整数位置和正整数尺寸');
   // Capture caller-owned values before any await; later mutation cannot retarget a read.
   const signal = input.cache
     ? AbortSignal.any([...(input.signal ? [input.signal] : []), AbortSignal.timeout(limits.timeoutMs)])
@@ -160,21 +162,21 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
   const remaining = () => {
     checkAbort(signal);
     const ms = deadline - Date.now();
-    if (ms <= 0) throw new AgentVideoPreviewError("视频预览解码超时");
+    if (ms <= 0) throw new AgentVideoPreviewError('视频预览解码超时');
     return Math.min(ms, limits.processTimeoutMs);
   };
   try {
     const root = await fs.realpath(assetRoot),
       file = await fs.realpath(asset.path);
     const relative = path.relative(root, file);
-    if (!relative || path.isAbsolute(relative) || relative === ".." || relative.startsWith(`..${path.sep}`))
-      throw new AgentVideoPreviewError("视频路径不在托管素材目录内");
+    if (!relative || path.isAbsolute(relative) || relative === '..' || relative.startsWith(`..${path.sep}`))
+      throw new AgentVideoPreviewError('视频路径不在托管素材目录内');
     const before = await fs.stat(file);
     if (!before.isFile() || before.size <= 0 || before.size > CANVAS_VIDEO_LIMITS.videoBytes)
-      throw new AgentVideoPreviewError("视频文件为空、不是普通文件或超过 4 GiB 限制");
+      throw new AgentVideoPreviewError('视频文件为空、不是普通文件或超过 4 GiB 限制');
     const verifyFile = async () => {
       if ((await fs.realpath(asset.path)) !== file)
-        throw new AgentVideoPreviewError("视频在读取期间已变化，请重新读取");
+        throw new AgentVideoPreviewError('视频在读取期间已变化，请重新读取');
       const after = await fs.stat(file);
       if (
         !after.isFile() ||
@@ -184,7 +186,7 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
         before.mtimeMs !== after.mtimeMs ||
         before.ctimeMs !== after.ctimeMs
       )
-        throw new AgentVideoPreviewError("视频在读取期间已变化，请重新读取");
+        throw new AgentVideoPreviewError('视频在读取期间已变化，请重新读取');
     };
     const verifySource = async () => {
       remaining();
@@ -194,14 +196,14 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
     const sourceDigest = cache ? await cache.sourceDigest(file, identity, signal) : undefined;
     await verifySource();
     if (expectedSourceDigest && sourceDigest !== expectedSourceDigest)
-      throw new AgentVideoPreviewError("帧引用属于其他素材内容或旧版本，请重新查看视频概览");
+      throw new AgentVideoPreviewError('帧引用属于其他素材内容或旧版本，请重新查看视频概览');
     // Demuxer and protocol allowlists reject disguised images, playlists and remote references.
     const probeBytes =
       (sourceDigest && cache?.probe(sourceDigest)) ||
       (
         await runAgentVideoTool(
-          "ffprobe",
-          ["-v", "error", ...localInput, "-show_streams", "-show_format", "-of", "json", file],
+          'ffprobe',
+          ['-v', 'error', ...localInput, '-show_streams', '-show_format', '-of', 'json', file],
           signal,
           remaining(),
           true,
@@ -210,11 +212,11 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
     const probe = JSON.parse(probeBytes.toString());
     const stream = probe.streams?.find(
       (s: { codec_type?: string; disposition?: { attached_pic?: number } }) =>
-        s.codec_type === "video" && s.disposition?.attached_pic !== 1,
+        s.codec_type === 'video' && s.disposition?.attached_pic !== 1,
     );
     const containerDuration = Number(probe.format?.duration),
       streamDuration = Number(stream?.duration);
-    const hasAudio = Boolean(probe.streams?.some((s: { codec_type?: string }) => s.codec_type === "audio"));
+    const hasAudio = Boolean(probe.streams?.some((s: { codec_type?: string }) => s.codec_type === 'audio'));
     if (
       !stream ||
       !Number.isSafeInteger(stream.index) ||
@@ -229,16 +231,16 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
       containerDuration > CANVAS_VIDEO_LIMITS.videoSeconds ||
       (hasAudio && (!Number.isFinite(streamDuration) || streamDuration <= 0))
     )
-      throw new AgentVideoPreviewError("无法验证视频流尺寸/时长，或素材超过安全限制；不能用音频拖尾代替视频时长");
+      throw new AgentVideoPreviewError('无法验证视频流尺寸/时长，或素材超过安全限制；不能用音频拖尾代替视频时长');
     const formatStart = Number(probe.format?.start_time) || 0,
       streamStart = Number(stream.start_time);
     const startTime = Math.max(0, (Number.isFinite(streamStart) ? streamStart : formatStart) - formatStart);
     const duration =
       Number.isFinite(streamDuration) && streamDuration > 0 ? streamDuration : containerDuration - startTime;
     const [fpsN, fpsD] = String(stream.avg_frame_rate ?? stream.r_frame_rate)
-      .split("/")
+      .split('/')
       .map(Number);
-    const [timeN, timeD] = String(stream.time_base).split("/").map(Number);
+    const [timeN, timeD] = String(stream.time_base).split('/').map(Number);
     const fps = fpsN / fpsD,
       timeBase = timeN / timeD;
     if (
@@ -255,12 +257,12 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
       timeD <= 0 ||
       timeBase > 1
     )
-      throw new AgentVideoPreviewError("无法验证视频帧时间基准或实际视频区间");
+      throw new AgentVideoPreviewError('无法验证视频帧时间基准或实际视频区间');
     if (sampling) {
       const from = sampling.range?.in ?? startTime,
         out = sampling.range?.out ?? startTime + duration;
       if (from < startTime || out > startTime + duration || out <= from)
-        throw new AgentVideoPreviewError("采样区间必须处于实际视频区间，不能包含音频拖尾");
+        throw new AgentVideoPreviewError('采样区间必须处于实际视频区间，不能包含音频拖尾');
       // Stay before the stream end; this is explicitly a coverage sample, never a true-last-frame claim.
       times = Array.from({ length: sampling.count }, (_, i) => from + ((out - from) * i) / sampling.count);
     }
@@ -274,18 +276,18 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
         0,
     );
     if (crop && (!Number.isFinite(rotation) || Math.abs(rotation / 90 - Math.round(rotation / 90)) > 1e-6))
-      throw new AgentVideoPreviewError("此视频旋转角度无法可靠对应像素选区，请先查看全帧");
+      throw new AgentVideoPreviewError('此视频旋转角度无法可靠对应像素选区，请先查看全帧');
     const quarterTurn = Number.isFinite(rotation) && Math.abs(Math.round(rotation / 90)) % 2 === 1;
     const width = quarterTurn ? stream.height : stream.width,
       height = quarterTurn ? stream.width : stream.height;
     if (crop && (crop.left + crop.width > width || crop.top + crop.height > height))
-      throw new AgentVideoPreviewError("视频选区超出定向后的实际画面");
+      throw new AgentVideoPreviewError('视频选区超出定向后的实际画面');
     // Crop native displayed pixels BEFORE reducing to the bounded preview edge.
     // RGB conversion keeps odd-pixel regions from snapping to chroma block boundaries.
-    const cropFilter = crop ? `format=rgb24,crop=${crop.width}:${crop.height}:${crop.left}:${crop.top}:exact=1,` : "";
+    const cropFilter = crop ? `format=rgb24,crop=${crop.width}:${crop.height}:${crop.left}:${crop.top}:exact=1,` : '';
     await verifySource();
     if (sourceDigest) cache?.saveProbe(sourceDigest, probeBytes);
-    const frames: CanvasVideoPreview["frames"] = [];
+    const frames: CanvasVideoPreview['frames'] = [];
     const unavailableTimes: number[] = [];
     let totalBytes = 0;
     // A frame is shown from its timestamp until the next one: the frame on screen at requestedTime may start up to one
@@ -293,44 +295,44 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
     for (const requestedTime of times) {
       await verifySource();
       const decode = async (decodeSignal = signal) => {
-        if (busy?.()) throw new AgentVideoPreviewError("本地媒体生产正在运行，请稍后重试视频预览");
+        if (busy?.()) throw new AgentVideoPreviewError('本地媒体生产正在运行，请稍后重试视频预览');
         const decoded = await runAgentVideoTool(
-          "ffmpeg",
+          'ffmpeg',
           [
-            "-hide_banner",
-            "-nostats",
-            "-v",
-            "error",
-            "-xerror",
-            "-nostdin",
-            "-copyts",
-            "-start_at_zero",
-            "-threads",
-            "1",
-            "-filter_threads",
-            "1",
+            '-hide_banner',
+            '-nostats',
+            '-v',
+            'error',
+            '-xerror',
+            '-nostdin',
+            '-copyts',
+            '-start_at_zero',
+            '-threads',
+            '1',
+            '-filter_threads',
+            '1',
             ...localInput,
-            "-ss",
+            '-ss',
             String(requestedTime),
-            "-i",
+            '-i',
             file,
-            "-map",
+            '-map',
             `0:${stream.index}`,
-            "-an",
-            "-sn",
-            "-dn",
-            "-vf",
+            '-an',
+            '-sn',
+            '-dn',
+            '-vf',
             cropFilter +
               `scale=w='min(${edge},iw)':h='min(${edge},ih)':force_original_aspect_ratio=decrease,metadata=mode=delete,metadata=mode=add:key=studio_agent_preview:value=1,metadata=mode=print:key=studio_agent_preview:file='pipe\\:3'`,
-            "-frames:v",
-            "1",
-            "-fps_mode",
-            "passthrough",
-            "-f",
-            "image2pipe",
-            "-c:v",
-            "png",
-            "pipe:1",
+            '-frames:v',
+            '1',
+            '-fps_mode',
+            'passthrough',
+            '-f',
+            'image2pipe',
+            '-c:v',
+            'png',
+            'pipe:1',
           ],
           decodeSignal,
           cache ? limits.processTimeoutMs : remaining(),
@@ -355,7 +357,7 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
           actualTime < startTime - 1e-6 ||
           actualTime >= startTime + duration + 1e-6
         )
-          throw new AgentVideoPreviewError("请求时间没有可验证的解码帧，未发送替代画面或伪造尾帧");
+          throw new AgentVideoPreviewError('请求时间没有可验证的解码帧，未发送替代画面或伪造尾帧');
         const frame = await sharp(decoded.stdout, { limitInputPixels: limits.previewEdge ** 2 })
           .timeout({ seconds: cache ? 20 : Math.max(1, Math.ceil(remaining() / 1000)) })
           .jpeg({ quality: 85 })
@@ -366,8 +368,8 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
         return {
           requestedTime,
           actualTime,
-          mimeType: "image/jpeg" as const,
-          data: frame.data.toString("base64"),
+          mimeType: 'image/jpeg' as const,
+          data: frame.data.toString('base64'),
           width: frame.info.width,
           height: frame.info.height,
         };
@@ -376,7 +378,7 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
         ? await cache.frame([sourceDigest, requestedTime, edge, crop ?? null], signal, decode)
         : { frame: await decode(), status: undefined };
       if (!result.frame) {
-        if (!sampling) throw new AgentVideoPreviewError("请求时间没有可验证的解码帧，未发送替代画面或伪造尾帧");
+        if (!sampling) throw new AgentVideoPreviewError('请求时间没有可验证的解码帧，未发送替代画面或伪造尾帧');
         unavailableTimes.push(requestedTime);
         continue;
       }
@@ -386,16 +388,16 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
         frame.actualTime <= requestedTime - 1 / fps - 1e-6 ||
         frame.actualTime >= startTime + duration + 1e-6
       )
-        throw new AgentVideoPreviewError("缓存帧时间与来源不符，请清理视频预览缓存");
+        throw new AgentVideoPreviewError('缓存帧时间与来源不符，请清理视频预览缓存');
       // A seek may land after a very narrow requested interval. Keep the valid
       // source frame cached, but never present it as evidence inside that range.
       if (sampling?.range && frame.actualTime >= sampling.range.out) {
         unavailableTimes.push(requestedTime);
         continue;
       }
-      totalBytes += Buffer.byteLength(frame.data, "base64");
-      if (Buffer.byteLength(frame.data, "base64") > limits.frameBytes || totalBytes > limits.totalBytes)
-        throw new AgentVideoPreviewError("视频预览图像总字节超过安全限制");
+      totalBytes += Buffer.byteLength(frame.data, 'base64');
+      if (Buffer.byteLength(frame.data, 'base64') > limits.frameBytes || totalBytes > limits.totalBytes)
+        throw new AgentVideoPreviewError('视频预览图像总字节超过安全限制');
       await verifySource();
       frames.push({
         ...frame,
@@ -405,7 +407,7 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
     }
     remaining();
     await verifySource();
-    if (!frames.length) throw new AgentVideoPreviewError("采样区间内没有可验证的解码帧，请选择其他区间");
+    if (!frames.length) throw new AgentVideoPreviewError('采样区间内没有可验证的解码帧，请选择其他区间');
     return {
       assetId: asset.id,
       ...(crop ? { crop } : {}),
@@ -418,13 +420,13 @@ export async function inspectCanvasVideo(input: CanvasVideoPreviewInput): Promis
         ...(sampling ? { unavailableTimes } : {}),
         audioReviewed: false,
         fullFrameReviewed: !crop,
-        note: "仅检查所列时间的静态帧；返回请求位置起解码得到的帧及其真实 PTS，可能晚于请求时间。不是完整视频、运动连续性、真实尾帧或声音内容验收；音轨存在不代表已听取。",
+        note: '仅检查所列时间的静态帧；返回请求位置起解码得到的帧及其真实 PTS，可能晚于请求时间。不是完整视频、运动连续性、真实尾帧或声音内容验收；音轨存在不代表已听取。',
       },
     };
   } catch (error) {
-    if (signal?.aborted && signal.reason?.name === "TimeoutError") throw new AgentVideoPreviewError("视频预览解码超时");
-    if (error instanceof AgentVideoPreviewError || (error as Error)?.name === "AbortError") throw error;
-    throw new AgentVideoPreviewError("无法读取托管视频或生成预览，请检查素材是否完整、格式是否支持");
+    if (signal?.aborted && signal.reason?.name === 'TimeoutError') throw new AgentVideoPreviewError('视频预览解码超时');
+    if (error instanceof AgentVideoPreviewError || (error as Error)?.name === 'AbortError') throw error;
+    throw new AgentVideoPreviewError('无法读取托管视频或生成预览，请检查素材是否完整、格式是否支持');
   } finally {
     releaseSlot();
   }

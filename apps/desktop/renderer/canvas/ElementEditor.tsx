@@ -1,7 +1,7 @@
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import type { DesktopMessageId } from "../../../../packages/shared/i18n/locales/desktop.en";
-import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import type { DesktopMessageId } from '../../../../packages/shared/i18n/locales/desktop.en';
+import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -14,12 +14,12 @@ import {
   Type,
   Upload,
   X,
-} from "lucide-react";
-import type { ElementRecord, ElementReference, MediaAsset, Project } from "../../../../packages/shared/ipc/types";
-import { elementReferences } from "../../../../packages/shared/domain/catalog-records";
-import { registerProjectDraft } from "./draft-registry";
-import { IconButton, KindIcon, uid } from "./ui";
-import { ElementCanvasPickPreparationError, type ElementCanvasPicker } from "./use-element-canvas-picker";
+} from 'lucide-react';
+import type { ElementRecord, ElementReference, MediaAsset, Project } from '../../../../packages/shared/ipc/types';
+import { elementReferences } from '../../../../packages/shared/domain/catalog-records';
+import { registerProjectDraft } from './draft-registry';
+import { IconButton, KindIcon, uid } from './ui';
+import { ElementCanvasPickPreparationError, type ElementCanvasPicker } from './use-element-canvas-picker';
 import {
   addElementText,
   appendElementCanvas,
@@ -34,7 +34,7 @@ import {
   moveElementReference,
   prepareElementSave,
   removeElementReference,
-} from "./element-editor-state";
+} from './element-editor-state';
 
 export interface ElementEditorProps {
   initial: ElementRecord;
@@ -50,28 +50,28 @@ export interface ElementEditorProps {
 function ReferencePreview({ reference, assets }: { reference: ElementReference; assets: Record<string, MediaAsset> }) {
   const t = useDesktopMessage();
   const [failed, setFailed] = useState(false);
-  if (reference.kind === "text")
+  if (reference.kind === 'text')
     return (
-      <div className="catalog-text-preview">
-        <strong>{reference.title || t("catalog.textReference")}</strong>
-        <pre>{reference.text || t("catalog.emptyText")}</pre>
+      <div className='catalog-text-preview'>
+        <strong>{reference.title || t('catalog.textReference')}</strong>
+        <pre>{reference.text || t('catalog.emptyText')}</pre>
       </div>
     );
   const asset = assets[reference.assetId];
   if (!asset || failed)
     return (
-      <p className="catalog-error" role="alert">
-        {t("catalog.referencePreviewFailed")}
+      <p className='catalog-error' role='alert'>
+        {t('catalog.referencePreviewFailed')}
       </p>
     );
   return (
-    <div className="catalog-media-preview">
-      {asset.kind === "image" ? (
+    <div className='catalog-media-preview'>
+      {asset.kind === 'image' ? (
         <img src={resolveMediaUrl(asset.url)} alt={asset.name} onError={() => setFailed(true)} />
-      ) : asset.kind === "video" ? (
-        <video src={resolveMediaUrl(asset.url)} controls preload="metadata" onError={() => setFailed(true)} />
+      ) : asset.kind === 'video' ? (
+        <video src={resolveMediaUrl(asset.url)} controls preload='metadata' onError={() => setFailed(true)} />
       ) : (
-        <audio src={resolveMediaUrl(asset.url)} controls preload="metadata" onError={() => setFailed(true)} />
+        <audio src={resolveMediaUrl(asset.url)} controls preload='metadata' onError={() => setFailed(true)} />
       )}
       <small>{asset.name}</small>
     </div>
@@ -102,7 +102,7 @@ export function ElementEditor({
   const discarded = useRef(false);
   const [uploaded, setUploaded] = useState<Record<string, MediaAsset>>({});
   const allAssets = { ...assets, ...project.assets, ...uploaded };
-  const [busy, setBusy] = useState<"upload" | "save" | "pick" | null>(null);
+  const [busy, setBusy] = useState<'upload' | 'save' | 'pick' | null>(null);
   const pickerController = useRef<AbortController | undefined>(undefined);
   const [error, setError] = useState<{ id: DesktopMessageId } | { detail: string }>();
   const [confirmClose, setConfirmClose] = useState(false);
@@ -121,7 +121,7 @@ export function ElementEditor({
     dialog.current?.focus();
     unregister.current = registerProjectDraft(
       source.projectId,
-      "element-editor:" + source.elementId,
+      'element-editor:' + source.elementId,
       async () => discarded.current || (!session.pending && !elementDraftIsDirty(saved.current, draftRef.current)),
     );
     return () => {
@@ -136,8 +136,8 @@ export function ElementEditor({
   }, [current]);
   const wasPicking = useRef(false);
   useEffect(() => {
-    if (wasPicking.current && busy !== "pick") dialog.current?.focus();
-    wasPicking.current = busy === "pick";
+    if (wasPicking.current && busy !== 'pick') dialog.current?.focus();
+    wasPicking.current = busy === 'pick';
   }, [busy]);
   const change = (transform: (record: ElementRecord) => ElementRecord) => {
     if (disabled || session.pending) return;
@@ -147,12 +147,12 @@ export function ElementEditor({
       setDraft(next);
       setError(undefined);
     } catch {
-      setError({ id: "catalog.referenceChangeFailed" });
+      setError({ id: 'catalog.referenceChangeFailed' });
     }
   };
   const close = () => {
-    if (busy === "save") {
-      setError({ id: "catalog.elementSavePending" });
+    if (busy === 'save') {
+      setError({ id: 'catalog.elementSavePending' });
       return;
     }
     if (dirty || session.pending || !current) {
@@ -165,7 +165,7 @@ export function ElementEditor({
     onClose();
   };
   const discard = () => {
-    if (busy === "save") return;
+    if (busy === 'save') return;
     discarded.current = true;
     pickerController.current?.abort();
     session.dispose();
@@ -178,7 +178,7 @@ export function ElementEditor({
     if (!token) return;
     const controller = new AbortController();
     pickerController.current = controller;
-    setBusy("pick");
+    setBusy('pick');
     setError(undefined);
     try {
       const result = await onSelectCanvas({
@@ -189,7 +189,7 @@ export function ElementEditor({
       });
       if (!session.accepts(token) || controller.signal.aborted || !result) return;
       if (result.project.id !== source.projectId) {
-        setError({ id: "catalog.canvasSwitched" });
+        setError({ id: 'catalog.canvasSwitched' });
         return;
       }
       const next = appendElementCanvas(draftRef.current, result.project, result.nodeIds, uid);
@@ -210,10 +210,10 @@ export function ElementEditor({
       if (session.accepts(token) && !controller.signal.aborted)
         setError(
           failure instanceof ElementCanvasPickPreparationError
-            ? { id: "catalog.pickPrepareFailed" }
+            ? { id: 'catalog.pickPrepareFailed' }
             : failure instanceof Error
               ? { detail: failure.message }
-              : { id: "catalog.canvasPickFailed" },
+              : { id: 'catalog.canvasPickFailed' },
         );
     } finally {
       session.finish(token);
@@ -224,7 +224,7 @@ export function ElementEditor({
   const upload = async () => {
     const token = session.begin();
     if (!token) return;
-    setBusy("upload");
+    setBusy('upload');
     setError(undefined);
     try {
       const result = await onUpload();
@@ -237,7 +237,7 @@ export function ElementEditor({
       draftRef.current = next;
       setDraft(next);
     } catch {
-      if (session.accepts(token)) setError({ id: "catalog.elementUploadFailed" });
+      if (session.accepts(token)) setError({ id: 'catalog.elementUploadFailed' });
     } finally {
       session.finish(token);
       // A stale edit must not accept assets, but its still-open window can be dismissed.
@@ -255,7 +255,7 @@ export function ElementEditor({
     }
     const token = session.begin();
     if (!token) return;
-    setBusy("save");
+    setBusy('save');
     setError(undefined);
     try {
       await onSave(next);
@@ -269,7 +269,7 @@ export function ElementEditor({
       session.dispose();
       onClose();
     } catch {
-      if (session.accepts(token)) setError({ id: "catalog.elementSaveFailed" });
+      if (session.accepts(token)) setError({ id: 'catalog.elementSaveFailed' });
     } finally {
       session.finish(token);
       if (session.mounted) setBusy(null);
@@ -295,12 +295,12 @@ export function ElementEditor({
       setPicking(false);
       setError(undefined);
     } catch {
-      setError({ id: "catalog.canvasSelectionChanged" });
+      setError({ id: 'catalog.canvasSelectionChanged' });
     }
   };
   const trapKeys = (event: KeyboardEvent<HTMLElement>) => {
     event.stopPropagation();
-    if (event.key === "Escape") {
+    if (event.key === 'Escape') {
       event.preventDefault();
       if (event.nativeEvent.isComposing) return;
       if (preview) setPreview(undefined);
@@ -308,7 +308,7 @@ export function ElementEditor({
       else if (picking) setPicking(false);
       else close();
     }
-    if (event.key !== "Tab") return;
+    if (event.key !== 'Tab') return;
     const items = [
       ...event.currentTarget.querySelectorAll<HTMLElement>(
         'button:not(:disabled),input:not(:disabled),textarea:not(:disabled),video[controls],audio[controls],[tabindex="0"]',
@@ -336,78 +336,78 @@ export function ElementEditor({
   };
   // Keep this component and its dirty-draft registration mounted. The real
   // canvas temporarily owns interaction; a hidden role=dialog would block it.
-  if (busy === "pick") return null;
+  if (busy === 'pick') return null;
   return (
     <div
-      className="modal-shade catalog-editor-shade"
+      className='modal-shade catalog-editor-shade'
       onPointerDown={event => {
         event.stopPropagation();
         if (event.target === event.currentTarget) close();
       }}
     >
       <section
-        className="modal catalog-editor"
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("catalog.edit.element")}
+        className='modal catalog-editor'
+        role='dialog'
+        aria-modal='true'
+        aria-label={t('catalog.edit.element')}
         tabIndex={-1}
         ref={dialog}
         onKeyDown={trapKeys}
       >
         <header>
           <h2>
-            {preview ? t("catalog.previewReference") : picking ? t("catalog.chooseCanvas") : t("catalog.edit.element")}
+            {preview ? t('catalog.previewReference') : picking ? t('catalog.chooseCanvas') : t('catalog.edit.element')}
           </h2>
-          <IconButton label={t("catalog.closeElement")} onClick={close} disabled={busy === "save"}>
+          <IconButton label={t('catalog.closeElement')} onClick={close} disabled={busy === 'save'}>
             <X size={18} />
           </IconButton>
         </header>
         {!current && (
-          <p className="catalog-error" role="alert">
-            {t("catalog.elementSwitched")}
+          <p className='catalog-error' role='alert'>
+            {t('catalog.elementSwitched')}
           </p>
         )}
         {error && (
-          <p className="catalog-error" role="alert">
-            {"id" in error ? t(error.id) : error.detail}
+          <p className='catalog-error' role='alert'>
+            {'id' in error ? t(error.id) : error.detail}
           </p>
         )}
         {confirmClose ? (
-          <div className="catalog-confirm">
-            <h3>{t("catalog.discardElementPrompt")}</h3>
+          <div className='catalog-confirm'>
+            <h3>{t('catalog.discardElementPrompt')}</h3>
             <p>
-              {t("catalog.discardElementChanges")} {busy === "upload" && <>{t("catalog.discardPendingUpload")} </>}
-              {t("catalog.discardKeepsSources")}
+              {t('catalog.discardElementChanges')} {busy === 'upload' && <>{t('catalog.discardPendingUpload')} </>}
+              {t('catalog.discardKeepsSources')}
             </p>
-            <div className="catalog-actions">
-              <button onClick={() => setConfirmClose(false)}>{t("catalog.keepEditing")}</button>
-              <button className="primary" onClick={discard} disabled={busy === "save"}>
-                {t("catalog.discardElement")}
+            <div className='catalog-actions'>
+              <button onClick={() => setConfirmClose(false)}>{t('catalog.keepEditing')}</button>
+              <button className='primary' onClick={discard} disabled={busy === 'save'}>
+                {t('catalog.discardElement')}
               </button>
             </div>
           </div>
         ) : preview ? (
-          <div className="catalog-preview-panel">
+          <div className='catalog-preview-panel'>
             <ReferencePreview key={preview.id} reference={preview} assets={allAssets} />
             <button onClick={() => setPreview(undefined)}>
-              <ArrowLeft size={14} /> {t("catalog.backToEditing")}
+              <ArrowLeft size={14} /> {t('catalog.backToEditing')}
             </button>
           </div>
         ) : picking ? (
           <>
-            <div className="catalog-picker">
-              <p className="muted">{t("catalog.pickHelp")}</p>
+            <div className='catalog-picker'>
+              <p className='muted'>{t('catalog.pickHelp')}</p>
               {onSelectCanvas && (
-                <button className="catalog-add" onClick={() => void pickCanvas()} disabled={disabled}>
-                  <ImagePlus size={15} /> {t("catalog.pickOnCanvas")}
+                <button className='catalog-add' onClick={() => void pickCanvas()} disabled={disabled}>
+                  <ImagePlus size={15} /> {t('catalog.pickOnCanvas')}
                 </button>
               )}
               {candidates.length ? (
                 candidates.map(node => (
-                  <div className="catalog-candidate" key={node.id}>
+                  <div className='catalog-candidate' key={node.id}>
                     <label>
                       <input
-                        type="checkbox"
+                        type='checkbox'
                         checked={picked.includes(node.id)}
                         disabled={disabled}
                         onChange={event =>
@@ -417,60 +417,60 @@ export function ElementEditor({
                         }
                       />
                       <KindIcon kind={node.kind} />
-                      <span>{node.title || t("catalog.unnamedNode")}</span>
+                      <span>{node.title || t('catalog.unnamedNode')}</span>
                     </label>
                     <button
                       onClick={() =>
                         setPreview(
-                          node.kind === "text"
+                          node.kind === 'text'
                             ? {
                                 id: node.id,
-                                kind: "text",
+                                kind: 'text',
                                 title: node.title,
-                                text: node.text ?? "",
+                                text: node.text ?? '',
                               }
                             : {
                                 id: node.id,
-                                kind: "media",
+                                kind: 'media',
                                 assetId: node.assetId!,
                               },
                         )
                       }
                     >
-                      {t("catalog.preview")}
+                      {t('catalog.preview')}
                     </button>
                   </div>
                 ))
               ) : (
-                <p className="catalog-empty">{t("catalog.noCandidates")}</p>
+                <p className='catalog-empty'>{t('catalog.noCandidates')}</p>
               )}
             </div>
             <footer>
-              <button onClick={() => setPicking(false)}>{t("catalog.cancelSelection")}</button>
-              <button className="primary" disabled={disabled || !picked.length} onClick={confirmPicker}>
-                {t("catalog.addReferences", { count: picked.length })}
+              <button onClick={() => setPicking(false)}>{t('catalog.cancelSelection')}</button>
+              <button className='primary' disabled={disabled || !picked.length} onClick={confirmPicker}>
+                {t('catalog.addReferences', { count: picked.length })}
               </button>
             </footer>
           </>
         ) : (
           <>
-            <div className="catalog-editor-body">
-              <label className="catalog-field">
-                {t("catalog.elementName")}
+            <div className='catalog-editor-body'>
+              <label className='catalog-field'>
+                {t('catalog.elementName')}
                 <input
-                  aria-label={t("catalog.elementName")}
-                  placeholder={t("catalog.elementNameExample")}
+                  aria-label={t('catalog.elementName')}
+                  placeholder={t('catalog.elementNameExample')}
                   maxLength={ELEMENT_EDITOR_LIMITS.name}
                   value={draft.name}
                   disabled={disabled}
                   onChange={event => change(old => ({ ...old, name: event.target.value }))}
                 />
               </label>
-              <label className="catalog-field">
-                {t("catalog.description")}
+              <label className='catalog-field'>
+                {t('catalog.description')}
                 <textarea
-                  aria-label={t("catalog.elementDescription")}
-                  placeholder={t("catalog.elementDescriptionHint")}
+                  aria-label={t('catalog.elementDescription')}
+                  placeholder={t('catalog.elementDescriptionHint')}
                   maxLength={ELEMENT_EDITOR_LIMITS.description}
                   rows={3}
                   value={draft.description}
@@ -483,79 +483,79 @@ export function ElementEditor({
                   }
                 />
               </label>
-              <div className="catalog-reference-heading">
+              <div className='catalog-reference-heading'>
                 <h3>
-                  {t("catalog.references")} <span>{refs.length}</span>
+                  {t('catalog.references')} <span>{refs.length}</span>
                 </h3>
-                <small>{t("catalog.referenceOrder")}</small>
+                <small>{t('catalog.referenceOrder')}</small>
               </div>
-              <div className="catalog-add-actions">
+              <div className='catalog-add-actions'>
                 <button onClick={openPicker} disabled={disabled}>
-                  <ImagePlus size={15} /> {t("catalog.chooseCanvas")}
+                  <ImagePlus size={15} /> {t('catalog.chooseCanvas')}
                 </button>
                 <button onClick={() => void upload()} disabled={disabled}>
-                  {busy === "upload" ? <LoaderCircle size={15} className="spin" /> : <Upload size={15} />}{" "}
-                  {t("catalog.upload")}
+                  {busy === 'upload' ? <LoaderCircle size={15} className='spin' /> : <Upload size={15} />}{' '}
+                  {t('catalog.upload')}
                 </button>
                 <button
-                  onClick={() => change(old => addElementText(old, uid, t("catalog.textReference")))}
+                  onClick={() => change(old => addElementText(old, uid, t('catalog.textReference')))}
                   disabled={disabled}
                 >
-                  <Plus size={15} /> {t("desktop.text")}
+                  <Plus size={15} /> {t('desktop.text')}
                 </button>
               </div>
-              <div className="catalog-references">
+              <div className='catalog-references'>
                 {!refs.length && (
-                  <div className="catalog-empty">
-                    {t("catalog.referencesHint")}
+                  <div className='catalog-empty'>
+                    {t('catalog.referencesHint')}
                     <br />
-                    {t("catalog.laterReferences")}
+                    {t('catalog.laterReferences')}
                   </div>
                 )}
                 {refs.map((reference, index) => {
-                  const asset = reference.kind === "media" ? allAssets[reference.assetId] : undefined;
+                  const asset = reference.kind === 'media' ? allAssets[reference.assetId] : undefined;
                   return (
-                    <article className="catalog-reference" key={reference.id}>
-                      <div className="catalog-reference-line">
-                        <span className="catalog-order">{index + 1}</span>
-                        {reference.kind === "text" ? (
+                    <article className='catalog-reference' key={reference.id}>
+                      <div className='catalog-reference-line'>
+                        <span className='catalog-order'>{index + 1}</span>
+                        {reference.kind === 'text' ? (
                           <Type size={16} />
                         ) : (
                           <KindIcon
-                            kind={asset?.kind === "font" || asset?.kind === "lut" ? "text" : (asset?.kind ?? "image")}
+                            kind={asset?.kind === 'font' || asset?.kind === 'lut' ? 'text' : (asset?.kind ?? 'image')}
                           />
                         )}
-                        <button className="catalog-reference-name" onClick={() => setPreview(reference)}>
-                          {reference.kind === "text"
-                            ? reference.title || t("catalog.textReference")
-                            : (asset?.name ?? t("catalog.missingMedia"))}
+                        <button className='catalog-reference-name' onClick={() => setPreview(reference)}>
+                          {reference.kind === 'text'
+                            ? reference.title || t('catalog.textReference')
+                            : (asset?.name ?? t('catalog.missingMedia'))}
                         </button>
                         <IconButton
-                          label={t("catalog.moveRefUp", { index: index + 1 })}
+                          label={t('catalog.moveRefUp', { index: index + 1 })}
                           disabled={disabled || index === 0}
                           onClick={() => change(old => moveElementReference(old, reference.id, -1))}
                         >
                           <ArrowUp size={14} />
                         </IconButton>
                         <IconButton
-                          label={t("catalog.moveRefDown", { index: index + 1 })}
+                          label={t('catalog.moveRefDown', { index: index + 1 })}
                           disabled={disabled || index === refs.length - 1}
                           onClick={() => change(old => moveElementReference(old, reference.id, 1))}
                         >
                           <ArrowDown size={14} />
                         </IconButton>
                         <IconButton
-                          label={t("catalog.removeRef", { index: index + 1 })}
+                          label={t('catalog.removeRef', { index: index + 1 })}
                           disabled={disabled}
                           onClick={() => change(old => removeElementReference(old, reference.id))}
                         >
                           <Trash2 size={14} />
                         </IconButton>
                       </div>
-                      {reference.kind === "text" && (
-                        <div className="catalog-text-fields">
+                      {reference.kind === 'text' && (
+                        <div className='catalog-text-fields'>
                           <input
-                            aria-label={t("catalog.refTitle", { index: index + 1 })}
+                            aria-label={t('catalog.refTitle', { index: index + 1 })}
                             value={reference.title}
                             maxLength={ELEMENT_EDITOR_LIMITS.title}
                             disabled={disabled}
@@ -568,12 +568,12 @@ export function ElementEditor({
                             }
                           />
                           <textarea
-                            aria-label={t("catalog.refBody", { index: index + 1 })}
+                            aria-label={t('catalog.refBody', { index: index + 1 })}
                             value={reference.text}
                             rows={3}
                             maxLength={ELEMENT_EDITOR_LIMITS.text}
                             disabled={disabled}
-                            placeholder={t("catalog.referenceDescription")}
+                            placeholder={t('catalog.referenceDescription')}
                             onChange={event =>
                               change(old =>
                                 editElementText(old, reference.id, {
@@ -588,16 +588,16 @@ export function ElementEditor({
                   );
                 })}
               </div>
-              <p className="muted catalog-compatibility">{t("catalog.elementCompatibility")}</p>
+              <p className='muted catalog-compatibility'>{t('catalog.elementCompatibility')}</p>
             </div>
             <footer>
-              <span className="muted">{dirty ? t("catalog.unsaved") : t("catalog.finishElementHint")}</span>
-              <button onClick={close} disabled={busy === "save"}>
-                {t("desktop.cancel")}
+              <span className='muted'>{dirty ? t('catalog.unsaved') : t('catalog.finishElementHint')}</span>
+              <button onClick={close} disabled={busy === 'save'}>
+                {t('desktop.cancel')}
               </button>
-              <button className="primary" disabled={disabled || !draft.name.trim()} onClick={() => void finish()}>
-                {busy === "save" ? <LoaderCircle size={15} className="spin" /> : <Check size={15} />}{" "}
-                {t("desktop.done")}
+              <button className='primary' disabled={disabled || !draft.name.trim()} onClick={() => void finish()}>
+                {busy === 'save' ? <LoaderCircle size={15} className='spin' /> : <Check size={15} />}{' '}
+                {t('desktop.done')}
               </button>
             </footer>
           </>

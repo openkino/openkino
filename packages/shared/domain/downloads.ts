@@ -1,9 +1,9 @@
-import { desktopMessage } from "../i18n/desktop-i18n";
-import type { DesktopLocale } from "../ipc/desktop-language";
-import type { CanvasNode, Project } from "../ipc/types";
-import { effectiveMediaNode } from "../media/media-slot";
-import type { HistorySelection, HistorySkipped } from "./history";
-import { resultBatchProjection } from "./result-batch";
+import { desktopMessage } from '../i18n/desktop-i18n';
+import type { DesktopLocale } from '../ipc/desktop-language';
+import type { CanvasNode, Project } from '../ipc/types';
+import { effectiveMediaNode } from '../media/media-slot';
+import type { HistorySelection, HistorySkipped } from './history';
+import { resultBatchProjection } from './result-batch';
 
 /** Paths are returned only after a user-selected native save operation. */
 export interface DownloadResult {
@@ -21,8 +21,8 @@ export interface HistoryDownloadResult extends DownloadResult {
 /** Group export expands direct children only, not nested groups or playlists. */
 export function canvasDownloadAssets(project: Project, selectedIds: string[]): string[] {
   const selected = new Set(selectedIds);
-  const groups = new Set(project.nodes.filter(n => selected.has(n.id) && n.kind === "group").map(n => n.id));
-  const active = new Set(project.tasks.filter(t => t.status === "queued" || t.status === "running").map(t => t.nodeId));
+  const groups = new Set(project.nodes.filter(n => selected.has(n.id) && n.kind === 'group').map(n => n.id));
+  const active = new Set(project.tasks.filter(t => t.status === 'queued' || t.status === 'running').map(t => t.nodeId));
   const batchByMember = new Map<string, CanvasNode[]>();
   for (const batch of resultBatchProjection(project).roots.values()) {
     if (!batch.root.parentId || !groups.has(batch.root.parentId)) continue;
@@ -32,7 +32,7 @@ export function canvasDownloadAssets(project: Project, selectedIds: string[]): s
   const assets: string[] = [];
   const append = (node: CanvasNode) => {
     if (
-      (node.kind === "image" || node.kind === "video" || node.kind === "audio") &&
+      (node.kind === 'image' || node.kind === 'video' || node.kind === 'audio') &&
       !active.has(node.id) &&
       node.assetId &&
       project.assets[node.assetId]?.kind === node.kind
@@ -57,16 +57,16 @@ export function canvasDownloadAssets(project: Project, selectedIds: string[]): s
   return [...new Set(assets)];
 }
 
-export function downloadNotice(result: DownloadResult, locale: DesktopLocale = "zh-CN"): string {
-  if (result.cancelled) return desktopMessage(locale, "catalog.exportCancelled");
+export function downloadNotice(result: DownloadResult, locale: DesktopLocale = 'zh-CN'): string {
+  if (result.cancelled) return desktopMessage(locale, 'catalog.exportCancelled');
   const count = result.filesExported.toLocaleString(locale);
   return [
     result.path
-      ? desktopMessage(locale, "catalog.exportedTo", { count, path: result.path })
-      : desktopMessage(locale, "catalog.exported", { count }),
+      ? desktopMessage(locale, 'catalog.exportedTo', { count, path: result.path })
+      : desktopMessage(locale, 'catalog.exported', { count }),
     ...(result.skippedCount
-      ? [desktopMessage(locale, "catalog.exportSkipped", { count: result.skippedCount.toLocaleString(locale) })]
+      ? [desktopMessage(locale, 'catalog.exportSkipped', { count: result.skippedCount.toLocaleString(locale) })]
       : []),
-    ...(result.warnings.length ? [desktopMessage(locale, "catalog.exportWarnings")] : []),
-  ].join(locale === "zh-CN" ? "；" : " ");
+    ...(result.warnings.length ? [desktopMessage(locale, 'catalog.exportWarnings')] : []),
+  ].join(locale === 'zh-CN' ? '；' : ' ');
 }

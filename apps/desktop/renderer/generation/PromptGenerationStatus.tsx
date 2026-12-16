@@ -8,8 +8,8 @@ import {
   useState,
   useCallback,
   type ReactNode,
-} from "react";
-import type { CanvasNode, GenerationTask, Project, PromptSnapshot } from "../../../../packages/shared/ipc/types";
+} from 'react';
+import type { CanvasNode, GenerationTask, Project, PromptSnapshot } from '../../../../packages/shared/ipc/types';
 import {
   indexPromptSources,
   indexActivePromptTasks,
@@ -18,13 +18,13 @@ import {
   promptGenerationState,
   promptSnapshot,
   type PromptSources,
-} from "../../../../packages/shared/media/prompt-generation-state";
-import { peekProjectTextDraft, subscribeDraftChanges } from "../canvas/draft-registry";
-import "./prompt-generation-status.css";
-import { generationPreflightFailure } from "../../../../packages/shared/models/generation-ui";
-import { orderedReferences } from "../../../../packages/shared/domain/references";
-import { desktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
-import { useDesktopLanguage } from "../shared-ui/desktop-language";
+} from '../../../../packages/shared/media/prompt-generation-state';
+import { peekProjectTextDraft, subscribeDraftChanges } from '../canvas/draft-registry';
+import './prompt-generation-status.css';
+import { generationPreflightFailure } from '../../../../packages/shared/models/generation-ui';
+import { orderedReferences } from '../../../../packages/shared/domain/references';
+import { desktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
+import { useDesktopLanguage } from '../shared-ui/desktop-language';
 
 const ProjectContext = createContext<Project | null>(null);
 const Context = createContext<{
@@ -99,7 +99,7 @@ function PlaceholderStatus(props: PresentationProps) {
   return <StatusPresentation {...props} project={project} />;
 }
 
-type PresentationProps = Omit<StatusProps, "selected"> & {
+type PresentationProps = Omit<StatusProps, 'selected'> & {
   projectId?: string;
   source?: PromptSnapshot | null;
   localEdit: boolean;
@@ -122,7 +122,7 @@ const StatusPresentation = memo(
     hideBadge,
     project,
   }: PresentationProps) {
-    const locale = useDesktopLanguage()?.locale ?? "en";
+    const locale = useDesktopLanguage()?.locale ?? 'en';
     const readDraft = () => (projectId ? peekProjectTextDraft(projectId, `${node.id}:prompt-document`) : undefined);
     const serialized = useSyncExternalStore(subscribeDraftChanges, () => {
       const draft = readDraft();
@@ -134,14 +134,14 @@ const StatusPresentation = memo(
       try {
         const value = JSON.parse(serialized) as PromptSnapshot;
         draft = {
-          prompt: value.prompt ?? "",
+          prompt: value.prompt ?? '',
           ...(value.promptDocument ? { promptDocument: value.promptDocument } : {}),
         };
         if (assetId && origin?.assetId !== assetId) {
           const base = JSON.parse(readDraft()!.base) as PromptSnapshot;
           origin = {
             assetId,
-            prompt: base.prompt ?? "",
+            prompt: base.prompt ?? '',
             ...(base.promptDocument ? { promptDocument: base.promptDocument } : {}),
           };
         }
@@ -163,15 +163,15 @@ const StatusPresentation = memo(
             )?.message
           : undefined;
       const text =
-        issue && placeholder.needsUser ? placeholder.text.replace(/等你点生成/g, "补齐后即可生成") : placeholder.text;
+        issue && placeholder.needsUser ? placeholder.text.replace(/等你点生成/g, '补齐后即可生成') : placeholder.text;
       return (
         <>
-          <span className="agent-placeholder-status" role="status">
-            {placeholder.interrupted ? desktopMessage(locale, "canvas.promptStatus.interrupted", { text }) : text}
+          <span className='agent-placeholder-status' role='status'>
+            {placeholder.interrupted ? desktopMessage(locale, 'canvas.promptStatus.interrupted', { text }) : text}
           </span>
           {issue && (
-            <span className="agent-placeholder-preflight">
-              {desktopMessage(locale, "canvas.promptStatus.preflight", { issue })}
+            <span className='agent-placeholder-preflight'>
+              {desktopMessage(locale, 'canvas.promptStatus.preflight', { issue })}
             </span>
           )}
         </>
@@ -182,46 +182,46 @@ const StatusPresentation = memo(
     if (assetId && source !== undefined) sources.set(assetId, source);
     if (assetId && localEdit) sources.localEditAssetIds = new Set([assetId]);
     const state = promptGenerationState(node, sources, draft, active, assetId, origin);
-    if (state === "clean" || state === "running") return null;
+    if (state === 'clean' || state === 'running') return null;
     const unknown = !source;
     const label = desktopMessage(
       locale,
-      state === "unknown"
-        ? "canvas.promptStatus.unknown"
-        : state === "modified-running"
-          ? "canvas.promptStatus.modified"
-          : "canvas.promptStatus.pending",
+      state === 'unknown'
+        ? 'canvas.promptStatus.unknown'
+        : state === 'modified-running'
+          ? 'canvas.promptStatus.modified'
+          : 'canvas.promptStatus.pending',
     );
     const explanation = desktopMessage(
       locale,
-      state === "unknown"
-        ? "canvas.promptStatus.unknownDetail"
-        : state === "modified-running"
-          ? "canvas.promptStatus.modifiedDetail"
+      state === 'unknown'
+        ? 'canvas.promptStatus.unknownDetail'
+        : state === 'modified-running'
+          ? 'canvas.promptStatus.modifiedDetail'
           : !assetId
-            ? "canvas.promptStatus.pendingDetail"
+            ? 'canvas.promptStatus.pendingDetail'
             : unknown
-              ? "canvas.promptStatus.modifiedUnknown"
-              : "canvas.promptStatus.modifiedExisting",
+              ? 'canvas.promptStatus.modifiedUnknown'
+              : 'canvas.promptStatus.modifiedExisting',
     );
     return (
       <span
-        className={`prompt-generation-status${compact ? " compact" : ""}`}
+        className={`prompt-generation-status${compact ? ' compact' : ''}`}
         data-prompt-state={state}
         data-prompt-node={node.id}
       >
         {!hideBadge && (
           <span
-            className="prompt-generation-badge"
+            className='prompt-generation-badge'
             tabIndex={0}
-            role="status"
-            aria-label={desktopMessage(locale, "canvas.promptStatus.announce", { label, detail: explanation })}
+            role='status'
+            aria-label={desktopMessage(locale, 'canvas.promptStatus.announce', { label, detail: explanation })}
             title={explanation}
             onPointerDown={event => event.stopPropagation()}
             onKeyDown={event => event.stopPropagation()}
           >
-            <span aria-hidden="true">{state === "unknown" ? "○" : "●"}</span> {label}
-            <span className="prompt-generation-tooltip">{explanation}</span>
+            <span aria-hidden='true'>{state === 'unknown' ? '○' : '●'}</span> {label}
+            <span className='prompt-generation-tooltip'>{explanation}</span>
           </span>
         )}
       </span>
@@ -236,7 +236,7 @@ const StatusPresentation = memo(
         // Restored result input-edge remapping creates a fresh source snapshot.
         // Its authored meaning, rather than allocation identity, drives status.
         return (
-          key === "source" &&
+          key === 'source' &&
           Boolean(
             previous.source && next.source && promptComparisonKey(previous.source) === promptComparisonKey(next.source),
           )

@@ -1,4 +1,4 @@
-import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from "electron";
+import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron';
 
 /**
  * Records every ipcMain.handle registration so a browser client can call the same handlers.
@@ -11,7 +11,7 @@ const handlers = new Map<string, InvokeHandler>();
 let installed = false;
 
 export function installIpcMirror() {
-  if (installed) throw new Error("ipc mirror already installed");
+  if (installed) throw new Error('ipc mirror already installed');
   installed = true;
   const handle = ipcMain.handle.bind(ipcMain);
   const removeHandler = ipcMain.removeHandler.bind(ipcMain);

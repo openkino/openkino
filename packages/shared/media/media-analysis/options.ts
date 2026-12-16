@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod';
 const n = z.number().finite(),
   unit = n.min(0).max(1);
 /** Measurement heuristics, not delivery/style acceptance. Persist resolved
@@ -46,7 +46,7 @@ export const beatAnalysisOptionsSchema = z
     resolveOctaveAmbiguity: z.boolean().default(true),
   })
   .strict()
-  .refine(p => p.maxBpm >= p.minBpm, "maxBpm must be >= minBpm");
+  .refine(p => p.maxBpm >= p.minBpm, 'maxBpm must be >= minBpm');
 export type BeatAnalysisOptions = z.input<typeof beatAnalysisOptionsSchema>;
 export const lipSyncThresholdsSchema = z
   .object({

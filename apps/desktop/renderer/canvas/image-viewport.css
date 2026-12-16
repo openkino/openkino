@@ -59,7 +59,7 @@
   border-radius: 6px;
   padding: 5px;
 }
-.image-viewport-controls button[aria-pressed="true"] {
+.image-viewport-controls button[aria-pressed='true'] {
   background: #eee;
   color: #222;
 }

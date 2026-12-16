@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState } from "react";
-import type { CanvasNode } from "../../../../packages/shared/ipc/types";
-import type { ProductionPlan } from "../../../../packages/shared/domain/production-plan";
-import { productionPlanSchema, replaceProductionPlan } from "../../../../packages/shared/domain/production-plan";
-import type { Dispatch } from "../App";
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import type { DesktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
+import { useEffect, useRef, useState } from 'react';
+import type { CanvasNode } from '../../../../packages/shared/ipc/types';
+import type { ProductionPlan } from '../../../../packages/shared/domain/production-plan';
+import { productionPlanSchema, replaceProductionPlan } from '../../../../packages/shared/domain/production-plan';
+import type { Dispatch } from '../App';
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import type { DesktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
 import {
   getProjectTextDraft,
   registerProjectDraft,
   releaseProjectTextDraft,
   serializeProjectDraftWrite,
-} from "./draft-registry";
+} from './draft-registry';
 
 // Revision is the CAS token, not an editable form field. Normalize it so our own
 // successful revision advance does not conflict with retained draft content.
@@ -51,7 +51,7 @@ export function useProductionPlanDraft(projectId: string, node: CanvasNode, disp
   );
   const flush = async () => {
     const ok = await state.flush();
-    if (alive.current) setError(ok ? undefined : { id: "productionPlan.draftNotSaved" });
+    if (alive.current) setError(ok ? undefined : { id: 'productionPlan.draftNotSaved' });
     return ok;
   };
   const flushRef = useRef(flush);
@@ -83,12 +83,12 @@ export function useProductionPlanDraft(projectId: string, node: CanvasNode, disp
     plan: productionPlanSchema.parse(JSON.parse(value)),
     dirty: state.dirty,
     conflict,
-    error: typeof error === "object" ? t(error.id, error.values) : error,
+    error: typeof error === 'object' ? t(error.id, error.values) : error,
     flush,
     change: (plan: ProductionPlan) => {
       const parsed = productionPlanSchema.safeParse(plan);
       if (!parsed.success) {
-        setError(parsed.error.issues[0]?.message ?? { id: "productionPlan.invalid" });
+        setError(parsed.error.issues[0]?.message ?? { id: 'productionPlan.invalid' });
         return;
       }
       setError(undefined);
@@ -97,9 +97,9 @@ export function useProductionPlanDraft(projectId: string, node: CanvasNode, disp
     reload: () =>
       state.reload(async () => {
         const current = await window.studio.loadProject();
-        if (current.id !== projectId) throw Error(t("productionPlan.projectChanged"));
+        if (current.id !== projectId) throw Error(t('productionPlan.projectChanged'));
         const live = current.nodes.find(item => item.id === node.id)?.productionPlan;
-        if (!live) throw Error(t("productionPlan.removed"));
+        if (!live) throw Error(t('productionPlan.removed'));
         return encode(live);
       }),
   };

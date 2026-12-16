@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { AppUpdateSnapshot, AppUpdateState } from "../../../../packages/shared/ipc/app-update";
-import { useDesktopLanguage } from "../shared-ui/desktop-language";
-import "./app-update-prompt.css";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { AppUpdateSnapshot, AppUpdateState } from '../../../../packages/shared/ipc/app-update';
+import { useDesktopLanguage } from '../shared-ui/desktop-language';
+import './app-update-prompt.css';
 
 const copy = {
   en: {
@@ -9,29 +9,29 @@ const copy = {
     staging: (version: string) => `Preparing OpenKino ${version}…`,
     ready: (version: string) => `OpenKino ${version} is ready`,
     available: (version: string) => `OpenKino ${version} is available`,
-    restart: "Restart to update",
-    download: "Download",
+    restart: 'Restart to update',
+    download: 'Download',
     installing: (version: string) => `Restarting to install OpenKino ${version}…`,
-    installFailed: "Could not install the update",
-    downloadFailed: "Could not download the update",
-    dismiss: "Dismiss",
+    installFailed: 'Could not install the update',
+    downloadFailed: 'Could not download the update',
+    dismiss: 'Dismiss',
   },
-  "zh-CN": {
+  'zh-CN': {
     downloading: (version: string, percent: number) => `正在下载 OpenKino ${version}（${percent}%）`,
     staging: (version: string) => `正在准备 OpenKino ${version}…`,
     ready: (version: string) => `OpenKino ${version} 已就绪`,
     available: (version: string) => `新版本 v${version} 已发布`,
-    restart: "重启更新",
-    download: "下载新版",
+    restart: '重启更新',
+    download: '下载新版',
     installing: (version: string) => `正在重启并安装 OpenKino ${version}…`,
-    installFailed: "更新安装失败",
-    downloadFailed: "更新下载失败",
-    dismiss: "知道了",
+    installFailed: '更新安装失败',
+    downloadFailed: '更新下载失败',
+    dismiss: '知道了',
   },
 };
 
 export function AppUpdatePrompt() {
-  const text = copy[useDesktopLanguage()?.locale ?? "en"];
+  const text = copy[useDesktopLanguage()?.locale ?? 'en'];
   const [state, setState] = useState<AppUpdateState>();
   const [dismissed, setDismissed] = useState<AppUpdateState>();
   const [installError, setInstallError] = useState<string>();
@@ -41,11 +41,11 @@ export function AppUpdatePrompt() {
   const shownPromptRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
-    if (!state || (state.kind !== "available" && state.kind !== "ready")) return;
+    if (!state || (state.kind !== 'available' && state.kind !== 'ready')) return;
     const key = `${state.kind}:${state.version}`;
     if (shownPromptRef.current === key) return;
     shownPromptRef.current = key;
-    void window.studio.trackEvent?.("update_prompt_shown", {
+    void window.studio.trackEvent?.('update_prompt_shown', {
       kind: state.kind,
       version: state.version,
     });
@@ -72,8 +72,8 @@ export function AppUpdatePrompt() {
 
   async function install() {
     const current = latest.current.state;
-    if (installPending.current || !current || (current.kind !== "ready" && current.kind !== "available")) return;
-    void window.studio.trackEvent?.("update_prompt_accepted", {
+    if (installPending.current || !current || (current.kind !== 'ready' && current.kind !== 'available')) return;
+    void window.studio.trackEvent?.('update_prompt_accepted', {
       kind: current.kind,
       version: current.version,
     });
@@ -93,48 +93,48 @@ export function AppUpdatePrompt() {
   }
 
   if (!state || dismissed === state) return null;
-  if (state.kind === "available")
+  if (state.kind === 'available')
     return (
-      <div className="app-update-prompt app-update-ready">
-        <div className="app-update-row">
-          <span role="status">{text.available(state.version)}</span>
-          <button type="button" className="primary" disabled={requesting} onClick={() => void install()}>
+      <div className='app-update-prompt app-update-ready'>
+        <div className='app-update-row'>
+          <span role='status'>{text.available(state.version)}</span>
+          <button type='button' className='primary' disabled={requesting} onClick={() => void install()}>
             {text.download}
           </button>
-          <button type="button" className="app-update-dismiss" onClick={() => setDismissed(state)}>
+          <button type='button' className='app-update-dismiss' onClick={() => setDismissed(state)}>
             {text.dismiss}
           </button>
         </div>
         {installError && (
-          <div className="app-update-error-detail" role="alert">
+          <div className='app-update-error-detail' role='alert'>
             {text.downloadFailed} · {installError}
           </div>
         )}
       </div>
     );
-  if (state.kind === "ready")
+  if (state.kind === 'ready')
     return (
-      <div className="app-update-prompt app-update-ready">
-        <div className="app-update-row">
-          <span role="status">{text.ready(state.version)}</span>
-          <button type="button" className="primary" disabled={requesting} onClick={() => void install()}>
+      <div className='app-update-prompt app-update-ready'>
+        <div className='app-update-row'>
+          <span role='status'>{text.ready(state.version)}</span>
+          <button type='button' className='primary' disabled={requesting} onClick={() => void install()}>
             {text.restart}
           </button>
         </div>
         {installError && (
-          <div className="app-update-error-detail" role="alert">
+          <div className='app-update-error-detail' role='alert'>
             {text.installFailed} · {installError}
           </div>
         )}
       </div>
     );
-  if (state.kind === "error" && state.phase !== "check")
+  if (state.kind === 'error' && state.phase !== 'check')
     return (
-      <div className="app-update-prompt app-update-error app-update-row">
-        <span role="alert">
-          {state.phase === "install" ? text.installFailed : text.downloadFailed} · {state.message}
+      <div className='app-update-prompt app-update-error app-update-row'>
+        <span role='alert'>
+          {state.phase === 'install' ? text.installFailed : text.downloadFailed} · {state.message}
         </span>
-        <button type="button" className="app-update-dismiss" onClick={() => setDismissed(state)}>
+        <button type='button' className='app-update-dismiss' onClick={() => setDismissed(state)}>
           {text.dismiss}
         </button>
       </div>
@@ -142,20 +142,26 @@ export function AppUpdatePrompt() {
 
   let message: string;
   switch (state.kind) {
-    case "downloading":
+    case 'downloading':
       message = text.downloading(state.version, state.percent);
       break;
-    case "staging":
+    case 'staging':
       message = text.staging(state.version);
       break;
-    case "installing":
+    case 'installing':
       message = text.installing(state.version);
       break;
+    case 'checking':
+    case 'disabled':
+    case 'error':
+    case 'idle':
+    case 'up-to-date':
+      return null;
     default:
       return null;
   }
   return (
-    <div className="app-update-prompt" role="status">
+    <div className='app-update-prompt' role='status'>
       {message}
     </div>
   );

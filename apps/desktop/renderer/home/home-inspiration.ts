@@ -1,26 +1,26 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from 'react';
 
-import { desktopCopy } from "../../../../packages/shared/i18n/desktop-copy";
+import { desktopCopy } from '../../../../packages/shared/i18n/desktop-copy';
 
-export const homeInspiration = desktopCopy("zh-CN").inspiration;
+export const homeInspiration = desktopCopy('zh-CN').inspiration;
 
 export function useHomeInspiration(paused: boolean, suggestions = homeInspiration) {
   const [hidden, setHidden] = useState(() => document.hidden);
   const [reduced, setReduced] = useState(
-    () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
+    () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
   );
   const frame = useRef({ index: 0, count: 0, deleting: false });
   const [display, setDisplay] = useState(frame.current);
   useEffect(() => {
-    const query = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const query = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     const visibility = () => setHidden(document.hidden);
     const motion = () => setReduced(query?.matches ?? false);
-    document.addEventListener("visibilitychange", visibility);
-    query?.addEventListener("change", motion);
+    document.addEventListener('visibilitychange', visibility);
+    query?.addEventListener('change', motion);
     motion();
     return () => {
-      document.removeEventListener("visibilitychange", visibility);
-      query?.removeEventListener("change", motion);
+      document.removeEventListener('visibilitychange', visibility);
+      query?.removeEventListener('change', motion);
     };
   }, []);
   const active = !paused && !hidden && !reduced;
@@ -50,5 +50,5 @@ export function useHomeInspiration(paused: boolean, suggestions = homeInspiratio
     return () => clearTimeout(timer);
   }, [active, suggestions]);
   const sentence = suggestions[reduced ? 0 : display.index];
-  return { hidden, active, sentence, text: active ? Array.from(sentence).slice(0, display.count).join("") : sentence };
+  return { hidden, active, sentence, text: active ? Array.from(sentence).slice(0, display.count).join('') : sentence };
 }

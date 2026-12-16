@@ -7,7 +7,7 @@ export interface ExternalAgentBinding {
   windowId: number;
   projectId: string;
   projectName: string;
-  access: "read" | "edit";
+  access: 'read' | 'edit';
   connectedAt: string;
   desktopId?: string;
   desktopName?: string;
@@ -28,8 +28,8 @@ export interface ExternalEditApproval {
 
 export interface ExternalAgentStatus {
   pendingApprovals?: ExternalEditApproval[];
-  exportDirectories?: import("../domain/export-directory").ExportDirectorySummary[];
-  state: "ready" | "disabled" | "error";
+  exportDirectories?: import('../domain/export-directory').ExportDirectorySummary[];
+  state: 'ready' | 'disabled' | 'error';
   detail: string;
   launcherPath?: string;
   instructions?: string;
@@ -44,38 +44,38 @@ export interface ExternalAgentStatus {
 
 export interface ExternalAgentSetupResult {
   results: {
-    client: "claude" | "codex" | "agy" | "grok";
-    status: "registered" | "not_registered" | "not_installed" | "conflict" | "check_failed" | "removed";
+    client: 'claude' | 'codex' | 'agy' | 'grok';
+    status: 'registered' | 'not_registered' | 'not_installed' | 'conflict' | 'check_failed' | 'removed';
     code?: string;
     nextAction?: string;
   }[];
   nextAction: string;
 }
-export type ExternalAgentClient = ExternalAgentSetupResult["results"][number]["client"];
+export type ExternalAgentClient = ExternalAgentSetupResult['results'][number]['client'];
 export const externalAgentClients = [
-  "claude",
-  "codex",
-  "agy",
-  "grok",
+  'claude',
+  'codex',
+  'agy',
+  'grok',
 ] as const satisfies readonly ExternalAgentClient[];
 
 /** Push payload contains connection metadata only; no launcher or bearer. */
 export type ExternalAgentConnections = Pick<
   ExternalAgentStatus,
-  "state" | "bindings" | "currentWindowId" | "pendingApprovals"
+  'state' | 'bindings' | 'currentWindowId' | 'pendingApprovals'
 >;
 
 // Must match the clientName values in scripts/canvas-control.mjs waitForTasks.
-const eventWaiterNames = new Set(["OpenKino task wait", "OpenKino task discovery"]);
+const eventWaiterNames = new Set(['OpenKino task wait', 'OpenKino task discovery']);
 /** Event-hook waiters are helper reads on behalf of an Agent, not Agents. Only read
  * bindings qualify, so a self-reported name cannot hide an editor; the connection
  * dialog still lists them. */
-export function isEventWaiterBinding(binding: Pick<ExternalAgentBinding, "clientName" | "access">): boolean {
-  return binding.access === "read" && eventWaiterNames.has(binding.clientName ?? "");
+export function isEventWaiterBinding(binding: Pick<ExternalAgentBinding, 'clientName' | 'access'>): boolean {
+  return binding.access === 'read' && eventWaiterNames.has(binding.clientName ?? '');
 }
 
 export function connectedExternalAgents(status?: ExternalAgentConnections): ExternalAgentBinding[] {
-  return status?.state === "ready"
+  return status?.state === 'ready'
     ? status.bindings.filter(
         binding =>
           !isEventWaiterBinding(binding) &&
@@ -83,16 +83,16 @@ export function connectedExternalAgents(status?: ExternalAgentConnections): Exte
       )
     : [];
 }
-export function externalAgentBrand(name = ""): "claude" | "openai" | "antigravity" | "grok" | "generic" {
+export function externalAgentBrand(name = ''): 'claude' | 'openai' | 'antigravity' | 'grok' | 'generic' {
   return /claude|anthropic/i.test(name)
-    ? "claude"
+    ? 'claude'
     : /codex|chatgpt|openai/i.test(name)
-      ? "openai"
+      ? 'openai'
       : /antigravity|\bagy\b/i.test(name)
-        ? "antigravity"
+        ? 'antigravity'
         : /grok/i.test(name)
-          ? "grok"
-          : "generic";
+          ? 'grok'
+          : 'generic';
 }
 /** OpenKino cannot see an Agent exit (CLI calls are one-shot processes), so a
  * binding with no request for this long is shown as idle, never removed. */
@@ -104,6 +104,6 @@ export function externalAgentIdleMinutes(binding: ExternalAgentBinding, now = Da
 export function externalAgentConnectionLabel(binding: ExternalAgentBinding, now = Date.now()): string {
   const idle = externalAgentIdleMinutes(binding, now);
   return idle === undefined
-    ? `已连接：${binding.clientName || "外部 Agent"} · ${binding.projectName}`
-    : `空闲：${binding.clientName || "外部 Agent"} · ${binding.projectName} · ${idle} 分钟无请求`;
+    ? `已连接：${binding.clientName || '外部 Agent'} · ${binding.projectName}`
+    : `空闲：${binding.clientName || '外部 Agent'} · ${binding.projectName} · ${idle} 分钟无请求`;
 }

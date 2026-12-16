@@ -1,5 +1,5 @@
-import { selectionBounds } from "../domain/geometry";
-import { LAYOUT, packCards, sourceOutputPositions, type LayoutRect } from "../domain/layout-rules";
+import { selectionBounds } from '../domain/geometry';
+import { LAYOUT, packCards, sourceOutputPositions, type LayoutRect } from '../domain/layout-rules';
 
 type Rect = LayoutRect;
 type LayoutNode = Rect & { id?: string; kind?: string; parentId?: string; stackId?: string; createdAt?: string };
@@ -41,7 +41,7 @@ export function packedMediaPositions(
   const times = new Map<LayoutNode, number>();
   const timeOf = (node: LayoutNode): number => {
     if (times.has(node)) return times.get(node)!;
-    const time = (node.id ? submissionTimes?.get(node.id) : undefined) ?? Date.parse(node.createdAt ?? "");
+    const time = (node.id ? submissionTimes?.get(node.id) : undefined) ?? Date.parse(node.createdAt ?? '');
     const memberTimes = [time, ...(node.id ? (children.get(node.id) ?? []) : []).map(timeOf)].filter(Number.isFinite);
     const latest = memberTimes.length ? Math.max(...memberTimes) : -Infinity;
     times.set(node, latest);
@@ -58,7 +58,7 @@ export function packedMediaPositions(
     : roots;
   const sizeOf = (node: LayoutNode): { width: number; height: number } => {
     const members = node.id ? (children.get(node.id) ?? []) : [];
-    if (node.kind !== "group" || !members.length) return node;
+    if (node.kind !== 'group' || !members.length) return node;
     const chronological = members.some(n => Number.isFinite(timeOf(n)));
     const ordered = [...members].sort((a, b) => (timeOf(a) === timeOf(b) ? 0 : timeOf(a) < timeOf(b) ? -1 : 1));
     const packed = packCards(ordered.map(sizeOf), false, LAYOUT.ratio, chronological);
@@ -131,7 +131,7 @@ export function placeMediaGroup<T extends Rect>(
       (n.stackId && input.some(parent => parent.id === n.stackId)),
   );
   const chronological = [...input, ...existing].some(n =>
-    Number.isFinite((n.id ? options.submissionTimes?.get(n.id) : undefined) ?? Date.parse(n.createdAt ?? "")),
+    Number.isFinite((n.id ? options.submissionTimes?.get(n.id) : undefined) ?? Date.parse(n.createdAt ?? '')),
   );
   let arranged: T[];
   const column = !!options.anchor && !chronological;
@@ -182,25 +182,25 @@ export function duplicateOffsetNearSource(source: Rect, occupied: readonly Rect[
   if (!colliding(preferred).length) return { x: preferred.x - source.x, y: 0 };
 
   const lanes = [
-    { direction: "right", x: preferred.x, y: source.y },
-    { direction: "below", x: source.x, y: source.y + source.height + 80 },
-    { direction: "above", x: source.x, y: source.y - source.height - 80 },
-    { direction: "left", x: source.x - source.width - 80, y: source.y },
+    { direction: 'right', x: preferred.x, y: source.y },
+    { direction: 'below', x: source.x, y: source.y + source.height + 80 },
+    { direction: 'above', x: source.x, y: source.y - source.height - 80 },
+    { direction: 'left', x: source.x - source.width - 80, y: source.y },
   ] as const;
   const resolved = lanes.map((lane, order) => {
     const candidate = { ...source, x: lane.x, y: lane.y };
     for (let attempt = 0; attempt <= occupied.length; attempt++) {
       const blockers = colliding(candidate);
       if (!blockers.length) return { candidate, order };
-      if (lane.direction === "right")
+      if (lane.direction === 'right')
         candidate.x = Math.max(candidate.x, ...blockers.map(other => other.x + other.width + GAP));
-      else if (lane.direction === "below")
+      else if (lane.direction === 'below')
         candidate.y = Math.max(candidate.y, ...blockers.map(other => other.y + other.height + GAP));
-      else if (lane.direction === "above")
+      else if (lane.direction === 'above')
         candidate.y = Math.min(candidate.y, ...blockers.map(other => other.y - source.height - GAP));
       else candidate.x = Math.min(candidate.x, ...blockers.map(other => other.x - source.width - GAP));
     }
-    throw new Error("附近画布空间不足，无法放置复制节点");
+    throw new Error('附近画布空间不足，无法放置复制节点');
   });
   const nonnegative = resolved.filter(item => item.candidate.x >= 0 && item.candidate.y >= 0);
   const ranked = nonnegative.length ? nonnegative : resolved;

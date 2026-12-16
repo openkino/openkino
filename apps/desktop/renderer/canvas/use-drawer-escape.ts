@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import "./panel-dismiss.css";
+import { useEffect } from 'react';
+import './panel-dismiss.css';
 
 /** Run after panel/dialog handlers so nested editors retain first refusal. */
 export function useDrawerEscape(enabled: boolean, close: () => unknown) {
@@ -7,7 +7,7 @@ export function useDrawerEscape(enabled: boolean, close: () => unknown) {
     if (!enabled) return;
     const key = (event: KeyboardEvent) => {
       if (
-        event.key !== "Escape" ||
+        event.key !== 'Escape' ||
         event.defaultPrevented ||
         event.isComposing ||
         event.keyCode === 229 ||
@@ -18,7 +18,7 @@ export function useDrawerEscape(enabled: boolean, close: () => unknown) {
       event.stopPropagation();
       void close();
     };
-    document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
   }, [enabled, close]);
 }

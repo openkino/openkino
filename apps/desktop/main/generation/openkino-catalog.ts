@@ -1,6 +1,6 @@
-import { openkinoCloud } from "../../../../packages/shared/ipc/openkino-cloud";
-import { setOpenkinoCatalog, type OpenkinoCatalog } from "../../../../packages/shared/models/openkino-catalog";
-import { openkinoFetch } from "./openkino-cloud-request";
+import { openkinoCloud } from '../../../../packages/shared/ipc/openkino-cloud';
+import { setOpenkinoCatalog, type OpenkinoCatalog } from '../../../../packages/shared/models/openkino-catalog';
+import { openkinoFetch } from './openkino-cloud-request';
 
 export async function fetchOpenkinoCatalog(options: {
   apiKey: string;

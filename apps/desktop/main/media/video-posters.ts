@@ -1,10 +1,10 @@
-import { constants, promises as fs, type BigIntStats } from "node:fs";
-import path from "node:path";
-import { spawn } from "node:child_process";
-import sharp from "sharp";
-import type { MediaAsset } from "../../../../packages/shared/ipc/types";
-import type { VideoPosterFrame } from "../../../../packages/shared/media/video-posters";
-import { executable, runMedia } from "./media";
+import { constants, promises as fs, type BigIntStats } from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import sharp from 'sharp';
+import type { MediaAsset } from '../../../../packages/shared/ipc/types';
+import type { VideoPosterFrame } from '../../../../packages/shared/media/video-posters';
+import { executable, runMedia } from './media';
 
 const MAX_SOURCE_BYTES = 4n * 1024n ** 3n;
 const MAX_POSTER_BYTES = 1024 * 1024;
@@ -19,8 +19,8 @@ class PosterError extends Error {
     super(message);
   }
 }
-const cancelled = () => new PosterError("Poster request cancelled", 499);
-const identity = (stat: BigIntStats): string => [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(":");
+const cancelled = () => new PosterError('Poster request cancelled', 499);
+const identity = (stat: BigIntStats): string => [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(':');
 
 export interface PosterSource {
   frame?: VideoPosterFrame;
@@ -37,30 +37,30 @@ type Decoder = (source: PosterSource, signal: AbortSignal) => Promise<Buffer>;
  */
 export async function decodeFirstVideoPoster(source: PosterSource, signal: AbortSignal): Promise<Buffer> {
   if (signal.aborted) throw cancelled();
-  const binary = await executable("ffmpeg");
+  const binary = await executable('ffmpeg');
   let tailStart = 0;
-  if (source.frame === "last") {
+  if (source.frame === 'last') {
     const metadata = JSON.parse(
-      await runMedia("ffprobe", [
-        "-v",
-        "error",
-        "-protocol_whitelist",
-        "file",
-        "-format_whitelist",
-        "mov,matroska,webm",
-        "-show_streams",
-        "-show_format",
-        "-of",
-        "json",
+      await runMedia('ffprobe', [
+        '-v',
+        'error',
+        '-protocol_whitelist',
+        'file',
+        '-format_whitelist',
+        'mov,matroska,webm',
+        '-show_streams',
+        '-show_format',
+        '-of',
+        'json',
         source.path,
       ]),
     );
     const stream = metadata.streams?.find(
       (s: { codec_type?: string; disposition?: { attached_pic?: number } }) =>
-        s.codec_type === "video" && s.disposition?.attached_pic !== 1,
+        s.codec_type === 'video' && s.disposition?.attached_pic !== 1,
     );
     const duration = Number(stream?.duration ?? metadata.format?.duration);
-    if (!stream || !Number.isFinite(duration) || duration <= 0) throw new PosterError("Unknown video duration", 422);
+    if (!stream || !Number.isFinite(duration) || duration <= 0) throw new PosterError('Unknown video duration', 422);
     const offset = Math.max(0, (Number(stream.start_time) || 0) - (Number(metadata.format?.start_time) || 0));
     tailStart = Math.max(0, offset + duration - 2);
   }
@@ -70,55 +70,55 @@ export async function decodeFirstVideoPoster(source: PosterSource, signal: Abort
       identity(await file.stat({ bigint: true })) !== source.identity ||
       (await fs.realpath(source.path)) !== source.path
     )
-      throw new PosterError("Video source changed", 409);
+      throw new PosterError('Video source changed', 409);
     if (signal.aborted) throw cancelled();
     const bytes = await new Promise<Buffer>((resolve, reject) => {
       const child = spawn(
         binary,
         [
-          "-hide_banner",
-          "-v",
-          "error",
-          "-nostdin",
-          "-xerror",
-          "-threads",
-          "1",
-          "-filter_threads",
-          "1",
-          "-max_alloc",
-          "268435456",
-          "-protocol_whitelist",
-          "fd",
-          "-format_whitelist",
-          "mov,matroska,webm",
-          "-fd",
-          "3",
-          ...(source.frame === "last" ? ["-ss", String(tailStart)] : []),
-          "-i",
-          "fd:",
-          "-map",
-          "0:V:0",
-          "-an",
-          "-sn",
-          "-dn",
-          "-frames:v",
-          "1",
-          "-vf",
-          `scale=w='min(${MAX_EDGE},iw)':h='min(${MAX_EDGE},ih)':force_original_aspect_ratio=decrease${source.frame === "cover" ? ",thumbnail=n=15" : ""}${source.frame === "last" ? ",reverse" : ""}`,
-          "-c:v",
-          "mjpeg",
-          "-q:v",
-          "3",
-          "-threads",
-          "1",
-          "-f",
-          "image2pipe",
-          "pipe:1",
+          '-hide_banner',
+          '-v',
+          'error',
+          '-nostdin',
+          '-xerror',
+          '-threads',
+          '1',
+          '-filter_threads',
+          '1',
+          '-max_alloc',
+          '268435456',
+          '-protocol_whitelist',
+          'fd',
+          '-format_whitelist',
+          'mov,matroska,webm',
+          '-fd',
+          '3',
+          ...(source.frame === 'last' ? ['-ss', String(tailStart)] : []),
+          '-i',
+          'fd:',
+          '-map',
+          '0:V:0',
+          '-an',
+          '-sn',
+          '-dn',
+          '-frames:v',
+          '1',
+          '-vf',
+          `scale=w='min(${MAX_EDGE},iw)':h='min(${MAX_EDGE},ih)':force_original_aspect_ratio=decrease${source.frame === 'cover' ? ',thumbnail=n=15' : ''}${source.frame === 'last' ? ',reverse' : ''}`,
+          '-c:v',
+          'mjpeg',
+          '-q:v',
+          '3',
+          '-threads',
+          '1',
+          '-f',
+          'image2pipe',
+          'pipe:1',
         ],
         {
           shell: false,
           windowsHide: true,
-          stdio: ["ignore", "pipe", "pipe", file.fd],
+          stdio: ['ignore', 'pipe', 'pipe', file.fd],
         },
       );
       const chunks: Buffer[] = [];
@@ -126,27 +126,27 @@ export async function decodeFirstVideoPoster(source: PosterSource, signal: Abort
       let failure: Error | undefined;
       const stop = (error: Error) => {
         failure ??= error;
-        child.kill("SIGKILL");
+        child.kill('SIGKILL');
       };
       const abort = () => stop(cancelled());
-      const timer = setTimeout(() => stop(new PosterError("Video poster timed out", 504)), 30_000);
-      signal.addEventListener("abort", abort, { once: true });
+      const timer = setTimeout(() => stop(new PosterError('Video poster timed out', 504)), 30_000);
+      signal.addEventListener('abort', abort, { once: true });
       if (signal.aborted) abort();
-      child.stdout!.on("data", (chunk: Buffer) => {
+      child.stdout!.on('data', (chunk: Buffer) => {
         size += chunk.length;
-        if (size > MAX_POSTER_BYTES) stop(new PosterError("Video poster exceeds size limit", 422));
+        if (size > MAX_POSTER_BYTES) stop(new PosterError('Video poster exceeds size limit', 422));
         else if (!failure) chunks.push(chunk);
       });
       // Drain diagnostics, but do not retain or expose filenames in responses.
       child.stderr!.resume();
-      child.once("error", error => {
+      child.once('error', error => {
         failure ??= error;
       });
-      child.once("close", code => {
+      child.once('close', code => {
         clearTimeout(timer);
-        signal.removeEventListener("abort", abort);
+        signal.removeEventListener('abort', abort);
         if (failure) reject(failure);
-        else if (code !== 0 || !size) reject(new PosterError("Video poster cannot be decoded", 422));
+        else if (code !== 0 || !size) reject(new PosterError('Video poster cannot be decoded', 422));
         else resolve(Buffer.concat(chunks, size));
       });
     });
@@ -154,13 +154,13 @@ export async function decodeFirstVideoPoster(source: PosterSource, signal: Abort
       limitInputPixels: MAX_EDGE ** 2,
     }).metadata();
     if (
-      metadata.format !== "jpeg" ||
+      metadata.format !== 'jpeg' ||
       !metadata.width ||
       !metadata.height ||
       metadata.width > MAX_EDGE ||
       metadata.height > MAX_EDGE
     )
-      throw new PosterError("Invalid video poster", 422);
+      throw new PosterError('Invalid video poster', 422);
     return bytes;
   } finally {
     await file.close();
@@ -174,7 +174,7 @@ interface Waiter {
 }
 interface Job {
   source: PosterSource;
-  asset: Pick<MediaAsset, "kind" | "path">;
+  asset: Pick<MediaAsset, 'kind' | 'path'>;
   controller: AbortController;
   waiters: Set<Waiter>;
   active: boolean;
@@ -214,7 +214,7 @@ export class VideoPosterService {
       bytes: options.bytes ?? 32 * 1024 * 1024,
     };
     for (const value of Object.values(this.limits))
-      if (!Number.isSafeInteger(value) || value < 1) throw new Error("Invalid poster service limit");
+      if (!Number.isSafeInteger(value) || value < 1) throw new Error('Invalid poster service limit');
     this.decode = options.decode ?? decodeFirstVideoPoster;
   }
 
@@ -230,16 +230,16 @@ export class VideoPosterService {
   }
 
   private async source(
-    asset: Pick<MediaAsset, "kind" | "path">,
-    frame: VideoPosterFrame = "first",
+    asset: Pick<MediaAsset, 'kind' | 'path'>,
+    frame: VideoPosterFrame = 'first',
   ): Promise<PosterSource> {
-    if (asset.kind !== "video") throw new PosterError("Video not found", 404);
+    if (asset.kind !== 'video') throw new PosterError('Video not found', 404);
     const root = await fs.realpath(this.assetDirectory);
     const file = await fs.realpath(asset.path);
-    if (!file.startsWith(root + path.sep)) throw new PosterError("Video outside asset directory", 403);
+    if (!file.startsWith(root + path.sep)) throw new PosterError('Video outside asset directory', 403);
     const stat = await fs.stat(file, { bigint: true });
     if (!stat.isFile() || stat.size <= 0 || stat.size > MAX_SOURCE_BYTES)
-      throw new PosterError("Video source unavailable", 422);
+      throw new PosterError('Video source unavailable', 422);
     const signature = identity(stat);
     return {
       path: file,
@@ -278,13 +278,13 @@ export class VideoPosterService {
     let failure: unknown;
     try {
       if ((await this.source(job.asset, job.source.frame)).key !== job.source.key)
-        throw new PosterError("Video source changed", 409);
+        throw new PosterError('Video source changed', 409);
       bytes = await this.decode(job.source, job.controller.signal);
       if (!Buffer.isBuffer(bytes) || !bytes.length || bytes.length > MAX_POSTER_BYTES)
-        throw new PosterError("Video poster exceeds size limit", 422);
+        throw new PosterError('Video poster exceeds size limit', 422);
       if (job.controller.signal.aborted) throw cancelled();
       if ((await this.source(job.asset, job.source.frame)).key !== job.source.key)
-        throw new PosterError("Video source changed", 409);
+        throw new PosterError('Video source changed', 409);
       if (job.controller.signal.aborted || this.disposed) throw cancelled();
       this.remember(job.source.key, bytes);
     } catch (error) {
@@ -294,7 +294,7 @@ export class VideoPosterService {
         this.failures.delete(job.source.key);
         this.failures.set(job.source.key, retryAt);
         failure = new PosterError(
-          error instanceof Error ? error.message : "Video poster unavailable",
+          error instanceof Error ? error.message : 'Video poster unavailable',
           error instanceof PosterError ? error.status : 404,
           retryAt,
         );
@@ -314,9 +314,9 @@ export class VideoPosterService {
   }
 
   async poster(
-    asset: Pick<MediaAsset, "kind" | "path">,
+    asset: Pick<MediaAsset, 'kind' | 'path'>,
     signal = new AbortController().signal,
-    frame: VideoPosterFrame = "first",
+    frame: VideoPosterFrame = 'first',
   ): Promise<Buffer> {
     if (this.disposed || signal.aborted) throw cancelled();
     const source = await this.source(asset, frame);
@@ -328,11 +328,11 @@ export class VideoPosterService {
     }
     const failedUntil = this.failures.get(source.key);
     if (failedUntil && failedUntil > Date.now())
-      throw new PosterError("Video poster temporarily unavailable", 422, failedUntil);
+      throw new PosterError('Video poster temporarily unavailable', 422, failedUntil);
     this.failures.delete(source.key);
     let job = this.jobs.get(source.key);
     if (!job || job.controller.signal.aborted) {
-      if (this.queue.length >= this.limits.queued) throw new PosterError("Video poster queue is full", 503);
+      if (this.queue.length >= this.limits.queued) throw new PosterError('Video poster queue is full', 503);
       job = {
         source,
         asset: structuredClone(asset),
@@ -359,10 +359,10 @@ export class VideoPosterService {
       const waiter: Waiter = {
         resolve,
         reject,
-        cleanup: () => signal.removeEventListener("abort", abort),
+        cleanup: () => signal.removeEventListener('abort', abort),
       };
       selected.waiters.add(waiter);
-      signal.addEventListener("abort", abort, { once: true });
+      signal.addEventListener('abort', abort, { once: true });
       if (signal.aborted) abort();
       this.pump();
     });
@@ -370,27 +370,27 @@ export class VideoPosterService {
 
   async response(asset: MediaAsset | undefined, request: Request): Promise<Response> {
     const headers = {
-      "Cache-Control": "no-store",
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Expose-Headers": "Retry-After",
-      "X-Content-Type-Options": "nosniff",
+      'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Expose-Headers': 'Retry-After',
+      'X-Content-Type-Options': 'nosniff',
     };
-    if (request.method !== "GET" && request.method !== "HEAD")
+    if (request.method !== 'GET' && request.method !== 'HEAD')
       return new Response(null, {
         status: 405,
-        headers: { ...headers, Allow: "GET, HEAD" },
+        headers: { ...headers, Allow: 'GET, HEAD' },
       });
     if (!asset) return new Response(null, { status: 404, headers });
     try {
-      const frame = new URL(request.url).searchParams.get("frame");
-      if (frame && frame !== "first" && frame !== "last" && frame !== "cover")
+      const frame = new URL(request.url).searchParams.get('frame');
+      if (frame && frame !== 'first' && frame !== 'last' && frame !== 'cover')
         return new Response(null, { status: 400, headers });
-      const bytes = await this.poster(asset, request.signal, (frame ?? "first") as VideoPosterFrame);
-      return new Response(request.method === "HEAD" ? null : new Uint8Array(bytes), {
+      const bytes = await this.poster(asset, request.signal, (frame ?? 'first') as VideoPosterFrame);
+      return new Response(request.method === 'HEAD' ? null : new Uint8Array(bytes), {
         headers: {
           ...headers,
-          "Content-Type": "image/jpeg",
-          "Content-Length": String(bytes.length),
+          'Content-Type': 'image/jpeg',
+          'Content-Length': String(bytes.length),
         },
       });
     } catch (error) {
@@ -400,7 +400,7 @@ export class VideoPosterService {
         status: error instanceof PosterError ? error.status : 404,
         headers: {
           ...headers,
-          ...(remaining ? { "Retry-After": String(remaining) } : {}),
+          ...(remaining ? { 'Retry-After': String(remaining) } : {}),
         },
       });
     }
@@ -432,7 +432,7 @@ export async function videoPosterResponse(
 ): Promise<Response> {
   try {
     const url = new URL(request.url);
-    if (url.protocol !== "studio-media:" || url.hostname !== "poster" || url.username || url.password || url.port)
+    if (url.protocol !== 'studio-media:' || url.hostname !== 'poster' || url.username || url.password || url.port)
       return new Response(null, { status: 404 });
     const id = decodeURIComponent(url.pathname.slice(1));
     const current = resolveCurrent(id);

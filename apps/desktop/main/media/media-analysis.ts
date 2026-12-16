@@ -1,37 +1,37 @@
-import { type BeatAnalysis } from "../../../../packages/shared/media/media-analysis/beats";
-import { Worker, isMarkedAsUntransferable } from "node:worker_threads";
-import { localAsrDataRoot } from "./local-asr-model";
-import { existsSync } from "node:fs";
-import path from "node:path";
-import { isArrayBuffer } from "node:util/types";
-import { executable } from "./media";
+import type { BeatAnalysis } from '../../../../packages/shared/media/media-analysis/beats';
+import { Worker, isMarkedAsUntransferable } from 'node:worker_threads';
+import { localAsrDataRoot } from './local-asr-model';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { isArrayBuffer } from 'node:util/types';
+import { executable } from './media';
 import type {
   AudioAlignment,
   AlignmentWord,
   AlignmentNear,
   combineAudioAlignment,
-} from "../../../../packages/shared/media/media-analysis/alignment";
+} from '../../../../packages/shared/media/media-analysis/alignment';
 import type {
   LipSyncOptions,
   LipSyncResult,
   MouthObservation,
-} from "../../../../packages/shared/media/media-analysis/lip-sync";
+} from '../../../../packages/shared/media/media-analysis/lip-sync';
 import type {
   LyricAlignmentOptions,
   WordAlignmentOptions,
   SpectralAlignmentOptions,
   BeatAnalysisOptions,
-} from "../../../../packages/shared/media/media-analysis/options";
-import type { WhisperWords } from "./local-asr";
-import type { alignLyrics } from "../../../../packages/shared/media/media-analysis/lyrics";
-import type { HitOptions } from "../../../../packages/shared/media/media-analysis/hit-options";
-import type { SubjectObservation } from "../../../../packages/shared/media/subject-analysis";
+} from '../../../../packages/shared/media/media-analysis/options';
+import type { WhisperWords } from './local-asr';
+import type { alignLyrics } from '../../../../packages/shared/media/media-analysis/lyrics';
+import type { HitOptions } from '../../../../packages/shared/media/media-analysis/hit-options';
+import type { SubjectObservation } from '../../../../packages/shared/media/subject-analysis';
 export async function analyzeSubjects(
   source: string,
   subjectOptions: unknown,
   signal?: AbortSignal,
 ): Promise<SubjectObservation> {
-  return fileJob({ job: "subjectsFile", source, subjectOptions }, signal);
+  return fileJob({ job: 'subjectsFile', source, subjectOptions }, signal);
 }
 
 /** Transfers ownership of PCM to a disposable, cancellable analysis worker. */
@@ -78,7 +78,7 @@ export async function measureLipSyncInWorker(
   options: LipSyncOptions,
   signal?: AbortSignal,
 ): Promise<LipSyncResult> {
-  return analyzeInWorker({ job: "lipCurves", observation, pcm, sampleRate, options }, signal);
+  return analyzeInWorker({ job: 'lipCurves', observation, pcm, sampleRate, options }, signal);
 }
 
 async function analyzeInWorker<T>(
@@ -111,20 +111,20 @@ async function analyzeInWorker<T>(
       // File jobs own subprocesses. Let their AbortController kill and JOIN
       // children before terminating the worker or acknowledging cancellation.
       const abort = () =>
-        input.fileJob ? worker.postMessage({ cancel: true }) : reject(signal?.reason ?? new Error("媒体分析已取消"));
-      signal?.addEventListener("abort", abort, { once: true });
-      const cleanup = () => signal?.removeEventListener("abort", abort);
-      worker.once("message", ({ result, error }) => {
+        input.fileJob ? worker.postMessage({ cancel: true }) : reject(signal?.reason ?? new Error('媒体分析已取消'));
+      signal?.addEventListener('abort', abort, { once: true });
+      const cleanup = () => signal?.removeEventListener('abort', abort);
+      worker.once('message', ({ result, error }) => {
         cleanup();
-        if (signal?.aborted) reject(signal.reason ?? new Error("媒体分析已取消"));
+        if (signal?.aborted) reject(signal.reason ?? new Error('媒体分析已取消'));
         else if (error) reject(new Error(error));
         else resolve(result);
       });
-      worker.once("error", error => {
+      worker.once('error', error => {
         cleanup();
         reject(error);
       });
-      worker.once("exit", code => {
+      worker.once('exit', code => {
         cleanup();
         reject(new Error(`节拍分析工作线程退出（${code}）`));
       });
@@ -144,10 +144,10 @@ async function analyzeInWorker<T>(
 
 function analysisWorkerPath() {
   const adjacent = path.join(
-    typeof __dirname === "string" ? __dirname : path.resolve("dist-electron"),
-    "media-analysis-worker.cjs",
+    typeof __dirname === 'string' ? __dirname : path.resolve('dist-electron'),
+    'media-analysis-worker.cjs',
   );
-  return existsSync(adjacent) ? adjacent : path.resolve("dist-electron/media-analysis-worker.cjs");
+  return existsSync(adjacent) ? adjacent : path.resolve('dist-electron/media-analysis-worker.cjs');
 }
 
 export async function analyzeBeats(
@@ -160,19 +160,19 @@ export async function analyzeBeats(
   beatOptions?: BeatAnalysisOptions,
 ): Promise<BeatAnalysis> {
   return fileJob(
-    { job: "beatsFile", source: path, preserveTimeline, hitOptions, drumSource, riserSource, beatOptions },
+    { job: 'beatsFile', source: path, preserveTimeline, hitOptions, drumSource, riserSource, beatOptions },
     signal,
   );
 }
 
 async function fileJob<T>(input: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
   signal?.throwIfAborted();
-  const ffmpeg = await executable("ffmpeg");
+  const ffmpeg = await executable('ffmpeg');
   const base = path.dirname(analysisWorkerPath());
   const asrRoot =
     process.resourcesPath && !process.defaultApp
-      ? path.join(process.resourcesPath, "asr")
-      : path.resolve(base, "../release/asr");
+      ? path.join(process.resourcesPath, 'asr')
+      : path.resolve(base, '../release/asr');
   return analyzeInWorker(
     {
       ...input,
@@ -180,7 +180,7 @@ async function fileJob<T>(input: Record<string, unknown>, signal?: AbortSignal):
       mediaBin: path.dirname(ffmpeg),
       asrRoot,
       asrDataRoot: localAsrDataRoot(asrRoot),
-      helper: path.join(base, "native", "openkino-vision"),
+      helper: path.join(base, 'native', 'openkino-vision'),
     },
     signal,
   );
@@ -193,7 +193,7 @@ export async function alignAudio(
   near?: AlignmentNear,
   spectralAlignment?: SpectralAlignmentOptions,
 ): Promise<AudioAlignment> {
-  return fileJob({ job: "alignFiles", source, referenceFile: reference, near, spectralAlignment }, signal);
+  return fileJob({ job: 'alignFiles', source, referenceFile: reference, near, spectralAlignment }, signal);
 }
 
 export type AudioAlignmentEvidence = ReturnType<typeof combineAudioAlignment>;
@@ -209,7 +209,7 @@ export async function analyzeAudioAlignment(
   },
   signal?: AbortSignal,
 ): Promise<AudioAlignmentEvidence> {
-  return fileJob({ job: "alignmentEvidence", source, referenceFile: reference, ...options }, signal);
+  return fileJob({ job: 'alignmentEvidence', source, referenceFile: reference, ...options }, signal);
 }
 
 /** All decoding, Vision child IO and curve analysis run outside Electron main. */
@@ -219,7 +219,7 @@ export async function analyzeLipSync(
   options: LipSyncOptions,
   signal?: AbortSignal,
 ): Promise<LipSyncResult> {
-  return fileJob({ job: "lipSyncFile", source, referenceFile: reference, options }, signal);
+  return fileJob({ job: 'lipSyncFile', source, referenceFile: reference, options }, signal);
 }
 
 export async function transcribeAudioInWorker(
@@ -228,7 +228,7 @@ export async function transcribeAudioInWorker(
   preserveTimeline = false,
   hintText?: string[],
 ): Promise<WhisperWords> {
-  return fileJob({ job: "transcribeFile", source, preserveTimeline, ...(hintText ? { hintText } : {}) }, signal);
+  return fileJob({ job: 'transcribeFile', source, preserveTimeline, ...(hintText ? { hintText } : {}) }, signal);
 }
 
 export async function alignLyricsInWorker(
@@ -237,10 +237,10 @@ export async function alignLyricsInWorker(
   signal?: AbortSignal,
   lyricAlignment?: LyricAlignmentOptions,
 ): Promise<ReturnType<typeof alignLyrics>> {
-  return analyzeInWorker({ job: "lyrics", lyrics, words, lyricAlignment }, signal);
+  return analyzeInWorker({ job: 'lyrics', lyrics, words, lyricAlignment }, signal);
 }
 
 /** Large per-frame evidence must not be JSON-stringified on Electron main. */
 export async function serializeAnalysisInWorker(value: unknown, signal?: AbortSignal): Promise<string> {
-  return analyzeInWorker({ job: "serialize", value }, signal);
+  return analyzeInWorker({ job: 'serialize', value }, signal);
 }

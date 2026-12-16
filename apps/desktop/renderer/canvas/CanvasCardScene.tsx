@@ -8,16 +8,16 @@ import {
   useRef,
   useState,
   type ReactNode,
-} from "react";
-import type { CanvasNode, Viewport } from "../../../../packages/shared/ipc/types";
+} from 'react';
+import type { CanvasNode, Viewport } from '../../../../packages/shared/ipc/types';
 import {
   CANVAS_REVEAL_BATCH,
   nextCanvasReveal,
   retainCanvasActivity,
   type CanvasActivityRetentionState,
-} from "./canvas-activity";
-import { canvasPaintOrder, isNodePlaceholder, visibleCanvasNodes } from "./canvas-spatial";
-import { canvasImageEdge } from "./canvas-camera";
+} from './canvas-activity';
+import { canvasPaintOrder, isNodePlaceholder, visibleCanvasNodes } from './canvas-spatial';
+import { canvasImageEdge } from './canvas-camera';
 
 export interface CanvasCardSceneState {
   viewport: Viewport;
@@ -69,7 +69,7 @@ interface PaintProps {
   identity: readonly unknown[];
   semantics: readonly number[];
   preciseViewport: boolean;
-  render: CanvasCardSceneProps["render"];
+  render: CanvasCardSceneProps['render'];
 }
 
 const Paint = memo(
@@ -89,26 +89,26 @@ const Paint = memo(
 );
 
 /** Only changes that affect card JSX invalidate Paint; world transforms remain live in the host. */
-function cardSemantics(node: CanvasNode, viewport: Viewport, imageZoom: number, size: CanvasCardSceneProps["size"]) {
+function cardSemantics(node: CanvasNode, viewport: Viewport, imageZoom: number, size: CanvasCardSceneProps['size']) {
   const zoom = viewport.zoom;
-  const overview = zoom < 0.4 || (node.kind === "audio" && (node.width * zoom < 160 || node.height * zoom < 100));
+  const overview = zoom < 0.4 || (node.kind === 'audio' && (node.width * zoom < 160 || node.height * zoom < 100));
   const readablePlaylist =
-    node.kind === "playlist" && zoom >= 0.4 && node.width * zoom >= 240 && node.height * zoom >= 120;
-  const textPreview = node.kind === "text" && cardIntersectsViewport(node, viewport, size);
+    node.kind === 'playlist' && zoom >= 0.4 && node.width * zoom >= 240 && node.height * zoom >= 120;
+  const textPreview = node.kind === 'text' && cardIntersectsViewport(node, viewport, size);
   // Offscreen retained cards stay at 512 (Canvas render); only visible ones follow the settled zoom.
-  const imageEdge = node.kind === "image" ? canvasImageEdge(node, imageZoom) : undefined;
+  const imageEdge = node.kind === 'image' ? canvasImageEdge(node, imageZoom) : undefined;
   return (
     Number(overview) |
     (Number(readablePlaylist) << 1) |
     (Number(textPreview) << 2) |
-    ((imageEdge === 512 ? 1 : imageEdge === 1024 ? 2 : imageEdge === "original" ? 3 : 0) << 3)
+    ((imageEdge === 512 ? 1 : imageEdge === 1024 ? 2 : imageEdge === 'original' ? 3 : 0) << 3)
   );
 }
 
 export function cardIntersectsViewport(
   node: CanvasNode,
   viewport: Viewport,
-  size: CanvasCardSceneProps["size"],
+  size: CanvasCardSceneProps['size'],
   margin = 0,
 ) {
   const { x, y, zoom } = viewport;
@@ -186,7 +186,7 @@ const RetainedScene = memo(
         pinned,
         expandedStackIds,
         committed.current.candidateIds,
-      ).sort((a, b) => Number(b.kind === "group") - Number(a.kind === "group") || distance(a) - distance(b));
+      ).sort((a, b) => Number(b.kind === 'group') - Number(a.kind === 'group') || distance(a) - distance(b));
       return new Set(candidates.map(node => node.id));
     }, [nodes, viewport.x, viewport.y, viewport.zoom, size.width, size.height, selection, pinned, expandedStackIds]);
     const forcedIds = new Set([...selection, ...activeIds, ...pinned, ...expandedStackIds]);
@@ -199,7 +199,7 @@ const RetainedScene = memo(
     const retained = new Set(previous.retention.ids);
     const retainedImages = new Set(
       nodes
-        .filter(node => node.kind === "image" && retained.has(node.id) && previous.placeholders.get(node.id) === false)
+        .filter(node => node.kind === 'image' && retained.has(node.id) && previous.placeholders.get(node.id) === false)
         .map(node => node.id),
     );
     const { revealed: visibleIds, pending } = nextCanvasReveal(
@@ -237,7 +237,7 @@ const RetainedScene = memo(
       paintedNodes
         .filter(
           node =>
-            node.kind === "html" &&
+            node.kind === 'html' &&
             visibleIds.has(node.id) &&
             !placeholders.get(node.id) &&
             cardIntersectsViewport(node, viewport, size, moving && previous.webpagePreviewIds.has(node.id) ? 200 : 0),
@@ -278,7 +278,7 @@ const RetainedScene = memo(
         semantics={paintedNodes.map(node =>
           visibleIds.has(node.id) ? cardSemantics(node, viewport, imageZoom, size) : 0,
         )}
-        preciseViewport={Boolean(props.preciseViewport || nodes.some(node => node.kind === "stack"))}
+        preciseViewport={Boolean(props.preciseViewport || nodes.some(node => node.kind === 'stack'))}
       />
     );
   },

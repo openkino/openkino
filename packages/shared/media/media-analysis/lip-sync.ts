@@ -1,6 +1,6 @@
-import { fft } from "./beats";
-import { lipSyncThresholdsSchema } from "./options";
-import type { z } from "zod";
+import { fft } from './beats';
+import { lipSyncThresholdsSchema } from './options';
+import type { z } from 'zod';
 
 export interface LipSyncOptions {
   /** Video/source time range, exclusive end; omitted means whole video. */
@@ -28,15 +28,15 @@ export interface MouthFace {
 }
 export interface MouthObservation {
   version: 1;
-  method: "apple-vision-mouth-frames-v1";
+  method: 'apple-vision-mouth-frames-v1';
   fps: number;
   start: number;
   end: number;
   samples: { seconds: number; faces: MouthFace[] }[];
 }
 export interface LipSyncResult {
-  method: "vision-aperture-vocal-envelope-v1";
-  status: "measured" | "ambiguous" | "insufficient" | "unavailable";
+  method: 'vision-aperture-vocal-envelope-v1';
+  status: 'measured' | 'ambiguous' | 'insufficient' | 'unavailable';
   /** Positive = mouth occurs AFTER sound. Advance picture by this many frames. */
   offsetFrames: number | null;
   offsetSeconds: number | null;
@@ -45,7 +45,7 @@ export interface LipSyncResult {
   range: { start: number; end: number; referenceStart: number };
   uncertaintyFrames: number | null;
   parameters?: z.output<typeof lipSyncThresholdsSchema>;
-  qualityGate: { thresholdFrames: number | null; status: "indeterminate"; reason: string };
+  qualityGate: { thresholdFrames: number | null; status: 'indeterminate'; reason: string };
   warnings: string[];
   evidence?: {
     coverage: number;
@@ -103,6 +103,7 @@ function vocalFeatures(pcm: Float32Array, rate: number, times: number[]) {
 }
 
 type Thresholds = z.output<typeof lipSyncThresholdsSchema>;
+
 function correlation(a: (number | null)[], b: number[], lag: number, policy: Thresholds, from = 0, to = a.length) {
   let count = 0,
     sa = 0,
@@ -170,11 +171,11 @@ export function measureLipSync(
     !Number.isFinite(limitSeconds) ||
     limitSeconds <= 0
   )
-    throw Error("口型测量时间或采样率无效");
-  for (const v of pcm) if (!Number.isFinite(v)) throw Error("人声音频包含无效采样值");
+    throw Error('口型测量时间或采样率无效');
+  for (const v of pcm) if (!Number.isFinite(v)) throw Error('人声音频包含无效采样值');
   const result: LipSyncResult = {
-    method: "vision-aperture-vocal-envelope-v1",
-    status: "insufficient",
+    method: 'vision-aperture-vocal-envelope-v1',
+    status: 'insufficient',
     offsetFrames: null,
     offsetSeconds: null,
     confidence: 0,
@@ -184,14 +185,14 @@ export function measureLipSync(
     parameters: thresholds,
     qualityGate: {
       thresholdFrames: options.qualityThresholdFrames ?? null,
-      status: "indeterminate",
-      reason: "Aperture vs acoustic energy is an uncalibrated proxy; cannot certify a delivery tolerance.",
+      status: 'indeterminate',
+      reason: 'Aperture vs acoustic energy is an uncalibrated proxy; cannot certify a delivery tolerance.',
     },
     warnings: [],
   };
   if (!options.referenceIsolatedVocals)
     result.warnings.push(
-      "Reference is a mix: vocal-band energy/onsets may follow instruments. Supply isolated vocals for stronger evidence; no separation/model download is performed.",
+      'Reference is a mix: vocal-band energy/onsets may follow instruments. Supply isolated vocals for stronger evidence; no separation/model download is performed.',
     );
   const count = observation.samples.length,
     aperture: (number | null)[] = Array(count).fill(null),
@@ -202,7 +203,7 @@ export function measureLipSync(
     times.some((t, i) => i > 0 && Math.abs((t - times[i - 1]) * fps - 1) > thresholds.frameIntervalTolerance);
   if (irregular)
     result.warnings.push(
-      "Irregular/missing presentation frames: uniform-frame correlation is not a reliable frame estimate.",
+      'Irregular/missing presentation frames: uniform-frame correlation is not a reliable frame estimate.',
     );
   let previous: MouthFace | undefined,
     previousTime = -Infinity,
@@ -284,9 +285,9 @@ export function measureLipSync(
     mouthDynamicRange: dynamic,
     candidates,
     features: [
-      { name: "vocal-band-envelope", offsetFrames: best?.offsetFrames ?? null, score: best?.score ?? 0 },
+      { name: 'vocal-band-envelope', offsetFrames: best?.offsetFrames ?? null, score: best?.score ?? 0 },
       {
-        name: "positive-mouth-motion-vs-spectral-onset",
+        name: 'positive-mouth-motion-vs-spectral-onset',
         offsetFrames: onsetSearch.best?.offsetFrames ?? null,
         score: onsetSearch.best?.score ?? 0,
       },
@@ -308,7 +309,7 @@ export function measureLipSync(
     !best ||
     best.score < thresholds.minCorrelation
   ) {
-    result.warnings.push("Too few visible/dynamic mouth frames or weak acoustic correspondence; no usable offset.");
+    result.warnings.push('Too few visible/dynamic mouth frames or weak acoustic correspondence; no usable offset.');
     return result;
   }
   const competitors = candidates.filter(
@@ -338,17 +339,17 @@ export function measureLipSync(
     atBoundary ||
     result.uncertaintyFrames > thresholds.maxUncertaintyFrames ||
     trackBreaks > 0;
-  result.status = ambiguous ? "ambiguous" : "measured";
+  result.status = ambiguous ? 'ambiguous' : 'measured';
   if (atBoundary)
     result.warnings.push(
-      "Correlation peak is on search/overlap boundary; expand maxLagSeconds or use a longer visible interval.",
+      'Correlation peak is on search/overlap boundary; expand maxLagSeconds or use a longer visible interval.',
     );
   if (splitError > thresholds.maxUncertaintyFrames)
-    result.warnings.push("Offset varies between interval halves; one global shift may not repair this shot.");
+    result.warnings.push('Offset varies between interval halves; one global shift may not repair this shot.');
   if (featureError > thresholds.maxUncertaintyFrames)
-    result.warnings.push("Energy and syllable-onset estimates disagree; do not apply an automatic frame correction.");
+    result.warnings.push('Energy and syllable-onset estimates disagree; do not apply an automatic frame correction.');
   result.warnings.push(
-    "Positive offset means picture/mouth lags audio. Confidence and uncertainty are heuristic, not calibrated probability/error bounds.",
+    'Positive offset means picture/mouth lags audio. Confidence and uncertainty are heuristic, not calibrated probability/error bounds.',
   );
   return result;
 }

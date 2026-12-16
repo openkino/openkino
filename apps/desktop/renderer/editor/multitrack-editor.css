@@ -73,7 +73,7 @@
 }
 /* Until the editor page draws its own (draggable) top bar, the host's top strip drags the window. */
 .video-editor-host:has(> .video-editor-state)::before {
-  content: "";
+  content: '';
   position: absolute;
   top: 0;
   left: 0;
@@ -102,7 +102,7 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
-.video-editor-state[role="status"] {
+.video-editor-state[role='status'] {
   animation: video-editor-state-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes video-editor-state-in {
@@ -239,7 +239,7 @@
   aspect-ratio: auto;
   object-fit: contain;
 }
-.edit-node-media-stack.folder-card-covers[data-count="1"] img:nth-child(1) {
+.edit-node-media-stack.folder-card-covers[data-count='1'] img:nth-child(1) {
   width: auto;
   max-width: 78%;
 }

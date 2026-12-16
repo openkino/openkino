@@ -7,9 +7,9 @@ type Row = { text?: string; offsets?: Range; tokens?: Token[] };
  */
 export function constrainWhisperSpeechTails(value: unknown, duration: number): unknown {
   const json = value as { token_time_space?: string; vad_segments?: { offsets?: Range }[]; transcription?: Row[] };
-  if (json?.token_time_space !== "original-source" || !json.vad_segments?.length) return value;
+  if (json?.token_time_space !== 'original-source' || !json.vad_segments?.length) return value;
   if (!Array.isArray(json.vad_segments) || json.vad_segments.length > 20000 || !Array.isArray(json.transcription))
-    throw new Error("语音时间证据无效，请导入 SRT");
+    throw new Error('语音时间证据无效，请导入 SRT');
   const windows: Range[] = [];
   let previous = 0;
   for (const entry of json.vad_segments) {
@@ -22,7 +22,7 @@ export function constrainWhisperSpeechTails(value: unknown, duration: number): u
       r.to <= r.from ||
       r.to > duration * 1000 + 100
     )
-      throw new Error("语音时间证据无效，请导入 SRT");
+      throw new Error('语音时间证据无效，请导入 SRT');
     windows.push(r);
     previous = r.to;
   }
@@ -31,7 +31,7 @@ export function constrainWhisperSpeechTails(value: unknown, duration: number): u
     transcription: json.transcription.map(row => {
       if (!row?.offsets || !Array.isArray(row.tokens) || row.tokens.length > 10000) return row;
       const words = row.tokens.filter(
-        t => typeof t.text === "string" && !/^\[_/.test(t.text) && /[\p{L}\p{N}]/u.test(t.text),
+        t => typeof t.text === 'string' && !/^\[_/.test(t.text) && /[\p{L}\p{N}]/u.test(t.text),
       );
       if (!words.length) return row;
       const last = words.at(-1)!.offsets;

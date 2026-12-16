@@ -218,7 +218,7 @@
   pointer-events: none;
 }
 .video-trim-playhead::before {
-  content: "";
+  content: '';
   position: absolute;
   width: 7px;
   height: 7px;

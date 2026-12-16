@@ -15,11 +15,11 @@ function parseActionOptions(jsonSource: string): string[] {
   }
   const list = Array.isArray(parsed)
     ? parsed
-    : parsed && typeof parsed === "object" && Array.isArray((parsed as { options?: unknown }).options)
+    : parsed && typeof parsed === 'object' && Array.isArray((parsed as { options?: unknown }).options)
       ? (parsed as { options: unknown[] }).options
       : [];
   return list
-    .filter((entry): entry is string => typeof entry === "string")
+    .filter((entry): entry is string => typeof entry === 'string')
     .map(entry => entry.trim())
     .filter(Boolean);
 }

@@ -1,23 +1,23 @@
-import { createHash, randomUUID } from "node:crypto";
-import { readFile, realpath, stat } from "node:fs/promises";
-import path from "node:path";
-import { z } from "zod";
+import { createHash, randomUUID } from 'node:crypto';
+import { readFile, realpath, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { z } from 'zod';
 import {
   annotationIdentity,
   annotationPayloadSchema,
   annotationStatus,
-} from "../../../../packages/shared/domain/node-annotation";
-import type { CanvasNode, MediaAsset, Project } from "../../../../packages/shared/ipc/types";
-import { AnnotationAnalysisCache } from "./annotation-analysis-cache";
-import { atomicWrite, ProjectStore } from "../canvas/storage";
+} from '../../../../packages/shared/domain/node-annotation';
+import type { CanvasNode, MediaAsset, Project } from '../../../../packages/shared/ipc/types';
+import type { AnnotationAnalysisCache } from './annotation-analysis-cache';
+import { atomicWrite, type ProjectStore } from '../canvas/storage';
 import {
   analysisActivationSchema,
   type AnalysisActivation,
-} from "../../../../packages/shared/media/annotation-analysis-control";
+} from '../../../../packages/shared/media/annotation-analysis-control';
 export {
   analysisActivationSchema,
   type AnalysisActivation,
-} from "../../../../packages/shared/media/annotation-analysis-control";
+} from '../../../../packages/shared/media/annotation-analysis-control';
 
 export const analysisObservationSchema = annotationPayloadSchema
   .pick({ category: true, tags: true, description: true })
@@ -26,7 +26,7 @@ export const analysisObservationSchema = annotationPayloadSchema
       .string()
       .min(1)
       .max(4000)
-      .refine(s => !s.includes("\0")),
+      .refine(s => !s.includes('\0')),
   })
   .strict();
 type Observation = z.infer<typeof analysisObservationSchema>;
@@ -38,7 +38,7 @@ export interface AnalysisProviderResult {
   actualModel: string;
   sampledTimes?: number[];
 }
-export type AnalysisUsage = Omit<AnalysisProviderResult, "observation" | "sampledTimes">;
+export type AnalysisUsage = Omit<AnalysisProviderResult, 'observation' | 'sampledTimes'>;
 export class AnalysisProviderFailure extends Error {
   constructor(
     message: string,
@@ -54,20 +54,20 @@ export interface AnalysisProviderRequest {
   videoTimes?: number[];
   signal: AbortSignal;
 }
-const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
-export const analysisCacheVersion = (config: Pick<AnalysisActivation, "provider" | "model" | "analysisVersion">) =>
+const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+export const analysisCacheVersion = (config: Pick<AnalysisActivation, 'provider' | 'model' | 'analysisVersion'>) =>
   digest([config.provider, config.model, config.analysisVersion]);
 const entrySchema = z
   .object({
     key: z.string().regex(/^[a-f0-9]{64}$/),
-    kind: z.enum(["image", "video"]),
+    kind: z.enum(['image', 'video']),
     assetId: z.string(),
     model: z.string(),
     provider: z.string(),
     analysisVersion: z.string(),
     videoTimes: z.array(z.number()).optional(),
     runId: z.string(),
-    state: z.enum(["pending", "unknown", "ready"]),
+    state: z.enum(['pending', 'unknown', 'ready']),
     reservedUSD: z.number().finite().nonnegative(),
     result: z
       .object({
@@ -100,11 +100,11 @@ const journalSchema = z
               e.model,
               e.provider,
               e.analysisVersion,
-              e.kind === "video" ? e.videoTimes : null,
+              e.kind === 'video' ? e.videoTimes : null,
             ]) &&
-          (e.state !== "ready" || !!e.result),
+          (e.state !== 'ready' || !!e.result),
       ),
-    "分析账本身份不匹配",
+    '分析账本身份不匹配',
   );
 type Run = {
   id: string;
@@ -114,7 +114,7 @@ type Run = {
   reservedUSD: number;
   reportedUSD: number;
   appliedNodes: number;
-  state: "enabled" | "cancelled" | "budget_exhausted" | "error";
+  state: 'enabled' | 'cancelled' | 'budget_exhausted' | 'error';
   error?: string;
 };
 
@@ -140,11 +140,11 @@ export class AnnotationAnalysisExecutor {
     });
   }
   private file(projectId: string) {
-    return path.join(this.store.root, "annotation-analysis", projectId + ".json");
+    return path.join(this.store.root, 'annotation-analysis', projectId + '.json');
   }
   private async save(projectId: string) {
     const data = { version: 1, projectId, entries: [...this.entries.values()] };
-    if (Buffer.byteLength(JSON.stringify(data)) > 16 * 1024 * 1024) throw new Error("分析记录超出预算");
+    if (Buffer.byteLength(JSON.stringify(data)) > 16 * 1024 * 1024) throw new Error('分析记录超出预算');
     await atomicWrite(this.file(projectId), data);
   }
   private async load(projectId: string) {
@@ -152,14 +152,14 @@ export class AnnotationAnalysisExecutor {
     const entries = new Map<string, Entry>();
     try {
       const bytes = await readFile(this.file(projectId));
-      if (bytes.length > 16 * 1024 * 1024) throw new Error("分析记录超出预算");
+      if (bytes.length > 16 * 1024 * 1024) throw new Error('分析记录超出预算');
       const saved = journalSchema.parse(JSON.parse(bytes.toString()));
-      if (saved.projectId !== projectId) throw new Error("分析项目不匹配");
+      if (saved.projectId !== projectId) throw new Error('分析项目不匹配');
       for (const entry of saved.entries)
-        entries.set(entry.key, { ...entry, state: entry.state === "pending" ? "unknown" : entry.state });
+        entries.set(entry.key, { ...entry, state: entry.state === 'pending' ? 'unknown' : entry.state });
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT")
-        throw new Error("分析记录不可恢复；为避免重复调用，未启动模型");
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
+        throw new Error('分析记录不可恢复；为避免重复调用，未启动模型');
     }
     this.entries = entries;
     this.loadedProject = projectId;
@@ -168,35 +168,35 @@ export class AnnotationAnalysisExecutor {
   async enable(input: unknown, validate: () => void = () => {}) {
     validate();
     const config = analysisActivationSchema.parse(input);
-    if (this.starting || this.run?.state === "enabled" || this.pumping)
-      throw new Error("已有分析任务，请先取消并等待结束");
-    if (config.projectId !== this.store.currentId) throw new Error("画布已切换，未启动分析");
+    if (this.starting || this.run?.state === 'enabled' || this.pumping)
+      throw new Error('已有分析任务，请先取消并等待结束');
+    if (config.projectId !== this.store.currentId) throw new Error('画布已切换，未启动分析');
     const project = this.store.get(config.projectId);
     if (
       config.nodeIds &&
       (new Set(config.nodeIds).size !== config.nodeIds.length ||
         config.nodeIds.some(id => !project.nodes.some(n => n.id === id)))
     )
-      throw new Error("分析范围包含重复或不存在的节点");
+      throw new Error('分析范围包含重复或不存在的节点');
     const epoch = ++this.activationEpoch;
     this.starting = true;
     try {
       await this.load(config.projectId);
       validate();
-      if (epoch !== this.activationEpoch) throw new Error("分析启用已取消");
+      if (epoch !== this.activationEpoch) throw new Error('分析启用已取消');
       // Activation itself is not resumed from disk; every run needs an explicit caller scope/budget.
       const runId = randomUUID();
-      await atomicWrite(path.join(this.store.root, "annotation-analysis-runs", runId + ".json"), {
+      await atomicWrite(path.join(this.store.root, 'annotation-analysis-runs', runId + '.json'), {
         version: 1,
         runId,
         config,
         startedAt: new Date().toISOString(),
-        activationSource: "explicit_enable_call",
+        activationSource: 'explicit_enable_call',
         autoResume: false,
       });
       validate();
-      if (epoch !== this.activationEpoch) throw new Error("分析启用已取消");
-      if (config.projectId !== this.store.currentId) throw new Error("画布已切换，未启动分析");
+      if (epoch !== this.activationEpoch) throw new Error('分析启用已取消');
+      if (config.projectId !== this.store.currentId) throw new Error('画布已切换，未启动分析');
       // Remain inactive through asynchronous cache durability/authorization checks.
       // A concurrent project commit must not wake the provider before admission ends.
       this.run = {
@@ -207,7 +207,7 @@ export class AnnotationAnalysisExecutor {
         reservedUSD: 0,
         reportedUSD: 0,
         appliedNodes: 0,
-        state: "cancelled",
+        state: 'cancelled',
       };
       this.cache.committed(this.store.get(config.projectId));
       await this.cache.flush();
@@ -221,7 +221,7 @@ export class AnnotationAnalysisExecutor {
         this.run.controller.abort();
         return this.status();
       }
-      this.run.state = "enabled";
+      this.run.state = 'enabled';
       this.wake();
       return this.status();
     } finally {
@@ -240,7 +240,7 @@ export class AnnotationAnalysisExecutor {
           reservedUSD: r.reservedUSD,
           reportedUSD: r.reportedUSD,
           appliedNodes: r.appliedNodes,
-          unknownRequests: [...this.entries.values()].filter(e => e.state === "unknown" || e.state === "pending")
+          unknownRequests: [...this.entries.values()].filter(e => e.state === 'unknown' || e.state === 'pending')
             .length,
           error: r.error,
         }
@@ -249,7 +249,7 @@ export class AnnotationAnalysisExecutor {
   cancel() {
     this.activationEpoch++;
     if (this.run) {
-      this.run.state = "cancelled";
+      this.run.state = 'cancelled';
       this.run.controller.abort();
     }
     return this.status();
@@ -268,13 +268,13 @@ export class AnnotationAnalysisExecutor {
       this.wakeRequested = true;
       return;
     }
-    if (this.run?.state !== "enabled") return;
+    if (this.run?.state !== 'enabled') return;
     const r = this.run;
     this.wakeRequested = false;
     this.pumping = this.pump(r)
       .catch(() => {
-        r.state = "error";
-        r.error = "分析执行失败；保留原请求记录，未自动重试";
+        r.state = 'error';
+        r.error = '分析执行失败；保留原请求记录，未自动重试';
       })
       .finally(() => {
         this.pumping = undefined;
@@ -321,25 +321,25 @@ export class AnnotationAnalysisExecutor {
           r.config.model,
           r.config.provider,
           r.config.analysisVersion,
-          item.kind === "video" ? r.config.videoTimes : null,
+          item.kind === 'video' ? r.config.videoTimes : null,
         ]),
       );
       return !(
-        entry?.state === "ready" &&
+        entry?.state === 'ready' &&
         entry.result?.sampledTimes &&
         node.annotation?.analysisVersion === analysisCacheVersion(r.config) &&
-        annotationStatus(node) === "current" &&
-        node.annotation.evidence.kind === "video" &&
+        annotationStatus(node) === 'current' &&
+        node.annotation.evidence.kind === 'video' &&
         JSON.stringify(node.annotation.evidence.sampledTimes) === JSON.stringify(entry.result.sampledTimes)
       );
     });
   }
   private async apply(p: Project, ids: string[], observation: Observation, r: Run, sampledTimes?: number[]) {
     for (let offset = 0; offset < ids.length; offset += 50) {
-      if (r.state !== "enabled" || r.controller.signal.aborted) return;
+      if (r.state !== 'enabled' || r.controller.signal.aborted) return;
       const current = this.store.get(p.id),
         commands = [];
-      if (this.priorityBusy() || current.tasks.some(t => t.status === "queued" || t.status === "running")) return;
+      if (this.priorityBusy() || current.tasks.some(t => t.status === 'queued' || t.status === 'running')) return;
       for (const id of ids.slice(offset, offset + 50)) {
         const before = p.nodes.find(n => n.id === id),
           node = current.nodes.find(n => n.id === id);
@@ -349,47 +349,47 @@ export class AnnotationAnalysisExecutor {
           JSON.stringify(annotationIdentity(before, p.nodes)) !==
             JSON.stringify(annotationIdentity(node, current.nodes)) ||
           !this.eligible(current, node, r) ||
-          node.annotation?.author === "human"
+          node.annotation?.author === 'human'
         )
           continue;
         const evidence =
-          node.kind === "image"
-            ? { kind: "image" as const, assetId: node.assetId! }
-            : { kind: "video" as const, assetId: node.assetId!, sampledTimes: sampledTimes ?? r.config.videoTimes! };
+          node.kind === 'image'
+            ? { kind: 'image' as const, assetId: node.assetId! }
+            : { kind: 'video' as const, assetId: node.assetId!, sampledTimes: sampledTimes ?? r.config.videoTimes! };
         const annotation = annotationPayloadSchema.parse({
           ...observation,
           evidence,
           analysisVersion: analysisCacheVersion(r.config),
           purpose: node.annotation?.purpose,
-          usageStatus: node.annotation?.usageStatus ?? "candidate",
+          usageStatus: node.annotation?.usageStatus ?? 'candidate',
         });
         commands.push({
-          type: "set_node_annotation" as const,
+          type: 'set_node_annotation' as const,
           nodeId: id,
-          actor: "agent" as const,
+          actor: 'agent' as const,
           expected: annotationIdentity(node, current.nodes),
           annotation: {
             ...annotation,
             schemaVersion: 1 as const,
-            author: "agent" as const,
+            author: 'agent' as const,
             updatedAt: new Date().toISOString(),
           },
         });
       }
       if (commands.length) {
-        await this.store.dispatch({ type: "batch", commands }, p.id, undefined, false, () => {
-          if (r.state !== "enabled" || r.controller.signal.aborted) throw new Error("分析已取消");
+        await this.store.dispatch({ type: 'batch', commands }, p.id, undefined, false, () => {
+          if (r.state !== 'enabled' || r.controller.signal.aborted) throw new Error('分析已取消');
         });
         r.appliedNodes += commands.length;
       }
     }
   }
   private async pump(r: Run) {
-    while (r.state === "enabled" && !r.controller.signal.aborted) {
+    while (r.state === 'enabled' && !r.controller.signal.aborted) {
       const p = this.store.get(r.config.projectId);
-      if (this.priorityBusy() || p.tasks.some(t => t.status === "queued" || t.status === "running")) return;
+      if (this.priorityBusy() || p.tasks.some(t => t.status === 'queued' || t.status === 'running')) return;
       const candidates = await this.candidates(p, r);
-      if (r.state !== "enabled") return;
+      if (r.state !== 'enabled') return;
       const item = candidates.find(c => {
         const key = digest([
           c.assetId,
@@ -397,11 +397,11 @@ export class AnnotationAnalysisExecutor {
           r.config.model,
           r.config.provider,
           r.config.analysisVersion,
-          c.kind === "video" ? r.config.videoTimes : null,
+          c.kind === 'video' ? r.config.videoTimes : null,
         ]);
         return (
-          (c.kind !== "video" || !!r.config.videoTimes) &&
-          (!this.entries.has(key) || this.entries.get(key)!.state === "ready" || !!c.cached)
+          (c.kind !== 'video' || !!r.config.videoTimes) &&
+          (!this.entries.has(key) || this.entries.get(key)!.state === 'ready' || !!c.cached)
         );
       });
       if (!item) return;
@@ -411,12 +411,12 @@ export class AnnotationAnalysisExecutor {
         r.config.model,
         r.config.provider,
         r.config.analysisVersion,
-        item.kind === "video" ? r.config.videoTimes : null,
+        item.kind === 'video' ? r.config.videoTimes : null,
       ]);
       const members = candidates.filter(c => c.assetId === item.assetId && c.kind === item.kind).map(c => c.nodeId);
       const existing = this.entries.get(key),
         cached = item.cached;
-      if (cached || existing?.state === "ready") {
+      if (cached || existing?.state === 'ready') {
         const source = cached ?? existing!.result!.observation;
         await this.apply(
           p,
@@ -427,34 +427,34 @@ export class AnnotationAnalysisExecutor {
             description: source.description,
           }),
           r,
-          cached?.evidence.kind === "video" ? cached.evidence.sampledTimes : existing?.result?.sampledTimes,
+          cached?.evidence.kind === 'video' ? cached.evidence.sampledTimes : existing?.result?.sampledTimes,
         );
         continue;
       }
       if (r.submittedCalls >= r.config.maxCalls || r.reservedUSD + r.config.perCallUSD > r.config.maxCostUSD + 1e-9) {
-        r.state = "budget_exhausted";
+        r.state = 'budget_exhausted';
         return;
       }
-      if (this.entries.size >= 2000) throw new Error("分析记录已满；未清理未知请求");
+      if (this.entries.size >= 2000) throw new Error('分析记录已满；未清理未知请求');
       const asset = p.assets[item.assetId],
         root = await realpath(this.store.assetDirectory),
         file = await realpath(asset.path),
         relative = path.relative(root, file);
-      if (path.isAbsolute(relative) || relative.startsWith("..") || (await stat(file)).size > 80 * 1024 * 1024)
-        throw new Error("素材不是有效的持久资产");
-      if (item.kind === "video" && r.config.videoTimes!.some(t => asset.duration === undefined || t >= asset.duration))
-        throw new Error("视频取样点超出范围");
-      if (r.state !== "enabled" || r.controller.signal.aborted) return;
+      if (path.isAbsolute(relative) || relative.startsWith('..') || (await stat(file)).size > 80 * 1024 * 1024)
+        throw new Error('素材不是有效的持久资产');
+      if (item.kind === 'video' && r.config.videoTimes!.some(t => asset.duration === undefined || t >= asset.duration))
+        throw new Error('视频取样点超出范围');
+      if (r.state !== 'enabled' || r.controller.signal.aborted) return;
       const entry: Entry = {
         key,
-        kind: item.kind === "video" ? "video" : "image",
+        kind: item.kind === 'video' ? 'video' : 'image',
         assetId: asset.id,
         model: r.config.model,
         provider: r.config.provider,
         analysisVersion: r.config.analysisVersion,
-        videoTimes: item.kind === "video" ? r.config.videoTimes : undefined,
+        videoTimes: item.kind === 'video' ? r.config.videoTimes : undefined,
         runId: r.id,
-        state: "pending",
+        state: 'pending',
         reservedUSD: r.config.perCallUSD,
       };
       this.entries.set(key, entry);
@@ -462,8 +462,8 @@ export class AnnotationAnalysisExecutor {
       r.submittedCalls++;
       r.reservedUSD += r.config.perCallUSD;
       try {
-        if (r.state !== "enabled" || r.controller.signal.aborted) {
-          entry.state = "unknown";
+        if (r.state !== 'enabled' || r.controller.signal.aborted) {
+          entry.state = 'unknown';
           await this.save(p.id);
           return;
         }
@@ -476,12 +476,12 @@ export class AnnotationAnalysisExecutor {
         });
         const result = entrySchema.shape.result.unwrap().parse(raw);
         entry.result = result;
-        entry.state = "ready";
+        entry.state = 'ready';
         r.reportedUSD += result.costUSD;
         r.reservedUSD += result.costUSD - r.config.perCallUSD;
         await this.save(p.id);
         if (r.reservedUSD > r.config.maxCostUSD) {
-          r.state = "budget_exhausted";
+          r.state = 'budget_exhausted';
           return;
         }
         await this.apply(p, members, result.observation, r, result.sampledTimes);
@@ -491,11 +491,11 @@ export class AnnotationAnalysisExecutor {
           r.reportedUSD += entry.failureUsage.costUSD;
           r.reservedUSD += entry.failureUsage.costUSD - r.config.perCallUSD;
         }
-        if (entry.state === "pending") entry.state = "unknown";
+        if (entry.state === 'pending') entry.state = 'unknown';
         await this.save(p.id);
-        if (r.state === "enabled") {
-          r.state = r.reservedUSD > r.config.maxCostUSD ? "budget_exhausted" : "error";
-          r.error = "本次分析未完成；已保留请求，不会自动重提";
+        if (r.state === 'enabled') {
+          r.state = r.reservedUSD > r.config.maxCostUSD ? 'budget_exhausted' : 'error';
+          r.error = '本次分析未完成；已保留请求，不会自动重提';
         }
         return;
       }

@@ -1,19 +1,19 @@
-import { PromptIssue } from "./prompt-issue";
-import type { GenerationReference } from "../ipc/types";
-import { isLocalTextModel } from "../models/text-models";
-import { localCliOf } from "./local-cli-media";
+import { PromptIssue } from './prompt-issue';
+import type { GenerationReference } from '../ipc/types';
+import { isLocalTextModel } from '../models/text-models';
+import { localCliOf } from './local-cli-media';
 
 /** Flat data only. Labels are readable fallback text, never binding authority. */
 export type PromptPart =
-  | { type: "text"; text: string }
+  | { type: 'text'; text: string }
   | {
-      type: "reference";
+      type: 'reference';
       id: string;
       edgeId: string;
       sourceNodeId: string;
       label: string;
     }
-  | { type: "unresolved-reference"; id: string; label: string };
+  | { type: 'unresolved-reference'; id: string; label: string };
 export interface PromptDocument {
   version: 1;
   parts: PromptPart[];
@@ -22,17 +22,17 @@ export type PromptMentionResolution = {
   partId: string;
   label: string;
 } & (
-  | { status: "resolved"; reference: GenerationReference; position: number }
-  | { status: "unresolved"; issue: "promptIssue.foreignReference" | "promptIssue.changedReference" }
+  | { status: 'resolved'; reference: GenerationReference; position: number }
+  | { status: 'unresolved'; issue: 'promptIssue.foreignReference' | 'promptIssue.changedReference' }
 );
 
 const fail = (): never => {
-  throw new PromptIssue("promptIssue.documentInvalid");
+  throw new PromptIssue('promptIssue.documentInvalid');
 };
 const object = (value: unknown, fields: string[]): Record<string, unknown> => {
   if (
     !value ||
-    typeof value !== "object" ||
+    typeof value !== 'object' ||
     Array.isArray(value) ||
     ![Object.prototype, null].includes(Object.getPrototypeOf(value)) ||
     Object.keys(value).some(key => !fields.includes(key))
@@ -41,14 +41,14 @@ const object = (value: unknown, fields: string[]): Record<string, unknown> => {
   return value as Record<string, unknown>;
 };
 const text = (value: unknown, limit: number): value is string =>
-  typeof value === "string" && value.length <= limit && !value.includes("\0");
+  typeof value === 'string' && value.length <= limit && !value.includes('\0');
 const id = (value: unknown): value is string =>
-  typeof value === "string" &&
+  typeof value === 'string' &&
   /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,159}$/.test(value) &&
-  !["constructor", "prototype", "__proto__"].includes(value);
+  !['constructor', 'prototype', '__proto__'].includes(value);
 
 export function assertPromptDocument(value: unknown): asserts value is PromptDocument {
-  const document = object(value, ["version", "parts"]);
+  const document = object(value, ['version', 'parts']);
   if (
     document.version !== 1 ||
     !Array.isArray(document.parts) ||
@@ -57,16 +57,16 @@ export function assertPromptDocument(value: unknown): asserts value is PromptDoc
     fail();
   const ids = new Set<string>();
   for (const raw of document.parts as unknown[]) {
-    const part = object(raw, ["type", "text", "id", "edgeId", "sourceNodeId", "label"]);
-    if (part.type === "text") {
-      object(part, ["type", "text"]);
+    const part = object(raw, ['type', 'text', 'id', 'edgeId', 'sourceNodeId', 'label']);
+    if (part.type === 'text') {
+      object(part, ['type', 'text']);
       if (!text(part.text, Infinity)) fail();
     } else {
-      if (part.type === "reference") {
-        object(part, ["type", "id", "edgeId", "sourceNodeId", "label"]);
+      if (part.type === 'reference') {
+        object(part, ['type', 'id', 'edgeId', 'sourceNodeId', 'label']);
         if (!id(part.edgeId) || !id(part.sourceNodeId)) fail();
-      } else if (part.type === "unresolved-reference") {
-        object(part, ["type", "id", "label"]);
+      } else if (part.type === 'unresolved-reference') {
+        object(part, ['type', 'id', 'label']);
       } else fail();
       if (!id(part.id) || !text(part.label, 200) || ids.has(part.id)) fail();
       ids.add(part.id as string);
@@ -79,14 +79,14 @@ export function normalizePromptDocument(value: PromptDocument): PromptDocument {
   assertPromptDocument(value);
   const parts: PromptPart[] = [];
   for (const part of value.parts) {
-    if (part.type === "text") {
+    if (part.type === 'text') {
       if (!part.text) continue;
       const previous = parts.at(-1);
-      if (previous?.type === "text") previous.text += part.text;
-      else parts.push({ type: "text", text: part.text });
-    } else if (part.type === "reference")
+      if (previous?.type === 'text') previous.text += part.text;
+      else parts.push({ type: 'text', text: part.text });
+    } else if (part.type === 'reference')
       parts.push({
-        type: "reference",
+        type: 'reference',
         id: part.id,
         edgeId: part.edgeId,
         sourceNodeId: part.sourceNodeId,
@@ -94,7 +94,7 @@ export function normalizePromptDocument(value: PromptDocument): PromptDocument {
       });
     else
       parts.push({
-        type: "unresolved-reference",
+        type: 'unresolved-reference',
         id: part.id,
         label: part.label,
       });
@@ -105,19 +105,19 @@ export function normalizePromptDocument(value: PromptDocument): PromptDocument {
 export function promptDocumentFromText(value: string): PromptDocument {
   return normalizePromptDocument({
     version: 1,
-    parts: [{ type: "text", text: value }],
+    parts: [{ type: 'text', text: value }],
   });
 }
 
 export function promptDocumentText(document: PromptDocument): string {
   assertPromptDocument(document);
-  return document.parts.map(part => (part.type === "text" ? part.text : part.label)).join("");
+  return document.parts.map(part => (part.type === 'text' ? part.text : part.label)).join('');
 }
 
 export function hasPromptReferences(document?: PromptDocument): boolean {
   if (document === undefined) return false;
   assertPromptDocument(document);
-  return document.parts.some(part => part.type !== "text");
+  return document.parts.some(part => part.type !== 'text');
 }
 
 /** Resolve against live ordered slots OR a task's immutable slots, never both.
@@ -136,14 +136,14 @@ export function resolvePromptReferences(
     slots.set(reference.edgeId, { reference, position: index + 1 });
   });
   return document.parts.flatMap((part): PromptMentionResolution[] => {
-    if (part.type === "text") return [];
+    if (part.type === 'text') return [];
     const base = { partId: part.id, label: part.label };
-    if (part.type === "unresolved-reference")
+    if (part.type === 'unresolved-reference')
       return [
         {
           ...base,
-          status: "unresolved",
-          issue: "promptIssue.foreignReference",
+          status: 'unresolved',
+          issue: 'promptIssue.foreignReference',
         },
       ];
     const slot = slots.get(part.edgeId);
@@ -151,14 +151,14 @@ export function resolvePromptReferences(
       return [
         {
           ...base,
-          status: "unresolved",
-          issue: "promptIssue.changedReference",
+          status: 'unresolved',
+          issue: 'promptIssue.changedReference',
         },
       ];
     return [
       {
         ...base,
-        status: "resolved",
+        status: 'resolved',
         reference: { ...slot.reference },
         position: slot.position,
       },
@@ -177,12 +177,12 @@ export function remapPromptDocument(
   return normalizePromptDocument({
     version: 1,
     parts: document.parts.map((part): PromptPart => {
-      if (part.type !== "reference") return { ...part };
+      if (part.type !== 'reference') return { ...part };
       const sourceNodeId = nodeIds.get(part.sourceNodeId),
         edgeId = edgeIds.get(part.edgeId);
       return sourceNodeId && edgeId
         ? { ...part, sourceNodeId, edgeId }
-        : { type: "unresolved-reference", id: part.id, label: part.label };
+        : { type: 'unresolved-reference', id: part.id, label: part.label };
     }),
   });
 }
@@ -194,20 +194,20 @@ export function promptDocumentsEqual(a?: PromptDocument, b?: PromptDocument): bo
   );
 }
 
-export function supportsPromptProviderReferences(provider: "mock" | "openkino" | "local_cli", model?: string): boolean {
+export function supportsPromptProviderReferences(provider: 'mock' | 'openkino' | 'local_cli', model?: string): boolean {
   return (
-    provider === "openkino" ||
-    provider === "mock" ||
-    isLocalTextModel(model ?? "") ||
+    provider === 'openkino' ||
+    provider === 'mock' ||
+    isLocalTextModel(model ?? '') ||
     Boolean(model && localCliOf(model))
   );
 }
 
 export function assertPromptProviderSupport(
-  provider: "mock" | "openkino" | "local_cli",
+  provider: 'mock' | 'openkino' | 'local_cli',
   document?: PromptDocument,
   model?: string,
 ): void {
   if (hasPromptReferences(document) && !supportsPromptProviderReferences(provider, model))
-    throw new PromptIssue("promptIssue.unsupportedRich");
+    throw new PromptIssue('promptIssue.unsupportedRich');
 }

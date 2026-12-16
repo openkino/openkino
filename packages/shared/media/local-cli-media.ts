@@ -4,13 +4,13 @@
  * and never reads credentials. Each CLI contributes one descriptor here and one
  * adapter in electron/local-cli-media; nothing else should branch on the CLI.
  */
-import type { GenerationConfig, GenerationReference } from "../ipc/types";
-import { CODEX_LOCAL_CLI } from "../models/codex-image";
-import { ANTIGRAVITY_LOCAL_CLI } from "../models/antigravity-image";
+import type { GenerationConfig, GenerationReference } from '../ipc/types';
+import { CODEX_LOCAL_CLI } from '../models/codex-image';
+import { ANTIGRAVITY_LOCAL_CLI } from '../models/antigravity-image';
 
-export const LOCAL_CLI_PROVIDER = "local_cli" as const;
+export const LOCAL_CLI_PROVIDER = 'local_cli' as const;
 /** Extension point: add a CLI here, then its descriptor and electron adapter. */
-export type LocalCli = "codex" | "antigravity";
+export type LocalCli = 'codex' | 'antigravity';
 
 export interface LocalCliStatus {
   available: boolean;
@@ -22,14 +22,14 @@ export interface LocalCliPreset {
   id: string;
   aliases: string[];
   label: string;
-  kind: "image" | "video";
+  kind: 'image' | 'video';
   provider: typeof LOCAL_CLI_PROVIDER;
   ratios: string[];
   resolutions: string[];
   durations: number[];
   counts: number[];
   modes: string[];
-  references: "images";
+  references: 'images';
 }
 
 export interface LocalCliMediaDescriptor {

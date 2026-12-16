@@ -1,41 +1,41 @@
-import { useEffect, useMemo, useState } from "react";
-import { ArrowRightLeft, Check, Download, ExternalLink, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowRightLeft, Check, Download, ExternalLink, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import {
   SUPPORTED_BROWSER_SITES,
   matchSupportedBrowserSite,
   type SupportedBrowserSite,
-} from "../../../../packages/shared/domain/browser-sites";
-import { desktopHostSettingsCopy } from "../../../../packages/shared/i18n/desktop-host-settings-copy";
-import type { BrowserAccount } from "../../../../packages/shared/ipc/types";
-import { BrowserImportDialog } from "./BrowserImportDialog";
-import { BrowserSiteLogo, BrowserSourceIcon } from "./BrowserSiteLogo";
-import { SettingsHint } from "../canvas/SettingsHint";
-import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
-import { Modal } from "../canvas/ui";
+} from '../../../../packages/shared/domain/browser-sites';
+import { desktopHostSettingsCopy } from '../../../../packages/shared/i18n/desktop-host-settings-copy';
+import type { BrowserAccount } from '../../../../packages/shared/ipc/types';
+import { BrowserImportDialog } from './BrowserImportDialog';
+import { BrowserSiteLogo, BrowserSourceIcon } from './BrowserSiteLogo';
+import { SettingsHint } from '../canvas/SettingsHint';
+import { useDesktopCopy, useDesktopLanguage } from '../shared-ui/desktop-language';
+import { Modal } from '../canvas/ui';
 
 const elapsed = (iso: string) => {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
-  if (minutes < 60) return [Math.max(1, minutes), "minute"] as const;
-  if (minutes < 60 * 24) return [Math.floor(minutes / 60), "hour"] as const;
-  return [Math.floor(minutes / 1440), "day"] as const;
+  if (minutes < 60) return [Math.max(1, minutes), 'minute'] as const;
+  if (minutes < 60 * 24) return [Math.floor(minutes / 60), 'hour'] as const;
+  return [Math.floor(minutes / 1440), 'day'] as const;
 };
 const formatImportedAgo = (iso: string, zh: boolean): string => {
   const [n, unit] = elapsed(iso);
   if (zh) {
-    const unitZh = unit === "minute" ? "分钟" : unit === "hour" ? "小时" : "天";
+    const unitZh = unit === 'minute' ? '分钟' : unit === 'hour' ? '小时' : '天';
     return `Cookie 导入于 ${n} ${unitZh}前`;
   }
-  return `Cookies imported ${n} ${unit}${n === 1 ? "" : "s"} ago`;
+  return `Cookies imported ${n} ${unit}${n === 1 ? '' : 's'} ago`;
 };
 const rawMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 function formatAccountError(error: unknown, zh: boolean): string {
-  const msg = rawMessage(error).replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/i, "");
+  const msg = rawMessage(error).replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/i, '');
   if (!zh) return msg;
   const dup = /^Account name already exists:\s*(.+)$/.exec(msg);
   if (dup) return `浏览器账号名称已存在：${dup[1]}`;
-  if (/^Account name cannot be empty/.test(msg)) return "浏览器账号名称不能为空。";
-  if (/^Please enter a valid http\/https website URL/.test(msg)) return "请输入有效的 http 或 https 网站网址。";
+  if (/^Account name cannot be empty/.test(msg)) return '浏览器账号名称不能为空。';
+  if (/^Please enter a valid http\/https website URL/.test(msg)) return '请输入有效的 http 或 https 网站网址。';
   const noCookies = /^No sign-in cookies found for ([^\s]+) yet/.exec(msg);
   if (noCookies) return `尚未检测到 ${noCookies[1]} 的登录 Cookie，请先在内置浏览器标签页里完成登录再点「已登录」。`;
   const noSnap = /^No saved sign-in snapshot for "([^"]+)"/.exec(msg);
@@ -43,22 +43,22 @@ function formatAccountError(error: unknown, zh: boolean): string {
   const notActive = /^"([^"]+)" is no longer the active sign-in tab for ([^;]+);/.exec(msg);
   if (notActive) return `「${notActive[1]}」已不是 ${notActive[2]} 的当前登录标签页，请先点「重新登录」再确认。`;
   if (/maximum number of browser tabs/i.test(msg))
-    return "当前项目的内置浏览器标签页已达上限（12 个），请先关闭一个标签页。";
+    return '当前项目的内置浏览器标签页已达上限（12 个），请先关闭一个标签页。';
   return msg;
 }
 
 function hostOf(url?: string): string {
-  if (!url) return "";
+  if (!url) return '';
   try {
-    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, '');
   } catch {
-    return "";
+    return '';
   }
 }
 
 export function BrowserAccountsSettings() {
-  const locale = useDesktopLanguage()?.locale ?? "en";
-  const zh = locale === "zh-CN";
+  const locale = useDesktopLanguage()?.locale ?? 'en';
+  const zh = locale === 'zh-CN';
   const { browserAccounts: copy } = desktopHostSettingsCopy(locale);
   const { cancel } = useDesktopCopy();
   const api = window.studio.browserAccounts;
@@ -66,8 +66,8 @@ export function BrowserAccountsSettings() {
   const [accounts, setAccounts] = useState<BrowserAccount[]>();
   const [addingCustom, setAddingCustom] = useState(false);
   const [addingForSite, setAddingForSite] = useState<SupportedBrowserSite>();
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
+  const [name, setName] = useState('');
+  const [url, setUrl] = useState('');
   const [renaming, setRenaming] = useState<{ id: string; name: string }>();
   const [removing, setRemoving] = useState<BrowserAccount>();
   const [importDialog, setImportDialog] = useState<{ open: boolean; siteDomain?: string }>({ open: false });
@@ -153,10 +153,10 @@ export function BrowserAccountsSettings() {
     const isPendingLogin = Boolean(account.pendingLogin);
     const isSignedOut = !account.lastLoginAt && !isPendingLogin;
     const isActiveConfirmed = account.active === true && Boolean(account.lastLoginAt) && !isPendingLogin;
-    const isImported = account.credentialSource === "imported";
+    const isImported = account.credentialSource === 'imported';
     const isActiveVerified = isActiveConfirmed && !isImported;
     return (
-      <li key={account.id} className="browser-site-account-row">
+      <li key={account.id} className='browser-site-account-row'>
         {renaming?.id === account.id ? (
           <>
             <input
@@ -165,11 +165,11 @@ export function BrowserAccountsSettings() {
               value={renaming.name}
               onChange={event => setRenaming({ id: account.id, name: event.target.value })}
               onKeyDown={event => {
-                if (event.key === "Escape") {
+                if (event.key === 'Escape') {
                   event.stopPropagation();
                   setRenaming(undefined);
                 }
-                if (event.key === "Enter") {
+                if (event.key === 'Enter') {
                   event.preventDefault();
                   void run(async () => {
                     replace(await api.rename(account.id, renaming.name.trim()));
@@ -179,8 +179,8 @@ export function BrowserAccountsSettings() {
               }}
             />
             <button
-              type="button"
-              className="browser-account-action"
+              type='button'
+              className='browser-account-action'
               disabled={busy || !renaming.name.trim()}
               aria-label={copy.saveName}
               onClick={() => {
@@ -196,22 +196,22 @@ export function BrowserAccountsSettings() {
         ) : (
           <>
             {account.avatarDataUrl ? (
-              <img className="browser-site-account-avatar" src={account.avatarDataUrl} alt="" aria-hidden="true" />
+              <img className='browser-site-account-avatar' src={account.avatarDataUrl} alt='' aria-hidden='true' />
             ) : (
               <span
-                className="browser-site-account-dot"
+                className='browser-site-account-dot'
                 data-active={isActiveVerified || undefined}
                 data-imported={(isActiveConfirmed && isImported) || undefined}
-                aria-hidden="true"
+                aria-hidden='true'
               />
             )}
-            <span className="browser-site-account-name">{account.name}</span>
+            <span className='browser-site-account-name'>{account.name}</span>
             {isActiveConfirmed && (
-              <span className="browser-site-account-badge active">
-                {isImported ? (zh ? "Cookie 已启用" : "Cookies active") : zh ? "当前使用" : "Active"}
+              <span className='browser-site-account-badge active'>
+                {isImported ? (zh ? 'Cookie 已启用' : 'Cookies active') : zh ? '当前使用' : 'Active'}
               </span>
             )}
-            <span className="browser-site-account-meta">
+            <span className='browser-site-account-meta'>
               {isPendingLogin
                 ? copy.pendingSignIn
                 : isSignedOut
@@ -220,12 +220,12 @@ export function BrowserAccountsSettings() {
                     ? formatImportedAgo(account.lastLoginAt!, zh)
                     : copy.lastLogin(elapsed(account.lastLoginAt!))}
             </span>
-            <span className="browser-site-account-controls">
+            <span className='browser-site-account-controls'>
               {isPendingLogin && (
                 <>
                   <button
-                    type="button"
-                    className="secondary browser-account-done"
+                    type='button'
+                    className='secondary browser-account-done'
                     disabled={busy}
                     onClick={() => {
                       void run(async () => {
@@ -236,10 +236,10 @@ export function BrowserAccountsSettings() {
                   >
                     {copy.signedIn}
                   </button>
-                  {typeof api.cancelLogin === "function" && (
+                  {typeof api.cancelLogin === 'function' && (
                     <button
-                      type="button"
-                      className="secondary browser-account-done"
+                      type='button'
+                      className='secondary browser-account-done'
                       disabled={busy}
                       onClick={() => {
                         void run(async () => {
@@ -254,8 +254,8 @@ export function BrowserAccountsSettings() {
               )}
               {isSignedOut && account.url && (
                 <button
-                  type="button"
-                  className="secondary browser-account-done"
+                  type='button'
+                  className='secondary browser-account-done'
                   disabled={busy}
                   onClick={() => {
                     void run(async () => {
@@ -264,13 +264,13 @@ export function BrowserAccountsSettings() {
                     });
                   }}
                 >
-                  {zh ? "登录" : "Sign in"}
+                  {zh ? '登录' : 'Sign in'}
                 </button>
               )}
               {!isActiveConfirmed && !isPendingLogin && !isSignedOut && (
                 <button
-                  type="button"
-                  className="secondary browser-account-switch"
+                  type='button'
+                  className='secondary browser-account-switch'
                   disabled={busy}
                   onClick={() => {
                     void run(async () => {
@@ -280,14 +280,14 @@ export function BrowserAccountsSettings() {
                   }}
                 >
                   <ArrowRightLeft size={12} />
-                  <span>{siteAccountCount > 1 ? (zh ? "切换" : "Switch") : zh ? "启用" : "Activate"}</span>
+                  <span>{siteAccountCount > 1 ? (zh ? '切换' : 'Switch') : zh ? '启用' : 'Activate'}</span>
                 </button>
               )}
-              <span className="browser-account-actions">
+              <span className='browser-account-actions'>
                 {account.url && (
                   <button
-                    type="button"
-                    className="browser-account-action"
+                    type='button'
+                    className='browser-account-action'
                     aria-label={copy.signInAgainFor(account.name)}
                     title={copy.signInAgain}
                     disabled={busy}
@@ -302,8 +302,8 @@ export function BrowserAccountsSettings() {
                   </button>
                 )}
                 <button
-                  type="button"
-                  className="browser-account-action"
+                  type='button'
+                  className='browser-account-action'
                   aria-label={copy.renameAccount(account.name)}
                   title={copy.rename}
                   disabled={busy}
@@ -312,8 +312,8 @@ export function BrowserAccountsSettings() {
                   <Pencil size={14} />
                 </button>
                 <button
-                  type="button"
-                  className="browser-account-action"
+                  type='button'
+                  className='browser-account-action'
                   aria-label={copy.removeAccount(account.name)}
                   title={copy.remove}
                   disabled={busy}
@@ -330,58 +330,58 @@ export function BrowserAccountsSettings() {
   };
 
   return (
-    <section className="settings-provider browser-accounts browser-sites-panel" aria-label={copy.title}>
-      <div className="browser-sites-header">
-        <div className="browser-sites-header-copy">
-          <div className="settings-section-heading">
+    <section className='settings-provider browser-accounts browser-sites-panel' aria-label={copy.title}>
+      <div className='browser-sites-header'>
+        <div className='browser-sites-header-copy'>
+          <div className='settings-section-heading'>
             <h3>{copy.title}</h3>
             <SettingsHint label={copy.hintLabel}>{copy.hint}</SettingsHint>
           </div>
-          <p className="browser-accounts-note">
+          <p className='browser-accounts-note'>
             {zh
-              ? "从你的 Chrome 账号一键扫描并导入常用创作网站登录态，或直接在内置浏览器登录；同一网站支持保存多个账号并一键切换。"
+              ? '从你的 Chrome 账号一键扫描并导入常用创作网站登录态，或直接在内置浏览器登录；同一网站支持保存多个账号并一键切换。'
               : "Scan your Chrome profile to import supported creative sites in one click, or sign in directly inside OpenKino's built-in browser. Multiple accounts per site are supported."}
           </p>
         </div>
-        <div className="browser-sites-header-actions">
-          <button type="button" className="settings-service-primary" onClick={() => setImportDialog({ open: true })}>
-            <BrowserSourceIcon browser="chrome" size="xs" />
-            <span>{zh ? "从浏览器扫描导入" : "Import from browser"}</span>
+        <div className='browser-sites-header-actions'>
+          <button type='button' className='settings-service-primary' onClick={() => setImportDialog({ open: true })}>
+            <BrowserSourceIcon browser='chrome' size='xs' />
+            <span>{zh ? '从浏览器扫描导入' : 'Import from browser'}</span>
           </button>
           <button
-            type="button"
-            className="secondary browser-site-secondary-btn"
+            type='button'
+            className='secondary browser-site-secondary-btn'
             onClick={() => {
               setAddingCustom(true);
               setAddingForSite(undefined);
-              setName("");
-              setUrl("");
+              setName('');
+              setUrl('');
             }}
           >
             <Plus size={14} />
-            <span>{zh ? "添加自定义网站" : "Add custom site"}</span>
+            <span>{zh ? '添加自定义网站' : 'Add custom site'}</span>
           </button>
         </div>
       </div>
 
       {(addingCustom || addingForSite) && (
-        <div className="browser-account-form browser-site-inline-form">
-          <div className="browser-site-inline-form-title">
-            {addingForSite ? <BrowserSiteLogo siteId={addingForSite.id} size="sm" /> : <BrowserSiteLogo size="sm" />}
+        <div className='browser-account-form browser-site-inline-form'>
+          <div className='browser-site-inline-form-title'>
+            {addingForSite ? <BrowserSiteLogo siteId={addingForSite.id} size='sm' /> : <BrowserSiteLogo size='sm' />}
             <strong>
               {addingForSite
                 ? zh
                   ? `为 ${addingForSite.nameZh} 添加新账号`
                   : `Add account for ${addingForSite.name}`
                 : zh
-                  ? "添加自定义网站账号"
-                  : "Add custom website account"}
+                  ? '添加自定义网站账号'
+                  : 'Add custom website account'}
             </strong>
           </div>
-          <div className="browser-site-inline-form-fields">
+          <div className='browser-site-inline-form-fields'>
             <input
               aria-label={copy.accountName}
-              placeholder={zh ? "账号名称（如：工作号 / 个人号）" : copy.accountNamePlaceholder}
+              placeholder={zh ? '账号名称（如：工作号 / 个人号）' : copy.accountNamePlaceholder}
               value={name}
               autoFocus
               onChange={event => setName(event.target.value)}
@@ -393,14 +393,14 @@ export function BrowserAccountsSettings() {
               disabled={Boolean(addingForSite)}
               onChange={event => setUrl(event.target.value)}
               onKeyDown={event => {
-                if (event.key === "Enter") event.preventDefault();
+                if (event.key === 'Enter') event.preventDefault();
               }}
             />
           </div>
-          <div className="settings-inline-action">
+          <div className='settings-inline-action'>
             <button
-              type="button"
-              className="settings-service-primary"
+              type='button'
+              className='settings-service-primary'
               disabled={busy || !name.trim() || !url.trim()}
               onClick={() => {
                 void run(async () => {
@@ -408,21 +408,21 @@ export function BrowserAccountsSettings() {
                   setAccounts(await api.list());
                   setAddingCustom(false);
                   setAddingForSite(undefined);
-                  setName("");
-                  setUrl("");
+                  setName('');
+                  setUrl('');
                 });
               }}
             >
               {copy.openSignIn}
             </button>
             <button
-              type="button"
-              className="secondary"
+              type='button'
+              className='secondary'
               onClick={() => {
                 setAddingCustom(false);
                 setAddingForSite(undefined);
-                setName("");
-                setUrl("");
+                setName('');
+                setUrl('');
               }}
             >
               {cancel}
@@ -432,23 +432,23 @@ export function BrowserAccountsSettings() {
       )}
 
       {error && (
-        <p role="alert" className="browser-accounts-error">
+        <p role='alert' className='browser-accounts-error'>
           {error}
         </p>
       )}
 
-      <div className="settings-card settings-services-card browser-sites-card">
+      <div className='settings-card settings-services-card browser-sites-card'>
         {orderedSites.map(site => {
           const siteAccounts = accountsBySiteId.get(site.id) ?? [];
           const hasAccounts = siteAccounts.length > 0;
           const anyPendingLogin = siteAccounts.some(a => Boolean(a.pendingLogin));
           const confirmedAccounts = siteAccounts.filter(a => Boolean(a.lastLoginAt) && !a.pendingLogin);
           const activeConfirmed = confirmedAccounts.find(a => a.active === true);
-          const activeImported = activeConfirmed?.credentialSource === "imported";
+          const activeImported = activeConfirmed?.credentialSource === 'imported';
           const verifiedConnected = Boolean(activeConfirmed && !activeImported);
           const openTargetUrl = activeConfirmed?.url ?? confirmedAccounts[0]?.url ?? siteAccounts[0]?.url ?? site.url;
           const siteTitle = zh ? site.nameZh : site.name;
-          const statusState = verifiedConnected ? "connected" : activeImported ? "imported" : undefined;
+          const statusState = verifiedConnected ? 'connected' : activeImported ? 'imported' : undefined;
           const statusText = !hasAccounts
             ? zh
               ? site.summaryZh
@@ -457,48 +457,48 @@ export function BrowserAccountsSettings() {
               ? anyPendingLogin
                 ? zh
                   ? `等待完成登录 · ${siteAccounts.length} 个账号 · ${site.siteDomain}`
-                  : `Pending sign-in · ${siteAccounts.length} account${siteAccounts.length > 1 ? "s" : ""} · ${site.siteDomain}`
+                  : `Pending sign-in · ${siteAccounts.length} account${siteAccounts.length > 1 ? 's' : ''} · ${site.siteDomain}`
                 : zh
                   ? `未登录 · ${siteAccounts.length} 个账号 · ${site.siteDomain}`
-                  : `Not signed in · ${siteAccounts.length} account${siteAccounts.length > 1 ? "s" : ""} · ${site.siteDomain}`
+                  : `Not signed in · ${siteAccounts.length} account${siteAccounts.length > 1 ? 's' : ''} · ${site.siteDomain}`
               : activeConfirmed
                 ? activeImported
                   ? zh
                     ? `已导入 Cookie · ${siteAccounts.length} 个账号 · ${site.siteDomain}`
-                    : `Cookies imported · ${siteAccounts.length} account${siteAccounts.length > 1 ? "s" : ""} · ${site.siteDomain}`
+                    : `Cookies imported · ${siteAccounts.length} account${siteAccounts.length > 1 ? 's' : ''} · ${site.siteDomain}`
                   : zh
                     ? `已连接 · ${siteAccounts.length} 个账号 · ${site.siteDomain}`
-                    : `Connected · ${siteAccounts.length} account${siteAccounts.length > 1 ? "s" : ""} · ${site.siteDomain}`
+                    : `Connected · ${siteAccounts.length} account${siteAccounts.length > 1 ? 's' : ''} · ${site.siteDomain}`
                 : zh
                   ? `已保存 · ${siteAccounts.length} 个账号（未启用） · ${site.siteDomain}`
-                  : `Saved · ${siteAccounts.length} account${siteAccounts.length > 1 ? "s" : ""} (inactive) · ${site.siteDomain}`;
+                  : `Saved · ${siteAccounts.length} account${siteAccounts.length > 1 ? 's' : ''} (inactive) · ${site.siteDomain}`;
           return (
-            <div key={site.id} className="browser-site-entry" data-connected={verifiedConnected || undefined}>
-              <div className="settings-row settings-service-row browser-site-row">
-                <BrowserSiteLogo siteId={site.id} size="md" />
-                <div className="settings-row-main">
-                  <div className="browser-site-name-line">
-                    <span className="settings-row-name">{siteTitle}</span>
-                    <span className="browser-site-support-tag" data-mode={site.importMode}>
-                      {site.importMode === "cookie"
+            <div key={site.id} className='browser-site-entry' data-connected={verifiedConnected || undefined}>
+              <div className='settings-row settings-service-row browser-site-row'>
+                <BrowserSiteLogo siteId={site.id} size='md' />
+                <div className='settings-row-main'>
+                  <div className='browser-site-name-line'>
+                    <span className='settings-row-name'>{siteTitle}</span>
+                    <span className='browser-site-support-tag' data-mode={site.importMode}>
+                      {site.importMode === 'cookie'
                         ? zh
-                          ? "支持一键导入"
-                          : "Import supported"
+                          ? '支持一键导入'
+                          : 'Import supported'
                         : zh
-                          ? "建议内置扫码登录"
-                          : "Direct sign-in"}
+                          ? '建议内置扫码登录'
+                          : 'Direct sign-in'}
                     </span>
                   </div>
-                  <span className="settings-row-desc settings-service-status" data-state={statusState}>
+                  <span className='settings-row-desc settings-service-status' data-state={statusState}>
                     {statusText}
                   </span>
                 </div>
-                <div className="settings-row-control browser-site-row-actions">
+                <div className='settings-row-control browser-site-row-actions'>
                   {hasAccounts ? (
                     <>
                       <button
-                        type="button"
-                        className="secondary browser-site-secondary-btn"
+                        type='button'
+                        className='secondary browser-site-secondary-btn'
                         disabled={busy}
                         onClick={() => {
                           void run(async () => {
@@ -507,53 +507,53 @@ export function BrowserAccountsSettings() {
                         }}
                       >
                         <ExternalLink size={13} />
-                        <span>{zh ? "打开" : "Open"}</span>
+                        <span>{zh ? '打开' : 'Open'}</span>
                       </button>
                       <button
-                        type="button"
-                        className="secondary browser-site-secondary-btn"
+                        type='button'
+                        className='secondary browser-site-secondary-btn'
                         disabled={busy}
-                        title={zh ? "从 Chrome 再导入一个账号" : "Import another account from Chrome"}
+                        title={zh ? '从 Chrome 再导入一个账号' : 'Import another account from Chrome'}
                         onClick={() => setImportDialog({ open: true, siteDomain: site.siteDomain })}
                       >
                         <Download size={13} />
-                        <span>{zh ? "导入" : "Import"}</span>
+                        <span>{zh ? '导入' : 'Import'}</span>
                       </button>
                       <button
-                        type="button"
-                        className="secondary browser-site-secondary-btn"
+                        type='button'
+                        className='secondary browser-site-secondary-btn'
                         disabled={busy}
-                        title={zh ? "在内置浏览器登录另一个账号" : "Sign in another account in built-in browser"}
+                        title={zh ? '在内置浏览器登录另一个账号' : 'Sign in another account in built-in browser'}
                         onClick={() => startSignInForSite(site)}
                       >
                         <Plus size={13} />
-                        <span>{zh ? "账号" : "Account"}</span>
+                        <span>{zh ? '账号' : 'Account'}</span>
                       </button>
                     </>
                   ) : (
                     <>
                       <button
-                        type="button"
-                        className="secondary browser-site-secondary-btn"
+                        type='button'
+                        className='secondary browser-site-secondary-btn'
                         disabled={busy}
                         onClick={() => startSignInForSite(site)}
                       >
-                        {zh ? "登录" : "Sign in"}
+                        {zh ? '登录' : 'Sign in'}
                       </button>
                       <button
-                        type="button"
-                        className="settings-service-primary"
+                        type='button'
+                        className='settings-service-primary'
                         disabled={busy}
                         onClick={() => setImportDialog({ open: true, siteDomain: site.siteDomain })}
                       >
-                        {zh ? "导入" : "Import"}
+                        {zh ? '导入' : 'Import'}
                       </button>
                     </>
                   )}
                 </div>
               </div>
               {siteAccounts.length > 0 && (
-                <ul className="browser-site-accounts-list">
+                <ul className='browser-site-accounts-list'>
                   {siteAccounts.map(account => renderAccountRow(account, siteAccounts.length))}
                 </ul>
               )}
@@ -563,52 +563,52 @@ export function BrowserAccountsSettings() {
       </div>
 
       {customGroups.length > 0 && (
-        <div className="browser-custom-sites-section">
-          <h4 className="browser-custom-sites-heading">{zh ? "其他已添加网站" : "Other websites"}</h4>
-          <div className="settings-card settings-services-card browser-sites-card">
+        <div className='browser-custom-sites-section'>
+          <h4 className='browser-custom-sites-heading'>{zh ? '其他已添加网站' : 'Other websites'}</h4>
+          <div className='settings-card settings-services-card browser-sites-card'>
             {customGroups.map(([domain, group]) => {
               const anyPending = group.some(a => Boolean(a.pendingLogin));
               const confirmed = group.filter(a => Boolean(a.lastLoginAt) && !a.pendingLogin);
               const activeConfirmed = confirmed.find(a => a.active === true);
-              const activeImported = activeConfirmed?.credentialSource === "imported";
+              const activeImported = activeConfirmed?.credentialSource === 'imported';
               const verifiedConnected = Boolean(activeConfirmed && !activeImported);
               const openUrl = activeConfirmed?.url ?? confirmed[0]?.url ?? group[0]?.url;
-              const customState = verifiedConnected ? "connected" : activeImported ? "imported" : undefined;
+              const customState = verifiedConnected ? 'connected' : activeImported ? 'imported' : undefined;
               const customStatus =
                 confirmed.length === 0
                   ? anyPending
                     ? zh
                       ? `等待完成登录 · ${group.length} 个账号`
-                      : `Pending sign-in · ${group.length} account${group.length > 1 ? "s" : ""}`
+                      : `Pending sign-in · ${group.length} account${group.length > 1 ? 's' : ''}`
                     : zh
                       ? `未登录 · ${group.length} 个账号`
-                      : `Not signed in · ${group.length} account${group.length > 1 ? "s" : ""}`
+                      : `Not signed in · ${group.length} account${group.length > 1 ? 's' : ''}`
                   : activeConfirmed
                     ? activeImported
                       ? zh
                         ? `已导入 Cookie · ${group.length} 个账号`
-                        : `Cookies imported · ${group.length} account${group.length > 1 ? "s" : ""}`
+                        : `Cookies imported · ${group.length} account${group.length > 1 ? 's' : ''}`
                       : zh
                         ? `已连接 · ${group.length} 个账号`
-                        : `Connected · ${group.length} account${group.length > 1 ? "s" : ""}`
+                        : `Connected · ${group.length} account${group.length > 1 ? 's' : ''}`
                     : zh
                       ? `已保存 ${group.length} 个账号（未启用）`
-                      : `${group.length} saved account${group.length > 1 ? "s" : ""} (inactive)`;
+                      : `${group.length} saved account${group.length > 1 ? 's' : ''} (inactive)`;
               return (
-                <div key={domain} className="browser-site-entry" data-connected={verifiedConnected || undefined}>
-                  <div className="settings-row settings-service-row browser-site-row">
-                    <BrowserSiteLogo size="md" />
-                    <div className="settings-row-main">
-                      <span className="settings-row-name">{domain}</span>
-                      <span className="settings-row-desc settings-service-status" data-state={customState}>
+                <div key={domain} className='browser-site-entry' data-connected={verifiedConnected || undefined}>
+                  <div className='settings-row settings-service-row browser-site-row'>
+                    <BrowserSiteLogo size='md' />
+                    <div className='settings-row-main'>
+                      <span className='settings-row-name'>{domain}</span>
+                      <span className='settings-row-desc settings-service-status' data-state={customState}>
                         {customStatus}
                       </span>
                     </div>
-                    <div className="settings-row-control browser-site-row-actions">
+                    <div className='settings-row-control browser-site-row-actions'>
                       {openUrl && (
                         <button
-                          type="button"
-                          className="secondary browser-site-secondary-btn"
+                          type='button'
+                          className='secondary browser-site-secondary-btn'
                           disabled={busy}
                           onClick={() => {
                             void run(async () => {
@@ -617,12 +617,12 @@ export function BrowserAccountsSettings() {
                           }}
                         >
                           <ExternalLink size={13} />
-                          <span>{zh ? "打开" : "Open"}</span>
+                          <span>{zh ? '打开' : 'Open'}</span>
                         </button>
                       )}
                     </div>
                   </div>
-                  <ul className="browser-site-accounts-list">
+                  <ul className='browser-site-accounts-list'>
                     {group.map(account => renderAccountRow(account, group.length))}
                   </ul>
                 </div>
@@ -644,17 +644,17 @@ export function BrowserAccountsSettings() {
 
       {removing && (
         <Modal title={copy.removeTitle} onClose={() => setRemoving(undefined)}>
-          <div className="node-deletion-confirmation">
+          <div className='node-deletion-confirmation'>
             <p>
               {removing.url ? copy.removeSiteDetail(hostOf(removing.url)) : copy.removeImportedDetail(removing.name)}
             </p>
-            <footer className="modal-actions">
-              <button type="button" className="secondary" autoFocus onClick={() => setRemoving(undefined)}>
+            <footer className='modal-actions'>
+              <button type='button' className='secondary' autoFocus onClick={() => setRemoving(undefined)}>
                 {cancel}
               </button>
               <button
-                type="button"
-                className="primary"
+                type='button'
+                className='primary'
                 onClick={() => {
                   void run(async () => {
                     await api.remove(removing.id);

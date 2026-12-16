@@ -1,9 +1,9 @@
-import { z } from "zod";
-import type { TimelineQualityInput } from "../generation/composition-quality";
-import { extractStyleData, metric } from "../generation/composition-quality";
-import type { QualityEvidence, QualityMetric } from "../../../../packages/shared/media/quality-report";
-import { compositionDuration } from "../../../../packages/shared/media/composition/document";
-import { qualitySongClock } from "./quality-clock";
+import { z } from 'zod';
+import type { TimelineQualityInput } from '../generation/composition-quality';
+import { extractStyleData, metric } from '../generation/composition-quality';
+import type { QualityEvidence, QualityMetric } from '../../../../packages/shared/media/quality-report';
+import { compositionDuration } from '../../../../packages/shared/media/composition/document';
+import { qualitySongClock } from './quality-clock';
 
 const n = z.number().finite();
 const styleSchema = z.object({
@@ -24,7 +24,7 @@ const styleSchema = z.object({
 });
 export const normalizedWords = (s: string) =>
   s
-    .normalize("NFKC")
+    .normalize('NFKC')
     .toLowerCase()
     .match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)
     ?.map(w => w.replace(/’/g, "'")) ?? [];
@@ -87,10 +87,10 @@ export function measureLyricQuality(input: TimelineQualityInput): QualityMetric[
   const clock = qualitySongClock(doc, input.analysis),
     songOffset = clock.offset,
     inventory: { layerId: string; dataPath: string; text: string; role: string }[] = [];
-  if (clock.status === "ambiguous") missing.push({ reason: clock.reason! });
+  if (clock.status === 'ambiguous') missing.push({ reason: clock.reason! });
   for (const graphic of input.graphics) {
     try {
-      const data = styleSchema.parse(extractStyleData(graphic.draft.browser?.script ?? ""));
+      const data = styleSchema.parse(extractStyleData(graphic.draft.browser?.script ?? ''));
       const graphicStart = Math.round(graphic.start * doc.fps) / doc.fps,
         graphicEnd = Math.round(graphic.end * doc.fps) / doc.fps;
       const toTime = (t: number) => t - data.timeOffset + graphicStart + songOffset;
@@ -104,7 +104,7 @@ export function measureLyricQuality(input: TimelineQualityInput): QualityMetric[
         shotId?: string,
         onsets?: number[],
         originalOnsets?: number[],
-        compareToLyrics = role === "lyric",
+        compareToLyrics = role === 'lyric',
       ) => {
         inventory.push({ layerId: graphic.id, dataPath, text: raw, role });
         for (const [index, word] of normalizedWords(raw).entries()) {
@@ -118,7 +118,7 @@ export function measureLyricQuality(input: TimelineQualityInput): QualityMetric[
           );
           const declaredOnset = toTime(originalOnsets?.[index] ?? onset),
             onsetObserved = declaredOnset >= graphicStart + songOffset - 1e-7;
-          (role === "lyric" && compareToLyrics ? primary : auxiliary).push({
+          (role === 'lyric' && compareToLyrics ? primary : auxiliary).push({
             word,
             wordPart: index,
             raw,
@@ -160,7 +160,7 @@ export function measureLyricQuality(input: TimelineQualityInput): QualityMetric[
   primary.sort((a, b) => a.time - b.time);
   const seen = new Set<string>(),
     graphicWordsOnly = primary.length === 0;
-  const actual = (graphicWordsOnly ? auxiliary.filter(t => t.compareToLyrics && t.role === "graphic-text") : primary)
+  const actual = (graphicWordsOnly ? auxiliary.filter(t => t.compareToLyrics && t.role === 'graphic-text') : primary)
     .sort((a, b) => a.time - b.time)
     .filter(t => {
       const k = `${t.word}:${t.declaredOnset.toFixed(9)}:${t.dataPath}:${t.wordPart}`;
@@ -173,7 +173,7 @@ export function measureLyricQuality(input: TimelineQualityInput): QualityMetric[
   const reference =
     (Array.isArray(analysis?.transcript?.words) ? analysis.transcript.words : [])
       .filter(
-        w => w && typeof w.text === "string" && Number.isFinite(w.start) && Number.isFinite(w.end) && w.end >= w.start,
+        w => w && typeof w.text === 'string' && Number.isFinite(w.start) && Number.isFinite(w.end) && w.end >= w.start,
       )
       .flatMap(w => normalizedWords(w.text).map(word => ({ word, start: w.start, end: w.end, raw: w.text }))) ?? [];
   const original = input.lyrics === undefined ? undefined : normalizedWords(input.lyrics),
@@ -232,12 +232,12 @@ export function measureLyricQuality(input: TimelineQualityInput): QualityMetric[
             time: near?.time ?? songOffset,
             frame: near?.frame ?? 0,
             shotId: near?.shotId,
-            reason: "Original lyric word missing or substituted on screen",
+            reason: 'Original lyric word missing or substituted on screen',
           });
         }
       });
     actual.forEach((t, i) => {
-      if (!goodB.has(i)) differences.push({ ...t, reason: "Extra or substituted on-screen lyric word" });
+      if (!goodB.has(i)) differences.push({ ...t, reason: 'Extra or substituted on-screen lyric word' });
     });
     // Only explicitly lyric-bound auxiliary text participates in lyric checks.
     // Titles, credits, labels and story text otherwise remain an inventory.
@@ -252,7 +252,7 @@ export function measureLyricQuality(input: TimelineQualityInput): QualityMetric[
       const phrase = group.map(t => t.word),
         exact = original!.some((_, i) => phrase.every((word, j) => original![i + j] === word));
       if (exact) continue;
-      if (group[0].role === "graphic-text") unboundGraphicPhrases.add(`${group[0].layerId}:${group[0].dataPath}`);
+      if (group[0].role === 'graphic-text') unboundGraphicPhrases.add(`${group[0].layerId}:${group[0].dataPath}`);
       let best: [number, number][] = [];
       for (let i = 0; i < original!.length; i++) {
         const pair = matches(original!.slice(i, i + phrase.length), phrase);
@@ -263,13 +263,13 @@ export function measureLyricQuality(input: TimelineQualityInput): QualityMetric[
         if (!good.has(i))
           differences.push({
             ...t,
-            reason: "Graphic phrase differs from original lyric word order/content; requires editorial review",
+            reason: 'Graphic phrase differs from original lyric word order/content; requires editorial review',
           });
       });
     }
   }
   const text = metric(
-    "lyricText",
+    'lyricText',
     {
       rawLyrics: input.lyrics ?? null,
       normalizedLyrics: original ?? null,
@@ -282,14 +282,14 @@ export function measureLyricQuality(input: TimelineQualityInput): QualityMetric[
       missing,
     },
     0,
-    "STYLE_DATA-declared-text/ordered-word-diff;NFKC-case-punctuation-normalized;analysis-bounded-song-scope",
+    'STYLE_DATA-declared-text/ordered-word-diff;NFKC-case-punctuation-normalized;analysis-bounded-song-scope',
     differences,
     !expected
-      ? "Missing approved lyrics"
+      ? 'Missing approved lyrics'
       : missing.length || !input.graphics.length
-        ? "Missing/unsupported graphic text data; this is not OCR verification"
+        ? 'Missing/unsupported graphic text data; this is not OCR verification'
         : scopeUnknown
-          ? "Unmatched original words straddle the render boundary; scope requires review"
+          ? 'Unmatched original words straddle the render boundary; scope requires review'
           : undefined,
   );
   const timingDiff: QualityEvidence[] = [],
@@ -301,13 +301,13 @@ export function measureLyricQuality(input: TimelineQualityInput): QualityMetric[
   let cursor = 0;
   const timingTokens = [
     ...actual,
-    ...(graphicWordsOnly ? [] : auxiliary.filter(t => t.compareToLyrics && t.role === "graphic-text")),
+    ...(graphicWordsOnly ? [] : auxiliary.filter(t => t.compareToLyrics && t.role === 'graphic-text')),
   ].sort((a, b) => a.time - b.time);
   for (const t of timingTokens) {
     if (!t.onsetObserved) {
       timingMissing.push({
         ...t,
-        reason: "Word already visible at cropped layer start; onset outside this render cannot be measured",
+        reason: 'Word already visible at cropped layer start; onset outside this render cannot be measured',
       });
       continue;
     }
@@ -315,7 +315,7 @@ export function measureLyricQuality(input: TimelineQualityInput): QualityMetric[
       timingMissing.push({
         ...t,
         reason:
-          "Graphic phrase differs from original lyrics; no inferred binding to a coincidental analyzed word/number",
+          'Graphic phrase differs from original lyrics; no inferred binding to a coincidental analyzed word/number',
       });
       continue;
     }
@@ -323,7 +323,7 @@ export function measureLyricQuality(input: TimelineQualityInput): QualityMetric[
     // matching occurrence in song time without stealing primary word matches.
     const candidates = timingReference
       .map((w, i) => ({ ...w, i }))
-      .filter(w => w.word === t.word && (t.role !== "lyric" || w.i >= cursor));
+      .filter(w => w.word === t.word && (t.role !== 'lyric' || w.i >= cursor));
     const w = candidates.sort((a, b) => Math.abs(a.start - t.time) - Math.abs(b.start - t.time))[0];
     if (!w) {
       timingMissing.push({
@@ -333,8 +333,8 @@ export function measureLyricQuality(input: TimelineQualityInput): QualityMetric[
       });
       continue;
     }
-    if (t.role === "lyric") cursor = w.i + 1;
-    if (clock.status === "ambiguous") {
+    if (t.role === 'lyric') cursor = w.i + 1;
+    if (clock.status === 'ambiguous') {
       timingMissing.push({ ...t, reason: clock.reason! });
       continue;
     }
@@ -342,24 +342,24 @@ export function measureLyricQuality(input: TimelineQualityInput): QualityMetric[
       row = { ...t, expected: w.start, errorFrames };
     timed.push(row);
     if (options.thresholds.lyricFrames !== undefined && errorFrames > options.thresholds.lyricFrames + 1e-7)
-      timingDiff.push({ ...row, reason: "On-screen declared onset outside lyric timing tolerance" });
+      timingDiff.push({ ...row, reason: 'On-screen declared onset outside lyric timing tolerance' });
   }
   return [
     text,
     metric(
-      "lyricTiming",
+      'lyricTiming',
       {
         words: timed,
         missing: timingMissing,
         coverage: { measuredWords: timed.length, requiredWords: timingTokens.length },
       },
       { frames: options.thresholds.lyricFrames },
-      "template-declared-word-onset-vs-analyzed-word-time/output-frame-quantized",
+      'template-declared-word-onset-vs-analyzed-word-time/output-frame-quantized',
       timingDiff,
       options.thresholds.lyricFrames === undefined
-        ? "Missing lyric timing tolerance"
+        ? 'Missing lyric timing tolerance'
         : missing.length || timingMissing.length || !actual.length || !reference.length
-          ? "Incomplete word timing evidence; declared template cues are not visual onset detection"
+          ? 'Incomplete word timing evidence; declared template cues are not visual onset detection'
           : undefined,
     ),
   ];

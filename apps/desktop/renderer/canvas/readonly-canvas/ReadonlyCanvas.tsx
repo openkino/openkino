@@ -8,21 +8,21 @@ import {
   useState,
   forwardRef,
   type Ref,
-} from "react";
-import { createRoot } from "react-dom/client";
-import { Maximize2, MessageCircle } from "lucide-react";
+} from 'react';
+import { createRoot } from 'react-dom/client';
+import { Maximize2, MessageCircle } from 'lucide-react';
 import type {
   ShareManifest,
   ShareManifestNode,
   ShareMedia,
-} from "../../../../../packages/shared/domain/share-manifest";
-import type { CanvasNode, Viewport } from "../../../../../packages/shared/ipc/types";
-import { fitViewport, zoomAtPoint, MIN_ZOOM, MAX_ZOOM } from "../../../../../packages/shared/domain/geometry";
-import { CanvasCardScene } from "../CanvasCardScene";
-import { canvasCurveVisible } from "../canvas-spatial";
-import { useCanvasViewport } from "../use-canvas-viewport";
-import { ReadonlyCard } from "../canvas-card/ReadonlyCard";
-import type { ShareLocale } from "../canvas-card/parts";
+} from '../../../../../packages/shared/domain/share-manifest';
+import type { CanvasNode, Viewport } from '../../../../../packages/shared/ipc/types';
+import { fitViewport, zoomAtPoint, MIN_ZOOM, MAX_ZOOM } from '../../../../../packages/shared/domain/geometry';
+import { CanvasCardScene } from '../CanvasCardScene';
+import { canvasCurveVisible } from '../canvas-spatial';
+import { useCanvasViewport } from '../use-canvas-viewport';
+import { ReadonlyCard } from '../canvas-card/ReadonlyCard';
+import type { ShareLocale } from '../canvas-card/parts';
 import {
   wheelViewport,
   panViewport,
@@ -30,7 +30,7 @@ import {
   cameraStyle,
   worldVars,
   canvasBackgroundStyle,
-} from "../canvas-camera";
+} from '../canvas-camera';
 
 export interface ReadonlyCanvasProps {
   manifest: ShareManifest;
@@ -59,7 +59,7 @@ export interface ReadonlyCanvasApi {
   getViewport(): Viewport;
 }
 
-const PROJECT_ID = "readonly-share";
+const PROJECT_ID = 'readonly-share';
 const NO_IDS: string[] = [];
 const NO_SET: ReadonlySet<string> = new Set();
 const CLICK_SLOP = 4;
@@ -74,7 +74,7 @@ function asCanvasNode(n: ShareManifestNode): CanvasNode {
   return {
     id: n.id,
     kind: n.kind,
-    title: n.title || "",
+    title: n.title || '',
     x: n.x,
     y: n.y,
     width: n.w,
@@ -90,6 +90,7 @@ function desiredTier(node: CanvasNode, zoom: number): Tier {
   const need = Math.max(node.width, node.height) * zoom * (globalThis.devicePixelRatio || 1);
   return need > 960 ? 2 : need > 320 ? 1 : 0;
 }
+
 /** The scene keeps cards mounted well beyond the viewport; only cards actually on screen earn a sharper tier. */
 function onScreen(node: CanvasNode, viewport: Viewport, size: { width: number; height: number }): boolean {
   const left = node.x * viewport.zoom + viewport.x,
@@ -101,18 +102,19 @@ function onScreen(node: CanvasNode, viewport: Viewport, size: { width: number; h
     top + node.height * viewport.zoom > 0
   );
 }
+
 /** No tier upgrades until the zoom has rested this long: a zoom gesture sweeps past far more cards than it ends on. */
 const TIER_SETTLE_MS = 150;
 
 function tierHash(media: ShareMedia, tier: Tier): string {
   // A video's display tier is a playable transcode, not a still.
-  const display = media.displayMime && !media.displayMime.startsWith("image/") ? undefined : media.display;
+  const display = media.displayMime && !media.displayMime.startsWith('image/') ? undefined : media.display;
   const tiers = [media.tiny, media.thumb, display];
   const sharperOrEqual = tiers.slice(Math.min(tier, 2)).find(Boolean);
   const softer = tiers.slice(0, Math.min(tier, 2)).reverse().find(Boolean);
   if (tier < 3 && (sharperOrEqual || softer)) return (sharperOrEqual || softer)!;
   // A video card is a still: never point an <img> at the video file itself.
-  return media.mime.startsWith("video/") ? (media.poster ?? "") : media.hash;
+  return media.mime.startsWith('video/') ? (media.poster ?? '') : media.hash;
 }
 
 export const ReadonlyCanvas = forwardRef(function ReadonlyCanvas(
@@ -230,11 +232,11 @@ export const ReadonlyCanvas = forwardRef(function ReadonlyCanvas(
       origin.current = { left: r.left, top: r.top };
     };
     update();
-    window.addEventListener("resize", update);
-    window.addEventListener("scroll", update, true);
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
     return () => {
-      window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update, true);
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
     };
   }, [size]);
   const local = (clientX: number, clientY: number) => ({
@@ -268,15 +270,15 @@ export const ReadonlyCanvas = forwardRef(function ReadonlyCanvas(
       event.preventDefault();
       gestureStart = null;
     };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    el.addEventListener("gesturestart", onGestureStart);
-    el.addEventListener("gesturechange", onGestureChange);
-    el.addEventListener("gestureend", onGestureEnd);
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('gesturestart', onGestureStart);
+    el.addEventListener('gesturechange', onGestureChange);
+    el.addEventListener('gestureend', onGestureEnd);
     return () => {
-      el.removeEventListener("wheel", onWheel);
-      el.removeEventListener("gesturestart", onGestureStart);
-      el.removeEventListener("gesturechange", onGestureChange);
-      el.removeEventListener("gestureend", onGestureEnd);
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('gesturestart', onGestureStart);
+      el.removeEventListener('gesturechange', onGestureChange);
+      el.removeEventListener('gestureend', onGestureEnd);
     };
   }, [input]);
 
@@ -310,14 +312,14 @@ export const ReadonlyCanvas = forwardRef(function ReadonlyCanvas(
     };
   };
   const onPointerDown = (event: React.PointerEvent) => {
-    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
     if (pointers.current.size === 0) pointerDownTarget.current = event.target;
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, local(event.clientX, event.clientY));
     restartGesture(pointers.current.size > 1);
     // A mouse or pen press on a card drags it; touch keeps one-finger pan, since cards often fill a phone screen.
-    const id = (event.target as Element).closest<HTMLElement>("[data-node-id]")?.dataset.nodeId;
-    if (gesture.current && !gesture.current.pinch && id && event.pointerType !== "touch") {
+    const id = (event.target as Element).closest<HTMLElement>('[data-node-id]')?.dataset.nodeId;
+    if (gesture.current && !gesture.current.pinch && id && event.pointerType !== 'touch') {
       const ids = membersOf(id);
       gesture.current.drag = {
         ids,
@@ -372,17 +374,17 @@ export const ReadonlyCanvas = forwardRef(function ReadonlyCanvas(
       return;
     }
     gesture.current = null;
-    if (!g || g.moved || event.type === "pointercancel") return;
+    if (!g || g.moved || event.type === 'pointercancel') return;
     // Pointer capture rewrites pointerup.target to the canvas host, so use the original press target.
-    const id = (pointerDownTarget.current as Element | null)?.closest<HTMLElement>("[data-node-id]")?.dataset.nodeId;
+    const id = (pointerDownTarget.current as Element | null)?.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId;
     pointerDownTarget.current = null;
     const raw = id ? rawById.get(id) : undefined;
-    if (raw && raw.kind !== "group") {
+    if (raw && raw.kind !== 'group') {
       const now = performance.now(),
         last = lastPress.current;
       setSelected(raw.id);
       // The second press of a double click undoes the first one's play toggle: the preview plays it instead.
-      if (raw.kind === "video" && raw.media) requestPlay(raw.id);
+      if (raw.kind === 'video' && raw.media) requestPlay(raw.id);
       if (last && last.id === raw.id && now - last.at < DOUBLE_CLICK_MS) {
         lastPress.current = null;
         onNodeOpen?.(raw);
@@ -407,11 +409,11 @@ export const ReadonlyCanvas = forwardRef(function ReadonlyCanvas(
       bottom = top + toolbarNode.height * viewport.zoom;
     const above = top - TOOLBAR_GAP - TOOLBAR_HEIGHT;
     const count = counts[toolbarNode.id] ?? 0,
-      zh = locale !== "en";
+      zh = locale !== 'en';
     toolbar = (
       <div
-        className="share-node-toolbar"
-        role="toolbar"
+        className='share-node-toolbar'
+        role='toolbar'
         aria-label={toolbarNode.title}
         style={{
           left: (toolbarNode.x + toolbarNode.width / 2) * viewport.zoom + viewport.x,
@@ -422,22 +424,22 @@ export const ReadonlyCanvas = forwardRef(function ReadonlyCanvas(
         onPointerUp={event => event.stopPropagation()}
       >
         <button
-          type="button"
-          aria-label={zh ? "预览" : "Preview"}
-          title={zh ? "预览（双击卡片）" : "Preview (double-click the card)"}
+          type='button'
+          aria-label={zh ? '预览' : 'Preview'}
+          title={zh ? '预览（双击卡片）' : 'Preview (double-click the card)'}
           onClick={() => onNodeOpen?.(toolbarRaw)}
         >
           <Maximize2 size={16} />
         </button>
         <button
-          type="button"
-          className="share-toolbar-comment"
-          aria-label={zh ? "评论" : "Comment"}
-          title={zh ? "评论" : "Comment"}
+          type='button'
+          className='share-toolbar-comment'
+          aria-label={zh ? '评论' : 'Comment'}
+          title={zh ? '评论' : 'Comment'}
           onClick={() => onNodeComment!(toolbarRaw)}
         >
           <MessageCircle size={16} />
-          {zh ? "评论" : "Comment"}
+          {zh ? '评论' : 'Comment'}
           {count ? <span>{count}</span> : null}
         </button>
       </div>
@@ -501,7 +503,7 @@ export const ReadonlyCanvas = forwardRef(function ReadonlyCanvas(
   return (
     <div
       ref={host}
-      className="canvas readonly-canvas"
+      className='canvas readonly-canvas'
       style={canvasBackgroundStyle(viewport)}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -509,12 +511,12 @@ export const ReadonlyCanvas = forwardRef(function ReadonlyCanvas(
       onPointerCancel={onPointerUp}
       onTouchEnd={onTouchEnd}
     >
-      <div className="canvas-camera" style={cameraStyle(viewport)}>
-        <div className="canvas-world" style={worldVars(viewport)}>
-          <svg className="edges">
+      <div className='canvas-camera' style={cameraStyle(viewport)}>
+        <div className='canvas-world' style={worldVars(viewport)}>
+          <svg className='edges'>
             {edgeGeometries.map(g =>
               canvasCurveVisible(g.ax, g.ay, g.bx, g.by, g.dx, viewport, size) ? (
-                <path key={g.id} className="edge-line" d={g.d} />
+                <path key={g.id} className='edge-line' d={g.d} />
               ) : null,
             )}
           </svg>
@@ -534,10 +536,10 @@ export const ReadonlyCanvas = forwardRef(function ReadonlyCanvas(
                   const raw = rawById.get(node.id)!;
                   if (placeholders.get(node.id))
                     return (
-                      <div key={node.id} className="canvas-node-shell" data-node-id={node.id}>
+                      <div key={node.id} className='canvas-node-shell' data-node-id={node.id}>
                         <article
-                          className={`node canvas-node-placeholder${node.id === selected ? " selected" : ""}`}
-                          data-node-placeholder="true"
+                          className={`node canvas-node-placeholder${node.id === selected ? ' selected' : ''}`}
+                          data-node-placeholder='true'
                           aria-label={node.title}
                           style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
                         >
@@ -548,9 +550,9 @@ export const ReadonlyCanvas = forwardRef(function ReadonlyCanvas(
                   let url: string | undefined, fallback: string | undefined, play: string | undefined;
                   if (raw.media) {
                     // A video plays its playable display transcode when it has one, otherwise the original.
-                    if (raw.kind === "video")
+                    if (raw.kind === 'video')
                       play = assetUrl(
-                        raw.media.display && raw.media.displayMime?.startsWith("video/")
+                        raw.media.display && raw.media.displayMime?.startsWith('video/')
                           ? raw.media.display
                           : raw.media.hash,
                       );
@@ -562,12 +564,12 @@ export const ReadonlyCanvas = forwardRef(function ReadonlyCanvas(
                     const hash = tierHash(raw.media, tier);
                     url = hash ? assetUrl(hash) : undefined;
                     // The fit view fetched the tiny tier for every card, so a card re-entering the viewport starts from it.
-                    const tinyHash = tier > 0 ? tierHash(raw.media, 0) : "";
+                    const tinyHash = tier > 0 ? tierHash(raw.media, 0) : '';
                     fallback = tinyHash && tinyHash !== hash ? assetUrl(tinyHash) : undefined;
                   }
                   return (
-                    <div key={node.id} className="canvas-node-shell" data-node-id={node.id}>
-                      <div className="canvas-node-content">
+                    <div key={node.id} className='canvas-node-shell' data-node-id={node.id}>
+                      <div className='canvas-node-content'>
                         <ReadonlyCard
                           node={{
                             kind: raw.kind,
@@ -610,7 +612,7 @@ export const ReadonlyCanvas = forwardRef(function ReadonlyCanvas(
                 {skeletonNodes.map(node => (
                   <article
                     key={`skeleton:${node.id}`}
-                    className="node canvas-node-placeholder canvas-node-skeleton"
+                    className='node canvas-node-placeholder canvas-node-skeleton'
                     aria-hidden
                     style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
                   />

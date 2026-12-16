@@ -1,22 +1,22 @@
-import { fetchOpenkinoCatalog } from "../generation/openkino-catalog";
-import { openkinoCatalog } from "../../../../packages/shared/models/openkino-catalog";
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import { createHash } from "node:crypto";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
-import { createWriteStream } from "node:fs";
-import { type ProjectStore } from "../canvas/storage";
+import { fetchOpenkinoCatalog } from '../generation/openkino-catalog';
+import { openkinoCatalog } from '../../../../packages/shared/models/openkino-catalog';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { createWriteStream } from 'node:fs';
+import type { ProjectStore } from '../canvas/storage';
 import {
   platformAuthSchema,
   platformCommandSchema,
   type PlatformResult,
-} from "../../../../packages/shared/ipc/platform";
-import { PlatformDeviceLogin } from "./platform-device-login";
-import { developmentPlatformOrigin } from "../../../../packages/shared/ipc/platform-development";
-import { isLocalHost } from "../agent/app-browser-policy";
+} from '../../../../packages/shared/ipc/platform';
+import { PlatformDeviceLogin } from './platform-device-login';
+import { developmentPlatformOrigin } from '../../../../packages/shared/ipc/platform-development';
+import { isLocalHost } from '../agent/app-browser-policy';
 
-const defaultPlatformOrigin = "https://desktop.openkino.app";
+const defaultPlatformOrigin = 'https://desktop.openkino.app';
 type Session = {
   token: string;
   userId: string;
@@ -29,6 +29,7 @@ const AVATAR_MAX_BYTES = 512 * 1024;
 const AVATAR_FETCH_TIMEOUT_MS = 8000;
 const AVATAR_INLINE_WAIT_MS = 1200;
 const AVATAR_MAX_REDIRECTS = 3;
+
 function sniffAvatarMime(bytes: Uint8Array): string | null {
   if (
     bytes.length >= 8 &&
@@ -41,8 +42,8 @@ function sniffAvatarMime(bytes: Uint8Array): string | null {
     bytes[6] === 0x1a &&
     bytes[7] === 0x0a
   )
-    return "image/png";
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+    return 'image/png';
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
   if (
     bytes.length >= 6 &&
     bytes[0] === 0x47 &&
@@ -52,7 +53,7 @@ function sniffAvatarMime(bytes: Uint8Array): string | null {
     (bytes[4] === 0x37 || bytes[4] === 0x39) &&
     bytes[5] === 0x61
   )
-    return "image/gif";
+    return 'image/gif';
   if (
     bytes.length >= 12 &&
     bytes[0] === 0x52 &&
@@ -64,22 +65,24 @@ function sniffAvatarMime(bytes: Uint8Array): string | null {
     bytes[10] === 0x42 &&
     bytes[11] === 0x50
   )
-    return "image/webp";
+    return 'image/webp';
   if (bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
     const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
-    if (brand === "avif" || brand === "avis") return "image/avif";
+    if (brand === 'avif' || brand === 'avis') return 'image/avif';
   }
   return null;
 }
+
 function isSafeHttpsAvatarUrl(raw: string): string | undefined {
   if (!raw || raw.length > 2048) return undefined;
   try {
     const parsed = new URL(raw);
-    if (parsed.protocol === "https:" && !parsed.username && !parsed.password && !isLocalHost(parsed.hostname))
+    if (parsed.protocol === 'https:' && !parsed.username && !parsed.password && !isLocalHost(parsed.hostname))
       return parsed.href;
   } catch {}
   return undefined;
 }
+
 async function fetchSafeAvatarDataUrl(startUrl: string, request: typeof fetch): Promise<string | undefined> {
   let current = isSafeHttpsAvatarUrl(startUrl);
   if (!current) return undefined;
@@ -87,16 +90,16 @@ async function fetchSafeAvatarDataUrl(startUrl: string, request: typeof fetch): 
     let res: Response;
     try {
       res = await request(current, {
-        method: "GET",
-        redirect: "manual",
-        headers: { Accept: "image/avif,image/webp,image/png,image/jpeg,image/gif,*/*;q=0.5" },
+        method: 'GET',
+        redirect: 'manual',
+        headers: { Accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif,*/*;q=0.5' },
         signal: AbortSignal.timeout(AVATAR_FETCH_TIMEOUT_MS),
       });
     } catch {
       return undefined;
     }
     if (res.status >= 300 && res.status < 400) {
-      const loc = res.headers.get("location");
+      const loc = res.headers.get('location');
       if (!loc || hop === AVATAR_MAX_REDIRECTS) return undefined;
       let next: string | undefined;
       try {
@@ -109,7 +112,7 @@ async function fetchSafeAvatarDataUrl(startUrl: string, request: typeof fetch): 
       continue;
     }
     if (!res.ok) return undefined;
-    const len = Number(res.headers.get("content-length"));
+    const len = Number(res.headers.get('content-length'));
     if (Number.isFinite(len) && len > AVATAR_MAX_BYTES) return undefined;
     const reader = res.body?.getReader();
     const chunks: Uint8Array[] = [];
@@ -140,27 +143,29 @@ async function fetchSafeAvatarDataUrl(startUrl: string, request: typeof fetch): 
     const bytes = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, total);
     const mime = sniffAvatarMime(bytes);
     if (!mime) return undefined;
-    return `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
+    return `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`;
   }
   return undefined;
 }
+
 function extractUserProfile(user: unknown): { name?: string; avatarUrl?: string } {
-  if (!user || typeof user !== "object") return {};
+  if (!user || typeof user !== 'object') return {};
   const record = user as Record<string, unknown>;
-  const rawName = typeof record.name === "string" ? record.name.trim() : "";
+  const rawName = typeof record.name === 'string' ? record.name.trim() : '';
   const name = rawName ? rawName.slice(0, 120) : undefined;
   const rawAvatar =
-    typeof record.image === "string"
+    typeof record.image === 'string'
       ? record.image
-      : typeof record.avatarUrl === "string"
+      : typeof record.avatarUrl === 'string'
         ? record.avatarUrl
-        : typeof record.picture === "string"
+        : typeof record.picture === 'string'
           ? record.picture
-          : "";
+          : '';
   const avatarUrl = isSafeHttpsAvatarUrl(rawAvatar);
   return { ...(name ? { name } : {}), ...(avatarUrl ? { avatarUrl } : {}) };
 }
-const e2eSessionExpired = "E2E 会话已过期，请重新取 token";
+
+const e2eSessionExpired = 'E2E 会话已过期，请重新取 token';
 /** Transport used by the manual cloud backup core. Kept small so the sync
  * implementation can be tested with an in-memory fake. */
 export interface CloudSnapshotSummary {
@@ -237,16 +242,16 @@ export interface CloudTransport {
 // A dropped local connection (Electron net::ERR_*, socket resets, DNS hiccups) says nothing about the request.
 const networkBlip = (error: unknown) =>
   error instanceof Error &&
-  error.name !== "TimeoutError" &&
-  error.name !== "AbortError" &&
+  error.name !== 'TimeoutError' &&
+  error.name !== 'AbortError' &&
   /net::ERR_|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|fetch failed/i.test(
-    error.message + " " + String((error as { cause?: unknown }).cause ?? ""),
+    error.message + ' ' + String((error as { cause?: unknown }).cause ?? ''),
   );
 const transientPlatformRead = (error: unknown) => {
   const { code, status } = error as { code?: string; status?: number };
   return (
-    code === "upstream_unavailable" ||
-    (typeof status === "number" && status >= 500) ||
+    code === 'upstream_unavailable' ||
+    (typeof status === 'number' && status >= 500) ||
     (error instanceof TypeError && /fetch/i.test(error.message)) ||
     networkBlip(error)
   );
@@ -266,7 +271,7 @@ export class PlatformService {
   private avatarCache = new Map<string, string>();
   private avatarFetchInFlight = new Map<string, Promise<string | undefined>>();
   private get avatarCacheFile() {
-    return path.join(this.root, "avatar-cache.json");
+    return path.join(this.root, 'avatar-cache.json');
   }
   private sessionProfile() {
     if (!this.session) return {};
@@ -284,14 +289,14 @@ export class PlatformService {
       const file = this.avatarCacheFile;
       try {
         await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
-        await fs.writeFile(file + ".tmp", JSON.stringify({ url, dataUrl }), { mode: 0o600 });
+        await fs.writeFile(file + '.tmp', JSON.stringify({ url, dataUrl }), { mode: 0o600 });
         if (this.authRevision !== revision || this.session !== session || this.session.avatarUrl !== url) {
-          await fs.rm(file + ".tmp", { force: true });
+          await fs.rm(file + '.tmp', { force: true });
           return;
         }
-        await fs.rename(file + ".tmp", file);
+        await fs.rename(file + '.tmp', file);
       } catch {
-        await fs.rm(file + ".tmp", { force: true }).catch(() => {});
+        await fs.rm(file + '.tmp', { force: true }).catch(() => {});
         /* Avatar cache is an optimization; keep in-memory copy on write error. */
       }
     });
@@ -334,23 +339,23 @@ export class PlatformService {
     orders?: Record<string, unknown>,
   ): Partial<PlatformResult> {
     const out: Partial<PlatformResult> = {};
-    if (balance.environment === "test" || balance.environment === "prod") out.environment = balance.environment;
-    if (typeof balance.purchaseEnabled === "boolean") out.purchaseEnabled = balance.purchaseEnabled;
-    if (balance.pack && typeof balance.pack === "object") out.pack = balance.pack as PlatformResult["pack"];
-    if (Array.isArray(balance.packs)) out.packs = balance.packs as PlatformResult["packs"];
-    if (balance.wallet && typeof balance.wallet === "object") out.wallet = balance.wallet as PlatformResult["wallet"];
-    if (balance.subscription === null || (balance.subscription && typeof balance.subscription === "object"))
-      out.subscription = balance.subscription as PlatformResult["subscription"];
-    if (ledger && Array.isArray(ledger.entries)) out.entries = ledger.entries as PlatformResult["entries"];
-    if (orders && Array.isArray(orders.orders)) out.orders = orders.orders as PlatformResult["orders"];
+    if (balance.environment === 'test' || balance.environment === 'prod') out.environment = balance.environment;
+    if (typeof balance.purchaseEnabled === 'boolean') out.purchaseEnabled = balance.purchaseEnabled;
+    if (balance.pack && typeof balance.pack === 'object') out.pack = balance.pack as PlatformResult['pack'];
+    if (Array.isArray(balance.packs)) out.packs = balance.packs as PlatformResult['packs'];
+    if (balance.wallet && typeof balance.wallet === 'object') out.wallet = balance.wallet as PlatformResult['wallet'];
+    if (balance.subscription === null || (balance.subscription && typeof balance.subscription === 'object'))
+      out.subscription = balance.subscription as PlatformResult['subscription'];
+    if (ledger && Array.isArray(ledger.entries)) out.entries = ledger.entries as PlatformResult['entries'];
+    if (orders && Array.isArray(orders.orders)) out.orders = orders.orders as PlatformResult['orders'];
     return out;
   }
   trustedCheckoutUrl(value: string) {
     try {
       const url = new URL(value);
       return (
-        url.protocol === "https:" &&
-        url.hostname === "pancake.waffo.ai" &&
+        url.protocol === 'https:' &&
+        url.hostname === 'pancake.waffo.ai' &&
         !url.username &&
         !url.password &&
         this.checkoutUrls.has(url.href)
@@ -360,10 +365,10 @@ export class PlatformService {
     }
   }
   private rememberCheckout(value: unknown) {
-    if (typeof value !== "string") return;
+    if (typeof value !== 'string') return;
     try {
       const url = new URL(value);
-      if (url.protocol === "https:" && url.hostname === "pancake.waffo.ai" && !url.username && !url.password)
+      if (url.protocol === 'https:' && url.hostname === 'pancake.waffo.ai' && !url.username && !url.password)
         this.checkoutUrls.add(url.href);
     } catch {}
   }
@@ -383,7 +388,7 @@ export class PlatformService {
     if (options) {
       if (options.development) developmentPlatformOrigin(options.origin);
       else {
-        if (options.origin !== "https://desktop.openkino.app") throw Error("Invalid platform origin");
+        if (options.origin !== 'https://desktop.openkino.app') throw Error('Invalid platform origin');
         this.device = new PlatformDeviceLogin(options.origin, request, options.openExternal);
       }
     }
@@ -400,7 +405,7 @@ export class PlatformService {
   }
   /** Unauthenticated request to a public platform route under /api/ (the Skill catalog). */
   publicFetch(route: string): Promise<Response> {
-    return this.request(this.origin + "/api/" + route, { signal: AbortSignal.timeout(30000) });
+    return this.request(this.origin + '/api/' + route, { signal: AbortSignal.timeout(30000) });
   }
   /** Authenticated raw request to /api/account/<route> for cloud backup and
    * sharing. Errors carry the server `code` (QUOTA_EXCEEDED, MISSING_BLOBS…). */
@@ -408,19 +413,19 @@ export class PlatformService {
     const token = this.session?.token;
     if (!token) throw this.loginRequired();
     const headers = {
-      "X-OpenKino-Billing-Protocol": "2",
+      'X-OpenKino-Billing-Protocol': '2',
       Origin: this.origin,
-      Authorization: "Bearer " + token,
+      Authorization: 'Bearer ' + token,
       ...(init.headers as Record<string, string>),
     };
-    const response = await this.request(this.origin + "/api/account/" + route, {
+    const response = await this.request(this.origin + '/api/account/' + route, {
       ...init,
       headers,
       signal: signal ?? AbortSignal.timeout(300000),
     });
     if (response.status === 401) {
       await this.clearSession(token);
-      throw Error("登录已过期，请重新登录");
+      throw Error('登录已过期，请重新登录');
     }
     if (!response.ok) {
       const detail = (await response.json().catch(() => ({}))) as {
@@ -431,17 +436,17 @@ export class PlatformService {
         missing?: string[];
       };
       const errorCode =
-        typeof detail.code === "string"
+        typeof detail.code === 'string'
           ? detail.code
-          : typeof detail.error === "string" && /^[A-Za-z0-9_-]+$/.test(detail.error)
+          : typeof detail.error === 'string' && /^[A-Za-z0-9_-]+$/.test(detail.error)
             ? detail.error
             : undefined;
       const message =
-        errorCode === "QUOTA_EXCEEDED"
-          ? "云端空间不足"
+        errorCode === 'QUOTA_EXCEEDED'
+          ? '云端空间不足'
           : errorCode
-            ? "云端请求失败（HTTP " + response.status + "），请稍后重试"
-            : detail.error || "云端请求失败（HTTP " + response.status + "），请稍后重试";
+            ? '云端请求失败（HTTP ' + response.status + '），请稍后重试'
+            : detail.error || '云端请求失败（HTTP ' + response.status + '），请稍后重试';
       throw Object.assign(Error(message), {
         ...detail,
         status: response.status,
@@ -452,13 +457,13 @@ export class PlatformService {
   }
   cloudTransport(): CloudTransport {
     const call = (route: string, init?: RequestInit, signal?: AbortSignal) =>
-      this.accountFetch("cloud/" + route, init, signal);
+      this.accountFetch('cloud/' + route, init, signal);
     const get = async <T>(route: string, signal?: AbortSignal) => (await call(route, {}, signal)).json() as Promise<T>;
     const post = async <T>(route: string, body: unknown, signal?: AbortSignal) =>
       (
         await call(
           route,
-          { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+          { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
           signal,
         )
       ).json() as Promise<T>;
@@ -466,66 +471,66 @@ export class PlatformService {
       (
         await call(
           route,
-          { method: "PUT", headers: { "Content-Type": mime }, body: body as unknown as BodyInit },
+          { method: 'PUT', headers: { 'Content-Type': mime }, body: body as unknown as BodyInit },
           signal,
         )
       ).json() as Promise<T>;
     const request = this.request;
     return {
-      checkBlobs: (hashes, signal) => post("blobs/check", { hashes }, signal),
-      putBlob: (hash, body, mime, signal) => put("blobs/" + hash, body, mime, signal),
+      checkBlobs: (hashes, signal) => post('blobs/check', { hashes }, signal),
+      putBlob: (hash, body, mime, signal) => put('blobs/' + hash, body, mime, signal),
       createMultipart: (hash, bytes, mime, signal) => post(`blobs/${hash}/multipart`, { bytes, mime }, signal),
       putPart: (hash, uploadId, part, body, signal) =>
         put(
           `blobs/${hash}/multipart/${encodeURIComponent(uploadId)}/parts/${part}`,
           body,
-          "application/octet-stream",
+          'application/octet-stream',
           signal,
         ),
       completeMultipart: (hash, uploadId, parts, signal) =>
         post(`blobs/${hash}/multipart/${encodeURIComponent(uploadId)}/complete`, { parts }, signal),
-      createSnapshot: (body, signal) => post("snapshots", body, signal),
-      listProjects: signal => get("projects", signal),
-      listSnapshots: (id, signal) => get("projects/" + encodeURIComponent(id) + "/snapshots", signal),
-      getSnapshot: (id, signal) => get("snapshots/" + encodeURIComponent(id), signal),
+      createSnapshot: (body, signal) => post('snapshots', body, signal),
+      listProjects: signal => get('projects', signal),
+      listSnapshots: (id, signal) => get('projects/' + encodeURIComponent(id) + '/snapshots', signal),
+      getSnapshot: (id, signal) => get('snapshots/' + encodeURIComponent(id), signal),
       deleteSnapshot: async (id, signal) =>
-        (await call("snapshots/" + encodeURIComponent(id), { method: "DELETE" }, signal)).json(),
-      usage: signal => get("usage", signal),
+        (await call('snapshots/' + encodeURIComponent(id), { method: 'DELETE' }, signal)).json(),
+      usage: signal => get('usage', signal),
       downloadTo: async (url, file, signal) => {
         {
           const target = new URL(url);
-          if (target.origin !== this.origin && target.protocol !== "https:") throw Error("云端下载地址无效");
+          if (target.origin !== this.origin && target.protocol !== 'https:') throw Error('云端下载地址无效');
         }
-        const response = await request(url, { redirect: "error", signal });
-        if (!response.ok || !response.body) throw Error("云端文件下载失败（" + response.status + "）");
-        const hash = createHash("sha256"),
-          out = createWriteStream(file, { flags: "wx", mode: 0o600 });
-        const source = Readable.fromWeb(response.body as import("node:stream/web").ReadableStream);
-        source.on("data", chunk => hash.update(chunk));
+        const response = await request(url, { redirect: 'error', signal });
+        if (!response.ok || !response.body) throw Error('云端文件下载失败（' + response.status + '）');
+        const hash = createHash('sha256'),
+          out = createWriteStream(file, { flags: 'wx', mode: 0o600 });
+        const source = Readable.fromWeb(response.body as import('node:stream/web').ReadableStream);
+        source.on('data', chunk => hash.update(chunk));
         await pipeline(source, out, { signal });
-        return hash.digest("hex");
+        return hash.digest('hex');
       },
     };
   }
   private loginRequired() {
-    return Error("请先登录 OpenKino 账号。");
+    return Error('请先登录 OpenKino 账号。');
   }
   async accountWebsiteUrl() {
     const session = this.session,
       revision = this.authRevision;
-    if (!session) throw Error("请先登录平台账号");
-    const result = await this.api("auth/desktop-account/link", {}, session.token);
-    if (this.session !== session || this.authRevision !== revision) throw Error("账号已切换，请重新打开账户");
+    if (!session) throw Error('请先登录平台账号');
+    const result = await this.api('auth/desktop-account/link', {}, session.token);
+    if (this.session !== session || this.authRevision !== revision) throw Error('账号已切换，请重新打开账户');
     const url = new URL(result.url);
     if (
       url.origin !== this.origin ||
-      url.pathname !== "/account" ||
+      url.pathname !== '/account' ||
       url.search ||
       url.username ||
       url.password ||
       !/^#desktop_link=[a-f0-9]{64}$/.test(url.hash)
     )
-      throw Error("账户连接地址无效");
+      throw Error('账户连接地址无效');
     return url.href;
   }
   get signedIn() {
@@ -551,13 +556,13 @@ export class PlatformService {
   }
   async load(e2eSessionFile?: string) {
     if (e2eSessionFile !== undefined) {
-      const { access_token: token } = JSON.parse(await fs.readFile(e2eSessionFile, "utf8"));
-      if (typeof token !== "string" || !token) throw Error("E2E session file must contain access_token");
-      const data = await this.api("auth/get-session", undefined, token, true);
+      const { access_token: token } = JSON.parse(await fs.readFile(e2eSessionFile, 'utf8'));
+      if (typeof token !== 'string' || !token) throw Error('E2E session file must contain access_token');
+      const data = await this.api('auth/get-session', undefined, token, true);
       const analyticsDistinctId =
-        typeof data?.analyticsDistinctId === "string"
+        typeof data?.analyticsDistinctId === 'string'
           ? data.analyticsDistinctId
-          : typeof data?.user?.analyticsDistinctId === "string"
+          : typeof data?.user?.analyticsDistinctId === 'string'
             ? data.user.analyticsDistinctId
             : undefined;
       await this.saveSession({
@@ -571,16 +576,16 @@ export class PlatformService {
     }
     try {
       const raw = JSON.parse(
-        this.encryption.decryptString(await fs.readFile(path.join(this.root, "session.bin"))),
+        this.encryption.decryptString(await fs.readFile(path.join(this.root, 'session.bin'))),
       ) as Partial<Session>;
-      if (typeof raw?.token === "string" && typeof raw?.userId === "string" && typeof raw?.email === "string") {
+      if (typeof raw?.token === 'string' && typeof raw?.userId === 'string' && typeof raw?.email === 'string') {
         const cleanProfile = extractUserProfile({ name: raw.name, avatarUrl: raw.avatarUrl });
         this.session = {
           token: raw.token,
           userId: raw.userId,
           email: raw.email,
           ...cleanProfile,
-          ...(typeof raw.analyticsDistinctId === "string" ? { analyticsDistinctId: raw.analyticsDistinctId } : {}),
+          ...(typeof raw.analyticsDistinctId === 'string' ? { analyticsDistinctId: raw.analyticsDistinctId } : {}),
         };
       } else {
         this.session = undefined;
@@ -589,14 +594,14 @@ export class PlatformService {
       this.session = undefined;
     }
     try {
-      const cachedAvatar = JSON.parse(await fs.readFile(this.avatarCacheFile, "utf8")) as {
+      const cachedAvatar = JSON.parse(await fs.readFile(this.avatarCacheFile, 'utf8')) as {
         url?: unknown;
         dataUrl?: unknown;
       };
       if (
-        typeof cachedAvatar?.url === "string" &&
-        typeof cachedAvatar?.dataUrl === "string" &&
-        cachedAvatar.dataUrl.startsWith("data:image/") &&
+        typeof cachedAvatar?.url === 'string' &&
+        typeof cachedAvatar?.dataUrl === 'string' &&
+        cachedAvatar.dataUrl.startsWith('data:image/') &&
         cachedAvatar.url === this.session?.avatarUrl
       ) {
         this.avatarCache.set(cachedAvatar.url, cachedAvatar.dataUrl);
@@ -608,17 +613,17 @@ export class PlatformService {
     // (CPU limit); anything that can reserve or charge is sent exactly once.
     const readOnly = body === undefined;
     let response!: Response,
-      text = "";
+      text = '';
     for (let attempt = 0; ; attempt++) {
       try {
-        response = await this.request(this.origin + "/api/" + route, {
-          method: body === undefined ? "GET" : "POST",
+        response = await this.request(this.origin + '/api/' + route, {
+          method: body === undefined ? 'GET' : 'POST',
           headers: {
-            "Content-Type": "application/json",
-            "X-OpenKino-Billing-Protocol": "2",
-            "X-OpenKino-Model-Catalog": "7",
+            'Content-Type': 'application/json',
+            'X-OpenKino-Billing-Protocol': '2',
+            'X-OpenKino-Model-Catalog': '7',
             Origin: this.origin,
-            ...(token ? { Authorization: "Bearer " + token } : {}),
+            ...(token ? { Authorization: 'Bearer ' + token } : {}),
           },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
           signal: AbortSignal.timeout(90000),
@@ -636,20 +641,20 @@ export class PlatformService {
     if (e2eSession && response.status === 401) throw Error(e2eSessionExpired);
     if (response.status === 401) {
       await this.clearSession(token);
-      throw Error("登录已过期，请重新登录");
+      throw Error('登录已过期，请重新登录');
     }
     let data: any;
     try {
       data = JSON.parse(text);
     } catch {
       throw Object.assign(Error(`平台暂时不可用（HTTP ${response.status}）：${text.slice(0, 120)}`), {
-        code: "upstream_unavailable",
+        code: 'upstream_unavailable',
         status: response.status,
       });
     }
     if (e2eSession && response.ok && data === null) throw Error(e2eSessionExpired);
     if (!response.ok)
-      throw Object.assign(Error(data.message || data.error || "平台请求失败"), {
+      throw Object.assign(Error(data.message || data.error || '平台请求失败'), {
         code: data.error,
         status: response.status,
       });
@@ -657,7 +662,7 @@ export class PlatformService {
   }
   authenticate(input: unknown) {
     const args = platformAuthSchema.parse(input);
-    if (["logout", "google-cancel", "google-start"].includes(args.action)) {
+    if (['logout', 'google-cancel', 'google-start'].includes(args.action)) {
       this.authRevision++;
       this.googleLogin?.controller.abort();
       this.googleLogin = undefined;
@@ -665,8 +670,8 @@ export class PlatformService {
     }
     const revision = this.authRevision;
     const result = this.authWork.then(() => {
-      if (revision !== this.authRevision && !["logout", "google-cancel"].includes(args.action))
-        throw Error("登录已取消");
+      if (revision !== this.authRevision && !['logout', 'google-cancel'].includes(args.action))
+        throw Error('登录已取消');
       return this.authenticateNow(args);
     });
     this.authWork = result.catch(() => {});
@@ -674,39 +679,39 @@ export class PlatformService {
   }
   private async authenticateNow(input: unknown): Promise<PlatformResult> {
     const args = platformAuthSchema.parse(input);
-    if (args.action === "logout") {
+    if (args.action === 'logout') {
       try {
-        if (this.session) await this.api("auth/sign-out", {});
+        if (this.session) await this.api('auth/sign-out', {});
       } finally {
         await this.clearSession();
       }
       return { authenticated: false };
     }
-    if (args.action === "google-cancel") return { authenticated: false };
-    if (args.action === "google-start") {
-      if (!this.device) throw Error("此版本不支持 Google 登录");
+    if (args.action === 'google-cancel') return { authenticated: false };
+    if (args.action === 'google-start') {
+      if (!this.device) throw Error('此版本不支持 Google 登录');
       const receipt = await this.device.start(args.openBrowser);
       const login = { revision: this.authRevision, controller: new AbortController(), receipt };
       this.googleLogin = login;
       void this.waitForGoogle(login);
       return receipt;
     }
-    if (args.action === "google-poll") {
-      if (!this.device) throw Error("此版本不支持 Google 登录");
+    if (args.action === 'google-poll') {
+      if (!this.device) throw Error('此版本不支持 Google 登录');
       if (this.googleLogin?.error) throw this.googleLogin.error;
       return this.googleLogin?.receipt ?? { authenticated: !!this.session, ...this.sessionProfile() };
     }
-    if (this.device) throw Error("请使用 Google 登录 OpenKino");
-    if (args.action !== "login" && args.action !== "signup") throw Error("登录操作无效");
+    if (this.device) throw Error('请使用 Google 登录 OpenKino');
+    if (args.action !== 'login' && args.action !== 'signup') throw Error('登录操作无效');
     const data = await this.api(
-      "auth/" + (args.action === "signup" ? "sign-up/email" : "sign-in/email"),
-      { email: args.email, password: args.password, ...(args.action === "signup" ? { name: "OpenKino User" } : {}) },
+      'auth/' + (args.action === 'signup' ? 'sign-up/email' : 'sign-in/email'),
+      { email: args.email, password: args.password, ...(args.action === 'signup' ? { name: 'OpenKino User' } : {}) },
       undefined,
     );
     const analyticsDistinctId =
-      typeof data?.analyticsDistinctId === "string"
+      typeof data?.analyticsDistinctId === 'string'
         ? data.analyticsDistinctId
-        : typeof data?.user?.analyticsDistinctId === "string"
+        : typeof data?.user?.analyticsDistinctId === 'string'
           ? data.user.analyticsDistinctId
           : undefined;
     const session = {
@@ -716,36 +721,36 @@ export class PlatformService {
       ...extractUserProfile(data.user),
       ...(analyticsDistinctId ? { analyticsDistinctId } : {}),
     };
-    if (typeof session.token !== "string" || typeof session.userId !== "string") throw Error("登录响应无效");
+    if (typeof session.token !== 'string' || typeof session.userId !== 'string') throw Error('登录响应无效');
     await this.saveSession(session);
     return { authenticated: true, ...this.sessionProfile() };
   }
   /** Ephemeral local OAuth waiting only: no cloud task or persistent scheduler. */
-  private async waitForGoogle(login: NonNullable<PlatformService["googleLogin"]>) {
+  private async waitForGoogle(login: NonNullable<PlatformService['googleLogin']>) {
     try {
       while (this.googleLogin === login && login.revision === this.authRevision) {
         await new Promise<void>((resolve, reject) => {
           const signal = login.controller.signal;
           const stop = () => {
             clearTimeout(timer);
-            reject(Error("登录已取消"));
+            reject(Error('登录已取消'));
           };
           const timer = setTimeout(() => {
-            signal.removeEventListener("abort", stop);
+            signal.removeEventListener('abort', stop);
             resolve();
           }, login.receipt.deviceLogin?.intervalMs ?? 5000);
           timer.unref?.();
-          signal.addEventListener("abort", stop, { once: true });
+          signal.addEventListener('abort', stop, { once: true });
           if (signal.aborted) stop();
         });
         if (this.googleLogin !== login || login.revision !== this.authRevision) return;
         const result = await this.device!.poll(async token => {
-          const data = await this.api("auth/get-session", undefined, token);
-          if (this.googleLogin !== login || login.revision !== this.authRevision) throw Error("登录已取消");
+          const data = await this.api('auth/get-session', undefined, token);
+          if (this.googleLogin !== login || login.revision !== this.authRevision) throw Error('登录已取消');
           const analyticsDistinctId =
-            typeof data?.analyticsDistinctId === "string"
+            typeof data?.analyticsDistinctId === 'string'
               ? data.analyticsDistinctId
-              : typeof data?.user?.analyticsDistinctId === "string"
+              : typeof data?.user?.analyticsDistinctId === 'string'
                 ? data.user.analyticsDistinctId
                 : undefined;
           await this.saveSession(
@@ -757,7 +762,7 @@ export class PlatformService {
               ...(analyticsDistinctId ? { analyticsDistinctId } : {}),
             },
             () => {
-              if (this.googleLogin !== login || login.revision !== this.authRevision) throw Error("登录已取消");
+              if (this.googleLogin !== login || login.revision !== this.authRevision) throw Error('登录已取消');
             },
           );
         });
@@ -774,31 +779,31 @@ export class PlatformService {
       }
     } catch (error) {
       if (this.googleLogin === login && !login.controller.signal.aborted)
-        login.error = error instanceof Error ? error : Error("登录未完成，请重试");
+        login.error = error instanceof Error ? error : Error('登录未完成，请重试');
     }
   }
   private async saveSession(session: Session, validate: () => void = () => {}) {
-    if (typeof session.token !== "string" || typeof session.userId !== "string" || typeof session.email !== "string")
-      throw Error("登录响应无效");
+    if (typeof session.token !== 'string' || typeof session.userId !== 'string' || typeof session.email !== 'string')
+      throw Error('登录响应无效');
     const work = this.credentialWork.then(async () => {
       validate();
       const previous = this.session;
       await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
-      const file = path.join(this.root, "session.bin");
-      await fs.writeFile(file + ".tmp", this.encryption.encryptString(JSON.stringify(session)), { mode: 0o600 });
+      const file = path.join(this.root, 'session.bin');
+      await fs.writeFile(file + '.tmp', this.encryption.encryptString(JSON.stringify(session)), { mode: 0o600 });
       try {
         validate();
       } catch (error) {
-        await fs.rm(file + ".tmp", { force: true });
+        await fs.rm(file + '.tmp', { force: true });
         throw error;
       }
-      await fs.rename(file + ".tmp", file);
+      await fs.rename(file + '.tmp', file);
       try {
         validate();
       } catch (error) {
         if (previous) {
-          await fs.writeFile(file + ".tmp", this.encryption.encryptString(JSON.stringify(previous)), { mode: 0o600 });
-          await fs.rename(file + ".tmp", file);
+          await fs.writeFile(file + '.tmp', this.encryption.encryptString(JSON.stringify(previous)), { mode: 0o600 });
+          await fs.rename(file + '.tmp', file);
         } else await fs.rm(file, { force: true });
         throw error;
       }
@@ -815,7 +820,7 @@ export class PlatformService {
           this.avatarCache.set(session.avatarUrl, kept);
         } else {
           await fs.rm(this.avatarCacheFile, { force: true });
-          await fs.rm(this.avatarCacheFile + ".tmp", { force: true });
+          await fs.rm(this.avatarCacheFile + '.tmp', { force: true });
         }
       }
       if (session.avatarUrl && !this.avatarCache.has(session.avatarUrl)) {
@@ -839,16 +844,16 @@ export class PlatformService {
       if (this.session !== session) return;
       const next: Session = { ...session, ...profile };
       await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
-      const file = path.join(this.root, "session.bin");
-      await fs.writeFile(file + ".tmp", this.encryption.encryptString(JSON.stringify(next)), { mode: 0o600 });
+      const file = path.join(this.root, 'session.bin');
+      await fs.writeFile(file + '.tmp', this.encryption.encryptString(JSON.stringify(next)), { mode: 0o600 });
       try {
         validate();
-        if (this.session !== session) throw Error("账号已切换");
+        if (this.session !== session) throw Error('账号已切换');
       } catch (error) {
-        await fs.rm(file + ".tmp", { force: true });
+        await fs.rm(file + '.tmp', { force: true });
         throw error;
       }
-      await fs.rename(file + ".tmp", file);
+      await fs.rename(file + '.tmp', file);
       if (profile.name !== undefined) session.name = profile.name;
       if (profile.avatarUrl !== undefined) session.avatarUrl = profile.avatarUrl;
     });
@@ -868,9 +873,9 @@ export class PlatformService {
       this.checkoutUrls.clear();
       this.avatarCache.clear();
       this.avatarFetchInFlight.clear();
-      await fs.rm(path.join(this.root, "session.bin"), { force: true });
+      await fs.rm(path.join(this.root, 'session.bin'), { force: true });
       await fs.rm(this.avatarCacheFile, { force: true });
-      await fs.rm(this.avatarCacheFile + ".tmp", { force: true });
+      await fs.rm(this.avatarCacheFile + '.tmp', { force: true });
       this.options?.onAccountChanged?.();
     });
     this.credentialWork = work.catch(() => {});
@@ -879,15 +884,15 @@ export class PlatformService {
   async command(input: unknown, validate: () => void = () => {}): Promise<PlatformResult> {
     const args = platformCommandSchema.parse(input);
     validate();
-    if (args.action === "account" && !this.session)
+    if (args.action === 'account' && !this.session)
       return {
         authenticated: false,
-        authMode: this.device ? "google" : "password",
+        authMode: this.device ? 'google' : 'password',
         ...(this.googleLogin && !this.googleLogin.error && this.googleLogin.receipt.deviceLogin
           ? { deviceLogin: this.googleLogin.receipt.deviceLogin }
           : {}),
       };
-    if (args.action === "models") {
+    if (args.action === 'models') {
       const apiKey = this.session?.token;
       const gatewayCatalog = apiKey
         ? await fetchOpenkinoCatalog({ apiKey, fetchImpl: this.request })
@@ -902,25 +907,25 @@ export class PlatformService {
     const owner = this.session.userId;
     const check = () => {
       validate();
-      if (this.session?.userId !== owner) throw Error("账号已切换，请重新操作");
+      if (this.session?.userId !== owner) throw Error('账号已切换，请重新操作');
     };
-    if (args.action === "account") {
+    if (args.action === 'account') {
       const currentSession = this.session!;
       try {
-        const balance = await this.api("account/wallet");
+        const balance = await this.api('account/wallet');
         check();
         if (!currentSession.avatarUrl && this.profileSyncedForUser !== owner && this.session === currentSession) {
           if (!this.profileSyncInFlight || this.profileSyncInFlight.session !== currentSession) {
             const syncPromise = (async () => {
               let profile: ReturnType<typeof extractUserProfile> = {};
               try {
-                const profileData = await this.api("auth/get-session", undefined, currentSession.token);
+                const profileData = await this.api('auth/get-session', undefined, currentSession.token);
                 if (this.session !== currentSession) return;
                 profile = extractUserProfile(profileData?.user);
               } catch (firstError) {
                 if (this.session !== currentSession) return;
                 try {
-                  const meData = await this.api("account/me", undefined, currentSession.token);
+                  const meData = await this.api('account/me', undefined, currentSession.token);
                   if (this.session !== currentSession) return;
                   profile = extractUserProfile(meData?.user);
                 } catch {
@@ -930,7 +935,7 @@ export class PlatformService {
               let meFailedTransient = false;
               if (!profile.avatarUrl && this.session === currentSession) {
                 try {
-                  const meData = await this.api("account/me", undefined, currentSession.token);
+                  const meData = await this.api('account/me', undefined, currentSession.token);
                   if (this.session !== currentSession) return;
                   const meProfile = extractUserProfile(meData?.user);
                   profile = { ...profile, ...meProfile };
@@ -944,7 +949,7 @@ export class PlatformService {
                 (profile.name && profile.name !== currentSession.name)
               ) {
                 await this.persistSessionProfile(currentSession, profile, () => {
-                  if (this.session !== currentSession) throw Error("账号已切换，请重新操作");
+                  if (this.session !== currentSession) throw Error('账号已切换，请重新操作');
                 });
               }
               if (this.session === currentSession && !meFailedTransient) this.profileSyncedForUser = owner;
@@ -986,25 +991,25 @@ export class PlatformService {
         // the web account; explicit Agent/history callers can still inspect them.
         if (!args.includeHistory)
           return { authenticated: true, ...this.pickAccountFields(balance), ...this.sessionProfile() };
-        const [ledger, orders] = await Promise.all([this.api("account/ledger"), this.api("account/orders")]);
+        const [ledger, orders] = await Promise.all([this.api('account/ledger'), this.api('account/orders')]);
         check();
         for (const order of orders.orders ?? []) this.rememberCheckout(order.checkout_url);
         return { authenticated: true, ...this.pickAccountFields(balance, ledger, orders), ...this.sessionProfile() };
       } catch (error) {
-        if (!this.session) return { authenticated: false, authMode: this.device ? "google" : "password" };
+        if (!this.session) return { authenticated: false, authMode: this.device ? 'google' : 'password' };
         throw error;
       }
     }
-    if (args.action === "purchase") {
-      const { order } = await this.api("account/orders", {
+    if (args.action === 'purchase') {
+      const { order } = await this.api('account/orders', {
         operationId: args.operationId,
         ...(args.packId ? { packId: args.packId } : {}),
       });
       check();
       this.rememberCheckout(order.checkout_url);
-      if (!this.trustedCheckoutUrl(order.checkout_url)) throw Error("收银台地址无效");
+      if (!this.trustedCheckoutUrl(order.checkout_url)) throw Error('收银台地址无效');
       return { checkoutUrl: new URL(order.checkout_url).href };
     }
-    throw Error("Unknown platform command");
+    throw Error('Unknown platform command');
   }
 }

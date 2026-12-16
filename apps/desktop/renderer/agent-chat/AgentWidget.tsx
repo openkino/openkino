@@ -1,10 +1,10 @@
-import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
-import { useRef, useState } from "react";
-import { Plus, X } from "lucide-react";
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import { Select } from "../shared-ui/Select";
-import type { AgentAttachment, AgentUserReference } from "../../../../packages/shared/ipc/agent-chat-contract";
-import type { MediaAsset, Project } from "../../../../packages/shared/ipc/types";
+import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
+import { useRef, useState } from 'react';
+import { Plus, X } from 'lucide-react';
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import { Select } from '../shared-ui/Select';
+import type { AgentAttachment, AgentUserReference } from '../../../../packages/shared/ipc/agent-chat-contract';
+import type { MediaAsset, Project } from '../../../../packages/shared/ipc/types';
 import {
   answerText,
   formatWidgetAnswers,
@@ -12,8 +12,8 @@ import {
   type WidgetField,
   type WidgetValue,
   type WidgetVisualOption,
-} from "../../../../packages/shared/ipc/agent-widget";
-import { readAttachment, type ComposerAttachment } from "./AgentComposer";
+} from '../../../../packages/shared/ipc/agent-widget';
+import { readAttachment, type ComposerAttachment } from './AgentComposer';
 
 type Submit = (text: string, attachments: AgentAttachment[], references: AgentUserReference[]) => void;
 /** Updates derive from the latest value, so clicks that land before a re-render all count. */
@@ -25,7 +25,7 @@ const toggled = (value: WidgetValue, item: string) => {
   return list.includes(item) ? list.filter(entry => entry !== item) : [...list, item];
 };
 
-const OTHER = "\u0000other";
+const OTHER = '\u0000other';
 const optionWidth = (label: string) =>
   [...label].reduce((total, char) => total + (char.charCodeAt(0) > 0x2e7f ? 2 : 1), 0);
 
@@ -46,13 +46,13 @@ function cardSource(project: Project, option: WidgetVisualOption) {
 
 function CardMedia({ asset, media }: { asset?: MediaAsset; media?: string }) {
   const t = useDesktopMessage();
-  if (asset?.kind === "video")
+  if (asset?.kind === 'video')
     return (
       <video
-        className="openkino-widget-media"
+        className='openkino-widget-media'
         src={resolveMediaUrl(asset.url)}
         muted
-        preload="metadata"
+        preload='metadata'
         onMouseEnter={event => void event.currentTarget.play().catch(() => undefined)}
         onMouseLeave={event => {
           event.currentTarget.pause();
@@ -60,13 +60,13 @@ function CardMedia({ asset, media }: { asset?: MediaAsset; media?: string }) {
         }}
       />
     );
-  if (asset?.kind === "audio")
-    return <audio className="openkino-widget-audio" src={resolveMediaUrl(asset.url)} controls preload="metadata" />;
-  const url = asset?.kind === "image" ? asset.url : media;
+  if (asset?.kind === 'audio')
+    return <audio className='openkino-widget-audio' src={resolveMediaUrl(asset.url)} controls preload='metadata' />;
+  const url = asset?.kind === 'image' ? asset.url : media;
   return url ? (
-    <img className="openkino-widget-media" src={resolveMediaUrl(url)} alt="" draggable={false} />
+    <img className='openkino-widget-media' src={resolveMediaUrl(url)} alt='' draggable={false} />
   ) : (
-    <div className="openkino-widget-media openkino-widget-media-missing">{t("agentWidget.noPreview")}</div>
+    <div className='openkino-widget-media openkino-widget-media-missing'>{t('agentWidget.noPreview')}</div>
   );
 }
 
@@ -78,7 +78,7 @@ function Pills({
   onChange,
   onOther,
 }: {
-  field: Extract<WidgetField, { kind: "single" | "multi" }>;
+  field: Extract<WidgetField, { kind: 'single' | 'multi' }>;
   value: WidgetValue;
   other: string;
   disabled: boolean;
@@ -87,24 +87,24 @@ function Pills({
 }) {
   const t = useDesktopMessage();
   const picked = listOf(value);
-  const toggle = (item: string) => onChange(current => (field.kind === "single" ? item : toggled(current, item)));
+  const toggle = (item: string) => onChange(current => (field.kind === 'single' ? item : toggled(current, item)));
   const options = field.allowOther
-    ? [...field.options, { value: OTHER, label: field.otherLabel || t("agentWidget.other") }]
+    ? [...field.options, { value: OTHER, label: field.otherLabel || t('agentWidget.other') }]
     : field.options;
   const stacked = field.options.some(option => optionWidth(option.label) > 28);
   return (
     <>
       <div
-        className="openkino-widget-pills"
-        data-kind={field.kind === "single" ? "radio" : "checkbox"}
-        data-layout={stacked ? "stack" : undefined}
-        role={field.kind === "single" ? "radiogroup" : "group"}
+        className='openkino-widget-pills'
+        data-kind={field.kind === 'single' ? 'radio' : 'checkbox'}
+        data-layout={stacked ? 'stack' : undefined}
+        role={field.kind === 'single' ? 'radiogroup' : 'group'}
       >
         {options.map(option => (
           <button
             key={option.value}
-            type="button"
-            className="openkino-widget-pill"
+            type='button'
+            className='openkino-widget-pill'
             disabled={disabled}
             aria-pressed={picked.includes(option.value)}
             onClick={() => toggle(option.value)}
@@ -115,11 +115,11 @@ function Pills({
       </div>
       {picked.includes(OTHER) && (
         <input
-          className="openkino-widget-input openkino-widget-other"
+          className='openkino-widget-input openkino-widget-other'
           disabled={disabled}
           autoFocus
           value={other}
-          placeholder={field.otherPlaceholder ?? ""}
+          placeholder={field.otherPlaceholder ?? ''}
           onChange={event => onOther(event.target.value)}
         />
       )}
@@ -134,7 +134,7 @@ function Cards({
   disabled,
   onChange,
 }: {
-  field: Extract<WidgetField, { kind: "visual" }>;
+  field: Extract<WidgetField, { kind: 'visual' }>;
   project: Project;
   value: WidgetValue;
   disabled: boolean;
@@ -142,31 +142,31 @@ function Cards({
 }) {
   const picked = listOf(value);
   return (
-    <div className="openkino-widget-cards" data-readonly={field.readonly || undefined}>
+    <div className='openkino-widget-cards' data-readonly={field.readonly || undefined}>
       {field.options.map(option => {
         const { asset, name } = cardSource(project, option);
         const selectable = !field.readonly && !disabled;
         return (
           <div
             key={option.value}
-            className="openkino-widget-card"
-            role={field.readonly ? undefined : "button"}
+            className='openkino-widget-card'
+            role={field.readonly ? undefined : 'button'}
             tabIndex={selectable ? 0 : undefined}
             aria-pressed={field.readonly ? undefined : picked.includes(option.value)}
             onClick={() => {
               if (selectable) onChange(current => (field.multiple ? toggled(current, option.value) : option.value));
             }}
             onKeyDown={event => {
-              if (selectable && event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+              if (selectable && event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
                 event.preventDefault();
                 onChange(current => (field.multiple ? toggled(current, option.value) : option.value));
               }
             }}
           >
-            <div className="openkino-widget-card-thumb">
+            <div className='openkino-widget-card-thumb'>
               <CardMedia asset={asset} media={option.media} />
             </div>
-            <div className="openkino-widget-card-name">{name}</div>
+            <div className='openkino-widget-card-name'>{name}</div>
           </div>
         );
       })}
@@ -180,7 +180,7 @@ function NumberField({
   disabled,
   onChange,
 }: {
-  field: Extract<WidgetField, { kind: "number" }>;
+  field: Extract<WidgetField, { kind: 'number' }>;
   value: WidgetValue;
   disabled: boolean;
   onChange: Update;
@@ -194,32 +194,32 @@ function NumberField({
       )
     : [];
   return (
-    <div className="openkino-widget-number">
+    <div className='openkino-widget-number'>
       {bounded ? (
         <Select
-          className="openkino-widget-input"
+          className='openkino-widget-input'
           disabled={disabled}
-          value={(value as string) ?? ""}
-          placeholder="—"
+          value={(value as string) ?? ''}
+          placeholder='—'
           options={steps.map(step => ({ value: String(step), label: String(step) }))}
           onChange={next => onChange(() => next)}
         />
       ) : (
         <input
-          className="openkino-widget-input"
-          type="number"
+          className='openkino-widget-input'
+          type='number'
           disabled={disabled}
           min={field.min}
           max={field.max}
           step={field.step}
-          value={(value as string) ?? ""}
+          value={(value as string) ?? ''}
           onChange={event => {
             const next = event.target.value;
             onChange(() => next);
           }}
         />
       )}
-      {field.unit && <span className="openkino-widget-unit">{field.unit}</span>}
+      {field.unit && <span className='openkino-widget-unit'>{field.unit}</span>}
     </div>
   );
 }
@@ -234,7 +234,7 @@ function Files({
   onChange,
   onReading,
 }: {
-  field: Extract<WidgetField, { kind: "files" }>;
+  field: Extract<WidgetField, { kind: 'files' }>;
   files: ComposerAttachment[];
   disabled: boolean;
   onChange: FilesUpdate;
@@ -243,44 +243,44 @@ function Files({
   const t = useDesktopMessage();
   const input = useRef<HTMLInputElement>(null);
   return (
-    <div className="openkino-widget-files" data-empty={!files.length || undefined}>
+    <div className='openkino-widget-files' data-empty={!files.length || undefined}>
       {files.map(file => (
-        <div key={file.id} className="openkino-widget-file" title={file.name}>
-          {file.mimeType.startsWith("image/") ? (
-            <img src={resolveMediaUrl(file.url)} alt="" />
+        <div key={file.id} className='openkino-widget-file' title={file.name}>
+          {file.mimeType.startsWith('image/') ? (
+            <img src={resolveMediaUrl(file.url)} alt='' />
           ) : (
             <span>{file.name}</span>
           )}
           {!disabled && (
             <button
-              type="button"
-              aria-label={t("agentWidget.removeFile")}
+              type='button'
+              aria-label={t('agentWidget.removeFile')}
               onClick={() => onChange(current => current.filter(item => item.id !== file.id))}
             >
-              <X aria-hidden="true" />
+              <X aria-hidden='true' />
             </button>
           )}
         </div>
       ))}
       {!disabled && (field.multiple || !files.length) && (
         <button
-          type="button"
-          className="openkino-widget-file-add"
-          aria-label={t("agentWidget.addFile")}
+          type='button'
+          className='openkino-widget-file-add'
+          aria-label={t('agentWidget.addFile')}
           onClick={() => input.current!.click()}
         >
-          <Plus aria-hidden="true" />
+          <Plus aria-hidden='true' />
         </button>
       )}
       <input
         ref={input}
-        type="file"
+        type='file'
         hidden
         accept={field.accept || undefined}
         multiple={field.multiple}
         onChange={event => {
           const chosen = [...event.target.files!];
-          event.target.value = "";
+          event.target.value = '';
           onReading(1);
           void Promise.all(chosen.map(readAttachment))
             .then(added => onChange(current => (field.multiple ? [...current, ...added] : added)))
@@ -292,9 +292,9 @@ function Files({
 }
 
 const initialValue = (field: WidgetField): WidgetValue => {
-  if (field.kind === "single") return field.defaultValue;
-  if (field.kind === "text" || field.kind === "textarea") return field.defaultValue || undefined;
-  if (field.kind === "number") return field.defaultValue === undefined ? undefined : String(field.defaultValue);
+  if (field.kind === 'single') return field.defaultValue;
+  if (field.kind === 'text' || field.kind === 'textarea') return field.defaultValue || undefined;
+  if (field.kind === 'number') return field.defaultValue === undefined ? undefined : String(field.defaultValue);
   return undefined;
 };
 
@@ -319,16 +319,16 @@ export function AgentWidget({
   const [reading, setReading] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const disabled = submitted || !interactive;
-  const asking = widget.fields.filter(field => !(field.kind === "visual" && field.readonly));
+  const asking = widget.fields.filter(field => !(field.kind === 'visual' && field.readonly));
 
   const answerOf = (field: WidgetField) => {
-    if (field.kind === "files") return (files[field.id] ?? []).map(file => file.name).join(", ");
+    if (field.kind === 'files') return (files[field.id] ?? []).map(file => file.name).join(', ');
     const value = values[field.id];
-    if ((field.kind === "single" || field.kind === "multi") && value !== undefined) {
+    if ((field.kind === 'single' || field.kind === 'multi') && value !== undefined) {
       const picked = (Array.isArray(value) ? value : [value])
-        .map(item => (item === OTHER ? (others[field.id]?.trim() ?? "") : item))
+        .map(item => (item === OTHER ? (others[field.id]?.trim() ?? '') : item))
         .filter(Boolean);
-      return answerText(field, field.kind === "single" ? picked[0] : picked);
+      return answerText(field, field.kind === 'single' ? picked[0] : picked);
     }
     return answerText(field, value);
   };
@@ -346,7 +346,7 @@ export function AgentWidget({
     setSubmitted(true);
     const references: AgentUserReference[] = [];
     for (const field of asking) {
-      if (field.kind !== "visual") continue;
+      if (field.kind !== 'visual') continue;
       const value = values[field.id];
       for (const item of Array.isArray(value) ? value : value ? [value] : []) {
         const option = field.options.find(entry => entry.value === item);
@@ -373,13 +373,13 @@ export function AgentWidget({
   // Read-only result cards stay, since they were shown to be looked at.
   if (disabled) {
     const shown = widget.fields.filter(
-      (field): field is Extract<WidgetField, { kind: "visual" }> => field.kind === "visual" && field.readonly,
+      (field): field is Extract<WidgetField, { kind: 'visual' }> => field.kind === 'visual' && field.readonly,
     );
     return shown.length ? (
-      <div className="openkino-widget" data-testid="agent-reply-widget" data-settled="">
+      <div className='openkino-widget' data-testid='agent-reply-widget' data-settled=''>
         {shown.map(field => (
-          <div key={field.id} className="openkino-widget-question" data-field-kind="visual">
-            {field.label && <div className="openkino-widget-label">{field.label}</div>}
+          <div key={field.id} className='openkino-widget-question' data-field-kind='visual'>
+            {field.label && <div className='openkino-widget-label'>{field.label}</div>}
             <Cards field={field} project={project} value={undefined} disabled onChange={() => undefined} />
           </div>
         ))}
@@ -388,57 +388,57 @@ export function AgentWidget({
   }
   return (
     <form
-      className="openkino-widget"
-      data-testid="agent-reply-widget"
+      className='openkino-widget'
+      data-testid='agent-reply-widget'
       onSubmit={event => {
         event.preventDefault();
         submit();
       }}
     >
-      {widget.title && <div className="openkino-widget-title">{widget.title}</div>}
+      {widget.title && <div className='openkino-widget-title'>{widget.title}</div>}
       {widget.fields.map(field => (
-        <div key={field.id} className="openkino-widget-question" data-field-kind={field.kind}>
+        <div key={field.id} className='openkino-widget-question' data-field-kind={field.kind}>
           {field.label && (
-            <div className="openkino-widget-label">
+            <div className='openkino-widget-label'>
               {field.label}
-              {field.required && <span className="openkino-widget-required">*</span>}
+              {field.required && <span className='openkino-widget-required'>*</span>}
             </div>
           )}
-          {(field.kind === "single" || field.kind === "multi") && (
+          {(field.kind === 'single' || field.kind === 'multi') && (
             <Pills
               field={field}
               value={values[field.id]}
-              other={others[field.id] ?? ""}
+              other={others[field.id] ?? ''}
               disabled={disabled}
               onChange={update(field.id)}
               onOther={text => setOthers(current => ({ ...current, [field.id]: text }))}
             />
           )}
-          {field.kind === "text" && (
+          {field.kind === 'text' && (
             <input
-              className="openkino-widget-input"
-              type="text"
-              inputMode={field.url ? "url" : undefined}
+              className='openkino-widget-input'
+              type='text'
+              inputMode={field.url ? 'url' : undefined}
               disabled={disabled}
               placeholder={field.placeholder}
-              value={(values[field.id] as string) ?? ""}
+              value={(values[field.id] as string) ?? ''}
               onChange={event => set(field.id)(event.target.value)}
             />
           )}
-          {field.kind === "textarea" && (
+          {field.kind === 'textarea' && (
             <textarea
-              className="openkino-widget-input"
+              className='openkino-widget-input'
               disabled={disabled}
               rows={field.rows}
               placeholder={field.placeholder}
-              value={(values[field.id] as string) ?? ""}
+              value={(values[field.id] as string) ?? ''}
               onChange={event => set(field.id)(event.target.value)}
             />
           )}
-          {field.kind === "number" && (
+          {field.kind === 'number' && (
             <NumberField field={field} value={values[field.id]} disabled={disabled} onChange={update(field.id)} />
           )}
-          {field.kind === "files" && (
+          {field.kind === 'files' && (
             <Files
               field={field}
               files={files[field.id] ?? []}
@@ -447,7 +447,7 @@ export function AgentWidget({
               onChange={next => setFiles(current => ({ ...current, [field.id]: next(current[field.id] ?? []) }))}
             />
           )}
-          {field.kind === "visual" && (
+          {field.kind === 'visual' && (
             <Cards
               field={field}
               project={project}
@@ -459,9 +459,9 @@ export function AgentWidget({
         </div>
       ))}
       {asking.length > 0 && (
-        <div className="openkino-widget-actions">
-          <button type="submit" className="openkino-widget-submit" disabled={!ready}>
-            {widget.submitLabel || t("agentWidget.submit")}
+        <div className='openkino-widget-actions'>
+          <button type='submit' className='openkino-widget-submit' disabled={!ready}>
+            {widget.submitLabel || t('agentWidget.submit')}
           </button>
         </div>
       )}

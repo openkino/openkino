@@ -24,9 +24,9 @@
   font-size: 0.85em;
   flex-shrink: 0;
 }
-.prompt-document-reference[data-reference-status="unresolved"],
+.prompt-document-reference[data-reference-status='unresolved'],
 .prompt-document-warning,
-.prompt-document-mapping [data-reference-status="unresolved"] {
+.prompt-document-mapping [data-reference-status='unresolved'] {
   color: #ddb88e;
   border-color: #8b6847;
 }

@@ -1,12 +1,12 @@
-import type { ProjectStore } from "../canvas/storage";
-import type { CloudSync } from "./cloud-sync";
-import type { ShareService } from "../canvas/canvas-share";
-import type { Project } from "../../../../packages/shared/ipc/types";
+import type { ProjectStore } from '../canvas/storage';
+import type { CloudSync } from './cloud-sync';
+import type { ShareService } from '../canvas/canvas-share';
+import type { Project } from '../../../../packages/shared/ipc/types';
 
 type Progress = { phase: string; done: number; total: number; bytes: number };
 /** The one running long cloud operation. Every window and the Agent read it here, not from whoever started it. */
 export type CloudOperation = {
-  kind: "sync" | "restore" | "publish";
+  kind: 'sync' | 'restore' | 'publish';
   projectId: string;
   startedAt: number;
   progress?: Progress;
@@ -23,8 +23,8 @@ export class CloudCommands {
       loggedIn?: () => boolean;
     },
   ) {}
-  private enter(kind: CloudOperation["kind"], projectId: string) {
-    if (this.operation) throw new Error("云端操作正在进行");
+  private enter(kind: CloudOperation['kind'], projectId: string) {
+    if (this.operation) throw new Error('云端操作正在进行');
     this.operation = { kind, projectId, startedAt: Date.now() };
     this.controller = new AbortController();
     this.deps.onOperation?.(this.operation);
@@ -47,7 +47,7 @@ export class CloudCommands {
     return this.deps.store.current as Project;
   }
   private validate(id: string) {
-    if (this.deps.store.currentId !== id) throw new Error("画布已切换，云端操作已取消");
+    if (this.deps.store.currentId !== id) throw new Error('画布已切换，云端操作已取消');
   }
   async cloudStatus() {
     const p = this.project();
@@ -72,7 +72,7 @@ export class CloudCommands {
   async cloudSync() {
     const p = this.project();
     const id = p.id;
-    const c = this.enter("sync", id);
+    const c = this.enter('sync', id);
     try {
       this.validate(id);
       const result = await this.deps.sync.sync(p, { signal: c.signal, onProgress: this.progress });
@@ -96,7 +96,7 @@ export class CloudCommands {
   }
   async cloudRestore(id: string) {
     const origin = this.deps.store.currentId;
-    const c = this.enter("restore", origin);
+    const c = this.enter('restore', origin);
     try {
       this.validate(origin);
       const result = await this.deps.sync.restore(id, { signal: c.signal, onProgress: this.progress });
@@ -113,14 +113,14 @@ export class CloudCommands {
       title?: string;
       nodeIds?: string[];
       shareId?: string;
-      viewMode?: "canvas" | "page";
+      viewMode?: 'canvas' | 'page';
       description?: string;
       skillId?: string;
     } = {},
   ) {
     const p = this.project();
     const id = p.id;
-    const c = this.enter("publish", id);
+    const c = this.enter('publish', id);
     try {
       this.validate(id);
       const share = await this.deps.share.publish(p, { ...options, signal: c.signal, onProgress: this.progress });

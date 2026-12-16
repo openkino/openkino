@@ -7,9 +7,9 @@ import type {
   AgentSource,
   AgentUserReference,
   PermissionApprovalPayload,
-} from "../../../../packages/shared/ipc/agent-chat-contract";
-import { delimiter } from "node:path";
-import type { ApprovalDecision } from "./approval-bridge";
+} from '../../../../packages/shared/ipc/agent-chat-contract';
+import { delimiter } from 'node:path';
+import type { ApprovalDecision } from './approval-bridge';
 /** A Remote MCP service attached to the session beside openkino_desktop (OpenKino's connector proxy; it gates paid calls itself). */
 export interface RuntimeMcpServer {
   name: string;
@@ -34,7 +34,7 @@ export interface RuntimeContext {
   references?: AgentUserReference[];
   attachments?: (AgentAttachment & { path: string })[];
   requestPermission?(payload: PermissionApprovalPayload): Promise<ApprovalDecision>;
-  requestElicitation?(request: Omit<AgentElicitation, "id">): Promise<AgentElicitationAnswer>;
+  requestElicitation?(request: Omit<AgentElicitation, 'id'>): Promise<AgentElicitationAnswer>;
 }
 /**
  * What every agent process runs with, local ACP or cloud SDK alike: the app's own Node launcher and media tools first on

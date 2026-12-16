@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { Menu } from "lucide-react";
-import openkinoMark from "../../../../assets/brand/openkino-mark.svg";
-import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
+import { useEffect, useRef, useState } from 'react';
+import { Menu } from 'lucide-react';
+import openkinoMark from '../../../../assets/brand/openkino-mark.svg';
+import { useDesktopCopy, useDesktopLanguage } from '../shared-ui/desktop-language';
 
 export type RailBrandMenuProps = {
   onHome: () => void;
@@ -22,7 +22,7 @@ export function RailBrandMenu({
   onDeleteProject,
 }: RailBrandMenuProps) {
   const copy = useDesktopCopy();
-  const zh = useDesktopLanguage()?.locale === "zh-CN";
+  const zh = useDesktopLanguage()?.locale === 'zh-CN';
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -44,7 +44,7 @@ export function RailBrandMenu({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === 'Escape') {
         event.stopPropagation();
         setOpen(false);
       }
@@ -52,11 +52,11 @@ export function RailBrandMenu({
     const onPointerDown = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('pointerdown', onPointerDown, true);
     return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('pointerdown', onPointerDown, true);
     };
   }, [open]);
 
@@ -67,7 +67,7 @@ export function RailBrandMenu({
 
   const scheduleClose = () => {
     clearTimers();
-    if (rootRef.current?.querySelector("input:focus")) return;
+    if (rootRef.current?.querySelector('input:focus')) return;
     closeTimer.current = setTimeout(() => setOpen(false), 180);
   };
 
@@ -80,7 +80,7 @@ export function RailBrandMenu({
   return (
     <div
       ref={rootRef}
-      className="rail-brand-menu"
+      className='rail-brand-menu'
       onMouseEnter={scheduleOpen}
       onMouseLeave={scheduleClose}
       onBlur={event => {
@@ -91,10 +91,10 @@ export function RailBrandMenu({
       }}
     >
       <button
-        type="button"
-        className="rail-brand-trigger"
+        type='button'
+        className='rail-brand-trigger'
         aria-label={copy.projectMenu}
-        aria-haspopup="menu"
+        aria-haspopup='menu'
         aria-expanded={open}
         data-open={open || undefined}
         onClick={() => {
@@ -102,31 +102,31 @@ export function RailBrandMenu({
           setOpen(v => !v);
         }}
       >
-        <img className="rail-brand-logo" src={openkinoMark} alt="" aria-hidden="true" />
-        <Menu size={18} className="rail-brand-hamburger" aria-hidden="true" />
+        <img className='rail-brand-logo' src={openkinoMark} alt='' aria-hidden='true' />
+        <Menu size={18} className='rail-brand-hamburger' aria-hidden='true' />
       </button>
       {open && (
-        <div className="rail-brand-popover-wrap">
-          <div className="rail-brand-popover" role="menu" aria-label={copy.projectMenu}>
-            <button type="button" role="menuitem" onClick={() => run(onHome)}>
-              {zh ? "回到主页" : "Back to Home"}
+        <div className='rail-brand-popover-wrap'>
+          <div className='rail-brand-popover' role='menu' aria-label={copy.projectMenu}>
+            <button type='button' role='menuitem' onClick={() => run(onHome)}>
+              {zh ? '回到主页' : 'Back to Home'}
             </button>
-            <button type="button" role="menuitem" onClick={() => run(onAllProjects)}>
-              {zh ? "全部项目" : "All projects"}
+            <button type='button' role='menuitem' onClick={() => run(onAllProjects)}>
+              {zh ? '全部项目' : 'All projects'}
             </button>
-            <div className="rail-brand-divider" role="separator" />
-            <button type="button" role="menuitem" onClick={() => run(onNewProject)}>
-              {zh ? "创建新项目" : copy.newProject}
+            <div className='rail-brand-divider' role='separator' />
+            <button type='button' role='menuitem' onClick={() => run(onNewProject)}>
+              {zh ? '创建新项目' : copy.newProject}
             </button>
-            <button type="button" role="menuitem" onClick={() => run(onRenameProject)}>
+            <button type='button' role='menuitem' onClick={() => run(onRenameProject)}>
               {copy.renameProject}
             </button>
-            <button type="button" role="menuitem" onClick={() => run(onExportProject)}>
+            <button type='button' role='menuitem' onClick={() => run(onExportProject)}>
               {copy.exportProject}
             </button>
-            <div className="rail-brand-divider" role="separator" />
-            <button type="button" role="menuitem" className="danger-item" onClick={() => run(onDeleteProject)}>
-              {zh ? "删除当前项目" : "Delete current project"}
+            <div className='rail-brand-divider' role='separator' />
+            <button type='button' role='menuitem' className='danger-item' onClick={() => run(onDeleteProject)}>
+              {zh ? '删除当前项目' : 'Delete current project'}
             </button>
           </div>
         </div>

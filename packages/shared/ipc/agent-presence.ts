@@ -3,7 +3,7 @@
 
 /** The pointer arrow both cursors draw (the editor's own cursor uses the same path). */
 export const AGENT_CURSOR_PATH =
-  "M4.04 4.69a.5.5 0 0 1 .65-.65l16 6.5a.5.5 0 0 1-.06.95l-6.13 1.58a2 2 0 0 0-1.43 1.43l-1.58 6.13a.5.5 0 0 1-.95.06z";
+  'M4.04 4.69a.5.5 0 0 1 .65-.65l16 6.5a.5.5 0 0 1-.06.95l-6.13 1.58a2 2 0 0 0-1.43 1.43l-1.58 6.13a.5.5 0 0 1-.95.06z';
 
 /** The halo's fade-in/out length; agent-presence.css uses the same .6s transition. */
 export const AGENT_HALO_FADE_MS = 600;
@@ -51,9 +51,9 @@ export const agentCursorTravelMs = (distance: number) => Math.min(900, 300 + 22 
 
 /** The tap played when the cursor lands. */
 export const AGENT_CURSOR_TAP: [Keyframe[], KeyframeAnimationOptions] = [
-  [{ transform: "scale(1)" }, { offset: 0.5, transform: "translateY(1px) scale(0.88)" }, { transform: "scale(1)" }],
-  { duration: 300, easing: "ease-out" },
+  [{ transform: 'scale(1)' }, { offset: 0.5, transform: 'translateY(1px) scale(0.88)' }, { transform: 'scale(1)' }],
+  { duration: 300, easing: 'ease-out' },
 ];
 
 /** The travel easing: a soft start and a long settle. */
-export const AGENT_CURSOR_TRAVEL_EASING = "cubic-bezier(0.45, 0, 0.2, 1)";
+export const AGENT_CURSOR_TRAVEL_EASING = 'cubic-bezier(0.45, 0, 0.2, 1)';

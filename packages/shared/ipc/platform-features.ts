@@ -31,8 +31,8 @@ export interface PlatformFeatures {
 }
 
 export function platformFeatures(platform: string): PlatformFeatures {
-  const mac = platform === "darwin";
-  const intelMac = mac && typeof process !== "undefined" && process.arch === "x64";
+  const mac = platform === 'darwin';
+  const intelMac = mac && typeof process !== 'undefined' && process.arch === 'x64';
   const nativeMac = mac && !intelMac;
   return {
     videoEditor: true,
@@ -51,9 +51,9 @@ export function platformFeatures(platform: string): PlatformFeatures {
 
 /** Canvas media operations that need a platform feature; elsewhere they are neither offered nor listed to Agents. */
 const canvasOperationFeature = {
-  reframe_video: "faceInference",
-  person_cutout_video: "localPersonMatte",
-  interpolate_video_local: "localInterpolation",
+  reframe_video: 'faceInference',
+  person_cutout_video: 'localPersonMatte',
+  interpolate_video_local: 'localInterpolation',
 } as const satisfies Record<string, keyof PlatformFeatures>;
 
 export function unsupportedCanvasOperations(features: PlatformFeatures): string[] {

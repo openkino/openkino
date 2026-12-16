@@ -1,7 +1,7 @@
-import { z } from "zod";
-import type { GenerationTask } from "../ipc/types";
+import { z } from 'zod';
+import type { GenerationTask } from '../ipc/types';
 
-export const canvasTaskEventTypes = ["task.succeeded", "task.failed", "task.cancelled", "task.interrupted"] as const;
+export const canvasTaskEventTypes = ['task.succeeded', 'task.failed', 'task.cancelled', 'task.interrupted'] as const;
 export const canvasWaitEventsSchema = z
   .object({
     afterSeq: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
@@ -18,8 +18,8 @@ export interface CanvasTaskEvent {
   taskId: string;
   nodeId: string;
   nodeTitle?: string;
-  kind: GenerationTask["kind"];
-  status: "succeeded" | "failed" | "cancelled" | "interrupted";
+  kind: GenerationTask['kind'];
+  status: 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
   resultAssetIds: string[];
   resultNodeIds?: string[];
   error?: string;

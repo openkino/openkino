@@ -1,6 +1,6 @@
-import { appendFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
-import { createHash, randomUUID } from "node:crypto";
+import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
 import type {
   AgentAttachment,
   AgentChatState,
@@ -9,19 +9,19 @@ import type {
   AgentSessionConfig,
   AgentSessionModes,
   AgentSource,
-} from "../../../../packages/shared/ipc/agent-chat-contract";
-import type { AgentIpcEvent } from "./ipc-hub";
-import { formatHandoff } from "./handoff";
+} from '../../../../packages/shared/ipc/agent-chat-contract';
+import type { AgentIpcEvent } from './ipc-hub';
+import { formatHandoff } from './handoff';
 /** "pi" is the cloud Agent: OpenKino's own pi process over ACP. */
-export type AcpKind = "claude" | "codex" | "antigravity" | "pi";
+export type AcpKind = 'claude' | 'codex' | 'antigravity' | 'pi';
 /** The ACP agent behind a local source; the cloud has none. */
 export const acpKind = (source: AgentSource): AcpKind | undefined =>
-  source === "claude-local"
-    ? "claude"
-    : source === "codex-local"
-      ? "codex"
-      : source === "antigravity-local"
-        ? "antigravity"
+  source === 'claude-local'
+    ? 'claude'
+    : source === 'codex-local'
+      ? 'codex'
+      : source === 'antigravity-local'
+        ? 'antigravity'
         : undefined;
 export type AgentCatalog = { config?: AgentSessionConfig; modes?: AgentSessionModes };
 type AgentPreferences = {
@@ -38,7 +38,7 @@ type RetractRecord = { retracted: string[] };
  * messages that session has seen: the ones after it were answered by another agent and are handed over on its next send.
  */
 type NativeSession = { id: string; through: number };
-type ChatMeta = Pick<AgentChatState, "sessionId" | "source" | "model"> & {
+type ChatMeta = Pick<AgentChatState, 'sessionId' | 'source' | 'model'> & {
   title?: string;
   providerSessions?: Partial<Record<AgentSource, NativeSession>>;
   createdAt: number;
@@ -50,7 +50,7 @@ const isStreamDelta = (patch: Partial<AgentPart>) => {
   const keys = Object.keys(patch);
   return (
     keys.length === 1 &&
-    (keys[0] === "text" || (keys[0] === "input" && typeof (patch as { input?: unknown }).input === "string"))
+    (keys[0] === 'text' || (keys[0] === 'input' && typeof (patch as { input?: unknown }).input === 'string'))
   );
 };
 /**
@@ -68,9 +68,9 @@ export class ChatStore {
   private readonly liveStates = new Map<
     string,
     {
-      stalled?: import("../../../../packages/shared/ipc/agent-chat-contract").AgentStalled;
-      plan?: import("../../../../packages/shared/ipc/agent-chat-contract").AgentPlan;
-      elicitation?: import("../../../../packages/shared/ipc/agent-chat-contract").AgentElicitation;
+      stalled?: import('../../../../packages/shared/ipc/agent-chat-contract').AgentStalled;
+      plan?: import('../../../../packages/shared/ipc/agent-chat-contract').AgentPlan;
+      elicitation?: import('../../../../packages/shared/ipc/agent-chat-contract').AgentElicitation;
     }
   >();
   constructor(
@@ -83,44 +83,44 @@ export class ChatStore {
     return run;
   }
   publishModes(projectId: string, chatId: string, modes: AgentSessionModes) {
-    this.notify?.(projectId, chatId, { type: "modes", modes });
+    this.notify?.(projectId, chatId, { type: 'modes', modes });
   }
   /** The main process alone knows whether a chat's turn runs; a reopened panel learns it from these events. */
   publishRunning(projectId: string, chatId: string, running: boolean) {
-    this.notify?.(projectId, chatId, { type: "running", running });
+    this.notify?.(projectId, chatId, { type: 'running', running });
   }
   publishStalled(
     projectId: string,
     chatId: string,
-    stalled: import("../../../../packages/shared/ipc/agent-chat-contract").AgentStalled | undefined,
+    stalled: import('../../../../packages/shared/ipc/agent-chat-contract').AgentStalled | undefined,
   ) {
     this.live(chatId).stalled = stalled;
-    this.notify?.(projectId, chatId, { type: "stalled", stalled });
+    this.notify?.(projectId, chatId, { type: 'stalled', stalled });
   }
   publishConfig(
     projectId: string,
     chatId: string,
-    config: import("../../../../packages/shared/ipc/agent-chat-contract").AgentSessionConfig,
+    config: import('../../../../packages/shared/ipc/agent-chat-contract').AgentSessionConfig,
   ) {
-    this.notify?.(projectId, chatId, { type: "config", config });
+    this.notify?.(projectId, chatId, { type: 'config', config });
   }
   /** `undefined` once the turn ends; the adapter sends a fresh plan in the next turn. */
   publishPlan(
     projectId: string,
     chatId: string,
-    plan: import("../../../../packages/shared/ipc/agent-chat-contract").AgentPlan | undefined,
+    plan: import('../../../../packages/shared/ipc/agent-chat-contract').AgentPlan | undefined,
   ) {
     this.live(chatId).plan = plan;
-    this.notify?.(projectId, chatId, { type: "plan", plan });
+    this.notify?.(projectId, chatId, { type: 'plan', plan });
   }
   /** `undefined` once the question is answered or abandoned. */
   publishElicitation(
     projectId: string,
     chatId: string,
-    elicitation: import("../../../../packages/shared/ipc/agent-chat-contract").AgentElicitation | undefined,
+    elicitation: import('../../../../packages/shared/ipc/agent-chat-contract').AgentElicitation | undefined,
   ) {
     this.live(chatId).elicitation = elicitation;
-    this.notify?.(projectId, chatId, { type: "elicitation", elicitation });
+    this.notify?.(projectId, chatId, { type: 'elicitation', elicitation });
   }
   /** The plan and open question of a running turn, for a panel that subscribes mid-turn. Memory only, like the turn itself. */
   live(chatId: string) {
@@ -145,31 +145,31 @@ export class ChatStore {
   private dir(projectId: string, chatId: string) {
     return join(
       this.dataRoot,
-      "agent",
-      "projects",
-      this.safeId("projectId", projectId),
-      "chats",
-      this.safeId("chatId", chatId),
+      'agent',
+      'projects',
+      this.safeId('projectId', projectId),
+      'chats',
+      this.safeId('chatId', chatId),
     );
   }
   /** Keeps each file beside the chat, where the agent can read it by path. */
   async saveAttachments(projectId: string, chatId: string, attachments: AgentAttachment[]) {
-    const dir = join(this.dir(projectId, chatId), "attachments");
+    const dir = join(this.dir(projectId, chatId), 'attachments');
     return await Promise.all(
       attachments.map(async attachment => {
         const fileDir = join(dir, randomUUID());
         await mkdir(fileDir, { recursive: true, mode: 0o700 });
         const path = join(fileDir, basename(attachment.name));
-        await writeFile(path, Buffer.from(attachment.data, "base64"), { mode: 0o600 });
+        await writeFile(path, Buffer.from(attachment.data, 'base64'), { mode: 0o600 });
         return { ...attachment, path };
       }),
     );
   }
   private metaPath(projectId: string, chatId: string) {
-    return join(this.dir(projectId, chatId), "chat.json");
+    return join(this.dir(projectId, chatId), 'chat.json');
   }
   private transcriptPath(projectId: string, chatId: string) {
-    return join(this.dir(projectId, chatId), "transcript.jsonl");
+    return join(this.dir(projectId, chatId), 'transcript.jsonl');
   }
   /** Agent identity only (no messages), for analytics. */
   async agentOf(projectId: string, chatId: string) {
@@ -177,7 +177,7 @@ export class ChatStore {
     return { source: meta.source, model: meta.model };
   }
   private async readMeta(projectId: string, chatId: string): Promise<ChatMeta> {
-    return JSON.parse(await readFile(this.metaPath(projectId, chatId), "utf8"));
+    return JSON.parse(await readFile(this.metaPath(projectId, chatId), 'utf8'));
   }
   // Every writer loads through here first, and concurrent loads share one promise, so all of them mutate one array.
   private messages(projectId: string, chatId: string): Promise<AgentMessage[]> {
@@ -189,19 +189,19 @@ export class ChatStore {
     return loading;
   }
   private async load(projectId: string, chatId: string) {
-    const text = await readFile(this.transcriptPath(projectId, chatId), "utf8");
+    const text = await readFile(this.transcriptPath(projectId, chatId), 'utf8');
     // A line without its newline was cut off by a crash mid-append.
-    const lines = text.split("\n").slice(0, -1).filter(Boolean);
+    const lines = text.split('\n').slice(0, -1).filter(Boolean);
     const byId = new Map<string, AgentMessage>();
     for (const line of lines) {
       const record: AgentMessage | PartRecord | RetractRecord = JSON.parse(line);
-      if ("retracted" in record) for (const id of record.retracted) byId.delete(id);
-      else if ("part" in record) byId.get(record.messageId)!.parts[record.index] = record.part;
+      if ('retracted' in record) for (const id of record.retracted) byId.delete(id);
+      else if ('part' in record) byId.get(record.messageId)!.parts[record.index] = record.part;
       else byId.set(record.id, record);
     }
     const messages = [...byId.values()];
     // Compact once per load, so snapshots from earlier runs and a torn line do not pile up.
-    if (lines.length !== messages.length || (!text.endsWith("\n") && text.length))
+    if (lines.length !== messages.length || (!text.endsWith('\n') && text.length))
       await this.writeTranscript(projectId, chatId, messages);
     return messages;
   }
@@ -209,16 +209,16 @@ export class ChatStore {
     const dir = this.dir(projectId, chatId);
     await mkdir(dir, { recursive: true, mode: 0o700 });
     const metaTemp = `${this.metaPath(projectId, chatId)}.${randomUUID()}.tmp`;
-    await writeFile(metaTemp, JSON.stringify(meta) + "\n", { mode: 0o600 });
+    await writeFile(metaTemp, JSON.stringify(meta) + '\n', { mode: 0o600 });
     await rename(metaTemp, this.metaPath(projectId, chatId));
   }
   private async writeTranscript(projectId: string, chatId: string, messages: AgentMessage[]) {
     const temp = `${this.transcriptPath(projectId, chatId)}.${randomUUID()}.tmp`;
-    await writeFile(temp, messages.map(message => JSON.stringify(message) + "\n").join(""), { mode: 0o600 });
+    await writeFile(temp, messages.map(message => JSON.stringify(message) + '\n').join(''), { mode: 0o600 });
     await rename(temp, this.transcriptPath(projectId, chatId));
   }
   private appendRecord(projectId: string, chatId: string, record: AgentMessage | PartRecord | RetractRecord) {
-    return appendFile(this.transcriptPath(projectId, chatId), JSON.stringify(record) + "\n", { mode: 0o600 });
+    return appendFile(this.transcriptPath(projectId, chatId), JSON.stringify(record) + '\n', { mode: 0o600 });
   }
   private streamKey(chatId: string, messageId: string, partId: string) {
     return `${chatId}:${messageId}:${partId}`;
@@ -236,7 +236,7 @@ export class ChatStore {
       messages.push(message);
       await this.appendRecord(projectId, chatId, message);
       this.changed(chatId, message.id, message.parts);
-      this.notify?.(projectId, chatId, { type: "message", message });
+      this.notify?.(projectId, chatId, { type: 'message', message });
       return message;
     });
   }
@@ -248,7 +248,7 @@ export class ChatStore {
       messages[index] = message;
       await this.appendRecord(projectId, chatId, message);
       this.changed(chatId, message.id, message.parts);
-      this.notify?.(projectId, chatId, { type: "message", message });
+      this.notify?.(projectId, chatId, { type: 'message', message });
       return message;
     });
   }
@@ -258,44 +258,44 @@ export class ChatStore {
     return this.serial(chatId, async () => {
       await this.appendRecord(projectId, chatId, { retracted: messageIds });
       messages.splice(0, messages.length, ...messages.filter(message => !messageIds.includes(message.id)));
-      this.notify?.(projectId, chatId, { type: "retracted", messageIds });
+      this.notify?.(projectId, chatId, { type: 'retracted', messageIds });
     });
   }
   /** Marks the last assistant message of the running turn as ended by the user's Stop; a turn that produced nothing has no message to mark. */
   async markStopped(projectId: string, chatId: string, stoppedAt: number) {
     const messages = await this.messages(projectId, chatId);
     return this.serial(chatId, async () => {
-      const lastUser = messages.map(message => message.role).lastIndexOf("user");
+      const lastUser = messages.map(message => message.role).lastIndexOf('user');
       const message = messages
         .slice(lastUser + 1)
         .reverse()
-        .find(item => item.role === "assistant" && item.parts.some(part => part.type !== "approval"));
+        .find(item => item.role === 'assistant' && item.parts.some(part => part.type !== 'approval'));
       if (!message) return;
       message.stoppedAt = stoppedAt;
       await this.appendRecord(projectId, chatId, message);
-      this.notify?.(projectId, chatId, { type: "message", message });
+      this.notify?.(projectId, chatId, { type: 'message', message });
     });
   }
   /** A tool result can carry base64 images (a Read of a photo, a contact sheet); each is kept as a file beside the chat and the transcript holds its URL, not megabytes of base64. */
   private async storeToolImages(projectId: string, chatId: string, value: unknown): Promise<unknown> {
     if (Array.isArray(value)) return Promise.all(value.map(item => this.storeToolImages(projectId, chatId, item)));
-    if (!value || typeof value !== "object") return value;
+    if (!value || typeof value !== 'object') return value;
     const block = value as {
       type?: unknown;
       data?: unknown;
       mimeType?: string;
       source?: { data?: unknown; media_type?: string };
     };
-    const data = block.type === "image" ? (block.data ?? block.source?.data) : undefined;
-    if (typeof data === "string") {
+    const data = block.type === 'image' ? (block.data ?? block.source?.data) : undefined;
+    if (typeof data === 'string') {
       const mimeType = block.mimeType ?? block.source!.media_type!;
-      const dir = join(this.dir(projectId, chatId), "tool-images");
+      const dir = join(this.dir(projectId, chatId), 'tool-images');
       await mkdir(dir, { recursive: true, mode: 0o700 });
-      const rawExt = (mimeType.split("/")[1] ?? "png").toLowerCase().replace(/[^a-z0-9]/g, "");
-      const ext = ["png", "jpeg", "jpg", "webp", "gif"].includes(rawExt) ? rawExt : "png";
-      const path = join(dir, `${createHash("sha256").update(data).digest("hex").slice(0, 32)}.${ext}`);
-      await writeFile(path, Buffer.from(data, "base64"), { mode: 0o600 });
-      return { type: "image", mimeType, url: `studio-media://agent-file/?path=${encodeURIComponent(path)}` };
+      const rawExt = (mimeType.split('/')[1] ?? 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const ext = ['png', 'jpeg', 'jpg', 'webp', 'gif'].includes(rawExt) ? rawExt : 'png';
+      const path = join(dir, `${createHash('sha256').update(data).digest('hex').slice(0, 32)}.${ext}`);
+      await writeFile(path, Buffer.from(data, 'base64'), { mode: 0o600 });
+      return { type: 'image', mimeType, url: `studio-media://agent-file/?path=${encodeURIComponent(path)}` };
     }
     return Object.fromEntries(
       await Promise.all(
@@ -307,25 +307,25 @@ export class ChatStore {
   async appendPart(projectId: string, chatId: string, messageId: string, part: AgentPart) {
     const messages = await this.messages(projectId, chatId);
     return this.serial(chatId, async () => {
-      if ("output" in part)
+      if ('output' in part)
         part = { ...part, output: await this.storeToolImages(projectId, chatId, part.output) } as AgentPart;
       const message = messages.find(item => item.id === messageId);
       if (!message) throw new Error(`message not found: ${messageId}`);
       const index = message.parts.push(part) - 1;
       await this.appendRecord(projectId, chatId, { messageId, index, part });
       this.changed(chatId, messageId, [part]);
-      this.notify?.(projectId, chatId, { type: "part", messageId, part });
+      this.notify?.(projectId, chatId, { type: 'part', messageId, part });
       return part;
     });
   }
   async updatePart(projectId: string, chatId: string, messageId: string, partId: string, patch: Partial<AgentPart>) {
     const messages = await this.messages(projectId, chatId);
     return this.serial(chatId, async () => {
-      if ("output" in patch)
+      if ('output' in patch)
         patch = { ...patch, output: await this.storeToolImages(projectId, chatId, patch.output) } as Partial<AgentPart>;
       const message = messages.find(item => item.id === messageId);
       if (!message) throw new Error(`message not found: ${messageId}`);
-      const index = message.parts.findIndex(part => "id" in part && part.id === partId);
+      const index = message.parts.findIndex(part => 'id' in part && part.id === partId);
       if (index < 0) throw new Error(`part not found: ${partId}`);
       message.parts[index] = { ...message.parts[index], ...patch } as AgentPart;
       const streamKey = this.streamKey(chatId, messageId, partId);
@@ -340,28 +340,28 @@ export class ChatStore {
         await this.appendRecord(projectId, chatId, { messageId, index, part: message.parts[index] });
       }
       this.changed(chatId, messageId, [message.parts[index]]);
-      this.notify?.(projectId, chatId, { type: "part", messageId, part: message.parts[index] });
+      this.notify?.(projectId, chatId, { type: 'part', messageId, part: message.parts[index] });
       return message.parts[index];
     });
   }
   private preferencesPath() {
-    return join(this.dataRoot, "agent", "preferences.json");
+    return join(this.dataRoot, 'agent', 'preferences.json');
   }
   private async readPreferences(): Promise<AgentPreferences> {
     try {
-      return JSON.parse(await readFile(this.preferencesPath(), "utf8"));
+      return JSON.parse(await readFile(this.preferencesPath(), 'utf8'));
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
       throw error;
     }
   }
   private updatePreferences(change: (preferences: AgentPreferences) => void) {
-    return this.serial("preferences", async () => {
+    return this.serial('preferences', async () => {
       const preferences = await this.readPreferences();
       change(preferences);
-      await mkdir(join(this.dataRoot, "agent"), { recursive: true, mode: 0o700 });
+      await mkdir(join(this.dataRoot, 'agent'), { recursive: true, mode: 0o700 });
       const temp = `${this.preferencesPath()}.${randomUUID()}.tmp`;
-      await writeFile(temp, JSON.stringify(preferences) + "\n", { mode: 0o600 });
+      await writeFile(temp, JSON.stringify(preferences) + '\n', { mode: 0o600 });
       await rename(temp, this.preferencesPath());
     });
   }
@@ -477,13 +477,13 @@ export class ChatStore {
     });
   }
   async listChats(projectId: string) {
-    const { readdir } = await import("node:fs/promises");
-    const root = join(this.dataRoot, "agent", "projects", projectId, "chats");
+    const { readdir } = await import('node:fs/promises');
+    const root = join(this.dataRoot, 'agent', 'projects', projectId, 'chats');
     let names: string[];
     try {
       names = await readdir(root);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
       throw error;
     }
     const entries = await Promise.all(
@@ -491,7 +491,7 @@ export class ChatStore {
         try {
           return await this.state(projectId, name);
         } catch (error) {
-          if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+          if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
           throw error;
         }
       }),
@@ -500,13 +500,13 @@ export class ChatStore {
   }
   /** Lightweight metadata list (reads only chat.json, skipping full transcript.jsonl parsing). */
   async listChatSummaries(projectId: string) {
-    const { readdir } = await import("node:fs/promises");
-    const root = join(this.dataRoot, "agent", "projects", projectId, "chats");
+    const { readdir } = await import('node:fs/promises');
+    const root = join(this.dataRoot, 'agent', 'projects', projectId, 'chats');
     let names: string[];
     try {
       names = await readdir(root);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
       throw error;
     }
     const metas = await Promise.all(names.map(name => this.readMeta(projectId, name).catch(() => undefined)));

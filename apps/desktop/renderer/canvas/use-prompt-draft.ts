@@ -1,20 +1,20 @@
-import { useEffect, useInsertionEffect, useMemo, useRef, useState } from "react";
-import type { CanvasNode } from "../../../../packages/shared/ipc/types";
+import { useEffect, useInsertionEffect, useMemo, useRef, useState } from 'react';
+import type { CanvasNode } from '../../../../packages/shared/ipc/types';
 import {
   hasPromptReferences,
   normalizePromptDocument,
   promptDocumentFromText,
   promptDocumentText,
   type PromptDocument,
-} from "../../../../packages/shared/media/prompt-document";
-import type { Dispatch } from "../App";
+} from '../../../../packages/shared/media/prompt-document';
+import type { Dispatch } from '../App';
 import {
   getProjectTextDraft,
   registerProjectDraft,
   retainProjectTextDraft,
   releaseProjectTextDraft,
   serializeProjectDraftWrite,
-} from "./draft-registry";
+} from './draft-registry';
 
 type Snapshot = {
   prompt: string | null;
@@ -66,9 +66,9 @@ export function usePromptDraft(projectId: string, node: CanvasNode, dispatch: Di
       const next = decode(writing);
       const saved = await latest.current.dispatch(
         {
-          type: "set_node_prompt",
+          type: 'set_node_prompt',
           nodeId: node.id,
-          prompt: next.prompt ?? "",
+          prompt: next.prompt ?? '',
           promptDocument: next.promptDocument,
           expected: decode(base),
         },
@@ -122,8 +122,8 @@ export function usePromptDraft(projectId: string, node: CanvasNode, dispatch: Di
   };
   const value = useMemo(() => decode(state.value), [state, state.value, version]);
   return {
-    document: value.promptDocument ?? promptDocumentFromText(value.prompt ?? ""),
-    prompt: value.prompt ?? "",
+    document: value.promptDocument ?? promptDocumentFromText(value.prompt ?? ''),
+    prompt: value.prompt ?? '',
     storedDocument: value.promptDocument ?? undefined,
     conflict: state.conflict,
     failed,
@@ -155,9 +155,9 @@ export function usePromptDraft(projectId: string, node: CanvasNode, dispatch: Di
       try {
         await state.reload(async () => {
           const current = await window.studio.loadProject();
-          if (current.id !== projectId) throw new Error("项目已切换");
+          if (current.id !== projectId) throw new Error('项目已切换');
           const live = current.nodes.find(item => item.id === node.id);
-          if (!live) throw new Error("节点已移除");
+          if (!live) throw new Error('节点已移除');
           return encode(snapshot(live));
         });
         if (alive.current) {

@@ -1,12 +1,12 @@
-import { randomUUID } from "node:crypto";
-import type { ProjectStore } from "./storage";
-import type { Project, TaskStatus } from "../../../../packages/shared/ipc/types";
+import { randomUUID } from 'node:crypto';
+import type { ProjectStore } from './storage';
+import type { Project, TaskStatus } from '../../../../packages/shared/ipc/types';
 import type {
   CanvasTaskEvent,
   CanvasWaitEventsArgs,
   CanvasWaitEventsResult,
-} from "../../../../packages/shared/domain/canvas-events";
-import { canvasNodeLink } from "../../../../packages/shared/domain/canvas-link";
+} from '../../../../packages/shared/domain/canvas-events';
+import { canvasNodeLink } from '../../../../packages/shared/domain/canvas-link';
 
 /** Process-local receipts only. Observe the shared post-persistence commit point,
  * so every provider and GUI/Agent submission follows the same event contract. */
@@ -34,9 +34,9 @@ export class CanvasTaskEvents {
     const state = this.projects.get(project.id) ?? this.seed({ ...project, tasks: [] });
     for (const task of project.tasks) {
       const previous = state.statuses.get(task.id);
-      if (previous === task.status || !["succeeded", "failed", "cancelled", "interrupted"].includes(task.status))
+      if (previous === task.status || !['succeeded', 'failed', 'cancelled', 'interrupted'].includes(task.status))
         continue;
-      const status = task.status as CanvasTaskEvent["status"];
+      const status = task.status as CanvasTaskEvent['status'];
       this.events.push({
         seq: ++state.seq,
         projectId: project.id,
@@ -101,7 +101,7 @@ export class CanvasTaskEvents {
         clearTimeout(timer);
         clearInterval(checkTimer);
         this.listeners.delete(check);
-        combined.removeEventListener("abort", abort);
+        combined.removeEventListener('abort', abort);
       };
       const check = (timedOut = false) => {
         try {
@@ -122,7 +122,7 @@ export class CanvasTaskEvents {
         reject(combined.reason);
       };
       this.listeners.add(check);
-      combined.addEventListener("abort", abort, { once: true });
+      combined.addEventListener('abort', abort, { once: true });
       const timer = setTimeout(() => check(true), args.waitMs);
       // Window navigation invalidates a binding even without a task commit.
       const checkTimer = setInterval(() => check(), 250);

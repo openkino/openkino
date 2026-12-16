@@ -1,17 +1,17 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 const coordinate = z.number().finite().min(-1_000_000).max(1_000_000);
 const point = z.object({ x: coordinate, y: coordinate }).strict();
 /** Zoom is source pixels per backing-pixel scale, never a fit multiplier. */
-export const imageViewportCommandSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("get_state") }).strict(),
-  z.object({ action: z.literal("fit") }).strict(),
+export const imageViewportCommandSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('get_state') }).strict(),
+  z.object({ action: z.literal('fit') }).strict(),
   z
-    .object({ action: z.literal("set_zoom"), zoom: z.number().finite().min(0.05).max(16), anchor: point.optional() })
+    .object({ action: z.literal('set_zoom'), zoom: z.number().finite().min(0.05).max(16), anchor: point.optional() })
     .strict(),
-  z.object({ action: z.literal("pan"), dx: coordinate, dy: coordinate }).strict(),
-  z.object({ action: z.literal("locate"), x: coordinate, y: coordinate }).strict(),
-  z.object({ action: z.literal("set_pan_mode"), enabled: z.boolean() }).strict(),
+  z.object({ action: z.literal('pan'), dx: coordinate, dy: coordinate }).strict(),
+  z.object({ action: z.literal('locate'), x: coordinate, y: coordinate }).strict(),
+  z.object({ action: z.literal('set_pan_mode'), enabled: z.boolean() }).strict(),
 ]);
 export type ImageViewportCommand = z.infer<typeof imageViewportCommandSchema>;
 export interface ImageViewportState {
@@ -19,7 +19,7 @@ export interface ImageViewportState {
   height: number;
   stage: { width: number; height: number };
   dpr: number;
-  mode: "fit" | "absolute";
+  mode: 'fit' | 'absolute';
   zoom: number;
   center: { x: number; y: number };
   revision: number;
@@ -45,14 +45,15 @@ const metricsSchema = z
     dpr: z.number().finite().min(0.1).max(16),
   })
   .strict()
-  .refine(metrics => metrics.width * metrics.height <= 100_000_000, { message: "图片总像素超过 1 亿" });
+  .refine(metrics => metrics.width * metrics.height <= 100_000_000, { message: '图片总像素超过 1 亿' });
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
-function resolve(state: Omit<ImageViewportState, "cssScale" | "visibleRect">): ImageViewportState {
+
+function resolve(state: Omit<ImageViewportState, 'cssScale' | 'visibleRect'>): ImageViewportState {
   const fit = Math.max(
     0.000001,
     Math.min(Math.max(1, state.stage.width - 32) / state.width, Math.max(1, state.stage.height - 32) / state.height),
   );
-  const cssScale = state.mode === "fit" ? fit : state.zoom / state.dpr;
+  const cssScale = state.mode === 'fit' ? fit : state.zoom / state.dpr;
   const extentX = Math.min(state.width, state.stage.width / cssScale),
     extentY = Math.min(state.height, state.stage.height / cssScale);
   const center = {
@@ -72,11 +73,12 @@ function resolve(state: Omit<ImageViewportState, "cssScale" | "visibleRect">): I
     },
   };
 }
+
 export function createImageViewport(input: ImageViewportMetrics): ImageViewportState {
   const metrics = metricsSchema.parse(input);
   return resolve({
     ...metrics,
-    mode: "fit",
+    mode: 'fit',
     zoom: 1,
     center: { x: metrics.width / 2, y: metrics.height / 2 },
     revision: 0,
@@ -110,29 +112,29 @@ export function imageViewportStagePoint(state: ImageViewportState, p: { x: numbe
 }
 export function applyImageViewportCommand(state: ImageViewportState, input: ImageViewportCommand): ImageViewportState {
   const command = imageViewportCommandSchema.parse(input);
-  if (command.action === "get_state") return state;
-  if (command.action === "fit")
+  if (command.action === 'get_state') return state;
+  if (command.action === 'fit')
     return resolve({
       ...state,
-      mode: "fit",
+      mode: 'fit',
       center: { x: state.width / 2, y: state.height / 2 },
       revision: state.revision + 1,
     });
-  if (command.action === "set_pan_mode") return { ...state, panMode: command.enabled, revision: state.revision + 1 };
-  if (command.action === "pan")
+  if (command.action === 'set_pan_mode') return { ...state, panMode: command.enabled, revision: state.revision + 1 };
+  if (command.action === 'pan')
     return resolve({
       ...state,
       center: { x: state.center.x + command.dx, y: state.center.y + command.dy },
       revision: state.revision + 1,
     });
-  if (command.action === "locate")
+  if (command.action === 'locate')
     return resolve({ ...state, center: { x: command.x, y: command.y }, revision: state.revision + 1 });
   const anchor = command.anchor ?? { x: state.stage.width / 2, y: state.stage.height / 2 };
   const source = imageViewportSourcePoint(state, anchor),
     scale = command.zoom / state.dpr;
   return resolve({
     ...state,
-    mode: "absolute",
+    mode: 'absolute',
     zoom: command.zoom,
     center: {
       x: source.x - (anchor.x - state.stage.width / 2) / scale,

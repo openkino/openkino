@@ -1,10 +1,10 @@
-import { imageTransformSchema } from "./image-editing";
-import { mapDoodleFrame, multiplyDoodleMatrix, type DoodleMark, type DoodleMatrix } from "./image-doodle";
-import type { NativeAPI } from "../ipc/types";
+import { imageTransformSchema } from './image-editing';
+import { mapDoodleFrame, multiplyDoodleMatrix, type DoodleMark, type DoodleMatrix } from './image-doodle';
+import type { NativeAPI } from '../ipc/types';
 
-export type ImageLayerEdit = Parameters<NativeAPI["editImage"]>[0];
+export type ImageLayerEdit = Parameters<NativeAPI['editImage']>[0];
 export const preservesDoodleLayer = (operation: string) =>
-  ["crop", "resize", "split", "transform", "convert"].includes(operation);
+  ['crop', 'resize', 'split', 'transform', 'convert'].includes(operation);
 
 /** Original SVG units -> output SVG units. Control points are never clipped. */
 export function imageLayerEditMatrix(
@@ -14,14 +14,14 @@ export function imageLayerEditMatrix(
   index = 0,
 ): DoodleMatrix {
   let pixels: DoodleMatrix = [1, 0, 0, 1, 0, 0];
-  if (input.operation === "crop") pixels = [1, 0, 0, 1, -(input.x ?? 0), -(input.y ?? 0)];
-  else if (input.operation === "split") {
+  if (input.operation === 'crop') pixels = [1, 0, 0, 1, -(input.x ?? 0), -(input.y ?? 0)];
+  else if (input.operation === 'split') {
     const grid = input.grid ?? 2,
       x = index % grid,
       y = Math.floor(index / grid);
     pixels = [1, 0, 0, 1, -Math.floor((x * old.width) / grid), -Math.floor((y * old.height) / grid)];
-  } else if (input.operation === "resize") pixels = [next.width / old.width, 0, 0, next.height / old.height, 0, 0];
-  else if (input.operation === "transform") {
+  } else if (input.operation === 'resize') pixels = [next.width / old.width, 0, 0, next.height / old.height, 0, 0];
+  else if (input.operation === 'transform') {
     const transform = imageTransformSchema.parse({
       rotation: input.rotation,
       flipHorizontal: input.flipHorizontal,

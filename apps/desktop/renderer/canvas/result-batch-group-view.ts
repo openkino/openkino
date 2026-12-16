@@ -1,6 +1,6 @@
-import type { CanvasNode } from "../../../../packages/shared/ipc/types";
-import { inlineStackFootprint } from "../../../../packages/shared/domain/stack-footprint";
-import type { BatchPlacement, BatchRect } from "./result-batch-placement";
+import type { CanvasNode } from '../../../../packages/shared/ipc/types';
+import { inlineStackFootprint } from '../../../../packages/shared/domain/stack-footprint';
+import type { BatchPlacement, BatchRect } from './result-batch-placement';
 
 export interface BatchGroupFrame {
   groupId: string;
@@ -44,7 +44,7 @@ export function batchGroupFrames(
   while (parentId && !seen.has(parentId)) {
     seen.add(parentId);
     const group = byId.get(parentId);
-    if (!group || group.kind !== "group") break;
+    if (!group || group.kind !== 'group') break;
     const original = rectOf(group);
     // BatchPlacement's groupFrame is optional so callers without a parent group
     // can use the same placement API.

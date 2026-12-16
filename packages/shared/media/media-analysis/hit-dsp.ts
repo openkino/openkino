@@ -114,6 +114,7 @@ export function pickEnvelope(x: Float64Array, minDistance: number, relative: num
 }
 
 type SOS = [number, number, number, number, number]; // b0,b1,b2,a1,a2 (a0=1)
+
 function butterBand(sampleRate: number, lo: number, hi: number): SOS[] {
   // Prototype poles -> analog bandpass -> bilinear transform. Like scipy butter(4).
   const fs2 = 2 * sampleRate,
@@ -148,6 +149,7 @@ function butterBand(sampleRate: number, lo: number, hi: number): SOS[] {
   for (let i = 0; i < 3; i++) sos[0][i] *= gain;
   return sos;
 }
+
 function filter(data: Float64Array, sos: SOS[]): void {
   for (const [b0, b1, b2, a1, a2] of sos) {
     const steady = (data[0] * (b0 + b1 + b2)) / (1 + a1 + a2);
@@ -162,6 +164,7 @@ function filter(data: Float64Array, sos: SOS[]): void {
     }
   }
 }
+
 /** V7 1-ms zero-phase, band-limited RMS. Full PCM temporary is reused per band. */
 export function bandEnvelope(
   pcm: Float32Array,

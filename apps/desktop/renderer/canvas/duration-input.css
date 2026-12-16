@@ -48,7 +48,7 @@
 .duration-number::-webkit-inner-spin-button {
   appearance: none;
 }
-.duration-number[aria-invalid="true"] {
+.duration-number[aria-invalid='true'] {
   border-color: #c78854;
 }
 .duration-slider:focus-visible,

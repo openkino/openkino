@@ -1,20 +1,20 @@
-import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
-import { useEffect, useRef, useState } from "react";
-import { X, LoaderCircle, Check } from "lucide-react";
-import type { CanvasNode, Project } from "../../../../packages/shared/ipc/types";
-import type { ImageEnhanceInfo } from "../../../../packages/shared/media/image-upscale";
-import { UPSCALE_INPUT_PIXELS, UPSCALE_OUTPUT_PIXELS } from "../../../../packages/shared/media/image-upscale";
-import { uid } from "./ui";
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import { Select } from "../shared-ui/Select";
-import type { DesktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
-import { stepRunErrorMessage } from "../../../../packages/shared/domain/step-run-errors";
+import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
+import { useEffect, useRef, useState } from 'react';
+import { X, LoaderCircle, Check } from 'lucide-react';
+import type { CanvasNode, Project } from '../../../../packages/shared/ipc/types';
+import type { ImageEnhanceInfo } from '../../../../packages/shared/media/image-upscale';
+import { UPSCALE_INPUT_PIXELS, UPSCALE_OUTPUT_PIXELS } from '../../../../packages/shared/media/image-upscale';
+import { uid } from './ui';
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import { Select } from '../shared-ui/Select';
+import type { DesktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
+import { stepRunErrorMessage } from '../../../../packages/shared/domain/step-run-errors';
 import type {
   ImageProtectionRegion,
   ImageUpscaleProcessingMode,
-} from "../../../../packages/shared/media/image-upscale";
-import { ImageEnhanceProtection } from "./ImageEnhanceProtection";
-import "./image-cutout.css";
+} from '../../../../packages/shared/media/image-upscale';
+import { ImageEnhanceProtection } from './ImageEnhanceProtection';
+import './image-cutout.css';
 interface Props {
   project: Project;
   node: CanvasNode;
@@ -29,14 +29,14 @@ export function ImageEnhanceEditor({ project, node, onClose, onCreated, notify }
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
     [uncertain, setUncertain] = useState(false),
-    [error, setError] = useState<string | DesktopMessage>("");
+    [error, setError] = useState<string | DesktopMessage>('');
   const [scale, setScale] = useState<2 | 4>(2),
     [strength, setStrength] = useState(0.5),
     [cancelled, setCancelled] = useState(false);
   const [regions, setRegions] = useState<ImageProtectionRegion[]>([]),
     [drawing, setDrawing] = useState(false),
     [feather, setFeather] = useState(8);
-  const [processingMode, setProcessingMode] = useState<ImageUpscaleProcessingMode>("auto");
+  const [processingMode, setProcessingMode] = useState<ImageUpscaleProcessingMode>('auto');
   const mounted = useRef(false),
     generation = useRef(0),
     operation = useRef<string | undefined>(undefined),
@@ -71,18 +71,18 @@ export function ImageEnhanceEditor({ project, node, onClose, onCreated, notify }
   }, [source]);
   const limit = info
     ? info.width * info.height > UPSCALE_INPUT_PIXELS || Math.max(info.width, info.height) > 4096
-      ? t("imageEnhance.inputLimit")
+      ? t('imageEnhance.inputLimit')
       : info.width * info.height * scale * scale > UPSCALE_OUTPUT_PIXELS
-        ? t("imageEnhance.outputLimit")
+        ? t('imageEnhance.outputLimit')
         : strength > 0 && !info.available
-          ? t("imageEnhance.missingHelper")
-          : ""
-    : "";
+          ? t('imageEnhance.missingHelper')
+          : ''
+    : '';
   const close = () => {
     if (!busy) onClose();
   };
   const complete = (ids: string[]) => {
-    notify(strength === 0 ? { id: "imageEnhance.scaled" } : { id: "imageEnhance.enhanced" });
+    notify(strength === 0 ? { id: 'imageEnhance.scaled' } : { id: 'imageEnhance.enhanced' });
     onCreated?.(ids);
     onClose();
   };
@@ -91,7 +91,7 @@ export function ImageEnhanceEditor({ project, node, onClose, onCreated, notify }
     operation.current ??= uid();
     running.current = true;
     setBusy(true);
-    setError("");
+    setError('');
     setCancelled(false);
     try {
       const result = await window.studio.commitImageEnhance({
@@ -106,11 +106,11 @@ export function ImageEnhanceEditor({ project, node, onClose, onCreated, notify }
         ...(regions.length ? { protectedRegions: regions, protectionFeather: feather } : {}),
       });
       if (!mounted.current) return;
-      if (result.state === "completed") complete(result.nodeIds ?? []);
+      if (result.state === 'completed') complete(result.nodeIds ?? []);
       else {
-        setError(result.message ?? { id: "imageEnhance.unknownSave" });
-        setUncertain(result.state !== "failed");
-        if (result.state === "failed") operation.current = undefined;
+        setError(result.message ?? { id: 'imageEnhance.unknownSave' });
+        setUncertain(result.state !== 'failed');
+        if (result.state === 'failed') operation.current = undefined;
       }
     } catch (e) {
       if (mounted.current) {
@@ -131,7 +131,7 @@ export function ImageEnhanceEditor({ project, node, onClose, onCreated, notify }
       });
       if (mounted.current) {
         setCancelled(result.cancelled);
-        if (!result.cancelled) setError({ id: "imageEnhance.unknownCancel" });
+        if (!result.cancelled) setError({ id: 'imageEnhance.unknownCancel' });
       }
     } catch (e) {
       if (mounted.current) setError(String(e));
@@ -146,12 +146,12 @@ export function ImageEnhanceEditor({ project, node, onClose, onCreated, notify }
         operationId: operation.current,
       });
       if (!mounted.current) return;
-      if (result.state === "completed") complete(result.nodeIds ?? []);
-      else if (result.state === "failed") {
+      if (result.state === 'completed') complete(result.nodeIds ?? []);
+      else if (result.state === 'failed') {
         setUncertain(false);
         operation.current = undefined;
-        setError(result.message ?? { id: "imageEnhance.notSaved" });
-      } else setError({ id: "imageEnhance.stillUnknown" });
+        setError(result.message ?? { id: 'imageEnhance.notSaved' });
+      } else setError({ id: 'imageEnhance.stillUnknown' });
     } catch (e) {
       if (mounted.current) setError(String(e));
     } finally {
@@ -162,19 +162,19 @@ export function ImageEnhanceEditor({ project, node, onClose, onCreated, notify }
     <div
       ref={dialog}
       tabIndex={-1}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("imageEnhance.title")}
-      className="cutout-editor image-enhance-editor"
+      role='dialog'
+      aria-modal='true'
+      aria-label={t('imageEnhance.title')}
+      className='cutout-editor image-enhance-editor'
       onKeyDown={e => {
-        if (e.key === "Escape") {
+        if (e.key === 'Escape') {
           e.stopPropagation();
           close();
         }
-        if (e.key === "Tab") {
+        if (e.key === 'Tab') {
           const items = [
             ...e.currentTarget.querySelectorAll<HTMLElement>(
-              "button:not(:disabled),input:not(:disabled),select:not(:disabled)",
+              'button:not(:disabled),input:not(:disabled),select:not(:disabled)',
             ),
           ];
           if (
@@ -190,14 +190,14 @@ export function ImageEnhanceEditor({ project, node, onClose, onCreated, notify }
     >
       <header>
         <div>
-          <strong>{t("imageEnhance.title")}</strong>
-          <span>{t("imageEnhance.local")}</span>
+          <strong>{t('imageEnhance.title')}</strong>
+          <span>{t('imageEnhance.local')}</span>
         </div>
-        <button aria-label={t("imageEnhance.close")} disabled={busy} onClick={close}>
+        <button aria-label={t('imageEnhance.close')} disabled={busy} onClick={close}>
           <X size={18} />
         </button>
       </header>
-      <div className="cutout-workspace">
+      <div className='cutout-workspace'>
         {info ? (
           <ImageEnhanceProtection
             src={resolveMediaUrl(source.asset.url)}
@@ -212,95 +212,95 @@ export function ImageEnhanceEditor({ project, node, onClose, onCreated, notify }
             }}
           />
         ) : (
-          <section className="cutout-stage cutout-bg-checker" aria-label={t("imageEnhance.sourcePreview")}>
-            {t("imageEnhance.sourceLoading")}
+          <section className='cutout-stage cutout-bg-checker' aria-label={t('imageEnhance.sourcePreview')}>
+            {t('imageEnhance.sourceLoading')}
           </section>
         )}
         <aside>
           <fieldset disabled={loading || busy || uncertain}>
-            <legend>{t("imageEnhance.output")}</legend>
+            <legend>{t('imageEnhance.output')}</legend>
             <label>
-              {t("imageEnhance.scale")}
+              {t('imageEnhance.scale')}
               <Select
-                size="sm"
-                aria-label={t("imageEnhance.scaleLabel")}
+                size='sm'
+                aria-label={t('imageEnhance.scaleLabel')}
                 disabled={loading || busy || uncertain}
                 value={String(scale)}
                 onChange={v => setScale(Number(v) as 2 | 4)}
                 options={[
-                  { value: "2", label: t("imageEnhance.scaleTwo") },
-                  { value: "4", label: t("imageEnhance.scaleFour") },
+                  { value: '2', label: t('imageEnhance.scaleTwo') },
+                  { value: '4', label: t('imageEnhance.scaleFour') },
                 ]}
               />
             </label>
             <label>
-              {t("imageEnhance.strength")}
+              {t('imageEnhance.strength')}
               <input
-                aria-label={t("imageEnhance.strengthLabel")}
-                type="range"
-                min="0"
-                max="1"
-                step=".05"
+                aria-label={t('imageEnhance.strengthLabel')}
+                type='range'
+                min='0'
+                max='1'
+                step='.05'
                 value={strength}
                 onChange={e => setStrength(Number(e.target.value))}
               />
             </label>
             <small>
               {Math.round(strength * 100)}%
-              {strength === 0 ? t("imageEnhance.interpolation") : t("imageEnhance.blended")}
+              {strength === 0 ? t('imageEnhance.interpolation') : t('imageEnhance.blended')}
             </small>
             <small>
               {info
                 ? `${info.width} × ${info.height} → ${info.width * scale} × ${info.height * scale}`
-                : t("imageEnhance.sourceLoading")}
+                : t('imageEnhance.sourceLoading')}
             </small>
           </fieldset>
           <fieldset disabled={loading || busy || uncertain || !valid}>
-            <legend>{t("imageEnhance.mode")}</legend>
+            <legend>{t('imageEnhance.mode')}</legend>
             <Select
-              size="sm"
-              aria-label={t("imageEnhance.modeLabel")}
+              size='sm'
+              aria-label={t('imageEnhance.modeLabel')}
               disabled={loading || busy || uncertain || !valid || strength === 0}
               value={processingMode}
               onChange={v => setProcessingMode(v as ImageUpscaleProcessingMode)}
               options={[
-                { value: "auto", label: t("imageEnhance.auto") },
-                { value: "compatibility", label: t("imageEnhance.compatible") },
-                { value: "balanced", label: t("imageEnhance.balanced") },
+                { value: 'auto', label: t('imageEnhance.auto') },
+                { value: 'compatibility', label: t('imageEnhance.compatible') },
+                { value: 'balanced', label: t('imageEnhance.balanced') },
               ]}
             />
-            <small>{t("imageEnhance.modeHelp")}</small>
+            <small>{t('imageEnhance.modeHelp')}</small>
           </fieldset>
           <fieldset disabled={loading || busy || uncertain || !valid}>
-            <legend>{t("imageEnhance.protect")}</legend>
+            <legend>{t('imageEnhance.protect')}</legend>
             <button aria-pressed={drawing} disabled={regions.length >= 20} onClick={() => setDrawing(value => !value)}>
-              {t("imageEnhance.drawRegion")}
+              {t('imageEnhance.drawRegion')}
             </button>
-            <small>{t("imageEnhance.protectHelp")}</small>
+            <small>{t('imageEnhance.protectHelp')}</small>
             {regions.length > 0 && (
               <>
                 <label>
-                  {t("imageEnhance.feather")}
+                  {t('imageEnhance.feather')}
                   <input
-                    aria-label={t("imageEnhance.featherLabel")}
-                    type="range"
-                    min="0"
-                    max="64"
-                    step="1"
+                    aria-label={t('imageEnhance.featherLabel')}
+                    type='range'
+                    min='0'
+                    max='64'
+                    step='1'
                     value={feather}
                     onChange={e => setFeather(Number(e.target.value))}
                   />
                 </label>
-                <small>{t("imageEnhance.featherDescription", { pixels: feather })}</small>
-                <ol className="enhance-protection-list">
+                <small>{t('imageEnhance.featherDescription', { pixels: feather })}</small>
+                <ol className='enhance-protection-list'>
                   {regions.map((r, i) => (
                     <li key={r.id}>
-                      <span>{t("imageEnhance.region", { ...r, index: i + 1 })}</span>
+                      <span>{t('imageEnhance.region', { ...r, index: i + 1 })}</span>
                       <button
-                        aria-label={t("imageEnhance.removeRegion", { index: i + 1 })}
+                        aria-label={t('imageEnhance.removeRegion', { index: i + 1 })}
                         onClick={() => setRegions(values => values.filter(v => v.id !== r.id))}
                       >
-                        {t("imageEnhance.remove")}
+                        {t('imageEnhance.remove')}
                       </button>
                     </li>
                   ))}
@@ -311,53 +311,53 @@ export function ImageEnhanceEditor({ project, node, onClose, onCreated, notify }
                     setDrawing(false);
                   }}
                 >
-                  {t("imageEnhance.clearRegions")}
+                  {t('imageEnhance.clearRegions')}
                 </button>
               </>
             )}
           </fieldset>
-          <p>{t("imageEnhance.aiChanges")}</p>
-          <small>{t("imageEnhance.limits")}</small>
+          <p>{t('imageEnhance.aiChanges')}</p>
+          <small>{t('imageEnhance.limits')}</small>
         </aside>
       </div>
       <footer>
         <div>
           {!valid ? (
-            <span role="alert">{t("imageEnhance.sourceChanged")}</span>
+            <span role='alert'>{t('imageEnhance.sourceChanged')}</span>
           ) : error || limit ? (
-            <span role="alert">
-              {typeof error === "object" ? t(error.id, error.values) : error ? stepRunErrorMessage(error) : limit}
+            <span role='alert'>
+              {typeof error === 'object' ? t(error.id, error.values) : error ? stepRunErrorMessage(error) : limit}
             </span>
           ) : (
             <span>
               {loading
-                ? t("imageEnhance.checking")
+                ? t('imageEnhance.checking')
                 : busy
                   ? cancelled
-                    ? t("imageEnhance.cancelling")
-                    : t("imageEnhance.working")
-                  : t("imageEnhance.saveHelp")}
+                    ? t('imageEnhance.cancelling')
+                    : t('imageEnhance.working')
+                  : t('imageEnhance.saveHelp')}
             </span>
           )}
-          {uncertain && operation.current && <small>{t("imageEnhance.operation", { id: operation.current })}</small>}
+          {uncertain && operation.current && <small>{t('imageEnhance.operation', { id: operation.current })}</small>}
         </div>
         {(busy || uncertain) && (
           <button disabled={cancelled} onClick={() => void cancel()}>
-            {t("imageEnhance.cancel")}
+            {t('imageEnhance.cancel')}
           </button>
         )}
         {uncertain && (
           <button disabled={busy} onClick={() => void status()}>
-            {t("imageEnhance.check")}
+            {t('imageEnhance.check')}
           </button>
         )}
         <button
           disabled={loading || busy || uncertain || !info || !valid || Boolean(limit)}
-          className="cutout-save"
+          className='cutout-save'
           onClick={() => void apply()}
         >
           {busy ? <LoaderCircle size={16} /> : <Check size={16} />}
-          {t("imageEnhance.save")}
+          {t('imageEnhance.save')}
         </button>
       </footer>
     </div>

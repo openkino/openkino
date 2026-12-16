@@ -1,5 +1,5 @@
-import type { PromptDocument } from "../media/prompt-document";
-import type { Project } from "../ipc/types";
+import type { PromptDocument } from '../media/prompt-document';
+import type { Project } from '../ipc/types';
 
 /** Only exact bindings formerly authored as mentions are eligible. Names and
  * asset IDs are not provenance; unrelated/manual attachments remain intact. */
@@ -12,17 +12,17 @@ export function obsoleteReferenceEdges(project: Project, nodeId: string, next?: 
   ];
   const prior = new Set(
     documents.flatMap(
-      d => d?.parts.flatMap(p => (p.type === "reference" ? [JSON.stringify([p.edgeId, p.sourceNodeId])] : [])) ?? [],
+      d => d?.parts.flatMap(p => (p.type === 'reference' ? [JSON.stringify([p.edgeId, p.sourceNodeId])] : [])) ?? [],
     ),
   );
   const active = new Set(
-    next?.parts.flatMap(p => (p.type === "reference" ? [JSON.stringify([p.edgeId, p.sourceNodeId])] : [])) ?? [],
+    next?.parts.flatMap(p => (p.type === 'reference' ? [JSON.stringify([p.edgeId, p.sourceNodeId])] : [])) ?? [],
   );
   return project.edges
     .filter(
       e =>
         e.target === nodeId &&
-        e.role !== "derived" &&
+        e.role !== 'derived' &&
         prior.has(JSON.stringify([e.id, e.source])) &&
         !active.has(JSON.stringify([e.id, e.source])),
     )

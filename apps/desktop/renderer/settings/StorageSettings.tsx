@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
-import { FolderOpen, HardDrive, LoaderCircle, Trash2 } from "lucide-react";
-import type { StorageSummary } from "../../../../packages/shared/ipc/desktop-diagnostics";
-import { SettingsRow } from "../canvas/SettingsRow";
-import { useDesktopLanguage } from "../shared-ui/desktop-language";
+import { useEffect, useState } from 'react';
+import { FolderOpen, HardDrive, LoaderCircle, Trash2 } from 'lucide-react';
+import type { StorageSummary } from '../../../../packages/shared/ipc/desktop-diagnostics';
+import { SettingsRow } from '../canvas/SettingsRow';
+import { useDesktopLanguage } from '../shared-ui/desktop-language';
 
 export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB"] as const;
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'] as const;
   let value = bytes;
   let index = 0;
   while (value >= 1024 && index < units.length - 1) {
@@ -17,8 +17,8 @@ export function formatBytes(bytes: number): string {
 }
 
 export function StorageSettings() {
-  const locale = useDesktopLanguage()?.locale ?? "en";
-  const en = locale === "en";
+  const locale = useDesktopLanguage()?.locale ?? 'en';
+  const en = locale === 'en';
   const [summary, setSummary] = useState<StorageSummary>();
   const [opening, setOpening] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -71,23 +71,23 @@ export function StorageSettings() {
     }
   };
 
-  const heading = en ? "Storage & cache" : "存储与缓存";
+  const heading = en ? 'Storage & cache' : '存储与缓存';
 
   const workspaceHint = summary ? (
-    <span className="settings-storage-meta">
-      <code className="settings-storage-path" title={summary.dataDir}>
+    <span className='settings-storage-meta'>
+      <code className='settings-storage-path' title={summary.dataDir}>
         {summary.dataDir}
       </code>
-      <span className="settings-storage-usage">
+      <span className='settings-storage-usage'>
         {en
           ? `Data used: ${formatBytes(summary.dataBytes)} · ${formatBytes(summary.freeBytes)} free`
           : `数据占用 ${formatBytes(summary.dataBytes)} · 磁盘可用 ${formatBytes(summary.freeBytes)}`}
       </span>
     </span>
   ) : en ? (
-    "Calculating storage usage…"
+    'Calculating storage usage…'
   ) : (
-    "正在统计存储占用…"
+    '正在统计存储占用…'
   );
 
   const cacheHint = summary
@@ -99,46 +99,46 @@ export function StorageSettings() {
         ? `Cache size: ${formatBytes(summary.cacheBytes)}`
         : `缓存占用：${formatBytes(summary.cacheBytes)}`
     : en
-      ? "Reading cache size…"
-      : "正在统计缓存大小…";
+      ? 'Reading cache size…'
+      : '正在统计缓存大小…';
 
   return (
-    <section className="settings-card settings-storage" aria-label={heading}>
-      <div className="settings-card-header">
+    <section className='settings-card settings-storage' aria-label={heading}>
+      <div className='settings-card-header'>
         <h3>{heading}</h3>
       </div>
-      <SettingsRow icon={HardDrive} name={en ? "Workspace directory" : "工作区目录"} hint={workspaceHint}>
+      <SettingsRow icon={HardDrive} name={en ? 'Workspace directory' : '工作区目录'} hint={workspaceHint}>
         <button
-          type="button"
-          className="settings-card-action"
+          type='button'
+          className='settings-card-action'
           disabled={opening || !summary}
           onClick={() => {
             void handleOpenFolder();
           }}
         >
-          <FolderOpen size={14} aria-hidden="true" />
-          <span>{en ? "Open folder" : "打开目录"}</span>
+          <FolderOpen size={14} aria-hidden='true' />
+          <span>{en ? 'Open folder' : '打开目录'}</span>
         </button>
       </SettingsRow>
-      <SettingsRow icon={Trash2} name={en ? "Temporary cache & logs" : "临时缓存与日志"} hint={cacheHint}>
+      <SettingsRow icon={Trash2} name={en ? 'Temporary cache & logs' : '临时缓存与日志'} hint={cacheHint}>
         <button
-          type="button"
-          className="settings-card-action"
+          type='button'
+          className='settings-card-action'
           disabled={clearing || !summary}
           onClick={() => {
             void handleClearCache();
           }}
         >
           {clearing ? (
-            <LoaderCircle size={14} className="spin" aria-hidden="true" />
+            <LoaderCircle size={14} className='spin' aria-hidden='true' />
           ) : (
-            <Trash2 size={14} aria-hidden="true" />
+            <Trash2 size={14} aria-hidden='true' />
           )}
-          <span>{clearing ? (en ? "Clearing…" : "清理中…") : en ? "Clear cache" : "清理缓存"}</span>
+          <span>{clearing ? (en ? 'Clearing…' : '清理中…') : en ? 'Clear cache' : '清理缓存'}</span>
         </button>
       </SettingsRow>
       {error && (
-        <p className="settings-row-error" role="alert">
+        <p className='settings-row-error' role='alert'>
           {error}
         </p>
       )}

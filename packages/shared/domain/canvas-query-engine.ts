@@ -6,30 +6,30 @@ import {
   type QueryCondition,
   type QueryData,
   type QueryNode,
-} from "./canvas-query";
+} from './canvas-query';
 
-export const normalizeQueryText = (s: string) => s.normalize("NFC").toLowerCase();
+export const normalizeQueryText = (s: string) => s.normalize('NFC').toLowerCase();
 const grams = (s: string) => {
   const c = Array.from(s);
   return [...new Set(c.length < 2 ? c : c.slice(0, -1).map((x, i) => x + c[i + 1]))];
 };
 type Evidence = Record<string, unknown>;
 const exactFields = [
-  "id",
-  "kind",
-  "mediaKind",
-  "parentId",
-  "stackId",
-  "model",
-  "locked",
-  "favorite",
-  "latestTaskStatus",
-  "createdAt",
-  "assetId",
-  "pins",
-  "tags",
-  "usageStatus",
-  "annotationStatus",
+  'id',
+  'kind',
+  'mediaKind',
+  'parentId',
+  'stackId',
+  'model',
+  'locked',
+  'favorite',
+  'latestTaskStatus',
+  'createdAt',
+  'assetId',
+  'pins',
+  'tags',
+  'usageStatus',
+  'annotationStatus',
 ] as const;
 const postingFields = [...queryFields, ...exactFields] as const;
 export interface QueryEvaluation {
@@ -46,7 +46,7 @@ export class CanvasQueryIndex {
   data: QueryData;
   nodes = new Map<string, QueryNode>();
   private postings = new Map<string, Set<string>>();
-  private tasks = new Map<string, { task: QueryData["tasks"][number]; order: number }>();
+  private tasks = new Map<string, { task: QueryData['tasks'][number]; order: number }>();
   private tasksByNode = new Map<string, Set<string>>();
   private links = new Map<
     string,
@@ -55,7 +55,7 @@ export class CanvasQueryIndex {
       target: string;
       relation: string;
       edgeId: string;
-      sourceMode: "container" | "resolved";
+      sourceMode: 'container' | 'resolved';
       referenceData?: unknown;
     }[]
   >();
@@ -70,11 +70,11 @@ export class CanvasQueryIndex {
   }
   private keys(n: QueryNode) {
     const keys: string[] = [];
-    for (const f of queryFields) for (const g of grams(normalizeQueryText(n[f] ?? ""))) keys.push(`${f}:${g}`);
+    for (const f of queryFields) for (const g of grams(normalizeQueryText(n[f] ?? ''))) keys.push(`${f}:${g}`);
     for (const f of exactFields) {
       const value = n[f];
       for (const v of Array.isArray(value) ? value : [value])
-        if (v !== undefined) keys.push(`@${f}:${typeof v === "string" ? normalizeQueryText(v) : v}`);
+        if (v !== undefined) keys.push(`@${f}:${typeof v === 'string' ? normalizeQueryText(v) : v}`);
     }
     return keys;
   }
@@ -150,7 +150,7 @@ export class CanvasQueryIndex {
       target: string;
       relation: string;
       edgeId: string;
-      sourceMode: "container" | "resolved";
+      sourceMode: 'container' | 'resolved';
       referenceData?: unknown;
     }) => {
       for (const id of new Set([l.source, l.target])) {
@@ -165,7 +165,7 @@ export class CanvasQueryIndex {
         target: e.target,
         relation: e.storyRelation ?? e.role,
         edgeId: e.id,
-        sourceMode: "container",
+        sourceMode: 'container',
         referenceData: e,
       });
       if (e.resolvedSourceNodeId)
@@ -174,19 +174,19 @@ export class CanvasQueryIndex {
           target: e.target,
           relation: e.storyRelation ?? e.role,
           edgeId: e.id,
-          sourceMode: "resolved",
+          sourceMode: 'resolved',
           referenceData: e,
         });
     }
     for (const n of data.nodes)
       for (const parent of new Set([n.parentId, n.stackId].filter((id): id is string => !!id)))
-        for (const sourceMode of ["container", "resolved"] as const)
-          add({ source: parent, target: n.id, relation: "contains", edgeId: `contains:${parent}:${n.id}`, sourceMode });
+        for (const sourceMode of ['container', 'resolved'] as const)
+          add({ source: parent, target: n.id, relation: 'contains', edgeId: `contains:${parent}:${n.id}`, sourceMode });
   }
   search(
     query: string,
     fields: readonly (typeof queryFields)[number][],
-    match: "contains" | "exact",
+    match: 'contains' | 'exact',
     scope?: ReadonlySet<string>,
     visit?: (id: string) => void,
   ) {
@@ -205,63 +205,63 @@ export class CanvasQueryIndex {
         if (scope && !scope.has(id)) continue;
         visit?.(id);
         if (!sets.every(s => s.has(id))) continue;
-        const value = normalizeQueryText(this.nodes.get(id)?.[f] ?? "");
-        if (match === "exact" ? value === needle : value.includes(needle)) result.add(id);
+        const value = normalizeQueryText(this.nodes.get(id)?.[f] ?? '');
+        if (match === 'exact' ? value === needle : value.includes(needle)) result.add(id);
       }
     }
     return result;
   }
   private matches(n: QueryNode, c: QueryCondition): boolean {
-    if ("and" in c) return c.and.every(x => this.matches(n, x));
-    if ("or" in c) return c.or.some(x => this.matches(n, x));
-    if ("not" in c) return !this.matches(n, c.not);
+    if ('and' in c) return c.and.every(x => this.matches(n, x));
+    if ('or' in c) return c.or.some(x => this.matches(n, x));
+    if ('not' in c) return !this.matches(n, c.not);
     const v = n[c.field as keyof QueryNode];
     if (Array.isArray(v)) {
-      if (c.op === "exists") return v.length > 0 === (c.value !== false);
-      if (c.op === "contains")
+      if (c.op === 'exists') return v.length > 0 === (c.value !== false);
+      if (c.op === 'contains')
         return v.some(
-          tag => typeof tag === "string" && normalizeQueryText(tag).includes(normalizeQueryText(c.value as string)),
+          tag => typeof tag === 'string' && normalizeQueryText(tag).includes(normalizeQueryText(c.value as string)),
         );
       const values = Array.isArray(c.value) ? c.value : [c.value];
       return values.some(
         value =>
-          typeof value === "string" &&
-          v.some(tag => typeof tag === "string" && normalizeQueryText(tag) === normalizeQueryText(value)),
+          typeof value === 'string' &&
+          v.some(tag => typeof tag === 'string' && normalizeQueryText(tag) === normalizeQueryText(value)),
       );
     }
-    if (c.op === "exists") return (v !== undefined && v !== "") === (c.value !== false);
-    if (c.op === "contains")
-      return typeof v === "string" && normalizeQueryText(v).includes(normalizeQueryText(c.value as string));
-    if (c.op === "in")
-      return (c.value as string[]).some(x => typeof v === "string" && normalizeQueryText(v) === normalizeQueryText(x));
-    return typeof v === "string" && typeof c.value === "string"
+    if (c.op === 'exists') return (v !== undefined && v !== '') === (c.value !== false);
+    if (c.op === 'contains')
+      return typeof v === 'string' && normalizeQueryText(v).includes(normalizeQueryText(c.value as string));
+    if (c.op === 'in')
+      return (c.value as string[]).some(x => typeof v === 'string' && normalizeQueryText(v) === normalizeQueryText(x));
+    return typeof v === 'string' && typeof c.value === 'string'
       ? normalizeQueryText(v) === normalizeQueryText(c.value)
       : v === c.value;
   }
   private candidates(c: QueryCondition, visit: (id: string) => void): Set<string> {
-    if ("and" in c) {
+    if ('and' in c) {
       const sets = c.and.map(x => this.candidates(x, visit)).sort((a, b) => a.size - b.size);
       return new Set([...sets[0]].filter(id => sets.every(s => s.has(id))));
     }
-    if ("or" in c) return new Set(c.or.flatMap(x => [...this.candidates(x, visit)]));
-    if ("not" in c) return new Set(this.nodes.keys()); // never complement an approximate superset
+    if ('or' in c) return new Set(c.or.flatMap(x => [...this.candidates(x, visit)]));
+    if ('not' in c) return new Set(this.nodes.keys()); // never complement an approximate superset
     if (
       queryFields.includes(c.field as (typeof queryFields)[number]) &&
-      ["eq", "contains"].includes(c.op) &&
-      typeof c.value === "string"
+      ['eq', 'contains'].includes(c.op) &&
+      typeof c.value === 'string'
     )
       return this.search(
         c.value,
         [c.field as (typeof queryFields)[number]],
-        c.op === "eq" ? "exact" : "contains",
+        c.op === 'eq' ? 'exact' : 'contains',
         undefined,
         visit,
       );
-    if (![...queryFields].includes(c.field as (typeof queryFields)[number]) && ["eq", "in"].includes(c.op)) {
+    if (![...queryFields].includes(c.field as (typeof queryFields)[number]) && ['eq', 'in'].includes(c.op)) {
       const values = Array.isArray(c.value) ? c.value : [c.value];
       return new Set(
         values.flatMap(v => [
-          ...(this.postings.get(`@${c.field}:${typeof v === "string" ? normalizeQueryText(v) : v}`) ?? []),
+          ...(this.postings.get(`@${c.field}:${typeof v === 'string' ? normalizeQueryText(v) : v}`) ?? []),
         ]),
       );
     }
@@ -274,7 +274,7 @@ export class CanvasQueryIndex {
       visitedEdges = 0;
     const guard = () => {
       if (visitedNodes > budget.nodes || visitedEdges > budget.edges || performance.now() - start > budget.timeMs)
-        throw new CanvasQueryError("BUDGET_EXCEEDED", "查询预算耗尽；没有完整结果，请缩小范围或深度", "narrow_query");
+        throw new CanvasQueryError('BUDGET_EXCEEDED', '查询预算耗尽；没有完整结果，请缩小范围或深度', 'narrow_query');
     };
     const visited = new Set<string>();
     const visit = (key: string) => {
@@ -291,25 +291,25 @@ export class CanvasQueryIndex {
     let history: Record<string, unknown>[] | undefined;
     const steps = q.steps ?? [
       {
-        id: "results",
-        op: "search" as const,
-        query: q.query ?? "",
+        id: 'results',
+        op: 'search' as const,
+        query: q.query ?? '',
         fields: q.fields ?? [...queryFields],
-        match: "contains" as const,
+        match: 'contains' as const,
         where: q.where,
       },
     ];
     for (const s of steps) {
       guard();
       let out: Set<string>;
-      if (s.op === "seed") {
+      if (s.op === 'seed') {
         const missing = s.nodeIds.filter(id => !this.nodes.has(id));
-        if (missing.length) throw new CanvasQueryError("INVALID_QUERY", `节点不存在：${missing.slice(0, 8).join(",")}`);
+        if (missing.length) throw new CanvasQueryError('INVALID_QUERY', `节点不存在：${missing.slice(0, 8).join(',')}`);
         s.nodeIds.forEach(visitNode);
         out = new Set(s.nodeIds);
-      } else if (s.op === "search" || s.op === "filter") {
+      } else if (s.op === 'search' || s.op === 'filter') {
         const base = s.from ? sets.get(s.from)! : s.where ? this.candidates(s.where, visitNode) : all();
-        const candidates = s.op === "search" ? this.search(s.query, s.fields, s.match, base, visitNode) : base;
+        const candidates = s.op === 'search' ? this.search(s.query, s.fields, s.match, base, visitNode) : base;
         out = new Set();
         for (const id of candidates) {
           if (!base.has(id)) continue;
@@ -317,16 +317,16 @@ export class CanvasQueryIndex {
           const n = this.nodes.get(id)!;
           if (s.where && !this.matches(n, s.where)) continue;
           out.add(id);
-          if (s.op === "search" && s.query) {
+          if (s.op === 'search' && s.query) {
             const f = s.fields.find(f =>
-              s.match === "exact"
-                ? normalizeQueryText(n[f] ?? "") === normalizeQueryText(s.query)
-                : normalizeQueryText(n[f] ?? "").includes(normalizeQueryText(s.query)),
+              s.match === 'exact'
+                ? normalizeQueryText(n[f] ?? '') === normalizeQueryText(s.query)
+                : normalizeQueryText(n[f] ?? '').includes(normalizeQueryText(s.query)),
             )!;
-            const value = n[f] ?? "",
+            const value = n[f] ?? '',
               pos = normalizeQueryText(value).indexOf(normalizeQueryText(s.query));
             const samples =
-              f === "ocrText"
+              f === 'ocrText'
                 ? n.ocrSamples?.filter(sample => normalizeQueryText(sample.text).includes(normalizeQueryText(s.query)))
                 : undefined;
             evidence.set(
@@ -335,32 +335,32 @@ export class CanvasQueryIndex {
                 ? samples.map(sample => {
                     const at = normalizeQueryText(sample.text).indexOf(normalizeQueryText(s.query));
                     return {
-                      type: "video_sample",
+                      type: 'video_sample',
                       field: f,
                       assetId: sample.assetId,
                       seconds: sample.seconds,
-                      sampling: "five-frames-v1",
-                      coverage: "sampled_frames_only",
+                      sampling: 'five-frames-v1',
+                      coverage: 'sampled_frames_only',
                       snippet: sample.text.slice(Math.max(0, at - 40), at + s.query.length + 80),
                     };
                   })
-                : [{ type: "text", field: f, snippet: value.slice(Math.max(0, pos - 40), pos + s.query.length + 80) }],
+                : [{ type: 'text', field: f, snippet: value.slice(Math.max(0, pos - 40), pos + s.query.length + 80) }],
             );
           }
         }
-      } else if (s.op === "set") {
+      } else if (s.op === 'set') {
         const inputs = s.inputs.map(x => sets.get(x)!);
         out =
-          s.action === "union"
+          s.action === 'union'
             ? new Set(inputs.flatMap(x => [...x]))
             : new Set(
                 [...inputs[0]].filter(id =>
-                  s.action === "intersection"
+                  s.action === 'intersection'
                     ? inputs.slice(1).every(x => x.has(id))
                     : inputs.slice(1).every(x => !x.has(id)),
                 ),
               );
-      } else if (s.op === "traverse") {
+      } else if (s.op === 'traverse') {
         const seeds = sets.get(s.from)!,
           seen = new Set(seeds);
         out = s.includeSeeds ? new Set(seeds) : new Set();
@@ -375,11 +375,11 @@ export class CanvasQueryIndex {
               if (link.sourceMode !== s.sourceMode) continue;
               if (!s.relations.includes(link.relation as (typeof s.relations)[number])) continue;
               const target =
-                s.direction === "out"
+                s.direction === 'out'
                   ? link.source === id
                     ? link.target
                     : undefined
-                  : s.direction === "in"
+                  : s.direction === 'in'
                     ? link.target === id
                       ? link.source
                       : undefined
@@ -395,7 +395,7 @@ export class CanvasQueryIndex {
               const { sourceMode: _mode, referenceData: _reference, ...edge } = link;
               const path = [...(paths.get(id) ?? []), edge];
               paths.set(target, path);
-              evidence.set(target, [{ type: "path", path }]);
+              evidence.set(target, [{ type: 'path', path }]);
             }
           frontier = next;
         }
@@ -418,23 +418,23 @@ export class CanvasQueryIndex {
               visit(`input:${t.id}:${index}`);
               history!.push({
                 id: `${t.id}:${index}`,
-                entity: "historical_input",
+                entity: 'historical_input',
                 taskId: t.id,
                 ...r,
                 sourceDeleted: !this.nodes.has(r.sourceNodeId),
                 resolved: !!(r.assetId || r.text),
-                provenance: "frozen_task_input",
+                provenance: 'frozen_task_input',
               });
             });
           else
             history.push({
               id: `${t.id}:legacy`,
-              entity: "historical_input",
+              entity: 'historical_input',
               taskId: t.id,
               assetIds: t.referenceAssetIds,
               resolved: false,
-              provenance: "legacy_unordered",
-              note: "未保存输入角色/顺序，不能用当前连线重建",
+              provenance: 'legacy_unordered',
+              note: '未保存输入角色/顺序，不能用当前连线重建',
             });
         }
       }
@@ -444,7 +444,7 @@ export class CanvasQueryIndex {
     const ids = [...sets.get(q.result ?? steps.at(-1)!.id)!];
     const order = new Map(this.data.nodes.map((n, i) => [n.id, i]));
     const key = (id: string) =>
-      q.sort === "canvas" ? order.get(id)! : q.sort === "id" ? id : (this.nodes.get(id)![q.sort] ?? "");
+      q.sort === 'canvas' ? order.get(id)! : q.sort === 'id' ? id : (this.nodes.get(id)![q.sort] ?? '');
     ids.sort((a, b) => {
       const x = key(a),
         y = key(b);
@@ -456,11 +456,11 @@ export class CanvasQueryIndex {
       history ??
       ids.map(id => {
         const n = this.nodes.get(id)!,
-          item: Record<string, unknown> = { id, entity: "node" };
+          item: Record<string, unknown> = { id, entity: 'node' };
         for (const f of q.project) {
-          if (f === "geometry") item.geometry = { x: n.x, y: n.y, width: n.width, height: n.height };
-          else if (f === "matchEvidence") item.matchEvidence = evidence.get(id) ?? [];
-          else if (f === "text") {
+          if (f === 'geometry') item.geometry = { x: n.x, y: n.y, width: n.width, height: n.height };
+          else if (f === 'matchEvidence') item.matchEvidence = evidence.get(id) ?? [];
+          else if (f === 'text') {
             item.text = n.text?.slice(0, queryTextExcerptLength);
             if (n.text !== undefined) {
               item.textLength = n.text.length;
@@ -469,7 +469,7 @@ export class CanvasQueryIndex {
           } else item[f] = n[f];
         }
         if (q.groupBy) {
-          const k = String(n[q.groupBy] ?? "(none)");
+          const k = String(n[q.groupBy] ?? '(none)');
           aggregates[k] = (aggregates[k] ?? 0) + 1;
         }
         return item;

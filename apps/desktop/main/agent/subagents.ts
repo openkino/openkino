@@ -1,14 +1,14 @@
 // Every image a chat reads is re-sent on each later request; a subagent views them in its own context and hands back text only.
-const viewTools = ["canvas_inspect_media", "canvas_video_overview", "canvas_video_inspect", "read_edit"].map(
+const viewTools = ['canvas_inspect_media', 'canvas_video_overview', 'canvas_video_inspect', 'read_edit'].map(
   name => `mcp__openkino_desktop__${name}`,
 );
 
 /** Claude Code subagents a OpenKino chat may spawn (Agent tool `subagent_type`). */
 export const openkinoSubagents = {
-  "openkino-media-viewer": {
+  'openkino-media-viewer': {
     description:
-      "Look at photos, source frames, contact sheets or a reference film for the main chat and answer in text. Use it for large batches (more than about 12 photos, a long reference film shot by shot, many frames of a long cut) so those images stay out of the main conversation.",
-    tools: ["Read", "Glob", "Bash", ...viewTools],
+      'Look at photos, source frames, contact sheets or a reference film for the main chat and answer in text. Use it for large batches (more than about 12 photos, a long reference film shot by shot, many frames of a long cut) so those images stay out of the main conversation.',
+    tools: ['Read', 'Glob', 'Bash', ...viewTools],
     prompt:
       "You view media on behalf of the main OpenKino chat. Use canvas_video_overview contact sheets, canvas_inspect_media crops and canvas_video_inspect frames of an exported cut rather than full-size files; crop a frame file with macOS's `sips -c <height> <width> --cropOffset <y> <x> <in> --out <out>` (Python imaging libraries are not installed on users' machines). Write every scratch file inside your working directory (the project workspace), never /tmp or other system folders. Answer with a concise text decision: the chosen files by path or asset ID, with one line each on what they show and why. Never paste or attach images; your text answer is all the main chat receives. Write it, and every tool call's description (the user's panel shows it), in the language the main chat names for the user.",
   },

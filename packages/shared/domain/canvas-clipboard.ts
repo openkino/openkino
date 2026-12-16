@@ -1,10 +1,10 @@
-import type { CanvasNode, Project } from "../ipc/types";
-import { resultBatchForRoot } from "./result-batch";
+import type { CanvasNode, Project } from '../ipc/types';
+import { resultBatchForRoot } from './result-batch';
 
 export interface CanvasClipboard {
   projectId: string;
   nodes: CanvasNode[];
-  edges: Project["edges"];
+  edges: Project['edges'];
 }
 
 export function expandGroupSelection(nodes: CanvasNode[], ids: string[]): string[] {

@@ -1,5 +1,5 @@
-import { createNode } from "../domain/domain";
-import type { Command, MediaAsset, Project } from "../ipc/types";
+import { createNode } from '../domain/domain';
+import type { Command, MediaAsset, Project } from '../ipc/types';
 
 export interface TrimRange {
   in: number;
@@ -26,9 +26,9 @@ export function validTrim(range: TrimRange, duration: number): boolean {
   );
 }
 
-export function moveTrimBoundary(range: TrimRange, boundary: "in" | "out", time: number, duration: number): TrimRange {
+export function moveTrimBoundary(range: TrimRange, boundary: 'in' | 'out', time: number, duration: number): TrimRange {
   if (!validTrim(range, duration) || !Number.isFinite(time)) return range;
-  return boundary === "in"
+  return boundary === 'in'
     ? { ...range, in: Math.max(0, Math.min(range.out - MIN_VIDEO_CLIP_SECONDS, time)) }
     : { ...range, out: Math.max(range.in + MIN_VIDEO_CLIP_SECONDS, Math.min(duration, time)) };
 }
@@ -42,11 +42,11 @@ export function derivedMediaCommand(
 ): Command {
   const node = project.nodes.find(n => n.id === source.nodeId);
   if (project.id !== source.projectId || !node || node.assetId !== source.assetId)
-    throw new Error("来源节点已改变，结果已保存，但未附加到错误的画布或节点。");
+    throw new Error('来源节点已改变，结果已保存，但未附加到错误的画布或节点。');
   const persisted = project.assets[result.id];
   if (!persisted || persisted.path !== result.path || persisted.sourceAssetId !== source.assetId)
-    throw new Error("编辑结果尚未持久保存，不能写入画布。");
-  if (persisted.kind === "font" || persisted.kind === "model") throw Error("字体或模型不能作为媒体编辑结果");
+    throw new Error('编辑结果尚未持久保存，不能写入画布。');
+  if (persisted.kind === 'font' || persisted.kind === 'model') throw Error('字体或模型不能作为媒体编辑结果');
   const output = createNode(persisted.kind, node.x + node.width + 120, node.y);
   output.assetId = persisted.id;
   output.title = `${node.title} · ${title}`;
@@ -56,16 +56,16 @@ export function derivedMediaCommand(
       ? Math.max(80, Math.min(1200, (node.width * persisted.height) / persisted.width))
       : node.height;
   return {
-    type: "batch",
+    type: 'batch',
     commands: [
-      { type: "create_node", node: output },
+      { type: 'create_node', node: output },
       {
-        type: "connect",
+        type: 'connect',
         edge: {
           id: crypto.randomUUID(),
           source: node.id,
           target: output.id,
-          role: "derived",
+          role: 'derived',
         },
       },
     ],

@@ -1,19 +1,19 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import { createHash, randomUUID } from "node:crypto";
-import { z } from "zod";
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { z } from 'zod';
 
 export const VIDEO_FRAME_CACHE_LIMITS = {
   entries: 512,
   bytes: 256 * 1024 ** 2,
   entryBytes: 3 * 1024 ** 2,
 } as const;
-const digest = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
+const digest = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 const frameSchema = z
   .object({
     requestedTime: z.number().finite().nonnegative(),
     actualTime: z.number().finite().nonnegative(),
-    mimeType: z.literal("image/jpeg"),
+    mimeType: z.literal('image/jpeg'),
     data: z.string().max(2800000),
     width: z.number().int().positive().max(1024),
     height: z.number().int().positive().max(1024),
@@ -25,6 +25,7 @@ type Flight = {
   promise: Promise<CachedVideoFrame | null>;
   users: number;
 };
+
 function abort(signal?: AbortSignal) {
   signal?.throwIfAborted();
 }
@@ -41,8 +42,8 @@ export class VideoFrameCache {
     abort(signal);
     const found = this.identities.get(identity);
     if (found) return found;
-    const hash = createHash("sha256"),
-      handle = await fs.open(file, "r");
+    const hash = createHash('sha256'),
+      handle = await fs.open(file, 'r');
     try {
       const buffer = Buffer.alloc(1024 * 1024);
       for (;;) {
@@ -55,7 +56,7 @@ export class VideoFrameCache {
       await handle.close();
     }
     abort(signal);
-    const value = hash.digest("hex");
+    const value = hash.digest('hex');
     if (this.identities.size >= 128) this.identities.delete(this.identities.keys().next().value!);
     this.identities.set(identity, value);
     return value;
@@ -71,10 +72,10 @@ export class VideoFrameCache {
   }
   private async read(key: string): Promise<CachedVideoFrame | null | undefined> {
     try {
-      const file = path.join(this.directory, key + ".json"),
+      const file = path.join(this.directory, key + '.json'),
         stat = await fs.lstat(file);
       if (!stat.isFile() || stat.size > VIDEO_FRAME_CACHE_LIMITS.entryBytes) return;
-      const entry = JSON.parse(await fs.readFile(file, "utf8"));
+      const entry = JSON.parse(await fs.readFile(file, 'utf8'));
       const frame = frameSchema.nullable().parse(entry.frame);
       if (
         entry.key !== key ||
@@ -96,10 +97,10 @@ export class VideoFrameCache {
       });
       if (Buffer.byteLength(bytes) > VIDEO_FRAME_CACHE_LIMITS.entryBytes) return;
       await fs.mkdir(this.directory, { recursive: true, mode: 0o700 });
-      const file = path.join(this.directory, key + ".json"),
-        temporary = path.join(this.directory, randomUUID() + ".tmp");
+      const file = path.join(this.directory, key + '.json'),
+        temporary = path.join(this.directory, randomUUID() + '.tmp');
       try {
-        await fs.writeFile(temporary, bytes, { flag: "wx", mode: 0o600 });
+        await fs.writeFile(temporary, bytes, { flag: 'wx', mode: 0o600 });
         await fs.rename(temporary, file);
       } finally {
         await fs.rm(temporary, { force: true });
@@ -131,14 +132,14 @@ export class VideoFrameCache {
     decode: (signal: AbortSignal) => Promise<CachedVideoFrame | null>,
   ) {
     abort(signal);
-    const key = digest(JSON.stringify(["ffmpeg-preview-v1", parameters]));
+    const key = digest(JSON.stringify(['ffmpeg-preview-v1', parameters]));
     const saved = await this.read(key);
     abort(signal);
-    if (saved !== undefined) return { frame: saved, status: "hit" as const };
+    if (saved !== undefined) return { frame: saved, status: 'hit' as const };
     let flight = this.flights.get(key),
-      status: "decoded" | "shared" = "shared";
+      status: 'decoded' | 'shared' = 'shared';
     if (!flight || flight.controller.signal.aborted) {
-      status = "decoded";
+      status = 'decoded';
       const controller = new AbortController();
       flight = {
         controller,
@@ -167,12 +168,12 @@ export class VideoFrameCache {
         const cancelled = () =>
           reject(
             signal?.reason ??
-              Object.assign(new Error("视频预览已取消"), {
-                name: "AbortError",
+              Object.assign(new Error('视频预览已取消'), {
+                name: 'AbortError',
               }),
           );
-        release = () => signal?.removeEventListener("abort", cancelled);
-        signal?.addEventListener("abort", cancelled, { once: true });
+        release = () => signal?.removeEventListener('abort', cancelled);
+        signal?.addEventListener('abort', cancelled, { once: true });
         if (signal?.aborted) cancelled();
         void current.promise.then(resolve, reject);
       });

@@ -1,10 +1,10 @@
-import type { CanvasNode, GenerationTask, Project } from "../ipc/types";
+import type { CanvasNode, GenerationTask, Project } from '../ipc/types';
 
-const active = (task: GenerationTask) => task.status === "queued" || task.status === "running";
+const active = (task: GenerationTask) => task.status === 'queued' || task.status === 'running';
 
 /** A slot owns the jobs of every candidate, not just the current primary. */
-export function activeTasksForMediaNode(project: Pick<Project, "nodes" | "tasks">, node: CanvasNode): GenerationTask[] {
-  const slotId = node.kind === "stack" ? node.id : node.stackId;
+export function activeTasksForMediaNode(project: Pick<Project, 'nodes' | 'tasks'>, node: CanvasNode): GenerationTask[] {
+  const slotId = node.kind === 'stack' ? node.id : node.stackId;
   const ids = slotId
     ? new Set(project.nodes.filter(item => item.stackId === slotId).map(item => item.id))
     : new Set([node.id]);

@@ -1,27 +1,27 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import { randomUUID } from "node:crypto";
-import sharp from "sharp";
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import sharp from 'sharp';
 import {
   doodleLayerSchema,
   doodleMarksSchema,
   doodleOutputSchema,
   type DoodleLayer,
-} from "../../../../packages/shared/media/image-doodle";
-import { compositeDoodleFile } from "./doodle-composite";
+} from '../../../../packages/shared/media/image-doodle';
+import { compositeDoodleFile } from './doodle-composite';
 import {
   displayedImageSize,
   imageCoordinateSpaceSchema,
   imageFormatSchema,
-} from "../../../../packages/shared/media/image-editing";
-import { mapImageLayerMarks, type ImageLayerEdit } from "../../../../packages/shared/media/image-layer-edit";
-import type { MediaAsset } from "../../../../packages/shared/ipc/types";
-import { trackMediaOperation, throwIfMediaOperationAborted as check } from "../media/media-operation";
+} from '../../../../packages/shared/media/image-editing';
+import { mapImageLayerMarks, type ImageLayerEdit } from '../../../../packages/shared/media/image-layer-edit';
+import type { MediaAsset } from '../../../../packages/shared/ipc/types';
+import { trackMediaOperation, throwIfMediaOperationAborted as check } from '../media/media-operation';
 
-type Output = Extract<DoodleLayer, { version: 2 }>["output"];
+type Output = Extract<DoodleLayer, { version: 2 }>['output'];
 interface LayerIO {
   editPlain: (asset: MediaAsset, input: ImageLayerEdit, directory: string) => Promise<MediaAsset[]>;
-  publish: (file: string, directory: string, source: "edit", sourceAssetId: string) => Promise<MediaAsset>;
+  publish: (file: string, directory: string, source: 'edit', sourceAssetId: string) => Promise<MediaAsset>;
   discard: (directory: string, file: string) => Promise<unknown>;
 }
 
@@ -29,11 +29,11 @@ function checkedBase(asset: MediaAsset, base?: MediaAsset): MediaAsset {
   if (
     !asset.doodleLayer ||
     !base ||
-    base.kind !== "image" ||
+    base.kind !== 'image' ||
     base.doodleLayer ||
     base.id !== asset.doodleLayer.baseAssetId
   )
-    throw new Error("可编辑标注的干净原图缺失，请重新读取；未使用已合成图片代替");
+    throw new Error('可编辑标注的干净原图缺失，请重新读取；未使用已合成图片代替');
   return base;
 }
 
@@ -46,12 +46,12 @@ async function renderLayer(base: MediaAsset, layer: Extract<DoodleLayer, { versi
     });
     check();
     const pipeline = sharp(composed);
-    if (layer.output.format === "jpeg")
+    if (layer.output.format === 'jpeg')
       await pipeline
-        .flatten({ background: layer.output.background ?? "#ffffff" })
-        .jpeg({ quality: layer.output.quality ?? 90, chromaSubsampling: "4:4:4" })
+        .flatten({ background: layer.output.background ?? '#ffffff' })
+        .jpeg({ quality: layer.output.quality ?? 90, chromaSubsampling: '4:4:4' })
         .toFile(file);
-    else if (layer.output.format === "webp") await pipeline.webp({ quality: layer.output.quality ?? 90 }).toFile(file);
+    else if (layer.output.format === 'webp') await pipeline.webp({ quality: layer.output.quality ?? 90 }).toFile(file);
     else await pipeline.png().toFile(file);
     check();
     await fs.rm(composed, { force: true });
@@ -79,14 +79,14 @@ export async function editLayeredImage(
 ): Promise<MediaAsset[]> {
   return trackMediaOperation(async () => {
     check();
-    const repaint = input.operation === "doodle";
+    const repaint = input.operation === 'doodle';
     const saved = asset.doodleLayer ? doodleLayerSchema.parse(asset.doodleLayer) : undefined;
     const base = saved ? checkedBase(asset, suppliedBase) : asset;
-    if (!saved && !repaint) throw new Error("可编辑标注图层不存在");
-    if (!repaint && !onDependencies) throw new Error("连续图层编辑需要原图依赖登记，未创建孤立素材");
-    imageCoordinateSpaceSchema.parse(input.coordinateSpace ?? "stored");
+    if (!saved && !repaint) throw new Error('可编辑标注图层不存在');
+    if (!repaint && !onDependencies) throw new Error('连续图层编辑需要原图依赖登记，未创建孤立素材');
+    imageCoordinateSpaceSchema.parse(input.coordinateSpace ?? 'stored');
     const output: Output =
-      input.operation === "convert"
+      input.operation === 'convert'
         ? doodleOutputSchema.parse({
             format: imageFormatSchema.parse(input.format),
             ...(input.quality === undefined ? {} : { quality: input.quality }),
@@ -94,8 +94,8 @@ export async function editLayeredImage(
           })
         : saved?.version === 2
           ? saved.output
-          : { format: "png" };
-    const temporary = await fs.mkdtemp(path.join(directory, ".layer-edit-"));
+          : { format: 'png' };
+    const temporary = await fs.mkdtemp(path.join(directory, '.layer-edit-'));
     const dependencies: MediaAsset[] = [],
       outputs: MediaAsset[] = [];
     try {
@@ -111,25 +111,25 @@ export async function editLayeredImage(
         old.height !== size.height ||
         (saved?.version === 2 && (saved.width !== old.width || saved.height !== old.height))
       )
-        throw new Error("标注图层与原图尺寸不符，未变换合成图片");
-      const normalizedPath = path.join(temporary, "clean-source.png");
+        throw new Error('标注图层与原图尺寸不符，未变换合成图片');
+      const normalizedPath = path.join(temporary, 'clean-source.png');
       await sharp(base.path, { limitInputPixels: 100_000_000 }).rotate().png().toFile(normalizedPath);
       check();
       const normalized = { ...base, path: normalizedPath, width: old.width, height: old.height };
       let bases: MediaAsset[];
       if (repaint) {
         if ((baseMetadata.orientation ?? 1) !== 1 || base.width !== old.width || base.height !== old.height) {
-          if (!onDependencies) throw new Error("定向原图需要依赖登记，未创建孤立素材");
-          const cleanBase = await io.publish(normalizedPath, directory, "edit", base.id);
+          if (!onDependencies) throw new Error('定向原图需要依赖登记，未创建孤立素材');
+          const cleanBase = await io.publish(normalizedPath, directory, 'edit', base.id);
           dependencies.push(cleanBase);
           bases = [cleanBase];
           check();
         } else bases = [base];
       } else {
         const cleanInput: ImageLayerEdit =
-          input.operation === "convert"
-            ? { assetId: base.id, operation: "convert", format: "png" }
-            : { ...input, assetId: base.id, coordinateSpace: "stored" };
+          input.operation === 'convert'
+            ? { assetId: base.id, operation: 'convert', format: 'png' }
+            : { ...input, assetId: base.id, coordinateSpace: 'stored' };
         bases = await io.editPlain(normalized, cleanInput, directory);
         dependencies.push(...bases);
         check();
@@ -141,11 +141,11 @@ export async function editLayeredImage(
           ? doodleMarksSchema.parse(input.marks).map(mark => ({ ...mark, id: mark.id ?? randomUUID() }))
           : mapImageLayerMarks(saved!.marks, input, old, next, index);
         const layer = doodleLayerSchema.parse({ version: 2, baseAssetId: cleanBase.id, ...next, output, marks });
-        if (layer.version !== 2) throw new Error("标注图层版本无效");
-        const file = path.join(temporary, `layer-${index}.${output.format === "jpeg" ? "jpg" : output.format}`);
+        if (layer.version !== 2) throw new Error('标注图层版本无效');
+        const file = path.join(temporary, `layer-${index}.${output.format === 'jpeg' ? 'jpg' : output.format}`);
         await renderLayer(cleanBase, layer, file);
         check();
-        outputs.push({ ...(await io.publish(file, directory, "edit", asset.id)), doodleLayer: layer });
+        outputs.push({ ...(await io.publish(file, directory, 'edit', asset.id)), doodleLayer: layer });
         check();
       }
       await fs.rm(temporary, { recursive: true, force: true });
@@ -159,7 +159,7 @@ export async function editLayeredImage(
       const cleanup = await Promise.allSettled(
         [...outputs, ...dependencies].map(result => io.discard(directory, result.path)),
       );
-      const failures = cleanup.filter((result): result is PromiseRejectedResult => result.status === "rejected");
+      const failures = cleanup.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
       const cleanupErrors: unknown[] = failures.map(result => result.reason);
       try {
         await fs.rm(temporary, { recursive: true, force: true });

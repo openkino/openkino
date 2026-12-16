@@ -23,11 +23,11 @@
   background: var(--ok-shell-glass);
   backdrop-filter: blur(20px);
 }
-.canvas-titlebar .project-chip:has(.project-name[data-canvas-active="false"]) {
+.canvas-titlebar .project-chip:has(.project-name[data-canvas-active='false']) {
   opacity: 0.78;
   transition: opacity 0.14s ease;
 }
-.canvas-titlebar .project-chip:has(.project-name[data-canvas-active="false"]):hover {
+.canvas-titlebar .project-chip:has(.project-name[data-canvas-active='false']):hover {
   opacity: 1;
 }
 .app-browser-tab-list {
@@ -55,16 +55,16 @@
   background: var(--ok-hover);
   color: var(--ok-fg);
 }
-.app-browser-tab[aria-selected="true"] {
+.app-browser-tab[aria-selected='true'] {
   background: var(--ok-hover-strong);
   color: var(--ok-fg);
 }
 .app-browser-tab[data-dragging] {
   opacity: 0.42;
 }
-.app-browser-tab[data-drop-side="before"]::before,
-.app-browser-tab[data-drop-side="after"]::after {
-  content: "";
+.app-browser-tab[data-drop-side='before']::before,
+.app-browser-tab[data-drop-side='after']::after {
+  content: '';
   position: absolute;
   top: 4px;
   bottom: 4px;
@@ -73,10 +73,10 @@
   background: var(--ok-primary);
   pointer-events: none;
 }
-.app-browser-tab[data-drop-side="before"]::before {
+.app-browser-tab[data-drop-side='before']::before {
   left: -2px;
 }
-.app-browser-tab[data-drop-side="after"]::after {
+.app-browser-tab[data-drop-side='after']::after {
   right: -2px;
 }
 .app-browser-tab-resident {
@@ -185,7 +185,7 @@
   background: transparent;
 }
 .app-browser-bar[data-loading]::after {
-  content: "";
+  content: '';
   position: absolute;
   left: 0;
   right: 0;

@@ -1,14 +1,14 @@
-import { useRef, useState } from "react";
-import type { Project } from "../../../../packages/shared/ipc/types";
+import { useRef, useState } from 'react';
+import type { Project } from '../../../../packages/shared/ipc/types';
 import type {
   AnnotationImportCommand,
   AnnotationImportReceipt,
-} from "../../../../packages/shared/media/annotation-import-operation";
-import { flushProjectDrafts } from "../canvas/draft-registry";
-import { previewAnnotationImport, type AnnotationImportRow } from "../../../../packages/shared/media/annotation-import";
-import { Modal } from "../canvas/ui";
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import "../canvas/node-annotation.css";
+} from '../../../../packages/shared/media/annotation-import-operation';
+import { flushProjectDrafts } from '../canvas/draft-registry';
+import { previewAnnotationImport, type AnnotationImportRow } from '../../../../packages/shared/media/annotation-import';
+import { Modal } from '../canvas/ui';
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import '../canvas/node-annotation.css';
 export function AnnotationImportDialog({
   project,
   disabled = false,
@@ -20,7 +20,7 @@ export function AnnotationImportDialog({
 }) {
   const t = useDesktopMessage();
   const fileInput = useRef<HTMLInputElement>(null);
-  const [fileName, setFileName] = useState("");
+  const [fileName, setFileName] = useState('');
   const key = `annotation-import-pending:${project.id}`;
   const [operationId, setOperationId] = useState<string | undefined>(() => {
     try {
@@ -30,31 +30,31 @@ export function AnnotationImportDialog({
     }
   });
   const [rows, setRows] = useState<AnnotationImportRow[]>([]),
-    [error, setError] = useState(""),
+    [error, setError] = useState(''),
     [pending, setPending] = useState(false),
     [applied, setApplied] = useState(0);
   const ready = rows.filter(r => r.command),
     batch = ready.slice(0, 50);
   const accept = (receipt: AnnotationImportReceipt) => {
-    if (receipt.state === "completed") {
+    if (receipt.state === 'completed') {
       localStorage.removeItem(key);
       const ids = new Set(receipt.nodeIds);
       setRows(rows => rows.filter(r => !ids.has(r.nodeId)));
       setApplied(n => n + ids.size);
       setOperationId(undefined);
-      setError("");
-    } else if (receipt.state === "not_found" || receipt.state === "failed") {
+      setError('');
+    } else if (receipt.state === 'not_found' || receipt.state === 'failed') {
       localStorage.removeItem(key);
       setOperationId(undefined);
-      setError(receipt.message ?? t("annotation.batchFailed"));
-    } else setError(receipt.message ?? t("annotation.batchPending"));
+      setError(receipt.message ?? t('annotation.batchFailed'));
+    } else setError(receipt.message ?? t('annotation.batchPending'));
   };
   const recover = async () => {
     if (!operationId || pending || disabled) return;
     setPending(true);
-    setError("");
+    setError('');
     try {
-      if (!window.studio.annotationImportReceipt) throw new Error(t("annotation.receiptUnsupported"));
+      if (!window.studio.annotationImportReceipt) throw new Error(t('annotation.receiptUnsupported'));
       accept(await window.studio.annotationImportReceipt({ projectId: project.id, operationId }));
     } catch (cause) {
       setError(String(cause));
@@ -65,10 +65,10 @@ export function AnnotationImportDialog({
   const submit = async () => {
     if (pending || disabled || operationId || !batch.length) return;
     setPending(true);
-    setError("");
+    setError('');
     try {
-      if (!window.studio.importAnnotations) throw new Error(t("annotation.importUnsupported"));
-      if (!(await flushProjectDrafts(project.id))) throw new Error(t("annotation.draftConflict"));
+      if (!window.studio.importAnnotations) throw new Error(t('annotation.importUnsupported'));
+      if (!(await flushProjectDrafts(project.id))) throw new Error(t('annotation.draftConflict'));
       const id = crypto.randomUUID();
       localStorage.setItem(key, id);
       setOperationId(id);
@@ -80,48 +80,48 @@ export function AnnotationImportDialog({
         }),
       );
     } catch (cause) {
-      setError(t("annotation.recoverError", { error: String(cause) }));
+      setError(t('annotation.recoverError', { error: String(cause) }));
     } finally {
       setPending(false);
     }
   };
   return (
     <Modal
-      title={t("annotation.importTitle")}
+      title={t('annotation.importTitle')}
       onClose={() => {
         if (!pending) onClose();
       }}
       wide
     >
-      <div className="node-annotation-form">
-        <div className="node-annotation-fields">
-          <p>{t("annotation.importHelp")}</p>
-          <div className="annotation-import-file">
+      <div className='node-annotation-form'>
+        <div className='node-annotation-fields'>
+          <p>{t('annotation.importHelp')}</p>
+          <div className='annotation-import-file'>
             <button
-              type="button"
+              type='button'
               disabled={pending || disabled || !!operationId}
               onClick={() => fileInput.current!.click()}
             >
-              {t("annotation.chooseFile")}
+              {t('annotation.chooseFile')}
             </button>
-            <span>{fileName || t("annotation.noFile")}</span>
+            <span>{fileName || t('annotation.noFile')}</span>
           </div>
           <input
             ref={fileInput}
             hidden
-            type="file"
-            accept="application/json,.json"
-            aria-label={t("annotation.chooseFile")}
+            type='file'
+            accept='application/json,.json'
+            aria-label={t('annotation.chooseFile')}
             disabled={pending || disabled || !!operationId}
             onChange={async e => {
-              setError("");
+              setError('');
               setRows([]);
               setApplied(0);
               try {
                 const file = e.target.files?.[0];
-                setFileName(file?.name ?? "");
+                setFileName(file?.name ?? '');
                 if (!file) return;
-                if (file.size > 2 * 1024 * 1024) throw new Error(t("annotation.fileTooLarge"));
+                if (file.size > 2 * 1024 * 1024) throw new Error(t('annotation.fileTooLarge'));
                 setRows(previewAnnotationImport(JSON.parse(await file.text()), project));
               } catch (cause) {
                 setError(String(cause));
@@ -129,33 +129,33 @@ export function AnnotationImportDialog({
             }}
           />
           <p>
-            {t("annotation.importSummary", { ready: ready.length, conflicts: rows.length - ready.length, applied })}
+            {t('annotation.importSummary', { ready: ready.length, conflicts: rows.length - ready.length, applied })}
           </p>
-          <div className="annotation-import-rows">
+          <div className='annotation-import-rows'>
             {rows.map((r, i) => (
-              <div key={r.nodeId + ":" + i}>
+              <div key={r.nodeId + ':' + i}>
                 <strong>{t(`annotation.import.${r.status}`)}</strong> · {r.title} · {t(`annotation.${r.usageStatus}`)}
-                <small>{t("annotation.rowNode", { id: r.nodeId })}</small>
-                <small>{t("annotation.rowAsset", { id: r.assetId ?? t("annotation.noAsset") })}</small>
+                <small>{t('annotation.rowNode', { id: r.nodeId })}</small>
+                <small>{t('annotation.rowAsset', { id: r.assetId ?? t('annotation.noAsset') })}</small>
               </div>
             ))}
           </div>
-          {error && <p role="alert">{error}</p>}
+          {error && <p role='alert'>{error}</p>}
           {operationId && (
             <p>
-              {t("annotation.batchId", { id: operationId })}{" "}
+              {t('annotation.batchId', { id: operationId })}{' '}
               <button disabled={pending || disabled} onClick={() => void recover()}>
-                {t("annotation.recover")}
+                {t('annotation.recover')}
               </button>
             </p>
           )}
         </div>
         <footer>
           <button disabled={pending} onClick={onClose}>
-            {t("desktop.close")}
+            {t('desktop.close')}
           </button>
           <button disabled={pending || disabled || !!operationId || !batch.length} onClick={() => void submit()}>
-            {t("annotation.importBatch", { count: batch.length })}
+            {t('annotation.importBatch', { count: batch.length })}
           </button>
         </footer>
       </div>

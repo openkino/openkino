@@ -1,8 +1,8 @@
-import { codexImageStatus, readCodexImageResult, runCodexImage } from "../../generation/codex-image";
-import type { LocalCliAdapter } from "./types";
+import { codexImageStatus, readCodexImageResult, runCodexImage } from '../../generation/codex-image';
+import type { LocalCliAdapter } from './types';
 
 export const codexAdapter: LocalCliAdapter = {
-  cli: "codex",
+  cli: 'codex',
   status: codexImageStatus,
   async run(request) {
     const result = await runCodexImage({

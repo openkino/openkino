@@ -1,15 +1,15 @@
-import { promises as fs, constants, createReadStream } from "node:fs";
-import path from "node:path";
-import os from "node:os";
-import { createHash, randomUUID } from "node:crypto";
-import type { MediaAsset } from "../../../../packages/shared/ipc/types";
-import { assetCopier, probe } from "../media/media";
+import { promises as fs, constants, createReadStream } from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { createHash, randomUUID } from 'node:crypto';
+import type { MediaAsset } from '../../../../packages/shared/ipc/types';
+import { assetCopier, probe } from '../media/media';
 
-const readonlyMode = process.platform === "win32" ? 0o600 : 0o400;
-const freezeFile = (file: string) => (process.platform === "win32" ? Promise.resolve() : fs.chmod(file, 0o400));
+const readonlyMode = process.platform === 'win32' ? 0o600 : 0o400;
+const freezeFile = (file: string) => (process.platform === 'win32' ? Promise.resolve() : fs.chmod(file, 0o400));
 const leaseMs = 3600000;
 /** Every lease directory lives under this root, so an agent session can be granted read access to staged inputs up front. */
-export const stageRoot = path.join(os.tmpdir(), "openkino-stage");
+export const stageRoot = path.join(os.tmpdir(), 'openkino-stage');
 export type StageData = {
   nodeId?: string;
   expectedVersion?: string;
@@ -43,42 +43,44 @@ type Lease = {
   recovery: unknown;
 };
 export class StageLeaseExpired extends Error {
-  readonly code = "STAGING_LEASE_EXPIRED";
+  readonly code = 'STAGING_LEASE_EXPIRED';
   constructor(
     readonly leaseId: string,
     readonly nextAction: unknown,
   ) {
-    super("暂存租约已过期；旧路径不可恢复，请通过 nextAction 从项目原始数据重新暂存，随后使用新返回路径");
+    super('暂存租约已过期；旧路径不可恢复，请通过 nextAction 从项目原始数据重新暂存，随后使用新返回路径');
   }
 }
 const mimes: Record<string, string> = {
-  ".mp4": "video/mp4",
-  ".mov": "video/quicktime",
-  ".webm": "video/webm",
-  ".wav": "audio/wav",
-  ".m4a": "audio/mp4",
-  ".mp3": "audio/mpeg",
-  ".ogg": "audio/ogg",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".webp": "image/webp",
-  ".gif": "image/gif",
-  ".avif": "image/avif",
-  ".ttf": "font/ttf",
-  ".otf": "font/otf",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
+  '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.webm': 'video/webm',
+  '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.avif': 'image/avif',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
 };
+
 async function fingerprint(file: string, signal: AbortSignal) {
-  const digest = createHash("sha256");
+  const digest = createHash('sha256');
   let bytes = 0;
   for await (const chunk of createReadStream(file, { signal })) {
     digest.update(chunk);
     bytes += chunk.length;
   }
-  return { sha256: digest.digest("hex"), bytes };
+  return { sha256: digest.digest('hex'), bytes };
 }
+
 /** Disposable read-only snapshots; originals and project JSON are never removed. */
 export class CanvasStagedAssets {
   private cleanups = new Set<Promise<void>>();
@@ -109,7 +111,7 @@ export class CanvasStagedAssets {
   }
   private get(owner: string, leaseId: string) {
     const lease = this.leases.get(leaseId);
-    if (!lease || lease.owner !== owner) throw Error("租约不属于当前绑定；请重新 canvas_stage_assets 暂存项目输入");
+    if (!lease || lease.owner !== owner) throw Error('租约不属于当前绑定；请重新 canvas_stage_assets 暂存项目输入');
     if (lease.expired) throw new StageLeaseExpired(leaseId, lease.recovery);
     return lease;
   }
@@ -125,7 +127,7 @@ export class CanvasStagedAssets {
       readOnly: true,
       expiresAt: lease.expiresAt,
       pinnedBy: [...lease.pins, ...(this.running.get(lease.owner) ?? [])],
-      scope: "binding",
+      scope: 'binding',
       recovery: lease.recovery,
     };
   }
@@ -143,23 +145,23 @@ export class CanvasStagedAssets {
   ) {
     validate();
     signal.throwIfAborted();
-    if (this.closing.has(owner)) throw Error("暂存绑定已结束");
+    if (this.closing.has(owner)) throw Error('暂存绑定已结束');
     let operations = this.operations.get(owner);
     if (!operations) {
       operations = new Map();
       this.operations.set(owner, operations);
     }
-    const signature = createHash("sha256")
+    const signature = createHash('sha256')
         .update(JSON.stringify([assets, data]))
-        .digest("hex"),
+        .digest('hex'),
       old = operations.get(operationId);
     if (old) {
-      if (old.signature !== signature) throw Error("operationId 已用于其他素材/数据版本");
+      if (old.signature !== signature) throw Error('operationId 已用于其他素材/数据版本');
       return this.result(old);
     }
     const directory = fs
       .mkdir(stageRoot, { recursive: true, mode: 0o700 })
-      .then(() => fs.mkdtemp(path.join(stageRoot, "lease-")));
+      .then(() => fs.mkdtemp(path.join(stageRoot, 'lease-')));
     const lease: Lease = {
       id: randomUUID(),
       owner,
@@ -171,7 +173,7 @@ export class CanvasStagedAssets {
       expired: false,
       files: Promise.resolve([]),
       recovery: recovery ?? {
-        tool: "canvas_stage_assets",
+        tool: 'canvas_stage_assets',
         arguments: { operationId: randomUUID(), assetIds: assets.map(a => a.id) },
       },
     };
@@ -182,7 +184,7 @@ export class CanvasStagedAssets {
       await fs.chmod(dir, 0o700);
       const sourceFile = async (source: string) => {
         const file = await fs.realpath(source);
-        if (path.dirname(file) !== root || !(await fs.stat(file)).isFile()) throw Error("暂存输入不属于应用资产目录");
+        if (path.dirname(file) !== root || !(await fs.stat(file)).isFile()) throw Error('暂存输入不属于应用资产目录');
         return file;
       };
       try {
@@ -193,15 +195,15 @@ export class CanvasStagedAssets {
             destination = path.join(dir, `${files.length}${path.extname(source)}`);
           await assetCopier.copy(source, destination);
           await freezeFile(destination);
-          const metadata = ["audio", "video"].includes(asset.kind) ? await probe(destination, signal) : undefined;
-          let renderSource: StageFile["renderSource"];
+          const metadata = ['audio', 'video'].includes(asset.kind) ? await probe(destination, signal) : undefined;
+          let renderSource: StageFile['renderSource'];
           if (asset.renderSource) {
             const root = path.join(dir, `${files.length}.source`),
               names = Object.keys(asset.renderSource.files);
             for (const name of names) {
               const file = path.join(root, name);
               await fs.mkdir(path.dirname(file), { recursive: true });
-              await fs.writeFile(file, asset.renderSource.files[name], { flag: "wx", mode: readonlyMode });
+              await fs.writeFile(file, asset.renderSource.files[name], { flag: 'wx', mode: readonlyMode });
             }
             const media = Object.entries(asset.renderSource.assets ?? {});
             for (const [name, id] of media) {
@@ -217,7 +219,7 @@ export class CanvasStagedAssets {
             ...(renderSource ? { renderSource } : {}),
             path: destination,
             ...(await fingerprint(destination, signal)),
-            mime: mimes[path.extname(source).toLowerCase()] ?? "application/octet-stream",
+            mime: mimes[path.extname(source).toLowerCase()] ?? 'application/octet-stream',
             ...(metadata?.duration !== undefined ? { duration: metadata.duration } : {}),
           });
         }
@@ -226,11 +228,11 @@ export class CanvasStagedAssets {
           signal.throwIfAborted();
           const destination = path.join(
             dir,
-            `${files.length}${resource.mime === "application/json" ? ".json" : ".txt"}`,
+            `${files.length}${resource.mime === 'application/json' ? '.json' : '.txt'}`,
           );
           if (resource.analysisFile)
             await fs.copyFile(await sourceFile(resource.analysisFile), destination, constants.COPYFILE_EXCL);
-          else await fs.writeFile(destination, resource.text ?? "", { flag: "wx", mode: readonlyMode });
+          else await fs.writeFile(destination, resource.text ?? '', { flag: 'wx', mode: readonlyMode });
           await freezeFile(destination);
           const { text: _text, ...metadata } = resource;
           files.push({ ...metadata, path: destination, ...(await fingerprint(destination, signal)) });
@@ -258,19 +260,19 @@ export class CanvasStagedAssets {
       throw error;
     }
   }
-  async control(owner: string, action: "renew" | "pin" | "unpin", leaseId: string, taskId?: string) {
-    if (action !== "renew" && !taskId) throw Error("pin/unpin 需要稳定的本地 taskId");
+  async control(owner: string, action: 'renew' | 'pin' | 'unpin', leaseId: string, taskId?: string) {
+    if (action !== 'renew' && !taskId) throw Error('pin/unpin 需要稳定的本地 taskId');
     const lease = this.get(owner, leaseId);
     if (Date.now() >= lease.expiresAt && !lease.pins.size && !this.running.get(owner)?.size) {
       await this.expire(lease);
       throw new StageLeaseExpired(lease.id, lease.recovery);
     }
-    if (action === "renew") lease.expiresAt = Date.now() + leaseMs;
-    if (action === "pin") {
+    if (action === 'renew') lease.expiresAt = Date.now() + leaseMs;
+    if (action === 'pin') {
       lease.pins.add(taskId!);
       lease.expiresAt = Date.now() + leaseMs;
     }
-    if (action === "unpin") {
+    if (action === 'unpin') {
       lease.pins.delete(taskId!);
       lease.expiresAt = Date.now() + leaseMs;
     }

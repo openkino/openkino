@@ -1,7 +1,7 @@
-import type { Project } from "../ipc/types";
+import type { Project } from '../ipc/types';
 
 /** Prompt submission, rather than completion, defines a generation's order. */
-export function layoutSubmissionTimes(tasks: Project["tasks"]) {
+export function layoutSubmissionTimes(tasks: Project['tasks']) {
   const submitted = new Map<string, number>();
   for (const task of tasks) {
     const time = Date.parse(task.createdAt);

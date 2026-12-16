@@ -1,7 +1,7 @@
-import type { ProjectStore } from "../canvas/storage";
-import type { Project } from "../../../../packages/shared/ipc/types";
-import type { CloudSync } from "./cloud-sync";
-import type { CloudCommands, CloudOperation } from "./cloud-commands";
+import type { ProjectStore } from '../canvas/storage';
+import type { Project } from '../../../../packages/shared/ipc/types';
+import type { CloudSync } from './cloud-sync';
+import type { CloudCommands, CloudOperation } from './cloud-commands';
 
 export class CloudAutoSync {
   private timer?: ReturnType<typeof setTimeout>;

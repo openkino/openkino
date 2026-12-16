@@ -1,12 +1,12 @@
-import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 
 /** Streams the file through the hash: media can exceed the 2 GiB readFile limit. */
 export async function sha256File(file: string, signal?: AbortSignal) {
-  const hash = createHash("sha256");
+  const hash = createHash('sha256');
   for await (const chunk of createReadStream(file, { signal })) hash.update(chunk as Buffer);
-  return hash.digest("hex");
+  return hash.digest('hex');
 }
 
 // Edit media is re-verified on every project read; a 2.4 GB clip took ~3 s each time.

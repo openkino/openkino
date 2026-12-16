@@ -1,4 +1,4 @@
-import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
+import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
 import {
   Activity,
   Fragment,
@@ -10,49 +10,49 @@ import {
   useRef,
   useState,
   type ReactNode,
-} from "react";
-import { nextFrame } from "./next-frame";
-import { createPortal, flushSync } from "react-dom";
-import { nodeActions } from "../../../../packages/shared/domain/canvas-node-actions";
-import { desktopCanvasMenuCopy } from "../../../../packages/shared/i18n/desktop-canvas-menu-copy";
-import { desktopMessage, type DesktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
-import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
-import type { DesktopMessageId } from "../../../../packages/shared/i18n/locales/desktop.en";
-import { useDesktopLanguage, useDesktopMessage } from "../shared-ui/desktop-language";
-import { Select } from "../shared-ui/Select";
+} from 'react';
+import { nextFrame } from './next-frame';
+import { createPortal, flushSync } from 'react-dom';
+import { nodeActions } from '../../../../packages/shared/domain/canvas-node-actions';
+import { desktopCanvasMenuCopy } from '../../../../packages/shared/i18n/desktop-canvas-menu-copy';
+import { desktopMessage, type DesktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
+import type { DesktopLocale } from '../../../../packages/shared/ipc/desktop-language';
+import type { DesktopMessageId } from '../../../../packages/shared/i18n/locales/desktop.en';
+import { useDesktopLanguage, useDesktopMessage } from '../shared-ui/desktop-language';
+import { Select } from '../shared-ui/Select';
 import {
   expandGroupSelection,
   snapshotCanvasClipboard,
   type CanvasClipboard,
-} from "../../../../packages/shared/domain/canvas-clipboard";
-import { canvasNodeLink } from "../../../../packages/shared/domain/canvas-link";
-import { EmptyCanvasGuide, EmptyCanvasSuggestion } from "./EmptyCanvasGuide";
+} from '../../../../packages/shared/domain/canvas-clipboard';
+import { canvasNodeLink } from '../../../../packages/shared/domain/canvas-link';
+import { EmptyCanvasGuide, EmptyCanvasSuggestion } from './EmptyCanvasGuide';
 import {
   parseCanvasView,
   type CanvasViewHandler,
   type CanvasViewState,
-} from "../../../../packages/shared/domain/canvas-view";
-import { VideoComparisonDialog, type OpenVideoComparison } from "../generation/VideoComparisonDialog";
-import type { VideoComparisonHandle } from "./SynchronizedVideoComparison";
-import { validateComparisonAssets } from "../../../../packages/shared/media/video-comparison";
-import { FrameUpdate } from "./frame-update";
-import { LoudnessPopover } from "./LoudnessPopover";
-import { useCanvasViewport } from "./use-canvas-viewport";
-import { CanvasAgentCursor } from "../agent-chat/agent-presence/AgentPresence";
-import { useCommittedCallbacks } from "./use-committed-callbacks";
-import { isCanvasInteractionBlocked } from "./canvas-event-origin";
-import { MarqueePreview } from "./marquee-preview";
-import { TextGuidance } from "./TextGuidance";
-import { StickyNoteControls } from "./StickyNoteControls";
-import { useUnreadResults } from "./use-unread-results";
-import { GenerationNavigator } from "../generation/GenerationNavigator";
-import { useCollapsedStacks } from "./use-collapsed-stacks";
-import { canvasEdgeProjection } from "./canvas-edge-projection";
-import { latestCanvasTasks } from "./canvas-activity";
-import { editExportStale } from "../../../../packages/shared/domain/edit-node";
-import type { EditMediaAdded } from "../../../../packages/shared/ipc/video-editor";
-import { CanvasEditChooser } from "./CanvasEditChooser";
-import { WebpageOutputActions, type WebpageOutput } from "./CanvasHtmlCard";
+} from '../../../../packages/shared/domain/canvas-view';
+import { VideoComparisonDialog, type OpenVideoComparison } from '../generation/VideoComparisonDialog';
+import type { VideoComparisonHandle } from './SynchronizedVideoComparison';
+import { validateComparisonAssets } from '../../../../packages/shared/media/video-comparison';
+import { FrameUpdate } from './frame-update';
+import { LoudnessPopover } from './LoudnessPopover';
+import { useCanvasViewport } from './use-canvas-viewport';
+import { CanvasAgentCursor } from '../agent-chat/agent-presence/AgentPresence';
+import { useCommittedCallbacks } from './use-committed-callbacks';
+import { isCanvasInteractionBlocked } from './canvas-event-origin';
+import { MarqueePreview } from './marquee-preview';
+import { TextGuidance } from './TextGuidance';
+import { StickyNoteControls } from './StickyNoteControls';
+import { useUnreadResults } from './use-unread-results';
+import { GenerationNavigator } from '../generation/GenerationNavigator';
+import { useCollapsedStacks } from './use-collapsed-stacks';
+import { canvasEdgeProjection } from './canvas-edge-projection';
+import { latestCanvasTasks } from './canvas-activity';
+import { editExportStale } from '../../../../packages/shared/domain/edit-node';
+import type { EditMediaAdded } from '../../../../packages/shared/ipc/video-editor';
+import { CanvasEditChooser } from './CanvasEditChooser';
+import { WebpageOutputActions, type WebpageOutput } from './CanvasHtmlCard';
 import {
   cameraStyle,
   canvasBackgroundStyle,
@@ -64,11 +64,11 @@ import {
   wheelViewport,
   worldVars,
   zoomStepFor,
-} from "./canvas-camera";
-import { CanvasCardScene, cardIntersectsViewport } from "./CanvasCardScene";
-import { canvasImagePreviewURL } from "../../../../packages/shared/domain/canvas-image-preview";
-import { videoPosterURL } from "../../../../packages/shared/media/video-posters";
-import type { ComponentProps, CSSProperties, PointerEvent as ReactPointerEvent } from "react";
+} from './canvas-camera';
+import { CanvasCardScene, cardIntersectsViewport } from './CanvasCardScene';
+import { canvasImagePreviewURL } from '../../../../packages/shared/domain/canvas-image-preview';
+import { videoPosterURL } from '../../../../packages/shared/media/video-posters';
+import type { ComponentProps, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import {
   ArrowUp,
   AtSign,
@@ -137,8 +137,8 @@ import {
   Grab,
   Mouse,
   MouseLeft,
-} from "lucide-react";
-import { CANVAS_TEXT_MAX_LABEL } from "../../../../packages/shared/domain/canvas-text-limit";
+} from 'lucide-react';
+import { CANVAS_TEXT_MAX_LABEL } from '../../../../packages/shared/domain/canvas-text-limit';
 import {
   ColoredPencilIcon,
   MinimalSketchIcon,
@@ -146,7 +146,7 @@ import {
   RelightIcon,
   ViewAngleIcon,
   EditImageIcon,
-} from "./ImageToolIcons";
+} from './ImageToolIcons';
 import type {
   CanvasNode,
   Command,
@@ -154,11 +154,11 @@ import type {
   NodeKind,
   Project,
   Viewport,
-} from "../../../../packages/shared/ipc/types";
-import { applyCommand, createNode, createProject, duplicateNodes } from "../../../../packages/shared/domain/domain";
-import type { GenerationSetupIntent } from "../../../../packages/shared/models/generation-ui";
-import { createAddToGroupCommand, createGroupingCommand } from "../../../../packages/shared/domain/grouping";
-import { createUngroupingCommand } from "../../../../packages/shared/domain/ungrouping";
+} from '../../../../packages/shared/ipc/types';
+import { applyCommand, createNode, createProject, duplicateNodes } from '../../../../packages/shared/domain/domain';
+import type { GenerationSetupIntent } from '../../../../packages/shared/models/generation-ui';
+import { createAddToGroupCommand, createGroupingCommand } from '../../../../packages/shared/domain/grouping';
+import { createUngroupingCommand } from '../../../../packages/shared/domain/ungrouping';
 import {
   createCollectIntoFolderCommand,
   folderFootprint,
@@ -168,17 +168,17 @@ import {
   folderPath,
   folderProjection,
   isFolder,
-} from "../../../../packages/shared/domain/folders";
+} from '../../../../packages/shared/domain/folders';
 import {
   createAddStackMemberCommand,
   createStackCommand,
   createUnstackCommand,
   stackMembers,
-} from "../../../../packages/shared/domain/stacks";
-import { StackCard } from "./StackView";
-import { createShotStack, shotVideoCounts } from "../../../../packages/shared/domain/shot-stack";
-import { VideoFavorites } from "../generation/VideoFavorites";
-import { normalizeFavoriteVideoNamesCommand } from "../../../../packages/shared/media/video-favorites";
+} from '../../../../packages/shared/domain/stacks';
+import { StackCard } from './StackView';
+import { createShotStack, shotVideoCounts } from '../../../../packages/shared/domain/shot-stack';
+import { VideoFavorites } from '../generation/VideoFavorites';
+import { normalizeFavoriteVideoNamesCommand } from '../../../../packages/shared/media/video-favorites';
 import {
   MAX_ZOOM,
   MIN_ZOOM,
@@ -187,49 +187,49 @@ import {
   selectionBounds,
   worldToScreen,
   zoomAtPoint,
-} from "../../../../packages/shared/domain/geometry";
-import type { Bounds } from "../../../../packages/shared/domain/geometry";
-import type { Dispatch, DrawerName } from "../App";
-import { IconButton, isEditing, KindIcon, Popover, uid } from "./ui";
-import { QUICK_OPEN_EDIT_EVENT } from "./EditsDrawer";
-import { AddNodeDrawer, type AddNodeDrawerKind } from "./AddNodeDrawer";
-import { NodeCard, NodeComposer, VideoPlayer, type FolderSummary, type NodeTextActions } from "./Node";
-import { PromptGenerationProvider } from "../generation/PromptGenerationStatus";
-import { minimapSideForComposer, slotComposerPosition, stackComposerPosition } from "./composer-layout";
-import { NODE_TOOLBAR_GAP, NODE_TOOLBAR_MIN_TOP, nodeToolbarLeft, nodeToolbarTop } from "./node-toolbar-layout";
-import { latestTaskForMediaNode } from "../../../../packages/shared/domain/slot-tasks";
-import { flushProjectDrafts, hasProjectDrafts } from "./draft-registry";
-import "./canvas-reference-picker.css";
-import { PinBar, PinButton } from "./PinControls";
-import { nodePins } from "../../../../packages/shared/domain/pins";
-import { canvasDownloadAssets } from "../../../../packages/shared/domain/downloads";
-import { orderedReferences } from "../../../../packages/shared/domain/references";
-import { videoFrameCount, videoInputCommand } from "../../../../packages/shared/media/video-inputs";
-import "./canvas-organization.css";
-import { calculateAutoLayout } from "./auto-layout";
+} from '../../../../packages/shared/domain/geometry';
+import type { Bounds } from '../../../../packages/shared/domain/geometry';
+import type { Dispatch, DrawerName } from '../App';
+import { IconButton, isEditing, KindIcon, Popover, uid } from './ui';
+import { QUICK_OPEN_EDIT_EVENT } from './EditsDrawer';
+import { AddNodeDrawer, type AddNodeDrawerKind } from './AddNodeDrawer';
+import { NodeCard, NodeComposer, VideoPlayer, type FolderSummary, type NodeTextActions } from './Node';
+import { PromptGenerationProvider } from '../generation/PromptGenerationStatus';
+import { minimapSideForComposer, slotComposerPosition, stackComposerPosition } from './composer-layout';
+import { NODE_TOOLBAR_GAP, NODE_TOOLBAR_MIN_TOP, nodeToolbarLeft, nodeToolbarTop } from './node-toolbar-layout';
+import { latestTaskForMediaNode } from '../../../../packages/shared/domain/slot-tasks';
+import { flushProjectDrafts, hasProjectDrafts } from './draft-registry';
+import './canvas-reference-picker.css';
+import { PinBar, PinButton } from './PinControls';
+import { nodePins } from '../../../../packages/shared/domain/pins';
+import { canvasDownloadAssets } from '../../../../packages/shared/domain/downloads';
+import { orderedReferences } from '../../../../packages/shared/domain/references';
+import { videoFrameCount, videoInputCommand } from '../../../../packages/shared/media/video-inputs';
+import './canvas-organization.css';
+import { calculateAutoLayout } from './auto-layout';
 import {
   layoutFootprints,
   measuredWebpageHeight,
   withoutWorkFiles,
   type WebpageMeasurement,
-} from "../../../../packages/shared/domain/auto-layout";
-import { organizeSelection } from "../../../../packages/shared/domain/canvas-shortcuts";
-import { effectiveMediaNode, primaryMedia, selectPrimaryCommand } from "../../../../packages/shared/media/media-slot";
-import { avoidMediaOverlap, duplicateOffsetNearSource } from "../../../../packages/shared/media/media-placement";
+} from '../../../../packages/shared/domain/auto-layout';
+import { organizeSelection } from '../../../../packages/shared/domain/canvas-shortcuts';
+import { effectiveMediaNode, primaryMedia, selectPrimaryCommand } from '../../../../packages/shared/media/media-slot';
+import { avoidMediaOverlap, duplicateOffsetNearSource } from '../../../../packages/shared/media/media-placement';
 import {
   resultBatchForRoot,
   resultBatchProjection,
   selectBatchPrimaryCommand,
   type ResultBatch,
-} from "../../../../packages/shared/domain/result-batch";
-import { placeResultBatchCards } from "./result-batch-placement";
-import { batchGroupFrames, inlineStackGroupFrames, mergeGroupFrames } from "./result-batch-group-view";
+} from '../../../../packages/shared/domain/result-batch';
+import { placeResultBatchCards } from './result-batch-placement';
+import { batchGroupFrames, inlineStackGroupFrames, mergeGroupFrames } from './result-batch-group-view';
 import {
   canvasHotkeysBlocked,
   moveCommandFromPointer,
   movedPastThreshold,
   resizeCommandFromPointer,
-} from "./canvas-gesture-commands";
+} from './canvas-gesture-commands';
 import {
   canvasFitBounds,
   canvasPaintOrder,
@@ -242,14 +242,14 @@ import {
   selectedBoundsClippedAfterShrink,
   visibleCanvasNodes,
   visibleSelectionBounds,
-} from "./canvas-spatial";
+} from './canvas-spatial';
 
 export {
   canvasHotkeysBlocked,
   moveCommandFromPointer,
   movedPastThreshold,
   resizeCommandFromPointer,
-} from "./canvas-gesture-commands";
+} from './canvas-gesture-commands';
 export {
   canvasFitBounds,
   canvasPaintOrder,
@@ -257,8 +257,8 @@ export {
   selectionFromScreenBox,
   visibleCanvasNodes,
   visibleSelectionBounds,
-} from "./canvas-spatial";
-import { ExternalAgentActivityLine } from "../agent-chat/ExternalAgentActivity";
+} from './canvas-spatial';
+import { ExternalAgentActivityLine } from '../agent-chat/ExternalAgentActivity';
 
 const EMPTY_STACK_MEMBERS: CanvasNode[] = [];
 
@@ -268,9 +268,9 @@ function skeletonCard(node: CanvasNode, onStart: (event: ReactPointerEvent, node
   return (
     <article
       key={`skeleton:${node.id}`}
-      className="node canvas-node-placeholder canvas-node-skeleton"
-      data-node-skeleton="true"
-      aria-hidden="true"
+      className='node canvas-node-placeholder canvas-node-skeleton'
+      data-node-skeleton='true'
+      aria-hidden='true'
       style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
       onPointerDown={event => onStart(event, node)}
     >
@@ -310,13 +310,13 @@ interface Props {
     centered?: boolean,
     sourceMemberId?: string,
     sourceOutputIndex?: number,
-    textStyle?: "sticky",
+    textStyle?: 'sticky',
   ) => Promise<CanvasNode | undefined>;
   onImport: (paths?: string[], point?: { x: number; y: number }) => Promise<void>;
   onPasteResource?: (point: {
     x: number;
     y: number;
-  }) => Promise<{ kind: "nodes" | "empty" } | { kind: "imported"; nodeIds: string[] }>;
+  }) => Promise<{ kind: 'nodes' | 'empty' } | { kind: 'imported'; nodeIds: string[] }>;
   onPlayFavoriteSequence?: (node: CanvasNode, videos: CanvasNode[]) => void;
   onAction: (node: CanvasNode, action: string, time?: number, png?: Uint8Array) => void;
   onDrawer: (name: DrawerName | null, signal?: AbortSignal) => void | Promise<boolean>;
@@ -337,7 +337,7 @@ interface Props {
   onSettings: (intent?: GenerationSetupIntent) => void;
   /** The rail's settings button: the settings dialog itself, never the platform panel. */
   onOpenSettings?: () => void;
-  onCreateTemplate: (template: Project["templates"][number]) => void;
+  onCreateTemplate: (template: Project['templates'][number]) => void;
   /** Opens the parent's confirmation dialog; the canvas never starts generation. */
   onDownload?: (nodeIds: string[]) => Promise<void>;
   downloading?: boolean;
@@ -372,9 +372,9 @@ const inputReferenceSourceKey = (sourceId: string, sourceMemberId?: string, sour
  * open folder's path (data-folder-level: an ancestor folder id, or "" for the board), as in Milanote's breadcrumb. */
 function folderDropAt(clientX: number, clientY: number, dragged: ReadonlySet<string>) {
   for (const element of document.elementsFromPoint?.(clientX, clientY) ?? []) {
-    const level = element.closest<HTMLElement>("[data-folder-level]");
+    const level = element.closest<HTMLElement>('[data-folder-level]');
     if (level) return level;
-    const card = element.closest<HTMLElement>(".node-folder[data-node-id]");
+    const card = element.closest<HTMLElement>('.node-folder[data-node-id]');
     if (card && !dragged.has(card.dataset.nodeId!)) return card;
   }
 }
@@ -387,12 +387,12 @@ function paintedCanvasNodeAt(
   expandedStackIds: ReadonlySet<string>,
   movingSource = false,
 ):
-  | { node: CanvasNode; stackMemberId?: string; sourceOutputIndex?: number; connectionPort?: "input" | "output" }
+  | { node: CanvasNode; stackMemberId?: string; sourceOutputIndex?: number; connectionPort?: 'input' | 'output' }
   | undefined {
   const paintedElements = document.elementsFromPoint?.(clientX, clientY) ?? [];
   for (const element of paintedElements) {
-    const owner = element.closest<HTMLElement>("[data-node-id]");
-    const ownerId = owner?.getAttribute("data-node-id");
+    const owner = element.closest<HTMLElement>('[data-node-id]');
+    const ownerId = owner?.getAttribute('data-node-id');
     if (!ownerId) continue;
     const node = project.nodes.find(item => item.id === ownerId);
     if (!node) continue;
@@ -402,20 +402,20 @@ function paintedCanvasNodeAt(
       if (movingSource) continue;
       return { node };
     }
-    const card = element.closest<HTMLElement>(".inline-stack-image[data-stack-member]");
-    const memberId = card?.getAttribute("data-stack-member");
+    const card = element.closest<HTMLElement>('.inline-stack-image[data-stack-member]');
+    const memberId = card?.getAttribute('data-stack-member');
     const stackMemberId =
-      node.kind === "stack" &&
+      node.kind === 'stack' &&
       node.stackInline &&
       expandedStackIds.has(node.id) &&
-      card?.closest("[data-node-id]") === owner &&
+      card?.closest('[data-node-id]') === owner &&
       memberId &&
       project.nodes.some(item => item.id === memberId && item.stackId === node.id)
         ? memberId
         : undefined;
-    const resultCard = element.closest<HTMLElement>(".result-batch-card[data-result-batch-card]");
+    const resultCard = element.closest<HTMLElement>('.result-batch-card[data-result-batch-card]');
     const outputIndex =
-      resultCard?.closest("[data-node-id]") === owner ? Number(resultCard.getAttribute("data-result-batch-card")) : NaN;
+      resultCard?.closest('[data-node-id]') === owner ? Number(resultCard.getAttribute('data-result-batch-card')) : NaN;
     const sourceOutputIndex =
       Number.isInteger(outputIndex) && resultBatchForRoot(project, node.id)?.members[outputIndex]?.assetId
         ? outputIndex
@@ -423,19 +423,19 @@ function paintedCanvasNodeAt(
     // Ports straddle the saved node boundary. Accept their visible outside half
     // only when the foremost painted element belongs to that exact direct-child
     // button; an overlay, toolbar or nested lookalike must not widen the target.
-    const port = element === paintedElements[0] ? element.closest<HTMLButtonElement>("button.node-port") : null;
+    const port = element === paintedElements[0] ? element.closest<HTMLButtonElement>('button.node-port') : null;
     const ordinaryPort =
       port &&
-      owner?.matches(".node") &&
+      owner?.matches('.node') &&
       port.parentElement === owner &&
       !port.disabled &&
-      !port.hasAttribute("data-source-output-index") &&
-      !port.classList.contains("future-output-handle");
+      !port.hasAttribute('data-source-output-index') &&
+      !port.classList.contains('future-output-handle');
     const connectionPort =
-      ordinaryPort && port.classList.contains("derive-button") && !port.classList.contains("output-handle")
-        ? "input"
-        : ordinaryPort && port.classList.contains("output-handle") && !port.classList.contains("derive-button")
-          ? "output"
+      ordinaryPort && port.classList.contains('derive-button') && !port.classList.contains('output-handle')
+        ? 'input'
+        : ordinaryPort && port.classList.contains('output-handle') && !port.classList.contains('derive-button')
+          ? 'output'
           : undefined;
     return {
       node,
@@ -456,10 +456,10 @@ type Gesture = {
   referenceEpoch?: number;
   captureOwner?: Element;
 } & (
-  | { type: "pan"; start: Point; viewport: Viewport }
-  | { type: "box"; start: Point; additive: string[] }
+  | { type: 'pan'; start: Point; viewport: Viewport }
+  | { type: 'box'; start: Point; additive: string[] }
   | {
-      type: "move";
+      type: 'move';
       start: Point;
       grabbedNodeId: string;
       nodes: CanvasNode[];
@@ -467,25 +467,25 @@ type Gesture = {
       membershipKey: string;
       membershipNodes: CanvasNode[];
     }
-  | { type: "resize"; start: Point; node: CanvasNode }
+  | { type: 'resize'; start: Point; node: CanvasNode }
   | {
-      type: "connect";
+      type: 'connect';
       source: CanvasNode;
       sources: string[];
       sourceMemberId?: string;
       sourceOutputIndex?: number;
       start: Point;
     }
-  | { type: "connect-input"; target: CanvasNode; start: Point }
-  | { type: "reference-node"; start: Point; nodeId: string }
-  | { type: "reference-box"; start: Point; additive: string[] }
-  | { type: "input-reference"; start: Point; nodeId: string; targetId: string }
+  | { type: 'connect-input'; target: CanvasNode; start: Point }
+  | { type: 'reference-node'; start: Point; nodeId: string }
+  | { type: 'reference-box'; start: Point; additive: string[] }
+  | { type: 'input-reference'; start: Point; nodeId: string; targetId: string }
 );
 export {
   expandGroupSelection,
   snapshotCanvasClipboard,
   type CanvasClipboard,
-} from "../../../../packages/shared/domain/canvas-clipboard";
+} from '../../../../packages/shared/domain/canvas-clipboard';
 
 type TemplateCaptureState = {
   project: Project;
@@ -494,8 +494,8 @@ type TemplateCaptureState = {
   epoch: number;
 };
 const selectionKey = (ids: string[]) => JSON.stringify([...ids].sort());
-const agentFileExtensions = new Set([".xlsx", ".xls", ".pptx", ".ppt"]);
-const ghostVideoExtensions = new Set([".mp4", ".mov", ".webm", ".m4v", ".mkv", ".avi"]);
+const agentFileExtensions = new Set(['.xlsx', '.xls', '.pptx', '.ppt']);
+const ghostVideoExtensions = new Set(['.mp4', '.mov', '.webm', '.m4v', '.mkv', '.avi']);
 /** Drop-point stand-in shown until the native import of that file finishes. Renderer-only, never persisted. */
 interface ImportGhost {
   id: string;
@@ -509,10 +509,11 @@ interface ImportGhost {
 const ghostSize = (bytes: number) =>
   bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
 export const agentFileTask = (paths: string[]) =>
-  `请直接执行，不要先询问或等待确认。处理这些附件：\n${paths.map(path => `- ${path}`).join("\n")}\nExcel 转 CSV，PPT 提取文字和内嵌图片；扫描 PDF 转图片并识别文字。结果拆分为不超过 ${CANVAS_TEXT_MAX_LABEL} 的文件后，用 canvas_import_files 导入画布，并在 derivedFrom 中填写来源节点。读取文件、转换、导入和验证都在本机完成；压缩包仍拒绝。`;
+  `请直接执行，不要先询问或等待确认。处理这些附件：\n${paths.map(path => `- ${path}`).join('\n')}\nExcel 转 CSV，PPT 提取文字和内嵌图片；扫描 PDF 转图片并识别文字。结果拆分为不超过 ${CANVAS_TEXT_MAX_LABEL} 的文件后，用 canvas_import_files 导入画布，并在 derivedFrom 中填写来源节点。读取文件、转换、导入和验证都在本机完成；压缩包仍拒绝。`;
+
 function templateCaptureStructure(project: Project, ids: string[]): string {
   if (!ids.length || new Set(ids).size !== ids.length || ids.some(id => !project.nodes.some(node => node.id === id)))
-    throw new Error("选中的节点已不存在，请重新选择后保存模板。");
+    throw new Error('选中的节点已不存在，请重新选择后保存模板。');
   const expanded = new Set(expandGroupSelection(project.nodes, ids));
   return JSON.stringify({
     nodes: project.nodes
@@ -536,7 +537,7 @@ export async function captureCanvasTemplate(
     flush: (projectId: string) => Promise<boolean>;
     loadProject: () => Promise<Project>;
     hasDrafts: (projectId: string) => boolean;
-    create: (template: Project["templates"][number]) => void;
+    create: (template: Project['templates'][number]) => void;
     newId?: () => string;
     templateName: (number: number) => string;
   },
@@ -561,7 +562,7 @@ export async function captureCanvasTemplate(
         ? latest
         : undefined;
     };
-    if (!(await dependencies.flush(projectId))) throw new Error("仍有未保存或冲突的输入，未创建模板。请处理后重试。");
+    if (!(await dependencies.flush(projectId))) throw new Error('仍有未保存或冲突的输入，未创建模板。请处理后重试。');
     if (!stillCurrent()) return false;
     const native = await dependencies.loadProject();
     const latest = stillCurrent();
@@ -571,19 +572,19 @@ export async function captureCanvasTemplate(
       templateCaptureStructure(native, selectedIds) !== structure ||
       templateCaptureStructure(latest.project, selectedIds) !== structure
     )
-      throw new Error("保存期间选中节点的结构或素材已变化，请重新选择后创建模板。");
-    if (dependencies.hasDrafts(projectId)) throw new Error("读取画布期间又出现了未保存输入，请保存后重新创建模板。");
+      throw new Error('保存期间选中节点的结构或素材已变化，请重新选择后创建模板。');
+    if (dependencies.hasDrafts(projectId)) throw new Error('读取画布期间又出现了未保存输入，请保存后重新创建模板。');
     const copy = snapshotCanvasClipboard(native, selectedIds);
     // A newer rendered snapshot is relevant only if the selected contents changed.
     if (
       latest.project.revision > native.revision &&
       JSON.stringify(snapshotCanvasClipboard(latest.project, selectedIds)) !== JSON.stringify(copy)
     )
-      throw new Error("读取期间选中内容再次变化，请重新保存模板。");
+      throw new Error('读取期间选中内容再次变化，请重新保存模板。');
     dependencies.create({
       id: (dependencies.newId ?? uid)(),
       name: dependencies.templateName(native.templates.length + 1),
-      description: "",
+      description: '',
       nodes: copy.nodes,
       edges: copy.edges,
     });
@@ -634,9 +635,9 @@ export async function commitCanvasGrouping(
       !latest ||
       result.id !== initial.project.id ||
       latest.id !== initial.project.id ||
-      !result.nodes.some(node => node.id === plan.groupId && node.kind === "group") ||
+      !result.nodes.some(node => node.id === plan.groupId && node.kind === 'group') ||
       (latest.revision > result.revision &&
-        !latest.nodes.some(node => node.id === plan.groupId && node.kind === "group"))
+        !latest.nodes.some(node => node.id === plan.groupId && node.kind === 'group'))
     )
       return false;
     select([plan.groupId]);
@@ -689,7 +690,7 @@ export async function commitCanvasUngrouping(
         ? latest
         : undefined;
     };
-    if (!(await dependencies.flush(projectId))) throw new Error("仍有未保存或冲突的输入，请处理后再取消分组。");
+    if (!(await dependencies.flush(projectId))) throw new Error('仍有未保存或冲突的输入，请处理后再取消分组。');
     if (!stillCurrent()) return false;
     const native = await dependencies.loadProject();
     const latest = stillCurrent();
@@ -699,8 +700,8 @@ export async function commitCanvasUngrouping(
       structure(native) !== originalStructure ||
       structure(latest.project) !== originalStructure
     )
-      throw new Error("保存期间分组结构或素材已变化，请重新选择后取消分组。");
-    if (dependencies.hasDrafts(projectId)) throw new Error("读取期间又出现未保存输入，请保存后重试取消分组。");
+      throw new Error('保存期间分组结构或素材已变化，请重新选择后取消分组。');
+    if (dependencies.hasDrafts(projectId)) throw new Error('读取期间又出现未保存输入，请保存后重试取消分组。');
     const plan = createUngroupingCommand(native, selected);
     const expected = applyCommand(native, plan.command);
     const result = await dependencies.dispatch(plan.command, {
@@ -739,7 +740,7 @@ export async function commitCanvasUngrouping(
 export function referencePickerSelection(nodes: CanvasNode[], eligibleIds: string[], ids: string[]): string[] {
   const eligible = new Set(eligibleIds);
   const candidates = nodes.filter(
-    node => !node.stackId && !["group", "playlist"].includes(effectiveMediaNode({ nodes }, node).kind),
+    node => !node.stackId && !['group', 'playlist'].includes(effectiveMediaNode({ nodes }, node).kind),
   );
   return existingSelection(candidates, ids).filter(id => eligible.has(id));
 }
@@ -779,12 +780,13 @@ export function referencePickerSourceKey(project: Project, eligibleIds: string[]
         node.width,
         node.height,
         node.title,
-        node.kind === "text" ? node.text : undefined,
+        node.kind === 'text' ? node.text : undefined,
         node.assetId,
         node.assetId ? project.assets[node.assetId] : undefined,
       ]),
   ]);
 }
+
 /** A drag captures descendants once. A later generated/regrouped member must
  * invalidate that capture, not remain behind while its group moves. Include
  * locked members too: they are omitted from moves, but can be unlocked later.
@@ -792,7 +794,7 @@ export function referencePickerSourceKey(project: Project, eligibleIds: string[]
  * checks its own geometry, and unrelated edits do not invalidate this gesture.
  */
 function groupDragMembershipKey(nodes: CanvasNode[], groupIds: string[]): string {
-  if (!groupIds.length) return "";
+  if (!groupIds.length) return '';
   const members = new Set(expandGroupSelection(nodes, groupIds));
   return JSON.stringify(
     nodes
@@ -802,12 +804,12 @@ function groupDragMembershipKey(nodes: CanvasNode[], groupIds: string[]): string
   );
 }
 
-function assertGroupDragMembership(nodes: CanvasNode[], gesture: Extract<Gesture, { type: "move" }>): void {
+function assertGroupDragMembership(nodes: CanvasNode[], gesture: Extract<Gesture, { type: 'move' }>): void {
   // Project snapshots are immutable. Pointer previews alone must not rescan a
   // large canvas; validate only when a different document snapshot arrives.
   if (gesture.membershipNodes === nodes) return;
   if (groupDragMembershipKey(nodes, gesture.groupIds) !== gesture.membershipKey)
-    throw new Error("拖动期间分组成员已变化，请重新拖动；本次未移动任何节点。");
+    throw new Error('拖动期间分组成员已变化，请重新拖动；本次未移动任何节点。');
   gesture.membershipNodes = nodes;
 }
 
@@ -818,15 +820,15 @@ export function pasteCanvasClipboard(
   clipboard: CanvasClipboard,
   point: Point,
   occupied: readonly Bounds[] = [],
-  locale: DesktopLocale = "zh-CN",
+  locale: DesktopLocale = 'zh-CN',
 ): ReturnType<typeof duplicateNodes> {
   const bounds = selectionBounds(clipboard.nodes.filter(node => !node.stackId));
-  if (!bounds) throw new Error(desktopMessage(locale, "clipboard.noNodes"));
+  if (!bounds) throw new Error(desktopMessage(locale, 'clipboard.noNodes'));
   for (const node of clipboard.nodes)
     if (node.assetId && !project.assets[node.assetId])
-      throw new Error(desktopMessage(locale, "clipboard.assetMissing"));
+      throw new Error(desktopMessage(locale, 'clipboard.assetMissing'));
   const source = {
-    ...createProject("剪贴板"),
+    ...createProject('剪贴板'),
     assets: project.assets,
     nodes: clipboard.nodes,
     edges: clipboard.edges,
@@ -882,7 +884,7 @@ export function minimapProjection(
 // View keys sit on ⌘1/⌘2/⌘3 (within reach); ⌘+/⌘−/⌘0 stay with the app's View
 // menu (page zoom), so canvas zoom uses bare +/−. Older keys (1, 0, ⇧1, ⇧0,
 // ⌃⌥T, ⌥⌘F) keep working.
-const isMacPlatform = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
+const isMacPlatform = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
 const plainKey = (e: KeyboardEvent) => !e.metaKey && !e.ctrlKey && !e.altKey;
 const commandDigit = (e: KeyboardEvent, digit: string) =>
   (isMacPlatform ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) &&
@@ -891,86 +893,86 @@ const commandDigit = (e: KeyboardEvent, digit: string) =>
   e.code === `Digit${digit}`;
 // Use code because Option changes the produced character on macOS.
 const isArrangeKey = (e: KeyboardEvent) =>
-  commandDigit(e, "3") ||
+  commandDigit(e, '3') ||
   (!e.shiftKey &&
-    ((e.ctrlKey && e.altKey && !e.metaKey && e.code === "KeyT") ||
-      (e.metaKey && e.altKey && !e.ctrlKey && e.code === "KeyF")));
+    ((e.ctrlKey && e.altKey && !e.metaKey && e.code === 'KeyT') ||
+      (e.metaKey && e.altKey && !e.ctrlKey && e.code === 'KeyF')));
 
 // macOS symbols throughout; "+" joins a chord with a pointer action, "/" separates alternatives.
 type CanvasShortcut = [DesktopMessageId, ...(string | { label: DesktopMessageId })[]];
 // Pointer actions read as a mouse gesture: wheel, left button or grabbing hand.
 const POINTER_ICONS: Partial<Record<DesktopMessageId, typeof Mouse>> = {
-  "canvasUi.scroll": Mouse,
-  "canvasUi.click": MouseLeft,
-  "canvasUi.doubleClick": MouseLeft,
-  "canvasUi.dragBlank": MouseLeft,
-  "canvasUi.drag": Grab,
-  "canvasUi.dragFolder": Grab,
-  "canvasUi.dragBreadcrumb": Grab,
+  'canvasUi.scroll': Mouse,
+  'canvasUi.click': MouseLeft,
+  'canvasUi.doubleClick': MouseLeft,
+  'canvasUi.dragBlank': MouseLeft,
+  'canvasUi.drag': Grab,
+  'canvasUi.dragFolder': Grab,
+  'canvasUi.dragBreadcrumb': Grab,
 };
-const MOD_KEY = isMacPlatform ? "⌘" : "Ctrl";
+const MOD_KEY = isMacPlatform ? '⌘' : 'Ctrl';
 const modKey = (k: string) => (isMacPlatform ? `⌘${k}` : `Ctrl+${k}`);
-const ALT_MOD_LEFT = isMacPlatform ? "⌥⌘←" : "Alt+Ctrl+←";
-const SHIFT_KEY = isMacPlatform ? "⇧" : "Shift";
-const DEL_KEY = isMacPlatform ? "⌫" : "Del";
-const REDO_KEY = isMacPlatform ? "⇧⌘Z" : "Ctrl+Y";
+const ALT_MOD_LEFT = isMacPlatform ? '⌥⌘←' : 'Alt+Ctrl+←';
+const SHIFT_KEY = isMacPlatform ? '⇧' : 'Shift';
+const DEL_KEY = isMacPlatform ? '⌫' : 'Del';
+const REDO_KEY = isMacPlatform ? '⇧⌘Z' : 'Ctrl+Y';
 const CANVAS_SHORTCUTS: [DesktopMessageId, CanvasShortcut[]][] = [
   [
-    "canvasUi.view",
+    'canvasUi.view',
     [
-      ["catalog.fitCanvas", modKey("1")],
-      ["canvasUi.actualSize", modKey("2")],
-      ["canvasUi.arrange", modKey("3")],
-      ["canvasUi.jumpBack", ALT_MOD_LEFT],
-      ["canvasUi.zoomInOut", "+", "/", "−"],
-      ["canvasUi.zoom", MOD_KEY, "+", { label: "canvasUi.scroll" }],
-      ["canvasUi.pan", { label: "canvasUi.scroll" }],
-      ["canvasUi.pan", "Space", "+", { label: "canvasUi.drag" }],
-      ["canvasUi.playPause", "Space"],
+      ['catalog.fitCanvas', modKey('1')],
+      ['canvasUi.actualSize', modKey('2')],
+      ['canvasUi.arrange', modKey('3')],
+      ['canvasUi.jumpBack', ALT_MOD_LEFT],
+      ['canvasUi.zoomInOut', '+', '/', '−'],
+      ['canvasUi.zoom', MOD_KEY, '+', { label: 'canvasUi.scroll' }],
+      ['canvasUi.pan', { label: 'canvasUi.scroll' }],
+      ['canvasUi.pan', 'Space', '+', { label: 'canvasUi.drag' }],
+      ['canvasUi.playPause', 'Space'],
     ],
   ],
   [
-    "canvasUi.selection",
+    'canvasUi.selection',
     [
-      ["canvasUi.marquee", { label: "canvasUi.dragBlank" }],
-      ["canvasUi.multi", SHIFT_KEY, "+", { label: "canvasUi.click" }],
-      ["canvasUi.selectAll", modKey("A")],
-      ["canvasUi.clearSelection", "Esc"],
+      ['canvasUi.marquee', { label: 'canvasUi.dragBlank' }],
+      ['canvasUi.multi', SHIFT_KEY, '+', { label: 'canvasUi.click' }],
+      ['canvasUi.selectAll', modKey('A')],
+      ['canvasUi.clearSelection', 'Esc'],
     ],
   ],
   [
-    "canvasUi.folder",
+    'canvasUi.folder',
     [
-      ["canvasUi.openFolder", { label: "canvasUi.doubleClick" }, "/", "↵"],
-      ["canvasUi.parentFolder", "Esc", "/", modKey("U")],
-      ["canvasUi.intoFolder", { label: "canvasUi.dragFolder" }],
-      ["canvasUi.outOfFolder", { label: "canvasUi.dragBreadcrumb" }],
+      ['canvasUi.openFolder', { label: 'canvasUi.doubleClick' }, '/', '↵'],
+      ['canvasUi.parentFolder', 'Esc', '/', modKey('U')],
+      ['canvasUi.intoFolder', { label: 'canvasUi.dragFolder' }],
+      ['canvasUi.outOfFolder', { label: 'canvasUi.dragBreadcrumb' }],
     ],
   ],
   [
-    "canvasUi.edit",
+    'canvasUi.edit',
     [
-      ["canvasUi.copyPaste", modKey("C"), "/", modKey("V")],
-      ["canvasUi.duplicate", modKey("D")],
-      ["canvasUi.delete", DEL_KEY],
-      ["canvasUi.undoRedo", modKey("Z"), "/", REDO_KEY],
-      ["canvasUi.stack", modKey("G")],
+      ['canvasUi.copyPaste', modKey('C'), '/', modKey('V')],
+      ['canvasUi.duplicate', modKey('D')],
+      ['canvasUi.delete', DEL_KEY],
+      ['canvasUi.undoRedo', modKey('Z'), '/', REDO_KEY],
+      ['canvasUi.stack', modKey('G')],
     ],
   ],
   [
-    "canvasUi.tools",
+    'canvasUi.tools',
     [
-      ["canvasUi.search", modKey("F")],
-      ["canvasUi.agent", modKey("J")],
-      ["canvasUi.openEdit", modKey("E")],
-      ["canvasUi.nextPinned", modKey("4")],
-      ["canvasUi.nextGenerating", modKey("5")],
+      ['canvasUi.search', modKey('F')],
+      ['canvasUi.agent', modKey('J')],
+      ['canvasUi.openEdit', modKey('E')],
+      ['canvasUi.nextPinned', modKey('4')],
+      ['canvasUi.nextGenerating', modKey('5')],
     ],
   ],
 ];
 
 export function Canvas(props: Props) {
-  const locale = useDesktopLanguage()?.locale ?? "en";
+  const locale = useDesktopLanguage()?.locale ?? 'en';
   const menuCopy = desktopCanvasMenuCopy(locale);
   const t = useDesktopMessage();
   const suspended = Boolean(props.suspended || props.displayed === false);
@@ -1108,13 +1110,13 @@ export function Canvas(props: Props) {
     project.nodes
       .filter(
         n =>
-          n.kind === "stack" &&
+          n.kind === 'stack' &&
           n.stackInline &&
-          (!stackPreferences.isCollapsed(n.id, n.stackOrigin === "generated-batch") || revealedStackId === n.id),
+          (!stackPreferences.isCollapsed(n.id, n.stackOrigin === 'generated-batch') || revealedStackId === n.id),
       )
       .map(n => n.id),
   );
-  const favoritesOpen = drawer === "favorites";
+  const favoritesOpen = drawer === 'favorites';
   const [capturingTemplate, setCapturingTemplate] = useState(false);
   const [referenceBoxSelection, setReferenceBoxSelection] = useState<string[]>();
   const clipboard = useRef<CanvasClipboard>(undefined);
@@ -1122,7 +1124,7 @@ export function Canvas(props: Props) {
   const nodeCopyPending = useRef<Promise<void>>(undefined);
   const nodePastePending = useRef<Promise<void>>(Promise.resolve());
   const canvasProject = useMemo(() => withoutWorkFiles(project), [project]);
-  const [editChooser, setEditChooser] = useState<{ mode: "add" | "cut" | "focus"; nodeIds: string[] }>();
+  const [editChooser, setEditChooser] = useState<{ mode: 'add' | 'cut' | 'focus'; nodeIds: string[] }>();
   const [addingEditMedia, setAddingEditMedia] = useState(false);
   useEffect(() => {
     setEditChooser(undefined);
@@ -1131,12 +1133,12 @@ export function Canvas(props: Props) {
     const batch = resultBatchForRoot(latestProject.current, nodeId);
     if (outputIndex === undefined) return batch?.primary.id ?? nodeId;
     const member = batch?.members[outputIndex];
-    if (!member) throw new Error("生成结果已变化，请重新选择剪辑素材");
+    if (!member) throw new Error('生成结果已变化，请重新选择剪辑素材');
     return member.id;
   };
   const addEditMedia = async (editNode: CanvasNode, nodeIds: string[]) => {
     const result = (await window.studio.videoEditor!({
-      action: "add_media",
+      action: 'add_media',
       projectId: latestProject.current.id,
       editNodeId: editNode.id,
       nodeIds,
@@ -1147,7 +1149,7 @@ export function Canvas(props: Props) {
   };
   const chooseEdit = async (editNode: CanvasNode) => {
     const choice = editChooser!;
-    if (choice.mode === "focus") {
+    if (choice.mode === 'focus') {
       onAction(
         latestProject.current.nodes.find(node => node.id === choice.nodeIds[0])!,
         `locate-edit:${editNode.id}`,
@@ -1159,13 +1161,13 @@ export function Canvas(props: Props) {
     try {
       await addEditMedia(editNode, choice.nodeIds);
       setEditChooser(undefined);
-      if (choice.mode === "cut")
+      if (choice.mode === 'cut')
         onAction(
           latestProject.current.nodes.find(node => node.id === choice.nodeIds[0])!,
           `locate-edit:${editNode.id}`,
         );
     } catch (error) {
-      notify(String(error).replace(/^Error: /, ""));
+      notify(String(error).replace(/^Error: /, ''));
     } finally {
       setAddingEditMedia(false);
     }
@@ -1180,19 +1182,19 @@ export function Canvas(props: Props) {
       }
     return map;
   }, [project.nodes]);
-  const toEdit = (mode: "add" | "cut", nodeIds: string[]) => {
+  const toEdit = (mode: 'add' | 'cut', nodeIds: string[]) => {
     if (latestProject.current.nodes.some(node => node.edit)) setEditChooser({ mode, nodeIds });
     else props.onCreateEdit?.(nodeIds);
   };
   const mediaNodeAction: typeof onAction = (node, action, ...rest) => {
-    if (action === "join-edit" || action === "create-edit") {
-      toEdit(action === "join-edit" ? "add" : "cut", [node.id]);
+    if (action === 'join-edit' || action === 'create-edit') {
+      toEdit(action === 'join-edit' ? 'add' : 'cut', [node.id]);
       return;
     }
-    if (action === "focus-used-edit") {
+    if (action === 'focus-used-edit') {
       const edits = usedIn.get(node.id)!;
       if (edits.length === 1) onAction(node, `locate-edit:${edits[0].id}`);
-      else setEditChooser({ mode: "focus", nodeIds: [node.id] });
+      else setEditChooser({ mode: 'focus', nodeIds: [node.id] });
       return;
     }
     onAction(node, action, ...rest);
@@ -1251,7 +1253,7 @@ export function Canvas(props: Props) {
     while (parentId && !ancestorIds.has(parentId)) {
       ancestorIds.add(parentId);
       const parent = byId.get(parentId);
-      parentId = parent?.kind === "group" ? parent.parentId : undefined;
+      parentId = parent?.kind === 'group' ? parent.parentId : undefined;
     }
     const parent = root.parentId ? byId.get(root.parentId) : undefined;
     return placeResultBatchCards(
@@ -1268,13 +1270,13 @@ export function Canvas(props: Props) {
             height: Math.max(node.height, footprint.height) + 56,
           };
         }),
-      parent?.kind === "group" ? { x: parent.x, y: parent.y, width: parent.width, height: parent.height } : undefined,
+      parent?.kind === 'group' ? { x: parent.x, y: parent.y, width: parent.width, height: parent.height } : undefined,
     );
   };
   const activeResultBatch = expandedResultBatchId ? resultBatches.roots.get(expandedResultBatchId) : undefined;
   // Panning, zooming and hover re-render the canvas without changing node
   // footprints. Keep the collision search out of those hot paths.
-  const expandedStackKey = [...expandedStackIds].sort().join("\0");
+  const expandedStackKey = [...expandedStackIds].sort().join('\0');
   const latestExpandedStackKey = useRef(expandedStackKey);
   latestExpandedStackKey.current = expandedStackKey;
   const latestExpandedResultBatchId = useRef(expandedResultBatchId);
@@ -1306,17 +1308,17 @@ export function Canvas(props: Props) {
     for (const [id, count] of folders.memberCount)
       if (!folders.hidden.has(id)) summaries.set(id, { count, covers: [], running: 0, failed: 0 });
     for (const node of canvasProject.nodes) {
-      const summary = summaries.get(folders.cardOf.get(node.id) ?? "");
+      const summary = summaries.get(folders.cardOf.get(node.id) ?? '');
       if (!summary) continue;
       const asset = node.assetId ? project.assets[node.assetId] : undefined;
-      if (summary.covers.length < 3 && asset?.kind === "image")
+      if (summary.covers.length < 3 && asset?.kind === 'image')
         summary.covers.push(
-          asset.url.startsWith("studio-media://asset/") ? canvasImagePreviewURL(asset.id, 512) : asset.url,
+          asset.url.startsWith('studio-media://asset/') ? canvasImagePreviewURL(asset.id, 512) : asset.url,
         );
-      else if (summary.covers.length < 3 && asset?.kind === "video") summary.covers.push(videoPosterURL(asset.id));
+      else if (summary.covers.length < 3 && asset?.kind === 'video') summary.covers.push(videoPosterURL(asset.id));
       const status = tasksByNode.get(node.id)?.status;
-      if (status === "queued" || status === "running") summary.running++;
-      else if (status === "failed") summary.failed++;
+      if (status === 'queued' || status === 'running') summary.running++;
+      else if (status === 'failed') summary.failed++;
     }
     return summaries;
   }, [folders, canvasProject.nodes, project.assets, tasksByNode]);
@@ -1324,14 +1326,14 @@ export function Canvas(props: Props) {
   const renderStackMedia = useCallback(
     (stackId: string, member: CanvasNode) => {
       const asset = member.assetId ? project.assets[member.assetId] : undefined;
-      return asset?.kind === "video" ? (
+      return asset?.kind === 'video' ? (
         <VideoPlayer
           key={asset.id}
           asset={asset}
           selected={selection.includes(member.id) || (!expandedStackIds.has(stackId) && selection.includes(stackId))}
           favorite={member.favoriteVideo}
-          onPreview={() => stackActions.onAction(member, "preview")}
-          onCapture={frame => stackActions.onAction(member, "frame-current", frame.time, frame.png)}
+          onPreview={() => stackActions.onAction(member, 'preview')}
+          onCapture={frame => stackActions.onAction(member, 'frame-current', frame.time, frame.png)}
         />
       ) : undefined;
     },
@@ -1341,7 +1343,7 @@ export function Canvas(props: Props) {
     () =>
       new globalThis.Map(
         project.nodes
-          .filter(node => node.kind === "stack")
+          .filter(node => node.kind === 'stack')
           .map(node => [node.id, (member: CanvasNode) => renderStackMedia(node.id, member)]),
       ),
     [project.nodes, renderStackMedia],
@@ -1403,15 +1405,15 @@ export function Canvas(props: Props) {
           if (node.id === inputReferenceTargetId) return [];
           if (hiddenNodes.has(node.id)) return [];
           const stack = node.stackId ? nodesById.get(node.stackId) : undefined;
-          const fixed = stack?.kind === "stack" && node.assetId && project.assets[node.assetId];
+          const fixed = stack?.kind === 'stack' && node.assetId && project.assets[node.assetId];
           if (node.stackId && !fixed) return [];
           const source = fixed ? stack : node;
           const kind = fixed ? node.kind : effectiveMediaNode(project, node).kind;
-          const batch = resultBatches.roots.get(source?.id ?? "");
+          const batch = resultBatches.roots.get(source?.id ?? '');
           if (
             !source ||
-            ["group", "playlist", "stack"].includes(kind) ||
-            (inputReferenceSlot !== undefined && kind !== "image") ||
+            ['group', 'playlist', 'stack'].includes(kind) ||
+            (inputReferenceSlot !== undefined && kind !== 'image') ||
             (batch
               ? !inputBatchEligible.get(source.id)?.has(batch.primaryIndex)
               : inputSources.has(inputReferenceSourceKey(source.id, fixed ? node.id : undefined)))
@@ -1429,7 +1431,7 @@ export function Canvas(props: Props) {
   const active =
     selected.length === 1 &&
     selected[0].id !== expandedResultBatchId &&
-    !(selected[0].stackOrigin === "generated-batch" && expandedStackIds.has(selected[0].id))
+    !(selected[0].stackOrigin === 'generated-batch' && expandedStackIds.has(selected[0].id))
       ? selected[0]
       : undefined;
   // A candidate click edits that candidate while the stack remains the visual
@@ -1437,7 +1439,7 @@ export function Canvas(props: Props) {
   const selectedMember =
     selection.length === 1 ? project.nodes.find(node => node.id === selection[0] && node.stackId) : undefined;
   const selectedMemberSlot = selectedMember
-    ? project.nodes.find(node => node.id === selectedMember.stackId && node.kind === "stack")
+    ? project.nodes.find(node => node.id === selectedMember.stackId && node.kind === 'stack')
     : undefined;
   const composerActive = active ?? selectedMemberSlot;
   const localPoint = (e: { clientX: number; clientY: number }): Point => {
@@ -1450,10 +1452,10 @@ export function Canvas(props: Props) {
   const folderDropCard = useRef<HTMLElement>(undefined);
   const markFolderDrop = (card: HTMLElement | undefined) => {
     if (folderDropCard.current === card) return;
-    folderDropCard.current?.removeAttribute("data-folder-drop");
-    card?.setAttribute("data-folder-drop", "");
+    folderDropCard.current?.removeAttribute('data-folder-drop');
+    card?.setAttribute('data-folder-drop', '');
     // The dragged cards sit over the folder; the canvas fades them so the target shows through.
-    ref.current?.toggleAttribute("data-folder-drop-active", Boolean(card));
+    ref.current?.toggleAttribute('data-folder-drop-active', Boolean(card));
     folderDropCard.current = card;
   };
   const cancelGesture = () => {
@@ -1476,7 +1478,7 @@ export function Canvas(props: Props) {
   const interruptGesture = () => {
     const g = gesture.current,
       last = lastPointerEvent.current;
-    if (g && (g.type === "move" || g.type === "resize") && g.moved && last?.pointerId === g.pointerId) void end(last);
+    if (g && (g.type === 'move' || g.type === 'resize') && g.moved && last?.pointerId === g.pointerId) void end(last);
     else cancelGesture();
   };
   const cancelInputReference = () => {
@@ -1533,7 +1535,7 @@ export function Canvas(props: Props) {
       }
       if (batch) return undefined;
       if (!source.stackId) return { sourceId: source.id, kind: effectiveMediaNode(current, source).kind };
-      const stack = current.nodes.find(node => node.id === source.stackId && node.kind === "stack");
+      const stack = current.nodes.find(node => node.id === source.stackId && node.kind === 'stack');
       return stack && source.assetId && current.assets[source.assetId]
         ? { sourceId: stack.id, sourceMemberId: source.id, kind: source.kind }
         : undefined;
@@ -1547,8 +1549,8 @@ export function Canvas(props: Props) {
         choice =>
           !choice ||
           choice.sourceId === targetId ||
-          ["group", "playlist", "stack"].includes(choice.kind) ||
-          (latestInputSlot.current !== undefined && choice.kind !== "image") ||
+          ['group', 'playlist', 'stack'].includes(choice.kind) ||
+          (latestInputSlot.current !== undefined && choice.kind !== 'image') ||
           connected.some(
             reference =>
               reference.sourceNodeId === choice.sourceId &&
@@ -1572,18 +1574,18 @@ export function Canvas(props: Props) {
           ),
           true)
         : await dispatch(
-            target.kind === "video" && videoFrameCount(target.config?.mode)
+            target.kind === 'video' && videoFrameCount(target.config?.mode)
               ? videoInputCommand(current, targetId, {
-                  type: "add",
+                  type: 'add',
                   sourceId: choices[0]!.sourceId,
                   sourceMemberId: choices[0]!.sourceMemberId,
                   sourceOutputIndex: choices[0]!.sourceOutputIndex,
                   slot: latestInputSlot.current,
                 })
               : {
-                  type: "batch",
+                  type: 'batch',
                   commands: choices.map(choice => ({
-                    type: "connect" as const,
+                    type: 'connect' as const,
                     edge: {
                       id: uid(),
                       source: choice!.sourceId,
@@ -1592,7 +1594,7 @@ export function Canvas(props: Props) {
                         ? { sourceOutputIndex: choice!.sourceOutputIndex }
                         : {}),
                       target: targetId,
-                      role: "reference" as const,
+                      role: 'reference' as const,
                     },
                   })),
                 },
@@ -1610,7 +1612,7 @@ export function Canvas(props: Props) {
         if (latestInputSlot.current !== undefined) setSelection([]);
       }
     } catch (error) {
-      notify(String(error).replace(/^Error: /, ""));
+      notify(String(error).replace(/^Error: /, ''));
     } finally {
       pendingCommit.current = false;
       setInputReferenceSaving(false);
@@ -1685,11 +1687,11 @@ export function Canvas(props: Props) {
         { preserveInputs: true },
       );
       const batch = source && resultBatchForRoot(current, source.id);
-      if (batch && result.command.type === "batch") {
+      if (batch && result.command.type === 'batch') {
         const copy = result.command.commands.find(
-          command => command.type === "create_node" && command.node.id === result.nodeIds[0],
+          command => command.type === 'create_node' && command.node.id === result.nodeIds[0],
         );
-        if (copy?.type === "create_node") {
+        if (copy?.type === 'create_node') {
           copy.node.assetId = batch.primary.assetId;
           delete copy.node.batchPrimaryIndex;
         }
@@ -1704,7 +1706,7 @@ export function Canvas(props: Props) {
       if (accepted) setSelection(result.nodeIds);
       return accepted;
     } catch (error) {
-      notify(String(error).replace(/^Error: /, ""));
+      notify(String(error).replace(/^Error: /, ''));
       return false;
     } finally {
       duplicatingNodesRef.current = false;
@@ -1730,7 +1732,7 @@ export function Canvas(props: Props) {
         targetGroupId,
       );
     } catch (error) {
-      notify(String(error).replace(/^Error: /, ""));
+      notify(String(error).replace(/^Error: /, ''));
     } finally {
       if (ref.current) setGrouping(false);
     }
@@ -1746,7 +1748,7 @@ export function Canvas(props: Props) {
       const result = await dispatch(plan.command, { projectId: project.id, revision: project.revision });
       if (result && plan.select) setSelection(plan.select);
     } catch (error) {
-      notify(String(error).replace(/^Error: /, ""));
+      notify(String(error).replace(/^Error: /, ''));
     } finally {
       pendingCommit.current = false;
       if (ref.current) setGrouping(false);
@@ -1819,7 +1821,7 @@ export function Canvas(props: Props) {
         }
       }
     } catch (error) {
-      notify(String(error).replace(/^Error: /, ""));
+      notify(String(error).replace(/^Error: /, ''));
     } finally {
       pendingCommit.current = false;
       if (ref.current) setGrouping(false);
@@ -1849,7 +1851,7 @@ export function Canvas(props: Props) {
         },
       );
     } catch (error) {
-      if (ref.current) notify(String(error).replace(/^Error: /, ""));
+      if (ref.current) notify(String(error).replace(/^Error: /, ''));
     } finally {
       if (ref.current) setUngrouping(false);
     }
@@ -1875,13 +1877,13 @@ export function Canvas(props: Props) {
           loadProject: () => window.studio.loadProject(),
           hasDrafts: hasProjectDrafts,
           create: props.onCreateTemplate,
-          templateName: number => desktopMessage(locale, "catalog.defaultTemplateName", { number }),
+          templateName: number => desktopMessage(locale, 'catalog.defaultTemplateName', { number }),
         },
       );
       if (!captured && ref.current && latestProject.current.id === projectId)
-        notify(desktopMessage(locale, "catalog.templateSelectionChanged"));
+        notify(desktopMessage(locale, 'catalog.templateSelectionChanged'));
     } catch (error) {
-      if (ref.current && latestProject.current.id === projectId) notify(String(error).replace(/^Error: /, ""));
+      if (ref.current && latestProject.current.id === projectId) notify(String(error).replace(/^Error: /, ''));
     } finally {
       if (ref.current) setCapturingTemplate(false);
     }
@@ -1895,7 +1897,7 @@ export function Canvas(props: Props) {
       // The workbench keeps this canvas mounted but hidden at zero size.
       if (latestSuspended.current || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
         return;
-      const drawer = canvas?.closest(".workspace")?.querySelector(".drawer");
+      const drawer = canvas?.closest('.workspace')?.querySelector('.drawer');
       const drawerRight = Math.max(
         0,
         Math.min(width - 1, (drawer?.getBoundingClientRect().right ?? 0) - (canvasRect?.left ?? 0)),
@@ -1907,7 +1909,7 @@ export function Canvas(props: Props) {
   );
   const previousCanvasSize = useRef(size);
   const agentViewHandler = useRef<CanvasViewHandler>(async () => {
-    throw new Error("画布尚未就绪");
+    throw new Error('画布尚未就绪');
   });
   const agentViewBusy = useRef(false);
   const [videoComparisonDialog, setVideoComparisonDialog] = useState(false);
@@ -1921,7 +1923,7 @@ export function Canvas(props: Props) {
     const request = parseCanvasView(input);
     const assertCurrent = () => {
       signal.throwIfAborted();
-      if (!ref.current?.isConnected || latestProject.current.id !== projectId) throw new Error("画布已关闭或切换项目");
+      if (!ref.current?.isConnected || latestProject.current.id !== projectId) throw new Error('画布已关闭或切换项目');
     };
     assertCurrent();
     const state = (): CanvasViewState => ({
@@ -1941,7 +1943,7 @@ export function Canvas(props: Props) {
       agentOpen: props.agentOpen,
       ...(videoComparisonHandle.current ? { comparison: videoComparisonHandle.current.read() } : {}),
     });
-    if (request.action === "get_state") return state();
+    if (request.action === 'get_state') return state();
     if (props.displayed === false && props.onShowBoundProject) {
       const assertRevealable = () => {
         assertCurrent();
@@ -1955,21 +1957,21 @@ export function Canvas(props: Props) {
           pendingCommit.current ||
           document.querySelector('[role="dialog"]')
         )
-          throw new Error("画布正在交互或编辑器忙碌，请结束当前操作后重试");
+          throw new Error('画布正在交互或编辑器忙碌，请结束当前操作后重试');
       };
       assertRevealable();
-      if (!(await flushProjectDrafts(projectId))) throw new Error("画布有未保存或冲突的草稿，请先处理");
+      if (!(await flushProjectDrafts(projectId))) throw new Error('画布有未保存或冲突的草稿，请先处理');
       assertRevealable();
-      if (!props.onShowBoundProject?.(projectId, signal)) throw new Error("画布已切换或窗口忙碌，请处理当前编辑后重试");
+      if (!props.onShowBoundProject?.(projectId, signal)) throw new Error('画布已切换或窗口忙碌，请处理当前编辑后重试');
       assertCurrent();
-      if (latestSuspended.current) throw new Error("画布当前不可见或正在交互");
+      if (latestSuspended.current) throw new Error('画布当前不可见或正在交互');
       // Use the committed render after the host reveals the workspace, so view
       // geometry, panel state and all original operation checks stay current.
       return agentViewHandler.current(projectId, request, signal);
     }
-    if (request.action === "video_compare") {
+    if (request.action === 'video_compare') {
       const comparison = request.comparison!;
-      if (comparison.command === "open") {
+      if (comparison.command === 'open') {
         const { command: _command, comparisonId, ...config } = comparison;
         validateComparisonAssets(config, latestProject.current.assets);
         if (videoComparison) {
@@ -1977,7 +1979,7 @@ export function Canvas(props: Props) {
             videoComparison.comparisonId !== comparisonId ||
             JSON.stringify(videoComparison.config) !== JSON.stringify(config)
           )
-            throw Error("已有另一项同步比较，请先关闭并确认当前比较标识");
+            throw Error('已有另一项同步比较，请先关闭并确认当前比较标识');
           return state();
         }
         const check = () => {
@@ -1990,23 +1992,23 @@ export function Canvas(props: Props) {
             pendingCommit.current ||
             document.querySelector('[role="dialog"]')
           )
-            throw Error("窗口忙碌或有其他编辑器，请先处理");
+            throw Error('窗口忙碌或有其他编辑器，请先处理');
         };
         check();
-        if (!(await flushProjectDrafts(projectId))) throw Error("请先处理未保存的编辑");
+        if (!(await flushProjectDrafts(projectId))) throw Error('请先处理未保存的编辑');
         check();
         flushSync(() => {
           setVideoComparison({ comparisonId, config });
           setVideoComparisonDialog(true);
         });
         assertCurrent();
-        if (!videoComparisonHandle.current) throw Error("同步比较尚未打开");
+        if (!videoComparisonHandle.current) throw Error('同步比较尚未打开');
         return state();
       }
       const handle = videoComparisonHandle.current;
       if (!handle || handle.read().comparisonId !== comparison.comparisonId)
-        throw Error("同步比较已关闭或切换，请读取当前比较标识");
-      if (comparison.command === "close") {
+        throw Error('同步比较已关闭或切换，请读取当前比较标识');
+      if (comparison.command === 'close') {
         const closed = await handle.control(comparison, signal);
         assertCurrent();
         flushSync(() => {
@@ -2026,8 +2028,8 @@ export function Canvas(props: Props) {
       gesture.current ||
       pendingCommit.current
     )
-      throw new Error("画布正在交互，请结束当前操作后重试");
-    if (!(await flushProjectDrafts(projectId))) throw new Error("画布有未保存或冲突的草稿，请先处理");
+      throw new Error('画布正在交互，请结束当前操作后重试');
+    if (!(await flushProjectDrafts(projectId))) throw new Error('画布有未保存或冲突的草稿，请先处理');
     assertCurrent();
     if (
       latestSuspended.current ||
@@ -2036,15 +2038,15 @@ export function Canvas(props: Props) {
       gesture.current ||
       pendingCommit.current
     )
-      throw new Error("画布正在交互，请结束当前操作后重试");
-    if (request.action === "locate") {
+      throw new Error('画布正在交互，请结束当前操作后重试');
+    if (request.action === 'locate') {
       if (
         latestProject.current.nodes.some(node => node.id === request.nodeIds![0]) &&
         !withoutWorkFiles(latestProject.current).nodes.some(node => node.id === request.nodeIds![0])
       )
-        throw new Error("工作文件不属于画布内容，请读取文件内容而非定位画布节点");
+        throw new Error('工作文件不属于画布内容，请读取文件内容而非定位画布节点');
       if (!props.onLocate || !(await props.onLocate(request.nodeIds![0], undefined, signal)))
-        throw new Error("节点未定位，请检查当前画布和未保存输入");
+        throw new Error('节点未定位，请检查当前画布和未保存输入');
       await nextFrame();
       await nextFrame();
       assertCurrent();
@@ -2057,14 +2059,14 @@ export function Canvas(props: Props) {
         assertCurrent();
       }
       if (!ref.current?.querySelector(`[data-highlight-node-id="${id}"]`))
-        throw new Error("定位标记尚未显示，请读取当前视图后重试");
-      return { ...(await agentViewHandler.current(projectId, { action: "get_state" }, signal)), locatedNodeId: id };
+        throw new Error('定位标记尚未显示，请读取当前视图后重试');
+      return { ...(await agentViewHandler.current(projectId, { action: 'get_state' }, signal)), locatedNodeId: id };
     }
     const visibleProject = withoutWorkFiles(latestProject.current);
     // Focusing or selecting nodes inside a folder opens that folder first, like locate.
-    if (request.action === "focus" || request.action === "select") {
+    if (request.action === 'focus' || request.action === 'select') {
       const holders = new Set((request.nodeIds ?? []).map(id => folderPath(visibleProject, id).at(-1)?.id));
-      if (holders.size > 1) throw new Error("目标节点分属不同文件夹，请分别定位");
+      if (holders.size > 1) throw new Error('目标节点分属不同文件夹，请分别定位');
       const [holder] = holders;
       if (holder !== latestViewFolder.current?.id)
         flushSync(() => {
@@ -2072,10 +2074,10 @@ export function Canvas(props: Props) {
           setOpenFolderId(holder);
         });
     }
-    if (request.action === "open_folder") {
+    if (request.action === 'open_folder') {
       const id = request.nodeIds?.[0];
       if (id !== undefined && !isFolder(visibleProject.nodes.find(node => node.id === id)))
-        throw new Error("目标不是文件夹，请读取画布后重试");
+        throw new Error('目标不是文件夹，请读取画布后重试');
       flushSync(() => enterFolder(id));
     }
     const currentHidden = new Set([
@@ -2084,23 +2086,23 @@ export function Canvas(props: Props) {
     ]);
     const currentDisplayNodes = visibleProject.nodes.filter(node => !currentHidden.has(node.id)).map(folderFootprint);
     const targetNodes =
-      request.action === "open_folder"
+      request.action === 'open_folder'
         ? []
         : (request.nodeIds ?? []).map(id => {
             const node = currentDisplayNodes.find(node => node.id === id);
             if (!node || (node.stackId && !expandedStackIds.has(node.stackId)))
-              throw new Error("目标节点不存在或当前已折叠，请先展开后重试");
+              throw new Error('目标节点不存在或当前已折叠，请先展开后重试');
             return node;
           });
-    if (request.action === "open_folder") {
+    if (request.action === 'open_folder') {
       // enterFolder fitted the opened view.
-    } else if (request.action === "open_panel") {
+    } else if (request.action === 'open_panel') {
       const ok = await onDrawer(request.panel!, signal);
       assertCurrent();
-      if (ok === false) throw new Error("画布侧栏未打开，请处理未保存草稿后重试");
-    } else if (request.action === "select") {
+      if (ok === false) throw new Error('画布侧栏未打开，请处理未保存草稿后重试');
+    } else if (request.action === 'select') {
       flushSync(() => setSelection(request.nodeIds!));
-    } else if (request.action === "set_options") {
+    } else if (request.action === 'set_options') {
       flushSync(() => {
         if (request.minimap !== undefined) setShowMinimap(request.minimap);
         if (request.edges !== undefined) setShowEdges(request.edges);
@@ -2109,14 +2111,14 @@ export function Canvas(props: Props) {
       });
     } else {
       const canvasRect = ref.current!.getBoundingClientRect();
-      if (canvasRect.width <= 0 || canvasRect.height <= 0) throw new Error("画布当前不可见");
-      const drawerRect = ref.current!.closest(".workspace")?.querySelector(".drawer")?.getBoundingClientRect();
+      if (canvasRect.width <= 0 || canvasRect.height <= 0) throw new Error('画布当前不可见');
+      const drawerRect = ref.current!.closest('.workspace')?.querySelector('.drawer')?.getBoundingClientRect();
       const left = Math.max(
         0,
         Math.min(canvasRect.width - 1, (drawerRect?.right ?? canvasRect.left) - canvasRect.left),
       );
       const next =
-        request.action === "set_zoom"
+        request.action === 'set_zoom'
           ? zoomAtPoint(
               latestViewport.current,
               { x: (canvasRect.width + left) / 2, y: canvasRect.height / 2 },
@@ -2124,37 +2126,37 @@ export function Canvas(props: Props) {
             )
           : (() => {
               const bounds =
-                request.action === "focus" ? targetNodes : canvasFitBounds(currentDisplayNodes, expandedStackIds);
-              if (!bounds.length) throw new Error("画布没有可定位的节点");
+                request.action === 'focus' ? targetNodes : canvasFitBounds(currentDisplayNodes, expandedStackIds);
+              if (!bounds.length) throw new Error('画布没有可定位的节点');
               const fitted = fitViewport(bounds, { width: canvasRect.width - left, height: canvasRect.height }, 100, 2);
               return { ...fitted, x: fitted.x + left };
             })();
       assertCurrent();
-      const saved = await dispatch({ type: "set_viewport", viewport: next }, { projectId });
+      const saved = await dispatch({ type: 'set_viewport', viewport: next }, { projectId });
       assertCurrent();
-      if (!saved) throw new Error("画布视口保存失败");
+      if (!saved) throw new Error('画布视口保存失败');
       flushSync(() => {
         onViewport(next);
-        if (request.action === "focus") setSelection(request.nodeIds!);
+        if (request.action === 'focus') setSelection(request.nodeIds!);
       });
     }
     // Read from the handler installed by the committed React render, not the
     // closure that described state before the operation.
     await nextFrame();
     assertCurrent();
-    const actual = await agentViewHandler.current(projectId, { action: "get_state" }, signal);
+    const actual = await agentViewHandler.current(projectId, { action: 'get_state' }, signal);
     if (
-      (request.action === "open_panel" && actual.panel !== request.panel) ||
-      (request.action === "set_zoom" && actual.viewport.zoom !== request.zoom) ||
-      (request.action === "open_folder" && actual.openFolder?.nodeId !== request.nodeIds?.[0]) ||
-      ((request.action === "select" || request.action === "focus") &&
+      (request.action === 'open_panel' && actual.panel !== request.panel) ||
+      (request.action === 'set_zoom' && actual.viewport.zoom !== request.zoom) ||
+      (request.action === 'open_folder' && actual.openFolder?.nodeId !== request.nodeIds?.[0]) ||
+      ((request.action === 'select' || request.action === 'focus') &&
         JSON.stringify(actual.selectedNodeIds) !== JSON.stringify(request.nodeIds)) ||
-      (request.action === "set_options" &&
-        (["minimap", "edges", "snap", "agentOpen"] as const).some(
+      (request.action === 'set_options' &&
+        (['minimap', 'edges', 'snap', 'agentOpen'] as const).some(
           key => request[key] !== undefined && actual[key] !== request[key],
         ))
     )
-      throw new Error("画布视图未达到请求状态，请读取当前状态后重试");
+      throw new Error('画布视图未达到请求状态，请读取当前状态后重试');
     return actual;
   };
   useEffect(() => {
@@ -2165,8 +2167,8 @@ export function Canvas(props: Props) {
         active.set(id, controller);
         let ownsBusy = false;
         try {
-          if (request.action !== "get_state") {
-            if (agentViewBusy.current) throw new Error("画布正在执行另一项视图操作，请读取状态后重试");
+          if (request.action !== 'get_state') {
+            if (agentViewBusy.current) throw new Error('画布正在执行另一项视图操作，请读取状态后重试');
             agentViewBusy.current = true;
             ownsBusy = true;
           }
@@ -2209,12 +2211,12 @@ export function Canvas(props: Props) {
     const canvasRect = openingDrawer ? ref.current?.getBoundingClientRect() : undefined;
     const drawerRect = openingDrawer
       ? ref.current
-          ?.closest(".workspace")
-          ?.querySelector(".drawer:not(.history-panel-backdrop)")
+          ?.closest('.workspace')
+          ?.querySelector('.drawer:not(.history-panel-backdrop)')
           ?.getBoundingClientRect()
       : undefined;
     const editorRect = openingDrawer
-      ? ref.current?.querySelector(".node-composer:not([data-large-editor])")?.getBoundingClientRect()
+      ? ref.current?.querySelector('.node-composer:not([data-large-editor])')?.getBoundingClientRect()
       : undefined;
     const covered = Boolean(
       !suspended &&
@@ -2273,15 +2275,15 @@ export function Canvas(props: Props) {
         latestExpandedStackKey.current !== expandedStackKey ||
         latestExpandedResultBatchId.current !== expandedResultBatchId
       ) {
-        notify({ id: "canvasUi.arrangeStackChanged" });
+        notify({ id: 'canvasUi.arrangeStackChanged' });
         return;
       }
       if (latestProject.current.revision !== initial.revision) {
-        notify({ id: "canvasUi.arrangeCanvasChanged" });
+        notify({ id: 'canvasUi.arrangeCanvasChanged' });
         return;
       }
       if (!plan.moved && !plan.command.commands?.length) {
-        notify({ id: plan.skipped ? "canvasUi.arrangeLocked" : "canvasUi.arrangeUnchanged" });
+        notify({ id: plan.skipped ? 'canvasUi.arrangeLocked' : 'canvasUi.arrangeUnchanged' });
         return;
       }
       const saved = await dispatch(plan.command, { projectId: initial.id, revision: initial.revision });
@@ -2294,14 +2296,14 @@ export function Canvas(props: Props) {
       const placement = expandedBatch ? resultPlacementFor(expandedBatch, saved.nodes, visibleNodes) : undefined;
       fitVisible([...canvasFitBounds(visibleNodes, expandedStackIds, true), ...(placement ? [placement.bounds] : [])]);
       notify({
-        id: "canvasUi.arrangeSaved",
+        id: 'canvasUi.arrangeSaved',
         values: {
-          locked: plan.skipped ? "yes" : "no",
-          stacks: plan.retainedStacks ? "yes" : "no",
+          locked: plan.skipped ? 'yes' : 'no',
+          stacks: plan.retainedStacks ? 'yes' : 'no',
         },
       });
     } catch (error) {
-      if (ref.current && latestProject.current.id === initial.id) notify(String(error).replace(/^Error: /, ""));
+      if (ref.current && latestProject.current.id === initial.id) notify(String(error).replace(/^Error: /, ''));
     } finally {
       pendingCommit.current = false;
       if (ref.current) setArranging(false);
@@ -2314,16 +2316,16 @@ export function Canvas(props: Props) {
     try {
       const layout = await layoutProject(initial, { parentId: folderId });
       const saved = await dispatch(
-        organizeSelection(layout, { action: "organize", scope: "group", groupId: folderId }),
+        organizeSelection(layout, { action: 'organize', scope: 'group', groupId: folderId }),
         { projectId: initial.id, revision: initial.revision },
       );
       if (!saved || !ref.current || latestProject.current.id !== initial.id) return;
       setSelection([]);
       const shown = folderProjection(withoutWorkFiles(saved).nodes, folderId);
       fitVisible(canvasFitBounds(fitLayoutNodes(saved, layout, shown.hidden), expandedStackIds, true));
-      notify({ id: "canvasUi.arrangeFolderSaved" });
+      notify({ id: 'canvasUi.arrangeFolderSaved' });
     } catch (error) {
-      if (ref.current && latestProject.current.id === initial.id) notify(String(error).replace(/^Error: /, ""));
+      if (ref.current && latestProject.current.id === initial.id) notify(String(error).replace(/^Error: /, ''));
     } finally {
       pendingCommit.current = false;
       if (ref.current) setArranging(false);
@@ -2336,20 +2338,20 @@ export function Canvas(props: Props) {
     const initial = latestProject.current,
       ids = [...latestSelection.current];
     try {
-      const group = ids.length === 1 && initial.nodes.find(n => n.id === ids[0] && n.kind === "group");
+      const group = ids.length === 1 && initial.nodes.find(n => n.id === ids[0] && n.kind === 'group');
       const layout = await layoutProject(initial, {
         parentId: group ? group.id : initial.nodes.find(n => n.id === ids[0])?.parentId,
       });
       const command = organizeSelection(
         layout,
         group
-          ? { action: "organize", scope: "group", groupId: group.id }
-          : { action: "organize", scope: "selection", nodeIds: ids },
+          ? { action: 'organize', scope: 'group', groupId: group.id }
+          : { action: 'organize', scope: 'selection', nodeIds: ids },
       );
       const saved = await dispatch(command, { projectId: initial.id, revision: initial.revision });
-      if (saved) notify({ id: "canvasUi.arrangeSelectionSaved" });
+      if (saved) notify({ id: 'canvasUi.arrangeSelectionSaved' });
     } catch (error) {
-      notify(String(error).replace(/^Error: /, ""));
+      notify(String(error).replace(/^Error: /, ''));
     } finally {
       pendingCommit.current = false;
       setArranging(false);
@@ -2412,11 +2414,11 @@ export function Canvas(props: Props) {
       return;
     }
     const stack = project.nodes.find(node => node.id === member.stackId);
-    if (!stack || stack.kind !== "stack") return;
+    if (!stack || stack.kind !== 'stack') return;
     handledLocation.current = props.highlightToken;
     if (stack.stackInline) {
       setRevealedStackId(
-        stackPreferences.isCollapsed(stack.id, stack.stackOrigin === "generated-batch") ? stack.id : undefined,
+        stackPreferences.isCollapsed(stack.id, stack.stackOrigin === 'generated-batch') ? stack.id : undefined,
       );
       setSelection([member.id]);
     } else {
@@ -2427,15 +2429,15 @@ export function Canvas(props: Props) {
   useEffect(() => {
     cancelGesture();
     space.current = false;
-    ref.current?.classList.remove("pan-ready");
+    ref.current?.classList.remove('pan-ready');
     setMenu(undefined);
     setHelp(false);
     setDragOver(false);
     if (latestPicker.current || latestSuspended.current) {
       const focused = document.activeElement;
-      if (focused instanceof HTMLElement && ref.current?.contains(focused) && focused.closest("[data-node-id]"))
+      if (focused instanceof HTMLElement && ref.current?.contains(focused) && focused.closest('[data-node-id]'))
         focused.blur();
-      ref.current?.querySelectorAll<HTMLMediaElement>("video,audio").forEach(media => media.pause());
+      ref.current?.querySelectorAll<HTMLMediaElement>('video,audio').forEach(media => media.pause());
     }
   }, [sourceNodeKey, referencePicker?.pending, suspended]);
   useEffect(() => {
@@ -2457,13 +2459,13 @@ export function Canvas(props: Props) {
       if (isCanvasInteractionBlocked(event.target)) return;
       if (latestSuspended.current) return;
       const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest(".canvas-overlay, .node-composer, .popover, .text-document-editor")) return;
+      if (target?.closest('.canvas-overlay, .node-composer, .popover, .text-document-editor')) return;
       // Text nodes participate in canvas gestures just like media nodes. While
       // the node is selected (or its sticky textarea is focused), preserve
       // native scrolling of its body only when there is room to scroll in the
       // wheel direction; pinch/ctrl-wheel always belongs to the canvas.
       const textBody = target?.closest(
-        ".node.selected .text-content, .node.selected textarea.sticky-text, textarea.sticky-text:focus",
+        '.node.selected .text-content, .node.selected textarea.sticky-text, textarea.sticky-text:focus',
       ) as HTMLElement | null;
       if (textBody && !event.ctrlKey && !event.metaKey) {
         const canScroll =
@@ -2480,8 +2482,8 @@ export function Canvas(props: Props) {
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size.height : 1;
       updateViewport(wheelViewport(current, event, unit, localPoint(event)));
     };
-    el.addEventListener("wheel", wheel, { passive: false });
-    return () => el.removeEventListener("wheel", wheel);
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
   }, [project.id, onViewport, size.height]);
   const removeSelectedNodes = useCallback(
     async (selected: string[]): Promise<boolean> => {
@@ -2493,12 +2495,12 @@ export function Canvas(props: Props) {
       setDeletingNodes(true);
       const projectId = latestProject.current.id;
       try {
-        const saved = await dispatch({ type: "delete_nodes", ids });
+        const saved = await dispatch({ type: 'delete_nodes', ids });
         if (!saved || saved.id !== projectId || latestProject.current.id !== projectId) return false;
         if (selectionKey(latestSelection.current) === selectionKey(selected)) setSelection([]);
         return true;
       } catch (error) {
-        notify(String(error).replace(/^Error: /, ""));
+        notify(String(error).replace(/^Error: /, ''));
         return false;
       } finally {
         deletingNodesRef.current = false;
@@ -2513,17 +2515,17 @@ export function Canvas(props: Props) {
       if (latestSuspended.current) return;
       if (latestInputReference.current) {
         if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
-        if (event.key === "Escape") {
+        if (event.key === 'Escape') {
           event.preventDefault();
           cancelInputReference();
           return;
         }
         if (isEditing(event.target)) return;
         const target = event.target instanceof Element ? event.target : undefined;
-        if (event.code === "Space" && !target?.closest("button,[role=button]")) {
+        if (event.code === 'Space' && !target?.closest('button,[role=button]')) {
           event.preventDefault();
           space.current = true;
-          ref.current?.classList.add("pan-ready");
+          ref.current?.classList.add('pan-ready');
         } else if (isFitKey(event)) fit();
         return;
       }
@@ -2533,33 +2535,33 @@ export function Canvas(props: Props) {
       if (picker) {
         if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || isEditing(event.target)) return;
         const target = event.target instanceof Element ? event.target : undefined;
-        if (target?.closest("[data-node-id]")) {
+        if (target?.closest('[data-node-id]')) {
           event.preventDefault();
           return;
         }
-        if (event.repeat && event.code !== "Space") return;
+        if (event.repeat && event.code !== 'Space') return;
         const mod = event.metaKey || event.ctrlKey;
-        if (event.key === "Escape") {
+        if (event.key === 'Escape') {
           event.preventDefault();
           cancelReferences();
-        } else if (event.key === "Enter" && !target?.closest("button")) {
+        } else if (event.key === 'Enter' && !target?.closest('button')) {
           event.preventDefault();
           confirmReferences();
-        } else if (event.code === "Space" && !target?.closest("button")) {
+        } else if (event.code === 'Space' && !target?.closest('button')) {
           event.preventDefault();
-          const nodeId = target?.closest("[data-reference-node-id]")?.getAttribute("data-reference-node-id");
+          const nodeId = target?.closest('[data-reference-node-id]')?.getAttribute('data-reference-node-id');
           if (nodeId) {
             if (!event.repeat) toggleReference(nodeId);
           } else {
             space.current = true;
-            ref.current?.classList.add("pan-ready");
+            ref.current?.classList.add('pan-ready');
           }
         } else if (isFitKey(event)) fit();
         else if (isActualSizeKey(event))
           onViewport(zoomAtPoint(latestViewport.current, { x: size.width / 2, y: size.height / 2 }, 1));
         else if (
-          (mod && ["a", "c", "v", "x", "d", "j", "f", "z", "y", "g"].includes(event.key.toLowerCase())) ||
-          ["Delete", "Backspace"].includes(event.key)
+          (mod && ['a', 'c', 'v', 'x', 'd', 'j', 'f', 'z', 'y', 'g'].includes(event.key.toLowerCase())) ||
+          ['Delete', 'Backspace'].includes(event.key)
         )
           event.preventDefault();
         return;
@@ -2569,25 +2571,25 @@ export function Canvas(props: Props) {
         event.isComposing ||
         canvasHotkeysBlocked({
           editing: isEditing(event.target),
-          timelineOpen: Boolean(document.querySelector(".video-editor-workspace")),
+          timelineOpen: Boolean(document.querySelector('.video-editor-workspace')),
           dialogOpen: Boolean(document.querySelector('[role="dialog"]')),
           foreignFocus:
             event.target instanceof Element &&
-            Boolean(event.target.closest(".agent-panel,.drawer,.node-composer,.popover,.pin-control,.pin-bar")),
+            Boolean(event.target.closest('.agent-panel,.drawer,.node-composer,.popover,.pin-control,.pin-bar')),
         })
       )
         return;
-      if (event.repeat && event.code !== "Space") return;
+      if (event.repeat && event.code !== 'Space') return;
       const mod = event.metaKey || event.ctrlKey;
-      const interactiveTarget = event.target instanceof Element && event.target.closest("button,[role=button]");
+      const interactiveTarget = event.target instanceof Element && event.target.closest('button,[role=button]');
       // Native controls own Space; only the canvas surface uses it for panning.
-      if (event.code === "Space" && !interactiveTarget) {
+      if (event.code === 'Space' && !interactiveTarget) {
         event.preventDefault();
         if (!event.repeat) spaceTap.current = true;
         space.current = true;
-        ref.current?.classList.add("pan-ready");
+        ref.current?.classList.add('pan-ready');
       }
-      if (event.key === "Escape") {
+      if (event.key === 'Escape') {
         // With nothing selected, Escape leaves the open folder for its parent (or the board).
         const leaving = !latestSelection.current.length && !gesture.current ? latestViewFolder.current : undefined;
         setMenu(undefined);
@@ -2604,7 +2606,7 @@ export function Canvas(props: Props) {
         if (project.nodes.length) void arrangeCanvas();
         return;
       }
-      if (mod && event.key.toLowerCase() === "j") {
+      if (mod && event.key.toLowerCase() === 'j') {
         event.preventDefault();
         onAgent();
       }
@@ -2613,35 +2615,35 @@ export function Canvas(props: Props) {
         latestSelection.current.length === 1
           ? latestProject.current.nodes.find(node => node.id === latestSelection.current[0] && isFolder(node))
           : undefined;
-      if (event.key === "Enter" && !mod && !interactiveTarget && selectedFolder) {
+      if (event.key === 'Enter' && !mod && !interactiveTarget && selectedFolder) {
         event.preventDefault();
         enterFolder(selectedFolder.id);
       }
-      if (mod && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "u" && latestViewFolder.current) {
+      if (mod && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'u' && latestViewFolder.current) {
         event.preventDefault();
         enterFolder(folderPath(latestProject.current, latestViewFolder.current.id).at(-1)?.id);
       }
-      if (mod && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "e") {
+      if (mod && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'e') {
         event.preventDefault();
         window.dispatchEvent(new Event(QUICK_OPEN_EDIT_EVENT));
       }
-      if (mod && !event.altKey && event.key.toLowerCase() === "f") {
+      if (mod && !event.altKey && event.key.toLowerCase() === 'f') {
         event.preventDefault();
-        onDrawer("search");
+        void onDrawer('search');
       }
-      if (mod && event.altKey && event.code === "ArrowLeft") {
+      if (mod && event.altKey && event.code === 'ArrowLeft') {
         event.preventDefault();
         onJumpBack?.();
       }
-      if (mod && event.key.toLowerCase() === "z") {
+      if (mod && event.key.toLowerCase() === 'z') {
         event.preventDefault();
-        void dispatch({ type: event.shiftKey ? "redo" : "undo" });
+        void dispatch({ type: event.shiftKey ? 'redo' : 'undo' });
       }
-      if (mod && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "y") {
+      if (mod && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'y') {
         event.preventDefault();
-        void dispatch({ type: "redo" });
+        void dispatch({ type: 'redo' });
       }
-      if (mod && event.key.toLowerCase() === "a") {
+      if (mod && event.key.toLowerCase() === 'a') {
         event.preventDefault();
         // What this view shows: not hidden results, work files, or nodes outside / inside a closed folder.
         const shown = withoutWorkFiles(latestProject.current).nodes;
@@ -2651,20 +2653,20 @@ export function Canvas(props: Props) {
         ]);
         setSelection(shown.filter(n => !n.stackId && !hidden.has(n.id)).map(n => n.id));
       }
-      if (mod && !event.shiftKey && event.key.toLowerCase() === "g") {
+      if (mod && !event.shiftKey && event.key.toLowerCase() === 'g') {
         event.preventDefault();
         void changeStack();
       }
-      if ((event.key === "Delete" || event.key === "Backspace") && selection.length && !interactiveTarget) {
+      if ((event.key === 'Delete' || event.key === 'Backspace') && selection.length && !interactiveTarget) {
         event.preventDefault();
         void removeSelectedNodes(selection);
       }
-      if (mod && event.key.toLowerCase() === "c") {
+      if (mod && event.key.toLowerCase() === 'c') {
         if (!selection.length) return;
         event.preventDefault();
         copySelectedNodes(selection);
       }
-      if (mod && event.key.toLowerCase() === "d" && selection.length) {
+      if (mod && event.key.toLowerCase() === 'd' && selection.length) {
         event.preventDefault();
         void duplicateSelection(selection);
       }
@@ -2679,9 +2681,9 @@ export function Canvas(props: Props) {
     };
     const keyUp = (e: KeyboardEvent) => {
       if (isCanvasInteractionBlocked(e.target)) return;
-      if (e.code === "Space") {
+      if (e.code === 'Space') {
         space.current = false;
-        ref.current?.classList.remove("pan-ready");
+        ref.current?.classList.remove('pan-ready');
         const selected = latestSelection.current;
         // Reuse the card's own play button so Space and pointer share one playback
         // path; a stack's member players belong to the members, not the stack.
@@ -2691,7 +2693,7 @@ export function Canvas(props: Props) {
               `[data-node-id="${CSS.escape(selected[0])}"] [data-video-playback]`,
             ),
           ]
-            .find(button => button.closest("[data-node-id]")!.getAttribute("data-node-id") === selected[0])
+            .find(button => button.closest('[data-node-id]')!.getAttribute('data-node-id') === selected[0])
             ?.click();
         spaceTap.current = false;
       }
@@ -2702,7 +2704,7 @@ export function Canvas(props: Props) {
     const blur = () => {
       spaceTap.current = false;
       space.current = false;
-      ref.current?.classList.remove("pan-ready");
+      ref.current?.classList.remove('pan-ready');
       interruptGesture();
     };
     // Media/stack buttons intentionally stop bubbling keyboard events. Handle
@@ -2717,27 +2719,27 @@ export function Canvas(props: Props) {
       if (
         !event.repeat &&
         (event.metaKey || event.ctrlKey) &&
-        event.key.toLowerCase() === "j" &&
+        event.key.toLowerCase() === 'j' &&
         event.target instanceof Element &&
-        event.target.closest(".agent-panel, .media-preview, .text-document-editor")
+        event.target.closest('.agent-panel, .media-preview, .text-document-editor')
       ) {
         event.preventDefault();
         onAgent();
       }
     };
-    window.addEventListener("keydown", captureArrange, true);
-    window.addEventListener("keydown", captureAgentToggle, true);
-    window.addEventListener("keydown", keyDown);
-    window.addEventListener("keyup", keyUp);
-    window.addEventListener("pointerdown", pointerDown, true);
-    window.addEventListener("blur", blur);
+    window.addEventListener('keydown', captureArrange, true);
+    window.addEventListener('keydown', captureAgentToggle, true);
+    window.addEventListener('keydown', keyDown);
+    window.addEventListener('keyup', keyUp);
+    window.addEventListener('pointerdown', pointerDown, true);
+    window.addEventListener('blur', blur);
     return () => {
-      window.removeEventListener("keydown", captureArrange, true);
-      window.removeEventListener("keydown", captureAgentToggle, true);
-      window.removeEventListener("keydown", keyDown);
-      window.removeEventListener("keyup", keyUp);
-      window.removeEventListener("pointerdown", pointerDown, true);
-      window.removeEventListener("blur", blur);
+      window.removeEventListener('keydown', captureArrange, true);
+      window.removeEventListener('keydown', captureAgentToggle, true);
+      window.removeEventListener('keydown', keyDown);
+      window.removeEventListener('keyup', keyUp);
+      window.removeEventListener('pointerdown', pointerDown, true);
+      window.removeEventListener('blur', blur);
     };
   }, [
     project,
@@ -2760,7 +2762,7 @@ export function Canvas(props: Props) {
     const picker = latestPicker.current;
     if (!picker || gesture.current || pendingCommit.current || event.isPrimary === false) return;
     if (![0, 1, 2].includes(event.button)) return;
-    if ((event.target as Element).closest(".canvas-overlay")) return;
+    if ((event.target as Element).closest('.canvas-overlay')) return;
     event.stopPropagation();
     event.preventDefault();
     const p = localPoint(event);
@@ -2775,11 +2777,11 @@ export function Canvas(props: Props) {
     };
     // A group is a transparent ownership container, not a reference. Its
     // background must remain a place to start a marquee around its children.
-    if (node?.kind === "group") node = undefined;
+    if (node?.kind === 'group') node = undefined;
     if (space.current || event.button === 1 || event.button === 2)
       gesture.current = {
         ...initial,
-        type: "pan",
+        type: 'pan',
         start: p,
         viewport: latestViewport.current,
       };
@@ -2792,14 +2794,14 @@ export function Canvas(props: Props) {
         return;
       gesture.current = {
         ...initial,
-        type: "reference-node",
+        type: 'reference-node',
         start: p,
         nodeId: node.id,
       };
     } else {
       gesture.current = {
         ...initial,
-        type: "reference-box",
+        type: 'reference-box',
         start: p,
         additive: event.shiftKey ? [...new Set(picker.selection)] : [],
       };
@@ -2810,7 +2812,7 @@ export function Canvas(props: Props) {
   const start = (
     event: ReactPointerEvent,
     node?: CanvasNode,
-    mode?: "resize" | "connect" | "connect-input",
+    mode?: 'resize' | 'connect' | 'connect-input',
     sourceMemberId?: string,
     sourceOutputIndex?: number,
   ) => {
@@ -2822,7 +2824,7 @@ export function Canvas(props: Props) {
     if (event.button !== 0 && event.button !== 1 && event.button !== 2) return;
     const targetId = latestInputReference.current;
     if (targetId) {
-      if ((event.target as Element).closest(".canvas-overlay")) return;
+      if ((event.target as Element).closest('.canvas-overlay')) return;
       event.stopPropagation();
       event.preventDefault();
       const p = localPoint(event);
@@ -2836,14 +2838,14 @@ export function Canvas(props: Props) {
       if (space.current || event.button === 1 || event.button === 2)
         gesture.current = {
           ...initial,
-          type: "pan",
+          type: 'pan',
           start: p,
           viewport: latestViewport.current,
         };
       else if (node && inputReferenceEligible.has(node.id))
         gesture.current = {
           ...initial,
-          type: "input-reference",
+          type: 'input-reference',
           start: p,
           nodeId: node.id,
           targetId,
@@ -2855,7 +2857,7 @@ export function Canvas(props: Props) {
     // A sticky note's textarea is a drag surface like any node body until the
     // user double-clicks into it; only the focused (editing) textarea keeps
     // native pointer behaviour.
-    const stickyText = (event.target as Element).closest("textarea.sticky-text");
+    const stickyText = (event.target as Element).closest('textarea.sticky-text');
     if (
       (event.target as Element).closest('button,input,textarea,select,audio,[contenteditable="true"]') &&
       !(stickyText && document.activeElement !== stickyText) &&
@@ -2863,7 +2865,7 @@ export function Canvas(props: Props) {
     )
       return;
     // Pointer capture would retarget the edge's dblclick (disconnect) to the canvas.
-    if (event.button === 0 && !mode && !space.current && (event.target as Element).closest(".edge-hit")) return;
+    if (event.button === 0 && !mode && !space.current && (event.target as Element).closest('.edge-hit')) return;
     event.stopPropagation();
     event.preventDefault();
     if (event.button === 0 && !mode && !space.current)
@@ -2881,17 +2883,17 @@ export function Canvas(props: Props) {
       projectId: project.id,
     };
     if (space.current || event.button === 1 || event.button === 2)
-      gesture.current = { ...initial, type: "pan", start: p, viewport: latestViewport.current };
-    else if (node && mode === "connect-input") {
-      gesture.current = { ...initial, type: "connect-input", target: node, start: p };
+      gesture.current = { ...initial, type: 'pan', start: p, viewport: latestViewport.current };
+    else if (node && mode === 'connect-input') {
+      gesture.current = { ...initial, type: 'connect-input', target: node, start: p };
       setWire({
         from: p,
         to: worldToScreen({ x: node.x, y: node.y + node.height / 2 }, latestViewport.current),
       });
-    } else if (node && mode === "connect") {
+    } else if (node && mode === 'connect') {
       gesture.current = {
         ...initial,
-        type: "connect",
+        type: 'connect',
         source: node,
         sources:
           sourceMemberId || sourceOutputIndex !== undefined
@@ -2900,7 +2902,7 @@ export function Canvas(props: Props) {
               ? existingSelection(project.nodes, selection).filter(
                   id =>
                     !hiddenNodes.has(id) &&
-                    !["group", "playlist", "html"].includes(project.nodes.find(n => n.id === id)!.kind),
+                    !['group', 'playlist', 'html'].includes(project.nodes.find(n => n.id === id)!.kind),
                 )
               : [node.id],
         sourceMemberId,
@@ -2914,9 +2916,9 @@ export function Canvas(props: Props) {
             : worldToScreen({ x: node.x + node.width, y: node.y + node.height / 2 }, latestViewport.current),
         to: p,
       });
-    } else if (node && mode === "resize") {
+    } else if (node && mode === 'resize') {
       if (node.locked) return;
-      gesture.current = { ...initial, type: "resize", start: p, node };
+      gesture.current = { ...initial, type: 'resize', start: p, node };
     } else if (node) {
       const ids = event.shiftKey
         ? selection.includes(node.id)
@@ -2929,10 +2931,10 @@ export function Canvas(props: Props) {
       if (!ids.includes(node.id) || node.locked) return;
       const movingIds = new Set(expandGroupSelection(project.nodes, ids));
       const moving = project.nodes.filter(n => movingIds.has(n.id) && !n.locked);
-      const groupIds = moving.filter(n => n.kind === "group" || n.kind === "stack").map(n => n.id);
+      const groupIds = moving.filter(n => n.kind === 'group' || n.kind === 'stack').map(n => n.id);
       gesture.current = {
         ...initial,
-        type: "move",
+        type: 'move',
         start: p,
         grabbedNodeId: node.id,
         nodes: moving,
@@ -2943,23 +2945,23 @@ export function Canvas(props: Props) {
     } else {
       gesture.current = {
         ...initial,
-        type: "box",
+        type: 'box',
         start: p,
         additive: event.shiftKey ? selection : [],
       };
       if (!event.shiftKey) setSelection([]);
     }
-    if (gesture.current.type === "move" && node?.kind === "stack") gesture.current.captureOwner = event.currentTarget;
+    if (gesture.current.type === 'move' && node?.kind === 'stack') gesture.current.captureOwner = event.currentTarget;
     if (
-      gesture.current.type === "move" &&
+      gesture.current.type === 'move' &&
       node &&
-      (["text", "image", "video", "html"].includes(node.kind) || isFolder(node))
+      (['text', 'image', 'video', 'html'].includes(node.kind) || isFolder(node))
     ) {
-      const body = (event.target as Element).closest(".node-body");
-      if (body?.closest("[data-node-id]")?.getAttribute("data-node-id") === node.id)
+      const body = (event.target as Element).closest('.node-body');
+      if (body?.closest('[data-node-id]')?.getAttribute('data-node-id') === node.id)
         // Captured pointerup determines native click/dblclick targeting. Keep
         // Text editing, image/video preview, entering a folder and the 3D workbench on the body while drags bubble.
-        gesture.current.captureOwner = (event.target as Element).closest(".video-player") ?? body;
+        gesture.current.captureOwner = (event.target as Element).closest('.video-player') ?? body;
     }
     (gesture.current.captureOwner ?? ref.current)?.setPointerCapture(event.pointerId);
   };
@@ -2971,7 +2973,7 @@ export function Canvas(props: Props) {
     if (!g || g.pointerId !== event.pointerId) return;
     // A moving selection over a folder card marks it as the drop target (dropping puts the selection inside).
     markFolderDrop(
-      g.type === "move" && g.moved
+      g.type === 'move' && g.moved
         ? folderDropAt(event.clientX, event.clientY, new Set(g.nodes.map(node => node.id)))
         : undefined,
     );
@@ -2986,33 +2988,33 @@ export function Canvas(props: Props) {
     const firstMove = !g.moved;
     g.moved ||= movedPastThreshold(g.start, p);
     if (!g.moved) return;
-    if (firstMove && g.type === "move") {
-      ref.current?.querySelectorAll("video").forEach(video => video.pause());
+    if (firstMove && g.type === 'move') {
+      ref.current?.querySelectorAll('video').forEach(video => video.pause());
     }
-    if (g.type === "pan") {
+    if (g.type === 'pan') {
       suppressContext.current = true;
       setMenu(undefined);
       updateViewport(panViewport(g.viewport, g.start, p));
     }
     try {
-      if (g.type === "move") {
+      if (g.type === 'move') {
         assertGroupDragMembership(latestProject.current.nodes, g);
         const command = moveCommandFromPointer(latestProject.current, g.nodes, g.start, p, g.zoom, snap);
-        if (command?.type === "move_nodes")
+        if (command?.type === 'move_nodes')
           previewFrame.schedule(Object.fromEntries(command.moves.map(move => [move.id, { x: move.x, y: move.y }])));
       }
-      if (g.type === "resize") {
+      if (g.type === 'resize') {
         const command = resizeCommandFromPointer(latestProject.current, g.node, g.start, p, g.zoom);
-        if (command?.type === "patch_node") setPreview({ [g.node.id]: command.patch });
+        if (command?.type === 'patch_node') setPreview({ [g.node.id]: command.patch });
       }
     } catch (error) {
       cancelGesture();
-      notify(String(error).replace(/^Error: /, ""));
+      notify(String(error).replace(/^Error: /, ''));
       return;
     }
-    if (g.type === "connect") setWire(old => (old ? { ...old, to: p } : undefined));
-    if (g.type === "connect-input") setWire(old => (old ? { ...old, from: p } : undefined));
-    if (g.type === "box" || g.type === "reference-box") {
+    if (g.type === 'connect') setWire(old => (old ? { ...old, to: p } : undefined));
+    if (g.type === 'connect-input') setWire(old => (old ? { ...old, from: p } : undefined));
+    if (g.type === 'box' || g.type === 'reference-box') {
       const rect = {
         x: Math.min(g.start.x, p.x),
         y: Math.min(g.start.y, p.y),
@@ -3020,7 +3022,7 @@ export function Canvas(props: Props) {
         height: Math.abs(p.y - g.start.y),
       };
       setBox(rect);
-      if (g.type === "reference-box") {
+      if (g.type === 'reference-box') {
         const picker = latestPicker.current;
         if (picker && !picker.pending)
           setReferenceBoxSelection(
@@ -3045,7 +3047,7 @@ export function Canvas(props: Props) {
     if (!g || g.pointerId !== event.pointerId) return;
     markFolderDrop(undefined);
     previewFrame.cancel();
-    if (g.type === "input-reference") {
+    if (g.type === 'input-reference') {
       gesture.current = null;
       if (ref.current?.hasPointerCapture(event.pointerId)) ref.current.releasePointerCapture(event.pointerId);
       if (
@@ -3065,11 +3067,11 @@ export function Canvas(props: Props) {
       const picker = latestPicker.current;
       if (!picker || g.projectId !== latestProject.current.id || g.referenceEpoch !== pickerScope.current.epoch) return;
       const point = localPoint(event);
-      if (g.type === "pan" && (g.moved || movedPastThreshold(g.start, point)))
+      if (g.type === 'pan' && (g.moved || movedPastThreshold(g.start, point)))
         updateViewport(panViewport(g.viewport, g.start, point));
-      else if (g.type === "reference-node" && !g.moved && !movedPastThreshold(g.start, point))
+      else if (g.type === 'reference-node' && !g.moved && !movedPastThreshold(g.start, point))
         toggleReference(g.nodeId, g.referenceEpoch);
-      else if (g.type === "reference-box")
+      else if (g.type === 'reference-box')
         changeReferences(
           movedPastThreshold(g.start, point)
             ? referenceSelectionFromScreenBox(
@@ -3097,16 +3099,16 @@ export function Canvas(props: Props) {
       const owner = g.captureOwner ?? ref.current;
       if (owner?.hasPointerCapture(event.pointerId)) owner.releasePointerCapture(event.pointerId);
       if (g.projectId !== latestProject.current.id) return;
-      if (g.type === "pan") {
+      if (g.type === 'pan') {
         if (g.moved || movedPastThreshold(g.start, point)) {
           suppressContext.current = true;
           updateViewport(panViewport(g.viewport, g.start, point));
         }
       }
-      if (g.type === "move") {
+      if (g.type === 'move') {
         if (movedPastThreshold(g.start, point)) assertGroupDragMembership(latestProject.current.nodes, g);
         const command = moveCommandFromPointer(latestProject.current, g.nodes, g.start, point, g.zoom, snap);
-        if (command?.type === "move_nodes") {
+        if (command?.type === 'move_nodes') {
           // Dropping onto a closed folder card moves the selection there and puts it inside, as one undo.
           const dragged = new Set(g.nodes.map(node => node.id));
           const folderTarget = folderDropAt(event.clientX, event.clientY, dragged);
@@ -3126,7 +3128,7 @@ export function Canvas(props: Props) {
               );
               if (ref.current && latestProject.current.id === g.projectId) setSelection([]);
             } catch (error) {
-              notify(String(error).replace(/^Error: /, ""));
+              notify(String(error).replace(/^Error: /, ''));
             }
             return;
           }
@@ -3137,12 +3139,12 @@ export function Canvas(props: Props) {
             try {
               const add = createCollectIntoFolderCommand(applyCommand(fresh, command), ids, folderCard.dataset.nodeId!);
               await dispatch(
-                { type: "batch", commands: [command, add.command] },
+                { type: 'batch', commands: [command, add.command] },
                 { projectId: fresh.id, revision: fresh.revision },
               );
               if (ref.current && latestProject.current.id === g.projectId) setSelection([add.folderId]);
             } catch (error) {
-              notify(String(error).replace(/^Error: /, ""));
+              notify(String(error).replace(/^Error: /, ''));
             }
             return;
           }
@@ -3151,7 +3153,7 @@ export function Canvas(props: Props) {
             latestSelection.current.length === 1 &&
             member &&
             !member.stackId &&
-            ["image", "video"].includes(member.kind)
+            ['image', 'video'].includes(member.kind)
           ) {
             const world = screenToWorld(point, latestViewport.current);
             const visualHit = paintedCanvasNodeAt(
@@ -3164,7 +3166,7 @@ export function Canvas(props: Props) {
             );
             const visualTarget = visualHit?.node;
             const target = visualTarget
-              ? visualTarget.kind === "stack" &&
+              ? visualTarget.kind === 'stack' &&
                 (visualHit.stackMemberId ||
                   (world.x >= visualTarget.x &&
                     world.x <= visualTarget.x + visualTarget.width &&
@@ -3178,13 +3180,13 @@ export function Canvas(props: Props) {
                     node =>
                       node.id !== member.id &&
                       !node.stackId &&
-                      node.kind !== "group" &&
+                      node.kind !== 'group' &&
                       world.x >= node.x &&
                       world.x <= node.x + node.width &&
                       world.y >= node.y &&
                       world.y <= node.y + node.height,
                   );
-            if (target?.kind === "stack" && !target.locked) {
+            if (target?.kind === 'stack' && !target.locked) {
               const fresh = latestProject.current;
               const saved = await dispatch(createAddStackMemberCommand(fresh, target.id, member.id), {
                 projectId: fresh.id,
@@ -3199,14 +3201,14 @@ export function Canvas(props: Props) {
           await dispatch(command);
         }
       }
-      if (g.type === "resize") {
+      if (g.type === 'resize') {
         const command = resizeCommandFromPointer(latestProject.current, g.node, g.start, point, g.zoom);
-        if (command?.type === "patch_node") {
+        if (command?.type === 'patch_node') {
           setPreview({ [g.node.id]: command.patch });
           await dispatch(command);
         }
       }
-      if (g.type === "box" && movedPastThreshold(g.start, point)) {
+      if (g.type === 'box' && movedPastThreshold(g.start, point)) {
         const hidden = resultBatchProjection(latestProject.current).hidden;
         setSelection(
           selectionFromScreenBox(
@@ -3219,7 +3221,7 @@ export function Canvas(props: Props) {
           ),
         );
       }
-      if (g.type === "connect") {
+      if (g.type === 'connect') {
         const world = screenToWorld(point, latestViewport.current);
         if (!g.moved && !movedPastThreshold(g.start, point)) {
           derive(g.source, g.sourceMemberId, g.sourceOutputIndex);
@@ -3240,8 +3242,8 @@ export function Canvas(props: Props) {
           ? painted &&
             !hidden.has(painted.id) &&
             !painted.stackId &&
-            !["group", "stack", "playlist", "html"].includes(painted.kind) &&
-            (visualHit.connectionPort === "input" ||
+            !['group', 'stack', 'playlist', 'html'].includes(painted.kind) &&
+            (visualHit.connectionPort === 'input' ||
               visualHit.sourceOutputIndex !== undefined ||
               (world.x >= painted.x &&
                 world.y >= painted.y &&
@@ -3255,7 +3257,7 @@ export function Canvas(props: Props) {
                 n =>
                   !hidden.has(n.id) &&
                   !n.stackId &&
-                  !["group", "stack", "playlist", "html"].includes(n.kind) &&
+                  !['group', 'stack', 'playlist', 'html'].includes(n.kind) &&
                   world.x >= n.x &&
                   world.y >= n.y &&
                   world.x <= n.x + n.width &&
@@ -3269,7 +3271,7 @@ export function Canvas(props: Props) {
                 ? [g.sourceMemberId]
                 : g.sources.map(id => editMediaNodeId(id, id === g.source.id ? g.sourceOutputIndex : undefined)),
             );
-          } else if (target.kind === "video" && videoFrameCount(target.config?.mode)) {
+          } else if (target.kind === 'video' && videoFrameCount(target.config?.mode)) {
             let draft = latestProject.current;
             const commands: Command[] = [];
             for (const sourceId of g.sources) {
@@ -3278,14 +3280,14 @@ export function Canvas(props: Props) {
                   edge =>
                     edge.source === sourceId &&
                     edge.target === target.id &&
-                    edge.role !== "derived" &&
+                    edge.role !== 'derived' &&
                     edge.sourceMemberId === (sourceId === g.source.id ? g.sourceMemberId : undefined) &&
                     edge.sourceOutputIndex === (sourceId === g.source.id ? g.sourceOutputIndex : undefined),
                 )
               )
                 continue;
               const command = videoInputCommand(draft, target.id, {
-                type: "add",
+                type: 'add',
                 sourceId,
                 ...(sourceId === g.source.id && g.sourceMemberId ? { sourceMemberId: g.sourceMemberId } : {}),
                 ...(sourceId === g.source.id && g.sourceOutputIndex !== undefined
@@ -3295,7 +3297,7 @@ export function Canvas(props: Props) {
               draft = applyCommand(draft, command);
               commands.push(command);
             }
-            if (commands.length) await dispatch({ type: "batch", commands });
+            if (commands.length) await dispatch({ type: 'batch', commands });
           } else {
             const commands: Command[] = g.sources
               .filter(
@@ -3305,25 +3307,25 @@ export function Canvas(props: Props) {
                     edge =>
                       edge.source === source &&
                       edge.target === target.id &&
-                      edge.role === "reference" &&
+                      edge.role === 'reference' &&
                       edge.sourceMemberId === (source === g.source.id ? g.sourceMemberId : undefined) &&
                       edge.sourceOutputIndex === (source === g.source.id ? g.sourceOutputIndex : undefined),
                   ),
               )
               .map(source => ({
-                type: "connect",
+                type: 'connect',
                 edge: {
                   id: uid(),
                   source,
                   target: target.id,
-                  role: "reference",
+                  role: 'reference',
                   ...(source === g.source.id && g.sourceMemberId ? { sourceMemberId: g.sourceMemberId } : {}),
                   ...(source === g.source.id && g.sourceOutputIndex !== undefined
                     ? { sourceOutputIndex: g.sourceOutputIndex }
                     : {}),
                 },
               }));
-            if (commands.length) await dispatch({ type: "batch", commands });
+            if (commands.length) await dispatch({ type: 'batch', commands });
           }
         } else if (!target && !visualHit)
           setMenu({
@@ -3334,7 +3336,7 @@ export function Canvas(props: Props) {
             sourceOutputIndex: g.sourceOutputIndex,
           });
       }
-      if (g.type === "connect-input") {
+      if (g.type === 'connect-input') {
         if (!g.moved && !movedPastThreshold(g.start, point)) {
           beginInputConnect(g.target);
           return;
@@ -3354,8 +3356,8 @@ export function Canvas(props: Props) {
             painted.id !== g.target.id &&
             !hidden.has(painted.id) &&
             !painted.stackId &&
-            !["group", "playlist", "html"].includes(painted.kind) &&
-            (visualHit.connectionPort === "output" ||
+            !['group', 'playlist', 'html'].includes(painted.kind) &&
+            (visualHit.connectionPort === 'output' ||
               visualHit.stackMemberId ||
               visualHit.sourceOutputIndex !== undefined ||
               (world.x >= painted.x &&
@@ -3371,33 +3373,33 @@ export function Canvas(props: Props) {
                   node.id !== g.target.id &&
                   !hidden.has(node.id) &&
                   !node.stackId &&
-                  !["group", "playlist", "html"].includes(node.kind) &&
+                  !['group', 'playlist', 'html'].includes(node.kind) &&
                   world.x >= node.x &&
                   world.y >= node.y &&
                   world.x <= node.x + node.width &&
                   world.y <= node.y + node.height,
               );
         const sourceMemberId =
-          source?.kind === "stack" && source.id === visualHit?.node.id ? visualHit.stackMemberId : undefined;
+          source?.kind === 'stack' && source.id === visualHit?.node.id ? visualHit.stackMemberId : undefined;
         const sourceOutputIndex =
           visualHit && source?.id === visualHit.node.id ? visualHit.sourceOutputIndex : undefined;
         if (source) {
           if (g.target.edit) {
             await addEditMedia(g.target, [sourceMemberId ?? editMediaNodeId(source.id, sourceOutputIndex)]);
-          } else if (g.target.kind === "video" && videoFrameCount(g.target.config?.mode)) {
+          } else if (g.target.kind === 'video' && videoFrameCount(g.target.config?.mode)) {
             if (
               !latestProject.current.edges.some(
                 edge =>
                   edge.source === source.id &&
                   edge.target === g.target.id &&
-                  edge.role !== "derived" &&
+                  edge.role !== 'derived' &&
                   edge.sourceMemberId === sourceMemberId &&
                   edge.sourceOutputIndex === sourceOutputIndex,
               )
             ) {
               await dispatch(
                 videoInputCommand(latestProject.current, g.target.id, {
-                  type: "add",
+                  type: 'add',
                   sourceId: source.id,
                   ...(sourceMemberId ? { sourceMemberId } : {}),
                   ...(sourceOutputIndex !== undefined ? { sourceOutputIndex } : {}),
@@ -3409,18 +3411,18 @@ export function Canvas(props: Props) {
               edge =>
                 edge.source === source.id &&
                 edge.target === g.target.id &&
-                edge.role === "reference" &&
+                edge.role === 'reference' &&
                 edge.sourceMemberId === sourceMemberId &&
                 edge.sourceOutputIndex === sourceOutputIndex,
             )
           ) {
             await dispatch({
-              type: "connect",
+              type: 'connect',
               edge: {
                 id: uid(),
                 source: source.id,
                 target: g.target.id,
-                role: "reference",
+                role: 'reference',
                 ...(sourceMemberId ? { sourceMemberId } : {}),
                 ...(sourceOutputIndex !== undefined ? { sourceOutputIndex } : {}),
               },
@@ -3429,7 +3431,7 @@ export function Canvas(props: Props) {
         }
       }
     } catch (error) {
-      notify(String(error).replace(/^Error: /, ""));
+      notify(String(error).replace(/^Error: /, ''));
     } finally {
       pendingCommit.current = false;
       setPreview({});
@@ -3450,7 +3452,7 @@ export function Canvas(props: Props) {
     setMenu({
       ...point,
       world: screenToWorld(toolbar ? { x: size.width / 2, y: size.height / 2 } : point, viewport),
-      sources: sources.filter(id => latestProject.current.nodes.find(node => node.id === id)?.kind !== "html"),
+      sources: sources.filter(id => latestProject.current.nodes.find(node => node.id === id)?.kind !== 'html'),
       sourceMemberId,
       sourceOutputIndex,
       contextVariantMemberId,
@@ -3469,7 +3471,7 @@ export function Canvas(props: Props) {
           : [node.id]
       ).filter(id =>
         project.nodes.some(
-          source => source.id === id && ["text", "image", "video"].includes(effectiveMediaNode(project, source).kind),
+          source => source.id === id && ['text', 'image', 'video'].includes(effectiveMediaNode(project, source).kind),
         ),
       ),
       false,
@@ -3483,13 +3485,13 @@ export function Canvas(props: Props) {
       ...visibleSelectionBounds(node, nodes, expandedStackIds, membersByStack),
     })),
   );
-  const multiDerive = selected.length > 1 && selected.every(node => ["text", "image", "video"].includes(node.kind));
+  const multiDerive = selected.length > 1 && selected.every(node => ['text', 'image', 'video'].includes(node.kind));
   const showMultiSelection = multiDerive && !pickingReference && !suspended;
   const deriveSelection = () => {
     if (!bounds || pendingCommit.current || gesture.current) return;
     openMenu(
       worldToScreen({ x: bounds.x + bounds.width + 30, y: bounds.y + bounds.height / 2 }, viewport),
-      selected.filter(node => ["text", "image", "video"].includes(node.kind)).map(node => node.id),
+      selected.filter(node => ['text', 'image', 'video'].includes(node.kind)).map(node => node.id),
     );
   };
   const activePosition = active && (inputReferenceTargetId || !gesture.current) && worldToScreen(active, viewport);
@@ -3513,7 +3515,7 @@ export function Canvas(props: Props) {
       width: activeBounds.width * viewport.zoom,
       height: activeBounds.height * viewport.zoom,
     };
-  const mediaToolbarHeight = active?.kind === "video" ? 38 : 48;
+  const mediaToolbarHeight = active?.kind === 'video' ? 38 : 48;
   const mediaToolbarAboveTop =
     active && activePosition ? activePosition.y - 24 * viewport.zoom - mediaToolbarHeight : 0;
   // Leave room for the scaled title/badge, then an 8px gap above it. The
@@ -3524,9 +3526,9 @@ export function Canvas(props: Props) {
   const composerPositionOnCanvas =
     composerActive && (inputReferenceTargetId || !gesture.current) && worldToScreen(composerActive, viewport);
   const composerNodeForLayout =
-    composerActive?.kind === "stack" ? (selectedMember ?? primaryMedia(project, composerActive)) : composerActive;
+    composerActive?.kind === 'stack' ? (selectedMember ?? primaryMedia(project, composerActive)) : composerActive;
   const expandedComposerStack = Boolean(
-    composerActive?.kind === "stack" && composerActive.stackInline && expandedStackIds.has(composerActive.id),
+    composerActive?.kind === 'stack' && composerActive.stackInline && expandedStackIds.has(composerActive.id),
   );
   const composerBounds =
     composerActive && visibleSelectionBounds(composerActive, project.nodes, expandedStackIds, membersByStack);
@@ -3539,14 +3541,14 @@ export function Canvas(props: Props) {
     };
   const composerTask = composerNodeForLayout && latestTaskForMediaNode(project, composerNodeForLayout.id);
   const composerShowsFailure = Boolean(
-    composerTask?.error && (composerTask.status === "failed" || composerTask.status === "interrupted"),
+    composerTask?.error && (composerTask.status === 'failed' || composerTask.status === 'interrupted'),
   );
   const composerIsImportedMedia = Boolean(
     composerNodeForLayout &&
-    (composerNodeForLayout.kind === "image" || composerNodeForLayout.kind === "video") &&
-    (composerNodeForLayout.mediaOrigin === "upload" ||
+    (composerNodeForLayout.kind === 'image' || composerNodeForLayout.kind === 'video') &&
+    (composerNodeForLayout.mediaOrigin === 'upload' ||
       (composerNodeForLayout.assetId &&
-        project.assets[composerNodeForLayout.assetId]?.source === "import" &&
+        project.assets[composerNodeForLayout.assetId]?.source === 'import' &&
         !composerNodeForLayout.prompt?.trim() &&
         !composerNodeForLayout.promptDocument?.parts.length &&
         !composerTask)),
@@ -3560,20 +3562,20 @@ export function Canvas(props: Props) {
     composerNodeForLayout &&
     !composerNodeForLayout.productionPlan &&
     !composerNodeForLayout.transcription &&
-    ["image", "video", "audio", "text"].includes(composerNodeForLayout.kind) &&
-    (composerActive.kind === "stack" || !composerIsImportedMedia)
+    ['image', 'video', 'audio', 'text'].includes(composerNodeForLayout.kind) &&
+    (composerActive.kind === 'stack' || !composerIsImportedMedia)
       ? expandedComposerStack
         ? stackComposerPosition(
             composerScreenBounds,
             size,
-            composerNodeForLayout.kind === "video" ? 512 : composerNodeForLayout.kind === "image" ? 680 : 512,
+            composerNodeForLayout.kind === 'video' ? 512 : composerNodeForLayout.kind === 'image' ? 680 : 512,
             160,
           )
         : slotComposerPosition(
             composerScreenBounds,
             size,
-            composerNodeForLayout.kind === "video" ? 512 : composerNodeForLayout.kind === "image" ? 680 : 512,
-            composerNodeForLayout.kind === "image" || composerNodeForLayout.kind === "video"
+            composerNodeForLayout.kind === 'video' ? 512 : composerNodeForLayout.kind === 'image' ? 680 : 512,
+            composerNodeForLayout.kind === 'image' || composerNodeForLayout.kind === 'video'
               ? // A failure summary needs room beside the prompt, not instead of it.
                 composerShowsFailure
                 ? 260
@@ -3586,7 +3588,7 @@ export function Canvas(props: Props) {
                 active?.id === composerActive.id &&
                   activePosition &&
                   !active.assetId &&
-                  (active.kind === "image" || active.kind === "video")
+                  (active.kind === 'image' || active.kind === 'video')
                 ? Math.max(55, activePosition.y - 51)
                 : undefined,
           )
@@ -3599,7 +3601,7 @@ export function Canvas(props: Props) {
           top: composerLayout.top,
           width: composerLayout.width,
           height:
-            "maxHeight" in composerLayout && typeof composerLayout.maxHeight === "number"
+            'maxHeight' in composerLayout && typeof composerLayout.maxHeight === 'number'
               ? composerLayout.maxHeight
               : 412,
         }
@@ -3617,11 +3619,11 @@ export function Canvas(props: Props) {
     ? project.nodes.find(node => node.id === menu.contextVariantMemberId)
     : undefined;
   const contextStackMember =
-    contextMember?.stackId && project.nodes.some(node => node.id === contextMember.stackId && node.kind === "stack")
+    contextMember?.stackId && project.nodes.some(node => node.id === contextMember.stackId && node.kind === 'stack')
       ? contextMember
       : undefined;
   const contextVariant =
-    contextMember?.kind === "image" && contextMember.assetId && project.assets[contextMember.assetId]?.kind === "image"
+    contextMember?.kind === 'image' && contextMember.assetId && project.assets[contextMember.assetId]?.kind === 'image'
       ? contextMember
       : undefined;
   const copySelectedNodes = (nodeIds: string[]) => {
@@ -3634,17 +3636,17 @@ export function Canvas(props: Props) {
         if (clipboard.current === snapshot) clipboardSequence.current = info.sequence;
         notify(menuCopy.nodesCopied(snapshot.nodes.length));
       })
-      .catch(error => notify(String(error).replace(/^Error: /, "")));
+      .catch(error => notify(String(error).replace(/^Error: /, '')));
   };
   // Markdown links the Agent chat already renders and the Agent can read the nodeId from.
   const copyNodeLinks = (nodeIds: string[]) => {
     const text = nodeIds
       .map(id => {
         const node = project.nodes.find(n => n.id === id)!;
-        const label = (node.title || node.kind).replace(/[[\]]/g, "");
+        const label = (node.title || node.kind).replace(/[[\]]/g, '');
         return `[${label}](${canvasNodeLink(project.id, id)})`;
       })
-      .join("\n");
+      .join('\n');
     void window.studio.copyText(text).then(
       () => notify(menuCopy.nodeLinksCopied),
       () => notify(menuCopy.copyFailed),
@@ -3658,11 +3660,11 @@ export function Canvas(props: Props) {
         await nodeCopyPending.current;
         if (latestProject.current.id !== projectId || pickerScope.current.epoch !== epoch) return;
         const pasted = await onPasteResource?.(point);
-        if (pasted?.kind === "imported") {
+        if (pasted?.kind === 'imported') {
           setSelection(pasted.nodeIds);
           return;
         }
-        if (pasted?.kind === "empty") return;
+        if (pasted?.kind === 'empty') return;
         const info = await window.studio.canvasClipboardInfo();
         if (!info || latestProject.current.id !== projectId || pickerScope.current.epoch !== epoch) return;
         const snapshot = clipboard.current;
@@ -3702,9 +3704,9 @@ export function Canvas(props: Props) {
       } catch (error) {
         notify(
           String(error)
-            .replace(/^Error: /, "")
-            .replace(/^Error invoking remote method '[^']+':\s*/, "")
-            .replace(/^Error:\s*/, ""),
+            .replace(/^Error: /, '')
+            .replace(/^Error invoking remote method '[^']+':\s*/, '')
+            .replace(/^Error:\s*/, ''),
         );
       }
     });
@@ -3719,29 +3721,29 @@ export function Canvas(props: Props) {
   const contextImageNode = menu?.contextVariantMemberId
     ? contextVariant
     : selectedContextNode &&
-        effectiveMediaNode(project, selectedContextNode).kind === "image" &&
+        effectiveMediaNode(project, selectedContextNode).kind === 'image' &&
         effectiveMediaNode(project, selectedContextNode).assetId
       ? selectedContextNode
       : undefined;
-  const menuVisibleLeft = props.drawer ? (document.querySelector(".drawer")?.getBoundingClientRect().right ?? 380) : 0;
+  const menuVisibleLeft = props.drawer ? (document.querySelector('.drawer')?.getBoundingClientRect().right ?? 380) : 0;
   // The canvas already lives in the flexed workspace beside the Agent panel.
   const menuVisibleRight = size.width;
   const toolbarVisibleLeft = Math.max(
     menuVisibleLeft,
-    document.querySelector(".left-toolbar")?.getBoundingClientRect().right ?? 0,
+    document.querySelector('.left-toolbar')?.getBoundingClientRect().right ?? 0,
   );
   const measuredToolbarRef = useRef<HTMLDivElement>(null);
   const [measuredToolbarSize, setMeasuredToolbarSize] = useState({ width: 0, height: 0 });
   const selectionToolbarBounds =
-    !referencePicker && bounds && (selected.length > 1 || (selected.length === 1 && selected[0].kind === "group"))
+    !referencePicker && bounds && (selected.length > 1 || (selected.length === 1 && selected[0].kind === 'group'))
       ? bounds
       : undefined;
   const hasTextToolbar =
     !props.imageEditing &&
     !pickingReference &&
-    (active?.kind === "text" || active?.kind === "html") &&
+    (active?.kind === 'text' || active?.kind === 'html') &&
     Boolean(activePosition);
-  const measuredToolbar = selectionToolbarBounds ? "selection" : hasTextToolbar ? "text" : undefined;
+  const measuredToolbar = selectionToolbarBounds ? 'selection' : hasTextToolbar ? 'text' : undefined;
   const toolbarAvailableWidth = menuVisibleRight - toolbarVisibleLeft - 2 * NODE_TOOLBAR_GAP;
   useLayoutEffect(() => {
     if (!measuredToolbar) return;
@@ -3793,7 +3795,7 @@ export function Canvas(props: Props) {
         ? Math.max(menuVisibleLeft + 8, Math.min(menu.x, menuVisibleRight - creationMenuWidth - 8))
         : 8;
   const stackContext = false;
-  const showCreateItems = !stackContext && !(menu?.context && selectedContextNode?.kind === "html");
+  const showCreateItems = !stackContext && !(menu?.context && selectedContextNode?.kind === 'html');
   const creationMenuLabel = stackContext
     ? menuCopy.stackActions
     : menu?.sources.length
@@ -3805,14 +3807,14 @@ export function Canvas(props: Props) {
     setCreatingFromMenu(true);
     const requested = menu;
     void onCreate(
-      "text",
+      'text',
       requested.world.x,
       requested.world.y,
       [],
       Boolean(requested.toolbar),
       undefined,
       undefined,
-      "sticky",
+      'sticky',
     )
       .then(created => {
         if (created) setMenu(current => (current === requested ? undefined : current));
@@ -3870,7 +3872,7 @@ export function Canvas(props: Props) {
         ) {
           const drawerRight =
             props.drawer || requestedMenu.toolbar
-              ? (document.querySelector(".drawer")?.getBoundingClientRect().right ?? 380)
+              ? (document.querySelector('.drawer')?.getBoundingClientRect().right ?? 380)
               : 0;
           const visibleRight = size.width;
           const topLeft = worldToScreen(created, currentViewport);
@@ -3898,7 +3900,7 @@ export function Canvas(props: Props) {
         }
         setMenu(current => (current === requestedMenu ? undefined : current));
       } catch (error) {
-        notify(String(error).replace(/^Error: /, ""));
+        notify(String(error).replace(/^Error: /, ''));
       } finally {
         creatingFromMenuRef.current = false;
         setCreatingFromMenu(false);
@@ -3938,9 +3940,9 @@ export function Canvas(props: Props) {
   }, [project.id]);
   // The titlebar owns the slot after the project name; the open folder's path continues it.
   const [folderPathSlot, setFolderPathSlot] = useState<Element | null>(null);
-  useEffect(() => setFolderPathSlot(document.querySelector(".titlebar-folder-slot")), [project.id]);
+  useEffect(() => setFolderPathSlot(document.querySelector('.titlebar-folder-slot')), [project.id]);
   const nodeAction: typeof onAction = (node, action, ...rest) =>
-    action === "open-folder" ? enterFolder(node.id) : mediaNodeAction(node, action, ...rest);
+    action === 'open-folder' ? enterFolder(node.id) : mediaNodeAction(node, action, ...rest);
   // Current actions are independent of a retained scene's render snapshot.
   const sceneActions = useCommittedCallbacks({
     onStart: start,
@@ -4009,7 +4011,7 @@ export function Canvas(props: Props) {
     results.unread,
     results.view,
     gesture.current?.type,
-    gesture.current?.type === "move" ? gesture.current.grabbedNodeId : undefined,
+    gesture.current?.type === 'move' ? gesture.current.grabbedNodeId : undefined,
   ];
   // Camera translation and in-pinch residual scale only change culling; edge
   // geometry follows layout zoom, matching the CSS port/output spacing.
@@ -4019,7 +4021,7 @@ export function Canvas(props: Props) {
         const { ax, ay, bx, by, dx, d } = edgeGeometry(edge, a, b, viewport.zoom);
         const element =
           viewport.zoom < 0.2 ? (
-            <path key={edge.id} d={d} className="edge-line" style={{ pointerEvents: "none" }} />
+            <path key={edge.id} d={d} className='edge-line' style={{ pointerEvents: 'none' }} />
           ) : (
             <g
               key={edge.id}
@@ -4028,75 +4030,75 @@ export function Canvas(props: Props) {
             >
               <path
                 d={d}
-                className="edge-line"
-                style={edge.storyRelation ? { stroke: "#c1c7aa", strokeDasharray: "7 4" } : undefined}
+                className='edge-line'
+                style={edge.storyRelation ? { stroke: '#c1c7aa', strokeDasharray: '7 4' } : undefined}
               />
               {edge.storyRelation && (
                 <path
                   d={`M ${bx - 10} ${by - 5} L ${bx - 3} ${by} L ${bx - 10} ${by + 5}`}
-                  fill="none"
-                  stroke="#c1c7aa"
+                  fill='none'
+                  stroke='#c1c7aa'
                   strokeWidth={2}
-                  style={{ pointerEvents: "none" }}
+                  style={{ pointerEvents: 'none' }}
                 />
               )}
               {edge.storyRelation && (
                 <text
                   x={(ax + bx) / 2}
                   y={(ay + by) / 2 - 8}
-                  textAnchor="middle"
-                  fill="#d4ddc4"
+                  textAnchor='middle'
+                  fill='#d4ddc4'
                   fontSize={13}
-                  style={{ paintOrder: "stroke", stroke: "#141614", strokeWidth: 4, pointerEvents: "none" }}
+                  style={{ paintOrder: 'stroke', stroke: '#141614', strokeWidth: 4, pointerEvents: 'none' }}
                 >
                   {t(`canvasEdge.story.${edge.storyRelation}`)}
                 </text>
               )}
               <path
                 d={d}
-                className="edge-hit"
+                className='edge-hit'
                 onDoubleClick={e => {
                   e.stopPropagation();
                   if (latestPicker.current) return;
                   if (projected) {
-                    sceneActions.onNotify({ id: "canvasEdge.editBatchReference" });
+                    sceneActions.onNotify({ id: 'canvasEdge.editBatchReference' });
                     return;
                   }
                   try {
                     void sceneActions.dispatch(
-                      b.kind === "video" && edge.role !== "derived" && videoFrameCount(b.config?.mode)
+                      b.kind === 'video' && edge.role !== 'derived' && videoFrameCount(b.config?.mode)
                         ? videoInputCommand(project, b.id, {
-                            type: "remove",
+                            type: 'remove',
                             edgeId: edge.id,
                           })
-                        : { type: "delete_edges", ids: [edge.id] },
+                        : { type: 'delete_edges', ids: [edge.id] },
                     );
                   } catch (error) {
-                    sceneActions.onNotify(String(error).replace(/^Error: /, ""));
+                    sceneActions.onNotify(String(error).replace(/^Error: /, ''));
                   }
                 }}
               >
                 <title>
                   {projected
-                    ? t("canvasEdge.batchReference")
-                    : t("canvasEdge.disconnect", {
+                    ? t('canvasEdge.batchReference')
+                    : t('canvasEdge.disconnect', {
                         label: edge.storyRelation
                           ? t(`canvasEdge.story.${edge.storyRelation}`)
                           : edge.sourceMemberId
-                            ? t("reference.fixed", {
-                                title: nodesById.get(edge.sourceMemberId)?.title ?? t("canvasEdge.versionUnavailable"),
+                            ? t('reference.fixed', {
+                                title: nodesById.get(edge.sourceMemberId)?.title ?? t('canvasEdge.versionUnavailable'),
                               })
                             : edge.sourceOutputIndex !== undefined
-                              ? t("canvasEdge.output", { index: edge.sourceOutputIndex + 1 })
-                              : t("canvasEdge.reference"),
+                              ? t('canvasEdge.output', { index: edge.sourceOutputIndex + 1 })
+                              : t('canvasEdge.reference'),
                       })}
                 </title>
               </path>
               {edge.sourceOutputIndex !== undefined && (
-                <g className="edge-output-slot-label" transform={`translate(${(ax + bx) / 2}, ${(ay + by) / 2})`}>
+                <g className='edge-output-slot-label' transform={`translate(${(ax + bx) / 2}, ${(ay + by) / 2})`}>
                   <rect x={-25} y={-9} width={50} height={18} rx={9} />
-                  <text textAnchor="middle" dominantBaseline="central">
-                    {t("canvasEdge.output", { index: edge.sourceOutputIndex + 1 })}
+                  <text textAnchor='middle' dominantBaseline='central'>
+                    {t('canvasEdge.output', { index: edge.sourceOutputIndex + 1 })}
                   </text>
                 </g>
               )}
@@ -4122,19 +4124,19 @@ export function Canvas(props: Props) {
     <PromptGenerationProvider project={project}>
       <div
         className={
-          "canvas " +
-          (dragOver ? "drag-over" : "") +
-          (pickingReference ? " reference-picker-active" : "") +
-          (multiDerive ? " canvas-multi-selection" : "") +
-          (props.imageEditing ? " canvas-image-editing" : "")
+          'canvas ' +
+          (dragOver ? 'drag-over' : '') +
+          (pickingReference ? ' reference-picker-active' : '') +
+          (multiDerive ? ' canvas-multi-selection' : '') +
+          (props.imageEditing ? ' canvas-image-editing' : '')
         }
         ref={ref}
-        data-testid="canvas"
+        data-testid='canvas'
         data-compact-controls={size.width < 440 || undefined}
         tabIndex={-1}
         inert={suspended}
         aria-label={
-          referencePicker ? "选择元素参考画布" : inputReferenceTargetId ? t("reference.chooseCanvas") : undefined
+          referencePicker ? '选择元素参考画布' : inputReferenceTargetId ? t('reference.chooseCanvas') : undefined
         }
         style={canvasBackgroundStyle(viewport)}
         onPointerDownCapture={e => {
@@ -4153,14 +4155,14 @@ export function Canvas(props: Props) {
           flushSync(() => viewportInput.flush());
           if (!latestPicker.current && !latestInputReference.current) return;
           // These native buttons own their click; they are not node drag targets.
-          if ((e.target as Element).closest(".input-reference-batch-outputs")) return;
+          if ((e.target as Element).closest('.input-reference-batch-outputs')) return;
           const id = (e.target as Element).closest(
-            "[data-input-reference-node-id],[data-reference-node-id],[data-node-id]",
+            '[data-input-reference-node-id],[data-reference-node-id],[data-node-id]',
           );
           const nodeId =
-            id?.getAttribute("data-input-reference-node-id") ??
-            id?.getAttribute("data-reference-node-id") ??
-            id?.getAttribute("data-node-id");
+            id?.getAttribute('data-input-reference-node-id') ??
+            id?.getAttribute('data-reference-node-id') ??
+            id?.getAttribute('data-node-id');
           if (nodeId)
             (latestPicker.current ? startReference : start)(
               e,
@@ -4178,10 +4180,10 @@ export function Canvas(props: Props) {
             e.stopPropagation();
             return;
           }
-          if ((e.target as Element).closest(".input-reference-batch-outputs")) return;
+          if ((e.target as Element).closest('.input-reference-batch-outputs')) return;
           if (
             (latestPicker.current || latestInputReference.current) &&
-            (e.target as Element).closest("[data-node-id]")
+            (e.target as Element).closest('[data-node-id]')
           ) {
             e.preventDefault();
             e.stopPropagation();
@@ -4196,7 +4198,7 @@ export function Canvas(props: Props) {
           if (
             latestPicker.current ||
             latestSuspended.current ||
-            (latestInputReference.current && !(e.target as Element).closest(".node-composer"))
+            (latestInputReference.current && !(e.target as Element).closest('.node-composer'))
           ) {
             e.preventDefault();
             e.stopPropagation();
@@ -4205,7 +4207,7 @@ export function Canvas(props: Props) {
         onInputCapture={e => {
           if (
             (latestPicker.current || latestInputReference.current) &&
-            (e.target as Element).closest("[data-node-id]")
+            (e.target as Element).closest('[data-node-id]')
           ) {
             e.preventDefault();
             e.stopPropagation();
@@ -4214,7 +4216,7 @@ export function Canvas(props: Props) {
         onChangeCapture={e => {
           if (
             (latestPicker.current || latestInputReference.current) &&
-            (e.target as Element).closest("[data-node-id]")
+            (e.target as Element).closest('[data-node-id]')
           ) {
             e.preventDefault();
             e.stopPropagation();
@@ -4246,7 +4248,7 @@ export function Canvas(props: Props) {
             isEditing(e.target) ||
             document.querySelector('[role="dialog"]') ||
             (e.target instanceof Element &&
-              e.target.closest(".agent-panel,.drawer,.node-composer,.popover,.pin-control,.pin-bar,.canvas-overlay"))
+              e.target.closest('.agent-panel,.drawer,.node-composer,.popover,.pin-control,.pin-bar,.canvas-overlay'))
           )
             return;
           e.preventDefault();
@@ -4277,7 +4279,7 @@ export function Canvas(props: Props) {
           if (
             e.button === 0 &&
             !pendingCommit.current &&
-            !(e.target as Element).closest(".node,.canvas-overlay,.node-composer")
+            !(e.target as Element).closest('.node,.canvas-overlay,.node-composer')
           )
             openMenu(localPoint(e));
         }}
@@ -4289,7 +4291,7 @@ export function Canvas(props: Props) {
           }
           if (
             latestPicker.current ||
-            (latestInputReference.current && !(e.target as Element).closest(".node-composer")) ||
+            (latestInputReference.current && !(e.target as Element).closest('.node-composer')) ||
             latestSuspended.current
           ) {
             e.preventDefault();
@@ -4298,35 +4300,35 @@ export function Canvas(props: Props) {
           }
           const editable = (e.target as Element).closest('input,textarea,[contenteditable="true"]');
           // A sticky note's body is a textarea; only an active edit keeps the native text menu.
-          if (editable && !(editable.matches(".sticky-text") && document.activeElement !== editable)) return;
+          if (editable && !(editable.matches('.sticky-text') && document.activeElement !== editable)) return;
           e.preventDefault();
           if (suppressContext.current || gesture.current?.moved) {
             suppressContext.current = false;
             return;
           }
           const targetId =
-            (e.target as Element).closest("[data-node-id]")?.getAttribute("data-node-id") ?? contextNodeId.current;
+            (e.target as Element).closest('[data-node-id]')?.getAttribute('data-node-id') ?? contextNodeId.current;
           const ids = targetId && !selection.includes(targetId) ? [targetId] : selection;
           if (targetId) setSelection(ids);
-          const stackMemberId = (e.target as Element).closest("[data-stack-member]")?.getAttribute("data-stack-member");
+          const stackMemberId = (e.target as Element).closest('[data-stack-member]')?.getAttribute('data-stack-member');
           const stackMember =
             targetId && stackMemberId
               ? latestProject.current.nodes.find(node => node.id === stackMemberId && node.stackId === targetId)
               : undefined;
-          const variantCard = (e.target as Element).closest("[data-result-batch-card]");
-          const variantIndex = variantCard ? Number(variantCard.getAttribute("data-result-batch-card")) : undefined;
+          const variantCard = (e.target as Element).closest('[data-result-batch-card]');
+          const variantIndex = variantCard ? Number(variantCard.getAttribute('data-result-batch-card')) : undefined;
           const contextVariantMemberId =
             stackMember?.id ??
             (targetId && variantIndex !== undefined && Number.isInteger(variantIndex)
               ? resultBatches.roots.get(targetId)?.members[variantIndex]?.id
               : undefined);
-          if (!gesture.current || gesture.current.type === "pan")
+          if (!gesture.current || gesture.current.type === 'pan')
             openMenu(localPoint(e), ids, true, false, undefined, undefined, contextVariantMemberId);
         }}
         onDragOver={e => {
           e.preventDefault();
           if (latestPicker.current || latestInputReference.current || latestSuspended.current) {
-            e.dataTransfer.dropEffect = "none";
+            e.dataTransfer.dropEffect = 'none';
             return;
           }
           setDragOver(true);
@@ -4343,7 +4345,7 @@ export function Canvas(props: Props) {
           setDragOver(false);
           const point = screenToWorld(localPoint(e), viewport);
           const files = [...e.dataTransfer.files];
-          const paths = await Promise.all(files.map(file => window.studio.getPathForFile(file))).catch(
+          const paths = await Promise.all(files.map(file => Promise.resolve(window.studio.getPathForFile(file)))).catch(
             (error: Error) => {
               notify(error.message);
               return undefined;
@@ -4351,14 +4353,14 @@ export function Canvas(props: Props) {
           );
           if (!paths) return;
           const dropped = files.map((file, index) => ({ file, path: paths[index] })).filter(item => item.path);
-          const extension = (path: string) => (path.match(/\.[^.\\/]+$/)?.[0] ?? "").toLowerCase();
+          const extension = (path: string) => (path.match(/\.[^.\\/]+$/)?.[0] ?? '').toLowerCase();
           const agentPaths = dropped
             .filter(item => agentFileExtensions.has(extension(item.path)))
             .map(item => item.path);
           const imports = dropped.filter(item => !agentFileExtensions.has(extension(item.path)));
           if (agentPaths.length && props.onAgentTask) {
             props.onAgentTask(agentFileTask(agentPaths), true);
-            notify(`已交给 Agent：${agentPaths.map(path => path.split(/[\\/]/).at(-1) || path).join("、")}`);
+            notify(`已交给 Agent：${agentPaths.map(path => path.split(/[\\/]/).at(-1) || path).join('、')}`);
           }
           if (imports.length) {
             let x = point.x;
@@ -4379,8 +4381,8 @@ export function Canvas(props: Props) {
       >
         {showMultiSelection && bounds && (
           <div
-            className="multi-selection-bounds"
-            aria-hidden="true"
+            className='multi-selection-bounds'
+            aria-hidden='true'
             style={{
               left: worldToScreen(bounds, viewport).x,
               top: worldToScreen(bounds, viewport).y,
@@ -4389,14 +4391,14 @@ export function Canvas(props: Props) {
             }}
           />
         )}
-        <div className="canvas-camera" style={cameraStyle(viewport)}>
-          <div className="canvas-world" style={worldVars(viewport)}>
+        <div className='canvas-camera' style={cameraStyle(viewport)}>
+          <div className='canvas-world' style={worldVars(viewport)}>
             {visualGroupFrames
               .filter(frame => frame.extended)
               .map(frame => (
                 <div
                   key={frame.groupId}
-                  className="result-batch-group-frame"
+                  className='result-batch-group-frame'
                   data-result-batch-group-frame={frame.groupId}
                   style={{
                     left: frame.bounds.x,
@@ -4404,14 +4406,14 @@ export function Canvas(props: Props) {
                     width: frame.bounds.width,
                     height: frame.bounds.height,
                   }}
-                  aria-hidden="true"
+                  aria-hidden='true'
                 />
               ))}
             {showEdges && (
-              <svg className="edges">
+              <svg className='edges'>
                 <defs>
-                  <marker id="edge-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-                    <path d="M0,0 L6,3 L0,6" fill="#656565" />
+                  <marker id='edge-arrow' markerWidth='6' markerHeight='6' refX='5' refY='3' orient='auto'>
+                    <path d='M0,0 L6,3 L0,6' fill='#656565' />
                   </marker>
                 </defs>
                 {edgePaths
@@ -4422,12 +4424,12 @@ export function Canvas(props: Props) {
             {importGhosts.map(ghost => (
               <div
                 key={ghost.id}
-                className="canvas-import-ghost"
-                role="status"
+                className='canvas-import-ghost'
+                role='status'
                 style={{ left: ghost.x, top: ghost.y, width: ghost.width, height: ghost.height }}
               >
-                <LoaderCircle className="spin" size={20} aria-hidden="true" />
-                <strong>{t("desktop.importingMedia")}</strong>
+                <LoaderCircle className='spin' size={20} aria-hidden='true' />
+                <strong>{t('desktop.importingMedia')}</strong>
                 <span>{ghost.name}</span>
                 <small>{ghostSize(ghost.size)}</small>
               </div>
@@ -4445,7 +4447,7 @@ export function Canvas(props: Props) {
                       ...visualGroupFrames.map(frame => frame.groupId),
                       ...(expandedResultBatchId ? [expandedResultBatchId] : []),
                       ...(selectedMemberSlot ? [selectedMemberSlot.id] : []),
-                      ...(gesture.current?.type === "move" ? [gesture.current.grabbedNodeId] : []),
+                      ...(gesture.current?.type === 'move' ? [gesture.current.grabbedNodeId] : []),
                     ]
               }
               activeIds={
@@ -4453,12 +4455,12 @@ export function Canvas(props: Props) {
                   ...(selection.length === 1 ? selection : []),
                   ...expandedStackIds,
                   ...(expandedResultBatchId ? [expandedResultBatchId] : []),
-                  ...(gesture.current?.type === "move" ? [gesture.current.grabbedNodeId] : []),
+                  ...(gesture.current?.type === 'move' ? [gesture.current.grabbedNodeId] : []),
                 ])
               }
               expandedStackIds={expandedStackIds}
               identity={cardSceneIdentity}
-              preciseViewport={Boolean(pickingReference || displayNodes.some(node => node.kind === "stack"))}
+              preciseViewport={Boolean(pickingReference || displayNodes.some(node => node.kind === 'stack'))}
               render={({
                 viewport,
                 imageZoom,
@@ -4476,7 +4478,7 @@ export function Canvas(props: Props) {
                 const scene = (
                   <>
                     {paintedNodes.map(node => {
-                      const key = project.id + ":" + node.id;
+                      const key = project.id + ':' + node.id;
                       const visible = visibleIds.has(node.id);
                       const renderWebpage = webpagePreviewIds.has(node.id);
                       const cached = previousShells!.get(key);
@@ -4499,36 +4501,36 @@ export function Canvas(props: Props) {
                         cached.shell
                       ) : (
                         <div
-                          className="canvas-node-shell"
+                          className='canvas-node-shell'
                           data-unread-result={results.unread(node) || undefined}
                           data-result-batch-visual-group={
                             visualGroupFrames.some(frame => frame.groupId === node.id && frame.extended) || undefined
                           }
                           // Clicking a result card counts as viewing it; stack members are marked one by one in StackView.
                           onClickCapture={() => {
-                            if (node.kind !== "stack") results.view(node);
+                            if (node.kind !== 'stack') results.view(node);
                           }}
                           onFocusCapture={event => {
                             if (
-                              node.kind === "text" &&
-                              (event.target as Element).closest(".text-content,.text-editor,.sticky-text")
+                              node.kind === 'text' &&
+                              (event.target as Element).closest('.text-content,.text-editor,.sticky-text')
                             )
                               results.view(node);
                           }}
                           onPlayCapture={() => {
-                            if (node.kind !== "stack") results.view(node);
+                            if (node.kind !== 'stack') results.view(node);
                           }}
                         >
                           <div
-                            className="canvas-node-content"
+                            className='canvas-node-content'
                             inert={pickingReference}
                             aria-hidden={pickingReference ? true : undefined}
                           >
                             {placeholders.get(node.id) ? (
                               <article
-                                className={`node canvas-node-placeholder${selection.includes(node.id) ? " selected" : ""}`}
+                                className={`node canvas-node-placeholder${selection.includes(node.id) ? ' selected' : ''}`}
                                 data-node-id={node.id}
-                                data-node-placeholder="true"
+                                data-node-placeholder='true'
                                 aria-label={node.title}
                                 style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
                                 onPointerDown={event => sceneActions.onStart(event, node)}
@@ -4539,7 +4541,7 @@ export function Canvas(props: Props) {
                               >
                                 <span>{node.title}</span>
                               </article>
-                            ) : node.kind === "stack" ? (
+                            ) : node.kind === 'stack' ? (
                               <StackCard
                                 node={node}
                                 members={membersByStack.get(node.id) ?? EMPTY_STACK_MEMBERS}
@@ -4567,26 +4569,26 @@ export function Canvas(props: Props) {
                                   setMenu(undefined);
                                   sceneActions.onSelection([member.id]);
                                 }}
-                                onConnect={e => sceneActions.onStart(e, node, "connect")}
-                                onConnectMember={(e, member) => sceneActions.onStart(e, node, "connect", member.id)}
-                                onInputConnect={e => sceneActions.onStart(e, node, "connect-input")}
+                                onConnect={e => sceneActions.onStart(e, node, 'connect')}
+                                onConnectMember={(e, member) => sceneActions.onStart(e, node, 'connect', member.id)}
+                                onInputConnect={e => sceneActions.onStart(e, node, 'connect-input')}
                                 onSelectInput={() => sceneActions.onBeginInput(node)}
                                 onDerive={() => sceneActions.onDerive(node)}
                                 onDeriveMember={member => sceneActions.onDerive(node, member.id)}
-                                onResize={e => sceneActions.onStart(e, node, "resize")}
+                                onResize={e => sceneActions.onStart(e, node, 'resize')}
                                 renderMedia={stackMediaRenderers.get(node.id)}
                                 renderTools={renderStackTools}
-                                onDownload={member => sceneActions.onAction(member, "download")}
-                                onPreview={member => sceneActions.onAction(member, "preview")}
+                                onDownload={member => sceneActions.onAction(member, 'download')}
+                                onPreview={member => sceneActions.onAction(member, 'preview')}
                                 onDelete={member => {
                                   if (!pickingReference && !pendingCommit.current)
-                                    sceneActions.onAction(member, "delete");
+                                    sceneActions.onAction(member, 'delete');
                                 }}
                                 onCancelTask={task => {
                                   if (pickingReference || suspended || pendingCommit.current) return;
                                   void window.studio
                                     .cancelTask(task.id, project.id)
-                                    .catch(error => sceneActions.onNotify(String(error).replace(/^Error: /, "")));
+                                    .catch(error => sceneActions.onNotify(String(error).replace(/^Error: /, '')));
                                 }}
                                 onPrimary={member => {
                                   if (!pickingReference && !pendingCommit.current && !node.locked)
@@ -4596,7 +4598,7 @@ export function Canvas(props: Props) {
                                   if (!pickingReference && !pendingCommit.current) {
                                     setMenu(undefined);
                                     if (node.stackInline) {
-                                      const generatedBatch = node.stackOrigin === "generated-batch";
+                                      const generatedBatch = node.stackOrigin === 'generated-batch';
                                       // Only generated batches open as a browser; manual stacks keep their editor.
                                       sceneActions.onSelection(generatedBatch ? [] : [node.id]);
                                       const opening = !expandedStackIds.has(node.id);
@@ -4616,8 +4618,8 @@ export function Canvas(props: Props) {
                                         };
                                         const frame = ref.current?.getBoundingClientRect();
                                         const panel = ref.current
-                                          ?.closest(".workspace")
-                                          ?.querySelector(".drawer:not(.history-panel-backdrop)")
+                                          ?.closest('.workspace')
+                                          ?.querySelector('.drawer:not(.history-panel-backdrop)')
                                           ?.getBoundingClientRect();
                                         const drawerRight =
                                           frame && panel
@@ -4643,9 +4645,9 @@ export function Canvas(props: Props) {
                               <NodeCard
                                 agentEditing={props.agentEditingNodeId === node.id}
                                 renderTextPreview={
-                                  node.kind === "html"
+                                  node.kind === 'html'
                                     ? renderWebpage
-                                    : node.kind !== "text" || cardIntersectsViewport(node, viewport, size)
+                                    : node.kind !== 'text' || cardIntersectsViewport(node, viewport, size)
                                 }
                                 onWebpageHeight={
                                   node.html
@@ -4699,7 +4701,7 @@ export function Canvas(props: Props) {
                                     const groupFrames = batchGroupFrames(batch.root, placement, nodes);
                                     const currentlyVisible = displayNodes
                                       .filter(other => {
-                                        if (other.id === node.id || other.kind === "group") return false;
+                                        if (other.id === node.id || other.kind === 'group') return false;
                                         const position = worldToScreen(other, latestViewport.current);
                                         return (
                                           position.x < size.width &&
@@ -4729,7 +4731,7 @@ export function Canvas(props: Props) {
                                       1,
                                     );
                                   } catch (error) {
-                                    sceneActions.onNotify(String(error).replace(/^Error: /, ""));
+                                    sceneActions.onNotify(String(error).replace(/^Error: /, ''));
                                   }
                                 }}
                                 onSelectResultBatchPrimary={index => {
@@ -4743,7 +4745,7 @@ export function Canvas(props: Props) {
                                         revision: fresh.revision,
                                       });
                                     } catch (error) {
-                                      sceneActions.onNotify(String(error).replace(/^Error: /, ""));
+                                      sceneActions.onNotify(String(error).replace(/^Error: /, ''));
                                     }
                                   })();
                                 }}
@@ -4753,7 +4755,7 @@ export function Canvas(props: Props) {
                                 }}
                                 usedIn={usedIn.get(node.id)}
                                 textActionsRef={
-                                  active?.id === node.id && (node.kind === "text" || node.kind === "html")
+                                  active?.id === node.id && (node.kind === 'text' || node.kind === 'html')
                                     ? textActions
                                     : undefined
                                 }
@@ -4768,7 +4770,7 @@ export function Canvas(props: Props) {
                                 zoom={viewport.zoom}
                                 liveViewportZoom
                                 imageEdge={
-                                  node.kind !== "image"
+                                  node.kind !== 'image'
                                     ? undefined
                                     : visibleIds.has(node.id)
                                       ? canvasImageEdge(node, imageZoom)
@@ -4777,11 +4779,11 @@ export function Canvas(props: Props) {
                                 connectedOutputIndices={connectedOutputIndicesByNode.get(node.id)}
                                 task={tasksByNode.get(node.id)}
                                 onPointerDown={e => sceneActions.onStart(e, node)}
-                                onResize={e => sceneActions.onStart(e, node, "resize")}
+                                onResize={e => sceneActions.onStart(e, node, 'resize')}
                                 onConnect={(e, sourceOutputIndex) =>
-                                  sceneActions.onStart(e, node, "connect", undefined, sourceOutputIndex)
+                                  sceneActions.onStart(e, node, 'connect', undefined, sourceOutputIndex)
                                 }
-                                onInputConnect={e => sceneActions.onStart(e, node, "connect-input")}
+                                onInputConnect={e => sceneActions.onStart(e, node, 'connect-input')}
                                 onSelectInput={() => sceneActions.onBeginInput(node)}
                                 onDerive={sourceOutputIndex => {
                                   if (!latestPicker.current) sceneActions.onDerive(node, undefined, sourceOutputIndex);
@@ -4798,15 +4800,15 @@ export function Canvas(props: Props) {
                           {referencePicker && (
                             <div
                               className={
-                                "reference-node-hit" +
-                                (referenceSelection.includes(node.id) ? " reference-node-selected" : "") +
-                                (!referenceSelectable.has(node.id) ? " reference-node-ineligible" : "")
+                                'reference-node-hit' +
+                                (referenceSelection.includes(node.id) ? ' reference-node-selected' : '') +
+                                (!referenceSelectable.has(node.id) ? ' reference-node-ineligible' : '')
                               }
                               data-reference-node-id={node.id}
-                              role={referenceSelectable.has(node.id) ? "checkbox" : undefined}
+                              role={referenceSelectable.has(node.id) ? 'checkbox' : undefined}
                               aria-label={
                                 referenceSelectable.has(node.id)
-                                  ? desktopMessage(locale, "catalog.pickNode", { name: node.title })
+                                  ? desktopMessage(locale, 'catalog.pickNode', { name: node.title })
                                   : undefined
                               }
                               aria-checked={
@@ -4836,8 +4838,8 @@ export function Canvas(props: Props) {
                               }}
                             >
                               {referenceSelectable.has(node.id) && (
-                                <span className="reference-node-check" aria-hidden="true">
-                                  {referenceSelection.includes(node.id) ? "✓" : ""}
+                                <span className='reference-node-check' aria-hidden='true'>
+                                  {referenceSelection.includes(node.id) ? '✓' : ''}
                                 </span>
                               )}
                             </div>
@@ -4845,18 +4847,18 @@ export function Canvas(props: Props) {
                           {inputReferenceTargetId && !referencePicker && (
                             <div
                               className={
-                                "reference-node-hit" +
+                                'reference-node-hit' +
                                 (inputReferenceSelected({
                                   nodeId: node.id,
                                   sourceOutputIndex: resultBatches.roots.get(node.id)?.primaryIndex,
                                 })
-                                  ? " reference-node-selected"
-                                  : "") +
-                                (inputReferenceEligible.has(node.id) ? "" : " reference-node-ineligible")
+                                  ? ' reference-node-selected'
+                                  : '') +
+                                (inputReferenceEligible.has(node.id) ? '' : ' reference-node-ineligible')
                               }
                               data-input-reference-node-id={node.id}
-                              role="button"
-                              aria-label={t("reference.addNamed", { title: node.title })}
+                              role='button'
+                              aria-label={t('reference.addNamed', { title: node.title })}
                               aria-disabled={!inputReferenceEligible.has(node.id)}
                               aria-pressed={inputReferenceSelected({
                                 nodeId: node.id,
@@ -4882,7 +4884,7 @@ export function Canvas(props: Props) {
                                 if (event.detail === 0) void sceneActions.onPickInput(node.id);
                               }}
                               onKeyDown={event => {
-                                if (!event.nativeEvent.isComposing && (event.key === "Enter" || event.key === " ")) {
+                                if (!event.nativeEvent.isComposing && (event.key === 'Enter' || event.key === ' ')) {
                                   event.preventDefault();
                                   event.stopPropagation();
                                   if (!event.repeat) void sceneActions.onPickInput(node.id);
@@ -4890,22 +4892,22 @@ export function Canvas(props: Props) {
                               }}
                             >
                               {inputReferenceEligible.has(node.id) && inputReferenceSlot === undefined && (
-                                <span className="reference-node-check">
+                                <span className='reference-node-check'>
                                   {inputReferenceSelected({
                                     nodeId: node.id,
                                     sourceOutputIndex: resultBatches.roots.get(node.id)?.primaryIndex,
                                   })
-                                    ? "✓"
-                                    : ""}
+                                    ? '✓'
+                                    : ''}
                                 </span>
                               )}
                             </div>
                           )}
-                          {inputReferenceTargetId && !referencePicker && node.kind === "stack" && (
+                          {inputReferenceTargetId && !referencePicker && node.kind === 'stack' && (
                             <div
-                              className="input-reference-stack-members"
-                              role="group"
-                              aria-label={t("stackUi.pinnedVersions", { title: node.title })}
+                              className='input-reference-stack-members'
+                              role='group'
+                              aria-label={t('stackUi.pinnedVersions', { title: node.title })}
                               style={{ left: node.x, top: node.y + node.height + 12 / viewport.zoom }}
                             >
                               {canvasProject.nodes
@@ -4916,9 +4918,9 @@ export function Canvas(props: Props) {
                                 .map((member, index) => (
                                   <button
                                     key={member.id}
-                                    type="button"
+                                    type='button'
                                     data-input-reference-node-id={member.id}
-                                    aria-label={t("reference.fixed", { title: `${node.title} · ${member.title}` })}
+                                    aria-label={t('reference.fixed', { title: `${node.title} · ${member.title}` })}
                                     aria-pressed={inputReferenceSelected({ nodeId: member.id })}
                                     disabled={!inputReferenceEligible.has(member.id)}
                                     onClick={event => {
@@ -4926,16 +4928,16 @@ export function Canvas(props: Props) {
                                       if (event.detail === 0) void sceneActions.onPickInput(member.id);
                                     }}
                                   >
-                                    <span className="input-reference-stack-ordinal">{index + 1}</span>
-                                    <span className="input-reference-stack-title">{member.title}</span>
+                                    <span className='input-reference-stack-ordinal'>{index + 1}</span>
+                                    <span className='input-reference-stack-title'>{member.title}</span>
                                     <span>
                                       {inputReferenceSelected({ nodeId: member.id })
-                                        ? "✓"
+                                        ? '✓'
                                         : inputReferenceEligible.has(member.id)
-                                          ? "+"
+                                          ? '+'
                                           : inputSources.has(inputReferenceSourceKey(node.id, member.id))
-                                            ? t("batch.alreadyAdded")
-                                            : t("stackUi.unavailable")}
+                                            ? t('batch.alreadyAdded')
+                                            : t('stackUi.unavailable')}
                                     </span>
                                   </button>
                                 ))}
@@ -4943,8 +4945,8 @@ export function Canvas(props: Props) {
                           )}
                           {inputReferenceTargetId && !referencePicker && resultBatches.roots.has(node.id) && (
                             <div
-                              className="input-reference-stack-members input-reference-batch-outputs canvas-overlay"
-                              role="group"
+                              className='input-reference-stack-members input-reference-batch-outputs canvas-overlay'
+                              role='group'
                               aria-label={`${node.title} 的生成结果`}
                               style={{ left: node.x, top: node.y + node.height + 12 / viewport.zoom }}
                               onPointerDown={event => event.stopPropagation()}
@@ -4956,9 +4958,9 @@ export function Canvas(props: Props) {
                                 return (
                                   <button
                                     key={member.id}
-                                    type="button"
+                                    type='button'
                                     data-input-reference-batch-output={`${node.id}:${index}`}
-                                    aria-label={t("batch.fixedReference", { title: node.title, index: index + 1 })}
+                                    aria-label={t('batch.fixedReference', { title: node.title, index: index + 1 })}
                                     aria-pressed={selected}
                                     disabled={!eligible}
                                     onClick={event => {
@@ -4968,20 +4970,20 @@ export function Canvas(props: Props) {
                                   >
                                     {asset && (
                                       <img
-                                        className="input-reference-batch-thumb"
+                                        className='input-reference-batch-thumb'
                                         src={resolveMediaUrl(asset.url)}
-                                        alt=""
+                                        alt=''
                                       />
                                     )}
-                                    <span className="input-reference-stack-title">
+                                    <span className='input-reference-stack-title'>
                                       {t(
                                         index === resultBatches.roots.get(node.id)!.primaryIndex
-                                          ? "batch.primaryImage"
-                                          : "batch.image",
+                                          ? 'batch.primaryImage'
+                                          : 'batch.image',
                                         { index: index + 1 },
                                       )}
                                     </span>
-                                    <span>{selected ? "✓" : eligible ? "+" : t("batch.alreadyAdded")}</span>
+                                    <span>{selected ? '✓' : eligible ? '+' : t('batch.alreadyAdded')}</span>
                                   </button>
                                 );
                               })}
@@ -5003,7 +5005,7 @@ export function Canvas(props: Props) {
                             },
                       );
                       return (
-                        <Activity key={key} mode={visible ? "visible" : "hidden"}>
+                        <Activity key={key} mode={visible ? 'visible' : 'hidden'}>
                           {shell}
                         </Activity>
                       );
@@ -5019,30 +5021,30 @@ export function Canvas(props: Props) {
           </div>
         </div>
         {wire && (
-          <svg className="wire-overlay">
+          <svg className='wire-overlay'>
             <path
               d={
-                "M" +
+                'M' +
                 wire.from.x +
-                "," +
+                ',' +
                 wire.from.y +
-                " C" +
+                ' C' +
                 (wire.from.x + 60) +
-                "," +
+                ',' +
                 wire.from.y +
-                " " +
+                ' ' +
                 (wire.to.x - 60) +
-                "," +
+                ',' +
                 wire.to.y +
-                " " +
+                ' ' +
                 wire.to.x +
-                "," +
+                ',' +
                 wire.to.y
               }
             />
           </svg>
         )}
-        <div ref={boxHost} aria-hidden="true" style={{ display: "contents" }} />
+        <div ref={boxHost} aria-hidden='true' style={{ display: 'contents' }} />
         {!referencePicker &&
           props.highlightedNodeId &&
           (() => {
@@ -5065,9 +5067,9 @@ export function Canvas(props: Props) {
             return (
               <div
                 key={props.highlightToken}
-                className="node-location-highlight"
+                className='node-location-highlight'
                 data-highlight-node-id={located.id}
-                aria-hidden="true"
+                aria-hidden='true'
                 style={{
                   borderRadius: `calc(var(--canvas-card-radius, 14px) * ${viewport.zoom} + 6px)`,
                   left: position.x - 6,
@@ -5080,13 +5082,13 @@ export function Canvas(props: Props) {
           })()}
         {!referencePicker && props.onLocate && <PinBar project={project} onLocate={props.onLocate} />}
         {!props.imageEditing && !referencePicker && active && activePosition && (
-          <div className="selection-ui" style={{ display: activeControlsVisible ? undefined : "none" }}>
+          <div className='selection-ui' style={{ display: activeControlsVisible ? undefined : 'none' }}>
             {!pickingReference &&
               !active.assetId &&
-              ["image", "video"].includes(active.kind) &&
-              !project.tasks.some(task => task.nodeId === active.id && ["running", "queued"].includes(task.status)) && (
+              ['image', 'video'].includes(active.kind) &&
+              !project.tasks.some(task => task.nodeId === active.id && ['running', 'queued'].includes(task.status)) && (
                 <button
-                  className="empty-node-upload canvas-overlay"
+                  className='empty-node-upload canvas-overlay'
                   style={{
                     left: Math.max(
                       64,
@@ -5097,15 +5099,15 @@ export function Canvas(props: Props) {
                   disabled={active.locked}
                   onPointerDown={event => event.stopPropagation()}
                   onKeyDown={event => event.stopPropagation()}
-                  onClick={() => onAction(active, "upload")}
+                  onClick={() => onAction(active, 'upload')}
                 >
                   <Upload size={12} />
                   {menuCopy.upload}
                 </button>
               )}
-            {active.assetId && active.kind !== "text" && !active.stackId && (
+            {active.assetId && active.kind !== 'text' && !active.stackId && (
               <NodeToolbar
-                key={"toolbar:" + project.id + ":" + active.id}
+                key={'toolbar:' + project.id + ':' + active.id}
                 projectId={project.id}
                 node={active}
                 hasAudio={project.assets[active.assetId]?.hasAudio}
@@ -5121,9 +5123,9 @@ export function Canvas(props: Props) {
             {hasTextToolbar && (
               <div
                 ref={measuredToolbarRef}
-                className="node-toolbar text-node-toolbar canvas-overlay"
-                role="toolbar"
-                aria-label={t(active.html ? "canvasUi.webpageToolbar" : "canvasUi.textToolbar")}
+                className='node-toolbar text-node-toolbar canvas-overlay'
+                role='toolbar'
+                aria-label={t(active.html ? 'canvasUi.webpageToolbar' : 'canvasUi.textToolbar')}
                 style={{
                   left: nodeToolbarLeft({
                     center: activePosition.x + (active.width * viewport.zoom) / 2,
@@ -5142,8 +5144,8 @@ export function Canvas(props: Props) {
                 {!active.html && <FavoriteButton node={active} onAction={action => onAction(active, action)} />}
                 {props.onReferenceToAgent && (
                   <IconButton
-                    label={t("nodeAction.referenceInChat")}
-                    data-testid="node-reference-in-chat"
+                    label={t('nodeAction.referenceInChat')}
+                    data-testid='node-reference-in-chat'
                     onClick={() => props.onReferenceToAgent!([active.id])}
                   >
                     <AtSign size={14} />
@@ -5151,7 +5153,7 @@ export function Canvas(props: Props) {
                 )}
                 {props.onPin && (
                   <PinButton
-                    key={project.id + ":" + active.id}
+                    key={project.id + ':' + active.id}
                     projectId={project.id}
                     node={active}
                     onChange={color => props.onPin!(active.id, color)}
@@ -5160,36 +5162,36 @@ export function Canvas(props: Props) {
                   />
                 )}
                 <IconButton
-                  label={t("canvasUi.copyText")}
+                  label={t('canvasUi.copyText')}
                   disabled={
                     active.html
                       ? !active.html.source
-                      : Boolean(active.transcription && active.transcription.status !== "complete")
+                      : Boolean(active.transcription && active.transcription.status !== 'complete')
                   }
                   onClick={() => {
                     const actions = textActions.current;
                     if (!actions) return;
                     void actions.copy().then(
-                      () => notify(t("canvasUi.copySuccess")),
-                      () => notify(t("canvasUi.copyFailed")),
+                      () => notify(t('canvasUi.copySuccess')),
+                      () => notify(t('canvasUi.copyFailed')),
                     );
                   }}
                 >
                   <Copy size={14} />
                 </IconButton>
                 <IconButton
-                  label={t(active.html ? "nodeAction.openWebpage" : "canvasUi.editText")}
+                  label={t(active.html ? 'nodeAction.openWebpage' : 'canvasUi.editText')}
                   disabled={
                     active.html
                       ? !active.html.source
-                      : Boolean(active.transcription && active.transcription.status !== "complete")
+                      : Boolean(active.transcription && active.transcription.status !== 'complete')
                   }
                   onClick={() => textActions.current?.open()}
                 >
                   <Expand size={14} />
                 </IconButton>
                 {active.html && active.productionPlan && (
-                  <IconButton label={t("productionPlan.edit")} onClick={() => onAction(active, "production-plan")}>
+                  <IconButton label={t('productionPlan.edit')} onClick={() => onAction(active, 'production-plan')}>
                     <Clapperboard size={14} />
                   </IconButton>
                 )}
@@ -5205,7 +5207,7 @@ export function Canvas(props: Props) {
                 )}
                 {!active.html &&
                   !active.productionPlan &&
-                  (!active.transcription || active.transcription.status === "complete") && (
+                  (!active.transcription || active.transcription.status === 'complete') && (
                     <TextGuidance
                       project={project}
                       source={active}
@@ -5221,19 +5223,19 @@ export function Canvas(props: Props) {
               </div>
             )}
             {/* Nodes without a media toolbar (empty or generating image/video, edit, audio, playlist) still get a pin. */}
-            {active.kind !== "group" &&
-              active.kind !== "stack" &&
-              active.kind !== "text" &&
-              active.kind !== "html" &&
+            {active.kind !== 'group' &&
+              active.kind !== 'stack' &&
+              active.kind !== 'text' &&
+              active.kind !== 'html' &&
               !active.assetId &&
               props.onPin && (
                 <div
                   className={
-                    "node-pin-only canvas-overlay" +
-                    (["image", "video"].includes(active.kind) ? " node-pin-only--beside-upload" : "")
+                    'node-pin-only canvas-overlay' +
+                    (['image', 'video'].includes(active.kind) ? ' node-pin-only--beside-upload' : '')
                   }
                   style={
-                    ["image", "video"].includes(active.kind)
+                    ['image', 'video'].includes(active.kind)
                       ? {
                           // Same row as the centred 上传 button, just to its left.
                           left: Math.max(
@@ -5250,7 +5252,7 @@ export function Canvas(props: Props) {
                   onPointerDown={event => event.stopPropagation()}
                 >
                   <PinButton
-                    key={project.id + ":" + active.id}
+                    key={project.id + ':' + active.id}
                     projectId={project.id}
                     node={active}
                     onChange={color => props.onPin!(active.id, color)}
@@ -5262,11 +5264,11 @@ export function Canvas(props: Props) {
         )}
         {composerLayout && composerNodeForLayout && !composerNodeForLayout.edit && (
           <div
-            className="selection-ui"
-            style={{ display: composerScreenBounds && intersectsCanvas(composerScreenBounds) ? undefined : "none" }}
+            className='selection-ui'
+            style={{ display: composerScreenBounds && intersectsCanvas(composerScreenBounds) ? undefined : 'none' }}
           >
             <NodeComposer
-              key={"composer:" + project.id + ":" + composerNodeForLayout.id}
+              key={'composer:' + project.id + ':' + composerNodeForLayout.id}
               node={composerNodeForLayout}
               compactStack={expandedComposerStack}
               onLocateReference={props.onLocate}
@@ -5306,7 +5308,7 @@ export function Canvas(props: Props) {
                       ...composerLayout,
                       height: Math.min(
                         200,
-                        "maxHeight" in composerLayout && typeof composerLayout.maxHeight === "number"
+                        'maxHeight' in composerLayout && typeof composerLayout.maxHeight === 'number'
                           ? composerLayout.maxHeight
                           : 200,
                       ),
@@ -5319,7 +5321,7 @@ export function Canvas(props: Props) {
         )}
         {showMultiSelection && bounds && (
           <button
-            className="derive-button multi-derive-button canvas-overlay"
+            className='derive-button multi-derive-button canvas-overlay'
             aria-label={menuCopy.deriveNode}
             title={menuCopy.deriveNode}
             disabled={grouping || ungrouping || capturingTemplate}
@@ -5337,22 +5339,22 @@ export function Canvas(props: Props) {
         {selectionToolbarStyle && (
           <div
             ref={measuredToolbarRef}
-            className="multi-actions canvas-overlay"
+            className='multi-actions canvas-overlay'
             style={selectionToolbarStyle}
             onPointerDown={e => e.stopPropagation()}
           >
-            <span>{t("canvasUi.nodeCount", { count: selected.length })}</span>
+            <span>{t('canvasUi.nodeCount', { count: selected.length })}</span>
             {props.onReferenceToAgent && (
               <IconButton
-                label={t("nodeAction.referenceInChat")}
-                data-testid="selection-reference-in-chat"
+                label={t('nodeAction.referenceInChat')}
+                data-testid='selection-reference-in-chat'
                 onClick={() => props.onReferenceToAgent!([...latestSelection.current])}
               >
                 <AtSign size={16} />
               </IconButton>
             )}
             <IconButton
-              label={t("canvasUi.deleteSelection")}
+              label={t('canvasUi.deleteSelection')}
               disabled={deletingNodes || grouping || ungrouping || capturingTemplate}
               onClick={() => {
                 if (pendingCommit.current || gesture.current) return;
@@ -5361,9 +5363,9 @@ export function Canvas(props: Props) {
             >
               <Trash2 size={16} />
             </IconButton>
-            {selected.length > 1 && selected.every(node => ["image", "video"].includes(node.kind)) && (
+            {selected.length > 1 && selected.every(node => ['image', 'video'].includes(node.kind)) && (
               <IconButton
-                label={t("canvasUi.stackSelection")}
+                label={t('canvasUi.stackSelection')}
                 disabled={grouping || ungrouping || selected.some(node => node.locked)}
                 onClick={() => void changeStack()}
               >
@@ -5372,7 +5374,7 @@ export function Canvas(props: Props) {
             )}
             {props.onDownload && canvasDownloadAssets(project, selection).length > 0 && (
               <IconButton
-                label={props.downloading ? t("canvasUi.exporting") : t("canvasUi.downloadSelection")}
+                label={props.downloading ? t('canvasUi.exporting') : t('canvasUi.downloadSelection')}
                 disabled={props.downloading || grouping || ungrouping || capturingTemplate}
                 onClick={() => {
                   if (pendingCommit.current || gesture.current) return;
@@ -5384,16 +5386,16 @@ export function Canvas(props: Props) {
             )}
             {selected.length === 1 && props.onPin && (
               <PinButton
-                key={project.id + ":" + selected[0].id}
+                key={project.id + ':' + selected[0].id}
                 projectId={project.id}
                 node={selected[0]}
                 onChange={color => props.onPin!(selected[0].id, color)}
                 disabled={selected[0].locked || grouping || ungrouping || capturingTemplate}
               />
             )}
-            {(selected.length > 1 || selected[0]?.kind === "group") && (
+            {(selected.length > 1 || selected[0]?.kind === 'group') && (
               <IconButton
-                label={selected.length === 1 ? t("canvasUi.arrangeGroup") : t("canvasUi.arrangeSelection")}
+                label={selected.length === 1 ? t('canvasUi.arrangeGroup') : t('canvasUi.arrangeSelection')}
                 disabled={arranging || grouping || ungrouping || selected.some(n => n.locked)}
                 onClick={() => void arrangeSelected()}
               >
@@ -5401,37 +5403,37 @@ export function Canvas(props: Props) {
               </IconButton>
             )}
             <IconButton
-              label={desktopMessage(locale, "catalog.groupNodes")}
+              label={desktopMessage(locale, 'catalog.groupNodes')}
               disabled={grouping || ungrouping || capturingTemplate || selected.length < 2}
               onClick={() => void groupSelection()}
             >
               <Group size={16} />
             </IconButton>
-            {selected.length > 1 && selected.filter(node => node.kind === "group").length === 1 && (
+            {selected.length > 1 && selected.filter(node => node.kind === 'group').length === 1 && (
               <IconButton
-                label={t("canvasUi.joinExisting")}
-                className="group-join-button"
+                label={t('canvasUi.joinExisting')}
+                className='group-join-button'
                 disabled={grouping || ungrouping || capturingTemplate || selected.some(node => node.locked)}
-                onClick={() => void groupSelection(selected.find(node => node.kind === "group")!.id)}
+                onClick={() => void groupSelection(selected.find(node => node.kind === 'group')!.id)}
               >
                 <Link2 size={16} />
-                <span>{t("canvasUi.join")}</span>
+                <span>{t('canvasUi.join')}</span>
               </IconButton>
             )}
-            {selected.filter(node => node.kind === "group").length > 1 && (
+            {selected.filter(node => node.kind === 'group').length > 1 && (
               <Select
-                size="sm"
-                aria-label={t("canvasUi.joinExisting")}
-                value=""
-                placeholder={t("canvasUi.chooseGroup")}
+                size='sm'
+                aria-label={t('canvasUi.joinExisting')}
+                value=''
+                placeholder={t('canvasUi.chooseGroup')}
                 disabled={grouping || ungrouping || capturingTemplate || selected.length < 2}
                 onChange={target => {
                   if (target) void groupSelection(target);
                 }}
                 options={[
-                  { value: "", label: t("canvasUi.chooseGroup") },
+                  { value: '', label: t('canvasUi.chooseGroup') },
                   ...selected
-                    .filter(node => node.kind === "group")
+                    .filter(node => node.kind === 'group')
                     .map(node => ({ value: node.id, label: node.title })),
                 ]}
               />
@@ -5439,9 +5441,9 @@ export function Canvas(props: Props) {
             {/* Folders are one level deep: no collecting inside an open folder or around a folder. */}
             {!viewFolder &&
               !selected.some(isFolder) &&
-              (selected.length > 1 || (selected.length === 1 && selected[0].kind === "group")) && (
+              (selected.length > 1 || (selected.length === 1 && selected[0].kind === 'group')) && (
                 <IconButton
-                  label={t("canvasUi.collectFolder")}
+                  label={t('canvasUi.collectFolder')}
                   disabled={grouping || ungrouping || capturingTemplate || selected.some(node => node.locked)}
                   onClick={collectIntoFolder}
                 >
@@ -5450,16 +5452,16 @@ export function Canvas(props: Props) {
               )}
             {selected.length === 1 && isFolder(selected[0]) && (
               <IconButton
-                label={t("canvasUi.expandFolder")}
+                label={t('canvasUi.expandFolder')}
                 disabled={grouping || ungrouping || capturingTemplate || selected[0].locked}
                 onClick={() => unfoldFolder(selected[0].id)}
               >
                 <FolderOpen size={16} />
               </IconButton>
             )}
-            {selected.some(node => node.kind === "group") && (
+            {selected.some(node => node.kind === 'group') && (
               <IconButton
-                label={t("canvasUi.ungroup")}
+                label={t('canvasUi.ungroup')}
                 disabled={grouping || ungrouping || capturingTemplate}
                 onClick={() => void ungroupSelection()}
               >
@@ -5469,7 +5471,7 @@ export function Canvas(props: Props) {
             {!showMultiSelection && (
               <>
                 <IconButton
-                  label={desktopMessage(locale, "catalog.saveAsTemplate")}
+                  label={desktopMessage(locale, 'catalog.saveAsTemplate')}
                   disabled={grouping || ungrouping || capturingTemplate}
                   onClick={() => void createTemplate()}
                 >
@@ -5477,20 +5479,20 @@ export function Canvas(props: Props) {
                 </IconButton>
               </>
             )}
-            {props.onCreateEdit && selected.some(n => n.assetId || n.kind === "group") && (
+            {props.onCreateEdit && selected.some(n => n.assetId || n.kind === 'group') && (
               <IconButton
                 label={menuCopy.createEdit}
                 disabled={grouping || ungrouping || capturingTemplate}
-                onClick={() => toEdit("cut", selection)}
+                onClick={() => toEdit('cut', selection)}
               >
                 <Scissors size={16} />
               </IconButton>
             )}
-            {props.onCreateEdit && selected.some(n => !n.edit && (n.assetId || n.kind === "group")) && (
+            {props.onCreateEdit && selected.some(n => !n.edit && (n.assetId || n.kind === 'group')) && (
               <IconButton
                 label={menuCopy.joinEdit}
                 disabled={grouping || ungrouping || capturingTemplate}
-                onClick={() => toEdit("add", selection)}
+                onClick={() => toEdit('add', selection)}
               >
                 <Film size={16} />
               </IconButton>
@@ -5518,7 +5520,7 @@ export function Canvas(props: Props) {
               props.onCreateEmptyEdit &&
               (() => {
                 const point = screenToWorld({ x: size.width / 2, y: size.height / 2 }, viewport);
-                const { width, height } = createNode("video");
+                const { width, height } = createNode('video');
                 props.onCreateEmptyEdit?.(point.x - width / 2, point.y - height / 2);
               })
             }
@@ -5531,87 +5533,87 @@ export function Canvas(props: Props) {
             : null}
         {!pickingReference && (
           <nav
-            className="left-toolbar canvas-overlay"
+            className='left-toolbar canvas-overlay'
             aria-label={menuCopy.canvasTools}
             onPointerDown={e => e.stopPropagation()}
           >
             {/* LibTV-style rail, trimmed to what a canvas session uses (user's call, 2026-12-05): edits, media, subjects and the
               favorites the node star fills, the asset library, adding a node; trash and settings icon-only at the bottom like LibTV's. Search stays first (user, 2026-12-06). */}
-            <div className="canvas-layer-group" aria-label={t("canvasRail.thisCanvas")}>
+            <div className='canvas-layer-group' aria-label={t('canvasRail.thisCanvas')}>
               <IconButton
-                label={desktopMessage(locale, "nodeSearch.shortcut")}
-                active={drawer === "search"}
-                onClick={() => onDrawer(drawer === "search" ? null : "search")}
+                label={desktopMessage(locale, 'nodeSearch.shortcut')}
+                active={drawer === 'search'}
+                onClick={() => onDrawer(drawer === 'search' ? null : 'search')}
               >
                 <Search size={20} />
-                <span className="canvas-rail-label">{t("canvasRail.search")}</span>
+                <span className='canvas-rail-label'>{t('canvasRail.search')}</span>
               </IconButton>
               {props.onCreateEmptyEdit && (
                 <IconButton
-                  label={t("canvasRail.edits")}
-                  active={drawer === "edits"}
-                  onClick={() => onDrawer(drawer === "edits" ? null : "edits")}
+                  label={t('canvasRail.edits')}
+                  active={drawer === 'edits'}
+                  onClick={() => onDrawer(drawer === 'edits' ? null : 'edits')}
                 >
                   <Scissors size={20} />
-                  <span className="canvas-rail-label">{t("canvasRail.edits")}</span>
+                  <span className='canvas-rail-label'>{t('canvasRail.edits')}</span>
                 </IconButton>
               )}
             </div>
-            <div className="canvas-layer-group" aria-label={t("canvasRail.resources")}>
+            <div className='canvas-layer-group' aria-label={t('canvasRail.resources')}>
               <IconButton
-                label={desktopMessage(locale, "history.panel")}
-                active={drawer === "assets"}
-                onClick={() => onDrawer(drawer === "assets" ? null : "assets")}
+                label={desktopMessage(locale, 'history.panel')}
+                active={drawer === 'assets'}
+                onClick={() => onDrawer(drawer === 'assets' ? null : 'assets')}
               >
                 <FolderOpen size={20} />
-                <span className="canvas-rail-label">{t("canvasRail.assets")}</span>
+                <span className='canvas-rail-label'>{t('canvasRail.assets')}</span>
               </IconButton>
               <IconButton
-                label={desktopMessage(locale, "catalog.drawer.elements")}
-                active={drawer === "elements"}
-                onClick={() => onDrawer(drawer === "elements" ? null : "elements")}
+                label={desktopMessage(locale, 'catalog.drawer.elements')}
+                active={drawer === 'elements'}
+                onClick={() => onDrawer(drawer === 'elements' ? null : 'elements')}
               >
                 <Scan size={20} />
-                <span className="canvas-rail-label">{t("canvasRail.subjects")}</span>
+                <span className='canvas-rail-label'>{t('canvasRail.subjects')}</span>
               </IconButton>
               <IconButton
-                label={t("videoFavorites.open")}
+                label={t('videoFavorites.open')}
                 active={favoritesOpen}
-                onClick={() => onDrawer(favoritesOpen ? null : "favorites")}
+                onClick={() => onDrawer(favoritesOpen ? null : 'favorites')}
               >
                 <Star size={20} />
-                <span className="canvas-rail-label">{t("canvasRail.favorites")}</span>
+                <span className='canvas-rail-label'>{t('canvasRail.favorites')}</span>
               </IconButton>
             </div>
-            <div className="canvas-layer-group" aria-label={menuCopy.add}>
+            <div className='canvas-layer-group' aria-label={menuCopy.add}>
               <IconButton
                 label={menuCopy.addNode}
                 active={Boolean(menu?.toolbar)}
-                className="create-button"
-                data-popover-anchor="canvas-create"
+                className='create-button'
+                data-popover-anchor='canvas-create'
                 onClick={() => {
                   if (menu?.toolbar) {
                     setMenu(undefined);
                   } else {
-                    if (drawer) onDrawer(null);
+                    if (drawer) void onDrawer(null);
                     openMenu({ x: 72, y: Math.max(8, size.height / 2 - 135) }, [], false, true);
                   }
                 }}
               >
                 <PlusSquare size={20} />
-                <span className="canvas-rail-label">{t("canvasRail.add")}</span>
+                <span className='canvas-rail-label'>{t('canvasRail.add')}</span>
               </IconButton>
             </div>
-            <div className="canvas-layer-group canvas-rail-bottom" aria-label={t("canvasUi.viewportTools")}>
+            <div className='canvas-layer-group canvas-rail-bottom' aria-label={t('canvasUi.viewportTools')}>
               <IconButton
-                label={desktopMessage(locale, "trash.panel")}
-                active={drawer === "trash"}
-                onClick={() => onDrawer(drawer === "trash" ? null : "trash")}
+                label={desktopMessage(locale, 'trash.panel')}
+                active={drawer === 'trash'}
+                onClick={() => onDrawer(drawer === 'trash' ? null : 'trash')}
               >
                 <Trash2 size={20} />
               </IconButton>
               {props.onOpenSettings && (
-                <IconButton label={t("canvasRail.settings")} onClick={props.onOpenSettings}>
+                <IconButton label={t('canvasRail.settings')} onClick={props.onOpenSettings}>
                   <Settings2 size={20} />
                 </IconButton>
               )}
@@ -5637,7 +5639,7 @@ export function Canvas(props: Props) {
             edits={project.nodes.filter(
               node =>
                 node.edit &&
-                (editChooser.mode !== "focus" || usedIn.get(editChooser.nodeIds[0])?.some(edit => edit.id === node.id)),
+                (editChooser.mode !== 'focus' || usedIn.get(editChooser.nodeIds[0])?.some(edit => edit.id === node.id)),
             )}
             mode={editChooser.mode}
             busy={addingEditMedia}
@@ -5651,22 +5653,22 @@ export function Canvas(props: Props) {
         )}
         {inputReferenceTargetId && !referencePicker && (
           <div
-            className="input-reference-picker canvas-overlay"
-            role="toolbar"
+            className='input-reference-picker canvas-overlay'
+            role='toolbar'
             aria-label={
               inputReferenceSlot === undefined
-                ? t("reference.chooseCanvas")
-                : t(inputReferenceSlot === 0 ? "reference.chooseFirst" : "reference.chooseLast")
+                ? t('reference.chooseCanvas')
+                : t(inputReferenceSlot === 0 ? 'reference.chooseFirst' : 'reference.chooseLast')
             }
             onPointerDown={event => event.stopPropagation()}
           >
             <span>
               {inputReferenceSlot === undefined
-                ? t("reference.selected", { count: inputReferenceSelection.length })
-                : t(inputReferenceSlot === 0 ? "reference.chooseFirst" : "reference.chooseLast")}
+                ? t('reference.selected', { count: inputReferenceSelection.length })
+                : t(inputReferenceSlot === 0 ? 'reference.chooseFirst' : 'reference.chooseLast')}
             </span>
             <IconButton
-              label={t("reference.locateNode")}
+              label={t('reference.locateNode')}
               onClick={() => {
                 const target = latestProject.current.nodes.find(node => node.id === inputReferenceTargetId);
                 if (target)
@@ -5681,48 +5683,48 @@ export function Canvas(props: Props) {
             </IconButton>
             {inputReferenceSlot === undefined && (
               <button
-                aria-label={t("reference.selectionDone")}
+                aria-label={t('reference.selectionDone')}
                 disabled={inputReferenceSaving || !inputReferenceSelection.length}
                 onClick={() => void commitInputReferences(inputReferenceSelection)}
               >
-                {inputReferenceSaving ? t("reference.adding") : t("reference.confirm")}
+                {inputReferenceSaving ? t('reference.adding') : t('reference.confirm')}
               </button>
             )}
-            <button aria-label={t("reference.leave")} disabled={inputReferenceSaving} onClick={cancelInputReference}>
-              {t("desktop.cancel")}
+            <button aria-label={t('reference.leave')} disabled={inputReferenceSaving} onClick={cancelInputReference}>
+              {t('desktop.cancel')}
             </button>
           </div>
         )}
         {referencePicker && (
           <div
-            className="reference-picker-toolbar canvas-overlay"
-            role="toolbar"
-            aria-label={desktopMessage(locale, "catalog.pickToolbar")}
+            className='reference-picker-toolbar canvas-overlay'
+            role='toolbar'
+            aria-label={desktopMessage(locale, 'catalog.pickToolbar')}
             aria-busy={Boolean(referencePicker.pending)}
             onPointerDown={e => e.stopPropagation()}
           >
-            <div className="reference-picker-heading">
+            <div className='reference-picker-heading'>
               <Scan size={17} />
-              <strong>{desktopMessage(locale, "catalog.pickToolbar")}</strong>
-              <span aria-live="polite">
-                {desktopMessage(locale, "catalog.pickCount", { count: referenceSelection.length })}
+              <strong>{desktopMessage(locale, 'catalog.pickToolbar')}</strong>
+              <span aria-live='polite'>
+                {desktopMessage(locale, 'catalog.pickCount', { count: referenceSelection.length })}
               </span>
             </div>
-            <p>{desktopMessage(locale, "catalog.pickGestureHelp")}</p>
-            <div className="reference-picker-actions">
+            <p>{desktopMessage(locale, 'catalog.pickGestureHelp')}</p>
+            <div className='reference-picker-actions'>
               <button disabled={Boolean(referencePicker.pending)} onClick={cancelReferences}>
-                {desktopMessage(locale, "desktop.cancel")}
+                {desktopMessage(locale, 'desktop.cancel')}
               </button>
               <button
-                className="reference-picker-confirm"
+                className='reference-picker-confirm'
                 disabled={Boolean(referencePicker.pending)}
                 onClick={confirmReferences}
               >
-                {desktopMessage(locale, referencePicker.pending ? "catalog.pickConfirming" : "catalog.pickConfirm")}
+                {desktopMessage(locale, referencePicker.pending ? 'catalog.pickConfirming' : 'catalog.pickConfirm')}
               </button>
             </div>
             {referencePicker.error && (
-              <p className="reference-picker-error" role="alert">
+              <p className='reference-picker-error' role='alert'>
                 {referencePicker.error}
               </p>
             )}
@@ -5731,44 +5733,44 @@ export function Canvas(props: Props) {
         {viewFolder &&
           folderPathSlot &&
           createPortal(
-            <nav className="folder-breadcrumb" aria-label={t("canvasUi.folderPath")}>
-              <ChevronRight size={12} aria-hidden="true" />
+            <nav className='folder-breadcrumb' aria-label={t('canvasUi.folderPath')}>
+              <ChevronRight size={12} aria-hidden='true' />
               {folderPath(project, viewFolder.id).map(owner => (
                 <Fragment key={owner.id}>
                   <button
-                    type="button"
+                    type='button'
                     title={owner.title}
                     data-folder-level={owner.id}
                     onClick={() => enterFolder(owner.id)}
                   >
                     <span>{owner.title}</span>
                   </button>
-                  <ChevronRight size={12} aria-hidden="true" />
+                  <ChevronRight size={12} aria-hidden='true' />
                 </Fragment>
               ))}
-              <strong aria-current="page" title={viewFolder.title}>
-                <FolderOpen size={12} aria-hidden="true" />
+              <strong aria-current='page' title={viewFolder.title}>
+                <FolderOpen size={12} aria-hidden='true' />
                 <span>{viewFolder.title}</span>
               </strong>
               <button
-                type="button"
-                className="folder-breadcrumb-exit"
-                title={t("canvasUi.exitFolderHelp")}
-                aria-label={t("canvasUi.exitFolder")}
-                data-folder-level=""
+                type='button'
+                className='folder-breadcrumb-exit'
+                title={t('canvasUi.exitFolderHelp')}
+                aria-label={t('canvasUi.exitFolder')}
+                data-folder-level=''
                 onClick={() => enterFolder(undefined)}
               >
-                <ChevronLeft size={14} aria-hidden="true" />
+                <ChevronLeft size={14} aria-hidden='true' />
               </button>
               {selection.length > 0 && (
                 <button
-                  type="button"
-                  className="folder-breadcrumb-action"
+                  type='button'
+                  className='folder-breadcrumb-action'
                   disabled={grouping}
                   onClick={removeFromFolder}
                 >
                   <FolderOutput size={12} />
-                  {t("canvasUi.outOfFolderCount", { count: selection.length })}
+                  {t('canvasUi.outOfFolderCount', { count: selection.length })}
                 </button>
               )}
             </nav>,
@@ -5789,43 +5791,43 @@ export function Canvas(props: Props) {
             project={project}
             onNormalizeNames={async () => {
               const initial = latestProject.current;
-              if (!(await flushProjectDrafts(initial.id))) return { id: "videoFavorites.saveBeforeRename" };
+              if (!(await flushProjectDrafts(initial.id))) return { id: 'videoFavorites.saveBeforeRename' };
               const fresh = await window.studio.loadProject();
               if (fresh.id !== initial.id || latestProject.current.id !== initial.id)
-                return { id: "videoFavorites.projectChanged" };
+                return { id: 'videoFavorites.projectChanged' };
               const command = normalizeFavoriteVideoNamesCommand(fresh);
               if (command && !(await dispatch(command, { projectId: fresh.id, revision: fresh.revision })))
-                return { id: "videoFavorites.namesNotSaved" };
+                return { id: 'videoFavorites.namesNotSaved' };
             }}
             onPlaySequence={props.onPlayFavoriteSequence}
             onClose={() => onDrawer(null)}
-            onPreview={node => onAction(node, "preview")}
+            onPreview={node => onAction(node, 'preview')}
             onToggle={node => onAction(node, `favorite-${node.kind}`)}
             onLocate={async (node, signal) => {
               if (props.onLocate) {
                 const accepted = await props.onLocate(node.id, undefined, signal);
-                if (accepted && !signal.aborted) onDrawer(null);
+                if (accepted && !signal.aborted) void onDrawer(null);
                 return accepted;
               }
               const target = project.nodes.find(n => n.id === node.stackId) ?? node;
               setSelection([target.id]);
               fitVisible([target], 140);
-              onDrawer(null);
+              void onDrawer(null);
               return true;
             }}
           />
         )}
         <div
-          className="viewport-tools canvas-overlay"
-          aria-label={t("canvasUi.viewportTools")}
-          data-canvas-layer-group="viewport"
+          className='viewport-tools canvas-overlay'
+          aria-label={t('canvasUi.viewportTools')}
+          data-canvas-layer-group='viewport'
           onPointerDown={e => e.stopPropagation()}
         >
           {!pickingReference && (
             <IconButton
-              label={arranging ? t("canvasUi.arranging") : t("canvasUi.arrange")}
-              title={t("canvasUi.arrangeHint")}
-              aria-keyshortcuts="Meta+3"
+              label={arranging ? t('canvasUi.arranging') : t('canvasUi.arrange')}
+              title={t('canvasUi.arrangeHint')}
+              aria-keyshortcuts='Meta+3'
               disabled={arranging || !nodes.length || suspended}
               aria-busy={arranging}
               onClick={() => void arrangeCanvas()}
@@ -5834,7 +5836,7 @@ export function Canvas(props: Props) {
             </IconButton>
           )}
           <IconButton
-            label={t("canvasUi.minimap")}
+            label={t('canvasUi.minimap')}
             active={showMinimap}
             aria-pressed={showMinimap}
             onClick={() => setShowMinimap(!showMinimap)}
@@ -5842,7 +5844,7 @@ export function Canvas(props: Props) {
             <Map size={16} />
           </IconButton>
           <IconButton
-            label={t("canvasUi.showEdges")}
+            label={t('canvasUi.showEdges')}
             active={showEdges}
             aria-pressed={showEdges}
             onClick={() => setShowEdges(!showEdges)}
@@ -5850,28 +5852,28 @@ export function Canvas(props: Props) {
             <Unlink size={15} />
           </IconButton>
           {!referencePicker && (
-            <IconButton label={t("canvasUi.snap")} active={snap} aria-pressed={snap} onClick={() => setSnap(!snap)}>
+            <IconButton label={t('canvasUi.snap')} active={snap} aria-pressed={snap} onClick={() => setSnap(!snap)}>
               <Grid2X2 size={15} />
             </IconButton>
           )}
           {onJumpBack && (
             <IconButton
-              label={t("canvasUi.jumpBackShortcut")}
-              title={t("canvasUi.jumpBackHint")}
-              aria-keyshortcuts="Alt+Meta+ArrowLeft"
+              label={t('canvasUi.jumpBackShortcut')}
+              title={t('canvasUi.jumpBackHint')}
+              aria-keyshortcuts='Alt+Meta+ArrowLeft'
               onClick={onJumpBack}
             >
               <SkipBack size={15} />
             </IconButton>
           )}
-          <IconButton label={desktopMessage(locale, "catalog.fitCanvasShortcut")} onClick={fit}>
+          <IconButton label={desktopMessage(locale, 'catalog.fitCanvasShortcut')} onClick={fit}>
             <Scan size={16} />
           </IconButton>
-          <div className="zoom-control">
+          <div className='zoom-control'>
             <button
-              className="zoom-value"
-              type="button"
-              aria-label={t("canvasUi.zoomSettings")}
+              className='zoom-value'
+              type='button'
+              aria-label={t('canvasUi.zoomSettings')}
               aria-expanded={zoomPopover}
               data-popover-anchor
               onClick={() => setZoomPopover(!zoomPopover)}
@@ -5879,11 +5881,11 @@ export function Canvas(props: Props) {
               {Math.round(viewport.zoom * 100)}%
             </button>
             <input
-              aria-label={t("canvasUi.canvasZoom")}
-              type="range"
+              aria-label={t('canvasUi.canvasZoom')}
+              type='range'
               min={MIN_ZOOM}
               max={MAX_ZOOM}
-              step=".01"
+              step='.01'
               value={viewport.zoom}
               onChange={e =>
                 onViewport(zoomAtPoint(viewport, { x: size.width / 2, y: size.height / 2 }, +e.target.value))
@@ -5891,12 +5893,12 @@ export function Canvas(props: Props) {
             />
             {zoomPopover && (
               <Popover
-                label={t("canvasUi.zoomSettings")}
-                className="zoom-popover"
+                label={t('canvasUi.zoomSettings')}
+                className='zoom-popover'
                 onClose={() => setZoomPopover(false)}
               >
                 <button
-                  type="button"
+                  type='button'
                   onClick={() =>
                     onViewport(
                       zoomAtPoint(
@@ -5908,11 +5910,11 @@ export function Canvas(props: Props) {
                   }
                 >
                   <Minus size={14} />
-                  {t("canvasUi.zoomOut")}
+                  {t('canvasUi.zoomOut')}
                   <span>−</span>
                 </button>
                 <button
-                  type="button"
+                  type='button'
                   onClick={() =>
                     onViewport(
                       zoomAtPoint(
@@ -5924,36 +5926,36 @@ export function Canvas(props: Props) {
                   }
                 >
                   <Plus size={14} />
-                  {t("canvasUi.zoomIn")}
+                  {t('canvasUi.zoomIn')}
                   <span>＋</span>
                 </button>
                 <button
-                  type="button"
+                  type='button'
                   onClick={() => {
                     fit();
                     setZoomPopover(false);
                   }}
                 >
                   <Scan size={14} />
-                  {desktopMessage(locale, "catalog.fitCanvas")}
-                  <span>{modKey("1")}</span>
+                  {desktopMessage(locale, 'catalog.fitCanvas')}
+                  <span>{modKey('1')}</span>
                 </button>
                 <button
-                  type="button"
+                  type='button'
                   onClick={() => {
                     onViewport(zoomAtPoint(viewport, { x: size.width / 2, y: size.height / 2 }, 1));
                     setZoomPopover(false);
                   }}
                 >
                   <LocateFixed size={14} />
-                  {t("canvasUi.actualSize")}
-                  <span>{modKey("2")}</span>
+                  {t('canvasUi.actualSize')}
+                  <span>{modKey('2')}</span>
                 </button>
               </Popover>
             )}
           </div>
           {!referencePicker && (
-            <IconButton label={t("canvasUi.shortcutButton")} data-popover-anchor onClick={() => setHelp(!help)}>
+            <IconButton label={t('canvasUi.shortcutButton')} data-popover-anchor onClick={() => setHelp(!help)}>
               <CircleHelp size={16} />
             </IconButton>
           )}
@@ -5967,44 +5969,44 @@ export function Canvas(props: Props) {
           props.onAgentTask && <EmptyCanvasSuggestion key={project.id} onTask={props.onAgentTask} />}
         {!referencePicker && !agentOpen && !props.agentEntryInToolbar && (
           <button
-            className="agent-fab canvas-overlay"
-            aria-label={t("canvasUi.openAgent")}
-            title={t("canvasUi.openAgent")}
+            className='agent-fab canvas-overlay'
+            aria-label={t('canvasUi.openAgent')}
+            title={t('canvasUi.openAgent')}
             onPointerDown={e => e.stopPropagation()}
             onClick={onAgent}
           >
-            <MessageCircle size={22} strokeWidth={1.7} aria-hidden="true" />
+            <MessageCircle size={22} strokeWidth={1.7} aria-hidden='true' />
           </button>
         )}
         {!referencePicker && help && (
           <Popover
-            label={t("desktop.canvasShortcuts")}
-            className="shortcut-help canvas-overlay"
+            label={t('desktop.canvasShortcuts')}
+            className='shortcut-help canvas-overlay'
             onClose={() => setHelp(false)}
           >
-            <strong>{t("desktop.canvasShortcuts")}</strong>
+            <strong>{t('desktop.canvasShortcuts')}</strong>
             {CANVAS_SHORTCUTS.map(([group, rows]) => (
               <section key={group}>
                 <h3>{t(group)}</h3>
                 <dl>
                   {rows
-                    .filter(([action]) => action !== "canvasUi.openEdit" || window.studio.platformFeatures.videoEditor)
+                    .filter(([action]) => action !== 'canvasUi.openEdit' || window.studio.platformFeatures.videoEditor)
                     .map(([action, ...keys], row) => (
                       <div key={`${action}:${row}`}>
                         <dt>{t(action)}</dt>
                         <dd>
                           {keys.map((key, index) =>
-                            key === "+" || key === "/" ? (
+                            key === '+' || key === '/' ? (
                               <span key={index}>{key}</span>
                             ) : (
-                              <kbd key={index} data-pointer={typeof key === "string" ? undefined : ""}>
-                                {typeof key === "string" ? (
+                              <kbd key={index} data-pointer={typeof key === 'string' ? undefined : ''}>
+                                {typeof key === 'string' ? (
                                   key
                                 ) : (
                                   <>
                                     {(() => {
                                       const Icon = POINTER_ICONS[key.label];
-                                      return Icon && <Icon size={12} aria-hidden="true" />;
+                                      return Icon && <Icon size={12} aria-hidden='true' />;
                                     })()}
                                     {t(key.label)}
                                   </>
@@ -6050,9 +6052,9 @@ export function Canvas(props: Props) {
           />
         )}
         {!referencePicker && menu && !menu.toolbar && (
-          <Popover className="context-menu-popover" label={creationMenuLabel} onClose={() => setMenu(undefined)}>
+          <Popover className='context-menu-popover' label={creationMenuLabel} onClose={() => setMenu(undefined)}>
             <div
-              className="create-menu canvas-overlay"
+              className='create-menu canvas-overlay'
               aria-busy={creatingFromMenu}
               aria-label={creationMenuLabel}
               ref={element => {
@@ -6065,42 +6067,42 @@ export function Canvas(props: Props) {
                 maxHeight: size.height - 16,
               }}
               onPointerDown={e => e.stopPropagation()}
-              role="group"
+              role='group'
             >
               {menu.context && selection.length > 0 && (
                 <>
                   {props.onReferenceToAgent && (
                     <button
                       disabled={creatingFromMenu}
-                      data-testid="context-reference-in-chat"
+                      data-testid='context-reference-in-chat'
                       onClick={() => {
                         props.onReferenceToAgent!(contextStackMember ? [contextStackMember.id] : [...selection]);
                         setMenu(undefined);
                       }}
                     >
                       <AtSign size={17} />
-                      {t("nodeAction.referenceInChat")}
+                      {t('nodeAction.referenceInChat')}
                     </button>
                   )}
                   {selectedContextNode?.html?.source && (
                     <button
                       onClick={() => {
-                        onAction(selectedContextNode, "open-webpage");
+                        onAction(selectedContextNode, 'open-webpage');
                         setMenu(undefined);
                       }}
                     >
                       <Play size={17} />
-                      {t("nodeAction.openWebpage")}
+                      {t('nodeAction.openWebpage')}
                     </button>
                   )}
                   {props.onCreateEdit &&
                     (contextStackMember?.assetId ||
-                      selected.some(node => !node.edit && (node.assetId || node.kind === "group"))) && (
+                      selected.some(node => !node.edit && (node.assetId || node.kind === 'group'))) && (
                       <>
                         <button
                           disabled={creatingFromMenu}
                           onClick={() => {
-                            toEdit("cut", contextStackMember ? [contextStackMember.id] : selection);
+                            toEdit('cut', contextStackMember ? [contextStackMember.id] : selection);
                             setMenu(undefined);
                           }}
                         >
@@ -6110,7 +6112,7 @@ export function Canvas(props: Props) {
                         <button
                           disabled={creatingFromMenu}
                           onClick={() => {
-                            toEdit("add", contextStackMember ? [contextStackMember.id] : selection);
+                            toEdit('add', contextStackMember ? [contextStackMember.id] : selection);
                             setMenu(undefined);
                           }}
                         >
@@ -6132,7 +6134,7 @@ export function Canvas(props: Props) {
                     <button
                       disabled={creatingFromMenu}
                       onClick={() => {
-                        onAction(contextImageNode, "copy-image");
+                        onAction(contextImageNode, 'copy-image');
                         setMenu(undefined);
                       }}
                     >
@@ -6144,7 +6146,7 @@ export function Canvas(props: Props) {
                     <button
                       disabled={creatingFromMenu}
                       onClick={() => {
-                        onAction(contextVariant, "download-variant");
+                        onAction(contextVariant, 'download-variant');
                         setMenu(undefined);
                       }}
                     >
@@ -6152,13 +6154,13 @@ export function Canvas(props: Props) {
                       {menuCopy.downloadThisImage}
                     </button>
                   )}
-                  {contextStackMember?.kind === "video" &&
+                  {contextStackMember?.kind === 'video' &&
                     contextStackMember.assetId &&
                     project.assets[contextStackMember.assetId] && (
                       <button
                         disabled={creatingFromMenu}
                         onClick={() => {
-                          onAction(contextStackMember, "download-variant");
+                          onAction(contextStackMember, 'download-variant');
                           setMenu(undefined);
                         }}
                       >
@@ -6168,17 +6170,17 @@ export function Canvas(props: Props) {
                     )}
                   {contextStackMember ? (
                     <button
-                      className="danger-item"
+                      className='danger-item'
                       disabled={creatingFromMenu || deletingNodes}
                       onClick={() => {
-                        onAction(contextStackMember, "delete");
+                        onAction(contextStackMember, 'delete');
                         setMenu(undefined);
                       }}
                     >
                       <Trash2 size={17} />
-                      {contextStackMember.kind === "image"
+                      {contextStackMember.kind === 'image'
                         ? menuCopy.deleteThisImage
-                        : contextStackMember.kind === "video"
+                        : contextStackMember.kind === 'video'
                           ? menuCopy.deleteThisVideo
                           : menuCopy.deleteThisAsset}
                     </button>
@@ -6193,12 +6195,12 @@ export function Canvas(props: Props) {
                           }}
                         >
                           <Share2 size={17} />
-                          {selectedContextNode?.kind === "group"
+                          {selectedContextNode?.kind === 'group'
                             ? menuCopy.shareGroup
                             : menuCopy.shareNodes(selection.length)}
                         </button>
                       )}
-                      {selectedContextNode?.kind === "stack" && selection.length === 1 && (
+                      {selectedContextNode?.kind === 'stack' && selection.length === 1 && (
                         <button
                           disabled={grouping || ungrouping || creatingFromMenu || deletingNodes}
                           onClick={() => void changeStack(selectedContextNode.id)}
@@ -6216,7 +6218,7 @@ export function Canvas(props: Props) {
                       >
                         <Copy size={17} />
                         {menuCopy.copy}
-                        <span>{modKey("C")}</span>
+                        <span>{modKey('C')}</span>
                       </button>
                       <button
                         disabled={creatingFromMenu || !contextCanPaste}
@@ -6227,7 +6229,7 @@ export function Canvas(props: Props) {
                       >
                         <Clipboard size={17} />
                         {menuCopy.paste}
-                        <span>{modKey("V")}</span>
+                        <span>{modKey('V')}</span>
                       </button>
                       <button
                         disabled={creatingFromMenu || duplicatingNodes}
@@ -6239,7 +6241,7 @@ export function Canvas(props: Props) {
                       >
                         <PlusSquare size={17} />
                         {duplicatingNodes ? menuCopy.duplicating : menuCopy.duplicate}
-                        <span>{modKey("D")}</span>
+                        <span>{modKey('D')}</span>
                       </button>
                       <button
                         disabled={creatingFromMenu}
@@ -6252,7 +6254,7 @@ export function Canvas(props: Props) {
                         {menuCopy.copyNodeLinks}
                       </button>
                       <button
-                        className="danger-item"
+                        className='danger-item'
                         disabled={
                           creatingFromMenu ||
                           deletingNodes ||
@@ -6267,18 +6269,18 @@ export function Canvas(props: Props) {
                         <Trash2 size={17} />
                         {deletingNodes
                           ? menuCopy.deleting
-                          : selectedContextNode?.kind === "stack"
+                          : selectedContextNode?.kind === 'stack'
                             ? menuCopy.deleteStack
                             : menuCopy.deleteNode}
                         <span>{DEL_KEY}</span>
                       </button>
                     </>
                   )}
-                  {showCreateItems && <div className="divider" />}
+                  {showCreateItems && <div className='divider' />}
                 </>
               )}
               {showCreateItems && (
-                <small role={creatingFromMenu ? "status" : undefined}>
+                <small role={creatingFromMenu ? 'status' : undefined}>
                   {creatingFromMenu ? menuCopy.creatingNode : creationMenuLabel}
                 </small>
               )}
@@ -6295,8 +6297,8 @@ export function Canvas(props: Props) {
               )}
               {(!showCreateItems
                 ? []
-                : (["text", "image", "video", "audio", "html"] as const).filter(
-                    kind => kind !== "html" || !menu.sources.length,
+                : (['text', 'image', 'video', 'audio', 'html'] as const).filter(
+                    kind => kind !== 'html' || !menu.sources.length,
                   )
               ).map((kind, index) => (
                 <button
@@ -6335,7 +6337,7 @@ export function Canvas(props: Props) {
                       );
                       setMenu(undefined);
                     } catch (error) {
-                      notify(String(error).replace(/^Error: /, ""));
+                      notify(String(error).replace(/^Error: /, ''));
                     }
                   }}
                   title={menuCopy.editHint}
@@ -6378,9 +6380,9 @@ export function Canvas(props: Props) {
         )}
         <CanvasAgentCursor target={props.agentCursor} nodes={project.nodes} viewport={viewport} />
         {!referencePicker && dragOver && (
-          <div className="drop-mask">
+          <div className='drop-mask'>
             <Upload size={30} />
-            <span>{t("canvasUi.dropToImport")}</span>
+            <span>{t('canvasUi.dropToImport')}</span>
           </div>
         )}
       </div>
@@ -6391,8 +6393,8 @@ export function Canvas(props: Props) {
 function FavoriteButton({ node, onAction }: { node: CanvasNode; onAction(action: string): void }) {
   const t = useDesktopMessage();
   const kind = node.kind;
-  if (kind !== "image" && kind !== "video" && kind !== "audio" && kind !== "text") return null;
-  if (!(kind === "text" ? node.text?.trim() : node.assetId)) return null;
+  if (kind !== 'image' && kind !== 'video' && kind !== 'audio' && kind !== 'text') return null;
+  if (!(kind === 'text' ? node.text?.trim() : node.assetId)) return null;
   const active = Boolean(
     { image: node.favoriteImage, video: node.favoriteVideo, audio: node.favoriteAudio, text: node.favoriteText }[kind],
   );
@@ -6403,22 +6405,22 @@ function FavoriteButton({ node, onAction }: { node: CanvasNode; onAction(action:
       aria-pressed={active}
       onClick={() => onAction(`favorite-${kind}`)}
     >
-      <Star size={16} color={active ? "#f5cf52" : "currentColor"} />
+      <Star size={16} color={active ? '#f5cf52' : 'currentColor'} />
     </IconButton>
   );
 }
 
-const nodeActionIcons: Record<string, import("react").ComponentType<{ size?: number }>> = {
+const nodeActionIcons: Record<string, import('react').ComponentType<{ size?: number }>> = {
   crop: Crop,
-  "colored-pencil": ColoredPencilIcon,
-  "minimal-sketch": MinimalSketchIcon,
+  'colored-pencil': ColoredPencilIcon,
+  'minimal-sketch': MinimalSketchIcon,
   doodle: DoodleIcon,
   trim: Crop,
   reframe_video: Proportions,
   person_cutout_video: Group,
   denoise: AudioLines,
   loudness: SlidersHorizontal,
-  "trim-audio": Crop,
+  'trim-audio': Crop,
   resize: Scaling,
   transform: RotateCw,
   convert: Repeat2,
@@ -6426,11 +6428,11 @@ const nodeActionIcons: Record<string, import("react").ComponentType<{ size?: num
   enhance: Sparkles,
   split: Grid2X2,
   element: UserRound,
-  "create-edit": Scissors,
-  "join-edit": Film,
+  'create-edit': Scissors,
+  'join-edit': Film,
   frame: ImageIcon,
-  "frame-last": SkipForward,
-  "extract-audio": Music,
+  'frame-last': SkipForward,
+  'extract-audio': Music,
   transcribe: Captions,
 };
 
@@ -6459,14 +6461,14 @@ export function NodeToolbarContent({
 }) {
   const [more, setMore] = useState(false);
   const t = useDesktopMessage();
-  const locale = useDesktopLanguage()?.locale ?? "en";
+  const locale = useDesktopLanguage()?.locale ?? 'en';
   const catalog = node.edit
     ? []
     : nodeActions(
         {
           kind: node.kind,
-          isUpload: node.mediaOrigin === "upload",
-          hasMedia: node.kind === "text" ? Boolean(node.text?.trim()) : Boolean(node.assetId),
+          isUpload: node.mediaOrigin === 'upload',
+          hasMedia: node.kind === 'text' ? Boolean(node.text?.trim()) : Boolean(node.assetId),
           hasAudio,
           locked: Boolean(node.locked),
           canPaste: false,
@@ -6474,21 +6476,21 @@ export function NodeToolbarContent({
         },
         locale,
       );
-  const overflow = catalog.filter(action => action.group === "overflow");
+  const overflow = catalog.filter(action => action.group === 'overflow');
   const items: {
     label: string;
     action: string;
-    icon: import("react").ComponentType<{ size?: number }>;
+    icon: import('react').ComponentType<{ size?: number }>;
     disabledReason?: string;
   }[] = node.edit
     ? [
-        { label: t("nodeAction.openEdit"), action: "open-edit", icon: Film },
-        { label: t("nodeAction.export"), action: "export-edit", icon: HardDriveDownload },
-        { label: t("nodeAction.duplicateEdit"), action: "duplicate", icon: Copy },
-        { label: t("nodeAction.delete"), action: "delete", icon: Trash2 },
+        { label: t('nodeAction.openEdit'), action: 'open-edit', icon: Film },
+        { label: t('nodeAction.export'), action: 'export-edit', icon: HardDriveDownload },
+        { label: t('nodeAction.duplicateEdit'), action: 'duplicate', icon: Copy },
+        { label: t('nodeAction.delete'), action: 'delete', icon: Trash2 },
       ]
     : catalog
-        .filter(action => action.group === "primary")
+        .filter(action => action.group === 'primary')
         .map(action => ({
           label: action.label,
           action: action.id,
@@ -6501,7 +6503,7 @@ export function NodeToolbarContent({
   const maxNamed =
     availableToolbarWidth !== undefined && availableToolbarWidth < 920 ? (availableToolbarWidth < 680 ? 1 : 2) : 4;
   // Loudness opens its own popover, so it always stays on the bar.
-  const shown = items.filter((item, index) => index < maxNamed || item.action === "loudness");
+  const shown = items.filter((item, index) => index < maxNamed || item.action === 'loudness');
   const moreItems = [
     ...items
       .filter(item => !shown.includes(item))
@@ -6522,15 +6524,15 @@ export function NodeToolbarContent({
     <div
       ref={toolbarRef}
       className={
-        "node-toolbar media-node-toolbar canvas-overlay" + (node.kind === "video" ? " video-node-toolbar" : "")
+        'node-toolbar media-node-toolbar canvas-overlay' + (node.kind === 'video' ? ' video-node-toolbar' : '')
       }
-      role="toolbar"
+      role='toolbar'
       aria-label={
-        node.kind === "image"
-          ? t("nodeAction.imageToolbar")
-          : node.kind === "audio"
-            ? t("nodeAction.audioToolbar")
-            : t("nodeAction.videoToolbar")
+        node.kind === 'image'
+          ? t('nodeAction.imageToolbar')
+          : node.kind === 'audio'
+            ? t('nodeAction.audioToolbar')
+            : t('nodeAction.videoToolbar')
       }
       style={{
         left:
@@ -6544,15 +6546,15 @@ export function NodeToolbarContent({
       <FavoriteButton node={node} onAction={onAction} />
       {onReferenceToAgent && (
         <IconButton
-          label={t("nodeAction.referenceInChat")}
-          data-testid="node-reference-in-chat"
+          label={t('nodeAction.referenceInChat')}
+          data-testid='node-reference-in-chat'
           onClick={onReferenceToAgent}
         >
           <AtSign size={16} />
         </IconButton>
       )}
       {shown.map(item =>
-        item.action === "loudness" ? (
+        item.action === 'loudness' ? (
           <LoudnessPopover
             key={`${projectId}:${node.id}:loudness`}
             projectId={projectId}
@@ -6562,9 +6564,9 @@ export function NodeToolbarContent({
         ) : (
           <IconButton
             key={item.action}
-            className="node-tool-named"
+            className='node-tool-named'
             label={item.label}
-            title={item.disabledReason ?? ""}
+            title={item.disabledReason ?? ''}
             disabled={!!item.disabledReason}
             onClick={() => onAction(item.action)}
           >
@@ -6573,34 +6575,34 @@ export function NodeToolbarContent({
           </IconButton>
         ),
       )}
-      {node.assetId && ["image", "video", "audio"].includes(node.kind) && (
+      {node.assetId && ['image', 'video', 'audio'].includes(node.kind) && (
         <IconButton
-          label={node.kind === "image" ? t("nodeAction.imageVersions") : t("nodeAction.mediaVersions")}
-          onClick={() => onAction("media-versions")}
+          label={node.kind === 'image' ? t('nodeAction.imageVersions') : t('nodeAction.mediaVersions')}
+          onClick={() => onAction('media-versions')}
         >
           <History size={16} />
         </IconButton>
       )}
-      {node.kind === "image" && node.assetId && (
-        <IconButton label={t("nodeAction.copyImage")} onClick={() => onAction("copy-image")}>
+      {node.kind === 'image' && node.assetId && (
+        <IconButton label={t('nodeAction.copyImage')} onClick={() => onAction('copy-image')}>
           <Copy size={16} />
         </IconButton>
       )}
       {moreItems.length > 0 && (
-        <div className="relative">
+        <div className='relative'>
           <IconButton
-            className="node-tool-named"
-            label={t("nodeAction.more")}
-            title=""
+            className='node-tool-named'
+            label={t('nodeAction.more')}
+            title=''
             active={more}
             data-popover-anchor
             onClick={() => setMore(!more)}
           >
-            <span>{t("nodeAction.more")}</span>
+            <span>{t('nodeAction.more')}</span>
             <ChevronDown size={14} />
           </IconButton>
           {more && (
-            <Popover label={t("nodeAction.more")} className="media-more" onClose={() => setMore(false)}>
+            <Popover label={t('nodeAction.more')} className='media-more' onClose={() => setMore(false)}>
               {moreItems.map(({ id, label, disabledReason, icon: Icon }) => {
                 return (
                   <button
@@ -6615,7 +6617,7 @@ export function NodeToolbarContent({
                   >
                     <Icon size={14} />
                     {label}
-                    <span>{id === "split" ? "2×2 / 3×3 / 4×4" : ""}</span>
+                    <span>{id === 'split' ? '2×2 / 3×3 / 4×4' : ''}</span>
                   </button>
                 );
               })}
@@ -6626,34 +6628,34 @@ export function NodeToolbarContent({
       <i />
       {onPin && <PinButton projectId={projectId} node={node} onChange={onPin} disabled={node.locked} />}
       <i />
-      <IconButton label={t("catalog.saveToLibrary")} onClick={() => onAction("library")}>
+      <IconButton label={t('catalog.saveToLibrary')} onClick={() => onAction('library')}>
         <FolderPlus size={16} />
       </IconButton>
       {node.assetId && (
         <IconButton
-          label={t("nodeAction.reveal")}
-          title={t("nodeAction.reveal")}
-          onClick={() => onAction("reveal-in-finder")}
+          label={t('nodeAction.reveal')}
+          title={t('nodeAction.reveal')}
+          onClick={() => onAction('reveal-in-finder')}
         >
           <FolderOpen size={16} />
         </IconButton>
       )}
-      {node.kind === "video" ? (
+      {node.kind === 'video' ? (
         <button
-          className="video-download-button"
-          aria-label={t("nodeAction.downloadVideo")}
-          title={t("nodeAction.downloadVideoHelp")}
-          onClick={() => onAction("download")}
+          className='video-download-button'
+          aria-label={t('nodeAction.downloadVideo')}
+          title={t('nodeAction.downloadVideoHelp')}
+          onClick={() => onAction('download')}
         >
           <Download size={16} />
-          <span>{t("nodeAction.downloadVideo")}</span>
+          <span>{t('nodeAction.downloadVideo')}</span>
         </button>
       ) : (
-        <IconButton label={t("nodeAction.downloadFile")} onClick={() => onAction("download")}>
+        <IconButton label={t('nodeAction.downloadFile')} onClick={() => onAction('download')}>
           <Download size={16} />
         </IconButton>
       )}
-      <IconButton label="全屏查看" onClick={() => onAction("preview")}>
+      <IconButton label='全屏查看' onClick={() => onAction('preview')}>
         <Expand size={16} />
       </IconButton>
     </div>
@@ -6661,6 +6663,7 @@ export function NodeToolbarContent({
 }
 
 const MemoNodeToolbar = memo(NodeToolbarContent);
+
 function NodeToolbar(props: ComponentProps<typeof NodeToolbarContent>) {
   return <MemoNodeToolbar {...useCommittedCallbacks(props)} />;
 }
@@ -6675,7 +6678,7 @@ function Minimap({
   nodes: CanvasNode[];
   viewport: Viewport;
   size: { width: number; height: number };
-  side: "left" | "right" | "top-right";
+  side: 'left' | 'right' | 'top-right';
   onViewport: (v: Viewport) => void;
 }) {
   const t = useDesktopMessage();
@@ -6713,7 +6716,7 @@ function Minimap({
           y={n.y}
           width={Math.max(2 * footprintUnit, n.width)}
           height={Math.max(2 * footprintUnit, n.height)}
-          fill={nodePins(n)[0] ?? "#45454c"}
+          fill={nodePins(n)[0] ?? '#45454c'}
           rx={footprintUnit}
         />
       )),
@@ -6755,14 +6758,14 @@ function Minimap({
   };
   return (
     <svg
-      role="img"
-      aria-label={t("canvasUi.minimapNavigate")}
+      role='img'
+      aria-label={t('canvasUi.minimapNavigate')}
       className={
-        "minimap canvas-overlay" +
-        (side === "right" ? " minimap-right" : side === "top-right" ? " minimap-top-right" : "")
+        'minimap canvas-overlay' +
+        (side === 'right' ? ' minimap-right' : side === 'top-right' ? ' minimap-top-right' : '')
       }
-      width="160"
-      height="116"
+      width='160'
+      height='116'
       onPointerDown={start}
       onPointerMove={move}
       onPointerUp={stop}
@@ -6775,8 +6778,8 @@ function Minimap({
         y={(view.y - top) * scale + 4}
         width={view.width * scale}
         height={view.height * scale}
-        fill="#ffffff03"
-        stroke="#a7a7b233"
+        fill='#ffffff03'
+        stroke='#a7a7b233'
       />
     </svg>
   );

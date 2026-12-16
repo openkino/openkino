@@ -1,5 +1,5 @@
-import registry from "../../../skills/registry.json";
-import { canvasInformationGuidance } from "./canvas-agent-guidance";
+import registry from '../../../skills/registry.json';
+import { canvasInformationGuidance } from './canvas-agent-guidance';
 
 export const creativeSkillRegistry = registry;
 export const creativeSkillsGuidance =

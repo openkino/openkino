@@ -1,4 +1,4 @@
-import type { CanvasEdge, CanvasNode } from "../../../../packages/shared/ipc/types";
+import type { CanvasEdge, CanvasNode } from '../../../../packages/shared/ipc/types';
 
 /** Paint stack references at the visible container and folder contents at their folder card, without rewriting inputs.
  * A hidden endpoint with no card (outside the opened folder, or a hidden batch candidate) drops the wire. */

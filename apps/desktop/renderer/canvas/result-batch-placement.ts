@@ -1,4 +1,4 @@
-import type { CanvasNode } from "../../../../packages/shared/ipc/types";
+import type { CanvasNode } from '../../../../packages/shared/ipc/types';
 
 export interface BatchRect {
   x: number;
@@ -28,6 +28,7 @@ function boundsOf(rects: BatchRect[]): BatchRect {
 }
 
 const GROUP_INSET = 24;
+
 function within(group: BatchRect, card: BatchRect): boolean {
   return (
     card.x >= group.x + GROUP_INSET &&
@@ -58,31 +59,31 @@ export function placeResultBatchCards(
   occupied: readonly BatchRect[],
   parentGroup?: BatchRect,
 ): BatchPlacement {
-  if (!Number.isInteger(extraCount) || extraCount < 1 || extraCount > 15) throw new Error("生成结果数量无效");
+  if (!Number.isInteger(extraCount) || extraCount < 1 || extraCount > 15) throw new Error('生成结果数量无效');
   const gap = 28;
   const clearance = 42; // Titles, handles and hover controls extend past media.
   // Four alternatives should read as one comparison row, like inline stacks.
   const columns = Math.min(3, extraCount);
-  const directions = ["right", "left", "below", "above"] as const;
+  const directions = ['right', 'left', 'below', 'above'] as const;
   const candidate = (direction: (typeof directions)[number], distance: number): BatchRect[] =>
     Array.from({ length: extraCount }, (_, index) => {
       const column = index % columns;
       const row = Math.floor(index / columns);
-      if (direction === "right")
+      if (direction === 'right')
         return {
           x: root.x + root.width + gap + distance + column * (root.width + gap),
           y: root.y + row * (root.height + gap),
           width: root.width,
           height: root.height,
         };
-      if (direction === "left")
+      if (direction === 'left')
         return {
           x: root.x - distance - (columns - column) * (root.width + gap),
           y: root.y + row * (root.height + gap),
           width: root.width,
           height: root.height,
         };
-      if (direction === "below")
+      if (direction === 'below')
         return {
           x: root.x + column * (root.width + gap),
           y: root.y + root.height + gap + distance + row * (root.height + gap),
@@ -113,7 +114,7 @@ export function placeResultBatchCards(
         if (clear(cards)) return placement(cards);
       }
     }
-    throw new Error("附近画布空间不足，暂时无法展开结果");
+    throw new Error('附近画布空间不足，暂时无法展开结果');
   }
 
   // Search the saved group first. Moving farther along a direction cannot
@@ -147,5 +148,5 @@ export function placeResultBatchCards(
     }
   }
   if (best) return best.result;
-  throw new Error("附近画布空间不足，暂时无法展开结果");
+  throw new Error('附近画布空间不足，暂时无法展开结果');
 }

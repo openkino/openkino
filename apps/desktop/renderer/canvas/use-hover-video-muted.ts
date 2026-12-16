@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
 
-const key = "canvas-studio.hover-video-muted";
-const changed = "canvas-studio:hover-video-muted";
+const key = 'canvas-studio.hover-video-muted';
+const changed = 'canvas-studio:hover-video-muted';
 const read = () => {
   try {
-    return localStorage.getItem(key) !== "false";
+    return localStorage.getItem(key) !== 'false';
   } catch {
     return true;
   }
@@ -19,10 +19,10 @@ export function useHoverVideoMuted() {
       else if (event instanceof StorageEvent && event.key === key) setMuted(read());
     };
     window.addEventListener(changed, sync);
-    window.addEventListener("storage", sync);
+    window.addEventListener('storage', sync);
     return () => {
       window.removeEventListener(changed, sync);
-      window.removeEventListener("storage", sync);
+      window.removeEventListener('storage', sync);
     };
   }, []);
   const update = (value: boolean) => {

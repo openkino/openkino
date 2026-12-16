@@ -47,7 +47,7 @@
 }
 .audio-node-bars::before,
 .audio-node-bars::after {
-  content: "";
+  content: '';
   position: absolute;
   top: 50%;
   width: 2000px;
@@ -72,7 +72,7 @@
   pointer-events: none;
 }
 .audio-node-playhead::before {
-  content: "";
+  content: '';
   position: absolute;
   top: -6px;
   left: -5px;

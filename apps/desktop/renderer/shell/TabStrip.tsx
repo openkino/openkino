@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, House, LoaderCircle, Plus, Share2, X } from "lucide-react";
-import { useDesktopCopy } from "../shared-ui/desktop-language";
-import { WindowDragStrip } from "./WindowDragStrip";
-import { FeedbackDialog } from "./FeedbackDialog";
-import "./shell.css";
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronDown, House, LoaderCircle, Plus, Share2, X } from 'lucide-react';
+import { useDesktopCopy } from '../shared-ui/desktop-language';
+import { WindowDragStrip } from './WindowDragStrip';
+import { FeedbackDialog } from './FeedbackDialog';
+import './shell.css';
 
 export type ShellTab = { id: string; name: string; active: boolean; busy?: boolean };
 
-const TAB_MIME = "application/x-openkino-tab";
+const TAB_MIME = 'application/x-openkino-tab';
 
 /** The window's top strip: a fixed home tab, then one closable tab per open project (LibTV-style).
  * Tabs are an ordered list of project ids; activating one is the ordinary project switch. */
@@ -41,30 +41,30 @@ export function TabStrip({
       if (!allRef.current?.contains(event.target as Node)) setAllOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setAllOpen(false);
+      if (event.key === 'Escape') setAllOpen(false);
     };
-    window.addEventListener("pointerdown", close);
-    window.addEventListener("keydown", escape);
+    window.addEventListener('pointerdown', close);
+    window.addEventListener('keydown', escape);
     return () => {
-      window.removeEventListener("pointerdown", close);
-      window.removeEventListener("keydown", escape);
+      window.removeEventListener('pointerdown', close);
+      window.removeEventListener('keydown', escape);
     };
   }, [allOpen]);
   return (
-    <header className="shell-tabstrip">
+    <header className='shell-tabstrip'>
       <WindowDragStrip />
       <button
-        type="button"
-        className="shell-tab-home"
+        type='button'
+        className='shell-tab-home'
         aria-label={copy.home}
         title={copy.home}
-        aria-current={homeActive ? "page" : undefined}
+        aria-current={homeActive ? 'page' : undefined}
         onClick={onHome}
       >
         <House size={16} />
       </button>
       <nav
-        className="shell-tabs"
+        className='shell-tabs'
         aria-label={copy.openProjects}
         onDragOver={event => {
           if (event.dataTransfer.types.includes(TAB_MIME)) event.preventDefault();
@@ -76,7 +76,7 @@ export function TabStrip({
         {tabs.map((tab, index) => (
           <div
             key={tab.id}
-            className="shell-tab"
+            className='shell-tab'
             data-active={tab.active || undefined}
             data-drop={dropIndex === index || undefined}
             title={tab.name}
@@ -86,7 +86,7 @@ export function TabStrip({
             }}
             onDragStart={event => {
               event.dataTransfer.setData(TAB_MIME, tab.id);
-              event.dataTransfer.effectAllowed = "move";
+              event.dataTransfer.effectAllowed = 'move';
             }}
             onDragOver={event => {
               if (event.dataTransfer.types.includes(TAB_MIME)) {
@@ -103,21 +103,21 @@ export function TabStrip({
             onDragEnd={() => setDropIndex(undefined)}
           >
             <button
-              type="button"
-              className="shell-tab-activate"
-              aria-current={tab.active ? "page" : undefined}
+              type='button'
+              className='shell-tab-activate'
+              aria-current={tab.active ? 'page' : undefined}
               onClick={() => onActivate(tab.id)}
             >
               {tab.busy ? (
-                <LoaderCircle className="shell-tab-spinner" size={14} aria-label={copy.agentRunning} />
+                <LoaderCircle className='shell-tab-spinner' size={14} aria-label={copy.agentRunning} />
               ) : (
-                <Share2 size={14} aria-hidden="true" />
+                <Share2 size={14} aria-hidden='true' />
               )}
-              <span className="shell-tab-title">{tab.name}</span>
+              <span className='shell-tab-title'>{tab.name}</span>
             </button>
             <button
-              type="button"
-              className="shell-tab-close"
+              type='button'
+              className='shell-tab-close'
               aria-label={copy.closeTab(tab.name)}
               title={copy.closeTab(tab.name)}
               onClick={() => onClose(tab.id)}
@@ -128,43 +128,43 @@ export function TabStrip({
         ))}
       </nav>
       <button
-        type="button"
-        className="shell-tab-new"
+        type='button'
+        className='shell-tab-new'
         aria-label={copy.newProject}
         title={copy.newProject}
         onClick={onNew}
       >
         <Plus size={16} />
       </button>
-      <div className="shell-tab-all" ref={allRef}>
+      <div className='shell-tab-all' ref={allRef}>
         <button
-          type="button"
+          type='button'
           aria-label={copy.allTabs}
           title={copy.allTabs}
           aria-expanded={allOpen}
-          aria-haspopup="menu"
+          aria-haspopup='menu'
           onClick={() => setAllOpen(open => !open)}
         >
           <ChevronDown size={16} />
         </button>
         {allOpen && (
-          <div className="shell-tab-all-menu" role="menu" aria-label={copy.allTabs}>
+          <div className='shell-tab-all-menu' role='menu' aria-label={copy.allTabs}>
             <small>{copy.allTabs}</small>
             {tabs.length ? (
               tabs.map(tab => (
-                <div key={tab.id} className="shell-tab-all-row" data-active={tab.active || undefined}>
+                <div key={tab.id} className='shell-tab-all-row' data-active={tab.active || undefined}>
                   <button
-                    type="button"
-                    role="menuitem"
+                    type='button'
+                    role='menuitem'
                     onClick={() => {
                       setAllOpen(false);
                       onActivate(tab.id);
                     }}
                   >
-                    <Share2 size={14} aria-hidden="true" />
+                    <Share2 size={14} aria-hidden='true' />
                     <span>{tab.name}</span>
                   </button>
-                  <button type="button" aria-label={copy.closeTab(tab.name)} onClick={() => onClose(tab.id)}>
+                  <button type='button' aria-label={copy.closeTab(tab.name)} onClick={() => onClose(tab.id)}>
                     <X size={12} />
                   </button>
                 </div>
@@ -176,7 +176,7 @@ export function TabStrip({
         )}
       </div>
       {account}
-      <button type="button" className="shell-tab-feedback" onClick={() => setFeedbackOpen(true)}>
+      <button type='button' className='shell-tab-feedback' onClick={() => setFeedbackOpen(true)}>
         {copy.feedback}
       </button>
       {feedbackOpen && <FeedbackDialog onClose={() => setFeedbackOpen(false)} />}

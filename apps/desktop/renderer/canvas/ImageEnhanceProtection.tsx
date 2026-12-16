@@ -1,8 +1,8 @@
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
-import type { ImageProtectionRegion } from "../../../../packages/shared/media/image-upscale";
-import { uid } from "./ui";
-import "./image-enhance-protection.css";
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import type { ImageProtectionRegion } from '../../../../packages/shared/media/image-upscale';
+import { uid } from './ui';
+import './image-enhance-protection.css';
 
 interface Props {
   src: string;
@@ -19,7 +19,7 @@ export function ImageEnhanceProtection({ src, width, height, regions, drawing, d
   const stage = useRef<HTMLDivElement>(null),
     drag = useRef<{ x: number; y: number; pointer: number } | undefined>(undefined),
     [size, setSize] = useState({ width: 400, height: 400 }),
-    [draft, setDraft] = useState<Omit<ImageProtectionRegion, "id">>();
+    [draft, setDraft] = useState<Omit<ImageProtectionRegion, 'id'>>();
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
@@ -51,15 +51,15 @@ export function ImageEnhanceProtection({ src, width, height, regions, drawing, d
   return (
     <div
       ref={stage}
-      className="cutout-stage enhance-protection-stage cutout-bg-checker"
-      aria-label={t("imageEnhance.sourcePreview")}
+      className='cutout-stage enhance-protection-stage cutout-bg-checker'
+      aria-label={t('imageEnhance.sourcePreview')}
     >
-      <div className="enhance-protection-image" style={{ width: width * fit, height: height * fit }}>
-        <img alt={t("imageEnhance.sourceImage")} src={src} draggable={false} />
+      <div className='enhance-protection-image' style={{ width: width * fit, height: height * fit }}>
+        <img alt={t('imageEnhance.sourceImage')} src={src} draggable={false} />
         <svg
-          aria-label={t("imageEnhance.protectionCanvas")}
+          aria-label={t('imageEnhance.protectionCanvas')}
           viewBox={`0 0 ${width} ${height}`}
-          style={{ pointerEvents: drawing && !disabled ? "auto" : "none", cursor: drawing ? "crosshair" : "default" }}
+          style={{ pointerEvents: drawing && !disabled ? 'auto' : 'none', cursor: drawing ? 'crosshair' : 'default' }}
           onPointerDown={event => {
             if (!drawing || disabled || event.button !== 0 || regions.length >= 20) return;
             event.preventDefault();
@@ -92,7 +92,7 @@ export function ImageEnhanceProtection({ src, width, height, regions, drawing, d
               </text>
             </g>
           ))}
-          {draft && <rect {...draft} className="enhance-protection-draft" />}
+          {draft && <rect {...draft} className='enhance-protection-draft' />}
         </svg>
       </div>
     </div>

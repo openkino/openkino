@@ -8,11 +8,11 @@
  * attaches through pi's MCP extension with deferred exposure: the model sees a few everyday tools directly and finds the rest
  * with tool_search, instead of paying for every schema on every request.
  */
-import { createReadStream } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { Readable, Writable } from "node:stream";
-import { agent as acpAgent, methods, ndJsonStream, PROTOCOL_VERSION, RequestError } from "@agentclientprotocol/sdk";
+import { createReadStream } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { Readable, Writable } from 'node:stream';
+import { agent as acpAgent, methods, ndJsonStream, PROTOCOL_VERSION, RequestError } from '@agentclientprotocol/sdk';
 import {
   DefaultResourceLoader,
   ModelRuntime,
@@ -21,11 +21,11 @@ import {
   createAgentSession,
   createMcpExtension,
   type AgentSession,
-} from "@earendil-works/pi-coding-agent";
-import { EnvHttpProxyAgent, setGlobalDispatcher } from "undici";
-import { createOpenKinoToolSearchExtension } from "./pi-tool-search";
-import { createPiProviderFetch } from "./pi-network";
-import { redactSecrets } from "../generation/openkino-cloud-request";
+} from '@earendil-works/pi-coding-agent';
+import { EnvHttpProxyAgent, setGlobalDispatcher } from 'undici';
+import { createOpenKinoToolSearchExtension } from './pi-tool-search';
+import { createPiProviderFetch } from './pi-network';
+import { redactSecrets } from '../generation/openkino-cloud-request';
 
 export interface PiAgentModel {
   id: string;
@@ -46,7 +46,7 @@ export interface PiAgentConfig {
   directTools: string[];
 }
 
-const PROVIDER = "openkino";
+const PROVIDER = 'openkino';
 /** As the Claude Code path did (CLAUDE_CODE_AUTO_COMPACT_WINDOW): compact at 256K instead of near a 1M window. */
 const COMPACT_WINDOW = 256_000;
 /** Generation waits on the user's payment card: openkino_desktop calls may take as long. */
@@ -58,7 +58,7 @@ console.log =
   console.info =
   console.warn =
   console.debug =
-    (...args: unknown[]) => process.stderr.write(`${args.map(String).join(" ")}\n`);
+    (...args: unknown[]) => process.stderr.write(`${args.map(String).join(' ')}\n`);
 // Node's fetch ignores HTTP(S)_PROXY and gives up on a silent stream after 5 minutes.
 // Keep idle pooled connections shorter than common local proxy timeouts (30-60s) to avoid stale TLS ECONNRESET.
 setGlobalDispatcher(
@@ -75,10 +75,10 @@ const config = JSON.parse(process.env.OPENKINO_PI!) as PiAgentConfig;
 delete process.env.OPENKINO_PI;
 const token = await new Promise<string>((resolve, reject) => {
   const chunks: Buffer[] = [];
-  createReadStream("", { fd: 3 })
-    .on("data", chunk => chunks.push(chunk as Buffer))
-    .on("end", () => resolve(Buffer.concat(chunks).toString("utf8")))
-    .on("error", reject);
+  createReadStream('', { fd: 3 })
+    .on('data', chunk => chunks.push(chunk as Buffer))
+    .on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+    .on('error', reject);
 });
 
 const providerOrigin = new URL(config.baseUrl).origin;
@@ -86,7 +86,7 @@ const rawFetch = globalThis.fetch.bind(globalThis);
 globalThis.fetch = createPiProviderFetch({ providerOrigin, token, rawFetch });
 
 await mkdir(config.agentDir, { recursive: true });
-const modelsPath = path.join(config.agentDir, "models.json");
+const modelsPath = path.join(config.agentDir, 'models.json');
 await writeFile(
   modelsPath,
   JSON.stringify(
@@ -94,12 +94,12 @@ await writeFile(
       providers: {
         [PROVIDER]: {
           baseUrl: config.baseUrl,
-          api: "openai-completions",
+          api: 'openai-completions',
           models: config.models.map(model => ({
             id: model.id,
             name: model.name,
             reasoning: false,
-            input: ["text", "image"],
+            input: ['text', 'image'],
             contextWindow: Math.min(model.contextWindow, COMPACT_WINDOW),
             maxTokens: model.maxOutputTokens,
             cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
@@ -111,7 +111,7 @@ await writeFile(
     2,
   ),
 );
-const modelRuntime = await ModelRuntime.create({ authPath: path.join(config.agentDir, "auth.json"), modelsPath });
+const modelRuntime = await ModelRuntime.create({ authPath: path.join(config.agentDir, 'auth.json'), modelsPath });
 await modelRuntime.setRuntimeApiKey(PROVIDER, token);
 const piModel = (id: string) => {
   const model = modelRuntime.getModel(PROVIDER, id);
@@ -123,26 +123,26 @@ type Send = (update: Record<string, unknown>) => void;
 const sessions = new Map<string, { session: AgentSession; model: string; turnError?: string }>();
 const configOptions = (model: string) => [
   {
-    id: "model",
-    name: "Model",
-    category: "model",
-    type: "select" as const,
+    id: 'model',
+    name: 'Model',
+    category: 'model',
+    type: 'select' as const,
     currentValue: model,
     options: config.models.map(item => ({ value: item.id, name: item.name })),
   },
 ];
 const inside = (directory: string, file: string) => {
   const relative = path.relative(directory, path.resolve(file));
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 };
 const textOf = (result: any) =>
   (result?.content ?? [])
-    .filter((block: any) => block.type === "text")
+    .filter((block: any) => block.type === 'text')
     .map((block: any) => block.text)
-    .join("\n");
+    .join('\n');
 
 async function open(client: any, params: { cwd: string; mcpServers: any[]; sessionId?: string }) {
-  const sessionDir = path.join(params.cwd, ".openkino", "agent-sessions");
+  const sessionDir = path.join(params.cwd, '.openkino', 'agent-sessions');
   const sessionManager = params.sessionId
     ? SessionManager.open(SessionManager.findById(params.cwd, params.sessionId, sessionDir)!, sessionDir)
     : SessionManager.create(params.cwd, sessionDir);
@@ -152,9 +152,9 @@ async function open(client: any, params: { cwd: string; mcpServers: any[]; sessi
   } as never);
   // Stock Windows machines have PowerShell, not Git Bash; pi-coding-agent's default bash tool fails without bash.exe.
   const defaultTools =
-    process.platform === "win32" ? ["-bash", "+powershell", "+grep", "+find", "+ls"] : ["+grep", "+find", "+ls"];
+    process.platform === 'win32' ? ['-bash', '+powershell', '+grep', '+find', '+ls'] : ['+grep', '+find', '+ls'];
   settingsManager.applyOverrides({ defaultTools } as never);
-  let sessionId = "";
+  let sessionId = '';
   const send: Send = update => {
     void client.notify(methods.client.session.update, { sessionId, update });
   };
@@ -174,7 +174,7 @@ async function open(client: any, params: { cwd: string; mcpServers: any[]; sessi
       createOpenKinoToolSearchExtension(),
       createMcpExtension(),
       {
-        name: "openkino",
+        name: 'openkino',
         factory: (pi: any) => {
           for (const server of params.mcpServers)
             pi.registerMcpServer(server.name, {
@@ -183,15 +183,15 @@ async function open(client: any, params: { cwd: string; mcpServers: any[]; sessi
                 server.headers.map((header: { name: string; value: string }) => [header.name, header.value]),
               ),
               timeout: MCP_TIMEOUT_SECONDS,
-              exposure: "deferred",
-              ...(server.name === "openkino_desktop"
-                ? { toolExposure: Object.fromEntries(config.directTools.map(name => [name, "direct"])) }
+              exposure: 'deferred',
+              ...(server.name === 'openkino_desktop'
+                ? { toolExposure: Object.fromEntries(config.directTools.map(name => [name, 'direct'])) }
                 : {}),
             });
           // Shared media is read-only for tools: derived files go under the working directory and are imported through openkino_desktop.
-          pi.on("tool_call", (event: any) => {
-            const file = event.toolName === "edit" || event.toolName === "write" ? event.input?.path : undefined;
-            if (typeof file === "string" && config.readDirectories.some(directory => inside(directory, file)))
+          pi.on('tool_call', (event: any) => {
+            const file = event.toolName === 'edit' || event.toolName === 'write' ? event.input?.path : undefined;
+            if (typeof file === 'string' && config.readDirectories.some(directory => inside(directory, file)))
               return {
                 block: true,
                 reason: `${file} is in OpenKino's shared media storage, which is read-only for tools. Write derived files under the working directory and import them through openkino_desktop tools.`,
@@ -207,7 +207,7 @@ async function open(client: any, params: { cwd: string; mcpServers: any[]; sessi
     agentDir: config.agentDir,
     modelRuntime,
     model: piModel(config.model),
-    thinkingLevel: "off",
+    thinkingLevel: 'off',
     resourceLoader,
     sessionManager,
     settingsManager,
@@ -215,32 +215,32 @@ async function open(client: any, params: { cwd: string; mcpServers: any[]; sessi
   sessionId = session.sessionId;
   const entry: { session: AgentSession; model: string; turnError?: string } = { session, model: session.model!.id };
   session.subscribe((event: any) => {
-    if (event.type === "message_update") {
+    if (event.type === 'message_update') {
       const delta = event.assistantMessageEvent;
-      if (delta.type === "text_delta")
-        send({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: delta.delta } });
-      else if (delta.type === "thinking_delta")
-        send({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: delta.delta } });
+      if (delta.type === 'text_delta')
+        send({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: delta.delta } });
+      else if (delta.type === 'thinking_delta')
+        send({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: delta.delta } });
     } else if (
-      event.type === "message_end" &&
-      event.message?.role === "assistant" &&
-      event.message.stopReason === "error"
+      event.type === 'message_end' &&
+      event.message?.role === 'assistant' &&
+      event.message.stopReason === 'error'
     )
       entry.turnError = String(event.message.errorMessage);
-    else if (event.type === "tool_execution_start")
+    else if (event.type === 'tool_execution_start')
       send({
-        sessionUpdate: "tool_call",
+        sessionUpdate: 'tool_call',
         toolCallId: event.toolCallId,
         title: event.toolName,
-        kind: "other",
-        status: "in_progress",
+        kind: 'other',
+        status: 'in_progress',
         rawInput: event.args,
       });
-    else if (event.type === "tool_execution_end")
+    else if (event.type === 'tool_execution_end')
       send({
-        sessionUpdate: "tool_call_update",
+        sessionUpdate: 'tool_call_update',
         toolCallId: event.toolCallId,
-        status: event.isError ? "failed" : "completed",
+        status: event.isError ? 'failed' : 'completed',
         rawOutput: textOf(event.result),
       });
   });
@@ -252,12 +252,12 @@ async function open(client: any, params: { cwd: string; mcpServers: any[]; sessi
 
 const promptOf = (blocks: any[]) => ({
   text: blocks
-    .filter(block => block.type === "text")
+    .filter(block => block.type === 'text')
     .map(block => block.text)
-    .join("\n"),
+    .join('\n'),
   images: blocks
-    .filter(block => block.type === "image")
-    .map(block => ({ type: "image" as const, data: block.data, mimeType: block.mimeType })),
+    .filter(block => block.type === 'image')
+    .map(block => ({ type: 'image' as const, data: block.data, mimeType: block.mimeType })),
 });
 const entryOf = (id: string) => {
   const entry = sessions.get(id);
@@ -265,7 +265,7 @@ const entryOf = (id: string) => {
   return entry;
 };
 
-const app = acpAgent({ name: "openkino-pi" })
+const app = acpAgent({ name: 'openkino-pi' })
   .onRequest(methods.agent.initialize, () => ({
     protocolVersion: PROTOCOL_VERSION,
     agentCapabilities: { loadSession: true, promptCapabilities: { image: true }, mcpCapabilities: { http: true } },
@@ -282,8 +282,8 @@ const app = acpAgent({ name: "openkino-pi" })
     entry.turnError = undefined;
     const { text, images } = promptOf(params.prompt);
     await entry.session.prompt(text, images.length ? { images } : undefined);
-    const last = [...entry.session.messages].reverse().find((message: any) => message.role === "assistant") as any;
-    if (last?.stopReason === "aborted") return { stopReason: "cancelled" };
+    const last = [...entry.session.messages].reverse().find((message: any) => message.role === 'assistant') as any;
+    if (last?.stopReason === 'aborted') return { stopReason: 'cancelled' };
     if (entry.turnError) {
       const safeError = redactSecrets(entry.turnError, [token]);
       // The platform refuses an expired sign-in with 401: the panel offers the login, as for the local CLIs.
@@ -291,24 +291,24 @@ const app = acpAgent({ name: "openkino-pi" })
       // A plain Error crosses ACP as a bare "Internal error"; the provider's own text (credits, model refusals) must reach the user.
       throw RequestError.internalError(undefined, safeError);
     }
-    return { stopReason: last?.stopReason === "length" ? "max_tokens" : "end_turn" };
+    return { stopReason: last?.stopReason === 'length' ? 'max_tokens' : 'end_turn' };
   })
   .onNotification(methods.agent.session.cancel, async ({ params }: any) => {
     await entryOf(params.sessionId).session.abort();
   })
   .onRequest(methods.agent.session.setConfigOption, async ({ params }: any) => {
-    if (params.configId !== "model") throw new Error(`Cloud Agent has no config option ${params.configId}`);
+    if (params.configId !== 'model') throw new Error(`Cloud Agent has no config option ${params.configId}`);
     const entry = entryOf(params.sessionId);
     await entry.session.setModel(piModel(String(params.value)));
-    entry.session.setThinkingLevel("off");
+    entry.session.setThinkingLevel('off');
     entry.model = String(params.value);
     return { configOptions: configOptions(entry.model) };
   })
-  .onRequest("_session/steering", { parse: (params: any) => params }, async ({ params }: any) => {
+  .onRequest('_session/steering', { parse: (params: any) => params }, async ({ params }: any) => {
     const entry = entryOf(params.sessionId);
-    if (!entry.session.isStreaming) return { outcome: "promptRequired" };
+    if (!entry.session.isStreaming) return { outcome: 'promptRequired' };
     await entry.session.steer(promptOf(params.prompt).text);
-    return { outcome: "steered" };
+    return { outcome: 'steered' };
   });
 
 const connection = app.connect(

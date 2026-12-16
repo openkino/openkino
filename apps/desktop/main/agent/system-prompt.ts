@@ -1,9 +1,9 @@
-import { languageInstruction, subagentInstruction } from "./subagents";
+import { languageInstruction, subagentInstruction } from './subagents';
 import {
   canvasEventWorkflowGuidance,
   canvasGenerationWorkflowGuidance,
   canvasInformationGuidance,
-} from "../../../../packages/shared/domain/canvas-agent-guidance";
+} from '../../../../packages/shared/domain/canvas-agent-guidance';
 
 /**
  * OpenKino's agent playbook: the whole system prompt of the cloud Agent, and an addition after the CLI's own prompt on the
@@ -71,7 +71,7 @@ ${subagentInstruction}
 ${languageInstruction}`;
 
 /** Agents without OpenKino's viewing subagents look at media the same way. */
-const mediaViewing = "View images in this conversation with inspect_asset contact sheets of about 12 photos at a time.";
+const mediaViewing = 'View images in this conversation with inspect_asset contact sheets of about 12 photos at a time.';
 
 /** Codex registers no OpenKino subagents (its private config drops agents), so it gets the playbook without their rules. */
 export const openkinoCodexPrompt = `${playbook}

@@ -1,9 +1,9 @@
-import type { ColorSpace, NativeImage } from "electron";
-import sharp from "sharp";
+import type { ColorSpace, NativeImage } from 'electron';
+import sharp from 'sharp';
 
 const spaces: ColorSpace[] = [
-  { primaries: "p3", transfer: "srgb", matrix: "rgb", range: "full" },
-  { primaries: "bt709", transfer: "srgb", matrix: "rgb", range: "full" },
+  { primaries: 'p3', transfer: 'srgb', matrix: 'rgb', range: 'full' },
+  { primaries: 'bt709', transfer: 'srgb', matrix: 'rgb', range: 'full' },
 ];
 const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
@@ -13,7 +13,7 @@ function profileChunk(png: Buffer): { iccp?: Buffer; phys?: Buffer } | undefined
     png.length < 33 ||
     !png.subarray(0, 8).equals(pngSignature) ||
     png.readUInt32BE(8) !== 13 ||
-    png.toString("ascii", 12, 16) !== "IHDR" ||
+    png.toString('ascii', 12, 16) !== 'IHDR' ||
     png[24] !== 8 ||
     png[25] !== 2
   )
@@ -23,14 +23,14 @@ function profileChunk(png: Buffer): { iccp?: Buffer; phys?: Buffer } | undefined
   for (let offset = 8; offset + 12 <= png.length;) {
     const length = png.readUInt32BE(offset);
     if (offset + length + 12 > png.length) return;
-    const type = png.toString("ascii", offset + 4, offset + 8);
+    const type = png.toString('ascii', offset + 4, offset + 8);
     // Do not omit alternative colour/HDR metadata that this encoder cannot preserve.
-    if (["gAMA", "cHRM", "sRGB", "cICP", "mDCV", "cLLI"].includes(type)) return;
-    if (type === "iCCP") {
+    if (['gAMA', 'cHRM', 'sRGB', 'cICP', 'mDCV', 'cLLI'].includes(type)) return;
+    if (type === 'iCCP') {
       if (length > 1_000_000) return;
       iccp = Buffer.from(png.subarray(offset, offset + length + 12));
     }
-    if (type === "pHYs") {
+    if (type === 'pHYs') {
       if (length !== 9) return;
       phys = Buffer.from(png.subarray(offset, offset + length + 12));
     }
@@ -45,8 +45,8 @@ function tagNativeMetadata(png: Buffer, profile: { iccp?: Buffer; phys?: Buffer 
   if (profile.phys) chunks.push(profile.phys);
   for (let offset = 33; offset + 12 <= png.length;) {
     const length = png.readUInt32BE(offset),
-      type = png.toString("ascii", offset + 4, offset + 8);
-    if (type !== "iCCP" && type !== "pHYs") chunks.push(png.subarray(offset, offset + length + 12));
+      type = png.toString('ascii', offset + 4, offset + 8);
+    if (type !== 'iCCP' && type !== 'pHYs') chunks.push(png.subarray(offset, offset + length + 12));
     offset += length + 12;
   }
   return Buffer.concat(chunks);
@@ -69,7 +69,7 @@ function opaqueRgb(image: NativeImage, space: ColorSpace, width: number, height:
 export function createBrowserCaptureEncoder(
   width: number,
   height: number,
-  supported = process.platform === "darwin" && Number(process.versions.electron?.split(".")[0]) >= 43,
+  supported = process.platform === 'darwin' && Number(process.versions.electron?.split('.')[0]) >= 43,
 ) {
   let key: string | undefined;
   let calibrated: { space: ColorSpace; iccp?: Buffer; phys?: Buffer } | null | undefined;

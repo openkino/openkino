@@ -1,16 +1,16 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import { randomUUID } from "node:crypto";
-import { z } from "zod";
-import { atomicWrite } from "../canvas/storage";
-import { desktopColors, type DesktopIdentity } from "../../../../packages/shared/ipc/desktops";
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { atomicWrite } from '../canvas/storage';
+import { desktopColors, type DesktopIdentity } from '../../../../packages/shared/ipc/desktops';
 
 const name = z
   .string()
   .trim()
   .min(1)
   .max(40)
-  .refine(value => !/[\x00-\x1f\x7f]/.test(value), "桌面名称不能包含控制字符");
+  .refine(value => !/[\x00-\x1f\x7f]/.test(value), '桌面名称不能包含控制字符');
 const identity = z
   .object({
     id: z.string().uuid(),
@@ -28,22 +28,22 @@ export class DesktopRegistry {
   private queue: Promise<unknown> = Promise.resolve();
   private file: string;
   constructor(root: string) {
-    this.file = path.join(root, "desktops.json");
+    this.file = path.join(root, 'desktops.json');
   }
   async initialize() {
     try {
       const data = z
         .object({ version: z.union([z.literal(1), z.literal(2)]), desktops: z.array(identity).max(500) })
         .strict()
-        .parse(JSON.parse(await fs.readFile(this.file, "utf8")));
+        .parse(JSON.parse(await fs.readFile(this.file, 'utf8')));
       if (
         new Set(data.desktops.map(entry => entry.id)).size !== data.desktops.length ||
         new Set(data.desktops.map(entry => entry.number)).size !== data.desktops.length
       )
-        throw new Error("桌面标识重复");
+        throw new Error('桌面标识重复');
       this.entries = data.desktops;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
   }
   all() {
@@ -54,7 +54,7 @@ export class DesktopRegistry {
   }
   get(id: string) {
     const entry = this.entries.find(entry => entry.id === id);
-    if (!entry) throw new Error("桌面不存在");
+    if (!entry) throw new Error('桌面不存在');
     return { ...entry };
   }
   private change<T>(action: (entries: DesktopIdentity[]) => T): Promise<T> {
@@ -76,7 +76,7 @@ export class DesktopRegistry {
       const chosen = recentProjectIds.map(id => byProject.get(id)).find(Boolean);
       const base = chosen ?? entries[0];
       const normalizedName =
-        !base || base.name === `桌面 ${String(base.number).padStart(2, "0")}` ? "桌面 01" : base.name;
+        !base || base.name === `桌面 ${String(base.number).padStart(2, '0')}` ? '桌面 01' : base.name;
       const single: DesktopIdentity = {
         id: base?.id ?? randomUUID(),
         number: 1,
@@ -95,7 +95,7 @@ export class DesktopRegistry {
     const parsed = identity.partial().pick({ name: true, color: true, projectId: true }).strict().parse(patch);
     return this.change(entries => {
       const entry = entries.find(entry => entry.id === id);
-      if (!entry) throw new Error("桌面不存在");
+      if (!entry) throw new Error('桌面不存在');
       Object.assign(entry, parsed);
       return { ...entry };
     });

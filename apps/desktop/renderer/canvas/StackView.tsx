@@ -1,4 +1,4 @@
-import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
+import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
 import {
   useEffect,
   useLayoutEffect,
@@ -9,23 +9,23 @@ import {
   type MouseEventHandler,
   type PointerEventHandler,
   type ReactNode,
-} from "react";
-import { useCommittedCallbacks } from "./use-committed-callbacks";
-import { Download, Image, SquarePlay, Trash2 } from "lucide-react";
-import type { CanvasNode, GenerationTask, MediaAsset } from "../../../../packages/shared/ipc/types";
-import "./stack.css";
-import { favoriteSummary } from "../../../../packages/shared/domain/favorite-title";
-import { latestTaskForMediaNode } from "../../../../packages/shared/domain/slot-tasks";
-import { GenerationProgress } from "../generation/GenerationProgress";
-import { INLINE_STACK_GAP } from "./canvas-spatial";
-import { readyStackMember } from "../../../../packages/shared/media/media-slot";
-import { PromptGenerationStatus } from "../generation/PromptGenerationStatus";
-import { useDesktopMessage } from "../shared-ui/desktop-language";
+} from 'react';
+import { useCommittedCallbacks } from './use-committed-callbacks';
+import { Download, Image, SquarePlay, Trash2 } from 'lucide-react';
+import type { CanvasNode, GenerationTask, MediaAsset } from '../../../../packages/shared/ipc/types';
+import './stack.css';
+import { favoriteSummary } from '../../../../packages/shared/domain/favorite-title';
+import { latestTaskForMediaNode } from '../../../../packages/shared/domain/slot-tasks';
+import { GenerationProgress } from '../generation/GenerationProgress';
+import { INLINE_STACK_GAP } from './canvas-spatial';
+import { readyStackMember } from '../../../../packages/shared/media/media-slot';
+import { PromptGenerationStatus } from '../generation/PromptGenerationStatus';
+import { useDesktopMessage } from '../shared-ui/desktop-language';
 
 type Members = readonly CanvasNode[];
 type Assets = Readonly<Record<string, MediaAsset>>;
 
-type ToolbarPlacement = "base" | "right" | "left" | "below" | "clamped";
+type ToolbarPlacement = 'base' | 'right' | 'left' | 'below' | 'clamped';
 type ToolbarLayout = {
   element: HTMLElement;
   key: string;
@@ -43,20 +43,20 @@ type ToolbarLayout = {
 
 function StackMedia({ member, assets }: { member?: CanvasNode; assets: Assets }) {
   const asset = member?.assetId ? assets[member.assetId] : undefined;
-  if (asset?.kind === "image") return <img src={resolveMediaUrl(asset.url)} alt="" draggable={false} />;
-  if (asset?.kind === "video")
+  if (asset?.kind === 'image') return <img src={resolveMediaUrl(asset.url)} alt='' draggable={false} />;
+  if (asset?.kind === 'video')
     return (
       <video
         key={asset.id + asset.url}
         src={resolveMediaUrl(asset.url)}
         muted
         playsInline
-        preload="metadata"
+        preload='metadata'
         draggable={false}
       />
     );
-  const Icon = member?.kind === "video" ? SquarePlay : Image;
-  return <Icon className="stack-empty-icon" size={18} aria-hidden="true" />;
+  const Icon = member?.kind === 'video' ? SquarePlay : Image;
+  return <Icon className='stack-empty-icon' size={18} aria-hidden='true' />;
 }
 
 function StackCardContent({
@@ -140,21 +140,21 @@ function StackCardContent({
   const inlineRef = useRef<HTMLDivElement>(null);
   const relocatedToolbar = useRef<ToolbarLayout | undefined>(undefined);
   const updateToolbarLayout = useRef<(() => void) | undefined>(undefined);
-  const selectedMemberKey = selectedMemberIds.join("|");
+  const selectedMemberKey = selectedMemberIds.join('|');
   const hasTools = Boolean(renderTools);
   useLayoutEffect(() => {
     const root = inlineRef.current;
     const toolbar =
       node.stackInline && expanded && zoom < 0.5
-        ? root?.querySelector<HTMLElement>(".inline-stack-image.member-selected .inline-stack-tools")
+        ? root?.querySelector<HTMLElement>('.inline-stack-image.member-selected .inline-stack-tools')
         : undefined;
-    const row = root?.querySelector<HTMLElement>(".inline-stack-row");
+    const row = root?.querySelector<HTMLElement>('.inline-stack-row');
     const canvas = root?.closest<HTMLElement>('[data-testid="canvas"]');
     const previous = relocatedToolbar.current;
     let previousCleared = false;
     const clearPrevious = (force = false) => {
       if (!previous || previousCleared || (!force && previous.element === toolbar)) return;
-      for (const name of ["shift-x", "shift-y", "available-width"])
+      for (const name of ['shift-x', 'shift-y', 'available-width'])
         previous.element.style.removeProperty(`--stack-toolbar-${name}`);
       delete previous.element.dataset.viewportCompact;
       previousCleared = true;
@@ -174,7 +174,7 @@ function StackCardContent({
       node.stackPrimaryId,
       members.length,
       ...members.map(member => `${member.id}:${member.width}:${member.height}:${readyStackMember({ assets }, member)}`),
-    ].join("|");
+    ].join('|');
     const layout = previous?.element === toolbar ? previous : undefined;
     const update = () => {
       if (disposed) return;
@@ -182,7 +182,7 @@ function StackCardContent({
       // rectangles; the toolbar's dimensions and offset inside the grid are stable.
       const grid = row.getBoundingClientRect();
       const frame = canvas.getBoundingClientRect();
-      const composer = canvas.querySelector<HTMLElement>(".node-composer")?.getBoundingClientRect();
+      const composer = canvas.querySelector<HTMLElement>('.node-composer')?.getBoundingClientRect();
       let state = relocatedToolbar.current?.element === toolbar ? relocatedToolbar.current : layout;
       if (!state || state.key !== key || state.dirty) {
         const rect = toolbar.getBoundingClientRect();
@@ -197,7 +197,7 @@ function StackCardContent({
           shiftX: state?.shiftX ?? 0,
           shiftY: state?.shiftY ?? 0,
           compactWidth: state?.compactWidth,
-          placement: state?.placement ?? "base",
+          placement: state?.placement ?? 'base',
           dirty: false,
         };
       }
@@ -225,12 +225,12 @@ function StackCardContent({
       const sideY = clamp(grid.top, safe.top, safe.bottom - height);
       const sides = (
         [
-          { x: grid.right + 12, placement: "right" },
-          { x: grid.left - width - 12, placement: "left" },
+          { x: grid.right + 12, placement: 'right' },
+          { x: grid.left - width - 12, placement: 'left' },
         ] as const
       )
         .filter(side => {
-          const margin = state.placement === side.placement || state.placement === "base" ? 0 : 8;
+          const margin = state.placement === side.placement || state.placement === 'base' ? 0 : 8;
           return (
             fits(side.x, sideY) &&
             side.x >= safe.left + margin &&
@@ -247,8 +247,8 @@ function StackCardContent({
         );
       let targetX = base.left,
         targetY = base.top;
-      let placement: ToolbarPlacement = "base";
-      if (!(fits(base.left, base.top, state.placement === "base" ? 0 : 8) && !coversComposer(base.left, base.top))) {
+      let placement: ToolbarPlacement = 'base';
+      if (!(fits(base.left, base.top, state.placement === 'base' ? 0 : 8) && !coversComposer(base.left, base.top))) {
         if (sides.length) {
           targetX = sides[0].x;
           targetY = sideY;
@@ -260,12 +260,12 @@ function StackCardContent({
           if (fits(belowX, belowY) && !coversComposer(belowX, belowY)) {
             targetX = belowX;
             targetY = belowY;
-            placement = "below";
+            placement = 'below';
           } else {
             // When no collision-free side exists, keep every action on screen.
             targetX = clamp(base.left, safe.left, safe.right - width);
             targetY = clamp(base.top, safe.top, safe.bottom - height);
-            placement = "clamped";
+            placement = 'clamped';
           }
         }
       }
@@ -278,16 +278,16 @@ function StackCardContent({
       if (compactChanged) {
         if (compactWidth === undefined) {
           delete toolbar.dataset.viewportCompact;
-          toolbar.style.removeProperty("--stack-toolbar-available-width");
+          toolbar.style.removeProperty('--stack-toolbar-available-width');
         } else {
-          toolbar.dataset.viewportCompact = "true";
-          set("--stack-toolbar-available-width", `${compactWidth}px`);
+          toolbar.dataset.viewportCompact = 'true';
+          set('--stack-toolbar-available-width', `${compactWidth}px`);
         }
       }
       state.shiftX = (targetX - base.left) / zoom;
       state.shiftY = (targetY - base.top) / zoom;
-      set("--stack-toolbar-shift-x", `${state.shiftX}px`);
-      set("--stack-toolbar-shift-y", `${state.shiftY}px`);
+      set('--stack-toolbar-shift-x', `${state.shiftX}px`);
+      set('--stack-toolbar-shift-y', `${state.shiftY}px`);
       state.placement = placement;
       state.compactWidth = compactWidth;
       state.dirty = compactChanged;
@@ -332,14 +332,14 @@ function StackCardContent({
   ]);
   useEffect(() => {
     const toolbar = relocatedToolbar.current?.element;
-    if (!toolbar || typeof ResizeObserver === "undefined") return;
+    if (!toolbar || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => updateToolbarLayout.current?.());
     observer.observe(toolbar);
     return () => observer.disconnect();
   }, [node.stackInline, expanded, zoom < 0.5, selectedMemberKey, hasTools]);
   {
     const uiScale = Math.min(2, 1 / Math.max(0.05, zoom));
-    const videoStack = members.length > 0 && members.every(member => member.kind === "video");
+    const videoStack = members.length > 0 && members.every(member => member.kind === 'video');
     const requestedPrimary = members.find(m => m.id === node.stackPrimaryId) ?? members.at(-1);
     const primary =
       requestedPrimary && readyStackMember({ assets }, requestedPrimary)
@@ -349,13 +349,13 @@ function StackCardContent({
     const memberIds = new Set(members.map(member => member.id));
     const runningCount = tasks.filter(
       task =>
-        (task.status === "queued" || task.status === "running") &&
+        (task.status === 'queued' || task.status === 'running') &&
         (memberIds.has(task.nodeId) || Boolean(task.resultNodeId && memberIds.has(task.resultNodeId))),
     ).length;
     return (
       <div
         ref={inlineRef}
-        className={`inline-result-stack${selected ? " selected" : ""}${expanded ? " expanded" : ""}`}
+        className={`inline-result-stack${selected ? ' selected' : ''}${expanded ? ' expanded' : ''}`}
         data-node-id={node.id}
         tabIndex={0}
         data-stack-overview={(expanded && zoom < 0.5) || undefined}
@@ -365,45 +365,45 @@ function StackCardContent({
             top: node.y,
             width: node.width,
             height: node.height,
-            "--stack-ui-scale": uiScale,
-            "--stack-popover-scale": 1 / Math.max(0.05, zoom),
-            "--inline-stack-gap": `${INLINE_STACK_GAP}px`,
+            '--stack-ui-scale': uiScale,
+            '--stack-popover-scale': 1 / Math.max(0.05, zoom),
+            '--inline-stack-gap': `${INLINE_STACK_GAP}px`,
           } as CSSProperties
         }
         onPointerDown={onPointerDown}
         onContextMenu={onContextMenu}
       >
-        <div className="inline-stack-heading">
-          {node.title} · {t(videoStack ? "stackUi.videos" : "stackUi.images", { count: members.length })}
+        <div className='inline-stack-heading'>
+          {node.title} · {t(videoStack ? 'stackUi.videos' : 'stackUi.images', { count: members.length })}
           {runningCount > 0 && (
-            <span className="inline-stack-running"> · {t("generation.card.activeTasks", { count: runningCount })}</span>
+            <span className='inline-stack-running'> · {t('generation.card.activeTasks', { count: runningCount })}</span>
           )}
         </div>
         {!members.length && (
           <div
-            className="slot-empty"
-            style={selected ? { outline: "2px solid var(--ok-primary)", outlineOffset: 2 } : undefined}
+            className='slot-empty'
+            style={selected ? { outline: '2px solid var(--ok-primary)', outlineOffset: 2 } : undefined}
           >
-            <span>{t("stackUi.empty")}</span>
+            <span>{t('stackUi.empty')}</span>
             {onDelete && (
               <button
-                aria-label={t("stackUi.deleteEmpty")}
+                aria-label={t('stackUi.deleteEmpty')}
                 onPointerDown={e => e.stopPropagation()}
                 onClick={e => {
                   e.stopPropagation();
                   onDelete(node);
                 }}
               >
-                {t("stackUi.deleteEmpty")}
+                {t('stackUi.deleteEmpty')}
               </button>
             )}
           </div>
         )}
         {onConnect && (
           <button
-            className="slot-connect"
-            aria-label={t("canvasPort.output")}
-            title={t("canvasPort.outputHelp")}
+            className='slot-connect'
+            aria-label={t('canvasPort.output')}
+            title={t('canvasPort.outputHelp')}
             onPointerDown={e => {
               e.stopPropagation();
               onConnect(e);
@@ -418,9 +418,9 @@ function StackCardContent({
         )}
         {onInputConnect && (
           <button
-            className="slot-derive"
-            aria-label={t("canvasPort.input")}
-            title={t("canvasPort.inputHelp")}
+            className='slot-derive'
+            aria-label={t('canvasPort.input')}
+            title={t('canvasPort.inputHelp')}
             onPointerDown={e => {
               e.stopPropagation();
               onInputConnect(e);
@@ -433,14 +433,14 @@ function StackCardContent({
             +
           </button>
         )}
-        <div className="inline-stack-row">
+        <div className='inline-stack-row'>
           {(expanded ? ordered : ordered.slice(0, 1)).map((member, index) => (
             <div
               key={member.id}
               data-unread-result={isUnread?.(member) || undefined}
               onClickCapture={() => onView?.(expanded ? member : node)}
               onPlayCapture={() => onView?.(member)}
-              className={`inline-stack-image${!expanded && members.length > 1 ? " layered" : ""}${expanded && selectedMemberIds.includes(member.id) ? " member-selected" : ""}${expanded && ((node.height * member.width) / member.height) * zoom < (videoStack ? 200 : 180) ? " compact-actions" : ""}`}
+              className={`inline-stack-image${!expanded && members.length > 1 ? ' layered' : ''}${expanded && selectedMemberIds.includes(member.id) ? ' member-selected' : ''}${expanded && ((node.height * member.width) / member.height) * zoom < (videoStack ? 200 : 180) ? ' compact-actions' : ''}`}
               onPointerDown={e => {
                 if (expanded && e.button === 2) {
                   // Let contextmenu bubble with the actual card as its target.
@@ -452,7 +452,7 @@ function StackCardContent({
                 // Do not let the outer stack capture this pointer: capture retargets
                 // the eventual click to the stack and defeats individual selection.
                 e.stopPropagation();
-                if ((e.target as Element).closest("button,input,textarea,[contenteditable],summary")) return;
+                if ((e.target as Element).closest('button,input,textarea,[contenteditable],summary')) return;
                 e.preventDefault();
                 e.currentTarget.focus({ preventScroll: true });
                 onSelectMember?.(member);
@@ -461,13 +461,13 @@ function StackCardContent({
                 if (expanded && e.target === e.currentTarget) onSelectMember?.(member);
               }}
               tabIndex={expanded ? 0 : undefined}
-              aria-label={expanded ? t("stackUi.memberKeyboard", { title: member.title }) : undefined}
+              aria-label={expanded ? t('stackUi.memberKeyboard', { title: member.title }) : undefined}
               onClick={e => {
-                if (expanded && !(e.target as Element).closest("button,input,textarea,[contenteditable],summary"))
+                if (expanded && !(e.target as Element).closest('button,input,textarea,[contenteditable],summary'))
                   e.currentTarget.focus({ preventScroll: true });
               }}
               onKeyDown={e => {
-                if (!expanded || e.target !== e.currentTarget || !["Delete", "Backspace"].includes(e.key)) return;
+                if (!expanded || e.target !== e.currentTarget || !['Delete', 'Backspace'].includes(e.key)) return;
                 // Never let a member deletion bubble into the whole-stack shortcut.
                 e.stopPropagation();
                 e.preventDefault();
@@ -488,13 +488,13 @@ function StackCardContent({
                 {
                   width: (node.height * member.width) / member.height,
                   height: node.height,
-                  "--stack-toolbar-row-offset": `${expanded && zoom < 0.5 && index >= 4 ? Math.floor(index / 4) * (node.height + INLINE_STACK_GAP) + 8 : 0}px`,
-                  "--stack-controls-width": `${Math.max(0, ((node.height * member.width) / member.height - 16) / uiScale)}px`,
+                  '--stack-toolbar-row-offset': `${expanded && zoom < 0.5 && index >= 4 ? Math.floor(index / 4) * (node.height + INLINE_STACK_GAP) + 8 : 0}px`,
+                  '--stack-controls-width': `${Math.max(0, ((node.height * member.width) / member.height - 16) / uiScale)}px`,
                 } as CSSProperties
               }
             >
               <div
-                className="inline-stack-media"
+                className='inline-stack-media'
                 onDoubleClick={e => {
                   e.stopPropagation();
                   onPreview?.(member);
@@ -507,25 +507,25 @@ function StackCardContent({
                 (() => {
                   const task = latestTaskForMediaNode({ tasks }, member.id);
                   const label =
-                    task && task.status !== "succeeded"
+                    task && task.status !== 'succeeded'
                       ? t(
-                          task.status === "failed" || task.status === "interrupted"
+                          task.status === 'failed' || task.status === 'interrupted'
                             ? `stackUi.${task.status}`
                             : `history.status.${task.status}`,
                         )
                       : undefined;
                   return (
                     label && (
-                      <span className="inline-stack-task-state" title={task?.error}>
+                      <span className='inline-stack-task-state' title={task?.error}>
                         {label}
-                        {task && ["queued", "running"].includes(task.status) && <GenerationProgress {...task} />}
+                        {task && ['queued', 'running'].includes(task.status) && <GenerationProgress {...task} />}
                       </span>
                     )
                   );
                 })()}
               {renderTools && (
                 <div
-                  className="inline-stack-tools"
+                  className='inline-stack-tools'
                   onPointerDown={e => e.stopPropagation()}
                   onClick={e => e.stopPropagation()}
                   onDoubleClick={e => e.stopPropagation()}
@@ -535,11 +535,11 @@ function StackCardContent({
               )}
               {expanded && member.assetId && assets[member.assetId] && onConnectMember && (
                 <button
-                  type="button"
-                  className="inline-stack-member-connect"
+                  type='button'
+                  className='inline-stack-member-connect'
                   data-stack-member-connect={member.id}
-                  aria-label={t("stackUi.fixedVersion", { title: member.title })}
-                  title={t("stackUi.fixedHelp")}
+                  aria-label={t('stackUi.fixedVersion', { title: member.title })}
+                  title={t('stackUi.fixedHelp')}
                   onPointerDown={e => {
                     e.stopPropagation();
                     onConnectMember(e, member);
@@ -553,56 +553,56 @@ function StackCardContent({
                 </button>
               )}
               <div
-                className="inline-stack-actions"
+                className='inline-stack-actions'
                 onPointerDown={e => e.stopPropagation()}
                 onClick={e => e.stopPropagation()}
                 onKeyDown={e => e.stopPropagation()}
               >
                 {expanded && readyStackMember({ assets }, member) && (
                   <button
-                    type="button"
-                    aria-label={t("desktop.download")}
-                    title={t("desktop.download")}
+                    type='button'
+                    aria-label={t('desktop.download')}
+                    title={t('desktop.download')}
                     onClick={() => onDownload?.(member)}
                   >
-                    <Download size={14} aria-hidden="true" />
+                    <Download size={14} aria-hidden='true' />
                   </button>
                 )}
                 {expanded &&
                   onCancelTask &&
                   (() => {
                     const task = latestTaskForMediaNode({ tasks }, member.id);
-                    return task && (task.status === "queued" || task.status === "running") ? (
+                    return task && (task.status === 'queued' || task.status === 'running') ? (
                       <button
-                        type="button"
+                        type='button'
                         data-task-id={task.id}
-                        aria-label={t("stackUi.stopNamed", { title: member.title })}
-                        title={t("stackUi.stopHelp")}
+                        aria-label={t('stackUi.stopNamed', { title: member.title })}
+                        title={t('stackUi.stopHelp')}
                         onClick={() => onCancelTask(task)}
                       >
-                        {t("stackUi.stop")}
+                        {t('stackUi.stop')}
                       </button>
                     ) : null;
                   })()}
                 {index === 0 ? (
                   members.length > 1 && (
                     <button onClick={onOpen} aria-expanded={expanded}>
-                      {expanded ? t("desktop.collapse") : t("stackUi.versions", { count: members.length })}
+                      {expanded ? t('desktop.collapse') : t('stackUi.versions', { count: members.length })}
                     </button>
                   )
                 ) : (
                   <button
                     disabled={!readyStackMember({ assets }, member)}
-                    title={readyStackMember({ assets }, member) ? undefined : t("stackUi.mediaUnavailable")}
+                    title={readyStackMember({ assets }, member) ? undefined : t('stackUi.mediaUnavailable')}
                     onClick={() => onPrimary?.(member)}
                   >
-                    {t(videoStack ? "stackUi.setPrimaryVideo" : "batch.setPrimary")}
+                    {t(videoStack ? 'stackUi.setPrimaryVideo' : 'batch.setPrimary')}
                   </button>
                 )}
                 {expanded && onDelete && (
                   <button
-                    aria-label={t("stackUi.deleteNamed", { title: member.title })}
-                    title={t("stackUi.deleteHelp")}
+                    aria-label={t('stackUi.deleteNamed', { title: member.title })}
+                    title={t('stackUi.deleteHelp')}
                     onClick={() => onDelete(member)}
                   >
                     <Trash2 size={14} />
@@ -613,7 +613,7 @@ function StackCardContent({
           ))}
         </div>
         {selected && !expanded && onResize && (
-          <div className="resize-handle" aria-label={t("stackUi.resize")} onPointerDown={onResize} />
+          <div className='resize-handle' aria-label={t('stackUi.resize')} onPointerDown={onResize} />
         )}
       </div>
     );

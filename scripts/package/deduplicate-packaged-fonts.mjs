@@ -1,11 +1,12 @@
-import { readdir, readFile, unlink, link, stat } from "node:fs/promises";
-import { createHash } from "node:crypto";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { readdir, readFile, unlink, link, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // Run only on generated resources, before signing. Leave every public path intact.
 export async function deduplicatePackagedFonts(resources) {
   const files = [];
+
   async function walk(directory) {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const file = path.join(directory, entry.name);
@@ -13,11 +14,12 @@ export async function deduplicatePackagedFonts(resources) {
       else if (entry.isFile() && /\.(ttf|otf|ttc|woff2?)$/i.test(entry.name)) files.push(file);
     }
   }
+
   await walk(resources);
   const priority = file =>
-    file.startsWith(path.join(resources, "film/assets") + path.sep)
+    file.startsWith(path.join(resources, 'film/assets') + path.sep)
       ? 0
-      : file.startsWith(path.join(resources, "assets/fonts") + path.sep)
+      : file.startsWith(path.join(resources, 'assets/fonts') + path.sep)
         ? 1
         : 2;
   files.sort((a, b) => priority(a) - priority(b) || a.localeCompare(b));
@@ -25,7 +27,7 @@ export async function deduplicatePackagedFonts(resources) {
     links = [];
   for (const file of files) {
     const bytes = await readFile(file);
-    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
     const original = originals.get(sha256);
     if (!original) {
       originals.set(sha256, file);

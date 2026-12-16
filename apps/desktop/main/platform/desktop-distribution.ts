@@ -1,43 +1,43 @@
-import path from "node:path";
-import brand from "../../../../packages/shared/brand.json";
+import path from 'node:path';
+import brand from '../../../../packages/shared/brand.json';
 
 export function desktopDistribution(metadata: unknown) {
-  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
-    throw new Error("Invalid desktop package metadata");
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+    throw new Error('Invalid desktop package metadata');
   }
   const marker = (metadata as Record<string, unknown>).canvasStudioDistribution;
-  if (marker !== undefined && marker !== "openkino" && marker !== "previs") {
-    throw new Error("Unsupported OpenKino distribution");
+  if (marker !== undefined && marker !== 'openkino' && marker !== 'previs') {
+    throw new Error('Unsupported OpenKino distribution');
   }
   const staging = false;
-  const openkino = marker === "openkino" || marker === undefined;
-  const independent = marker === "previs" || openkino;
+  const openkino = marker === 'openkino' || marker === undefined;
+  const independent = marker === 'previs' || openkino;
   const acceptanceId = (metadata as Record<string, unknown>).canvasStudioAcceptanceId;
   if (
     acceptanceId !== undefined &&
-    (typeof acceptanceId !== "string" ||
+    (typeof acceptanceId !== 'string' ||
       !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(acceptanceId))
   ) {
-    throw new Error("Invalid acceptance distribution identity");
+    throw new Error('Invalid acceptance distribution identity');
   }
   const linkScheme = (metadata as Record<string, unknown>).canvasStudioLinkScheme;
   if (
     linkScheme !== undefined &&
     (acceptanceId === undefined ||
-      typeof linkScheme !== "string" ||
+      typeof linkScheme !== 'string' ||
       !new RegExp(`^${brand.protocolScheme}-[a-z0-9]{1,40}$`).test(linkScheme))
   ) {
-    throw new Error("Invalid test link scheme");
+    throw new Error('Invalid test link scheme');
   }
   return {
     independent,
     staging,
     openkino: openkino,
     registerProtocolClient: acceptanceId === undefined,
-    linkScheme: typeof linkScheme === "string" ? linkScheme : brand.protocolScheme,
+    linkScheme: typeof linkScheme === 'string' ? linkScheme : brand.protocolScheme,
     appName: brand.displayName,
-    credentialIdentity: acceptanceId ? `OpenKino Acceptance ${acceptanceId}` : "OpenKino",
-    dataDirectoryName: acceptanceId ? `OpenKino Acceptance ${acceptanceId}` : "OpenKino",
+    credentialIdentity: acceptanceId ? `OpenKino Acceptance ${acceptanceId}` : 'OpenKino',
+    dataDirectoryName: acceptanceId ? `OpenKino Acceptance ${acceptanceId}` : 'OpenKino',
   };
 }
 

@@ -1,15 +1,15 @@
-import type { CanvasNode } from "../ipc/types";
+import type { CanvasNode } from '../ipc/types';
 
 // Local, conservative title matching. Do not use prompts or paid semantic calls.
 function normalizedTitle(title: string): string {
   return title
-    .normalize("NFKC")
+    .normalize('NFKC')
     .toLowerCase()
-    .replace(/\.(png|jpe?g|webp|gif|mp4|mov|wav|mp3)$/u, "")
-    .replace(/[\p{P}\p{S}_]+/gu, " ")
+    .replace(/\.(png|jpe?g|webp|gif|mp4|mov|wav|mp3)$/u, '')
+    .replace(/[\p{P}\p{S}_]+/gu, ' ')
     .trim()
-    .replace(/(?:\s*(?:副本|copy|版本|version|ver|v)?\s*\d+|\s+(?:副本|copy))$/u, "")
-    .replace(/\s+/gu, " ")
+    .replace(/(?:\s*(?:副本|copy|版本|version|ver|v)?\s*\d+|\s+(?:副本|copy))$/u, '')
+    .replace(/\s+/gu, ' ')
     .trim();
 }
 
@@ -25,13 +25,13 @@ export function layoutNameFamilies(nodes: CanvasNode[]): Map<string, string> {
       continue;
     const keys = new Set([title]);
     const chars = Array.from(title);
-    const minimum = Math.max(3, Math.ceil(chars.filter(char => char !== " ").length * 0.6));
+    const minimum = Math.max(3, Math.ceil(chars.filter(char => char !== ' ').length * 0.6));
     // A substantial common prefix, at a word boundary for Latin names.
     for (let length = minimum; length < chars.length; length++) {
-      const prefix = chars.slice(0, length).join("").trim();
+      const prefix = chars.slice(0, length).join('').trim();
       if (
-        Array.from(prefix.replace(/ /gu, "")).length >= minimum &&
-        (chars[length] === " " || /\p{Script=Han}/u.test(chars[length - 1]))
+        Array.from(prefix.replace(/ /gu, '')).length >= minimum &&
+        (chars[length] === ' ' || /\p{Script=Han}/u.test(chars[length - 1]))
       )
         keys.add(prefix);
     }

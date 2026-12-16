@@ -1,11 +1,11 @@
 // Adapted from Orca. Copyright (c) 2026 Lovecast Inc. MIT; see third_party/orca/LICENSE.
-import { parse as parseDomain } from "tldts";
-import { canonicalSiteScopeDomain, siteScopeDomainsFor } from "../../../../../packages/shared/domain/browser-sites";
+import { parse as parseDomain } from 'tldts';
+import { canonicalSiteScopeDomain, siteScopeDomainsFor } from '../../../../../packages/shared/domain/browser-sites';
 
 export function normalizeCookieDomain(domain: string): string | null {
-  const candidate = domain.trim().replace(/^\.+/, "");
-  const isBracketedIpv6 = candidate.startsWith("[") && candidate.endsWith("]");
-  if (!candidate || /[/\\@?#%]/.test(candidate) || (!isBracketedIpv6 && candidate.includes(":"))) return null;
+  const candidate = domain.trim().replace(/^\.+/, '');
+  const isBracketedIpv6 = candidate.startsWith('[') && candidate.endsWith(']');
+  if (!candidate || /[/\\@?#%]/.test(candidate) || (!isBracketedIpv6 && candidate.includes(':'))) return null;
   try {
     const parsed = new URL(`https://${candidate}/`);
     const normalized = parsed.hostname.toLowerCase();
@@ -13,11 +13,11 @@ export function normalizeCookieDomain(domain: string): string | null {
       parsed.username ||
       parsed.password ||
       parsed.port ||
-      parsed.pathname !== "/" ||
+      parsed.pathname !== '/' ||
       parsed.search ||
       parsed.hash ||
-      normalized.endsWith(".") ||
-      normalized.includes("..")
+      normalized.endsWith('.') ||
+      normalized.includes('..')
     )
       return null;
     return normalized;
@@ -30,7 +30,7 @@ export function normalizeCookieImportDomain(domain: string): string | null {
   const normalized = normalizeCookieDomain(domain);
   if (!normalized) return null;
   const parsed = parseDomain(normalized, { allowPrivateDomains: true });
-  if (parsed.hostname === null) return normalized.startsWith("[") && normalized.endsWith("]") ? normalized : null;
+  if (parsed.hostname === null) return normalized.startsWith('[') && normalized.endsWith(']') ? normalized : null;
   if (parsed.domain === null && (parsed.isIcann === true || parsed.isPrivate === true)) return null;
   return normalized;
 }
@@ -54,26 +54,26 @@ export function normalizeCookieImportTargetUrl(input: string): CookieImportTarge
   } catch {
     return null;
   }
-  if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") return null;
+  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') return null;
   // Never store or echo URL-embedded credentials, query tokens, or fragments in accounts or logs.
-  parsedUrl.username = "";
-  parsedUrl.password = "";
-  parsedUrl.search = "";
-  parsedUrl.hash = "";
+  parsedUrl.username = '';
+  parsedUrl.password = '';
+  parsedUrl.search = '';
+  parsedUrl.hash = '';
   const host = normalizeCookieDomain(parsedUrl.hostname);
   if (!host) return null;
-  if (host !== "localhost" && !normalizeCookieImportDomain(host)) return null;
+  if (host !== 'localhost' && !normalizeCookieImportDomain(host)) return null;
   const parsedDomain = parseDomain(host, { allowPrivateDomains: true });
-  if (host !== "localhost" && parsedDomain.isIp !== true && !parsedDomain.domain) return null;
+  if (host !== 'localhost' && parsedDomain.isIp !== true && !parsedDomain.domain) return null;
   const siteDomain = parsedDomain.domain ?? host;
   return { url: parsedUrl.href, host, siteDomain };
 }
 
-export function targetSiteScopeDomain(target: Pick<CookieImportTargetSite, "siteDomain">): string {
+export function targetSiteScopeDomain(target: Pick<CookieImportTargetSite, 'siteDomain'>): string {
   return canonicalSiteScopeDomain(target.siteDomain);
 }
 
-export function targetSiteDomains(target: Pick<CookieImportTargetSite, "siteDomain">): readonly string[] {
+export function targetSiteDomains(target: Pick<CookieImportTargetSite, 'siteDomain'>): readonly string[] {
   return siteScopeDomainsFor(target.siteDomain);
 }
 
@@ -88,5 +88,5 @@ export function cookieMatchesTargetSite(cookieDomain: string, target: CookieImpo
 
 export function isNonTransplantableCookieDomain(domain: string): boolean {
   const normalized = normalizeCookieDomain(domain);
-  return normalized === "google.com" || normalized?.endsWith(".google.com") === true;
+  return normalized === 'google.com' || normalized?.endsWith('.google.com') === true;
 }

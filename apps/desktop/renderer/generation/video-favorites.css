@@ -65,7 +65,7 @@
   padding: 5px 9px;
   border-radius: var(--ok-radius-control);
 }
-.favorite-kind-filters button[aria-pressed="true"] {
+.favorite-kind-filters button[aria-pressed='true'] {
   background: var(--ok-n800);
   color: var(--ok-n200);
 }
@@ -174,7 +174,7 @@
   color: #ff9e90;
   font-size: 12px;
 }
-.video-player[data-favorite="true"] .video-top {
+.video-player[data-favorite='true'] .video-top {
   opacity: 1;
   pointer-events: auto;
 }

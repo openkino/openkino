@@ -1,10 +1,10 @@
-import { createHash } from "node:crypto";
-import { mkdir, open, readFile, opendir, stat, rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { z } from "zod";
-import { atomicWrite } from "./storage";
-import { isDiskFull } from "../generation/composition-resources";
-import { stepProgressSchema, type StepProgress } from "../../../../packages/shared/domain/canvas-step-runs";
+import { createHash } from 'node:crypto';
+import { mkdir, open, readFile, opendir, stat, rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { z } from 'zod';
+import { atomicWrite } from './storage';
+import { isDiskFull } from '../generation/composition-resources';
+import { stepProgressSchema, type StepProgress } from '../../../../packages/shared/domain/canvas-step-runs';
 import {
   parseStepRunRequest,
   type CanvasStep,
@@ -12,12 +12,12 @@ import {
   type StepTarget,
   type DesktopStepRun,
   type DesktopStepRunList,
-} from "../../../../packages/shared/domain/canvas-step-runs";
+} from '../../../../packages/shared/domain/canvas-step-runs';
 
-const digest = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
+const digest = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const safeError = (error: unknown) =>
   (error instanceof Error ? error.message : String(error))
-    .replace(/(?:[A-Za-z]:[\\/]|\/)(?:[^\s"'<>\\/]+[\\/])+[^\s"'<>]*/g, "[local file]")
+    .replace(/(?:[A-Za-z]:[\\/]|\/)(?:[^\s"'<>\\/]+[\\/])+[^\s"'<>]*/g, '[local file]')
     .slice(0, 1200);
 // Named canvas receipts carry presentation metadata as well as exact identities.
 // Keep legacy receipts readable and reject fields outside the shared output shape.
@@ -33,7 +33,7 @@ const outputSchema = z
   })
   .strict();
 type Output = z.infer<typeof outputSchema>;
-const state = z.enum(["pending", "running", "completed", "failed", "cancelled", "interrupted", "uncertain"]);
+const state = z.enum(['pending', 'running', 'completed', 'failed', 'cancelled', 'interrupted', 'uncertain']);
 const stepState = z
   .object({
     stepId: z.string(),
@@ -61,8 +61,8 @@ const journalSchema = z
     items: z.array(z.object({ itemId: z.string(), status: state, steps: z.array(stepState) }).strict()),
   })
   .strict();
-type Journal = Omit<z.infer<typeof journalSchema>, "plan"> & { plan: StepPlan };
-type RunSummary = Pick<Journal, "runId" | "updatedAt" | "status">;
+type Journal = Omit<z.infer<typeof journalSchema>, 'plan'> & { plan: StepPlan };
+type RunSummary = Pick<Journal, 'runId' | 'updatedAt' | 'status'>;
 type StepState = z.infer<typeof stepState>;
 export interface StepRunHost {
   signal: AbortSignal;
@@ -70,7 +70,7 @@ export interface StepRunHost {
   inspect(target: StepTarget): { kind: string; duration?: number };
   outputStates(outputs: Output[]): {
     projectRevision: number;
-    states: { nodeId: string; status: "current" | "changed" | "missing" }[];
+    states: { nodeId: string; status: 'current' | 'changed' | 'missing' }[];
   };
   execute(
     step: CanvasStep,
@@ -97,10 +97,10 @@ type Entry = {
 const entries = new Map<string, Entry>();
 const admissions = new Map<string, Promise<unknown>>();
 const loads = new Map<string, Promise<Entry | undefined>>();
-const terminal = (status: string) => ["completed", "failed", "cancelled", "interrupted", "uncertain"].includes(status);
-const lastOutputs = (items: Journal["items"]) =>
+const terminal = (status: string) => ['completed', 'failed', 'cancelled', 'interrupted', 'uncertain'].includes(status);
+const lastOutputs = (items: Journal['items']) =>
   items.flatMap(item => {
-    const step = [...item.steps].reverse().find(step => step.status === "completed");
+    const step = [...item.steps].reverse().find(step => step.status === 'completed');
     return step?.outputs?.map(output => ({ ...output, itemId: item.itemId, stepId: step.stepId })) ?? [];
   });
 
@@ -119,13 +119,13 @@ export class CanvasStepRuns {
     );
   }
   private file(projectId: string, runId: string) {
-    return join(this.root, digest([projectId, runId]) + ".json");
+    return join(this.root, digest([projectId, runId]) + '.json');
   }
   private scan() {
     return (this.inventory ??= (async () => {
       const result = { runs: new Map<string, RunSummary[]>(), truncated: false, unreadable: 0 };
       const directory = await opendir(this.root).catch(error => {
-        if (error.code === "ENOENT") return undefined;
+        if (error.code === 'ENOENT') return undefined;
         throw error;
       });
       if (!directory) return result;
@@ -138,9 +138,9 @@ export class CanvasStepRuns {
         }
         try {
           const path = join(this.root, file.name);
-          if ((await stat(path)).size > journalByteBudget) throw new Error("budget");
-          const saved = journalSchema.parse(JSON.parse(await readFile(path, "utf8")));
-          if (this.file(saved.projectId, saved.runId) !== path) throw new Error("identity");
+          if ((await stat(path)).size > journalByteBudget) throw new Error('budget');
+          const saved = journalSchema.parse(JSON.parse(await readFile(path, 'utf8')));
+          if (this.file(saved.projectId, saved.runId) !== path) throw new Error('identity');
           const group = result.runs.get(saved.projectId) ?? [];
           group.push({ runId: saved.runId, updatedAt: saved.updatedAt, status: saved.status });
           result.runs.set(saved.projectId, group);
@@ -209,7 +209,7 @@ export class CanvasStepRuns {
             return {
               stepId: step.stepId,
               operation: plan.operation,
-              ...(plan.operation === "edit_image" ? { edit: plan.edit } : {}),
+              ...(plan.operation === 'edit_image' ? { edit: plan.edit } : {}),
               status: step.status,
               ...(step.progress ? { progress: step.progress } : {}),
               ...(step.error ? { error: step.error } : {}),
@@ -285,22 +285,22 @@ export class CanvasStepRuns {
     let raw;
     try {
       const bytes = await readFile(file);
-      if (bytes.length > journalByteBudget) throw new Error("运行记录超出预算");
+      if (bytes.length > journalByteBudget) throw new Error('运行记录超出预算');
       raw = journalSchema.parse(JSON.parse(bytes.toString()));
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
-      throw new Error("运行记录无法读取；禁止重新提交，请核查原运行");
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+      throw new Error('运行记录无法读取；禁止重新提交，请核查原运行');
     }
-    const parsed = parseStepRunRequest({ action: "start", runId, ...(raw.plan as object) });
+    const parsed = parseStepRunRequest({ action: 'start', runId, ...(raw.plan as object) });
     const plan: StepPlan = {
       steps: parsed.steps!,
       ...(parsed.items ? { items: parsed.items } : {}),
       concurrency: parsed.concurrency ?? 1,
     };
     if (raw.projectId !== projectId || raw.runId !== runId || raw.signature !== digest(plan))
-      throw new Error("运行计划身份不匹配");
+      throw new Error('运行计划身份不匹配');
     const entry: Entry = { journal: { ...raw, plan }, saving: Promise.resolve(), listeners: new Set() };
-    const itemIds = plan.items?.map(item => item.itemId) ?? ["single"];
+    const itemIds = plan.items?.map(item => item.itemId) ?? ['single'];
     if (
       entry.journal.items.length !== itemIds.length ||
       entry.journal.items.some(
@@ -310,28 +310,28 @@ export class CanvasStepRuns {
           item.steps.some(
             (step, j) =>
               step.stepId !== plan.steps[j].stepId ||
-              step.operationId !== "step-" + digest([projectId, runId, item.itemId, step.stepId]),
+              step.operationId !== 'step-' + digest([projectId, runId, item.itemId, step.stepId]),
           ),
       )
     )
-      throw new Error("运行步骤记录与原计划不匹配");
+      throw new Error('运行步骤记录与原计划不匹配');
     // No execution on load. Reconcile exact operation receipts after a stopped host.
     for (const item of entry.journal.items)
       for (const step of item.steps)
-        if (step.status === "running" || step.status === "uncertain") {
+        if (step.status === 'running' || step.status === 'uncertain') {
           const receipt = await host.receipt(step.operationId);
-          if (receipt?.state === "completed") this.capture(step, receipt.result);
-          else step.status = receipt?.state === "failed" ? "failed" : receipt ? "uncertain" : "interrupted";
+          if (receipt?.state === 'completed') this.capture(step, receipt.result);
+          else step.status = receipt?.state === 'failed' ? 'failed' : receipt ? 'uncertain' : 'interrupted';
         }
-    if (["running", "pending", "uncertain"].includes(entry.journal.status)) {
-      for (const item of entry.journal.items) item.status = this.itemStatus(item.steps, "interrupted");
-      entry.journal.status = entry.journal.items.every(item => item.status === "completed")
-        ? "completed"
-        : entry.journal.items.some(item => item.status === "uncertain")
-          ? "uncertain"
-          : entry.journal.items.some(item => item.status === "failed")
-            ? "failed"
-            : "interrupted";
+    if (['running', 'pending', 'uncertain'].includes(entry.journal.status)) {
+      for (const item of entry.journal.items) item.status = this.itemStatus(item.steps, 'interrupted');
+      entry.journal.status = entry.journal.items.every(item => item.status === 'completed')
+        ? 'completed'
+        : entry.journal.items.some(item => item.status === 'uncertain')
+          ? 'uncertain'
+          : entry.journal.items.some(item => item.status === 'failed')
+            ? 'failed'
+            : 'interrupted';
       try {
         await this.save(entry);
       } catch (error) {
@@ -350,97 +350,97 @@ export class CanvasStepRuns {
       .passthrough()
       .safeParse(result);
     if (!parsed.success) {
-      step.status = "uncertain";
-      step.error = "已提交操作缺少精确输出版本；禁止自动重跑";
+      step.status = 'uncertain';
+      step.error = '已提交操作缺少精确输出版本；禁止自动重跑';
       return;
     }
-    step.status = "completed";
+    step.status = 'completed';
     step.outputs = parsed.data.outputs;
     step.technicalChecks = parsed.data.technicalChecks ?? [];
     delete step.error;
   }
   private itemStatus(
     steps: StepState[],
-    fallback: "interrupted" | "cancelled" | "pending" = "pending",
-  ): Journal["status"] {
-    if (steps.some(step => step.status === "uncertain")) return "uncertain";
-    if (steps.every(step => step.status === "completed")) return "completed";
-    if (steps.some(step => step.status === "failed")) return "failed";
+    fallback: 'interrupted' | 'cancelled' | 'pending' = 'pending',
+  ): Journal['status'] {
+    if (steps.some(step => step.status === 'uncertain')) return 'uncertain';
+    if (steps.every(step => step.status === 'completed')) return 'completed';
+    if (steps.some(step => step.status === 'failed')) return 'failed';
     return fallback;
   }
   private target(entry: Entry, itemIndex: number, step: CanvasStep): StepTarget {
-    if ("nodeId" in step.target) return step.target;
-    if ("input" in step.target) return entry.journal.plan.items![itemIndex].target;
+    if ('nodeId' in step.target) return step.target;
+    if ('input' in step.target) return entry.journal.plan.items![itemIndex].target;
     const reference = step.target;
     const producer = entry.journal.items[itemIndex].steps.find(s => s.stepId === reference.fromStep);
-    if (producer?.status !== "completed" || !producer.outputs?.[reference.index])
-      throw new Error("前一步没有已确认的输出");
+    if (producer?.status !== 'completed' || !producer.outputs?.[reference.index])
+      throw new Error('前一步没有已确认的输出');
     const output = producer.outputs[reference.index];
     return { nodeId: output.nodeId, expectedVersion: output.version };
   }
   private validate(plan: StepPlan, host: StepRunHost) {
-    const items = plan.items ?? [{ itemId: "single", target: undefined }];
+    const items = plan.items ?? [{ itemId: 'single', target: undefined }];
     for (const item of items) {
       const kinds = new Map<string, string>();
       for (const step of plan.steps) {
-        const target = "nodeId" in step.target ? step.target : "input" in step.target ? item.target : undefined;
+        const target = 'nodeId' in step.target ? step.target : 'input' in step.target ? item.target : undefined;
         const inspected = target ? host.inspect(target) : undefined;
-        const kind = inspected?.kind ?? ("fromStep" in step.target ? kinds.get(step.target.fromStep) : undefined);
+        const kind = inspected?.kind ?? ('fromStep' in step.target ? kinds.get(step.target.fromStep) : undefined);
         if (
-          (step.operation === "extract_audio" && kind !== "video") ||
-          (step.operation === "trim_audio" && kind !== "audio") ||
-          (step.operation === "edit_image" && kind !== "image")
+          (step.operation === 'extract_audio' && kind !== 'video') ||
+          (step.operation === 'trim_audio' && kind !== 'audio') ||
+          (step.operation === 'edit_image' && kind !== 'image')
         )
           throw new Error(`步骤 ${step.stepId} 的媒体类型不匹配`);
-        if (step.operation === "trim_audio" && inspected?.duration !== undefined && step.range.out > inspected.duration)
+        if (step.operation === 'trim_audio' && inspected?.duration !== undefined && step.range.out > inspected.duration)
           throw new Error(`步骤 ${step.stepId} 的截取范围超出时长`);
-        if (step.operation === "analyze_subjects" && kind !== "video") throw new Error("主体分析需要视频素材");
-        if (step.operation === "analyze_audio" && !["audio", "video"].includes(kind!))
-          throw new Error("音频分析需要音频或视频素材");
-        if (step.operation === "analyze_audio" && step.lipSync && kind !== "video")
-          throw new Error("视觉口型测量需要视频素材");
+        if (step.operation === 'analyze_subjects' && kind !== 'video') throw new Error('主体分析需要视频素材');
+        if (step.operation === 'analyze_audio' && !['audio', 'video'].includes(kind!))
+          throw new Error('音频分析需要音频或视频素材');
+        if (step.operation === 'analyze_audio' && step.lipSync && kind !== 'video')
+          throw new Error('视觉口型测量需要视频素材');
         if (
-          step.operation === "analyze_audio" &&
+          step.operation === 'analyze_audio' &&
           step.alignTo &&
-          !["audio", "video"].includes(host.inspect(step.alignTo).kind)
+          !['audio', 'video'].includes(host.inspect(step.alignTo).kind)
         )
-          throw new Error("对齐参考需要音频或视频素材");
+          throw new Error('对齐参考需要音频或视频素材');
         if (
-          step.operation === "analyze_audio" &&
+          step.operation === 'analyze_audio' &&
           step.drumStem &&
-          !["audio", "video"].includes(host.inspect(step.drumStem).kind)
+          !['audio', 'video'].includes(host.inspect(step.drumStem).kind)
         )
-          throw new Error("鼓轨需要音频或视频素材");
+          throw new Error('鼓轨需要音频或视频素材');
         if (
-          step.operation === "analyze_audio" &&
+          step.operation === 'analyze_audio' &&
           step.riserStem &&
-          !["audio", "video"].includes(host.inspect(step.riserStem).kind)
+          !['audio', 'video'].includes(host.inspect(step.riserStem).kind)
         )
-          throw new Error("上升音效参考轨需要音频或视频素材");
-        if (step.operation === "quality_report") {
-          if (host.inspect(step.render).kind !== "video") throw new Error("质量报告需要已保存的视频成片");
+          throw new Error('上升音效参考轨需要音频或视频素材');
+        if (step.operation === 'quality_report') {
+          if (host.inspect(step.render).kind !== 'video') throw new Error('质量报告需要已保存的视频成片');
           for (const evidence of [
-            ...(step.lyrics && typeof step.lyrics !== "string" ? [step.lyrics] : []),
+            ...(step.lyrics && typeof step.lyrics !== 'string' ? [step.lyrics] : []),
             ...(step.songAnalysis ? [step.songAnalysis] : []),
             ...(step.alignments ?? []),
           ])
-            if (host.inspect(evidence).kind !== "text") throw new Error("质量报告证据需要文本节点");
+            if (host.inspect(evidence).kind !== 'text') throw new Error('质量报告证据需要文本节点');
         }
         kinds.set(
           step.stepId,
-          step.operation === "rename"
+          step.operation === 'rename'
             ? kind!
-            : step.operation === "edit_image"
-              ? "image"
-              : ["analyze_subjects", "analyze_audio", "quality_report"].includes(step.operation)
-                ? "text"
-                : step.operation === "render_composition"
+            : step.operation === 'edit_image'
+              ? 'image'
+              : ['analyze_subjects', 'analyze_audio', 'quality_report'].includes(step.operation)
+                ? 'text'
+                : step.operation === 'render_composition'
                   ? step.frames
-                    ? "image"
-                    : "video"
-                  : step.operation === "process_media"
+                    ? 'image'
+                    : 'video'
+                  : step.operation === 'process_media'
                     ? step.output.kind
-                    : "audio",
+                    : 'audio',
         );
       }
     }
@@ -465,19 +465,19 @@ export class CanvasStepRuns {
           const itemIndex = index++,
             item = entry.journal.items[itemIndex];
           if (!item) return;
-          if (item.status === "completed") continue;
-          item.status = "running";
+          if (item.status === 'completed') continue;
+          item.status = 'running';
           await this.save(entry);
           for (let i = 0; i < item.steps.length; i++) {
             const state = item.steps[i],
               step = entry.journal.plan.steps[i];
-            if (state.status === "completed") continue;
+            if (state.status === 'completed') continue;
             if (signal.aborted || entry.journal.cancelRequested) break;
             try {
               host.check();
               const target = this.target(entry, itemIndex, step);
               host.inspect(target);
-              state.status = "running";
+              state.status = 'running';
               delete state.error;
               await this.save(entry);
               signal.throwIfAborted();
@@ -490,30 +490,30 @@ export class CanvasStepRuns {
                 signal,
                 resume,
                 value => {
-                  if (signal.aborted || state.status !== "running") return;
+                  if (signal.aborted || state.status !== 'running') return;
                   state.progress = stepProgressSchema.parse(value);
                   void this.queueSave(entry);
                 },
               );
               const receipt = await host.receipt(state.operationId);
-              if (receipt?.state !== "completed") throw new Error("步骤未产生已完成回执");
+              if (receipt?.state !== 'completed') throw new Error('步骤未产生已完成回执');
               this.capture(state, receipt.result);
             } catch (error) {
               state.error = safeError(error);
               const receipt = await host
                 .receipt(state.operationId)
-                .catch(() => ({ state: "uncertain", result: undefined }));
-              if (receipt?.state === "completed") this.capture(state, receipt.result);
+                .catch(() => ({ state: 'uncertain', result: undefined }));
+              if (receipt?.state === 'completed') this.capture(state, receipt.result);
               else
                 state.status =
-                  receipt && receipt.state !== "failed" ? "uncertain" : signal.aborted ? "interrupted" : "failed";
+                  receipt && receipt.state !== 'failed' ? 'uncertain' : signal.aborted ? 'interrupted' : 'failed';
             }
             await this.save(entry);
-            if ((state as StepState).status !== "completed") break;
+            if ((state as StepState).status !== 'completed') break;
           }
           item.status = this.itemStatus(
             item.steps,
-            entry.journal.cancelRequested ? "cancelled" : signal.aborted ? "interrupted" : "pending",
+            entry.journal.cancelRequested ? 'cancelled' : signal.aborted ? 'interrupted' : 'pending',
           );
           await this.save(entry);
         }
@@ -529,30 +529,30 @@ export class CanvasStepRuns {
           }
         }),
       );
-      const rejected = workers.find((result): result is PromiseRejectedResult => result.status === "rejected");
+      const rejected = workers.find((result): result is PromiseRejectedResult => result.status === 'rejected');
       if (rejected) throw rejected.reason;
       for (const item of entry.journal.items)
-        if (item.status === "pending" || item.status === "running")
-          item.status = this.itemStatus(item.steps, entry.journal.cancelRequested ? "cancelled" : "interrupted");
+        if (item.status === 'pending' || item.status === 'running')
+          item.status = this.itemStatus(item.steps, entry.journal.cancelRequested ? 'cancelled' : 'interrupted');
       const statuses = entry.journal.items.map(item => item.status);
-      entry.journal.status = statuses.every(s => s === "completed")
-        ? "completed"
-        : statuses.includes("uncertain")
-          ? "uncertain"
+      entry.journal.status = statuses.every(s => s === 'completed')
+        ? 'completed'
+        : statuses.includes('uncertain')
+          ? 'uncertain'
           : entry.journal.cancelRequested
-            ? "cancelled"
-            : statuses.includes("failed")
-              ? "failed"
-              : "interrupted";
+            ? 'cancelled'
+            : statuses.includes('failed')
+              ? 'failed'
+              : 'interrupted';
       await this.save(entry);
     };
     // A journal persistence failure stops admission. Never re-run from an unsaved state.
     entry.work = work()
       .catch(error => {
         controller.abort();
-        entry.journal.status = isDiskFull(error) ? "interrupted" : "uncertain";
+        entry.journal.status = isDiskFull(error) ? 'interrupted' : 'uncertain';
         entry.journal.error = isDiskFull(error)
-          ? "磁盘空间不足，运行记录尚未保存；释放空间后 resume 同一 runId，将先核对原操作回执，已完成输出不会重复提交。"
+          ? '磁盘空间不足，运行记录尚未保存；释放空间后 resume 同一 runId，将先核对原操作回执，已完成输出不会重复提交。'
           : safeError(error);
         for (const listener of entry.listeners) listener();
       })
@@ -565,12 +565,12 @@ export class CanvasStepRuns {
   }
   private snapshot(entry: Entry, host: StepRunHost) {
     const { plan: _plan, signature: _signature, ...state } = structuredClone(entry.journal);
-    const resumable = ["failed", "cancelled", "interrupted"].includes(state.status) || isDiskFull(entry.saveFailed);
+    const resumable = ['failed', 'cancelled', 'interrupted'].includes(state.status) || isDiskFull(entry.saveFailed);
     let canResume = !entry.work && resumable;
     const resumeBlockedBy: string[] = [];
     if (resumable)
       for (let i = 0; i < state.items.length; i++) {
-        const next = state.items[i].steps.findIndex(step => step.status !== "completed");
+        const next = state.items[i].steps.findIndex(step => step.status !== 'completed');
         if (next >= 0)
           try {
             host.inspect(this.target(entry, i, entry.journal.plan.steps[next]));
@@ -583,22 +583,22 @@ export class CanvasStepRuns {
     const checked = host.outputStates(finalOutputs),
       stopped = terminal(state.status);
     const nextAction = isDiskFull(entry.saveFailed)
-      ? "free_space_then_resume_same_run_receipts_first"
-      : state.status === "uncertain"
-        ? "inspect_receipts_do_not_resubmit"
-        : state.status === "completed"
-          ? checked.states.some(output => output.status !== "current")
-            ? "reconcile_changed_outputs_do_not_resubmit"
-            : "inspect_outputs_and_review_effect"
+      ? 'free_space_then_resume_same_run_receipts_first'
+      : state.status === 'uncertain'
+        ? 'inspect_receipts_do_not_resubmit'
+        : state.status === 'completed'
+          ? checked.states.some(output => output.status !== 'current')
+            ? 'reconcile_changed_outputs_do_not_resubmit'
+            : 'inspect_outputs_and_review_effect'
           : stopped
             ? canResume
-              ? "review_failure_then_explicit_resume"
-              : "resolve_inputs_before_resume"
-            : "get_same_run";
+              ? 'review_failure_then_explicit_resume'
+              : 'resolve_inputs_before_resume'
+            : 'get_same_run';
     return {
       ...state,
       counts: Object.fromEntries(
-        ["pending", "running", "completed", "failed", "cancelled", "interrupted", "uncertain"].map(status => [
+        ['pending', 'running', 'completed', 'failed', 'cancelled', 'interrupted', 'uncertain'].map(status => [
           status,
           state.items.filter(item => item.status === status).length,
         ]),
@@ -608,15 +608,15 @@ export class CanvasStepRuns {
       finalOutputs,
       outputStates: checked.states,
       persistence: {
-        state: isDiskFull(entry.saveFailed) ? "blocked_enospc" : "saved",
-        recovery: "free_space_then_resume_same_run_receipts_first",
+        state: isDiskFull(entry.saveFailed) ? 'blocked_enospc' : 'saved',
+        recovery: 'free_space_then_resume_same_run_receipts_first',
       },
       outputValidation: {
         checkedAt: new Date().toISOString(),
         projectRevision: checked.projectRevision,
-        scope: "project_records_only",
+        scope: 'project_records_only',
       },
-      effectReview: { status: "not_reviewed" },
+      effectReview: { status: 'not_reviewed' },
       nextAction,
       pollAfterMs: stopped ? null : 1000,
     };
@@ -625,7 +625,7 @@ export class CanvasStepRuns {
     const args = parseStepRunRequest(input),
       key = this.file(projectId, args.runId);
     host.check();
-    if (args.action === "start" || args.action === "resume") {
+    if (args.action === 'start' || args.action === 'resume') {
       const pending = admissions.get(key);
       if (pending) {
         await pending;
@@ -642,8 +642,8 @@ export class CanvasStepRuns {
     await admissions.get(key);
     const entry = await this.load(projectId, args.runId, host);
     host.check();
-    if (!entry) throw new Error("运行不存在，请核对项目和 runId");
-    if (args.action === "cancel") {
+    if (!entry) throw new Error('运行不存在，请核对项目和 runId');
+    if (args.action === 'cancel') {
       if (!terminal(entry.journal.status)) {
         entry.journal.cancelRequested = true;
         entry.controller?.abort();
@@ -652,18 +652,18 @@ export class CanvasStepRuns {
       return this.snapshot(entry, host);
     }
     if (args.afterRevision !== undefined && args.afterRevision > entry.journal.revision)
-      throw new Error("状态游标领先于运行版本");
+      throw new Error('状态游标领先于运行版本');
     if (args.afterRevision === entry.journal.revision && !terminal(entry.journal.status) && args.waitMs) {
       await new Promise<void>(resolve => {
         const finish = () => {
           clearTimeout(timer);
           entry.listeners.delete(finish);
-          host.signal.removeEventListener("abort", finish);
+          host.signal.removeEventListener('abort', finish);
           resolve();
         };
         const timer = setTimeout(finish, args.waitMs);
         entry.listeners.add(finish);
-        host.signal.addEventListener("abort", finish, { once: true });
+        host.signal.addEventListener('abort', finish, { once: true });
       });
     }
     host.check();
@@ -695,7 +695,7 @@ export class CanvasStepRuns {
       status,
       counts,
       unchanged: true,
-      unchangedScope: "run_journal",
+      unchangedScope: 'run_journal',
       canResume,
       resumeBlockedBy,
       outputStates,
@@ -709,14 +709,14 @@ export class CanvasStepRuns {
   private async startOrResume(projectId: string, args: ReturnType<typeof parseStepRunRequest>, host: StepRunHost) {
     let entry = await this.load(projectId, args.runId, host);
     host.check();
-    if (args.action === "start") {
+    if (args.action === 'start') {
       const plan: StepPlan = {
         steps: args.steps!,
         ...(args.items ? { items: args.items } : {}),
         concurrency: args.concurrency ?? 1,
       };
       if (entry) {
-        if (entry.journal.signature !== digest(plan)) throw new Error("runId 已用于另一份计划");
+        if (entry.journal.signature !== digest(plan)) throw new Error('runId 已用于另一份计划');
         return { ...this.snapshot(entry, host), replayed: true };
       }
       this.validate(plan, host);
@@ -728,24 +728,24 @@ export class CanvasStepRuns {
         signature: digest(plan),
         plan,
         revision: 0,
-        status: "running",
+        status: 'running',
         cancelRequested: false,
         createdAt: now,
         updatedAt: now,
-        items: (plan.items ?? [{ itemId: "single" }]).map(item => ({
+        items: (plan.items ?? [{ itemId: 'single' }]).map(item => ({
           itemId: item.itemId,
-          status: "pending",
+          status: 'pending',
           steps: plan.steps.map(step => ({
             stepId: step.stepId,
-            operationId: "step-" + digest([projectId, args.runId, item.itemId, step.stepId]),
-            status: "pending",
+            operationId: 'step-' + digest([projectId, args.runId, item.itemId, step.stepId]),
+            status: 'pending',
           })),
         })),
       };
       const file = this.file(projectId, args.runId);
       await mkdir(dirname(file), { recursive: true });
       host.check();
-      const handle = await open(file, "wx", 0o600);
+      const handle = await open(file, 'wx', 0o600);
       let initialized = false;
       try {
         await handle.writeFile(JSON.stringify(journal));
@@ -758,57 +758,57 @@ export class CanvasStepRuns {
       entry = { journal, saving: Promise.resolve(), listeners: new Set() };
       entries.set(file, entry);
     } else {
-      if (!entry) throw new Error("运行不存在");
-      if (entry.work || (entry.journal.status === "completed" && !entry.saveFailed)) return this.snapshot(entry, host);
+      if (!entry) throw new Error('运行不存在');
+      if (entry.work || (entry.journal.status === 'completed' && !entry.saveFailed)) return this.snapshot(entry, host);
       // A failed journal acknowledgement is not an unknown media submission.
       // Reconcile exact receipts before validating/resuming the uncommitted suffix.
       if (entry.saveFailed && !isDiskFull(entry.saveFailed)) await entry.saving;
-      if (entry.saveFailed || entry.journal.status === "uncertain") {
+      if (entry.saveFailed || entry.journal.status === 'uncertain') {
         for (const item of entry.journal.items) {
           for (const step of item.steps)
-            if (step.status !== "completed" && step.status !== "pending") {
+            if (step.status !== 'completed' && step.status !== 'pending') {
               const receipt = await host.receipt(step.operationId);
-              if (receipt?.state === "completed") this.capture(step, receipt.result);
-              else step.status = receipt?.state === "failed" ? "failed" : receipt ? "uncertain" : "interrupted";
+              if (receipt?.state === 'completed') this.capture(step, receipt.result);
+              else step.status = receipt?.state === 'failed' ? 'failed' : receipt ? 'uncertain' : 'interrupted';
             }
-          item.status = this.itemStatus(item.steps, "interrupted");
+          item.status = this.itemStatus(item.steps, 'interrupted');
         }
-        entry.journal.status = entry.journal.items.every(item => item.status === "completed")
-          ? "completed"
-          : entry.journal.items.some(item => item.status === "uncertain")
-            ? "uncertain"
-            : "interrupted";
-        if (entry.journal.status === "completed") delete entry.journal.error;
+        entry.journal.status = entry.journal.items.every(item => item.status === 'completed')
+          ? 'completed'
+          : entry.journal.items.some(item => item.status === 'uncertain')
+            ? 'uncertain'
+            : 'interrupted';
+        if (entry.journal.status === 'completed') delete entry.journal.error;
         entry.saveFailed = undefined;
         entry.saving = Promise.resolve();
         entry.pendingSave = false;
         await this.save(entry); // Must succeed before admitting any execution.
-        if (entry.journal.status === "completed") return this.snapshot(entry, host);
+        if (entry.journal.status === 'completed') return this.snapshot(entry, host);
       }
-      if (entry.journal.status === "uncertain") throw new Error("运行存在未知提交状态，请核查原回执，禁止自动重跑");
+      if (entry.journal.status === 'uncertain') throw new Error('运行存在未知提交状态，请核查原回执，禁止自动重跑');
       // Validate the next unresolved input of every unfinished item before any resume.
       for (let i = 0; i < entry.journal.items.length; i++) {
-        const next = entry.journal.items[i].steps.findIndex(s => s.status !== "completed");
+        const next = entry.journal.items[i].steps.findIndex(s => s.status !== 'completed');
         if (next >= 0) host.inspect(this.target(entry, i, entry.journal.plan.steps[next]));
       }
       entry.journal.cancelRequested = false;
-      entry.journal.status = "running";
+      entry.journal.status = 'running';
       delete entry.journal.error;
       for (const item of entry.journal.items)
-        if (item.status !== "completed") {
-          item.status = "pending";
-          for (const step of item.steps) if (step.status !== "completed") step.status = "pending";
+        if (item.status !== 'completed') {
+          item.status = 'pending';
+          for (const step of item.steps) if (step.status !== 'completed') step.status = 'pending';
         }
       await this.save(entry);
     }
     const result = this.snapshot(entry, host);
-    this.launch(entry, host, args.action === "resume");
+    this.launch(entry, host, args.action === 'resume');
     return result;
   }
   async dispose() {
     const owned = [...this.owned];
     for (const entry of owned) entry.controller?.abort();
-    await Promise.allSettled(owned.map(entry => entry.work));
+    await Promise.allSettled(owned.map(entry => entry.work ?? Promise.resolve()));
     for (const [file, entry] of entries) if (dirname(file) === this.root && !entry.work) entries.delete(file);
   }
 }

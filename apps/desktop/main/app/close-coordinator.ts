@@ -13,9 +13,9 @@ export interface CloseCoordinatorOptions {
 }
 
 /** The user chose to keep the app open (for example, to let paid tasks finish); no notice. */
-export const CLOSE_CANCELLED_BY_USER = "CLOSE_CANCELLED_BY_USER";
+export const CLOSE_CANCELLED_BY_USER = 'CLOSE_CANCELLED_BY_USER';
 /** Renderer preparation failed; the discard dialog already asks the user, so no extra notice. */
-export const CLOSE_PREPARE_FAILED = "CLOSE_PREPARE_FAILED";
+export const CLOSE_PREPARE_FAILED = 'CLOSE_PREPARE_FAILED';
 
 export function closeError(code: string, message: string, cause?: unknown): Error {
   return Object.assign(new Error(message, { cause }), { code });
@@ -31,12 +31,12 @@ export function createCloseErrorReporter(dependencies: {
   let noticePending = false;
   return error => {
     if (dependencies.refuseCloseDuringFileSelection()) return;
-    const code = "code" in error ? error.code : undefined;
+    const code = 'code' in error ? error.code : undefined;
     if (code === CLOSE_CANCELLED_BY_USER || code === CLOSE_PREPARE_FAILED || noticePending) return;
     noticePending = true;
     void Promise.resolve()
       .then(() =>
-        code === "AGENT_PROCESS_DRAIN_FAILED"
+        code === 'AGENT_PROCESS_DRAIN_FAILED'
           ? dependencies.showAgentCleanupNotice()
           : dependencies.showCloseFailureNotice(error.message),
       )
@@ -63,7 +63,7 @@ export class CloseCoordinator {
   ) {
     this.prepareTimeoutMs = options.prepareTimeoutMs ?? 15_000;
     if (!Number.isSafeInteger(this.prepareTimeoutMs) || this.prepareTimeoutMs < 1 || this.prepareTimeoutMs > 15_000)
-      throw new RangeError("Renderer preparation timeout must be 1–15000 ms");
+      throw new RangeError('Renderer preparation timeout must be 1–15000 ms');
   }
 
   request(): Promise<boolean> {
@@ -93,7 +93,7 @@ export class CloseCoordinator {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(
-        () => reject(new Error("Renderer did not acknowledge pending edits before the close timeout")),
+        () => reject(new Error('Renderer did not acknowledge pending edits before the close timeout')),
         this.prepareTimeoutMs,
       );
     });

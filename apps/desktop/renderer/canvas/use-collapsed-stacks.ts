@@ -1,9 +1,9 @@
-import { useMemo, useReducer } from "react";
+import { useMemo, useReducer } from 'react';
 
 function storedIds(key: string): Set<string> {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
-    if (Array.isArray(value) && value.every(id => typeof id === "string")) return new Set<string>(value);
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+    if (Array.isArray(value) && value.every(id => typeof id === 'string')) return new Set<string>(value);
   } catch {
     /* Ignore unavailable or invalid local preferences. */
   }

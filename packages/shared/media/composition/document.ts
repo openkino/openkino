@@ -1,6 +1,6 @@
-import { z } from "zod";
-import { qualityAlignmentSchema, qualitySectionSchema, qualityTempoSchema } from "../quality-report";
-import { subjectTargetSchema } from "../subject-analysis";
+import { z } from 'zod';
+import { qualityAlignmentSchema, qualitySectionSchema, qualityTempoSchema } from '../quality-report';
+import { subjectTargetSchema } from '../subject-analysis';
 
 // Default and v7 use 4; allow 16x oversampling without unbounded allocations.
 export const MAX_SOURCE_MAP_SAMPLES_PER_FRAME = 64;
@@ -11,7 +11,7 @@ const time = number.nonnegative();
 const text = z
   .string()
   .min(1)
-  .refine(value => !value.includes("\0"), "不能包含空字符");
+  .refine(value => !value.includes('\0'), '不能包含空字符');
 const range = { start: time, end: time };
 const unit = number.min(0).max(1);
 // Some model providers reject JSON Schema tuples, so pairs are fixed-length arrays checked per element.
@@ -23,7 +23,7 @@ const pair = <A extends z.ZodTypeAny, B extends z.ZodTypeAny>(a: A, b: B) =>
       for (const [index, item] of [a, b].entries()) {
         const result = item.safeParse(value[index]);
         if (!result.success)
-          ctx.addIssue({ code: "custom", path: [index], message: result.error.issues[0]?.message ?? "invalid" });
+          ctx.addIssue({ code: 'custom', path: [index], message: result.error.issues[0]?.message ?? 'invalid' });
       }
     })
     .transform(value => value as [z.infer<A>, z.infer<B>]);
@@ -32,7 +32,7 @@ const points = z
   .min(2)
   .superRefine((points, ctx) => {
     points.forEach((p, i) => {
-      if (i && p[0] <= points[i - 1][0]) ctx.addIssue({ code: "custom", path: [i], message: "曲线横坐标必须递增" });
+      if (i && p[0] <= points[i - 1][0]) ctx.addIssue({ code: 'custom', path: [i], message: '曲线横坐标必须递增' });
     });
   });
 export const compositionGradeSchema = z
@@ -65,16 +65,16 @@ export const compositionPrintSchema = z
     preset: text
       .optional()
       .describe(
-        "Caller-defined key in printPresets; no built-in style presets. Resolve legacy presets with the originating style Skill.",
+        'Caller-defined key in printPresets; no built-in style presets. Resolve legacy presets with the originating style Skill.',
       ),
-    screen: z.enum(["dots", "lines"]).optional(),
+    screen: z.enum(['dots', 'lines']).optional(),
     cell: number.positive().optional(),
     amount: unit.optional(),
     misregistration: time.optional(),
     angles: z.array(number).length(3).optional(),
     saturationBoost: number.optional(),
     misregistrationY: number.optional(),
-    minimumCell: number.positive().optional().describe("Minimum raster cell size in output pixels; default one pixel."),
+    minimumCell: number.positive().optional().describe('Minimum raster cell size in output pixels; default one pixel.'),
   })
   .strict();
 const bloom = z.object({ amount: time, sigma: number.positive(), threshold: unit }).strict();
@@ -96,18 +96,18 @@ const vignette = z
     power: number.positive().optional(),
   })
   .strict();
-export const compositionEffectSchema = z.discriminatedUnion("kind", [
+export const compositionEffectSchema = z.discriminatedUnion('kind', [
   z
     .object({
-      kind: z.literal("push"),
+      kind: z.literal('push'),
       amount: number.min(-0.99),
-      direction: z.enum(["in", "out"]).optional(),
+      direction: z.enum(['in', 'out']).optional(),
       minimumDuration: time.optional(),
     })
     .strict(),
   z
     .object({
-      kind: z.literal("shake"),
+      kind: z.literal('shake'),
       amplitude: time,
       frequency: number.positive(),
       rotation: time.optional(),
@@ -119,7 +119,7 @@ export const compositionEffectSchema = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({
-      kind: z.literal("speedRamp"),
+      kind: z.literal('speedRamp'),
       at: number,
       pre: number.positive(),
       post: number.positive(),
@@ -129,11 +129,11 @@ export const compositionEffectSchema = z.discriminatedUnion("kind", [
       release: time.optional(),
     })
     .strict(),
-  z.object({ kind: z.literal("print"), ...compositionPrintSchema.shape }).strict(),
-  z.object({ kind: z.literal("bloom"), ...bloom.shape }).strict(),
-  z.object({ kind: z.literal("chroma"), ...chroma.shape }).strict(),
-  z.object({ kind: z.literal("grain"), ...grain.shape }).strict(),
-  z.object({ kind: z.literal("vignette"), ...vignette.shape }).strict(),
+  z.object({ kind: z.literal('print'), ...compositionPrintSchema.shape }).strict(),
+  z.object({ kind: z.literal('bloom'), ...bloom.shape }).strict(),
+  z.object({ kind: z.literal('chroma'), ...chroma.shape }).strict(),
+  z.object({ kind: z.literal('grain'), ...grain.shape }).strict(),
+  z.object({ kind: z.literal('vignette'), ...vignette.shape }).strict(),
 ]);
 const flash = z
   .object({
@@ -158,7 +158,7 @@ const bitmap = z
 const hit = z
   .object({
     time: number,
-    kind: text.describe("Authored event label; never implies visual effects."),
+    kind: text.describe('Authored event label; never implies visual effects.'),
     strength: unit,
     priority: number.optional(),
     flash: flash.optional(),
@@ -225,12 +225,12 @@ export const compositionDocumentSchema = z
             .boolean()
             .optional()
             .describe(
-              "Marks a source expected to show singing/speaking mouth movement. quality_report requires measured song placement and separate visual lip-sync evidence; this flag does not certify either.",
+              'Marks a source expected to show singing/speaking mouth movement. quality_report requires measured song placement and separate visual lip-sync evidence; this flag does not certify either.',
             ),
           alignment: qualityAlignmentSchema
             .optional()
             .describe(
-              "Versioned analyze_audio JSON for this shot; optional explicit repeat-chorus shift. Consumed by quality_report, not by the renderer.",
+              'Versioned analyze_audio JSON for this shot; optional explicit repeat-chorus shift. Consumed by quality_report, not by the renderer.',
             ),
           ...range,
           assetId: text,
@@ -238,12 +238,12 @@ export const compositionDocumentSchema = z
           speed: number.positive().optional(),
           transition: z
             .union([
-              z.enum(["cut", "flash", "whip", "dither"]),
+              z.enum(['cut', 'flash', 'whip', 'dither']),
               z
                 .object({
-                  kind: z.enum(["cut", "flash", "whip", "dither"]),
+                  kind: z.enum(['cut', 'flash', 'whip', 'dither']),
                   duration: number.positive().optional(),
-                  direction: z.enum(["left", "right"]).optional(),
+                  direction: z.enum(['left', 'right']).optional(),
                   blur: time.optional(),
                   maxBlur: time.optional(),
                   ditherCell: number.int().positive().optional(),
@@ -271,7 +271,7 @@ export const compositionDocumentSchema = z
             .strict()
             .optional()
             .describe(
-              "Source-normalized target center + offset, blended from authored center by explicit strength. Stateless symmetric smoothing in source seconds; absent detection uses authored center.",
+              'Source-normalized target center + offset, blended from authored center by explicit strength. Stateless symmetric smoothing in source seconds; absent detection uses authored center.',
             ),
           // Cropped exports retain the original shot's local clock and duration.
           offset: number.optional(),
@@ -281,7 +281,7 @@ export const compositionDocumentSchema = z
             .min(2)
             .optional()
             .describe(
-              "Optional ordered [shotLocalTime,sourceSeconds] controls. Large maps can be read with canvas_read_nodes compositionPage={part:timeMap,shotIndex,offset,limit}; shot pages report timeMapPointCount.",
+              'Optional ordered [shotLocalTime,sourceSeconds] controls. Large maps can be read with canvas_read_nodes compositionPage={part:timeMap,shotIndex,offset,limit}; shot pages report timeMapPointCount.',
             ),
         })
         .strict(),
@@ -312,17 +312,17 @@ export const compositionDocumentSchema = z
             .strict()
             .optional()
             .describe(
-              "Optional explicit occlusion coverage limit (above it this layer stays in front) and matte feather in design pixels. No coverage fallback or feather by default.",
+              'Optional explicit occlusion coverage limit (above it this layer stays in front) and matte feather in design pixels. No coverage fallback or feather by default.',
             ),
           tracking: z
             .boolean()
             .optional()
             .describe(
-              "Expose window.__openkinoComposition to browser code drafts before each seek; source PTS, camera and screen-pixel boxes. No appearance or trigger rules implied.",
+              'Expose window.__openkinoComposition to browser code drafts before each seek; source PTS, camera and screen-pixel boxes. No appearance or trigger rules implied.',
             ),
-          source: z.discriminatedUnion("kind", [
-            z.object({ kind: z.literal("png_sequence"), dir: text, startFrame: time.int().optional() }).strict(),
-            z.object({ kind: z.literal("code_draft"), nodeId: text }).strict(),
+          source: z.discriminatedUnion('kind', [
+            z.object({ kind: z.literal('png_sequence'), dir: text, startFrame: time.int().optional() }).strict(),
+            z.object({ kind: z.literal('code_draft'), nodeId: text }).strict(),
           ]),
         })
         .strict(),
@@ -379,7 +379,7 @@ export const compositionDocumentSchema = z
         loudness: z.object({ lufs: number, truePeak: number }).strict().optional(),
         audioMastering: z
           .object({
-            mode: z.enum(["preserve", "normalize"]),
+            mode: z.enum(['preserve', 'normalize']),
             lufs: number.min(-70).max(-5).optional(),
             truePeak: number.min(-9).max(0).optional(),
             lra: number.min(1).max(50).optional(),
@@ -388,7 +388,7 @@ export const compositionDocumentSchema = z
           .strict()
           .optional()
           .describe(
-            "preserve (default) keeps authored gain/dynamics, optional limiter only. normalize measures the whole film first and uses reproducible measured loudnorm parameters; range previews reuse the whole-film master.",
+            'preserve (default) keeps authored gain/dynamics, optional limiter only. normalize measures the whole film first and uses reproducible measured loudnorm parameters; range previews reuse the whole-film master.',
           ),
       })
       .strict(),
@@ -397,40 +397,40 @@ export const compositionDocumentSchema = z
   .superRefine((doc, ctx) => {
     const mastering = doc.finish.audioMastering;
     if (
-      mastering?.mode === "normalize" &&
+      mastering?.mode === 'normalize' &&
       (mastering.lufs === undefined || mastering.truePeak === undefined || mastering.lra === undefined)
     )
       ctx.addIssue({
-        code: "custom",
-        path: ["finish", "audioMastering"],
-        message: "normalize requires explicit lufs, truePeak and lra delivery targets",
+        code: 'custom',
+        path: ['finish', 'audioMastering'],
+        message: 'normalize requires explicit lufs, truePeak and lra delivery targets',
       });
-    for (const key of ["shots", "graphics"] as const)
+    for (const key of ['shots', 'graphics'] as const)
       doc[key].forEach((item, i) => {
         if (item.end <= item.start)
-          ctx.addIssue({ code: "custom", path: [key, i, "end"], message: "结束时间必须晚于开始时间" });
+          ctx.addIssue({ code: 'custom', path: [key, i, 'end'], message: '结束时间必须晚于开始时间' });
       });
-    for (const key of ["shots", "audio", "graphics"] as const)
+    for (const key of ['shots', 'audio', 'graphics'] as const)
       doc[key].forEach((item, i) => {
         if (i && item.start < doc[key][i - 1].start)
-          ctx.addIssue({ code: "custom", path: [key, i, "start"], message: "片段必须按开始时间排序" });
+          ctx.addIssue({ code: 'custom', path: [key, i, 'start'], message: '片段必须按开始时间排序' });
       });
     doc.audio.forEach((a, i) => {
       if (a.end !== undefined && a.end <= a.start)
-        ctx.addIssue({ code: "custom", path: ["audio", i, "end"], message: "音频结束时间必须晚于开始" });
+        ctx.addIssue({ code: 'custom', path: ['audio', i, 'end'], message: '音频结束时间必须晚于开始' });
       if (a.srcOut !== undefined && a.srcOut <= (a.srcIn ?? 0))
-        ctx.addIssue({ code: "custom", path: ["audio", i, "srcOut"], message: "音频源出点必须晚于入点" });
+        ctx.addIssue({ code: 'custom', path: ['audio', i, 'srcOut'], message: '音频源出点必须晚于入点' });
     });
     doc.shots.forEach((shot, i) => {
       if (shot.follow && !shot.subjectAnalysis)
-        ctx.addIssue({ code: "custom", path: ["shots", i, "follow"], message: "follow requires subjectAnalysis" });
+        ctx.addIssue({ code: 'custom', path: ['shots', i, 'follow'], message: 'follow requires subjectAnalysis' });
       if (i && shot.start < doc.shots[i - 1].end)
-        ctx.addIssue({ code: "custom", path: ["shots", i, "start"], message: "镜头不能重叠" });
+        ctx.addIssue({ code: 'custom', path: ['shots', i, 'start'], message: '镜头不能重叠' });
       if (shot.look && !Object.hasOwn(doc.looks ?? {}, shot.look))
-        ctx.addIssue({ code: "custom", path: ["shots", i, "look"], message: "未定义的 look" });
+        ctx.addIssue({ code: 'custom', path: ['shots', i, 'look'], message: '未定义的 look' });
       shot.timeMap?.forEach((p, j) => {
         if (j && p[0] <= shot.timeMap![j - 1][0])
-          ctx.addIssue({ code: "custom", path: ["shots", i, "timeMap", j], message: "时间映射横坐标必须递增" });
+          ctx.addIssue({ code: 'custom', path: ['shots', i, 'timeMap', j], message: '时间映射横坐标必须递增' });
       });
     });
   });
@@ -466,7 +466,7 @@ export function remapComposition(
     graphics: doc.graphics.map(graphic => ({
       ...graphic,
       source:
-        graphic.source.kind === "code_draft"
+        graphic.source.kind === 'code_draft'
           ? { ...graphic.source, nodeId: nodeId(graphic.source.nodeId) }
           : { ...graphic.source },
     })),
@@ -490,7 +490,7 @@ export function compositionAssetIds(doc: CompositionDocument): string[] {
 export const publicCompositionDocumentSchema = compositionDocumentSchema.safeExtend({
   graphics: z.array(
     compositionDocumentSchema.shape.graphics.element.safeExtend({
-      source: z.object({ kind: z.literal("code_draft"), nodeId: text }).strict(),
+      source: z.object({ kind: z.literal('code_draft'), nodeId: text }).strict(),
     }),
   ),
 });

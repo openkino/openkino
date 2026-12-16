@@ -1,10 +1,10 @@
-import type { CanvasEdge, GenerationConfig } from "../../../../../packages/shared/ipc/types";
-import type { LocalCli, LocalCliStatus } from "../../../../../packages/shared/media/local-cli-media";
+import type { CanvasEdge, GenerationConfig } from '../../../../../packages/shared/ipc/types';
+import type { LocalCli, LocalCliStatus } from '../../../../../packages/shared/media/local-cli-media';
 
 /** One reference image already resolved to an app-managed file. */
 export interface LocalCliReference {
   path: string;
-  role: Exclude<CanvasEdge["role"], "derived">;
+  role: Exclude<CanvasEdge['role'], 'derived'>;
 }
 
 /** A directory is the invocation identity: adapters create it non-recursively,
@@ -14,7 +14,7 @@ export interface LocalCliRunRequest {
   taskId: string;
   directory: string;
   assetDirectory: string;
-  kind: "image" | "video";
+  kind: 'image' | 'video';
   config: GenerationConfig;
   prompt: string;
   references: LocalCliReference[];

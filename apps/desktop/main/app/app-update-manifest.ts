@@ -1,4 +1,4 @@
-export const OPENKINO_SITE_ORIGIN = "https://openkino.app";
+export const OPENKINO_SITE_ORIGIN = 'https://openkino.app';
 
 const SEMVER_PATTERN =
   /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
@@ -17,7 +17,7 @@ function parseSemver(raw: string): ParsedSemver | null {
   const minor = Number(match[2]);
   const patch = Number(match[3]);
   if (!Number.isSafeInteger(major) || !Number.isSafeInteger(minor) || !Number.isSafeInteger(patch)) return null;
-  const prerelease = match[4] ? match[4].split(".") : [];
+  const prerelease = match[4] ? match[4].split('.') : [];
   return { major, minor, patch, prerelease };
 }
 
@@ -55,7 +55,7 @@ export function isAllowedDownloadUrl(rawUrl: string, siteOrigin = OPENKINO_SITE_
   try {
     const allowedOrigin = new URL(siteOrigin).origin;
     const parsed = new URL(rawUrl);
-    return parsed.protocol === "https:" && parsed.origin === allowedOrigin;
+    return parsed.protocol === 'https:' && parsed.origin === allowedOrigin;
   } catch {
     return false;
   }
@@ -64,7 +64,7 @@ export function isAllowedDownloadUrl(rawUrl: string, siteOrigin = OPENKINO_SITE_
 function resolveDownloadUrl(rawUrl: unknown, siteOrigin: string): string {
   const base = new URL(siteOrigin);
   const fallback = `${base.origin}/download/`;
-  if (typeof rawUrl !== "string" || !rawUrl.trim()) return fallback;
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return fallback;
   try {
     const resolved = new URL(rawUrl.trim(), base.origin);
     if (resolved.origin !== base.origin || resolved.protocol !== base.protocol) {
@@ -87,18 +87,18 @@ export function resolveManualUpdate(
   arch: string,
   siteOrigin = OPENKINO_SITE_ORIGIN,
 ): { version: string; downloadUrl: string } | null {
-  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) return null;
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) return null;
   const record = manifest as Record<string, unknown>;
   if (record.available !== true) return null;
-  const version = typeof record.version === "string" ? record.version.trim() : "";
+  const version = typeof record.version === 'string' ? record.version.trim() : '';
   if (!parseSemver(version) || !parseSemver(currentVersion)) return null;
   if (compareSemver(version, currentVersion) <= 0) return null;
 
   const entryKey =
-    platform === "win32" ? "winX64" : platform === "darwin" ? (arch === "x64" ? "macIntel" : "macArm64") : undefined;
+    platform === 'win32' ? 'winX64' : platform === 'darwin' ? (arch === 'x64' ? 'macIntel' : 'macArm64') : undefined;
   const entry = entryKey ? record[entryKey] : undefined;
   const rawUrl =
-    entry && typeof entry === "object" && !Array.isArray(entry) ? (entry as Record<string, unknown>).url : undefined;
+    entry && typeof entry === 'object' && !Array.isArray(entry) ? (entry as Record<string, unknown>).url : undefined;
 
   return {
     version,

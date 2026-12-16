@@ -1,4 +1,4 @@
-import type { CanvasEditPreparation } from "../../../../packages/shared/domain/canvas-edit-preparation";
+import type { CanvasEditPreparation } from '../../../../packages/shared/domain/canvas-edit-preparation';
 
 type Flush = () => Promise<boolean>;
 interface Entry {
@@ -91,7 +91,7 @@ function flushEntry(entry: Entry): Promise<boolean> {
  * Future calls still join the original operation, never submit duplicate writes.
  */
 export async function flushProjectDrafts(projectId: string, timeoutMs = 30_000): Promise<boolean> {
-  return (await flushProjectDraftEntries(projectId, timeoutMs)) === "ready";
+  return (await flushProjectDraftEntries(projectId, timeoutMs)) === 'ready';
 }
 
 /** Agent writes need to distinguish a still-running save from a rejected draft.
@@ -101,9 +101,9 @@ export async function prepareProjectDraftsForAgentWrite(
   annotationOperationId?: string,
   timeoutMs = 12_000,
 ): Promise<CanvasEditPreparation> {
-  if (annotationOperationId && !/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,159}$/.test(annotationOperationId)) return "drafts";
+  if (annotationOperationId && !/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,159}$/.test(annotationOperationId)) return 'drafts';
   const excluded = annotationOperationId
-    ? projects.get(projectId)?.get("image-editor-apply:" + annotationOperationId)
+    ? projects.get(projectId)?.get('image-editor-apply:' + annotationOperationId)
     : undefined;
   return flushProjectDraftEntries(projectId, timeoutMs, excluded);
 }
@@ -116,10 +116,10 @@ export async function flushProjectDraftsForAnnotationSave(
   timeoutMs = 12_000,
 ): Promise<boolean> {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,159}$/.test(operationId)) return false;
-  const excluded = projects.get(projectId)?.get("image-editor-apply:" + operationId);
+  const excluded = projects.get(projectId)?.get('image-editor-apply:' + operationId);
   // Other windows receive the preparation request too. With no matching owner
   // they receive no exemption and must flush every draft normally.
-  return (await flushProjectDraftEntries(projectId, timeoutMs, excluded)) === "ready";
+  return (await flushProjectDraftEntries(projectId, timeoutMs, excluded)) === 'ready';
 }
 
 /** Reference picking must retain its own explicit-Finish element draft. Only
@@ -134,12 +134,12 @@ export async function flushProjectDraftsForElementPicker(
 ): Promise<boolean> {
   if (
     !/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,159}$/.test(elementId) ||
-    ["constructor", "prototype", "__proto__"].includes(elementId)
+    ['constructor', 'prototype', '__proto__'].includes(elementId)
   )
     return false;
-  const excluded = projects.get(projectId)?.get("element-editor:" + elementId);
+  const excluded = projects.get(projectId)?.get('element-editor:' + elementId);
   if (!excluded) return false;
-  return (await flushProjectDraftEntries(projectId, timeoutMs, excluded)) === "ready";
+  return (await flushProjectDraftEntries(projectId, timeoutMs, excluded)) === 'ready';
 }
 
 async function flushProjectDraftEntries(
@@ -147,28 +147,28 @@ async function flushProjectDraftEntries(
   timeoutMs: number,
   excluded?: Entry,
 ): Promise<CanvasEditPreparation> {
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 30_000) return "drafts";
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 30_000) return 'drafts';
   const observed = new Set<Entry>();
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const entries = [...(projects.get(projectId)?.values() ?? [])].filter(
       entry => entry !== excluded && !observed.has(entry),
     );
-    if (!entries.length) return hasProjectDraftsExcept(projectId, excluded) ? "drafts" : "ready";
+    if (!entries.length) return hasProjectDraftsExcept(projectId, excluded) ? 'drafts' : 'ready';
     entries.forEach(entry => observed.add(entry));
     let timer: ReturnType<typeof setTimeout> | undefined;
     const complete = Promise.all(entries.map(flushEntry)).then((results): CanvasEditPreparation =>
-      results.every(Boolean) ? "ready" : "drafts",
+      results.every(Boolean) ? 'ready' : 'drafts',
     );
     const result = await Promise.race([
       complete,
       new Promise<CanvasEditPreparation>(resolve => {
-        timer = setTimeout(() => resolve("busy"), Math.max(1, deadline - Date.now()));
+        timer = setTimeout(() => resolve('busy'), Math.max(1, deadline - Date.now()));
       }),
     ]);
     clearTimeout(timer);
-    if (result !== "ready") return result;
-    if (Date.now() >= deadline) return "busy";
+    if (result !== 'ready') return result;
+    if (Date.now() >= deadline) return 'busy';
     // Include drafts mounted while another save was in flight.
   }
 }

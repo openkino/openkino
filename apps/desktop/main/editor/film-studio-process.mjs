@@ -11,17 +11,17 @@
 //   ← { type: 'quit' }                               stop
 //
 // Environment: OPENKINO_FILM_DIR (the film package), OPENFILM_HOME (Studio's state), PLAYWRIGHT_BROWSERS_PATH.
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 // Outbound fetch guard: Studio runs locally inside OpenKino and must never phone home to openfilm.dev or third-party CDNs.
 const rawFetch = globalThis.fetch;
 const allowedOrigin = process.env.OPENFILM_LIBRARY_URL ? new URL(process.env.OPENFILM_LIBRARY_URL).origin : null;
 globalThis.fetch = async (input, init) => {
-  const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   const url = new URL(raw);
   const local =
-    url.hostname === "127.0.0.1" || url.hostname === "localhost" || url.hostname === "::1" || url.hostname === "[::1]";
+    url.hostname === '127.0.0.1' || url.hostname === 'localhost' || url.hostname === '::1' || url.hostname === '[::1]';
   if (!local && url.origin !== allowedOrigin) {
     throw new Error(`Blocked outbound fetch in Film Studio: ${url.origin}${url.pathname}`);
   }
@@ -31,60 +31,62 @@ globalThis.fetch = async (input, init) => {
 const channel = process.parentPort
   ? {
       send: message => process.parentPort.postMessage(message),
-      listen: fn => process.parentPort.on("message", event => fn(event.data)),
+      listen: fn => process.parentPort.on('message', event => fn(event.data)),
     }
   : {
       send: message => {
         if (process.connected) process.send(message);
       },
-      listen: fn => process.on("message", fn),
+      listen: fn => process.on('message', fn),
     };
 
 const filmDir = process.env.OPENKINO_FILM_DIR;
-if (!filmDir) throw new Error("OPENKINO_FILM_DIR is not set");
-const { startStudio } = await import(pathToFileURL(join(filmDir, "studio", "server", "server.mjs")).href);
-const { launch } = await import(pathToFileURL(join(filmDir, "src", "host.mjs")).href);
+if (!filmDir) throw new Error('OPENKINO_FILM_DIR is not set');
+const { startStudio } = await import(pathToFileURL(join(filmDir, 'studio', 'server', 'server.mjs')).href);
+const { launch } = await import(pathToFileURL(join(filmDir, 'src', 'host.mjs')).href);
 
 /* Pages draw in Playwright's headless shell, shipped in PLAYWRIGHT_BROWSERS_PATH (Resources/film-browsers) */
 async function browser() {
   try {
     await (await launch()).close();
-    channel.send({ type: "browser", state: "ready" });
+    channel.send({ type: 'browser', state: 'ready' });
   } catch (e) {
-    channel.send({ type: "browser", state: "failed", message: e?.message ?? String(e) });
+    channel.send({ type: 'browser', state: 'failed', message: e?.message ?? String(e) });
   }
 }
 
 let studio = null;
 let exiting = false;
+
 async function quit() {
   if (exiting) return;
   exiting = true;
   await studio?.close().catch(() => {});
   process.exit(0);
 }
-process.on("disconnect", () => {
+
+process.on('disconnect', () => {
   void quit();
 });
 if (process.parentPort)
-  process.parentPort.on("close", () => {
+  process.parentPort.on('close', () => {
     void quit();
   });
 
 channel.listen(async message => {
-  if (message?.type === "quit") return quit();
-  if (message?.type !== "start") return;
+  if (message?.type === 'quit') return quit();
+  if (message?.type !== 'start') return;
   try {
     studio = await startStudio({
       key: message.key,
       port: 0,
       advertise: false,
       stays: true,
-      openBrowser: url => channel.send({ type: "open", url }),
+      openBrowser: url => channel.send({ type: 'open', url }),
     });
-    channel.send({ type: "ready", origin: studio.origin, filmOrigin: studio.filmOrigin });
+    channel.send({ type: 'ready', origin: studio.origin, filmOrigin: studio.filmOrigin });
   } catch (e) {
-    channel.send({ type: "failed", code: e?.code ?? null, message: e?.message ?? String(e) });
+    channel.send({ type: 'failed', code: e?.code ?? null, message: e?.message ?? String(e) });
     process.exit(1);
   }
   await browser();

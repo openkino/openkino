@@ -5,7 +5,7 @@ export const gatewayQuote = {
     unit_credits: 1.23,
     quantity: 10,
     input_seconds: 0,
-    input_billing: "input",
+    input_billing: 'input',
     reference_count: 0,
     reference_credits: 0,
     markup_bps: 10_000,

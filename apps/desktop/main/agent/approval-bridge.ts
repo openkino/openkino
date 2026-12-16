@@ -1,9 +1,9 @@
-import { randomUUID } from "node:crypto";
-import type { AgentPart } from "../../../../packages/shared/ipc/agent-chat-contract";
-import type { PaymentApproval } from "../../../../packages/shared/ipc/payment-approval";
+import { randomUUID } from 'node:crypto';
+import type { AgentPart } from '../../../../packages/shared/ipc/agent-chat-contract';
+import type { PaymentApproval } from '../../../../packages/shared/ipc/payment-approval';
 
-type ApprovalPart = Extract<AgentPart, { type: "approval" }>;
-type ApprovalState = ApprovalPart["state"];
+type ApprovalPart = Extract<AgentPart, { type: 'approval' }>;
+type ApprovalState = ApprovalPart['state'];
 
 export interface ApprovalBridgeOptions {
   appendPart(chatId: string, part: ApprovalPart): unknown;
@@ -17,7 +17,7 @@ export interface ApprovalBridgeOptions {
 }
 
 /** `adjust` is a refusal that carries the user's instructions for the agent. */
-export type ApprovalDecision = boolean | "always" | { adjust: string };
+export type ApprovalDecision = boolean | 'always' | { adjust: string };
 
 type PendingApproval = {
   chatId: string;
@@ -35,9 +35,9 @@ export class ApprovalBridge {
 
   constructor(private readonly options: ApprovalBridgeOptions) {}
 
-  request(chatId: string, kind: ApprovalPart["kind"], payload: ApprovalPart["payload"]): Promise<ApprovalDecision> {
+  request(chatId: string, kind: ApprovalPart['kind'], payload: ApprovalPart['payload']): Promise<ApprovalDecision> {
     const id = randomUUID();
-    let settle!: Pick<PendingApproval, "resolve" | "reject">;
+    let settle!: Pick<PendingApproval, 'resolve' | 'reject'>;
     const promise = new Promise<ApprovalDecision>((resolve, reject) => {
       settle = { resolve, reject };
     });
@@ -45,14 +45,14 @@ export class ApprovalBridge {
     const written = Promise.resolve(
       this.options.appendPart(
         chatId,
-        kind === "payment"
-          ? { type: "approval", id, kind, payload: payload as PaymentApproval, state: "pending" }
+        kind === 'payment'
+          ? { type: 'approval', id, kind, payload: payload as PaymentApproval, state: 'pending' }
           : {
-              type: "approval",
+              type: 'approval',
               id,
               kind,
-              payload: payload as Extract<ApprovalPart, { kind: "permission" }>["payload"],
-              state: "pending",
+              payload: payload as Extract<ApprovalPart, { kind: 'permission' }>['payload'],
+              state: 'pending',
             },
       ),
     ).then(
@@ -69,8 +69,8 @@ export class ApprovalBridge {
       chatId,
       written,
       allowAdjust:
-        kind === "payment" ||
-        (payload as Extract<ApprovalPart, { kind: "permission" }>["payload"]).allowAdjust === true,
+        kind === 'payment' ||
+        (payload as Extract<ApprovalPart, { kind: 'permission' }>['payload']).allowAdjust === true,
       ...settle,
     });
     this.options.onWaiting?.(this.pending.size, chatId);
@@ -89,15 +89,15 @@ export class ApprovalBridge {
       throw new Error(`Approval ${id} cannot be adjusted`);
     this.pending.delete(id);
     this.options.onWaiting?.(this.pending.size, pending.chatId);
-    this.options.updatePart(pending.chatId, id, {
-      state: approved ? "approved" : "denied",
+    void this.options.updatePart(pending.chatId, id, {
+      state: approved ? 'approved' : 'denied',
       decidedAt: Date.now(),
       ...(feedback === undefined ? {} : { feedback }),
     });
-    pending.resolve(feedback !== undefined ? { adjust: feedback } : approved && always ? "always" : approved);
+    pending.resolve(feedback !== undefined ? { adjust: feedback } : approved && always ? 'always' : approved);
   }
 
-  cancelChat(chatId: string, reason: unknown = new ApprovalCancelled("Agent chat cancelled")): void {
+  cancelChat(chatId: string, reason: unknown = new ApprovalCancelled('Agent chat cancelled')): void {
     const cancelled = [...this.pending.entries()].filter(([, pending]) => pending.chatId === chatId);
     for (const [id, pending] of cancelled) {
       this.pending.delete(id);
@@ -106,7 +106,7 @@ export class ApprovalBridge {
     if (cancelled.length) this.options.onWaiting?.(this.pending.size, chatId);
     for (const [id, pending] of cancelled)
       void pending.written.then(written => {
-        if (written) return this.options.updatePart(chatId, id, { state: "cancelled", decidedAt: Date.now() });
+        if (written) return this.options.updatePart(chatId, id, { state: 'cancelled', decidedAt: Date.now() });
       });
   }
 }

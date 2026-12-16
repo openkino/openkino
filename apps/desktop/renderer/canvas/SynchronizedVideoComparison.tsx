@@ -1,19 +1,19 @@
-import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
-import { nextFrame } from "./next-frame";
-import { IconButton } from "./ui";
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import type { MediaAsset } from "../../../../packages/shared/ipc/types";
+import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import { nextFrame } from './next-frame';
+import { IconButton } from './ui';
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import type { MediaAsset } from '../../../../packages/shared/ipc/types';
 import {
   comparisonFrame,
   lastComparisonFrame,
   type VideoComparisonConfig,
   type VideoComparisonRequest,
   type VideoComparisonState,
-} from "../../../../packages/shared/media/video-comparison";
+} from '../../../../packages/shared/media/video-comparison';
 
-type PlaybackError = "play" | "sync" | "range" | "load";
+type PlaybackError = 'play' | 'sync' | 'range' | 'load';
 
 export interface VideoComparisonHandle {
   read(): VideoComparisonState;
@@ -30,7 +30,7 @@ export const SynchronizedVideoComparison = forwardRef<
     config?: VideoComparisonConfig;
     comparisonId?: string;
   }
->(function SynchronizedVideoComparison({ current, selected, config, comparisonId = "versions" }, ref) {
+>(function SynchronizedVideoComparison({ current, selected, config, comparisonId = 'versions' }, ref) {
   const t = useDesktopMessage();
   const left = useRef<HTMLVideoElement>(null),
     right = useRef<HTMLVideoElement>(null);
@@ -52,7 +52,7 @@ export const SynchronizedVideoComparison = forwardRef<
     playing: false,
     starting: false,
     error: undefined as PlaybackError | undefined,
-    audioSource: (config?.audioSource ?? "mute") as VideoComparisonConfig["audioSource"],
+    audioSource: (config?.audioSource ?? 'mute') as VideoComparisonConfig['audioSource'],
     epoch: 0,
     wanted: false,
     painted: false,
@@ -62,8 +62,8 @@ export const SynchronizedVideoComparison = forwardRef<
     rightIn = config?.right.in ?? 0;
   const update = () => render(value => value + 1);
   const applyAudio = () => {
-    if (left.current) left.current.muted = live.current.audioSource !== "left";
-    if (right.current) right.current.muted = live.current.audioSource !== "right";
+    if (left.current) left.current.muted = live.current.audioSource !== 'left';
+    if (right.current) right.current.muted = live.current.audioSource !== 'right';
   };
   const read = (): VideoComparisonState => {
     const value = live.current,
@@ -99,7 +99,7 @@ export const SynchronizedVideoComparison = forwardRef<
       driftFrames: drift,
       left: media(a, 0),
       right: media(b, 1),
-      error: value.error ? t(`videoComparison.error.${value.error}`) : "",
+      error: value.error ? t(`videoComparison.error.${value.error}`) : '',
     };
   };
   const pause = () => {
@@ -144,7 +144,7 @@ export const SynchronizedVideoComparison = forwardRef<
     const value = live.current,
       a = left.current,
       b = right.current;
-    if (!value.duration || !a || !b) throw Error("视频尚未加载，请等待后重试");
+    if (!value.duration || !a || !b) throw Error('视频尚未加载，请等待后重试');
     value.error = undefined;
     if (value.time >= (config ? lastComparisonFrame(value.duration, fps) / fps : value.duration)) seek(0);
     const epoch = ++value.epoch;
@@ -167,49 +167,49 @@ export const SynchronizedVideoComparison = forwardRef<
     } catch {
       if (epoch !== value.epoch) return;
       pause();
-      value.error = "play";
+      value.error = 'play';
       update();
-      throw Error(t("videoComparison.error.play"));
+      throw Error(t('videoComparison.error.play'));
     }
   };
   const control = async (request: VideoComparisonRequest, signal: AbortSignal) => {
     signal.throwIfAborted();
-    if (request.comparisonId !== comparisonId) throw Error("同步比较已关闭或切换，请读取当前比较标识");
-    if (request.command === "play") {
+    if (request.comparisonId !== comparisonId) throw Error('同步比较已关闭或切换，请读取当前比较标识');
+    if (request.command === 'play') {
       const abort = () => pause();
-      signal.addEventListener("abort", abort, { once: true });
+      signal.addEventListener('abort', abort, { once: true });
       try {
         await play();
       } finally {
-        signal.removeEventListener("abort", abort);
+        signal.removeEventListener('abort', abort);
       }
-    } else if (request.command === "close") pause();
-    else if (request.command === "pause") {
+    } else if (request.command === 'close') pause();
+    else if (request.command === 'pause') {
       pause();
       seek(Math.round((left.current!.currentTime - leftIn) * fps) / fps);
-    } else if (request.command === "seek" || request.command === "step") {
+    } else if (request.command === 'seek' || request.command === 'step') {
       pause();
-      seek((request.command === "seek" ? request.frame : live.current.frame + request.direction) / fps);
-    } else if (request.command === "set_audio") {
+      seek((request.command === 'seek' ? request.frame : live.current.frame + request.direction) / fps);
+    } else if (request.command === 'set_audio') {
       live.current.audioSource = request.audioSource;
       applyAudio();
       update();
     }
-    if (["seek", "step", "pause"].includes(request.command)) {
+    if (['seek', 'step', 'pause'].includes(request.command)) {
       const revision = seekRevision.current;
       // Receipt follows decoded PTS and paired paint, never just currentTime assignment.
       while (!read().ready || !read().synchronized) {
         signal.throwIfAborted();
         if (!mounted.current || revision !== seekRevision.current)
-          throw Error("比较已关闭或用户已移动播放头，请读取当前状态");
+          throw Error('比较已关闭或用户已移动播放头，请读取当前状态');
         if (live.current.error) throw Error(t(`videoComparison.error.${live.current.error}`));
         await nextFrame();
       }
       if (!mounted.current || revision !== seekRevision.current)
-        throw Error("比较已关闭或用户已移动播放头，请读取当前状态");
+        throw Error('比较已关闭或用户已移动播放头，请读取当前状态');
     }
     signal.throwIfAborted();
-    return { ...read(), open: request.command !== "close" };
+    return { ...read(), open: request.command !== 'close' };
   };
   useImperativeHandle(ref, () => ({ read, control }));
   const paint = () => {
@@ -226,7 +226,7 @@ export const SynchronizedVideoComparison = forwardRef<
           canvas.width = source.width;
           canvas.height = source.height;
         }
-        canvas.getContext("2d")?.drawImage(source, 0, 0);
+        canvas.getContext('2d')?.drawImage(source, 0, 0);
       }
     }
     displayedPts.current = [a, b];
@@ -266,7 +266,7 @@ export const SynchronizedVideoComparison = forwardRef<
         } catch {
           if (epoch === value.epoch) {
             pause();
-            value.error = "sync";
+            value.error = 'sync';
             update();
           }
         }
@@ -291,12 +291,12 @@ export const SynchronizedVideoComparison = forwardRef<
         presentedAt.current[index] = metadata.presentationTime ?? performance.now();
         fresh.current[index] = presentedAt.current[index] >= seekAt.current[index] && !video.seeking;
         if (config) {
-          const buffer = (staged.current[index] ??= document.createElement("canvas"));
+          const buffer = (staged.current[index] ??= document.createElement('canvas'));
           if (buffer.width !== video.videoWidth || buffer.height !== video.videoHeight) {
             buffer.width = video.videoWidth;
             buffer.height = video.videoHeight;
           }
-          buffer.getContext("2d")?.drawImage(video, 0, 0);
+          buffer.getContext('2d')?.drawImage(video, 0, 0);
         }
         paint();
         callbacks[index] = video.requestVideoFrameCallback(received);
@@ -344,7 +344,7 @@ export const SynchronizedVideoComparison = forwardRef<
     const available = Math.min(a - leftIn, b - rightIn);
     if (available <= 0 || (config && config.duration > available + 1e-6)) {
       pause();
-      live.current.error = "range";
+      live.current.error = 'range';
       update();
       return;
     }
@@ -357,7 +357,7 @@ export const SynchronizedVideoComparison = forwardRef<
   };
   const failed = () => {
     pause();
-    live.current.error = "load";
+    live.current.error = 'load';
     update();
   };
   const value = live.current;
@@ -368,47 +368,47 @@ export const SynchronizedVideoComparison = forwardRef<
       event.metaKey ||
       event.ctrlKey ||
       event.altKey ||
-      target?.closest("input, select, textarea, [role=radio]") ||
-      (target?.closest("button") && event.key === " ")
+      target?.closest('input, select, textarea, [role=radio]') ||
+      (target?.closest('button') && event.key === ' ')
     )
       return;
-    if (event.key === " ") {
+    if (event.key === ' ') {
       event.preventDefault();
       if (value.playing || value.starting) {
         pause();
         seek(Math.round((left.current!.currentTime - leftIn) * fps) / fps);
       } else void play().catch(() => {});
-    } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
       pause();
-      seek((value.frame + (event.key === "ArrowLeft" ? -1 : 1)) / fps);
+      seek((value.frame + (event.key === 'ArrowLeft' ? -1 : 1)) / fps);
     }
   };
   useEffect(() => {
     if (!config) return;
     const handler = (event: KeyboardEvent) => keys.current(event);
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
   }, []);
   return (
-    <div className="code-media-synchronized-videos">
-      <div className="code-media-version-comparison">
+    <div className='code-media-synchronized-videos'>
+      <div className='code-media-version-comparison'>
         {(
           [
             {
               video: left,
               canvas: leftCanvas,
               asset: current,
-              key: "left",
-              label: t(config ? "videoComparison.video.left" : "videoComparison.current"),
+              key: 'left',
+              label: t(config ? 'videoComparison.video.left' : 'videoComparison.current'),
               offset: leftIn,
             },
             {
               video: right,
               canvas: rightCanvas,
               asset: selected,
-              key: "right",
-              label: t(config ? "videoComparison.video.right" : "videoComparison.selected"),
+              key: 'right',
+              label: t(config ? 'videoComparison.video.right' : 'videoComparison.selected'),
               offset: rightIn,
             },
           ] as const
@@ -417,7 +417,7 @@ export const SynchronizedVideoComparison = forwardRef<
             <figcaption
               title={
                 config
-                  ? t("videoComparison.caption", {
+                  ? t('videoComparison.caption', {
                       side: side.label,
                       name: side.asset.name,
                       offset: side.offset,
@@ -428,12 +428,12 @@ export const SynchronizedVideoComparison = forwardRef<
             >
               {config ? side.asset.name : side.label}
             </figcaption>
-            <div className={config ? "video-comparison-frame" : undefined}>
+            <div className={config ? 'video-comparison-frame' : undefined}>
               <video
                 ref={side.video}
                 playsInline
-                muted={value.audioSource !== (side.video === left ? "left" : "right")}
-                preload="auto"
+                muted={value.audioSource !== (side.video === left ? 'left' : 'right')}
+                preload='auto'
                 src={resolveMediaUrl(`studio-media://asset/${encodeURIComponent(side.asset.id)}`)}
                 onLoadedMetadata={loaded}
                 onSeeked={() => {
@@ -449,10 +449,10 @@ export const SynchronizedVideoComparison = forwardRef<
           </figure>
         ))}
       </div>
-      <div className="code-media-sync-controls" aria-label={t("videoComparison.controls")}>
-        <div className="sync-transport">
+      <div className='code-media-sync-controls' aria-label={t('videoComparison.controls')}>
+        <div className='sync-transport'>
           <IconButton
-            label={t("videoComparison.previous")}
+            label={t('videoComparison.previous')}
             disabled={!value.duration || value.frame <= 0}
             onClick={() => {
               pause();
@@ -462,8 +462,8 @@ export const SynchronizedVideoComparison = forwardRef<
             <SkipBack size={16} />
           </IconButton>
           <IconButton
-            label={t(value.playing || value.starting ? "videoComparison.pause" : "videoComparison.play")}
-            className="sync-play"
+            label={t(value.playing || value.starting ? 'videoComparison.pause' : 'videoComparison.play')}
+            className='sync-play'
             disabled={!value.duration}
             onClick={() => {
               if (value.playing || value.starting) {
@@ -475,7 +475,7 @@ export const SynchronizedVideoComparison = forwardRef<
             {value.playing || value.starting ? <Pause size={16} /> : <Play size={16} />}
           </IconButton>
           <IconButton
-            label={t("videoComparison.next")}
+            label={t('videoComparison.next')}
             disabled={!value.duration || value.frame >= lastComparisonFrame(value.duration, fps)}
             onClick={() => {
               pause();
@@ -486,8 +486,8 @@ export const SynchronizedVideoComparison = forwardRef<
           </IconButton>
         </div>
         <input
-          type="range"
-          aria-label={t("videoComparison.seek")}
+          type='range'
+          aria-label={t('videoComparison.seek')}
           min={0}
           max={config ? lastComparisonFrame(value.duration, fps) / fps : value.duration || 0}
           step={config ? 1 / fps : 0.01}
@@ -498,22 +498,22 @@ export const SynchronizedVideoComparison = forwardRef<
             seek(Number(event.target.value));
           }}
         />
-        <output aria-label={t("videoComparison.time")}>
+        <output aria-label={t('videoComparison.time')}>
           {value.time.toFixed(2)}
-          <span className="sync-frame">
-            {" "}
+          <span className='sync-frame'>
+            {' '}
             / {value.duration.toFixed(2)} · {value.frame}f
           </span>
         </output>
-        <div className="sync-audio" role="radiogroup" aria-label={t("videoComparison.audio")}>
-          {(["left", "right", "mute"] as const).map(key => (
+        <div className='sync-audio' role='radiogroup' aria-label={t('videoComparison.audio')}>
+          {(['left', 'right', 'mute'] as const).map(key => (
             <button
               key={key}
-              type="button"
-              role="radio"
+              type='button'
+              role='radio'
               aria-checked={value.audioSource === key}
               aria-label={t(`videoComparison.audioLabel.${key}`)}
-              className={value.audioSource === key ? "active" : undefined}
+              className={value.audioSource === key ? 'active' : undefined}
               onClick={() => {
                 value.audioSource = key;
                 applyAudio();
@@ -525,9 +525,9 @@ export const SynchronizedVideoComparison = forwardRef<
           ))}
         </div>
       </div>
-      {config && !read().synchronized && <p className="code-media-sync-hint">{t("videoComparison.waiting")}</p>}
+      {config && !read().synchronized && <p className='code-media-sync-hint'>{t('videoComparison.waiting')}</p>}
       {value.error && (
-        <p role="alert" className="code-media-error">
+        <p role='alert' className='code-media-error'>
           {t(`videoComparison.error.${value.error}`)}
         </p>
       )}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AgentAttachment,
   AgentChatActions,
@@ -8,8 +8,8 @@ import type {
   AgentSessionModes,
   AgentSessionConfig,
   AgentUserReference,
-} from "../../../../packages/shared/ipc/agent-chat-contract";
-import { LOCAL_AGENT_NAMES } from "../../../../packages/shared/ipc/agent-chat-contract";
+} from '../../../../packages/shared/ipc/agent-chat-contract';
+import { LOCAL_AGENT_NAMES } from '../../../../packages/shared/ipc/agent-chat-contract';
 
 /** A send waiting in the renderer's queue for the running turn to finish. */
 export interface PendingAgentSend {
@@ -57,7 +57,7 @@ export function useAgentChatIpcRuntime(initialState: AgentChatState, onSelectSou
       if (event.seq <= lastSeq.current) return;
       lastSeq.current = event.seq;
       // The main process owns the running state; a chat reopened mid-turn learns it ended only from here.
-      if (event.type === "running") {
+      if (event.type === 'running') {
         const running = event.running as boolean;
         setState(current => ({ ...current, running }));
         if (!dispatching.current) {
@@ -65,27 +65,27 @@ export function useAgentChatIpcRuntime(initialState: AgentChatState, onSelectSou
           if (!running) drainRef.current();
         }
       }
-      if (event.type === "message")
+      if (event.type === 'message')
         setState(current => {
           const message = event.message as AgentMessage;
           if (current.messages.some(item => item.id === message.id))
             return { ...current, messages: current.messages.map(item => (item.id === message.id ? message : item)) };
           return { ...current, messages: [...current.messages, message] };
         });
-      if (event.type === "retracted")
+      if (event.type === 'retracted')
         setState(current => ({
           ...current,
           messages: current.messages.filter(message => !(event.messageIds as string[]).includes(message.id)),
         }));
-      if (event.type === "modes") setState(current => ({ ...current, modes: event.modes as AgentSessionModes }));
-      if (event.type === "config") setState(current => ({ ...current, config: event.config as AgentSessionConfig }));
-      if (event.type === "plan") setState(current => ({ ...current, plan: event.plan as AgentChatState["plan"] }));
-      if (event.type === "stalled")
-        setState(current => ({ ...current, stalled: event.stalled as AgentChatState["stalled"] }));
-      if (event.type === "elicitation")
-        setState(current => ({ ...current, elicitation: event.elicitation as AgentChatState["elicitation"] }));
+      if (event.type === 'modes') setState(current => ({ ...current, modes: event.modes as AgentSessionModes }));
+      if (event.type === 'config') setState(current => ({ ...current, config: event.config as AgentSessionConfig }));
+      if (event.type === 'plan') setState(current => ({ ...current, plan: event.plan as AgentChatState['plan'] }));
+      if (event.type === 'stalled')
+        setState(current => ({ ...current, stalled: event.stalled as AgentChatState['stalled'] }));
+      if (event.type === 'elicitation')
+        setState(current => ({ ...current, elicitation: event.elicitation as AgentChatState['elicitation'] }));
       // A part the message does not have yet is a new one, appended in stream order.
-      if (event.type === "part")
+      if (event.type === 'part')
         setState(current => ({
           ...current,
           messages: current.messages.map(message => {
@@ -93,22 +93,22 @@ export function useAgentChatIpcRuntime(initialState: AgentChatState, onSelectSou
             const id = (event.part as AgentPart & { id: string }).id;
             return {
               ...message,
-              parts: message.parts.some(part => "id" in part && part.id === id)
-                ? message.parts.map(part => ("id" in part && part.id === id ? (event.part as AgentPart) : part))
+              parts: message.parts.some(part => 'id' in part && part.id === id)
+                ? message.parts.map(part => ('id' in part && part.id === id ? (event.part as AgentPart) : part))
                 : [...message.parts, event.part as AgentPart],
             };
           }),
         }));
     });
     // The first send starts the session itself and shows any failure, so a failed warm-up only leaves the menu shorter.
-    window.studio.agentInvoke!({ chatId: state.sessionId, method: "prepareChat" }).catch(console.error);
+    window.studio.agentInvoke!({ chatId: state.sessionId, method: 'prepareChat' }).catch(console.error);
     return () => {
       mounted.current = false;
       unsubscribe();
     };
   }, [state.sessionId]);
   const invoke = useCallback(
-    (request: import("../../../../packages/shared/ipc/agent-ipc").AgentIpcRequest) =>
+    (request: import('../../../../packages/shared/ipc/agent-ipc').AgentIpcRequest) =>
       window.studio.agentInvoke!(request),
     [],
   );
@@ -150,7 +150,7 @@ export function useAgentChatIpcRuntime(initialState: AgentChatState, onSelectSou
       dispatching.current = true;
       setState(current => ({ ...current, running: true, error: undefined, failedSend: undefined, notice: undefined }));
       try {
-        await invoke({ chatId: state.sessionId, method: "send", text, attachments, references });
+        await invoke({ chatId: state.sessionId, method: 'send', text, attachments, references });
       } catch (error) {
         busy.current = false;
         dispatching.current = false;
@@ -176,11 +176,11 @@ export function useAgentChatIpcRuntime(initialState: AgentChatState, onSelectSou
     };
     const stop = async () => {
       stopping.current = true;
-      await invoke({ chatId: state.sessionId, method: "cancel" }).catch(report);
+      await invoke({ chatId: state.sessionId, method: 'cancel' }).catch(report);
     };
     const queue: AgentPromptQueue = {
       items: [],
-      steerable: state.source !== "cloud",
+      steerable: state.source !== 'cloud',
       paused: false,
       setPaused: next => {
         writePaused(next);
@@ -208,7 +208,7 @@ export function useAgentChatIpcRuntime(initialState: AgentChatState, onSelectSou
           return;
         }
         // Steering carries text only, so a send with files jumps the queue instead.
-        if (state.source === "cloud" || item.attachments?.length) {
+        if (state.source === 'cloud' || item.attachments?.length) {
           writeItems([item, ...without(id)]);
           jumping.current = true;
           void stop();
@@ -217,7 +217,7 @@ export function useAgentChatIpcRuntime(initialState: AgentChatState, onSelectSou
         writeItems(without(id));
         const putBack = () => writeItems([item, ...itemsRef.current]);
         void Promise.resolve(
-          invoke({ chatId: state.sessionId, method: "steer", text: item.text, references: item.references }),
+          invoke({ chatId: state.sessionId, method: 'steer', text: item.text, references: item.references }),
         ).then(
           accepted => {
             if (accepted) return;
@@ -242,12 +242,12 @@ export function useAgentChatIpcRuntime(initialState: AgentChatState, onSelectSou
       },
       cancel: stop,
       resolveApproval: async (id, approved, always, feedback) => {
-        await invoke({ chatId: state.sessionId, method: "resolveApproval", id, approved, always, feedback }).catch(
+        await invoke({ chatId: state.sessionId, method: 'resolveApproval', id, approved, always, feedback }).catch(
           report,
         );
       },
       respondToElicitation: async (id, answer) => {
-        await invoke({ chatId: state.sessionId, method: "respondToElicitation", id, answer }).then(
+        await invoke({ chatId: state.sessionId, method: 'respondToElicitation', id, answer }).then(
           () => setState(current => ({ ...current, elicitation: undefined })),
           report,
         );
@@ -255,20 +255,20 @@ export function useAgentChatIpcRuntime(initialState: AgentChatState, onSelectSou
       pickElicitationFiles: async (id, field, uploadedPaths) =>
         (await invoke({
           chatId: state.sessionId,
-          method: "pickElicitationFiles",
+          method: 'pickElicitationFiles',
           id,
           field,
           uploadedPaths,
-        })) as import("../../../../packages/shared/ipc/agent-chat-contract").AgentFormOption[],
+        })) as import('../../../../packages/shared/ipc/agent-chat-contract').AgentFormOption[],
       selectSource: async (source, model) => {
-        await invoke({ chatId: state.sessionId, method: "selectSource", source, model }).then(
+        await invoke({ chatId: state.sessionId, method: 'selectSource', source, model }).then(
           next => onSelectSource(next as AgentChatState),
           report,
         );
       },
       // A rejected mode leaves any running turn alone, so it does not go through report.
       setMode: async modeId => {
-        await invoke({ chatId: state.sessionId, method: "setMode", modeId }).catch((error: unknown) =>
+        await invoke({ chatId: state.sessionId, method: 'setMode', modeId }).catch((error: unknown) =>
           setState(current => ({ ...current, error: error instanceof Error ? error.message : String(error) })),
         );
       },
@@ -278,14 +278,14 @@ export function useAgentChatIpcRuntime(initialState: AgentChatState, onSelectSou
         const name = LOCAL_AGENT_NAMES[state.source as keyof typeof LOCAL_AGENT_NAMES];
         setState(current => ({
           ...current,
-          notice: `${name} 正在${switchAccount ? "切换账号" : "登录"}：请在打开的浏览器窗口里完成登录`,
+          notice: `${name} 正在${switchAccount ? '切换账号' : '登录'}：请在打开的浏览器窗口里完成登录`,
         }));
         try {
-          await invoke({ chatId: state.sessionId, method: "signIn", ...(switchAccount ? { switchAccount } : {}) });
+          await invoke({ chatId: state.sessionId, method: 'signIn', ...(switchAccount ? { switchAccount } : {}) });
         } catch (error) {
           setState(current => ({
             ...current,
-            notice: `${name} ${switchAccount ? "切换账号" : "登录"}没有完成：${error instanceof Error ? error.message : String(error)}`,
+            notice: `${name} ${switchAccount ? '切换账号' : '登录'}没有完成：${error instanceof Error ? error.message : String(error)}`,
           }));
           throw error;
         }
@@ -293,7 +293,7 @@ export function useAgentChatIpcRuntime(initialState: AgentChatState, onSelectSou
       },
       setConfigOption: async (id, value) => {
         try {
-          await invoke({ chatId: state.sessionId, method: "setConfigOption", id, value });
+          await invoke({ chatId: state.sessionId, method: 'setConfigOption', id, value });
           return true;
         } catch (error: unknown) {
           setState(current => ({ ...current, error: error instanceof Error ? error.message : String(error) }));

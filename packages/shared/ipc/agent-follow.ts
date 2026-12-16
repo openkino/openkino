@@ -1,5 +1,5 @@
-import { fitViewport, selectionBounds, type Bounds } from "../domain/geometry";
-import type { Viewport } from "./types";
+import { fitViewport, selectionBounds, type Bounds } from '../domain/geometry';
+import type { Viewport } from './types';
 
 /** Where the canvas should glide so the user sees what an Agent just touched.
  * Undefined when those nodes already sit comfortably inside the view. */
@@ -85,12 +85,12 @@ export function glidePlan(
 
 /** Node ids a successful Agent write reports (nodeId, nodeIds, outputs[].nodeId). */
 export function touchedNodeIds(result: unknown): string[] {
-  if (!result || typeof result !== "object") return [];
+  if (!result || typeof result !== 'object') return [];
   const value = result as { nodeId?: unknown; nodeIds?: unknown; outputs?: unknown };
   const ids = [
     value.nodeId,
     ...(Array.isArray(value.nodeIds) ? value.nodeIds : []),
     ...(Array.isArray(value.outputs) ? value.outputs.map(output => (output as { nodeId?: unknown })?.nodeId) : []),
   ];
-  return [...new Set(ids.filter((id): id is string => typeof id === "string"))].slice(0, 50);
+  return [...new Set(ids.filter((id): id is string => typeof id === 'string'))].slice(0, 50);
 }

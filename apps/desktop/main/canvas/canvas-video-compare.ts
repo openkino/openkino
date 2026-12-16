@@ -1,19 +1,19 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import sharp, { type OverlayOptions } from "sharp";
-import type { MediaAsset } from "../../../../packages/shared/ipc/types";
-import { AgentVideoPreviewError, runAgentVideoTool } from "./canvas-video-decoder";
-import { inspectCanvasVideo, type CanvasVideoPreview, type CanvasVideoPreviewInput } from "./canvas-video-preview";
-import type { VideoFrameCache } from "../media/video-frame-cache";
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import sharp, { type OverlayOptions } from 'sharp';
+import type { MediaAsset } from '../../../../packages/shared/ipc/types';
+import { AgentVideoPreviewError, runAgentVideoTool } from './canvas-video-decoder';
+import { inspectCanvasVideo, type CanvasVideoPreview, type CanvasVideoPreviewInput } from './canvas-video-preview';
+import type { VideoFrameCache } from '../media/video-frame-cache';
 
-const localInput = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm"];
+const localInput = ['-protocol_whitelist', 'file', '-format_whitelist', 'mov,matroska,webm'];
 
 async function managedFile(asset: MediaAsset, assetRoot: string) {
   const root = await fs.realpath(assetRoot),
     file = await fs.realpath(asset.path);
   const relative = path.relative(root, file);
-  if (!relative || path.isAbsolute(relative) || relative.startsWith(".."))
-    throw new AgentVideoPreviewError("视频路径不在托管素材目录内");
+  if (!relative || path.isAbsolute(relative) || relative.startsWith('..'))
+    throw new AgentVideoPreviewError('视频路径不在托管素材目录内');
   return file;
 }
 
@@ -34,17 +34,17 @@ export async function detectVideoCuts(
   const probe = JSON.parse(
     (
       await runAgentVideoTool(
-        "ffprobe",
+        'ffprobe',
         [
-          "-v",
-          "error",
+          '-v',
+          'error',
           ...localInput,
-          "-select_streams",
-          "v:0",
-          "-show_entries",
-          "stream=avg_frame_rate,duration",
-          "-of",
-          "json",
+          '-select_streams',
+          'v:0',
+          '-show_entries',
+          'stream=avg_frame_rate,duration',
+          '-of',
+          'json',
           file,
         ],
         signal,
@@ -53,30 +53,30 @@ export async function detectVideoCuts(
       )
     ).stdout.toString(),
   );
-  const [num, den] = String(probe.streams[0].avg_frame_rate).split("/").map(Number);
+  const [num, den] = String(probe.streams[0].avg_frame_rate).split('/').map(Number);
   // Video stream duration, not the container: audio tails are not part of the picture.
   const fps = num / den,
     duration = Number(probe.streams[0].duration);
   const { timestamps } = await runAgentVideoTool(
-    "ffmpeg",
+    'ffmpeg',
     [
-      "-v",
-      "error",
+      '-v',
+      'error',
       ...localInput,
-      "-i",
+      '-i',
       file,
-      "-an",
-      "-vf",
+      '-an',
+      '-vf',
       `select='gt(scene,${threshold})',metadata=print:file='pipe\\:3'`,
-      "-f",
-      "null",
-      "-",
+      '-f',
+      'null',
+      '-',
     ],
     signal,
     120_000,
     true,
   );
-  const cuts: VideoCuts["cuts"] = [];
+  const cuts: VideoCuts['cuts'] = [];
   for (const block of timestamps.split(/\n(?=frame:)/)) {
     const time = Number(/pts_time:([0-9.]+)/.exec(block)?.[1]),
       score = Number(/lavfi\.scene_score=([0-9.]+)/.exec(block)?.[1]);
@@ -104,17 +104,17 @@ export function alignCuts(reference: VideoCuts, candidate: VideoCuts) {
 }
 
 async function gray(data: string) {
-  return sharp(Buffer.from(data, "base64")).resize(96, 54, { fit: "fill" }).greyscale().raw().toBuffer();
+  return sharp(Buffer.from(data, 'base64')).resize(96, 54, { fit: 'fill' }).greyscale().raw().toBuffer();
 }
 
 /** One sheet of reference/candidate pairs (two rows per band, at most 6 pairs per band) plus per-pair pixel metrics. */
 export async function videoCompareSheet(
-  reference: CanvasVideoPreview["frames"],
-  candidate: CanvasVideoPreview["frames"],
+  reference: CanvasVideoPreview['frames'],
+  candidate: CanvasVideoPreview['frames'],
   signal?: AbortSignal,
 ) {
   if (!reference.length || reference.length !== candidate.length || reference.length > 12)
-    throw new Error("对照帧数无效");
+    throw new Error('对照帧数无效');
   const columns = Math.min(6, reference.length),
     bands = Math.ceil(reference.length / columns);
   const cellW = 320,
@@ -143,11 +143,11 @@ export async function videoCompareSheet(
     const left = (index % columns) * cellW,
       top = Math.floor(index / columns) * cellH * 2;
     for (const [row, frame, label] of [
-      [0, ref, "ref"],
-      [1, cand, "ours"],
+      [0, ref, 'ref'],
+      [1, cand, 'ours'],
     ] as const) {
-      const thumb = await sharp(Buffer.from(frame.data, "base64"))
-        .resize(cellW - 8, cellH - 30, { fit: "contain", background: "#16191e" })
+      const thumb = await sharp(Buffer.from(frame.data, 'base64'))
+        .resize(cellW - 8, cellH - 30, { fit: 'contain', background: '#16191e' })
         .jpeg({ quality: 82 })
         .toBuffer();
       overlays.push({ input: thumb, left: left + 4, top: top + row * cellH + 4 });
@@ -162,11 +162,11 @@ export async function videoCompareSheet(
   }
   const width = columns * cellW,
     height = bands * cellH * 2;
-  const data = await sharp({ create: { width, height, channels: 3, background: "#0d0f12" } })
+  const data = await sharp({ create: { width, height, channels: 3, background: '#0d0f12' } })
     .composite(overlays)
     .jpeg({ quality: 84 })
     .toBuffer();
-  return { width, height, mimeType: "image/jpeg" as const, data: data.toString("base64"), pairs };
+  return { width, height, mimeType: 'image/jpeg' as const, data: data.toString('base64'), pairs };
 }
 
 /** Midpoint of each reference shot inside range; one pair per shot keeps sub-second shots in the comparison. */
@@ -187,12 +187,12 @@ export async function inspectVideoTimes(
   asset: MediaAsset,
   assetRoot: string,
   times: number[],
-  crop: CanvasVideoPreviewInput["crop"],
+  crop: CanvasVideoPreviewInput['crop'],
   cache: VideoFrameCache,
   signal: AbortSignal | undefined,
   busy: (() => boolean) | undefined,
 ) {
-  const frames: CanvasVideoPreview["frames"] = [];
+  const frames: CanvasVideoPreview['frames'] = [];
   for (let i = 0; i < times.length; i += 4)
     frames.push(
       ...(

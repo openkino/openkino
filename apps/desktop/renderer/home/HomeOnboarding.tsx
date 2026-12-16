@@ -1,6 +1,6 @@
-import { useDesktopCopy } from "../shared-ui/desktop-language";
-import { useEffect, useState } from "react";
-import { homeOnboardingKey } from "./home-onboarding";
+import { useDesktopCopy } from '../shared-ui/desktop-language';
+import { useEffect, useState } from 'react';
+import { homeOnboardingKey } from './home-onboarding';
 
 export function HomeOnboarding({
   modelName,
@@ -18,7 +18,7 @@ export function HomeOnboarding({
   const [step, setStep] = useState(() => {
     try {
       const value = localStorage.getItem(homeOnboardingKey);
-      return value === "done" ? 0 : value === "seen" ? Number(sessionStorage.getItem(homeOnboardingKey) ?? 0) : 1;
+      return value === 'done' ? 0 : value === 'seen' ? Number(sessionStorage.getItem(homeOnboardingKey) ?? 0) : 1;
     } catch {
       return 1;
     }
@@ -26,7 +26,7 @@ export function HomeOnboarding({
   useEffect(() => {
     if (step) {
       try {
-        localStorage.setItem(homeOnboardingKey, "seen");
+        localStorage.setItem(homeOnboardingKey, 'seen');
         sessionStorage.setItem(homeOnboardingKey, String(step));
       } catch {
         /* Keep live guide. */
@@ -37,7 +37,7 @@ export function HomeOnboarding({
     try {
       if (next) sessionStorage.setItem(homeOnboardingKey, String(next));
       else {
-        localStorage.setItem(homeOnboardingKey, "done");
+        localStorage.setItem(homeOnboardingKey, 'done');
         sessionStorage.removeItem(homeOnboardingKey);
       }
     } catch {
@@ -47,8 +47,8 @@ export function HomeOnboarding({
   };
   if (!step) return null;
   return (
-    <section className="home-onboarding" aria-label={copy.onboarding}>
-      <div className="home-section-heading">
+    <section className='home-onboarding' aria-label={copy.onboarding}>
+      <div className='home-section-heading'>
         <h2>{copy.onboardingStep(Math.min(step, 2))}</h2>
         <button disabled={busy} onClick={() => advance(0)}>
           {copy.skipOnboarding}
@@ -58,7 +58,7 @@ export function HomeOnboarding({
         <>
           <strong>{copy.pickAvailableModel}</strong>
           <p>{modelName ? copy.currentModel(modelName) : copy.connectModelHint}</p>
-          <div className="home-inline-actions">
+          <div className='home-inline-actions'>
             <button disabled={busy} onClick={onModelSetup}>
               {copy.signInOrChooseModel}
             </button>
@@ -71,7 +71,7 @@ export function HomeOnboarding({
         <>
           <strong>{copy.startWithIdea}</strong>
           <p>{copy.startWithIdeaHint}</p>
-          <div className="home-inline-actions">
+          <div className='home-inline-actions'>
             <button disabled={busy} onClick={() => advance(1)}>
               {copy.back}
             </button>

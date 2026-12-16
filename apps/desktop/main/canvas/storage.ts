@@ -1,9 +1,9 @@
-import { syncDirectory } from "../app/durable-fs";
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import { randomUUID } from "node:crypto";
-import { AsyncLocalStorage } from "node:async_hooks";
-import { completeAssetPublications } from "../media/media";
+import { syncDirectory } from '../app/durable-fs';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { completeAssetPublications } from '../media/media';
 import {
   createProject,
   assertProject,
@@ -11,11 +11,11 @@ import {
   applyCommand,
   applyViewportCommand,
   stripRetiredDirectorData,
-} from "../../../../packages/shared/domain/domain";
-import { isDefaultProjectName } from "../../../../packages/shared/domain/project-auto-name";
-import type { Command, MediaAsset, Project } from "../../../../packages/shared/ipc/types";
-import { assertCanvasHistoryTransition, type CanvasHistoryProtection } from "./canvas-edit-history-guard";
-import { notCommitted } from "../../../../packages/shared/ipc/agent-tool-errors";
+} from '../../../../packages/shared/domain/domain';
+import { isDefaultProjectName } from '../../../../packages/shared/domain/project-auto-name';
+import type { Command, MediaAsset, Project } from '../../../../packages/shared/ipc/types';
+import { assertCanvasHistoryTransition, type CanvasHistoryProtection } from './canvas-edit-history-guard';
+import { notCommitted } from '../../../../packages/shared/ipc/agent-tool-errors';
 
 export interface AtomicWriteResult {
   durabilityWarning?: string;
@@ -25,15 +25,15 @@ export const MAX_PROJECT_BYTES = 100 * 1024 ** 2;
 function containsProductionPlans(value: unknown): boolean {
   if (
     !value ||
-    typeof value !== "object" ||
-    !("schemaVersion" in value) ||
+    typeof value !== 'object' ||
+    !('schemaVersion' in value) ||
     value.schemaVersion !== 1 ||
-    !("nodes" in value) ||
+    !('nodes' in value) ||
     !Array.isArray(value.nodes)
   )
     return false;
   const hasPlan = (nodes: unknown) =>
-    Array.isArray(nodes) && nodes.some(node => node && typeof node === "object" && node.productionPlan !== undefined);
+    Array.isArray(nodes) && nodes.some(node => node && typeof node === 'object' && node.productionPlan !== undefined);
   const project = value as Project;
   return (
     hasPlan(project.nodes) ||
@@ -54,9 +54,9 @@ export async function atomicWrite(
   const backupTemporary = `${file}.bak.${randomUUID()}.tmp`;
   const writeSynced = async (destination: string, document: unknown) => {
     const serialized = JSON.stringify(document);
-    if (Buffer.byteLength(serialized, "utf8") > MAX_PROJECT_BYTES)
-      throw new Error("项目文件超过 100 MiB，保存已取消；请将大型分析数据保存为 sidecar 或拆分项目");
-    const handle = await fs.open(destination, "wx", 0o600);
+    if (Buffer.byteLength(serialized, 'utf8') > MAX_PROJECT_BYTES)
+      throw new Error('项目文件超过 100 MiB，保存已取消；请将大型分析数据保存为 sidecar 或拆分项目');
+    const handle = await fs.open(destination, 'wx', 0o600);
     try {
       await handle.writeFile(serialized);
       await handle.sync();
@@ -68,11 +68,11 @@ export async function atomicWrite(
     await writeSynced(temporary, value);
     let previous: unknown = options.backupValue;
     let canCopyExistingAsBackup = false;
-    if (!Object.hasOwn(options, "backupValue")) {
+    if (!Object.hasOwn(options, 'backupValue')) {
       try {
-        previous = JSON.parse(await fs.readFile(file, "utf8"));
+        previous = JSON.parse(await fs.readFile(file, 'utf8'));
       } catch (error) {
-        if (!(error instanceof SyntaxError) && (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        if (!(error instanceof SyntaxError) && (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       }
     } else if (previous !== undefined && !(containsProductionPlans(value) && !containsProductionPlans(previous))) {
       // Fast path: when caller already supplies the validated in-memory previous snapshot and the primary file exists,
@@ -105,8 +105,8 @@ export async function atomicWrite(
   try {
     await syncDirectory(path.dirname(file));
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code ?? "UNKNOWN";
-    if (!["EINVAL", "ENOTSUP", "EISDIR", "EPERM"].includes(code))
+    const code = (error as NodeJS.ErrnoException).code ?? 'UNKNOWN';
+    if (!['EINVAL', 'ENOTSUP', 'EISDIR', 'EPERM'].includes(code))
       return {
         durabilityWarning: `文件已写入，但系统未能确认目录持久化（${code}）。请导出项目备份并检查磁盘。`,
       };
@@ -118,17 +118,17 @@ export async function readProject(file: string, onRecovery?: () => void): Promis
   for (const candidate of [file, `${file}.bak`]) {
     try {
       const stat = await fs.stat(candidate);
-      if (stat.size > MAX_PROJECT_BYTES) throw new Error("项目文件超过 100 MiB");
-      const value: unknown = normalizeProject(JSON.parse(await fs.readFile(candidate, "utf8")));
+      if (stat.size > MAX_PROJECT_BYTES) throw new Error('项目文件超过 100 MiB');
+      const value: unknown = normalizeProject(JSON.parse(await fs.readFile(candidate, 'utf8')));
       stripRetiredDirectorData(value);
       assertProject(value);
       if (candidate !== file) onRecovery?.();
       return value;
     } catch (error) {
-      if (candidate.endsWith(".bak")) throw new Error(`项目及备份无法读取：${(error as Error).message}`);
+      if (candidate.endsWith('.bak')) throw new Error(`项目及备份无法读取：${(error as Error).message}`);
     }
   }
-  throw new Error("项目无法读取");
+  throw new Error('项目无法读取');
 }
 
 // Navigation is persisted independently; document undo must never rewind the camera.
@@ -148,25 +148,26 @@ type HistoryEntry = ReturnType<typeof documentFields>;
 // Stored projects are replaced, never edited, so a frozen subtree stays frozen:
 // stop there, and a viewport-only commit only freezes its new top-level object.
 function deepFreeze<T>(value: T): T {
-  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
     Object.freeze(value);
     for (const key of Object.keys(value)) deepFreeze((value as Record<string, unknown>)[key]);
   }
   return value;
 }
 
-const viewportFields = new Set(["viewport", "revision", "updatedAt"]);
+const viewportFields = new Set(['viewport', 'revision', 'updatedAt']);
+
 function assertViewportOnly(current: Project, next: Project): void {
   const before = current as unknown as Record<string, unknown>,
     after = next as unknown as Record<string, unknown>;
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)]))
-    if (!viewportFields.has(key) && before[key] !== after[key]) throw new Error("视口提交不能修改项目内容");
+    if (!viewportFields.has(key) && before[key] !== after[key]) throw new Error('视口提交不能修改项目内容');
 }
 
 /** One native write queue; jobs address project IDs, never the foreground project. */
 export function assertNoActiveProjectGeneration(project: Project): void {
-  if (project.tasks.some(task => ["queued", "running", "uploading"].includes(task.status)))
-    throw new Error("项目有运行中或排队中的生成任务，请等待任务结束后再删除。");
+  if (project.tasks.some(task => ['queued', 'running', 'uploading'].includes(task.status)))
+    throw new Error('项目有运行中或排队中的生成任务，请等待任务结束后再删除。');
 }
 
 export class ProjectStore {
@@ -175,9 +176,9 @@ export class ProjectStore {
   private recycling = new Set<string>();
   private histories = new Map<string, { past: HistoryEntry[]; future: HistoryEntry[] }>();
   private queue: Promise<unknown> = Promise.resolve();
-  private defaultCurrentId = "";
+  private defaultCurrentId = '';
   private appState: Record<string, unknown> = {};
-  private defaultNavigationToken = Symbol("canvas-navigation");
+  private defaultNavigationToken = Symbol('canvas-navigation');
   private selections = new AsyncLocalStorage<{ currentId: string }>();
   private commitCounters = new AsyncLocalStorage<{ commits: number }>();
   /** Counts project writes persisted by `operation`, including its queued writes. */
@@ -191,7 +192,7 @@ export class ProjectStore {
     if (!selection) return this.defaultNavigationToken;
     let token = this.selectionNavigationTokens.get(selection);
     if (!token) {
-      token = Symbol("canvas-navigation");
+      token = Symbol('canvas-navigation');
       this.selectionNavigationTokens.set(selection, token);
     }
     return token;
@@ -202,10 +203,10 @@ export class ProjectStore {
   set currentId(id: string) {
     const selection = this.selections.getStore();
     if (selection && selection.currentId !== id) {
-      this.selectionNavigationTokens.set(selection, Symbol("canvas-navigation"));
+      this.selectionNavigationTokens.set(selection, Symbol('canvas-navigation'));
       selection.currentId = id;
     }
-    if (this.defaultCurrentId !== id) this.defaultNavigationToken = Symbol("canvas-navigation");
+    if (this.defaultCurrentId !== id) this.defaultNavigationToken = Symbol('canvas-navigation');
     this.defaultCurrentId = id;
   }
   withSelection<T>(selection: { currentId: string }, action: () => T): T {
@@ -226,11 +227,11 @@ export class ProjectStore {
     readonly root: string,
     private readonly historyProtection: CanvasHistoryProtection = {},
   ) {
-    this.assetDirectory = path.join(root, "assets");
+    this.assetDirectory = path.join(root, 'assets');
   }
   private file(id: string): string {
-    if (!/^[a-zA-Z0-9_-]+$/.test(id)) throw new Error("无效项目 ID");
-    return path.join(this.root, "projects", `${id}.json`);
+    if (!/^[a-zA-Z0-9_-]+$/.test(id)) throw new Error('无效项目 ID');
+    return path.join(this.root, 'projects', `${id}.json`);
   }
   // Viewport-only commits are saved beside, not inside, the project file. A
   // saved viewport applies on load only on top of the exact project revision
@@ -238,7 +239,7 @@ export class ProjectStore {
   // Kept outside projects/, whose every *.json is read as a project.
   private viewportFile(id: string): string {
     this.file(id);
-    return path.join(this.root, "viewports", `${id}.json`);
+    return path.join(this.root, 'viewports', `${id}.json`);
   }
   /** Revision of each project's durable primary document. */
   private persistedRevisions = new Map<string, number>();
@@ -268,7 +269,7 @@ export class ProjectStore {
   private async readSavedViewport(p: Project): Promise<Project> {
     let text: string;
     try {
-      text = await fs.readFile(this.viewportFile(p.id), "utf8");
+      text = await fs.readFile(this.viewportFile(p.id), 'utf8');
     } catch {
       return p;
     }
@@ -280,19 +281,19 @@ export class ProjectStore {
     } catch {
       return p;
     }
-    if (!saved || typeof saved !== "object") return p;
+    if (!saved || typeof saved !== 'object') return p;
     const { projectId, baseRevision, revision, updatedAt, viewport } = saved as Record<string, unknown>;
     if (
       projectId !== p.id ||
       baseRevision !== p.revision ||
       !Number.isSafeInteger(revision) ||
       (revision as number) <= p.revision ||
-      typeof updatedAt !== "string"
+      typeof updatedAt !== 'string'
     )
       return p;
     try {
       const next = {
-        ...applyViewportCommand(p, { type: "set_viewport", viewport }),
+        ...applyViewportCommand(p, { type: 'set_viewport', viewport }),
         revision: revision as number,
         updatedAt,
       };
@@ -316,14 +317,14 @@ export class ProjectStore {
     } catch {
       // A renderer/window notification cannot roll back an already committed
       // project. Do not report a false transaction failure to the caller.
-      console.warn("ProjectStore: project notification failed after commit");
+      console.warn('ProjectStore: project notification failed after commit');
     }
   }
   private notifyWarning(message: string): void {
     try {
       this.onWarning?.(message);
     } catch {
-      console.warn("ProjectStore: storage warning notification failed after commit");
+      console.warn('ProjectStore: storage warning notification failed after commit');
     }
   }
   private async clearCommittedAssetMarkers(assets: MediaAsset[]): Promise<void> {
@@ -331,7 +332,7 @@ export class ProjectStore {
       await completeAssetPublications(this.assetDirectory, assets);
     } catch {
       // The project has committed. A remaining marker is reconciled on restart.
-      console.warn("ProjectStore: committed asset marker cleanup failed");
+      console.warn('ProjectStore: committed asset marker cleanup failed');
     }
   }
   private async persist(file: string, value: unknown, options?: { backupValue?: unknown }): Promise<void> {
@@ -345,7 +346,7 @@ export class ProjectStore {
   readOnlyProjects(): Iterable<Readonly<Project>> {
     return this.projects.values();
   }
-  private assertCompatibleAssets(project: Project, replacingId?: string, previousAssets?: Project["assets"]): void {
+  private assertCompatibleAssets(project: Project, replacingId?: string, previousAssets?: Project['assets']): void {
     const changedEntries = previousAssets
       ? Object.entries(project.assets).filter(([id, a]) => previousAssets[id] !== a)
       : Object.entries(project.assets);
@@ -358,20 +359,20 @@ export class ProjectStore {
       }
     }
   }
-  async initialize(firstProjectName = "我的第一个项目"): Promise<Project> {
+  async initialize(firstProjectName = '我的第一个项目'): Promise<Project> {
     await fs.mkdir(this.assetDirectory, { recursive: true });
-    await fs.mkdir(path.join(this.root, "projects"), { recursive: true });
-    const files = (await fs.readdir(path.join(this.root, "projects"))).filter(f => f.endsWith(".json"));
+    await fs.mkdir(path.join(this.root, 'projects'), { recursive: true });
+    const files = (await fs.readdir(path.join(this.root, 'projects'))).filter(f => f.endsWith('.json'));
     for (const file of files) {
       try {
-        let p = await readProject(path.join(this.root, "projects", file), () =>
+        let p = await readProject(path.join(this.root, 'projects', file), () =>
           this.recoveryWarnings.push(`${file} 的主文件损坏，已恢复上一个备份。`),
         );
-        if (file !== `${p.id}.json`) throw new Error("项目文件名与 ID 不一致");
+        if (file !== `${p.id}.json`) throw new Error('项目文件名与 ID 不一致');
         this.persistedRevisions.set(p.id, p.revision);
         p = await this.readSavedViewport(p);
         this.assertCompatibleAssets(p);
-        const interrupted = p.tasks.some(t => t.status === "running" || t.status === "queued");
+        const interrupted = p.tasks.some(t => t.status === 'running' || t.status === 'queued');
         if (interrupted) {
           const previous = p;
           p = {
@@ -379,11 +380,11 @@ export class ProjectStore {
             revision: p.revision + 1,
             updatedAt: new Date().toISOString(),
             tasks: p.tasks.map(t =>
-              t.status === "running" || t.status === "queued"
+              t.status === 'running' || t.status === 'queued'
                 ? {
                     ...t,
-                    status: "interrupted",
-                    error: "应用关闭中断了任务。不会自动重试或再次扣费。",
+                    status: 'interrupted',
+                    error: '应用关闭中断了任务。不会自动重试或再次扣费。',
                     updatedAt: new Date().toISOString(),
                   }
                 : t,
@@ -397,19 +398,19 @@ export class ProjectStore {
       }
     }
     try {
-      const state = JSON.parse(await fs.readFile(path.join(this.root, "state.json"), "utf8"));
-      if (state && typeof state === "object" && !Array.isArray(state)) this.appState = state;
+      const state = JSON.parse(await fs.readFile(path.join(this.root, 'state.json'), 'utf8'));
+      if (state && typeof state === 'object' && !Array.isArray(state)) this.appState = state;
       if (this.projects.has(state.currentId)) this.currentId = state.currentId;
     } catch {
       /* First launch. */
     }
-    if (!this.currentId) this.currentId = this.projects.keys().next().value ?? "";
+    if (!this.currentId) this.currentId = this.projects.keys().next().value ?? '';
     if (!this.currentId) return this.create(firstProjectName);
     return this.current;
   }
   get current(): Project {
     const p = this.projects.get(this.currentId);
-    if (!p) throw new Error("未打开项目");
+    if (!p) throw new Error('未打开项目');
     return structuredClone(p);
   }
   /** Revision of the last document commit; viewport-only commits advance revision but not this. */
@@ -423,12 +424,12 @@ export class ProjectStore {
     return { canUndo: Boolean(history?.past.length), canRedo: Boolean(history?.future.length) };
   }
   /** Read-only preflight; dispatch repeats this against the queued live state. */
-  previewEditHistory(action: "undo" | "redo", id = this.currentId): Project {
+  previewEditHistory(action: 'undo' | 'redo', id = this.currentId): Project {
     return structuredClone(this.historyTransition(this.get(id), action));
   }
-  private historyTransition(current: Project, action: "undo" | "redo"): Project {
+  private historyTransition(current: Project, action: 'undo' | 'redo'): Project {
     const history = this.histories.get(current.id);
-    const previous = (action === "undo" ? history?.past : history?.future)?.at(-1);
+    const previous = (action === 'undo' ? history?.past : history?.future)?.at(-1);
     if (!previous) return current;
     const liveById = new Map(current.nodes.map(item => [item.id, item]));
     const target = {
@@ -443,7 +444,7 @@ export class ProjectStore {
           live?.transcription &&
           node.transcription.operationId === live.transcription.operationId
         )
-          return node.transcription.status === "complete"
+          return node.transcription.status === 'complete'
             ? { ...node, transcription: live.transcription }
             : { ...node, transcription: live.transcription, text: live.text };
         if (!node.edit || !live?.edit) return node;
@@ -466,23 +467,23 @@ export class ProjectStore {
     return target;
   }
   get(id: string): Project {
-    if (this.recycling.has(id)) throw new Error("项目正在移到回收站，请稍后重试");
+    if (this.recycling.has(id)) throw new Error('项目正在移到回收站，请稍后重试');
     const p = this.projects.get(id);
-    if (!p) throw new Error("项目不存在");
+    if (!p) throw new Error('项目不存在');
     return structuredClone(p);
   }
   /** The stored project itself, deep-frozen instead of copied (an 18 MB project
    * costs about 15 ms to clone). Mutating it throws rather than corrupting the
    * store; use get() for a copy you can edit. */
   snapshot(id: string): Readonly<Project> {
-    if (this.recycling.has(id)) throw new Error("项目正在移到回收站，请稍后重试");
+    if (this.recycling.has(id)) throw new Error('项目正在移到回收站，请稍后重试');
     const p = this.projects.get(id);
-    if (!p) throw new Error("项目不存在");
+    if (!p) throw new Error('项目不存在');
     return deepFreeze(p);
   }
-  queryMetadata(id: string): Pick<Project, "id" | "revision"> {
+  queryMetadata(id: string): Pick<Project, 'id' | 'revision'> {
     const p = this.projects.get(id);
-    if (!p) throw new Error("项目不存在");
+    if (!p) throw new Error('项目不存在');
     return { id: p.id, revision: p.revision };
   }
   all(): Project[] {
@@ -493,7 +494,7 @@ export class ProjectStore {
     return Array.from(this.projects.values(), project => ({
       id: project.id,
       name: project.name,
-      taskCount: project.tasks.filter(task => ["queued", "running", "uploading"].includes(task.status)).length,
+      taskCount: project.tasks.filter(task => ['queued', 'running', 'uploading'].includes(task.status)).length,
     }));
   }
   list(): { id: string; name: string; updatedAt: string; nodeCount: number; thumbnailAssetId?: string }[] {
@@ -503,7 +504,7 @@ export class ProjectStore {
       updatedAt: p.updatedAt,
       nodeCount: p.nodes.length,
       ...(() => {
-        const node = p.nodes.find(n => n.assetId && p.assets[n.assetId]?.kind === "image");
+        const node = p.nodes.find(n => n.assetId && p.assets[n.assetId]?.kind === 'image');
         return node?.assetId ? { thumbnailAssetId: node.assetId } : {};
       })(),
     })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.name.localeCompare(b.name));
@@ -517,7 +518,7 @@ export class ProjectStore {
     for (const project of this.projects.values())
       if (Object.hasOwn(project.assets, id))
         return { projectId: project.id, asset: structuredClone(project.assets[id]) };
-    return { projectId: "" };
+    return { projectId: '' };
   }
   findCurrentAsset(id: string): { projectId: string; asset?: MediaAsset } {
     const project = this.projects.get(this.currentId);
@@ -531,7 +532,7 @@ export class ProjectStore {
       const project = this.get(id);
       if (id === this.currentId) return project;
       await this.persist(
-        path.join(this.root, "state.json"),
+        path.join(this.root, 'state.json'),
         { ...this.appState, currentId: id },
         { backupValue: { ...this.appState, currentId: this.currentId } },
       );
@@ -549,7 +550,7 @@ export class ProjectStore {
       // A global hint must not let its sender window change the last selected
       // project restored at restart. currentId can be window-local under ALS.
       const next = { ...this.appState, currentId: this.defaultCurrentId, emptyCanvasSuggestionSeen: true };
-      await this.persist(path.join(this.root, "state.json"), next, {
+      await this.persist(path.join(this.root, 'state.json'), next, {
         backupValue: { ...this.appState, currentId: this.defaultCurrentId },
       });
       this.appState = next;
@@ -567,7 +568,7 @@ export class ProjectStore {
       if (allowed) ids.add(projectId);
       else ids.delete(projectId);
       const next = { ...this.appState, currentId: this.defaultCurrentId, remoteEditProjectIds: [...ids] };
-      await this.persist(path.join(this.root, "state.json"), next, {
+      await this.persist(path.join(this.root, 'state.json'), next, {
         backupValue: { ...this.appState, currentId: this.defaultCurrentId },
       });
       this.appState = next;
@@ -575,16 +576,16 @@ export class ProjectStore {
   }
   private deletedFile(id: string): string {
     this.file(id); // Shared ID/path validation; never accept a path from IPC.
-    return path.join(this.root, "project-trash", `${id}.json`);
+    return path.join(this.root, 'project-trash', `${id}.json`);
   }
   async listDeletedProjects(): Promise<{ id: string; name: string; deletedAt: string }[]> {
     await this.flush();
-    const directory = path.join(this.root, "project-trash");
+    const directory = path.join(this.root, 'project-trash');
     let files: string[];
     try {
       files = await fs.readdir(directory);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
       throw error;
     }
     const entries = [];
@@ -592,7 +593,7 @@ export class ProjectStore {
       const id = file.slice(0, -5);
       if (this.projects.has(id)) continue;
       const project = await readProject(this.deletedFile(id));
-      if (project.id !== id) throw new Error("回收站项目 ID 不一致");
+      if (project.id !== id) throw new Error('回收站项目 ID 不一致');
       entries.push({ id, name: project.name, deletedAt: (await fs.stat(this.deletedFile(id))).mtime.toISOString() });
     }
     return entries.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
@@ -611,9 +612,9 @@ export class ProjectStore {
         await fs.mkdir(path.dirname(destination), { recursive: true });
         try {
           await fs.access(destination);
-          throw new Error("回收站已有同 ID 项目，请先恢复。");
+          throw new Error('回收站已有同 ID 项目，请先恢复。');
         } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
         }
         // Fold the latest viewport into the durable project before moving it.
         await this.persistProject(project, { backupValue: project });
@@ -621,7 +622,7 @@ export class ProjectStore {
         this.projects.delete(id);
         this.histories.delete(id);
         this.persistedRevisions.delete(id);
-        if (this.currentId === id) this.currentId = this.projects.keys().next().value ?? "";
+        if (this.currentId === id) this.currentId = this.projects.keys().next().value ?? '';
         try {
           await fs.rename(`${this.file(id)}.bak`, `${destination}.bak`);
         } catch {
@@ -635,9 +636,9 @@ export class ProjectStore {
   async restoreProject(id: string): Promise<void> {
     const source = this.deletedFile(id);
     return this.enqueue(async () => {
-      if (this.projects.has(id)) throw new Error("同 ID 项目已存在，无法覆盖恢复。");
+      if (this.projects.has(id)) throw new Error('同 ID 项目已存在，无法覆盖恢复。');
       const project = await readProject(source);
-      if (project.id !== id) throw new Error("回收站项目 ID 不一致");
+      if (project.id !== id) throw new Error('回收站项目 ID 不一致');
       this.assertCompatibleAssets(project);
       // Publish the validated document (possibly recovered from .bak), using
       // an exclusive link to refuse on-disk collisions, even unloaded files.
@@ -653,13 +654,13 @@ export class ProjectStore {
       try {
         await fs.unlink(source);
       } catch {
-        this.notifyWarning("项目已恢复，但回收站副本未能移除；资产和项目均已保留。");
+        this.notifyWarning('项目已恢复，但回收站副本未能移除；资产和项目均已保留。');
       }
     });
   }
   async create(name: string): Promise<Project> {
     return this.enqueue(async () => {
-      const baseName = name.trim() || "未命名项目";
+      const baseName = name.trim() || '未命名项目';
       const existingNames = new Set([...this.projects.values()].map(project => project.name));
       let uniqueName = baseName;
       for (let suffix = 2; existingNames.has(uniqueName); suffix++) {
@@ -668,7 +669,7 @@ export class ProjectStore {
       const p = createProject(uniqueName);
       await this.persistProject(p);
       this.projects.set(p.id, p);
-      await this.persist(path.join(this.root, "state.json"), {
+      await this.persist(path.join(this.root, 'state.json'), {
         ...this.appState,
         currentId: p.id,
       });
@@ -690,7 +691,7 @@ export class ProjectStore {
       let uniqueName = base;
       for (let suffix = 2; existingNames.has(uniqueName); suffix++) uniqueName = `${base} ${suffix}`;
       renamed = true;
-      return applyCommand(current, { type: "rename_project", name: uniqueName });
+      return applyCommand(current, { type: 'rename_project', name: uniqueName });
     });
     return renamed ? saved : undefined;
   }
@@ -703,7 +704,7 @@ export class ProjectStore {
       await this.persistProject(p);
       this.projects.set(p.id, p);
       if (options.activate !== false) {
-        await this.persist(path.join(this.root, "state.json"), { ...this.appState, currentId: p.id });
+        await this.persist(path.join(this.root, 'state.json'), { ...this.appState, currentId: p.id });
         this.currentId = p.id;
       }
       await this.clearCommittedAssetMarkers(Object.values(p.assets));
@@ -715,41 +716,41 @@ export class ProjectStore {
     id: string,
     operation: (p: Project) => Project,
     onCommit?: () => void,
-    mode: "document" | "viewport" | "derived" = "document",
+    mode: 'document' | 'viewport' | 'derived' = 'document',
   ): Promise<Project> {
     return this.enqueue(async () => {
       // A viewport operation reads the stored (already validated) project and
       // must return it unchanged except for viewport/revision/updatedAt.
       const stored = this.projects.get(id);
-      if (mode === "viewport" && !stored) throw new Error("项目不存在");
-      const current = mode === "viewport" ? stored! : this.get(id);
+      if (mode === 'viewport' && !stored) throw new Error('项目不存在');
+      const current = mode === 'viewport' ? stored! : this.get(id);
       let next: Project;
       try {
         next = operation(current);
-        if (mode === "viewport") assertViewportOnly(current, next);
+        if (mode === 'viewport') assertViewportOnly(current, next);
         else assertProject(next);
-        if (next !== current && next.id !== id) throw new Error("项目 ID 不可更改");
-        if (next !== current && mode !== "viewport") this.assertCompatibleAssets(next, id, current.assets);
+        if (next !== current && next.id !== id) throw new Error('项目 ID 不可更改');
+        if (next !== current && mode !== 'viewport') this.assertCompatibleAssets(next, id, current.assets);
       } catch (error) {
         // Rejected before persistence: the stored project is unchanged.
         throw notCommitted(error);
       }
       if (next === current) return structuredClone(current);
-      if (mode === "derived" && !this.historyRevisions.has(id))
+      if (mode === 'derived' && !this.historyRevisions.has(id))
         this.historyRevisions.set(id, this.persistedRevisions.get(id)!);
-      if (mode === "viewport") await this.persistViewport(next);
+      if (mode === 'viewport') await this.persistViewport(next);
       else await this.persistProject(next, { backupValue: current });
-      if (mode === "document") this.historyRevisions.set(id, next.revision);
+      if (mode === 'document') this.historyRevisions.set(id, next.revision);
       const counter = this.commitCounters.getStore();
       if (counter) counter.commits++;
       this.projects.set(id, next);
       onCommit?.();
-      if (mode !== "viewport") {
+      if (mode !== 'viewport') {
         for (const listener of this.commitListeners) {
           try {
             listener(next);
           } catch {
-            console.warn("ProjectStore: query index notification failed");
+            console.warn('ProjectStore: query index notification failed');
           }
         }
         await this.clearCommittedAssetMarkers(
@@ -788,7 +789,7 @@ export class ProjectStore {
     id: string,
     validate: (project: Project) => void,
   ): Promise<Project> {
-    return this.dispatch({ type: "batch", commands: [] }, id, undefined, true, validate, prepare);
+    return this.dispatch({ type: 'batch', commands: [] }, id, undefined, true, validate, prepare);
   }
   async dispatch(
     command: Command,
@@ -801,30 +802,30 @@ export class ProjectStore {
   ): Promise<Project> {
     // Trace node deletions to their caller; an edit node once vanished into the
     // trash during regression with no visible delete input.
-    if (command.type === "delete_nodes")
-      console.info("ProjectStore: delete_nodes", command.ids, new Error().stack?.split("\n").slice(2, 6).join(" | "));
+    if (command.type === 'delete_nodes')
+      console.info('ProjectStore: delete_nodes', command.ids, new Error().stack?.split('\n').slice(2, 6).join(' | '));
     let committedHistory: { past: HistoryEntry[]; future: HistoryEntry[] } | undefined;
     // Validators receive a clone; only an unvalidated pan/zoom takes the fast path.
-    const viewportOnly = command.type === "set_viewport" && !validate && !prepare;
+    const viewportOnly = command.type === 'set_viewport' && !validate && !prepare;
     return this.update(
       id,
       p => {
-        if (requireActiveProject && this.currentId !== id) throw new Error("画布已切换；旧编辑不能应用到其他项目。");
+        if (requireActiveProject && this.currentId !== id) throw new Error('画布已切换；旧编辑不能应用到其他项目。');
         if (expectedRevision !== undefined && (p.revision !== expectedRevision || this.currentId !== id))
-          throw new Error("项目已变更；请重新检查 Agent 提案，不能将旧操作应用到新状态。");
+          throw new Error('项目已变更；请重新检查 Agent 提案，不能将旧操作应用到新状态。');
         const history = this.histories.get(id) ?? { past: [], future: [] };
         validate?.(p);
         // Internal result publication can prepare placement against the latest
         // state in this same queue turn. Explicit revision checks above remain
         // strict, and validation must pass before preparing or applying anything.
         const prepared = prepare ? prepare(p) : command;
-        if (prepared.type === "undo" || prepared.type === "redo") {
-          const source = prepared.type === "undo" ? history.past : history.future;
+        if (prepared.type === 'undo' || prepared.type === 'redo') {
+          const source = prepared.type === 'undo' ? history.past : history.future;
           const previous = source.at(-1);
           if (!previous) return p;
           const target = this.historyTransition(p, prepared.type);
           committedHistory =
-            prepared.type === "undo"
+            prepared.type === 'undo'
               ? {
                   past: history.past.slice(0, -1),
                   future: [...history.future, documentFields(p)],
@@ -837,7 +838,7 @@ export class ProjectStore {
         }
         const next = viewportOnly ? applyViewportCommand(p, prepared) : applyCommand(p, prepared);
         if (next === p) return p;
-        if (recordHistory && !["set_viewport", "set_task", "add_asset"].includes(prepared.type)) {
+        if (recordHistory && !['set_viewport', 'set_task', 'add_asset'].includes(prepared.type)) {
           committedHistory = {
             past: [...history.past.slice(-99), documentFields(p)],
             future: [],
@@ -848,7 +849,7 @@ export class ProjectStore {
       () => {
         if (committedHistory) this.histories.set(id, committedHistory);
       },
-      viewportOnly ? "viewport" : recordHistory ? "document" : "derived",
+      viewportOnly ? 'viewport' : recordHistory ? 'document' : 'derived',
     );
   }
   async flush(): Promise<void> {

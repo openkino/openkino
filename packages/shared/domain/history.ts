@@ -5,28 +5,28 @@ import type {
   MediaAsset,
   Project,
   TaskStatus,
-} from "../ipc/types";
-import type { PromptDocument } from "../media/prompt-document";
+} from '../ipc/types';
+import type { PromptDocument } from '../media/prompt-document';
 
 export const HISTORY_PAGE_LIMIT = 100;
 export const HISTORY_SELECTION_LIMIT = 100;
 export const HISTORY_SKIP_REASONS = [
-  "no-result",
-  "missing-source",
-  "missing-task",
-  "stale",
-  "missing-asset",
-  "missing-file",
-  "unsafe-file",
-  "invalid-kind",
+  'no-result',
+  'missing-source',
+  'missing-task',
+  'stale',
+  'missing-asset',
+  'missing-file',
+  'unsafe-file',
+  'invalid-kind',
 ] as const;
 export type HistorySkipReason = (typeof HISTORY_SKIP_REASONS)[number];
 export interface HistoryQuery {
-  scope: "current" | "all";
+  scope: 'current' | 'all';
   /** Explicit context even for all-project queries; never inferred from active state. */
   projectId: string;
   search?: string;
-  kind?: "all" | "text" | "image" | "video" | "audio";
+  kind?: 'all' | 'text' | 'image' | 'video' | 'audio';
   limit?: number;
   cursor?: string;
 }
@@ -37,10 +37,10 @@ export interface HistorySelection {
   assetId?: string;
   fingerprint: string;
 }
-export type HistoryAsset = Pick<MediaAsset, "id" | "name" | "kind" | "url" | "width" | "height" | "duration">;
+export type HistoryAsset = Pick<MediaAsset, 'id' | 'name' | 'kind' | 'url' | 'width' | 'height' | 'duration'>;
 export type HistoryStatusNote =
-  { code: "localInterrupted" | "textUnknown" | "missingLastFrame" } | { code: "diagnostic"; detail: string };
-export type HistoryRestoreWarning = "referencesChanged";
+  { code: 'localInterrupted' | 'textUnknown' | 'missingLastFrame' } | { code: 'diagnostic'; detail: string };
+export type HistoryRestoreWarning = 'referencesChanged';
 
 export interface HistoryItem extends HistorySelection {
   /** JSON tuple identity, independent of pagination, source node deletion and title. */
@@ -48,12 +48,12 @@ export interface HistoryItem extends HistorySelection {
   sourceProjectName: string;
   nodeId: string;
   sourceNodeId: string;
-  kind: "text" | "image" | "video" | "audio";
+  kind: 'text' | 'image' | 'video' | 'audio';
   title?: string;
   prompt: string;
   promptDocument?: PromptDocument;
   inputReferences?: GenerationReference[];
-  config: GenerationConfig | { provider: "agent"; model: string; ratio?: never; resolution?: never };
+  config: GenerationConfig | { provider: 'agent'; model: string; ratio?: never; resolution?: never };
   status: TaskStatus;
   recoveringLocalResult?: true;
   /** Safe, user-facing explanation of a provider's interrupted billing state. */

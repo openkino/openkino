@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import "./agent-cursors.css";
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import './agent-cursors.css';
 
 /* One named cursor per connected external Agent: each tool call that names a target flies it there on an
  * arc, it bobs while it waits, and it fades once that Agent has been quiet for a while. The overlay
@@ -141,19 +141,19 @@ export function AgentCursors({
   }, [subscribe]);
 
   return (
-    <div className="agent-cursors" aria-hidden="true">
+    <div className='agent-cursors' aria-hidden='true'>
       {keys.map(({ key, name, color }) => (
         <div
           key={key}
-          className="agent-cursor"
-          style={{ "--cursor": color } as CSSProperties}
+          className='agent-cursor'
+          style={{ '--cursor': color } as CSSProperties}
           ref={element => {
             if (element) elements.current.set(key, element);
             else elements.current.delete(key);
           }}
         >
-          <svg width="18" height="23" viewBox="0 0 18 23">
-            <path d="M2 2 L2 18.5 L6.2 14.6 L9 20.6 L11.7 19.4 L8.9 13.5 L14.6 13.3 Z" />
+          <svg width='18' height='23' viewBox='0 0 18 23'>
+            <path d='M2 2 L2 18.5 L6.2 14.6 L9 20.6 L11.7 19.4 L8.9 13.5 L14.6 13.3 Z' />
           </svg>
           <span>{name}</span>
         </div>

@@ -1,4 +1,4 @@
-import { pickWebFilePaths } from "../../canvas/web-file-picker";
+import { pickWebFilePaths } from '../../canvas/web-file-picker';
 
 /** Native dialogs of the canvas's shadow window, answered in this tab (electron/canvas-web-session.ts askWebDialog). */
 type MessageOptions = {
@@ -13,7 +13,7 @@ type MessageOptions = {
   checkboxChecked?: boolean;
 };
 type DialogRequest =
-  { kind: "message"; options: MessageOptions } | { kind: "open"; options: { multiple: boolean; extensions: string[] } };
+  { kind: 'message'; options: MessageOptions } | { kind: 'open'; options: { multiple: boolean; extensions: string[] } };
 
 const STYLE = `
 .openkino-web-dialog-backdrop{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:rgb(0 0 0 / .45)}
@@ -28,64 +28,64 @@ const STYLE = `
 `;
 
 function showMessage(options: MessageOptions): Promise<{ response: number; checkboxChecked: boolean }> {
-  if (!document.getElementById("openkino-web-dialog-style")) {
-    const style = document.createElement("style");
-    style.id = "openkino-web-dialog-style";
+  if (!document.getElementById('openkino-web-dialog-style')) {
+    const style = document.createElement('style');
+    style.id = 'openkino-web-dialog-style';
     style.textContent = STYLE;
     document.head.append(style);
   }
   const cancelId = options.cancelId ?? options.buttons.length - 1;
-  const backdrop = document.createElement("div");
-  backdrop.className = "openkino-web-dialog-backdrop";
-  const box = document.createElement("div");
-  box.className = "openkino-web-dialog";
-  box.setAttribute("role", "alertdialog");
-  box.setAttribute("aria-modal", "true");
-  const heading = document.createElement("h2");
+  const backdrop = document.createElement('div');
+  backdrop.className = 'openkino-web-dialog-backdrop';
+  const box = document.createElement('div');
+  box.className = 'openkino-web-dialog';
+  box.setAttribute('role', 'alertdialog');
+  box.setAttribute('aria-modal', 'true');
+  const heading = document.createElement('h2');
   heading.textContent = options.message;
   box.append(heading);
-  box.setAttribute("aria-label", options.message);
+  box.setAttribute('aria-label', options.message);
   if (options.detail) {
-    const detail = document.createElement("p");
+    const detail = document.createElement('p');
     detail.textContent = options.detail;
     box.append(detail);
   }
   let checkbox: HTMLInputElement | undefined;
   if (options.checkboxLabel) {
-    const label = document.createElement("label");
-    checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
+    const label = document.createElement('label');
+    checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
     checkbox.checked = !!options.checkboxChecked;
     label.append(checkbox, options.checkboxLabel);
     box.append(label);
   }
-  const actions = document.createElement("div");
-  actions.className = "openkino-web-dialog-actions";
+  const actions = document.createElement('div');
+  actions.className = 'openkino-web-dialog-actions';
   box.append(actions);
   backdrop.append(box);
   return new Promise(resolve => {
     const finish = (response: number) => {
       backdrop.remove();
-      document.removeEventListener("keydown", keys, true);
+      document.removeEventListener('keydown', keys, true);
       resolve({ response, checkboxChecked: checkbox?.checked ?? false });
     };
     const keys = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
       finish(cancelId);
     };
     options.buttons.forEach((text, index) => {
-      const button = document.createElement("button");
-      button.type = "button";
+      const button = document.createElement('button');
+      button.type = 'button';
       button.textContent = text;
-      if (index === options.defaultId) button.dataset.default = "";
-      button.addEventListener("click", () => finish(index));
+      if (index === options.defaultId) button.dataset.default = '';
+      button.addEventListener('click', () => finish(index));
       actions.append(button);
     });
-    document.addEventListener("keydown", keys, true);
+    document.addEventListener('keydown', keys, true);
     document.body.append(backdrop);
-    (actions.querySelector<HTMLButtonElement>("[data-default]") ?? actions.querySelector("button"))!.focus();
+    (actions.querySelector<HTMLButtonElement>('[data-default]') ?? actions.querySelector('button'))!.focus();
   });
 }
 
@@ -93,10 +93,10 @@ export async function answerWebDialog(
   request: DialogRequest,
   upload: (file: File) => string | Promise<string>,
 ): Promise<unknown> {
-  if (request.kind === "message") return showMessage(request.options);
+  if (request.kind === 'message') return showMessage(request.options);
   const filePaths = await pickWebFilePaths(upload, {
     multiple: request.options.multiple,
-    accept: request.options.extensions.map(extension => `.${extension}`).join(",") || undefined,
+    accept: request.options.extensions.map(extension => `.${extension}`).join(',') || undefined,
   });
   return { filePaths };
 }
@@ -104,9 +104,9 @@ export async function answerWebDialog(
 /** A file the shadow window saved ("save as"): download it with the canvas grant. */
 export function downloadSavedFile(projectId: string, token: string, file: string) {
   const url = new URL(`/w/${projectId}/download`, location.origin);
-  url.searchParams.set("t", token);
-  url.searchParams.set("path", file);
-  const link = document.createElement("a");
+  url.searchParams.set('t', token);
+  url.searchParams.set('path', file);
+  const link = document.createElement('a');
   link.href = url.href;
   link.download = file.split(/[\\/]/).pop()!;
   document.body.append(link);

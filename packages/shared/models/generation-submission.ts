@@ -1,10 +1,10 @@
 // Survives Electron's Error serialization without confusing an IPC transport
 // failure with a native, explicitly confirmed pre-submission rejection.
-import { generationOperation, isVideoOperation } from "./generation-authorization";
-import { desktopCopy } from "../i18n/desktop-copy";
-import { desktopMessage } from "../i18n/desktop-i18n";
-import type { DesktopLocale } from "../ipc/desktop-language";
-import type { GenerationConfig, GenerationTask } from "../ipc/types";
+import { generationOperation, isVideoOperation } from './generation-authorization';
+import { desktopCopy } from '../i18n/desktop-copy';
+import { desktopMessage } from '../i18n/desktop-i18n';
+import type { DesktopLocale } from '../ipc/desktop-language';
+import type { GenerationConfig, GenerationTask } from '../ipc/types';
 
 // Synchronous responses without a platform ID used local UUID handles.
 export function isLocalMediaHandle(id: string) {
@@ -13,17 +13,17 @@ export function isLocalMediaHandle(id: string) {
 
 export function canResumeCloudTask(task: GenerationTask) {
   return (
-    task.config.provider === "openkino" &&
+    task.config.provider === 'openkino' &&
     Boolean(task.providerRequestId && !isLocalMediaHandle(task.providerRequestId)) &&
-    (task.kind === "image" || task.kind === "video" || task.kind === "audio") &&
-    (task.status === "interrupted" ||
-      (task.kind === "video" && task.status === "succeeded" && task.missingLastFrame === true))
+    (task.kind === 'image' || task.kind === 'video' || task.kind === 'audio') &&
+    (task.status === 'interrupted' ||
+      (task.kind === 'video' && task.status === 'succeeded' && task.missingLastFrame === true))
   );
 }
-export const GENERATION_NOT_SUBMITTED = "GENERATION_NOT_SUBMITTED: ";
-export const LOCAL_GENERATION_RECOVERY_STAGE = "recovering-local-result";
-const VIDEO_GENERATION_CANCELLED = "VIDEO_GENERATION_CANCELLED";
-const noSubmissionSuffix = "（本次未提交模型请求）";
+export const GENERATION_NOT_SUBMITTED = 'GENERATION_NOT_SUBMITTED: ';
+export const LOCAL_GENERATION_RECOVERY_STAGE = 'recovering-local-result';
+const VIDEO_GENERATION_CANCELLED = 'VIDEO_GENERATION_CANCELLED';
+const noSubmissionSuffix = '（本次未提交模型请求）';
 
 export function videoGenerationCancelledError(): Error {
   return generationNotSubmittedError(VIDEO_GENERATION_CANCELLED);
@@ -56,31 +56,31 @@ export function generationSubmissionFailure(error: unknown) {
 export function generationSubmissionMessage(
   error: unknown,
   paidAttempted: boolean,
-  locale: DesktopLocale = "zh-CN",
+  locale: DesktopLocale = 'zh-CN',
 ): string {
   const { message, notSubmitted, cancelled } = generationSubmissionFailure(error);
   if (notSubmitted)
-    return desktopMessage(locale, "platform.error.notSubmitted", {
+    return desktopMessage(locale, 'platform.error.notSubmitted', {
       message: cancelled ? desktopCopy(locale).videoCancelled : message,
     });
-  return paidAttempted ? desktopCopy(locale).submissionUnknown + "\n" + message : message;
+  return paidAttempted ? desktopCopy(locale).submissionUnknown + '\n' + message : message;
 }
 /** Paid video-class routes: the main process holds them behind a native per-request sheet unless the user's
  * Settings switch approves them. Non-video authorization is host-owned and shared across generation/processing. */
 export function generationNeedsNativeConfirmation(
   kind: string,
-  config: Pick<GenerationConfig, "model" | "provider">,
+  config: Pick<GenerationConfig, 'model' | 'provider'>,
   videoAutoApproved: boolean,
 ): boolean {
-  return config.provider !== "mock" && isVideoOperation(generationOperation(kind, config)) && !videoAutoApproved;
+  return config.provider !== 'mock' && isVideoOperation(generationOperation(kind, config)) && !videoAutoApproved;
 }
 /** Name the confirmation sheet instead of implying slow preparation. */
 export function generationSubmissionStage(
   kind: string,
-  config: Pick<GenerationConfig, "model" | "provider">,
+  config: Pick<GenerationConfig, 'model' | 'provider'>,
   videoAutoApproved: boolean,
 ) {
   return generationNeedsNativeConfirmation(kind, config, videoAutoApproved)
-    ? "desktop.confirmInDialog"
-    : "desktop.preparingReferences";
+    ? 'desktop.confirmInDialog'
+    : 'desktop.preparingReferences';
 }

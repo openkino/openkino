@@ -1,7 +1,7 @@
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import { useEffect, useRef, useState } from "react";
-import { ArrowUp, FolderPlus, ImagePlus, MousePointerClick, Scissors, Video, X } from "lucide-react";
-import openkinoMark from "../../../../assets/brand/openkino-mark.svg";
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUp, FolderPlus, ImagePlus, MousePointerClick, Scissors, Video, X } from 'lucide-react';
+import openkinoMark from '../../../../assets/brand/openkino-mark.svg';
 
 /** LibTV-style empty canvas: "double-click to create", four start cards, and a one-line prompt that hands a task to the Agent. */
 export function EmptyCanvasGuide({
@@ -10,14 +10,14 @@ export function EmptyCanvasGuide({
   onAgentTask,
   onCreateEdit,
 }: {
-  onCreate: (kind: "image" | "video") => Promise<unknown>;
+  onCreate: (kind: 'image' | 'video') => Promise<unknown>;
   onImport: () => Promise<unknown>;
   onAgentTask?: (text: string) => void;
   onCreateEdit?: () => void;
 }) {
   const t = useDesktopMessage();
   const [busy, setBusy] = useState(false);
-  const [text, setText] = useState("");
+  const [text, setText] = useState('');
   const run = async (operation: () => Promise<unknown>) => {
     if (busy) return;
     setBusy(true);
@@ -28,56 +28,56 @@ export function EmptyCanvasGuide({
     }
   };
   // An empty prompt sends its placeholder, the suggested task.
-  const send = () => onAgentTask!(text.trim() || t("canvasEmpty.prompt"));
+  const send = () => onAgentTask!(text.trim() || t('canvasEmpty.prompt'));
   return (
     <div
-      className="empty-canvas"
+      className='empty-canvas'
       onPointerDown={event => event.stopPropagation()}
       onDoubleClick={event => event.stopPropagation()}
     >
-      <div className="empty-canvas-hint">
-        {t("canvasEmpty.doubleClick")}
+      <div className='empty-canvas-hint'>
+        {t('canvasEmpty.doubleClick')}
         <MousePointerClick size={18} />
-        {t("canvasEmpty.create")}
+        {t('canvasEmpty.create')}
       </div>
-      <div className="empty-canvas-tasks">
-        <button type="button" disabled={busy} onClick={() => void run(onImport)}>
+      <div className='empty-canvas-tasks'>
+        <button type='button' disabled={busy} onClick={() => void run(onImport)}>
           <FolderPlus size={20} />
-          {t("canvasEmpty.import")}
+          {t('canvasEmpty.import')}
         </button>
-        <button type="button" disabled={busy} onClick={() => void run(() => onCreate("image"))}>
+        <button type='button' disabled={busy} onClick={() => void run(() => onCreate('image'))}>
           <ImagePlus size={20} />
-          {t("canvasEmpty.image")}
+          {t('canvasEmpty.image')}
         </button>
-        <button type="button" disabled={busy} onClick={() => void run(() => onCreate("video"))}>
+        <button type='button' disabled={busy} onClick={() => void run(() => onCreate('video'))}>
           <Video size={20} />
-          {t("canvasEmpty.video")}
+          {t('canvasEmpty.video')}
         </button>
         {onCreateEdit && (
-          <button type="button" disabled={busy} onClick={onCreateEdit}>
+          <button type='button' disabled={busy} onClick={onCreateEdit}>
             <Scissors size={20} />
-            {t("canvasEmpty.edit")}
+            {t('canvasEmpty.edit')}
           </button>
         )}
       </div>
       {onAgentTask && (
         <form
-          className="empty-canvas-prompt"
+          className='empty-canvas-prompt'
           onSubmit={event => {
             event.preventDefault();
             send();
           }}
         >
-          <span className="empty-canvas-orb" aria-hidden="true">
-            <img src={openkinoMark} alt="" />
+          <span className='empty-canvas-orb' aria-hidden='true'>
+            <img src={openkinoMark} alt='' />
           </span>
           <input
             value={text}
-            placeholder={t("canvasEmpty.prompt")}
-            aria-label={t("canvasEmpty.send")}
+            placeholder={t('canvasEmpty.prompt')}
+            aria-label={t('canvasEmpty.send')}
             onChange={event => setText(event.target.value)}
           />
-          <button type="submit" aria-label={t("canvasEmpty.send")}>
+          <button type='submit' aria-label={t('canvasEmpty.send')}>
             <ArrowUp size={16} />
           </button>
         </form>
@@ -107,19 +107,19 @@ export function EmptyCanvasSuggestion({ onTask }: { onTask: (text: string) => vo
   if (dismissed || !claimed) return null;
   return (
     <div
-      className="empty-agent-suggestion canvas-overlay"
+      className='empty-agent-suggestion canvas-overlay'
       onPointerDown={event => event.stopPropagation()}
       onDoubleClick={event => event.stopPropagation()}
     >
       <button
         onClick={() => {
           setDismissed(true);
-          onTask(t("canvasUi.agentSuggestionPrompt"));
+          onTask(t('canvasUi.agentSuggestionPrompt'));
         }}
       >
-        {t("canvasUi.agentSuggestion")}
+        {t('canvasUi.agentSuggestion')}
       </button>
-      <button aria-label={t("canvasUi.dismissAgentSuggestion")} onClick={() => setDismissed(true)}>
+      <button aria-label={t('canvasUi.dismissAgentSuggestion')} onClick={() => setDismissed(true)}>
         <X size={13} />
       </button>
     </div>

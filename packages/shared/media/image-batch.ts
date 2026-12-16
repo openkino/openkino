@@ -1,15 +1,15 @@
-import { z } from "zod";
+import { z } from 'zod';
 import {
   imageCoordinateSpaceSchema,
   imageTransformSchema,
   imageFormatSchema,
   imageResizeFitSchema,
-} from "./image-editing";
-import { imageUpscaleEditSchema } from "./image-upscale";
+} from './image-editing';
+import { imageUpscaleEditSchema } from './image-upscale';
 const pixels = z.number().int().min(1).max(16384);
 export const imageCropEditSchema = z
   .object({
-    operation: z.literal("crop"),
+    operation: z.literal('crop'),
     coordinateSpace: imageCoordinateSpaceSchema.optional(),
     x: z.number().int().min(0),
     y: z.number().int().min(0),
@@ -19,24 +19,24 @@ export const imageCropEditSchema = z
   .strict();
 export const imageResizeEditSchema = z
   .object({
-    operation: z.literal("resize"),
+    operation: z.literal('resize'),
     coordinateSpace: imageCoordinateSpaceSchema.optional(),
     width: pixels,
     height: pixels,
     fit: imageResizeFitSchema
       .optional()
       .describe(
-        "inside preserves aspect ratio within width/height bounds; omitted/fill retains legacy exact dimensions.",
+        'inside preserves aspect ratio within width/height bounds; omitted/fill retains legacy exact dimensions.',
       ),
   })
   .strict();
 export const imageTransformEditSchema = z
-  .object({ operation: z.literal("transform"), ...imageTransformSchema.shape })
+  .object({ operation: z.literal('transform'), ...imageTransformSchema.shape })
   .strict()
-  .refine(v => v.rotation !== 0 || v.flipHorizontal || v.flipVertical, "请先旋转或翻转图片");
+  .refine(v => v.rotation !== 0 || v.flipHorizontal || v.flipVertical, '请先旋转或翻转图片');
 export const imageConvertEditSchema = z
   .object({
-    operation: z.literal("convert"),
+    operation: z.literal('convert'),
     format: imageFormatSchema,
     quality: z.number().int().min(1).max(100).optional(),
     background: z
@@ -45,7 +45,7 @@ export const imageConvertEditSchema = z
       .optional(),
   })
   .strict();
-export const imageBatchEditSchema = z.discriminatedUnion("operation", [
+export const imageBatchEditSchema = z.discriminatedUnion('operation', [
   imageCropEditSchema,
   imageResizeEditSchema,
   imageTransformEditSchema,

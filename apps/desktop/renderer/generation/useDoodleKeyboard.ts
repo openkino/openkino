@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, type RefObject } from 'react';
 
 /** Keep editing shortcuts inside this editor; text inputs retain native editing. */
 export function useDoodleKeyboard(
@@ -25,15 +25,15 @@ export function useDoodleKeyboard(
       const command = event.metaKey || event.ctrlKey;
       const key = event.key.toLowerCase();
       const action =
-        command && !event.altKey && key === "z"
+        command && !event.altKey && key === 'z'
           ? event.shiftKey
             ? actions.redo
             : actions.undo
-          : command && !event.altKey && !event.shiftKey && key === "y"
+          : command && !event.altKey && !event.shiftKey && key === 'y'
             ? actions.redo
-            : command && !event.altKey && key === "a"
+            : command && !event.altKey && key === 'a'
               ? actions.selectAll
-              : !command && !event.altKey && (key === "delete" || key === "backspace")
+              : !command && !event.altKey && (key === 'delete' || key === 'backspace')
                 ? actions.remove
                 : undefined;
       if (!action) return;
@@ -41,7 +41,7 @@ export function useDoodleKeyboard(
       event.stopPropagation();
       if (!disabled) action();
     };
-    document.addEventListener("keydown", handler, true);
-    return () => document.removeEventListener("keydown", handler, true);
+    document.addEventListener('keydown', handler, true);
+    return () => document.removeEventListener('keydown', handler, true);
   }, [element, disabled, actions]);
 }

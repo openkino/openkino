@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { findLauncher, launcherArguments, windowsCommandLine } from '../lib/launcher.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'openkino-npm-test-'));
+
 function launcher(file, body = 'exit 0') {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `#!/bin/sh\n${body}\n`);
@@ -17,8 +18,14 @@ function launcher(file, body = 'exit 0') {
 
 test('empty invocation requests guide; explicit arguments pass unchanged', () => {
   assert.deepEqual(launcherArguments([]), ['guide']);
-  for (const args of [['skills'], ['skill', 'openkino-canvas'], ['tools', '--summary'],
-    ['call', 'canvas_get_context', '--input', 'input file.json'], ['setup'], ['doctor']]) {
+  for (const args of [
+    ['skills'],
+    ['skill', 'openkino-canvas'],
+    ['tools', '--summary'],
+    ['call', 'canvas_get_context', '--input', 'input file.json'],
+    ['setup'],
+    ['doctor'],
+  ]) {
     assert.equal(launcherArguments(args), args);
   }
 });
@@ -43,7 +50,8 @@ test('CLI preserves input arguments and nonzero exit code', () => {
   launcher(join(profile, 'desktop-control/openkino-mcp'), 'printf "%s\\n" "$@"\nexit 7');
   const args = ['call', 'canvas_get_context', '--input', 'file with spaces.json'];
   const child = spawnSync(process.execPath, [resolve('bin/openkino.mjs'), ...args], {
-    env: { ...process.env, STUDIO_DATA_DIR: profile }, encoding: 'utf8',
+    env: { ...process.env, STUDIO_DATA_DIR: profile },
+    encoding: 'utf8',
   });
   assert.equal(child.status, 7);
   assert.deepEqual(child.stdout.trimEnd().split('\n'), args);
@@ -51,7 +59,8 @@ test('CLI preserves input arguments and nonzero exit code', () => {
 
 test('missing launcher exits 1 with the download link', () => {
   const child = spawnSync(process.execPath, [resolve('bin/openkino.mjs')], {
-    env: { ...process.env, STUDIO_DATA_DIR: join(root, 'absent'), PATH: '/nonexistent' }, encoding: 'utf8',
+    env: { ...process.env, STUDIO_DATA_DIR: join(root, 'absent'), PATH: '/nonexistent' },
+    encoding: 'utf8',
   });
   assert.equal(child.status, 1);
   assert.match(child.stderr, /https:\/\/openkino\.app/);
@@ -60,9 +69,13 @@ test('missing launcher exits 1 with the download link', () => {
 test('missing App behind an installed launcher exits 1 with the download link', () => {
   const profile = join(root, 'uninstalled');
   const file = launcher(join(profile, 'desktop-control/openkino-mcp'));
-  writeFileSync(join(dirname(file), 'launch.json'), JSON.stringify({ executable: join(root, 'missing.app/Contents/MacOS/OpenKino') }));
+  writeFileSync(
+    join(dirname(file), 'launch.json'),
+    JSON.stringify({ executable: join(root, 'missing.app/Contents/MacOS/OpenKino') }),
+  );
   const child = spawnSync(process.execPath, [resolve('bin/openkino.mjs')], {
-    env: { ...process.env, STUDIO_DATA_DIR: profile }, encoding: 'utf8',
+    env: { ...process.env, STUDIO_DATA_DIR: profile },
+    encoding: 'utf8',
   });
   assert.equal(child.status, 1);
   assert.match(child.stderr, /https:\/\/openkino\.app/);
@@ -70,7 +83,12 @@ test('missing App behind an installed launcher exits 1 with the download link', 
 
 test('quotes the Windows launcher under a path with spaces for cmd.exe /s /c', () => {
   assert.equal(
-    windowsCommandLine('C:\\Users\\a b\\AppData\\Roaming\\OpenKino Desktop\\desktop-control\\openkino-mcp.cmd', ['call', 'list_projects', '--input', '{"x":"y"}']),
+    windowsCommandLine('C:\\Users\\a b\\AppData\\Roaming\\OpenKino Desktop\\desktop-control\\openkino-mcp.cmd', [
+      'call',
+      'list_projects',
+      '--input',
+      '{"x":"y"}',
+    ]),
     '""C:\\Users\\a b\\AppData\\Roaming\\OpenKino Desktop\\desktop-control\\openkino-mcp.cmd" "call" "list_projects" "--input" "{""x"":""y""}""',
   );
 });

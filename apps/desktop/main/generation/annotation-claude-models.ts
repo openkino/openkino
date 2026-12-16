@@ -1,6 +1,6 @@
-import { readFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { readFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 export interface ClaudeModelCatalog {
   defaultModel: string;
   models: { id: string; label: string }[];
@@ -10,7 +10,7 @@ export interface ClaudeModelCatalog {
 export function claudeModelLabel(id: string) {
   const match = id.match(/claude-(sonnet|opus|haiku)-(\d+)(?:-(\d+))?/i);
   return match
-    ? `Claude ${match[1][0].toUpperCase() + match[1].slice(1)} ${match[2]}${match[3] ? `.${match[3]}` : ""}`
+    ? `Claude ${match[1][0].toUpperCase() + match[1].slice(1)} ${match[2]}${match[3] ? `.${match[3]}` : ''}`
     : /^(sonnet|opus|haiku)$/i.test(id)
       ? `Claude ${id[0].toUpperCase() + id.slice(1)}`
       : id;
@@ -21,13 +21,13 @@ export function claudeModelCatalog(settings: any, inherited: NodeJS.ProcessEnv =
   const env = { ...inherited, ...settings?.env };
   const models = new Map<string, string>();
   const add = (id: unknown, label?: string) => {
-    if (typeof id === "string" && id.trim() && id.length <= 200) models.set(id, label ?? claudeModelLabel(id));
+    if (typeof id === 'string' && id.trim() && id.length <= 200) models.set(id, label ?? claudeModelLabel(id));
   };
   const resolve = (id: unknown): string => {
-    if (typeof id !== "string") return "";
+    if (typeof id !== 'string') return '';
     return env[`ANTHROPIC_DEFAULT_${id.toUpperCase()}_MODEL`] || id;
   };
-  for (const alias of ["sonnet", "opus", "haiku"]) {
+  for (const alias of ['sonnet', 'opus', 'haiku']) {
     const id = resolve(alias);
     // Aliases remain valid for direct Anthropic connections. Custom gateways
     // show only explicitly configured aliases instead of invented model IDs.
@@ -52,15 +52,15 @@ export function claudeModelCatalog(settings: any, inherited: NodeJS.ProcessEnv =
 export async function readClaudeModels(): Promise<ClaudeModelCatalog> {
   try {
     const settings = JSON.parse(
-      await readFile(join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "settings.json"), "utf8"),
+      await readFile(join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'settings.json'), 'utf8'),
     );
     return claudeModelCatalog(settings, process.env);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return claudeModelCatalog({}, process.env);
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return claudeModelCatalog({}, process.env);
     return {
-      defaultModel: "",
+      defaultModel: '',
       models: [],
-      notice: "本机 Claude 设置读取失败；可沿用 CLI 原始默认，不会覆盖配置。",
+      notice: '本机 Claude 设置读取失败；可沿用 CLI 原始默认，不会覆盖配置。',
     };
   }
 }
