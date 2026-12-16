@@ -48,6 +48,7 @@ import {
 import type { CanvasAgentTaskOrigin, CanvasVideoPlan } from '../../../../packages/shared/domain/canvas-generation-plan';
 import { imageNodeFit } from '../../../../packages/shared/media/image-node-fit';
 import { CloudError, type CloudHandle, type CloudTransport } from './cloud-transport';
+import { CONTENT_REJECTED, labelCloudFailure } from './cloud-failure';
 import { buildGenerationPrompt } from '../../../../packages/shared/models/generation-prompt';
 import { OPENKINO_MEDIA_UPLOAD_MAX_BYTES, openkinoModelSpec } from '../../../../packages/shared/models/openkino-models';
 import {
@@ -2338,7 +2339,8 @@ export class GenerationService {
         const uploadFailed = !job.handle && !job.submitting && error instanceof CloudError && error.code === 'UPLOAD';
         const uncertain = job.submitting && (!(error instanceof CloudError) || error.submissionUncertain);
         const rawDetail = error instanceof Error ? error.message : 'OpenKino 任务失败';
-        let explanation = rawDetail;
+        // Say whether the content was refused or OpenKino's own tooling/API failed, so nobody rewrites a prompt for a route bug.
+        let explanation = labelCloudFailure(error, rawDetail);
         if (uploadFailed) {
           explanation = rawDetail;
         } else if (job.remoteCompleted && job.handle) {
@@ -2362,7 +2364,10 @@ export class GenerationService {
         const authoritativeFailure =
           !signal.aborted &&
           error instanceof CloudError &&
-          (error.code === 'PROVIDER' || error.code === 'UPLOAD' || (!job.handle && error.code === 'HTTP_422'));
+          (error.code === 'PROVIDER' ||
+            error.code === CONTENT_REJECTED ||
+            error.code === 'UPLOAD' ||
+            (!job.handle && error.code === 'HTTP_422'));
         const recoverable = !uploadFailed && !authoritativeFailure && (Boolean(job.handle) || uncertain || shutdown);
         await this.recordTerminalTask(projectId, task.id, {
           status: recoverable ? 'interrupted' : signal.aborted ? 'cancelled' : 'failed',

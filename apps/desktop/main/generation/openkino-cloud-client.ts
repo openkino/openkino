@@ -14,6 +14,7 @@ import {
   type CloudTransport,
 } from './cloud-transport';
 import { buildOpenkinoGenerationRequest } from './openkino-generation-request';
+import { CONTENT_REJECTED, STATUS_ROUTE, isContentRejection } from './cloud-failure';
 
 const GENERATE_TIMEOUT_MS = 8 * 60_000;
 const MEDIA_DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
@@ -147,6 +148,27 @@ export function openkinoStatusUrl(baseUrl: string, kind: 'image' | 'video' | 'au
   if (kind === 'video') return `${root}/videos/generations/${encoded}`;
   if (kind === 'audio') return `${root}/music/tasks/${encoded}`;
   return `${root}/tasks/${encoded}`;
+}
+
+/** The gateway's generic async-task route: `GET /v1/tasks/:id` reads any task the gateway issued, whatever its kind or mode. */
+export function openkinoTaskStatusUrl(baseUrl: string, requestId: string): string {
+  return `${baseUrl.replace(/\/$/, '')}/tasks/${encodeURIComponent(requestId)}`;
+}
+
+/**
+ * The status URL to try after `statusUrl` failed with `error`, or undefined. A kind-specific route (e.g.
+ * `/videos/generations/:id`) does not read every task: Kling 4.0 video-edit tasks, for one, answer 404 "Invalid URL …
+ * To query an async task, use GET /v1/tasks/:id instead". Such a route miss moves the poll to the generic task route.
+ */
+export function openkinoStatusFallbackUrl(
+  error: unknown,
+  statusUrl: string,
+  baseUrl: string,
+  requestId: string,
+): string | undefined {
+  if (!(error instanceof CloudError) || !['HTTP_404', 'HTTP_405'].includes(error.code)) return undefined;
+  const generic = openkinoTaskStatusUrl(baseUrl, requestId);
+  return statusUrl === generic ? undefined : generic;
 }
 
 export function openkinoResumeHandle(
@@ -486,9 +508,14 @@ export class OpenkinoMediaClient implements CloudTransport {
       const isDefiniteClientError =
         response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429;
       const retryable = Boolean(body) && !isDefiniteClientError && (response.status >= 500 || response.status === 408);
+      const errCode = typeof errObj === 'object' && errObj ? (errObj as { code?: unknown }).code : undefined;
+      const contentRejected =
+        Boolean(body) &&
+        isDefiniteClientError &&
+        isContentRejection(msg, typeof errCode === 'string' ? errCode : undefined);
       throw new CloudError(
         redactSecrets(msg, this.secrets),
-        body && isDefiniteClientError ? 'PROVIDER' : `HTTP_${response.status}`,
+        contentRejected ? CONTENT_REJECTED : body && isDefiniteClientError ? 'PROVIDER' : `HTTP_${response.status}`,
         retryable,
       );
     }
@@ -821,7 +848,7 @@ export class OpenkinoMediaClient implements CloudTransport {
         ? { statusUrl: handle.statusUrl, kind: handle.kind ?? inferKindFromStatusUrl(handle.statusUrl) }
         : undefined);
     if (!pending) throw new CloudError('OpenKino task status is unavailable; will not resubmit.', 'PROTOCOL');
-    const { parsed: response } = await this.requestJson(pending.statusUrl, undefined, signal);
+    const response = await this.readTaskStatus(handle, pending, signal);
     const state = String(response.status ?? '').toLowerCase();
     if (
       state === 'queued' ||
@@ -836,13 +863,19 @@ export class OpenkinoMediaClient implements CloudTransport {
       return { status: 'IN_PROGRESS' as const };
     }
     if (state === 'failed' || state === 'error' || state === 'cancelled' || state === 'canceled') {
-      const errObj = response.error as { message?: string } | string | undefined;
+      const errObj = response.error as { message?: string; code?: unknown; type?: unknown } | string | undefined;
       const msg =
         typeof errObj === 'string'
           ? errObj
           : (errObj?.message ??
             (typeof response.message === 'string' ? response.message : 'Upstream generation failed'));
-      throw new CloudError(redactSecrets(msg, this.secrets), 'PROVIDER');
+      const rejected = isContentRejection(
+        msg,
+        typeof errObj === 'object' && typeof errObj?.code === 'string' ? errObj.code : undefined,
+        typeof errObj === 'object' && typeof errObj?.type === 'string' ? errObj.type : undefined,
+        typeof response.fail_reason === 'string' ? response.fail_reason : undefined,
+      );
+      throw new CloudError(redactSecrets(msg, this.secrets), rejected ? CONTENT_REJECTED : 'PROVIDER');
     }
     const sources = extractMediaSources(response, pending.kind);
     if (sources.length > 0) {
@@ -862,6 +895,41 @@ export class OpenkinoMediaClient implements CloudTransport {
       throw new CloudError('Provider completed without a media URL', 'PROTOCOL');
     }
     throw new CloudError(`Unrecognized OpenKino task status: ${state || 'empty'}`, 'PROTOCOL');
+  }
+
+  /**
+   * GETs a task's status, moving to the gateway's generic task route when the kind-specific one cannot read the task
+   * (openkinoStatusFallbackUrl). The working route is remembered for later polls of the same task. A status route that
+   * still cannot read the task is an OpenKino API fault (STATUS_ROUTE), never the content's.
+   */
+  private async readTaskStatus(
+    handle: CloudHandle,
+    pending: { statusUrl: string; kind: 'image' | 'video' | 'audio' },
+    signal?: AbortSignal,
+  ): Promise<Record<string, unknown>> {
+    try {
+      return (await this.requestJson(pending.statusUrl, undefined, signal)).parsed;
+    } catch (error) {
+      const fallback = openkinoStatusFallbackUrl(error, pending.statusUrl, this.baseUrl, handle.requestId);
+      if (!fallback) throw this.statusRouteError(error);
+      let parsed: Record<string, unknown>;
+      try {
+        ({ parsed } = await this.requestJson(fallback, undefined, signal));
+      } catch (fallbackError) {
+        throw this.statusRouteError(fallbackError);
+      }
+      this.pendingTasks.set(handle.requestId, { statusUrl: fallback, kind: pending.kind });
+      handle.statusUrl = fallback;
+      return parsed;
+    }
+  }
+
+  private statusRouteError(error: unknown): unknown {
+    if (!(error instanceof CloudError) || !['HTTP_404', 'HTTP_405'].includes(error.code)) return error;
+    return new CloudError(
+      `OpenKino 任务状态查询接口无法读取该任务（${error.code.replace('HTTP_', 'HTTP ')}）：${error.message}`,
+      STATUS_ROUTE,
+    );
   }
 
   async result(
