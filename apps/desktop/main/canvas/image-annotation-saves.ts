@@ -32,28 +32,36 @@ type Journal = z.infer<typeof journalSchema>;
  * later saves; a separate node pointer identifies the save awaiting UI review. */
 export class ImageAnnotationSaves {
   private queues = new Map<string, Promise<unknown>>();
+
   private active = new Map<string, string>();
+
   private intents = new Map<
     string,
     { fingerprint: string; controller: AbortController; promise: Promise<AnnotationSaveResult> }
   >();
+
   constructor(
     private root: string,
     private host: Host,
     private write: typeof atomicWrite = atomicWrite,
   ) {}
+
   private key(request: { projectId: string; nodeId: string }) {
     return hash([request.projectId, request.nodeId]);
   }
+
   private operationKey(request: AnnotationSaveStatus) {
     return hash([request.projectId, request.nodeId, request.operationId]);
   }
+
   private file(key: string) {
     return path.join(this.root, key + '.json');
   }
+
   private operationFile(request: AnnotationSaveStatus) {
     return path.join(this.root, 'operations', this.operationKey(request) + '.json');
   }
+
   private async load(file: string) {
     try {
       const stat = await fs.lstat(file);
@@ -64,10 +72,12 @@ export class ImageAnnotationSaves {
       throw error;
     }
   }
+
   private async durable(file: string, record: Journal) {
     const result = await this.write(file, record);
     if (result.durabilityWarning) throw Error(result.durabilityWarning);
   }
+
   private serialize<T>(key: string, work: () => Promise<T>) {
     const previous = this.queues.get(key) ?? Promise.resolve(),
       result = previous.catch(() => {}).then(work);
@@ -79,6 +89,7 @@ export class ImageAnnotationSaves {
       .catch(() => {});
     return result;
   }
+
   async prepare(input: unknown): Promise<AnnotationSaveInfo> {
     const request = annotationSaveSourceSchema.parse(input),
       info = await this.host.prepare(request),
@@ -98,6 +109,7 @@ export class ImageAnnotationSaves {
         : info;
     });
   }
+
   async read(input: { projectId: string; nodeId: string }) {
     const request = annotationSaveStatusSchema.omit({ operationId: true }).parse(input),
       key = this.key(request);
@@ -113,6 +125,7 @@ export class ImageAnnotationSaves {
       };
     });
   }
+
   private async inspect(request: AnnotationSaveStatus): Promise<AnnotationSaveResult> {
     if (this.intents.has(this.operationKey(request)))
       return { state: 'pending', message: '正在处理或清理标注保存；请等待原操作结束' };
@@ -120,9 +133,11 @@ export class ImageAnnotationSaves {
     if (record?.failedMessage !== undefined) return { state: 'failed', message: record.failedMessage };
     return this.host.status({ projectId: request.projectId, nodeId: request.nodeId, operationId: request.operationId });
   }
+
   async status(input: unknown) {
     return this.inspect(annotationSaveStatusSchema.parse(input));
   }
+
   commit(input: unknown, lifetime: AbortSignal): Promise<AnnotationSaveResult> {
     const request = annotationSaveCommitSchema.parse(input),
       key = this.key(request),
@@ -249,6 +264,7 @@ export class ImageAnnotationSaves {
     this.intents.set(operationKey, { fingerprint, controller, promise });
     return promise;
   }
+
   cancel(input: unknown) {
     const request = annotationSaveStatusSchema.parse(input),
       intent = this.intents.get(this.operationKey(request));
@@ -256,6 +272,7 @@ export class ImageAnnotationSaves {
     intent.controller.abort();
     return { cancelled: true };
   }
+
   async acknowledge(input: unknown, validate: () => void = () => {}) {
     const request = annotationSaveStatusSchema.parse(input),
       key = this.key(request);
@@ -272,6 +289,7 @@ export class ImageAnnotationSaves {
       return { acknowledged: true as const };
     });
   }
+
   async dispose() {
     const jobs = [...this.intents.values()];
     for (const job of jobs) job.controller.abort();

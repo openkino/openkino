@@ -178,35 +178,51 @@ async function flushProjectDraftEntries(
  */
 export class TextDraft {
   value: string;
+
   base: string;
+
   remote: string;
+
   dirty = false;
+
   conflict = false;
+
   private flight?: Promise<boolean>;
+
   private writer: (value: string, base: string) => Promise<boolean> = async () => false;
+
   private subscribers = new Set<() => void>();
+
   private writing?: string;
+
   private editVersion = 0;
+
   private reloadVersion = 0;
+
   constructor(initial: string) {
     this.value = this.base = this.remote = initial;
   }
+
   get pending(): boolean {
     return Boolean(this.flight);
   }
+
   subscribe(listener: () => void): () => void {
     this.subscribers.add(listener);
     return () => {
       this.subscribers.delete(listener);
     };
   }
+
   private emit() {
     for (const listener of this.subscribers) listener();
     changed();
   }
+
   setWriter(writer: (value: string, base: string) => Promise<boolean>): void {
     this.writer = writer;
   }
+
   change(value: string): void {
     this.editVersion++;
     this.value = value;
@@ -214,10 +230,12 @@ export class TextDraft {
     if (!this.dirty) this.conflict = false;
     this.emit();
   }
+
   markConflict(): void {
     this.conflict = true;
     this.emit();
   }
+
   receive(remote: string): void {
     if (remote === this.remote) return;
     this.remote = remote;
@@ -231,6 +249,7 @@ export class TextDraft {
     } else this.conflict = remote !== this.base;
     this.emit();
   }
+
   flush(): Promise<boolean> {
     if (this.flight) return this.flight;
     if (!this.dirty) return Promise.resolve(true);
@@ -277,6 +296,7 @@ export class TextDraft {
     });
     return operation;
   }
+
   async reload(remote: () => string | Promise<string>): Promise<void> {
     // Explicit discard never races a still-running save of the old draft.
     const request = ++this.reloadVersion;

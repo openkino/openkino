@@ -296,13 +296,17 @@ type Bitmap = NonNullable<Extract<CompositionDocument['shots'][number]['transiti
 type FlashAppearance = NonNullable<CompositionDocument['effectSettings']>['flashAppearance'];
 export class PixelContext {
   private screens = new Map<string, Buffer>();
+
   private vign = new Map<string, Buffer>();
+
   private grains = new Map<string, Buffer>();
+
   constructor(
     readonly width: number,
     readonly height: number,
     readonly scale = 1,
   ) {}
+
   private screen(kind: string, cell: number, angle: number) {
     const key = `${kind}:${cell}:${angle}`;
     let result = this.screens.get(key);
@@ -322,6 +326,7 @@ export class PixelContext {
     this.screens.set(key, result);
     return result;
   }
+
   split(src: Buffer, shift: number, scale = 0, dy = 0) {
     if (!shift && !scale && !dy) return src;
     const native = Math.max(this.width, this.height) <= 16384 ? compositionKernels(src.length) : undefined;
@@ -369,6 +374,7 @@ export class PixelContext {
     }
     return out;
   }
+
   print(src: Buffer, settings: z.infer<typeof compositionPrintSchema>) {
     const p = printSettings(settings),
       cell = Math.max(p.minimumCell ?? 1, p.cell * this.scale),
@@ -402,6 +408,7 @@ export class PixelContext {
       p.misregistration * this.scale * (p.misregistrationY ?? 0),
     );
   }
+
   bitmap(src: Buffer, strength: number, settings: Bitmap) {
     const out = Buffer.allocUnsafe(src.length),
       paper = (settings.paper ?? [1, 1, 1]).map(v => v * 255),
@@ -423,6 +430,7 @@ export class PixelContext {
       }
     return out;
   }
+
   dither(a: Buffer, b: Buffer, progress: number, bitmap?: Bitmap, cell = 1) {
     const out = Buffer.from(a),
       threshold = Math.floor(clamp(progress) * 255);
@@ -437,6 +445,7 @@ export class PixelContext {
       ? this.bitmap(out, bitmap.amount * (1 - Math.abs(2 * progress - 1)) ** (bitmap.power ?? 1), bitmap)
       : out;
   }
+
   whip(
     a: Buffer,
     b: Buffer,
@@ -474,6 +483,7 @@ export class PixelContext {
       }
     return result;
   }
+
   async bloom(src: Buffer, amount: number, sigma: number, threshold: number) {
     if (!amount) return src;
     const bright = Buffer.from(src);
@@ -487,6 +497,7 @@ export class PixelContext {
     for (let i = 0; i < src.length; i++) out[i] = byte(src[i] + blurred[i] * amount);
     return out;
   }
+
   async grainField(seed: number, sigma = 0) {
     const key = `${seed}:${sigma}`,
       cached = this.grains.get(key);
@@ -519,6 +530,7 @@ export class PixelContext {
     this.grains.set(key, blurred);
     return blurred;
   }
+
   async finish(
     src: Buffer,
     options: {

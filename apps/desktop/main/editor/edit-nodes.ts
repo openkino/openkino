@@ -164,7 +164,9 @@ export class EditNodes {
     string,
     { file: string; watcher: FSWatcher; timer?: ReturnType<typeof setTimeout> }
   >();
+
   private readonly webpageRenders = new Set<string>();
+
   constructor(
     private readonly store: Store,
     private readonly film: Film,

@@ -54,7 +54,9 @@ export function createCloseErrorReporter(dependencies: {
  */
 export class CloseCoordinator {
   private readonly prepareTimeoutMs: number;
+
   private active?: Promise<boolean>;
+
   private completed = false;
 
   constructor(

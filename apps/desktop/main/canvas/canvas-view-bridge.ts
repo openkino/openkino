@@ -8,6 +8,7 @@ import {
 // The host chooses the originating window; model arguments cannot route requests.
 export class CanvasViewBridge {
   private pending = new Map<string, { sender: number; finish: (value?: unknown, error?: string) => void }>();
+
   bind(source: {
     sender: number;
     currentProject: () => string | undefined;
@@ -75,6 +76,7 @@ export class CanvasViewBridge {
       });
     };
   }
+
   reply(sender: number, id: string, value: unknown, error?: string) {
     const pending = this.pending.get(id);
     if (pending?.sender === sender) pending.finish(value, error);

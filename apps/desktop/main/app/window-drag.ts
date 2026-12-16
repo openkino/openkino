@@ -9,6 +9,7 @@ interface DragWindow {
 }
 export class WindowDragController {
   private starts = new WeakMap<DragWindow, { x: number; y: number; screenX: number; screenY: number }>();
+
   handle(target: DragWindow, action: WindowDragAction, screenX: number, screenY: number) {
     if (
       !['start', 'move', 'end', 'toggle-maximize'].includes(action) ||

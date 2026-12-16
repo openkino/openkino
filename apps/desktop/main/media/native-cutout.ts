@@ -25,7 +25,9 @@ const idsValid = (value: unknown): value is number[] =>
 /** A single local-inference lane. No provider, project mutation or retry path. */
 export class NativeCutout {
   private queue: Promise<unknown> = Promise.resolve();
+
   private pending = 0;
+
   constructor(
     private helper = path.join(
       typeof __dirname === 'string' ? __dirname : path.resolve('dist-electron'),
@@ -33,9 +35,11 @@ export class NativeCutout {
       'openkino-cutout',
     ),
   ) {}
+
   static supported() {
     return process.platform === 'darwin' && Number(release().split('.')[0]) >= 23;
   }
+
   generate(source: Buffer, instances?: number[], signal?: AbortSignal): Promise<ForegroundMask> {
     if (!NativeCutout.supported()) return Promise.reject(Error('本地抠图需要 macOS 14 或更新系统'));
     if (
@@ -59,6 +63,7 @@ export class NativeCutout {
     this.queue = pending.catch(() => undefined);
     return pending;
   }
+
   private async run(source: Buffer, instances?: number[], signal?: AbortSignal): Promise<ForegroundMask> {
     signal?.throwIfAborted();
     const input = await sharp(source, { limitInputPixels: 24_000_000, failOn: 'warning' }).metadata();

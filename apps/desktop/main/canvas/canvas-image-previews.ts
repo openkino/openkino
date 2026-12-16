@@ -21,10 +21,15 @@ class UnsupportedPreview extends Error {
  */
 export class CanvasImagePreviews {
   private cache = new Map<string, Buffer>();
+
   private jobs = new Map<string, { promise: Promise<Buffer>; consumers: Set<AbortSignal> }>();
+
   private queue: (() => void)[] = [];
+
   private active = 0;
+
   private bytes = 0;
+
   constructor(private root: string) {}
 
   stats() {

@@ -27,6 +27,7 @@ export function isChromiumPlayableStream(
  */
 export class VideoPlaybackRenditions {
   private readonly decisions = new Map<string, Promise<string>>();
+
   constructor(
     readonly directory: string,
     private readonly platform: NodeJS.Platform = process.platform,

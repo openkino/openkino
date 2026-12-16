@@ -19,6 +19,7 @@ export interface DownloadDialogs {
 /** The exporter positively reported that no target was published. */
 export class DownloadNotCommitted extends Error {
   readonly code?: string;
+
   constructor(error: unknown) {
     super(error instanceof Error ? error.message : String(error), { cause: error });
     this.name = 'DownloadNotCommitted';
@@ -31,6 +32,7 @@ export class DownloadNotCommitted extends Error {
  * not trusted to prevent duplicate dialogs or overlapping exports. */
 export class DesktopDownloads {
   private busy = false;
+
   constructor(
     private readonly store: Pick<ProjectStore, 'root' | 'assetDirectory'>,
     private readonly dialogs: DownloadDialogs,

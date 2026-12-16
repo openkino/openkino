@@ -44,26 +44,38 @@ const TRAFFIC_LIGHTS = { right: 80, bottom: 30 };
 
 export class FilmEditorView {
   private static readonly READY_TIMEOUT_MS = 8000;
+
   private readonly views = new Map<BrowserWindow, Shown>();
+
   private readonly origins = new Map<string, EditorOrigin>();
+
   private readonly selections = new Map<string, EditorSelection>();
+
   private readonly running = new Map<BrowserWindow, boolean>();
+
   private readonly requests = new Map<BrowserWindow, number>();
+
   private readonly opening = new WeakSet<BrowserWindow>();
+
   private readonly warming = new WeakMap<BrowserWindow, Promise<void>>();
+
   private readonly readyWaiters = new Map<Electron.WebContents, () => void>();
+
   private proxyReady?: Promise<void>;
+
   private readonly onReady = (event: Electron.IpcMainEvent) => {
     const finish = this.readyWaiters.get(event.sender);
     if (!finish) return;
     this.readyWaiters.delete(event.sender);
     finish();
   };
+
   private readonly onSelection = (event: Electron.IpcMainEvent, selection: EditorSelection) => {
     const entry = [...this.views.values()].find(shown => shown.view.webContents === event.sender);
     if (!entry?.attached) return;
     this.selections.set(selectionKey(this.originOfPage(event.sender)), selection);
   };
+
   constructor(private readonly options: Options) {
     ipcMain.on('film:titlebar-inset', event => {
       event.returnValue = [...this.views.values()].find(entry => entry.view.webContents === event.sender)?.inset ?? 0;
@@ -71,12 +83,14 @@ export class FilmEditorView {
     ipcMain.on('film:selection', this.onSelection);
     ipcMain.on('film:ready', this.onReady);
   }
+
   private clearReadyWaiter(webContents: Electron.WebContents): void {
     const finish = this.readyWaiters.get(webContents);
     if (!finish) return;
     this.readyWaiters.delete(webContents);
     finish();
   }
+
   private waitForReady(webContents: Electron.WebContents): Promise<void> {
     this.clearReadyWaiter(webContents);
     return new Promise<void>(resolve => {
@@ -92,6 +106,7 @@ export class FilmEditorView {
       this.readyWaiters.set(webContents, finish);
     });
   }
+
   private clearSelection(editorId: string): void {
     const origin = this.origins.get(editorId);
     if (origin) this.selections.delete(selectionKey(origin));
@@ -182,28 +197,34 @@ export class FilmEditorView {
     this.warming.set(owner, task);
     return task;
   }
+
   originOf(editorId: string): EditorOrigin | undefined {
     return this.origins.get(editorId);
   }
+
   /** The window showing this editor page. */
   ownerOfPage(page: Electron.WebContents): BrowserWindow {
     for (const [owner, entry] of this.views) if (entry.view.webContents === page) return owner;
     throw new Error('不是剪辑台页面');
   }
+
   /** The edit node whose film this view's page shows, or undefined while the view is only prewarmed. */
   originOfPage(page: Electron.WebContents): EditorOrigin {
     const origin = this.tryOriginOfPage(page);
     if (!origin) throw new Error('不是剪辑台页面');
     return origin;
   }
+
   tryOriginOfPage(page: Electron.WebContents): EditorOrigin | undefined {
     const entry = [...this.views.values()].find(shown => shown.view.webContents === page);
     return entry && entry.editorId ? this.origins.get(entry.editorId) : undefined;
   }
+
   visibleProject(owner: BrowserWindow): string | undefined {
     const entry = this.views.get(owner);
     return entry?.attached ? entry.editorId : undefined;
   }
+
   selectionOf(projectId: string, nodeId: string): EditorSelection | undefined {
     return this.selections.get(selectionKey({ projectId, nodeId }));
   }
@@ -322,11 +343,13 @@ export class FilmEditorView {
       this.place(owner);
     }
   }
+
   /** A running Agent turn: the view steps back from the window edges it touches, so the host page's halo shows around it. */
   agentRunning(owner: BrowserWindow, running: boolean): void {
     this.running.set(owner, running);
     this.place(owner);
   }
+
   private place(owner: BrowserWindow): void {
     const entry = this.views.get(owner);
     if (!entry || owner.isDestroyed()) return;
@@ -348,6 +371,7 @@ export class FilmEditorView {
       entry.view.webContents.send('film:titlebar-inset', inset);
     }
   }
+
   /** An external Agent's call on the edit node shown here: the page flies that Agent's cursor to the clip it names. */
   agentActivity(owner: BrowserWindow, event: ExternalAgentActivityEvent): void {
     const entry = this.views.get(owner);
@@ -361,11 +385,13 @@ export class FilmEditorView {
       clipIds: event.clipIds,
     });
   }
+
   /** A OpenKino dialog over the canvas: the native view would cover it, so it steps aside. */
   cover(owner: BrowserWindow, covered: boolean): void {
     const entry = this.views.get(owner);
     if (entry?.attached && entry.ready) entry.view.setVisible(!covered);
   }
+
   hide(owner: BrowserWindow): void {
     this.requests.set(owner, (this.requests.get(owner) ?? 0) + 1);
     const entry = this.views.get(owner);
@@ -378,6 +404,7 @@ export class FilmEditorView {
     entry.attached = false;
     if (!owner.isDestroyed()) owner.webContents.focus();
   }
+
   disposeWindow(owner: BrowserWindow): void {
     this.requests.delete(owner);
     this.running.delete(owner);
@@ -389,11 +416,13 @@ export class FilmEditorView {
     this.views.delete(owner);
     entry.view.webContents.close();
   }
+
   stop(): void {
     ipcMain.removeListener('film:selection', this.onSelection);
     ipcMain.removeListener('film:ready', this.onReady);
     for (const owner of [...this.views.keys()]) this.disposeWindow(owner);
   }
+
   languageChanged(): void {
     for (const entry of this.views.values()) entry.view.webContents.send('languagechange');
   }

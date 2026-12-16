@@ -44,10 +44,15 @@ export interface QueryEvaluation {
 /** Derived record index; refresh removes old postings before adding changed records. */
 export class CanvasQueryIndex {
   data: QueryData;
+
   nodes = new Map<string, QueryNode>();
+
   private postings = new Map<string, Set<string>>();
+
   private tasks = new Map<string, { task: QueryData['tasks'][number]; order: number }>();
+
   private tasksByNode = new Map<string, Set<string>>();
+
   private links = new Map<
     string,
     {
@@ -59,15 +64,20 @@ export class CanvasQueryIndex {
       referenceData?: unknown;
     }[]
   >();
+
   private taskSignature?: string;
+
   private topologySignature?: string;
+
   fingerprintData(id: string) {
     return JSON.stringify([this.nodes.get(id), this.links.get(id)]);
   }
+
   constructor(data: QueryData) {
     this.data = data;
     this.update(data);
   }
+
   private keys(n: QueryNode) {
     const keys: string[] = [];
     for (const f of queryFields) for (const g of grams(normalizeQueryText(n[f] ?? ''))) keys.push(`${f}:${g}`);
@@ -78,6 +88,7 @@ export class CanvasQueryIndex {
     }
     return keys;
   }
+
   private samePostings(a: QueryNode, b: QueryNode) {
     // Geometry, OCR sample timestamps and other projection-only fields still
     // replace the current record, but do not invalidate search postings.
@@ -96,6 +107,7 @@ export class CanvasQueryIndex {
     }
     return true;
   }
+
   update(data: QueryData) {
     const next = new Map(data.nodes.map(n => [n.id, n]));
     const reindex = new Set<string>();
@@ -143,6 +155,7 @@ export class CanvasQueryIndex {
     this.rebuildLinks(data);
     this.topologySignature = topologySignature;
   }
+
   private rebuildLinks(data: QueryData) {
     this.links.clear();
     const add = (l: {
@@ -183,6 +196,7 @@ export class CanvasQueryIndex {
         for (const sourceMode of ['container', 'resolved'] as const)
           add({ source: parent, target: n.id, relation: 'contains', edgeId: `contains:${parent}:${n.id}`, sourceMode });
   }
+
   search(
     query: string,
     fields: readonly (typeof queryFields)[number][],
@@ -211,6 +225,7 @@ export class CanvasQueryIndex {
     }
     return result;
   }
+
   private matches(n: QueryNode, c: QueryCondition): boolean {
     if ('and' in c) return c.and.every(x => this.matches(n, x));
     if ('or' in c) return c.or.some(x => this.matches(n, x));
@@ -238,6 +253,7 @@ export class CanvasQueryIndex {
       ? normalizeQueryText(v) === normalizeQueryText(c.value)
       : v === c.value;
   }
+
   private candidates(c: QueryCondition, visit: (id: string) => void): Set<string> {
     if ('and' in c) {
       const sets = c.and.map(x => this.candidates(x, visit)).sort((a, b) => a.size - b.size);
@@ -267,6 +283,7 @@ export class CanvasQueryIndex {
     }
     return new Set(this.nodes.keys()); // exact postfilter handles exists and uncommon field operations
   }
+
   evaluate(q: CanvasQuery): QueryEvaluation {
     const start = performance.now(),
       budget = q.budget ?? { nodes: 20000, edges: 100000, timeMs: 2000 };

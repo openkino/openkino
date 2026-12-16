@@ -60,7 +60,9 @@ type Running = { child: FilmStudioChild; origin: string; filmOrigin: string; key
 
 export class FilmHost {
   #options: FilmHostOptions;
+
   #running: Promise<Running> | null = null;
+
   #projects = new Map<string, FilmProject>();
 
   constructor(options: FilmHostOptions) {

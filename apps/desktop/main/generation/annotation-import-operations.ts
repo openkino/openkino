@@ -58,13 +58,17 @@ const storedSchema = z
 /** Separate durable journal. Unknown writes are inspected, never automatically resubmitted. */
 export class AnnotationImportOperations {
   private running = new Map<string, Promise<AnnotationImportReceipt>>();
+
   constructor(private store: ProjectStore) {}
+
   private file(projectId: string, operationId: string) {
     return path.join(this.store.root, 'annotation-imports', projectId, operationId + '.json');
   }
+
   private scope(projectId: string) {
     if (this.store.currentId !== projectId) throw new Error('画布已切换，导入回执只允许在原项目查询或提交');
   }
+
   private async read(projectId: string, operationId: string): Promise<Stored | undefined> {
     try {
       const bytes = await readFile(this.file(projectId, operationId));
@@ -83,6 +87,7 @@ export class AnnotationImportOperations {
       throw new Error('导入回执无法读取，请保留原操作 ID 核对，禁止重新提交');
     }
   }
+
   async get(input: unknown): Promise<AnnotationImportReceipt> {
     const { projectId, operationId } = lookup.parse(input);
     this.scope(projectId);
@@ -109,6 +114,7 @@ export class AnnotationImportOperations {
     await atomicWrite(this.file(projectId, operationId), { ...saved, receipt });
     return receipt;
   }
+
   async execute(input: unknown): Promise<AnnotationImportReceipt> {
     const parsed = request.parse(input);
     this.scope(parsed.projectId);
@@ -126,6 +132,7 @@ export class AnnotationImportOperations {
       .catch(() => {});
     return run;
   }
+
   private async commit(input: AnnotationImportRequest): Promise<AnnotationImportReceipt> {
     const { projectId, operationId, commands } = input,
       signature = hash(input),

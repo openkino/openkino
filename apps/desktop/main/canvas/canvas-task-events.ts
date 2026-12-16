@@ -12,24 +12,32 @@ import { canvasNodeLink } from '../../../../packages/shared/domain/canvas-link';
  * so every provider and GUI/Agent submission follows the same event contract. */
 export class CanvasTaskEvents {
   readonly streamId = randomUUID();
+
   private readonly events: CanvasTaskEvent[] = [];
+
   private readonly projects = new Map<
     string,
     { seq: number; evictedThrough: number; statuses: Map<string, TaskStatus> }
   >();
+
   private readonly listeners = new Set<() => void>();
+
   private readonly lifetime = new AbortController();
+
   private readonly unsubscribe: () => void;
+
   constructor(store: ProjectStore) {
     // Existing terminal tasks are snapshots, never new completion notifications.
     for (const { id } of store.list()) this.seed(store.snapshot(id) as Project);
     this.unsubscribe = store.subscribeCommitted(project => this.committed(project));
   }
+
   private seed(project: Project) {
     const state = { seq: 0, evictedThrough: 0, statuses: new Map(project.tasks.map(t => [t.id, t.status])) };
     this.projects.set(project.id, state);
     return state;
   }
+
   private committed(project: Project) {
     const state = this.projects.get(project.id) ?? this.seed({ ...project, tasks: [] });
     for (const task of project.tasks) {
@@ -62,6 +70,7 @@ export class CanvasTaskEvents {
     state.statuses = new Map(project.tasks.map(t => [t.id, t.status]));
     for (const listener of this.listeners) listener();
   }
+
   async wait(
     projectId: string,
     args: CanvasWaitEventsArgs,
@@ -129,6 +138,7 @@ export class CanvasTaskEvents {
       check();
     });
   }
+
   dispose() {
     this.unsubscribe();
     this.lifetime.abort();

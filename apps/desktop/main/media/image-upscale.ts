@@ -35,7 +35,9 @@ export function imageUpscaleTileSize(
 }
 export class NativeUpscaleModel {
   private queue: Promise<unknown> = Promise.resolve();
+
   private pending = 0;
+
   constructor(
     private runtime = path.join(
       typeof __dirname === 'string' ? __dirname : path.resolve('dist-electron'),
@@ -43,9 +45,11 @@ export class NativeUpscaleModel {
     ),
     private ensureRuntime?: (signal?: AbortSignal) => Promise<string>,
   ) {}
+
   configureResources(ensure: (signal?: AbortSignal) => Promise<string>) {
     this.ensureRuntime = ensure;
   }
+
   async available() {
     if (process.platform !== 'darwin') return false;
     if (this.ensureRuntime) return true;
@@ -56,6 +60,7 @@ export class NativeUpscaleModel {
       return false;
     }
   }
+
   render(input: Buffer, signal?: AbortSignal, tileSize: 64 | 128 = 64): Promise<Buffer> {
     if (process.platform !== 'darwin') return Promise.reject(Error('本地AI增强当前需要macOS'));
     if (!Buffer.isBuffer(input) || !input.length || input.length > 20 * 1024 * 1024)
@@ -69,6 +74,7 @@ export class NativeUpscaleModel {
     this.queue = next.catch(() => {});
     return next;
   }
+
   private async verify(runtime = this.runtime, pinned = false) {
     const root = await fs.realpath(runtime).catch(() => {
       throw Error('当前安装缺少本地增强组件，请使用完整桌面安装包');
@@ -86,6 +92,7 @@ export class NativeUpscaleModel {
     }
     return root;
   }
+
   private async run(input: Buffer, signal: AbortSignal | undefined, tileSize: 64 | 128) {
     signal?.throwIfAborted();
     const m = await sharp(input, { limitInputPixels: UPSCALE_INPUT_PIXELS }).metadata();
@@ -200,6 +207,7 @@ export function imageUpscaleAvailable() {
 }
 export class ImageUpscaleService {
   constructor(private model: Pick<NativeUpscaleModel, 'render'> = lane) {}
+
   async render(source: Buffer, input: unknown, signal?: AbortSignal) {
     const config = imageUpscaleEditSchema.parse(input),
       processingTileSize = imageUpscaleTileSize(config.processingMode);

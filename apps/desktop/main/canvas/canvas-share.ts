@@ -105,6 +105,7 @@ const checkAbort = (signal?: AbortSignal) => {
 
 export class ShareService {
   private readonly root: string;
+
   constructor(
     private readonly options: {
       dataRoot: string;
@@ -116,25 +117,32 @@ export class ShareService {
   ) {
     this.root = path.join(options.dataRoot, 'cloud', 'shares');
   }
+
   private file(projectId: string) {
     return path.join(this.root, encodeURIComponent(projectId) + '.json');
   }
+
   private commentsFile(projectId: string, shareId: string) {
     return path.join(this.root, encodeURIComponent(projectId) + '.' + encodeURIComponent(shareId) + '.comments.json');
   }
+
   private previewFile(hash: string) {
     return path.join(this.root, 'previews', `${hash}.jpg`);
   }
+
   private tinyFile(hash: string) {
     return path.join(this.root, 'previews', `${hash}.tiny.jpg`);
   }
+
   private displayFile(hash: string, mime: string) {
     const ext = Object.entries(MIME).find(([, value]) => value === mime)?.[0] ?? '.bin';
     return path.join(this.root, 'display', `${hash}${ext}`);
   }
+
   private displayMime(file: string) {
     return MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
   }
+
   private async records(projectId: string): Promise<ShareReceipt[]> {
     return fs
       .readFile(this.file(projectId), 'utf8')
@@ -147,15 +155,18 @@ export class ShareService {
       })
       .catch(() => []);
   }
+
   private async read(projectId: string, shareId?: string): Promise<ShareReceipt | undefined> {
     const values = await this.records(projectId);
     if (shareId) return values.find(value => value.id === shareId);
     const live = values.filter(value => !value.revoked);
     return live.find(value => value.scope !== 'selection') ?? live[live.length - 1] ?? values[values.length - 1];
   }
+
   private async writeRecords(projectId: string, values: ShareReceipt[]) {
     await atomicWrite(this.file(projectId), { records: values });
   }
+
   private async hash(file: string, signal?: AbortSignal) {
     const h = createHash('sha256');
     let bytes = 0;
@@ -166,6 +177,7 @@ export class ShareService {
     }
     return { hash: h.digest('hex'), bytes };
   }
+
   async publish(project: Project, options: SharePublishOptions = {}): Promise<ShareReceipt> {
     const { signal } = options;
     checkAbort(signal);
@@ -502,6 +514,7 @@ export class ShareService {
     await this.writeRecords(project.id, next);
     return receipt;
   }
+
   /** Local records merged with the platform's live list, so shares made on another device stay visible and revocable. */
   async list(projectId: string): Promise<ShareReceipt[]> {
     const local = (await this.records(projectId)).filter(value => !value.revoked);
@@ -531,10 +544,12 @@ export class ShareService {
         } as ShareReceipt;
       });
   }
+
   async status(projectId: string) {
     const shares = await this.list(projectId);
     return { share: shares.find(value => value.scope !== 'selection') ?? null, shares };
   }
+
   private async remember(projectId: string, value: ShareReceipt) {
     const values = await this.records(projectId);
     await this.writeRecords(
@@ -544,6 +559,7 @@ export class ShareService {
         : [...values, value],
     );
   }
+
   private async current(projectId: string, shareId?: string) {
     const local = await this.read(projectId, shareId);
     if (local && !local.revoked) return local;
@@ -552,6 +568,7 @@ export class ShareService {
     if (!remote) throw new Error('分享不存在');
     return remote;
   }
+
   async setAnonymous(projectId: string, anonymous: boolean, shareId?: string): Promise<ShareReceipt> {
     const current = await this.current(projectId, shareId);
     const response = await this.options.platform.accountFetch(`shares/${encodeURIComponent(current.id)}`, {
@@ -564,6 +581,7 @@ export class ShareService {
     await this.remember(projectId, next);
     return next;
   }
+
   async revoke(projectId: string, shareId?: string): Promise<ShareReceipt> {
     const current = await this.current(projectId, shareId);
     const snapshot = await this.comments(projectId, current.id).catch(() => []);
@@ -573,6 +591,7 @@ export class ShareService {
     await this.remember(projectId, next);
     return next;
   }
+
   async comments(projectId: string, shareId?: string): Promise<ShareComment[]> {
     const current = await this.read(projectId, shareId);
     if (current?.revoked) {
@@ -588,6 +607,7 @@ export class ShareService {
     const value = (await response.json()) as { comments?: ShareComment[] } | ShareComment[];
     return Array.isArray(value) ? value : (value.comments ?? []);
   }
+
   async deleteComment(projectId: string, commentId: string, shareId?: string): Promise<void> {
     const current = await this.current(projectId, shareId);
     await this.options.platform.accountFetch(

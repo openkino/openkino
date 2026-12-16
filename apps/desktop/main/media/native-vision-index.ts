@@ -118,24 +118,34 @@ export interface NativeVisionOptions {
 const identity = (s: Awaited<ReturnType<typeof stat>>) => [s.dev, s.ino, s.size, s.mtimeMs, s.ctimeMs].join(':');
 export class NativeVisionIndex {
   private states = new Map<string, State>();
+
   private disposed = false;
+
   private working = false;
+
   private processQueue: Promise<void> = Promise.resolve();
+
   private lifetime = new AbortController();
+
   private resourceChecked = 0;
+
   private resourceReason?: 'lowPower' | 'thermal';
+
   readonly helper: string;
+
   constructor(private options: NativeVisionOptions) {
     this.helper =
       options.helper ??
       path.join(typeof __dirname === 'string' ? __dirname : path.resolve('dist-electron'), 'native', 'openkino-vision');
   }
+
   private available() {
     return (
       !!this.options.run ||
       (process.platform === 'darwin' && Number.parseInt(release()) >= 23 && existsSync(this.helper))
     );
   }
+
   private state(id: string) {
     if (!/^[A-Za-z0-9_-]{1,160}$/.test(id)) throw Error('无效索引项目');
     let s = this.states.get(id);
@@ -164,9 +174,11 @@ export class NativeVisionIndex {
     }
     return s;
   }
+
   private file(id: string) {
     return path.join(this.options.root, 'native-vision-index', id + '.json');
   }
+
   private async load(id: string, s: State) {
     return (s.loaded ??= (async () => {
       try {
@@ -181,13 +193,16 @@ export class NativeVisionIndex {
       }
     })());
   }
+
   private assets(p: Project) {
     const ids = new Set(p.nodes.filter(n => n.kind === 'image' || n.kind === 'video').map(n => n.assetId));
     return [...ids].flatMap(id => (id && ['image', 'video'].includes(p.assets[id]?.kind) ? [p.assets[id]] : []));
   }
+
   private active(p: Project) {
     return !!this.options.busy?.() || p.tasks.some(t => ['queued', 'running'].includes(t.status));
   }
+
   private async source(asset: MediaAsset) {
     const root = await realpath(this.options.assetRoot),
       file = await realpath(asset.path),
@@ -198,6 +213,7 @@ export class NativeVisionIndex {
       throw Error('素材超过本地分析限制');
     return { file, identity: identity(info) };
   }
+
   async prepare(p: Project) {
     const s = this.state(p.id);
     await this.load(p.id, s);
@@ -241,6 +257,7 @@ export class NativeVisionIndex {
     }
     throw new NativeIndexError('nativeIndex.updating');
   }
+
   textFor(p: Project) {
     const s = this.states.get(p.id),
       out: Record<string, string> = Object.create(null);
@@ -255,6 +272,7 @@ export class NativeVisionIndex {
     }
     return out;
   }
+
   samplesFor(p: Project) {
     const s = this.states.get(p.id),
       out: Record<string, { assetId: string; seconds: number; text: string }[]> = Object.create(null);
@@ -268,10 +286,12 @@ export class NativeVisionIndex {
     }
     return out;
   }
+
   async status(id: string) {
     await this.prepare(this.options.getProject(id));
     return { ...this.state(id).status, available: this.available() };
   }
+
   async control(id: string, action: 'status' | 'start' | 'pause' | 'resume' | 'stop', validate: () => void = () => {}) {
     if (this.disposed) throw new NativeIndexError('nativeIndex.closed');
     validate();
@@ -301,6 +321,7 @@ export class NativeVisionIndex {
     }
     return { ...s.status };
   }
+
   committed(p: Project) {
     const s = this.states.get(p.id);
     if (s?.status.state === 'enabled') {
@@ -308,6 +329,7 @@ export class NativeVisionIndex {
       this.schedule(p.id, 250);
     }
   }
+
   yieldToProduction() {
     for (const [id, s] of this.states)
       if (s.status.state === 'enabled') {
@@ -315,6 +337,7 @@ export class NativeVisionIndex {
         this.schedule(id, 1000);
       }
   }
+
   private schedule(id: string, delay: number) {
     const s = this.state(id);
     if (this.disposed || s.status.state !== 'enabled' || s.timer) return;
@@ -335,6 +358,7 @@ export class NativeVisionIndex {
     }, delay);
     s.timer.unref();
   }
+
   private async run(input: unknown, signal: AbortSignal, projectId: string, videoFd?: number) {
     const combined = AbortSignal.any([signal, this.lifetime.signal]);
     const result = this.processQueue.then(async () => {
@@ -353,6 +377,7 @@ export class NativeVisionIndex {
     );
     return result;
   }
+
   private async runProcess(input: unknown, signal: AbortSignal, videoFd?: number) {
     signal.throwIfAborted();
     if (this.options.run) return this.options.run(input, signal);
@@ -403,6 +428,7 @@ export class NativeVisionIndex {
       child.stdin!.end(bytes);
     });
   }
+
   private async resources(id: string, signal: AbortSignal) {
     if (this.options.run && !this.options.resourceState) return undefined;
     if (Date.now() - this.resourceChecked > 10000) {
@@ -421,6 +447,7 @@ export class NativeVisionIndex {
     }
     return this.resourceReason;
   }
+
   private async analyzeVideo(
     target: MediaAsset,
     source: { file: string; identity: string },
@@ -452,6 +479,7 @@ export class NativeVisionIndex {
       await file.close();
     }
   }
+
   private async persist(id: string, s: State, binding: Binding, result: Observation) {
     const bindings = new Map(s.bindings),
       records = new Map(s.records);
@@ -470,6 +498,7 @@ export class NativeVisionIndex {
     await atomicWrite(this.file(id), content);
     return { records, bindings };
   }
+
   private async pump(id: string) {
     const s = this.state(id);
     if (this.working) {
@@ -630,6 +659,7 @@ export class NativeVisionIndex {
       this.working = false;
     }
   }
+
   async similar(
     id: string,
     nodeId: string,
@@ -705,6 +735,7 @@ export class NativeVisionIndex {
       note: 'Apple Vision 视觉距离，越小越相似；仅覆盖本次已比较的当前图片。不是语义、人物身份或版本定稿判断，不会自动合并或替换标注。',
     };
   }
+
   async stopAll() {
     for (const s of this.states.values()) {
       s.status.state = 'stopped';
@@ -716,6 +747,7 @@ export class NativeVisionIndex {
     }
     await Promise.all([...this.states.values()].map(s => s.pending ?? Promise.resolve()));
   }
+
   async dispose() {
     this.disposed = true;
     this.lifetime.abort();

@@ -24,9 +24,11 @@ export class CanvasShortcutPlans {
       sourceIds: string[];
     }
   >();
+
   release(owner: string) {
     for (const [id, p] of this.plans) if (p.owner === owner) this.plans.delete(id);
   }
+
   prepare(owner: string, operationId: string, project: Project, command: Command, sourceIds: string[] = []) {
     if (Buffer.byteLength(JSON.stringify(command)) > 2 * 1024 * 1024) throw new Error('计划超过 2 MiB，请缩小选择范围');
     const next = applyCommand(project, command),
@@ -70,6 +72,7 @@ export class CanvasShortcutPlans {
       note: '计划固定成员与命令；节点、连线或素材变化会拒绝提交。预览不预留内容。',
     };
   }
+
   get(project: Project, planId: string, operationId: string, owner?: string) {
     const p = this.plans.get(planId);
     if (

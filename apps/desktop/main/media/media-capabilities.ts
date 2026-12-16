@@ -43,6 +43,7 @@ export interface InstalledMediaCapabilities {
 }
 export class MediaCapabilityError extends Error {
   readonly code = 'MEDIA_CAPABILITY_UNAVAILABLE';
+
   constructor(
     message: string,
     readonly alternatives: { kind: string; container: string; codec: string | null }[],

@@ -72,8 +72,11 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 export class AppUpdateController {
   private state: AppUpdateState = { kind: 'idle' };
+
   private lastCheckAt?: number;
+
   private readonly lastInstall?: AppUpdateInstallOutcome;
+
   /** A version whose restart-to-update left the old version running is never auto-installed again. */
   private readonly failedVersion?: string;
 

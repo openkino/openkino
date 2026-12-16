@@ -121,13 +121,21 @@ type Run = {
 /** Event-driven, opt-in executor. No timers, no provider replay, no activation on restart. */
 export class AnnotationAnalysisExecutor {
   private run?: Run;
+
   private entries = new Map<string, Entry>();
+
   private loadedProject?: string;
+
   private pumping?: Promise<void>;
+
   private starting = false;
+
   private wakeRequested = false;
+
   private activationEpoch = 0;
+
   private unsubscribe: () => void;
+
   constructor(
     private store: ProjectStore,
     private cache: AnnotationAnalysisCache,
@@ -139,14 +147,17 @@ export class AnnotationAnalysisExecutor {
       if (this.run?.config.projectId === p.id) this.wake();
     });
   }
+
   private file(projectId: string) {
     return path.join(this.store.root, 'annotation-analysis', projectId + '.json');
   }
+
   private async save(projectId: string) {
     const data = { version: 1, projectId, entries: [...this.entries.values()] };
     if (Buffer.byteLength(JSON.stringify(data)) > 16 * 1024 * 1024) throw new Error('分析记录超出预算');
     await atomicWrite(this.file(projectId), data);
   }
+
   private async load(projectId: string) {
     if (this.loadedProject === projectId) return;
     const entries = new Map<string, Entry>();
@@ -165,6 +176,7 @@ export class AnnotationAnalysisExecutor {
     this.loadedProject = projectId;
     await this.save(projectId);
   }
+
   async enable(input: unknown, validate: () => void = () => {}) {
     validate();
     const config = analysisActivationSchema.parse(input);
@@ -228,6 +240,7 @@ export class AnnotationAnalysisExecutor {
       this.starting = false;
     }
   }
+
   status() {
     const r = this.run;
     return r
@@ -246,6 +259,7 @@ export class AnnotationAnalysisExecutor {
         }
       : undefined;
   }
+
   cancel() {
     this.activationEpoch++;
     if (this.run) {
@@ -254,15 +268,18 @@ export class AnnotationAnalysisExecutor {
     }
     return this.status();
   }
+
   async idle() {
     while (this.pumping) await this.pumping;
     await this.cache.flush();
   }
+
   async dispose() {
     this.cancel();
     this.unsubscribe();
     await this.idle();
   }
+
   wake() {
     if (this.pumping) {
       this.wakeRequested = true;
@@ -281,6 +298,7 @@ export class AnnotationAnalysisExecutor {
         if (this.wakeRequested) this.wake();
       });
   }
+
   private eligible(p: Project, n: CanvasNode, r: Run) {
     if (r.config.nodeIds && !r.config.nodeIds.includes(n.id)) return false;
     const pending = [n],
@@ -297,6 +315,7 @@ export class AnnotationAnalysisExecutor {
     }
     return true;
   }
+
   private async candidates(p: Project, r: Run) {
     const result = [];
     let afterNodeId: string | undefined;
@@ -334,6 +353,7 @@ export class AnnotationAnalysisExecutor {
       );
     });
   }
+
   private async apply(p: Project, ids: string[], observation: Observation, r: Run, sampledTimes?: number[]) {
     for (let offset = 0; offset < ids.length; offset += 50) {
       if (r.state !== 'enabled' || r.controller.signal.aborted) return;
@@ -384,6 +404,7 @@ export class AnnotationAnalysisExecutor {
       }
     }
   }
+
   private async pump(r: Run) {
     while (r.state === 'enabled' && !r.controller.signal.aborted) {
       const p = this.store.get(r.config.projectId);

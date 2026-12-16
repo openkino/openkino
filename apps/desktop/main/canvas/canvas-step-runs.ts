@@ -108,19 +108,24 @@ const lastOutputs = (items: Journal['items']) =>
 const journalByteBudget = 64 * 1024 * 1024;
 export class CanvasStepRuns {
   private owned = new Set<Entry>();
+
   private inventory?: Promise<{ runs: Map<string, RunSummary[]>; truncated: boolean; unreadable: number }>;
+
   constructor(
     private root: string,
     private changed?: (projectId: string) => void,
   ) {}
+
   hasActiveWork(projectId: string): boolean {
     return [...entries].some(
       ([file, entry]) => dirname(file) === this.root && entry.journal.projectId === projectId && Boolean(entry.work),
     );
   }
+
   private file(projectId: string, runId: string) {
     return join(this.root, digest([projectId, runId]) + '.json');
   }
+
   private scan() {
     return (this.inventory ??= (async () => {
       const result = { runs: new Map<string, RunSummary[]>(), truncated: false, unreadable: 0 };
@@ -154,6 +159,7 @@ export class CanvasStepRuns {
       throw error;
     }));
   }
+
   /** Desktop-only observation/cancellation. Never authorizes or resumes steps. */
   async desktopList(projectId: string, hostFor: (runId: string) => StepRunHost): Promise<DesktopStepRunList> {
     const inventory = await this.scan(),
@@ -225,9 +231,11 @@ export class CanvasStepRuns {
     }
     return { runs, truncated: inventory.truncated || ordered.length > 20, unreadable };
   }
+
   private save(entry: Entry) {
     return this.queueSave(entry);
   }
+
   private queueSave(entry: Entry) {
     if (entry.saveFailed) return entry.saving;
     entry.journal.revision++;
@@ -259,6 +267,7 @@ export class CanvasStepRuns {
     void entry.saving.catch(() => entry.controller?.abort());
     return entry.saving;
   }
+
   private notify(projectId: string) {
     try {
       this.changed?.(projectId);
@@ -266,6 +275,7 @@ export class CanvasStepRuns {
       /* UI observation cannot alter a persisted operation. */
     }
   }
+
   private async load(projectId: string, runId: string, host: StepRunHost): Promise<Entry | undefined> {
     const file = this.file(projectId, runId),
       cached = entries.get(file);
@@ -280,6 +290,7 @@ export class CanvasStepRuns {
       if (loads.get(file) === loading) loads.delete(file);
     }
   }
+
   private async loadFile(projectId: string, runId: string, host: StepRunHost): Promise<Entry | undefined> {
     const file = this.file(projectId, runId);
     let raw;
@@ -341,6 +352,7 @@ export class CanvasStepRuns {
     entries.set(file, entry);
     return entry;
   }
+
   private capture(step: StepState, result: unknown) {
     const parsed = z
       .object({
@@ -359,6 +371,7 @@ export class CanvasStepRuns {
     step.technicalChecks = parsed.data.technicalChecks ?? [];
     delete step.error;
   }
+
   private itemStatus(
     steps: StepState[],
     fallback: 'interrupted' | 'cancelled' | 'pending' = 'pending',
@@ -368,6 +381,7 @@ export class CanvasStepRuns {
     if (steps.some(step => step.status === 'failed')) return 'failed';
     return fallback;
   }
+
   private target(entry: Entry, itemIndex: number, step: CanvasStep): StepTarget {
     if ('nodeId' in step.target) return step.target;
     if ('input' in step.target) return entry.journal.plan.items![itemIndex].target;
@@ -378,6 +392,7 @@ export class CanvasStepRuns {
     const output = producer.outputs[reference.index];
     return { nodeId: output.nodeId, expectedVersion: output.version };
   }
+
   private validate(plan: StepPlan, host: StepRunHost) {
     const items = plan.items ?? [{ itemId: 'single', target: undefined }];
     for (const item of items) {
@@ -445,6 +460,7 @@ export class CanvasStepRuns {
       }
     }
   }
+
   private launch(entry: Entry, host: StepRunHost, resume: boolean) {
     if (entry.work) return;
     const controller = new AbortController();
@@ -563,6 +579,7 @@ export class CanvasStepRuns {
         this.notify(entry.journal.projectId);
       });
   }
+
   private snapshot(entry: Entry, host: StepRunHost) {
     const { plan: _plan, signature: _signature, ...state } = structuredClone(entry.journal);
     const resumable = ['failed', 'cancelled', 'interrupted'].includes(state.status) || isDiskFull(entry.saveFailed);
@@ -621,6 +638,7 @@ export class CanvasStepRuns {
       pollAfterMs: stopped ? null : 1000,
     };
   }
+
   async call(projectId: string, input: unknown, host: StepRunHost): Promise<unknown> {
     const args = parseStepRunRequest(input),
       key = this.file(projectId, args.runId);
@@ -706,6 +724,7 @@ export class CanvasStepRuns {
       error,
     };
   }
+
   private async startOrResume(projectId: string, args: ReturnType<typeof parseStepRunRequest>, host: StepRunHost) {
     let entry = await this.load(projectId, args.runId, host);
     host.check();
@@ -805,6 +824,7 @@ export class CanvasStepRuns {
     this.launch(entry, host, args.action === 'resume');
     return result;
   }
+
   async dispose() {
     const owned = [...this.owned];
     for (const entry of owned) entry.controller?.abort();

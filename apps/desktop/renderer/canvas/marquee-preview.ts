@@ -5,7 +5,9 @@ import { FrameUpdate } from './frame-update';
  * require a selection update. Keep the latest rectangle once per paint. */
 export class MarqueePreview {
   private element?: HTMLDivElement;
+
   private frame: FrameUpdate<Bounds>;
+
   constructor(
     host: () => HTMLElement | null,
     request?: (callback: FrameRequestCallback) => number,
@@ -31,9 +33,11 @@ export class MarqueePreview {
       cancel,
     );
   }
+
   schedule(rect: Bounds) {
     this.frame.schedule(rect);
   }
+
   clear() {
     this.frame.cancel();
     this.element?.remove();

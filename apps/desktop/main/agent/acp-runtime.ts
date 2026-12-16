@@ -50,37 +50,65 @@ export const SKIP_PERMISSIONS = 'openkino-skip-permissions';
 
 export class AcpRuntime implements AgentRuntime {
   readonly source;
+
   private child?: ChildProcess;
+
   private connection?: any;
+
   private session?: any;
+
   public modelUsed?: string;
+
   public config?: AgentSessionConfig;
+
   private startupCancelled = false;
+
   private steerable = false;
+
   private openSteer?: (text: string, references?: AgentUserReference[]) => Promise<void>;
+
   private claimInterjection?: () => boolean;
+
   private childFailure?: Promise<never>;
+
   private intentionalExit = false;
+
   private askUser?: RuntimeContext['requestPermission'];
+
   private askForm?: RuntimeContext['requestElicitation'];
+
   private readonly toolCalls = new Map<string, { seen: Promise<any>; value?: any; resolve(item: any): void }>();
+
   public modes?: AgentSessionModes;
+
   private chatId?: string;
+
   private requestedMode?: string;
+
   private modesApplied = false;
+
   private startup?: Promise<void>;
+
   /** MCP servers whose tools OpenKino gates itself: openkino_desktop and this session's connectors. */
   private hostGated = ['openkino_desktop'];
+
   private stall?: ReturnType<typeof watchTurnStall>;
+
   // One reader drains the session's updates for its whole life. A turn takes them from `inbox`; between turns Claude Code still
   // works on its own (a finished background subagent's task-notification continues the answer, as in its terminal), and those
   // updates go to an assistant message of their own (`idle`) instead of waiting for, and landing in, the next turn.
   private reader?: any;
+
   private turnActive = false;
+
   private inbox: ({ update: any } | { error: unknown })[] = [];
+
   private waiting?: { resolve(update: any): void; reject(error: unknown): void };
+
   private idle?: { writer: ReturnType<AcpRuntime['updateWriter']> };
+
   private idleChain: Promise<void> = Promise.resolve();
+
   constructor(
     private readonly store: ChatStore,
     private readonly projectId: string,
@@ -92,6 +120,7 @@ export class AcpRuntime implements AgentRuntime {
   ) {
     this.source = kind === 'pi' ? ('cloud' as const) : (`${kind}-local` as const);
   }
+
   private async wait<T>(operation: Promise<T>): Promise<T> {
     try {
       return (await Promise.race([operation, this.childFailure as Promise<never>])) as T;
@@ -108,6 +137,7 @@ export class AcpRuntime implements AgentRuntime {
       throw error;
     }
   }
+
   // Codex sends the tool_call before its MCP approval, but the stream loop may still be writing earlier updates.
   private toolCall(id: string) {
     let entry = this.toolCalls.get(id);
@@ -127,6 +157,7 @@ export class AcpRuntime implements AgentRuntime {
     }
     return entry;
   }
+
   private async answerPermission(params: any) {
     const select = (kind: 'allow_once' | 'allow_always' | 'reject_once') => {
       const option = params.options.find((item: any) => item.kind === kind);
@@ -167,11 +198,13 @@ export class AcpRuntime implements AgentRuntime {
       throw error;
     }
   }
+
   // Claude Code sends AskUserQuestion as a form; only form mode is advertised, so any other mode is a protocol bug.
   private async answerElicitation(params: any) {
     if (params.mode !== 'form') throw new Error(`ACP elicitation mode ${params.mode} is not supported`);
     return this.askForm!({ message: params.message, requestedSchema: params.requestedSchema });
   }
+
   private trackPlan(update: any) {
     if (update.sessionUpdate !== 'plan' || !this.chatId) return;
     this.store.publishPlan(this.projectId, this.chatId, {
@@ -182,6 +215,7 @@ export class AcpRuntime implements AgentRuntime {
       })),
     });
   }
+
   /** agy's own modes plus SKIP_PERMISSIONS, current while this process runs with the flag. */
   private agyModes(modes: AgentSessionModes | undefined) {
     if (this.kind !== 'antigravity' || !modes) return modes;
@@ -199,12 +233,15 @@ export class AcpRuntime implements AgentRuntime {
       currentModeId: this.flagged ? SKIP_PERMISSIONS : modes.currentModeId,
     };
   }
+
   private publishModes() {
     this.store.publishModes(this.projectId, this.chatId!, this.modes!);
   }
+
   private publishConfig() {
     this.store.publishConfig(this.projectId, this.chatId!, this.config!);
   }
+
   private trackConfig(response: any) {
     this.config = {
       options: response.configOptions.map((option: any) => ({
@@ -221,12 +258,14 @@ export class AcpRuntime implements AgentRuntime {
     };
     this.publishConfig();
   }
+
   private trackMode(update: any) {
     // A session load replays history before its response, when no modes are known yet.
     if (update.sessionUpdate !== 'current_mode_update' || !this.modes || this.flagged) return;
     this.modes = { ...this.modes, currentModeId: update.currentModeId };
     if (this.modesApplied) this.publishModes();
   }
+
   private async applyMode(modeId: string) {
     if (modeId === SKIP_PERMISSIONS) return;
     const before = this.modes!;
@@ -236,10 +275,12 @@ export class AcpRuntime implements AgentRuntime {
     // The adapter pushes current_mode_update before it answers only when it substitutes another mode; that one stands.
     if (this.modes === before) this.modes = { ...before, currentModeId: modeId };
   }
+
   // A new chat starts in the mode the user chose last for this agent, never in the one the adapter read from the user's private settings.
   // Before any choice a Claude chat starts in auto. The catalog depends on the model, so an unavailable choice falls back like auto does.
   /** This agy process runs with --dangerously-skip-permissions. */
   private flagged = false;
+
   private async settleMode(created: boolean) {
     if (!this.modes) return;
     const offered = (id: string | undefined) =>
@@ -256,6 +297,7 @@ export class AcpRuntime implements AgentRuntime {
     this.modesApplied = true;
     this.publishModes();
   }
+
   async setMode(modeId: string) {
     if (this.kind === 'antigravity' && (modeId === SKIP_PERMISSIONS || this.flagged)) {
       if (this.stall && (modeId === SKIP_PERMISSIONS) !== this.flagged)
@@ -283,6 +325,7 @@ export class AcpRuntime implements AgentRuntime {
     await this.store.setPreferredMode(this.kind, this.modes!.currentModeId);
     this.publishModes();
   }
+
   private async applyConfig(id: string, value: string) {
     await this.wait(
       this.connection.agent.request(methods.agent.session.setConfigOption, {
@@ -296,10 +339,12 @@ export class AcpRuntime implements AgentRuntime {
     };
     this.publishConfig();
   }
+
   async setConfigOption(id: string, value: string) {
     await this.applyConfig(id, value);
     await this.store.setPreferredConfig(this.kind, id, value);
   }
+
   async startTurn(chatId: string, text: string, context: RuntimeContext = {}) {
     this.startupCancelled = false;
     this.askUser = context.requestPermission;
@@ -410,6 +455,7 @@ export class AcpRuntime implements AgentRuntime {
     const last = this.kind === 'antigravity' ? assistant.parts.at(-1) : undefined;
     if (last?.type === 'text' && last.text.trim().startsWith('⚠')) throw new Error(last.text.trim());
   }
+
   // Tools can finish after their prompt ends. Recover their owners from the transcript before consuming the next updates.
   private async toolOwners(chatId: string) {
     return new Map(
@@ -418,6 +464,7 @@ export class AcpRuntime implements AgentRuntime {
       ),
     );
   }
+
   /** Writes session updates into the chat: text and thinking into `target()` (a steer opens a new message), tool updates into the message holding the call. */
   private updateWriter(chatId: string, toolOwners: Map<string, AgentMessage>, target: () => AgentMessage) {
     // appendMessage keeps the message reference, so appendPart adds the part to it.
@@ -543,6 +590,7 @@ export class AcpRuntime implements AgentRuntime {
     };
     return { write, close };
   }
+
   private take(): Promise<any> {
     const next = this.inbox.shift();
     if (next) return 'error' in next ? Promise.reject(next.error) : Promise.resolve(next.update);
@@ -550,6 +598,7 @@ export class AcpRuntime implements AgentRuntime {
       this.waiting = { resolve, reject };
     });
   }
+
   private deliver(entry: { update: any } | { error: unknown }) {
     const waiting = this.waiting;
     this.waiting = undefined;
@@ -560,6 +609,7 @@ export class AcpRuntime implements AgentRuntime {
     if ('error' in entry) waiting.reject(entry.error);
     else waiting.resolve(entry.update);
   }
+
   // A failed read (the prompt failed, the adapter exited) goes to the running turn and ends the reader; the next turn starts a new one.
   private read() {
     const session = this.session;
@@ -585,6 +635,7 @@ export class AcpRuntime implements AgentRuntime {
       }
     })();
   }
+
   private async idleWrite(chatId: string, item: any) {
     if (!this.idle) {
       const message: AgentMessage = { id: randomUUID(), role: 'assistant', createdAt: Date.now(), parts: [] };
@@ -593,6 +644,7 @@ export class AcpRuntime implements AgentRuntime {
     }
     await this.idle.writer.write(item);
   }
+
   // The session wrote the idle message itself, so it has seen it: no handoff of it back to the same agent.
   private async closeIdle(chatId: string) {
     if (!this.idle) return;
@@ -600,12 +652,14 @@ export class AcpRuntime implements AgentRuntime {
     this.idle = undefined;
     await this.store.markNativeSeen(this.projectId, chatId, this.source);
   }
+
   // A send can arrive while the warm-up is still starting; both must share one adapter process.
   private ensureSession(chatId: string, context: RuntimeContext) {
     return (this.startup ??= this.startSession(chatId, context).finally(() => {
       this.startup = undefined;
     }));
   }
+
   async prepare(chatId: string, context: RuntimeContext = {}) {
     this.chatId = chatId;
     if (!this.session)
@@ -614,6 +668,7 @@ export class AcpRuntime implements AgentRuntime {
         throw error;
       });
   }
+
   async steer(text: string, references?: AgentUserReference[]) {
     if (!this.openSteer) return false;
     if (this.kind === 'antigravity') {
@@ -638,6 +693,7 @@ export class AcpRuntime implements AgentRuntime {
     await this.openSteer(text, references);
     return true;
   }
+
   private async startSession(chatId: string, context: RuntimeContext) {
     this.chatId = chatId;
     this.modesApplied = false;
@@ -866,6 +922,7 @@ export class AcpRuntime implements AgentRuntime {
     if (!providerSessionId)
       await this.store.setCatalog(this.kind, { config: this.config!, ...(this.modes ? { modes: this.modes } : {}) });
   }
+
   async cancel() {
     if (!this.session) {
       this.startupCancelled = true;
@@ -874,6 +931,7 @@ export class AcpRuntime implements AgentRuntime {
     }
     await this.connection.agent.notify(methods.agent.session.cancel, { sessionId: this.session.sessionId });
   }
+
   async dispose() {
     this.intentionalExit = true;
     this.session?.dispose();

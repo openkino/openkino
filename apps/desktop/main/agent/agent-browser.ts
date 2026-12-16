@@ -373,8 +373,11 @@ async function startScreencast(
 /** Commands share an account's Chrome (read); relaunching or quitting it waits for them and runs alone (write). */
 class Gate {
   private readers = 0;
+
   private writer: Promise<void> | undefined;
+
   private drained: (() => void) | undefined;
+
   async read<T>(task: () => Promise<T>): Promise<T> {
     while (this.writer) await this.writer;
     this.readers++;
@@ -384,6 +387,7 @@ class Gate {
       if (--this.readers === 0) this.drained?.();
     }
   }
+
   async write<T>(task: () => Promise<T>): Promise<T> {
     while (this.writer) await this.writer;
     let release!: () => void;

@@ -5,8 +5,11 @@ import type { CloudCommands, CloudOperation } from './cloud-commands';
 
 export class CloudAutoSync {
   private timer?: ReturnType<typeof setTimeout>;
+
   private projectId?: string;
+
   private waitingForOperation = false;
+
   private readonly unsubscribe: () => void;
 
   constructor(

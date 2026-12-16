@@ -22,15 +22,22 @@ const key = (a: Cached) => hash([a.evidence, method(a)]);
 /** Derived, project-scoped cache. It never submits inference or mutates project documents. */
 export class AnnotationAnalysisCache {
   private projects = new Map<string, Map<string, Cached>>();
+
   private queue: Promise<void> = Promise.resolve();
+
   private cancelled = new Set<string>();
+
   private signatures = new Map<string, string>();
+
   lastError?: string;
+
   constructor(private root: string) {}
+
   private file(projectId: string) {
     if (!/^[a-zA-Z0-9_-]{1,160}$/.test(projectId)) throw new Error('Invalid cache project');
     return path.join(this.root, 'semantic-index', projectId + '.json');
   }
+
   private async load(projectId: string) {
     const existing = this.projects.get(projectId);
     if (existing) return existing;
@@ -48,6 +55,7 @@ export class AnnotationAnalysisCache {
     while (this.projects.size > 4) this.projects.delete(this.projects.keys().next().value!);
     return map;
   }
+
   committed(project: Project) {
     // No work is scheduled for geometry/title/edge changes alone; identical saved analysis is a no-op.
     const observations = project.nodes
@@ -100,15 +108,19 @@ export class AnnotationAnalysisCache {
         this.lastError = '分析缓存未能持久保存；标注本身仍保存在项目中';
       });
   }
+
   async flush() {
     await this.queue;
   }
+
   cancel(projectId: string) {
     this.cancelled.add(projectId);
   }
+
   resume(projectId: string) {
     this.cancelled.delete(projectId);
   }
+
   async candidates(
     project: Project,
     options: { afterNodeId?: string; limit: number; analysisVersion: string; videoTimes?: number[] },

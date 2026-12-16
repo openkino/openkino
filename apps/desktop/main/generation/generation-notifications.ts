@@ -1,8 +1,11 @@
 /** Coalesce nearby completions without exposing prompts or media on the lock screen. */
 export class GenerationNotifications {
   private seen = new Set<string>();
+
   private pending = new Map<string, { count: number; timer: ReturnType<typeof setTimeout> }>();
+
   constructor(private deliver: (count: number) => void) {}
+
   completed(projectId: string, taskId: string): void {
     const id = `${projectId}:${taskId}`;
     if (this.seen.has(id)) return;

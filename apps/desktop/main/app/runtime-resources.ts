@@ -32,8 +32,11 @@ type Operation = {
 };
 export class RuntimeResources {
   private operations = new Map<RuntimeResourceId, Operation>();
+
   private verified = new Map<string, string>();
+
   private catalog: Record<RuntimeResourceId, Definition>;
+
   constructor(
     private options: {
       dataRoot: string;
@@ -44,6 +47,7 @@ export class RuntimeResources {
   ) {
     this.catalog = options.catalog ?? RUNTIME_RESOURCES;
   }
+
   /** The build for this platform: the base entry is macOS, `win32` is the Windows build; other platforms have none. */
   private definition(id: RuntimeResourceId): Definition | undefined {
     const base = this.catalog[id],
@@ -51,14 +55,17 @@ export class RuntimeResources {
     if (platform === 'win32') return base.win32 && { ...base, ...base.win32 };
     return platformFeatures(platform).localRuntimes ? base : undefined;
   }
+
   private build(id: RuntimeResourceId) {
     const definition = this.definition(id);
     if (!definition) throw new Error(`「${this.catalog[id].label}」目前只提供 macOS 版`);
     return definition;
   }
+
   directory(id: RuntimeResourceId) {
     return path.join(this.options.dataRoot, 'runtime-resources', id, this.build(id).version);
   }
+
   private async valid(directory: string, files: FileEntry[]) {
     for (const entry of files) {
       const file = path.join(directory, entry.path);
@@ -79,6 +86,7 @@ export class RuntimeResources {
     }
     return true;
   }
+
   /** The installed directory when the current version is complete and verified; never downloads. */
   async installed(id: RuntimeResourceId) {
     const definition = this.definition(id);
@@ -86,6 +94,7 @@ export class RuntimeResources {
     const directory = path.join(this.options.dataRoot, 'runtime-resources', id, definition.version);
     return (await this.valid(directory, definition.files)) ? directory : undefined;
   }
+
   async status(): Promise<RuntimeResourceStatus[]> {
     return Promise.all(
       (Object.keys(this.catalog) as RuntimeResourceId[])
@@ -108,6 +117,7 @@ export class RuntimeResources {
         }),
     );
   }
+
   private start(id: RuntimeResourceId) {
     this.build(id);
     const previous = this.operations.get(id);
@@ -134,6 +144,7 @@ export class RuntimeResources {
     void operation.task.catch(() => {});
     return operation;
   }
+
   async ensure(id: RuntimeResourceId, signal?: AbortSignal) {
     signal?.throwIfAborted();
     const operation = this.start(id);
@@ -148,6 +159,7 @@ export class RuntimeResources {
       signal?.removeEventListener('abort', abort);
     }
   }
+
   async command(input: RuntimeResourceCommand) {
     const args = runtimeResourceCommandSchema.parse(input);
     if (args.action === 'download') this.start(args.id);
@@ -160,6 +172,7 @@ export class RuntimeResources {
     }
     return this.status();
   }
+
   private async install(id: RuntimeResourceId, operation: Operation) {
     const definition = this.build(id),
       destination = this.directory(id),
@@ -201,6 +214,7 @@ export class RuntimeResources {
       await fs.rm(staging, { recursive: true, force: true });
     }
   }
+
   /** npm tarballs: the system tar extracts only the listed members; each then moves to its catalog path. */
   private async untar(archive: string, destination: string, files: FileEntry[], signal: AbortSignal) {
     const extracted = path.join(destination, '.tar');
@@ -217,6 +231,7 @@ export class RuntimeResources {
     }
     await fs.rm(extracted, { recursive: true });
   }
+
   private unzip(archive: string, destination: string, files: FileEntry[], signal: AbortSignal) {
     return new Promise<void>((resolve, reject) =>
       yauzl.open(archive, { lazyEntries: true }, (error, zip) => {

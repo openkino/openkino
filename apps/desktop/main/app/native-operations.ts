@@ -58,12 +58,19 @@ const startsWork = new Set([
 
 export class NativeOperations {
   private finishingValue = false;
+
   private readonly pending = new Set<Promise<unknown>>();
+
   private readonly invocations = new Set<Promise<unknown>>();
+
   private readonly windowWork = new Set<Promise<unknown>>();
+
   private recovery?: Promise<void>;
+
   private recoveryKey?: unknown;
+
   private fileDialogs = 0;
+
   private confirmations = 0;
 
   get awaitingConfirmation(): boolean {
@@ -104,6 +111,7 @@ export class NativeOperations {
   get finishing(): boolean {
     return this.finishingValue;
   }
+
   get recovering(): boolean {
     return this.recovery !== undefined;
   }

@@ -65,14 +65,20 @@ export class CanvasMediaNotCommitted extends Error {
 }
 export class CanvasMediaService {
   private active = 0;
+
   private commits: Promise<unknown> = Promise.resolve();
+
   readonly cutoutPreviews = new CutoutPreviews();
+
   private imageUpscale = new ImageUpscaleService();
+
   private cutoutRequests = new Map<string, symbol>();
+
   releaseCutoutOwner(owner: string) {
     this.cutoutRequests.delete(owner);
     this.cutoutPreviews.releaseOwner(owner);
   }
+
   constructor(
     private store: ProjectStore,
     private cutout = new CutoutService(),

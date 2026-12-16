@@ -32,6 +32,7 @@ function transcriptNodeId(assetId: string) {
 /** One durable transcript per source version in a project. The editor consumes its current text. */
 export class CanvasTranscriptions {
   private active = new Map<string, Active>();
+
   private admissions = new Map<string, Promise<CanvasTranscriptionReceipt>>();
 
   constructor(

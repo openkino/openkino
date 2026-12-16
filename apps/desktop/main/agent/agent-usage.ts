@@ -300,6 +300,7 @@ async function fetchClaudeProvider(resources: RuntimeResources): Promise<AgentQu
 
 export class AgentUsageService {
   private cache?: { snapshot: AgentUsageSnapshot; expiresAt: number };
+
   private inflight?: Promise<AgentUsageSnapshot>;
 
   constructor(private readonly resources: RuntimeResources) {}

@@ -11,9 +11,11 @@ export interface MarkdownViewLabels {
 
 class MarkdownBoundary extends Component<{ text: string; notice: string; children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
+
   static getDerivedStateFromError() {
     return { failed: true };
   }
+
   override render() {
     return this.state.failed ? (
       <>

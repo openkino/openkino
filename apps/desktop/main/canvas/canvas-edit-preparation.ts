@@ -3,8 +3,11 @@ import type { CanvasEditPreparation } from '../../../../packages/shared/domain/c
 
 export class CanvasEditPreparationError extends Error {
   readonly code: string;
+
   readonly retrySafe: boolean;
+
   readonly nextAction: string;
+
   constructor(readonly reason: Exclude<CanvasEditPreparation, 'ready'>) {
     super(
       reason === 'busy'
@@ -38,6 +41,7 @@ export function assertCanvasEditPrepared(results: readonly CanvasEditPreparation
 /** A timeout only ends this barrier, never cancels or replays a renderer save. */
 export class CanvasEditPreparations {
   private pending = new Map<string, { sender: number; resolve: (result: CanvasEditPreparation) => void }>();
+
   request(sender: number, send: (id: string) => void, timeoutMs = 15_000): Promise<CanvasEditPreparation> {
     return new Promise(resolve => {
       const id = randomUUID();
@@ -55,6 +59,7 @@ export class CanvasEditPreparations {
       }
     });
   }
+
   ready(sender: number | undefined, id: string, result: unknown): void {
     const pending = this.pending.get(id);
     if (!pending || pending.sender !== sender) return;

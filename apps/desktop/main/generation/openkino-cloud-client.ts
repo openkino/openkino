@@ -407,9 +407,13 @@ function extractResponseTaskId(response: Record<string, unknown>, headerRequestI
 
 export class OpenkinoMediaClient implements CloudTransport {
   private outputs = new Map<string, CloudOutput[]>();
+
   private bytes = new Map<string, Buffer>();
+
   private pendingTasks = new Map<string, { statusUrl: string; kind: 'image' | 'video' | 'audio' }>();
+
   private resolvedSources = new Map<string, ResolvedRemoteSources>();
+
   private preparedRequests = new WeakMap<Record<string, unknown>, StagedRequestEnvelope>();
 
   constructor(

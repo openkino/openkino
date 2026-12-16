@@ -21,19 +21,24 @@ interface Lease {
 /** Session-only grants to a native-picked flat directory. Never persist or restore capabilities. */
 export class ExportDirectories {
   private leases = new Map<string, Lease>();
+
   private picking = false;
+
   private watched = new WeakMap<AbortSignal, Set<string>>();
+
   constructor(
     private store: { root: string; assetDirectory: string },
     private downloads: DesktopDownloads,
     private choose: () => Promise<string | undefined>,
     private now = () => Date.now(),
   ) {}
+
   private check(scope: ExportDirectoryScope) {
     scope.signal.throwIfAborted();
     scope.validate();
     scope.signal.throwIfAborted();
   }
+
   private prune() {
     for (const [id, lease] of this.leases)
       try {
@@ -43,6 +48,7 @@ export class ExportDirectories {
         this.leases.delete(id);
       }
   }
+
   list(projectId: string, owner?: string, windowId?: number): ExportDirectorySummary[] {
     this.prune();
     return [...this.leases.values()]
@@ -54,9 +60,11 @@ export class ExportDirectories {
       )
       .map(l => ({ ...l.summary }));
   }
+
   release(owner: string) {
     for (const [id, lease] of this.leases) if (lease.scope.owner === owner) this.leases.delete(id);
   }
+
   revoke(id: string, projectId: string, owner?: string) {
     const lease = this.leases.get(id);
     if (!lease || lease.summary.projectId !== projectId || (owner && lease.scope.owner !== owner))
@@ -64,6 +72,7 @@ export class ExportDirectories {
     this.leases.delete(id);
     return { status: 'revoked', directoryId: id };
   }
+
   async pick(scope: ExportDirectoryScope) {
     this.check(scope);
     if (this.picking) throw new Error('正在选择另一个交付目录，请稍后重试');
@@ -109,6 +118,7 @@ export class ExportDirectories {
       this.picking = false;
     }
   }
+
   async save(scope: ExportDirectoryScope, id: string, fileName: string | undefined, assets: MediaAsset[]) {
     const validate = () => {
       this.prune();

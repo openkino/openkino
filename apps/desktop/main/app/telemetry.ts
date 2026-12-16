@@ -89,13 +89,21 @@ function loadOrCreateInstallId(dataRoot: string): { id: string; firstLaunch: boo
 
 export class DesktopTelemetry {
   readonly anonymousId: string;
+
   readonly isFirstLaunch: boolean;
+
   private identifiedId?: string;
+
   private lastIdentifiedSent?: string;
+
   private readonly endpoint: string;
+
   private readonly fetchImpl: typeof fetch;
+
   private readonly env: NodeJS.ProcessEnv;
+
   private readonly platform: string;
+
   private readonly arch: string;
 
   constructor(private readonly options: DesktopTelemetryOptions) {

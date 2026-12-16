@@ -24,15 +24,23 @@ interface Snapshot {
 }
 export class CanvasQueryService {
   nativeText?: (project: Project) => Record<string, string>;
+
   nativeSamples?: (project: Project) => Record<string, { assetId: string; seconds: number; text: string }[]>;
+
   invalidate(projectId: string) {
     this.synced.delete(projectId);
   }
+
   private worker?: Worker;
+
   private synced = new Map<string, number>();
+
   private pending = new Map<string, { resolve: (result: QueryEvaluation) => void; reject: (error: Error) => void }>();
+
   private snapshots = new Map<string, Snapshot>();
+
   private closed = false;
+
   constructor(
     private workerFile = (() => {
       const adjacent = path.join(
@@ -42,12 +50,15 @@ export class CanvasQueryService {
       return existsSync(adjacent) ? adjacent : path.resolve('dist-electron/canvas-query-worker.cjs');
     })(),
   ) {}
+
   committed(project: Project) {
     if (this.synced.has(project.id)) this.sync(project);
   }
+
   isSynced(project: Pick<Project, 'id' | 'revision'>) {
     return this.synced.get(project.id) === project.revision;
   }
+
   private start() {
     if (this.closed) throw new CanvasQueryError('BINDING_REVOKED', '查询服务已关闭');
     if (this.worker) return this.worker;
@@ -69,6 +80,7 @@ export class CanvasQueryService {
     });
     return worker;
   }
+
   private reset(error: Error) {
     const worker = this.worker;
     this.worker = undefined;
@@ -77,6 +89,7 @@ export class CanvasQueryService {
     this.pending.clear();
     void worker?.terminate();
   }
+
   sync(project: Project) {
     if (this.synced.get(project.id) === project.revision) return;
     const worker = this.start();
@@ -90,9 +103,11 @@ export class CanvasQueryService {
     // Match worker project eviction to ensure a revisit resynchronizes.
     while (this.synced.size > 4) this.synced.delete(this.synced.keys().next().value!);
   }
+
   release(owner: string) {
     for (const [id, s] of this.snapshots) if (s.owner === owner) this.snapshots.delete(id);
   }
+
   selection(owner: string, project: Project, resultSetId: string) {
     const s = this.snapshot(owner, project.id, resultSetId);
     if (s.revision !== project.revision)
@@ -107,11 +122,13 @@ export class CanvasQueryService {
       throw new CanvasQueryError('INVALID_QUERY', '只有当前节点结果集可用于编辑预览');
     return s.result.items.map(n => String(n.id));
   }
+
   dispose() {
     this.closed = true;
     this.snapshots.clear();
     this.reset(new CanvasQueryError('BINDING_REVOKED', '查询服务已关闭'));
   }
+
   private snapshot(owner: string, projectId: string, id: string) {
     const s = this.snapshots.get(id);
     if (!s || s.expires < Date.now() || s.owner !== owner || s.projectId !== projectId)
@@ -120,6 +137,7 @@ export class CanvasQueryService {
     this.snapshots.set(id, s);
     return s;
   }
+
   private page(id: string, s: Snapshot, offset: number, pageSize: number) {
     const items: Record<string, unknown>[] = [];
     let bytes = 0;
@@ -184,6 +202,7 @@ export class CanvasQueryService {
       throw new CanvasQueryError('BUDGET_EXCEEDED', '聚合响应过大，请缩小分组范围');
     return response;
   }
+
   async query(owner: string, project: Project | Pick<Project, 'id' | 'revision'>, input: unknown, signal: AbortSignal) {
     signal.throwIfAborted();
     const q = parseCanvasQuery(input);
@@ -269,6 +288,7 @@ export class CanvasQueryService {
     this.snapshots.set(id, s);
     return this.page(id, s, 0, q.pageSize);
   }
+
   async refresh(
     owner: string,
     project: Project | Pick<Project, 'id' | 'revision'>,

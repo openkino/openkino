@@ -44,6 +44,7 @@ type Lease = {
 };
 export class StageLeaseExpired extends Error {
   readonly code = 'STAGING_LEASE_EXPIRED';
+
   constructor(
     readonly leaseId: string,
     readonly nextAction: unknown,
@@ -84,16 +85,22 @@ async function fingerprint(file: string, signal: AbortSignal) {
 /** Disposable read-only snapshots; originals and project JSON are never removed. */
 export class CanvasStagedAssets {
   private cleanups = new Set<Promise<void>>();
+
   private leases = new Map<string, Lease>();
+
   private operations = new Map<string, Map<string, Lease>>();
+
   private running = new Map<string, Set<string>>();
+
   private closing = new Set<string>();
+
   private arm(lease: Lease) {
     clearTimeout(lease.timer);
     if (lease.expired || lease.pins.size || this.running.get(lease.owner)?.size) return;
     lease.timer = setTimeout(() => void this.expire(lease).catch(() => {}), Math.max(0, lease.expiresAt - Date.now()));
     lease.timer.unref();
   }
+
   private async expire(lease: Lease) {
     if (lease.expired || lease.pins.size || this.running.get(lease.owner)?.size) return;
     lease.expired = true;
@@ -109,12 +116,14 @@ export class CanvasStagedAssets {
       this.cleanups.delete(work);
     }
   }
+
   private get(owner: string, leaseId: string) {
     const lease = this.leases.get(leaseId);
     if (!lease || lease.owner !== owner) throw Error('租约不属于当前绑定；请重新 canvas_stage_assets 暂存项目输入');
     if (lease.expired) throw new StageLeaseExpired(leaseId, lease.recovery);
     return lease;
   }
+
   private async result(lease: Lease) {
     const files = await lease.files;
     if (Date.now() >= lease.expiresAt && !lease.pins.size && !this.running.get(lease.owner)?.size)
@@ -131,6 +140,7 @@ export class CanvasStagedAssets {
       recovery: lease.recovery,
     };
   }
+
   /** projectAssets resolves the media files a render source references. */
   async stage(
     owner: string,
@@ -260,6 +270,7 @@ export class CanvasStagedAssets {
       throw error;
     }
   }
+
   async control(owner: string, action: 'renew' | 'pin' | 'unpin', leaseId: string, taskId?: string) {
     if (action !== 'renew' && !taskId) throw Error('pin/unpin 需要稳定的本地 taskId');
     const lease = this.get(owner, leaseId);
@@ -279,6 +290,7 @@ export class CanvasStagedAssets {
     this.arm(lease);
     return this.result(lease);
   }
+
   /** Pins are tied to the actual backend promise, including cancellation drain. */
   async withTask<T>(owner: string, taskId: string, work: () => Promise<T>) {
     let tasks = this.running.get(owner);
@@ -301,6 +313,7 @@ export class CanvasStagedAssets {
         }
     }
   }
+
   async release(owner: string) {
     this.closing.add(owner);
     for (const lease of this.operations.get(owner)?.values() ?? []) {
@@ -313,6 +326,7 @@ export class CanvasStagedAssets {
       this.closing.delete(owner);
     }
   }
+
   async dispose() {
     await Promise.all([...this.operations.keys()].map(owner => this.release(owner)));
     await Promise.all(this.cleanups);

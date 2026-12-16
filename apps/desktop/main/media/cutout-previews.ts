@@ -29,23 +29,29 @@ const CACHE_BYTES = 256 * 1024 * 1024;
 /** Ephemeral previews are owner-bound capabilities; never serialized into projects. */
 export class CutoutPreviews {
   private entries = new Map<string, Entry>();
+
   private timer = setInterval(() => {
     for (const e of this.entries.values()) if (!e.busy && e.expires <= Date.now()) this.close(e.owner, e.id);
   }, 30_000).unref();
+
   constructor(private processor = new CutoutService()) {}
+
   dispose() {
     clearInterval(this.timer);
     for (const e of [...this.entries.values()]) this.close(e.owner, e.id);
   }
+
   releaseOwner(owner: string) {
     for (const e of [...this.entries.values()]) if (e.owner === owner) this.close(owner, e.id);
   }
+
   release(owner: string, id: string) {
     const entry = this.entries.get(id);
     if (entry && entry.owner !== owner) throw Error('抠图预览不属于当前会话');
     this.close(owner, id);
     return { closed: true as const };
   }
+
   close(owner: string, id: string) {
     const e = this.entries.get(id);
     if (e?.owner === owner) {
@@ -53,9 +59,11 @@ export class CutoutPreviews {
       this.entries.delete(id);
     }
   }
+
   private bytes(e: Entry) {
     return e.source.length + (e.previous?.mask.length ?? 0) + (e.resultPNG?.length ?? 0);
   }
+
   private owned(owner: string, id: string, identity: Identity, allowBusy = false) {
     const e = this.entries.get(id);
     if (
@@ -68,6 +76,7 @@ export class CutoutPreviews {
     if (e.busy && !allowBusy) throw Error('抠图预览正在处理，请等待完成');
     return e;
   }
+
   async create(
     owner: string,
     identity: Identity,
@@ -106,6 +115,7 @@ export class CutoutPreviews {
       throw error;
     }
   }
+
   async render(
     owner: string,
     id: string,
@@ -168,6 +178,7 @@ export class CutoutPreviews {
       e.busy = false;
     }
   }
+
   async inspect(
     owner: string,
     id: string,
@@ -231,6 +242,7 @@ export class CutoutPreviews {
       e.inspecting = false;
     }
   }
+
   acquire(owner: string, id: string, identity: Identity, version?: number) {
     const e = this.owned(owner, id, identity);
     if (!e.previous) throw Error('抠图预览尚未准备完成');

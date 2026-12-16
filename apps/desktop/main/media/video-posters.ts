@@ -183,18 +183,26 @@ interface Job {
 /** Bounded, reconstructible previews. No project writes, derivative files, or paid jobs. */
 export class VideoPosterService {
   private readonly cache = new Map<string, Buffer>();
+
   private readonly failures = new Map<string, number>();
+
   private readonly jobs = new Map<string, Job>();
+
   private readonly queue: Job[] = [];
+
   private bytes = 0;
+
   private active = 0;
+
   private disposed = false;
+
   private readonly limits: {
     concurrency: number;
     queued: number;
     entries: number;
     bytes: number;
   };
+
   private readonly decode: Decoder;
 
   constructor(

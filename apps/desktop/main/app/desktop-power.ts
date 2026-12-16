@@ -35,9 +35,13 @@ interface Options {
 /** One main-process owner; both UI and Agent use command(). The helper restores on parent exit. */
 export class DesktopPower {
   private session?: Session;
+
   private changing = false;
+
   private readonly supported: boolean;
+
   private readonly readSystem: () => Promise<boolean>;
+
   constructor(private readonly options: Options) {
     this.supported = (options.platform ?? process.platform) === 'darwin';
     this.readSystem = options.readSystem ?? readSystemSleepDisabled;

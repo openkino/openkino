@@ -259,20 +259,33 @@ const transientPlatformRead = (error: unknown) => {
 export class PlatformService {
   /** Base backoff for retrying read-only requests after a Cloudflare edge error; tests set it to 0. */
   edgeRetryMs = 400;
+
   private session?: Session;
+
   private device?: PlatformDeviceLogin;
+
   private authRevision = 0;
+
   private googleLogin?: { revision: number; controller: AbortController; receipt: PlatformResult; error?: Error };
+
   private authWork: Promise<unknown> = Promise.resolve();
+
   private credentialWork: Promise<unknown> = Promise.resolve();
+
   private checkoutUrls = new Set<string>();
+
   private profileSyncedForUser?: string;
+
   private profileSyncInFlight?: { session: Session; promise: Promise<void> };
+
   private avatarCache = new Map<string, string>();
+
   private avatarFetchInFlight = new Map<string, Promise<string | undefined>>();
+
   private get avatarCacheFile() {
     return path.join(this.root, 'avatar-cache.json');
   }
+
   private sessionProfile() {
     if (!this.session) return {};
     const avatarDataUrl = this.session.avatarUrl ? this.avatarCache.get(this.session.avatarUrl) : undefined;
@@ -283,6 +296,7 @@ export class PlatformService {
       ...(avatarDataUrl ? { avatarDataUrl } : {}),
     };
   }
+
   private persistAvatarCache(url: string, dataUrl: string, revision: number, session: Session): Promise<void> {
     const work = this.credentialWork.then(async () => {
       if (this.authRevision !== revision || this.session !== session || this.session.avatarUrl !== url) return;
@@ -303,6 +317,7 @@ export class PlatformService {
     this.credentialWork = work.catch(() => {});
     return work;
   }
+
   private ensureAvatarDataUrl(avatarUrl: string, notifyOnReady = false): Promise<string | undefined> {
     const cached = this.avatarCache.get(avatarUrl);
     if (cached) return Promise.resolve(cached);
@@ -333,6 +348,7 @@ export class PlatformService {
     this.avatarFetchInFlight.set(avatarUrl, promise);
     return promise;
   }
+
   private pickAccountFields(
     balance: Record<string, unknown>,
     ledger?: Record<string, unknown>,
@@ -350,6 +366,7 @@ export class PlatformService {
     if (orders && Array.isArray(orders.orders)) out.orders = orders.orders as PlatformResult['orders'];
     return out;
   }
+
   trustedCheckoutUrl(value: string) {
     try {
       const url = new URL(value);
@@ -364,6 +381,7 @@ export class PlatformService {
       return false;
     }
   }
+
   private rememberCheckout(value: unknown) {
     if (typeof value !== 'string') return;
     try {
@@ -372,6 +390,7 @@ export class PlatformService {
         this.checkoutUrls.add(url.href);
     } catch {}
   }
+
   constructor(
     private root: string,
     private store: ProjectStore,
@@ -393,20 +412,25 @@ export class PlatformService {
       }
     }
   }
+
   private get origin() {
     return this.options?.origin ?? defaultPlatformOrigin;
   }
+
   get platformOrigin(): string {
     return this.origin;
   }
+
   /** Resolve a platform-owned media path for renderer consumers. */
   mediaUrl(value: string): string {
     return new URL(value, this.origin).href;
   }
+
   /** Unauthenticated request to a public platform route under /api/ (the Skill catalog). */
   publicFetch(route: string): Promise<Response> {
     return this.request(this.origin + '/api/' + route, { signal: AbortSignal.timeout(30000) });
   }
+
   /** Authenticated raw request to /api/account/<route> for cloud backup and
    * sharing. Errors carry the server `code` (QUOTA_EXCEEDED, MISSING_BLOBS…). */
   async accountFetch(route: string, init: RequestInit = {}, signal?: AbortSignal): Promise<Response> {
@@ -455,6 +479,7 @@ export class PlatformService {
     }
     return response;
   }
+
   cloudTransport(): CloudTransport {
     const call = (route: string, init?: RequestInit, signal?: AbortSignal) =>
       this.accountFetch('cloud/' + route, init, signal);
@@ -512,9 +537,11 @@ export class PlatformService {
       },
     };
   }
+
   private loginRequired() {
     return Error('请先登录 OpenKino 账号。');
   }
+
   async accountWebsiteUrl() {
     const session = this.session,
       revision = this.authRevision;
@@ -533,9 +560,11 @@ export class PlatformService {
       throw Error('账户连接地址无效');
     return url.href;
   }
+
   get signedIn() {
     return Boolean(this.session);
   }
+
   get accountSummary(): { email: string; name?: string; avatarDataUrl?: string } | undefined {
     if (!this.session) return undefined;
     const avatarDataUrl = this.session.avatarUrl ? this.avatarCache.get(this.session.avatarUrl) : undefined;
@@ -545,15 +574,19 @@ export class PlatformService {
       ...(avatarDataUrl ? { avatarDataUrl } : {}),
     };
   }
+
   get userId(): string | undefined {
     return this.session?.userId;
   }
+
   get analyticsDistinctId(): string | undefined {
     return this.session?.analyticsDistinctId;
   }
+
   sessionToken(): string | undefined {
     return this.session?.token;
   }
+
   async load(e2eSessionFile?: string) {
     if (e2eSessionFile !== undefined) {
       const { access_token: token } = JSON.parse(await fs.readFile(e2eSessionFile, 'utf8'));
@@ -608,6 +641,7 @@ export class PlatformService {
       }
     } catch {}
   }
+
   private async api(route: string, body?: unknown, token = this.session?.token, e2eSession = false) {
     // Reads retry Cloudflare edge failures such as "error code: 1102"
     // (CPU limit); anything that can reserve or charge is sent exactly once.
@@ -660,6 +694,7 @@ export class PlatformService {
       });
     return data;
   }
+
   authenticate(input: unknown) {
     const args = platformAuthSchema.parse(input);
     if (['logout', 'google-cancel', 'google-start'].includes(args.action)) {
@@ -677,6 +712,7 @@ export class PlatformService {
     this.authWork = result.catch(() => {});
     return result;
   }
+
   private async authenticateNow(input: unknown): Promise<PlatformResult> {
     const args = platformAuthSchema.parse(input);
     if (args.action === 'logout') {
@@ -725,6 +761,7 @@ export class PlatformService {
     await this.saveSession(session);
     return { authenticated: true, ...this.sessionProfile() };
   }
+
   /** Ephemeral local OAuth waiting only: no cloud task or persistent scheduler. */
   private async waitForGoogle(login: NonNullable<PlatformService['googleLogin']>) {
     try {
@@ -782,6 +819,7 @@ export class PlatformService {
         login.error = error instanceof Error ? error : Error('登录未完成，请重试');
     }
   }
+
   private async saveSession(session: Session, validate: () => void = () => {}) {
     if (typeof session.token !== 'string' || typeof session.userId !== 'string' || typeof session.email !== 'string')
       throw Error('登录响应无效');
@@ -833,6 +871,7 @@ export class PlatformService {
     this.credentialWork = work.catch(() => {});
     await work;
   }
+
   /** Persist profile-only updates (name/avatar) in place without replacing session object identity or clearing checkout URLs. */
   private async persistSessionProfile(
     session: Session,
@@ -860,6 +899,7 @@ export class PlatformService {
     this.credentialWork = work.catch(() => {});
     await work;
   }
+
   private async clearSession(token = this.session?.token) {
     const work = this.credentialWork.then(async () => {
       if (this.session?.token !== token) return;
@@ -881,6 +921,7 @@ export class PlatformService {
     this.credentialWork = work.catch(() => {});
     await work;
   }
+
   async command(input: unknown, validate: () => void = () => {}): Promise<PlatformResult> {
     const args = platformCommandSchema.parse(input);
     validate();

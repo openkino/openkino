@@ -33,9 +33,13 @@ function abort(signal?: AbortSignal) {
 /** Disposable derived data, never assets/project JSON. Keys include the decoder policy. */
 export class VideoFrameCache {
   private identities = new Map<string, string>();
+
   private probes = new Map<string, Buffer>();
+
   private flights = new Map<string, Flight>();
+
   private writes: Promise<unknown> = Promise.resolve();
+
   constructor(private directory: string) {}
 
   async sourceDigest(file: string, identity: string, signal?: AbortSignal) {
@@ -61,15 +65,18 @@ export class VideoFrameCache {
     this.identities.set(identity, value);
     return value;
   }
+
   probe(key: string) {
     const value = this.probes.get(key);
     return value && Buffer.from(value);
   }
+
   saveProbe(key: string, value: Buffer) {
     if (value.length > 128 * 1024) return;
     if (this.probes.size >= 64) this.probes.delete(this.probes.keys().next().value!);
     this.probes.set(key, Buffer.from(value));
   }
+
   private async read(key: string): Promise<CachedVideoFrame | null | undefined> {
     try {
       const file = path.join(this.directory, key + '.json'),
@@ -88,6 +95,7 @@ export class VideoFrameCache {
       return undefined;
     } // Missing/corrupt/old cache is always recomputable.
   }
+
   private async write(key: string, frame: CachedVideoFrame | null) {
     const work = this.writes.then(async () => {
       const bytes = JSON.stringify({
@@ -126,6 +134,7 @@ export class VideoFrameCache {
     this.writes = work.catch(() => {});
     await work.catch(() => {}); // A cache disk failure must not discard a valid decoded frame.
   }
+
   async frame(
     parameters: unknown,
     signal: AbortSignal | undefined,

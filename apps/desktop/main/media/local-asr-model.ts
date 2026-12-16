@@ -31,20 +31,31 @@ export function localAsrDataRoot(runtimeRoot?: string) {
 }
 export class LocalAsrModels {
   private controller?: AbortController;
+
   private task?: Promise<void>;
+
   private state: LocalAsrModelStatus['state'] = 'missing';
+
   private downloadedBytes = 0;
+
   private error?: string;
+
   private verified = new Map<LocalAsrModelId, string>();
+
   private downloadModel: LocalAsrModelId = 'base';
+
   private failure?: unknown;
+
   readonly modelRoot: string;
+
   private preferenceFile: string;
+
   constructor(private options: { runtimeRoot: string; dataRoot: string; modelRoot?: string; fetch?: typeof fetch }) {
     this.modelRoot =
       options.modelRoot ?? process.env.STUDIO_ASR_MODEL_DIR ?? path.join(options.dataRoot, 'models', 'whisper');
     this.preferenceFile = path.join(options.dataRoot, 'local-asr.json');
   }
+
   private async preferred(): Promise<LocalAsrModelId> {
     try {
       return JSON.parse(await fs.readFile(this.preferenceFile, 'utf8')).preferred === 'base'
@@ -54,6 +65,7 @@ export class LocalAsrModels {
       return 'base';
     }
   }
+
   private async available(model: LocalAsrModelId) {
     const definition = LOCAL_ASR_MODELS[model];
     const file = path.join(this.modelRoot, definition.file);
@@ -72,6 +84,7 @@ export class LocalAsrModels {
       throw error;
     }
   }
+
   async status(): Promise<LocalAsrModelStatus> {
     const preferred = await this.preferred();
     const baseAvailable =
@@ -104,6 +117,7 @@ export class LocalAsrModels {
       model,
     };
   }
+
   async resolve(requested?: LocalAsrModelId, signal?: AbortSignal): Promise<{ model: string; file: string }> {
     signal?.throwIfAborted();
     const status = await this.status();
@@ -142,6 +156,7 @@ export class LocalAsrModels {
     signal?.throwIfAborted();
     return { model: definition.actualModel, file };
   }
+
   async command(input: LocalAsrModelCommand): Promise<LocalAsrModelStatus> {
     const args = localAsrModelCommandSchema.parse(input);
     if (args.action === 'prefer') {
@@ -184,6 +199,7 @@ export class LocalAsrModels {
     }
     return this.status();
   }
+
   private async download(signal: AbortSignal) {
     const model = LOCAL_ASR_MODELS[this.downloadModel];
     // One partial per download: a media-analysis worker thread has its own service but the main thread's pid, and a shared name let

@@ -25,11 +25,15 @@ const identity = z
  * one primary desktop entry so restarts reopen the most recent valid project. */
 export class DesktopRegistry {
   private entries: DesktopIdentity[] = [];
+
   private queue: Promise<unknown> = Promise.resolve();
+
   private file: string;
+
   constructor(root: string) {
     this.file = path.join(root, 'desktops.json');
   }
+
   async initialize() {
     try {
       const data = z
@@ -46,17 +50,21 @@ export class DesktopRegistry {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
   }
+
   all() {
     return this.entries.map(entry => ({ ...entry }));
   }
+
   primary() {
     return this.entries[0] ? { ...this.entries[0] } : undefined;
   }
+
   get(id: string) {
     const entry = this.entries.find(entry => entry.id === id);
     if (!entry) throw new Error('桌面不存在');
     return { ...entry };
   }
+
   private change<T>(action: (entries: DesktopIdentity[]) => T): Promise<T> {
     const result = this.queue.then(async () => {
       const entries = this.all();
@@ -68,6 +76,7 @@ export class DesktopRegistry {
     this.queue = result.catch(() => {});
     return result;
   }
+
   /** Collapse any legacy multi-desktop state into a single primary desktop pointing at the
    * most recently updated valid project, or fallbackProjectId if none remain valid. */
   reconcileSingle(recentProjectIds: readonly string[], fallbackProjectId: string): Promise<DesktopIdentity> {
@@ -88,9 +97,11 @@ export class DesktopRegistry {
       return { ...single };
     });
   }
+
   ensurePrimary(projectId: string): Promise<DesktopIdentity> {
     return this.reconcileSingle([], projectId);
   }
+
   update(id: string, patch: { name?: string; color?: string; projectId?: string }) {
     const parsed = identity.partial().pick({ name: true, color: true, projectId: true }).strict().parse(patch);
     return this.change(entries => {

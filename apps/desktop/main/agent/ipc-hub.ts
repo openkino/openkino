@@ -443,6 +443,7 @@ export function createAgentChatService({
       notifyWaiting(pending.chatId);
       return this;
     }
+
     override delete(id: string) {
       const pending = this.get(id);
       const deleted = super.delete(id);

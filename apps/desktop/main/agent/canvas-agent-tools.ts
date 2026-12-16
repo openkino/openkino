@@ -1945,27 +1945,44 @@ interface Options {
 
 export class CanvasAgentTools {
   readonly taskEvents: CanvasTaskEvents;
+
   readonly annotationDrafts: ImageAnnotationDrafts;
+
   private shortcuts = new CanvasShortcutPlans();
+
   readonly queries: CanvasQueryService;
+
   readonly annotationCache: AnnotationAnalysisCache;
+
   readonly nativeIndex: NativeVisionIndex;
+
   private operations = new Map<string, { signature: string; promise: Promise<Result> }>();
+
   private readonly navigationTokens = new WeakMap<CanvasAgentContext, symbol>();
+
   private readonly desktopCutoutGrants = new WeakMap<CanvasToolSession, CanvasAgentGrant>();
+
   /** Answers to operations that span several paid steps, keyed by session and operationId. */
   private readonly operationConsents = new Map<string, Promise<{ allow: boolean }>>();
+
   /** Agent-initiated non-video AI asks in that Agent's own approval card on every call unless Settings auto-allows it; a desktop button press is the user's own consent. */
   private async authorizeNonVideo(session: CanvasToolSession, sink: CanvasToolSink, request: CanvasToolApproval) {
     if (this.desktopCutoutGrants.has(session)) return;
     await this.options.authorizeNonVideoGeneration?.(async () => (await sink.approve(request)).allow);
   }
+
   private readonly library: LibraryService;
+
   private readonly media: CanvasMediaService;
+
   private readonly videoFrames: VideoFrameCache;
+
   private readonly stepRuns: CanvasStepRuns;
+
   private readonly stagedAssets = new CanvasStagedAssets();
+
   private readonly mediaProgress = new Map<string, (value: StepProgress) => void>();
+
   constructor(private options: Options) {
     this.taskEvents = new CanvasTaskEvents(options.store);
     this.annotationDrafts = new ImageAnnotationDrafts(options.store);
@@ -2006,14 +2023,19 @@ export class CanvasAgentTools {
       void this.stagedAssets.dispose();
     };
   }
+
   readonly disposeQueries: () => void;
+
   readonly browser: ReturnType<typeof createAgentBrowserRunner>;
+
   closeBrowser() {
     return this.browser.closeAll();
   }
+
   releaseCutoutOwner(owner: string) {
     this.media.releaseCutoutOwner(owner);
   }
+
   async desktopCutoutStatus(input: unknown, owner: string): Promise<CutoutCommitResult> {
     const args = z.object({ projectId: id, operationId: id }).strict().parse(input);
     if (this.options.store.currentId !== args.projectId) throw Error('画布已切换，请返回原项目核对保存结果');
@@ -2032,6 +2054,7 @@ export class CanvasAgentTools {
         }
       : { state: 'not_found' };
   }
+
   async desktopCutoutPreview(input: unknown, owner: string, signal: AbortSignal) {
     const args = desktopCutoutPreviewSchema.parse(input),
       store = this.options.store,
@@ -2057,6 +2080,7 @@ export class CanvasAgentTools {
       signal,
     );
   }
+
   async desktopCutoutCommit(input: unknown, owner: string, signal: AbortSignal): Promise<CutoutCommitResult> {
     const args = z
       .object({
@@ -2125,10 +2149,13 @@ export class CanvasAgentTools {
       };
     return { state: 'completed', nodeIds: value.nodeIds };
   }
+
   disposeRuns() {
     return this.stepRuns.dispose();
   }
+
   private nativeAnnotationOperations = new WeakMap<CanvasToolSession, string>();
+
   desktopAnnotationPrepare(input: unknown) {
     const args = annotationSaveSourceSchema.parse(input),
       store = this.options.store;
@@ -2139,6 +2166,7 @@ export class CanvasAgentTools {
     if (asset.kind !== 'image' || asset.id !== args.assetId) throw Error('标注来源已变化，请重新打开');
     return { ...args, expectedVersion: this.version(store.current, node) };
   }
+
   async desktopAnnotationCommit(input: unknown, signal: AbortSignal): Promise<AnnotationSaveResult> {
     const args = annotationSaveCommitSchema.parse(input),
       store = this.options.store;
@@ -2187,6 +2215,7 @@ export class CanvasAgentTools {
       ? { state: value.state, nodeIds: value.result?.nodeIds, message: value.error }
       : { state: 'completed' as const, nodeIds: value.nodeIds };
   }
+
   async desktopAnnotationStatus(input: unknown): Promise<AnnotationSaveResult> {
     const args = annotationSaveStatusSchema.parse(input);
     this.options.store.get(args.projectId); // UI IPC and Agent binding fence access; status never switches selection.
@@ -2205,6 +2234,7 @@ export class CanvasAgentTools {
         }
       : { state: 'not_found' as const };
   }
+
   async desktopEnhancePrepare(input: unknown, signal: AbortSignal): Promise<ImageEnhanceInfo> {
     const args = desktopEnhancePrepareSchema.parse(input),
       store = this.options.store,
@@ -2227,6 +2257,7 @@ export class CanvasAgentTools {
     this.checked(store.current, { nodeId: node.id, expectedVersion });
     return { ...args, expectedVersion, ...size, available };
   }
+
   async desktopLocalMedia(input: unknown, owner: string, signal: AbortSignal): Promise<DesktopLocalMediaResult> {
     const args = desktopLocalMediaSchema.parse(input),
       store = this.options.store;
@@ -2272,6 +2303,7 @@ export class CanvasAgentTools {
         }
       : { state: 'completed', nodeIds: value.nodeIds, localProcessing: value.localProcessing };
   }
+
   async desktopLocalMediaStatus(input: unknown, owner: string): Promise<DesktopLocalMediaResult> {
     const args = desktopLocalMediaSchema.pick({ projectId: true, operationId: true }).parse(input);
     if (this.options.store.currentId !== args.projectId) throw Error('请返回原画布核对结果');
@@ -2292,6 +2324,7 @@ export class CanvasAgentTools {
         }
       : { state: 'not_found' };
   }
+
   async desktopEnhanceCommit(input: unknown, owner: string, signal: AbortSignal): Promise<CutoutCommitResult> {
     const args = desktopEnhanceCommitSchema.parse(input),
       store = this.options.store;
@@ -2345,6 +2378,7 @@ export class CanvasAgentTools {
       ? { state: value.state, nodeIds: value.result?.nodeIds, message: value.error }
       : { state: 'completed', nodeIds: value.nodeIds };
   }
+
   async desktopEnhanceStatus(input: unknown, owner: string): Promise<CutoutCommitResult> {
     const args = z.object({ projectId: id, operationId: id }).strict().parse(input);
     if (this.options.store.currentId !== args.projectId) throw Error('请返回原画布核对增强结果');
@@ -2363,6 +2397,7 @@ export class CanvasAgentTools {
         }
       : { state: 'not_found' };
   }
+
   async desktopCutoutInspect(input: unknown, owner: string, signal: AbortSignal) {
     const args = desktopCutoutDetailSchema.parse(input),
       store = this.options.store;
@@ -2384,6 +2419,7 @@ export class CanvasAgentTools {
       signal,
     );
   }
+
   private runOutputStates(project: Project, outputs: Parameters<StepRunHost['outputStates']>[0]) {
     return {
       projectRevision: project.revision,
@@ -2401,6 +2437,7 @@ export class CanvasAgentTools {
       }),
     };
   }
+
   async desktopStepRuns(input: unknown) {
     const args = desktopStepRunRequestSchema.parse(input),
       store = this.options.store,
@@ -2439,9 +2476,11 @@ export class CanvasAgentTools {
     check();
     return result;
   }
+
   hasActiveStepWork(projectId: string): boolean {
     return this.stepRuns.hasActiveWork(projectId);
   }
+
   async desktopImageBatch(input: unknown, owner: string, signal: AbortSignal) {
     const { projectId, ...request } = z.object({ projectId: id }).passthrough().parse(input),
       args = parseStepRunRequest(request),
@@ -2489,6 +2528,7 @@ export class CanvasAgentTools {
       );
     return this.desktopStepRuns({ action: 'list', projectId });
   }
+
   bind(session: CanvasToolSession, sink: CanvasToolSink, signal: AbortSignal, view?: CanvasViewHandler) {
     validateCanvasAgentContext(session.canvasContext);
     if (!session.canvasContext) throw new Error('本轮未关联画布');
@@ -2552,20 +2592,24 @@ export class CanvasAgentTools {
       },
     };
   }
+
   private project(context: CanvasAgentContext, signal: AbortSignal) {
     this.checkBinding(context, signal);
     return this.options.store.get(context.projectId);
   }
+
   /** project() without the copy: the stored project, frozen. Never mutate it. */
   private snapshot(context: CanvasAgentContext, signal: AbortSignal): Project {
     this.checkBinding(context, signal);
     return this.options.store.snapshot(context.projectId) as Project;
   }
+
   /** project() without the full deep copy, for checks that discard the project. */
   private assertBound(context: CanvasAgentContext, signal: AbortSignal): void {
     this.checkBinding(context, signal);
     this.options.store.queryMetadata(context.projectId);
   }
+
   private checkBinding(context: CanvasAgentContext, signal: AbortSignal) {
     if (signal.aborted) throw new ToolRecoveryError('BINDING_REVOKED', '本轮画布绑定已撤销或终止');
     if (
@@ -2577,30 +2621,37 @@ export class CanvasAgentTools {
         '画布已切换，本轮绑定已失效；请重新关联画布并发起新一轮，本次操作未执行',
       );
   }
+
   private node(project: Project, nodeId: string): CanvasNode {
     const node = project.nodes.find(n => n.id === nodeId);
     if (!node) throw new Error('节点不存在');
     return node;
   }
+
   private agentDefaultVideoDuration(model: string): number {
     const preset = generationModel('video', model);
     return preset ? Math.max(...preset.durations) : 5;
   }
+
   private videoDefaults(): GenerationConfig {
     const base = this.options.videoDefaults?.() ?? defaultConfig('video');
     return { ...base, duration: this.agentDefaultVideoDuration(base.model) };
   }
+
   private canRecoverTask(task: GenerationTask): boolean {
     if (!task.providerRequestId) return false;
     if (task.config.provider === 'local_cli') return task.status === 'interrupted';
     return canResumeCloudTask(task);
   }
+
   private audioDefaults() {
     return this.options.audioDefaults?.() ?? defaultConfig('audio');
   }
+
   private textDefaults() {
     return this.options.textDefaults?.() ?? defaultConfig('text');
   }
+
   private grant(session: CanvasToolSession, context: CanvasAgentContext) {
     const desktop = this.desktopCutoutGrants.get(session);
     if (desktop) return desktop;
@@ -2608,6 +2659,7 @@ export class CanvasAgentTools {
     const current = this.options.getCanvasGrant?.(session.id, context.projectId) ?? snapshot;
     return effectiveCanvasGrant(snapshot, current);
   }
+
   private authorize(
     session: CanvasToolSession,
     context: CanvasAgentContext,
@@ -2717,9 +2769,11 @@ export class CanvasAgentTools {
       throw deniedLocal('text');
     return grant;
   }
+
   private version(project: Project, node: CanvasNode) {
     return canvasNodeVersion(project, node);
   }
+
   private updateCommands(project: Project, node: CanvasNode, patch: CanvasNodePatch, validate = true): Command[] {
     if (node.edit && (patch.composition !== undefined || patch.compositionPatch !== undefined)) {
       throw new Error('剪辑节点的时间线在剪辑台里，请用 read_edit 和 apply_edit 修改');
@@ -2735,6 +2789,7 @@ export class CanvasAgentTools {
       validate,
     );
   }
+
   /** canvas_update_node: the content patch plus an optional placeholder status, planned against the same snapshot. */
   private nodeUpdateCommands(
     project: Project,
@@ -2755,6 +2810,7 @@ export class CanvasAgentTools {
           };
     return [...commands, { type: 'patch_node', id: node.id, patch: { agentStatus } as unknown as Partial<CanvasNode> }];
   }
+
   private batchPlan(project: Project, args: BatchEditArgs): BatchEditPlan {
     const owners = new Map<string, string>(),
       commands: Command[] = [],
@@ -2872,6 +2928,7 @@ export class CanvasAgentTools {
       })),
     };
   }
+
   private checkBatchPlan(project: Project, plan: BatchEditPlan) {
     for (const affected of plan.affected) {
       const node = this.node(project, affected.nodeId);
@@ -2895,6 +2952,7 @@ export class CanvasAgentTools {
     }
     applyCommand(project, { type: 'batch', commands: plan.commands });
   }
+
   private referencePlan(project: Project, args: any): ReferencePlan {
     const planned = planCanvasNodeReferences(
       project,
@@ -2913,6 +2971,7 @@ export class CanvasAgentTools {
       signature: hash(planned.references),
     };
   }
+
   private checkReferencePlan(plan: ReferencePlan, project: Project, nodeId: string) {
     for (const source of plan.inputs)
       if (this.version(project, this.node(project, source.nodeId)) !== source.version)
@@ -2926,9 +2985,11 @@ export class CanvasAgentTools {
     if (hash(orderedReferences(candidate, nodeId)) !== plan.signature)
       throw new Error('待添加的参考版本已变化，请重新读取；未修改连接');
   }
+
   private ancestors(project: Project, node: CanvasNode) {
     return canvasNodeAncestors(project, node);
   }
+
   private writable(project: Project, node: CanvasNode, ownTaskId?: string) {
     if (this.ancestors(project, node).some(n => n.locked)) throw new Error('节点、所属分组或堆叠已锁定');
     // Fanout children share the source node and carry the initiating task ID as
@@ -2944,6 +3005,7 @@ export class CanvasAgentTools {
     )
       throw new Error('节点正在生成，完成后才能修改');
   }
+
   private lifecyclePlan(project: Project, args: any, groupId?: string) {
     const plan =
       args.action === 'apply_plan'
@@ -2975,6 +3037,7 @@ export class CanvasAgentTools {
     }
     return plan;
   }
+
   private lifecycleApproval(project: Project, args: any, groupId?: string) {
     const plan = this.lifecyclePlan(project, args, groupId);
     const preview = applyCommand(project, plan.command);
@@ -3007,6 +3070,7 @@ export class CanvasAgentTools {
         : {}),
     };
   }
+
   private savedPlacement(project: Project, args: any, stableId: string) {
     if (
       args.nodeIds !== undefined ||
@@ -3029,6 +3093,7 @@ export class CanvasAgentTools {
     this.checkSavedPlacement(plan, project);
     return plan;
   }
+
   private checkSavedPlacement(plan: SavedPlacementPlan, project: Project) {
     this.library.revalidateSavedPlacement(plan, project);
     const created = new Set(plan.nodeIds);
@@ -3041,6 +3106,7 @@ export class CanvasAgentTools {
     )
       throw new Error('复用节点标识仍有生成任务，请等待结束后重新读取');
   }
+
   private savedPlacementApproval(plan: SavedPlacementPlan) {
     const nodes =
       plan.command.type === 'batch'
@@ -3083,6 +3149,7 @@ export class CanvasAgentTools {
       note: '原样复用已保存的模板或主体，不改来源，不执行绘图代码、不提交生成任务。',
     };
   }
+
   private checked(project: Project, args: { nodeId: string; expectedVersion?: string }) {
     const node = this.node(project, args.nodeId);
     this.writable(project, node);
@@ -3090,11 +3157,13 @@ export class CanvasAgentTools {
       throw new ToolRecoveryError('VERSION_CONFLICT', '节点或引用已变化，请重新读取；未覆盖用户修改');
     return node;
   }
+
   private asset(project: Project, assetId: string, kind: MediaAsset['kind'] = 'image') {
     const asset = project.assets[assetId];
     if (!asset || asset.kind !== kind) throw new Error('素材不存在、类型不符或不属于当前项目');
     return asset;
   }
+
   private assetSummary(asset: MediaAsset) {
     return {
       id: asset.id,
@@ -3127,6 +3196,7 @@ export class CanvasAgentTools {
         : {}),
     };
   }
+
   private belongs(project: Project, node: CanvasNode, assetId: string) {
     return (
       node.assetId === assetId ||
@@ -3140,6 +3210,7 @@ export class CanvasAgentTools {
       )
     );
   }
+
   /** Reject deterministic input mistakes before requesting approval or persisting intent. */
   private validateWriteInput(
     name: CanvasToolName,
@@ -3353,6 +3424,7 @@ export class CanvasAgentTools {
       if (!this.belongs(project, node, args.assetId)) throw new Error('该图片版本不属于指定节点');
     }
   }
+
   /** The bound project's Agent workspace: the built-in agent's own cwd, else the external agents' per-project workspace. */
   private agentWorkspace(session: CanvasToolSession, projectId: string) {
     const internalWorkspace = join(this.options.store.root, 'agent', 'projects', projectId);
@@ -3366,6 +3438,7 @@ export class CanvasAgentTools {
           'workspace',
         );
   }
+
   /** upload files must be this project's asset files or files in its Agent workspace; they are passed on as real paths. */
   private async browserUploadArgs(session: CanvasToolSession, projectId: string, input: string[], command: number) {
     const workspace = this.agentWorkspace(session, projectId);
@@ -3392,9 +3465,11 @@ export class CanvasAgentTools {
     }
     return args;
   }
+
   private path(session: CanvasToolSession, context: CanvasAgentContext, operationId: string) {
     return join(this.options.receiptRoot, hash([session.id, context.projectId, operationId]) + '.json');
   }
+
   private checkOutputPlacement(project: Project, output: z.infer<typeof outputPlacementSchema>) {
     const dest = output.destination;
     if (dest.kind === 'new_group') return;
@@ -3407,6 +3482,7 @@ export class CanvasAgentTools {
       this.writable(project, target);
     }
   }
+
   private async receipt(file: string): Promise<Receipt | undefined> {
     try {
       return receiptSchema.parse(JSON.parse(await readFile(file, 'utf8')));
@@ -3415,6 +3491,7 @@ export class CanvasAgentTools {
       throw new Error('操作记录无法读取，已阻止重复执行');
     }
   }
+
   private task(task: GenerationTask) {
     const active = Boolean(this.options.isTaskActive?.(task.id));
     return {
@@ -3439,6 +3516,7 @@ export class CanvasAgentTools {
       error: task.error,
     };
   }
+
   private async call(
     name: CanvasToolName,
     input: unknown,

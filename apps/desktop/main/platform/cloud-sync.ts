@@ -60,8 +60,11 @@ const checkAbort = (signal?: AbortSignal) => {
 };
 export class Semaphore {
   private active = 0;
+
   private readonly waiters: Array<() => void> = [];
+
   constructor(private readonly limit: number) {}
+
   async acquire(signal?: AbortSignal) {
     checkAbort(signal);
     if (this.active < this.limit) {
@@ -87,6 +90,7 @@ export class Semaphore {
       checkAbort(signal);
     }
   }
+
   release() {
     const next = this.waiters.shift();
     if (next) next();
@@ -160,10 +164,15 @@ async function readRange(file: string, offset: number, length: number) {
  * Local sync state is written only after the server accepted the snapshot. */
 export class CloudSync {
   readonly transport: CloudTransport;
+
   private readonly singlePutBytes: number;
+
   private readonly assetConcurrency: number;
+
   private readonly multipartConcurrency: number;
+
   private readonly uploadSemaphore: Semaphore;
+
   constructor(
     private readonly options: {
       dataRoot: string;
@@ -187,9 +196,11 @@ export class CloudSync {
   private get root() {
     return path.join(this.options.dataRoot, 'cloud');
   }
+
   private stateFile(projectId: string) {
     return path.join(this.root, 'projects', encodeURIComponent(projectId) + '.json');
   }
+
   private get cacheFile() {
     return path.join(this.root, 'hash-cache.json');
   }
@@ -222,9 +233,11 @@ export class CloudSync {
   async setAutoSync(projectId: string, enabled: boolean) {
     await this.writeState(projectId, { autoSync: enabled, ...(enabled ? { lastAutoSyncError: undefined } : {}) });
   }
+
   async recordAutoSyncSuccess(projectId: string, at: number) {
     await this.writeState(projectId, { lastAutoSyncAt: at, lastAutoSyncError: undefined });
   }
+
   async recordAutoSyncFailure(projectId: string, error: string) {
     await this.writeState(projectId, { lastAutoSyncError: error });
   }

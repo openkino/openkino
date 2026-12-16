@@ -141,37 +141,48 @@ export function prepareElementSave(element: ElementRecord, assets: Record<string
 /** Synchronous per-editor operation gate; stale results never attach to another edit. */
 export class ElementEditorSession {
   private active = true;
+
   private valid = true;
+
   private operation?: symbol;
+
   constructor(
     readonly projectId: string,
     readonly elementId: string,
   ) {}
+
   observe(projectId: string, elementId: string): boolean {
     if (projectId !== this.projectId || elementId !== this.elementId) this.valid = false;
     return this.active && this.valid;
   }
+
   get pending() {
     return this.operation !== undefined;
   }
+
   get mounted() {
     return this.active;
   }
+
   begin(): symbol | undefined {
     if (!this.active || !this.valid || this.pending) return;
     return (this.operation = Symbol('element-operation'));
   }
+
   accepts(token: symbol): boolean {
     return this.active && this.valid && this.operation === token;
   }
+
   finish(token: symbol): boolean {
     const accepted = this.accepts(token);
     if (this.operation === token) this.operation = undefined;
     return accepted;
   }
+
   mount() {
     this.active = true;
   }
+
   dispose() {
     this.active = false;
     this.operation = undefined;

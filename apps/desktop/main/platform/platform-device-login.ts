@@ -8,17 +8,21 @@ export class PlatformDeviceLogin {
     interval: number;
     nextPoll: number;
   };
+
   private revision = 0;
+
   constructor(
     private origin: string,
     private request: typeof fetch,
     private open: (url: string) => Promise<unknown>,
     private now = Date.now,
   ) {}
+
   cancel() {
     this.revision++;
     this.pending = undefined;
   }
+
   private receipt() {
     const p = this.pending;
     return p
@@ -28,6 +32,7 @@ export class PlatformDeviceLogin {
         }
       : { authenticated: false };
   }
+
   async start(openBrowser = true) {
     this.cancel();
     const revision = this.revision;
@@ -74,6 +79,7 @@ export class PlatformDeviceLogin {
       );
     return this.receipt();
   }
+
   async poll(save: (token: string) => Promise<void>) {
     const p = this.pending,
       revision = this.revision;

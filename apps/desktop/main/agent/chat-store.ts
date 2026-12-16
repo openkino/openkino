@@ -62,9 +62,13 @@ const isStreamDelta = (patch: Partial<AgentPart>) => {
  */
 export class ChatStore {
   private readonly loaded = new Map<string, Promise<AgentMessage[]>>();
+
   private readonly listeners = new Set<(event: { chatId: string; messageId: string; part: AgentPart }) => void>();
+
   private readonly writeQueues = new Map<string, Promise<unknown>>();
+
   private readonly streamDeltaCounts = new Map<string, number>();
+
   private readonly liveStates = new Map<
     string,
     {
@@ -73,22 +77,27 @@ export class ChatStore {
       elicitation?: import('../../../../packages/shared/ipc/agent-chat-contract').AgentElicitation;
     }
   >();
+
   constructor(
     private readonly dataRoot: string,
     private readonly notify?: (projectId: string, chatId: string, event: AgentIpcEvent) => void,
   ) {}
+
   private serial<T>(chatId: string, operation: () => Promise<T>): Promise<T> {
     const run = (this.writeQueues.get(chatId) ?? Promise.resolve()).then(operation, operation);
     this.writeQueues.set(chatId, run);
     return run;
   }
+
   publishModes(projectId: string, chatId: string, modes: AgentSessionModes) {
     this.notify?.(projectId, chatId, { type: 'modes', modes });
   }
+
   /** The main process alone knows whether a chat's turn runs; a reopened panel learns it from these events. */
   publishRunning(projectId: string, chatId: string, running: boolean) {
     this.notify?.(projectId, chatId, { type: 'running', running });
   }
+
   publishStalled(
     projectId: string,
     chatId: string,
@@ -97,6 +106,7 @@ export class ChatStore {
     this.live(chatId).stalled = stalled;
     this.notify?.(projectId, chatId, { type: 'stalled', stalled });
   }
+
   publishConfig(
     projectId: string,
     chatId: string,
@@ -104,6 +114,7 @@ export class ChatStore {
   ) {
     this.notify?.(projectId, chatId, { type: 'config', config });
   }
+
   /** `undefined` once the turn ends; the adapter sends a fresh plan in the next turn. */
   publishPlan(
     projectId: string,
@@ -113,6 +124,7 @@ export class ChatStore {
     this.live(chatId).plan = plan;
     this.notify?.(projectId, chatId, { type: 'plan', plan });
   }
+
   /** `undefined` once the question is answered or abandoned. */
   publishElicitation(
     projectId: string,
@@ -122,6 +134,7 @@ export class ChatStore {
     this.live(chatId).elicitation = elicitation;
     this.notify?.(projectId, chatId, { type: 'elicitation', elicitation });
   }
+
   /** The plan and open question of a running turn, for a panel that subscribes mid-turn. Memory only, like the turn itself. */
   live(chatId: string) {
     let state = this.liveStates.get(chatId);
@@ -131,17 +144,21 @@ export class ChatStore {
     }
     return state;
   }
+
   onChange(listener: (event: { chatId: string; messageId: string; part: AgentPart }) => void) {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
+
   private changed(chatId: string, messageId: string, parts: AgentPart[]) {
     for (const part of parts) for (const listener of this.listeners) listener({ chatId, messageId, part });
   }
+
   private safeId(label: string, value: string) {
     if (!/^[A-Za-z0-9_-]{1,160}$/.test(value)) throw new Error(`Invalid ${label}: ${value}`);
     return value;
   }
+
   private dir(projectId: string, chatId: string) {
     return join(
       this.dataRoot,
@@ -152,6 +169,7 @@ export class ChatStore {
       this.safeId('chatId', chatId),
     );
   }
+
   /** Keeps each file beside the chat, where the agent can read it by path. */
   async saveAttachments(projectId: string, chatId: string, attachments: AgentAttachment[]) {
     const dir = join(this.dir(projectId, chatId), 'attachments');
@@ -165,20 +183,25 @@ export class ChatStore {
       }),
     );
   }
+
   private metaPath(projectId: string, chatId: string) {
     return join(this.dir(projectId, chatId), 'chat.json');
   }
+
   private transcriptPath(projectId: string, chatId: string) {
     return join(this.dir(projectId, chatId), 'transcript.jsonl');
   }
+
   /** Agent identity only (no messages), for analytics. */
   async agentOf(projectId: string, chatId: string) {
     const meta = await this.readMeta(projectId, chatId);
     return { source: meta.source, model: meta.model };
   }
+
   private async readMeta(projectId: string, chatId: string): Promise<ChatMeta> {
     return JSON.parse(await readFile(this.metaPath(projectId, chatId), 'utf8'));
   }
+
   // Every writer loads through here first, and concurrent loads share one promise, so all of them mutate one array.
   private messages(projectId: string, chatId: string): Promise<AgentMessage[]> {
     let loading = this.loaded.get(chatId);
@@ -188,6 +211,7 @@ export class ChatStore {
     }
     return loading;
   }
+
   private async load(projectId: string, chatId: string) {
     const text = await readFile(this.transcriptPath(projectId, chatId), 'utf8');
     // A line without its newline was cut off by a crash mid-append.
@@ -205,6 +229,7 @@ export class ChatStore {
       await this.writeTranscript(projectId, chatId, messages);
     return messages;
   }
+
   private async writeMeta(projectId: string, chatId: string, meta: ChatMeta) {
     const dir = this.dir(projectId, chatId);
     await mkdir(dir, { recursive: true, mode: 0o700 });
@@ -212,17 +237,21 @@ export class ChatStore {
     await writeFile(metaTemp, JSON.stringify(meta) + '\n', { mode: 0o600 });
     await rename(metaTemp, this.metaPath(projectId, chatId));
   }
+
   private async writeTranscript(projectId: string, chatId: string, messages: AgentMessage[]) {
     const temp = `${this.transcriptPath(projectId, chatId)}.${randomUUID()}.tmp`;
     await writeFile(temp, messages.map(message => JSON.stringify(message) + '\n').join(''), { mode: 0o600 });
     await rename(temp, this.transcriptPath(projectId, chatId));
   }
+
   private appendRecord(projectId: string, chatId: string, record: AgentMessage | PartRecord | RetractRecord) {
     return appendFile(this.transcriptPath(projectId, chatId), JSON.stringify(record) + '\n', { mode: 0o600 });
   }
+
   private streamKey(chatId: string, messageId: string, partId: string) {
     return `${chatId}:${messageId}:${partId}`;
   }
+
   async createChat(projectId: string, source: AgentSource, model: string) {
     const sessionId = randomUUID();
     const meta: ChatMeta = { sessionId, source, model, createdAt: Date.now(), archived: false };
@@ -230,6 +259,7 @@ export class ChatStore {
     await this.writeTranscript(projectId, sessionId, []);
     return this.state(projectId, sessionId);
   }
+
   async appendMessage(projectId: string, chatId: string, message: AgentMessage) {
     const messages = await this.messages(projectId, chatId);
     return this.serial(chatId, async () => {
@@ -240,6 +270,7 @@ export class ChatStore {
       return message;
     });
   }
+
   async replaceMessage(projectId: string, chatId: string, message: AgentMessage) {
     const messages = await this.messages(projectId, chatId);
     return this.serial(chatId, async () => {
@@ -252,6 +283,7 @@ export class ChatStore {
       return message;
     });
   }
+
   /** Removes a turn the agent refused before any output (a sign-in): one record, so the turn leaves the transcript whole. */
   async retractTurn(projectId: string, chatId: string, messageIds: string[]) {
     const messages = await this.messages(projectId, chatId);
@@ -261,6 +293,7 @@ export class ChatStore {
       this.notify?.(projectId, chatId, { type: 'retracted', messageIds });
     });
   }
+
   /** Marks the last assistant message of the running turn as ended by the user's Stop; a turn that produced nothing has no message to mark. */
   async markStopped(projectId: string, chatId: string, stoppedAt: number) {
     const messages = await this.messages(projectId, chatId);
@@ -276,6 +309,7 @@ export class ChatStore {
       this.notify?.(projectId, chatId, { type: 'message', message });
     });
   }
+
   /** A tool result can carry base64 images (a Read of a photo, a contact sheet); each is kept as a file beside the chat and the transcript holds its URL, not megabytes of base64. */
   private async storeToolImages(projectId: string, chatId: string, value: unknown): Promise<unknown> {
     if (Array.isArray(value)) return Promise.all(value.map(item => this.storeToolImages(projectId, chatId, item)));
@@ -303,6 +337,7 @@ export class ChatStore {
       ),
     );
   }
+
   /** A new part of a streaming message: logs and broadcasts only that part, since the message itself can run to megabytes of tool output. */
   async appendPart(projectId: string, chatId: string, messageId: string, part: AgentPart) {
     const messages = await this.messages(projectId, chatId);
@@ -318,6 +353,7 @@ export class ChatStore {
       return part;
     });
   }
+
   async updatePart(projectId: string, chatId: string, messageId: string, partId: string, patch: Partial<AgentPart>) {
     const messages = await this.messages(projectId, chatId);
     return this.serial(chatId, async () => {
@@ -344,9 +380,11 @@ export class ChatStore {
       return message.parts[index];
     });
   }
+
   private preferencesPath() {
     return join(this.dataRoot, 'agent', 'preferences.json');
   }
+
   private async readPreferences(): Promise<AgentPreferences> {
     try {
       return JSON.parse(await readFile(this.preferencesPath(), 'utf8'));
@@ -355,6 +393,7 @@ export class ChatStore {
       throw error;
     }
   }
+
   private updatePreferences(change: (preferences: AgentPreferences) => void) {
     return this.serial('preferences', async () => {
       const preferences = await this.readPreferences();
@@ -365,30 +404,36 @@ export class ChatStore {
       await rename(temp, this.preferencesPath());
     });
   }
+
   /** The permission mode the user chose last for this agent; a new chat starts in it. */
   async preferredMode(kind: AcpKind) {
     return (await this.readPreferences()).modes?.[kind];
   }
+
   setPreferredMode(kind: AcpKind, modeId: string) {
     return this.updatePreferences(preferences => {
       preferences.modes = { ...preferences.modes, [kind]: modeId };
     });
   }
+
   /** The model, effort and speed values the user chose last for this agent, by config option id; a new chat starts with them. */
   async preferredConfig(kind: AcpKind) {
     return (await this.readPreferences()).config?.[kind] ?? {};
   }
+
   setPreferredConfig(kind: AcpKind, id: string, value: string) {
     return this.updatePreferences(preferences => {
       preferences.config = { ...preferences.config, [kind]: { ...preferences.config?.[kind], [id]: value } };
     });
   }
+
   /** What a new chat of this agent started with last: its options, for choosing them before any chat exists (Home). */
   setCatalog(kind: AcpKind, catalog: AgentCatalog) {
     return this.updatePreferences(preferences => {
       preferences.catalog = { ...preferences.catalog, [kind]: catalog };
     });
   }
+
   /** The options a new chat of this agent will start with: the last catalog with the user's choices on top. */
   async defaults(kind: AcpKind): Promise<Partial<AgentCatalog>> {
     const preferences = await this.readPreferences(),
@@ -418,9 +463,11 @@ export class ChatStore {
         : {}),
     };
   }
+
   async nativeSession(projectId: string, chatId: string, source: AgentSource) {
     return (await this.readMeta(projectId, chatId)).providerSessions?.[source];
   }
+
   /** A session that replaces the agent's earlier one has seen none of the chat. */
   setNativeSession(projectId: string, chatId: string, source: AgentSource, id: string) {
     return this.serial(chatId, async () => {
@@ -433,6 +480,7 @@ export class ChatStore {
       await this.writeMeta(projectId, chatId, meta);
     });
   }
+
   /** After a turn reached the agent's session: everything in the transcript so far, steers included, went through it. */
   async markNativeSeen(projectId: string, chatId: string, source: AgentSource) {
     const messages = await this.messages(projectId, chatId);
@@ -442,12 +490,14 @@ export class ChatStore {
       await this.writeMeta(projectId, chatId, meta);
     });
   }
+
   /** The messages this agent's session has not seen, for the prompt of its next turn; undefined when it has seen them all. */
   async handoff(projectId: string, chatId: string, source: AgentSource) {
     const messages = await this.messages(projectId, chatId);
     const through = (await this.nativeSession(projectId, chatId, source))?.through ?? 0;
     return formatHandoff(messages.slice(through), this.transcriptPath(projectId, chatId));
   }
+
   selectSource(projectId: string, chatId: string, source: AgentSource, model: string) {
     return this.serial(chatId, async () => {
       const meta = await this.readMeta(projectId, chatId);
@@ -457,6 +507,7 @@ export class ChatStore {
       return this.state(projectId, chatId);
     });
   }
+
   rename(projectId: string, chatId: string, title: string) {
     return this.serial(chatId, async () => {
       const meta = await this.readMeta(projectId, chatId);
@@ -467,6 +518,7 @@ export class ChatStore {
       return this.state(projectId, chatId);
     });
   }
+
   delete(projectId: string, chatId: string) {
     return this.serial(chatId, async () => {
       this.loaded.delete(chatId);
@@ -476,6 +528,7 @@ export class ChatStore {
       this.writeQueues.delete(chatId);
     });
   }
+
   async listChats(projectId: string) {
     const { readdir } = await import('node:fs/promises');
     const root = join(this.dataRoot, 'agent', 'projects', projectId, 'chats');
@@ -498,6 +551,7 @@ export class ChatStore {
     );
     return entries.filter((entry): entry is AgentChatState => entry !== undefined);
   }
+
   /** Lightweight metadata list (reads only chat.json, skipping full transcript.jsonl parsing). */
   async listChatSummaries(projectId: string) {
     const { readdir } = await import('node:fs/promises');
@@ -521,6 +575,7 @@ export class ChatStore {
         createdAt: meta.createdAt,
       }));
   }
+
   archive(projectId: string, chatId: string) {
     return this.serial(chatId, async () => {
       const meta = await this.readMeta(projectId, chatId);
@@ -529,6 +584,7 @@ export class ChatStore {
       return this.state(projectId, chatId);
     });
   }
+
   async state(projectId: string, chatId: string): Promise<AgentChatState> {
     const meta = await this.readMeta(projectId, chatId);
     return {

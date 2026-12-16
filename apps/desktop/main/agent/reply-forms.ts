@@ -33,6 +33,7 @@ interface PendingForm {
 /** Files and authority live here; the panel receives only form-scoped handles. */
 export class AgentReplyForms {
   private readonly pending = new Map<string, PendingForm>();
+
   constructor(private readonly options: Options) {}
 
   async prepare(

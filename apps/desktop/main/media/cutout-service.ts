@@ -11,6 +11,7 @@ const nativeLane = new NativeCutout();
 
 export class CutoutService {
   constructor(private native: Pick<NativeCutout, 'generate'> = nativeLane) {}
+
   async render(
     source: Buffer,
     edit: CutoutEdit,

@@ -19,7 +19,9 @@ export class ExternalEditApprovals {
       expire: () => void;
     }
   >();
+
   constructor(private changed: () => void) {}
+
   snapshot() {
     for (const request of this.pending.values()) {
       if (!request.valid()) request.cancel();
@@ -27,6 +29,7 @@ export class ExternalEditApprovals {
     }
     return [...this.pending.values()].map(request => ({ ...request.info }));
   }
+
   respond(requestId: string, allow: boolean, windowId: number) {
     this.snapshot();
     const request = this.pending.get(requestId);
@@ -34,6 +37,7 @@ export class ExternalEditApprovals {
       throw Error('授权请求已结束或目标已变化，请刷新连接状态');
     request.settle(allow);
   }
+
   async request(
     info: Omit<ExternalEditApproval, 'requestId' | 'requestedAt' | 'expiresAt'>,
     open: (signal: AbortSignal) => Promise<{ response: number }>,

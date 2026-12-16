@@ -22,17 +22,26 @@ const within = (root: string, file: string) => file.startsWith(root + path.sep);
 /** One owned stdio process. No shared daemon, imported conversation or global config writes. */
 export class CodexImageRpc {
   private child: ChildProcessWithoutNullStreams;
+
   private buffer = '';
+
   private counter = 0;
+
   private pending = new Map<
     number,
     { resolve: (value: any) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }
   >();
+
   private failure?: Error;
+
   private closed = false;
+
   private notifications = Promise.resolve();
+
   onEvent: (method: string, params: any) => Promise<void> = async () => {};
+
   onFailure: (error: Error) => void = () => {};
+
   constructor(executable: string, cwd: string, env: NodeJS.ProcessEnv = process.env) {
     this.child = spawn(executable, ['app-server', '--listen', 'stdio://'], {
       cwd,
@@ -91,6 +100,7 @@ export class CodexImageRpc {
       if (!this.closed) this.fail(new Error(hostMessage('localCli.codex.imageProcessExited')));
     });
   }
+
   private fail(error: unknown) {
     if (this.closed || this.failure) return;
     this.failure = new Error(cleanError(error));
@@ -101,10 +111,12 @@ export class CodexImageRpc {
     this.pending.clear();
     this.onFailure(this.failure);
   }
+
   private write(value: unknown) {
     if (this.closed || this.child.stdin.destroyed) throw new Error(hostMessage('localCli.codex.connectionClosed'));
     this.child.stdin.write(JSON.stringify(value) + '\n');
   }
+
   request(method: string, params: unknown, timeout = 30_000): Promise<any> {
     if (this.failure) return Promise.reject(this.failure);
     return new Promise((resolve, reject) => {
@@ -123,10 +135,12 @@ export class CodexImageRpc {
       }
     });
   }
+
   async initialize() {
     await this.request('initialize', { clientInfo: { name: 'openkino_image_provider', version: '0.1.0' } });
     this.write({ method: 'initialized' });
   }
+
   async close() {
     this.closed = true;
     for (const pending of this.pending.values()) {

@@ -6,15 +6,21 @@ type Entry = { files: string[]; bytes: number; used: number };
 /** Only renderer-owned complete cache entries, never project assets or arbitrary files. */
 export class CompositionCache {
   private entries = new Map<string, Entry>();
+
   private ready: Promise<void>;
+
   private queue: Promise<unknown> = Promise.resolve();
+
   private clock = Date.now();
+
   private tick() {
     return (this.clock = Math.max(Date.now(), this.clock + 1));
   }
+
   constructor(readonly root: string) {
     this.ready = this.scan();
   }
+
   private async scan() {
     const list = async (dir: string) =>
       fs.readdir(dir, { withFileTypes: true }).catch(e => {
@@ -50,10 +56,12 @@ export class CompositionCache {
       }
     }
   }
+
   async size() {
     await this.ready;
     return [...this.entries.values()].reduce((n, e) => n + e.bytes, 0);
   }
+
   async refresh() {
     const task = this.queue
       .catch(() => {})
@@ -65,6 +73,7 @@ export class CompositionCache {
     this.queue = task;
     return task;
   }
+
   async trim(max = DEFAULT_COMPOSITION_CACHE_BYTES) {
     const task = this.queue
       .catch(() => {})
@@ -80,6 +89,7 @@ export class CompositionCache {
     this.queue = task;
     return task;
   }
+
   async touch(key: string) {
     await this.ready;
     const entry = this.entries.get(key);
@@ -91,6 +101,7 @@ export class CompositionCache {
       ),
     );
   }
+
   async publish(
     key: string,
     files: string[],

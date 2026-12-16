@@ -12,15 +12,18 @@ export interface ProjectTransferDialogs {
  * No Agent-provided file paths or renderer serialization of project contents. */
 export class ProjectTransfer {
   private busy = false;
+
   constructor(
     private store: ProjectStore,
     private dialogs: ProjectTransferDialogs,
   ) {}
+
   private check(control?: PortableProjectControl) {
     control?.signal?.throwIfAborted();
     control?.validate?.();
     control?.signal?.throwIfAborted();
   }
+
   private async run<T>(action: () => Promise<T>): Promise<T> {
     if (this.busy) throw new Error('另一个项目正在导出或导入，请等待完成');
     this.busy = true;
@@ -30,6 +33,7 @@ export class ProjectTransfer {
       this.busy = false;
     }
   }
+
   save(snapshot: Project, control?: PortableProjectControl) {
     return this.run(async () => {
       this.check(control);
@@ -46,6 +50,7 @@ export class ProjectTransfer {
       return exportPortableProject(snapshot, this.store.assetDirectory, selected, control);
     });
   }
+
   open(control?: PortableProjectControl, activate = true): Promise<Project | null> {
     return this.run(async () => {
       this.check(control);

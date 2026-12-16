@@ -10,58 +10,83 @@ const { state, FakeView, fakeSession } = vi.hoisted(() => {
 
   class FWC extends EE {
     id = s.nextId++;
+
     destroyed = false;
+
     zoom = 1;
+
     url = '';
+
     windowOpenHandler: ((details: { url: string }) => { action: 'deny' | 'allow' }) | null = null;
+
     navigationHistory = { canGoBack: () => false, canGoForward: () => false };
+
     isDestroyed() {
       return this.destroyed;
     }
+
     getZoomFactor() {
       return this.zoom;
     }
+
     setZoomFactor(z: number) {
       this.zoom = z;
     }
+
     getURL() {
       return this.url;
     }
+
     getUserAgent() {
       return 'Mozilla/5.0 OpenKino/0.1.1 Chrome/152.0.0.0 Electron/44.9.3 Safari/537.36';
     }
+
     setUserAgent() {}
+
     setWebRTCIPHandlingPolicy() {}
+
     setWindowOpenHandler(fn: (details: { url: string }) => { action: 'deny' | 'allow' }) {
       this.windowOpenHandler = fn;
     }
+
     async loadURL(u: string) {
       this.url = u;
       this.emit('did-finish-load');
     }
+
     close() {
       this.destroyed = true;
       this.emit('destroyed');
     }
+
     focus() {}
+
     stop() {}
+
     reload() {}
   }
 
   class FV {
     webContents = new FWC();
+
     visible = false;
+
     bounds = { x: 0, y: 0, width: 0, height: 0 };
+
     bg = '';
+
     constructor() {
       s.views.push(this);
     }
+
     setBackgroundColor(c: string) {
       this.bg = c;
     }
+
     setVisible(v: boolean) {
       this.visible = v;
     }
+
     setBounds(b: { x: number; y: number; width: number; height: number }) {
       this.bounds = b;
     }

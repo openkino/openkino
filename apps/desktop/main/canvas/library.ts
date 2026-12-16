@@ -215,6 +215,7 @@ export class LibraryService {
   constructor(private readonly store: ProjectStore) {}
 
   private canvasClipboard?: { sequence: number; graph: CanvasClipboard; assets: MediaAsset[] };
+
   private copySequence = 0;
 
   copyCanvasNodes(sourceProjectId: string, nodeIds: string[], locale: DesktopLocale = 'zh-CN') {

@@ -90,10 +90,15 @@ const defaults: ProviderSettings = {
 };
 export class SettingsStore {
   private approvals: GenerationApprovals = { nonVideo: false, video: false };
+
   private value: ProviderSettings = { ...defaults };
+
   private telemetryOn = true;
+
   private saveQueue: Promise<unknown> = Promise.resolve();
+
   constructor(private readonly file: string) {}
+
   async load(): Promise<ProviderSettings> {
     try {
       const stored = JSON.parse(await fs.readFile(this.file, 'utf8'));
@@ -119,16 +124,20 @@ export class SettingsStore {
     }
     return this.get();
   }
+
   get(): ProviderSettings {
     return { ...this.value, telemetryEnabled: this.telemetryOn };
   }
+
   telemetryEnabled(): boolean {
     return this.telemetryOn;
   }
+
   /** The user's standing approvals: what runs without asking each time. */
   generationApprovals(): GenerationApprovals {
     return { ...this.approvals };
   }
+
   /** Host only (the Settings switches): never accepted by saveSettings / renderer settings input. */
   setGenerationApproval(kind: keyof GenerationApprovals, on: boolean): Promise<GenerationApprovals> {
     const save = () => this.saveNow({}, { ...this.approvals, [kind]: on });
@@ -136,12 +145,14 @@ export class SettingsStore {
     this.saveQueue = next;
     return next.then(() => this.generationApprovals());
   }
+
   save(input: Partial<ProviderSettings>): Promise<ProviderSettings> {
     const save = () => this.saveNow(input);
     const next = this.saveQueue.then(save, save);
     this.saveQueue = next;
     return next;
   }
+
   private async saveNow(
     input: Partial<ProviderSettings>,
     approvals: GenerationApprovals = this.approvals,
@@ -352,14 +363,23 @@ const wait = (milliseconds: number, signal: AbortSignal) =>
 
 export class GenerationService {
   private canvasVideoPlans = new Map<string, { prepared: PreparedCanvasVideo; expires: number }>();
+
   private preparingVideos = 0;
+
   private preparationCleanup?: Promise<void>;
+
   private jobs = new Map<string, GenerationJob>();
+
   private recoveryRevision?: number;
+
   private nextRecoveryScan = 0;
+
   private readonly checkedTasks = new Set<string>();
+
   private readonly recovering = new Set<string>();
+
   private readonly stagedMediaCache: StagedMediaCache;
+
   /** One in-flight invocation per local CLI: each CLI shares one account quota. */
   private localCliSlots = new Map<
     LocalCli | LocalTextCli,
@@ -373,7 +393,9 @@ export class GenerationService {
       }>;
     }
   >();
+
   private shuttingDown = false;
+
   constructor(
     private readonly store: ProjectStore,
     private readonly fixtureDirectory: string,
@@ -381,14 +403,18 @@ export class GenerationService {
   ) {
     this.stagedMediaCache = options.stagedMediaCache ?? new StagedMediaCache();
   }
+
   private createOpenkinoClient(sessionToken: string): CloudTransport {
     return (
       this.options.openkinoClientFactory?.(sessionToken, { stagedMediaCache: this.stagedMediaCache }) ??
       new OpenkinoMediaClient(sessionToken, { stagedMediaCache: this.stagedMediaCache })
     );
   }
+
   private sessionToken?: string;
+
   private sessionRevision = 0;
+
   paidCredentialVersion(): number {
     const token = this.options.openkinoSessionToken?.();
     if (this.sessionToken !== token) {
@@ -397,6 +423,7 @@ export class GenerationService {
     }
     return this.sessionRevision;
   }
+
   private requestCanvasOpenkinoQuote(
     sessionToken: string,
     model: string,
@@ -408,6 +435,7 @@ export class GenerationService {
       stagedMediaCache: this.stagedMediaCache,
     });
   }
+
   async prepareCanvasVideo(
     projectId: string,
     nodeId: string,
@@ -463,6 +491,7 @@ export class GenerationService {
       this.preparingVideos--;
     }
   }
+
   /** Free preflight for native GUI confirmation; no generation is submitted. */
   async quoteCanvasVideo(
     projectId: string,
@@ -474,6 +503,7 @@ export class GenerationService {
     await this.discardCanvasVideoPlan(plan.planId);
     return plan;
   }
+
   async quoteCanvasGeneration(
     projectId: string,
     nodeId: string,
@@ -484,6 +514,7 @@ export class GenerationService {
     if (node.kind !== 'video') return this.quoteCanvasNonVideo(projectId, nodeId, signal);
     return (await this.quoteCanvasVideo(projectId, nodeId, signal)).quote;
   }
+
   /** The quote and submit use the same reference bytes and provider body builder. */
   async quoteCanvasNonVideo(projectId: string, nodeId: string, signal: AbortSignal): Promise<OpenkinoQuote> {
     try {
@@ -530,12 +561,14 @@ export class GenerationService {
       throw new GenerationNotSubmittedError(projectId, nodeId, error);
     }
   }
+
   async discardCanvasVideoPlan(planId: string): Promise<void> {
     const entry = this.canvasVideoPlans.get(planId);
     if (!entry) return;
     this.canvasVideoPlans.delete(planId);
     await entry.prepared.cleanup();
   }
+
   async generatePreparedCanvasVideo(request: PreparedCanvasVideoRequest): Promise<GenerationTask> {
     const entry = this.canvasVideoPlans.get(request.planId);
     if (!entry) throw new Error('视频方案不存在、已使用或已失效；禁止重复提交');
@@ -593,6 +626,7 @@ export class GenerationService {
       if (!handedOff) await prepared.cleanup().catch(() => {});
     }
   }
+
   private originFile(projectId: string, taskId: string) {
     return path.join(
       this.store.root,
@@ -602,6 +636,7 @@ export class GenerationService {
         .digest('hex') + '.json',
     );
   }
+
   private validOrigin(value: unknown, projectId: string): value is CanvasAgentTaskOrigin {
     const origin = value as CanvasAgentTaskOrigin | undefined;
     return Boolean(
@@ -611,6 +646,7 @@ export class GenerationService {
       origin.projectId === projectId,
     );
   }
+
   private async saveAgentOrigin(
     projectId: string,
     taskId: string,
@@ -650,6 +686,7 @@ export class GenerationService {
       await handle.close();
     }
   }
+
   private async readAgentOrigin(projectId: string, taskId: string): Promise<CanvasAgentTaskOrigin | null | undefined> {
     try {
       const record = JSON.parse(await fs.readFile(this.originFile(projectId, taskId), 'utf8'));
@@ -661,6 +698,7 @@ export class GenerationService {
       return (error as NodeJS.ErrnoException).code === 'ENOENT' && !taskId.startsWith('canvas-') ? undefined : null;
     }
   }
+
   private canApplyAgentResult(origin: CanvasAgentTaskOrigin | null | undefined) {
     if (origin === undefined) return true;
     if (!origin) return false;
@@ -670,6 +708,7 @@ export class GenerationService {
       return false;
     }
   }
+
   private async acquireLocalCliSlot(cli: LocalCli | LocalTextCli, signal: AbortSignal): Promise<() => void> {
     signal.throwIfAborted();
     const slot = this.localCliSlots.get(cli) ?? { active: false, waiters: [] };
@@ -700,11 +739,13 @@ export class GenerationService {
       signal.addEventListener('abort', waiter.onAbort, { once: true });
     });
   }
+
   private localCliAdapter(model: string): LocalCliAdapter {
     const cli = localCliOf(model)?.cli;
     if (!cli) throw new Error(`未知的本机 CLI 模型：${model}`);
     return this.options.localCliAdapters?.[cli] ?? adapterFor(cli);
   }
+
   private localCliTextAdapter(model: string) {
     const cli = localTextCliOf(model);
     if (!cli) throw new Error(`未知的本机文本 CLI 模型：${model}`);
@@ -714,6 +755,7 @@ export class GenerationService {
       readResult: readLocalTextResult,
     };
   }
+
   async generate(nodeId: string, allowPaid = false): Promise<GenerationTask> {
     const projectId = this.store.current.id;
     const previousTasks = new Set(this.store.current.tasks.map(task => task.id));
@@ -873,6 +915,7 @@ export class GenerationService {
     }
     return input;
   }
+
   private async generateNative(
     nodeId: string,
     allowPaid: boolean,
@@ -1478,6 +1521,7 @@ export class GenerationService {
       /* Telemetry must never affect generation execution. */
     }
   }
+
   private start(
     projectId: string,
     task: GenerationTask,
@@ -1539,6 +1583,7 @@ export class GenerationService {
       this.options.onBackgroundFailure(projectId, task.id, error);
     });
   }
+
   private async updateTask(projectId: string, id: string, patch: Partial<GenerationTask>): Promise<void> {
     await this.store.update(projectId, p => {
       const old = p.tasks.find(t => t.id === id);
@@ -1562,6 +1607,7 @@ export class GenerationService {
       });
     });
   }
+
   private async recordTerminalTask(projectId: string, id: string, patch: Partial<GenerationTask>): Promise<void> {
     // A provider request may already have been accepted. Retry only the local
     // terminal record; never re-enter submit, download, or the result commit.
@@ -1577,6 +1623,7 @@ export class GenerationService {
       }
     }
   }
+
   private placeLastFrame(project: Project, task: GenerationTask, asset: MediaAsset, job: GenerationJob): Project {
     const live = project.nodes.find(node => node.id === (task.resultNodeId ?? task.nodeId));
     if (
@@ -2350,6 +2397,7 @@ export class GenerationService {
       }
     }
   }
+
   private async finishImageBatch(projectId: string, batchId: string): Promise<void> {
     await this.store.updateDocument(projectId, p => {
       const batch = p.tasks.filter(t => t.batchId === batchId);
@@ -2388,10 +2436,12 @@ export class GenerationService {
       return next;
     });
   }
+
   /** Tasks with an in-flight native job right now; persisted status may lag after a failed write. */
   liveTaskIds(): ReadonlySet<string> {
     return new Set(this.jobs.keys());
   }
+
   async cancel(taskId: string, projectId?: string): Promise<void> {
     const job = this.jobs.get(taskId);
     if (!job) return;
@@ -2400,6 +2450,7 @@ export class GenerationService {
     // Let run() persist a submit response that races with cancellation before finalizing status.
     await job.completion;
   }
+
   async dispose(): Promise<void> {
     this.shuttingDown = true;
     const jobs = [...this.jobs.values()];

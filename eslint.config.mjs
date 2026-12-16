@@ -106,6 +106,7 @@ export default tseslint.config(
       '@stylistic/eol-last': ['error', 'always'],
       '@stylistic/no-trailing-spaces': 'error',
       '@stylistic/no-multiple-empty-lines': ['error', { max: 1, maxBOF: 0, maxEOF: 0 }],
+      '@stylistic/lines-between-class-members': ['error', 'always'],
       '@stylistic/padding-line-between-statements': [
         'error',
         { blankLine: 'always', prev: 'function', next: '*' },

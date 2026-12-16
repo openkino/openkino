@@ -16,7 +16,9 @@ export function isDiskFull(error: unknown): boolean {
 }
 export class CompositionDiskFull extends Error {
   readonly code = 'ENOSPC';
+
   readonly recoverable = true;
+
   constructor(
     message = '渲染时磁盘空间不足；本次临时文件已清理，完整缓存和已提交输出保留。释放空间后检查原运行，再 resume 同一 runId；不要新建运行重复提交。',
     cause?: unknown,

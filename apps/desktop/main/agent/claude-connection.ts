@@ -9,10 +9,12 @@ const defaults: Stored = { provider: 'local', region: 'us-east-2' };
 /** Host-side view of Claude Code. Credentials remain in Claude Code's own profile. */
 export class ClaudeConnectionStore {
   private value: Stored = { ...defaults };
+
   constructor(
     private file: string,
     _legacySecrets?: unknown,
   ) {}
+
   async load() {
     const runtimeRoot = join(dirname(this.file), 'claude-runtime');
     await mkdir(runtimeRoot, { recursive: true, mode: 0o700 });
@@ -29,21 +31,26 @@ export class ClaudeConnectionStore {
     }
     return this.get();
   }
+
   get(): ClaudeConnection {
     return { provider: 'local', region: this.value.region, hasKey: false, model: '' };
   }
+
   save(input: ClaudeConnectionInput): Promise<ClaudeConnection> {
     if (!input || input.provider !== 'local')
       return Promise.reject(new Error('仅支持本机 Claude Code；宿主不保存第三方凭据'));
     this.value = { provider: 'local', region: input.region ?? this.value.region };
     return Promise.resolve(this.get());
   }
+
   async importLocal() {
     return this.get();
   }
+
   async catalog(): Promise<ClaudeModelCatalog> {
     return readClaudeModels();
   }
+
   async withRuntime<T>(run: (settingsFile?: string) => Promise<T>): Promise<T> {
     return run();
   }

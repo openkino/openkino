@@ -7,14 +7,19 @@ class Boundary extends Component<
   { message: string; recovering: boolean; recoveryError: string }
 > {
   override state = { message: '', recovering: false, recoveryError: '' };
+
   private mounted = false;
+
   private recoveryPending = false;
+
   override componentDidMount() {
     this.mounted = true;
   }
+
   override componentWillUnmount() {
     this.mounted = false;
   }
+
   private recover = async () => {
     if (this.recoveryPending) return;
     this.recoveryPending = true;
@@ -32,9 +37,11 @@ class Boundary extends Component<
         });
     }
   };
+
   static getDerivedStateFromError(error: Error) {
     return { message: error.message || '未知界面错误' };
   }
+
   override render() {
     if (!this.state.message) return this.props.children;
     return (

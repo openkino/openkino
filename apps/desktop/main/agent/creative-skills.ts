@@ -20,6 +20,7 @@ const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 /** Static, allowlisted application guidance. Never reads user project paths. */
 export class CreativeSkills {
   constructor(private root = creativeSkillRoot()) {}
+
   async bundle(requireIntegrity = false) {
     const { root, registry } = await readCreativeSkillRegistry(this.root);
     const resources: Record<string, Buffer> = {};

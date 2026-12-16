@@ -32,9 +32,11 @@ export class ImageAnnotationDrafts {
     private readonly store: ProjectStore,
     private readonly options: { write?: typeof atomicWrite; confirm?: typeof confirmDirectory } = {},
   ) {}
+
   private file(projectId: string, nodeId: string) {
     return path.join(this.store.root, 'image-annotation-drafts', hash([projectId, nodeId]) + '.json');
   }
+
   private async load(file: string): Promise<Record | undefined> {
     try {
       const stat = await fs.lstat(file);
@@ -46,6 +48,7 @@ export class ImageAnnotationDrafts {
       throw error;
     }
   }
+
   async execute(input: unknown, validate: () => void = () => {}): Promise<AnnotationDraftResult> {
     const request = annotationDraftRequestSchema.parse(input),
       file = this.file(request.projectId, request.nodeId);

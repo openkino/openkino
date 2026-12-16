@@ -53,16 +53,22 @@ const LICENSE_TYPES: Record<string, { kind: string; file: string }> = {
 /** Main-process only. The renderer receives locally backed data URLs, never remote CSS. */
 export class FontManager {
   private readonly root: string;
+
   private readonly fetcher: typeof fetch;
+
   private readonly bundled: BundledFontRegistration[];
+
   private readonly pending = new Map<string, Promise<FontEnsureReceipt>>();
+
   private readonly cachedVariants = new Map<string, string>();
+
   constructor(options: ManagerOptions) {
     this.root = path.resolve(options.dataDir, 'fonts', 'google-v1');
     this.fetcher = options.fetch ?? fetch;
     this.bundled = options.bundledFonts ?? [];
     this.indexPersistedCache();
   }
+
   list(request: FontListRequest = {}) {
     const bundled: FontCatalogEntry[] = this.bundled.map(font => ({
       id: `bundled:${font.family}`,
@@ -78,9 +84,11 @@ export class FontManager {
     );
     return listFontCatalog(request, [...bundled, ...google]);
   }
+
   search(query: string, limit = 100) {
     return this.list({ query, limit });
   }
+
   /** Scan only actual cache directories once. Listing never reads font binaries or scans 1803 family paths. */
   private indexPersistedCache() {
     let entries: string[];
@@ -129,6 +137,7 @@ export class FontManager {
       }
     }
   }
+
   async ensure(request: FontEnsureRequest): Promise<FontEnsureReceipt> {
     if (!request || typeof request.family !== 'string' || request.family.length > 200) throw new Error('字体名称无效');
     const bundled = this.bundled.find(font =>
@@ -161,6 +170,7 @@ export class FontManager {
       this.pending.delete(key);
     }
   }
+
   private async ensureBundled(family: string, weight: number, style: 'normal' | 'italic'): Promise<FontEnsureReceipt> {
     const registration = this.bundled.find(font => font.family === family)!;
     const matches = registration.faces.filter(
@@ -187,6 +197,7 @@ export class FontManager {
       license: { ...registration.license, text },
     };
   }
+
   private async ensureGoogle(
     key: string,
     family: string,
@@ -245,6 +256,7 @@ export class FontManager {
     this.cachedVariants.set(key, family);
     return { ...verified, cacheHit: false };
   }
+
   private async readReceipt(
     directory: string,
     family: string,
@@ -316,6 +328,7 @@ export class FontManager {
       license,
     };
   }
+
   private async fetchLicense(family: string) {
     const slug = family.toLowerCase().replace(/[^a-z0-9]/g, '');
     for (const directory of ['ofl', 'apache', 'ufl', 'cc-by-sa']) {
@@ -338,6 +351,7 @@ export class FontManager {
     }
     throw new Error(`找不到字体官方许可元数据：${family}`);
   }
+
   private async download(input: string, kind: 'css' | 'font' | 'metadata', maxBytes: number): Promise<Buffer> {
     let url = input;
     const abort = new AbortController();

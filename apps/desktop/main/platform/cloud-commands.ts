@@ -13,7 +13,9 @@ export type CloudOperation = {
 };
 export class CloudCommands {
   private operation?: CloudOperation;
+
   private controller?: AbortController;
+
   constructor(
     private readonly deps: {
       store: ProjectStore;
@@ -23,6 +25,7 @@ export class CloudCommands {
       loggedIn?: () => boolean;
     },
   ) {}
+
   private enter(kind: CloudOperation['kind'], projectId: string) {
     if (this.operation) throw new Error('云端操作正在进行');
     this.operation = { kind, projectId, startedAt: Date.now() };
@@ -30,25 +33,31 @@ export class CloudCommands {
     this.deps.onOperation?.(this.operation);
     return this.controller;
   }
+
   private progress = (progress: Progress) => {
     if (!this.operation) return;
     this.operation = { ...this.operation, progress };
     this.deps.onOperation?.(this.operation);
   };
+
   private leave() {
     this.operation = undefined;
     this.controller = undefined;
     this.deps.onOperation?.(undefined);
   }
+
   cloudOperation() {
     return this.operation ?? null;
   }
+
   private project() {
     return this.deps.store.current as Project;
   }
+
   private validate(id: string) {
     if (this.deps.store.currentId !== id) throw new Error('画布已切换，云端操作已取消');
   }
+
   async cloudStatus() {
     const p = this.project();
     const status = await this.deps.sync.status(p);
@@ -64,11 +73,13 @@ export class CloudCommands {
       usage,
     };
   }
+
   async cloudSetAutoSync(enabled: boolean) {
     const p = this.project();
     await this.deps.sync.setAutoSync(p.id, enabled);
     return this.cloudStatus();
   }
+
   async cloudSync() {
     const p = this.project();
     const id = p.id;
@@ -82,18 +93,23 @@ export class CloudCommands {
       this.leave();
     }
   }
+
   cloudCancel() {
     this.controller?.abort();
   }
+
   cloudListProjects() {
     return this.deps.sync.transport.listProjects().then(x => x.projects);
   }
+
   cloudListSnapshots(id: string) {
     return this.deps.sync.transport.listSnapshots(id).then(x => x.snapshots);
   }
+
   cloudDeleteSnapshot(id: string) {
     return this.deps.sync.transport.deleteSnapshot(id).then(() => ({ deleted: true as const }));
   }
+
   async cloudRestore(id: string) {
     const origin = this.deps.store.currentId;
     const c = this.enter('restore', origin);
@@ -105,9 +121,11 @@ export class CloudCommands {
       this.leave();
     }
   }
+
   async shareStatus() {
     return this.deps.share.status(this.project().id);
   }
+
   async sharePublish(
     options: {
       title?: string;
@@ -130,17 +148,21 @@ export class CloudCommands {
       this.leave();
     }
   }
+
   shareSetAnonymous(allow: boolean, shareId?: string) {
     return this.deps.share.setAnonymous(this.project().id, allow, shareId).then(share => ({ share }));
   }
+
   shareRevoke(shareId?: string) {
     return this.deps.share.revoke(this.project().id, shareId).then(() => ({ revoked: true as const }));
   }
+
   shareComments(shareId?: string) {
     return this.deps.share
       .comments(this.project().id, shareId)
       .then(comments => ({ comments, untrusted: true as const }));
   }
+
   shareDeleteComment(id: string, shareId?: string) {
     return this.deps.share.deleteComment(this.project().id, id, shareId).then(() => ({ deleted: true as const }));
   }
