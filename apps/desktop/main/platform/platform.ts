@@ -207,9 +207,7 @@ export interface CloudTransport {
     },
     signal?: AbortSignal,
   ): Promise<{ snapshot: CloudSnapshotSummary }>;
-  listProjects(
-    signal?: AbortSignal,
-  ): Promise<{
+  listProjects(signal?: AbortSignal): Promise<{
     projects: {
       projectLocalId: string;
       projectName: string;

@@ -592,10 +592,7 @@ export interface NativeAPI {
     projectId: string;
     operationId: string;
   }): Promise<import("../media/annotation-import-operation").AnnotationImportReceipt>;
-  queryCanvas?: (request: {
-    projectId: string;
-    query: unknown;
-  }) => Promise<
+  queryCanvas?: (request: { projectId: string; query: unknown }) => Promise<
     | {
         resultSetId: string;
         nextCursor: string | null;
@@ -853,9 +850,7 @@ export interface NativeAPI {
     client?: import("./external-agent").ExternalAgentClient | "auto",
   ): Promise<import("./external-agent").ExternalAgentSetupResult>;
   checkLocalAgents(): Promise<import("./external-agent").ExternalAgentSetupResult>;
-  pruneLocalAgents(
-    apply: boolean,
-  ): Promise<{
+  pruneLocalAgents(apply: boolean): Promise<{
     applied: boolean;
     stale: { client: string; name: string; launcher: string }[];
     hooks: { matcher: string; launcher: string }[];

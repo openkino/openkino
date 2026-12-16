@@ -3854,17 +3854,15 @@ export class CanvasAgentTools {
                     name: entry.element.name,
                     description: entry.element.description?.slice(0, 1000),
                     referenceCount: references.length,
-                    preview: references
-                      .slice(0, 8)
-                      .map(reference =>
-                        reference.kind === "media"
-                          ? {
-                              kind: "media",
-                              assetId: reference.assetId,
-                              mediaKind: catalog.assetMap[reference.assetId]?.kind,
-                            }
-                          : { kind: "text", title: reference.title },
-                      ),
+                    preview: references.slice(0, 8).map(reference =>
+                      reference.kind === "media"
+                        ? {
+                            kind: "media",
+                            assetId: reference.assetId,
+                            mediaKind: catalog.assetMap[reference.assetId]?.kind,
+                          }
+                        : { kind: "text", title: reference.title },
+                    ),
                     previewTruncated: references.length > 8,
                   };
                 });
@@ -3939,32 +3937,30 @@ export class CanvasAgentTools {
               }
             : {}),
           total: nodes.length,
-          nodes: nodes
-            .slice(args.offset, args.offset + args.limit)
-            .map(n => ({
-              id: n.id,
-              ...(args.detail === "summary" ? { version: this.version(p, n) } : {}),
-              deepLink: canvasNodeLink(p.id, n.id),
-              kind: n.kind,
-              title: n.title,
-              x: n.x,
-              y: n.y,
-              width: n.width,
-              height: n.height,
-              parentId: n.parentId,
-              stackId: n.stackId,
-              assetId: n.assetId,
-              locked: n.locked,
-              textStyle: n.textStyle,
-              noteColor: n.noteColor,
-              textFormat: n.textFormat,
-              textAppearance: n.textAppearance,
-              favoriteVideo: n.favoriteVideo,
-              favoriteImage: n.favoriteImage,
-              favoriteAudio: n.favoriteAudio,
-              favoriteText: n.favoriteText,
-              ...(n.workFile ? { workFile: true } : {}),
-            })),
+          nodes: nodes.slice(args.offset, args.offset + args.limit).map(n => ({
+            id: n.id,
+            ...(args.detail === "summary" ? { version: this.version(p, n) } : {}),
+            deepLink: canvasNodeLink(p.id, n.id),
+            kind: n.kind,
+            title: n.title,
+            x: n.x,
+            y: n.y,
+            width: n.width,
+            height: n.height,
+            parentId: n.parentId,
+            stackId: n.stackId,
+            assetId: n.assetId,
+            locked: n.locked,
+            textStyle: n.textStyle,
+            noteColor: n.noteColor,
+            textFormat: n.textFormat,
+            textAppearance: n.textAppearance,
+            favoriteVideo: n.favoriteVideo,
+            favoriteImage: n.favoriteImage,
+            favoriteAudio: n.favoriteAudio,
+            favoriteText: n.favoriteText,
+            ...(n.workFile ? { workFile: true } : {}),
+          })),
           nextOffset: args.offset + args.limit < nodes.length ? args.offset + args.limit : null,
         });
       }
