@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pluginVersion": "1.3.34",
+  "pluginVersion": "1.3.35",
   "toolContract": "canvas-v2",
   "skills": [
     {
@@ -10,9 +10,7 @@
       "resources": [],
       "description": "Edit existing videos, photos and music (剪辑/视频剪辑/成片) in editable OpenKino edit nodes: assemble canvas media into a film, add transparent timeline-editable titles/cards/transitions (list_edit_library/add_edit_library_item), captions, trim, split, move and layer clips, fades, speed and volume with read_edit/apply_edit, then export_edit back to the canvas. The film stays editable on the timeline in the editor.",
       "references": [],
-      "dependencies": [
-        "openkino-canvas"
-      ]
+      "dependencies": ["openkino-canvas"]
     },
     {
       "id": "openkino-motion-graphics",
@@ -36,14 +34,8 @@
         }
       ],
       "description": "Create titles, name cards, lower thirds and animated scenes in OpenKino: prefer native transparent timeline-editable components in an edit node (list_edit_library → add_edit_library_item → apply_edit) so the user can see and adjust them on the timeline; use canvas webpages (render_webpage_video) only for standalone custom code scenes or measured frame-by-frame reference recreations (复刻).",
-      "references": [
-        "references/runtime-api.md",
-        "references/layout-and-media.md",
-        "references/recreate.md"
-      ],
-      "dependencies": [
-        "openkino-video-editing"
-      ]
+      "references": ["references/runtime-api.md", "references/layout-and-media.md", "references/recreate.md"],
+      "dependencies": ["openkino-video-editing"]
     },
     {
       "id": "openkino-promo-edit",
@@ -57,10 +49,7 @@
         "references/guests-and-cards.md",
         "references/verify.md"
       ],
-      "dependencies": [
-        "openkino-video-editing",
-        "openkino-motion-graphics"
-      ]
+      "dependencies": ["openkino-video-editing", "openkino-motion-graphics"]
     },
     {
       "id": "openkino-canvas",
@@ -68,11 +57,7 @@
       "title": "OpenKino 基础操作",
       "resources": [],
       "description": "Connect to OpenKino, establish the intended project and discover the right workflow. For ordinary canvas operations and recovering a missing connection.",
-      "references": [
-        "references/existing-operations.md",
-        "references/image-editing.md",
-        "references/file-convert.md"
-      ],
+      "references": ["references/existing-operations.md", "references/image-editing.md", "references/file-convert.md"],
       "dependencies": []
     },
     {
@@ -81,12 +66,8 @@
       "title": "作品规划",
       "resources": [],
       "description": "Plan an image/video work in OpenKino from a brief or existing media. For multi-shot video also load openkino-directing to design motivated shots before generation; inventory sources and gaps.",
-      "references": [
-        "references/continuity.md"
-      ],
-      "dependencies": [
-        "openkino-canvas"
-      ]
+      "references": ["references/continuity.md"],
+      "dependencies": ["openkino-canvas"]
     },
     {
       "id": "openkino-review-delivery",
@@ -101,9 +82,7 @@
         "references/recovery.md",
         "references/code-rendered-films.md"
       ],
-      "dependencies": [
-        "openkino-canvas"
-      ]
+      "dependencies": ["openkino-canvas"]
     },
     {
       "id": "openkino-directing",
@@ -117,9 +96,7 @@
         "references/review.md",
         "references/course-map.md"
       ],
-      "dependencies": [
-        "openkino-canvas"
-      ]
+      "dependencies": ["openkino-canvas"]
     },
     {
       "id": "openkino-media-sourcing",
@@ -128,9 +105,7 @@
       "resources": [],
       "description": "Find reference shots and footage on the web for a OpenKino project from a plain description: search with the headless browser, shortlist candidates, download only the matching seconds, confirm by looking at frames, and deliver clips with their sources onto the canvas.",
       "references": [],
-      "dependencies": [
-        "openkino-canvas"
-      ]
+      "dependencies": ["openkino-canvas"]
     },
     {
       "id": "openkino-widget-forms",
@@ -140,6 +115,15 @@
       "description": "Ask the user with an interactive form in the OpenKino Agent panel (表单/文件输入/预览选择/多选/填写): structured questions, uploads and canvas media picks via fenced openkino-form JSON blocks; one text-only pick uses openkino-actions.",
       "references": [],
       "dependencies": []
+    },
+    {
+      "id": "openkino-video-report",
+      "version": "1.0.0",
+      "title": "视频分析网页报告",
+      "resources": [],
+      "description": "Analyze a video in OpenKino and produce a mobile-first interactive standalone HTML webpage report (微表情与语气波动分析 / 爆款视频拉片拆解 / 画布作品审片展示) with synced video playback, interactive SVG fluctuation/energy curve, click-to-seek event cards, optional 9:16 vertical MP4 export via render_webpage_video, and confirm-gated webpage sharing via canvas_share_webpage.",
+      "references": [],
+      "dependencies": ["openkino-canvas"]
     }
   ]
 }

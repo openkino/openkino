@@ -96,9 +96,10 @@ function formatUsdMinor(amountMinor: number): string {
   return formatUsdAmount(amountMinor / 100);
 }
 
-function formatUsdRate(usd: number | undefined, decimals = 4): string {
+function formatUsdRate(usd: number | undefined, decimals?: number): string {
   if (usd === undefined) return "—";
-  return `$${usd.toFixed(decimals).replace(/0+$/, "").replace(/\.$/, "")}`;
+  const precision = decimals ?? (usd > 0 && usd < 0.001 ? 5 : 4);
+  return `$${usd.toFixed(precision).replace(/0+$/, "").replace(/\.$/, "")}`;
 }
 
 function formatCreditsRate(usd: number | undefined, locale: string): string {
@@ -114,13 +115,68 @@ function computeOfficialSave(
   if (listUsd === undefined || officialUsd == null || !Number.isFinite(officialUsd) || officialUsd <= 0) {
     return { savePct: 0, parity: false };
   }
-  if (Math.abs(officialUsd - listUsd) < 1e-6) {
+  const relDiff = (officialUsd - listUsd) / officialUsd;
+  if (Math.abs(relDiff) < 0.005) {
     return { savePct: 0, parity: true };
   }
   if (officialUsd > listUsd) {
-    return { savePct: Math.max(0, Math.round((1 - listUsd / officialUsd) * 100)), parity: false };
+    const savePct = Math.round(relDiff * 100);
+    return savePct > 0 ? { savePct, parity: false } : { savePct: 0, parity: true };
   }
   return { savePct: 0, parity: false };
+}
+
+function renderSpecText(spec: string | undefined) {
+  if (!spec) return null;
+  return spec.split(" · ").map((group, gi) => (
+    <span key={gi}>
+      {gi > 0 && " · "}
+      {group.split(" / ").map((term, ti) => (
+        <span key={ti}>
+          {ti > 0 && " / "}
+          <span className="credits-spec-term">{term}</span>
+        </span>
+      ))}
+    </span>
+  ));
+}
+
+function renderOfficialPriceCell(
+  official: number | null | undefined,
+  unit: string,
+  savePct: number,
+  parity: boolean,
+  note: string | undefined,
+  zh: boolean,
+) {
+  if (official != null && (savePct > 0 || parity)) {
+    return (
+      <>
+        <span className="credits-table-official-price">
+          {savePct > 0 ? <s>{formatUsdRate(official)}</s> : <span>{formatUsdRate(official)}</span>}{" "}
+          <span className="credits-table-unit">/ {unit}</span>
+        </span>
+        {note && <small className="credits-table-official-note">{note}</small>}
+      </>
+    );
+  }
+  if (official != null) {
+    return <span className="credits-table-official-only-note">{note ?? `${formatUsdRate(official)} / ${unit}`}</span>;
+  }
+  return <span className="credits-table-official-only-note">{note ?? (zh ? "无官方直连 API" : "No direct API")}</span>;
+}
+
+function renderSavingsCell(official: number | null | undefined, savePct: number, parity: boolean, zh: boolean) {
+  if (savePct > 0) {
+    return <span className="credits-save-pill">{zh ? `节省 ${savePct}% ↓` : `Save ${savePct}%`}</span>;
+  }
+  if (parity) {
+    return <span className="credits-rate-tag">{zh ? "官方同价" : "Official rate"}</span>;
+  }
+  if (official != null) {
+    return <span className="credits-rate-tag">{zh ? "按量直付" : "Pay-per-use"}</span>;
+  }
+  return <span className="credits-rate-tag">{zh ? "平台直连" : "Direct route"}</span>;
 }
 
 function formatContextWindow(tokens: number): string {
@@ -303,14 +359,24 @@ export function PlatformCreditsModal({
   const totalModelCount = imageModels.length + videoModels.length + chatModels.length + audioModels.length;
 
   const normalizedQuery = rateQuery.trim().toLowerCase();
-  const matchesQuery = (item: { id: string; name: string; vendor?: string; specEn?: string; specZh?: string }) => {
+  const matchesQuery = (item: {
+    id: string;
+    name: string;
+    vendor?: string;
+    specEn?: string;
+    specZh?: string;
+    officialNoteEn?: string;
+    officialNoteZh?: string;
+  }) => {
     if (!normalizedQuery) return true;
     return (
       item.id.toLowerCase().includes(normalizedQuery) ||
       item.name.toLowerCase().includes(normalizedQuery) ||
       (item.vendor?.toLowerCase().includes(normalizedQuery) ?? false) ||
       (item.specEn?.toLowerCase().includes(normalizedQuery) ?? false) ||
-      (item.specZh?.toLowerCase().includes(normalizedQuery) ?? false)
+      (item.specZh?.toLowerCase().includes(normalizedQuery) ?? false) ||
+      (item.officialNoteEn?.toLowerCase().includes(normalizedQuery) ?? false) ||
+      (item.officialNoteZh?.toLowerCase().includes(normalizedQuery) ?? false)
     );
   };
 
@@ -723,8 +789,8 @@ export function PlatformCreditsModal({
               {!hasAnyRateMatch && (
                 <div className="credits-empty">
                   {zh
-                    ? "未找到匹配的模型，试试搜索 claude、gpt、gemini、magi-2 或 nano-banana。"
-                    : "No matching models. Try claude, gpt, gemini, magi-2, or nano-banana."}
+                    ? "未找到匹配的模型，试试搜索 minimax、claude、gpt、gemini、magi-2 或 nano-banana。"
+                    : "No matching models. Try minimax, claude, gpt, gemini, magi-2, or nano-banana."}
                 </div>
               )}
 
@@ -740,13 +806,20 @@ export function PlatformCreditsModal({
                   </div>
                   <div className="credits-rate-table-wrap">
                     <table className="credits-rate-table">
+                      <colgroup>
+                        <col className="credits-col-model" />
+                        <col className="credits-col-spec" />
+                        <col className="credits-col-price" />
+                        <col className="credits-col-official" />
+                        <col className="credits-col-savings" />
+                      </colgroup>
                       <thead>
                         <tr>
                           <th>{zh ? "模型" : "Model"}</th>
-                          <th>{zh ? "规格" : "Specification"}</th>
+                          <th>{zh ? "规格" : "Spec"}</th>
                           <th className="is-right">{zh ? "OpenKino 价格" : "OpenKino Price"}</th>
                           <th className="is-right">{zh ? "官方原价" : "Official Price"}</th>
-                          <th className="is-right">{zh ? "节省" : "Save"}</th>
+                          <th className="is-right">{zh ? "节省" : "Savings"}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -773,7 +846,7 @@ export function PlatformCreditsModal({
                                       : `up to ${model.maxDuration}s`}
                                 </small>
                               </td>
-                              <td className="credits-table-spec">{zh ? model.specZh : model.specEn}</td>
+                              <td className="credits-table-spec">{renderSpecText(zh ? model.specZh : model.specEn)}</td>
                               <td className="is-right credits-table-num">
                                 <strong>
                                   {formatUsdRate(usd)} <span className="credits-table-unit">/ {zh ? "秒" : "s"}</span>
@@ -783,28 +856,9 @@ export function PlatformCreditsModal({
                                 </small>
                               </td>
                               <td className="is-right credits-table-official" title={note}>
-                                {official != null ? (
-                                  <>
-                                    {savePct > 0 ? (
-                                      <s>{formatUsdRate(official)}</s>
-                                    ) : (
-                                      <span>{formatUsdRate(official)}</span>
-                                    )}{" "}
-                                    <span className="credits-table-unit">/ {zh ? "秒" : "s"}</span>
-                                  </>
-                                ) : (
-                                  <span>{note ?? "—"}</span>
-                                )}
+                                {renderOfficialPriceCell(official, zh ? "秒" : "s", savePct, parity, note, zh)}
                               </td>
-                              <td className="is-right">
-                                {savePct > 0 ? (
-                                  <span className="credits-save-pill">{savePct}% ↓</span>
-                                ) : parity ? (
-                                  <span className="credits-table-unit">{zh ? "官方同价" : "Official rate"}</span>
-                                ) : (
-                                  <span className="credits-table-unit">—</span>
-                                )}
-                              </td>
+                              <td className="is-right">{renderSavingsCell(official, savePct, parity, zh)}</td>
                             </tr>
                           );
                         })}
@@ -826,13 +880,20 @@ export function PlatformCreditsModal({
                   </div>
                   <div className="credits-rate-table-wrap">
                     <table className="credits-rate-table">
+                      <colgroup>
+                        <col className="credits-col-model" />
+                        <col className="credits-col-spec" />
+                        <col className="credits-col-price" />
+                        <col className="credits-col-official" />
+                        <col className="credits-col-savings" />
+                      </colgroup>
                       <thead>
                         <tr>
                           <th>{zh ? "模型" : "Model"}</th>
-                          <th>{zh ? "规格" : "Specification"}</th>
+                          <th>{zh ? "规格" : "Spec"}</th>
                           <th className="is-right">{zh ? "OpenKino 价格" : "OpenKino Price"}</th>
                           <th className="is-right">{zh ? "官方原价" : "Official Price"}</th>
-                          <th className="is-right">{zh ? "节省" : "Save"}</th>
+                          <th className="is-right">{zh ? "节省" : "Savings"}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -850,7 +911,7 @@ export function PlatformCreditsModal({
                                 </div>
                                 <small className="credits-table-id">{model.id}</small>
                               </td>
-                              <td className="credits-table-spec">{zh ? model.specZh : model.specEn}</td>
+                              <td className="credits-table-spec">{renderSpecText(zh ? model.specZh : model.specEn)}</td>
                               <td className="is-right credits-table-num">
                                 <strong>
                                   {formatUsdRate(usd)} <span className="credits-table-unit">/ {zh ? "张" : "img"}</span>
@@ -860,28 +921,9 @@ export function PlatformCreditsModal({
                                 </small>
                               </td>
                               <td className="is-right credits-table-official" title={note}>
-                                {official != null ? (
-                                  <>
-                                    {savePct > 0 ? (
-                                      <s>{formatUsdRate(official)}</s>
-                                    ) : (
-                                      <span>{formatUsdRate(official)}</span>
-                                    )}{" "}
-                                    <span className="credits-table-unit">/ {zh ? "张" : "img"}</span>
-                                  </>
-                                ) : (
-                                  <span>{note ?? "—"}</span>
-                                )}
+                                {renderOfficialPriceCell(official, zh ? "张" : "img", savePct, parity, note, zh)}
                               </td>
-                              <td className="is-right">
-                                {savePct > 0 ? (
-                                  <span className="credits-save-pill">{savePct}% ↓</span>
-                                ) : parity ? (
-                                  <span className="credits-table-unit">{zh ? "官方同价" : "Official rate"}</span>
-                                ) : (
-                                  <span className="credits-table-unit">—</span>
-                                )}
-                              </td>
+                              <td className="is-right">{renderSavingsCell(official, savePct, parity, zh)}</td>
                             </tr>
                           );
                         })}
@@ -903,13 +945,20 @@ export function PlatformCreditsModal({
                   </div>
                   <div className="credits-rate-table-wrap">
                     <table className="credits-rate-table credits-rate-table-llm">
+                      <colgroup>
+                        <col className="credits-col-model" />
+                        <col className="credits-col-token" />
+                        <col className="credits-col-token" />
+                        <col className="credits-col-token" />
+                        <col className="credits-col-savings" />
+                      </colgroup>
                       <thead>
                         <tr>
                           <th>{zh ? "模型" : "Model"}</th>
                           <th className="is-right">{zh ? "输入 / 百万 tokens" : "Input / 1M"}</th>
                           <th className="is-right">{zh ? "输出 / 百万 tokens" : "Output / 1M"}</th>
                           <th className="is-right">{zh ? "缓存读取 / 百万" : "Cache read / 1M"}</th>
-                          <th className="is-right">{zh ? "节省" : "Save"}</th>
+                          <th className="is-right">{zh ? "节省" : "Savings"}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -920,6 +969,7 @@ export function PlatformCreditsModal({
                           const officialInput = model.officialInputUsdPerMillion;
                           const officialOutput = model.officialOutputUsdPerMillion;
                           const { savePct, parity } = computeOfficialSave(inputUsd, officialInput);
+                          const note = zh ? model.officialNoteZh : model.officialNoteEn;
                           return (
                             <tr key={model.id} data-rate-model={model.id}>
                               <td>
@@ -928,13 +978,16 @@ export function PlatformCreditsModal({
                                   {model.vendor && <span className="credits-table-vendor">{model.vendor}</span>}
                                   <span className="credits-table-ctx">{formatContextWindow(model.contextWindow)}</span>
                                 </div>
-                                <small className="credits-table-id">{model.id}</small>
+                                <small className="credits-table-id">
+                                  {model.id}
+                                  {note ? ` · ${note}` : ""}
+                                </small>
                               </td>
                               <td className="is-right credits-table-num">
                                 <strong>{formatUsdRate(inputUsd)}</strong>
                                 <small>
                                   {formatCreditsRate(inputUsd, locale)} Credits
-                                  {inputUsd !== undefined && officialInput != null && officialInput > inputUsd && (
+                                  {inputUsd !== undefined && officialInput != null && savePct > 0 && (
                                     <>
                                       {" "}
                                       · <s>{formatUsdRate(officialInput)}</s>
@@ -946,7 +999,7 @@ export function PlatformCreditsModal({
                                 <strong>{formatUsdRate(outputUsd)}</strong>
                                 <small>
                                   {formatCreditsRate(outputUsd, locale)} Credits
-                                  {outputUsd !== undefined && officialOutput != null && officialOutput > outputUsd && (
+                                  {outputUsd !== undefined && officialOutput != null && savePct > 0 && (
                                     <>
                                       {" "}
                                       · <s>{formatUsdRate(officialOutput)}</s>
@@ -960,11 +1013,13 @@ export function PlatformCreditsModal({
                               </td>
                               <td className="is-right">
                                 {savePct > 0 ? (
-                                  <span className="credits-save-pill">{savePct}% ↓</span>
+                                  <span className="credits-save-pill">
+                                    {zh ? `节省 ${savePct}% ↓` : `Save ${savePct}%`}
+                                  </span>
                                 ) : parity ? (
-                                  <span className="credits-table-unit">{zh ? "官方同价" : "Official rate"}</span>
+                                  <span className="credits-rate-tag">{zh ? "官方同价" : "Official rate"}</span>
                                 ) : (
-                                  <span className="credits-table-unit">—</span>
+                                  <span className="credits-rate-tag">{zh ? "按量直付" : "Pay-per-use"}</span>
                                 )}
                               </td>
                             </tr>
@@ -988,13 +1043,20 @@ export function PlatformCreditsModal({
                   </div>
                   <div className="credits-rate-table-wrap">
                     <table className="credits-rate-table">
+                      <colgroup>
+                        <col className="credits-col-model" />
+                        <col className="credits-col-spec" />
+                        <col className="credits-col-price" />
+                        <col className="credits-col-official" />
+                        <col className="credits-col-savings" />
+                      </colgroup>
                       <thead>
                         <tr>
                           <th>{zh ? "模型" : "Model"}</th>
-                          <th>{zh ? "规格" : "Specification"}</th>
+                          <th>{zh ? "规格" : "Spec"}</th>
                           <th className="is-right">{zh ? "OpenKino 价格" : "OpenKino Price"}</th>
                           <th className="is-right">{zh ? "官方原价" : "Official Price"}</th>
-                          <th className="is-right">{zh ? "节省" : "Save"}</th>
+                          <th className="is-right">{zh ? "节省" : "Savings"}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1003,11 +1065,11 @@ export function PlatformCreditsModal({
                             model.unit === "second"
                               ? zh
                                 ? "秒"
-                                : "second"
+                                : "s"
                               : model.unit === "1k_chars"
                                 ? zh
                                   ? "千字符"
-                                  : "1k characters"
+                                  : "1K chars"
                                 : zh
                                   ? "首"
                                   : "track";
@@ -1024,7 +1086,7 @@ export function PlatformCreditsModal({
                                 </div>
                                 <small className="credits-table-id">{model.id}</small>
                               </td>
-                              <td className="credits-table-spec">{zh ? model.specZh : model.specEn}</td>
+                              <td className="credits-table-spec">{renderSpecText(zh ? model.specZh : model.specEn)}</td>
                               <td className="is-right credits-table-num">
                                 <strong>
                                   {formatUsdRate(usd)} <span className="credits-table-unit">/ {unit}</span>
@@ -1034,28 +1096,9 @@ export function PlatformCreditsModal({
                                 </small>
                               </td>
                               <td className="is-right credits-table-official" title={note}>
-                                {official != null ? (
-                                  <>
-                                    {savePct > 0 ? (
-                                      <s>{formatUsdRate(official)}</s>
-                                    ) : (
-                                      <span>{formatUsdRate(official)}</span>
-                                    )}{" "}
-                                    <span className="credits-table-unit">/ {unit}</span>
-                                  </>
-                                ) : (
-                                  <span>{note ?? "—"}</span>
-                                )}
+                                {renderOfficialPriceCell(official, unit, savePct, parity, note, zh)}
                               </td>
-                              <td className="is-right">
-                                {savePct > 0 ? (
-                                  <span className="credits-save-pill">{savePct}% ↓</span>
-                                ) : parity ? (
-                                  <span className="credits-table-unit">{zh ? "官方同价" : "Official rate"}</span>
-                                ) : (
-                                  <span className="credits-table-unit">—</span>
-                                )}
-                              </td>
+                              <td className="is-right">{renderSavingsCell(official, savePct, parity, zh)}</td>
                             </tr>
                           );
                         })}

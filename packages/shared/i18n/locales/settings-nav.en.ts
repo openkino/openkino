@@ -7,7 +7,7 @@ export const settingsNavMessages = {
   "settingsNav.account": ["Account"],
   "settingsNav.advanced": ["Advanced tools"],
   "settingsNav.agent": ["Creative Agent"],
-  "settingsNav.services": ["Creative services"],
+  "settingsNav.services": ["Connectors"],
   "settingsNav.models": ["Model management"],
   "settingsNav.resources": ["Storage & resources"],
   "settingsNav.browser": ["Computer and browser"],

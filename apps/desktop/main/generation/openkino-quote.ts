@@ -10,6 +10,7 @@ const quoteSchema = z.object({
     quantity: z.number(),
     input_seconds: z.number(),
     input_billing: z.enum(["input", "max_output_input"]),
+    input_unit_credits: z.number().optional(),
     reference_count: z.number(),
     reference_credits: z.number(),
     markup_bps: z.number(),

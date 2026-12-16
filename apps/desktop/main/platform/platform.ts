@@ -391,6 +391,9 @@ export class PlatformService {
   private get origin() {
     return this.options?.origin ?? defaultPlatformOrigin;
   }
+  get platformOrigin(): string {
+    return this.origin;
+  }
   /** Resolve a platform-owned media path for renderer consumers. */
   mediaUrl(value: string): string {
     return new URL(value, this.origin).href;

@@ -1,7 +1,8 @@
-import { Film, FolderOpen, ImagePlus, LoaderCircle } from "lucide-react";
+import { Film, FolderOpen, Globe, ImagePlus, LoaderCircle } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   MEASURE_CANVAS_HTML,
+  WAIT_FOR_CANVAS_HTML_MEDIA,
   animationCardHeight,
   canvasHtmlContent,
   webpageCardHeight,
@@ -10,6 +11,8 @@ import type { CanvasNode, Project } from "../../../../packages/shared/ipc/types"
 import { PreviewCloseButton } from "./PreviewCloseButton";
 import { IconButton, Popover } from "./ui";
 import { Select } from "../shared-ui/Select";
+import { useDesktopMessage } from "../shared-ui/desktop-language";
+import { WebpageShareModal } from "./WebpageShareModal";
 import "./canvas-html.css";
 
 // Last snapshot seen per webpage node, so a card that is parked (off-screen or at placeholder zoom)
@@ -30,6 +33,7 @@ export function CanvasHtmlCard({
   onHeight?: (height: number, content: string, width: number) => void;
   onPreviewClose?: () => void;
 }) {
+  const t = useDesktopMessage();
   const mount = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string>();
   const [snapshotUrl, setSnapshotUrl] = useState<string>();
@@ -66,6 +70,12 @@ export function CanvasHtmlCard({
   onPreviewCloseRef.current = onPreviewClose;
   const hasPreviewClose = Boolean(onPreviewClose);
 
+  const bodyAriaLabel = t("webpageCard.bodyAria");
+  const bodyAriaLabelRef = useRef(bodyAriaLabel);
+  bodyAriaLabelRef.current = bodyAriaLabel;
+  useEffect(() => {
+    mount.current?.querySelector("webview")?.setAttribute("aria-label", bodyAriaLabel);
+  }, [bodyAriaLabel]);
   useEffect(() => {
     if (!live) return;
     const container = mount.current!;
@@ -91,7 +101,7 @@ export function CanvasHtmlCard({
       if (card.snapshotUrl) remember(card.snapshotUrl);
       const guest = (view = document.createElement("webview"));
       guest.setAttribute("partition", card.partition);
-      guest.setAttribute("aria-label", "网页正文");
+      guest.setAttribute("aria-label", bodyAriaLabelRef.current);
       guest.tabIndex = hasPreviewClose ? 0 : -1;
       guest.addEventListener("did-fail-load", event => {
         if (event.isMainFrame && event.errorCode !== -3) failed(event.errorDescription);
@@ -108,9 +118,11 @@ export function CanvasHtmlCard({
           }, failed);
           return;
         }
-        void guest.executeJavaScript(MEASURE_CANVAS_HTML).then((height: number) => {
+        void guest.executeJavaScript(MEASURE_CANVAS_HTML).then(async (height: number) => {
           if (!active || !Number.isFinite(height)) return;
           onHeightRef.current?.(webpageCardHeight(height), sourceKey, width);
+          await guest.executeJavaScript(WAIT_FOR_CANVAS_HTML_MEDIA).catch(() => {});
+          if (!active) return;
           void api.snapshotCanvasHtmlCard({ projectId, nodeId, guestId: guest.getWebContentsId() }).then(snapshot => {
             if (active) {
               remember(snapshot.url);
@@ -187,8 +199,10 @@ type WebpageOutputActionsProps = {
 };
 
 export function WebpageOutputActions({ project, node, notify, onOutput, capture }: WebpageOutputActionsProps) {
+  const t = useDesktopMessage();
   const videoPanelId = useId();
   const [videoOpen, setVideoOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [targetId, setTargetId] = useState("");
   const [pending, setPending] = useState<"image" | "video">();
   const animation = node.html!.animation;
@@ -200,7 +214,7 @@ export function WebpageOutputActions({ project, node, notify, onOutput, capture 
       if (destination.kind === "image") {
         const { assetId } = await capture();
         onOutput?.(node.id, { kind: "image", assetId });
-        notify("当前画面已转成图片，放在网页节点旁。");
+        notify(t("webpageCard.capturedImage"));
       } else {
         const { assetId, editNodeId } = await window.studio.renderCanvasHtmlVideo({
           projectId: project.id,
@@ -209,7 +223,7 @@ export function WebpageOutputActions({ project, node, notify, onOutput, capture 
         });
         onOutput?.(node.id, { kind: "video", assetId, editNodeId });
         setVideoOpen(false);
-        notify(`视频已存入「${destination.edit.title}」素材库，未加入时间线。`);
+        notify(t("webpageCard.renderedVideo", { title: destination.edit.title }));
       }
     } catch (error) {
       notify(error instanceof Error ? error.message : String(error));
@@ -220,7 +234,7 @@ export function WebpageOutputActions({ project, node, notify, onOutput, capture 
   return (
     <>
       <IconButton
-        label={pending === "image" ? "正在转图" : "转成图片"}
+        label={t(pending === "image" ? "webpageCard.capturingImage" : "webpageCard.captureImage")}
         disabled={Boolean(pending)}
         onClick={() => void convert({ kind: "image" })}
       >
@@ -229,7 +243,7 @@ export function WebpageOutputActions({ project, node, notify, onOutput, capture 
       {animation && (
         <div className="relative">
           <IconButton
-            label={pending === "video" ? "正在生成视频" : "转成视频"}
+            label={t(pending === "video" ? "webpageCard.renderingVideo" : "webpageCard.renderVideo")}
             disabled={Boolean(pending)}
             data-popover-anchor
             aria-expanded={videoOpen}
@@ -239,14 +253,18 @@ export function WebpageOutputActions({ project, node, notify, onOutput, capture 
             {pending === "video" ? <LoaderCircle size={14} className="spin" /> : <Film size={14} />}
           </IconButton>
           {videoOpen && (
-            <Popover label="视频输出" className="webpage-video-output" onClose={() => setVideoOpen(false)}>
+            <Popover
+              label={t("webpageCard.videoOutput")}
+              className="webpage-video-output"
+              onClose={() => setVideoOpen(false)}
+            >
               <div id={videoPanelId}>
                 {target ? (
                   <>
                     <div className="webpage-video-target">
                       {edits.length > 1 ? (
                         <label>
-                          存入剪辑素材库
+                          {t("webpageCard.saveToEditPool")}
                           <Select
                             size="sm"
                             value={target.id}
@@ -256,27 +274,44 @@ export function WebpageOutputActions({ project, node, notify, onOutput, capture 
                           />
                         </label>
                       ) : (
-                        <span>存入「{target.title}」的素材库</span>
+                        <span>{t("webpageCard.saveToNamedEditPool", { title: target.title })}</span>
                       )}
                       <button
                         type="button"
                         disabled={Boolean(pending)}
                         onClick={() => void convert({ kind: "video", edit: target })}
                       >
-                        {pending === "video" ? "正在生成…" : "生成 MP4"}
+                        {t(pending === "video" ? "webpageCard.generatingMp4" : "webpageCard.generateMp4")}
                       </button>
                     </div>
                     <div className="webpage-video-details">
-                      {animation.durationSeconds} 秒 · {animation.width} × {animation.height} · {animation.fps} fps
+                      {t("webpageCard.videoDetails", {
+                        duration: animation.durationSeconds,
+                        width: animation.width,
+                        height: animation.height,
+                        fps: animation.fps,
+                      })}
                     </div>
                   </>
                 ) : (
-                  <div className="webpage-video-details">先在画布创建一个剪辑。生成的 MP4 会存入该剪辑的素材库。</div>
+                  <div className="webpage-video-details">{t("webpageCard.noEditHint")}</div>
                 )}
               </div>
             </Popover>
           )}
         </div>
+      )}
+      <IconButton label={t("webpageShare.modalTitle")} disabled={Boolean(pending)} onClick={() => setShareOpen(true)}>
+        <Globe size={14} />
+      </IconButton>
+      {shareOpen && (
+        <WebpageShareModal
+          project={project}
+          node={node}
+          snapshotUrl={knownSnapshots.get(node.id)?.url}
+          notify={notify}
+          onClose={() => setShareOpen(false)}
+        />
       )}
     </>
   );
@@ -297,8 +332,12 @@ export function CanvasHtmlPreview({
   notify: WebpageOutputActionsProps["notify"];
   onClose: () => void;
 }) {
+  const t = useDesktopMessage();
   const preview = useRef<HTMLElement>(null);
   const [finderOpen, setFinderOpen] = useState(false);
+  const revealLabel = t(
+    window.studio.platformFeatures.macChrome ? "webpageCard.revealInFinder" : "webpageCard.revealInExplorer",
+  );
   const reveal = (output: WebpageOutput) => {
     setFinderOpen(false);
     void window.studio
@@ -340,8 +379,8 @@ export function CanvasHtmlPreview({
               <button
                 type="button"
                 className="preview-close"
-                aria-label={window.studio.platformFeatures.macChrome ? "在 Finder 中显示" : "在文件资源管理器中显示"}
-                title={window.studio.platformFeatures.macChrome ? "在 Finder 中显示" : "在文件资源管理器中显示"}
+                aria-label={revealLabel}
+                title={revealLabel}
                 data-popover-anchor
                 aria-expanded={outputs.length > 1 ? finderOpen : undefined}
                 onClick={() => {
@@ -352,27 +391,23 @@ export function CanvasHtmlPreview({
                 <FolderOpen size={18} aria-hidden="true" />
               </button>
               {finderOpen && (
-                <Popover
-                  label={window.studio.platformFeatures.macChrome ? "在 Finder 中显示" : "在文件资源管理器中显示"}
-                  className="webpage-finder-menu"
-                  onClose={() => setFinderOpen(false)}
-                >
+                <Popover label={revealLabel} className="webpage-finder-menu" onClose={() => setFinderOpen(false)}>
                   {outputs.map(output => (
                     <button key={output.kind} type="button" role="menuitem" onClick={() => reveal(output)}>
-                      {output.kind === "image" ? "图片 (PNG)" : "视频 (MP4)"}
+                      {t(output.kind === "image" ? "webpageCard.outputImage" : "webpageCard.outputVideo")}
                     </button>
                   ))}
                 </Popover>
               )}
             </div>
           )}
-          <PreviewCloseButton label="关闭网页预览" onClick={onClose} />
+          <PreviewCloseButton label={t("webpageCard.closePreview")} onClick={onClose} />
         </div>
       </header>
       <div
         className="node-toolbar text-node-toolbar webpage-preview-toolbar"
         role="toolbar"
-        aria-label="网页节点工具栏"
+        aria-label={t("canvasUi.webpageToolbar")}
       >
         <WebpageOutputActions
           project={project}
@@ -381,7 +416,7 @@ export function CanvasHtmlPreview({
           onOutput={onOutput}
           capture={() => {
             const guest = preview.current!.querySelector<Electron.WebviewTag>("webview");
-            if (!guest) throw new Error("网页正文尚未载入");
+            if (!guest) throw new Error(t("webpageCard.bodyNotLoaded"));
             return window.studio.captureCanvasHtmlCard({
               projectId: project.id,
               nodeId: node.id,

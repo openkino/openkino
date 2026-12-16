@@ -1825,12 +1825,57 @@ section[aria-label] > .settings-compact.agent-runtimes > .settings-section-headi
   border-radius: 10px;
   background: var(--ok-hover-strong);
 }
-.settings-service-icon > img {
+.settings-service-icon > img,
+.settings-service-icon > svg {
   width: 26px;
   height: 26px;
   border-radius: 6px;
   object-fit: contain;
   display: block;
+}
+.settings-service-group {
+  display: flex;
+  flex-direction: column;
+}
+.settings-service-group + .settings-service-group,
+.settings-service-group + .settings-service-row {
+  border-top: 1px solid var(--ok-border-subtle);
+}
+.settings-service-group > .settings-service-row {
+  border-top: 0;
+}
+.settings-connector-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.settings-connector-scope-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--home-t2);
+  opacity: 0.85;
+}
+.settings-connector-accounts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 0 12px 56px;
+}
+.settings-connector-account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--home-t2);
+}
+.settings-connector-account-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .settings-service-status[data-state="connected"] {
   color: #6ee7b7;

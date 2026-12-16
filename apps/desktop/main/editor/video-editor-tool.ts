@@ -213,7 +213,7 @@ const editNodeToolDescriptions: Record<EditNodeToolName, string> = {
   capture_webpage_still:
     "Render a saved canvas webpage at its initial viewport and add one PNG to the named edit node's assets/. Read the webpage version first. Place it with apply_edit insert when requested.",
   render_webpage_video:
-    "Render a standalone custom code animation (e.g. Three.js or custom data graphic) to a silent MP4 in the named edit node's assets/. NEVER use this to composite or re-render footage, speech captions, or standard title/text cards into one baked MP4: always edit footage, title cards (list_edit_library → add_edit_library_item → apply_edit), transitions and captions natively on separate tracks in the edit node so the user can inspect and manually adjust them on the timeline.",
+    "Render a standalone custom code animation (e.g. Three.js or custom data graphic) to a silent MP4 in the named edit node's assets/. NEVER use this to composite or re-render footage, speech captions, or standard title/text cards into one baked MP4: always edit footage, title cards (list_edit_library → add_edit_library_item → apply_edit), transitions and captions natively on separate tracks in the edit node so the user can inspect and manually adjust them on the timeline. Allowed exception: a dedicated data-HUD report export explicitly specified by a loaded Skill (such as openkino-video-report's 9:16 vertical telemetry/fluctuation HUD report video), paired with original audio on the edit timeline.",
   open_edit:
     "Open the edit node's editor for the user when explicitly requested. Reading, editing and exporting work without opening it.",
 };

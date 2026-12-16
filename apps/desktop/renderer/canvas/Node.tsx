@@ -2,6 +2,7 @@ import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
 import { isLocalCliProvider, localCliOf } from "../../../../packages/shared/media/local-cli-media";
 import { localTextCliOf } from "../../../../packages/shared/models/text-models";
 import { openkinoCatalog } from "../../../../packages/shared/models/openkino-catalog";
+import { openkinoModelSpec } from "../../../../packages/shared/models/openkino-models";
 import { desktopMessage, type DesktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
 import { productionPlanText } from "../../../../packages/shared/domain/production-plan";
 import { useDesktopCopy, useDesktopLanguage, useDesktopMessage } from "../shared-ui/desktop-language";
@@ -1950,6 +1951,12 @@ function LocalNodeComposer({
     reference => reference.assetId && project.assets[reference.assetId]?.kind === "image",
   ).length;
   const viduHasFrames = config.model === "openkino/vidu-q3-pro" && referenceImageCount > 0;
+  const minimaxH3Spec = openkinoModelSpec(config.model);
+  const frameModeOmitsRatio =
+    viduHasFrames ||
+    ((config.model === "openkino/minimax-h3" || config.model === "openkino/minimax-h3-max") &&
+      config.mode === "首尾帧" &&
+      referenceImageCount > 0);
   const frameCount = node.kind === "video" ? videoFrameCount(config.mode) : 0;
   // Frame modes cannot take another image once every frame slot is filled;
   // say so in the @ menu instead of failing on pick.
@@ -3150,7 +3157,7 @@ function LocalNodeComposer({
                     {node.kind === "video" && !catalogLabel.includes(config.mode)
                       ? composerCopy.option(config.mode) + " · "
                       : ""}
-                    {viduHasFrames ||
+                    {frameModeOmitsRatio ||
                     (frameCount &&
                       ((!videoModeRatios(config.model, config.mode) && config.provider !== "openkino") ||
                         config.ratio === "原图" ||
@@ -3239,7 +3246,7 @@ function LocalNodeComposer({
                   )}
                   {node.kind !== "audio" && (
                     <>
-                      {!viduHasFrames && (
+                      {!frameModeOmitsRatio && (
                         <>
                           <div className="spec-section">
                             <div className="spec-section-head">
@@ -3391,7 +3398,11 @@ function LocalNodeComposer({
                             : usesVideoEditing(config)
                               ? composerCopy.editingHint
                               : supportedPreset?.references === "multimodal"
-                                ? composerCopy.multimodalHint
+                                ? minimaxH3Spec?.freeImageRefs
+                                  ? locale === "en"
+                                    ? `Native audio included · Up to ${minimaxH3Spec.maxImages} images (first ${minimaxH3Spec.freeImageRefs} free), ${minimaxH3Spec.maxVideos} videos, ${minimaxH3Spec.maxAudios} audio clips.`
+                                    : `默认含原生音频 · 支持最多 ${minimaxH3Spec.maxImages} 张参考图（前 ${minimaxH3Spec.freeImageRefs} 张免费）、${minimaxH3Spec.maxVideos} 段视频与 ${minimaxH3Spec.maxAudios} 段音频。`
+                                  : composerCopy.multimodalHint
                                 : supportedPreset?.kind === "video"
                                   ? composerCopy.openkinoVideoHint
                                   : ""}

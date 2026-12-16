@@ -451,6 +451,7 @@ export function createConnectorService(options: ConnectorServiceOptions) {
             id: item.id,
             name: item.name,
             homepage: item.homepage,
+            kind: "remote_mcp" as const,
             state: pending?.connecting
               ? "connecting"
               : grant.tokens

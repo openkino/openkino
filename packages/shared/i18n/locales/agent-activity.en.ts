@@ -403,6 +403,52 @@ export const agentActivityMessages = {
       },
     ],
   ],
+  "agentActivity.step.media.shareWebpage": [
+    ["state", "select", { running: ["Sharing a web page"], done: ["Shared a web page"], other: ["Share a web page"] }],
+  ],
+  "agentActivity.step.connector.list": [
+    [
+      "state",
+      "select",
+      { running: ["Checking connectors"], done: ["Checked connectors"], other: ["Check connectors"] },
+    ],
+  ],
+  "agentActivity.step.connector.manage": [
+    [
+      "state",
+      "select",
+      { running: ["Updating a connector"], done: ["Updated a connector"], other: ["Update a connector"] },
+    ],
+  ],
+  "agentActivity.step.connector.driveList": [
+    [
+      "state",
+      "select",
+      {
+        running: ["Listing Google Drive files"],
+        done: ["Listed Google Drive files"],
+        other: ["List Google Drive files"],
+      },
+    ],
+  ],
+  "agentActivity.step.connector.driveImport": [
+    [
+      "state",
+      "select",
+      {
+        running: ["Importing from Google Drive"],
+        done: ["Imported from Google Drive"],
+        other: ["Import from Google Drive"],
+      },
+    ],
+  ],
+  "agentActivity.step.connector.driveUpload": [
+    [
+      "state",
+      "select",
+      { running: ["Uploading to Google Drive"], done: ["Uploaded to Google Drive"], other: ["Upload to Google Drive"] },
+    ],
+  ],
   "agentActivity.step.media.browser": [
     ["state", "select", { running: ["Using the browser"], done: ["Used the browser"], other: ["Use the browser"] }],
   ],

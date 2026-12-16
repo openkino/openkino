@@ -689,7 +689,14 @@ export interface NativeAPI {
   cloudRestore(snapshotId: string): Promise<{ projectId: string }>;
   cloudDeleteSnapshot(snapshotId: string): Promise<{ deleted: true }>;
   shareStatus(): Promise<any>;
-  sharePublish(options?: { nodeIds?: string[]; shareId?: string }): Promise<any>;
+  sharePublish(options?: {
+    title?: string;
+    nodeIds?: string[];
+    shareId?: string;
+    viewMode?: "canvas" | "page";
+    description?: string;
+    skillId?: string;
+  }): Promise<any>;
   shareSetAnonymous(allow: boolean, shareId?: string): Promise<any>;
   shareRevoke(shareId?: string): Promise<any>;
   shareComments(shareId?: string): Promise<any>;
@@ -821,12 +828,16 @@ export interface NativeAPI {
   /** Renderer-only: whether external Agents may edit this project without a per-connection card. */
   getRemoteEditAllowed(projectId: string): Promise<boolean>;
   setRemoteEditAllowed(projectId: string, allowed: boolean): Promise<void>;
-  /** Remote MCP creative services authorized in the browser (shared/connectors.ts). */
+  /** Unified connectors: remote MCP creative services + cloud OAuth connectors (shared/ipc/connectors.ts). */
   connectors: {
     list(): Promise<import("./connectors").ConnectorStatus[]>;
-    connect(id: import("./connectors").ConnectorId): Promise<void>;
-    cancel(id: import("./connectors").ConnectorId): Promise<void>;
-    disconnect(id: import("./connectors").ConnectorId): Promise<void>;
+    connect(id: import("./connectors").UnifiedConnectorId): Promise<void>;
+    cancel(id: import("./connectors").UnifiedConnectorId): Promise<void>;
+    disconnect(id: import("./connectors").UnifiedConnectorId, accountId?: string): Promise<void>;
+    pickFiles(
+      id: import("./connectors").CloudConnectorId,
+      accountId?: string,
+    ): Promise<import("./connectors").GoogleDrivePickerResult>;
     onChange(callback: (list: import("./connectors").ConnectorStatus[]) => void): () => void;
   };
   getGenerationApprovals(): Promise<import("../models/generation-authorization").GenerationApprovals>;

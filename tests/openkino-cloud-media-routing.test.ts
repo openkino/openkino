@@ -56,10 +56,12 @@ describe("OpenKino Cloud single-source-of-truth capability registry", () => {
     const visibleIds = [...svc.defaultImageModels!, ...svc.defaultVideoModels!, ...svc.defaultAudioModels!].map(
       m => m.id,
     );
-    expect(visibleIds).toHaveLength(24);
+    expect(visibleIds).toHaveLength(26);
     expect(visibleIds).toContain("openkino/nano-banana-3-ext");
     expect(visibleIds).toEqual(
       expect.arrayContaining([
+        "openkino/minimax-h3",
+        "openkino/minimax-h3-max",
         "openkino/minimax-speech",
         "openkino/suno-sounds",
         "openkino/minimax-music-3",

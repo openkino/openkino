@@ -569,6 +569,36 @@ const entries: Record<string, [string, string, string[]]> = {
     "Convert a saved webpage viewport to a PNG image node; original webpage stays editable.",
     ["网页转图", "网页截图", "HTML to PNG", "webpage"],
   ],
+  canvas_share_webpage: [
+    "media",
+    "Publish a canvas HTML webpage node to desktop.openkino.app as a standalone mobile-friendly webpage after explicit user confirmation.",
+    ["分享网页", "发布网页", "独立网页", "公开链接", "share webpage", "publish webpage", "canvas_share_webpage"],
+  ],
+  list_connectors: [
+    "connect",
+    "List unified OpenKino connectors (Google Drive Cloud OAuth and Remote MCP services like TapNow) and their status.",
+    ["连接器", "谷歌云盘", "Google Drive", "TapNow", "connectors", "list_connectors", "OAuth"],
+  ],
+  manage_connectors: [
+    "connect",
+    "Connect, disconnect, check status, or open Google Picker to select Drive files for an OpenKino connector.",
+    ["连接 Google Drive", "选择文件", "Google Picker", "断开连接器", "管理连接器", "manage_connectors", "pick_files"],
+  ],
+  google_drive_list_files: [
+    "find",
+    "List Google Drive files accessible under drive.file scope (Picker-selected or OpenKino-created files only).",
+    ["谷歌云盘文件", "云盘列表", "Google Drive", "drive.file", "google_drive_list_files", "list drive files"],
+  ],
+  google_drive_import_file: [
+    "media",
+    "Import a Google Drive file by fileId into the active canvas (prefer canvas_download_url for public links).",
+    ["从 Google Drive 导入", "谷歌云盘导入", "导入云盘文件", "Google Drive import", "google_drive_import_file"],
+  ],
+  google_drive_upload_file: [
+    "media",
+    "Upload a canvas media node or exported film to Google Drive via resumable upload after explicit user confirmation.",
+    ["上传到 Google Drive", "保存到谷歌云盘", "云盘上传", "Google Drive upload", "google_drive_upload_file"],
+  ],
   canvas_inspect_media: [
     "verify",
     "Inspect saved media locally for free: view image/video frames, analyze audio (transcript, beats, loudness, waveform), read PDF/text, render a saved webpage, or preview composition frames.",

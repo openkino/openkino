@@ -3,6 +3,7 @@ import { agentActivityMessages } from "./agent-activity.en";
 import { shellMessages } from "./shell.en";
 import { settingsNavMessages } from "./settings-nav.en";
 import { canvasRailMessages } from "./canvas-rail.en";
+import { webpageShareMessages } from "./webpage-share.en";
 
 const developmentMessages = {
   "imageEdit.mockCapabilities": ["Mock capabilities"],
@@ -2884,9 +2885,9 @@ const productionMessages = {
   "desktop.host.settings.desktopPower.refresh": ["Refresh status"],
   "desktop.host.settings.generationApproval.title": ["Generate without asking"],
   "desktop.host.settings.generationApproval.nonVideo": ["Non-video AI without asking"],
-  "desktop.host.settings.connectors.title": ["Creative services"],
+  "desktop.host.settings.connectors.title": ["Connectors"],
   "desktop.host.settings.connectors.hint": [
-    "Authorize each service once with your own account in the browser (OAuth). Every Agent can then use it; a newly connected service joins from your next message. Calls that may spend the service's credits ask you first.",
+    "Connect cloud storage and remote creative services via OAuth in your browser so every Agent can use them. Cloud tokens stay encrypted on the server, and uploads or paid calls always ask you first.",
   ],
   "desktop.host.settings.connectors.reading": ["Reading…"],
   "desktop.host.settings.connectors.disconnected": ["Not connected"],
@@ -2894,12 +2895,24 @@ const productionMessages = {
   "desktop.host.settings.connectors.connected": ["Connected"],
   "desktop.host.settings.connectors.expired": ["Authorization expired"],
   "desktop.host.settings.connectors.connect": ["Connect"],
+  "desktop.host.settings.connectors.connectGoogleDrive": ["Connect Google Drive"],
   "desktop.host.settings.connectors.reconnect": ["Reconnect"],
   "desktop.host.settings.connectors.disconnect": ["Disconnect"],
   "desktop.host.settings.connectors.cancel": ["Cancel"],
   "desktop.host.settings.connectors.cancelHint": ["click to cancel"],
-  "desktop.host.settings.connectors.hintLabel": ["About creative services"],
+  "desktop.host.settings.connectors.hintLabel": ["About connectors"],
   "desktop.host.settings.connectors.comingSoon": ["Coming soon"],
+  "desktop.host.settings.connectors.pickFiles": ["Pick files"],
+  "desktop.host.settings.connectors.pickingFiles": ["Choosing files in the browser…"],
+  "desktop.host.settings.connectors.googleDriveScopeNote": ["Only accesses files you pick or export"],
+  "desktop.host.settings.connectors.signInRequired": ["Sign in to OpenKino first"],
+  "desktop.host.settings.connectors.notConfigured": ["Not configured on server"],
+  "desktop.host.settings.connectors.pickerNotConfigured": ["Picker unavailable"],
+  "desktop.host.settings.connectors.pickedCount": [
+    ["count", "plural", { one: [["count"], " file picked"], other: [["count"], " files picked"] }],
+  ],
+  "desktop.host.settings.connectors.sectionCloud": ["Cloud connectors"],
+  "desktop.host.settings.connectors.sectionCreative": ["Creative services"],
   "desktop.host.settings.generationApproval.nonVideoHint": [
     "Images, music, voiceovers, transcription, cutouts and the like go straight through at the quoted cost. When off, an Agent asks you first.",
   ],
@@ -3864,6 +3877,7 @@ const productionMessages = {
   ...shellMessages,
   ...settingsNavMessages,
   ...canvasRailMessages,
+  ...webpageShareMessages,
 } satisfies Messages;
 
 export const messages = {

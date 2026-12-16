@@ -3,6 +3,7 @@ import { agentActivityMessages } from "./agent-activity.zh";
 import { shellMessages } from "./shell.zh";
 import { settingsNavMessages } from "./settings-nav.zh";
 import { canvasRailMessages } from "./canvas-rail.zh";
+import { webpageShareMessages } from "./webpage-share.zh";
 import type { DesktopDevelopmentMessageId, DesktopMessageId } from "./desktop.en";
 
 const developmentMessages = {
@@ -2614,9 +2615,9 @@ const productionMessages = {
   "desktop.host.settings.desktopPower.refresh": ["重新读取状态"],
   "desktop.host.settings.generationApproval.title": ["生成免确认"],
   "desktop.host.settings.generationApproval.nonVideo": ["非视频 AI 免确认"],
-  "desktop.host.settings.connectors.title": ["创作服务"],
+  "desktop.host.settings.connectors.title": ["连接器"],
   "desktop.host.settings.connectors.hint": [
-    "用你在这些平台的账号在浏览器授权一次（OAuth），之后所有 Agent 都能直接使用；连接后从你发的下一条消息开始生效。可能消耗该平台积分的调用会先询问你。",
+    "通过浏览器 OAuth 连接云盘与远程创作服务，之后所有 Agent 都能直接使用。云端令牌加密保存在服务端、不落本地，上传文件与消耗积分的操作会先征求你的确认。",
   ],
   "desktop.host.settings.connectors.reading": ["读取中…"],
   "desktop.host.settings.connectors.disconnected": ["未连接"],
@@ -2624,12 +2625,22 @@ const productionMessages = {
   "desktop.host.settings.connectors.connected": ["已连接"],
   "desktop.host.settings.connectors.expired": ["授权已失效"],
   "desktop.host.settings.connectors.connect": ["连接"],
+  "desktop.host.settings.connectors.connectGoogleDrive": ["连接 Google Drive"],
   "desktop.host.settings.connectors.reconnect": ["重新连接"],
-  "desktop.host.settings.connectors.disconnect": ["断开"],
+  "desktop.host.settings.connectors.disconnect": ["断开连接"],
   "desktop.host.settings.connectors.cancel": ["取消"],
   "desktop.host.settings.connectors.cancelHint": ["点击取消"],
-  "desktop.host.settings.connectors.hintLabel": ["创作服务说明"],
+  "desktop.host.settings.connectors.hintLabel": ["连接器说明"],
   "desktop.host.settings.connectors.comingSoon": ["即将上线"],
+  "desktop.host.settings.connectors.pickFiles": ["选择文件"],
+  "desktop.host.settings.connectors.pickingFiles": ["正在浏览器中选择文件…"],
+  "desktop.host.settings.connectors.googleDriveScopeNote": ["仅访问你主动选择或导出的文件"],
+  "desktop.host.settings.connectors.signInRequired": ["请先登录 OpenKino 账号"],
+  "desktop.host.settings.connectors.notConfigured": ["云端尚未配置"],
+  "desktop.host.settings.connectors.pickerNotConfigured": ["文件选择器未配置"],
+  "desktop.host.settings.connectors.pickedCount": ["已授权 ", ["count"], " 个文件"],
+  "desktop.host.settings.connectors.sectionCloud": ["云端连接器"],
+  "desktop.host.settings.connectors.sectionCreative": ["创作服务"],
   "desktop.host.settings.generationApproval.nonVideoHint": [
     "图片、音乐、配音、转写、抠像等按报价直接提交，可能产生费用。关闭时 Agent 每次先问你。",
   ],
@@ -3475,6 +3486,7 @@ const productionMessages = {
   ...shellMessages,
   ...settingsNavMessages,
   ...canvasRailMessages,
+  ...webpageShareMessages,
 } satisfies Record<Exclude<DesktopMessageId, DesktopDevelopmentMessageId>, Messages[string]>;
 
 export const messages = {

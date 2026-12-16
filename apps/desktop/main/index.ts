@@ -130,7 +130,14 @@ import { AgentResultAuthority } from "./agent/agent-result-authority";
 import { mcpRequester, startLocalMcpBridge } from "./agent/canvas-agent-mcp";
 import { createChatConfirmations } from "./agent/chat-confirmations";
 import { createConnectorService, type ConnectorService } from "./agent/connectors";
-import { CONNECTORS, connectorIds } from "../../../packages/shared/ipc/connectors";
+import { createCloudConnectorService, type CloudConnectorService } from "./platform/cloud-connectors";
+import type { ConnectorToolsHost } from "./agent/connector-agent-tools";
+import {
+  CONNECTORS,
+  cloudConnectorIds,
+  isCloudConnectorId,
+  unifiedConnectorIds,
+} from "../../../packages/shared/ipc/connectors";
 import { CANVAS_TEXT_MAX_BYTES } from "../../../packages/shared/domain/canvas-text-limit";
 import { videoPaymentApproval, type PaymentApproval } from "../../../packages/shared/ipc/payment-approval";
 import type { CanvasVideoPlan } from "../../../packages/shared/domain/canvas-generation-plan";
@@ -599,6 +606,7 @@ let agentChatStore: PersistentAgentChatStore;
 let agentIpcHub: AgentIpcHub;
 let agentChatService: ReturnType<typeof createAgentChatService>;
 let connectors: ConnectorService;
+let cloudConnectors: CloudConnectorService | undefined;
 // QuickLook thumbnails for Agent reference chips (images and video posters), keyed by file.
 const referenceThumbnails = new Map<string, Promise<string | undefined>>();
 function referenceThumbnail(assetPath: string): Promise<string | undefined> {
@@ -1558,6 +1566,17 @@ async function initialize(): Promise<void> {
       return new AcpRuntime(agentChatStore, projectId, model, "antigravity", undefined, resolveAntigravityExecutable);
     return new AcpRuntime(agentChatStore, projectId, model, "pi", undefined, undefined, resolvePiCloud);
   };
+  const listUnifiedConnectors = async (signal?: AbortSignal) => [
+    ...(cloudConnectors ? await cloudConnectors.list(signal) : []),
+    ...(await connectors.list()),
+  ];
+  const broadcastConnectors = () => {
+    void listUnifiedConnectors()
+      .then(list => {
+        for (const win of windows.keys()) if (!win.isDestroyed()) win.webContents.send("studio:connectors", list);
+      })
+      .catch(() => undefined);
+  };
   connectors = createConnectorService({
     root: path.join(root, "connectors"),
     crypt: localCipher,
@@ -1568,7 +1587,7 @@ async function initialize(): Promise<void> {
     onChange: () =>
       void agentChatService
         .restartSessions()
-        .then(() => connectors.list())
+        .then(() => listUnifiedConnectors())
         .then(list => {
           for (const win of windows.keys()) if (!win.isDestroyed()) win.webContents.send("studio:connectors", list);
         }),
@@ -1850,6 +1869,7 @@ async function initialize(): Promise<void> {
   let platformLoginWindow: BrowserWindow | undefined;
   const publishPlatformAccount = () => {
     telemetry?.identifyUser(platform.userId, platform.analyticsDistinctId);
+    cloudConnectors?.invalidateCache();
     for (const [target] of windows)
       if (!target.isDestroyed()) target.webContents.send("studio:platform-account-changed");
   };
@@ -1909,6 +1929,33 @@ async function initialize(): Promise<void> {
         : undefined,
   );
   await platform.load(e2eSessionFile);
+  cloudConnectors = createCloudConnectorService({
+    root: path.join(root, "connectors"),
+    origin: () => platform.platformOrigin,
+    getAuthToken: () => platform.sessionToken(),
+    getUserId: () => platform.userId,
+    openBrowser: url => shell.openExternal(url),
+    fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
+    onChange: broadcastConnectors,
+  });
+  const connectorToolsHost: ConnectorToolsHost = {
+    listUnified: signal => listUnifiedConnectors(signal),
+    connect: async (id, signal) => {
+      if (isCloudConnectorId(id)) {
+        await cloudConnectors!.connect(id, signal);
+        return;
+      }
+      await connectors.connect(id);
+    },
+    disconnect: async (id, accountId, signal) => {
+      if (isCloudConnectorId(id)) {
+        await cloudConnectors!.disconnect(id, accountId, signal);
+        return;
+      }
+      await connectors.disconnect(id);
+    },
+    cloud: cloudConnectors,
+  };
   telemetry = new DesktopTelemetry({
     dataRoot: root,
     appVersion: app.getVersion(),
@@ -2675,6 +2722,19 @@ async function initialize(): Promise<void> {
     embeddedBrowserCredentials,
     videoEditor: editorToolHost,
     platformCommand: (input, validate) => platform.command(input, validate),
+    sharePublish: async options => {
+      options.signal?.throwIfAborted();
+      const onAbort = () => cloudCommands.cloudCancel();
+      options.signal?.addEventListener("abort", onAbort, { once: true });
+      try {
+        telemetry?.capture("cloud_share_triggered");
+        const { share } = await cloudCommands.sharePublish(options);
+        return share;
+      } finally {
+        options.signal?.removeEventListener("abort", onAbort);
+      }
+    },
+    connectors: connectorToolsHost,
     videoPreviewBusy: () => quitting || closeInProgress || nativeOperations.finishing || nativeOperations.recovering,
     nativeVisionBusy: () => quitting || closeInProgress || nativeOperations.finishing || nativeOperations.recovering,
     onNativeIndexChanged: projectId => {
@@ -4045,11 +4105,39 @@ async function initialize(): Promise<void> {
   register("setRemoteEditAllowed", (projectId: string, allowed: boolean) =>
     store.setRemoteEditAllowed(projectId, allowed),
   );
-  // Renderer-only, like the remote-edit switch: no MCP or Agent tool can turn these on.
-  register("connectors:list", () => connectors.list());
-  register("connectors:connect", (id: unknown) => connectors.connect(z.enum(connectorIds).parse(id)));
-  register("connectors:cancel", (id: unknown) => connectors.cancel(z.enum(connectorIds).parse(id)));
-  register("connectors:disconnect", (id: unknown) => connectors.disconnect(z.enum(connectorIds).parse(id)));
+  // Renderer-only for web mirrors; Agent tools route through confirm-gated CanvasAgentTools.
+  register("connectors:list", () => listUnifiedConnectors());
+  register("connectors:connect", async (id: unknown) => {
+    const parsed = z.enum(unifiedConnectorIds).parse(id);
+    if (isCloudConnectorId(parsed)) {
+      await cloudConnectors!.connect(parsed);
+      return;
+    }
+    await connectors.connect(parsed);
+  });
+  register("connectors:cancel", (id: unknown) => {
+    const parsed = z.enum(unifiedConnectorIds).parse(id);
+    if (isCloudConnectorId(parsed)) {
+      cloudConnectors!.cancel(parsed);
+      return;
+    }
+    connectors.cancel(parsed);
+  });
+  register("connectors:disconnect", async (id: unknown, accountId?: unknown) => {
+    const parsed = z.enum(unifiedConnectorIds).parse(id);
+    const parsedAccountId = z.string().trim().min(1).max(160).optional().parse(accountId);
+    if (isCloudConnectorId(parsed)) {
+      await cloudConnectors!.disconnect(parsed, parsedAccountId);
+      return;
+    }
+    await connectors.disconnect(parsed);
+  });
+  register("connectors:pickFiles", async (id: unknown, accountId?: unknown) => {
+    const parsed = z.enum(cloudConnectorIds).parse(id);
+    const parsedAccountId = z.string().trim().min(1).max(160).optional().parse(accountId);
+    if (parsed === "google-drive") return cloudConnectors!.openGoogleDrivePicker({ accountId: parsedAccountId });
+    throw new Error(`Unsupported picker connector: ${parsed}`);
+  });
   register("getGenerationApprovals", () => settings.generationApprovals());
   register("setGenerationApproval", (kind: unknown, on: unknown) =>
     settings.setGenerationApproval(z.enum(["nonVideo", "video"]).parse(kind), z.boolean().parse(on)),
@@ -4342,7 +4430,7 @@ async function initialize(): Promise<void> {
   register("cloudRestore", (id: string) => cloudCommands.cloudRestore(id));
   register("cloudDeleteSnapshot", (id: string) => cloudCommands.cloudDeleteSnapshot(id));
   register("shareStatus", () => cloudCommands.shareStatus());
-  register("sharePublish", async (options?: { nodeIds?: string[]; shareId?: string }) => {
+  register("sharePublish", async (options?: Parameters<typeof cloudCommands.sharePublish>[0]) => {
     telemetry?.capture("cloud_share_triggered");
     return cloudCommands.sharePublish(options);
   });

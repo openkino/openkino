@@ -71,6 +71,32 @@ export const CANVAS_HTML_HEIGHT_MESSAGE = "openkinoWebpageHeight";
 /** Live cards and offscreen layout wait for the same fonts and layout frames. */
 export const MEASURE_CANVAS_HTML = `document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(${CANVAS_HTML_CONTENT_HEIGHT})))))`;
 
+/** Waits for fonts, images, and embedded <video> first frames (bounded) before capturing a still or social cover. */
+export const WAIT_FOR_CANVAS_HTML_MEDIA = `(() => {
+  const wait = (promise, ms) => Promise.race([promise, new Promise(resolve => setTimeout(resolve, ms))]);
+  const videos = Array.from(document.querySelectorAll("video")).filter(video =>
+    video.currentSrc || video.getAttribute("src") || video.querySelector("source")
+  );
+  const media = [
+    ...Array.from(document.querySelectorAll("img"), img => img.complete ? Promise.resolve() : new Promise(resolve => {
+      img.addEventListener("load", resolve, { once: true });
+      img.addEventListener("error", resolve, { once: true });
+    })),
+    ...videos.map(video => {
+      if (video.readyState >= 3) return Promise.resolve();
+      if (video.preload !== "auto") { video.preload = "auto"; if (video.readyState < 2) video.load(); }
+      return new Promise(resolve => {
+        const done = () => setTimeout(resolve, 250);
+        video.addEventListener("canplay", done, { once: true });
+        video.addEventListener("loadeddata", done, { once: true });
+        video.addEventListener("error", resolve, { once: true });
+      });
+    }),
+  ];
+  return Promise.all([document.fonts ? document.fonts.ready : Promise.resolve(), wait(Promise.all(media), 3000)])
+    .then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+})()`;
+
 export function webpageCardHeight(contentHeight: number) {
   if (!Number.isFinite(contentHeight)) throw new Error("Invalid webpage content height");
   return Math.min(100_000, Math.ceil(contentHeight) + 2);

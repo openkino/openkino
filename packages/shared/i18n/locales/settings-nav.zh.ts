@@ -7,7 +7,7 @@ export const settingsNavMessages = {
   "settingsNav.account": ["账号"],
   "settingsNav.advanced": ["高级工具"],
   "settingsNav.agent": ["创作 Agent"],
-  "settingsNav.services": ["创意服务"],
+  "settingsNav.services": ["连接器"],
   "settingsNav.models": ["模型管理"],
   "settingsNav.resources": ["存储与资源"],
   "settingsNav.browser": ["操作电脑与浏览器"],

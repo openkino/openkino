@@ -189,6 +189,7 @@ export async function attachWebSession(socket: WebSocket, shadow: BrowserWindow,
         "platformAuth",
         "connectors:connect",
         "connectors:disconnect",
+        "connectors:pickFiles",
       ]);
       if (
         message.t !== "invoke" ||

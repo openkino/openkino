@@ -12,6 +12,7 @@ import { h264EncoderArgs, mediaResponse, runMedia } from "../media/media";
 import {
   CANVAS_HTML_BASE_CSS,
   MEASURE_CANVAS_HTML,
+  WAIT_FOR_CANVAS_HTML_MEDIA,
   webpageCardHeight,
 } from "../../../../packages/shared/domain/canvas-html";
 
@@ -373,9 +374,7 @@ export async function captureCanvasHtml(input: Parameters<typeof openOffscreenCa
   const preview = await openOffscreenCanvasHtml(input, contents => contents.debugger.attach("1.3"));
   try {
     const contents = preview.window.webContents;
-    await contents.executeJavaScript(
-      `document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))`,
-    );
+    await contents.executeJavaScript(WAIT_FOR_CANVAS_HTML_MEDIA);
     const shot = await contents.debugger.sendCommand("Page.captureScreenshot", {
       format: "png",
       fromSurface: true,

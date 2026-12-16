@@ -2,17 +2,20 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, Box, Plug } from "lucide-react";
 import { AGENT_SOURCE_OPTIONS } from "../../../../packages/shared/ipc/agent-source-options";
 import {
+  CLOUD_CONNECTORS,
   CONNECTORS,
   UPCOMING_CREATIVE_SERVICES,
-  type ConnectorId,
+  isCloudConnectorId,
+  type CloudConnectorId,
   type ConnectorStatus,
+  type UnifiedConnectorId,
 } from "../../../../packages/shared/ipc/connectors";
 import { desktopHostSettingsCopy } from "../../../../packages/shared/i18n/desktop-host-settings-copy";
 import { AgentSourceIcon } from "../agent-chat/AgentModelMenu";
-import { CREATIVE_SERVICE_ICONS } from "../settings/ConnectorSettings";
+import { ConnectorIcon } from "../settings/ConnectorSettings";
 import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
 
-/** The home "plugins" page: model setup, the agents OpenKino drives, and creative services. */
+/** The home "plugins" page: model setup, the agents OpenKino drives, and unified connectors. */
 export function HomePlugins({ onSettings, onExternalAgent }: { onSettings?: () => void; onExternalAgent: () => void }) {
   const desktop = useDesktopCopy();
   const locale = useDesktopLanguage()?.locale ?? "en";
@@ -26,19 +29,30 @@ export function HomePlugins({ onSettings, onExternalAgent }: { onSettings?: () =
     return window.studio.connectors.onChange(setConnectors);
   }, []);
 
-  const runConnector = (action: Promise<void>) => {
+  const runConnector = (action: Promise<unknown>) => {
     setConnectorError(undefined);
-    action.catch(error => setConnectorError(String((error as Error)?.message ?? error)));
+    action.then(
+      () => void window.studio.connectors.list().then(setConnectors, error => setConnectorError(String(error))),
+      error => setConnectorError(String((error as Error)?.message ?? error)),
+    );
   };
 
-  const serviceRows: ConnectorStatus[] =
-    connectors ??
-    CONNECTORS.map(item => ({
+  const serviceRows: ConnectorStatus[] = connectors ?? [
+    ...CLOUD_CONNECTORS.map(item => ({
       id: item.id,
       name: item.name,
       homepage: item.homepage,
-      state: "disconnected",
-    }));
+      kind: "cloud_oauth" as const,
+      state: "disconnected" as const,
+    })),
+    ...CONNECTORS.map(item => ({
+      id: item.id,
+      name: item.name,
+      homepage: item.homepage,
+      kind: "remote_mcp" as const,
+      state: "disconnected" as const,
+    })),
+  ];
 
   return (
     <section className="home-page home-plugins" aria-label={desktop.shell.navPlugins}>
@@ -84,9 +98,16 @@ export function HomePlugins({ onSettings, onExternalAgent }: { onSettings?: () =
       <h2>{serviceCopy.title}</h2>
       <div className="home-plugin-grid" data-testid="home-plugins-creative-services">
         {serviceRows.map(item => {
-          const id = item.id as ConnectorId;
-          const icon = CREATIVE_SERVICE_ICONS[id];
-          const status = connectors ? serviceCopy[item.state] : serviceCopy.reading;
+          const id = item.id as UnifiedConnectorId;
+          const isCloud = item.kind === "cloud_oauth" || isCloudConnectorId(id);
+          const primaryAccount = item.accounts?.[0];
+          const status = item.requiresSignIn
+            ? serviceCopy.signInRequired
+            : connectors
+              ? item.state === "connected" && primaryAccount?.email
+                ? primaryAccount.email
+                : serviceCopy[item.state]
+              : serviceCopy.reading;
           const actionLabel =
             item.state === "connected"
               ? serviceCopy.disconnect
@@ -104,18 +125,35 @@ export function HomePlugins({ onSettings, onExternalAgent }: { onSettings?: () =
               data-state={item.state}
             >
               <span className="home-plugin-icon" aria-hidden="true">
-                {icon ? <img className="home-plugin-service-icon" src={icon} alt="" /> : <Plug size={22} />}
+                <ConnectorIcon id={id} size={22} />
               </span>
               <div>
                 <strong>{item.name}</strong>
                 <small data-state={item.state}>{status}</small>
               </div>
+              {isCloud && item.state === "connected" && (
+                <button
+                  type="button"
+                  className="home-plugin-action"
+                  disabled={Boolean(item.picking || item.pickerConfigured === false)}
+                  onClick={() =>
+                    runConnector(window.studio.connectors.pickFiles(id as CloudConnectorId, primaryAccount?.id))
+                  }
+                >
+                  {serviceCopy.pickFiles}
+                </button>
+              )}
               <button
                 type="button"
                 className="home-plugin-action"
                 data-quiet={quiet ? "" : undefined}
+                disabled={
+                  (item.state === "disconnected" || item.state === "expired") &&
+                  Boolean(item.requiresSignIn || item.configured === false)
+                }
                 onClick={() => {
-                  if (item.state === "connected") runConnector(window.studio.connectors.disconnect(id));
+                  if (item.state === "connected")
+                    runConnector(window.studio.connectors.disconnect(id, primaryAccount?.id));
                   else if (item.state === "connecting") runConnector(window.studio.connectors.cancel(id));
                   else runConnector(window.studio.connectors.connect(id));
                 }}
@@ -125,26 +163,23 @@ export function HomePlugins({ onSettings, onExternalAgent }: { onSettings?: () =
             </div>
           );
         })}
-        {UPCOMING_CREATIVE_SERVICES.map(service => {
-          const icon = CREATIVE_SERVICE_ICONS[service.id];
-          return (
-            <div
-              key={service.id}
-              className="home-plugin-card home-plugin-card-upcoming"
-              data-testid={`home-plugin-service-${service.id}`}
-              data-state="coming-soon"
-            >
-              <span className="home-plugin-icon" aria-hidden="true">
-                {icon ? <img className="home-plugin-service-icon" src={icon} alt="" /> : <Plug size={22} />}
-              </span>
-              <div>
-                <strong>{service.name}</strong>
-                <small>{serviceCopy.comingSoon}</small>
-              </div>
-              <span className="home-plugin-badge">{serviceCopy.comingSoon}</span>
+        {UPCOMING_CREATIVE_SERVICES.map(service => (
+          <div
+            key={service.id}
+            className="home-plugin-card home-plugin-card-upcoming"
+            data-testid={`home-plugin-service-${service.id}`}
+            data-state="coming-soon"
+          >
+            <span className="home-plugin-icon" aria-hidden="true">
+              <ConnectorIcon id={service.id} size={22} />
+            </span>
+            <div>
+              <strong>{service.name}</strong>
+              <small>{serviceCopy.comingSoon}</small>
             </div>
-          );
-        })}
+            <span className="home-plugin-badge">{serviceCopy.comingSoon}</span>
+          </div>
+        ))}
       </div>
       {connectors
         ?.filter(item => item.error)
