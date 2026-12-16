@@ -48,7 +48,7 @@ export async function openkinoSkillFiles(source?: string): Promise<SkillFiles> {
   for (const skill of registry.skills) skills[skill.id] = {};
   for (const [file, bytes] of Object.entries(resources)) {
     const [id, ...rest] = file.split('/');
-    if (skills[id!] && rest.length) skills[id!]![rest.join('/')] = bytes;
+    if (skills[id] && rest.length) skills[id][rest.join('/')] = bytes;
   }
   return skills;
 }

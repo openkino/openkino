@@ -195,12 +195,12 @@ export function splitReplyWidgets(text: string): ReplySegment[] {
   let last = 0;
   for (const match of text.matchAll(FORM_FENCE)) {
     const leadingNewline = match[1] ?? '';
-    const start = match.index! + leadingNewline.length;
+    const start = match.index + leadingNewline.length;
     const rawBlock = match[0].slice(leadingNewline.length);
     if (start > last) segments.push({ type: 'text', text: text.slice(last, start) });
-    const widget = parseOpenKinoForm(match[3]!);
+    const widget = parseOpenKinoForm(match[3]);
     segments.push(widget ? { type: 'widget', widget, raw: rawBlock } : { type: 'text', text: rawBlock });
-    last = match.index! + match[0].length;
+    last = match.index + match[0].length;
   }
   // While a reply streams, hide an unfinished openkino-form fence until it closes.
   let rest = text.slice(last);

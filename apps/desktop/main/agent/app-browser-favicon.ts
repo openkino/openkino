@@ -61,7 +61,7 @@ function fetchPinnedHttpsHop(
       },
       // Pin the TCP connection strictly to the already-validated non-local resolved IP
       // while preserving `servername` + `Host` for HTTPS certificate & SNI validation.
-      lookup: ((_hostname: string, opts: unknown, cb?: unknown) => {
+      lookup: (_hostname: string, opts: unknown, cb?: unknown) => {
         const callback = (typeof opts === 'function' ? opts : cb) as (
           err: NodeJS.ErrnoException | null,
           address: string | { address: string; family: number }[],
@@ -72,7 +72,7 @@ function fetchPinnedHttpsHop(
           return;
         }
         callback(null, pinned.address, pinned.family);
-      }) as RequestOptions['lookup'],
+      },
     };
 
     let req: ClientRequest;

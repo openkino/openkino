@@ -115,7 +115,7 @@ export async function measureUnclippedDoodleInk(
       // check below then rejects safely rather than trusting guessed metrics.
       const font = mark.width * 5;
       left -= font * 2;
-      right += font * (2 * mark.text!.length + 2);
+      right += font * (2 * mark.text.length + 2);
       top -= font * 2;
       bottom += font * 4;
     } else {

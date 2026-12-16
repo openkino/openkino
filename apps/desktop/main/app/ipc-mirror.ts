@@ -1,4 +1,4 @@
-import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron';
+import { ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
 
 /**
  * Records every ipcMain.handle registration so a browser client can call the same handlers.
@@ -46,7 +46,7 @@ export function mirrorSend(sender: WebContents, channel: string, args: unknown[]
     {
       ...eventFrom(sender),
       reply: (reply: string, ...values: unknown[]) => sender.send(reply, ...values),
-    } as unknown as IpcMainEvent,
+    },
     ...args,
   );
 }
@@ -54,7 +54,6 @@ export function mirrorSend(sender: WebContents, channel: string, args: unknown[]
 /** ipcRenderer.sendSync from `sender`: the ipcMain.on listener's event.returnValue. */
 export function mirrorSendSync(sender: WebContents, channel: string, args: unknown[]) {
   const event = { ...eventFrom(sender), returnValue: undefined as unknown };
-  if (!ipcMain.emit(channel, event as unknown as IpcMainEvent, ...args))
-    throw new Error(`No sync listener registered for '${channel}'`);
+  if (!ipcMain.emit(channel, event, ...args)) throw new Error(`No sync listener registered for '${channel}'`);
   return event.returnValue;
 }

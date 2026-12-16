@@ -242,9 +242,9 @@ describe('DesktopTelemetry', () => {
         dataRoot: dir,
         appVersion: '0.1.0',
         isEnabled: () => true,
-        fetch: (async () => {
+        fetch: async () => {
           throw new Error('ECONNREFUSED');
-        }) as typeof fetch,
+        },
         env: {},
       });
       expect(() => rejecting.capture('desktop_opened')).not.toThrow();
@@ -253,9 +253,9 @@ describe('DesktopTelemetry', () => {
         dataRoot: dir,
         appVersion: '0.1.0',
         isEnabled: () => true,
-        fetch: (() => {
+        fetch: () => {
           throw new Error('sync failure');
-        }) as typeof fetch,
+        },
         env: {},
       });
       expect(() => syncThrowing.capture('desktop_opened')).not.toThrow();
@@ -264,7 +264,7 @@ describe('DesktopTelemetry', () => {
         dataRoot: dir,
         appVersion: '0.1.0',
         isEnabled: () => true,
-        fetch: (async () => new Response('server error', { status: 500 })) as typeof fetch,
+        fetch: async () => new Response('server error', { status: 500 }),
         env: {},
       });
       expect(() => http500.capture('desktop_opened')).not.toThrow();

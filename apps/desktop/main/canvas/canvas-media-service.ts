@@ -172,7 +172,7 @@ export class CanvasMediaService {
       if (!asset || asset.kind !== 'image') throw new Error('图片来源已失效，请重新打开编辑器');
       const verify = await this.source(asset);
       const metadata = await sharp(asset.path, { limitInputPixels: 100_000_000 }).metadata();
-      const size = displayedImageSize(metadata.width!, metadata.height!, metadata.orientation);
+      const size = displayedImageSize(metadata.width, metadata.height, metadata.orientation);
       const next =
         alignment === 'move_into_frame'
           ? await moveNativeDoodlesIntoFrame(marks, ids, size)
@@ -459,7 +459,7 @@ export class CanvasMediaService {
                             const m = await sharp((original ?? asset).path, {
                               limitInputPixels: 100_000_000,
                             }).metadata();
-                            return displayedImageSize(m.width!, m.height!, m.orientation);
+                            return displayedImageSize(m.width, m.height, m.orientation);
                           })(),
                           signal,
                         ),

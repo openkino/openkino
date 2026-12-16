@@ -31,9 +31,9 @@ export function formatHandoff(unseen: AgentMessage[], transcriptPath: string, bu
   const kept = new Set<number>();
   let used = 0;
   const take = (index: number) => {
-    if (!entries[index] || kept.has(index) || used + entries[index]!.length > budget) return;
+    if (!entries[index] || kept.has(index) || used + entries[index].length > budget) return;
     kept.add(index);
-    used += entries[index]!.length;
+    used += entries[index].length;
   };
   take(unseen.findIndex((message, index) => message.role === 'user' && entries[index]));
   for (let index = entries.length - 1; index >= 0; index--) take(index);

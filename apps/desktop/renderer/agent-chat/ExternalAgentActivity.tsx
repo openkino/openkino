@@ -8,7 +8,7 @@ import { toolNameLabel } from '../../../../packages/shared/ipc/agent-tool-activi
 import { useDesktopLanguage, useDesktopMessage } from '../shared-ui/desktop-language';
 import '../canvas/external-agent-activity.css';
 
-const ActivityContext = createContext({ projectId: '', connected: false, touched: {} as Record<string, number> });
+const ActivityContext = createContext({ projectId: '', connected: false, touched: {} });
 const LineContext = createContext<{
   latest?: ExternalAgentActivityEvent;
   running: boolean;

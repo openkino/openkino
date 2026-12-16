@@ -338,7 +338,7 @@ export function SettingsModal({
     if (kind !== 'text') setProvider('openkino');
   };
   const agentSourceOption =
-    AGENT_SOURCE_OPTIONS.find(option => option.source === agentSource) ?? AGENT_SOURCE_OPTIONS[0]!;
+    AGENT_SOURCE_OPTIONS.find(option => option.source === agentSource) ?? AGENT_SOURCE_OPTIONS[0];
   const mergedAgentModels = (() => {
     const base = agentSourceOption.models;
     const cached = agentCachedModels[agentSource] ?? [];
@@ -663,7 +663,7 @@ export function SettingsModal({
                             setAgentSource(nextSource);
                             const nextOpt =
                               AGENT_SOURCE_OPTIONS.find(option => option.source === nextSource) ??
-                              AGENT_SOURCE_OPTIONS[0]!;
+                              AGENT_SOURCE_OPTIONS[0];
                             setAgentModel(
                               nextOpt.models[0]?.id ?? (nextSource === 'cloud' ? 'claude-sonnet-5-5' : 'acp-auto'),
                             );

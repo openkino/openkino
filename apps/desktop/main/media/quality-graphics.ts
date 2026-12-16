@@ -103,7 +103,7 @@ export async function measureGraphicSafety(options: {
   for (const { graphic, schedule } of schedules) {
     if (!graphic.draft.browser) continue;
     signal.throwIfAborted();
-    const browser = graphic.draft.browser!;
+    const browser = graphic.draft.browser;
     // The same saved source renders in the existing sandbox. Excluding marked
     // decoration is a measurement-only CSS change, never a saved draft edit.
     let renderer: QualityGraphicRenderer | undefined,

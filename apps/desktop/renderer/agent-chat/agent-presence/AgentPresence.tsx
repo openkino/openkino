@@ -126,7 +126,7 @@ export function useAgentCursorTarget(projectId: string | undefined, running: boo
     if (!running || !projectId) return setTarget(undefined);
     return window.studio.onAgentTouched!((touchedProjectId, nodeIds) => {
       if (touchedProjectId === projectId)
-        setTarget(previous => ({ nodeId: nodeIds[0]!, seq: (previous?.seq ?? 0) + 1 }));
+        setTarget(previous => ({ nodeId: nodeIds[0], seq: (previous?.seq ?? 0) + 1 }));
     });
   }, [projectId, running]);
   return running ? target : undefined;

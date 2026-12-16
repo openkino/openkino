@@ -87,7 +87,7 @@ export function measureLyricQuality(input: TimelineQualityInput): QualityMetric[
   const clock = qualitySongClock(doc, input.analysis),
     songOffset = clock.offset,
     inventory: { layerId: string; dataPath: string; text: string; role: string }[] = [];
-  if (clock.status === 'ambiguous') missing.push({ reason: clock.reason! });
+  if (clock.status === 'ambiguous') missing.push({ reason: clock.reason });
   for (const graphic of input.graphics) {
     try {
       const data = styleSchema.parse(extractStyleData(graphic.draft.browser?.script ?? ''));
@@ -335,7 +335,7 @@ export function measureLyricQuality(input: TimelineQualityInput): QualityMetric[
     }
     if (t.role === 'lyric') cursor = w.i + 1;
     if (clock.status === 'ambiguous') {
-      timingMissing.push({ ...t, reason: clock.reason! });
+      timingMissing.push({ ...t, reason: clock.reason });
       continue;
     }
     const errorFrames = Math.abs(t.time - w.start) * doc.fps,

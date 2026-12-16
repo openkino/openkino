@@ -1208,7 +1208,7 @@ async function renderCompositionLocal(options: RenderCompositionOptions): Promis
         );
         if (!decoded || offset) throw new Error('源完全没有可解码视频帧');
         shotTails[i] = path.join(directory, `shot-${i}.rgb`);
-        await fs.writeFile(shotTails[i]!, frame, { flag: 'wx' });
+        await fs.writeFile(shotTails[i], frame, { flag: 'wx' });
       } catch (error) {
         signal?.throwIfAborted();
         throw new Error(

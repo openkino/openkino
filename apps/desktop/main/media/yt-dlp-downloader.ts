@@ -129,7 +129,7 @@ const extensionKinds: Record<string, MediaKind> = {
 
 /** A response is a direct media file when its content type says so, or it is a generic binary whose file name has a media extension. */
 function directMedia(response: Response, url: URL): { name: string; kind: MediaKind } | undefined {
-  const type = (response.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
+  const type = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
   const disposition = response.headers.get('content-disposition') ?? '';
   const encoded = /filename\*=(?:UTF-8'')?([^;]+)/i.exec(disposition)?.[1],
     plain = /filename="?([^";]+)"?/i.exec(disposition)?.[1];
@@ -249,7 +249,7 @@ export async function downloadUrlMedia(input: DownloadUrlInput, signal?: AbortSi
         ? `下载得到 ${produced.map(name => path.extname(name) || name).join('、')} 文件，画布只支持 MP4/MOV/WebM 视频或 MP3/WAV/M4A/OGG 音频`
         : 'yt-dlp 未生成媒体文件',
     );
-  const file = path.join(input.workDir, files[0]!);
+  const file = path.join(input.workDir, files[0]);
   if (!(await stat(file)).size) throw new Error('下载文件为空');
   const media = await probe(file, signal);
   if (input.start === undefined && input.end === undefined) return file;

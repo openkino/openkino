@@ -32,14 +32,14 @@ const createChat = async (source: AgentChatState['source'], model: string) =>
   (await window.studio.agentInvoke!({
     method: 'createChat',
     source: model === 'external-form' ? defaultSource.source : source,
-    model: model === 'external-form' ? defaultSource.models[0]!.id : model,
+    model: model === 'external-form' ? defaultSource.models[0].id : model,
   })) as AgentChatState;
 const renameChat = async (chatId: string, title: string) =>
   (await window.studio.agentInvoke!({ chatId, method: 'renameChat', title })) as AgentChatState;
 const deleteChat = async (chatId: string) => {
   await window.studio.agentInvoke!({ chatId, method: 'deleteChat' });
 };
-const defaultSource = AGENT_SOURCE_OPTIONS[0]!;
+const defaultSource = AGENT_SOURCE_OPTIONS[0];
 
 /** A home task opens its own chat with the home-selected model; otherwise the
  * project's most recent chat, and a project without chats gets a new OpenKino Cloud chat

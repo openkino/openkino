@@ -853,11 +853,11 @@ export function createAgentChatService({
           }
           const fallback = defaultAgent?.() ?? {
             source: 'cloud' as const,
-            model: AGENT_SOURCE_OPTIONS[0]!.models[0]!.id,
+            model: AGENT_SOURCE_OPTIONS[0].models[0].id,
           };
           const option =
             AGENT_SOURCE_OPTIONS.find(item => item.source === (input.source ?? fallback.source)) ??
-            AGENT_SOURCE_OPTIONS[0]!;
+            AGENT_SOURCE_OPTIONS[0];
           const defaultModel = input.source ? (option.models[0]?.id ?? 'acp-auto') : fallback.model;
           const created = await chats.createChat(projectId, option.source, input.model ?? defaultModel);
           const chat = await chats.rename(projectId, created.sessionId, `外部 Agent · ${input.clientName ?? '未命名'}`);

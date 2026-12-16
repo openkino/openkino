@@ -441,7 +441,7 @@ export class OpenkinoMediaClient implements CloudTransport {
   private async resolveFetch(): Promise<typeof fetch> {
     if (this.options.fetchImpl) return this.options.fetchImpl;
     const { net } = await import('electron');
-    return (url, init) => net.fetch(url as string, init as Parameters<typeof net.fetch>[1]);
+    return (url, init) => net.fetch(url as string, init);
   }
 
   private async requestJson(

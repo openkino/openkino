@@ -102,10 +102,10 @@ export async function editLayeredImage(
       check();
       const baseMetadata = await sharp(base.path, { limitInputPixels: 100_000_000 }).metadata();
       check();
-      const old = displayedImageSize(baseMetadata.width!, baseMetadata.height!, baseMetadata.orientation);
+      const old = displayedImageSize(baseMetadata.width, baseMetadata.height, baseMetadata.orientation);
       const displayed = await sharp(asset.path, { limitInputPixels: 100_000_000 }).metadata();
       check();
-      const size = displayedImageSize(displayed.width!, displayed.height!, displayed.orientation);
+      const size = displayedImageSize(displayed.width, displayed.height, displayed.orientation);
       if (
         old.width !== size.width ||
         old.height !== size.height ||

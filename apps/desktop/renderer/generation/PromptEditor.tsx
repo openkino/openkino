@@ -1345,7 +1345,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, Props>(function Promp
                         props.project.assets[candidate.reference.assetId ?? '']?.kind === 'video' ? (
                           <VideoMentionThumbnail
                             id={candidate.reference.assetId!}
-                            url={props.project.assets[candidate.reference.assetId!]!.url}
+                            url={props.project.assets[candidate.reference.assetId!].url}
                             frame={candidate.frame ?? 'first'}
                           />
                         ) : candidate.thumbnail ? (

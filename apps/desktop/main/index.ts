@@ -883,7 +883,7 @@ function circularMenuAvatarIcon(dataUrl?: string): Electron.NativeImage | undefi
           bitmap[(y * size + x) * 4 + 3] = 0;
         } else if (dist > radius - 1) {
           const idx = (y * size + x) * 4 + 3;
-          bitmap[idx] = Math.round(bitmap[idx]! * (radius - dist));
+          bitmap[idx] = Math.round(bitmap[idx] * (radius - dist));
         }
       }
     }
@@ -1859,7 +1859,7 @@ async function initialize(): Promise<void> {
   const history = new HistoryService(store, () => language.read().locale);
   const downloads = new DesktopDownloads(store, {
     choosePath: async suggestedName => {
-      const result = await showSaveDialog(getWindow()!, {
+      const result = await showSaveDialog(getWindow(), {
         defaultPath: suggestedName,
       });
       return result.canceled ? undefined : result.filePath;
@@ -4498,7 +4498,7 @@ async function initialize(): Promise<void> {
   register('importMedia', async (kind?: unknown) => {
     if (kind !== undefined && kind !== 'image' && kind !== 'video') throw new Error('不支持的上传类型');
     const projectId = store.currentId;
-    const result = await showOpenDialog(getWindow()!, {
+    const result = await showOpenDialog(getWindow(), {
       properties: kind ? ['openFile'] : ['openFile', 'multiSelections'],
       filters: [
         {
@@ -4589,7 +4589,7 @@ async function initialize(): Promise<void> {
       .strict()
       .parse(request);
     requireProject(projectId);
-    const owner = getWindow()!.webContents;
+    const owner = getWindow().webContents;
     const project = store.get(projectId);
     const node = project.nodes.find(candidate => candidate.id === nodeId);
     if (!node?.html) throw new Error('网页节点不存在');
@@ -4604,7 +4604,7 @@ async function initialize(): Promise<void> {
       .parse(request);
     requireProject(projectId);
     const navigation = store.navigationToken;
-    const owner = getWindow()!.webContents;
+    const owner = getWindow().webContents;
     const project = store.get(projectId);
     const node = project.nodes.find(candidate => candidate.id === nodeId);
     if (!node?.html) throw new Error('网页节点不存在');
@@ -4621,7 +4621,7 @@ async function initialize(): Promise<void> {
       .strict()
       .parse(request);
     requireProject(projectId);
-    const owner = getWindow()!.webContents;
+    const owner = getWindow().webContents;
     const project = store.get(projectId);
     const node = project.nodes.find(candidate => candidate.id === nodeId);
     if (!node?.html) throw new Error('网页节点不存在');
@@ -4634,7 +4634,7 @@ async function initialize(): Promise<void> {
       .parse(request);
     requireProject(projectId);
     const navigation = store.navigationToken;
-    const owner = getWindow()!.webContents;
+    const owner = getWindow().webContents;
     const project = store.get(projectId);
     const node = project.nodes.find(candidate => candidate.id === nodeId);
     if (!node?.html) throw new Error('网页节点不存在');
@@ -4651,7 +4651,7 @@ async function initialize(): Promise<void> {
   });
   register('releaseCanvasHtmlCard', (request: unknown) => {
     const id = z.string().uuid().parse(request);
-    webpageCards!.release(getWindow()!.webContents, id);
+    webpageCards!.release(getWindow().webContents, id);
   });
   register('pickImportFiles', async () => {
     const result = await showOpenDialog(getWindow(), {
@@ -4710,7 +4710,7 @@ async function initialize(): Promise<void> {
     const contact = typeof input?.contact === 'string' ? input.contact.trim().slice(0, 200) : '';
     const screenshots =
       Array.isArray(input?.screenshots) && input.screenshots.every(file => typeof file === 'string')
-        ? (input.screenshots as string[])
+        ? input.screenshots
         : [];
     const includeLogs = input?.includeLogs !== false;
     if (!description || description.length > 2000) throw new Error('无效的反馈内容');

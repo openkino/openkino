@@ -120,7 +120,7 @@ function send(batch: Batch, channel: string, ...args: unknown[]) {
 
 async function display(batch: Batch) {
   const { parent } = batch;
-  const first = () => batch.entries.values().next().value as Pending | undefined;
+  const first = () => batch.entries.values().next().value;
   if (!first() || batch.settled) return settle(batch);
   if (parent.isDestroyed()) return closeAll(batch);
   try {

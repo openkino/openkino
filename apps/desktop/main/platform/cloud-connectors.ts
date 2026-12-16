@@ -680,7 +680,7 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
       if (!matched) throw new CloudConnectorError('ACCOUNT_NOT_FOUND', `找不到指定的 Google Drive 账号：${accountId}`);
       return matched;
     }
-    return status.accounts[0]!;
+    return status.accounts[0];
   };
 
   const listGoogleDriveFiles = async (

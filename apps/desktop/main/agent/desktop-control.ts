@@ -168,7 +168,7 @@ function withBindingSchema(input: Tool['inputSchema']): Tool['inputSchema'] {
     ...extend(input),
     type: 'object',
     required: [...(input.required ?? []), 'bindingId'],
-  } as Tool['inputSchema'];
+  };
 }
 
 /** The exact tools/list of a desktop control; the build-time snapshot served before the app starts uses the same function. */

@@ -211,7 +211,7 @@ export class CanvasStepRuns {
           itemId: item.itemId,
           status: item.status,
           steps: item.steps.map((step, i) => {
-            const plan = entry!.journal.plan.steps[i];
+            const plan = entry.journal.plan.steps[i];
             return {
               stepId: step.stepId,
               operation: plan.operation,
@@ -525,6 +525,8 @@ export class CanvasStepRuns {
                   receipt && receipt.state !== 'failed' ? 'uncertain' : signal.aborted ? 'interrupted' : 'failed';
             }
             await this.save(entry);
+            // capture() may have set the status to completed, but the earlier branch narrowed it.
+            // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
             if ((state as StepState).status !== 'completed') break;
           }
           item.status = this.itemStatus(

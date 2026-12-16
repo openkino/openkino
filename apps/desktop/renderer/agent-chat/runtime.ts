@@ -191,7 +191,7 @@ export function useAgentChatIpcRuntime(initialState: AgentChatState, onSelectSou
         const from = itemsRef.current.findIndex(item => item.id === fromId);
         const to = itemsRef.current.findIndex(item => item.id === toId);
         const next = [...itemsRef.current];
-        next.splice(to, 0, next.splice(from, 1)[0]!);
+        next.splice(to, 0, next.splice(from, 1)[0]);
         writeItems(next);
       },
       remove: id => writeItems(without(id)),

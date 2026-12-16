@@ -113,7 +113,7 @@ export function groupGenerationModels<T extends MenuModel>(items: readonly T[]):
   });
   const vendorRank = (item: T) => {
     const key = modelVendor(item.id, item.label)?.key ?? item.id;
-    const fixed = VENDOR_ORDER.indexOf(key as GenerationVendorKey);
+    const fixed = VENDOR_ORDER.indexOf(key);
     return fixed >= 0 ? fixed : VENDOR_ORDER.length + firstSeen.get(key)!;
   };
   const groups = new Map<string, T[]>();

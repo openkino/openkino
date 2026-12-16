@@ -366,7 +366,7 @@ export class NativeVisionIndex {
       if (this.active(this.options.getProject(projectId))) throw new NativeProductionWait();
       const result = await this.runProcess(input, combined, videoFd);
       if (result && typeof result === 'object' && 'deferred' in result) {
-        const reason = (result as { deferred: unknown }).deferred;
+        const reason = result.deferred;
         if (reason === 'thermal' || reason === 'lowPower') throw new NativeResourceWait(reason);
       }
       return result;
@@ -601,7 +601,7 @@ export class NativeVisionIndex {
           if (s.status.state !== 'enabled') return;
           const latest = this.options.getProject(id);
           if (
-            !this.assets(latest).some(a => a.id === target!.id && a.path === target!.path) ||
+            !this.assets(latest).some(a => a.id === target.id && a.path === target.path) ||
             (await this.source(target)).identity !== source.identity
           )
             continue;

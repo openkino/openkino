@@ -36,11 +36,11 @@ function safeParseJson(value: unknown): unknown {
  */
 export function canonicalToolName(name: string): string {
   const claude = /^mcp__.+?__(.+)$/.exec(name);
-  if (claude) return claude[1]!;
+  if (claude) return claude[1];
   const codex = /^mcp\.[^.]+\.(.+)$/.exec(name);
-  if (codex) return codex[1]!;
+  if (codex) return codex[1];
   const dotted = /^(?:openkino|openkino_desktop)\.(.+)$/.exec(name);
-  if (dotted) return dotted[1]!;
+  if (dotted) return dotted[1];
   if (name === 'View Image' || name.startsWith('View Image ')) return 'View Image';
   if (name === 'Editing files') return 'Edit';
   if (!/^[A-Za-z][\w-]*$/.test(name)) return 'Bash';
@@ -204,7 +204,7 @@ function readableToolName(name: string): string {
 }
 
 function stepMessage(tools: ToolActivity[], state: StepState, locale: DesktopLocale): string {
-  const first = tools[0]!;
+  const first = tools[0];
   const resolved = resolveStep(first);
   if (!resolved)
     return desktopMessage(locale, 'agentActivity.step.unknown', { state, name: readableToolName(first.name) });
@@ -228,7 +228,7 @@ const SUMMARY_CLAUSES = 3;
 function groupSummary(tools: ToolActivity[], locale: DesktopLocale): string {
   const finished = tools.filter(tool => settledStatus(tool) === 'completed');
   if (finished.length === 0) return desktopMessage(locale, 'agentActivity.summary.none');
-  if (finished.length === 1) return toolLabel(finished[0]!, 'done', locale);
+  if (finished.length === 1) return toolLabel(finished[0], 'done', locale);
   const groups = new Map<string, ToolActivity[]>();
   for (const tool of finished) {
     const key = resolveStep(tool)?.id ?? `tool:${tool.name}`;
@@ -236,7 +236,7 @@ function groupSummary(tools: ToolActivity[], locale: DesktopLocale): string {
   }
   const clauses = [...groups.values()].map(calls => {
     const label = stepMessage(calls, 'done', locale);
-    return calls.length > 1 && resolveStep(calls[0]!)?.id !== 'editor.timeline'
+    return calls.length > 1 && resolveStep(calls[0])?.id !== 'editor.timeline'
       ? desktopMessage(locale, 'agentActivity.summary.repeat', { label, count: calls.length })
       : label;
   });
@@ -323,7 +323,7 @@ export function summarizeToolArgs(toolName: string, args: unknown): string {
   const record = toRecord(args);
   if (!record) return '';
   const identifying = COMMAND_TOOLS.has(toolName) ? getStringArg(record, 'command') : formatToolArgs(toolName, args);
-  const oneLine = identifying.replace(/^\$ /, '').split('\n')[0]!;
+  const oneLine = identifying.replace(/^\$ /, '').split('\n')[0];
   if (TOOL_ARG_FORMATTERS[toolName]) return truncate(oneLine, 120);
   return truncate(
     Object.entries(record)
@@ -503,7 +503,7 @@ function readResultField(result: unknown, key: string): string | undefined {
     }
     const record = toRecord(value);
     if (!record) continue;
-    if (typeof record[key] === 'string') return record[key] as string;
+    if (typeof record[key] === 'string') return record[key];
     pending.push(
       ...[record.structuredContent, record.content, record.text, record.result].filter(entry => entry !== undefined),
     );
@@ -514,9 +514,9 @@ function readResultField(result: unknown, key: string): string | undefined {
 function answerFileReferences(text: string) {
   const found: string[] = [];
   for (const match of text.matchAll(/\]\(([^)\s]+)\)/g))
-    if (!NON_FILE_LINK.test(match[1]!) && TURN_MEDIA_FILE.test(match[1]!)) found.push(match[1]!);
+    if (!NON_FILE_LINK.test(match[1]) && TURN_MEDIA_FILE.test(match[1])) found.push(match[1]);
   for (const match of text.matchAll(/`([^`\n]{1,1024})`/g))
-    if (TURN_MEDIA_FILE.test(match[1]!.trim()) && !/\s/.test(match[1]!.trim())) found.push(match[1]!.trim());
+    if (TURN_MEDIA_FILE.test(match[1].trim()) && !/\s/.test(match[1].trim())) found.push(match[1].trim());
   return found;
 }
 

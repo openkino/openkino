@@ -123,7 +123,7 @@ export class AcpRuntime implements AgentRuntime {
 
   private async wait<T>(operation: Promise<T>): Promise<T> {
     try {
-      return (await Promise.race([operation, this.childFailure as Promise<never>])) as T;
+      return await Promise.race([operation, this.childFailure as Promise<never>]);
     } catch (error) {
       await new Promise(resolve => setTimeout(resolve, 10));
       if (this.child?.exitCode !== null || this.child?.signalCode || this.child?.stdout?.destroyed) {
@@ -680,14 +680,11 @@ export class AcpRuntime implements AgentRuntime {
     }
     if (!this.steerable) return false;
     const result: any = await this.wait(
-      this.connection.agent.request(
-        '_session/steering' as never,
-        {
-          sessionId: this.session.sessionId,
-          prompt: [{ type: 'text', text }],
-          _meta: { steering: { idleBehavior: 'promptRequired' } },
-        } as never,
-      ),
+      this.connection.agent.request('_session/steering', {
+        sessionId: this.session.sessionId,
+        prompt: [{ type: 'text', text }],
+        _meta: { steering: { idleBehavior: 'promptRequired' } },
+      }),
     );
     if (result.outcome === 'promptRequired') return false;
     await this.openSteer(text, references);
@@ -761,7 +758,7 @@ export class AcpRuntime implements AgentRuntime {
         ...cloud.models.filter(model => !model.id.includes('claude')),
       ];
       const initialModel =
-        this.model !== 'default' && models.some(model => model.id === this.model) ? this.model : models[0]!.id;
+        this.model !== 'default' && models.some(model => model.id === this.model) ? this.model : models[0].id;
       // No pi network activity of its own (model catalog refresh, version check, telemetry): only the chosen endpoint is contacted.
       Object.assign(env, {
         PI_OFFLINE: '1',
@@ -814,7 +811,7 @@ export class AcpRuntime implements AgentRuntime {
       });
     });
     const stream = ndJsonStream(Writable.toWeb(this.child.stdin!) as any, Readable.toWeb(this.child.stdout!) as any);
-    const app = client({ name: 'openkino-agent' } as any);
+    const app = client({ name: 'openkino-agent' });
     app.onRequest(methods.client.session.requestPermission, ({ params }) => this.answerPermission(params));
     app.onRequest(methods.client.fs.readTextFile, async () => ({ content: '' }));
     app.onRequest(methods.client.fs.writeTextFile, async () => ({}));

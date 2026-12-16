@@ -154,7 +154,7 @@ async function createMockCloudServer(options: { authToken: string; samplePng: Bu
 
     const deleteMatch = /^\/api\/connectors\/oauth\/google-drive\/([^/]+)$/.exec(url.pathname);
     if (req.method === 'DELETE' && deleteMatch) {
-      const accountId = decodeURIComponent(deleteMatch[1]!);
+      const accountId = decodeURIComponent(deleteMatch[1]);
       state.disconnectedIds.push(accountId);
       state.accounts = state.accounts.filter(acc => acc.id !== accountId);
       sendJson(200, { ok: true, disconnected: true, provider: 'google-drive', accountId });
@@ -190,7 +190,7 @@ async function createMockCloudServer(options: { authToken: string; samplePng: Bu
 
     const pickerPollMatch = /^\/api\/connectors\/google-drive\/picker\/session\/([^/]+)$/.exec(url.pathname);
     if (req.method === 'GET' && pickerPollMatch) {
-      const sessionId = decodeURIComponent(pickerPollMatch[1]!);
+      const sessionId = decodeURIComponent(pickerPollMatch[1]);
       const session = state.pickerSessions.get(sessionId);
       if (!session) {
         sendJson(404, { error: 'picker_session_not_found' });
@@ -272,7 +272,7 @@ async function createMockCloudServer(options: { authToken: string; samplePng: Bu
       // Drive files.get metadata or alt=media
       const fileGetMatch = /^\/drive\/v3\/files\/([^/]+)$/.exec(parsedTarget.pathname);
       if (targetMethod === 'GET' && parsedTarget.origin === 'https://www.googleapis.com' && fileGetMatch) {
-        const fileId = decodeURIComponent(fileGetMatch[1]!);
+        const fileId = decodeURIComponent(fileGetMatch[1]);
         const file = state.files.get(fileId);
         if (!file) {
           sendJson(404, { error: 'file_not_found' });

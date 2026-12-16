@@ -206,7 +206,7 @@ describe('OpenKino 0.1.5 cloud generation resilience', () => {
     const recovered = await service2.waitForTask(submitted.id, reopened.current.id);
     expect(recovered.status).toBe('succeeded');
     expect(recovered.resultAssetIds).toHaveLength(1);
-    expect(reopened.current.assets[recovered.resultAssetIds[0]!]).toBeDefined();
+    expect(reopened.current.assets[recovered.resultAssetIds[0]]).toBeDefined();
     expect(pollCalls).toBe(4);
     // Never resubmitted a second paid POST.
     expect(postHeaders).toHaveLength(1);
@@ -431,7 +431,7 @@ describe('OpenKino 0.1.5 cloud generation resilience', () => {
     expect(videoDownloads).toBe(1);
     const lastFrameNodes = store.current.nodes.filter(n => n.kind === 'image' && n.title.includes('Last frame'));
     expect(lastFrameNodes).toHaveLength(deleted ? 0 : 1);
-    const frameId = deleted ? store.current.library[0] : lastFrameNodes[0]!.assetId;
+    const frameId = deleted ? store.current.library[0] : lastFrameNodes[0].assetId;
     expect(store.current.assets[frameId!]?.kind).toBe('image');
   });
 
@@ -497,8 +497,8 @@ describe('OpenKino 0.1.5 cloud generation resilience', () => {
     expect(doneA.status).toBe('failed');
     expect(doneA.error).toContain('第 2 张参考图上传失败，未扣费，可重试');
     expect(uploadedMeta[0]).toMatchObject({ contentType: 'image/jpeg' });
-    expect(uploadedMeta[0]!.maxEdge).toBeLessThanOrEqual(2048);
-    expect(uploadedMeta[0]!.bytes).toBeLessThan(largePng.length);
+    expect(uploadedMeta[0].maxEdge).toBeLessThanOrEqual(2048);
+    expect(uploadedMeta[0].bytes).toBeLessThan(largePng.length);
 
     // Case B (#6): user edits node prompt while reference upload is in flight -> revalidation blocks paid POST.
     let mutateOnce = true;
@@ -980,7 +980,7 @@ describe('OpenKino 0.1.5 cloud generation resilience', () => {
       new AbortController().signal,
     );
     expect(takenCalls).toHaveLength(1);
-    expect(takenCalls[0]!.itemPath).toBe('openfilm/text/lower-simple');
+    expect(takenCalls[0].itemPath).toBe('openfilm/text/lower-simple');
     expect(addResult.structuredContent).toMatchObject({
       itemPath: 'openfilm/text/lower-simple',
       clip: expect.objectContaining({ src: 'saved/openfilm-text-lower-simple/lower-simple.html' }),
@@ -1095,7 +1095,7 @@ describe('OpenKino 0.1.5 cloud generation resilience', () => {
       new AbortController().signal,
     );
     const readRes = await bound.call('canvas_read_nodes', { nodeIds: [voiceTarget.id] });
-    const voiceVersion = (readRes.structuredContent as { nodes: Array<{ version: string }> }).nodes[0]!.version;
+    const voiceVersion = (readRes.structuredContent as { nodes: Array<{ version: string }> }).nodes[0].version;
     const linkRes = await bound.call('canvas_set_references', {
       operationId: randomUUID(),
       nodeId: voiceTarget.id,
@@ -1160,7 +1160,7 @@ describe('OpenKino 0.1.5 cloud generation resilience', () => {
 
     const voiceTask = await service.generate(voiceTarget.id, true);
     expect((await service.waitForTask(voiceTask.id, store.current.id)).status).toBe('succeeded');
-    expect(postBodies[0]!.body).toMatchObject({
+    expect(postBodies[0].body).toMatchObject({
       model: 'seed-voice',
       video_urls: ['https://desktop.openkino.app/v1/media/staged-1'],
       audio_urls: ['https://desktop.openkino.app/v1/media/staged-2'],
@@ -1175,7 +1175,7 @@ describe('OpenKino 0.1.5 cloud generation resilience', () => {
     expect(
       generationPreflightIssue(
         'audio',
-        stemsTarget.config!,
+        stemsTarget.config,
         '',
         [{ edgeId: 'e-1', sourceNodeId: voiceRef.id, role: 'reference', assetId: wavAsset.id }],
         store.current.assets,
@@ -1187,7 +1187,7 @@ describe('OpenKino 0.1.5 cloud generation resilience', () => {
     expect(stemsDone.status).toBe('succeeded');
     expect(stemsDone.resultAssetIds).toHaveLength(2);
     // Empty prompt is cleanly omitted from wire request body for seed-stems.
-    expect(postBodies[1]!.body).toEqual({
+    expect(postBodies[1].body).toEqual({
       model: 'seed-stems',
       audio_urls: ['https://desktop.openkino.app/v1/media/staged-2'],
       output_format: 'wav',

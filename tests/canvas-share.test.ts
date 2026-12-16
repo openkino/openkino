@@ -128,7 +128,7 @@ test('single HTML node share in page mode generates and uploads a 1200x630 JPEG 
     expect(webpBlob).toBeDefined();
     expect(jpegCover?.data).toBeInstanceOf(Buffer);
 
-    const coverMeta = await sharp(jpegCover!.data!).metadata();
+    const coverMeta = await sharp(jpegCover!.data).metadata();
     expect(coverMeta.format).toBe('jpeg');
     expect(coverMeta.width).toBe(1200);
     expect(coverMeta.height).toBe(630);
@@ -273,8 +273,8 @@ test("passing description: '' explicitly sends description: '' to clear cloud de
       viewMode: 'page',
       description: '',
     });
-    expect('description' in bodies[1]!).toBe(true);
-    expect(bodies[1]!.description).toBe('');
+    expect('description' in bodies[1]).toBe(true);
+    expect(bodies[1].description).toBe('');
     expect(cleared.description).toBeNull();
 
     // Re-publish with undefined omits description from the request body.
@@ -284,7 +284,7 @@ test("passing description: '' explicitly sends description: '' to clear cloud de
       title: 'Report',
       viewMode: 'page',
     });
-    expect('description' in bodies[2]!).toBe(false);
+    expect('description' in bodies[2]).toBe(false);
   } finally {
     await rm(dataRoot, { recursive: true, force: true });
   }

@@ -84,7 +84,7 @@ export function RailBrandMenu({
       onMouseEnter={scheduleOpen}
       onMouseLeave={scheduleClose}
       onBlur={event => {
-        if (!rootRef.current?.contains(event.relatedTarget as Node | null)) {
+        if (!rootRef.current?.contains(event.relatedTarget)) {
           clearTimers();
           setOpen(false);
         }

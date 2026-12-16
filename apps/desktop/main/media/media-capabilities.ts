@@ -102,7 +102,7 @@ export function preflightProcessMedia(
   const contract = available.outputs.find(o => o.kind === output.kind && o.container === container);
   if (!contract?.supported) fail(`当前运行时不支持 ${output.kind}/${container} 输出`);
   const selected = contract!;
-  const codec = output.codec ?? selected.defaultCodec!;
+  const codec = output.codec ?? selected.defaultCodec;
   if (!(selected.codecs as readonly string[]).includes(codec))
     fail(`编码器 ${codec} 不可用或不支持容器 ${container}；此容器允许 ${selected.codecs.join(', ') || '无'}`);
   return { container, codec, audioCodec: selected.defaultAudioCodec, alternatives };

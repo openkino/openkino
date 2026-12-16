@@ -138,7 +138,7 @@ export function createCanvasLocalView(options: {
       }
       media.set(id, item);
     }
-    return buildShareManifest(project as Project, media, project.updatedAt);
+    return buildShareManifest(project, media, project.updatedAt);
   };
 
   const preview = (asset: MediaAsset, mtimeMs: number) => {
@@ -328,7 +328,7 @@ export function createCanvasLocalView(options: {
         }
         const html = (await fs.readFile(path.join(options.web.distDirectory, 'index.html'), 'utf8')).replace(
           '<head>',
-          `<head><meta name="openkino-desktop-id" content="${escapeHtml(await options.web.desktopIdFor(parts[1]!))}"><meta name="openkino-platform" content="${process.platform}"><script src="/static/web-shim.js"></script>`,
+          `<head><meta name="openkino-desktop-id" content="${escapeHtml(await options.web.desktopIdFor(parts[1]))}"><meta name="openkino-platform" content="${process.platform}"><script src="/static/web-shim.js"></script>`,
         );
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         response.end(html);
@@ -345,8 +345,8 @@ export function createCanvasLocalView(options: {
       await sendFile(request, response, resolved, DIST_TYPES[path.extname(resolved)] ?? 'application/octet-stream');
       return;
     }
-    if (parts[0] === 'static' && parts.length === 2 && STATIC_FILES[parts[1]!]) {
-      await sendFile(request, response, path.join(options.staticDirectory, parts[1]!), STATIC_FILES[parts[1]!]!);
+    if (parts[0] === 'static' && parts.length === 2 && STATIC_FILES[parts[1]]) {
+      await sendFile(request, response, path.join(options.staticDirectory, parts[1]), STATIC_FILES[parts[1]]);
       return;
     }
     if (parts[0] !== 'v' || !PROJECT_ID.test(projectId)) {
@@ -391,8 +391,8 @@ export function createCanvasLocalView(options: {
       return;
     }
     if (parts.length === 4 && parts[2] === 'a') {
-      const isPreview = parts[3]!.endsWith('.p');
-      const asset = project.assets[isPreview ? parts[3]!.slice(0, -2) : parts[3]!];
+      const isPreview = parts[3].endsWith('.p');
+      const asset = project.assets[isPreview ? parts[3].slice(0, -2) : parts[3]];
       const stat = asset && (await fs.stat(asset.path).catch(() => undefined));
       if (!asset || !stat?.isFile()) {
         response.writeHead(404).end();

@@ -1,7 +1,7 @@
 import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
 import { useEffect, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react';
 import { X, Undo2, Redo2, LoaderCircle, Check } from 'lucide-react';
-import type { CanvasNode, MediaAsset, Project } from '../../../../packages/shared/ipc/types';
+import type { CanvasNode, Project } from '../../../../packages/shared/ipc/types';
 import type { CutoutPreview, CutoutStroke, CutoutDetail } from '../../../../packages/shared/media/image-cutout';
 import { registerProjectDraft } from './draft-registry';
 import { Modal, uid } from './ui';
@@ -34,7 +34,7 @@ export function ImageCutoutEditor({ project, node, onClose, onCreated, notify }:
   const [source] = useState(() => ({
     projectId: project.id,
     nodeId: node.id,
-    asset: project.assets[node.assetId!] as MediaAsset,
+    asset: project.assets[node.assetId!],
   }));
   const [preview, setPreview] = useState<CutoutPreview>();
   const previewRef = useRef<CutoutPreview | undefined>(undefined);

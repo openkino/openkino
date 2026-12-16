@@ -212,7 +212,7 @@ function NumberField({
           min={field.min}
           max={field.max}
           step={field.step}
-          value={(value as string) ?? ''}
+          value={value ?? ''}
           onChange={event => {
             const next = event.target.value;
             onChange(() => next);

@@ -64,8 +64,8 @@ export function resolveDefaultAgentSelection(settings?: { agentSource?: AgentSou
   source: AgentSource;
   model: string;
 } {
-  const source: AgentSource = isAgentSource(settings?.agentSource) ? settings.agentSource : AGENT_SOURCES[0]!;
-  const option = AGENT_SOURCE_OPTIONS.find(item => item.source === source) ?? AGENT_SOURCE_OPTIONS[0]!;
+  const source: AgentSource = isAgentSource(settings?.agentSource) ? settings.agentSource : AGENT_SOURCES[0];
+  const option = AGENT_SOURCE_OPTIONS.find(item => item.source === source) ?? AGENT_SOURCE_OPTIONS[0];
   const explicitModel = typeof settings?.agentModel === 'string' ? settings.agentModel.trim() : '';
   const fallbackModel = option.models[0]?.id ?? (source === 'cloud' ? 'claude-sonnet-5-5' : 'acp-auto');
   return { source, model: explicitModel || fallbackModel };

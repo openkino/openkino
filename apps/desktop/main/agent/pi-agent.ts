@@ -149,11 +149,11 @@ async function open(client: any, params: { cwd: string; mcpServers: any[]; sessi
   const settingsManager = SettingsManager.inMemory({
     httpIdleTimeoutMs: WAIT_MS,
     retry: { enabled: false, maxRetries: 0, provider: { maxRetries: 0 } },
-  } as never);
+  });
   // Stock Windows machines have PowerShell, not Git Bash; pi-coding-agent's default bash tool fails without bash.exe.
   const defaultTools =
     process.platform === 'win32' ? ['-bash', '+powershell', '+grep', '+find', '+ls'] : ['+grep', '+find', '+ls'];
-  settingsManager.applyOverrides({ defaultTools } as never);
+  settingsManager.applyOverrides({ defaultTools });
   let sessionId = '';
   const send: Send = update => {
     void client.notify(methods.client.session.update, { sessionId, update });
@@ -201,7 +201,7 @@ async function open(client: any, params: { cwd: string; mcpServers: any[]; sessi
         },
       },
     ],
-  } as never);
+  });
   await resourceLoader.reload();
   const { session } = await createAgentSession({
     cwd: params.cwd,

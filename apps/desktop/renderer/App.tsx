@@ -1410,7 +1410,7 @@ export function App() {
       if (
         pinColor &&
         (!nodePins(fresh.nodes.find(node => node.id === nodeId)!).includes(pinColor) ||
-          !nodePins(projectRef.current!.nodes.find(node => node.id === nodeId)!).includes(pinColor))
+          !nodePins(projectRef.current.nodes.find(node => node.id === nodeId)!).includes(pinColor))
       )
         return fail({ id: 'canvas.locate.pinChanged' });
       if (hasProjectDrafts(source.id)) return fail({ id: 'canvas.locate.newDraft' });
@@ -1418,7 +1418,7 @@ export function App() {
       // Retain the validated current revision so a locate does not invalidate
       // every canvas/media/group memo just to move the camera. Newer native
       // revisions still replace the renderer snapshot before focusing.
-      const current = projectRef.current!;
+      const current = projectRef.current;
       const target = fresh.revision === current.revision ? current : fresh;
       if (target !== current) receive(target);
       recordViewport(viewportHistory.current, source.id, viewportRef.current);

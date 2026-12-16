@@ -62,5 +62,5 @@ export async function requestOpenkinoQuote(
 
 async function electronFetch(): Promise<typeof fetch> {
   const { net } = await import('electron');
-  return (url, init) => net.fetch(url as string, init as Parameters<typeof net.fetch>[1]);
+  return (url, init) => net.fetch(url as string, init);
 }

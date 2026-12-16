@@ -57,7 +57,7 @@ describe('agent model-error recovery and Antigravity write guidance', () => {
     const onOpus = {
       options: [
         {
-          ...antigravityCatalog.options[0]!,
+          ...antigravityCatalog.options[0],
           currentValue: 'claude-opus-5-5',
         },
       ],

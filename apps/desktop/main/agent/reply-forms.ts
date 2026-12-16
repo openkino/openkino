@@ -60,7 +60,7 @@ export class AgentReplyForms {
               .filter(
                 node =>
                   node.assetId &&
-                  field.accept.includes(project.assets[node.assetId]!.kind as FileField['accept'][number]),
+                  field.accept.includes(project.assets[node.assetId].kind as FileField['accept'][number]),
               )
               .map(node => ({ nodeId: node.id }));
       const options = await Promise.all(
@@ -158,7 +158,7 @@ export class AgentReplyForms {
         }
         return { ...item };
       });
-      content[field.key] = array ? selected : selected[0]!;
+      content[field.key] = array ? selected : selected[0];
     }
     const dir = join(this.options.dataRoot, 'agent', 'projects', form.projectId, 'chats', chatId, 'attachments');
     for (const selected of Object.values(content))

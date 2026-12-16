@@ -59,7 +59,7 @@ socket.addEventListener('message', event => {
       return;
     }
     if (message.channel === 'openkino-web:download') {
-      downloadSavedFile(project[1]!, token, message.args[0] as string);
+      downloadSavedFile(project[1], token, message.args[0] as string);
       return;
     }
     listeners.get(message.channel)?.forEach(listener => listener({}, ...message.args));

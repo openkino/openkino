@@ -229,11 +229,11 @@ export function AgentComposer({
         event.preventDefault();
         const next = Math.max(-1, Math.min(history.length - 1, historyIndex + (event.key === 'ArrowUp' ? 1 : -1)));
         setHistoryIndex(next);
-        setDocument(promptDocumentFromText(next < 0 ? '' : history[history.length - 1 - next]!));
+        setDocument(promptDocumentFromText(next < 0 ? '' : history[history.length - 1 - next]));
         return;
       }
       // Only a leading slash is a command; a slash inside a sentence is just text.
-      if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !root.textContent!.trim()) {
+      if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !root.textContent.trim()) {
         setSlashIndex(0);
         setSlashOpen(true);
       }
@@ -393,7 +393,7 @@ export function AgentComposer({
                   count: slashItems.length,
                   selectedIndex: selectedSlashIndex,
                   onHighlight: setSlashIndex,
-                  onSelect: index => chooseSlash(slashItems[index]!.insert),
+                  onSelect: index => chooseSlash(slashItems[index].insert),
                   onClose: () => setSlashOpen(false),
                 }
               : undefined

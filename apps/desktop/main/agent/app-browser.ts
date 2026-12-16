@@ -894,7 +894,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
     const verdict = permission(name, page);
     if (verdict !== 'ask' || !page.site) return verdict === 'allow';
     const site = page.site;
-    const keys = permissionKeys(name, details as { mediaTypes?: string[] });
+    const keys = permissionKeys(name, details);
     if (keys.some(key => answers[site]?.[key] === 'deny' || entry.tab.refusedHere.has(key))) return false;
     const open = keys.filter(key => answers[site]?.[key] !== 'allow');
     if (open.length) {
@@ -1089,7 +1089,7 @@ export function createAppBrowser(o: AppBrowserOptions) {
   app.on('select-client-certificate', (event, contents, _url, _list, callback) => {
     if (!contents || !byContents.has(contents.id)) return;
     event.preventDefault();
-    (callback as (certificate?: Electron.Certificate) => void)();
+    callback();
   });
   app.on('certificate-error', (event, contents, _url, _error, _certificate, callback) => {
     if (!byContents.has(contents.id)) return;

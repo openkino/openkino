@@ -8,7 +8,6 @@ import {
   isCloudConnectorId,
   type CloudConnectorId,
   type ConnectorStatus,
-  type UnifiedConnectorId,
 } from '../../../../packages/shared/ipc/connectors';
 import { desktopHostSettingsCopy } from '../../../../packages/shared/i18n/desktop-host-settings-copy';
 import { AgentSourceIcon } from '../agent-chat/AgentModelMenu';
@@ -98,7 +97,7 @@ export function HomePlugins({ onSettings, onExternalAgent }: { onSettings?: () =
       <h2>{serviceCopy.title}</h2>
       <div className='home-plugin-grid' data-testid='home-plugins-creative-services'>
         {serviceRows.map(item => {
-          const id = item.id as UnifiedConnectorId;
+          const id = item.id;
           const isCloud = item.kind === 'cloud_oauth' || isCloudConnectorId(id);
           const primaryAccount = item.accounts?.[0];
           const status = item.requiresSignIn

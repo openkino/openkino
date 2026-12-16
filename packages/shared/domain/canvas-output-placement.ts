@@ -205,7 +205,7 @@ export function placeCanvasOutputs(
       newGroup = frame;
     } else {
       const ancestors = new Set<string>();
-      for (let parent = target; parent; parent = project.nodes.find(n => n.id === parent!.parentId))
+      for (let parent = target; parent; parent = project.nodes.find(n => n.id === parent.parentId))
         ancestors.add(parent.id);
       placed = avoidMediaOverlap(
         placed,

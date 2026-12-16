@@ -198,11 +198,11 @@ it('reads the gateway model contract and updates the shared source', async () =>
   catalog.data.find(m => m.kind === 'chat')!.name = 'Gateway renamed chat model';
   await fetchOpenkinoCatalog({
     apiKey: 'mock-session',
-    fetchImpl: (async (url, init) => {
+    fetchImpl: async (url, init) => {
       expect(url).toBe('https://desktop.openkino.app/v1/models');
       expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer mock-session');
       return Response.json(catalog);
-    }) as typeof fetch,
+    },
   });
   expect(openkinoCatalog()).toEqual(catalog);
   expect(
@@ -215,13 +215,13 @@ it('reads the gateway model contract and updates the shared source', async () =>
   expect(AGENT_SOURCE_OPTIONS[0].models[0].label).toBe('Gateway renamed chat model');
   expect(openkinoModelSpec('openkino/magi-2')!.durations.at(-1)).toBe(29);
   expect(generationModel('video', 'openkino/magi-2')!.durations.at(-1)).toBe(29);
-  expect(openkinoCloud.defaultVideoModels!.find(m => m.id === 'openkino/magi-2')!.maxDuration).toBe(29);
+  expect(openkinoCloud.defaultVideoModels.find(m => m.id === 'openkino/magi-2')!.maxDuration).toBe(29);
 });
 it('surfaces gateway errors without substituting the bundled catalog', async () => {
   await expect(
     fetchOpenkinoCatalog({
       apiKey: 'mock-session',
-      fetchImpl: (async () => new Response('catalog rejected', { status: 503 })) as typeof fetch,
+      fetchImpl: async () => new Response('catalog rejected', { status: 503 }),
     }),
   ).rejects.toThrow('catalog rejected');
 });

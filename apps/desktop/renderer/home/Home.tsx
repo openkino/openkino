@@ -311,9 +311,9 @@ export function Home({
       setModel(lastHomeStatus.explicitModel);
     },
     setConfigOption: async (id: string, value: string) => {
-      await window.studio.agentInvoke!({ method: 'setDefaultConfig', source: source!, id, value });
-      const current = lastHomeStatus.defaults[source!]!;
-      keepDefaults(source!, {
+      await window.studio.agentInvoke!({ method: 'setDefaultConfig', source: source, id, value });
+      const current = lastHomeStatus.defaults[source]!;
+      keepDefaults(source, {
         ...current,
         config: {
           options: current.config!.options.map(option =>
@@ -323,9 +323,9 @@ export function Home({
       });
     },
     setMode: async (modeId: string) => {
-      await window.studio.agentInvoke!({ method: 'setDefaultMode', source: source!, modeId });
-      const current = lastHomeStatus.defaults[source!]!;
-      keepDefaults(source!, { ...current, modes: { ...current.modes!, currentModeId: modeId } });
+      await window.studio.agentInvoke!({ method: 'setDefaultMode', source: source, modeId });
+      const current = lastHomeStatus.defaults[source]!;
+      keepDefaults(source, { ...current, modes: { ...current.modes!, currentModeId: modeId } });
     },
   } as AgentChatActions;
   const [draft, setDraft] = useState(() => {

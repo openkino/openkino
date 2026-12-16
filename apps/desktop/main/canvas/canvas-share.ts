@@ -151,7 +151,7 @@ export class ShareService {
         if (Array.isArray(value)) return value;
         if (Array.isArray((value as { records?: ShareReceipt[] }).records))
           return (value as { records: ShareReceipt[] }).records;
-        return value && typeof value === 'object' && 'id' in value ? [value as ShareReceipt] : [];
+        return value && typeof value === 'object' && 'id' in value ? [value] : [];
       })
       .catch(() => []);
   }
@@ -491,7 +491,7 @@ export class ShareService {
       ...share,
       scope,
       ...(scope === 'selection' ? { selection: { nodeIds } } : {}),
-      ...(options.viewMode ? { viewMode: (share.viewMode ?? options.viewMode) as ShareViewMode } : {}),
+      ...(options.viewMode ? { viewMode: share.viewMode ?? options.viewMode } : {}),
       ...(normalizedDescription !== undefined
         ? { description: (share.description ?? normalizedDescription) || null }
         : {}),
@@ -541,7 +541,7 @@ export class ShareService {
           createdAt: String(item.createdAt ?? mine?.createdAt ?? ''),
           scope: item.scope ?? mine?.scope ?? 'project',
           ...(mine?.selection ? { selection: mine.selection } : {}),
-        } as ShareReceipt;
+        };
       });
   }
 

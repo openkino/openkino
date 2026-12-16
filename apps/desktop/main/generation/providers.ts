@@ -2100,7 +2100,7 @@ export class GenerationService {
             id: live.id,
             patch: {
               assetId: results[0].id,
-              mediaVersionAssetIds: [...new Set([...(live.mediaVersionAssetIds ?? []), live.assetId!, results[0].id])],
+              mediaVersionAssetIds: [...new Set([...(live.mediaVersionAssetIds ?? []), live.assetId, results[0].id])],
               ...imageNodeFit(live, results[0]),
             },
           });

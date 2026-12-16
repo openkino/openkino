@@ -52,7 +52,7 @@ describe('HostedParameterFields', () => {
       });
       expect(textInput.value).toBe('draft-123');
 
-      const offButton = [...host.querySelectorAll<HTMLButtonElement>('button[role="radio"]')][1]!;
+      const offButton = [...host.querySelectorAll<HTMLButtonElement>('button[role="radio"]')][1];
       const applyButton = host.querySelector<HTMLButtonElement>('details button')!;
       expect(applyButton.disabled).toBe(false);
 

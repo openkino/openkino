@@ -281,7 +281,7 @@ function NodeCardContent({
   const [documentHost, setDocumentHost] = useState<Element | null>(null);
   useLayoutEffect(() => {
     if (!editing) return;
-    setDocumentHost(card.current!.closest('.workspace')!);
+    setDocumentHost(card.current!.closest('.workspace'));
     onAction('document-open');
     return () => onAction('document-close');
   }, [editing]);
@@ -1455,6 +1455,8 @@ export function NodeCard(props: NodeCardProps) {
     const events: Record<string, unknown> = {};
     for (const key of cardEvents)
       events[key] = (...args: never[]) => {
+        // Card event keys have different callback signatures; widen for the generic rest call.
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
         const handler = committed.current[key] as ((...args: never[]) => unknown) | undefined;
         return handler?.(...args);
       };

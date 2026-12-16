@@ -9,7 +9,7 @@ export function useVideoPoster(assetId: string, assetURL: string, frame: VideoPo
   const [attempt, setAttempt] = useState(0);
   const resource = useMemo(
     () => ({
-      status: 'loading' as 'loading' | 'ready' | 'failed',
+      status: 'loading',
       url: undefined as string | undefined,
     }),
     [key, attempt],

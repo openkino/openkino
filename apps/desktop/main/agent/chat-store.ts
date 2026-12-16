@@ -342,8 +342,7 @@ export class ChatStore {
   async appendPart(projectId: string, chatId: string, messageId: string, part: AgentPart) {
     const messages = await this.messages(projectId, chatId);
     return this.serial(chatId, async () => {
-      if ('output' in part)
-        part = { ...part, output: await this.storeToolImages(projectId, chatId, part.output) } as AgentPart;
+      if ('output' in part) part = { ...part, output: await this.storeToolImages(projectId, chatId, part.output) };
       const message = messages.find(item => item.id === messageId);
       if (!message) throw new Error(`message not found: ${messageId}`);
       const index = message.parts.push(part) - 1;
@@ -357,8 +356,7 @@ export class ChatStore {
   async updatePart(projectId: string, chatId: string, messageId: string, partId: string, patch: Partial<AgentPart>) {
     const messages = await this.messages(projectId, chatId);
     return this.serial(chatId, async () => {
-      if ('output' in patch)
-        patch = { ...patch, output: await this.storeToolImages(projectId, chatId, patch.output) } as Partial<AgentPart>;
+      if ('output' in patch) patch = { ...patch, output: await this.storeToolImages(projectId, chatId, patch.output) };
       const message = messages.find(item => item.id === messageId);
       if (!message) throw new Error(`message not found: ${messageId}`);
       const index = message.parts.findIndex(part => 'id' in part && part.id === partId);
@@ -447,7 +445,7 @@ export class ChatStore {
             config: {
               options: catalog.config.options.map(option =>
                 chosen[option.id] !== undefined && option.values.some(item => item.value === chosen[option.id])
-                  ? { ...option, currentValue: chosen[option.id]! }
+                  ? { ...option, currentValue: chosen[option.id] }
                   : option,
               ),
             },

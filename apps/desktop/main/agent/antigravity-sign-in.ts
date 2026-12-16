@@ -20,8 +20,8 @@ export async function signInAntigravity(executable: string, switchAccount = fals
     timer = setTimeout(() => reject(new Error('等待浏览器登录超时')), timeoutMs);
   });
   try {
-    const connection = client({ name: 'openkino-agent' } as any).connect(
-      ndJsonStream(Writable.toWeb(child.stdin!) as any, Readable.toWeb(child.stdout!) as any),
+    const connection = client({ name: 'openkino-agent' }).connect(
+      ndJsonStream(Writable.toWeb(child.stdin) as any, Readable.toWeb(child.stdout) as any),
     );
     const run = async () => {
       await connection.agent.request(methods.agent.initialize, {

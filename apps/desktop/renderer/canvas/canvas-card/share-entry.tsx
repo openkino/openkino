@@ -49,7 +49,7 @@ function ActionSlot({ actions, className }: { actions: Element; className?: stri
  * or the text document (src/Node.tsx), read-only. */
 function NodeView({ node, opts }: { node: ShareManifestNode; opts: NodeViewOptions }) {
   const labels = shareCardLabels[opts.locale];
-  const title = node.title || labels.node(labels.kinds[node.kind as keyof typeof labels.kinds] ?? node.kind);
+  const title = node.title || labels.node(labels.kinds[node.kind] ?? node.kind);
   if (node.html)
     return (
       <section className='text-document-editor webpage-preview' role='dialog' aria-label={title}>
@@ -101,8 +101,7 @@ function renderNodeView(container: Element, node: ShareManifestNode, opts: NodeV
 }
 
 const api = { renderCard, unmount };
-if (typeof window !== 'undefined')
-  (window as typeof window & { OpenKinoCanvasCard?: typeof api }).OpenKinoCanvasCard = api;
+if (typeof window !== 'undefined') window.OpenKinoCanvasCard = api;
 export { renderCard, unmount, renderNodeView };
 export { mountReadonlyCanvas };
 if (typeof window !== 'undefined')

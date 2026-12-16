@@ -163,8 +163,8 @@ export class NativeUpscaleModel {
           size += b.length;
           if (size > 64 * 1024) stop(Error('本地增强进度超过限制'));
         };
-        child.stdout!.on('data', append);
-        child.stderr!.on('data', append);
+        child.stdout.on('data', append);
+        child.stderr.on('data', append);
         const finish = (error?: Error) => {
           if (finished) return;
           finished = true;
@@ -224,12 +224,12 @@ export class ImageUpscaleService {
       throw Error('增强来源尺寸或帧数不受支持');
     const oriented = await image.autoOrient().toColourspace('srgb').ensureAlpha().png().toBuffer(),
       m = await sharp(oriented).metadata(),
-      width = m.width! * config.scale,
-      height = m.height! * config.scale;
+      width = m.width * config.scale,
+      height = m.height * config.scale;
     if (width * height > UPSCALE_OUTPUT_PIXELS) throw Error('增强输出最多1600万像素；请选2倍或先调整像素');
     signal?.throwIfAborted();
     const protectedRegions = config.protectedRegions ?? [];
-    if (protectedRegions.some(r => r.x + r.width > m.width! || r.y + r.height > m.height!))
+    if (protectedRegions.some(r => r.x + r.width > m.width || r.y + r.height > m.height))
       throw Error('保护区域超出原图边界，请按显示方向原图像素指定');
     const regions = protectedRegions.map(r => ({
         left: r.x * config.scale,
@@ -245,8 +245,8 @@ export class ImageUpscaleService {
         check = await sharp(result, { limitInputPixels: 64_000_000 }).metadata();
       if (
         check.format !== 'png' ||
-        check.width !== m.width! * 4 ||
-        check.height !== m.height! * 4 ||
+        check.width !== m.width * 4 ||
+        check.height !== m.height * 4 ||
         (check.pages ?? 1) !== 1
       )
         throw Error('增强模型返回了错误尺寸或格式');
@@ -293,8 +293,8 @@ export class ImageUpscaleService {
       model: IMAGE_UPSCALE_MODEL,
       scale: config.scale,
       strength: config.strength,
-      inputWidth: m.width!,
-      inputHeight: m.height!,
+      inputWidth: m.width,
+      inputHeight: m.height,
       sourceSHA256: hash(source),
       ...(config.strength > 0 ? { processingTileSize } : {}),
       ...(protectedRegions.length ? { protectedRegions, protectionFeather: config.protectionFeather ?? 8 } : {}),

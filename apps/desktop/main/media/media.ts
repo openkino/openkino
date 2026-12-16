@@ -820,8 +820,8 @@ export async function editImageAsset(
     )
       throw new Error('导出质量或背景颜色无效');
     const { width, height } = oriented
-      ? displayedImageSize(metadata.width!, metadata.height!, metadata.orientation)
-      : { width: metadata.width!, height: metadata.height! };
+      ? displayedImageSize(metadata.width, metadata.height, metadata.orientation)
+      : { width: metadata.width, height: metadata.height };
     const transform =
       input.operation === 'transform'
         ? imageTransformSchema.parse({

@@ -4,7 +4,6 @@ import {
   isCloudConnectorId,
   type CloudConnectorId,
   type ConnectorStatus,
-  type UnifiedConnectorId,
 } from '../../../../packages/shared/ipc/connectors';
 import { desktopHostSettingsCopy } from '../../../../packages/shared/i18n/desktop-host-settings-copy';
 import tapnowIcon from '../../../../assets/brand/tapnow.png';
@@ -71,7 +70,7 @@ export function ConnectorSettings({ standalone = false }: { standalone?: boolean
   };
 
   const renderStandaloneRow = (item: ConnectorStatus) => {
-    const id = item.id as UnifiedConnectorId;
+    const id = item.id;
     const isCloud = item.kind === 'cloud_oauth' || isCloudConnectorId(id);
     const accounts = item.accounts ?? [];
     const primaryAccount = accounts[0];
@@ -253,7 +252,7 @@ export function ConnectorSettings({ standalone = false }: { standalone?: boolean
       </div>
       <div className='external-agent-clients' role='status'>
         {(list ?? []).map(item => {
-          const id = item.id as UnifiedConnectorId;
+          const id = item.id;
           const isCloud = item.kind === 'cloud_oauth' || isCloudConnectorId(id);
           const primaryAccount = item.accounts?.[0];
           const status = item.requiresSignIn

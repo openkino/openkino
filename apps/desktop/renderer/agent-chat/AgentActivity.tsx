@@ -108,7 +108,7 @@ export function ThinkingBlock({ part, rowId, streaming }: { part: ThinkingPart; 
     const timer = setTimeout(() => setMinimumVisible(false), 2000);
     return () => clearTimeout(timer);
   }, [part.id]);
-  const headings = [...part.text.matchAll(HEADING)].map(match => match[1]!);
+  const headings = [...part.text.matchAll(HEADING)].map(match => match[1]);
   const body = part.text.replace(HEADING, '').trim();
   const duration =
     part.startedAt !== undefined && part.endedAt !== undefined && part.endedAt - part.startedAt >= 1000
@@ -293,7 +293,7 @@ export function ToolGroup({
   const t = useDesktopMessage();
   const locale = useDesktopLanguage()?.locale ?? 'en';
   const tools = items.filter((item): item is ToolPart => item.type === 'tool');
-  const [expanded, toggle] = useExpandedRow(`${messageId}:group:${tools[0]!.id}`);
+  const [expanded, toggle] = useExpandedRow(`${messageId}:group:${tools[0].id}`);
   const last = tools.at(-1)!;
   const common = {
     'data-testid': 'agent-tool-card',
@@ -316,7 +316,7 @@ export function ToolGroup({
   const failed = tools.filter(tool => settledToolStatus(tool) === 'error').length;
   const liveHeading =
     liveItem?.type === 'thinking'
-      ? ([...liveItem.text.matchAll(HEADING)].map(match => match[1]!).at(-1) ?? copy.thinking)
+      ? ([...liveItem.text.matchAll(HEADING)].map(match => match[1]).at(-1) ?? copy.thinking)
       : undefined;
   return (
     <section className='openkino-agent-tool-group' {...common}>
@@ -348,7 +348,7 @@ export function ToolGroup({
               <ThinkingBlock
                 key={item.id ?? `thinking-${index}`}
                 part={item}
-                rowId={`${messageId}:group:${tools[0]!.id}:thinking:${index}`}
+                rowId={`${messageId}:group:${tools[0].id}:thinking:${index}`}
                 streaming={item === liveItem}
               />
             ),

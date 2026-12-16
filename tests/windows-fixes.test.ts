@@ -96,7 +96,7 @@ describe('Windows playback, launcher, encoder, and chat-store fixes', () => {
           {
             id: 'model',
             name: 'Model',
-            currentValue: ids[0]!,
+            currentValue: ids[0],
             values: ids.map(value => ({ name: value, value })),
           },
         ],
@@ -131,7 +131,7 @@ describe('Windows playback, launcher, encoder, and chat-store fixes', () => {
     expect(await read(true)).toEqual(catalog(sol));
     expect(probes).toBe(0);
     const updated = catalog(astra, sol);
-    updated.config.options[0]!.currentValue = sol;
+    updated.config.options[0].currentValue = sol;
     expect(await read()).toEqual(updated);
     expect(await read()).toEqual(updated);
     expect(probes).toBe(1);

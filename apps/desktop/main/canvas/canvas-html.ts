@@ -385,8 +385,8 @@ export async function captureCanvasHtml(input: Parameters<typeof openOffscreenCa
     const { width, height } = await sharp(png).metadata();
     return {
       png,
-      width: width!,
-      height: height!,
+      width: width,
+      height: height,
       diagnostics: [...preview.diagnostics],
       sourceRevision: preview.sourceRevision,
       scope: 'initial-viewport' as const,

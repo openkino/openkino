@@ -6,10 +6,10 @@ import { openkinoCloud } from './openkino-cloud';
 export function hostedGenerationConfig(kind: 'image' | 'video' | 'audio'): GenerationConfig {
   const model =
     kind === 'image'
-      ? openkinoCloud.defaultImageModels![0]
+      ? openkinoCloud.defaultImageModels[0]
       : kind === 'video'
-        ? openkinoCloud.defaultVideoModels![0]
-        : openkinoCloud.defaultAudioModels![0];
+        ? openkinoCloud.defaultVideoModels[0]
+        : openkinoCloud.defaultAudioModels[0];
   const id = model.id;
   const spec = openkinoModelSpec(id)!;
   return {

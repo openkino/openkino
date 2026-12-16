@@ -77,7 +77,7 @@ export function adjacentAgentChatId(
   const order = groupAgentChatsByAge(chats, now).flatMap(group => group.rows);
   const index = order.findIndex(chat => chat.sessionId === currentSessionId);
   if (order.length < 2 || index < 0) return undefined;
-  return order[(index + step + order.length) % order.length]!.sessionId;
+  return order[(index + step + order.length) % order.length].sessionId;
 }
 
 function visibleChats(chats: readonly AgentChatState[], current: AgentChatState): AgentChatState[] {

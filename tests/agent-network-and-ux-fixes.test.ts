@@ -69,7 +69,7 @@ describe('Cloud Agent network resilience (ECONNRESET + proxy resolution)', () =>
       expect(await (input as Request).text()).toBe('prompt');
       throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
     });
-    const wrapped = createPiProviderFetch({ providerOrigin, token: 'test', rawFetch: rawFetch as typeof fetch });
+    const wrapped = createPiProviderFetch({ providerOrigin, token: 'test', rawFetch: rawFetch });
     await expect(wrapped(request)).rejects.toThrow('socket hang up');
     expect(rawFetch).toHaveBeenCalledTimes(1);
     controller.abort();

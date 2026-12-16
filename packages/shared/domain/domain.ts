@@ -300,7 +300,7 @@ function assertNode(value: unknown): asserts value is CanvasNode {
   finite(value.height, 'node.height', 1, 100_000);
   if (value.assetId !== undefined) id(value.assetId, 'node.assetId');
   if (value.mediaVersionAssetIds !== undefined) {
-    if (!['image', 'video', 'audio'].includes(value.kind as string) || !Array.isArray(value.mediaVersionAssetIds))
+    if (!['image', 'video', 'audio'].includes(value.kind) || !Array.isArray(value.mediaVersionAssetIds))
       fail('Invalid media versions');
     for (const assetId of value.mediaVersionAssetIds as unknown[]) id(assetId, 'media version asset');
   }
@@ -389,8 +389,8 @@ function assertNode(value: unknown): asserts value is CanvasNode {
         if (receipt.motionCheck.untracked !== undefined)
           integer(receipt.motionCheck.untracked, 'edit output motion check untracked');
       }
-      if (exportIds.has(receipt.id as string)) fail('Duplicate edit output export id');
-      exportIds.add(receipt.id as string);
+      if (exportIds.has(receipt.id)) fail('Duplicate edit output export id');
+      exportIds.add(receipt.id);
     }
   }
   if (value.favoriteImage !== undefined && (value.kind !== 'image' || typeof value.favoriteImage !== 'boolean'))
@@ -426,14 +426,9 @@ function assertNode(value: unknown): asserts value is CanvasNode {
     fail('Invalid popRevision');
   if (value.locked !== undefined && typeof value.locked !== 'boolean') fail('node.locked must be boolean');
   if (value.config !== undefined) assertConfig(value.config);
-  if (
-    value.config &&
-    (value.config as GenerationConfig).parameters &&
-    !['image', 'video', 'audio'].includes(value.kind as string)
-  )
+  if (value.config && value.config.parameters && !['image', 'video', 'audio'].includes(value.kind))
     fail('Model parameters require a media node');
-  if ((value.config as GenerationConfig | undefined)?.inpaint && value.kind !== 'image')
-    fail('Only image nodes support inpaint');
+  if (value.config?.inpaint && value.kind !== 'image') fail('Only image nodes support inpaint');
 }
 
 function assertEdge(value: unknown): asserts value is CanvasEdge {
@@ -666,7 +661,7 @@ function assertTask(value: unknown): asserts value is GenerationTask {
   enumValue(value.kind, ['image', 'video', 'audio', 'text'], 'task.kind');
   if (value.resultNodeId !== undefined) {
     id(value.resultNodeId, 'task.resultNodeId');
-    if (!['text', 'video', 'image', 'audio'].includes(value.kind as string) || value.resultNodeId === value.nodeId)
+    if (!['text', 'video', 'image', 'audio'].includes(value.kind) || value.resultNodeId === value.nodeId)
       fail('Only Text, image, video or audio tasks may own a separate result node');
   }
   string(value.prompt, 'task.prompt');
@@ -676,7 +671,7 @@ function assertTask(value: unknown): asserts value is GenerationTask {
       fail('Task prompt text must match its immutable document');
   }
   assertConfig(value.config);
-  if (value.config.parameters && !['image', 'video', 'audio'].includes(value.kind as string))
+  if (value.config.parameters && !['image', 'video', 'audio'].includes(value.kind))
     fail('Model parameters require a media task');
   enumValue(value.status, ['queued', 'running', 'succeeded', 'failed', 'cancelled', 'interrupted'], 'task.status');
   finite(value.progress, 'task.progress', 0, 100);
@@ -688,16 +683,13 @@ function assertTask(value: unknown): asserts value is GenerationTask {
   if (value.inputReferences !== undefined) {
     assertReferences(value.inputReferences);
     const assetIds = value.inputReferences.flatMap(reference => (reference.assetId ? [reference.assetId] : []));
-    const inpaint = (value.config as GenerationConfig).inpaint;
+    const inpaint = value.config.inpaint;
     if (inpaint) assetIds.push(inpaint.sourceAssetId, inpaint.maskAssetId);
     if (JSON.stringify([...new Set(assetIds)]) !== JSON.stringify(value.referenceAssetIds))
       fail('Task reference asset list must match its ordered input snapshot');
   }
   if (value.promptDocument !== undefined) {
-    for (const mention of resolvePromptReferences(
-      value.promptDocument,
-      (value.inputReferences ?? []) as GenerationReference[],
-    ))
+    for (const mention of resolvePromptReferences(value.promptDocument, value.inputReferences ?? []))
       if (
         mention.status === 'unresolved' ||
         (mention.reference.text !== undefined ? !mention.reference.text.trim() : !mention.reference.assetId)
@@ -1170,7 +1162,7 @@ export function assertProject(value: unknown): asserts value is Project {
     assertElement(element);
     if (elementIds.has(element.id)) fail('Duplicate element id');
     elementIds.add(element.id);
-    for (const assetId of element.assetIds) requireAsset(assetId as string);
+    for (const assetId of element.assetIds) requireAsset(assetId);
   }
   array(value.templates, 'project.templates');
   const templateIds = new Set<string>();
@@ -1445,7 +1437,7 @@ function execute(project: Project, command: unknown, depth = 0, budget = { count
         for (const item of items) {
           if (item.type === 'batch') {
             array(item.commands, 'commands');
-            checkEntryLocks(item.commands as Command[], level + 1);
+            checkEntryLocks(item.commands, level + 1);
           }
         }
       };

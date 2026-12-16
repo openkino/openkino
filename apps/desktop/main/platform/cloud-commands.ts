@@ -1,7 +1,6 @@
 import type { ProjectStore } from '../canvas/storage';
 import type { CloudSync } from './cloud-sync';
 import type { ShareService } from '../canvas/canvas-share';
-import type { Project } from '../../../../packages/shared/ipc/types';
 
 type Progress = { phase: string; done: number; total: number; bytes: number };
 /** The one running long cloud operation. Every window and the Agent read it here, not from whoever started it. */
@@ -51,7 +50,7 @@ export class CloudCommands {
   }
 
   private project() {
-    return this.deps.store.current as Project;
+    return this.deps.store.current;
   }
 
   private validate(id: string) {

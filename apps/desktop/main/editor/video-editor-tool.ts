@@ -307,13 +307,7 @@ export async function runEditorTool(
     host.agentFocus?.(projectId, target);
     const made =
       tool === 'capture_webpage_still'
-        ? await host.captureWebpageStill!(
-            projectId,
-            target,
-            request as WebpageStillRequest,
-            signal,
-            validateWebpageWrite,
-          )
+        ? await host.captureWebpageStill!(projectId, target, request, signal, validateWebpageWrite)
         : await host.renderWebpageVideo!(projectId, target, request, signal, validateWebpageWrite);
     return withEditNodeContext(host, projectId, target, text(made));
   }

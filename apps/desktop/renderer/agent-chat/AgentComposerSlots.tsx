@@ -193,7 +193,7 @@ function ApprovalPrompt({ part, actions }: { part: ApprovalPart; actions: AgentC
     if (adjustText.trim()) void actions.resolveApproval(part.id, false, undefined, adjustText.trim());
   };
   useEffect(() => {
-    if (choices[selected]!.adjust) adjustInput.current!.focus();
+    if (choices[selected].adjust) adjustInput.current!.focus();
     else adjustInput.current?.blur();
   }, [selected]);
 
@@ -218,7 +218,7 @@ function ApprovalPrompt({ part, actions }: { part: ApprovalPart; actions: AgentC
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Enter') return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (event.key === 'Enter') answer(choices[selected]!);
+      if (event.key === 'Enter') answer(choices[selected]);
       else setSelected(current => (current + (event.key === 'ArrowDown' ? 1 : choices.length - 1)) % choices.length);
     };
     window.addEventListener('keydown', onKey, true);

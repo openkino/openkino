@@ -951,7 +951,7 @@ export class PlatformService {
       if (this.session?.userId !== owner) throw Error('账号已切换，请重新操作');
     };
     if (args.action === 'account') {
-      const currentSession = this.session!;
+      const currentSession = this.session;
       try {
         const balance = await this.api('account/wallet');
         check();

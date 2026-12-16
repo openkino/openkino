@@ -28,7 +28,7 @@ export class CanvasTaskEvents {
 
   constructor(store: ProjectStore) {
     // Existing terminal tasks are snapshots, never new completion notifications.
-    for (const { id } of store.list()) this.seed(store.snapshot(id) as Project);
+    for (const { id } of store.list()) this.seed(store.snapshot(id));
     this.unsubscribe = store.subscribeCommitted(project => this.committed(project));
   }
 

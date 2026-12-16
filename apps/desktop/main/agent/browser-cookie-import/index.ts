@@ -82,7 +82,7 @@ export async function readBrowserImportCookies(
       );
       const statement = db.prepare('SELECT * FROM cookies ORDER BY rowid');
       statement.setReadBigInts(true);
-      rows = statement.all() as Row[];
+      rows = statement.all();
     } finally {
       db.close();
     }
@@ -178,7 +178,7 @@ export function scanBrowserImportSites(
         : 'host_key, expires_utc';
       const statement = db.prepare(`SELECT ${selectCols} FROM cookies`);
       statement.setReadBigInts(true);
-      rows = statement.all() as Row[];
+      rows = statement.all();
     } finally {
       db.close();
     }
@@ -223,7 +223,7 @@ export async function readBrowserImportCookiesBatch(
       );
       const statement = db.prepare('SELECT * FROM cookies ORDER BY rowid');
       statement.setReadBigInts(true);
-      rows = statement.all() as Row[];
+      rows = statement.all();
     } finally {
       db.close();
     }

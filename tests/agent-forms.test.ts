@@ -74,11 +74,11 @@ describe('OpenKino native reply forms and actions', () => {
       'visual',
     ]);
 
-    const radio = widget.fields[0]!;
+    const radio = widget.fields[0];
     expect(radio.kind === 'single' && radio.allowOther).toBe(false);
     expect(answerText(radio, '16:9')).toBe('16:9 Widescreen');
 
-    const gallery = widget.fields[6]!;
+    const gallery = widget.fields[6];
     expect(answerText(gallery, ['node_1', 'asset_2'])).toBe('Take 1, Take 2');
     expect(formatWidgetAnswers([{ label: 'Aspect ratio：', value: '16:9 Widescreen' }])).toBe(
       'Aspect ratio：16:9 Widescreen',

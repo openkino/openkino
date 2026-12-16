@@ -10,7 +10,7 @@ const passThroughCipher = {
 };
 
 function makeFakeFetch(routes: Record<string, unknown>): typeof fetch {
-  return (async (input: RequestInfo | URL) => {
+  return async (input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const key = Object.keys(routes).find(route => url.endsWith(route));
     if (!key) return new Response(JSON.stringify({ error: 'not found' }), { status: 404 });
@@ -18,7 +18,7 @@ function makeFakeFetch(routes: Record<string, unknown>): typeof fetch {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     });
-  }) as typeof fetch;
+  };
 }
 
 describe('PlatformService user profile & avatarUrl', () => {

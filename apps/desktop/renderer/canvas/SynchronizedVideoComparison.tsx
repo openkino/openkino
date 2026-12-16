@@ -52,7 +52,7 @@ export const SynchronizedVideoComparison = forwardRef<
     playing: false,
     starting: false,
     error: undefined as PlaybackError | undefined,
-    audioSource: (config?.audioSource ?? 'mute') as VideoComparisonConfig['audioSource'],
+    audioSource: config?.audioSource ?? 'mute',
     epoch: 0,
     wanted: false,
     painted: false,

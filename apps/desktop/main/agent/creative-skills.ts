@@ -60,7 +60,7 @@ export class CreativeSkills {
             }),
           }
         : {
-            files: [{ path: 'SKILL.md', content: files.files['SKILL.md']!.toString('utf8') }],
+            files: [{ path: 'SKILL.md', content: files.files['SKILL.md'].toString('utf8') }],
             otherFiles: Object.entries(files.files)
               .filter(([file]) => file !== 'SKILL.md')
               .map(([file, bytes]) => ({ path: file, bytes: bytes.length })),

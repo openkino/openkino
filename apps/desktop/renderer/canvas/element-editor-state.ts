@@ -104,7 +104,7 @@ export function editElementText(
   const refs = elementReferences(element),
     index = refs.findIndex(ref => ref.id === id);
   if (index < 0 || refs[index].kind !== 'text') throw new Error('只能编辑文本引用。');
-  refs[index] = { ...refs[index], ...patch } as ElementReference;
+  refs[index] = { ...refs[index], ...patch };
   return withElementReferences(element, refs);
 }
 export function addElementText(element: ElementRecord, newId: () => string, title: string): ElementRecord {

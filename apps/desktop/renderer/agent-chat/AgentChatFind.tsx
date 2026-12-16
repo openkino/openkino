@@ -171,7 +171,7 @@ export function useAgentChatFind({
     setMatchCount(marks.length);
     setActiveIndex(nextIndex);
     markActive(marks, nextIndex);
-    if (queryChanged && marks.length) onRevealMatch(marks[nextIndex]!);
+    if (queryChanged && marks.length) onRevealMatch(marks[nextIndex]);
   }, [activeIndex, activeQuery, onRevealMatch, revision, viewportRef]);
 
   const step = useCallback(
@@ -180,7 +180,7 @@ export function useAgentChatFind({
       const nextIndex = (activeIndex + direction + marks.length) % marks.length;
       markActive(marks, nextIndex);
       setActiveIndex(nextIndex);
-      onRevealMatch(marks[nextIndex]!);
+      onRevealMatch(marks[nextIndex]);
     },
     [activeIndex, onRevealMatch, viewportRef],
   );

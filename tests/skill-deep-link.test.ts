@@ -91,7 +91,7 @@ describe('openkino://skills/openkino-video-report deep link', () => {
     expect(applied1).toEqual([]);
     expect(r2).toBe(true);
     expect(applied2).toHaveLength(1);
-    expect(applied2[0]!.skillId).toBe('openkino-video-report');
+    expect(applied2[0].skillId).toBe('openkino-video-report');
 
     // Buffer is cleared after consumption; subsequent polls receive nothing.
     const emptyTake = vi.fn(async () => inbox.take() ?? null);
@@ -134,7 +134,7 @@ describe('openkino://skills/openkino-video-report deep link', () => {
     ).toBe(true);
     expect(takeSkillDraft).toHaveBeenCalledTimes(1);
     expect(applied2).toHaveLength(1);
-    expect(applied2[0]!.skillId).toBe('openkino-video-report');
+    expect(applied2[0].skillId).toBe('openkino-video-report');
 
     // Buffer is empty now.
     expect(

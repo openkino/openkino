@@ -258,7 +258,7 @@ export async function prepareCanvasVideoFiles(
       title: node.title,
       fingerprint,
       credentialVersion,
-      provider: config.provider as CanvasVideoPlan['provider'],
+      provider: config.provider,
       endpoint: config.provider === 'mock' ? 'mock' : model,
       prompt,
       config,

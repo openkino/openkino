@@ -9,7 +9,7 @@ const kinds = { Image: 'image', Video: 'video', Audio: 'audio' } as const;
 export function promptOrdinals(text: string) {
   return [...text.matchAll(/(?<![A-Za-z0-9_.%+@-])@(Image|Video|Audio)([1-9]\d*)(?![A-Za-z0-9_])/g)].map(match => ({
     token: match[0],
-    index: match.index!,
+    index: match.index,
     kind: kinds[match[1] as keyof typeof kinds],
     ordinal: Number(match[2]),
   }));

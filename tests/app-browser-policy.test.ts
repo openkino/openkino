@@ -365,7 +365,7 @@ test('fetchSafeFaviconDataUrl pins DNS to socket, handles 3 redirects, and enfor
   function makeMockHttps(
     handler: (url: string) => { status: number; headers: Record<string, string | undefined>; chunks?: Buffer[] },
   ): FaviconHttpsRequest {
-    return ((opts, cb) => {
+    return (opts, cb) => {
       const req = Object.assign(new EventEmitter(), {
         destroy: () => req,
         end: () => {
@@ -402,7 +402,7 @@ test('fetchSafeFaviconDataUrl pins DNS to socket, handles 3 redirects, and enfor
         },
       });
       return req as unknown as ClientRequest;
-    }) as FaviconHttpsRequest;
+    };
   }
 
   // 1. Pins DNS lookup result directly to socket while preserving SNI + Host, and follows 3 redirects

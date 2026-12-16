@@ -215,7 +215,7 @@ export function AgentModelMenu({
 }) {
   const copy = useDesktopCopy();
   const active = sourceOptions.find(option => option.source === state.source)!;
-  const normalizedModel = state.source === 'cloud' && state.model === 'default' ? active.models[0]!.id : state.model;
+  const normalizedModel = state.source === 'cloud' && state.model === 'default' ? active.models[0].id : state.model;
   const fallbackModels = active.models.some(item => item.id === normalizedModel)
     ? active.models
     : [{ id: normalizedModel, label: normalizedModel }, ...active.models];
@@ -491,7 +491,7 @@ export function AgentModelMenu({
                   data-source={option.source}
                   onSelect={event => {
                     event.preventDefault();
-                    if (option.source !== state.source) void actions.selectSource(option.source, option.models[0]!.id);
+                    if (option.source !== state.source) void actions.selectSource(option.source, option.models[0].id);
                   }}
                 >
                   <span className='openkino-agent-menu-icon-frame'>

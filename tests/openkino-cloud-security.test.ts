@@ -211,14 +211,14 @@ describe('OpenKino session isolation and cloud media', () => {
       ['openkino/seed-voice', 'second'],
       ['openkino/seed-stems', 'second'],
     ]);
-    expect(svc.defaultAudioModels![0].creditsPerTrack).toBeGreaterThan(0);
+    expect(svc.defaultAudioModels[0].creditsPerTrack).toBeGreaterThan(0);
   });
 
   it('exposes all gateway image and video models in the canvas generation registry', () => {
     const svc = openkinoCloud;
     expect(svc.defaultImageModels).toHaveLength(9);
     expect(svc.defaultVideoModels).toHaveLength(11);
-    for (const img of svc.defaultImageModels!) {
+    for (const img of svc.defaultImageModels) {
       const preset = generationModel('image', img.id);
       expect(preset?.provider).toBe('openkino');
       expect(preset?.label).toBe(img.name);
@@ -235,7 +235,7 @@ describe('OpenKino session isolation and cloud media', () => {
       expect(providerRequestPlan('image', cfg)).toEqual({ requests: 1, outputsPerRequest: 1 });
       expect(generationPreflightIssue('image', cfg, 'cinematic alley', [], {})).toBeUndefined();
     }
-    for (const vid of svc.defaultVideoModels!) {
+    for (const vid of svc.defaultVideoModels) {
       const preset = generationModel('video', vid.id);
       expect(preset?.provider).toBe('openkino');
       expect(preset?.label).toBe(vid.name);

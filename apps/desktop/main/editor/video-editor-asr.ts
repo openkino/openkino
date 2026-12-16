@@ -384,7 +384,7 @@ export function splitTranscriptSegments(
 
 const chinesePunctuation: Record<string, string> = { ',': '，', '.': '。', '?': '？', '!': '！', ':': '：', ';': '；' };
 const toChinesePunctuation = (text: string) =>
-  text.replace(/(?<=[\u3400-\u9fff])[,.?!:;]/gu, mark => chinesePunctuation[mark]!);
+  text.replace(/(?<=[\u3400-\u9fff])[,.?!:;]/gu, mark => chinesePunctuation[mark]);
 
 /**
  * Whisper punctuates Chinese with ASCII marks in tokens of their own, while the

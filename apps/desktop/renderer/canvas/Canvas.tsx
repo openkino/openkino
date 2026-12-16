@@ -3138,7 +3138,7 @@ export function Canvas(props: Props) {
             const fresh = latestProject.current;
             const ids = latestSelection.current.filter(id => dragged.has(id));
             try {
-              const add = createCollectIntoFolderCommand(applyCommand(fresh, command), ids, folderCard.dataset.nodeId!);
+              const add = createCollectIntoFolderCommand(applyCommand(fresh, command), ids, folderCard.dataset.nodeId);
               await dispatch(
                 { type: 'batch', commands: [command, add.command] },
                 { projectId: fresh.id, revision: fresh.revision },

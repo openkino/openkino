@@ -322,7 +322,7 @@ export function measureLipSync(
   const halfWidth = Math.max(1, ...support.map(l => Math.abs(l - best.offsetFrames)));
   const splitError = splits.some(x => x === null)
     ? limit
-    : Math.max(...splits.map(x => Math.abs(x! - best.offsetFrames)));
+    : Math.max(...splits.map(x => Math.abs(x - best.offsetFrames)));
   const featureError = onsetSearch.best ? Math.abs(onsetSearch.best.offsetFrames - best.offsetFrames) : limit;
   result.uncertaintyFrames = Math.max(halfWidth, splitError, featureError);
   result.offsetFrames = best.offsetFrames;

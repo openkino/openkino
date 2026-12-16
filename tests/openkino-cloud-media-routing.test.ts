@@ -53,9 +53,7 @@ afterEach(async () => {
 describe('OpenKino Cloud single-source-of-truth capability registry', () => {
   it('derives the visible catalog from gateway capabilities, including NB3-ext and all image counts', () => {
     const svc = openkinoCloud;
-    const visibleIds = [...svc.defaultImageModels!, ...svc.defaultVideoModels!, ...svc.defaultAudioModels!].map(
-      m => m.id,
-    );
+    const visibleIds = [...svc.defaultImageModels, ...svc.defaultVideoModels, ...svc.defaultAudioModels].map(m => m.id);
     expect(visibleIds).toHaveLength(26);
     expect(visibleIds).toContain('openkino/nano-banana-3-ext');
     expect(visibleIds).toEqual(
@@ -669,7 +667,7 @@ describe('OpenKino Cloud media routing and binary upload', () => {
         },
       },
     });
-    expect(updated.nodes[0]!.config?.parameters).toEqual({ generate_audio: true, return_last_frame: true });
+    expect(updated.nodes[0].config?.parameters).toEqual({ generate_audio: true, return_last_frame: true });
   });
 
   it('prepares OpenKino Cloud video files with image + 40s video refs and HappyWan 图1/视频1 mentions', async () => {
@@ -849,9 +847,9 @@ describe('OpenKino Cloud media routing and binary upload', () => {
       { contentType: 'video/mp4', byteLength: SAMPLE_MP4.length },
       { contentType: 'audio/mpeg', byteLength: SAMPLE_MP3.length },
     ]);
-    expect(jsonCalls[0]!.url).toBe('https://desktop.openkino.app/v1/videos/generations');
-    expect(jsonCalls[0]!.body).not.toHaveProperty('image_url');
-    expect(jsonCalls[0]!.body).toMatchObject({
+    expect(jsonCalls[0].url).toBe('https://desktop.openkino.app/v1/videos/generations');
+    expect(jsonCalls[0].body).not.toHaveProperty('image_url');
+    expect(jsonCalls[0].body).toMatchObject({
       model: 'magi-2',
       duration: 8,
       resolution: '1080p',
@@ -885,7 +883,7 @@ describe('OpenKino Cloud media routing and binary upload', () => {
     );
     await client.submit('openkino/magi-2', frameInput);
     expect(uploads).toHaveLength(2);
-    expect(jsonCalls[1]!.body).toMatchObject({
+    expect(jsonCalls[1].body).toMatchObject({
       first_frame_image: 'https://media.openkino.app/staged-5',
       last_frame_image: 'https://media.openkino.app/staged-6',
       image_with_roles: [
@@ -893,8 +891,8 @@ describe('OpenKino Cloud media routing and binary upload', () => {
         { url: 'https://media.openkino.app/staged-6', role: 'last_frame' },
       ],
     });
-    expect(jsonCalls[1]!.body).not.toHaveProperty('omni_reference_task_type');
-    expect(jsonCalls[1]!.body).not.toHaveProperty('image_url');
+    expect(jsonCalls[1].body).not.toHaveProperty('omni_reference_task_type');
+    expect(jsonCalls[1].body).not.toHaveProperty('image_url');
   });
 
   it('uploads dubbing input and downloads the completed video and music assets through Kino', async () => {
@@ -1176,7 +1174,7 @@ describe('OpenKino Cloud media routing and binary upload', () => {
     const movHandle = await movClient.submit('openkino/seedance-2.5', { _kind: 'video', prompt: 'test', count: 1 });
     await movClient.status(movHandle);
     const movOutputs = await movClient.result(movHandle, 'video');
-    expect(movOutputs[0]!.extension).toBe('.mov');
+    expect(movOutputs[0].extension).toBe('.mov');
 
     const imgHandle = await movClient.submit('openkino/nano-banana-3', { _kind: 'image', prompt: 'batch', count: 2 });
     await movClient.status(imgHandle);
@@ -1253,7 +1251,7 @@ describe('OpenKino Cloud media routing and binary upload', () => {
       aspect_ratio: '1:1',
       resolution: '2K',
     });
-    expect(submittedPayloads[0]!.body.n).toBe(9);
+    expect(submittedPayloads[0].body.n).toBe(9);
 
     // 2. gpt-image-2.6 GIF omits aspect_ratio, sets size="auto", forwards frame_count/frame_duration_ms; preflight rejects transparent bg
     const gptGif = buildOpenkinoMediaInput(
@@ -1328,7 +1326,7 @@ describe('OpenKino Cloud media routing and binary upload', () => {
     );
     expect(gptMarkup).not.toHaveProperty('aspect_ratio');
     await fakeClient.submit('openkino/gpt-image-2.6-flare', gptMarkup);
-    const markupBody = submittedPayloads[1]!.body;
+    const markupBody = submittedPayloads[1].body;
     expect(markupBody).not.toHaveProperty('size');
     expect(markupBody).not.toHaveProperty('aspect_ratio');
     expect(markupBody.markup_url).toMatch(/^https:\/\/media\.openkino\.app\/up-/);
@@ -1790,9 +1788,9 @@ describe('OpenKino Cloud media routing and binary upload', () => {
         })),
         assets: Object.fromEntries(
           audioNodes.map((n, idx) => [
-            n.assetId!,
+            n.assetId,
             {
-              id: n.assetId!,
+              id: n.assetId,
               kind: 'audio' as const,
               source: 'import' as const,
               name: `a${idx + 1}.mp3`,

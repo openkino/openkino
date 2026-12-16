@@ -117,7 +117,7 @@ export function toQuestions(elicitation: AgentElicitation): Question[] {
   // Without a note field there is nowhere to type, so the escape-hatch option stays a plain option.
   for (const q of questions) {
     if (q.otherValue && !q.otherKey) {
-      const field = properties[q.key]!;
+      const field = properties[q.key];
       q.options = optionsOf(field);
       q.otherValue = undefined;
     }
@@ -125,8 +125,8 @@ export function toQuestions(elicitation: AgentElicitation): Question[] {
   // A lone question is asked by `message`; with several, `message` is adapter boilerplate and each field carries its own question text.
   if (questions.length === 1 && elicitation.message !== CODEX_WORKING_NOTICE) {
     const [only] = questions;
-    only!.label = only!.label ?? (only!.heading === elicitation.message ? undefined : only!.heading);
-    only!.heading = elicitation.message;
+    only.label = only.label ?? (only.heading === elicitation.message ? undefined : only.heading);
+    only.heading = elicitation.message;
   }
   return questions;
 }
@@ -174,7 +174,7 @@ export function AgentElicitationSlot({
   const container = useRef<HTMLElement>(null);
   const otherInput = useRef<HTMLInputElement>(null);
 
-  const question = questions[index]!;
+  const question = questions[index];
   const selected = selections[question.key] ?? [];
   const multi = question.multiple;
   const files = question.kind === 'files';
@@ -245,14 +245,14 @@ export function AgentElicitationSlot({
     };
     const nextOthers = multi ? othRef.current : { ...othRef.current, [question.key]: '' };
     commit(next, nextOthers);
-    if (!multi && !files && next[question.key]!.length) advance(next, nextOthers);
+    if (!multi && !files && next[question.key].length) advance(next, nextOthers);
   };
 
   const pickFiles = async () => {
     setPickingFiles(true);
     setFileError(undefined);
     try {
-      const field = elicitation.requestedSchema.properties[question.key]!;
+      const field = elicitation.requestedSchema.properties[question.key];
       if (field.type !== 'files') throw new Error(t('agentForm.noFiles'));
       const uploadedPaths = globalThis.__OPENKINO_MEDIA_BASE__
         ? await pickWebFilePaths(file => window.studio.getPathForFile(file), {
@@ -266,7 +266,7 @@ export function AgentElicitationSlot({
       setLocalFiles(current => ({ ...current, [question.key]: [...(current[question.key] ?? []), ...picked] }));
       const values = multi
         ? [...new Set([...(selRef.current[question.key] ?? []), ...picked.map(option => option.value)])]
-        : [picked[0]!.value];
+        : [picked[0].value];
       commit({ ...selRef.current, [question.key]: values }, othRef.current);
     } catch (error) {
       setFileError({ field: question.key, message: error instanceof Error ? error.message : String(error) });
@@ -320,7 +320,7 @@ export function AgentElicitationSlot({
       event.preventDefault();
       if (number - 1 < question.options.length) {
         setFocused(number - 1);
-        toggle(question.options[number - 1]!.value);
+        toggle(question.options[number - 1].value);
       } else focusRow(number - 1);
       return;
     }
@@ -332,10 +332,10 @@ export function AgentElicitationSlot({
     else if (event.key === 'ArrowRight') setIndex(i => Math.min(i + 1, questions.length - 1));
     else if (event.key === 'ArrowLeft') setIndex(i => Math.max(i - 1, 0));
     else if (event.key === ' ') {
-      if (focused < question.options.length) toggle(question.options[focused]!.value);
+      if (focused < question.options.length) toggle(question.options[focused].value);
     } else if (multi || question.options.length === 0) {
       if (answered(question)) advance();
-    } else if (focused < question.options.length) toggle(question.options[focused]!.value);
+    } else if (focused < question.options.length) toggle(question.options[focused].value);
   };
 
   const needsButton = files || multi || question.options.length === 0 || last;

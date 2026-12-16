@@ -2041,7 +2041,7 @@ export class CanvasAgentTools {
     if (this.options.store.currentId !== args.projectId) throw Error('画布已切换，请返回原项目核对保存结果');
     const receipt = await this.receipt(
       this.path(
-        { id: `native-cutout-${owner}` } as CanvasToolSession,
+        { id: `native-cutout-${owner}` },
         { projectId: args.projectId } as CanvasAgentContext,
         args.operationId,
       ),
@@ -2221,7 +2221,7 @@ export class CanvasAgentTools {
     this.options.store.get(args.projectId); // UI IPC and Agent binding fence access; status never switches selection.
     const receipt = await this.receipt(
       this.path(
-        { id: `native-annotation-${hash([args.projectId, args.nodeId])}` } as CanvasToolSession,
+        { id: `native-annotation-${hash([args.projectId, args.nodeId])}` },
         { projectId: args.projectId } as CanvasAgentContext,
         args.operationId,
       ),
@@ -2249,8 +2249,8 @@ export class CanvasAgentTools {
       metadata = await sharp(asset.path, { limitInputPixels: 100_000_000 }).metadata(),
       size =
         metadata.orientation && metadata.orientation >= 5 && metadata.orientation <= 8
-          ? { width: metadata.height!, height: metadata.width! }
-          : { width: metadata.width!, height: metadata.height! };
+          ? { width: metadata.height, height: metadata.width }
+          : { width: metadata.width, height: metadata.height };
     const available = await imageUpscaleAvailable();
     signal.throwIfAborted();
     if (store.navigationToken !== nav) throw Error('画布已切换');
@@ -2309,7 +2309,7 @@ export class CanvasAgentTools {
     if (this.options.store.currentId !== args.projectId) throw Error('请返回原画布核对结果');
     const receipt = await this.receipt(
       this.path(
-        { id: `native-local-media-${owner}` } as CanvasToolSession,
+        { id: `native-local-media-${owner}` },
         { projectId: args.projectId } as CanvasAgentContext,
         args.operationId,
       ),
@@ -2384,7 +2384,7 @@ export class CanvasAgentTools {
     if (this.options.store.currentId !== args.projectId) throw Error('请返回原画布核对增强结果');
     const receipt = await this.receipt(
       this.path(
-        { id: `native-enhance-${owner}` } as CanvasToolSession,
+        { id: `native-enhance-${owner}` },
         { projectId: args.projectId } as CanvasAgentContext,
         args.operationId,
       ),
@@ -2601,7 +2601,7 @@ export class CanvasAgentTools {
   /** project() without the copy: the stored project, frozen. Never mutate it. */
   private snapshot(context: CanvasAgentContext, signal: AbortSignal): Project {
     this.checkBinding(context, signal);
-    return this.options.store.snapshot(context.projectId) as Project;
+    return this.options.store.snapshot(context.projectId);
   }
 
   /** project() without the full deep copy, for checks that discard the project. */
@@ -3716,7 +3716,7 @@ export class CanvasAgentTools {
             },
           );
           await rm(result.recordingPath);
-          const asset = this.options.store.get(context.projectId).assets[imported.assetIds[0]]!;
+          const asset = this.options.store.get(context.projectId).assets[imported.assetIds[0]];
           const clicksPath = `${asset.path}.clicks.json`;
           await writeFile(clicksPath, JSON.stringify(result.clicks!));
           const output = {
@@ -4634,7 +4634,7 @@ export class CanvasAgentTools {
         if (isAbsolute(rel) || rel.startsWith('..')) throw new Error('图片路径不在项目素材目录内');
         if ((await stat(file)).size > 80 * 1024 ** 2) throw new Error('图片超过读取大小限制');
         const metadata = await sharp(file, { limitInputPixels: 100_000_000 }).metadata();
-        const displaySize = displayedImageSize(metadata.width!, metadata.height!, metadata.orientation);
+        const displaySize = displayedImageSize(metadata.width, metadata.height, metadata.orientation);
         const alphaStats = metadata.hasAlpha
           ? (await sharp(file, { limitInputPixels: 100_000_000 }).stats()).channels.at(-1)
           : undefined;
@@ -5974,7 +5974,7 @@ export class CanvasAgentTools {
       if (referencePlan) this.checkReferencePlan(referencePlan, project, args.nodeId);
       if (batchPlan) this.checkBatchPlan(project, batchPlan);
       if (reviewPlacement) {
-        const available = placeMediaGroup([reviewPlacement], project.nodes, Infinity, { preserveOffsets: true })[0]!;
+        const available = placeMediaGroup([reviewPlacement], project.nodes, Infinity, { preserveOffsets: true })[0];
         if (available.x !== reviewPlacement.x || available.y !== reviewPlacement.y)
           throw new Error('检查意见的位置已被其他节点占用，请重新读取画布；未创建检查意见或移动现有节点');
       }
@@ -6019,7 +6019,7 @@ export class CanvasAgentTools {
             try {
               files[index] = await (this.options.downloadUrl ?? downloadUrlMedia)(
                 {
-                  url: urls[index]!,
+                  url: urls[index],
                   mediaType: args.mediaType,
                   quality: args.quality,
                   start: args.start,
@@ -6257,7 +6257,7 @@ export class CanvasAgentTools {
       const node = this.checked(p, args);
       const coverage = viewed.get(args.assetId);
       if (!this.belongs(p, node, args.assetId)) throw new Error('该图片版本不属于指定节点');
-      const review = placeMediaGroup([createNode('text', node.x + node.width + 48, node.y)], p.nodes)[0]!;
+      const review = placeMediaGroup([createNode('text', node.x + node.width + 48, node.y)], p.nodes)[0];
       review.id = stableId;
       review.title = `${node.title.slice(0, 150)} · 图片检查`;
       review.text = `Agent 图片检查（辅助意见，非用户确认）\n图片节点：${node.id}\n素材版本：${args.assetId}\n查看证据：${coverage?.fullImage ? '全图预览（最大边 1568，不等于逐像素检查）' : '本轮未记录全图预览'}；局部区域：${JSON.stringify(coverage?.crops ?? [])}\n结论：${args.verdict}\n检查标准：${args.criteria}\n观察：${args.observations}`;

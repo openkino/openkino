@@ -111,9 +111,9 @@ describe('Built-in Agent single-desktop project isolation', () => {
         ['desktop_confirm', { confirmationId: 'deadbeef' }],
         ['desktop_language', { action: 'set', locale: 'en' }],
       ] as const) {
-        const res = await control.call(tool, input as Record<string, unknown>);
+        const res = await control.call(tool, input);
         expect(res.isError).toBe(true);
-        const payload = parseToolPayload(res as { content: Array<{ type: string; text?: string }> });
+        const payload = parseToolPayload(res);
         expect(payload.committed).toBe(false);
       }
 
@@ -179,7 +179,7 @@ describe('Built-in Agent single-desktop project isolation', () => {
         y: 200,
       });
       expect(staleWrite.isError).toBe(true);
-      const stalePayload = parseToolPayload(staleWrite as { content: Array<{ type: string; text?: string }> });
+      const stalePayload = parseToolPayload(staleWrite);
       expect(stalePayload.code).toBe('BINDING_REVOKED');
       expect(stalePayload.committed).toBe(false);
       expect(store.get(projectA.id).revision).toBe(revBeforeStaleWrite);
@@ -279,8 +279,7 @@ describe('Built-in Agent single-desktop project isolation', () => {
       authorizedClients.add(`${clientId}:${projectB.id}`);
       const allowed = await external.call('target_project', { projectId: projectB.id, access: 'edit', clientId });
       expect(allowed.isError, JSON.stringify(allowed)).toBeFalsy();
-      const bindingId = parseToolPayload(allowed as { content: Array<{ type: string; text?: string }> })
-        .bindingId as string;
+      const bindingId = parseToolPayload(allowed).bindingId as string;
       const writeB = await external.call('canvas_create_node', {
         bindingId,
         operationId: 'ext-b-1',

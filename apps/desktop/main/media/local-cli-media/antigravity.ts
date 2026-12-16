@@ -105,7 +105,7 @@ export async function runAntigravityImage(request: LocalCliRunRequest, executabl
     );
   });
   try {
-    const app = client({ name: 'openkino-image' } as never);
+    const app = client({ name: 'openkino-image' });
     app.onRequest(methods.client.session.requestPermission, async ({ params }) => {
       const rejection = params.options.find(option => option.kind === 'reject_once');
       return { outcome: rejection ? { outcome: 'selected', optionId: rejection.optionId } : { outcome: 'cancelled' } };

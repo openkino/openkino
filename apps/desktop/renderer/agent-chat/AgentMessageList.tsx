@@ -291,7 +291,7 @@ function AgentComponentCard({ state, actions }: { state: AgentChatState; actions
   const command = (action: 'download' | 'cancel') => {
     setFailure(undefined);
     return window.studio.runtimeResource({ action, id }).then(
-      items => setResource(items.find(item => item.id === id)!),
+      items => setResource(items.find(item => item.id === id)),
       (error: unknown) => setFailure(error instanceof Error ? error.message : String(error)),
     );
   };
@@ -314,7 +314,7 @@ function AgentComponentCard({ state, actions }: { state: AgentChatState; actions
           : downloading
             ? copy.componentDownloading(
                 name,
-                resource!.state === 'verifying' ? copy.verifying : `${percent}% (${downloadedLabel})`,
+                resource.state === 'verifying' ? copy.verifying : `${percent}% (${downloadedLabel})`,
               )
             : copy.componentNeeded(name, size)}
         <div className='openkino-agent-error-recovery' data-recovery-kind='component'>
@@ -328,8 +328,8 @@ function AgentComponentCard({ state, actions }: { state: AgentChatState; actions
             role='progressbar'
             aria-label={`${name} 组件下载进度`}
             aria-valuemin={0}
-            aria-valuemax={resource!.totalBytes}
-            aria-valuenow={resource!.state === 'verifying' ? resource!.totalBytes : resource!.downloadedBytes}
+            aria-valuemax={resource.totalBytes}
+            aria-valuenow={resource.state === 'verifying' ? resource.totalBytes : resource.downloadedBytes}
             data-indeterminate={indeterminate ? 'true' : undefined}
           >
             <span
@@ -639,7 +639,7 @@ const Transcript = memo(function Transcript({
   return messages.map((message, index) =>
     message.role === 'user' ? (
       <Fragment key={message.id}>
-        {(index === 0 || message.createdAt - messages[index - 1]!.createdAt > DATE_GAP_MS) && (
+        {(index === 0 || message.createdAt - messages[index - 1].createdAt > DATE_GAP_MS) && (
           <div className='openkino-agent-date'>{formatDate.format(message.createdAt)}</div>
         )}
         {/* Only messages with references read the project, so canvas edits leave the rest alone. */}

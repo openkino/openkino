@@ -126,7 +126,7 @@ export function PinButton({ node, projectId = '', onChange, disabled = false, ic
   const customColors = colors.filter(color => !PIN_COLORS.some(entry => entry.color === color));
   const choices = [
     ...PIN_COLORS.map(entry => ({
-      color: entry.color as string,
+      color: entry.color,
       label: t(`pin.color.${entry.id}`),
     })),
     ...customColors.map(color => ({ color, label: color })),

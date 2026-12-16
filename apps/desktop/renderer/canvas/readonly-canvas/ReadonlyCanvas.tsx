@@ -82,7 +82,7 @@ function asCanvasNode(n: ShareManifestNode): CanvasNode {
     parentId: n.parentId,
     text: n.text,
     noteColor: n.noteColor,
-  } as CanvasNode;
+  };
 }
 
 /** The smallest preview covering the card's on-screen pixels. Unlike the desktop (local files), every tier is a network fetch here. */

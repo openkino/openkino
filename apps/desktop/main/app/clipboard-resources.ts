@@ -57,7 +57,7 @@ export async function writeClipboardResource(sequence: number, files: string[], 
   } else if (text !== undefined) {
     data['text/plain'] = new Blob([text], { type: 'text/plain' });
   }
-  await clipboard.write([new ClipboardItem(data) as unknown as Electron.ClipboardItem]);
+  await clipboard.write([new ClipboardItem(data)]);
 }
 
 function filePathsFromUriList(value: string) {

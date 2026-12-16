@@ -575,7 +575,7 @@ export const AssistantMessage = memo(function AssistantMessage({
     if (block.kind === 'agents')
       return (
         <SubagentGroup
-          key={block.calls[0]!.id}
+          key={block.calls[0].id}
           calls={block.calls}
           childrenOf={childrenOf}
           messageId={message.id}
@@ -623,7 +623,7 @@ export const AssistantMessage = memo(function AssistantMessage({
         .join('\n\n'),
     )
     .join('\n\n');
-  const choices = offersChoices && !running && texts.length ? splitReplyChoices(texts[texts.length - 1]!).options : [];
+  const choices = offersChoices && !running && texts.length ? splitReplyChoices(texts[texts.length - 1]).options : [];
   const filePaths = running
     ? []
     : collectTurnFileReferences(
