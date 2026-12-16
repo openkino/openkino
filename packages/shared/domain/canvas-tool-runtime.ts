@@ -18,6 +18,8 @@ export interface CanvasToolApproval {
   videoPlan?: CanvasVideoPlan;
   /** Paid generation: the host shows one in-canvas payment card for all items. */
   payment?: PaymentApproval;
+  /** Approving may spend credits though there is no payment card; `credits` is the gateway quote when there is one. */
+  paid?: { credits?: number };
 }
 export interface CanvasToolSink {
   requestForm?(

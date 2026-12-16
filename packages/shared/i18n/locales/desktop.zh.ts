@@ -2909,6 +2909,7 @@ const productionMessages = {
   'agentApproval.record.denied': ['已拒绝：', ['heading']],
   'agentApproval.record.cancelled': ['已取消：', ['heading']],
   'agentApproval.record.adjusted': ['已要求调整：', ['heading'], '（', ['feedback'], '）'],
+  'agentApproval.record.decidedBy': [' · 由 ', ['client'], ' 代为答复'],
   'agentForm.yes': ['是'],
   'agentForm.no': ['否'],
   'agentForm.number': ['请输入数字'],

@@ -5361,6 +5361,7 @@ export class CanvasAgentTools {
               id: approvalId,
               title: `批准${args.kind === 'audio' ? '音频' : '图片'}生成（可能产生费用）`,
               description: `${config.model} · ${config.count ?? 1} 个结果${quote ? ` · 网关报价 ${quote.credits} 积分` : ''}${node.prompt ? ` · ${node.prompt.slice(0, 200)}` : ''}\n只授权这一次；拒绝不会提交，也不扣费。`,
+              paid: quote ? { credits: quote.credits } : {},
               detail: JSON.stringify({
                 project: current.name,
                 tool: name,
@@ -5442,6 +5443,7 @@ export class CanvasAgentTools {
                       ? `批准${name === 'canvas_generate_media' ? '音乐' : videoPlan ? '视频' : '图片'}生成（可能产生费用）`
                       : '允许修改画布',
                     ...(paid ? { description: '视频生成需本人确认；拒绝不会提交本次生成。' } : {}),
+                    ...(paid ? { paid: quote ? { credits: quote.credits } : {} } : {}),
                     ...(videoPlan ? { videoPlan, payment: videoPaymentApproval(videoPlan) } : {}),
                     detail: JSON.stringify(
                       videoPlan

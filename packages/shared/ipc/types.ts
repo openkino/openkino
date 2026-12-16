@@ -613,6 +613,14 @@ export interface NativeAPI {
   runDiagnostics(): Promise<import('./desktop-diagnostics').DiagnosticsReport>;
   getLoginItem(): Promise<import('./desktop-diagnostics').LoginItemStatus>;
   setLoginItem(openAtLogin: boolean): Promise<import('./desktop-diagnostics').LoginItemStatus>;
+  getTurnWebhook(): Promise<import('./turn-webhook').TurnWebhookStatus>;
+  getExternalApprovals(): Promise<import('./external-approvals').ExternalApprovalPolicy>;
+  saveExternalApprovals(
+    input: Partial<import('./external-approvals').ExternalApprovalPolicy>,
+  ): Promise<import('./external-approvals').ExternalApprovalPolicy>;
+  saveTurnWebhook(
+    input: import('./turn-webhook').TurnWebhookInput,
+  ): Promise<import('./turn-webhook').TurnWebhookStatus>;
   platformAuth(input: import('./platform').PlatformAuth): Promise<import('./platform').PlatformResult>;
   onPlatformAccountChanged?(callback: () => void): () => void;
   onOpenPlatformAccount?(callback: () => void): () => void;

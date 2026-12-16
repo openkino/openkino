@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AgentPart } from '../../../../packages/shared/ipc/agent-chat-contract';
+import type { AgentApprovalDecider, AgentPart } from '../../../../packages/shared/ipc/agent-chat-contract';
 import type { PaymentApproval } from '../../../../packages/shared/ipc/payment-approval';
 
 type ApprovalPart = Extract<AgentPart, { type: 'approval' }>;
@@ -10,7 +10,7 @@ export interface ApprovalBridgeOptions {
   updatePart(
     chatId: string,
     partId: string,
-    update: { state: ApprovalState; feedback?: string; decidedAt: number },
+    update: { state: ApprovalState; feedback?: string; decidedAt: number; decidedBy?: AgentApprovalDecider },
   ): void | Promise<unknown>;
   /** Called whenever the number of cards awaiting the user changes, with the chat whose card changed it; a turn blocked on one makes no progress until someone answers. */
   onWaiting?(count: number, chatId: string): void;
@@ -21,6 +21,8 @@ export type ApprovalDecision = boolean | 'always' | { adjust: string };
 
 type PendingApproval = {
   chatId: string;
+  kind: ApprovalPart['kind'];
+  payload: ApprovalPart['payload'];
   allowAdjust: boolean;
   written: Promise<boolean>;
   resolve: (decision: ApprovalDecision) => void;
@@ -67,6 +69,8 @@ export class ApprovalBridge {
     );
     this.pending.set(id, {
       chatId,
+      kind,
+      payload,
       written,
       allowAdjust:
         kind === 'payment' ||
@@ -77,22 +81,35 @@ export class ApprovalBridge {
     return promise;
   }
 
+  /** The cards of this chat still waiting on the user, oldest first. */
+  pendingIn(chatId: string): { id: string; kind: ApprovalPart['kind']; payload: ApprovalPart['payload'] }[] {
+    return [...this.pending.entries()]
+      .filter(([, pending]) => pending.chatId === chatId)
+      .map(([id, { kind, payload }]) => ({ id, kind, payload }));
+  }
+
   /** Cards of this chat still waiting on the user. */
   waitingFor(chatId: string): number {
     return [...this.pending.values()].filter(pending => pending.chatId === chatId).length;
   }
 
-  resolve(id: string, approved: boolean, always = false, feedback?: string): void {
+  /** `decidedBy`: an outside Agent answered for the user; it is kept on the card. */
+  resolve(id: string, approved: boolean, always = false, feedback?: string, decidedBy?: AgentApprovalDecider): void {
     const pending = this.pending.get(id);
     if (!pending) throw new Error(`Approval ${id} is not pending`);
     if (feedback !== undefined && (approved || !pending.allowAdjust))
       throw new Error(`Approval ${id} cannot be adjusted`);
     this.pending.delete(id);
     this.options.onWaiting?.(this.pending.size, pending.chatId);
-    void this.options.updatePart(pending.chatId, id, {
-      state: approved ? 'approved' : 'denied',
+    const update = {
+      state: approved ? ('approved' as const) : ('denied' as const),
       decidedAt: Date.now(),
       ...(feedback === undefined ? {} : { feedback }),
+      ...(decidedBy ? { decidedBy } : {}),
+    };
+    // An outside Agent can answer before the card reaches the transcript; record the answer once it has.
+    void pending.written.then(written => {
+      if (written) return this.options.updatePart(pending.chatId, id, update);
     });
     pending.resolve(feedback !== undefined ? { adjust: feedback } : approved && always ? 'always' : approved);
   }
