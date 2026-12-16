@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GenerationConfig, GenerationQuote } from '../packages/shared/ipc/types';
-import { explainGenerationQuote, usesAutoVideoDuration } from '../packages/shared/models/quote-explanation';
+import { explainGenerationQuote } from '../packages/shared/models/quote-explanation';
 import { paymentItem, videoPaymentApproval } from '../packages/shared/ipc/payment-approval';
 import type { CanvasVideoPlan } from '../packages/shared/domain/canvas-generation-plan';
 
@@ -40,9 +40,8 @@ describe('video edit quote explanation', () => {
       // The gateway total is unit × (reserved output seconds + input seconds).
       const { unit_credits, quantity, input_seconds } = quote.breakdown;
       expect(unit_credits * (quantity + input_seconds)).toBeCloseTo(quote.credits, 0);
-      for (const duration of [5, 6]) {
+      for (const duration of [-1, 5, 6]) {
         const config = editConfig(model, duration);
-        expect(usesAutoVideoDuration(config)).toBe(true);
         const zh = explainGenerationQuote(quote, 'video', config, 'zh-CN')!;
         expect(zh.autoDurationSeconds).toBe(quantity);
         expect(zh.short).toBe(`按 ${quantity} 秒上限预留`);
@@ -59,11 +58,35 @@ describe('video edit quote explanation', () => {
 
   it('Kling 4.0 edit is quoted on its set duration and only gets the per-second breakdown', () => {
     const config = editConfig('openkino/kling-4.0', 6);
-    expect(usesAutoVideoDuration(config)).toBe(false);
     const explanation = explainGenerationQuote(quotes['openkino/kling-4.0'], 'video', config, 'zh-CN')!;
     expect(explanation.short).toBeUndefined();
     expect(explanation.autoDurationSeconds).toBeUndefined();
     expect(explanation.detail).toBe('12.1 积分：单价 1.008 积分/秒，输出 6 秒，输入视频 6 秒。');
+  });
+
+  it('does not call an output below the model limit a maximum-duration reservation', () => {
+    const config = editConfig('openkino/seedance-2.5', -1);
+    const quote = { credits: 24, breakdown: breakdown(2, 6, 6, 'input') };
+    expect(explainGenerationQuote(quote, 'video', config, 'en')).toEqual({
+      detail: '24 credits: 2 credits/s, 6 s output, 6 s input video.',
+    });
+  });
+
+  it('does not claim that automatic text-to-video follows an input clip', () => {
+    const config = { ...editConfig('openkino/seedance-2.5', -1), mode: '标准' };
+    const quote = { credits: 60, breakdown: breakdown(2, 30, 0, 'input') };
+    expect(explainGenerationQuote(quote, 'video', config)).toBeUndefined();
+  });
+
+  it.each([
+    ['openkino/seedance-2.5', '视频续写'],
+    ['openkino/seed-dubbing', '视频配音'],
+  ])('does not label %s %s as a maximum-duration edit reservation', (model, mode) => {
+    const config = { ...editConfig(model, -1), mode };
+    const quote = { credits: 72, breakdown: breakdown(2, 30, 6, 'input') };
+    const explanation = explainGenerationQuote(quote, 'video', config);
+    expect(explanation?.detail).toBe('72 积分：单价 2 积分/秒，输出 30 秒，输入视频 6 秒。');
+    expect(explanation?.short).toBeUndefined();
   });
 
   it('adds nothing for quotes without an input video or automatic duration, or for other kinds', () => {

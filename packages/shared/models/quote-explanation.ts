@@ -14,11 +14,6 @@ export interface QuoteExplanation {
 
 const round = (value: number, digits = 2) => Number(value.toFixed(digits)).toString();
 
-/** Whether this video request leaves the output length to the model (duration -1), e.g. Seedance/HappyWan video edit. */
-export function usesAutoVideoDuration(config: GenerationConfig): boolean {
-  return config.duration === -1 || videoEditingUsesSourceDuration(config) === true;
-}
-
 /**
  * Explains a gateway video quote: rate per second, billed output seconds and billed input-video seconds.
  *
@@ -36,9 +31,9 @@ export function explainGenerationQuote(
 ): QuoteExplanation | undefined {
   if (kind !== 'video') return undefined;
   const { unit_credits: unit, quantity, input_seconds: inputSeconds } = quote.breakdown;
-  const auto = usesAutoVideoDuration(config);
-  if (!auto && !(inputSeconds > 0)) return undefined;
-  const maxSeconds = Math.max(0, ...(openkinoModelSpec(config.model)?.durations ?? []));
+  // Other modes also accept -1, and dubbing follows the input without reserving an edit's maximum output.
+  const followsInput = config.mode === '视频编辑' && videoEditingUsesSourceDuration(config);
+  if (!followsInput && !(inputSeconds > 0)) return undefined;
   const zh = locale === 'zh-CN';
   const parts = zh
     ? [
@@ -54,11 +49,12 @@ export function explainGenerationQuote(
   const breakdown = zh
     ? `${quote.credits} 积分：${parts.join('，')}。`
     : `${quote.credits} credits: ${parts.join(', ')}.`;
-  if (!auto) return { detail: breakdown };
-  const ceiling = maxSeconds > 0 && quantity >= maxSeconds;
+  if (!followsInput) return { detail: breakdown };
+  const maxSeconds = Math.max(0, ...(openkinoModelSpec(config.model)?.durations ?? []));
+  if (maxSeconds <= 0 || quantity !== maxSeconds) return { detail: breakdown };
   const detail = zh
-    ? `${breakdown}时长随输入：平台报价不知道成片时长，按${ceiling ? '该模型最长' : ''} ${round(quantity, 1)} 秒输出预留积分，与节点上设置的时长无关（该模式不发送时长）；按实际账单结算。`
-    : `${breakdown} Duration follows the input: the platform cannot know the output length when quoting, so it reserves ${ceiling ? "the model's longest " : ''}${round(quantity, 1)} s of output regardless of the node's duration setting (this mode sends no duration); the final charge follows the actual bill.`;
+    ? `${breakdown}编辑后的视频时长随输入。平台按该模型最长 ${round(quantity, 1)} 秒输出预留积分，与节点上设置的时长无关。最终按实际账单结算。`
+    : `${breakdown} The edited video follows the input duration. The platform reserves the model's longest ${round(quantity, 1)} s of output regardless of the node's duration setting. The final charge follows the actual bill.`;
   return {
     short: zh ? `按 ${round(quantity, 1)} 秒上限预留` : `reserves ${round(quantity, 1)} s max`,
     detail,
