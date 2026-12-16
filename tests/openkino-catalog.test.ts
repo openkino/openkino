@@ -39,15 +39,29 @@ it("includes gpt-6.3-astra in the bundled catalog snapshot and cloud Agent picke
     object: "model",
     owned_by: "openkino",
     name: "GPT-6.3 Astra",
+    vendor: "OpenAI",
     kind: "chat",
     context_window: 922000,
     max_output_tokens: 128000,
+    input_usd_per_million: 8,
+    output_usd_per_million: 40,
+    cache_read_usd_per_million: 0.8,
+    official_input_usd_per_million: 8,
+    official_output_usd_per_million: 40,
+    official_cache_read_usd_per_million: 0.4,
   });
   expect(openkinoCloud.defaultChatModels.find(m => m.id === "gpt-6.3-astra")).toEqual({
     id: "gpt-6.3-astra",
     name: "GPT-6.3 Astra",
+    vendor: "OpenAI",
     contextWindow: 922000,
     maxOutputTokens: 128000,
+    inputUsdPerMillion: 8,
+    outputUsdPerMillion: 40,
+    cacheReadUsdPerMillion: 0.8,
+    officialInputUsdPerMillion: 8,
+    officialOutputUsdPerMillion: 40,
+    officialCacheReadUsdPerMillion: 0.4,
   });
   const cloudSource = AGENT_SOURCE_OPTIONS.find(option => option.source === "cloud")!;
   expect(cloudSource.models.find(m => m.id === "gpt-6.3-astra")).toEqual({
@@ -55,6 +69,127 @@ it("includes gpt-6.3-astra in the bundled catalog snapshot and cloud Agent picke
     label: "GPT-6.3 Astra",
   });
   expect(modelVendor("gpt-6.3-astra", "GPT-6.3 Astra")?.key).toBe("openai");
+});
+
+it("ships all 50 active models including MiniMax H3 and MiniMax H3 Max with full capabilities and pricing metadata", () => {
+  const models = openkinoCatalog().data;
+  expect(models).toHaveLength(50);
+  expect(openkinoCloud.defaultVideoModels).toHaveLength(11);
+  expect(openkinoCloud.defaultImageModels).toHaveLength(9);
+  expect(openkinoCloud.defaultChatModels).toHaveLength(24);
+  expect(openkinoCloud.defaultAudioModels).toHaveLength(6);
+
+  const h3Spec = openkinoModelSpec("openkino/minimax-h3")!;
+  expect(h3Spec).toMatchObject({
+    id: "openkino/minimax-h3",
+    kind: "video",
+    resolutions: ["768P", "2K"],
+    defaultResolution: "2K",
+    defaultDuration: 5,
+    maxImages: 9,
+    freeImageRefs: 5,
+    maxVideos: 3,
+    maxAudios: 3,
+    defaultAudio: true,
+    references: "multimodal",
+    maxVideoRefSeconds: 15,
+    maxAudioRefSeconds: 15,
+    maxPromptChars: 7000,
+  });
+  expect(h3Spec.durations[0]).toBe(4);
+  expect(h3Spec.durations.at(-1)).toBe(15);
+  expect(h3Spec.modes).toEqual(["全能参考", "标准", "首尾帧"]);
+  expect(modelVendor("openkino/minimax-h3", "MiniMax H3")?.key).toBe("minimax");
+
+  const h3MaxSpec = openkinoModelSpec("openkino/minimax-h3-max")!;
+  expect(h3MaxSpec).toMatchObject({
+    id: "openkino/minimax-h3-max",
+    kind: "video",
+    resolutions: ["480P", "768P", "1080P"],
+    defaultResolution: "768P",
+    defaultDuration: 5,
+    maxImages: 9,
+    freeImageRefs: 2,
+    maxVideos: 3,
+    maxAudios: 3,
+    defaultAudio: true,
+    references: "multimodal",
+  });
+  expect(h3MaxSpec.durations[0]).toBe(5);
+  expect(h3MaxSpec.durations.at(-1)).toBe(15);
+  expect(modelVendor("openkino/minimax-h3-max", "MiniMax H3 Max")?.key).toBe("minimax");
+
+  // Wire contract: T2V, I2V first/last frame (omits aspect_ratio and does not duplicate image_with_roles), R2V, and guards
+  const h3Default = configuredGeneration("video", {
+    provider: "openkino",
+    imageModel: "openkino/nano-banana-3",
+    videoModel: "openkino/minimax-h3",
+  });
+  expect(h3Default).toMatchObject({
+    model: "openkino/minimax-h3",
+    resolution: "2K",
+    duration: 5,
+    ratio: "16:9",
+  });
+
+  const frameInput = buildOpenkinoMediaInput("video", "sunrise transition", { ...h3Default, mode: "首尾帧" }, [
+    { kind: "image", role: "first-frame", dataUri: "https://cdn.example.com/first.png" },
+    { kind: "image", role: "last-frame", dataUri: "https://cdn.example.com/last.png" },
+  ]);
+  expect(frameInput).toMatchObject({
+    first_frame_image: "https://cdn.example.com/first.png",
+    last_frame_image: "https://cdn.example.com/last.png",
+    resolution: "2K",
+    duration: 5,
+  });
+  expect(frameInput).not.toHaveProperty("image_with_roles");
+  expect(frameInput).not.toHaveProperty("aspect_ratio");
+
+  const r2vInput = buildOpenkinoMediaInput(
+    "video",
+    "character walks with music",
+    { ...h3Default, model: "openkino/minimax-h3-max", resolution: "768P", mode: "全能参考" },
+    [
+      { kind: "image", dataUri: "https://cdn.example.com/ref1.png" },
+      { kind: "video", dataUri: "https://cdn.example.com/clip.mp4" },
+      { kind: "audio", dataUri: "https://cdn.example.com/beat.mp3" },
+    ],
+  );
+  expect(r2vInput).toMatchObject({
+    image_urls: ["https://cdn.example.com/ref1.png"],
+    video_urls: ["https://cdn.example.com/clip.mp4"],
+    audio_urls: ["https://cdn.example.com/beat.mp3"],
+  });
+  expect(r2vInput).not.toHaveProperty("omni_reference_task_type");
+
+  // Audio-only reference is rejected in preflight
+  expect(
+    generationPreflightIssue(
+      "video",
+      { ...h3Default, mode: "全能参考" },
+      "beat drop",
+      [{ edgeId: "e1", sourceNodeId: "n1", assetId: "aud1", role: "reference" }],
+      { aud1: { kind: "audio", duration: 5 } },
+    ),
+  ).toContain("音频参考");
+
+  // 1080P watermark=true rejected, watermark=false omitted on minimax-h3-max
+  expect(() =>
+    buildOpenkinoMediaInput(
+      "video",
+      "sunset",
+      { ...h3Default, model: "openkino/minimax-h3-max", resolution: "1080P", parameters: { watermark: true } },
+      [],
+    ),
+  ).toThrow(/watermark/);
+  expect(
+    buildOpenkinoMediaInput(
+      "video",
+      "sunset",
+      { ...h3Default, model: "openkino/minimax-h3-max", resolution: "1080P", parameters: { watermark: false } },
+      [],
+    ),
+  ).not.toHaveProperty("watermark");
 });
 it("reads the gateway model contract and updates the shared source", async () => {
   const catalog = structuredClone(snapshot) as OpenkinoCatalog;

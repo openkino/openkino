@@ -295,6 +295,11 @@ export function buildOpenkinoMediaInput(
     const isMagi = upstreamModel === "magi-2";
     const isVidu = upstreamModel === "vidu-q3-pro";
     const isMuseVideo = upstreamModel === "muse-video";
+    const isMinimaxH3 = upstreamModel === "minimax-h3" || upstreamModel === "minimax-h3-max";
+    const isMinimaxH3Max1080 = upstreamModel === "minimax-h3-max" && resolvedRes.toUpperCase() === "1080P";
+    if (isMinimaxH3Max1080 && params?.watermark === true) {
+      throw new Error("MiniMax H3 Max 1080P 不支持添加水印（watermark=true）。");
+    }
 
     const hasFrameRole = imageRefs.some(ref => ref.role === "first-frame" || ref.role === "last-frame");
     const isEditMode = config.mode === "视频编辑";
@@ -322,7 +327,7 @@ export function buildOpenkinoMediaInput(
         ? { output_format: params.output_format.trim() }
         : {}),
       ...(typeof params?.return_last_frame === "boolean" ? { return_last_frame: params.return_last_frame } : {}),
-      ...(typeof params?.watermark === "boolean" ? { watermark: params.watermark } : {}),
+      ...(typeof params?.watermark === "boolean" && !isMinimaxH3Max1080 ? { watermark: params.watermark } : {}),
       ...(!isSeedanceBase && typeof params?.web_search === "boolean" ? { web_search: params.web_search } : {}),
       ...(videoTools.length > 0 ? { tools: videoTools } : {}),
       ...(isSeedanceBase && typeof params?.draft === "boolean" ? { draft: params.draft } : {}),
@@ -440,7 +445,7 @@ export function buildOpenkinoMediaInput(
         if (isSeedance && config.ratio !== "adaptive") throw new Error("Seedance 首尾帧模式只支持 adaptive 比例。");
         if (isKlingFlash && config.ratio !== "auto")
           throw new Error("Kling Flash 首帧模式不支持指定比例，请选择 auto。");
-        if (isKlingFlash || isVidu) {
+        if (isKlingFlash || isVidu || isMinimaxH3) {
           aspectRatio = undefined;
         } else if (isSeedance) {
           aspectRatio = "adaptive";
@@ -462,6 +467,19 @@ export function buildOpenkinoMediaInput(
           duration: config.duration,
           ...(resolvedRes ? { resolution: resolvedRes } : {}),
           image_urls: frameUrls,
+          ...videoVendorParams,
+        };
+      }
+
+      if (isMinimaxH3 && hasFrames) {
+        return {
+          _kind: "video",
+          prompt,
+          count: config.count,
+          duration: config.duration,
+          ...(resolvedRes ? { resolution: resolvedRes } : {}),
+          ...(firstFrame ? { first_frame_image: firstFrame } : {}),
+          ...(lastFrame ? { last_frame_image: lastFrame } : {}),
           ...videoVendorParams,
         };
       }
@@ -524,13 +542,13 @@ export function buildOpenkinoMediaInput(
       ...(imageUrls.length > 0 ? { image_urls: imageUrls } : {}),
       ...(videoUrls.length > 0 ? { video_urls: videoUrls } : {}),
       ...(audioUrls.length > 0 ? { audio_urls: audioUrls } : {}),
-      ...(isOpenkinoMultimodal
+      ...(isOpenkinoMultimodal && !isMinimaxH3
         ? {
             omni_reference_task_type:
               typeof params?.omni_reference_task_type === "string" ? params.omni_reference_task_type : "reference",
             ...(isHappywan ? { generation_type: "reference" } : {}),
           }
-        : typeof params?.omni_reference_task_type === "string"
+        : !isMinimaxH3 && typeof params?.omni_reference_task_type === "string"
           ? { omni_reference_task_type: params.omni_reference_task_type }
           : {}),
       ...videoVendorParams,
@@ -872,6 +890,17 @@ export function generationPreflightFailure(
     }
     if (audRefs.length > spec.maxAudios) {
       throw new Error(`${modelLabel} 最多支持 ${spec.maxAudios} 段参考音频，当前有 ${audRefs.length} 段。`);
+    }
+    if (
+      (config.model === "openkino/minimax-h3" || config.model === "openkino/minimax-h3-max") &&
+      audRefs.length > 0 &&
+      imgRefs.length === 0 &&
+      vidRefs.length === 0
+    ) {
+      throw new Error(`${modelLabel} 使用音频参考时，需至少搭配 1 张参考图片或 1 段参考视频。`);
+    }
+    if (spec.maxPromptChars !== undefined && requestPrompt.length > spec.maxPromptChars) {
+      throw new Error(`${modelLabel} 提示词不能超过 ${spec.maxPromptChars} 个字符。`);
     }
     if (spec.maxTotalReferences !== undefined && totalRefs > spec.maxTotalReferences) {
       throw new Error(`${modelLabel} 最多支持 ${spec.maxTotalReferences} 个参考素材，当前有 ${totalRefs} 个。`);

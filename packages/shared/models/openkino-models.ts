@@ -18,11 +18,14 @@ export interface OpenkinoModelSpec {
   readonly counts: readonly number[];
   readonly references: "none" | "images" | "multimodal";
   readonly maxImages: number;
+  readonly freeImageRefs?: number;
   readonly maxVideos: number;
   readonly maxAudios: number;
   readonly maxDocuments?: number;
   readonly maxTotalReferences?: number;
   readonly maxKeyframes?: number;
+  readonly maxPromptChars?: number;
+  readonly defaultAudio?: boolean;
   readonly maxVideoRefSeconds?: number;
   readonly maxAudioRefSeconds?: number;
   readonly minAudioClipSeconds?: number;
@@ -65,6 +68,14 @@ function referenceProtocol(id: string): Partial<OpenkinoModelSpec> & Pick<Openki
       maxAudioRefSeconds: 30,
       minAudioClipSeconds: 2,
       maxAudioClipSeconds: 30,
+    };
+  if (id === "minimax-h3" || id === "minimax-h3-max")
+    return {
+      promptRefStyle: "at-en",
+      maxVideoRefSeconds: 15,
+      maxAudioRefSeconds: 15,
+      minAudioClipSeconds: 2,
+      maxAudioClipSeconds: 15,
     };
   if (id === "kling-4.0")
     return {
@@ -208,11 +219,14 @@ function specFromCatalog(model: OpenkinoCatalogModel): OpenkinoModelSpec {
     counts: intRange(1, c.max_n!),
     references: c.max_video_refs || c.max_audio_refs ? "multimodal" : c.max_image_refs ? "images" : "none",
     maxImages: c.max_image_refs,
+    freeImageRefs: c.free_image_refs,
     maxVideos: c.max_video_refs,
     maxAudios: c.max_audio_refs,
     maxDocuments: c.max_document_refs,
     maxTotalReferences: c.max_total_refs,
     maxKeyframes: c.max_keyframes,
+    maxPromptChars: c.max_prompt_chars,
+    defaultAudio: c.default_audio,
     ...referenceProtocol(model.id),
     fields,
     ...(c.target_languages ? { allowEmptyPromptWithMedia: true, maxVideoRefSeconds: c.max_duration_sec } : {}),

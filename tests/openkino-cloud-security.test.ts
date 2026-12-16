@@ -217,7 +217,7 @@ describe("OpenKino session isolation and cloud media", () => {
   it("exposes all gateway image and video models in the canvas generation registry", () => {
     const svc = openkinoCloud;
     expect(svc.defaultImageModels).toHaveLength(9);
-    expect(svc.defaultVideoModels).toHaveLength(9);
+    expect(svc.defaultVideoModels).toHaveLength(11);
     for (const img of svc.defaultImageModels!) {
       const preset = generationModel("image", img.id);
       expect(preset?.provider).toBe("openkino");

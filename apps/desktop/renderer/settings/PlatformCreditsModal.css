@@ -833,22 +833,23 @@
 
 .credits-rate-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 12.5px;
 }
 
 .credits-rate-table thead th {
-  padding: 11px 16px;
+  padding: 10px 12px;
   text-align: left;
   font-size: 11px;
   font-weight: 500;
-  color: rgba(244, 244, 246, 0.45);
+  color: rgba(244, 244, 246, 0.48);
   border-bottom: 1px solid rgba(255, 255, 255, 0.065);
   white-space: nowrap;
 }
 
 .credits-rate-table tbody td {
-  padding: 11px 16px;
+  padding: 10px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.045);
   vertical-align: middle;
 }
@@ -866,21 +867,53 @@
   text-align: right;
 }
 
+.credits-col-model {
+  width: 24%;
+}
+
+.credits-col-spec {
+  width: 28%;
+}
+
+.credits-col-price {
+  width: 16%;
+}
+
+.credits-col-official {
+  width: 20%;
+}
+
+.credits-col-savings {
+  width: 12%;
+}
+
+.credits-rate-table-llm .credits-col-model {
+  width: 28%;
+}
+
+.credits-rate-table-llm .credits-col-token {
+  width: 19%;
+}
+
+.credits-rate-table-llm .credits-col-savings {
+  width: 15%;
+}
+
 .credits-table-model {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .credits-table-model strong {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 550;
   color: #f4f4f6;
 }
 
 .credits-table-vendor {
-  font-size: 11px;
+  font-size: 10.5px;
   color: rgba(244, 244, 246, 0.44);
 }
 
@@ -896,15 +929,18 @@
 .credits-table-id {
   display: block;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 10.5px;
   color: rgba(244, 244, 246, 0.38);
   font-family: var(--ok-font-mono);
+  overflow-wrap: anywhere;
 }
 
 .credits-table-spec {
-  font-size: 12px;
-  color: rgba(244, 244, 246, 0.62);
-  white-space: nowrap;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: rgba(244, 244, 246, 0.64);
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .credits-table-num {
@@ -914,7 +950,7 @@
 
 .credits-table-num strong {
   display: block;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   color: #ffffff;
 }
@@ -922,7 +958,7 @@
 .credits-table-num small {
   display: block;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 10.5px;
   color: rgba(244, 244, 246, 0.44);
 }
 
@@ -938,22 +974,57 @@
 
 .credits-table-official {
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  color: rgba(244, 244, 246, 0.4);
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.4;
+  color: rgba(244, 244, 246, 0.66);
   font-size: 12px;
+}
+
+.credits-table-official-price {
+  display: block;
+  white-space: nowrap;
+}
+
+.credits-table-official-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: rgba(244, 244, 246, 0.42);
+}
+
+.credits-table-official-only-note {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: rgba(244, 244, 246, 0.56);
 }
 
 .credits-save-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 6px;
-  background: rgba(16, 185, 129, 0.12);
+  background: rgba(16, 185, 129, 0.14);
   color: #6ee7b7;
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.credits-rate-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.055);
+  color: rgba(244, 244, 246, 0.62);
+  font-size: 10.5px;
+  font-weight: 500;
   white-space: nowrap;
 }
 

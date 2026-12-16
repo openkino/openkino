@@ -113,7 +113,7 @@ export function videoInputModeError(
       kindOf,
       videoFrameCount(mode),
       mode === currentConfig.mode,
-      config.model.startsWith("openkino/minimax-h3-max"),
+      false,
       (mode ?? config.mode) === "关键帧",
     );
     return undefined;
@@ -127,7 +127,7 @@ export function videoInputCommand(project: Project, nodeId: string, action: Vide
   const { node, config, inputs, kindOf } = context(project, nodeId);
   const nextConfig = action.type === "mode" ? { ...action.config } : { ...config };
   const count = videoFrameCount(nextConfig.mode);
-  const allowAudio = nextConfig.model.startsWith("openkino/minimax-h3-max");
+  const allowAudio = false;
   let next: CanvasEdge[];
   if (action.type === "mode") {
     next = frameInputs(

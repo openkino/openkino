@@ -267,7 +267,9 @@ export async function prepareCanvasVideoFiles(
       generateAudio:
         config.provider === "openkino"
           ? config.parameters?.generate_audio !== false &&
-            /^openkino\/(seed-dubbing|happywan|magi-2|seedance-|muse-video|kling-4\.0|vidu-q3-pro)/.test(model)
+            /^openkino\/(seed-dubbing|happywan|magi-2|seedance-|muse-video|kling-4\.0|vidu-q3-pro|minimax-h3(?:-max)?$)/.test(
+              model,
+            )
           : input.generate_audio === true,
       cost:
         MOCK_PROVIDER_ENABLED && config.provider === "mock"

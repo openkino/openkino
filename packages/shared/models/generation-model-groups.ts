@@ -195,7 +195,8 @@ export function modelCapabilityChips(item: {
   const fields = source.fields ?? [];
   const audio =
     fields.some(field => field.key === "generate_audio" || field.label?.includes("生成音频")) ||
-    item.input?.generate_audio === true;
+    item.input?.generate_audio === true ||
+    (item.id ? openkinoModelSpec(item.id)?.defaultAudio === true : false);
   return {
     ...(resolution ? { resolution } : {}),
     ...(duration ? { duration } : {}),
