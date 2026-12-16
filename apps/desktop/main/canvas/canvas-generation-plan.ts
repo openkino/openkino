@@ -1,8 +1,14 @@
 import { hostedReferenceMetadata } from '../generation/hosted-reference-metadata';
+import { explainGenerationQuote } from '../../../../packages/shared/models/quote-explanation';
 import { constants, promises as fs } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
-import type { GenerationConfig, GenerationReference, Project } from '../../../../packages/shared/ipc/types';
+import type {
+  GenerationConfig,
+  GenerationQuote,
+  GenerationReference,
+  Project,
+} from '../../../../packages/shared/ipc/types';
 import type { CanvasVideoPlan } from '../../../../packages/shared/domain/canvas-generation-plan';
 import { orderedReferences } from '../../../../packages/shared/domain/references';
 import { buildGenerationPrompt } from '../../../../packages/shared/models/generation-prompt';
@@ -102,6 +108,12 @@ async function digest(file: string, signal: AbortSignal) {
   }
   signal.throwIfAborted();
   return hash.digest('hex');
+}
+
+/** The gateway quote's per-second breakdown (and the automatic-duration reservation), for the approval text. */
+function quoteNote(quote: GenerationQuote, config: GenerationConfig): string {
+  const detail = explainGenerationQuote(quote, 'video', config, 'zh-CN')?.detail;
+  return detail ? `。${detail}` : '';
 }
 
 /** A free gateway quote receives the prepared generation body, including
@@ -275,7 +287,10 @@ export async function prepareCanvasVideoFiles(
         MOCK_PROVIDER_ENABLED && config.provider === 'mock'
           ? 'Mock，不调用付费模型'
           : quote
-            ? `每段 ${quote.credits} 积分，共 ${config.count} 段（网关报价，按实际账单结算）；仅本次，不自动重试`
+            ? `每段 ${quote.credits} 积分，共 ${config.count} 段（网关报价，按实际账单结算）；仅本次，不自动重试${quoteNote(
+                quote,
+                config,
+              )}`
             : `金额未知；本次批准 ${config.count} 段视频，每段 ${config.duration} 秒、${config.resolution}，不自动重试`,
     };
     return {

@@ -4,6 +4,8 @@ import { desktopNodeComposerCopy } from '../i18n/desktop-node-composer-copy';
 import type { CanvasVideoPlan } from '../domain/canvas-generation-plan';
 import type { GenerationConfig } from './types';
 import { generationModel } from '../models/generation-ui';
+import { explainGenerationQuote } from '../models/quote-explanation';
+import { videoEditingUsesSourceDuration } from '../media/video-editing-config';
 import { assertMockProviderAvailable, MOCK_PROVIDER_ENABLED } from '../models/mock-provider';
 
 /** One paid output group shown on the Agent payment card. Display only. */
@@ -80,9 +82,11 @@ export function paymentItem(
             ? copy.videoSilentEffect
             : copy.defaultVideoSound;
   const dubbing = config.model === 'openkino/seed-dubbing';
+  // Video edit on models that only accept an automatic duration sends none: the output follows the input clip.
+  const followsInput = kind === 'video' && !dubbing && videoEditingUsesSourceDuration(config) === true;
   const parameters = [
     copy.outputCount(config.count, kind),
-    dubbing
+    dubbing || followsInput
       ? composer.sourceDuration
       : kind === 'video'
         ? config.duration > 0
@@ -148,12 +152,13 @@ export function videoPaymentApproval(plan: CanvasVideoPlan, locale: DesktopLocal
     locale,
   );
   if (plan.quoteCredits !== undefined) item.credits = plan.quoteCredits * plan.config.count;
+  const quoteDetail = plan.quote ? explainGenerationQuote(plan.quote, 'video', plan.config, locale)?.detail : undefined;
   const note =
     locale === 'zh-CN'
       ? plan.cost
       : item.credits === undefined
         ? copy.unknownVideoCost
-        : copy.reservedVideoCost(item.credits);
+        : `${copy.reservedVideoCost(item.credits)}${quoteDetail ? ` ${quoteDetail}` : ''}`;
   return paymentApproval({
     projectId: plan.projectId,
     anchorNodeId: plan.nodeId,
