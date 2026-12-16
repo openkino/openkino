@@ -89,7 +89,7 @@ export interface AgentMessage {
 /** Reported by the ACP adapter for a live session; never persisted, the adapter restores it on resume. */
 export interface AgentSessionModes {
   currentModeId: string;
-  availableModes: { id: string; name: string }[];
+  availableModes: { id: string; name: string; description?: string | null }[];
 }
 export interface AgentSessionConfigOption {
   id: string;

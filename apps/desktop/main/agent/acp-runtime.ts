@@ -9,12 +9,26 @@ import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { client, ndJsonStream, methods, RequestError } from '@agentclientprotocol/sdk';
 import type {
+  AgentElicitation,
   AgentMessage,
   AgentPart,
   AgentSessionConfig,
   AgentSessionModes,
   AgentUserReference,
 } from '../../../../packages/shared/ipc/agent-chat-contract';
+import type {
+  ActiveSession,
+  ActiveSessionMessage,
+  ClientConnection,
+  CreateElicitationRequest,
+  InitializeResponse,
+  LoadSessionResponse,
+  NewSessionRequest,
+  NewSessionResponse,
+  RequestPermissionRequest,
+  SessionUpdate,
+  ToolCall,
+} from '@agentclientprotocol/sdk';
 import { ApprovalCancelled } from './approval-bridge';
 import { claudeLaunchEnvironment } from './claude-launch';
 import { prepareCodexHome } from './codex-home';
@@ -48,14 +62,33 @@ const AUTH_REQUIRED = RequestError.authRequired().code;
 /** The Antigravity mode menu's entry for `agy --dangerously-skip-permissions`. */
 export const SKIP_PERMISSIONS = 'openkino-skip-permissions';
 
+interface AcpConfigOption {
+  id: string;
+  name: string;
+  category?: string | null;
+  currentValue: string;
+  options: { value: string; name: string; description?: string | null }[];
+}
+
+interface ClaudeUpdateMeta {
+  parentToolUseId?: string;
+  toolName?: string;
+  mcpServer?: { name?: string } | null;
+}
+
+function claudeMeta(meta: { [key: string]: unknown } | null | undefined): ClaudeUpdateMeta | undefined {
+  const value = meta?.claudeCode;
+  return value !== null && typeof value === 'object' ? value : undefined;
+}
+
 export class AcpRuntime implements AgentRuntime {
   readonly source;
 
   private child?: ChildProcess;
 
-  private connection?: any;
+  private connection?: ClientConnection;
 
-  private session?: any;
+  private session?: ActiveSession;
 
   public modelUsed?: string;
 
@@ -77,7 +110,10 @@ export class AcpRuntime implements AgentRuntime {
 
   private askForm?: RuntimeContext['requestElicitation'];
 
-  private readonly toolCalls = new Map<string, { seen: Promise<any>; value?: any; resolve(item: any): void }>();
+  private readonly toolCalls = new Map<
+    string,
+    { seen: Promise<ToolCall>; value?: ToolCall; resolve(item: ToolCall): void }
+  >();
 
   public modes?: AgentSessionModes;
 
@@ -97,13 +133,13 @@ export class AcpRuntime implements AgentRuntime {
   // One reader drains the session's updates for its whole life. A turn takes them from `inbox`; between turns Claude Code still
   // works on its own (a finished background subagent's task-notification continues the answer, as in its terminal), and those
   // updates go to an assistant message of their own (`idle`) instead of waiting for, and landing in, the next turn.
-  private reader?: any;
+  private reader?: ActiveSession;
 
   private turnActive = false;
 
-  private inbox: ({ update: any } | { error: unknown })[] = [];
+  private inbox: ({ update: ActiveSessionMessage } | { error: unknown })[] = [];
 
-  private waiting?: { resolve(update: any): void; reject(error: unknown): void };
+  private waiting?: { resolve(update: ActiveSessionMessage): void; reject(error: unknown): void };
 
   private idle?: { writer: ReturnType<AcpRuntime['updateWriter']> };
 
@@ -142,13 +178,13 @@ export class AcpRuntime implements AgentRuntime {
   private toolCall(id: string) {
     let entry = this.toolCalls.get(id);
     if (!entry) {
-      let done!: (item: any) => void;
-      const seen = new Promise<any>(resolve => {
+      let done!: (item: ToolCall) => void;
+      const seen = new Promise<ToolCall>(resolve => {
         done = resolve;
       });
       entry = {
         seen,
-        resolve(item: any) {
+        resolve(item: ToolCall) {
           entry!.value = item;
           done(item);
         },
@@ -158,9 +194,9 @@ export class AcpRuntime implements AgentRuntime {
     return entry;
   }
 
-  private async answerPermission(params: any) {
+  private async answerPermission(params: RequestPermissionRequest) {
     const select = (kind: 'allow_once' | 'allow_always' | 'reject_once') => {
-      const option = params.options.find((item: any) => item.kind === kind);
+      const option = params.options.find(item => item.kind === kind);
       if (!option) throw new Error(`ACP permission request has no ${kind} option: ${JSON.stringify(params.options)}`);
       return { outcome: { outcome: 'selected' as const, optionId: option.optionId } };
     };
@@ -169,22 +205,25 @@ export class AcpRuntime implements AgentRuntime {
       params._meta?.is_mcp_tool_approval === true && params.toolCall.title === undefined
         ? await this.toolCall(params.toolCall.toolCallId).seen
         : this.toolCalls.get(params.toolCall.toolCallId)?.value;
-    const title: string = params.toolCall.title ?? correlated.title;
+    const title: string = params.toolCall.title ?? correlated!.title;
     // openkino_desktop tools and the connector proxy ask through OpenKino's own approval path, so a card here would make a second one.
     // Newer Antigravity sends title "MCP Tool <tool>" with rawInput.ServerName; older builds sent "Run mcp_<server>_<tool>".
+    const rawInput = params.toolCall.rawInput as
+      { serverName?: string; ServerName?: string; command?: unknown } | null | undefined;
+    const correlatedInput = correlated?.rawInput as typeof rawInput;
     const serverName =
-      params.toolCall._meta?.claudeCode?.mcpServer?.name ??
-      params.toolCall.rawInput?.serverName ??
-      params.toolCall.rawInput?.ServerName ??
-      correlated?.rawInput?.serverName ??
-      correlated?.rawInput?.ServerName;
+      claudeMeta(params.toolCall._meta)?.mcpServer?.name ??
+      rawInput?.serverName ??
+      rawInput?.ServerName ??
+      correlatedInput?.serverName ??
+      correlatedInput?.ServerName;
     const hostTool = this.hostGated.some(
       name => serverName === name || correlated?.title?.startsWith(`mcp.${name}.`) || title.includes(`mcp_${name}_`),
     );
     if (hostTool) return select('allow_once');
-    const command = params.toolCall.rawInput?.command;
+    const command = rawInput?.command;
     const target = typeof command === 'string' ? command : params.toolCall.locations?.[0]?.path;
-    const allowAlways = params.options.some((item: any) => item.kind === 'allow_always');
+    const allowAlways = params.options.some(item => item.kind === 'allow_always');
     try {
       const decision = await this.askUser!({
         toolName: title,
@@ -200,15 +239,18 @@ export class AcpRuntime implements AgentRuntime {
   }
 
   // Claude Code sends AskUserQuestion as a form; only form mode is advertised, so any other mode is a protocol bug.
-  private async answerElicitation(params: any) {
+  private async answerElicitation(params: CreateElicitationRequest) {
     if (params.mode !== 'form') throw new Error(`ACP elicitation mode ${params.mode} is not supported`);
-    return this.askForm!({ message: params.message, requestedSchema: params.requestedSchema });
+    return this.askForm!({
+      message: params.message,
+      requestedSchema: params.requestedSchema as AgentElicitation['requestedSchema'],
+    });
   }
 
-  private trackPlan(update: any) {
+  private trackPlan(update: SessionUpdate) {
     if (update.sessionUpdate !== 'plan' || !this.chatId) return;
     this.store.publishPlan(this.projectId, this.chatId, {
-      entries: update.entries.map((entry: any) => ({
+      entries: update.entries.map(entry => ({
         content: entry.content,
         priority: entry.priority,
         status: entry.status,
@@ -217,8 +259,9 @@ export class AcpRuntime implements AgentRuntime {
   }
 
   /** agy's own modes plus SKIP_PERMISSIONS, current while this process runs with the flag. */
-  private agyModes(modes: AgentSessionModes | undefined) {
-    if (this.kind !== 'antigravity' || !modes) return modes;
+  private agyModes(modes: AgentSessionModes | null | undefined): AgentSessionModes | undefined {
+    if (!modes) return undefined;
+    if (this.kind !== 'antigravity') return modes;
     return {
       ...modes,
       availableModes: [
@@ -242,14 +285,14 @@ export class AcpRuntime implements AgentRuntime {
     this.store.publishConfig(this.projectId, this.chatId!, this.config!);
   }
 
-  private trackConfig(response: any) {
+  private trackConfig(response: { configOptions?: unknown[] | null }) {
     this.config = {
-      options: response.configOptions.map((option: any) => ({
+      options: ((response.configOptions ?? []) as AcpConfigOption[]).map(option => ({
         id: option.id,
         name: option.name,
         ...(option.category ? { category: option.category } : {}),
         currentValue: option.currentValue,
-        values: option.options.map((value: any) => ({
+        values: option.options.map(value => ({
           value: value.value,
           name: value.name,
           ...(value.description ? { description: value.description } : {}),
@@ -259,7 +302,7 @@ export class AcpRuntime implements AgentRuntime {
     this.publishConfig();
   }
 
-  private trackMode(update: any) {
+  private trackMode(update: SessionUpdate) {
     // A session load replays history before its response, when no modes are known yet.
     if (update.sessionUpdate !== 'current_mode_update' || !this.modes || this.flagged) return;
     this.modes = { ...this.modes, currentModeId: update.currentModeId };
@@ -270,7 +313,7 @@ export class AcpRuntime implements AgentRuntime {
     if (modeId === SKIP_PERMISSIONS) return;
     const before = this.modes!;
     await this.wait(
-      this.connection.agent.request(methods.agent.session.setMode, { sessionId: this.session.sessionId, modeId }),
+      this.connection!.agent.request(methods.agent.session.setMode, { sessionId: this.session!.sessionId, modeId }),
     );
     // The adapter pushes current_mode_update before it answers only when it substitutes another mode; that one stands.
     if (this.modes === before) this.modes = { ...before, currentModeId: modeId };
@@ -328,8 +371,8 @@ export class AcpRuntime implements AgentRuntime {
 
   private async applyConfig(id: string, value: string) {
     await this.wait(
-      this.connection.agent.request(methods.agent.session.setConfigOption, {
-        sessionId: this.session.sessionId,
+      this.connection!.agent.request(methods.agent.session.setConfigOption, {
+        sessionId: this.session!.sessionId,
         configId: id,
         value,
       }),
@@ -377,7 +420,7 @@ export class AcpRuntime implements AgentRuntime {
     const writer = this.updateWriter(chatId, await this.toolOwners(chatId), () => assistant);
     this.stall = watchTurnStall(this.store, this.projectId, chatId, this.stallThresholdMs);
     const responsePromise = this.wait(
-      this.session.prompt([
+      this.session!.prompt([
         { type: 'text', text: promptText(text, context, handoff) },
         ...promptImages(context).map(({ mimeType, data }) => ({ type: 'image' as const, mimeType, data })),
       ]),
@@ -395,7 +438,7 @@ export class AcpRuntime implements AgentRuntime {
     };
     const stream = (async () => {
       for (;;) {
-        const update: any = await this.take();
+        const update = await this.take();
         if (update.kind !== 'session_update') {
           if (superseded) {
             superseded--;
@@ -474,7 +517,7 @@ export class AcpRuntime implements AgentRuntime {
       await this.store.updatePart(this.projectId, chatId, message.id, partId, update);
     };
     const patch = (partId: string, update: Partial<AgentPart>) => patchIn(target(), partId, update);
-    const toolState = (status: string | undefined) =>
+    const toolState = (status: string | null | undefined) =>
       status === 'completed'
         ? { status: 'done' as const, endedAt: Date.now() }
         : status === 'failed'
@@ -509,10 +552,9 @@ export class AcpRuntime implements AgentRuntime {
       entry.ended = true;
       await patch(entry.id, { endedAt: Date.now() });
     };
-    const write = async (item: any) => {
+    const write = async (item: SessionUpdate) => {
       // A subagent's own chunks and calls carry the Agent call's id (Claude); its parts keep it, so the panel shows them under that call.
-      const parent =
-          this.kind === 'claude' ? (item._meta?.claudeCode?.parentToolUseId as string | undefined) : undefined,
+      const parent = this.kind === 'claude' ? claudeMeta(item._meta)?.parentToolUseId : undefined,
         lane = parent ?? 'main',
         parentId = parent ? { parentId: parent } : {};
       if (
@@ -564,7 +606,7 @@ export class AcpRuntime implements AgentRuntime {
         const part: AgentPart = {
           type: 'tool',
           id: item.toolCallId,
-          name: this.kind === 'claude' ? (item._meta?.claudeCode?.toolName ?? item.title) : item.title,
+          name: this.kind === 'claude' ? (claudeMeta(item._meta)?.toolName ?? item.title) : item.title,
           input: item.rawInput,
           status: 'running',
           startedAt,
@@ -591,7 +633,7 @@ export class AcpRuntime implements AgentRuntime {
     return { write, close };
   }
 
-  private take(): Promise<any> {
+  private take(): Promise<ActiveSessionMessage> {
     const next = this.inbox.shift();
     if (next) return 'error' in next ? Promise.reject(next.error) : Promise.resolve(next.update);
     return new Promise((resolve, reject) => {
@@ -599,7 +641,7 @@ export class AcpRuntime implements AgentRuntime {
     });
   }
 
-  private deliver(entry: { update: any } | { error: unknown }) {
+  private deliver(entry: { update: ActiveSessionMessage } | { error: unknown }) {
     const waiting = this.waiting;
     this.waiting = undefined;
     if (!waiting) {
@@ -613,13 +655,13 @@ export class AcpRuntime implements AgentRuntime {
   // A failed read (the prompt failed, the adapter exited) goes to the running turn and ends the reader; the next turn starts a new one.
   private read() {
     const session = this.session;
-    if (this.reader === session) return;
+    if (!session || this.reader === session) return;
     this.reader = session;
     void (async () => {
       for (;;) {
-        let update: any;
+        let update: ActiveSessionMessage;
         try {
-          update = await this.wait<any>(session.nextUpdate());
+          update = await this.wait(session.nextUpdate());
         } catch (error) {
           if (this.reader === session) this.reader = undefined;
           if (this.turnActive) this.deliver({ error });
@@ -636,7 +678,7 @@ export class AcpRuntime implements AgentRuntime {
     })();
   }
 
-  private async idleWrite(chatId: string, item: any) {
+  private async idleWrite(chatId: string, item: SessionUpdate) {
     if (!this.idle) {
       const message: AgentMessage = { id: randomUUID(), role: 'assistant', createdAt: Date.now(), parts: [] };
       await this.store.appendMessage(this.projectId, chatId, message);
@@ -675,13 +717,13 @@ export class AcpRuntime implements AgentRuntime {
       if (!this.claimInterjection!()) return false;
       await this.openSteer(text, references);
       // A failed prompt reaches the turn through nextUpdate, which rejects with the same error.
-      this.session.prompt([{ type: 'text', text }]).catch(() => {});
+      this.session!.prompt([{ type: 'text', text }]).catch(() => {});
       return true;
     }
     if (!this.steerable) return false;
-    const result: any = await this.wait(
-      this.connection.agent.request('_session/steering', {
-        sessionId: this.session.sessionId,
+    const result = await this.wait(
+      this.connection!.agent.request<{ outcome?: string }>('_session/steering', {
+        sessionId: this.session!.sessionId,
         prompt: [{ type: 'text', text }],
         _meta: { steering: { idleBehavior: 'promptRequired' } },
       }),
@@ -810,34 +852,38 @@ export class AcpRuntime implements AgentRuntime {
         );
       });
     });
-    const stream = ndJsonStream(Writable.toWeb(this.child.stdin!) as any, Readable.toWeb(this.child.stdout!) as any);
+    const stream = ndJsonStream(
+      Writable.toWeb(this.child.stdin!) as WritableStream<Uint8Array>,
+      Readable.toWeb(this.child.stdout!) as unknown as ReadableStream<Uint8Array>,
+    );
     const app = client({ name: 'openkino-agent' });
     app.onRequest(methods.client.session.requestPermission, ({ params }) => this.answerPermission(params));
     app.onRequest(methods.client.fs.readTextFile, async () => ({ content: '' }));
     app.onRequest(methods.client.fs.writeTextFile, async () => ({}));
-    app.onRequest(methods.client.elicitation.create, ({ params }: any) => this.answerElicitation(params));
-    app.onNotification(methods.client.session.update, ({ params }: any) => {
+    app.onRequest(methods.client.elicitation.create, ({ params }) => this.answerElicitation(params));
+    app.onNotification(methods.client.session.update, ({ params }) => {
       this.stall?.update();
       this.trackMode(params.update);
       this.trackPlan(params.update);
     });
     this.connection = app.connect(stream);
-    const initialized: any = await this.wait(
+    const initialized: InitializeResponse = await this.wait(
       this.connection.agent.request(methods.agent.initialize, {
         protocolVersion: 1,
         clientCapabilities: { elicitation: { form: {} } },
         clientInfo: { name: 'openkino-agent', version: '1.0.0' },
       }),
     );
-    this.steerable = initialized._meta?.steering?.supported === true;
+    const steering = initialized._meta?.steering as { supported?: boolean } | undefined;
+    this.steerable = steering?.supported === true;
     this.hostGated = ['openkino_desktop', ...(context.mcpServers ?? []).map(server => server.name)];
-    const request = {
+    const request: NewSessionRequest = {
       cwd: context.cwd ?? process.cwd(),
       mcpServers: [
         ...(context.mcpUrl
           ? [
               {
-                type: 'http',
+                type: 'http' as const,
                 name: 'openkino_desktop',
                 url: context.mcpUrl,
                 headers: [
@@ -848,7 +894,7 @@ export class AcpRuntime implements AgentRuntime {
             ]
           : []),
         ...(context.mcpServers ?? []).map(server => ({
-          type: 'http',
+          type: 'http' as const,
           name: server.name,
           url: server.url,
           headers: Object.entries(server.headers ?? {}).map(([name, value]) => ({ name, value })),
@@ -892,14 +938,17 @@ export class AcpRuntime implements AgentRuntime {
     const native = await this.store.nativeSession(this.projectId, chatId, this.source);
     const providerSessionId = native?.through ? native.id : undefined;
     if (providerSessionId) {
-      const loaded: any = await this.wait(
-        this.connection.agent.request(methods.agent.session.load, { ...request, sessionId: providerSessionId } as any),
+      const loaded: LoadSessionResponse = await this.wait(
+        this.connection.agent.request(methods.agent.session.load, { ...request, sessionId: providerSessionId }),
       );
-      this.session = this.connection.agent.attachSession({ ...loaded, sessionId: providerSessionId });
+      // attachSession is exposed at runtime but marked private in the SDK typings.
+      this.session = (
+        this.connection.agent as unknown as { attachSession(response: NewSessionResponse): ActiveSession }
+      ).attachSession({ ...loaded, sessionId: providerSessionId });
       this.modes = this.agyModes(loaded.modes);
       this.trackConfig(loaded);
     } else {
-      this.session = await this.wait(this.connection.agent.buildSession(request as any).start());
+      this.session = await this.wait(this.connection.agent.buildSession(request).start());
       await this.store.setNativeSession(this.projectId, chatId, this.source, this.session.sessionId);
       this.modes = this.agyModes(this.session.newSessionResponse.modes);
       this.trackConfig(this.session.newSessionResponse);
@@ -926,7 +975,7 @@ export class AcpRuntime implements AgentRuntime {
       await this.dispose();
       return;
     }
-    await this.connection.agent.notify(methods.agent.session.cancel, { sessionId: this.session.sessionId });
+    await this.connection!.agent.notify(methods.agent.session.cancel, { sessionId: this.session.sessionId });
   }
 
   async dispose() {
