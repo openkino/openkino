@@ -870,6 +870,7 @@ export class ProjectStore {
     // Trace node deletions to their caller; an edit node once vanished into the
     // trash during regression with no visible delete input.
     if (command.type === 'delete_nodes')
+      // eslint-disable-next-line no-console -- keeps the deletion trace visible during regressions.
       console.info('ProjectStore: delete_nodes', command.ids, new Error().stack?.split('\n').slice(2, 6).join(' | '));
     let committedHistory: { past: HistoryEntry[]; future: HistoryEntry[] } | undefined;
     // Validators receive a clone; only an unvalidated pan/zoom takes the fast path.

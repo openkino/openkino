@@ -54,11 +54,13 @@ const MCP_TIMEOUT_SECONDS = 1800;
 const WAIT_MS = 10 * 60_000;
 
 // stdout is the protocol's.
+/* eslint-disable no-console -- stdout carries the ACP protocol; route console output to stderr. */
 console.log =
   console.info =
   console.warn =
   console.debug =
     (...args: unknown[]) => process.stderr.write(`${args.map(String).join(' ')}\n`);
+/* eslint-enable no-console */
 // Node's fetch ignores HTTP(S)_PROXY and gives up on a silent stream after 5 minutes.
 // Keep idle pooled connections shorter than common local proxy timeouts (30-60s) to avoid stale TLS ECONNRESET.
 setGlobalDispatcher(

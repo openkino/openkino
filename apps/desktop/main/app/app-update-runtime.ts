@@ -42,6 +42,8 @@ function createUpdateLogger(): UpdateLogger {
         )
         .join(' ');
       appendFileSync(logFile, `${new Date().toISOString()} ${level} ${line}\n`);
+      // The update logger also mirrors its lines to the console for local diagnostics.
+      // eslint-disable-next-line no-console -- intentional console mirror of the update log.
       (level === 'error' ? console.error : console.log)(`[app-update] ${line}`);
     };
   return { info: write('info'), warn: write('warn'), error: write('error'), debug: write('debug') };

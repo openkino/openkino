@@ -121,6 +121,12 @@ export default tseslint.config(
     },
   },
   {
+    files: ['apps/desktop/**/*.{ts,tsx}'],
+    rules: {
+      'no-console': ['error', { allow: ['warn', 'error'] }],
+    },
+  },
+  {
     files: ['tests/**/*.test.{ts,tsx,js}'],
     ...vitest.configs.recommended,
     rules: {
