@@ -7,11 +7,7 @@ export const PEAKS_PER_SECOND = 100;
 
 type Word = { text: string; start: number; end: number; p?: number };
 
-export function calibrateTranscriptWords<T extends Word>(
-  words: T[],
-  peaks: number[],
-  duration: number,
-): T[] {
+export function calibrateTranscriptWords<T extends Word>(words: T[], peaks: number[], duration: number): T[] {
   if (!words.length || !peaks.length || duration <= 0) {
     return words.map(w => ({ ...w }));
   }
@@ -58,11 +54,7 @@ export function calibrateTranscriptWords<T extends Word>(
   return result;
 }
 
-export function pcmToPeaks(
-  pcm: Float32Array,
-  sampleRate: number,
-  duration = pcm.length / sampleRate,
-): number[] {
+export function pcmToPeaks(pcm: Float32Array, sampleRate: number, duration = pcm.length / sampleRate): number[] {
   const bins = Math.max(1, Math.ceil(duration * PEAKS_PER_SECOND));
   const out: number[] = [];
   for (let b = 0; b < bins; b++) {

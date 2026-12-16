@@ -10,7 +10,13 @@ export const runtimeResourceCommandSchema = z.discriminatedUnion("action", [
 ]);
 export type RuntimeResourceCommand = z.infer<typeof runtimeResourceCommandSchema>;
 export interface RuntimeResourceStatus {
-  id: RuntimeResourceId; label: string; version: string; license: string;
+  id: RuntimeResourceId;
+  label: string;
+  version: string;
+  license: string;
   state: "missing" | "downloading" | "verifying" | "ready" | "cancelled" | "error";
-  downloadedBytes: number; totalBytes: number; installedBytes: number; error?: string;
+  downloadedBytes: number;
+  totalBytes: number;
+  installedBytes: number;
+  error?: string;
 }

@@ -103,21 +103,26 @@ describe("OpenKino session isolation and cloud media", () => {
 
     // Unsafe private CDN URL must be blocked when fetching media (without dropping submit handle).
     const ssrfClient = new OpenkinoMediaClient("ok_live_media_key_7777", {
-      fetchImpl: async () => new Response(JSON.stringify({ id: "ok_ssrf_1", data: [{ url: "https://169.254.169.254/latest/meta-data" }] }), { status: 200 }),
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ id: "ok_ssrf_1", data: [{ url: "https://169.254.169.254/latest/meta-data" }] }), {
+          status: 200,
+        }),
     });
     const ssrfHandle = await ssrfClient.submit("openkino/gpt-image-2", { _kind: "image", prompt: "ssrf", count: 1 });
     expect(ssrfHandle.requestId).toBe("ok_ssrf_1");
-    await expect(
-      ssrfClient.result(ssrfHandle, "image"),
-    ).rejects.toThrow(/unsafe media URL/i);
+    await expect(ssrfClient.result(ssrfHandle, "image")).rejects.toThrow(/unsafe media URL/i);
   });
 
   it("binds openkino service to desktop.openkino.app, redacts ok_live_ keys, and polls async image tasks", async () => {
-    await expect(openkinoFetch({
-      url: "https://evil.example.com/v1/models",
-      sessionToken: "mock-session",
-      fetchImpl: async () => { throw new Error("Unexpected fetch"); },
-    })).rejects.toThrow(/unexpected origin/i);
+    await expect(
+      openkinoFetch({
+        url: "https://evil.example.com/v1/models",
+        sessionToken: "mock-session",
+        fetchImpl: async () => {
+          throw new Error("Unexpected fetch");
+        },
+      }),
+    ).rejects.toThrow(/unexpected origin/i);
 
     const okSecret = "ok_live_" + "a1b2c3d4".repeat(6);
     expect(redactSecrets(`Failed using ${okSecret}`)).toBe("Failed using [REDACTED]");
@@ -129,7 +134,7 @@ describe("OpenKino session isolation and cloud media", () => {
       fetchImpl: async (input, init) => {
         const url = String(input);
         const auth = new Headers(init?.headers).get("Authorization");
-        const body = typeof init?.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : undefined;
+        const body = typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : undefined;
         calls.push({ url, auth, body });
         if (url === "https://desktop.openkino.app/v1/images/generations") {
           return new Response(JSON.stringify({ id: "ok_task_img_1", task_id: "ok_task_img_1", status: "submitted" }), {
@@ -139,7 +144,11 @@ describe("OpenKino session isolation and cloud media", () => {
         }
         if (url === "https://desktop.openkino.app/v1/tasks/ok_task_img_1") {
           return new Response(
-            JSON.stringify({ id: "ok_task_img_1", status: "completed", data: [{ url: "https://cdn.openkino.app/out.png" }] }),
+            JSON.stringify({
+              id: "ok_task_img_1",
+              status: "completed",
+              data: [{ url: "https://cdn.openkino.app/out.png" }],
+            }),
             { status: 200, headers: { "Content-Type": "application/json" } },
           );
         }
@@ -174,13 +183,13 @@ describe("OpenKino session isolation and cloud media", () => {
     const outputs = await client.result(handle, "image");
     expect(outputs).toHaveLength(1);
     expect(outputs[0].extension).toBe(".png");
-    expect(calls.find((c) => c.url === "https://cdn.openkino.app/out.png")?.auth).toBeNull();
+    expect(calls.find(c => c.url === "https://cdn.openkino.app/out.png")?.auth).toBeNull();
   });
 
   it("exposes gateway chat models consistently in the OpenKino catalog and Agent picker", () => {
     const openkinoModels = openkinoCloud.defaultChatModels;
     const cloudOption = AGENT_SOURCE_OPTIONS.find(o => o.source === "cloud");
-    expect(openkinoModels).toHaveLength(openkinoCatalog().data.filter(model=>model.kind === "chat").length);
+    expect(openkinoModels).toHaveLength(openkinoCatalog().data.filter(model => model.kind === "chat").length);
     expect(new Set(openkinoModels.map(m => m.id)).size).toBe(openkinoModels.length);
     expect(cloudOption?.models).toEqual(openkinoModels.map(m => ({ id: m.id, label: m.name })));
     expect(cloudOption?.models.some(m => m.id === "default")).toBe(false);
@@ -195,9 +204,12 @@ describe("OpenKino session isolation and cloud media", () => {
     }
     const svc = openkinoCloud;
     expect(svc.defaultAudioModels.map(m => [m.id, m.unit])).toEqual([
-      ["openkino/suno", "track"], ["openkino/suno-sounds", "track"],
-      ["openkino/minimax-speech", "1k_chars"], ["openkino/minimax-music-3", "second"],
-      ["openkino/seed-voice", "second"], ["openkino/seed-stems", "second"],
+      ["openkino/suno", "track"],
+      ["openkino/suno-sounds", "track"],
+      ["openkino/minimax-speech", "1k_chars"],
+      ["openkino/minimax-music-3", "second"],
+      ["openkino/seed-voice", "second"],
+      ["openkino/seed-stems", "second"],
     ]);
     expect(svc.defaultAudioModels![0].creditsPerTrack).toBeGreaterThan(0);
   });
@@ -211,7 +223,15 @@ describe("OpenKino session isolation and cloud media", () => {
       expect(preset?.provider).toBe("openkino");
       expect(preset?.label).toBe(img.name);
       expect(GENERATION_MODELS.some(m => m.id === img.id && m.kind === "image")).toBe(true);
-      const cfg = { provider: "openkino" as const, model: img.id, ratio: openkinoModelSpec(img.id)!.defaultRatio!, resolution: openkinoModelSpec(img.id)!.defaultResolution, duration: 0, count: 1, mode: "标准" };
+      const cfg = {
+        provider: "openkino" as const,
+        model: img.id,
+        ratio: openkinoModelSpec(img.id)!.defaultRatio!,
+        resolution: openkinoModelSpec(img.id)!.defaultResolution,
+        duration: 0,
+        count: 1,
+        mode: "标准",
+      };
       expect(providerRequestPlan("image", cfg)).toEqual({ requests: 1, outputsPerRequest: 1 });
       expect(generationPreflightIssue("image", cfg, "cinematic alley", [], {})).toBeUndefined();
     }
@@ -220,7 +240,15 @@ describe("OpenKino session isolation and cloud media", () => {
       expect(preset?.provider).toBe("openkino");
       expect(preset?.label).toBe(vid.name);
       expect(GENERATION_MODELS.some(m => m.id === vid.id && m.kind === "video")).toBe(true);
-      const cfg = { provider: "openkino" as const, model: vid.id, ratio: openkinoModelSpec(vid.id)!.defaultRatio!, resolution: openkinoModelSpec(vid.id)!.defaultResolution, duration: vid.defaultDuration, count: 1, mode: preset!.modes[0] };
+      const cfg = {
+        provider: "openkino" as const,
+        model: vid.id,
+        ratio: openkinoModelSpec(vid.id)!.defaultRatio!,
+        resolution: openkinoModelSpec(vid.id)!.defaultResolution,
+        duration: vid.defaultDuration,
+        count: 1,
+        mode: preset!.modes[0],
+      };
       expect(providerRequestPlan("video", cfg)).toEqual({ requests: 1, outputsPerRequest: 1 });
       if (vid.id === "openkino/seed-dubbing") {
         expect(generationPreflightIssue("video", cfg, "dolly push-in", [], {})).toContain("视频配音需要连接一个视频");

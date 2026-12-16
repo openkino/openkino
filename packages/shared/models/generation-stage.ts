@@ -37,7 +37,10 @@ export function generationStageLabel(locale: DesktopLocale, stage: string) {
   const local = localCliStagePattern.exec(stage);
   if (local) {
     const [, step, media, cli] = local as unknown as [string, LocalCliStageStep, LocalCliStageMedia, string];
-    return desktopMessage(locale, `generation.stage.local.${step}`, { cli, media: desktopMessage(locale, `generation.stage.media.${media}`) });
+    return desktopMessage(locale, `generation.stage.local.${step}`, {
+      cli,
+      media: desktopMessage(locale, `generation.stage.media.${media}`),
+    });
   }
   return Object.hasOwn(messages, stage) ? desktopMessage(locale, messages[stage as keyof typeof messages]) : stage;
 }

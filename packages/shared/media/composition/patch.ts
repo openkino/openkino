@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { publicCompositionDocumentSchema, type CompositionDocument } from "./document";
 
-const stableId = z.string().min(1).refine(value => !value.includes("\0"));
+const stableId = z
+  .string()
+  .min(1)
+  .refine(value => !value.includes("\0"));
 const collection = z.enum(["shots", "audio", "graphics"]);
 const shapes = publicCompositionDocumentSchema.shape;
 // Reuse the document's element schemas so new render parameters also remain
@@ -10,30 +13,52 @@ const actions = (["shots", "audio", "graphics"] as const).flatMap(key => {
   const item = shapes[key].element;
   const { id: _id, ...editableFields } = item.shape;
   return [
-    z.object({ action: z.literal("add"), collection: z.literal(key), value: item.safeExtend({ id: stableId }), beforeId: stableId.optional() }).strict(),
-    z.object({ action: z.literal("update"), collection: z.literal(key), id: stableId,
-      changes: z.object(editableFields).partial().strict(),
-      unset: z.array(z.string()).optional(),
-    }).strict(),
+    z
+      .object({
+        action: z.literal("add"),
+        collection: z.literal(key),
+        value: item.safeExtend({ id: stableId }),
+        beforeId: stableId.optional(),
+      })
+      .strict(),
+    z
+      .object({
+        action: z.literal("update"),
+        collection: z.literal(key),
+        id: stableId,
+        changes: z.object(editableFields).partial().strict(),
+        unset: z.array(z.string()).optional(),
+      })
+      .strict(),
   ];
 });
-export const compositionPatchSchema = z.object({
-  actions: z.array(z.union([
-    ...actions,
-    z.object({ action: z.literal("remove"), collection, id: stableId }).strict(),
-    z.object({ action: z.literal("assign_id"), collection, index: z.number().int().nonnegative(), id: stableId }).strict(),
-  ])).min(1),
-}).strict();
+export const compositionPatchSchema = z
+  .object({
+    actions: z
+      .array(
+        z.union([
+          ...actions,
+          z.object({ action: z.literal("remove"), collection, id: stableId }).strict(),
+          z
+            .object({ action: z.literal("assign_id"), collection, index: z.number().int().nonnegative(), id: stableId })
+            .strict(),
+        ]),
+      )
+      .min(1),
+  })
+  .strict();
 export type CompositionPatch = z.infer<typeof compositionPatchSchema>;
 
 /** Pure planner: apply all actions to a clone, validate the final document,
  * then let the shared patch_node command persist one undoable transaction. */
 export function patchComposition(source: CompositionDocument, input: unknown): CompositionDocument {
-  const patch = compositionPatchSchema.parse(input), doc = structuredClone(source);
+  const patch = compositionPatchSchema.parse(input),
+    doc = structuredClone(source);
   const assertIds = () => {
     for (const key of ["shots", "audio", "graphics"] as const) {
-      const ids = doc[key].flatMap(item => item.id === undefined ? [] : [item.id]);
-      if (new Set(ids).size !== ids.length) throw Error(`Duplicate stable IDs in ${key}; repair IDs with a guarded full document update`);
+      const ids = doc[key].flatMap(item => (item.id === undefined ? [] : [item.id]));
+      if (new Set(ids).size !== ids.length)
+        throw Error(`Duplicate stable IDs in ${key}; repair IDs with a guarded full document update`);
     }
   };
   assertIds();
@@ -48,7 +73,8 @@ export function patchComposition(source: CompositionDocument, input: unknown): C
       if (index < 0) throw Error(`Unknown beforeId: ${action.beforeId}`);
       items.splice(index, 0, structuredClone(action.value));
     } else if (action.action === "assign_id") {
-      if (!items[action.index] || items[action.index].id !== undefined) throw Error("assign_id requires an existing item without an ID; existing IDs are immutable");
+      if (!items[action.index] || items[action.index].id !== undefined)
+        throw Error("assign_id requires an existing item without an ID; existing IDs are immutable");
       if (items.some(item => item.id === action.id)) throw Error(`Stable ID already exists: ${action.id}`);
       items[action.index].id = action.id;
     } else {
@@ -58,7 +84,8 @@ export function patchComposition(source: CompositionDocument, input: unknown): C
       else {
         const changes = action.changes as Record<string, unknown>;
         for (const field of action.unset ?? []) {
-          if (field === "id" || !Object.hasOwn(shapes[action.collection].element.shape, field)) throw Error(`Cannot unset field: ${field}`);
+          if (field === "id" || !Object.hasOwn(shapes[action.collection].element.shape, field))
+            throw Error(`Cannot unset field: ${field}`);
           if (Object.hasOwn(changes, field)) throw Error(`Field cannot be set and unset together: ${field}`);
           delete items[index][field];
         }

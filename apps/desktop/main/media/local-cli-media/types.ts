@@ -2,7 +2,10 @@ import type { CanvasEdge, GenerationConfig } from "../../../../../packages/share
 import type { LocalCli, LocalCliStatus } from "../../../../../packages/shared/media/local-cli-media";
 
 /** One reference image already resolved to an app-managed file. */
-export interface LocalCliReference { path: string; role: Exclude<CanvasEdge["role"], "derived"> }
+export interface LocalCliReference {
+  path: string;
+  role: Exclude<CanvasEdge["role"], "derived">;
+}
 
 /** A directory is the invocation identity: adapters create it non-recursively,
  * persist request.json before submitting and result.json after success, and
@@ -21,7 +24,11 @@ export interface LocalCliRunRequest {
   beforeSubmit: () => void;
 }
 
-export interface LocalCliRunResult { file: string; requestId: string; model: string }
+export interface LocalCliRunResult {
+  file: string;
+  requestId: string;
+  model: string;
+}
 
 export interface LocalCliAdapter {
   cli: LocalCli;

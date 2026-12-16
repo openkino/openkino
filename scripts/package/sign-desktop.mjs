@@ -3,7 +3,7 @@ import { lstat, readdir, realpath, open } from "node:fs/promises";
 import path from "node:path";
 import { assertAppStopped } from "../build/assert-app-stopped.mjs";
 
-const bundles = (name) => [
+const bundles = name => [
   "",
   `Contents/Frameworks/${name} Helper.app`,
   `Contents/Frameworks/${name} Helper (GPU).app`,
@@ -31,8 +31,8 @@ export async function signDesktopApp(appPath) {
   if (path.extname(app) !== ".app") throw new Error("Expected an App bundle");
   assertAppStopped(app);
   const root = await realpath(app);
-  const inside = (target) => target === root || target.startsWith(root + path.sep);
-  const allowlist = new Set(bundles(path.basename(app, ".app")).map((relative) => path.join(app, relative)));
+  const inside = target => target === root || target.startsWith(root + path.sep);
+  const allowlist = new Set(bundles(path.basename(app, ".app")).map(relative => path.join(app, relative)));
   const visionHelper = path.join(app, "Contents/Resources/app/dist-electron/native/openkino-vision");
   if ((await lstat(visionHelper)).isFile() && inside(await realpath(visionHelper))) allowlist.add(visionHelper);
   else throw new Error("Native Vision helper is missing or escapes the App");
@@ -56,7 +56,12 @@ export async function signDesktopApp(appPath) {
         try {
           const header = Buffer.alloc(4);
           const { bytesRead } = await handle.read(header, 0, 4, 0);
-          if (bytesRead === 4 && [0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe, 0xcafebabe, 0xbebafeca, 0xcafebabf, 0xbfbafeca].includes(header.readUInt32BE(0))) {
+          if (
+            bytesRead === 4 &&
+            [0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe, 0xcafebabe, 0xbebafeca, 0xcafebabf, 0xbfbafeca].includes(
+              header.readUInt32BE(0),
+            )
+          ) {
             allowlist.add(file);
           }
         } finally {
@@ -75,13 +80,20 @@ export async function signDesktopApp(appPath) {
     preAutoEntitlements: false,
     preEmbedProvisioningProfile: false,
     strictVerify: true,
-    ignore: (file) => !allowlist.has(path.resolve(file)),
-    optionsForFile: (file) => {
+    ignore: file => !allowlist.has(path.resolve(file)),
+    optionsForFile: file => {
       const target = path.resolve(file);
       if (!allowlist.has(target)) throw new Error(`Unexpected signing target: ${file}`);
       requested.add(target);
       return releaseSigning
-        ? { hardenedRuntime: true, entitlements: ["com.apple.security.cs.allow-jit", "com.apple.security.cs.allow-unsigned-executable-memory", "com.apple.security.cs.disable-library-validation"] }
+        ? {
+            hardenedRuntime: true,
+            entitlements: [
+              "com.apple.security.cs.allow-jit",
+              "com.apple.security.cs.allow-unsigned-executable-memory",
+              "com.apple.security.cs.disable-library-validation",
+            ],
+          }
         : { hardenedRuntime: false, entitlements: [], timestamp: "none" };
     },
   });

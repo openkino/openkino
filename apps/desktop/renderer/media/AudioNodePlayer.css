@@ -23,45 +23,207 @@
   user-select: none;
 }
 /* The strip starts at the centred playhead and slides left as it plays; dotted lead-in/out fills the rest. */
-.audio-node-bars { position: absolute; top: 0; bottom: 0; left: 50%; display: flex; align-items: center; gap: 5px; pointer-events: none; will-change: transform; }
-.canvas-world-overview .audio-node-bars { will-change: auto; }
-.audio-node-bars i { flex: 0 0 4px; border-radius: 999px; background: var(--ok-n800); }
-.audio-node-bars i.is-played { background: linear-gradient(var(--ok-n100), var(--ok-n450)); }
-.audio-node-bars::before, .audio-node-bars::after { content: ""; position: absolute; top: 50%; width: 2000px; height: 3px; margin-top: -1.5px; background: repeating-linear-gradient(90deg, var(--ok-n800) 0 6px, transparent 6px 11px); }
-.audio-node-bars::before { right: calc(100% + 5px); }
-.audio-node-bars::after { left: calc(100% + 5px); }
-.audio-node-playhead { position: absolute; top: 6px; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: var(--ok-playhead); pointer-events: none; }
-.audio-node-playhead::before { content: ""; position: absolute; top: -6px; left: -5px; border: 6px solid transparent; border-top-color: var(--ok-playhead); border-bottom: 0; }
-.audio-node-time { flex-shrink: 0; pointer-events: none; border-radius: 999px; padding: 2px 8px; background: var(--ok-playhead); color: var(--ok-primary-fg); font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.audio-node-bars {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+  will-change: transform;
+}
+.canvas-world-overview .audio-node-bars {
+  will-change: auto;
+}
+.audio-node-bars i {
+  flex: 0 0 4px;
+  border-radius: 999px;
+  background: var(--ok-n800);
+}
+.audio-node-bars i.is-played {
+  background: linear-gradient(var(--ok-n100), var(--ok-n450));
+}
+.audio-node-bars::before,
+.audio-node-bars::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 2000px;
+  height: 3px;
+  margin-top: -1.5px;
+  background: repeating-linear-gradient(90deg, var(--ok-n800) 0 6px, transparent 6px 11px);
+}
+.audio-node-bars::before {
+  right: calc(100% + 5px);
+}
+.audio-node-bars::after {
+  left: calc(100% + 5px);
+}
+.audio-node-playhead {
+  position: absolute;
+  top: 6px;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ok-playhead);
+  pointer-events: none;
+}
+.audio-node-playhead::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: -5px;
+  border: 6px solid transparent;
+  border-top-color: var(--ok-playhead);
+  border-bottom: 0;
+}
+.audio-node-time {
+  flex-shrink: 0;
+  pointer-events: none;
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: var(--ok-playhead);
+  color: var(--ok-primary-fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 /* transform changes every animation frame; any inherited transition would make the strip lag behind. */
-.audio-node-playhead, .audio-node-time, .audio-node-hover, .audio-node-bars, .audio-node-bars i { transition: none; }
-.audio-node-hover { position: absolute; top: 0; bottom: 0; width: 1px; background: #ffffff40; pointer-events: none; }
-.audio-node-hover span { position: absolute; top: 0; left: 0; transform: translateX(-50%); color: var(--muted, var(--ok-n400)); font-size: 11px; font-variant-numeric: tabular-nums; }
-.audio-node-controls { display: flex; justify-content: center; align-items: center; gap: 24px; flex-shrink: 0; }
-.audio-node-controls button { display: grid; place-items: center; padding: 0; width: 24px; height: 30px; border: 0; background: transparent; color: var(--muted, var(--ok-n400)); cursor: pointer; }
-.audio-node-controls button:hover { color: #fff; }
-.audio-node-controls .audio-node-toggle { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--ok-outline); background: #202020d9; color: var(--ok-n100); }
-.audio-node-controls .audio-node-toggle:hover { background: var(--ok-n800); color: var(--ok-n025); }
-.audio-node-waveform:focus-visible, .audio-node-controls button:focus-visible { outline: 2px solid var(--audio-accent); outline-offset: 4px; }
-.audio-node-error { position: absolute; bottom: 1px; font-size: 10px; color: var(--muted, var(--ok-n400)); }
-.audio-node-player.is-compact, .overview-node .audio-node-player { padding: 16px 16px 12px; }
-.audio-node-player.is-compact .audio-node-waveform, .overview-node .audio-node-waveform { height: 100%; min-height: 0; }
-.audio-node-player.is-compact :is(.audio-node-time, .audio-node-hover span, .audio-node-error, .audio-node-controls button:not(.audio-node-toggle)),
-.overview-node .audio-node-player :is(.audio-node-time, .audio-node-hover span, .audio-node-error, .audio-node-controls button:not(.audio-node-toggle)) { display: none; }
+.audio-node-playhead,
+.audio-node-time,
+.audio-node-hover,
+.audio-node-bars,
+.audio-node-bars i {
+  transition: none;
+}
+.audio-node-hover {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #ffffff40;
+  pointer-events: none;
+}
+.audio-node-hover span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translateX(-50%);
+  color: var(--muted, var(--ok-n400));
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.audio-node-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 24px;
+  flex-shrink: 0;
+}
+.audio-node-controls button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 24px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  color: var(--muted, var(--ok-n400));
+  cursor: pointer;
+}
+.audio-node-controls button:hover {
+  color: #fff;
+}
+.audio-node-controls .audio-node-toggle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--ok-outline);
+  background: #202020d9;
+  color: var(--ok-n100);
+}
+.audio-node-controls .audio-node-toggle:hover {
+  background: var(--ok-n800);
+  color: var(--ok-n025);
+}
+.audio-node-waveform:focus-visible,
+.audio-node-controls button:focus-visible {
+  outline: 2px solid var(--audio-accent);
+  outline-offset: 4px;
+}
+.audio-node-error {
+  position: absolute;
+  bottom: 1px;
+  font-size: 10px;
+  color: var(--muted, var(--ok-n400));
+}
+.audio-node-player.is-compact,
+.overview-node .audio-node-player {
+  padding: 16px 16px 12px;
+}
+.audio-node-player.is-compact .audio-node-waveform,
+.overview-node .audio-node-waveform {
+  height: 100%;
+  min-height: 0;
+}
+.audio-node-player.is-compact
+  :is(.audio-node-time, .audio-node-hover span, .audio-node-error, .audio-node-controls button:not(.audio-node-toggle)),
+.overview-node
+  .audio-node-player
+  :is(
+    .audio-node-time,
+    .audio-node-hover span,
+    .audio-node-error,
+    .audio-node-controls button:not(.audio-node-toggle)
+  ) {
+  display: none;
+}
 /* Older or resized-down cards: tighten everything so the controls are never clipped. */
 @container (max-height: 170px) {
-  .audio-node-time { font-size: 11px; line-height: 16px; padding: 1px 7px; }
-  .audio-node-controls .audio-node-toggle { width: 30px; height: 30px; }
-  .audio-node-controls button { height: 26px; }
-  .audio-node-hover span { display: none; }
+  .audio-node-time {
+    font-size: 11px;
+    line-height: 16px;
+    padding: 1px 7px;
+  }
+  .audio-node-controls .audio-node-toggle {
+    width: 30px;
+    height: 30px;
+  }
+  .audio-node-controls button {
+    height: 26px;
+  }
+  .audio-node-hover span {
+    display: none;
+  }
 }
 @container (max-height: 110px) {
-  .audio-node-controls button:not(.audio-node-toggle) { display: none; }
+  .audio-node-controls button:not(.audio-node-toggle) {
+    display: none;
+  }
 }
 @container (width >= 164px) and (height > 110px) {
-  .node-body > .audio-node-player:not(.is-compact) .audio-node-controls { gap: 14px; }
-  .node-body > .audio-node-player:not(.is-compact) .audio-node-controls button { width: 44px; height: 44px; }
-  .node-body > .audio-node-player:not(.is-compact) .audio-node-controls .audio-node-toggle { width: 48px; height: 48px; }
-  .node-body > .audio-node-player:not(.is-compact) .audio-node-controls svg { width: 20px; height: 20px; }
-  .node-body > .audio-node-player:not(.is-compact) .audio-node-toggle svg { width: 22px; height: 22px; }
+  .node-body > .audio-node-player:not(.is-compact) .audio-node-controls {
+    gap: 14px;
+  }
+  .node-body > .audio-node-player:not(.is-compact) .audio-node-controls button {
+    width: 44px;
+    height: 44px;
+  }
+  .node-body > .audio-node-player:not(.is-compact) .audio-node-controls .audio-node-toggle {
+    width: 48px;
+    height: 48px;
+  }
+  .node-body > .audio-node-player:not(.is-compact) .audio-node-controls svg {
+    width: 20px;
+    height: 20px;
+  }
+  .node-body > .audio-node-player:not(.is-compact) .audio-node-toggle svg {
+    width: 22px;
+    height: 22px;
+  }
 }

@@ -35,7 +35,7 @@ const object = (value: unknown, fields: string[]): Record<string, unknown> => {
     typeof value !== "object" ||
     Array.isArray(value) ||
     ![Object.prototype, null].includes(Object.getPrototypeOf(value)) ||
-    Object.keys(value).some((key) => !fields.includes(key))
+    Object.keys(value).some(key => !fields.includes(key))
   )
     return fail();
   return value as Record<string, unknown>;
@@ -47,9 +47,7 @@ const id = (value: unknown): value is string =>
   /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,159}$/.test(value) &&
   !["constructor", "prototype", "__proto__"].includes(value);
 
-export function assertPromptDocument(
-  value: unknown,
-): asserts value is PromptDocument {
+export function assertPromptDocument(value: unknown): asserts value is PromptDocument {
   const document = object(value, ["version", "parts"]);
   if (
     document.version !== 1 ||
@@ -59,14 +57,7 @@ export function assertPromptDocument(
     fail();
   const ids = new Set<string>();
   for (const raw of document.parts as unknown[]) {
-    const part = object(raw, [
-      "type",
-      "text",
-      "id",
-      "edgeId",
-      "sourceNodeId",
-      "label",
-    ]);
+    const part = object(raw, ["type", "text", "id", "edgeId", "sourceNodeId", "label"]);
     if (part.type === "text") {
       object(part, ["type", "text"]);
       if (!text(part.text, Infinity)) fail();
@@ -120,15 +111,13 @@ export function promptDocumentFromText(value: string): PromptDocument {
 
 export function promptDocumentText(document: PromptDocument): string {
   assertPromptDocument(document);
-  return document.parts
-    .map((part) => (part.type === "text" ? part.text : part.label))
-    .join("");
+  return document.parts.map(part => (part.type === "text" ? part.text : part.label)).join("");
 }
 
 export function hasPromptReferences(document?: PromptDocument): boolean {
   if (document === undefined) return false;
   assertPromptDocument(document);
-  return document.parts.some((part) => part.type !== "text");
+  return document.parts.some(part => part.type !== "text");
 }
 
 /** Resolve against live ordered slots OR a task's immutable slots, never both.
@@ -140,10 +129,7 @@ export function resolvePromptReferences(
 ): PromptMentionResolution[] {
   if (document === undefined) return [];
   assertPromptDocument(document);
-  const slots = new Map<
-    string,
-    { reference: GenerationReference; position: number }
-  >();
+  const slots = new Map<string, { reference: GenerationReference; position: number }>();
   const ambiguous = new Set<string>();
   references.forEach((reference, index) => {
     if (slots.has(reference.edgeId)) ambiguous.add(reference.edgeId);
@@ -161,11 +147,7 @@ export function resolvePromptReferences(
         },
       ];
     const slot = slots.get(part.edgeId);
-    if (
-      !slot ||
-      ambiguous.has(part.edgeId) ||
-      slot.reference.sourceNodeId !== part.sourceNodeId
-    )
+    if (!slot || ambiguous.has(part.edgeId) || slot.reference.sourceNodeId !== part.sourceNodeId)
       return [
         {
           ...base,
@@ -205,20 +187,14 @@ export function remapPromptDocument(
   });
 }
 
-export function promptDocumentsEqual(
-  a?: PromptDocument,
-  b?: PromptDocument,
-): boolean {
+export function promptDocumentsEqual(a?: PromptDocument, b?: PromptDocument): boolean {
   return (
     JSON.stringify(a === undefined ? null : normalizePromptDocument(a)) ===
     JSON.stringify(b === undefined ? null : normalizePromptDocument(b))
   );
 }
 
-export function supportsPromptProviderReferences(
-  provider: "mock" | "openkino" | "local_cli",
-  model?: string,
-): boolean {
+export function supportsPromptProviderReferences(provider: "mock" | "openkino" | "local_cli", model?: string): boolean {
   return (
     provider === "openkino" ||
     provider === "mock" ||
@@ -232,9 +208,6 @@ export function assertPromptProviderSupport(
   document?: PromptDocument,
   model?: string,
 ): void {
-  if (
-    hasPromptReferences(document) &&
-    !supportsPromptProviderReferences(provider, model)
-  )
+  if (hasPromptReferences(document) && !supportsPromptProviderReferences(provider, model))
     throw new PromptIssue("promptIssue.unsupportedRich");
 }

@@ -31,19 +31,12 @@ export function useCatalogModal<T extends HTMLElement = HTMLDivElement>(
   const closeRef = useRef(close);
   closeRef.current = close;
   useEffect(
-    () =>
-      registerProjectDraft(
-        projectId,
-        id,
-        async () => !current.current.dirty && !current.current.busy,
-      ),
+    () => registerProjectDraft(projectId, id, async () => !current.current.dirty && !current.current.busy),
     [projectId, id],
   );
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    root.current
-      ?.querySelector<HTMLElement>("input,button,textarea,select")
-      ?.focus();
+    root.current?.querySelector<HTMLElement>("input,button,textarea,select")?.focus();
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         if (event.isComposing) return;
@@ -58,16 +51,14 @@ export function useCatalogModal<T extends HTMLElement = HTMLDivElement>(
           ?.querySelectorAll<HTMLElement>(
             'button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),video[controls],audio[controls],[tabindex="0"]',
           ) ?? []),
-      ].filter((control) => control.getClientRects().length > 0);
+      ].filter(control => control.getClientRects().length > 0);
       const first = controls[0],
         last = controls.at(-1);
       if (!first) return;
       if (
         event.shiftKey &&
         (document.activeElement === first ||
-          !root.current
-            ?.closest('[role="dialog"]')
-            ?.contains(document.activeElement))
+          !root.current?.closest('[role="dialog"]')?.contains(document.activeElement))
       ) {
         event.preventDefault();
         last?.focus();
@@ -85,19 +76,10 @@ export function useCatalogModal<T extends HTMLElement = HTMLDivElement>(
   const guard = confirmClose ? (
     <div role="alert" className="catalog-discard">
       <span>{t("catalog.discardPrompt")}</span>
-      <button
-        type="button"
-        className="secondary"
-        onClick={() => setConfirmClose(false)}
-      >
+      <button type="button" className="secondary" onClick={() => setConfirmClose(false)}>
         {t("catalog.keepEditing")}
       </button>
-      <button
-        type="button"
-        className="secondary"
-        disabled={busy}
-        onClick={onClose}
-      >
+      <button type="button" className="secondary" disabled={busy} onClick={onClose}>
         {t("catalog.discard")}
       </button>
     </div>
@@ -122,11 +104,7 @@ export function CatalogRecordDialog({
   const change = input.change;
   const [name, setName] = useState(change.next?.name ?? "");
   const initialParent =
-    change.kind === "entry"
-      ? change.next?.folderId
-      : change.kind === "folder"
-        ? change.next?.parentId
-        : undefined;
+    change.kind === "entry" ? change.next?.folderId : change.kind === "folder" ? change.next?.parentId : undefined;
   const [parent, setParent] = useState(initialParent ?? ""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -141,30 +119,24 @@ export function CatalogRecordDialog({
   const { root, close, guard } = useCatalogModal<HTMLFormElement>(
     projectId,
     "catalog-record-dialog",
-    Boolean(change.next) &&
-      (name !== change.next?.name || parent !== (initialParent ?? "")),
+    Boolean(change.next) && (name !== change.next?.name || parent !== (initialParent ?? "")),
     busy,
     onClose,
   );
-  const action = change.next ? change.previous ? "edit" : "create" : "delete";
+  const action = change.next ? (change.previous ? "edit" : "create") : "delete";
   return (
-    <Modal
-      title={t(`catalog.${action}.${change.kind}`)}
-      onClose={close}
-    >
+    <Modal title={t(`catalog.${action}.${change.kind}`)} onClose={close}>
       <form
         ref={root}
         className="form catalog-form"
-        onSubmit={async (event) => {
+        onSubmit={async event => {
           event.preventDefault();
           if (pending.current) return;
           pending.current = true;
           setBusy(true);
           setError("");
           try {
-            await onSave(
-              catalogDialogMutation(input, name, parent || undefined),
-            );
+            await onSave(catalogDialogMutation(input, name, parent || undefined));
             if (alive.current) onClose();
           } catch (failure) {
             if (alive.current) setError(String(failure));
@@ -181,7 +153,7 @@ export function CatalogRecordDialog({
               <input
                 value={name}
                 maxLength={change.kind === "entry" ? 1000 : 512}
-                onChange={(event) => setName(event.target.value)}
+                onChange={event => setName(event.target.value)}
                 disabled={busy}
                 required
               />
@@ -196,12 +168,9 @@ export function CatalogRecordDialog({
                   { value: "", label: t("catalog.root") },
                   ...catalog.folders
                     .filter(
-                      (row) =>
+                      row =>
                         row.sourceProjectId === input.sourceProjectId &&
-                        !(
-                          change.kind === "folder" &&
-                          row.folder.id === change.next?.id
-                        ),
+                        !(change.kind === "folder" && row.folder.id === change.next?.id),
                     )
                     .map(({ folder }) => ({
                       value: folder.id,
@@ -214,9 +183,8 @@ export function CatalogRecordDialog({
         ) : (
           <p className="muted">
             {t("catalog.deletePrompt", { name: change.previous?.name })}
-            {change.kind === "folder"
-              ? t("catalog.removeFolderNotice")
-              : t("catalog.removeEntryNotice")} {" "}
+            {change.kind === "folder" ? t("catalog.removeFolderNotice") : t("catalog.removeEntryNotice")}
+            {"  "}
             {t("catalog.keepSource")}
           </p>
         )}
@@ -227,12 +195,7 @@ export function CatalogRecordDialog({
         )}
         {guard}
         <div className="catalog-actions">
-          <button
-            type="button"
-            className="secondary"
-            disabled={busy}
-            onClick={close}
-          >
+          <button type="button" className="secondary" disabled={busy} onClick={close}>
             {t("desktop.cancel")}
           </button>
           <button type="submit" className="primary" disabled={busy}>
@@ -284,15 +247,8 @@ export function MediaLibraryPreview({
       if (alive.current) setBusy(false);
     }
   };
-  const { root, close } = useCatalogModal(
-    projectId,
-    asset.id,
-    false,
-    busy,
-    onClose,
-  );
-  const previewFailed = () =>
-    setError({ id: "catalog.mediaFailed" });
+  const { root, close } = useCatalogModal(projectId, asset.id, false, busy, onClose);
+  const previewFailed = () => setError({ id: "catalog.mediaFailed" });
   return (
     <Modal title={title} onClose={close} wide>
       <div ref={root} className="form">
@@ -300,28 +256,19 @@ export function MediaLibraryPreview({
           {asset.kind === "image" ? (
             <img src={resolveMediaUrl(asset.url)} alt={title} onError={previewFailed} />
           ) : asset.kind === "video" ? (
-            <video
-              src={resolveMediaUrl(asset.url)}
-              controls
-              playsInline
-              preload="metadata"
-              onError={previewFailed}
-            />
+            <video src={resolveMediaUrl(asset.url)} controls playsInline preload="metadata" onError={previewFailed} />
           ) : (
-            <audio
-              src={resolveMediaUrl(asset.url)}
-              controls
-              preload="metadata"
-              onError={previewFailed}
-            />
+            <audio src={resolveMediaUrl(asset.url)} controls preload="metadata" onError={previewFailed} />
           )}
         </div>
         <p className="muted">
-          {asset.width && asset.height
-            ? `${asset.width} × ${asset.height}`
-            : t(catalogMediaKind[asset.kind])}
+          {asset.width && asset.height ? `${asset.width} × ${asset.height}` : t(catalogMediaKind[asset.kind])}
           {asset.duration ? ` · ${t("catalog.duration", { seconds: asset.duration.toFixed(2) })}` : ""}
-          {asset.source === "mock" ? MOCK_PROVIDER_ENABLED ? ` · MOCK · ${t("catalog.mockMedia")}` : ` · ${t("catalog.pastMedia")}` : ""}
+          {asset.source === "mock"
+            ? MOCK_PROVIDER_ENABLED
+              ? ` · MOCK · ${t("catalog.mockMedia")}`
+              : ` · ${t("catalog.pastMedia")}`
+            : ""}
         </p>
         {error && (
           <p role="alert" className="error-text">
@@ -329,19 +276,11 @@ export function MediaLibraryPreview({
           </p>
         )}
         <div className="catalog-actions">
-          <button
-            className="secondary"
-            disabled={busy}
-            onClick={() => void run(onDownload)}
-          >
+          <button className="secondary" disabled={busy} onClick={() => void run(onDownload)}>
             <ArrowDownToLine size={14} />
             {t("desktop.download")}
           </button>
-          <button
-            className="primary"
-            disabled={busy}
-            onClick={() => void run(onApply)}
-          >
+          <button className="primary" disabled={busy} onClick={() => void run(onApply)}>
             {t("catalog.apply")}
           </button>
         </div>
@@ -359,15 +298,19 @@ export function TemplateDiagram({
 }) {
   const t = useDesktopMessage();
   const bounds = templatePreviewBounds(template),
-    byId = new Map(template.nodes.map((node) => [node.id, node]));
+    byId = new Map(template.nodes.map(node => [node.id, node]));
   return (
     <svg
       className="catalog-template-preview"
       role="img"
-      aria-label={t("catalog.templateDiagram", { name: template.name, nodes: template.nodes.length, edges: template.edges.length })}
+      aria-label={t("catalog.templateDiagram", {
+        name: template.name,
+        nodes: template.nodes.length,
+        edges: template.edges.length,
+      })}
       viewBox={`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`}
     >
-      {template.edges.map((edge) => {
+      {template.edges.map(edge => {
         const a = byId.get(edge.source),
           b = byId.get(edge.target);
         return a && b ? (
@@ -384,7 +327,7 @@ export function TemplateDiagram({
       })}
       {[...template.nodes]
         .sort((a, b) => Number(b.kind === "group") - Number(a.kind === "group"))
-        .map((node) => (
+        .map(node => (
           <g key={node.id}>
             <rect
               x={node.x}
@@ -447,15 +390,8 @@ export function TemplateEditor({
       alive.current = false;
     };
   }, []);
-  const dirty =
-    name !== initial.name || description !== (initial.description ?? "");
-  const { root, close, guard } = useCatalogModal(
-    projectId,
-    "template-editor:" + initial.id,
-    dirty,
-    busy,
-    onClose,
-  );
+  const dirty = name !== initial.name || description !== (initial.description ?? "");
+  const { root, close, guard } = useCatalogModal(projectId, "template-editor:" + initial.id, dirty, busy, onClose);
   const run = async (operation: () => Promise<void>) => {
     if (pending.current) return;
     pending.current = true;
@@ -479,12 +415,7 @@ export function TemplateEditor({
           <>
             <label>
               {t("catalog.templateName")}
-              <input
-                value={name}
-                maxLength={512}
-                disabled={busy}
-                onChange={(event) => setName(event.target.value)}
-              />
+              <input value={name} maxLength={512} disabled={busy} onChange={event => setName(event.target.value)} />
             </label>
             <label>
               {t("catalog.description")}
@@ -493,7 +424,7 @@ export function TemplateEditor({
                 maxLength={100000}
                 rows={3}
                 disabled={busy}
-                onChange={(event) => setDescription(event.target.value)}
+                onChange={event => setDescription(event.target.value)}
               />
             </label>
           </>
@@ -508,7 +439,7 @@ export function TemplateEditor({
           {t("catalog.templateApplyHint")}
         </p>
         <div className="catalog-node-list">
-          {initial.nodes.slice(0, 100).map((node) => (
+          {initial.nodes.slice(0, 100).map(node => (
             <span key={node.id}>
               <KindIcon kind={node.kind} />
               {node.title}
@@ -526,11 +457,7 @@ export function TemplateEditor({
             {t("desktop.cancel")}
           </button>
           {onApply && (
-            <button
-              className="primary"
-              disabled={busy || dirty}
-              onClick={() => void run(onApply)}
-            >
+            <button className="primary" disabled={busy || dirty} onClick={() => void run(onApply)}>
               {t("catalog.apply")}
             </button>
           )}

@@ -4,11 +4,7 @@ import path from "node:path";
 import { applyCommand, createNode } from "../../../../packages/shared/domain/domain";
 import type { Command, MediaAsset } from "../../../../packages/shared/ipc/types";
 import type { TrimRange } from "../../../../packages/shared/media/media-edits";
-import type {
-  ShotAnalysis,
-  ShotPlacement,
-  ShotSource,
-} from "../../../../packages/shared/media/video-shots";
+import type { ShotAnalysis, ShotPlacement, ShotSource } from "../../../../packages/shared/media/video-shots";
 import { analyzeVideoShots, renderVideoShots } from "./smart-clip";
 import { ProjectStore, readProject } from "./storage";
 
@@ -20,10 +16,9 @@ export class ShotWorkflow {
   ) {}
 
   private source(input: ShotSource): MediaAsset {
-    if (!input || input.projectId !== this.store.currentId)
-      throw new Error("画布已切换，请重新选择视频。");
+    if (!input || input.projectId !== this.store.currentId) throw new Error("画布已切换，请重新选择视频。");
     const project = this.store.current;
-    const node = project.nodes.find((n) => n.id === input.nodeId);
+    const node = project.nodes.find(n => n.id === input.nodeId);
     const asset = project.assets[input.assetId];
     if (
       !node ||
@@ -37,9 +32,7 @@ export class ShotWorkflow {
     return structuredClone(asset);
   }
 
-  async analyze(
-    input: ShotSource & { threshold?: number },
-  ): Promise<ShotAnalysis> {
+  async analyze(input: ShotSource & { threshold?: number }): Promise<ShotAnalysis> {
     const source = this.source(input);
     const binding = {
       projectId: input.projectId,
@@ -55,10 +48,7 @@ export class ShotWorkflow {
     return result;
   }
 
-  private async recoverFailedRegistration(
-    results: MediaAsset[],
-    source: MediaAsset,
-  ): Promise<number> {
+  private async recoverFailedRegistration(results: MediaAsset[], source: MediaAsset): Promise<number> {
     // A write error can occur after rename. Read every durable project before deleting
     // anything; uncertainty leaves recoverable files rather than breaking a project.
     try {
@@ -66,36 +56,22 @@ export class ShotWorkflow {
       const files = await fs.readdir(path.join(this.store.root, "projects"));
       const diskProjects = await Promise.all(
         files
-          .filter(
-            (name) => name.endsWith(".json") || name.endsWith(".json.bak"),
-          )
-          .map(async (name) => {
+          .filter(name => name.endsWith(".json") || name.endsWith(".json.bak"))
+          .map(async name => {
             let recovered = false;
-            const project = await readProject(
-              path.join(this.store.root, "projects", name),
-              () => {
-                recovered = true;
-              },
-            );
-            if (recovered)
-              throw new Error("Primary project cannot be inspected safely");
+            const project = await readProject(path.join(this.store.root, "projects", name), () => {
+              recovered = true;
+            });
+            if (recovered) throw new Error("Primary project cannot be inspected safely");
             return project;
           }),
       );
-      const registered = [...diskProjects, ...this.store.all()].flatMap(
-        (project) => Object.values(project.assets),
-      );
-      const registeredIds = new Set(registered.map((asset) => asset.id));
+      const registered = [...diskProjects, ...this.store.all()].flatMap(project => Object.values(project.assets));
+      const registeredIds = new Set(registered.map(asset => asset.id));
       const registeredPaths = new Set(
-        await Promise.all(
-          registered.map((asset) =>
-            fs.realpath(asset.path).catch(() => path.resolve(asset.path)),
-          ),
-        ),
+        await Promise.all(registered.map(asset => fs.realpath(asset.path).catch(() => path.resolve(asset.path)))),
       );
-      const sourcePath = await fs
-        .realpath(source.path)
-        .catch(() => path.resolve(source.path));
+      const sourcePath = await fs.realpath(source.path).catch(() => path.resolve(source.path));
       let retained = 0;
       for (const asset of results) {
         const parent = await fs.realpath(path.dirname(asset.path));
@@ -113,12 +89,10 @@ export class ShotWorkflow {
           retained++;
           continue;
         }
-        const stat = await fs
-          .lstat(file)
-          .catch((error: NodeJS.ErrnoException) => {
-            if (error.code === "ENOENT") return undefined;
-            throw error;
-          });
+        const stat = await fs.lstat(file).catch((error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT") return undefined;
+          throw error;
+        });
         if (!stat) continue;
         if (!stat.isFile() || stat.isSymbolicLink()) {
           retained++;
@@ -132,9 +106,7 @@ export class ShotWorkflow {
     }
   }
 
-  async render(
-    input: ShotSource & { segments: TrimRange[] },
-  ): Promise<ShotPlacement> {
+  async render(input: ShotSource & { segments: TrimRange[] }): Promise<ShotPlacement> {
     const source = this.source(input);
     const binding: ShotSource = {
       projectId: input.projectId,
@@ -148,13 +120,13 @@ export class ShotWorkflow {
       this.store.assetDirectory,
     );
     if (!results.length) throw new Error("没有可拆分的镜头。");
-    const assets: Command[] = results.map((asset) => ({
+    const assets: Command[] = results.map(asset => ({
       type: "add_asset",
       asset,
     }));
     // Even if the source changes during encoding, all completed media remain recoverable.
     try {
-      await this.store.updateDocument(binding.projectId, (project) =>
+      await this.store.updateDocument(binding.projectId, project =>
         applyCommand(project, { type: "batch", commands: assets }),
       );
     } catch {
@@ -165,52 +137,46 @@ export class ShotWorkflow {
           : "分镜项目保存失败；未登记的临时结果已回收，原视频未修改。请检查磁盘空间后重试。",
       );
     }
-    let nodeIds: string[] = [];
-    const project = await this.store.updateDocument(
-      binding.projectId,
-      (project) => {
-        const node = project.nodes.find((n) => n.id === binding.nodeId);
-        if (
-          this.store.currentId !== binding.projectId ||
-          !node ||
-          node.locked ||
-          node.kind !== "video" ||
-          node.assetId !== binding.assetId
-        )
-          return project;
-        const commands: Command[] = [];
-        let y = node.y;
-        for (let i = 0; i < results.length; i++) {
-          const asset = results[i];
-          const output = createNode("video", node.x + node.width + 120, y);
-          output.assetId = asset.id;
-          output.title = `${node.title} · 镜头 ${i + 1}`;
-          output.width = node.width;
-          output.height =
-            asset.width && asset.height
-              ? Math.max(
-                  80,
-                  Math.min(1200, (node.width * asset.height) / asset.width),
-                )
-              : node.height;
-          y += output.height + 80;
-          nodeIds.push(output.id);
-          commands.push(
-            { type: "create_node", node: output },
-            {
-              type: "connect",
-              edge: {
-                id: randomUUID(),
-                source: node.id,
-                target: output.id,
-                role: "derived",
-              },
+    const nodeIds: string[] = [];
+    const project = await this.store.updateDocument(binding.projectId, project => {
+      const node = project.nodes.find(n => n.id === binding.nodeId);
+      if (
+        this.store.currentId !== binding.projectId ||
+        !node ||
+        node.locked ||
+        node.kind !== "video" ||
+        node.assetId !== binding.assetId
+      )
+        return project;
+      const commands: Command[] = [];
+      let y = node.y;
+      for (let i = 0; i < results.length; i++) {
+        const asset = results[i];
+        const output = createNode("video", node.x + node.width + 120, y);
+        output.assetId = asset.id;
+        output.title = `${node.title} · 镜头 ${i + 1}`;
+        output.width = node.width;
+        output.height =
+          asset.width && asset.height
+            ? Math.max(80, Math.min(1200, (node.width * asset.height) / asset.width))
+            : node.height;
+        y += output.height + 80;
+        nodeIds.push(output.id);
+        commands.push(
+          { type: "create_node", node: output },
+          {
+            type: "connect",
+            edge: {
+              id: randomUUID(),
+              source: node.id,
+              target: output.id,
+              role: "derived",
             },
-          );
-        }
-        return applyCommand(project, { type: "batch", commands });
-      },
-    );
-    return { project, nodeIds, assetIds: results.map((asset) => asset.id) };
+          },
+        );
+      }
+      return applyCommand(project, { type: "batch", commands });
+    });
+    return { project, nodeIds, assetIds: results.map(asset => asset.id) };
   }
 }

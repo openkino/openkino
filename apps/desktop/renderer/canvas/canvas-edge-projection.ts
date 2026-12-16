@@ -16,16 +16,24 @@ export function canvasEdgeProjection(
     return card ? byId.get(card) : undefined;
   };
   return edges.flatMap(edge => {
-    const a = byId.get(edge.source), b = byId.get(edge.target);
+    const a = byId.get(edge.source),
+      b = byId.get(edge.target);
     if (!a || !b) return [];
-    const source = visible(a), target = visible(b);
+    const source = visible(a),
+      target = visible(b);
     if (!source || !target || source.id === target.id) return [];
     const projected = source.id !== a.id || target.id !== b.id;
     if (projected) {
       // Shared inputs copied to each candidate form one visible group wire.
       // Fixed versions, output slots and frame roles remain distinguishable.
-      const key = JSON.stringify([source.id, target.id, edge.role,
-        a.stackId ? a.id : edge.sourceMemberId, edge.sourceOutputIndex, edge.storyRelation]);
+      const key = JSON.stringify([
+        source.id,
+        target.id,
+        edge.role,
+        a.stackId ? a.id : edge.sourceMemberId,
+        edge.sourceOutputIndex,
+        edge.storyRelation,
+      ]);
       if (seen.has(key)) return [];
       seen.add(key);
     }

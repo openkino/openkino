@@ -46,13 +46,55 @@ const vendorSvgs: Partial<Record<GenerationVendorKey, string>> = {
 };
 
 const initials: Record<string, string> = {
-  bytedance: "B", google: "G", kling: "K", minimax: "M", openai: "O", heygen: "H", elevenlabs: "E", topaz: "T",
-  bria: "B", meta: "M", bfl: "F", stability: "S", mureka: "M", suno: "S", veed: "V", sonilo: "S", alibaba: "A", anthropic: "A",
-  deepseek: "D", qwen: "Q", xai: "X", kimi: "K", zhipu: "Z",
+  bytedance: "B",
+  google: "G",
+  kling: "K",
+  minimax: "M",
+  openai: "O",
+  heygen: "H",
+  elevenlabs: "E",
+  topaz: "T",
+  bria: "B",
+  meta: "M",
+  bfl: "F",
+  stability: "S",
+  mureka: "M",
+  suno: "S",
+  veed: "V",
+  sonilo: "S",
+  alibaba: "A",
+  anthropic: "A",
+  deepseek: "D",
+  qwen: "Q",
+  xai: "X",
+  kimi: "K",
+  zhipu: "Z",
 };
 
 export function GenerationVendorIcon({ vendor, size = 16 }: { vendor: GenerationVendorKey; size?: number }) {
   const svg = vendorSvgs[vendor];
-  if (svg) return <img className="vendor-icon" data-vendor-icon={vendor} src={`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`} width={size} height={size} style={size === 16 ? undefined : { width: size, height: size }} alt="" aria-hidden="true" draggable={false} />;
-  return <i className="vendor-icon vendor-initial" data-vendor-icon={vendor} style={{ width: size, height: size, fontSize: Math.round(size * 0.62) }} aria-hidden="true">{initials[vendor] ?? vendor[0].toUpperCase()}</i>;
+  if (svg)
+    return (
+      <img
+        className="vendor-icon"
+        data-vendor-icon={vendor}
+        src={`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`}
+        width={size}
+        height={size}
+        style={size === 16 ? undefined : { width: size, height: size }}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+      />
+    );
+  return (
+    <i
+      className="vendor-icon vendor-initial"
+      data-vendor-icon={vendor}
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.62) }}
+      aria-hidden="true"
+    >
+      {initials[vendor] ?? vendor[0].toUpperCase()}
+    </i>
+  );
 }

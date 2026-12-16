@@ -16,7 +16,9 @@ describe("unified Assets panel and Starred rail contract", () => {
     });
     expect(() => canvasViewSchema.parse({ action: "open_panel", panel: "library" })).toThrow();
     expect(() => canvasViewSchema.parse({ action: "open_panel", panel: "history" })).toThrow();
-    expect(canvasToolDescriptions.canvas_view).toContain("panel=search|assets|templates|elements|trash|favorites|edits");
+    expect(canvasToolDescriptions.canvas_view).toContain(
+      "panel=search|assets|templates|elements|trash|favorites|edits",
+    );
   });
 
   it("exposes Assets, Subjects, and Starred rail labels in both zh and en locales", () => {

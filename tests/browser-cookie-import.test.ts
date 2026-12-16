@@ -7,22 +7,33 @@ import {
   cookieMatchesTargetSite,
   normalizeCookieImportTargetUrl,
 } from "../apps/desktop/main/agent/browser-cookie-import/cookie-domain";
-import { detectBrowserImportSources, readBrowserImportCookies, readBrowserImportCookiesBatch, readBrowserProfileAvatarDataUrl, scanBrowserImportSites, type AgentBrowserCookie } from "../apps/desktop/main/agent/browser-cookie-import";
+import {
+  detectBrowserImportSources,
+  readBrowserImportCookies,
+  readBrowserImportCookiesBatch,
+  readBrowserProfileAvatarDataUrl,
+  scanBrowserImportSites,
+  type AgentBrowserCookie,
+} from "../apps/desktop/main/agent/browser-cookie-import";
 import { createAgentBrowserRunner, type EmbeddedBrowserCredentials } from "../apps/desktop/main/agent/agent-browser";
 import { browsers, rootPath } from "../apps/desktop/main/agent/browser-cookie-import/sources";
 
-function createChromeCookiesDb(homeDir: string, profileDir: string, rows: Array<{
-  host_key: string;
-  name: string;
-  value?: string;
-  encrypted_value?: Uint8Array;
-  path?: string;
-  expires_utc?: bigint;
-  is_secure?: bigint;
-  is_httponly?: bigint;
-  samesite?: bigint;
-}>) {
-  const chrome = browsers.find((b) => b.browser === "chrome")!;
+function createChromeCookiesDb(
+  homeDir: string,
+  profileDir: string,
+  rows: Array<{
+    host_key: string;
+    name: string;
+    value?: string;
+    encrypted_value?: Uint8Array;
+    path?: string;
+    expires_utc?: bigint;
+    is_secure?: bigint;
+    is_httponly?: bigint;
+    samesite?: bigint;
+  }>,
+) {
+  const chrome = browsers.find(b => b.browser === "chrome")!;
   const dir = path.join(rootPath(chrome.root, homeDir), profileDir);
   fs.mkdirSync(dir, { recursive: true });
   const dbPath = path.join(dir, "Cookies");
@@ -145,7 +156,7 @@ describe("browser cookie import target site scoping", () => {
       );
 
       expect(readKey).not.toHaveBeenCalled();
-      expect(result.cookies.map((c) => `${c.domain}:${c.name}=${c.value}`)).toEqual([
+      expect(result.cookies.map(c => `${c.domain}:${c.name}=${c.value}`)).toEqual([
         ".xiaohongshu.com:web_session=abc123",
         "edith.xiaohongshu.com:xsec=xyz789",
       ]);
@@ -154,7 +165,10 @@ describe("browser cookie import target site scoping", () => {
 
       const missingSite = normalizeCookieImportTargetUrl("https://shotdeck.com")!;
       await expect(
-        readBrowserImportCookies({ browser: "chrome", profileDirectory: "Default", targetSite: missingSite }, { home, readKey }),
+        readBrowserImportCookies(
+          { browser: "chrome", profileDirectory: "Default", targetSite: missingSite },
+          { home, readKey },
+        ),
       ).rejects.toThrow("No cookies found for shotdeck.com in this browser profile.");
       expect(readKey).not.toHaveBeenCalled();
     } finally {
@@ -168,24 +182,47 @@ describe("browser cookie import target site scoping", () => {
       const openedUrls: string[] = [];
       const clearedSites: string[] = [];
       let storedCookies: AgentBrowserCookie[] = [
-        { name: "web_session", value: "tok_acc_1", domain: ".xiaohongshu.com", path: "/", expires: -1, httpOnly: true, secure: true },
-        { name: "bank_tok", value: "secret999", domain: ".bank.example.com", path: "/", expires: -1, httpOnly: true, secure: true },
+        {
+          name: "web_session",
+          value: "tok_acc_1",
+          domain: ".xiaohongshu.com",
+          path: "/",
+          expires: -1,
+          httpOnly: true,
+          secure: true,
+        },
+        {
+          name: "bank_tok",
+          value: "secret999",
+          domain: ".bank.example.com",
+          path: "/",
+          expires: -1,
+          httpOnly: true,
+          secure: true,
+        },
       ];
       let failOpenTab = false;
       const embeddedBrowser: EmbeddedBrowserCredentials = {
-        openLoginTab: (url) => { if (failOpenTab) throw new Error("tab limit"); openedUrls.push(url); },
-        importCookies: async (cookies) => {
-          storedCookies = [...storedCookies.filter(c => !cookies.some(n => n.domain === c.domain && n.name === c.name)), ...cookies];
+        openLoginTab: url => {
+          if (failOpenTab) throw new Error("tab limit");
+          openedUrls.push(url);
+        },
+        importCookies: async cookies => {
+          storedCookies = [
+            ...storedCookies.filter(c => !cookies.some(n => n.domain === c.domain && n.name === c.name)),
+            ...cookies,
+          ];
           return { imported: cookies.length, rejected: 0 };
         },
-        clearSiteCookies: async (site) => {
+        clearSiteCookies: async site => {
           clearedSites.push(site.siteDomain);
           storedCookies = storedCookies.filter(c => !cookieMatchesTargetSite(c.domain, site));
         },
-        readCookies: async (site) => site ? storedCookies.filter(c => cookieMatchesTargetSite(c.domain, site)) : storedCookies,
+        readCookies: async site =>
+          site ? storedCookies.filter(c => cookieMatchesTargetSite(c.domain, site)) : storedCookies,
         vault: {
-          encrypt: (plain) => Buffer.from(`enc:${Buffer.from(plain, "utf8").toString("base64")}`, "utf8"),
-          decrypt: (blob) => Buffer.from(blob.toString("utf8").replace(/^enc:/, ""), "base64").toString("utf8"),
+          encrypt: plain => Buffer.from(`enc:${Buffer.from(plain, "utf8").toString("base64")}`, "utf8"),
+          decrypt: blob => Buffer.from(blob.toString("utf8").replace(/^enc:/, ""), "base64").toString("utf8"),
         },
       };
       const runner = createAgentBrowserRunner(dataRoot, { embeddedBrowser });
@@ -212,11 +249,20 @@ describe("browser cookie import target site scoping", () => {
 
       // Unnamed downloadState exports ONLY cookies matching the download target URLs (never unrelated sites)
       const outFile = path.join(dataRoot, "cookies.json");
-      const exported = await runner.downloadState(undefined, "sess-1", outFile, ["https://www.xiaohongshu.com/explore/123"]);
+      const exported = await runner.downloadState(undefined, "sess-1", outFile, [
+        "https://www.xiaohongshu.com/explore/123",
+      ]);
       expect(exported).toBe(outFile);
       const parsed = JSON.parse(fs.readFileSync(outFile, "utf8"));
       expect(parsed.cookies).toEqual([
-        { name: "web_session", value: "tok_acc_1", domain: ".xiaohongshu.com", path: "/", httpOnly: true, secure: true },
+        {
+          name: "web_session",
+          value: "tok_acc_1",
+          domain: ".xiaohongshu.com",
+          path: "/",
+          httpOnly: true,
+          secure: true,
+        },
       ]);
       // Unnamed downloadState without target URLs does not dump everything
       expect(await runner.downloadState(undefined, "sess-1", outFile)).toBeUndefined();
@@ -226,7 +272,15 @@ describe("browser cookie import target site scoping", () => {
       expect(clearedSites).toEqual(["xiaohongshu.com"]);
       expect(second.active).toBe(true);
       // Simulate user signing in as account 2 in the built-in browser
-      storedCookies.push({ name: "web_session", value: "tok_acc_2", domain: ".xiaohongshu.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      storedCookies.push({
+        name: "web_session",
+        value: "tok_acc_2",
+        domain: ".xiaohongshu.com",
+        path: "/",
+        expires: -1,
+        httpOnly: true,
+        secure: true,
+      });
       await runner.accounts.finishLogin(second.id);
 
       // Switching back to account 1 restores tok_acc_1 into the live session and marks account 2 inactive
@@ -256,13 +310,21 @@ describe("browser cookie import target site scoping", () => {
       createChromeCookiesDb(home, "Default", [
         { host_key: ".shotdeck.com", name: "sd_sess", value: "sd1", expires_utc: futureChromeUtc },
         { host_key: ".xiaohongshu.com", name: "web_session", value: "xhs1", expires_utc: futureChromeUtc },
-        { host_key: ".bank.example.com", name: "bank_auth", encrypted_value: Buffer.from("v10bank_secret"), expires_utc: futureChromeUtc },
+        {
+          host_key: ".bank.example.com",
+          name: "bank_auth",
+          encrypted_value: Buffer.from("v10bank_secret"),
+          expires_utc: futureChromeUtc,
+        },
       ]);
       const sd = normalizeCookieImportTargetUrl("https://shotdeck.com/")!;
       const xhs = normalizeCookieImportTargetUrl("https://www.xiaohongshu.com/")!;
       const pin = normalizeCookieImportTargetUrl("https://www.pinterest.com/")!;
 
-      const scanned = scanBrowserImportSites({ browser: "chrome", profileDirectory: "Default", targetSites: [sd, xhs, pin] }, { home });
+      const scanned = scanBrowserImportSites(
+        { browser: "chrome", profileDirectory: "Default", targetSites: [sd, xhs, pin] },
+        { home },
+      );
       expect(scanned).toEqual([
         { siteDomain: "shotdeck.com", cookieCount: 1 },
         { siteDomain: "xiaohongshu.com", cookieCount: 1 },
@@ -298,26 +360,47 @@ describe("browser cookie import target site scoping", () => {
       let changeCount = 0;
 
       const embeddedBrowser: EmbeddedBrowserCredentials = {
-        openLoginTab: () => { if (failOpenTab) throw new Error("tab limit"); },
-        importCookies: async (cookies) => {
-          if (failImportOnce) { failImportOnce = false; throw new Error("injected import exception"); }
-          storedCookies = [...storedCookies.filter(c => !cookies.some(n => n.domain === c.domain && n.name === c.name)), ...cookies];
+        openLoginTab: () => {
+          if (failOpenTab) throw new Error("tab limit");
+        },
+        importCookies: async cookies => {
+          if (failImportOnce) {
+            failImportOnce = false;
+            throw new Error("injected import exception");
+          }
+          storedCookies = [
+            ...storedCookies.filter(c => !cookies.some(n => n.domain === c.domain && n.name === c.name)),
+            ...cookies,
+          ];
           return { imported: cookies.length, rejected: 0 };
         },
-        clearSiteCookies: async (site) => {
+        clearSiteCookies: async site => {
           storedCookies = storedCookies.filter(c => !cookieMatchesTargetSite(c.domain, site));
         },
-        readCookies: async (site) => site ? storedCookies.filter(c => cookieMatchesTargetSite(c.domain, site)) : [...storedCookies],
-        reloadSite: (site) => { reloadEvents.push(site.siteDomain); },
-        reloadAllTabs: () => { reloadAllCount++; },
-        clearBrowserStorage: async () => { storageClearedCount++; storedCookies = []; },
-        onAccountsChanged: () => { changeCount++; },
+        readCookies: async site =>
+          site ? storedCookies.filter(c => cookieMatchesTargetSite(c.domain, site)) : [...storedCookies],
+        reloadSite: site => {
+          reloadEvents.push(site.siteDomain);
+        },
+        reloadAllTabs: () => {
+          reloadAllCount++;
+        },
+        clearBrowserStorage: async () => {
+          storageClearedCount++;
+          storedCookies = [];
+        },
+        onAccountsChanged: () => {
+          changeCount++;
+        },
         vault: {
-          encrypt: (plain) => {
-            if (failEncryptOnce) { failEncryptOnce = false; throw new Error("injected vault encrypt error"); }
+          encrypt: plain => {
+            if (failEncryptOnce) {
+              failEncryptOnce = false;
+              throw new Error("injected vault encrypt error");
+            }
             return Buffer.from(`enc:${Buffer.from(plain, "utf8").toString("base64")}`, "utf8");
           },
-          decrypt: (blob) => Buffer.from(blob.toString("utf8").replace(/^enc:/, ""), "base64").toString("utf8"),
+          decrypt: blob => Buffer.from(blob.toString("utf8").replace(/^enc:/, ""), "base64").toString("utf8"),
         },
       };
       const runner = createAgentBrowserRunner(dataRoot, { embeddedBrowser, importHome: home });
@@ -333,14 +416,20 @@ describe("browser cookie import target site scoping", () => {
       const xhsTarget = normalizeCookieImportTargetUrl("https://www.xiaohongshu.com/")!;
       const xTarget = normalizeCookieImportTargetUrl("https://x.com/")!;
       const refcutTarget = normalizeCookieImportTargetUrl("https://refcut.io/")!;
-      const scanned = scanBrowserImportSites({ browser: "chrome", profileDirectory: "Default", targetSites: [xhsTarget, xTarget, refcutTarget] }, { home });
+      const scanned = scanBrowserImportSites(
+        { browser: "chrome", profileDirectory: "Default", targetSites: [xhsTarget, xTarget, refcutTarget] },
+        { home },
+      );
       expect(scanned).toEqual([
         { siteDomain: "xiaohongshu.com", cookieCount: 1 },
         { siteDomain: "x.com", cookieCount: 1 },
         { siteDomain: "refcut.io", cookieCount: 1 },
       ]);
       // Preserves exact original `.rednote.com` & `.twitter.com` cookie domains
-      const aliasRead = await readBrowserImportCookiesBatch({ browser: "chrome", profileDirectory: "Default", targetSites: [xhsTarget, xTarget] }, { home });
+      const aliasRead = await readBrowserImportCookiesBatch(
+        { browser: "chrome", profileDirectory: "Default", targetSites: [xhsTarget, xTarget] },
+        { home },
+      );
       expect(aliasRead[0].cookies[0].domain).toBe(".rednote.com");
       expect(aliasRead[1].cookies[0].domain).toBe(".twitter.com");
 
@@ -348,17 +437,41 @@ describe("browser cookie import target site scoping", () => {
       const xhsAcc = await runner.accounts.add("XHS Main", "https://www.xiaohongshu.com/");
       // P1-05: finishLogin with 0 cookies fails instead of saving an empty vault
       await expect(runner.accounts.finishLogin(xhsAcc.id)).rejects.toThrow(/No sign-in cookies found/);
-      storedCookies.push({ name: "rn_tok", value: "rn_live", domain: ".rednote.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      storedCookies.push({
+        name: "rn_tok",
+        value: "rn_live",
+        domain: ".rednote.com",
+        path: "/",
+        expires: -1,
+        httpOnly: true,
+        secure: true,
+      });
       const xhsDone = await runner.accounts.finishLogin(xhsAcc.id);
       expect(xhsDone.lastLoginAt).toBeTruthy();
       expect(xhsDone.pendingLogin).toBe(false);
 
       // Twitter & X share one site scope so only one can be active at once
       const xAccA = await runner.accounts.add("X Account A", "https://x.com/");
-      storedCookies.push({ name: "auth_token", value: "tok_A", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      storedCookies.push({
+        name: "auth_token",
+        value: "tok_A",
+        domain: ".x.com",
+        path: "/",
+        expires: -1,
+        httpOnly: true,
+        secure: true,
+      });
       await runner.accounts.finishLogin(xAccA.id);
       const twAccB = await runner.accounts.add("Twitter Account B", "https://twitter.com/");
-      storedCookies.push({ name: "auth_token", value: "tok_B", domain: ".twitter.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      storedCookies.push({
+        name: "auth_token",
+        value: "tok_B",
+        domain: ".twitter.com",
+        path: "/",
+        expires: -1,
+        httpOnly: true,
+        secure: true,
+      });
       await runner.accounts.finishLogin(twAccB.id);
       const listAfterTwo = await runner.accounts.list();
       expect(listAfterTwo.find(a => a.id === xAccA.id)?.active).toBe(false);
@@ -378,7 +491,12 @@ describe("browser cookie import target site scoping", () => {
       // --- P1-06: Agent retargeting failure at 12-tab limit preserves original URL & vault ---
       await runner.accounts.activate(twAccB.id);
       failOpenTab = true;
-      await expect(runner.run({ args: ["login", "--account", "X Account A", "https://shotdeck.com/"], session: "s1" }, new AbortController().signal)).rejects.toThrow("tab limit");
+      await expect(
+        runner.run(
+          { args: ["login", "--account", "X Account A", "https://shotdeck.com/"], session: "s1" },
+          new AbortController().signal,
+        ),
+      ).rejects.toThrow("tab limit");
       failOpenTab = false;
       const afterRetargetFail = await runner.accounts.list();
       expect(afterRetargetFail.find(a => a.id === xAccA.id)?.url).toBe("https://x.com/");
@@ -403,7 +521,20 @@ describe("browser cookie import target site scoping", () => {
       // --- P1-02: importCookieFile assigns explicit account identity and never overwrites B's vault ---
       await runner.accounts.activate(twAccB.id);
       const fileImport = await runner.accounts.importCookieFile(
-        { cookies: [{ name: "auth_token", value: "tok_D", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true }], skipped: 0 },
+        {
+          cookies: [
+            {
+              name: "auth_token",
+              value: "tok_D",
+              domain: ".x.com",
+              path: "/",
+              expires: -1,
+              httpOnly: true,
+              secure: true,
+            },
+          ],
+          skipped: 0,
+        },
         "export.json",
       );
       expect(fileImport.imported).toBe(1);
@@ -416,11 +547,37 @@ describe("browser cookie import target site scoping", () => {
       // --- P1-04: Concurrent importCookieFile / mutations do not lose saved accounts ---
       const [c1, c2] = await Promise.all([
         runner.accounts.importCookieFile(
-          { cookies: [{ name: "sd_sess", value: "sd_c1", domain: ".shotdeck.com", path: "/", expires: -1, httpOnly: true, secure: true }], skipped: 0 },
+          {
+            cookies: [
+              {
+                name: "sd_sess",
+                value: "sd_c1",
+                domain: ".shotdeck.com",
+                path: "/",
+                expires: -1,
+                httpOnly: true,
+                secure: true,
+              },
+            ],
+            skipped: 0,
+          },
           "sd.json",
         ),
         runner.accounts.importCookieFile(
-          { cookies: [{ name: "rc_sess", value: "rc_c2", domain: ".refcut.io", path: "/", expires: -1, httpOnly: true, secure: true }], skipped: 0 },
+          {
+            cookies: [
+              {
+                name: "rc_sess",
+                value: "rc_c2",
+                domain: ".refcut.io",
+                path: "/",
+                expires: -1,
+                httpOnly: true,
+                secure: true,
+              },
+            ],
+            skipped: 0,
+          },
           "rc.json",
         ),
       ]);
@@ -464,16 +621,40 @@ describe("browser cookie import target site scoping", () => {
 
       // Cross-site retargeting cancel with no previous target account clears unfinished target cookies
       const emptySiteAcc = await runner.accounts.add("Solo X", "https://x.com/");
-      storedCookies.push({ name: "auth_token", value: "solo_tok", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      storedCookies.push({
+        name: "auth_token",
+        value: "solo_tok",
+        domain: ".x.com",
+        path: "/",
+        expires: -1,
+        httpOnly: true,
+        secure: true,
+      });
       await runner.accounts.finishLogin(emptySiteAcc.id);
       await runner.accounts.relogin(emptySiteAcc.id, "https://pinterest.com/");
-      storedCookies.push({ name: "pin_sess", value: "unfinished_pin", domain: ".pinterest.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      storedCookies.push({
+        name: "pin_sess",
+        value: "unfinished_pin",
+        domain: ".pinterest.com",
+        path: "/",
+        expires: -1,
+        httpOnly: true,
+        secure: true,
+      });
       await runner.accounts.cancelLogin(emptySiteAcc.id);
       expect(storedCookies.some(c => c.domain === ".pinterest.com")).toBe(false);
 
       // --- P1-06: Active retargeting at tab-limit preserves confirmed vault; removing pending retargeted account clears target not sibling ---
       await runner.accounts.activate(xAccA.id);
-      storedCookies.push({ name: "auth_token", value: "mutated_live_A", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      storedCookies.push({
+        name: "auth_token",
+        value: "mutated_live_A",
+        domain: ".x.com",
+        path: "/",
+        expires: -1,
+        httpOnly: true,
+        secure: true,
+      });
       failOpenTab = true;
       await expect(runner.accounts.relogin(xAccA.id, "https://behance.net/")).rejects.toThrow("tab limit");
       failOpenTab = false;
@@ -485,7 +666,15 @@ describe("browser cookie import target site scoping", () => {
       // Removing inactive X account while pending retargeted to Behance clears Behance, preserves active X sibling
       await runner.accounts.activate(twAccB.id);
       await runner.accounts.relogin(emptySiteAcc.id, "https://behance.net/");
-      storedCookies.push({ name: "bh_tok", value: "unfinished_bh", domain: ".behance.net", path: "/", expires: -1, httpOnly: true, secure: true });
+      storedCookies.push({
+        name: "bh_tok",
+        value: "unfinished_bh",
+        domain: ".behance.net",
+        path: "/",
+        expires: -1,
+        httpOnly: true,
+        secure: true,
+      });
       await runner.accounts.remove(emptySiteAcc.id);
       expect(storedCookies.some(c => c.domain === ".behance.net")).toBe(false);
       expect(storedCookies.find(c => c.domain === ".twitter.com")?.value).toBe("tok_B");
@@ -527,20 +716,28 @@ describe("browser cookie import target site scoping", () => {
 
       const embeddedBrowser: EmbeddedBrowserCredentials = {
         openLoginTab: () => {},
-        importCookies: async (cookies) => {
+        importCookies: async cookies => {
           if (rejectSecondOnRestore && cookies.length >= 2) {
             rejectSecondOnRestore = false;
             storedCookies = [...storedCookies, cookies[0]];
             return { imported: 1, rejected: cookies.length - 1, firstError: "rejected 2nd cookie" };
           }
-          storedCookies = [...storedCookies.filter(c => !cookies.some(n => n.domain === c.domain && n.name === c.name)), ...cookies];
+          storedCookies = [
+            ...storedCookies.filter(c => !cookies.some(n => n.domain === c.domain && n.name === c.name)),
+            ...cookies,
+          ];
           if (pauseImportResolve) {
             pauseImportStarted?.();
-            await new Promise<void>(resolve => { const done = pauseImportResolve!; pauseImportResolve = null; done(); setTimeout(resolve, 25); });
+            await new Promise<void>(resolve => {
+              const done = pauseImportResolve!;
+              pauseImportResolve = null;
+              done();
+              setTimeout(resolve, 25);
+            });
           }
           return { imported: cookies.length, rejected: 0 };
         },
-        clearSiteCookies: async (site) => {
+        clearSiteCookies: async site => {
           if (failAfterFirstRemove) {
             failAfterFirstRemove = false;
             const idx = storedCookies.findIndex(c => cookieMatchesTargetSite(c.domain, site));
@@ -549,17 +746,26 @@ describe("browser cookie import target site scoping", () => {
           }
           storedCookies = storedCookies.filter(c => !cookieMatchesTargetSite(c.domain, site));
         },
-        readCookies: async (site) => site ? storedCookies.filter(c => cookieMatchesTargetSite(c.domain, site)) : [...storedCookies],
+        readCookies: async site =>
+          site ? storedCookies.filter(c => cookieMatchesTargetSite(c.domain, site)) : [...storedCookies],
         vault: {
-          encrypt: (plain) => Buffer.from(`enc:${Buffer.from(plain, "utf8").toString("base64")}`, "utf8"),
-          decrypt: (blob) => Buffer.from(blob.toString("utf8").replace(/^enc:/, ""), "base64").toString("utf8"),
+          encrypt: plain => Buffer.from(`enc:${Buffer.from(plain, "utf8").toString("base64")}`, "utf8"),
+          decrypt: blob => Buffer.from(blob.toString("utf8").replace(/^enc:/, ""), "base64").toString("utf8"),
         },
       };
       const runner = createAgentBrowserRunner(dataRoot, { embeddedBrowser });
 
       // Seed A (1 cookie) and B (2 cookies, active)
       const accA = await runner.accounts.add("A", "https://x.com/");
-      storedCookies.push({ name: "c1", value: "A1", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      storedCookies.push({
+        name: "c1",
+        value: "A1",
+        domain: ".x.com",
+        path: "/",
+        expires: -1,
+        httpOnly: true,
+        secure: true,
+      });
       await runner.accounts.finishLogin(accA.id);
       const accB = await runner.accounts.add("B", "https://x.com/");
       storedCookies.push(
@@ -585,14 +791,18 @@ describe("browser cookie import target site scoping", () => {
 
       // Concurrent downloadState("B") while switching B -> A waits for the lock and returns ONLY B's cookies
       let importStarted = false;
-      pauseImportStarted = () => { importStarted = true; };
+      pauseImportStarted = () => {
+        importStarted = true;
+      };
       pauseImportResolve = () => {};
       const switchPromise = runner.accounts.activate(accA.id);
       const dlFile = path.join(dataRoot, "dl-b-during-switch.json");
       const dlPromise = runner.downloadState("B", "s1", dlFile);
       await Promise.all([switchPromise, dlPromise]);
       expect(importStarted).toBe(true);
-      const dlCookies = JSON.parse(fs.readFileSync(dlFile, "utf8")).cookies.map((c: AgentBrowserCookie) => c.value).sort();
+      const dlCookies = JSON.parse(fs.readFileSync(dlFile, "utf8"))
+        .cookies.map((c: AgentBrowserCookie) => c.value)
+        .sort();
       expect(dlCookies).toEqual(["B1", "B2"]);
 
       // P1-07 Legacy multi-active alias store upgrade: simulate 4dc737f store with both x.com & twitter.com active + mixed live cookies
@@ -602,18 +812,49 @@ describe("browser cookie import target site scoping", () => {
         fs.mkdirSync(path.join(accountsDir, "leg-a"), { recursive: true });
         fs.mkdirSync(path.join(accountsDir, "leg-b"), { recursive: true });
         const enc = embeddedBrowser.vault!.encrypt;
-        fs.writeFileSync(path.join(accountsDir, "leg-a", "cookies.vault"), enc(JSON.stringify({
-          siteDomain: "x.com",
-          cookies: [{ name: "tok", value: "A", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true }],
-        })));
-        fs.writeFileSync(path.join(accountsDir, "leg-b", "cookies.vault"), enc(JSON.stringify({
-          siteDomain: "twitter.com",
-          cookies: [{ name: "tok", value: "B", domain: ".twitter.com", path: "/", expires: -1, httpOnly: true, secure: true }],
-        })));
-        fs.writeFileSync(path.join(accountsDir, "index.json"), JSON.stringify([
-          { id: "leg-a", name: "LegA", url: "https://x.com/", lastLoginAt: "2026-12-01T00:00:00.000Z", active: true },
-          { id: "leg-b", name: "LegB", url: "https://twitter.com/", lastLoginAt: "2026-12-02T00:00:00.000Z", active: true },
-        ]));
+        fs.writeFileSync(
+          path.join(accountsDir, "leg-a", "cookies.vault"),
+          enc(
+            JSON.stringify({
+              siteDomain: "x.com",
+              cookies: [
+                { name: "tok", value: "A", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true },
+              ],
+            }),
+          ),
+        );
+        fs.writeFileSync(
+          path.join(accountsDir, "leg-b", "cookies.vault"),
+          enc(
+            JSON.stringify({
+              siteDomain: "twitter.com",
+              cookies: [
+                {
+                  name: "tok",
+                  value: "B",
+                  domain: ".twitter.com",
+                  path: "/",
+                  expires: -1,
+                  httpOnly: true,
+                  secure: true,
+                },
+              ],
+            }),
+          ),
+        );
+        fs.writeFileSync(
+          path.join(accountsDir, "index.json"),
+          JSON.stringify([
+            { id: "leg-a", name: "LegA", url: "https://x.com/", lastLoginAt: "2026-12-01T00:00:00.000Z", active: true },
+            {
+              id: "leg-b",
+              name: "LegB",
+              url: "https://twitter.com/",
+              lastLoginAt: "2026-12-02T00:00:00.000Z",
+              active: true,
+            },
+          ]),
+        );
         storedCookies = [
           { name: "tok", value: "A", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true },
           { name: "tok", value: "B", domain: ".twitter.com", path: "/", expires: -1, httpOnly: true, secure: true },
@@ -635,24 +876,50 @@ describe("browser cookie import target site scoping", () => {
         const reopenedLegacy = createAgentBrowserRunner(legacyDir, { embeddedBrowser });
         const dlBAfterRemove = path.join(legacyDir, "b-after-remove.json");
         await reopenedLegacy.downloadState("LegB", "s", dlBAfterRemove);
-        expect(JSON.parse(fs.readFileSync(dlBAfterRemove, "utf8")).cookies.map((c: AgentBrowserCookie) => c.value)).toEqual(["B"]);
+        expect(
+          JSON.parse(fs.readFileSync(dlBAfterRemove, "utf8")).cookies.map((c: AgentBrowserCookie) => c.value),
+        ).toEqual(["B"]);
 
         // Importing unrelated ShotDeck leaves LegB pure ["B"]
         await reopenedLegacy.accounts.importCookieFile(
-          { cookies: [{ name: "sd", value: "SD", domain: ".shotdeck.com", path: "/", expires: -1, httpOnly: true, secure: true }], skipped: 0 },
+          {
+            cookies: [
+              {
+                name: "sd",
+                value: "SD",
+                domain: ".shotdeck.com",
+                path: "/",
+                expires: -1,
+                httpOnly: true,
+                secure: true,
+              },
+            ],
+            skipped: 0,
+          },
           "sd.json",
         );
         const dlBAfterOther = path.join(legacyDir, "b-after-other.json");
         await reopenedLegacy.downloadState("LegB", "s", dlBAfterOther);
-        expect(JSON.parse(fs.readFileSync(dlBAfterOther, "utf8")).cookies.map((c: AgentBrowserCookie) => c.value)).toEqual(["B"]);
+        expect(
+          JSON.parse(fs.readFileSync(dlBAfterOther, "utf8")).cookies.map((c: AgentBrowserCookie) => c.value),
+        ).toEqual(["B"]);
 
         // Importing C into X scope must preserve LegB's vault as pure ["B"]
         await reopenedLegacy.accounts.importCookieFile(
-          { cookies: [{ name: "tok", value: "C", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true }], skipped: 0 },
+          {
+            cookies: [
+              { name: "tok", value: "C", domain: ".x.com", path: "/", expires: -1, httpOnly: true, secure: true },
+            ],
+            skipped: 0,
+          },
           "c.json",
         );
         await reopenedLegacy.accounts.activate("leg-b");
-        expect(storedCookies.filter(c => cookieMatchesTargetSite(c.domain, normalizeCookieImportTargetUrl("https://x.com/")!)).map(c => c.value)).toEqual(["B"]);
+        expect(
+          storedCookies
+            .filter(c => cookieMatchesTargetSite(c.domain, normalizeCookieImportTargetUrl("https://x.com/")!))
+            .map(c => c.value),
+        ).toEqual(["B"]);
       } finally {
         fs.rmSync(legacyDir, { recursive: true, force: true });
       }
@@ -660,7 +927,15 @@ describe("browser cookie import target site scoping", () => {
       // P1-06: Incomplete restoration (1/2 cookies) during remove/cancel of pending retargeted account must fail without committing
       await runner.accounts.activate(accB.id);
       const sdRetargetAcc = await runner.accounts.add("SD Pending", "https://shotdeck.com/");
-      storedCookies.push({ name: "sd_tok", value: "SD1", domain: ".shotdeck.com", path: "/", expires: -1, httpOnly: true, secure: true });
+      storedCookies.push({
+        name: "sd_tok",
+        value: "SD1",
+        domain: ".shotdeck.com",
+        path: "/",
+        expires: -1,
+        httpOnly: true,
+        secure: true,
+      });
       await runner.accounts.finishLogin(sdRetargetAcc.id);
       await runner.accounts.relogin(sdRetargetAcc.id, "https://x.com/");
       // Trying to cancel when restore accepts only 1 of B's 2 cookies must throw and NOT overwrite B's 2-cookie vault
@@ -671,7 +946,12 @@ describe("browser cookie import target site scoping", () => {
       await expect(runner.accounts.remove(sdRetargetAcc.id)).rejects.toThrow(/rejected 2nd cookie/);
       // Clean cancel restores BOTH of B's cookies intact
       await runner.accounts.cancelLogin(sdRetargetAcc.id);
-      expect(storedCookies.filter(c => c.domain === ".x.com").map(c => c.value).sort()).toEqual(["B1", "B2"]);
+      expect(
+        storedCookies
+          .filter(c => c.domain === ".x.com")
+          .map(c => c.value)
+          .sort(),
+      ).toEqual(["B1", "B2"]);
     } finally {
       fs.rmSync(dataRoot, { recursive: true, force: true });
     }
@@ -693,14 +973,17 @@ describe("browser cookie import target site scoping", () => {
       );
       fs.writeFileSync(path.join(p1, "Google Profile Picture.png"), pngBytes);
       fs.writeFileSync(path.join(p2, "evil.svg"), "<svg xmlns='http://www.w3.org/2000/svg'/>");
-      fs.writeFileSync(path.join(chromeRoot, "Local State"), JSON.stringify({
-        profile: {
-          info_cache: {
-            "Profile 1": { name: "popshot", gaia_picture_file_name: "Google Profile Picture.png" },
-            "Profile 2": { name: "bad", gaia_picture_file_name: "evil.svg" },
+      fs.writeFileSync(
+        path.join(chromeRoot, "Local State"),
+        JSON.stringify({
+          profile: {
+            info_cache: {
+              "Profile 1": { name: "popshot", gaia_picture_file_name: "Google Profile Picture.png" },
+              "Profile 2": { name: "bad", gaia_picture_file_name: "evil.svg" },
+            },
           },
-        },
-      }));
+        }),
+      );
 
       const sources = await detectBrowserImportSources(fakeHome);
       expect(sources).toHaveLength(1);

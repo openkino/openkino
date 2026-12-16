@@ -1,9 +1,14 @@
 /** Remote MCP creative services an Agent can connect to via OAuth. */
 export const CONNECTORS = [
-  { id: "tapnow", name: "TapNow", url: "https://mcp.tapnow.ai/api/agent-gateway/mcp/general/mcp", homepage: "https://www.tapnow.ai" },
+  {
+    id: "tapnow",
+    name: "TapNow",
+    url: "https://mcp.tapnow.ai/api/agent-gateway/mcp/general/mcp",
+    homepage: "https://www.tapnow.ai",
+  },
 ] as const;
 
-export type ConnectorId = typeof CONNECTORS[number]["id"];
+export type ConnectorId = (typeof CONNECTORS)[number]["id"];
 export const connectorIds = CONNECTORS.map(connector => connector.id) as [ConnectorId, ...ConnectorId[]];
 
 export interface UpcomingCreativeService {

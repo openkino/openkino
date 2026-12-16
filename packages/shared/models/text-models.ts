@@ -4,16 +4,34 @@
 export type LocalTextCli = "claude" | "codex" | "antigravity";
 
 export interface LocalTextModel {
-  id: string; aliases: string[]; label: string; cli: LocalTextCli;
-  kind: "text"; provider: "local_cli";
-  ratios: string[]; resolutions: string[]; durations: number[]; counts: number[]; modes: string[];
+  id: string;
+  aliases: string[];
+  label: string;
+  cli: LocalTextCli;
+  kind: "text";
+  provider: "local_cli";
+  ratios: string[];
+  resolutions: string[];
+  durations: number[];
+  counts: number[];
+  modes: string[];
   /** Only text references are folded into the prompt; no media is attached. */
   references: "none";
 }
 
 const model = (cli: LocalTextCli, label: string): LocalTextModel => ({
-  id: `local/${cli}/text`, aliases: [], label, cli, kind: "text", provider: "local_cli",
-  ratios: ["文本"], resolutions: ["文本"], durations: [0], counts: [1], modes: ["标准"], references: "none",
+  id: `local/${cli}/text`,
+  aliases: [],
+  label,
+  cli,
+  kind: "text",
+  provider: "local_cli",
+  ratios: ["文本"],
+  resolutions: ["文本"],
+  durations: [0],
+  counts: [1],
+  modes: ["标准"],
+  references: "none",
 });
 
 export const LOCAL_TEXT_MODELS: readonly LocalTextModel[] = [

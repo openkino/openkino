@@ -22,25 +22,16 @@ type Snapshot = {
 };
 const snapshot = (node: CanvasNode): Snapshot => ({
   prompt: node.prompt ?? null,
-  promptDocument: node.promptDocument
-    ? normalizePromptDocument(node.promptDocument)
-    : null,
+  promptDocument: node.promptDocument ? normalizePromptDocument(node.promptDocument) : null,
 });
 const encode = (value: Snapshot) => JSON.stringify(value);
 const decode = (value: string) => JSON.parse(value) as Snapshot;
 
 /** Reuse the retained single-flight draft/barrier machinery, with the entire
  * text + typed document as ONE CAS value. Never write these fields separately. */
-export function usePromptDraft(
-  projectId: string,
-  node: CanvasNode,
-  dispatch: Dispatch,
-) {
+export function usePromptDraft(projectId: string, node: CanvasNode, dispatch: Dispatch) {
   const key = `${node.id}:prompt-document`;
-  const state = useMemo(
-    () => getProjectTextDraft(projectId, key, encode(snapshot(node))),
-    [projectId, key],
-  );
+  const state = useMemo(() => getProjectTextDraft(projectId, key, encode(snapshot(node))), [projectId, key]);
   useInsertionEffect(() => retainProjectTextDraft(projectId, key, state), [projectId, key, state]);
   const [version, update] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -62,7 +53,7 @@ export function usePromptDraft(
     serializeProjectDraftWrite(projectId, async () => {
       const current = await window.studio.loadProject();
       if (current.id !== projectId) return false;
-      const live = current.nodes.find((item) => item.id === node.id);
+      const live = current.nodes.find(item => item.id === node.id);
       if (!live) {
         state.markConflict();
         return false;
@@ -83,9 +74,7 @@ export function usePromptDraft(
         },
         { projectId, revision: current.revision },
       );
-      const result =
-        saved?.id === projectId &&
-        saved.nodes.find((item) => item.id === node.id);
+      const result = saved?.id === projectId && saved.nodes.find(item => item.id === node.id);
       return Boolean(result && encode(snapshot(result)) === writing);
     }),
   );
@@ -102,10 +91,8 @@ export function usePromptDraft(
   useEffect(() => receive(remote), [state, remote]);
   useEffect(() => {
     alive.current = true;
-    const unsubscribe = state.subscribe(() => update((value) => value + 1));
-    const unregister = registerProjectDraft(projectId, key, () =>
-      flushRef.current(),
-    );
+    const unsubscribe = state.subscribe(() => update(value => value + 1));
+    const unregister = registerProjectDraft(projectId, key, () => flushRef.current());
     return () => {
       alive.current = false;
       unsubscribe();
@@ -118,7 +105,7 @@ export function usePromptDraft(
         state.receive(queuedRemote.current);
         queuedRemote.current = undefined;
       }
-      void flushRef.current().then((saved) => {
+      void flushRef.current().then(saved => {
         if (saved) {
           unregister();
           releaseProjectTextDraft(projectId, key, state);
@@ -133,13 +120,9 @@ export function usePromptDraft(
         void flushRef.current();
       }, 350);
   };
-  const value = useMemo(
-    () => decode(state.value),
-    [state, state.value, version],
-  );
+  const value = useMemo(() => decode(state.value), [state, state.value, version]);
   return {
-    document:
-      value.promptDocument ?? promptDocumentFromText(value.prompt ?? ""),
+    document: value.promptDocument ?? promptDocumentFromText(value.prompt ?? ""),
     prompt: value.prompt ?? "",
     storedDocument: value.promptDocument ?? undefined,
     conflict: state.conflict,
@@ -173,7 +156,7 @@ export function usePromptDraft(
         await state.reload(async () => {
           const current = await window.studio.loadProject();
           if (current.id !== projectId) throw new Error("项目已切换");
-          const live = current.nodes.find((item) => item.id === node.id);
+          const live = current.nodes.find(item => item.id === node.id);
           if (!live) throw new Error("节点已移除");
           return encode(snapshot(live));
         });

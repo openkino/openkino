@@ -3,7 +3,9 @@ import { formatExternalAgentInstructions } from "../packages/shared/ipc/external
 
 describe("bilingual cross-platform external agent prompt", () => {
   it("formats concise English and Chinese OpenKino prompts without retired tools or hardcoded project IDs", () => {
-    const en = formatExternalAgentInstructions("/profile/desktop-control/openkino-mcp", "/profile", 1, true, { locale: "en" });
+    const en = formatExternalAgentInstructions("/profile/desktop-control/openkino-mcp", "/profile", 1, true, {
+      locale: "en",
+    });
     for (const text of [
       "Connect to OpenKino on this computer",
       "Launcher: /profile/desktop-control/openkino-mcp",
@@ -18,12 +20,25 @@ describe("bilingual cross-platform external agent prompt", () => {
     ]) {
       expect(en).toContain(text);
     }
-    for (const forbidden of ["PopShot", "popshot", "canvas_get_operation", "canvas_wait_events", "connect.json", "desktopId"]) {
+    for (const forbidden of [
+      "PopShot",
+      "popshot",
+      "canvas_get_operation",
+      "canvas_wait_events",
+      "connect.json",
+      "desktopId",
+    ]) {
       expect(en).not.toContain(forbidden);
     }
 
     const winLauncher = "C:\\Users\\Alice Smith\\AppData\\Roaming\\OpenKino\\desktop-control\\openkino-mcp.cmd";
-    const zh = formatExternalAgentInstructions(winLauncher, "C:\\Users\\Alice Smith\\AppData\\Roaming\\OpenKino", 1, true, { locale: "zh-CN" });
+    const zh = formatExternalAgentInstructions(
+      winLauncher,
+      "C:\\Users\\Alice Smith\\AppData\\Roaming\\OpenKino",
+      1,
+      true,
+      { locale: "zh-CN" },
+    );
     for (const text of [
       "连接本机正在运行的 OpenKino",
       `启动器：${winLauncher}`,
@@ -39,7 +54,14 @@ describe("bilingual cross-platform external agent prompt", () => {
       expect(zh).toContain(text);
     }
     expect(zh).not.toContain(`'${winLauncher}'`);
-    for (const forbidden of ["PopShot", "popshot", "canvas_get_operation", "canvas_wait_events", "connect.json", "desktopId"]) {
+    for (const forbidden of [
+      "PopShot",
+      "popshot",
+      "canvas_get_operation",
+      "canvas_wait_events",
+      "connect.json",
+      "desktopId",
+    ]) {
       expect(zh).not.toContain(forbidden);
     }
   });

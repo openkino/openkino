@@ -22,14 +22,17 @@ describe("DesktopRegistry single-desktop storage", () => {
       const id1 = randomUUID();
       const id2 = randomUUID();
       const id3 = randomUUID();
-      writeFileSync(path.join(root, "desktops.json"), JSON.stringify({
-        version: 2,
-        desktops: [
-          { id: id1, number: 1, name: "桌面 01", color: desktopColors[0], projectId: "proj-deleted" },
-          { id: id2, number: 2, name: "桌面 02", color: desktopColors[1], projectId: "proj-older" },
-          { id: id3, number: 3, name: "剪辑台", color: desktopColors[2], projectId: "proj-newest" },
-        ],
-      }));
+      writeFileSync(
+        path.join(root, "desktops.json"),
+        JSON.stringify({
+          version: 2,
+          desktops: [
+            { id: id1, number: 1, name: "桌面 01", color: desktopColors[0], projectId: "proj-deleted" },
+            { id: id2, number: 2, name: "桌面 02", color: desktopColors[1], projectId: "proj-older" },
+            { id: id3, number: 3, name: "剪辑台", color: desktopColors[2], projectId: "proj-newest" },
+          ],
+        }),
+      );
 
       const registry = new DesktopRegistry(root);
       await registry.initialize();
@@ -74,13 +77,16 @@ describe("DesktopRegistry single-desktop storage", () => {
     const root = mkdtempSync(path.join(tmpdir(), "openkino-single-desktop-fallback-"));
     try {
       const id2 = randomUUID();
-      writeFileSync(path.join(root, "desktops.json"), JSON.stringify({
-        version: 2,
-        desktops: [
-          { id: id2, number: 2, name: "桌面 02", color: desktopColors[1], projectId: "gone-1" },
-          { id: randomUUID(), number: 3, name: "桌面 03", color: desktopColors[2], projectId: "gone-2" },
-        ],
-      }));
+      writeFileSync(
+        path.join(root, "desktops.json"),
+        JSON.stringify({
+          version: 2,
+          desktops: [
+            { id: id2, number: 2, name: "桌面 02", color: desktopColors[1], projectId: "gone-1" },
+            { id: randomUUID(), number: 3, name: "桌面 03", color: desktopColors[2], projectId: "gone-2" },
+          ],
+        }),
+      );
 
       const registry = new DesktopRegistry(root);
       await registry.initialize();

@@ -40,11 +40,11 @@ export async function stageProductionNodeModules({ platform, arch }) {
 /** Deletes staged entries whose app-relative path ("/node_modules/…") matches one of the patterns. */
 export async function pruneStagedNodeModules(nodeModules, patterns) {
   const base = path.dirname(nodeModules);
-  const walk = async (dir) => {
+  const walk = async dir => {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       const relativePath = `/${path.relative(base, full).split(path.sep).join("/")}`;
-      if (patterns.some((pattern) => pattern.test(relativePath))) {
+      if (patterns.some(pattern => pattern.test(relativePath))) {
         await rm(full, { recursive: true, force: true });
         continue;
       }

@@ -15,12 +15,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import type {
-  ElementRecord,
-  ElementReference,
-  MediaAsset,
-  Project,
-} from "../../../../packages/shared/ipc/types";
+import type { ElementRecord, ElementReference, MediaAsset, Project } from "../../../../packages/shared/ipc/types";
 import { elementReferences } from "../../../../packages/shared/domain/catalog-records";
 import { registerProjectDraft } from "./draft-registry";
 import { IconButton, KindIcon, uid } from "./ui";
@@ -52,13 +47,7 @@ export interface ElementEditorProps {
   onSelectCanvas?: ElementCanvasPicker;
 }
 
-function ReferencePreview({
-  reference,
-  assets,
-}: {
-  reference: ElementReference;
-  assets: Record<string, MediaAsset>;
-}) {
+function ReferencePreview({ reference, assets }: { reference: ElementReference; assets: Record<string, MediaAsset> }) {
   const t = useDesktopMessage();
   const [failed, setFailed] = useState(false);
   if (reference.kind === "text")
@@ -80,19 +69,9 @@ function ReferencePreview({
       {asset.kind === "image" ? (
         <img src={resolveMediaUrl(asset.url)} alt={asset.name} onError={() => setFailed(true)} />
       ) : asset.kind === "video" ? (
-        <video
-          src={resolveMediaUrl(asset.url)}
-          controls
-          preload="metadata"
-          onError={() => setFailed(true)}
-        />
+        <video src={resolveMediaUrl(asset.url)} controls preload="metadata" onError={() => setFailed(true)} />
       ) : (
-        <audio
-          src={resolveMediaUrl(asset.url)}
-          controls
-          preload="metadata"
-          onError={() => setFailed(true)}
-        />
+        <audio src={resolveMediaUrl(asset.url)} controls preload="metadata" onError={() => setFailed(true)} />
       )}
       <small>{asset.name}</small>
     </div>
@@ -115,9 +94,7 @@ export function ElementEditor({
     projectId: project.id,
     elementId: initial.id,
   }));
-  const [session] = useState(
-    () => new ElementEditorSession(source.projectId, source.elementId),
-  );
+  const [session] = useState(() => new ElementEditorSession(source.projectId, source.elementId));
   const current = session.observe(project.id, initial.id);
   const [draft, setDraft] = useState(() => createElementDraft(initial));
   const draftRef = useRef(draft);
@@ -145,17 +122,13 @@ export function ElementEditor({
     unregister.current = registerProjectDraft(
       source.projectId,
       "element-editor:" + source.elementId,
-      async () =>
-        discarded.current ||
-        (!session.pending &&
-          !elementDraftIsDirty(saved.current, draftRef.current)),
+      async () => discarded.current || (!session.pending && !elementDraftIsDirty(saved.current, draftRef.current)),
     );
     return () => {
       pickerController.current?.abort();
       session.dispose();
       unregister.current();
-      if (previous instanceof HTMLElement && previous.isConnected)
-        previous.focus();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
   }, [session, source]);
   useEffect(() => {
@@ -214,32 +187,22 @@ export function ElementEditor({
         initialSelection: [...selection],
         signal: controller.signal,
       });
-      if (!session.accepts(token) || controller.signal.aborted || !result)
-        return;
+      if (!session.accepts(token) || controller.signal.aborted || !result) return;
       if (result.project.id !== source.projectId) {
         setError({ id: "catalog.canvasSwitched" });
         return;
       }
-      const next = appendElementCanvas(
-        draftRef.current,
-        result.project,
-        result.nodeIds,
-        uid,
-      );
+      const next = appendElementCanvas(draftRef.current, result.project, result.nodeIds, uid);
       // The authoritative read can precede the project event in React. Cache
       // only selected native-owned media for preview; do not import/copy files.
-      const selectedNodes = new Map(
-        result.project.nodes.map((node) => [node.id, node]),
-      );
+      const selectedNodes = new Map(result.project.nodes.map(node => [node.id, node]));
       const selectedAssets = Object.fromEntries(
-        result.nodeIds.flatMap((id) => {
+        result.nodeIds.flatMap(id => {
           const assetId = selectedNodes.get(id)?.assetId;
-          return assetId && result.project.assets[assetId]
-            ? [[assetId, result.project.assets[assetId]]]
-            : [];
+          return assetId && result.project.assets[assetId] ? [[assetId, result.project.assets[assetId]]] : [];
         }),
       );
-      setUploaded((old) => ({ ...old, ...selectedAssets }));
+      setUploaded(old => ({ ...old, ...selectedAssets }));
       draftRef.current = next;
       setDraft(next);
       setPicking(false);
@@ -250,12 +213,11 @@ export function ElementEditor({
             ? { id: "catalog.pickPrepareFailed" }
             : failure instanceof Error
               ? { detail: failure.message }
-            : { id: "catalog.canvasPickFailed" },
+              : { id: "catalog.canvasPickFailed" },
         );
     } finally {
       session.finish(token);
-      if (pickerController.current === controller)
-        pickerController.current = undefined;
+      if (pickerController.current === controller) pickerController.current = undefined;
       if (session.mounted) setBusy(null);
     }
   };
@@ -268,17 +230,14 @@ export function ElementEditor({
       const result = await onUpload();
       if (!session.accepts(token)) return;
       const next = appendElementMedia(draftRef.current, result, uid);
-      setUploaded((old) => ({
+      setUploaded(old => ({
         ...old,
-        ...Object.fromEntries(result.map((asset) => [asset.id, asset])),
+        ...Object.fromEntries(result.map(asset => [asset.id, asset])),
       }));
       draftRef.current = next;
       setDraft(next);
     } catch {
-      if (session.accepts(token))
-        setError(
-          { id: "catalog.elementUploadFailed" },
-        );
+      if (session.accepts(token)) setError({ id: "catalog.elementUploadFailed" });
     } finally {
       session.finish(token);
       // A stale edit must not accept assets, but its still-open window can be dismissed.
@@ -291,9 +250,7 @@ export function ElementEditor({
     try {
       next = prepareElementSave(draftRef.current, allAssets);
     } catch (error) {
-      setError(error instanceof ElementSaveError
-        ? { id: error.messageId }
-        : { detail: String(error) });
+      setError(error instanceof ElementSaveError ? { id: error.messageId } : { detail: String(error) });
       return;
     }
     const token = session.begin();
@@ -312,8 +269,7 @@ export function ElementEditor({
       session.dispose();
       onClose();
     } catch {
-      if (session.accepts(token))
-        setError({ id: "catalog.elementSaveFailed" });
+      if (session.accepts(token)) setError({ id: "catalog.elementSaveFailed" });
     } finally {
       session.finish(token);
       if (session.mounted) setBusy(null);
@@ -325,8 +281,8 @@ export function ElementEditor({
       void pickCanvas();
       return;
     }
-    const valid = new Set(candidates.map((node) => node.id));
-    setPicked([...new Set(selection.filter((id) => valid.has(id)))]);
+    const valid = new Set(candidates.map(node => node.id));
+    setPicked([...new Set(selection.filter(id => valid.has(id)))]);
     setPicking(true);
     setError(undefined);
   };
@@ -357,7 +313,7 @@ export function ElementEditor({
       ...event.currentTarget.querySelectorAll<HTMLElement>(
         'button:not(:disabled),input:not(:disabled),textarea:not(:disabled),video[controls],audio[controls],[tabindex="0"]',
       ),
-    ].filter((item) => item.getClientRects().length > 0);
+    ].filter(item => item.getClientRects().length > 0);
     const first = items[0],
       last = items.at(-1),
       focused = document.activeElement;
@@ -366,17 +322,13 @@ export function ElementEditor({
       dialog.current?.focus();
     } else if (
       event.shiftKey &&
-      (focused === first ||
-        focused === dialog.current ||
-        !event.currentTarget.contains(focused))
+      (focused === first || focused === dialog.current || !event.currentTarget.contains(focused))
     ) {
       event.preventDefault();
       last?.focus();
     } else if (
       !event.shiftKey &&
-      (focused === last ||
-        focused === dialog.current ||
-        !event.currentTarget.contains(focused))
+      (focused === last || focused === dialog.current || !event.currentTarget.contains(focused))
     ) {
       event.preventDefault();
       first.focus();
@@ -388,7 +340,7 @@ export function ElementEditor({
   return (
     <div
       className="modal-shade catalog-editor-shade"
-      onPointerDown={(event) => {
+      onPointerDown={event => {
         event.stopPropagation();
         if (event.target === event.currentTarget) close();
       }}
@@ -403,12 +355,10 @@ export function ElementEditor({
         onKeyDown={trapKeys}
       >
         <header>
-          <h2>{preview ? t("catalog.previewReference") : picking ? t("catalog.chooseCanvas") : t("catalog.edit.element")}</h2>
-          <IconButton
-            label={t("catalog.closeElement")}
-            onClick={close}
-            disabled={busy === "save"}
-          >
+          <h2>
+            {preview ? t("catalog.previewReference") : picking ? t("catalog.chooseCanvas") : t("catalog.edit.element")}
+          </h2>
+          <IconButton label={t("catalog.closeElement")} onClick={close} disabled={busy === "save"}>
             <X size={18} />
           </IconButton>
         </header>
@@ -426,28 +376,19 @@ export function ElementEditor({
           <div className="catalog-confirm">
             <h3>{t("catalog.discardElementPrompt")}</h3>
             <p>
-              {t("catalog.discardElementChanges")}
-              {" "}{busy === "upload" && <>{t("catalog.discardPendingUpload")}{" "}</>}
+              {t("catalog.discardElementChanges")} {busy === "upload" && <>{t("catalog.discardPendingUpload")} </>}
               {t("catalog.discardKeepsSources")}
             </p>
             <div className="catalog-actions">
               <button onClick={() => setConfirmClose(false)}>{t("catalog.keepEditing")}</button>
-              <button
-                className="primary"
-                onClick={discard}
-                disabled={busy === "save"}
-              >
+              <button className="primary" onClick={discard} disabled={busy === "save"}>
                 {t("catalog.discardElement")}
               </button>
             </div>
           </div>
         ) : preview ? (
           <div className="catalog-preview-panel">
-            <ReferencePreview
-              key={preview.id}
-              reference={preview}
-              assets={allAssets}
-            />
+            <ReferencePreview key={preview.id} reference={preview} assets={allAssets} />
             <button onClick={() => setPreview(undefined)}>
               <ArrowLeft size={14} /> {t("catalog.backToEditing")}
             </button>
@@ -455,31 +396,23 @@ export function ElementEditor({
         ) : picking ? (
           <>
             <div className="catalog-picker">
-              <p className="muted">
-                {t("catalog.pickHelp")}
-              </p>
+              <p className="muted">{t("catalog.pickHelp")}</p>
               {onSelectCanvas && (
-                <button
-                  className="catalog-add"
-                  onClick={() => void pickCanvas()}
-                  disabled={disabled}
-                >
+                <button className="catalog-add" onClick={() => void pickCanvas()} disabled={disabled}>
                   <ImagePlus size={15} /> {t("catalog.pickOnCanvas")}
                 </button>
               )}
               {candidates.length ? (
-                candidates.map((node) => (
+                candidates.map(node => (
                   <div className="catalog-candidate" key={node.id}>
                     <label>
                       <input
                         type="checkbox"
                         checked={picked.includes(node.id)}
                         disabled={disabled}
-                        onChange={(event) =>
-                          setPicked((old) =>
-                            event.target.checked
-                              ? [...old, node.id]
-                              : old.filter((id) => id !== node.id),
+                        onChange={event =>
+                          setPicked(old =>
+                            event.target.checked ? [...old, node.id] : old.filter(id => id !== node.id),
                           )
                         }
                       />
@@ -514,11 +447,7 @@ export function ElementEditor({
             </div>
             <footer>
               <button onClick={() => setPicking(false)}>{t("catalog.cancelSelection")}</button>
-              <button
-                className="primary"
-                disabled={disabled || !picked.length}
-                onClick={confirmPicker}
-              >
+              <button className="primary" disabled={disabled || !picked.length} onClick={confirmPicker}>
                 {t("catalog.addReferences", { count: picked.length })}
               </button>
             </footer>
@@ -534,9 +463,7 @@ export function ElementEditor({
                   maxLength={ELEMENT_EDITOR_LIMITS.name}
                   value={draft.name}
                   disabled={disabled}
-                  onChange={(event) =>
-                    change((old) => ({ ...old, name: event.target.value }))
-                  }
+                  onChange={event => change(old => ({ ...old, name: event.target.value }))}
                 />
               </label>
               <label className="catalog-field">
@@ -548,8 +475,8 @@ export function ElementEditor({
                   rows={3}
                   value={draft.description}
                   disabled={disabled}
-                  onChange={(event) =>
-                    change((old) => ({
+                  onChange={event =>
+                    change(old => ({
                       ...old,
                       description: event.target.value,
                     }))
@@ -567,15 +494,11 @@ export function ElementEditor({
                   <ImagePlus size={15} /> {t("catalog.chooseCanvas")}
                 </button>
                 <button onClick={() => void upload()} disabled={disabled}>
-                  {busy === "upload" ? (
-                    <LoaderCircle size={15} className="spin" />
-                  ) : (
-                    <Upload size={15} />
-                  )}{" "}
+                  {busy === "upload" ? <LoaderCircle size={15} className="spin" /> : <Upload size={15} />}{" "}
                   {t("catalog.upload")}
                 </button>
                 <button
-                  onClick={() => change((old) => addElementText(old, uid, t("catalog.textReference")))}
+                  onClick={() => change(old => addElementText(old, uid, t("catalog.textReference")))}
                   disabled={disabled}
                 >
                   <Plus size={15} /> {t("desktop.text")}
@@ -590,10 +513,7 @@ export function ElementEditor({
                   </div>
                 )}
                 {refs.map((reference, index) => {
-                  const asset =
-                    reference.kind === "media"
-                      ? allAssets[reference.assetId]
-                      : undefined;
+                  const asset = reference.kind === "media" ? allAssets[reference.assetId] : undefined;
                   return (
                     <article className="catalog-reference" key={reference.id}>
                       <div className="catalog-reference-line">
@@ -601,12 +521,11 @@ export function ElementEditor({
                         {reference.kind === "text" ? (
                           <Type size={16} />
                         ) : (
-                          <KindIcon kind={asset?.kind === "font" || asset?.kind === "lut" ? "text" : asset?.kind ?? "image"} />
+                          <KindIcon
+                            kind={asset?.kind === "font" || asset?.kind === "lut" ? "text" : (asset?.kind ?? "image")}
+                          />
                         )}
-                        <button
-                          className="catalog-reference-name"
-                          onClick={() => setPreview(reference)}
-                        >
+                        <button className="catalog-reference-name" onClick={() => setPreview(reference)}>
                           {reference.kind === "text"
                             ? reference.title || t("catalog.textReference")
                             : (asset?.name ?? t("catalog.missingMedia"))}
@@ -614,33 +533,21 @@ export function ElementEditor({
                         <IconButton
                           label={t("catalog.moveRefUp", { index: index + 1 })}
                           disabled={disabled || index === 0}
-                          onClick={() =>
-                            change((old) =>
-                              moveElementReference(old, reference.id, -1),
-                            )
-                          }
+                          onClick={() => change(old => moveElementReference(old, reference.id, -1))}
                         >
                           <ArrowUp size={14} />
                         </IconButton>
                         <IconButton
                           label={t("catalog.moveRefDown", { index: index + 1 })}
                           disabled={disabled || index === refs.length - 1}
-                          onClick={() =>
-                            change((old) =>
-                              moveElementReference(old, reference.id, 1),
-                            )
-                          }
+                          onClick={() => change(old => moveElementReference(old, reference.id, 1))}
                         >
                           <ArrowDown size={14} />
                         </IconButton>
                         <IconButton
                           label={t("catalog.removeRef", { index: index + 1 })}
                           disabled={disabled}
-                          onClick={() =>
-                            change((old) =>
-                              removeElementReference(old, reference.id),
-                            )
-                          }
+                          onClick={() => change(old => removeElementReference(old, reference.id))}
                         >
                           <Trash2 size={14} />
                         </IconButton>
@@ -652,8 +559,8 @@ export function ElementEditor({
                             value={reference.title}
                             maxLength={ELEMENT_EDITOR_LIMITS.title}
                             disabled={disabled}
-                            onChange={(event) =>
-                              change((old) =>
+                            onChange={event =>
+                              change(old =>
                                 editElementText(old, reference.id, {
                                   title: event.target.value,
                                 }),
@@ -667,8 +574,8 @@ export function ElementEditor({
                             maxLength={ELEMENT_EDITOR_LIMITS.text}
                             disabled={disabled}
                             placeholder={t("catalog.referenceDescription")}
-                            onChange={(event) =>
-                              change((old) =>
+                            onChange={event =>
+                              change(old =>
                                 editElementText(old, reference.id, {
                                   text: event.target.value,
                                 }),
@@ -681,27 +588,15 @@ export function ElementEditor({
                   );
                 })}
               </div>
-              <p className="muted catalog-compatibility">
-                {t("catalog.elementCompatibility")}
-              </p>
+              <p className="muted catalog-compatibility">{t("catalog.elementCompatibility")}</p>
             </div>
             <footer>
-              <span className="muted">
-                {dirty ? t("catalog.unsaved") : t("catalog.finishElementHint")}
-              </span>
+              <span className="muted">{dirty ? t("catalog.unsaved") : t("catalog.finishElementHint")}</span>
               <button onClick={close} disabled={busy === "save"}>
                 {t("desktop.cancel")}
               </button>
-              <button
-                className="primary"
-                disabled={disabled || !draft.name.trim()}
-                onClick={() => void finish()}
-              >
-                {busy === "save" ? (
-                  <LoaderCircle size={15} className="spin" />
-                ) : (
-                  <Check size={15} />
-                )}{" "}
+              <button className="primary" disabled={disabled || !draft.name.trim()} onClick={() => void finish()}>
+                {busy === "save" ? <LoaderCircle size={15} className="spin" /> : <Check size={15} />}{" "}
                 {t("desktop.done")}
               </button>
             </footer>

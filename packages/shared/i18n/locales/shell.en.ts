@@ -15,7 +15,9 @@ export const shellMessages = {
   "desktop.shell.feedbackScreenshots": ["Screenshots (optional)"],
   "desktop.shell.feedbackScreenshotsHint": ["PNG, JPEG or WebP"],
   "desktop.shell.feedbackPickScreenshots": ["Choose screenshots"],
-  "desktop.shell.feedbackNotice": ["Your description, local diagnostic logs, chosen screenshots, app version and system info are packed into one ZIP and shown in Finder. Nothing is uploaded yet; please send us the ZIP."],
+  "desktop.shell.feedbackNotice": [
+    "Your description, local diagnostic logs, chosen screenshots, app version and system info are packed into one ZIP and shown in Finder. Nothing is uploaded yet; please send us the ZIP.",
+  ],
   "desktop.shell.feedbackCancel": ["Cancel"],
   "desktop.shell.feedbackSubmit": ["Create feedback package"],
   "desktop.shell.feedbackDone": ["Feedback package created: "],

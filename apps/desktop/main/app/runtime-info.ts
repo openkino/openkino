@@ -8,10 +8,7 @@ import {
 // Replaced by esbuild at compilation, not read from the live checkout at launch.
 declare const __STUDIO_NATIVE_BUILD__: unknown;
 
-const embeddedBuild =
-  typeof __STUDIO_NATIVE_BUILD__ === "undefined"
-    ? null
-    : __STUDIO_NATIVE_BUILD__;
+const embeddedBuild = typeof __STUDIO_NATIVE_BUILD__ === "undefined" ? null : __STUDIO_NATIVE_BUILD__;
 
 export function createRuntimeInfo(
   options: {
@@ -23,8 +20,7 @@ export function createRuntimeInfo(
   },
   build: unknown = embeddedBuild,
 ): RuntimeInfo {
-  if (!isTimestamp(options.startedAt))
-    throw new Error("Invalid native process start timestamp");
+  if (!isTimestamp(options.startedAt)) throw new Error("Invalid native process start timestamp");
   const safeBuild: NativeBuildInfo | null = isNativeBuildInfo(build)
     ? {
         version: build.version,

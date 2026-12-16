@@ -20,7 +20,7 @@ function parseActionOptions(jsonSource: string): string[] {
       : [];
   return list
     .filter((entry): entry is string => typeof entry === "string")
-    .map((entry) => entry.trim())
+    .map(entry => entry.trim())
     .filter(Boolean);
 }
 

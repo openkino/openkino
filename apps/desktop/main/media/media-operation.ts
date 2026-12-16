@@ -15,9 +15,7 @@ export function throwIfMediaOperationAborted(): void {
 }
 
 /** Track the entire pipeline, including its finally/rollback, not only its child processes. */
-export function trackMediaOperation<T>(
-  operation: () => Promise<T>,
-): Promise<T> {
+export function trackMediaOperation<T>(operation: () => Promise<T>): Promise<T> {
   const scope = scopes.getStore();
   const pending = Promise.resolve().then(() => {
     scope?.signal.throwIfAborted();
@@ -34,14 +32,9 @@ export function trackMediaOperation<T>(
 }
 
 /** A cancelled caller cannot release its directories while native work can still publish. */
-export function withMediaOperationScope<T>(
-  signal: AbortSignal,
-  operation: () => Promise<T>,
-): Promise<T> {
+export function withMediaOperationScope<T>(signal: AbortSignal, operation: () => Promise<T>): Promise<T> {
   const parentSignal = mediaOperationSignal();
-  const effectiveSignal = parentSignal
-    ? AbortSignal.any([parentSignal, signal])
-    : signal;
+  const effectiveSignal = parentSignal ? AbortSignal.any([parentSignal, signal]) : signal;
   const scope: MediaOperationScope = {
     signal: effectiveSignal,
     pending: new Set(),

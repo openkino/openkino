@@ -25,7 +25,12 @@ export type FilmRead = { text: string; rev: string; doc: unknown; value: unknown
 export type FilmEdited = { text: string; rev: string; value: unknown; doc: unknown; rebased: boolean };
 
 /** A Studio export job as exports.mjs reports it. */
-export type FilmExportJob = { id: string; status: "waiting" | "running" | "done" | "failed" | "cancelled"; outputs?: string[]; error?: string } & Record<string, unknown>;
+export type FilmExportJob = {
+  id: string;
+  status: "waiting" | "running" | "done" | "failed" | "cancelled";
+  outputs?: string[];
+  error?: string;
+} & Record<string, unknown>;
 
 /** The process Studio runs in, whichever host started it. */
 export type FilmStudioChild = {
@@ -85,17 +90,25 @@ export class FilmHost {
     });
     let browserReady!: () => void;
     let browserFailed!: (error: Error) => void;
-    const browser = new Promise<void>((resolve, reject) => { browserReady = resolve; browserFailed = reject; });
+    const browser = new Promise<void>((resolve, reject) => {
+      browserReady = resolve;
+      browserFailed = reject;
+    });
     // Its failure reaches whoever exports (startExport awaits it); until then nobody is waiting on it.
     browser.catch(() => undefined);
     return new Promise<Running>((resolve, reject) => {
-      child.onMessage((message) => {
+      child.onMessage(message => {
         if (message?.type === "browser" && message.state === "ready") browserReady();
-        if (message?.type === "browser" && message.state === "failed") browserFailed(new Error(`剪辑导出所需的浏览器内核不可用：${message.message}`));
-        if (message?.type === "ready") { ownLoopback(message.origin); ownLoopback(message.filmOrigin); resolve({ child, origin: message.origin, filmOrigin: message.filmOrigin, key, browser }); }
+        if (message?.type === "browser" && message.state === "failed")
+          browserFailed(new Error(`剪辑导出所需的浏览器内核不可用：${message.message}`));
+        if (message?.type === "ready") {
+          ownLoopback(message.origin);
+          ownLoopback(message.filmOrigin);
+          resolve({ child, origin: message.origin, filmOrigin: message.filmOrigin, key, browser });
+        }
         if (message?.type === "failed") reject(new Error(`剪辑服务启动失败：${message.message}`));
       });
-      child.onExit((code) => {
+      child.onExit(code => {
         this.#running = null;
         this.#projects.clear();
         reject(new Error(`剪辑服务已退出（code ${code}）`));
@@ -112,7 +125,8 @@ export class FilmHost {
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
     const text = await response.text();
-    if (!response.ok) throw new Error(`剪辑服务 ${init.method ?? "GET"} /api/${path} 失败（${response.status}）：${text}`);
+    if (!response.ok)
+      throw new Error(`剪辑服务 ${init.method ?? "GET"} /api/${path} 失败（${response.status}）：${text}`);
     return JSON.parse(text) as T;
   }
 
@@ -149,25 +163,36 @@ export class FilmHost {
   /** Copies a built-in library item (e.g. "openfilm/text/lower-simple") into the edit project and returns its editable clip descriptor. */
   async takeSaved(dir: string, itemPath: string): Promise<Record<string, unknown>> {
     const { id } = await this.open(dir);
-    return this.#api<Record<string, unknown>>(`projects/${id}/saved/take`, { method: "POST", body: { path: itemPath } });
+    return this.#api<Record<string, unknown>>(`projects/${id}/saved/take`, {
+      method: "POST",
+      body: { path: itemPath },
+    });
   }
 
   /** Start an export as Studio's export panel asks for one (exports.mjs), its files written into `folder`. */
   async startExport(dir: string, ask: Record<string, unknown>, folder: string): Promise<FilmExportJob> {
-    await (await this.ensure()).browser;
+    await (
+      await this.ensure()
+    ).browser;
     const { id } = await this.open(dir);
-    const { exports: [job] } = await this.#api<{ exports: FilmExportJob[] }>(`projects/${id}/exports`, { method: "POST", body: { jobs: [ask], folder } });
+    const {
+      exports: [job],
+    } = await this.#api<{ exports: FilmExportJob[] }>(`projects/${id}/exports`, {
+      method: "POST",
+      body: { jobs: [ask], folder },
+    });
     return job;
   }
 
   /** Wait for an export to end; its files when done, its error when not. */
   async finishExport(dir: string, jobId: string, pollMs = 500): Promise<string[]> {
     for (;;) {
-      const job = (await this.exports(dir)).find((j) => j.id === jobId);
+      const job = (await this.exports(dir)).find(j => j.id === jobId);
       if (!job) throw new Error(`导出任务 ${jobId} 不在队列中`);
       if (job.status === "done") return job.outputs as string[];
-      if (job.status === "failed" || job.status === "cancelled") throw new Error(`导出${job.status === "failed" ? "失败" : "已取消"}：${String(job.error ?? "")}`);
-      await new Promise((r) => setTimeout(r, pollMs));
+      if (job.status === "failed" || job.status === "cancelled")
+        throw new Error(`导出${job.status === "failed" ? "失败" : "已取消"}：${String(job.error ?? "")}`);
+      await new Promise(r => setTimeout(r, pollMs));
     }
   }
 
@@ -193,7 +218,7 @@ export class FilmHost {
   async stop(): Promise<void> {
     if (!this.#running) return;
     const { child } = await this.#running;
-    const exited = new Promise<void>((done) => child.onExit(() => done()));
+    const exited = new Promise<void>(done => child.onExit(() => done()));
     child.send({ type: "quit" });
     await exited;
   }
@@ -201,10 +226,14 @@ export class FilmHost {
 
 /** Studio in a Node child process: the headless npm runtime, and tests. */
 export const nodeFork: FilmStudioFork = (entry, env) => {
-  const child = spawnChild(process.execPath, [entry], { env: { ...process.env, ...env }, stdio: ["ignore", "inherit", "inherit", "ipc"], windowsHide: true });
+  const child = spawnChild(process.execPath, [entry], {
+    env: { ...process.env, ...env },
+    stdio: ["ignore", "inherit", "inherit", "ipc"],
+    windowsHide: true,
+  });
   return {
-    send: (message) => child.send(message as object),
-    onMessage: (listener) => child.on("message", listener),
-    onExit: (listener) => child.on("exit", listener),
+    send: message => child.send(message as object),
+    onMessage: listener => child.on("message", listener),
+    onExit: listener => child.on("exit", listener),
   };
 };

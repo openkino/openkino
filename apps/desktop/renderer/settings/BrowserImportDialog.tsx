@@ -1,14 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, LoaderCircle, Plus, ShieldCheck } from "lucide-react";
 import { parse as parseDomain } from "tldts";
-import { SUPPORTED_BROWSER_SITES, canonicalSiteScopeDomain, type SupportedBrowserSite } from "../../../../packages/shared/domain/browser-sites";
-import type { BrowserAccount, BrowserBatchImportResult, BrowserBatchImportSiteResult, BrowserImportScanResult, BrowserImportSource } from "../../../../packages/shared/ipc/types";
+import {
+  SUPPORTED_BROWSER_SITES,
+  canonicalSiteScopeDomain,
+  type SupportedBrowserSite,
+} from "../../../../packages/shared/domain/browser-sites";
+import type {
+  BrowserAccount,
+  BrowserBatchImportResult,
+  BrowserBatchImportSiteResult,
+  BrowserImportScanResult,
+  BrowserImportSource,
+} from "../../../../packages/shared/ipc/types";
 import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
 import { Modal } from "../canvas/ui";
 import { Select } from "../shared-ui/Select";
 import { BrowserSiteLogo, BrowserSourceIcon } from "./BrowserSiteLogo";
 
-const rawMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
+const rawMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 function formatImportError(error: unknown, zh: boolean): string {
   const msg = rawMessage(error).replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/i, "");
@@ -16,15 +26,19 @@ function formatImportError(error: unknown, zh: boolean): string {
   if (/^Unknown browser:/i.test(msg)) return "不支持的浏览器类型。";
   if (/^Invalid browser profile directory/i.test(msg)) return "浏览器配置目录无效。";
   if (/Chromium cookies database does not exist/i.test(msg)) return "该浏览器配置中不存在 Cookie 数据库。";
-  if (/database changed while creating a snapshot/i.test(msg)) return "创建快照时本地浏览器正在写入 Cookie 数据库，请稍后重试。";
+  if (/database changed while creating a snapshot/i.test(msg))
+    return "创建快照时本地浏览器正在写入 Cookie 数据库，请稍后重试。";
   if (/No handler registered/i.test(msg)) return "浏览器导入服务暂不可用，请重启应用后重试。";
   if (/Please select at least one website/i.test(msg)) return "请至少选择一个要导入的网站。";
   if (/No active decryptable cookies|No decryptable cookies/i.test(msg)) return "该配置中没有可解密的有效 Cookie。";
   if (/No cookies found for/i.test(msg)) return "该配置中未找到该网站的 Cookie。";
-  if (/keychain|decrypt|safeStorage/i.test(msg)) return "无法访问系统钥匙串以解密 Cookie，请确认已允许钥匙串授权后重试。";
+  if (/keychain|decrypt|safeStorage/i.test(msg))
+    return "无法访问系统钥匙串以解密 Cookie，请确认已允许钥匙串授权后重试。";
   if (/database is locked|SQLITE_BUSY/i.test(msg)) return "浏览器 Cookie 数据库正被占用，请稍后重试。";
-  if (/unable to open database|not a database|SQLITE/i.test(msg)) return "无法打开本地浏览器 Cookie 数据库，请关闭该浏览器或稍后重试。";
-  if (/EPERM|EACCES|Operation not permitted/i.test(msg)) return "没有读取本地浏览器配置目录的权限，请检查系统隐私权限。";
+  if (/unable to open database|not a database|SQLITE/i.test(msg))
+    return "无法打开本地浏览器 Cookie 数据库，请关闭该浏览器或稍后重试。";
+  if (/EPERM|EACCES|Operation not permitted/i.test(msg))
+    return "没有读取本地浏览器配置目录的权限，请检查系统隐私权限。";
   if (/ENOENT|no such file or directory/i.test(msg)) return "未找到本地浏览器配置文件，请确认该配置仍存在。";
   // Never leak raw English-only operational errors in Chinese UI.
   if (!/[\u4e00-\u9fff]/.test(msg)) return "读取或导入本地浏览器 Cookie 失败，请稍后重试。";
@@ -71,14 +85,10 @@ function formatBatchError(item: BrowserBatchImportSiteResult, zh: boolean): stri
       : `No active decryptable cookies found for ${item.siteDomain}.`;
   }
   if (item.errorCode === "invalid_url") {
-    return zh
-      ? `无效的 http/https 网址：${item.url}`
-      : `Invalid http/https URL: ${item.url}`;
+    return zh ? `无效的 http/https 网址：${item.url}` : `Invalid http/https URL: ${item.url}`;
   }
   if (item.errorCode === "duplicate_site") {
-    return zh
-      ? `与已勾选的网站重复：${item.siteDomain}`
-      : `Duplicate selection for ${item.siteDomain}.`;
+    return zh ? `与已勾选的网站重复：${item.siteDomain}` : `Duplicate selection for ${item.siteDomain}.`;
   }
   if (item.errorCode === "rejected") {
     return zh
@@ -86,11 +96,9 @@ function formatBatchError(item: BrowserBatchImportSiteResult, zh: boolean): stri
       : item.error || `Built-in browser rejected cookies for ${item.siteDomain}.`;
   }
   if (item.errorCode === "limit_exceeded") {
-    return zh
-      ? "单次最多批量导入 30 个网站"
-      : item.error || "Batch import is limited to 30 websites at a time.";
+    return zh ? "单次最多批量导入 30 个网站" : item.error || "Batch import is limited to 30 websites at a time.";
   }
-  return item.error ? formatImportError(item.error, zh) : (zh ? "导入失败" : "Import failed");
+  return item.error ? formatImportError(item.error, zh) : zh ? "导入失败" : "Import failed";
 }
 
 export function BrowserImportDialog({
@@ -122,54 +130,73 @@ export function BrowserImportDialog({
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
   useEffect(() => {
     api.importSources().then(
-      next => { if (mountedRef.current) setSources(next); },
-      err => { if (mountedRef.current) setError(formatImportError(err, zh)); },
+      next => {
+        if (mountedRef.current) setSources(next);
+      },
+      err => {
+        if (mountedRef.current) setError(formatImportError(err, zh));
+      },
     );
   }, [api, zh]);
 
   const choices = useMemo(
-    () => (sources ?? []).flatMap(source => source.profiles.map(item => ({ browser: source.browser, label: source.label, ...item }))),
+    () =>
+      (sources ?? []).flatMap(source =>
+        source.profiles.map(item => ({ browser: source.browser, label: source.label, ...item })),
+      ),
     [sources],
   );
   const choice = choices[profileIndex];
 
   // Auto-scan the chosen browser profile (read-only domain match; never triggers Keychain).
   useEffect(() => {
-    if (!choice) { setScan(undefined); setSelectedDomains(new Set()); return; }
+    if (!choice) {
+      setScan(undefined);
+      setSelectedDomains(new Set());
+      return;
+    }
     let alive = true;
     setScanning(true);
     setScan(undefined);
     setSelectedDomains(new Set());
     setError(undefined);
     setBatchResult(undefined);
-    api.scanImportSources({ browser: choice.browser, profileDirectory: choice.directory })
-      .then(result => {
-        if (!alive) return;
-        setScan(result);
-        const detected = new Map(result.sites.map(item => [item.siteDomain, item.cookieCount]));
-        const nextSelected = new Set<string>();
-        if (initialSiteDomain) {
-          if ((detected.get(initialSiteDomain) ?? 0) > 0) nextSelected.add(initialSiteDomain);
-        } else {
-          for (const site of SUPPORTED_BROWSER_SITES) {
-            if (site.importMode === "cookie" && (detected.get(site.siteDomain) ?? 0) > 0) {
-              nextSelected.add(site.siteDomain);
+    api
+      .scanImportSources({ browser: choice.browser, profileDirectory: choice.directory })
+      .then(
+        result => {
+          if (!alive) return;
+          setScan(result);
+          const detected = new Map(result.sites.map(item => [item.siteDomain, item.cookieCount]));
+          const nextSelected = new Set<string>();
+          if (initialSiteDomain) {
+            if ((detected.get(initialSiteDomain) ?? 0) > 0) nextSelected.add(initialSiteDomain);
+          } else {
+            for (const site of SUPPORTED_BROWSER_SITES) {
+              if (site.importMode === "cookie" && (detected.get(site.siteDomain) ?? 0) > 0) {
+                nextSelected.add(site.siteDomain);
+              }
             }
           }
-        }
-        setSelectedDomains(nextSelected);
-      }, err => {
-        if (alive) setError(formatImportError(err, zh));
-      })
+          setSelectedDomains(nextSelected);
+        },
+        err => {
+          if (alive) setError(formatImportError(err, zh));
+        },
+      )
       .finally(() => {
         if (alive) setScanning(false);
       });
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [api, choice?.browser, choice?.directory, initialSiteDomain]);
 
   const countByDomain = useMemo(
@@ -206,26 +233,35 @@ export function BrowserImportDialog({
     setError(undefined);
   };
 
-  const allDetectedSelected = detectedSites.length > 0 && detectedSites.every(site => selectedDomains.has(site.siteDomain));
+  const allDetectedSelected =
+    detectedSites.length > 0 && detectedSites.every(site => selectedDomains.has(site.siteDomain));
   const toggleAllDetected = () => {
     if (busy) return;
     if (allDetectedSelected) setSelectedDomains(new Set());
     else setSelectedDomains(new Set(detectedSites.map(site => site.siteDomain)));
   };
 
-  const parsedCustom = useMemo(() => showCustom ? parseCustomTargetUrl(customUrl) : { ok: false as const, reason: "empty" as const }, [showCustom, customUrl]);
+  const parsedCustom = useMemo(
+    () => (showCustom ? parseCustomTargetUrl(customUrl) : { ok: false as const, reason: "empty" as const }),
+    [showCustom, customUrl],
+  );
   const customDuplicate = parsedCustom.ok && selectedDomains.has(parsedCustom.scopeDomain);
   const customValid = parsedCustom.ok && !customDuplicate;
-  const customValidationError = showCustom && customUrl.trim()
-    ? (!parsedCustom.ok
-      ? (zh ? "请输入有效的 http:// 或 https:// 网站网址（例如 https://example.com）。" : "Enter a valid http:// or https:// website URL (for example, https://example.com).")
-      : customDuplicate
-        ? (zh ? `${parsedCustom.scopeDomain} 已在上方勾选列表中，无需重复填写。` : `${parsedCustom.scopeDomain} is already selected above.`)
-        : undefined)
-    : undefined;
+  const customValidationError =
+    showCustom && customUrl.trim()
+      ? !parsedCustom.ok
+        ? zh
+          ? "请输入有效的 http:// 或 https:// 网站网址（例如 https://example.com）。"
+          : "Enter a valid http:// or https:// website URL (for example, https://example.com)."
+        : customDuplicate
+          ? zh
+            ? `${parsedCustom.scopeDomain} 已在上方勾选列表中，无需重复填写。`
+            : `${parsedCustom.scopeDomain} is already selected above.`
+          : undefined
+      : undefined;
   const totalSelectedCount = selectedDomains.size + (customValid ? 1 : 0);
 
-  const siteLabel = (site: SupportedBrowserSite) => zh ? site.nameZh : site.name;
+  const siteLabel = (site: SupportedBrowserSite) => (zh ? site.nameZh : site.name);
 
   const submit = async () => {
     if (busy || !choice || totalSelectedCount === 0 || customValidationError) return;
@@ -266,7 +302,9 @@ export function BrowserImportDialog({
   return (
     <Modal
       title={zh ? "从本地浏览器导入站点 Cookie" : "Import site cookies from browser"}
-      onClose={() => { if (!busy) onClose(); }}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
       closeDisabled={busy}
       wide
     >
@@ -286,18 +324,18 @@ export function BrowserImportDialog({
               <div className="browser-import-profile-picker">
                 <BrowserSourceIcon browser={choice?.browser} size="sm" />
                 {choice?.avatarDataUrl && (
-                  <img
-                    className="browser-site-account-avatar"
-                    src={choice.avatarDataUrl}
-                    alt=""
-                    aria-hidden="true"
-                  />
+                  <img className="browser-site-account-avatar" src={choice.avatarDataUrl} alt="" aria-hidden="true" />
                 )}
                 <Select
                   aria-label={zh ? "选择浏览器账号" : "Browser and profile"}
                   value={String(profileIndex)}
                   disabled={busy}
-                  onChange={next => { if (!busy) { setProfileIndex(Number(next)); setError(undefined); } }}
+                  onChange={next => {
+                    if (!busy) {
+                      setProfileIndex(Number(next));
+                      setError(undefined);
+                    }
+                  }}
                   options={choices.map((item, index) => ({
                     value: String(index),
                     label: `${item.label} · ${item.name}`,
@@ -311,7 +349,9 @@ export function BrowserImportDialog({
                 <strong>{zh ? "支持的创作与素材网站" : "Supported creative websites"}</strong>
                 <span>
                   {scanning
-                    ? (zh ? "正在扫描站点 Cookie…" : "Scanning site cookies…")
+                    ? zh
+                      ? "正在扫描站点 Cookie…"
+                      : "Scanning site cookies…"
                     : zh
                       ? `在当前配置中检测到 ${detectedSites.length} 个有 Cookie 的站点 · 已勾选 ${selectedDomains.size} 个`
                       : `${detectedSites.length} with cookies in this profile · ${selectedDomains.size} selected`}
@@ -320,17 +360,29 @@ export function BrowserImportDialog({
               {detectedSites.length > 0 && !scanning && (
                 <button type="button" className="browser-import-toggle-all" disabled={busy} onClick={toggleAllDetected}>
                   {allDetectedSelected
-                    ? (zh ? "取消全选" : "Clear all")
-                    : (zh ? "全选已检测站点" : "Select all detected")}
+                    ? zh
+                      ? "取消全选"
+                      : "Clear all"
+                    : zh
+                      ? "全选已检测站点"
+                      : "Select all detected"}
                 </button>
               )}
             </div>
 
-            <div className="browser-import-site-list" role="group" aria-label={zh ? "勾选要导入的网站" : "Websites to import"}>
+            <div
+              className="browser-import-site-list"
+              role="group"
+              aria-label={zh ? "勾选要导入的网站" : "Websites to import"}
+            >
               {scanning ? (
                 <div className="browser-import-scanning">
                   <LoaderCircle size={15} className="spin" />
-                  <span>{zh ? "只读扫描域名中（不会读取密码或私人网站）…" : "Scanning domains (read-only, no Keychain access yet)…"}</span>
+                  <span>
+                    {zh
+                      ? "只读扫描域名中（不会读取密码或私人网站）…"
+                      : "Scanning domains (read-only, no Keychain access yet)…"}
+                  </span>
                 </div>
               ) : (
                 orderedSites.map(site => {
@@ -341,9 +393,7 @@ export function BrowserImportDialog({
                     <label
                       key={site.id}
                       className={
-                        "browser-import-site-row" +
-                        (checked ? " checked" : "") +
-                        (!detected ? " undetected" : "")
+                        "browser-import-site-row" + (checked ? " checked" : "") + (!detected ? " undetected" : "")
                       }
                     >
                       <input
@@ -357,12 +407,22 @@ export function BrowserImportDialog({
                         <strong>{siteLabel(site)}</strong>
                         <small>{site.siteDomain}</small>
                       </span>
-                      <span className="browser-import-site-badge" data-detected={detected || undefined} data-warn={site.importMode === "signin_recommended" || undefined}>
+                      <span
+                        className="browser-import-site-badge"
+                        data-detected={detected || undefined}
+                        data-warn={site.importMode === "signin_recommended" || undefined}
+                      >
                         {!detected
-                          ? (zh ? "未检测到 Cookie" : "No cookies found")
+                          ? zh
+                            ? "未检测到 Cookie"
+                            : "No cookies found"
                           : site.importMode === "signin_recommended"
-                            ? (zh ? `检测到 ${count} 条 Cookie · 建议内置登录` : `Detected (${count} ${count === 1 ? "cookie" : "cookies"}) · Sign-in recommended`)
-                            : (zh ? `检测到 ${count} 条 Cookie` : `Detected (${count} ${count === 1 ? "cookie" : "cookies"})`)}
+                            ? zh
+                              ? `检测到 ${count} 条 Cookie · 建议内置登录`
+                              : `Detected (${count} ${count === 1 ? "cookie" : "cookies"}) · Sign-in recommended`
+                            : zh
+                              ? `检测到 ${count} 条 Cookie`
+                              : `Detected (${count} ${count === 1 ? "cookie" : "cookies"})`}
                       </span>
                     </label>
                   );
@@ -371,7 +431,12 @@ export function BrowserImportDialog({
             </div>
 
             <div className="browser-import-custom">
-              <button type="button" className="browser-import-custom-toggle" disabled={busy} onClick={() => setShowCustom(v => !v)}>
+              <button
+                type="button"
+                className="browser-import-custom-toggle"
+                disabled={busy}
+                onClick={() => setShowCustom(v => !v)}
+              >
                 <Plus size={13} />
                 <span>{zh ? "导入清单之外的其他网站" : "Also import a custom website URL"}</span>
               </button>
@@ -383,7 +448,10 @@ export function BrowserImportDialog({
                     placeholder="https://example.com"
                     value={customUrl}
                     disabled={busy}
-                    onChange={event => { setCustomUrl(event.target.value); setError(undefined); }}
+                    onChange={event => {
+                      setCustomUrl(event.target.value);
+                      setError(undefined);
+                    }}
                   />
                   <input
                     type="text"
@@ -395,7 +463,11 @@ export function BrowserImportDialog({
                   />
                 </div>
               )}
-              {customValidationError && <p role="alert" className="browser-accounts-error">{customValidationError}</p>}
+              {customValidationError && (
+                <p role="alert" className="browser-accounts-error">
+                  {customValidationError}
+                </p>
+              )}
             </div>
 
             <p className="browser-import-privacy">
@@ -436,7 +508,11 @@ export function BrowserImportDialog({
           </div>
         )}
 
-        {error && <p role="alert" className="browser-accounts-error">{error}</p>}
+        {error && (
+          <p role="alert" className="browser-accounts-error">
+            {error}
+          </p>
+        )}
 
         <footer className="modal-actions">
           <button type="button" className="secondary" disabled={busy} onClick={onClose}>
@@ -447,10 +523,14 @@ export function BrowserImportDialog({
               type="button"
               className="primary"
               disabled={busy || scanning || totalSelectedCount === 0 || Boolean(customValidationError)}
-              onClick={() => { void submit(); }}
+              onClick={() => {
+                void submit();
+              }}
             >
               {busy
-                ? (zh ? "正在导入…" : "Importing…")
+                ? zh
+                  ? "正在导入…"
+                  : "Importing…"
                 : zh
                   ? `一键导入选中的 ${totalSelectedCount} 个网站`
                   : `Import ${totalSelectedCount} selected site${totalSelectedCount === 1 ? "" : "s"}`}

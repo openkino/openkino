@@ -18,25 +18,45 @@ export function primaryMedia(project: MediaProject, node: CanvasNode | undefined
     if (batch) return { ...node, assetId: batch.primary.assetId };
   }
   if (node.kind !== "stack") return node;
-  const members = project.nodes.filter(n=>n.stackId===node.id);
-  const preferred = members.find(n=>n.id===node.stackPrimaryId) ?? members.at(-1);
-  if (!project.assets || (preferred && readyStackMember(project as Pick<Project,"assets">, preferred)))
+  const members = project.nodes.filter(n => n.stackId === node.id);
+  const preferred = members.find(n => n.id === node.stackPrimaryId) ?? members.at(-1);
+  if (!project.assets || (preferred && readyStackMember(project as Pick<Project, "assets">, preferred)))
     return preferred;
-  return [...members].reverse().find(member => readyStackMember(project as Pick<Project,"assets">, member)) ?? preferred;
+  return (
+    [...members].reverse().find(member => readyStackMember(project as Pick<Project, "assets">, member)) ?? preferred
+  );
 }
 
 export function effectiveMediaNode(project: MediaProject, node: CanvasNode): CanvasNode {
-  const primary=primaryMedia(project,node);
+  const primary = primaryMedia(project, node);
   return node.kind === "stack" && primary
-    ? {...primary,id:node.id,stackId:undefined,x:node.x,y:node.y,width:node.width,height:node.height,title:node.title,locked:node.locked}
-    : primary ?? node;
+    ? {
+        ...primary,
+        id: node.id,
+        stackId: undefined,
+        x: node.x,
+        y: node.y,
+        width: node.width,
+        height: node.height,
+        title: node.title,
+        locked: node.locked,
+      }
+    : (primary ?? node);
 }
 
-export function selectPrimaryCommand(project: Pick<Project,"nodes" | "assets">, slotId: string, memberId: string): Command {
-  const slot=project.nodes.find(n=>n.id===slotId);
-  const member=project.nodes.find(n=>n.id===memberId && n.stackId===slotId);
-  if(slot?.kind!=="stack" || !member) throw new Error("候选素材已不存在");
-  if(slot.locked) throw new Error("素材槽位已锁定");
+export function selectPrimaryCommand(
+  project: Pick<Project, "nodes" | "assets">,
+  slotId: string,
+  memberId: string,
+): Command {
+  const slot = project.nodes.find(n => n.id === slotId);
+  const member = project.nodes.find(n => n.id === memberId && n.stackId === slotId);
+  if (slot?.kind !== "stack" || !member) throw new Error("候选素材已不存在");
+  if (slot.locked) throw new Error("素材槽位已锁定");
   if (!readyStackMember(project, member)) throw new Error("候选节点没有可用素材，不能设为主图");
-  return {type:"patch_node",id:slotId,patch:{stackPrimaryId:memberId,width:slot.height*member.width/member.height}};
+  return {
+    type: "patch_node",
+    id: slotId,
+    patch: { stackPrimaryId: memberId, width: (slot.height * member.width) / member.height },
+  };
 }

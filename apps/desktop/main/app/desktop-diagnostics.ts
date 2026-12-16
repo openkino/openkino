@@ -7,14 +7,7 @@ import type {
 } from "../../../../packages/shared/ipc/desktop-diagnostics";
 
 const PROTECTED_NAMES = new Set(["projects", "assets", "credentials"]);
-const PROXY_ENV_KEYS = [
-  "HTTPS_PROXY",
-  "https_proxy",
-  "HTTP_PROXY",
-  "http_proxy",
-  "ALL_PROXY",
-  "all_proxy",
-] as const;
+const PROXY_ENV_KEYS = ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"] as const;
 
 const DISK_ERROR_BYTES = 500 * 1024 * 1024;
 const DISK_WARN_BYTES = 2 * 1024 * 1024 * 1024;
@@ -30,7 +23,7 @@ function isIgnorableClearError(error: unknown): boolean {
 }
 
 function uniqueResolvedDirs(dirs: string[]): string[] {
-  return [...new Set(dirs.map((dir) => path.resolve(dir)))];
+  return [...new Set(dirs.map(dir => path.resolve(dir)))];
 }
 
 export async function directoryBytes(dir: string): Promise<number> {
@@ -60,14 +53,11 @@ export async function directoryBytes(dir: string): Promise<number> {
   return total;
 }
 
-export async function readStorageSummary(
-  dataDir: string,
-  cacheDirs: string[],
-): Promise<StorageSummary> {
+export async function readStorageSummary(dataDir: string, cacheDirs: string[]): Promise<StorageSummary> {
   const uniqueCacheDirs = uniqueResolvedDirs(cacheDirs);
   const [dataBytes, cacheSizes, fsStats] = await Promise.all([
     directoryBytes(dataDir),
-    Promise.all(uniqueCacheDirs.map((dir) => directoryBytes(dir))),
+    Promise.all(uniqueCacheDirs.map(dir => directoryBytes(dir))),
     fs.statfs(dataDir),
   ]);
   const cacheBytes = cacheSizes.reduce((sum, size) => sum + size, 0);
@@ -144,12 +134,7 @@ export async function runDesktopDiagnostics(opts: {
     const stat = await fs.statfs(opts.dataDir);
     const free = Number(stat.bavail) * Number(stat.bsize);
     const detail = `${(free / 1e9).toFixed(1)} GB free`;
-    const status =
-      free < DISK_ERROR_BYTES
-        ? "error"
-        : free < DISK_WARN_BYTES
-          ? "warn"
-          : "ok";
+    const status = free < DISK_ERROR_BYTES ? "error" : free < DISK_WARN_BYTES ? "warn" : "ok";
     checks.push({ id: "diskSpace", status, detail });
   } catch (error) {
     checks.push({
@@ -193,13 +178,11 @@ export async function runDesktopDiagnostics(opts: {
   checks.push({
     id: "secureStorage",
     status: opts.secureStorageAvailable ? "ok" : "warn",
-    detail: opts.secureStorageAvailable
-      ? "OS keychain active"
-      : "Fallback local key",
+    detail: opts.secureStorageAvailable ? "OS keychain active" : "Fallback local key",
   });
 
   const env = opts.env ?? process.env;
-  const hasProxy = PROXY_ENV_KEYS.some((key) => Boolean(env[key]?.trim()));
+  const hasProxy = PROXY_ENV_KEYS.some(key => Boolean(env[key]?.trim()));
   checks.push({
     id: "networkProxy",
     status: "ok",

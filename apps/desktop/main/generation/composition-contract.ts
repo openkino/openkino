@@ -1,10 +1,7 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { promises as fs } from "node:fs";
-import {
-  compositionDuration,
-  type CompositionDocument,
-} from "../../../../packages/shared/media/composition/document";
+import { compositionDuration, type CompositionDocument } from "../../../../packages/shared/media/composition/document";
 import {
   compositionRenderRequestSchema,
   type CompositionRenderRequest,
@@ -17,52 +14,34 @@ import { compositionSourceColor } from "./composition-color";
 export { compositionSourceColor } from "./composition-color";
 
 export const COMPOSITION_RENDERER_VERSION = "composition-subjects-v7";
-export const contentHash = (value: unknown) =>
-  createHash("sha256").update(JSON.stringify(value)).digest("hex");
+export const contentHash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 export async function fileHash(file: string) {
   const hash = createHash("sha256");
   for await (const bytes of createReadStream(file)) hash.update(bytes);
   return hash.digest("hex");
 }
-export function compositionTiming(
-  doc: CompositionDocument,
-  request: CompositionRenderRequest = {},
-) {
+export function compositionTiming(doc: CompositionDocument, request: CompositionRenderRequest = {}) {
   compositionRenderRequestSchema.parse(request);
   const fullFrames = Math.round(compositionDuration(doc) * doc.fps);
   const startFrame = request.range
-    ? Math.round(
-        request.range.start * (request.range.unit === "frames" ? 1 : doc.fps),
-      )
+    ? Math.round(request.range.start * (request.range.unit === "frames" ? 1 : doc.fps))
     : 0;
   const endFrame = request.range
-    ? Math.round(
-        request.range.end * (request.range.unit === "frames" ? 1 : doc.fps),
-      )
+    ? Math.round(request.range.end * (request.range.unit === "frames" ? 1 : doc.fps))
     : fullFrames;
-  if (
-    !Number.isSafeInteger(fullFrames) ||
-    fullFrames < 1 ||
-    startFrame >= endFrame ||
-    endFrame > fullFrames
-  )
+  if (!Number.isSafeInteger(fullFrames) || fullFrames < 1 || startFrame >= endFrame || endFrame > fullFrames)
     throw Error("合成范围超出文档帧边界");
-  if (request.frames?.some((f) => f >= fullFrames))
-    throw Error("请求帧超出文档");
+  if (request.frames?.some(f => f >= fullFrames)) throw Error("请求帧超出文档");
   const fps = request.previewFps ?? doc.fps,
     scale = request.previewSize
-      ? Math.min(
-          request.previewSize.width / doc.width,
-          request.previewSize.height / doc.height,
-        )
+      ? Math.min(request.previewSize.width / doc.width, request.previewSize.height / doc.height)
       : request.preview
         ? Math.min(1, 960 / doc.width, 540 / doc.height)
         : 1;
   const width = Math.max(2, Math.round((doc.width * scale) / 2) * 2),
     height = Math.max(2, Math.round((doc.height * scale) / 2) * 2);
   const frames = Math.round(((endFrame - startFrame) / doc.fps) * fps);
-  if (!Number.isSafeInteger(frames) || frames < 1)
-    throw Error("输出范围不包含可表示的视频帧");
+  if (!Number.isSafeInteger(frames) || frames < 1) throw Error("输出范围不包含可表示的视频帧");
   return {
     fps,
     frames,
@@ -77,11 +56,7 @@ export function compositionTiming(
     fullDuration: fullFrames / doc.fps,
   };
 }
-export function compositionEncoding(
-  doc: CompositionDocument,
-  request: CompositionRenderRequest,
-  encoders: string,
-) {
+export function compositionEncoding(doc: CompositionDocument, request: CompositionRenderRequest, encoders: string) {
   const { width, height, fps } = compositionTiming(doc, request),
     quality = request.quality ?? (request.preview ? "preview" : "final");
   const codec =
@@ -93,22 +68,15 @@ export function compositionEncoding(
         : /\bh264_mf\b/.test(encoders)
           ? "h264_mf"
           : "libopenh264");
-  if (!new RegExp(`\\b${codec}\\b`).test(encoders))
-    throw Error(`未安装所选合成编码器：${codec}`);
-  const q =
-    request.encoderQuality ??
-    (quality === "preview" ? 55 : quality === "final" ? 85 : 95);
+  if (!new RegExp(`\\b${codec}\\b`).test(encoders)) throw Error(`未安装所选合成编码器：${codec}`);
+  const q = request.encoderQuality ?? (quality === "preview" ? 55 : quality === "final" ? 85 : 95);
   const bitrate =
     request.bitrate ??
-    (quality === "preview" &&
-    codec !== "prores_ks" &&
-    request.encoderQuality === undefined
+    (quality === "preview" && codec !== "prores_ks" && request.encoderQuality === undefined
       ? Math.round((((8_000_000 * width * height) / (1920 * 1080)) * fps) / 30)
       : undefined);
   if (codec === "prores_ks" && request.bitrate !== undefined)
-    throw Error(
-      "ProRes uses quality/profile control; bitrate override requires an H264 codec",
-    );
+    throw Error("ProRes uses quality/profile control; bitrate override requires an H264 codec");
   const args =
     codec === "prores_ks"
       ? [
@@ -127,9 +95,7 @@ export function compositionEncoding(
             codec,
             "-preset",
             quality === "preview" ? "fast" : "slow",
-            ...(bitrate
-              ? ["-b:v", String(bitrate)]
-              : ["-crf", String(Math.round(51 * (1 - q / 100)))]),
+            ...(bitrate ? ["-b:v", String(bitrate)] : ["-crf", String(Math.round(51 * (1 - q / 100)))]),
           ]
         : codec === "h264_mf"
           ? [
@@ -140,19 +106,8 @@ export function compositionEncoding(
                 : ["-rate_control", "quality", "-quality", String(q)]),
             ]
           : codec === "libopenh264"
-            ? [
-                "-c:v",
-                codec,
-                "-b:v",
-                String(bitrate ?? (q >= 85 ? 10_000_000 : q >= 60 ? 6_000_000 : 4_000_000)),
-              ]
-            : [
-                "-c:v",
-                codec,
-                "-allow_sw",
-                "1",
-                ...(bitrate ? ["-b:v", String(bitrate)] : ["-q:v", String(q)]),
-              ];
+            ? ["-c:v", codec, "-b:v", String(bitrate ?? (q >= 85 ? 10_000_000 : q >= 60 ? 6_000_000 : 4_000_000))]
+            : ["-c:v", codec, "-allow_sw", "1", ...(bitrate ? ["-b:v", String(bitrate)] : ["-q:v", String(q)])];
   return {
     quality,
     codec,
@@ -194,12 +149,8 @@ export async function compositionPreflight(
     message: string;
   }[] = [];
   const luts = new Set([
-    ...doc.shots.flatMap((s) =>
-      s.grade?.lutAssetId ? [s.grade.lutAssetId] : [],
-    ),
-    ...Object.values(doc.looks ?? {}).flatMap((l) =>
-      l.grade?.lutAssetId ? [l.grade.lutAssetId] : [],
-    ),
+    ...doc.shots.flatMap(s => (s.grade?.lutAssetId ? [s.grade.lutAssetId] : [])),
+    ...Object.values(doc.looks ?? {}).flatMap(l => (l.grade?.lutAssetId ? [l.grade.lutAssetId] : [])),
   ]);
   for (const [id, file] of Object.entries(assets)) {
     try {
@@ -207,8 +158,7 @@ export async function compositionPreflight(
         sha256 = await fileHash(file);
       if (luts.has(id))
         try {
-          if (path.extname(file).toLowerCase() !== ".cube")
-            throw Error("LUT 必须为 .cube 项目资产");
+          if (path.extname(file).toLowerCase() !== ".cube") throw Error("LUT 必须为 .cube 项目资产");
           parseCube(await fs.readFile(file, "utf8"));
         } catch (error) {
           issues.push({
@@ -217,25 +167,11 @@ export async function compositionPreflight(
             message: String(error),
           });
         }
-      const media =
-        doc.shots.some((s) => s.assetId === id) ||
-        doc.audio.some((a) => a.assetId === id);
+      const media = doc.shots.some(s => s.assetId === id) || doc.audio.some(a => a.assetId === id);
       let probe: any = {};
       if (media)
         probe = JSON.parse(
-          await runMedia(
-            "ffprobe",
-            [
-              "-v",
-              "error",
-              "-show_streams",
-              "-show_format",
-              "-of",
-              "json",
-              file,
-            ],
-            { signal },
-          ),
+          await runMedia("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", file], { signal }),
         );
       const v = probe.streams?.find((s: any) => s.codec_type === "video"),
         a = probe.streams?.find((s: any) => s.codec_type === "audio"),
@@ -245,9 +181,7 @@ export async function compositionPreflight(
       snapshots[id] = {
         sha256,
         bytes: stat.size,
-        duration:
-          Number(v?.duration ?? a?.duration ?? probe.format?.duration) ||
-          undefined,
+        duration: Number(v?.duration ?? a?.duration ?? probe.format?.duration) || undefined,
         fps: v ? rate[0] / (rate[1] || 1) : undefined,
         width: v?.width,
         height: v?.height,
@@ -279,38 +213,24 @@ export async function compositionPreflight(
       map = sourceMap(doc, s),
       count = Math.round(s.end * doc.fps) - Math.round(s.start * doc.fps);
     const sourceFps = meta?.fps ?? doc.fps,
-      sourceFrames =
-        meta?.frames ??
-        (meta?.duration !== undefined
-          ? Math.round(meta.duration * sourceFps)
-          : undefined);
+      sourceFrames = meta?.frames ?? (meta?.duration !== undefined ? Math.round(meta.duration * sourceFps) : undefined);
     const usedTime = (time: number) =>
       sourceFrames === undefined
         ? time
-        : Math.max(
-            0,
-            Math.min(sourceFrames - 1, Math.floor(time * sourceFps + 1e-4)),
-          ) / sourceFps;
+        : Math.max(0, Math.min(sourceFrames - 1, Math.floor(time * sourceFps + 1e-4))) / sourceFps;
     let heldFrames = 0,
       srcIn = Infinity,
       srcOut = -Infinity,
       first = 0,
       last = 0;
     for (let f = 0; f < count; f++) {
-      const t =
-          (Math.round(s.start * doc.fps) + f) / doc.fps -
-          s.start +
-          (s.offset ?? 0),
+      const t = (Math.round(s.start * doc.fps) + f) / doc.fps - s.start + (s.offset ?? 0),
         source = interpolate(map, t);
       srcIn = Math.min(srcIn, source);
       srcOut = Math.max(srcOut, source);
       if (f === 0) first = source;
       last = source;
-      if (
-        sourceFrames !== undefined &&
-        Math.floor(source * sourceFps + 1e-4) >= sourceFrames
-      )
-        heldFrames++;
+      if (sourceFrames !== undefined && Math.floor(source * sourceFps + 1e-4) >= sourceFrames) heldFrames++;
     }
     if (!count) {
       srcIn = s.srcIn;
@@ -339,36 +259,22 @@ export async function compositionPreflight(
       requestedSrcIn: srcIn,
       requestedSrcOut: srcOut,
       srcIn: usedTime(srcIn),
-      srcOut: Math.min(
-        meta?.duration ?? Infinity,
-        usedTime(srcOut) + (count ? 1 / sourceFps : 0),
-      ),
+      srcOut: Math.min(meta?.duration ?? Infinity, usedTime(srcOut) + (count ? 1 / sourceFps : 0)),
       heldFrames,
       heldFramesBasis: "source_frame_metadata",
-      actualSpeed:
-        count > 1
-          ? Number((((last - first) * doc.fps) / (count - 1)).toPrecision(12))
-          : 0,
+      actualSpeed: count > 1 ? Number((((last - first) * doc.fps) / (count - 1)).toPrecision(12)) : 0,
       effectiveReadSpeed:
-        count > 1
-          ? Number(
-              (
-                ((usedTime(last) - usedTime(first)) * doc.fps) /
-                (count - 1)
-              ).toPrecision(12),
-            )
-          : 0,
+        count > 1 ? Number((((usedTime(last) - usedTime(first)) * doc.fps) / (count - 1)).toPrecision(12)) : 0,
       speedMode: s.timeMap
         ? "timeMap"
-        : [
-              ...(s.look ? (doc.looks?.[s.look]?.effects ?? []) : []),
-              ...(s.effects ?? []),
-            ].some((e) => e.kind === "speedRamp")
+        : [...(s.look ? (doc.looks?.[s.look]?.effects ?? []) : []), ...(s.effects ?? [])].some(
+              e => e.kind === "speedRamp",
+            )
           ? "speedRamp"
           : "constant",
     };
   });
-  doc.audio.forEach((a) => {
+  doc.audio.forEach(a => {
     const meta = snapshots[a.assetId];
     if (!meta?.hasAudio)
       issues.push({
@@ -376,10 +282,7 @@ export async function compositionPreflight(
         assetId: a.assetId,
         message: "来源没有音频流",
       });
-    if (
-      meta?.duration !== undefined &&
-      ((a.srcIn ?? 0) >= meta.duration || (a.srcOut ?? 0) > meta.duration)
-    )
+    if (meta?.duration !== undefined && ((a.srcIn ?? 0) >= meta.duration || (a.srcOut ?? 0) > meta.duration))
       issues.push({
         kind: "invalid_audio_range",
         assetId: a.assetId,

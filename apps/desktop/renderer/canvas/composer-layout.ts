@@ -13,20 +13,32 @@ function composerArea(canvas: { width: number; height: number }, width: number, 
   // Side placement can change x later; reserve whenever this width could span
   // both corners, so every candidate has the same collision-free bounds.
   const spansCorners = actualWidth > canvas.width - 344;
-  const bottomInset = spansCorners ? (canvas.width < 440 ? 224 : 182) : (canvas.width < 440 ? 112 : 76);
+  const bottomInset = spansCorners ? (canvas.width < 440 ? 224 : 182) : canvas.width < 440 ? 112 : 76;
   const top = Math.min(56, Math.max(0, canvas.height));
   const bottom = Math.max(top, canvas.height - bottomInset);
   // Between the bottom-left zoom/minimap block and the bottom-right buttons the
   // editor may extend almost to the window edge.
   const openBottom = Math.max(top, canvas.height - 12);
   const clearOfCorners = (x: number) => x >= 300 && x + actualWidth <= canvas.width - 180;
-  return { width: actualWidth, left, leftEdge, rightEdge, top,
-    bottom: clearOfCorners(left) ? openBottom : bottom, strictBottom: bottom, openBottom, clearOfCorners };
+  return {
+    width: actualWidth,
+    left,
+    leftEdge,
+    rightEdge,
+    top,
+    bottom: clearOfCorners(left) ? openBottom : bottom,
+    strictBottom: bottom,
+    openBottom,
+    clearOfCorners,
+  };
 }
 
 function boundedComposer(
-  area: ReturnType<typeof composerArea>, left: number, top: number,
-  minimumHeight: number, preferredHeight: number,
+  area: ReturnType<typeof composerArea>,
+  left: number,
+  top: number,
+  minimumHeight: number,
+  preferredHeight: number,
 ) {
   const finalLeft = Math.max(area.leftEdge, Math.min(left, area.rightEdge - area.width));
   const bottom = area.clearOfCorners(finalLeft) ? area.openBottom : area.strictBottom;
@@ -126,9 +138,7 @@ export function stackComposerPosition(
 
 /** Keep the overview reachable when the selected node's editor occupies its corner. */
 export function minimapSideForComposer(
-  composer:
-    | { left: number; top: number; width: number; maxHeight?: number }
-    | undefined,
+  composer: { left: number; top: number; width: number; maxHeight?: number } | undefined,
   canvas: { width: number; height: number },
 ): "left" | "right" | "top-right" {
   if (!composer) return "left";
@@ -137,7 +147,6 @@ export function minimapSideForComposer(
     composer.left + composer.width > left &&
     composer.top < canvas.height - bottom &&
     composer.top + (composer.maxHeight ?? 412) > canvas.height - bottom - 116;
-  if (intersects(12, 46))
-    return intersects(canvas.width - 172, canvas.width < 440 ? 100 : 58) ? "top-right" : "right";
+  if (intersects(12, 46)) return intersects(canvas.width - 172, canvas.width < 440 ? 100 : 58) ? "top-right" : "right";
   return "left";
 }

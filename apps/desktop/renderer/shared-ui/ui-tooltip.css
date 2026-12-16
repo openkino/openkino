@@ -10,7 +10,9 @@
   background: var(--ok-card);
   color: var(--ok-n050);
   box-shadow: 0 4px 16px #0005;
-  font: 12px/1.5 system-ui, sans-serif;
+  font:
+    12px/1.5 system-ui,
+    sans-serif;
   pointer-events: none;
 }
 .canvas-hint-tooltip {
@@ -24,7 +26,9 @@
   background: var(--ok-card);
   color: var(--ok-n050);
   box-shadow: var(--ok-shadow-menu);
-  font: 12px/1.7 system-ui, sans-serif;
+  font:
+    12px/1.7 system-ui,
+    sans-serif;
   overflow-wrap: anywhere;
   pointer-events: none;
 }

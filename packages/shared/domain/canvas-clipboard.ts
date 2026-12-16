@@ -7,10 +7,7 @@ export interface CanvasClipboard {
   edges: Project["edges"];
 }
 
-export function expandGroupSelection(
-  nodes: CanvasNode[],
-  ids: string[],
-): string[] {
+export function expandGroupSelection(nodes: CanvasNode[], ids: string[]): string[] {
   const available = new Set(nodes.map(node => node.id));
   const selected = new Set(ids.filter(id => available.has(id)));
   let changed = true;
@@ -18,8 +15,7 @@ export function expandGroupSelection(
     changed = false;
     for (const node of nodes)
       if (
-        ((node.parentId && selected.has(node.parentId)) ||
-          (node.stackId && selected.has(node.stackId))) &&
+        ((node.parentId && selected.has(node.parentId)) || (node.stackId && selected.has(node.stackId))) &&
         !selected.has(node.id)
       ) {
         selected.add(node.id);
@@ -29,14 +25,11 @@ export function expandGroupSelection(
   return [...selected];
 }
 
-export function snapshotCanvasClipboard(
-  project: Project,
-  ids: string[],
-): CanvasClipboard {
+export function snapshotCanvasClipboard(project: Project, ids: string[]): CanvasClipboard {
   const selected = new Set(expandGroupSelection(project.nodes, ids));
   const nodes = project.nodes
-    .filter((node) => selected.has(node.id))
-    .map((node) => {
+    .filter(node => selected.has(node.id))
+    .map(node => {
       const copy = structuredClone(node);
       if (selected.size === 1) {
         const batch = resultBatchForRoot(project, node.id);
@@ -52,10 +45,6 @@ export function snapshotCanvasClipboard(
   return {
     projectId: project.id,
     nodes,
-    edges: structuredClone(
-      project.edges.filter(
-        (edge) => selected.has(edge.source) && selected.has(edge.target),
-      ),
-    ),
+    edges: structuredClone(project.edges.filter(edge => selected.has(edge.source) && selected.has(edge.target))),
   };
 }

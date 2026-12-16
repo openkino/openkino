@@ -16,7 +16,16 @@ export type EditorSelection = {
   stage?: { w: number; h: number };
 };
 const selectionKey = ({ projectId, nodeId }: EditorOrigin) => `${projectId}\0${nodeId}`;
-type Shown = { view: WebContentsView; editorId: string; bounds: Rectangle; attached: boolean; url?: string; inset: number; ready: boolean; spaLoaded?: boolean };
+type Shown = {
+  view: WebContentsView;
+  editorId: string;
+  bounds: Rectangle;
+  attached: boolean;
+  url?: string;
+  inset: number;
+  ready: boolean;
+  spaLoaded?: boolean;
+};
 type Options = {
   /** Studio's editor page for a film folder (FilmHost.editorUrl). */
   editorUrl: (dir: string) => Promise<string>;
@@ -106,10 +115,21 @@ export class FilmEditorView {
   }
 
   private newView(): WebContentsView {
-    const view = new WebContentsView({ webPreferences: { session: this.session(), preload: this.options.preload, contextIsolation: true, sandbox: true, nodeIntegration: false } });
+    const view = new WebContentsView({
+      webPreferences: {
+        session: this.session(),
+        preload: this.options.preload,
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegration: false,
+      },
+    });
     view.setBackgroundColor("#151515");
     view.setBorderRadius(14);
-    view.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) void shell.openExternal(url); return { action: "deny" }; });
+    view.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https:\/\//.test(url)) void shell.openExternal(url);
+      return { action: "deny" };
+    });
     view.webContents.on("zoom-changed", event => event.preventDefault());
     return view;
   }
@@ -162,7 +182,9 @@ export class FilmEditorView {
     this.warming.set(owner, task);
     return task;
   }
-  originOf(editorId: string): EditorOrigin | undefined { return this.origins.get(editorId); }
+  originOf(editorId: string): EditorOrigin | undefined {
+    return this.origins.get(editorId);
+  }
   /** The window showing this editor page. */
   ownerOfPage(page: Electron.WebContents): BrowserWindow {
     for (const [owner, entry] of this.views) if (entry.view.webContents === page) return owner;
@@ -178,124 +200,176 @@ export class FilmEditorView {
     const entry = [...this.views.values()].find(shown => shown.view.webContents === page);
     return entry && entry.editorId ? this.origins.get(entry.editorId) : undefined;
   }
-  visibleProject(owner: BrowserWindow): string | undefined { const entry = this.views.get(owner); return entry?.attached ? entry.editorId : undefined; }
-  selectionOf(projectId: string, nodeId: string): EditorSelection | undefined { return this.selections.get(selectionKey({ projectId, nodeId })); }
+  visibleProject(owner: BrowserWindow): string | undefined {
+    const entry = this.views.get(owner);
+    return entry?.attached ? entry.editorId : undefined;
+  }
+  selectionOf(projectId: string, nodeId: string): EditorSelection | undefined {
+    return this.selections.get(selectionKey({ projectId, nodeId }));
+  }
 
   /** Shows the film of this edit node; reopening the film already shown keeps its page (and its undo history). */
-  async open(owner: BrowserWindow, target: EditorOrigin & { editorId: string; dir: string }, bounds: Rectangle): Promise<VideoEditorStatus> {
+  async open(
+    owner: BrowserWindow,
+    target: EditorOrigin & { editorId: string; dir: string },
+    bounds: Rectangle,
+  ): Promise<VideoEditorStatus> {
     const request = (this.requests.get(owner) ?? 0) + 1;
     this.requests.set(owner, request);
     this.opening.add(owner);
     try {
-    this.origins.set(target.editorId, { projectId: target.projectId, nodeId: target.nodeId });
-    const existing = this.views.get(owner);
-    if (!existing || existing.editorId !== target.editorId || !existing.url || !existing.ready) {
-      this.options.onStatus(owner, { state: "starting" });
-    }
-    const url = await this.options.editorUrl(target.dir);
-    if (owner.isDestroyed() || this.requests.get(owner) !== request) return { state: "starting" };
-    let entry = this.views.get(owner);
-    if (!entry) {
-      entry = { view: this.newView(), editorId: target.editorId, bounds, attached: false, inset: 0, ready: false };
-      this.views.set(owner, entry);
-      owner.on("enter-full-screen", () => this.place(owner));
-      owner.on("leave-full-screen", () => this.place(owner));
-    }
-    entry.bounds = bounds;
-    if (entry.editorId !== target.editorId || !entry.url || !entry.ready) {
-      if (entry.editorId !== target.editorId) this.clearSelection(entry.editorId);
-      entry.editorId = target.editorId;
-      entry.ready = false;
-      entry.view.setVisible(false);
-      entry.view.webContents.setBackgroundThrottling(false);
-      if (!entry.attached) { owner.contentView.addChildView(entry.view); entry.attached = true; }
-      this.place(owner);
-      entry.url = url;
-      const targetUrl = new URL(url);
-      const targetPath = targetUrl.searchParams.get("to");
-      const targetKey = targetUrl.searchParams.get("key");
-      const currentRawUrl = entry.view.webContents.getURL();
-      const currentUrl = currentRawUrl ? (() => { try { return new URL(currentRawUrl); } catch { return null; } })() : null;
-      const canSpaSwitch = Boolean(entry.spaLoaded && targetPath && currentUrl && currentUrl.origin === targetUrl.origin);
-
-      if (canSpaSwitch && currentUrl!.pathname === targetPath) {
-        // The warmed SPA is already mounted on this exact project; let Chromium paint at final bounds before reveal.
-        entry.ready = true;
-      } else {
-        const ready = this.waitForReady(entry.view.webContents);
-        try {
-          if (canSpaSwitch) {
-            const spaTarget = targetKey ? `${targetPath}?key=${encodeURIComponent(targetKey)}` : targetPath!;
-            await entry.view.webContents.executeJavaScript(
-              `(() => { window.history.replaceState(null, "", ${JSON.stringify(spaTarget)}); window.dispatchEvent(new PopStateEvent("popstate")); })()`,
-            );
-          } else {
-            await this.proxyReady;
-            await entry.view.webContents.loadURL(url);
-            entry.spaLoaded = true;
-          }
-        } catch (error) {
-          this.clearReadyWaiter(entry.view.webContents);
-          throw error;
-        }
-        if (owner.isDestroyed() || this.requests.get(owner) !== request) return { state: "starting" };
-        await ready;
-        if (owner.isDestroyed() || this.requests.get(owner) !== request) return { state: "starting" };
-        entry.ready = true;
+      this.origins.set(target.editorId, { projectId: target.projectId, nodeId: target.nodeId });
+      const existing = this.views.get(owner);
+      if (!existing || existing.editorId !== target.editorId || !existing.url || !existing.ready) {
+        this.options.onStatus(owner, { state: "starting" });
       }
-      // Ensure final bounds are applied and painted for 2 frames before revealing, eliminating visible layout shifts.
-      this.place(owner);
-      await entry.view.webContents.executeJavaScript(
-        "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
-      ).catch(() => undefined);
+      const url = await this.options.editorUrl(target.dir);
       if (owner.isDestroyed() || this.requests.get(owner) !== request) return { state: "starting" };
-    } else if (!entry.attached) {
-      entry.view.setVisible(false);
-      entry.view.webContents.setBackgroundThrottling(false);
-      owner.contentView.addChildView(entry.view);
-      entry.attached = true;
-      this.place(owner);
-      await entry.view.webContents.executeJavaScript(
-        "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
-      ).catch(() => undefined);
-      if (owner.isDestroyed() || this.requests.get(owner) !== request) return { state: "starting" };
-    } else {
-      this.place(owner);
-    }
-    entry.view.setVisible(true);
-    const status: VideoEditorStatus = { state: "ready", projectId: target.editorId };
-    this.options.onStatus(owner, status);
-    return status;
+      let entry = this.views.get(owner);
+      if (!entry) {
+        entry = { view: this.newView(), editorId: target.editorId, bounds, attached: false, inset: 0, ready: false };
+        this.views.set(owner, entry);
+        owner.on("enter-full-screen", () => this.place(owner));
+        owner.on("leave-full-screen", () => this.place(owner));
+      }
+      entry.bounds = bounds;
+      if (entry.editorId !== target.editorId || !entry.url || !entry.ready) {
+        if (entry.editorId !== target.editorId) this.clearSelection(entry.editorId);
+        entry.editorId = target.editorId;
+        entry.ready = false;
+        entry.view.setVisible(false);
+        entry.view.webContents.setBackgroundThrottling(false);
+        if (!entry.attached) {
+          owner.contentView.addChildView(entry.view);
+          entry.attached = true;
+        }
+        this.place(owner);
+        entry.url = url;
+        const targetUrl = new URL(url);
+        const targetPath = targetUrl.searchParams.get("to");
+        const targetKey = targetUrl.searchParams.get("key");
+        const currentRawUrl = entry.view.webContents.getURL();
+        const currentUrl = currentRawUrl
+          ? (() => {
+              try {
+                return new URL(currentRawUrl);
+              } catch {
+                return null;
+              }
+            })()
+          : null;
+        const canSpaSwitch = Boolean(
+          entry.spaLoaded && targetPath && currentUrl && currentUrl.origin === targetUrl.origin,
+        );
+
+        if (canSpaSwitch && currentUrl!.pathname === targetPath) {
+          // The warmed SPA is already mounted on this exact project; let Chromium paint at final bounds before reveal.
+          entry.ready = true;
+        } else {
+          const ready = this.waitForReady(entry.view.webContents);
+          try {
+            if (canSpaSwitch) {
+              const spaTarget = targetKey ? `${targetPath}?key=${encodeURIComponent(targetKey)}` : targetPath!;
+              await entry.view.webContents.executeJavaScript(
+                `(() => { window.history.replaceState(null, "", ${JSON.stringify(spaTarget)}); window.dispatchEvent(new PopStateEvent("popstate")); })()`,
+              );
+            } else {
+              await this.proxyReady;
+              await entry.view.webContents.loadURL(url);
+              entry.spaLoaded = true;
+            }
+          } catch (error) {
+            this.clearReadyWaiter(entry.view.webContents);
+            throw error;
+          }
+          if (owner.isDestroyed() || this.requests.get(owner) !== request) return { state: "starting" };
+          await ready;
+          if (owner.isDestroyed() || this.requests.get(owner) !== request) return { state: "starting" };
+          entry.ready = true;
+        }
+        // Ensure final bounds are applied and painted for 2 frames before revealing, eliminating visible layout shifts.
+        this.place(owner);
+        await entry.view.webContents
+          .executeJavaScript("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+          .catch(() => undefined);
+        if (owner.isDestroyed() || this.requests.get(owner) !== request) return { state: "starting" };
+      } else if (!entry.attached) {
+        entry.view.setVisible(false);
+        entry.view.webContents.setBackgroundThrottling(false);
+        owner.contentView.addChildView(entry.view);
+        entry.attached = true;
+        this.place(owner);
+        await entry.view.webContents
+          .executeJavaScript("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+          .catch(() => undefined);
+        if (owner.isDestroyed() || this.requests.get(owner) !== request) return { state: "starting" };
+      } else {
+        this.place(owner);
+      }
+      entry.view.setVisible(true);
+      const status: VideoEditorStatus = { state: "ready", projectId: target.editorId };
+      this.options.onStatus(owner, status);
+      return status;
     } finally {
       if (this.requests.get(owner) === request) this.opening.delete(owner);
     }
   }
 
-  resize(owner: BrowserWindow, bounds: Rectangle): void { const entry = this.views.get(owner); if (entry) { entry.bounds = bounds; this.place(owner); } }
+  resize(owner: BrowserWindow, bounds: Rectangle): void {
+    const entry = this.views.get(owner);
+    if (entry) {
+      entry.bounds = bounds;
+      this.place(owner);
+    }
+  }
   /** A running Agent turn: the view steps back from the window edges it touches, so the host page's halo shows around it. */
-  agentRunning(owner: BrowserWindow, running: boolean): void { this.running.set(owner, running); this.place(owner); }
+  agentRunning(owner: BrowserWindow, running: boolean): void {
+    this.running.set(owner, running);
+    this.place(owner);
+  }
   private place(owner: BrowserWindow): void {
-    const entry = this.views.get(owner); if (!entry || owner.isDestroyed()) return;
-    const { x, y, width, height } = entry.bounds, window = owner.getContentBounds(), gap = this.running.get(owner) === true ? AGENT_HALO_WIDTH : 0;
-    const left = x <= 0 ? gap : 0, top = y <= 0 ? gap : 0, right = x + width >= window.width ? gap : 0, bottom = y + height >= window.height ? gap : 0;
+    const entry = this.views.get(owner);
+    if (!entry || owner.isDestroyed()) return;
+    const { x, y, width, height } = entry.bounds,
+      window = owner.getContentBounds(),
+      gap = this.running.get(owner) === true ? AGENT_HALO_WIDTH : 0;
+    const left = x <= 0 ? gap : 0,
+      top = y <= 0 ? gap : 0,
+      right = x + width >= window.width ? gap : 0,
+      bottom = y + height >= window.height ? gap : 0;
     const placed = { x: x + left, y: y + top, width: width - left - right, height: height - top - bottom };
     entry.view.setBounds(placed);
-    const inset = process.platform === "darwin" && !owner.isFullScreen() && placed.y < TRAFFIC_LIGHTS.bottom ? Math.max(0, TRAFFIC_LIGHTS.right - placed.x) : 0;
-    if (inset !== entry.inset) { entry.inset = inset; entry.view.webContents.send("film:titlebar-inset", inset); }
+    const inset =
+      process.platform === "darwin" && !owner.isFullScreen() && placed.y < TRAFFIC_LIGHTS.bottom
+        ? Math.max(0, TRAFFIC_LIGHTS.right - placed.x)
+        : 0;
+    if (inset !== entry.inset) {
+      entry.inset = inset;
+      entry.view.webContents.send("film:titlebar-inset", inset);
+    }
   }
   /** An external Agent's call on the edit node shown here: the page flies that Agent's cursor to the clip it names. */
   agentActivity(owner: BrowserWindow, event: ExternalAgentActivityEvent): void {
     const entry = this.views.get(owner);
     const schema = editNodeToolSchemas[event.tool as keyof typeof editNodeToolSchemas];
     if (!entry?.attached || !schema || !("editNodeId" in schema.shape)) return;
-    if ((event.editNodeId ?? this.origins.get(entry.editorId)!.nodeId) !== this.origins.get(entry.editorId)!.nodeId) return;
-    entry.view.webContents.send("film:agent-activity", { bindingId: event.bindingId, clientName: event.clientName, clipIds: event.clipIds });
+    if ((event.editNodeId ?? this.origins.get(entry.editorId)!.nodeId) !== this.origins.get(entry.editorId)!.nodeId)
+      return;
+    entry.view.webContents.send("film:agent-activity", {
+      bindingId: event.bindingId,
+      clientName: event.clientName,
+      clipIds: event.clipIds,
+    });
   }
   /** A OpenKino dialog over the canvas: the native view would cover it, so it steps aside. */
-  cover(owner: BrowserWindow, covered: boolean): void { const entry = this.views.get(owner); if (entry?.attached && entry.ready) entry.view.setVisible(!covered); }
+  cover(owner: BrowserWindow, covered: boolean): void {
+    const entry = this.views.get(owner);
+    if (entry?.attached && entry.ready) entry.view.setVisible(!covered);
+  }
   hide(owner: BrowserWindow): void {
     this.requests.set(owner, (this.requests.get(owner) ?? 0) + 1);
-    const entry = this.views.get(owner); if (!entry?.attached) return;
+    const entry = this.views.get(owner);
+    if (!entry?.attached) return;
     this.clearReadyWaiter(entry.view.webContents);
     this.clearSelection(entry.editorId);
     entry.view.setVisible(false);
@@ -305,8 +379,10 @@ export class FilmEditorView {
     if (!owner.isDestroyed()) owner.webContents.focus();
   }
   disposeWindow(owner: BrowserWindow): void {
-    this.requests.delete(owner); this.running.delete(owner);
-    const entry = this.views.get(owner); if (!entry) return;
+    this.requests.delete(owner);
+    this.running.delete(owner);
+    const entry = this.views.get(owner);
+    if (!entry) return;
     this.clearReadyWaiter(entry.view.webContents);
     this.clearSelection(entry.editorId);
     if (entry.attached && !owner.isDestroyed()) owner.contentView.removeChildView(entry.view);
@@ -318,5 +394,7 @@ export class FilmEditorView {
     ipcMain.removeListener("film:ready", this.onReady);
     for (const owner of [...this.views.keys()]) this.disposeWindow(owner);
   }
-  languageChanged(): void { for (const entry of this.views.values()) entry.view.webContents.send("languagechange"); }
+  languageChanged(): void {
+    for (const entry of this.views.values()) entry.view.webContents.send("languagechange");
+  }
 }

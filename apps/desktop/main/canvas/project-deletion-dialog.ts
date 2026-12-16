@@ -33,7 +33,8 @@ export function wireProjectDeletionDialog(document: Document, decide: (response:
 }
 
 export function projectDeletionDialogHTML(options: Pick<MessageBoxOptions, "message" | "detail">) {
-  const escape = (value: string) => value.replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
+  const escape = (value: string) =>
+    value.replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
   const nonce = randomUUID();
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -52,7 +53,10 @@ button:focus-visible{outline:3px solid #9ec5ff;outline-offset:3px}#delete{color:
 const pending = new Map<BrowserWindow, Promise<number>>();
 
 /** No preload or IPC capability: this isolated page can only return its decision. */
-export async function showProjectDeletionConfirmation(parent: BrowserWindow, options: Pick<MessageBoxOptions, "message" | "detail">): Promise<number> {
+export async function showProjectDeletionConfirmation(
+  parent: BrowserWindow,
+  options: Pick<MessageBoxOptions, "message" | "detail">,
+): Promise<number> {
   const previous = pending.get(parent);
   const result = (async () => {
     if (previous) await previous.catch(() => 0);
@@ -60,16 +64,28 @@ export async function showProjectDeletionConfirmation(parent: BrowserWindow, opt
     return present(parent, options);
   })();
   pending.set(parent, result);
-  try { return await result; }
-  finally { if (pending.get(parent) === result) pending.delete(parent); }
+  try {
+    return await result;
+  } finally {
+    if (pending.get(parent) === result) pending.delete(parent);
+  }
 }
 
 function present(parent: BrowserWindow, options: Pick<MessageBoxOptions, "message" | "detail">): Promise<number> {
   return new Promise(resolve => {
     const child = new BrowserWindow({
-      parent, modal: true, show: false, width: 480, height: 300,
-      title: "删除项目", resizable: false, minimizable: false, maximizable: false,
-      fullscreenable: false, skipTaskbar: true, backgroundColor: "#202020",
+      parent,
+      modal: true,
+      show: false,
+      width: 480,
+      height: 300,
+      title: "删除项目",
+      resizable: false,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      skipTaskbar: true,
+      backgroundColor: "#202020",
       webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: false },
     });
     let settled = false;
@@ -91,11 +107,14 @@ function present(parent: BrowserWindow, options: Pick<MessageBoxOptions, "messag
     parent.once("closed", cancel);
     parent.webContents.once("did-start-navigation", cancel);
     parent.webContents.once("render-process-gone", cancel);
-    void child.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(projectDeletionDialogHTML(options))}`).then(() => {
-      if (settled) return;
-      void child.webContents.executeJavaScript("window.deletionDecision").then(finish, cancel);
-      child.show();
-      child.focus();
-    }).catch(cancel);
+    void child
+      .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(projectDeletionDialogHTML(options))}`)
+      .then(() => {
+        if (settled) return;
+        void child.webContents.executeJavaScript("window.deletionDecision").then(finish, cancel);
+        child.show();
+        child.focus();
+      })
+      .catch(cancel);
   });
 }

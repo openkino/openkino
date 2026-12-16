@@ -9,10 +9,7 @@ import { contentHash, fileHash } from "./composition-contract";
 import { assertCompositionSpace } from "./composition-resources";
 import { compositionCache } from "./composition-cache";
 
-export function compositionAudioMix(
-  doc: CompositionDocument,
-  assets: Readonly<Record<string, string>>,
-) {
+export function compositionAudioMix(doc: CompositionDocument, assets: Readonly<Record<string, string>>) {
   const duration = Math.round(compositionDuration(doc) * doc.fps) / doc.fps,
     args: string[] = [],
     filters = [`anullsrc=r=48000:cl=stereo:d=${duration}[silence]`],
@@ -42,10 +39,7 @@ export function compositionAudioMix(
       `volume=${a.gain ?? 1}`,
     ];
     if (a.fadeIn) chain.push(`afade=t=in:st=0:d=${a.fadeIn}`);
-    if (a.fadeOut)
-      chain.push(
-        `afade=t=out:st=${Math.max(0, length - a.fadeOut)}:d=${a.fadeOut}`,
-      );
+    if (a.fadeOut) chain.push(`afade=t=out:st=${Math.max(0, length - a.fadeOut)}:d=${a.fadeOut}`);
     chain.push(`adelay=${Math.round(a.start * 48000)}S:all=1`);
     filters.push(`${chain.join(",")}[a${i}]`);
     labels.push(`[a${i}]`);
@@ -78,14 +72,13 @@ export async function measureCompositionAudio(
     {
       signal,
       timeoutMs: 0,
-      onStderr: (b) => {
+      onStderr: b => {
         stderr = (stderr + b.toString()).slice(-10000);
       },
     },
   );
   const raw = JSON.parse(stderr.match(/\{\s*"input_i"[\s\S]*?\}/)?.[0] ?? "{}");
-  const finite = (v: unknown) =>
-    Number.isFinite(Number(v)) ? Number(v) : null;
+  const finite = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : null);
   return {
     lufs: finite(raw.input_i),
     truePeak: finite(raw.input_tp),
@@ -106,9 +99,7 @@ export async function prepareCompositionAudio(
 ) {
   const mastering =
     doc.finish.audioMastering ??
-    (doc.finish.loudness
-      ? { mode: "normalize" as const, ...doc.finish.loudness }
-      : { mode: "preserve" as const });
+    (doc.finish.loudness ? { mode: "normalize" as const, ...doc.finish.loudness } : { mode: "preserve" as const });
   const mix = compositionAudioMix(doc, assets),
     key = contentHash({
       audio: doc.audio,
@@ -134,9 +125,7 @@ export async function prepareCompositionAudio(
         }
       }
       if ((await fileHash(privateMaster)) !== receipt.masterSha256)
-        throw Error(
-          "音频母带缓存校验失败；使用 cacheMode=bypass 重新渲染，未覆盖缓存",
-        );
+        throw Error("音频母带缓存校验失败；使用 cacheMode=bypass 重新渲染，未覆盖缓存");
       await compositionCache(cacheDir!).touch(path.relative(cacheDir!, cache));
       return { ...receipt, file: privateMaster, cacheHit: true };
     } catch (error) {
@@ -146,11 +135,7 @@ export async function prepareCompositionAudio(
   const pcmBytes = Math.ceil(mix.duration * 48000) * 2 * 4 + 4096;
   await assertCompositionSpace(
     dir,
-    pcmBytes *
-      (mastering.mode === "normalize" ||
-      ("limiter" in mastering && mastering.limiter)
-        ? 2
-        : 1),
+    pcmBytes * (mastering.mode === "normalize" || ("limiter" in mastering && mastering.limiter) ? 2 : 1),
   );
   if (cacheDir) await assertCompositionSpace(cacheDir, pcmBytes);
   const bed = path.join(dir, "mix.wav");
@@ -184,15 +169,16 @@ export async function prepareCompositionAudio(
   if (mastering.mode === "normalize" && measurement.lufs !== null) {
     parameters = `loudnorm=I=${target.lufs}:TP=${target.truePeak}:LRA=${target.lra}:measured_I=${measurement.lufs}:measured_TP=${measurement.truePeak}:measured_LRA=${measurement.lra}:measured_thresh=${measurement.threshold}:offset=${measurement.offset}:linear=true:print_format=json`;
   }
-  const limiter =
-    (mastering.mode === "normalize"
+  const limiter = (
+    mastering.mode === "normalize"
       ? !("limiter" in mastering) || mastering.limiter !== false
-      : "limiter" in mastering && mastering.limiter)
-      // AAC can add inter-sample peaks after the PCM limiter. Limit at -1.5
+      : "limiter" in mastering && mastering.limiter
+  )
+    ? // AAC can add inter-sample peaks after the PCM limiter. Limit at -1.5
       // dBTP (or the stricter authored target) after 4x oversampling so the
       // encoded delivery remains below the -1 dBTP commercial ceiling.
-      ? `aresample=192000,alimiter=limit=${10 ** (Math.min(target.truePeak, -1.5) / 20)}:level=0:latency=1,aresample=48000`
-      : undefined;
+      `aresample=192000,alimiter=limit=${10 ** (Math.min(target.truePeak, -1.5) / 20)}:level=0:latency=1,aresample=48000`
+    : undefined;
   let file = bed,
     secondPass = "";
   if (parameters || limiter) {
@@ -214,15 +200,14 @@ export async function prepareCompositionAudio(
       {
         signal,
         timeoutMs: 0,
-        onStderr: (b) => {
+        onStderr: b => {
           secondPass = (secondPass + b.toString()).slice(-10000);
         },
       },
     );
   }
   const normalization = parameters
-    ? JSON.parse(secondPass.match(/\{\s*"input_i"[\s\S]*?\}/)?.[0] ?? "{}")
-        .normalization_type
+    ? JSON.parse(secondPass.match(/\{\s*"input_i"[\s\S]*?\}/)?.[0] ?? "{}").normalization_type
     : mastering.mode === "normalize"
       ? "silence_bypass"
       : "bypass";
@@ -238,36 +223,51 @@ export async function prepareCompositionAudio(
     cacheHit: false,
   };
   if (cache) {
-    await compositionCache(cacheDir!).publish(path.relative(cacheDir!, cache), [path.relative(cacheDir!, cache + ".wav"), path.relative(cacheDir!, cache + ".json")], (await fs.stat(file)).size + Buffer.byteLength(JSON.stringify(receipt)), cacheMaxBytes, async () => {
-    await fs.mkdir(path.dirname(cache), { recursive: true });
-    const wav = cache + "." + randomUUID() + ".wav.tmp",
-      json = cache + "." + randomUUID() + ".json.tmp";
-    let linkedWav = false, linkedJson = false;
-    try {
-      await fs.copyFile(file, wav, 1);
-      await syncFile(wav);
-      await fs.link(wav, cache + ".wav").then(() => { linkedWav = true; }).catch((e) => {
-        if (e.code !== "EEXIST") throw e;
-      });
-      if ((await fileHash(cache + ".wav")) !== receipt.masterSha256)
-        throw Error(
-          "音频母带缓存校验失败；使用 cacheMode=bypass 重新渲染，未覆盖缓存",
-        );
-      await fs.writeFile(json, JSON.stringify(receipt), {
-        flag: "wx",
-        mode: 0o600,
-      });
-      await fs.link(json, cache + ".json").then(() => { linkedJson = true; }).catch((e) => {
-        if (e.code !== "EEXIST") throw e;
-      });
-    } catch (error) {
-      if (linkedWav && !linkedJson) await fs.rm(cache + ".wav", { force: true });
-      throw error;
-    } finally {
-      await fs.rm(wav, { force: true });
-      await fs.rm(json, { force: true });
-    }
-    });
+    await compositionCache(cacheDir!).publish(
+      path.relative(cacheDir!, cache),
+      [path.relative(cacheDir!, cache + ".wav"), path.relative(cacheDir!, cache + ".json")],
+      (await fs.stat(file)).size + Buffer.byteLength(JSON.stringify(receipt)),
+      cacheMaxBytes,
+      async () => {
+        await fs.mkdir(path.dirname(cache), { recursive: true });
+        const wav = cache + "." + randomUUID() + ".wav.tmp",
+          json = cache + "." + randomUUID() + ".json.tmp";
+        let linkedWav = false,
+          linkedJson = false;
+        try {
+          await fs.copyFile(file, wav, 1);
+          await syncFile(wav);
+          await fs
+            .link(wav, cache + ".wav")
+            .then(() => {
+              linkedWav = true;
+            })
+            .catch(e => {
+              if (e.code !== "EEXIST") throw e;
+            });
+          if ((await fileHash(cache + ".wav")) !== receipt.masterSha256)
+            throw Error("音频母带缓存校验失败；使用 cacheMode=bypass 重新渲染，未覆盖缓存");
+          await fs.writeFile(json, JSON.stringify(receipt), {
+            flag: "wx",
+            mode: 0o600,
+          });
+          await fs
+            .link(json, cache + ".json")
+            .then(() => {
+              linkedJson = true;
+            })
+            .catch(e => {
+              if (e.code !== "EEXIST") throw e;
+            });
+        } catch (error) {
+          if (linkedWav && !linkedJson) await fs.rm(cache + ".wav", { force: true });
+          throw error;
+        } finally {
+          await fs.rm(wav, { force: true });
+          await fs.rm(json, { force: true });
+        }
+      },
+    );
   }
   return { ...receipt, file };
 }

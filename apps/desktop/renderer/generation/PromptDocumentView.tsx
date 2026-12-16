@@ -38,15 +38,14 @@ export function PromptDocumentView({
   let invalid = false;
   if (document) {
     try {
-      if (promptDocumentText(document) !== prompt)
-        throw new Error("Prompt projection mismatch");
+      if (promptDocumentText(document) !== prompt) throw new Error("Prompt projection mismatch");
       mentions = resolvePromptReferences(document, references ?? []);
     } catch {
       valid = undefined;
       invalid = true;
     }
   }
-  const byPart = new Map(mentions.map((mention) => [mention.partId, mention]));
+  const byPart = new Map(mentions.map(mention => [mention.partId, mention]));
   const roles = {
     reference: "promptDocument.reference",
     "first-frame": "reference.first",
@@ -59,22 +58,18 @@ export function PromptDocumentView({
       position,
       role: t(roles[reference.role]),
       source: t("promptDocument.source", { id: reference.sourceNodeId }),
-      input: reference.assetId ? t("promptDocument.asset", { id: reference.assetId })
+      input: reference.assetId
+        ? t("promptDocument.asset", { id: reference.assetId })
         : t(reference.text !== undefined ? "promptDocument.snapshot" : "promptDocument.upstream"),
     });
   };
   const Element = as;
   return (
     <>
-      <Element
-        className="prompt-document-view"
-        aria-label={label}
-        tabIndex={as === "pre" ? 0 : undefined}
-      >
+      <Element className="prompt-document-view" aria-label={label} tabIndex={as === "pre" ? 0 : undefined}>
         {valid && valid.parts.length
           ? valid.parts.map((part, index) => {
-              if (part.type === "text")
-                return <Fragment key={`text:${index}`}>{part.text}</Fragment>;
+              if (part.type === "text") return <Fragment key={`text:${index}`}>{part.text}</Fragment>;
               const mention = byPart.get(part.id)!;
               return (
                 <span
@@ -82,16 +77,14 @@ export function PromptDocumentView({
                   className="prompt-document-reference"
                   data-prompt-mention={part.id}
                   data-reference-status={mention.status}
-                  data-input-position={
-                    mention.status === "resolved" ? mention.position : undefined
-                  }
+                  data-input-position={mention.status === "resolved" ? mention.position : undefined}
                   title={detail(mention)}
-                  aria-label={t("promptDocument.chipAria", { label: part.label || t("promptDocument.unnamed"), detail: detail(mention) })}
+                  aria-label={t("promptDocument.chipAria", {
+                    label: part.label || t("promptDocument.unnamed"),
+                    detail: detail(mention),
+                  })}
                 >
-                  <span
-                    aria-hidden="true"
-                    className="prompt-document-reference-number"
-                  >
+                  <span aria-hidden="true" className="prompt-document-reference-number">
                     @{mention.status === "resolved" ? mention.position : "!"}
                   </span>
                   <span>{part.label || t("promptDocument.unnamed")}</span>
@@ -107,7 +100,7 @@ export function PromptDocumentView({
       )}
       {showMapping && mentions.length > 0 && (
         <ol className="prompt-document-mapping" aria-label={mappingLabel ?? t("promptDocument.mapping")}>
-          {mentions.map((mention) => (
+          {mentions.map(mention => (
             <li key={mention.partId} data-reference-status={mention.status}>
               <span>{mention.label || t("promptDocument.unnamed")}</span>
               <span>{detail(mention)}</span>

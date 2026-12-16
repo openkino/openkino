@@ -10,9 +10,8 @@ const child = spawn(electron, ["."], {
   env: { ...process.env, VITE_DEV_SERVER_URL: "http://127.0.0.1:5178" },
   stdio: "inherit",
 });
-child.on("exit", async (code) => {
+child.on("exit", async code => {
   await server.close();
   process.exit(code ?? 0);
 });
-for (const signal of ["SIGINT", "SIGTERM"])
-  process.on(signal, () => child.kill(signal));
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));

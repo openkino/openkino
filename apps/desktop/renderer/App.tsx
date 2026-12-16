@@ -16,9 +16,9 @@ import { ProjectActions, openProjectActions } from "./canvas/ProjectActions";
 import { homeProjectName, readAgentEntry, saveAgentEntry, type AgentEntryRequest } from "./home/home-onboarding";
 import type { SettingsPage } from "./settings/SettingsModal";
 import { CloudPanel, CloudTopActions } from "./settings/CloudPanel";
-import { PlatformAccountDropdown } from './settings/PlatformAccountDropdown';
-import { PlatformCreditsModal, type CreditsTab } from './settings/PlatformCreditsModal';
-import { canvasLinkScheme } from '../../../packages/shared/domain/canvas-link';
+import { PlatformAccountDropdown } from "./settings/PlatformAccountDropdown";
+import { PlatformCreditsModal, type CreditsTab } from "./settings/PlatformCreditsModal";
+import { canvasLinkScheme } from "../../../packages/shared/domain/canvas-link";
 import { useRecentNodes } from "./canvas/use-recent-nodes";
 import { ExternalAgentEntry, copyAgentConnection } from "./agent-chat/ExternalAgentConnection";
 import { ExternalAgentActivity } from "./agent-chat/ExternalAgentActivity";
@@ -81,7 +81,9 @@ const SettingsModal = lazy(() => import("./settings/SettingsModal").then(m => ({
 const PlatformPanel = lazy(() => import("./settings/PlatformPanel").then(m => ({ default: m.PlatformPanel })));
 const LocalMediaDialog = lazy(() => import("./settings/LocalMediaDialog").then(m => ({ default: m.LocalMediaDialog })));
 const ImageEditor = lazy(() => import("./editor/ImageEditor").then(m => ({ default: m.ImageEditor })));
-const ProductionPlanDialog = lazy(() => import("./editor/ProductionPlanDialog").then(m => ({ default: m.ProductionPlanDialog })));
+const ProductionPlanDialog = lazy(() =>
+  import("./editor/ProductionPlanDialog").then(m => ({ default: m.ProductionPlanDialog })),
+);
 const MediaVersions = lazy(() => import("./media/MediaVersions").then(m => ({ default: m.MediaVersions })));
 const VideoEditor = lazy(() => import("./editor/VideoEditor").then(m => ({ default: m.VideoEditor })));
 const AudioEditor = lazy(() => import("./editor/AudioEditor").then(m => ({ default: m.AudioEditor })));
@@ -117,8 +119,7 @@ export type Dispatch = (
   command: Command,
   expected?: Parameters<NativeAPI["dispatch"]>[1],
 ) => Promise<Project | undefined>;
-export type DrawerName =
-  "search" | "assets" | "templates" | "elements" | "trash" | "favorites" | "edits";
+export type DrawerName = "search" | "assets" | "templates" | "elements" | "trash" | "favorites" | "edits";
 
 const removesDraftOwner = (command: Command): boolean =>
   ["delete_nodes", "undo", "redo"].includes(command.type) ||
@@ -136,10 +137,13 @@ export function App() {
   const [selection, setSelection] = useState<string[]>([]);
   const selectedForRecency = useRef(selection);
   selectedForRecency.current = selection;
-  const selectRecentNodes = useCallback((ids: string[]) => {
-    touchRecentNodes(ids.filter(id => !selectedForRecency.current.includes(id)).reverse());
-    setSelection(ids);
-  }, [touchRecentNodes]);
+  const selectRecentNodes = useCallback(
+    (ids: string[]) => {
+      touchRecentNodes(ids.filter(id => !selectedForRecency.current.includes(id)).reverse());
+      setSelection(ids);
+    },
+    [touchRecentNodes],
+  );
   const workspaceRef = useRef<HTMLElement>(null);
   const canvasPicking = useElementCanvasPicker(project);
   const [viewport, setViewport] = useState<Viewport>({
@@ -166,27 +170,49 @@ export function App() {
   const [homeSection, setHomeSection] = useState(initialNavigation.homeSection);
   // The window's project tabs (ids, strip order). Showing a project's canvas opens its tab.
   const [openTabs, setOpenTabs] = useState(initialNavigation.tabs);
-  useEffect(() => saveWindowNavigation({ homeOpen, agentOpen, homeSection, tabs: openTabs }), [homeOpen, agentOpen, homeSection, openTabs]);
+  useEffect(
+    () => saveWindowNavigation({ homeOpen, agentOpen, homeSection, tabs: openTabs }),
+    [homeOpen, agentOpen, homeSection, openTabs],
+  );
   const hasTabs = openTabs.length > 0;
   const shownProjectId = homeOpen ? undefined : project?.id;
   useEffect(() => {
-    if (shownProjectId) setOpenTabs(tabs => tabs.includes(shownProjectId) ? tabs : [...tabs, shownProjectId]);
+    if (shownProjectId) setOpenTabs(tabs => (tabs.includes(shownProjectId) ? tabs : [...tabs, shownProjectId]));
   }, [shownProjectId]);
   const [agentEntry, setAgentEntry] = useState<AgentEntryRequest>();
   const [agentCreationRequest, setAgentCreationRequest] = useState<AgentCreationRequest>();
   // The home task's model, readable by the new project's panel before newProject
   // resolves: the main process announces the new project before its IPC reply.
-  const [homeTaskModel, setHomeTaskModel] = useState<import('./home/home-models').HomeAgentModel>();
+  const [homeTaskModel, setHomeTaskModel] = useState<import("./home/home-models").HomeAgentModel>();
   const [homeRefresh, setHomeRefresh] = useState(0);
   useEffect(() => window.studio.onToggleAgentPanel?.(() => setAgentOpen(value => !value)), []);
   // A chat started elsewhere (an outside Agent, a reply form) shows over Home too: the user needs to see it run.
-  useEffect(() => window.studio.onAgentShowChat?.((projectId) => { if (projectRef.current?.id === projectId) { setHomeOpen(false); setAgentOpen(true); } }), []);
+  useEffect(
+    () =>
+      window.studio.onAgentShowChat?.(projectId => {
+        if (projectRef.current?.id === projectId) {
+          setHomeOpen(false);
+          setAgentOpen(true);
+        }
+      }),
+    [],
+  );
   // The editor's own dock asks for the same connect dialog as the canvas dock.
-  useEffect(() => window.studio.onOpenExternalAgent?.(() => document.querySelector<HTMLButtonElement>(".undo-tools .external-agent-entry")!.click()), []);
-  useEffect(() => window.studio.onFocusAgentComposer?.(() => {
-    setAgentOpen(true);
-    setAgentFocusRequest(value => value + 1);
-  }), []);
+  useEffect(
+    () =>
+      window.studio.onOpenExternalAgent?.(() =>
+        document.querySelector<HTMLButtonElement>(".undo-tools .external-agent-entry")!.click(),
+      ),
+    [],
+  );
+  useEffect(
+    () =>
+      window.studio.onFocusAgentComposer?.(() => {
+        setAgentOpen(true);
+        setAgentFocusRequest(value => value + 1);
+      }),
+    [],
+  );
   const [imageVersions, setImageVersions] = useState<{ projectId: string; nodeId: string }>();
   const [drawer, setDrawer] = useState<DrawerName | null>(null);
   const [subjectPicker, setSubjectPicker] = useState<{ projectId: string; targetNodeId: string }>();
@@ -203,28 +229,38 @@ export function App() {
   const setOpenEdit = (nodeId: string | undefined) => {
     updateAgentView(nodeId === undefined ? { type: "close" } : { type: "open", nodeId });
   };
-  useEffect(() => { if (!agentRunning) updateAgentView({ type: "idle" }); }, [agentRunning]);
+  useEffect(() => {
+    if (!agentRunning) updateAgentView({ type: "idle" });
+  }, [agentRunning]);
   const [editIntent, setEditIntent] = useState<{ export?: boolean }>();
-  useEffect(() => window.studio.onEditNodeEvent?.(event => {
-    if (event.projectId !== projectRef.current?.id) return;
-    // open_edit is an explicit request to show the editor; on the home screen it must not resolve invisibly.
-    if (event.type === "open") { setHomeOpen(false); updateAgentView({ type: "reveal", nodeId: event.nodeId }); }
-    else if (event.type === "close") setOpenEdit(undefined);
-    else if (event.type === "exported") setNotice({ id: "desktop.exportSaved", values: { version: event.version } });
-  }), []);
+  useEffect(
+    () =>
+      window.studio.onEditNodeEvent?.(event => {
+        if (event.projectId !== projectRef.current?.id) return;
+        // open_edit is an explicit request to show the editor; on the home screen it must not resolve invisibly.
+        if (event.type === "open") {
+          setHomeOpen(false);
+          updateAgentView({ type: "reveal", nodeId: event.nodeId });
+        } else if (event.type === "close") setOpenEdit(undefined);
+        else if (event.type === "exported")
+          setNotice({ id: "desktop.exportSaved", values: { version: event.version } });
+      }),
+    [],
+  );
   // A browser tab opened beside an Agent can connect after its open_edit event went out: ask once the project is here.
   useEffect(() => {
     if (!browserCanvas || !project?.id) return;
     const projectId = project.id;
     void window.studio.mirroredEdit?.().then(edit => {
-      if (edit && projectRef.current?.id === projectId) { setHomeOpen(false); setOpenEdit(edit.nodeId); }
+      if (edit && projectRef.current?.id === projectId) {
+        setHomeOpen(false);
+        setOpenEdit(edit.nodeId);
+      }
     });
   }, [project?.id]);
   const [assetsInitialTab, setAssetsInitialTab] = useState<AssetsTab>("canvas");
-  const [historyExpandedProject, setHistoryExpandedProject] =
-    useState<string>();
-  const historyExpanded =
-    drawer === "assets" && historyExpandedProject === project?.id;
+  const [historyExpandedProject, setHistoryExpandedProject] = useState<string>();
+  const historyExpanded = drawer === "assets" && historyExpandedProject === project?.id;
   const [elementSeed, setElementSeed] = useState<{
     projectId: string;
     element: ElementRecord;
@@ -242,8 +278,11 @@ export function App() {
   const [creditsCenterTab, setCreditsCenterTab] = useState<CreditsTab>();
   const openCreditsCenter = useCallback((tab: CreditsTab = "topup") => setCreditsCenterTab(tab), []);
   const [settingsPage, setSettingsPage] = useState<SettingsPage>();
-  const openSettings = useCallback((page?: SettingsPage) => { setSettingsPage(page); setSettingsOpen(true); }, []);
-  const [platformOpen,setPlatformOpen]=useState(false);
+  const openSettings = useCallback((page?: SettingsPage) => {
+    setSettingsPage(page);
+    setSettingsOpen(true);
+  }, []);
+  const [platformOpen, setPlatformOpen] = useState(false);
   const [cloudOpen, setCloudOpen] = useState<"backup" | "share" | undefined>();
   const drawerRef = useRef(drawer);
   drawerRef.current = drawer;
@@ -252,17 +291,23 @@ export function App() {
   const setBrowserOpen = useCallback((open: boolean) => {
     const id = projectRef.current?.id;
     if (!id) return;
-    setBrowserOpenProjects(current => current[id] === open ? current : { ...current, [id]: open });
+    setBrowserOpenProjects(current => (current[id] === open ? current : { ...current, [id]: open }));
   }, []);
-  const requestBrowserOpen = useCallback(async (open: boolean): Promise<boolean> => {
-    if (!open) { setBrowserOpen(false); return true; }
-    if (drawerRef.current) {
-      const ok = await closeDrawerRef.current();
-      if (!ok) return false;
-    }
-    setBrowserOpen(true);
-    return true;
-  }, [setBrowserOpen]);
+  const requestBrowserOpen = useCallback(
+    async (open: boolean): Promise<boolean> => {
+      if (!open) {
+        setBrowserOpen(false);
+        return true;
+      }
+      if (drawerRef.current) {
+        const ok = await closeDrawerRef.current();
+        if (!ok) return false;
+      }
+      setBrowserOpen(true);
+      return true;
+    },
+    [setBrowserOpen],
+  );
   const appBrowserEnabled = !browserCanvas && typeof window.studio.appBrowser === "function";
   const appBrowserState = useAppBrowserState(project?.id, appBrowserEnabled);
   const prevBrowserTabCountRef = useRef<{ projectId: string; count: number }>({ projectId: "", count: 0 });
@@ -271,7 +316,7 @@ export function App() {
     if (!pid || appBrowserState.projectId !== pid) return;
     const prev = prevBrowserTabCountRef.current;
     if (prev.projectId === pid && prev.count > 0 && appBrowserState.tabs.length === 0) {
-      setBrowserOpenProjects(current => current[pid] ? { ...current, [pid]: false } : current);
+      setBrowserOpenProjects(current => (current[pid] ? { ...current, [pid]: false } : current));
     }
     prevBrowserTabCountRef.current = { projectId: pid, count: appBrowserState.tabs.length };
   }, [project?.id, appBrowserState.projectId, appBrowserState.tabs.length]);
@@ -286,9 +331,19 @@ export function App() {
     const offSettings = window.studio.onAppBrowserOpenSettings?.(() => {
       openSettings("browser");
     });
-    return () => { offOpen?.(); offSettings?.(); };
+    return () => {
+      offOpen?.();
+      offSettings?.();
+    };
   }, [appBrowserEnabled, openSettings, requestBrowserOpen]);
-  const browserActive = appBrowserEnabled && Boolean(browserOpenProjects[project?.id ?? ""]) && appBrowserState.tabs.length > 0 && !homeOpen && !openEdit && !canvasPicking.active && !drawer;
+  const browserActive =
+    appBrowserEnabled &&
+    Boolean(browserOpenProjects[project?.id ?? ""]) &&
+    appBrowserState.tabs.length > 0 &&
+    !homeOpen &&
+    !openEdit &&
+    !canvasPicking.active &&
+    !drawer;
   const [cloudIntent, setCloudIntent] = useState<"publish-selection">();
   // Locating is blocked while the cloud panel is open, so close it first and locate after it unmounts.
   const [cloudLocate, setCloudLocate] = useState<string>();
@@ -297,7 +352,7 @@ export function App() {
     setCloudLocate(undefined);
     void locateNode(cloudLocate);
   }, [cloudOpen, cloudLocate]);
-  useEffect(()=>window.studio.onOpenPlatformAccount?.(()=>setPlatformOpen(true)),[]);
+  useEffect(() => window.studio.onOpenPlatformAccount?.(() => setPlatformOpen(true)), []);
   const [settingsIntent, setSettingsIntent] = useState<GenerationSetupIntent>();
   const [projectMenu, setProjectMenu] = useState(false);
   const [showAllProjects, setShowAllProjects] = useState(false);
@@ -310,13 +365,18 @@ export function App() {
     if (!projectMenu) return;
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) { event.stopPropagation(); return; }
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
+        event.stopPropagation();
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       const ownedFocus = projectMenuContainer.current?.querySelector('[role="menu"]')?.contains(document.activeElement);
-      const externalFocus = document.activeElement instanceof HTMLElement && !ownedFocus ? document.activeElement : undefined;
+      const externalFocus =
+        document.activeElement instanceof HTMLElement && !ownedFocus ? document.activeElement : undefined;
       setProjectMenu(false);
-      if (ownedFocus && projectMenuOpener.current?.isConnected) projectMenuOpener.current.focus({ preventScroll: true });
+      if (ownedFocus && projectMenuOpener.current?.isConnected)
+        projectMenuOpener.current.focus({ preventScroll: true });
       if (externalFocus) queueMicrotask(() => externalFocus.focus({ preventScroll: true }));
     };
     const pointer = (event: PointerEvent) => {
@@ -324,33 +384,46 @@ export function App() {
     };
     window.addEventListener("keydown", key, true);
     window.addEventListener("pointerdown", pointer, true);
-    return () => { window.removeEventListener("keydown", key, true); window.removeEventListener("pointerdown", pointer, true); };
+    return () => {
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("pointerdown", pointer, true);
+    };
   }, [projectMenu]);
-  const toggleProjectMenu = (opener: HTMLButtonElement) => { projectMenuOpener.current = opener; setProjectMenu((open) => !open); };
+  const toggleProjectMenu = (opener: HTMLButtonElement) => {
+    projectMenuOpener.current = opener;
+    setProjectMenu(open => !open);
+  };
   useEffect(() => {
     if (projectMenu) return;
     setShowAllProjects(false);
     setProjectQuery("");
   }, [projectMenu]);
-  const [recentProjects, setRecentProjects] = useState<
-    Awaited<ReturnType<typeof window.studio.listProjects>>
-  >([]);
+  const [recentProjects, setRecentProjects] = useState<Awaited<ReturnType<typeof window.studio.listProjects>>>([]);
   const [notice, setNotice] = useState<AppNotice>();
   const projectDeleteLock = useRef(false);
   const deleteProject = async (id: string, source?: "home") => {
     if (projectDeleteLock.current) return false;
     projectDeleteLock.current = true;
     try {
-      if (!await window.studio.deleteProject(id, source)) return false;
+      if (!(await window.studio.deleteProject(id, source))) return false;
       setRecentProjects(projects => projects.filter(item => item.id !== id));
       setOpenTabs(tabs => tabs.filter(tab => tab !== id));
-      if (projectRef.current?.id === id) { setProjectMenu(false); setHomeOpen(true); }
+      if (projectRef.current?.id === id) {
+        setProjectMenu(false);
+        setHomeOpen(true);
+      }
       setHomeRefresh(value => value + 1);
       return true;
     } catch (error) {
-      notify(error instanceof Error ? error.message.replace(/^Error invoking remote method 'studio:deleteProject': (Error: )?/, "") : String(error));
+      notify(
+        error instanceof Error
+          ? error.message.replace(/^Error invoking remote method 'studio:deleteProject': (Error: )?/, "")
+          : String(error),
+      );
       return false;
-    } finally { projectDeleteLock.current = false; }
+    } finally {
+      projectDeleteLock.current = false;
+    }
   };
   const [fatal, setFatal] = useState("");
   const [preparingClose, setPreparingClose] = useState(false);
@@ -358,13 +431,10 @@ export function App() {
   const focusBeforeClose = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!window.studio) return;
-    const removePrepare = window.studio.onBeforeClose(() =>
-      closeHandler.current(),
-    );
+    const removePrepare = window.studio.onBeforeClose(() => closeHandler.current());
     const removeCancel = window.studio.onCloseCancelled(() => {
       setPreparingClose(false);
-      if (focusBeforeClose.current?.isConnected)
-        focusBeforeClose.current.focus();
+      if (focusBeforeClose.current?.isConnected) focusBeforeClose.current.focus();
     });
     return () => {
       removePrepare();
@@ -375,7 +445,11 @@ export function App() {
   const [productionPlan, setProductionPlan] = useState<{ projectId: string; nodeId?: string }>();
   const [videoEditId, setVideoEditId] = useState<string>();
   const [audioEditId, setAudioEditId] = useState<string>();
-  const [localMedia,setLocalMedia]=useState<{projectId:string;nodeId:string;operation:LocalMediaDialogOperation}>();
+  const [localMedia, setLocalMedia] = useState<{
+    projectId: string;
+    nodeId: string;
+    operation: LocalMediaDialogOperation;
+  }>();
   const [generationNavigatorHost, setGenerationNavigatorHost] = useState<HTMLDivElement | null>(null);
   const [previewId, setPreviewId] = useState<{
     nodeId: string;
@@ -393,7 +467,8 @@ export function App() {
   const projectRef = useRef(project);
   // The folder the canvas is inside; what the user creates there belongs to it. A folder unfolded or deleted meanwhile is the board.
   const [openFolderId, setOpenFolderId] = useState<string>();
-  const viewFolderId = openFolderId && project?.nodes.some(node => node.id === openFolderId && isFolder(node)) ? openFolderId : undefined;
+  const viewFolderId =
+    openFolderId && project?.nodes.some(node => node.id === openFolderId && isFolder(node)) ? openFolderId : undefined;
   const viewFolderRef = useRef(viewFolderId);
   viewFolderRef.current = viewFolderId;
   useEffect(() => setOpenFolderId(undefined), [project?.id]);
@@ -428,9 +503,7 @@ export function App() {
       overlay: organizationOverlay,
       epoch: organizationScope.current.epoch + 1,
     };
-  const organizationBusy = useRef<{ epoch: number; token: object } | undefined>(
-    undefined,
-  );
+  const organizationBusy = useRef<{ epoch: number; token: object } | undefined>(undefined);
   const organizationMounted = useRef(true);
   const organizationBlocked = useRef(false);
   organizationBlocked.current =
@@ -520,18 +593,18 @@ export function App() {
     });
     window.studio
       .loadProject()
-      .then((p) => {
+      .then(p => {
         if (!active || observedEvents) return;
         receive(p);
         setViewport(p.viewport);
       })
-      .catch((e) => {
+      .catch(e => {
         if (active && !observedEvents) setFatal(String(e));
       });
     window.studio
       .getSettings()
       .then(setSettings)
-      .catch((e) => notify(String(e)));
+      .catch(e => notify(String(e)));
     const unsubscribeSettings = window.studio.onSettingsChanged?.(setSettings);
     return () => {
       active = false;
@@ -556,14 +629,11 @@ export function App() {
           throw new Error("画布已切换；旧编辑未应用到其他项目。");
         if (command.type === "delete_nodes") {
           const snapshot = projectRef.current;
-          if (!await nodeDeletion.confirmDeletion(snapshot, command.ids)) return;
+          if (!(await nodeDeletion.confirmDeletion(snapshot, command.ids))) return;
           if (projectRef.current?.id !== snapshot.id || projectRef.current.revision !== snapshot.revision)
             throw new Error("画布已变化，请重新选择要删除的节点。");
         }
-        if (
-          removesDraftOwner(command) &&
-          !(await flushProjectDrafts(boundProjectId))
-        )
+        if (removesDraftOwner(command) && !(await flushProjectDrafts(boundProjectId)))
           throw new Error("还有未保存或冲突的输入，不能删除节点或切换历史。");
         const p = await window.studio.dispatch(
           viewFolderRef.current ? placeNewNodesIn(command, viewFolderRef.current) : command,
@@ -578,20 +648,25 @@ export function App() {
     [receive, notify, project?.id, nodeDeletion.confirmDeletion],
   );
   useImageNodeFit(project, dispatch);
-  const persistViewport = useCallback(async (pending: NonNullable<typeof pendingViewport.current>) => {
-    if (pending.save) return pending.save;
-    pending.save = dispatch({ type: "set_viewport", viewport: pending.viewport }, { projectId: pending.projectId })
-      .then(saved => {
+  const persistViewport = useCallback(
+    async (pending: NonNullable<typeof pendingViewport.current>) => {
+      if (pending.save) return pending.save;
+      pending.save = dispatch(
+        { type: "set_viewport", viewport: pending.viewport },
+        { projectId: pending.projectId },
+      ).then(saved => {
         if (saved && pendingViewport.current === pending) pendingViewport.current = undefined;
         if (!saved) pending.save = undefined;
         return Boolean(saved);
       });
-    return pending.save;
-  }, [dispatch]);
+      return pending.save;
+    },
+    [dispatch],
+  );
   const flushViewport = async () => {
     clearTimeout(viewportTimer.current);
     const pending = pendingViewport.current;
-    return !pending || await persistViewport(pending);
+    return !pending || (await persistViewport(pending));
   };
   const changeView = useCallback(
     (v: Viewport) => {
@@ -611,16 +686,17 @@ export function App() {
     [persistViewport],
   );
   useEffect(() => () => clearTimeout(viewportTimer.current), []);
-  useEffect(() => window.studio.onCanvasPrepareEdit?.(async (projectId, annotationOperationId) => {
-    if (projectRef.current?.id !== projectId) return "unavailable";
-    const result = await prepareProjectDraftsForAgentWrite(projectId, annotationOperationId);
-    return projectRef.current?.id === projectId ? result : "unavailable";
-  }), []);
+  useEffect(
+    () =>
+      window.studio.onCanvasPrepareEdit?.(async (projectId, annotationOperationId) => {
+        if (projectRef.current?.id !== projectId) return "unavailable";
+        const result = await prepareProjectDraftsForAgentWrite(projectId, annotationOperationId);
+        return projectRef.current?.id === projectId ? result : "unavailable";
+      }),
+    [],
+  );
   closeHandler.current = async () => {
-    focusBeforeClose.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
+    focusBeforeClose.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     focusBeforeClose.current?.blur();
     setPreparingClose(true);
     if (!project) return false;
@@ -637,14 +713,14 @@ export function App() {
     setProjectListError(false);
     void window.studio
       .listProjects()
-      .then((projects) => {
+      .then(projects => {
         if (!active) return;
         setRecentProjects(projects);
         // Tabs of projects deleted elsewhere close once the list is known.
         setOpenTabs(tabs => tabs.filter(id => id === projectRef.current?.id || projects.some(item => item.id === id)));
         setProjectListReady(true);
       })
-      .catch((e) => {
+      .catch(e => {
         if (!active) return;
         setRecentProjects([]);
         setProjectListReady(true);
@@ -663,7 +739,10 @@ export function App() {
         if (active) setRecentProjects(projects);
       });
     });
-    return () => { active = false; unsubscribe?.(); };
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
   }, [hasTabs]);
   const load = (p: Project | null, entry?: AgentEntryRequest) => {
     if (!p) return;
@@ -722,25 +801,26 @@ export function App() {
         return true;
       })();
       drawerChangeInFlight.current = operation;
-      try { return await operation; }
-      finally {
+      try {
+        return await operation;
+      } finally {
         if (drawerChangeInFlight.current === operation) drawerChangeInFlight.current = undefined;
       }
     },
     [notify, drawer, setBrowserOpen],
   );
   closeDrawerRef.current = () => changeDrawer(null);
-  useDrawerEscape(Boolean(drawer) && !homeOpen && !canvasPicking.active && !preparingClose,
-    () => changeDrawer(null));
-  const switchProject = async (operation: () => Promise<Project | null>, entry?: () => AgentEntryRequest | undefined) => {
+  useDrawerEscape(Boolean(drawer) && !homeOpen && !canvasPicking.active && !preparingClose, () => changeDrawer(null));
+  const switchProject = async (
+    operation: () => Promise<Project | null>,
+    entry?: () => AgentEntryRequest | undefined,
+  ) => {
     if (switchingProject.current || !project) return false;
     switchingProject.current = true;
     try {
-      if (!(await flushProjectDrafts(project.id)))
-        throw new Error("尚有未保存或冲突的输入，请处理后再切换画布。");
+      if (!(await flushProjectDrafts(project.id))) throw new Error("尚有未保存或冲突的输入，请处理后再切换画布。");
       clearTimeout(viewportTimer.current);
-      if (!(await flushViewport()))
-        throw new Error("当前画布位置未能保存，请重试。");
+      if (!(await flushViewport())) throw new Error("当前画布位置未能保存，请重试。");
       const next = await operation();
       if (!next) return false;
       load(next, entry?.());
@@ -753,8 +833,10 @@ export function App() {
     }
   };
   const openHome = async () => {
-    if (switchingProject.current || !project || !await flushProjectDrafts(project.id) || !await flushViewport()) return false;
-    setProjectMenu(false); setHomeOpen(true);
+    if (switchingProject.current || !project || !(await flushProjectDrafts(project.id)) || !(await flushViewport()))
+      return false;
+    setProjectMenu(false);
+    setHomeOpen(true);
     return true;
   };
   const activateTab = (id: string) => {
@@ -765,60 +847,99 @@ export function App() {
     else void switchProject(() => window.studio.selectProject(id));
   };
   const closeTab = async (id: string) => {
-    if (id === project?.id && !homeOpen && !await openHome()) return;
+    if (id === project?.id && !homeOpen && !(await openHome())) return;
     setOpenTabs(tabs => tabs.filter(tab => tab !== id));
   };
-  const moveTab = (id: string, index: number) => setOpenTabs(tabs => {
-    const rest = tabs.filter(tab => tab !== id);
-    rest.splice(Math.min(index, rest.length), 0, id);
-    return rest;
-  });
-  useEffect(() => window.studio.onSkillDraft?.(() => { void openHome(); }), []);
+  const moveTab = (id: string, index: number) =>
+    setOpenTabs(tabs => {
+      const rest = tabs.filter(tab => tab !== id);
+      rest.splice(Math.min(index, rest.length), 0, id);
+      return rest;
+    });
+  useEffect(
+    () =>
+      window.studio.onSkillDraft?.(() => {
+        void openHome();
+      }),
+    [],
+  );
   const enterAgentTask = (text: string, submit = false) => {
     if (!projectRef.current) return;
     const request = { id: uid(), projectId: projectRef.current.id, text, submit };
-    try { saveAgentEntry(request); } catch { notify("无法保存任务恢复副本，请保留原文。"); return; }
-    setAgentEntry(request); setAgentOpen(true);
+    try {
+      saveAgentEntry(request);
+    } catch {
+      notify("无法保存任务恢复副本，请保留原文。");
+      return;
+    }
+    setAgentEntry(request);
+    setAgentOpen(true);
   };
   const referenceNodesToAgent = useCallback((nodeIds: string[]) => {
     const current = projectRef.current;
     if (!current || !nodeIds.length) return;
     const valid = [...new Set(nodeIds)].filter(id => current.nodes.some(node => node.id === id));
     if (!valid.length) return;
-    setAgentCreationRequest({ id: uid(), projectId: current.id, title: "", prompt: "", submit: false, append: true, nodeIds: valid });
+    setAgentCreationRequest({
+      id: uid(),
+      projectId: current.id,
+      title: "",
+      prompt: "",
+      submit: false,
+      append: true,
+      nodeIds: valid,
+    });
     setAgentOpen(true);
   }, []);
-  const submitHomeTask = async (text: string, model?: import('./home/home-models').HomeAgentModel, options?: import('../../../packages/shared/domain/home-composer').HomeTaskOptions) => {
+  const submitHomeTask = async (
+    text: string,
+    model?: import("./home/home-models").HomeAgentModel,
+    options?: import("../../../packages/shared/domain/home-composer").HomeTaskOptions,
+  ) => {
     let request: AgentEntryRequest | undefined;
-    const opened = await switchProject(async () => {
-      setHomeTaskModel(model);
-      let next = await window.studio.newProject(options?.name ?? homeProjectName(text));
-      const id = uid();
-      request = { id, projectId: next.id, text, submit: true, ...(model ? { model } : {}) };
-      // Persist recovery before handing the user's explicit send to the Agent.
-      saveAgentEntry(request);
-      if (options?.paths?.length) {
-        try {
-          const receipt = await window.studio.importFiles({ projectId: next.id, operationId: id, paths: options.paths });
-          next = await window.studio.loadProject();
-          if (next.id !== request.projectId || receipt.projectId !== next.id || receipt.operationId !== id || !receipt.committed ||
-            receipt.nodeIds.length !== options.paths.length || receipt.nodeIds.some(id => !next.nodes.some(node => node.id === id)))
-            throw new Error("附件导入回读不匹配，请检查新项目。");
-          request.nodeIds = receipt.nodeIds;
-          saveAgentEntry(request);
-        } catch (error) {
-          // Keep the created project and recovery copy reviewable; never send
-          // a message with missing attachments or repeat an uncertain import.
-          request = undefined;
-          load(await window.studio.loadProject());
-          throw new Error("附件导入未确认，任务未发送。请检查新项目与导入回执：" + String(error));
+    const opened = await switchProject(
+      async () => {
+        setHomeTaskModel(model);
+        let next = await window.studio.newProject(options?.name ?? homeProjectName(text));
+        const id = uid();
+        request = { id, projectId: next.id, text, submit: true, ...(model ? { model } : {}) };
+        // Persist recovery before handing the user's explicit send to the Agent.
+        saveAgentEntry(request);
+        if (options?.paths?.length) {
+          try {
+            const receipt = await window.studio.importFiles({
+              projectId: next.id,
+              operationId: id,
+              paths: options.paths,
+            });
+            next = await window.studio.loadProject();
+            if (
+              next.id !== request.projectId ||
+              receipt.projectId !== next.id ||
+              receipt.operationId !== id ||
+              !receipt.committed ||
+              receipt.nodeIds.length !== options.paths.length ||
+              receipt.nodeIds.some(id => !next.nodes.some(node => node.id === id))
+            )
+              throw new Error("附件导入回读不匹配，请检查新项目。");
+            request.nodeIds = receipt.nodeIds;
+            saveAgentEntry(request);
+          } catch (error) {
+            // Keep the created project and recovery copy reviewable; never send
+            // a message with missing attachments or repeat an uncertain import.
+            request = undefined;
+            load(await window.studio.loadProject());
+            throw new Error("附件导入未确认，任务未发送。请检查新项目与导入回执：" + String(error));
+          }
         }
-      }
-      return next;
-    }, () => request);
+        return next;
+      },
+      () => request,
+    );
     setHomeTaskModel(undefined);
     if (!opened || !request) return false;
-    setAgentEntry(request); setAgentOpen(true);
+    setAgentEntry(request);
+    setAgentOpen(true);
     return true;
   };
   const exportProject = async () => {
@@ -826,10 +947,8 @@ export function App() {
     const projectId = project.id;
     exportingProject.current = true;
     try {
-      if (!(await flushProjectDrafts(projectId)))
-        throw new Error("还有未完成的编辑或素材操作，请完成后再导出项目。");
-      if (projectRef.current?.id !== projectId)
-        throw new Error("画布已切换，请重新选择要导出的项目。");
+      if (!(await flushProjectDrafts(projectId))) throw new Error("还有未完成的编辑或素材操作，请完成后再导出项目。");
+      if (projectRef.current?.id !== projectId) throw new Error("画布已切换，请重新选择要导出的项目。");
       const file = await window.studio.exportProject();
       if (file) notify(copy.projectSaved(file));
     } catch (error) {
@@ -867,7 +986,13 @@ export function App() {
         n.width = kind === "video" ? 360 : 200;
         n.height = 200;
       }
-      if(kind==="text"&&textStyle==="sticky"){n.textStyle="sticky";n.noteColor="yellow";n.title="便签";n.width=240;n.height=220;}
+      if (kind === "text" && textStyle === "sticky") {
+        n.textStyle = "sticky";
+        n.noteColor = "yellow";
+        n.title = "便签";
+        n.width = 240;
+        n.height = 220;
+      }
       n.y -= n.height / 2;
       if (centered) n.x -= n.width / 2;
       if (n.config && settings) n.config = configuredGeneration(kind, settings);
@@ -877,13 +1002,14 @@ export function App() {
       const autoPlace = centered || sourceIds.length > 0;
       const commands: Command[] = [{ type: "create_node", node: n, ...(autoPlace ? { autoPlace: true } : {}) }];
       if (!["group", "playlist", "stack"].includes(kind))
-        sourceIds.forEach((source) => {
+        sourceIds.forEach(source => {
           const sourceNode = projectRef.current?.nodes.find(node => node.id === source);
-          const sourceKind = sourceMemberId && source === sourceIds[0]
-            ? projectRef.current?.nodes.find(node => node.id === sourceMemberId)?.kind
-            : sourceNode && projectRef.current
-              ? effectiveMediaNode(projectRef.current, sourceNode).kind
-              : sourceNode?.kind;
+          const sourceKind =
+            sourceMemberId && source === sourceIds[0]
+              ? projectRef.current?.nodes.find(node => node.id === sourceMemberId)?.kind
+              : sourceNode && projectRef.current
+                ? effectiveMediaNode(projectRef.current, sourceNode).kind
+                : sourceNode?.kind;
           commands.push({
             type: "connect",
             edge: {
@@ -896,7 +1022,8 @@ export function App() {
                 : {}),
               role:
                 sourceKind === "text" ||
-                (kind === "video" && (videoFrameCount(n.config?.mode) === 0 || (sourceKind !== undefined && sourceKind !== "image")))
+                (kind === "video" &&
+                  (videoFrameCount(n.config?.mode) === 0 || (sourceKind !== undefined && sourceKind !== "image")))
                   ? "reference"
                   : initialReferenceRole(kind, sourceIds.length),
             },
@@ -905,19 +1032,14 @@ export function App() {
       const current = projectRef.current;
       if (!current || current.id !== projectId) return undefined;
       const saved = await dispatch({ type: "batch", commands: placeCanvasOutputs(current, commands, undefined, n.id) });
-      if (!saved || saved.id !== projectId || projectRef.current?.id !== projectId)
-        return undefined;
+      if (!saved || saved.id !== projectId || projectRef.current?.id !== projectId) return undefined;
       setSelection([n.id]);
       return saved.nodes.find(node => node.id === n.id);
     },
     [copy, dispatch, settings],
   );
   const addAssets = useCallback(
-    async (
-      assets: MediaAsset[],
-      point?: { x: number; y: number },
-      mediaOrigin?: "upload",
-    ) => {
+    async (assets: MediaAsset[], point?: { x: number; y: number }, mediaOrigin?: "upload") => {
       if (!assets.length) return;
       const projectId = projectRef.current?.id;
       const placementViewport = viewportRef.current;
@@ -925,20 +1047,23 @@ export function App() {
         x: ((drawer ? 400 : 230) - placementViewport.x) / placementViewport.zoom,
         y: (200 - placementViewport.y) / placementViewport.zoom,
       };
-      const media = assets.flatMap(asset => asset.kind === "model" ? [] : [{ ...asset, kind: asset.kind }]);
+      const media = assets.flatMap(asset => (asset.kind === "model" ? [] : [{ ...asset, kind: asset.kind }]));
       if (!media.length) return;
-      const prepared = media.map((asset) => {
+      const prepared = media.map(asset => {
         const n = createNode(
           asset.kind === "font" || asset.kind === "lut" ? "text" : asset.kind,
           location.x,
           location.y,
         );
         n.title = asset.name;
-        if (asset.kind === "font") n.text = `Font asset: ${asset.id}\n${asset.name}\nUse this asset ID in browser.fonts with a font-family alias.`;
+        if (asset.kind === "font")
+          n.text = `Font asset: ${asset.id}\n${asset.name}\nUse this asset ID in browser.fonts with a font-family alias.`;
         else n.assetId = asset.id;
         if (asset.kind === "lut") n.text = `颜色 LUT：${asset.name}\n已保存为项目素材，可用于合成调色。`;
-        if(n.config && settings && asset.kind !== "font" && asset.kind !== "lut") n.config = configuredGeneration(asset.kind, settings);
-        const resolvedOrigin = mediaOrigin ?? (asset.source === "import" && !asset.generationPrompt ? "upload" : undefined);
+        if (n.config && settings && asset.kind !== "font" && asset.kind !== "lut")
+          n.config = configuredGeneration(asset.kind, settings);
+        const resolvedOrigin =
+          mediaOrigin ?? (asset.source === "import" && !asset.generationPrompt ? "upload" : undefined);
         if (resolvedOrigin && (n.kind === "image" || n.kind === "video")) {
           n.mediaOrigin = resolvedOrigin;
           n.title = asset.name.replace(/\.[^.]+$/, "") || asset.name;
@@ -954,31 +1079,22 @@ export function App() {
         return n;
       });
       const agentWidth = agentOpen
-        ? (document.querySelector(".haha-agent")?.getBoundingClientRect().width ??
-          DEFAULT_AGENT_WIDTH)
+        ? (document.querySelector(".haha-agent")?.getBoundingClientRect().width ?? DEFAULT_AGENT_WIDTH)
         : 0;
-      const maxRight =
-        (window.innerWidth - agentWidth - 48 - placementViewport.x) / placementViewport.zoom;
-      const nodes = placeMediaGroup(
-        prepared,
-        projectRef.current?.nodes ?? [],
-        maxRight,
-      );
+      const maxRight = (window.innerWidth - agentWidth - 48 - placementViewport.x) / placementViewport.zoom;
+      const nodes = placeMediaGroup(prepared, projectRef.current?.nodes ?? [], maxRight);
       const result = await dispatch({
         type: "batch",
-        commands: nodes.map((node) => ({ type: "create_node", node, autoPlace: true })),
+        commands: nodes.map(node => ({ type: "create_node", node, autoPlace: true })),
       });
       if (result && result.id === projectId && projectRef.current?.id === projectId) {
-        setSelection(nodes.map((n) => n.id));
+        setSelection(nodes.map(n => n.id));
         // Automatic placement resolves positions at commit; locate the saved nodes.
         const savedById = new Map(result.nodes.map(node => [node.id, node]));
         const placedNodes = nodes.map(node => savedById.get(node.id) ?? node);
-        const drawerRight = drawer
-          ? (document.querySelector(".drawer")?.getBoundingClientRect().right ||
-            380)
-          : 0;
+        const drawerRight = drawer ? document.querySelector(".drawer")?.getBoundingClientRect().right || 380 : 0;
         const right = window.innerWidth - agentWidth;
-        const visible = placedNodes.every((node) => {
+        const visible = placedNodes.every(node => {
           const left = node.x * placementViewport.zoom + placementViewport.x;
           const top = node.y * placementViewport.zoom + placementViewport.y;
           return (
@@ -989,10 +1105,13 @@ export function App() {
           );
         });
         const currentViewport = viewportRef.current;
-        if (!visible && right - drawerRight > 0 &&
+        if (
+          !visible &&
+          right - drawerRight > 0 &&
           currentViewport.x === placementViewport.x &&
           currentViewport.y === placementViewport.y &&
-          currentViewport.zoom === placementViewport.zoom) {
+          currentViewport.zoom === placementViewport.zoom
+        ) {
           const fitted = fitViewport(
             placedNodes,
             { width: right - drawerRight, height: window.innerHeight },
@@ -1019,11 +1138,7 @@ export function App() {
       // Own the whole renderer continuation, not only its first native IPC.
       let finish: (() => void) | undefined;
       try {
-        finish = registerProjectDraft(
-          projectId,
-          "canvas-import:" + uid(),
-          async () => false,
-        );
+        finish = registerProjectDraft(projectId, "canvas-import:" + uid(), async () => false);
         if (!paths) {
           await addAssets(await window.studio.importMedia(), point, "upload");
           return;
@@ -1038,17 +1153,31 @@ export function App() {
           x: ((drawer ? 400 : 230) - viewportRef.current.x) / viewportRef.current.zoom,
           y: (200 - viewportRef.current.y) / viewportRef.current.zoom,
         };
-        const result = await window.studio.importCanvasFiles({ projectId, operationId: uid(), paths, x: location.x, y: location.y, parentId: viewFolderRef.current });
+        const result = await window.studio.importCanvasFiles({
+          projectId,
+          operationId: uid(),
+          paths,
+          x: location.x,
+          y: location.y,
+          parentId: viewFolderRef.current,
+        });
         if (result.rejected.length) notify({ rejected: result.rejected, showFormats: true });
-        if (result.nodeIds.length) { setSelection(result.nodeIds); receive(await window.studio.loadProject()); }
+        if (result.nodeIds.length) {
+          setSelection(result.nodeIds);
+          receive(await window.studio.loadProject());
+        }
       } catch (e) {
         if (String(e).includes(SCANNED_PDF_TEXT_ERROR) && paths?.length) {
           enterAgentTask(agentFileTask(paths), true);
           notify("已交给 Agent");
           return;
         }
-        notify(String(e).replace(
-          /^Error: /, "").replace(/^Error invoking remote method '[^']+':\s*/, "").replace(/^Error:\s*/, ""));
+        notify(
+          String(e)
+            .replace(/^Error: /, "")
+            .replace(/^Error invoking remote method '[^']+':\s*/, "")
+            .replace(/^Error:\s*/, ""),
+        );
       } finally {
         finish?.();
         importingMedia.current = false;
@@ -1061,13 +1190,15 @@ export function App() {
     async (point: { x: number; y: number }) => {
       const projectId = projectRef.current?.id;
       if (!projectId) return { kind: "empty" as const };
-      const finish = registerProjectDraft(
-        projectId,
-        "canvas-paste-image:" + uid(),
-        async () => false,
-      );
+      const finish = registerProjectDraft(projectId, "canvas-paste-image:" + uid(), async () => false);
       try {
-        const result = await window.studio.pasteClipboardResource({ projectId, operationId: uid(), x: point.x, y: point.y, parentId: viewFolderRef.current });
+        const result = await window.studio.pasteClipboardResource({
+          projectId,
+          operationId: uid(),
+          x: point.x,
+          y: point.y,
+          parentId: viewFolderRef.current,
+        });
         if (result.kind === "textTooLarge") {
           notify({ id: "clipboard.textTooLarge" });
           return { kind: "empty" as const };
@@ -1094,34 +1225,22 @@ export function App() {
     // Expanded History leaves its compact drawer mounted as an inert backdrop.
     // That is where the panel will be after a successful action collapses it.
     const drawerRight = drawerElement?.classList.contains("history-panel-expanded")
-      ? (document.querySelector(".history-panel-backdrop")?.getBoundingClientRect().right ||
-        (workspace?.left ?? 0) + 268)
+      ? document.querySelector(".history-panel-backdrop")?.getBoundingClientRect().right || (workspace?.left ?? 0) + 268
       : (drawerElement?.getBoundingClientRect().right ?? 0);
-    const left = includeDrawer
-      ? Math.max(
-          0,
-          Math.min(
-            width - 1,
-            drawerRight - (workspace?.left ?? 0),
-          ),
-        )
-      : 0;
+    const left = includeDrawer ? Math.max(0, Math.min(width - 1, drawerRight - (workspace?.left ?? 0))) : 0;
     return { width, left };
   };
   const focus = (ids: string[], snapshot?: Project, animate = false) => {
     if (snapshot && snapshot.id !== projectRef.current?.id) return;
     const allNodes = (snapshot ?? projectRef.current)?.nodes ?? [];
-    const nodes = allNodes.filter((node) => ids.includes(node.id));
+    const nodes = allNodes.filter(node => ids.includes(node.id));
     setSelection(ids);
     if (!nodes.length) return;
-    const bounds = nodes.map((node) => {
-      const stack = node.stackId
-        ? allNodes.find((item) => item.id === node.stackId)
-        : undefined;
+    const bounds = nodes.map(node => {
+      const stack = node.stackId ? allNodes.find(item => item.id === node.stackId) : undefined;
       const target = stack ?? node;
-      const visible = target.kind === "stack" && target.stackInline
-        ? visibleSelectionBounds(target, allNodes, target.id)
-        : target;
+      const visible =
+        target.kind === "stack" && target.stackInline ? visibleSelectionBounds(target, allNodes, target.id) : target;
       return {
         x: target.x,
         y: target.y,
@@ -1131,29 +1250,34 @@ export function App() {
     });
     // Search closes after locating; the other drawers stay open over the canvas.
     const visible = visibleCanvas(Boolean(drawer && drawer !== "search"));
-    const fitted = fitViewport(
-      bounds,
-      { width: visible.width - visible.left, height: window.innerHeight },
-      160,
-      2,
-    );
+    const fitted = fitViewport(bounds, { width: visible.width - visible.left, height: window.innerHeight }, 160, 2);
     const to = { ...fitted, x: fitted.x + visible.left };
-    if (animate) glideTo(to, { pullBack: false, center: { x: (visible.left + visible.width) / 2, y: window.innerHeight / 2 } });
+    if (animate)
+      glideTo(to, { pullBack: false, center: { x: (visible.left + visible.width) / 2, y: window.innerHeight / 2 } });
     else changeView(to);
   };
-  agentFollow.current = (nodeIds) => {
+  agentFollow.current = nodeIds => {
     const p = projectRef.current;
     if (!p || homeOpen || performance.now() - userViewAt.current < 3000) return;
     const nodes = p.nodes.filter(node => nodeIds.includes(node.id));
     const visible = visibleCanvas(Boolean(drawer && drawer !== "search"));
-    const to = agentFollowTarget(viewportRef.current, nodes, { left: visible.left, width: visible.width, height: window.innerHeight });
+    const to = agentFollowTarget(viewportRef.current, nodes, {
+      left: visible.left,
+      width: visible.width,
+      height: window.innerHeight,
+    });
     if (!to) return;
     glideTo(to, { center: { x: (visible.left + visible.width) / 2, y: window.innerHeight / 2 } }, true);
   };
   // Animated camera move; persists only the settled view. An Agent glide does not
   // count as the user's own move, a user-requested locate does.
   function glideTo(to: Viewport, options: Parameters<typeof glidePlan>[3], agent = false) {
-    const plan = glidePlan(viewportRef.current, to, window.matchMedia?.("(prefers-reduced-motion: reduce)").matches, options);
+    const plan = glidePlan(
+      viewportRef.current,
+      to,
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+      options,
+    );
     const start = performance.now();
     cancelAnimationFrame(glideFrame.current);
     const step = (now: number) => {
@@ -1170,28 +1294,40 @@ export function App() {
     };
     glideFrame.current = requestAnimationFrame(step);
   }
-  useEffect(() => window.studio?.onAgentTouched?.((projectId, nodeIds, surface) => {
-    if (projectId !== projectRef.current?.id) return;
-    updateAgentView({ type: "touch", surface, nodeId: nodeIds[0] });
-    if (surface === "editor") setHomeOpen(false);
-    else agentFollow.current?.(nodeIds);
-  }), []);
+  useEffect(
+    () =>
+      window.studio?.onAgentTouched?.((projectId, nodeIds, surface) => {
+        if (projectId !== projectRef.current?.id) return;
+        updateAgentView({ type: "touch", surface, nodeId: nodeIds[0] });
+        if (surface === "editor") setHomeOpen(false);
+        else agentFollow.current?.(nodeIds);
+      }),
+    [],
+  );
   useEffect(() => () => cancelAnimationFrame(glideFrame.current), []);
   // Native navigation and authorized view commands reveal only their bound
   // project. The caller must first finish its draft barrier; no editor closes.
   const showBoundProjectCanvas = (projectId: string, signal?: AbortSignal): boolean => {
     signal?.throwIfAborted();
-    if (!organizationMounted.current || projectRef.current?.id !== projectId ||
-        organizationBlocked.current ||
-        organizationBusy.current?.epoch === organizationScope.current.epoch ||
-        hasProjectDrafts(projectId)) return false;
+    if (
+      !organizationMounted.current ||
+      projectRef.current?.id !== projectId ||
+      organizationBlocked.current ||
+      organizationBusy.current?.epoch === organizationScope.current.epoch ||
+      hasProjectDrafts(projectId)
+    )
+      return false;
     flushSync(() => setHomeOpen(false));
     return true;
   };
   // Search and Pin navigation have a single owner through flush + native read.
   nativeNavigation.current = (p, nodeId) => {
-    if (p.id !== projectRef.current?.id || p.revision < projectRef.current.revision ||
-        !p.nodes.some(node => node.id === nodeId)) return;
+    if (
+      p.id !== projectRef.current?.id ||
+      p.revision < projectRef.current.revision ||
+      !p.nodes.some(node => node.id === nodeId)
+    )
+      return;
     if (!showBoundProjectCanvas(p.id)) {
       notify({ id: "canvas.locate.recoveredMedia" });
       return;
@@ -1202,17 +1338,9 @@ export function App() {
     setLocatedNode({ projectId: p.id, nodeId, token: ++locationToken.current });
   };
   // A late response must not close a newly opened panel or select another canvas.
-  const locateNode = async (
-    nodeId: string,
-    pinColor?: string,
-    signal?: AbortSignal,
-  ): Promise<boolean> => {
+  const locateNode = async (nodeId: string, pinColor?: string, signal?: AbortSignal): Promise<boolean> => {
     const source = project;
-    if (
-      !source ||
-      organizationBusy.current?.epoch === organizationScope.current.epoch ||
-      organizationBlocked.current
-    )
+    if (!source || organizationBusy.current?.epoch === organizationScope.current.epoch || organizationBlocked.current)
       return false;
     const epoch = organizationScope.current.epoch;
     const valid = () =>
@@ -1229,14 +1357,9 @@ export function App() {
     organizationBusy.current = { epoch, token };
     let finish = () => {};
     try {
-      if (!(await flushProjectDrafts(source.id)))
-        return fail({ id: "canvas.locate.unsavedDraft" });
+      if (!(await flushProjectDrafts(source.id))) return fail({ id: "canvas.locate.unsavedDraft" });
       if (!valid()) return false;
-      finish = registerProjectDraft(
-        source.id,
-        "canvas-locate:" + uid(),
-        async () => false,
-      );
+      finish = registerProjectDraft(source.id, "canvas-locate:" + uid(), async () => false);
       const fresh = await new Promise<Project>((resolve, reject) => {
         const aborted = () => reject(signal?.reason);
         if (signal?.aborted) {
@@ -1257,24 +1380,19 @@ export function App() {
       if (
         fresh.id !== source.id ||
         fresh.revision < (projectRef.current?.revision ?? 0) ||
-        !fresh.nodes.some((node) => node.id === nodeId) ||
-        !projectRef.current?.nodes.some((node) => node.id === nodeId)
+        !fresh.nodes.some(node => node.id === nodeId) ||
+        !projectRef.current?.nodes.some(node => node.id === nodeId)
       )
         return fail({ id: "canvas.locate.nodeChanged" });
       if (!withoutWorkFiles(fresh).nodes.some(node => node.id === nodeId))
         return fail({ id: "canvas.locate.workFile" });
       if (
         pinColor &&
-        (!nodePins(fresh.nodes.find((node) => node.id === nodeId)!).includes(
-          pinColor,
-        ) ||
-          !nodePins(
-            projectRef.current!.nodes.find((node) => node.id === nodeId)!,
-          ).includes(pinColor))
+        (!nodePins(fresh.nodes.find(node => node.id === nodeId)!).includes(pinColor) ||
+          !nodePins(projectRef.current!.nodes.find(node => node.id === nodeId)!).includes(pinColor))
       )
         return fail({ id: "canvas.locate.pinChanged" });
-      if (hasProjectDrafts(source.id))
-        return fail({ id: "canvas.locate.newDraft" });
+      if (hasProjectDrafts(source.id)) return fail({ id: "canvas.locate.newDraft" });
       // A native read returns a new object graph even when nothing changed.
       // Retain the validated current revision so a locate does not invalidate
       // every canvas/media/group memo just to move the camera. Newer native
@@ -1299,8 +1417,7 @@ export function App() {
       return false;
     } finally {
       finish();
-      if (organizationBusy.current?.token === token)
-        organizationBusy.current = undefined;
+      if (organizationBusy.current?.token === token) organizationBusy.current = undefined;
     }
   };
   const jumpBack = useCallback(() => {
@@ -1310,16 +1427,9 @@ export function App() {
     setViewportHistoryVersion(v => v + 1);
     if (previous) changeView(previous);
   }, [changeView]);
-  const setNodePin = async (
-    nodeId: string,
-    color: string | null,
-  ): Promise<boolean> => {
+  const setNodePin = async (nodeId: string, color: string | null): Promise<boolean> => {
     const source = project;
-    if (
-      !source ||
-      organizationBusy.current?.epoch === organizationScope.current.epoch ||
-      organizationBlocked.current
-    )
+    if (!source || organizationBusy.current?.epoch === organizationScope.current.epoch || organizationBlocked.current)
       return false;
     const epoch = organizationScope.current.epoch;
     const token = {};
@@ -1329,8 +1439,7 @@ export function App() {
       // Capture the marker CAS before awaiting draft writes: a concurrent marker
       // change must be rejected, while an unrelated title save remains allowed.
       const command = createPinCommand(source, nodeId, color);
-      if (!(await flushProjectDrafts(source.id)))
-        throw new Error("请先保存或取消当前编辑，再修改 Pin。");
+      if (!(await flushProjectDrafts(source.id))) throw new Error("请先保存或取消当前编辑，再修改 Pin。");
       if (
         !organizationMounted.current ||
         organizationBlocked.current ||
@@ -1338,11 +1447,7 @@ export function App() {
         projectRef.current?.id !== source.id
       )
         return false;
-      finish = registerProjectDraft(
-        source.id,
-        "canvas-pin:" + uid(),
-        async () => false,
-      );
+      finish = registerProjectDraft(source.id, "canvas-pin:" + uid(), async () => false);
       return Boolean(await dispatch(command, { projectId: source.id }));
     } catch (error) {
       if (organizationMounted.current && projectRef.current?.id === source.id)
@@ -1350,15 +1455,12 @@ export function App() {
       return false;
     } finally {
       finish();
-      if (organizationBusy.current?.token === token)
-        organizationBusy.current = undefined;
+      if (organizationBusy.current?.token === token) organizationBusy.current = undefined;
     }
   };
   // Own the complete renderer continuation, including the native save dialog.
   // UI dismissal revokes selection updates, never an already-authorized write.
-  const historyOperation = async <T,>(
-    operation: (source: Project, valid: () => boolean) => Promise<T>,
-  ): Promise<T> => {
+  const historyOperation = async <T,>(operation: (source: Project, valid: () => boolean) => Promise<T>): Promise<T> => {
     const source = project;
     const epoch = organizationScope.current.epoch;
     const valid = () =>
@@ -1372,66 +1474,52 @@ export function App() {
     organizationBusy.current = { epoch, token };
     let finish = () => {};
     try {
-      if (!(await flushProjectDrafts(source.id)))
-        throw new Error("请先保存或取消当前编辑，再使用历史记录。");
+      if (!(await flushProjectDrafts(source.id))) throw new Error("请先保存或取消当前编辑，再使用历史记录。");
       if (!valid()) throw new Error("画布或面板已变化，未继续旧操作。");
-      finish = registerProjectDraft(
-        source.id,
-        "history-operation:" + uid(),
-        async () => false,
-      );
+      finish = registerProjectDraft(source.id, "history-operation:" + uid(), async () => false);
       return await operation(source, valid);
     } finally {
       finish();
-      if (organizationBusy.current?.token === token)
-        organizationBusy.current = undefined;
+      if (organizationBusy.current?.token === token) organizationBusy.current = undefined;
     }
   };
   const applyHistory = (selections: HistorySelection[]) => {
     const requested = structuredClone(selections);
     return historyOperation(async (source, valid) => {
       const fresh = await window.studio.loadProject();
-      if (
-        !valid() ||
-        fresh.id !== source.id ||
-        fresh.revision < (projectRef.current?.revision ?? 0)
-      )
+      if (!valid() || fresh.id !== source.id || fresh.revision < (projectRef.current?.revision ?? 0))
         throw new Error("画布已变化，历史结果尚未应用。请重试。");
-      if (hasProjectDrafts(source.id))
-        throw new Error("出现新的未保存输入，请保存后再应用历史结果。");
+      if (hasProjectDrafts(source.id)) throw new Error("出现新的未保存输入，请保存后再应用历史结果。");
       const placementViewport = viewportRef.current;
       const visible = visibleCanvas(true);
       const result = await window.studio.restoreHistory({
         destinationProjectId: source.id,
         destinationRevision: fresh.revision,
         point: {
-          x: ((visible.left + visible.width) / 2 - placementViewport.x) /
-            placementViewport.zoom,
-          y: (window.innerHeight / 2 - placementViewport.y) /
-            placementViewport.zoom,
+          x: ((visible.left + visible.width) / 2 - placementViewport.x) / placementViewport.zoom,
+          y: (window.innerHeight / 2 - placementViewport.y) / placementViewport.zoom,
         },
         selections: requested,
       });
       if (valid() && result.project.id === source.id) {
         receive(result.project);
         if (result.nodeIds.length) {
-          const restored = result.project.nodes.filter((node) =>
-            result.nodeIds.includes(node.id),
-          );
+          const restored = result.project.nodes.filter(node => result.nodeIds.includes(node.id));
           const stillAtPlacement =
             viewportRef.current.x === placementViewport.x &&
             viewportRef.current.y === placementViewport.y &&
             viewportRef.current.zoom === placementViewport.zoom;
-          const fullyVisible = restored.every((node) => {
+          const fullyVisible = restored.every(node => {
             const left = node.x * placementViewport.zoom + placementViewport.x;
             const top = node.y * placementViewport.zoom + placementViewport.y;
-            return left >= visible.left + 24 &&
+            return (
+              left >= visible.left + 24 &&
               left + node.width * placementViewport.zoom <= visible.width - 24 &&
               top >= 96 &&
-              top + node.height * placementViewport.zoom <= window.innerHeight - 64;
+              top + node.height * placementViewport.zoom <= window.innerHeight - 64
+            );
           });
-          if (restored.length && stillAtPlacement && !fullyVisible)
-            focus(result.nodeIds, result.project);
+          if (restored.length && stillAtPlacement && !fullyVisible) focus(result.nodeIds, result.project);
           else setSelection(result.nodeIds);
         }
       }
@@ -1455,28 +1543,18 @@ export function App() {
   };
   const downloadAssets = async (assetIds: string[]): Promise<void> => {
     const source = project;
-    if (
-      !source ||
-      projectRef.current?.id !== source.id ||
-      exportingMedia.current
-    )
-      return;
+    if (!source || projectRef.current?.id !== source.id || exportingMedia.current) return;
     if (!assetIds.length) return notify("选中节点没有已就绪的源文件可下载。");
     const token = {};
     exportingMedia.current = token;
     setMediaExporting(true);
-    const finish = registerProjectDraft(
-      source.id,
-      "canvas-download:" + uid(),
-      async () => false,
-    );
+    const finish = registerProjectDraft(source.id, "canvas-download:" + uid(), async () => false);
     try {
       const result = await window.studio.exportAssets(assetIds, source.id);
       if (organizationMounted.current && projectRef.current?.id === source.id)
         notify(downloadNotice(result, language?.locale));
     } catch (error) {
-      if (organizationMounted.current && projectRef.current?.id === source.id)
-        notify(String(error));
+      if (organizationMounted.current && projectRef.current?.id === source.id) notify(String(error));
     } finally {
       finish();
       if (exportingMedia.current === token) {
@@ -1497,21 +1575,15 @@ export function App() {
         return;
       }
       const current = await window.studio.loadProject();
-      if (current.id !== projectId || projectRef.current?.id !== projectId)
-        return;
-      const source =
-        ids.length === 1
-          ? current.nodes.find((node) => node.id === ids[0])
-          : undefined;
+      if (current.id !== projectId || projectRef.current?.id !== projectId) return;
+      const source = ids.length === 1 ? current.nodes.find(node => node.id === ids[0]) : undefined;
       const hidden = source ? resultBatchProjection(current).hidden : new Set<string>();
-      const occupied = source ? current.nodes.filter(node =>
-        node.kind !== "group" && !node.stackId && !hidden.has(node.id)) : [];
-      const copy = duplicateNodes(
-        current,
-        ids,
-        source ? duplicateOffsetNearSource(source, occupied) : undefined,
-        { preserveInputs: true },
-      );
+      const occupied = source
+        ? current.nodes.filter(node => node.kind !== "group" && !node.stackId && !hidden.has(node.id))
+        : [];
+      const copy = duplicateNodes(current, ids, source ? duplicateOffsetNearSource(source, occupied) : undefined, {
+        preserveInputs: true,
+      });
       if (
         (await dispatch(copy.command, {
           projectId,
@@ -1524,23 +1596,38 @@ export function App() {
       notify(String(error).replace(/^Error: /, ""));
     }
   };
-  const notifyEditError = (e: unknown) => notify(`${copy.editFailed}
+  const notifyEditError = (e: unknown) =>
+    notify(`${copy.editFailed}
 ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(e)}`);
   const createEdit = async (ids: string[]) => {
     if (!project) return;
     try {
-      const created = await window.studio.videoEditor?.({ action: "create_from_nodes", projectId: project.id, nodeIds: ids }) as EditNodeCreated;
+      const created = (await window.studio.videoEditor?.({
+        action: "create_from_nodes",
+        projectId: project.id,
+        nodeIds: ids,
+      })) as EditNodeCreated;
       setSelection([created.nodeId]);
       if (created.skipped?.length) notify(copy.skippedMedia(created.skipped.length));
-    } catch (e) { notifyEditError(e); }
+    } catch (e) {
+      notifyEditError(e);
+    }
   };
   const createEmptyEdit = async (x: number, y: number) => {
     if (!project) return;
     try {
-      const created = await window.studio.videoEditor?.({ action: "create_empty", projectId: project.id, x, y, parentId: viewFolderRef.current }) as EditNodeCreated;
+      const created = (await window.studio.videoEditor?.({
+        action: "create_empty",
+        projectId: project.id,
+        x,
+        y,
+        parentId: viewFolderRef.current,
+      })) as EditNodeCreated;
       setSelection([created.nodeId]);
       return created.nodeId;
-    } catch (e) { notifyEditError(e); }
+    } catch (e) {
+      notifyEditError(e);
+    }
   };
   // The edit node exists before home closes, so home hands straight over to the editor without an empty-canvas frame.
   const newEdit = async () => {
@@ -1548,28 +1635,45 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
     const switched = await switchProject(async () => {
       const next = await window.studio.newProject("");
       try {
-        created = await window.studio.videoEditor!({ action: "create_empty", projectId: next.id, x: 0, y: 0 }) as EditNodeCreated;
-      } catch (e) { notifyEditError(e); return next; }
+        created = (await window.studio.videoEditor!({
+          action: "create_empty",
+          projectId: next.id,
+          x: 0,
+          y: 0,
+        })) as EditNodeCreated;
+      } catch (e) {
+        notifyEditError(e);
+        return next;
+      }
       return window.studio.selectProject(next.id);
     });
     if (!switched || !created) return;
     setSelection([created.nodeId]);
     setOpenEdit(created.nodeId);
   };
-  const action = async (
-    node: CanvasNode,
-    operation: string,
-    time?: number,
-    png?: Uint8Array,
-  ) => {
+  const action = async (node: CanvasNode, operation: string, time?: number, png?: Uint8Array) => {
     touchRecentNodes([node.id]);
-    if (operation === "document-open") { setDocumentNodeId(node.id); return; }
-    if (operation === "document-close") { setDocumentNodeId(current => current === node.id ? undefined : current); return; }
+    if (operation === "document-open") {
+      setDocumentNodeId(node.id);
+      return;
+    }
+    if (operation === "document-close") {
+      setDocumentNodeId(current => (current === node.id ? undefined : current));
+      return;
+    }
     if (operation === "reveal-in-finder") {
       const projectId = projectRef.current?.id;
       if (!projectId || !window.studio.revealNodeInFinder) return;
-      try { await window.studio.revealNodeInFinder({ projectId, nodeId: node.id }); }
-      catch (error) { notify(String(error).replace(/^Error: /, "").replace(/^Error invoking remote method '[^']+':\s*/, "").replace(/^Error:\s*/, "")); }
+      try {
+        await window.studio.revealNodeInFinder({ projectId, nodeId: node.id });
+      } catch (error) {
+        notify(
+          String(error)
+            .replace(/^Error: /, "")
+            .replace(/^Error invoking remote method '[^']+':\s*/, "")
+            .replace(/^Error:\s*/, ""),
+        );
+      }
       return;
     }
     if (operation === "open-webpage") {
@@ -1578,11 +1682,12 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
     }
     if (operation === "production-plan") {
       const current = projectRef.current;
-      if (current && await flushProjectDrafts(current.id)) setProductionPlan({ projectId: current.id, nodeId: node.id });
+      if (current && (await flushProjectDrafts(current.id)))
+        setProductionPlan({ projectId: current.id, nodeId: node.id });
       return;
     }
     if (operation === "image-versions" || operation === "media-versions") {
-      if (!projectRef.current || !await flushProjectDrafts(projectRef.current.id)) return;
+      if (!projectRef.current || !(await flushProjectDrafts(projectRef.current.id))) return;
       setImageVersions({ projectId: projectRef.current.id, nodeId: node.id });
       return;
     }
@@ -1592,25 +1697,41 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
       return;
     }
     if (node.kind === "stack" && operation !== "delete") {
-      const current=projectRef.current;
-      const media=current && primaryMedia(current,current.nodes.find(n=>n.id===node.id));
-      if (!media) { notify("素材槽位为空，请添加候选素材"); return; }
-      node=media;
+      const current = projectRef.current;
+      const media =
+        current &&
+        primaryMedia(
+          current,
+          current.nodes.find(n => n.id === node.id),
+        );
+      if (!media) {
+        notify("素材槽位为空，请添加候选素材");
+        return;
+      }
+      node = media;
     }
     if (node.kind === "image" && project) node = effectiveMediaNode(project, node);
     if (operation === "colored-pencil" || operation === "minimal-sketch") {
       try {
         const projectId = projectRef.current?.id;
-        if (!projectId || !settings || !await flushProjectDrafts(projectId)) return;
+        if (!projectId || !settings || !(await flushProjectDrafts(projectId))) return;
         const current = await window.studio.loadProject();
         if (current.id !== projectId || projectRef.current?.id !== projectId) return;
-        const prepared = coloredPencilCommand(current, node.id, node.assetId, configuredGeneration("image", settings), operation);
+        const prepared = coloredPencilCommand(
+          current,
+          node.id,
+          node.assetId,
+          configuredGeneration("image", settings),
+          operation,
+        );
         const saved = await dispatch(prepared.command, { projectId, revision: current.revision });
         if (saved && projectRef.current?.id === projectId) {
           focus([prepared.nodeId], saved);
           notify(`已准备${operation === "minimal-sketch" ? "手绘极简" : "彩铅画"}，点击生成即可转换；原图保留。`);
         }
-      } catch (error) { notify(String(error).replace(/^Error: /, "")); }
+      } catch (error) {
+        notify(String(error).replace(/^Error: /, ""));
+      }
       return;
     }
     if (operation === "upload" || operation === "replace") {
@@ -1620,61 +1741,41 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
       if (!projectId || projectRef.current?.id !== projectId) return;
       if (uploadingNodes.current.has(node.id)) return;
       const canUpload = (snapshot: Project) => {
-        const target = snapshot.nodes.find((item) => item.id === node.id);
+        const target = snapshot.nodes.find(item => item.id === node.id);
         let ancestor = target;
         while (ancestor) {
           if (ancestor.locked) return false;
           const parentId = ancestor.parentId;
-          ancestor = snapshot.nodes.find((item) => item.id === parentId);
+          ancestor = snapshot.nodes.find(item => item.id === parentId);
         }
         return (
           snapshot.id === projectId &&
           target?.kind === kind &&
           (replacing
-            ? target.mediaOrigin === "upload" &&
-              !!node.assetId &&
-              target.assetId === node.assetId
+            ? target.mediaOrigin === "upload" && !!node.assetId && target.assetId === node.assetId
             : !target.assetId) &&
-          !snapshot.tasks.some(
-            (task) =>
-              task.nodeId === node.id &&
-              ["running", "queued"].includes(task.status),
-          )
+          !snapshot.tasks.some(task => task.nodeId === node.id && ["running", "queued"].includes(task.status))
         );
       };
-      if (
-        (kind !== "image" && kind !== "video") ||
-        !canUpload(projectRef.current)
-      ) {
+      if ((kind !== "image" && kind !== "video") || !canUpload(projectRef.current)) {
         notify(
-          replacing
-            ? "只能替换未锁定、未在生成的上传图片或视频节点。"
-            : "只能向未开始生成的空图片或视频节点上传素材。",
+          replacing ? "只能替换未锁定、未在生成的上传图片或视频节点。" : "只能向未开始生成的空图片或视频节点上传素材。",
         );
         return;
       }
       uploadingNodes.current.add(node.id);
-      const finish = registerProjectDraft(
-        projectId,
-        "node-upload:" + node.id,
-        async () => false,
-      );
+      const finish = registerProjectDraft(projectId, "node-upload:" + node.id, async () => false);
       try {
         const assets = await window.studio.importMedia(kind);
         if (!assets.length) return;
         if (assets.length !== 1 || assets[0].kind !== kind)
-          throw new Error(
-            `请选择一个${kind === "image" ? "图片" : "视频"}文件。`,
-          );
+          throw new Error(`请选择一个${kind === "image" ? "图片" : "视频"}文件。`);
         const fresh = await window.studio.loadProject();
         if (projectRef.current?.id !== projectId || !canUpload(fresh))
           throw new Error("画布或目标节点已变更，上传素材未替换现有内容。");
-        const target = fresh.nodes.find((item) => item.id === node.id)!;
+        const target = fresh.nodes.find(item => item.id === node.id)!;
         const asset = assets[0];
-        const width =
-          asset.width && asset.height
-            ? (target.height * asset.width) / asset.height
-            : target.width;
+        const width = asset.width && asset.height ? (target.height * asset.width) / asset.height : target.width;
         const saved = await dispatch(
           {
             type: "patch_node",
@@ -1687,8 +1788,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           },
           { projectId, revision: fresh.revision },
         );
-        if (saved && !replacing && projectRef.current?.id === projectId)
-          setSelection([]);
+        if (saved && !replacing && projectRef.current?.id === projectId) setSelection([]);
       } catch (error) {
         notify(String(error));
       } finally {
@@ -1710,21 +1810,22 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
     if (operation === "duplicate") return duplicate([node.id]);
     if (operation === "favorite-image") {
       if (node.kind !== "image" || !node.assetId || project?.assets[node.assetId]?.kind !== "image") return;
-      await dispatch({type:"patch_node",id:node.id,patch:{favoriteImage:!node.favoriteImage}});
+      await dispatch({ type: "patch_node", id: node.id, patch: { favoriteImage: !node.favoriteImage } });
       return;
     }
     if (operation === "favorite-audio") {
       if (node.kind !== "audio" || !node.assetId || project?.assets[node.assetId]?.kind !== "audio") return;
-      await dispatch({type:"patch_node",id:node.id,patch:{favoriteAudio:!node.favoriteAudio}});
+      await dispatch({ type: "patch_node", id: node.id, patch: { favoriteAudio: !node.favoriteAudio } });
       return;
     }
     if (operation === "favorite-text") {
       if (node.kind !== "text" || !node.text?.trim()) return;
-      await dispatch({type:"patch_node",id:node.id,patch:{favoriteText:!node.favoriteText}});
+      await dispatch({ type: "patch_node", id: node.id, patch: { favoriteText: !node.favoriteText } });
       return;
     }
     if (operation === "favorite-video") {
-      if(node.kind==="video"&&node.assetId)await dispatch({type:"patch_node",id:node.id,patch:{favoriteVideo:!node.favoriteVideo}});
+      if (node.kind === "video" && node.assetId)
+        await dispatch({ type: "patch_node", id: node.id, patch: { favoriteVideo: !node.favoriteVideo } });
       return;
     }
     if (operation === "delete") {
@@ -1732,13 +1833,22 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
       return;
     }
     if (operation === "create-edit") return createEdit([node.id]);
-    if (operation === "open-edit") { setOpenEdit(node.id); return; }
+    if (operation === "open-edit") {
+      setOpenEdit(node.id);
+      return;
+    }
     // "已用在" jumps to the edit node on the canvas; opening the editor stays a deliberate double-click there.
-    if (operation.startsWith("locate-edit:")) { void locateNode(operation.slice("locate-edit:".length)); return; }
-    if (operation === "export-edit") { setEditIntent({ export: true }); setOpenEdit(node.id); return; }
+    if (operation.startsWith("locate-edit:")) {
+      void locateNode(operation.slice("locate-edit:".length));
+      return;
+    }
+    if (operation === "export-edit") {
+      setEditIntent({ export: true });
+      setOpenEdit(node.id);
+      return;
+    }
     if (operation === "preview") {
-      if (node.assetId)
-        setPreviewId({ nodeId: node.id, assetId: node.assetId });
+      if (node.assetId) setPreviewId({ nodeId: node.id, assetId: node.assetId });
       return;
     }
     if (["library", "element"].includes(operation) && node.assetId && project) {
@@ -1746,22 +1856,16 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
       openingCatalog.current = true;
       try {
         if (operation === "library") setAssetsInitialTab("folders");
-        if (
-          !(await changeDrawer(
-            operation === "library" ? "assets" : "elements",
-          ))
-        )
-          return;
+        if (!(await changeDrawer(operation === "library" ? "assets" : "elements"))) return;
         const fresh = await window.studio.loadProject();
-        const current = fresh.nodes.find((item) => item.id === node.id);
+        const current = fresh.nodes.find(item => item.id === node.id);
         const currentMedia = current ? effectiveMediaNode(fresh, current) : undefined;
         if (
           fresh.id !== project.id ||
           projectRef.current?.id !== project.id ||
           !current ||
           currentMedia?.assetId !== node.assetId
-        )
-        {
+        ) {
           notify({ id: "catalog.sourceChanged" });
           return;
         }
@@ -1794,9 +1898,9 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
     if (operation === "download" && node.assetId) {
       return downloadNodes([node.id]);
     }
-    if (["reframe_video","person_cutout_video","denoise"].includes(operation) && node.assetId && project) {
-      if (!await flushProjectDrafts(project.id)) return;
-      setLocalMedia({projectId:project.id,nodeId:node.id,operation:operation as LocalMediaDialogOperation});
+    if (["reframe_video", "person_cutout_video", "denoise"].includes(operation) && node.assetId && project) {
+      if (!(await flushProjectDrafts(project.id))) return;
+      setLocalMedia({ projectId: project.id, nodeId: node.id, operation: operation as LocalMediaDialogOperation });
       return;
     }
     if (operation === "trim-audio" && node.kind === "audio" && node.assetId) {
@@ -1807,32 +1911,29 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
       const projectId = projectRef.current?.id;
       if (!projectId || !node.assetId) return;
       try {
-        if (!await flushProjectDrafts(projectId) || projectRef.current?.id !== projectId) return;
+        if (!(await flushProjectDrafts(projectId)) || projectRef.current?.id !== projectId) return;
         const result = await window.studio.canvasTranscription({
-          projectId, nodeId: node.id, assetId: node.assetId, operationId: uid(),
+          projectId,
+          nodeId: node.id,
+          assetId: node.assetId,
+          operationId: uid(),
         });
         if (projectRef.current?.id === projectId) {
-          setSelection(current => current.length === 1 && (current[0] === node.id || current[0] === node.stackId) ? [result.nodeId] : current);
+          setSelection(current =>
+            current.length === 1 && (current[0] === node.id || current[0] === node.stackId) ? [result.nodeId] : current,
+          );
         }
-      } catch (error) { notifyEditError(error); }
+      } catch (error) {
+        notifyEditError(error);
+      }
       return;
     }
     if (operation === "trim" && node.assetId) {
       setVideoEditId(node.id);
       return;
     }
-    if (
-      ["frame", "frame-current", "frame-last", "extract-audio"].includes(
-        operation,
-      ) &&
-      node.assetId &&
-      project
-    ) {
-      const finish = registerProjectDraft(
-        project.id,
-        "canvas-frame:" + uid(),
-        async () => false,
-      );
+    if (["frame", "frame-current", "frame-last", "extract-audio"].includes(operation) && node.assetId && project) {
+      const finish = registerProjectDraft(project.id, "canvas-frame:" + uid(), async () => false);
       try {
         const source = {
           projectId: project.id,
@@ -1840,10 +1941,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           assetId: node.assetId,
         };
         if (operation === "extract-audio") notify("正在本地提取音频…");
-        const position =
-          operation === "frame-last"
-            ? (project.assets[node.assetId]?.duration ?? 0)
-            : (time ?? 0);
+        const position = operation === "frame-last" ? (project.assets[node.assetId]?.duration ?? 0) : (time ?? 0);
         const result =
           operation === "extract-audio"
             ? await window.studio.extractAudio({
@@ -1857,11 +1955,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
                   time: position,
                   png: png!,
                 })
-              : await window.studio.captureFrame(
-                  node.assetId,
-                  position,
-                  project.id,
-                );
+              : await window.studio.captureFrame(node.assetId, position, project.id);
         const fresh = await window.studio.loadProject();
         const saved = await dispatch(
           derivedMediaCommand(
@@ -1922,27 +2016,32 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
     if ("id" in notice) {
       noticeText = t(notice.id, notice.values);
     } else {
-      const entries = notice.rejected.map(({ name, reason }) => t("canvasImport.rejectedFile", { name, reason: t(`canvasImport.reason.${reason}`) }));
+      const entries = notice.rejected.map(({ name, reason }) =>
+        t("canvasImport.rejectedFile", { name, reason: t(`canvasImport.reason.${reason}`) }),
+      );
       const files = new Intl.ListFormat(language?.locale ?? "en", { type: "unit" }).format(entries);
       noticeText = t(notice.showFormats ? "canvasImport.rejectedWithFormats" : "canvasImport.rejected", { files });
     }
   }
-  const editNode = project.nodes.find((n) => n.id === edit?.nodeId);
+  const editNode = project.nodes.find(n => n.id === edit?.nodeId);
   const preview = previewId ? project.assets[previewId.assetId] : undefined;
-  const previewNode = previewId
-    ? project.nodes.find((node) => node.id === previewId.nodeId)
-    : undefined;
+  const previewNode = previewId ? project.nodes.find(node => node.id === previewId.nodeId) : undefined;
   // What the user has open over the canvas (editor, media preview or text
   // document): the Agent shows it and reads it from canvas_view state.
-  const viewingNode = (openEdit && project.nodes.find(node => node.id === openEdit && node.edit))
-    || (preview && previewNode)
-    || (documentNodeId ? project.nodes.find(node => node.id === documentNodeId) : undefined);
-  const webpagePreview = !homeOpen && !canvasPicking.active && viewingNode?.id === documentNodeId && viewingNode?.html?.source
-    ? viewingNode : undefined;
+  const viewingNode =
+    (openEdit && project.nodes.find(node => node.id === openEdit && node.edit)) ||
+    (preview && previewNode) ||
+    (documentNodeId ? project.nodes.find(node => node.id === documentNodeId) : undefined);
+  const webpagePreview =
+    !homeOpen && !canvasPicking.active && viewingNode?.id === documentNodeId && viewingNode?.html?.source
+      ? viewingNode
+      : undefined;
   const rememberWebpageOutput = (nodeId: string, output: WebpageOutput) => {
     const key = JSON.stringify([project.id, nodeId]);
-    setWebpageOutputs(current => ({ ...current,
-      [key]: [...(current[key] ?? []).filter(item => item.kind !== output.kind), output] }));
+    setWebpageOutputs(current => ({
+      ...current,
+      [key]: [...(current[key] ?? []).filter(item => item.kind !== output.kind), output],
+    }));
   };
   const canvasEdits = project.nodes.filter(node => node.edit);
   // An empty edit at the window's centre, opened straight away (rail drawer and ⌘E with no edit yet).
@@ -1954,7 +2053,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
   return (
     <div
       className="app"
-      onKeyDownCapture={(event) => {
+      onKeyDownCapture={event => {
         if (preparingClose) {
           event.preventDefault();
           event.stopPropagation();
@@ -1962,21 +2061,76 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
       }}
     >
       {nodeDeletion.dialog}
-      {!browserCanvas && <TabStrip homeActive={homeOpen}
-        tabs={openTabs.map(id => {
-          const name = id === project.id ? project.name : recentProjects.find(item => item.id === id)?.name ?? "…";
-          return { id, name, active: !homeOpen && id === project.id, busy: agentRunning && id === project.id };
-        })}
-        onHome={() => void openHome()} onActivate={activateTab} onClose={id => void closeTab(id)} onMove={moveTab}
-        onNew={() => void switchProject(() => window.studio.newProject(""))}
-        account={canvasLinkScheme === "openkino"
-          ? <PlatformAccountDropdown projectId={project.id} onOpenCredits={() => openCreditsCenter("topup")} />
-          : <button type="button" className="shell-tab-account" onClick={() => {  setPlatformOpen(true); }}>平台模型</button>} />}
-      {homeOpen && <Home projectId={project.id} settings={settings} section={homeSection} onSection={setHomeSection} onSettings={openSettings} onCredits={() => openCreditsCenter("topup")} onAccount={browserCanvas ? () => {setPlatformOpen(true);} : undefined} onModelSetup={() => { setHomeOpen(false); setAgentOpen(true); }} projects={!projectListReady||recentProjects.some(item=>item.id===project.id)?recentProjects:[{id:project.id,name:project.name,updatedAt:project.updatedAt,nodeCount:project.nodes.length},...recentProjects]} ready={projectListReady} error={projectListError} onRefresh={() => setHomeRefresh(n => n + 1)} onSubmit={submitHomeTask}
-        onNew={() => switchProject(() => window.studio.newProject(""))}
-        onNewEdit={window.studio.platformFeatures.videoEditor ? newEdit : undefined}
-        onOpen={id => id===project.id ? Promise.resolve(setHomeOpen(false)) : switchProject(() => window.studio.selectProject(id))}
-        onDelete={id => deleteProject(id, "home")} />}
+      {!browserCanvas && (
+        <TabStrip
+          homeActive={homeOpen}
+          tabs={openTabs.map(id => {
+            const name = id === project.id ? project.name : (recentProjects.find(item => item.id === id)?.name ?? "…");
+            return { id, name, active: !homeOpen && id === project.id, busy: agentRunning && id === project.id };
+          })}
+          onHome={() => void openHome()}
+          onActivate={activateTab}
+          onClose={id => void closeTab(id)}
+          onMove={moveTab}
+          onNew={() => void switchProject(() => window.studio.newProject(""))}
+          account={
+            canvasLinkScheme === "openkino" ? (
+              <PlatformAccountDropdown projectId={project.id} onOpenCredits={() => openCreditsCenter("topup")} />
+            ) : (
+              <button
+                type="button"
+                className="shell-tab-account"
+                onClick={() => {
+                  setPlatformOpen(true);
+                }}
+              >
+                平台模型
+              </button>
+            )
+          }
+        />
+      )}
+      {homeOpen && (
+        <Home
+          projectId={project.id}
+          settings={settings}
+          section={homeSection}
+          onSection={setHomeSection}
+          onSettings={openSettings}
+          onCredits={() => openCreditsCenter("topup")}
+          onAccount={
+            browserCanvas
+              ? () => {
+                  setPlatformOpen(true);
+                }
+              : undefined
+          }
+          onModelSetup={() => {
+            setHomeOpen(false);
+            setAgentOpen(true);
+          }}
+          projects={
+            !projectListReady || recentProjects.some(item => item.id === project.id)
+              ? recentProjects
+              : [
+                  { id: project.id, name: project.name, updatedAt: project.updatedAt, nodeCount: project.nodes.length },
+                  ...recentProjects,
+                ]
+          }
+          ready={projectListReady}
+          error={projectListError}
+          onRefresh={() => setHomeRefresh(n => n + 1)}
+          onSubmit={submitHomeTask}
+          onNew={() => switchProject(() => window.studio.newProject(""))}
+          onNewEdit={window.studio.platformFeatures.videoEditor ? newEdit : undefined}
+          onOpen={id =>
+            id === project.id
+              ? Promise.resolve(setHomeOpen(false))
+              : switchProject(() => window.studio.selectProject(id))
+          }
+          onDelete={id => deleteProject(id, "home")}
+        />
+      )}
       {preparingClose && (
         <div
           className="closing-shade"
@@ -1984,7 +2138,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           aria-modal="true"
           aria-label="正在保存并退出"
           tabIndex={-1}
-          ref={(element) => element?.focus()}
+          ref={element => element?.focus()}
         >
           <Loading text="正在保存输入并等待本地媒体处理结束…" />
         </div>
@@ -2000,120 +2154,164 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           const id = member ?? target.closest<HTMLElement>("[data-node-id]")?.dataset.nodeId;
           if (id) touchRecentNodes([id]);
         }}
-        className={
-          "workspace " +
-          (agentOpen && !canvasPicking.active ? "with-agent" : "")
-        }
+        className={"workspace " + (agentOpen && !canvasPicking.active ? "with-agent" : "")}
         style={{ display: homeOpen ? "none" : undefined }}
         inert={homeOpen}
       >
-        <TopBar canvas={{ name: project.name, open: projectMenu, onToggle: toggleProjectMenu,
-          onHome: () => void openHome(), menuRef: projectMenuContainer,
-          onCopyConnection: () => void copyAgentConnection(notify, language?.locale),
-          inactive: canvasPicking.active || historyExpanded, hidden: canvasPicking.active,
-          browserActive, onReturnToCanvas: () => setBrowserOpen(false) }}
-          afterChip={appBrowserEnabled && !openEdit && !canvasPicking.active && !historyExpanded
-            ? <AppBrowserHeaderTabs state={appBrowserState} browserOpen={browserActive} onBrowserOpenChange={requestBrowserOpen} />
-            : undefined}>
+        <TopBar
+          canvas={{
+            name: project.name,
+            open: projectMenu,
+            onToggle: toggleProjectMenu,
+            onHome: () => void openHome(),
+            menuRef: projectMenuContainer,
+            onCopyConnection: () => void copyAgentConnection(notify, language?.locale),
+            inactive: canvasPicking.active || historyExpanded,
+            hidden: canvasPicking.active,
+            browserActive,
+            onReturnToCanvas: () => setBrowserOpen(false),
+          }}
+          afterChip={
+            appBrowserEnabled && !openEdit && !canvasPicking.active && !historyExpanded ? (
+              <AppBrowserHeaderTabs
+                state={appBrowserState}
+                browserOpen={browserActive}
+                onBrowserOpenChange={requestBrowserOpen}
+              />
+            ) : undefined
+          }
+        >
           {projectMenu && (
             <div id="titlebar-project-menu" style={{ display: "contents" }}>
-            <Popover label={copy.projectDesktop} className={"project-popover" + (showAllProjects ? " all-projects" : "")} onClose={() => setProjectMenu(false)}>
-              {showAllProjects ? (
-                <>
-                  <button onClick={() => setShowAllProjects(false)}>
-                    <ArrowLeft />
-                    {copy.backToProjectMenu}
-                  </button>
-                  <input
-                    autoFocus
-                    className="project-search"
-                    type="search"
-                    aria-label={copy.searchCanvases}
-                    placeholder={copy.allCanvases}
-                    value={projectQuery}
-                    onChange={(event) => setProjectQuery(event.target.value)}
-                  />
-                  <small>{projectListError ? copy.canvasLoadFailed : projectListReady ? copy.canvasCount(recentProjects.length) : copy.canvasLoading}</small>
-                  <div className="project-results">
-                    {projectListReady && !projectListError && recentProjects
-                      .filter((item) => item.name.toLocaleLowerCase().includes(projectQuery.trim().toLocaleLowerCase()))
-                      .map((item) => (
-                        <div key={item.id} className="project-list-item" onContextMenu={openProjectActions}><button
-                          disabled={item.id === project.id}
-                          aria-label={copy.openCanvas(item.name)}
-                          onClick={() => void switchProject(() => window.studio.selectProject(item.id))}
+              <Popover
+                label={copy.projectDesktop}
+                className={"project-popover" + (showAllProjects ? " all-projects" : "")}
+                onClose={() => setProjectMenu(false)}
+              >
+                {showAllProjects ? (
+                  <>
+                    <button onClick={() => setShowAllProjects(false)}>
+                      <ArrowLeft />
+                      {copy.backToProjectMenu}
+                    </button>
+                    <input
+                      autoFocus
+                      className="project-search"
+                      type="search"
+                      aria-label={copy.searchCanvases}
+                      placeholder={copy.allCanvases}
+                      value={projectQuery}
+                      onChange={event => setProjectQuery(event.target.value)}
+                    />
+                    <small>
+                      {projectListError
+                        ? copy.canvasLoadFailed
+                        : projectListReady
+                          ? copy.canvasCount(recentProjects.length)
+                          : copy.canvasLoading}
+                    </small>
+                    <div className="project-results">
+                      {projectListReady &&
+                        !projectListError &&
+                        recentProjects
+                          .filter(item =>
+                            item.name.toLocaleLowerCase().includes(projectQuery.trim().toLocaleLowerCase()),
+                          )
+                          .map(item => (
+                            <div key={item.id} className="project-list-item" onContextMenu={openProjectActions}>
+                              <button
+                                disabled={item.id === project.id}
+                                aria-label={copy.openCanvas(item.name)}
+                                onClick={() => void switchProject(() => window.studio.selectProject(item.id))}
+                              >
+                                <span className="project-result-name">{item.name}</span>
+                                <span className="project-result-meta">
+                                  {item.id === project.id ? copy.current : copy.nodeCount(item.nodeCount)}
+                                </span>
+                              </button>
+                              <ProjectActions id={item.id} name={item.name} onDelete={deleteProject} />
+                            </div>
+                          ))}
+                      <DeletedProjects onRefresh={() => setHomeRefresh(n => n + 1)} />
+                      {projectListReady &&
+                        !projectListError &&
+                        !recentProjects.some(item =>
+                          item.name.toLocaleLowerCase().includes(projectQuery.trim().toLocaleLowerCase()),
+                        ) && <p>{copy.noCanvasMatch}</p>}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <small>{copy.project}</small>
+                    {recentProjects.slice(0, 5).map(p => (
+                      <div key={p.id} className="project-list-item" onContextMenu={openProjectActions}>
+                        <button
+                          aria-current={p.id === project.id ? "true" : undefined}
+                          onClick={() => void switchProject(() => window.studio.selectProject(p.id))}
                         >
-                          <span className="project-result-name">{item.name}</span>
-                          <span className="project-result-meta">{item.id === project.id ? copy.current : copy.nodeCount(item.nodeCount)}</span>
-                        </button><ProjectActions id={item.id} name={item.name} onDelete={deleteProject} /></div>
-                      ))}
-                    <DeletedProjects onRefresh={() => setHomeRefresh(n => n + 1)} />
-                    {projectListReady && !projectListError && !recentProjects.some((item) => item.name.toLocaleLowerCase().includes(projectQuery.trim().toLocaleLowerCase())) && (
-                      <p>{copy.noCanvasMatch}</p>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <>
-              <small>{copy.project}</small>
-              {recentProjects.slice(0, 5).map(p => <div key={p.id} className="project-list-item" onContextMenu={openProjectActions}>
-                <button aria-current={p.id === project.id ? "true" : undefined} onClick={() => void switchProject(() => window.studio.selectProject(p.id))}>
-                  <span>{p.name}</span>{p.id === project.id && <Check size={14} />}
-                </button><ProjectActions id={p.id} name={p.name} onDelete={deleteProject} />
-              </div>)}
-              {projectListError && <p role="alert">{copy.canvasLoadFailed}</p>}
-              <button onClick={() => setShowAllProjects(true)}><FolderOpen />{copy.openOtherProjects}</button>
-              <button
-                onClick={() => {
-                  setNameDialog("new");
-                  setProjectMenu(false);
-                }}
-              >
-                <Plus />
-                {copy.newProject}
-              </button>
-              <details className="project-more-actions"><summary>{copy.moreProjectActions}</summary>
-              <button
-                onClick={() => {
-                  void switchProject(() => window.studio.openProject());
-                }}
-              >
-                <FolderOpen />
-                {copy.openLocalProject}
-              </button>
-              <button
-                onClick={() => {
-                  setNameDialog("rename");
-                  setProjectMenu(false);
-                }}
-              >
-                {copy.renameProject}
-              </button>
-              <button
-                onClick={() => {
-                  void exportProject();
-                  setProjectMenu(false);
-                }}
-              >
-                <ArrowDownToLine />
-                {copy.exportProject}
-              </button>
-              <div className="divider" />
-              <button
-                onClick={() => {
-                  setSettingsOpen(true);
-                  setProjectMenu(false);
-                }}
-              >
-                <Settings2 />
-                {copy.settings}
-              </button>
-              <BuildInfo />
-              </details>
-              <CanvasStepRunActivity projectId={project.id} />
-                </>
-              )}
-            </Popover>
+                          <span>{p.name}</span>
+                          {p.id === project.id && <Check size={14} />}
+                        </button>
+                        <ProjectActions id={p.id} name={p.name} onDelete={deleteProject} />
+                      </div>
+                    ))}
+                    {projectListError && <p role="alert">{copy.canvasLoadFailed}</p>}
+                    <button onClick={() => setShowAllProjects(true)}>
+                      <FolderOpen />
+                      {copy.openOtherProjects}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setNameDialog("new");
+                        setProjectMenu(false);
+                      }}
+                    >
+                      <Plus />
+                      {copy.newProject}
+                    </button>
+                    <details className="project-more-actions">
+                      <summary>{copy.moreProjectActions}</summary>
+                      <button
+                        onClick={() => {
+                          void switchProject(() => window.studio.openProject());
+                        }}
+                      >
+                        <FolderOpen />
+                        {copy.openLocalProject}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setNameDialog("rename");
+                          setProjectMenu(false);
+                        }}
+                      >
+                        {copy.renameProject}
+                      </button>
+                      <button
+                        onClick={() => {
+                          void exportProject();
+                          setProjectMenu(false);
+                        }}
+                      >
+                        <ArrowDownToLine />
+                        {copy.exportProject}
+                      </button>
+                      <div className="divider" />
+                      <button
+                        onClick={() => {
+                          setSettingsOpen(true);
+                          setProjectMenu(false);
+                        }}
+                      >
+                        <Settings2 />
+                        {copy.settings}
+                      </button>
+                      <BuildInfo />
+                    </details>
+                    <CanvasStepRunActivity projectId={project.id} />
+                  </>
+                )}
+              </Popover>
             </div>
           )}
         </TopBar>
@@ -2126,20 +2324,50 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             <div key={project.id} className="generation-navigator-host" ref={setGenerationNavigatorHost} />
           )}
           <div className="top-actions-capsule">
-            <CloudTopActions project={project} panelOpen={Boolean(cloudOpen)} onOpen={(tab) => { void openCloudPanel(tab); }} />
-            {browserCanvas && (canvasLinkScheme==='openkino'
-              ? <PlatformAccountDropdown projectId={project.id} onOpenCredits={() => openCreditsCenter("topup")} />
-              : <button onClick={()=>{setPlatformOpen(true);}}>平台模型</button>)}
+            <CloudTopActions
+              project={project}
+              panelOpen={Boolean(cloudOpen)}
+              onOpen={tab => {
+                void openCloudPanel(tab);
+              }}
+            />
+            {browserCanvas &&
+              (canvasLinkScheme === "openkino" ? (
+                <PlatformAccountDropdown projectId={project.id} onOpenCredits={() => openCreditsCenter("topup")} />
+              ) : (
+                <button
+                  onClick={() => {
+                    setPlatformOpen(true);
+                  }}
+                >
+                  平台模型
+                </button>
+              ))}
           </div>
         </div>
         {!browserCanvas && !openEdit && !canvasPicking.active && !historyExpanded && (
           <RailBrandMenu
             onHome={() => void openHome()}
-            onAllProjects={() => { setShowAllProjects(true); setProjectMenu(true); }}
-            onNewProject={() => { setProjectMenu(false); setNameDialog("new"); }}
-            onRenameProject={() => { setProjectMenu(false); setNameDialog("rename"); }}
-            onExportProject={() => { setProjectMenu(false); void exportProject(); }}
-            onDeleteProject={() => { setProjectMenu(false); void deleteProject(project.id, "home"); }}
+            onAllProjects={() => {
+              setShowAllProjects(true);
+              setProjectMenu(true);
+            }}
+            onNewProject={() => {
+              setProjectMenu(false);
+              setNameDialog("new");
+            }}
+            onRenameProject={() => {
+              setProjectMenu(false);
+              setNameDialog("rename");
+            }}
+            onExportProject={() => {
+              setProjectMenu(false);
+              void exportProject();
+            }}
+            onDeleteProject={() => {
+              setProjectMenu(false);
+              void deleteProject(project.id, "home");
+            }}
           />
         )}
         {appBrowserEnabled && (
@@ -2150,226 +2378,313 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             visible={!homeOpen && !openEdit && !canvasPicking.active}
             agentOpen={agentOpen && !canvasPicking.active}
             onOpenBrowserAccounts={() => openSettings("browser")}
-            onLocateDownloadNode={nodeId => { setBrowserOpen(false); void locateNode(nodeId); }}
+            onLocateDownloadNode={nodeId => {
+              setBrowserOpen(false);
+              void locateNode(nodeId);
+            }}
           />
         )}
         <ExternalAgentActivity key={project.id} projectId={project.id} onLocate={locateNode}>
-        <Canvas
-          key={project.id}
-          agentEditingNodeId={agentRunning ? agentView.editingNodeId : undefined}
-          project={project}
-          selection={selection}
-          setSelection={selectRecentNodes}
-          viewport={viewport}
-          onViewport={changeView}
-          onJumpBack={(viewportHistory.current.get(project.id)?.length ?? 0) > 0 ? jumpBack : undefined}
-          dispatch={dispatch}
-          openFolderId={viewFolderId}
-          onOpenFolder={setOpenFolderId}
-          onCreate={create}
-          onShareSelection={() => { void openCloudPanel("share", "publish-selection"); }}
-          onMusic={canvasLinkScheme==='openkino'?()=>{void (async()=>{
-            const projectId=project.id;
-            const providerSettings=await window.studio.getSettings();
-            if(projectRef.current?.id!==projectId)return;
-            const node=createNode('audio');node.config=configuredGeneration('audio',providerSettings);
-            const saved=await dispatch({type:'create_node',node,autoPlace:true},{projectId});
-            if(saved&&projectRef.current?.id===projectId)focus([node.id],saved);
-          })().catch(error=>notify(String(error)));}:undefined}
-          onImport={importMedia}
-          onPasteResource={pasteClipboardResource}
-          onAction={action}
-          onWebpageOutput={rememberWebpageOutput}
-          viewedResult={previewId}
-          viewingNodeId={viewingNode?.id}
-          navigatorHost={!browserActive && !openEdit && !canvasPicking.active && !historyExpanded ? generationNavigatorHost : null}
-          agentEntryInToolbar
-          onPlayFavoriteSequence={(node, videos) => {
-            if (node.assetId) setPreviewId({ nodeId: node.id, assetId: node.assetId,
-              queue: videos.filter(n => n.assetId).map(n => ({ nodeId: n.id, assetId: n.assetId! })) });
-          }}
-          onDrawer={changeDrawer}
-          drawer={canvasPicking.active ? null : drawer}
-          onAgent={() => setAgentOpen(!agentOpen)}
-          onAgentTask={enterAgentTask}
-          onReferenceToAgent={referenceNodesToAgent}
-          agentOpen={agentOpen && !canvasPicking.active}
-          agentCursor={agentCursor}
-          notify={notify}
-          onCreateEdit={window.studio.platformFeatures.videoEditor ? ids => void createEdit(ids) : undefined}
-          onCreateEmptyEdit={window.studio.platformFeatures.videoEditor ? (x, y) => void createEmptyEdit(x, y) : undefined}
-          onAddSubject={(targetNodeId) => setSubjectPicker({ projectId: project.id, targetNodeId })}
-          onOpenSettings={() => openSettings()}
-          onSettings={(intent) => { setSettingsIntent(intent); openSettings(intent?.model.startsWith("openkino/") ? "account" : "models"); }}
-          onCreateTemplate={(template) =>
-            setTemplateDraft({ projectId: project.id, template })
-          }
-          onDownload={downloadNodes}
-          downloading={mediaExporting}
-          referencePicker={canvasPicking.picker}
-          displayed={!homeOpen}
-          onShowBoundProject={homeOpen ? showBoundProjectCanvas : undefined}
-          suspended={
-            Boolean(openEdit) || browserActive || Boolean(webpagePreview) || nodeDeletion.pending || historyExpanded || productionPlan?.projectId === project.id ||
-            (Boolean(subjectPicker?.projectId === project.id) && !canvasPicking.active) ||
-            (edit?.operation === "crop" && Boolean(editNode?.assetId))
-          }
-          imageEditing={
-            edit?.operation === "crop" && Boolean(editNode?.assetId)
-          }
-          onPin={setNodePin}
-          onLocate={locateNode}
-          highlightedNodeId={
-            locatedNode?.projectId === project.id
-              ? locatedNode.nodeId
-              : undefined
-          }
-          highlightToken={locatedNode?.token}
-        />
-        </ExternalAgentActivity>
-          <NodeSearch
-            key={"search:" + project.id}
-            open={drawer === "search"}
-            project={withoutWorkFiles(project)}
-            recentNodeIds={recentNodeIds}
-            onAnnotationCommit={async (command, projectId) => Boolean(await dispatch(command, { projectId }))}
+          <Canvas
+            key={project.id}
+            agentEditingNodeId={agentRunning ? agentView.editingNodeId : undefined}
+            project={project}
+            selection={selection}
+            setSelection={selectRecentNodes}
+            viewport={viewport}
+            onViewport={changeView}
+            onJumpBack={(viewportHistory.current.get(project.id)?.length ?? 0) > 0 ? jumpBack : undefined}
+            dispatch={dispatch}
+            openFolderId={viewFolderId}
+            onOpenFolder={setOpenFolderId}
+            onCreate={create}
+            onShareSelection={() => {
+              void openCloudPanel("share", "publish-selection");
+            }}
+            onMusic={
+              canvasLinkScheme === "openkino"
+                ? () => {
+                    void (async () => {
+                      const projectId = project.id;
+                      const providerSettings = await window.studio.getSettings();
+                      if (projectRef.current?.id !== projectId) return;
+                      const node = createNode("audio");
+                      node.config = configuredGeneration("audio", providerSettings);
+                      const saved = await dispatch({ type: "create_node", node, autoPlace: true }, { projectId });
+                      if (saved && projectRef.current?.id === projectId) focus([node.id], saved);
+                    })().catch(error => notify(String(error)));
+                  }
+                : undefined
+            }
+            onImport={importMedia}
+            onPasteResource={pasteClipboardResource}
+            onAction={action}
+            onWebpageOutput={rememberWebpageOutput}
+            viewedResult={previewId}
+            viewingNodeId={viewingNode?.id}
+            navigatorHost={
+              !browserActive && !openEdit && !canvasPicking.active && !historyExpanded ? generationNavigatorHost : null
+            }
+            agentEntryInToolbar
+            onPlayFavoriteSequence={(node, videos) => {
+              if (node.assetId)
+                setPreviewId({
+                  nodeId: node.id,
+                  assetId: node.assetId,
+                  queue: videos.filter(n => n.assetId).map(n => ({ nodeId: n.id, assetId: n.assetId! })),
+                });
+            }}
+            onDrawer={changeDrawer}
+            drawer={canvasPicking.active ? null : drawer}
+            onAgent={() => setAgentOpen(!agentOpen)}
+            onAgentTask={enterAgentTask}
+            onReferenceToAgent={referenceNodesToAgent}
+            agentOpen={agentOpen && !canvasPicking.active}
+            agentCursor={agentCursor}
+            notify={notify}
+            onCreateEdit={window.studio.platformFeatures.videoEditor ? ids => void createEdit(ids) : undefined}
+            onCreateEmptyEdit={
+              window.studio.platformFeatures.videoEditor ? (x, y) => void createEmptyEdit(x, y) : undefined
+            }
+            onAddSubject={targetNodeId => setSubjectPicker({ projectId: project.id, targetNodeId })}
+            onOpenSettings={() => openSettings()}
+            onSettings={intent => {
+              setSettingsIntent(intent);
+              openSettings(intent?.model.startsWith("openkino/") ? "account" : "models");
+            }}
+            onCreateTemplate={template => setTemplateDraft({ projectId: project.id, template })}
+            onDownload={downloadNodes}
+            downloading={mediaExporting}
+            referencePicker={canvasPicking.picker}
+            displayed={!homeOpen}
+            onShowBoundProject={homeOpen ? showBoundProjectCanvas : undefined}
+            suspended={
+              Boolean(openEdit) ||
+              browserActive ||
+              Boolean(webpagePreview) ||
+              nodeDeletion.pending ||
+              historyExpanded ||
+              productionPlan?.projectId === project.id ||
+              (Boolean(subjectPicker?.projectId === project.id) && !canvasPicking.active) ||
+              (edit?.operation === "crop" && Boolean(editNode?.assetId))
+            }
+            imageEditing={edit?.operation === "crop" && Boolean(editNode?.assetId)}
+            onPin={setNodePin}
             onLocate={locateNode}
-            onClose={() => changeDrawer(null)}
-            disabled={canvasPicking.active || preparingClose}
+            highlightedNodeId={locatedNode?.projectId === project.id ? locatedNode.nodeId : undefined}
+            highlightToken={locatedNode?.token}
           />
+        </ExternalAgentActivity>
+        <NodeSearch
+          key={"search:" + project.id}
+          open={drawer === "search"}
+          project={withoutWorkFiles(project)}
+          recentNodeIds={recentNodeIds}
+          onAnnotationCommit={async (command, projectId) => Boolean(await dispatch(command, { projectId }))}
+          onLocate={locateNode}
+          onClose={() => changeDrawer(null)}
+          disabled={canvasPicking.active || preparingClose}
+        />
         {drawer === "assets" && (
           <AssetsDrawer
             key={"assets:" + project.id}
             project={project}
             initialTab={assetsInitialTab}
-            librarySeed={
-              librarySeed?.projectId === project.id
-                ? librarySeed.entry
-                : undefined
-            }
+            librarySeed={librarySeed?.projectId === project.id ? librarySeed.entry : undefined}
             onLibrarySeedUsed={() => setLibrarySeed(undefined)}
             onClose={() => changeDrawer(null)}
             onApplyHistory={applyHistory}
             onDownloadHistory={downloadHistory}
             onResumeHistory={resumeHistory}
-            onRetryHistory={selected=>historyOperation(async()=>{await window.studio.retryTask(structuredClone(selected));return true;})}
-            onExpandedChange={(expanded) =>
-              setHistoryExpandedProject(expanded ? project.id : undefined)
+            onRetryHistory={selected =>
+              historyOperation(async () => {
+                await window.studio.retryTask(structuredClone(selected));
+                return true;
+              })
             }
+            onExpandedChange={expanded => setHistoryExpandedProject(expanded ? project.id : undefined)}
             onFocusSource={(sourceProjectId, nodeId, signal) =>
-              sourceProjectId === project.id
-                ? locateNode(nodeId, undefined, signal)
-                : Promise.resolve(false)
+              sourceProjectId === project.id ? locateNode(nodeId, undefined, signal) : Promise.resolve(false)
             }
-            onUseAssets={(assets) => addAssets(assets)}
+            onUseAssets={assets => addAssets(assets)}
             onImportMedia={() => importMedia()}
             notify={notify}
             disabled={canvasPicking.active || preparingClose}
           />
         )}
-        {drawer === "trash" && <ProjectTrash key={project.id} project={project} dispatch={dispatch} onClose={() => changeDrawer(null)} />}
-        {drawer === "edits" && !openEdit && <EditsDrawer key={project.id} edits={canvasEdits} assets={project.assets} projectId={project.id}
-          onOpen={setOpenEdit} onLocate={id => focus([id], undefined, true)} onCreate={createCenteredEdit} onClose={() => void changeDrawer(null)} />}
-        {drawer && drawer !== "search" && drawer !== "assets" && drawer !== "trash" && drawer !== "favorites" && drawer !== "edits" && (
-          <Drawer
-            key={project.id + drawer}
-            name={drawer}
-            project={project}
-            selection={selection}
-            elementSeed={
-              elementSeed?.projectId === project.id
-                ? elementSeed.element
-                : undefined
-            }
-            onElementSeedUsed={() => setElementSeed(undefined)}
+        {drawer === "trash" && (
+          <ProjectTrash key={project.id} project={project} dispatch={dispatch} onClose={() => changeDrawer(null)} />
+        )}
+        {drawer === "edits" && !openEdit && (
+          <EditsDrawer
+            key={project.id}
+            edits={canvasEdits}
+            assets={project.assets}
+            projectId={project.id}
+            onOpen={setOpenEdit}
+            onLocate={id => focus([id], undefined, true)}
+            onCreate={createCenteredEdit}
             onClose={() => void changeDrawer(null)}
-            point={{
-              x: (360 - viewport.x) / viewport.zoom,
-              y: (180 - viewport.y) / viewport.zoom,
-            }}
-            onFocus={focus}
-            notify={notify}
-            canvasPicking={canvasPicking.active}
-            onSelectCanvas={canvasPicking.pick}
           />
         )}
-        {openEdit && project.nodes.some(node => node.id === openEdit && node.edit) && <VideoEditorWorkspace projectId={project.id} projectName={project.name} node={project.nodes.find(node => node.id === openEdit)!} hidden={homeOpen} agentOpen={agentOpen} agentRunning={agentRunning} onClose={() => setOpenEdit(undefined)} intent={editIntent} onIntentDone={() => setEditIntent(undefined)} />}
+        {drawer &&
+          drawer !== "search" &&
+          drawer !== "assets" &&
+          drawer !== "trash" &&
+          drawer !== "favorites" &&
+          drawer !== "edits" && (
+            <Drawer
+              key={project.id + drawer}
+              name={drawer}
+              project={project}
+              selection={selection}
+              elementSeed={elementSeed?.projectId === project.id ? elementSeed.element : undefined}
+              onElementSeedUsed={() => setElementSeed(undefined)}
+              onClose={() => void changeDrawer(null)}
+              point={{
+                x: (360 - viewport.x) / viewport.zoom,
+                y: (180 - viewport.y) / viewport.zoom,
+              }}
+              onFocus={focus}
+              notify={notify}
+              canvasPicking={canvasPicking.active}
+              onSelectCanvas={canvasPicking.pick}
+            />
+          )}
+        {openEdit && project.nodes.some(node => node.id === openEdit && node.edit) && (
+          <VideoEditorWorkspace
+            projectId={project.id}
+            projectName={project.name}
+            node={project.nodes.find(node => node.id === openEdit)!}
+            hidden={homeOpen}
+            agentOpen={agentOpen}
+            agentRunning={agentRunning}
+            onClose={() => setOpenEdit(undefined)}
+            intent={editIntent}
+            onIntentDone={() => setEditIntent(undefined)}
+          />
+        )}
         {webpagePreview && (
-          <CanvasHtmlPreview key={JSON.stringify([project.id, webpagePreview.id])} project={project} node={webpagePreview}
+          <CanvasHtmlPreview
+            key={JSON.stringify([project.id, webpagePreview.id])}
+            project={project}
+            node={webpagePreview}
             outputs={(webpageOutputs[JSON.stringify([project.id, webpagePreview.id])] ?? []).filter(output =>
-              output.kind === "image" ? project.assets[output.assetId] : project.nodes.some(node => node.id === output.editNodeId && node.edit))}
-            onOutput={rememberWebpageOutput} notify={notify} onClose={closeWebpagePreview} />
+              output.kind === "image"
+                ? project.assets[output.assetId]
+                : project.nodes.some(node => node.id === output.editNodeId && node.edit),
+            )}
+            onOutput={rememberWebpageOutput}
+            notify={notify}
+            onClose={closeWebpagePreview}
+          />
         )}
         {preview && (
           <MediaPreview
             startMaximized={preview.kind === "image" || preview.kind === "video"}
             key={previewId?.queue ? "favorite-sequence" : preview.id}
-            episodes={previewId?.queue ? {
-              currentId: previewId.nodeId,
-              items: previewId.queue.flatMap(item => {
-                const node = project.nodes.find(n => n.id === item.nodeId);
-                const asset = project.assets[item.assetId];
-                return node && asset?.kind === "video" ? [{ id: item.nodeId, title: node.title, duration: asset.duration, asset }] : [];
-              }),
-              onSelect: id => setPreviewId(current => {
-                const item = current?.queue?.find(item => item.nodeId === id);
-                return item && project.assets[item.assetId]?.kind === "video" ? { ...item, queue: current!.queue } : current;
-              }),
-            } : undefined}
-            onEnded={previewId?.queue ? () => {
-              setPreviewId(current => {
-                if (!current?.queue) return current;
-                const index = current.queue.findIndex(item => item.nodeId === current.nodeId);
-                const next = current.queue.slice(index + 1).find(item =>
-                  project.assets[item.assetId]?.kind === "video" && project.nodes.some(n => n.id === item.nodeId));
-                return next ? { ...next, queue: current.queue } : current;
-              });
-            } : undefined}
+            episodes={
+              previewId?.queue
+                ? {
+                    currentId: previewId.nodeId,
+                    items: previewId.queue.flatMap(item => {
+                      const node = project.nodes.find(n => n.id === item.nodeId);
+                      const asset = project.assets[item.assetId];
+                      return node && asset?.kind === "video"
+                        ? [{ id: item.nodeId, title: node.title, duration: asset.duration, asset }]
+                        : [];
+                    }),
+                    onSelect: id =>
+                      setPreviewId(current => {
+                        const item = current?.queue?.find(item => item.nodeId === id);
+                        return item && project.assets[item.assetId]?.kind === "video"
+                          ? { ...item, queue: current!.queue }
+                          : current;
+                      }),
+                  }
+                : undefined
+            }
+            onEnded={
+              previewId?.queue
+                ? () => {
+                    setPreviewId(current => {
+                      if (!current?.queue) return current;
+                      const index = current.queue.findIndex(item => item.nodeId === current.nodeId);
+                      const next = current.queue
+                        .slice(index + 1)
+                        .find(
+                          item =>
+                            project.assets[item.assetId]?.kind === "video" &&
+                            project.nodes.some(n => n.id === item.nodeId),
+                        );
+                      return next ? { ...next, queue: current.queue } : current;
+                    });
+                  }
+                : undefined
+            }
             asset={preview}
             node={previewNode}
-            task={project.tasks.find((task) =>
-              task.resultAssetIds.includes(preview.id),
-            )}
-            onClose={(viaEscape) => {
+            task={project.tasks.find(task => task.resultAssetIds.includes(preview.id))}
+            onClose={viaEscape => {
               setPreviewId(undefined);
               if (viaEscape) setSelection([]);
             }}
             onDownload={assetId => void downloadAssets([assetId])}
-            onRevealInFinder={assetId => void window.studio.revealAssetInFinder({ projectId: project.id, assetId }).catch(notifyEditError)}
+            onRevealInFinder={assetId =>
+              void window.studio.revealAssetInFinder({ projectId: project.id, assetId }).catch(notifyEditError)
+            }
             downloading={mediaExporting}
           />
         )}
         <div className="corner-tools">
-{!openEdit && <QuickOpenEditShortcut edits={canvasEdits} projectId={project.id} onOpen={setOpenEdit} onCreate={createCenteredEdit} />}
-        <div
-          className="undo-tools"
-          role="group"
-          aria-label={copy.canvasShortcuts}
-          inert={canvasPicking.active || historyExpanded}
-          style={{ visibility: canvasPicking.active ? "hidden" : undefined }}
-        >
-          {!browserCanvas && <>
-            {browserActive
-              ? <button
+          {!openEdit && (
+            <QuickOpenEditShortcut
+              edits={canvasEdits}
+              projectId={project.id}
+              onOpen={setOpenEdit}
+              onCreate={createCenteredEdit}
+            />
+          )}
+          <div
+            className="undo-tools"
+            role="group"
+            aria-label={copy.canvasShortcuts}
+            inert={canvasPicking.active || historyExpanded}
+            style={{ visibility: canvasPicking.active ? "hidden" : undefined }}
+          >
+            {!browserCanvas && (
+              <>
+                {browserActive ? (
+                  <button
+                    type="button"
+                    className="icon-button browser-dock-settings"
+                    aria-label={language?.locale === "zh-CN" ? "浏览器设置与登录态" : "Browser settings & logins"}
+                    title={language?.locale === "zh-CN" ? "浏览器设置与登录态" : "Browser settings & logins"}
+                    onClick={() => openSettings("browser")}
+                  >
+                    <Settings2 size={16} aria-hidden="true" />
+                  </button>
+                ) : (
+                  <ExternalAgentEntry onOpen={() => openSettings("agent")} />
+                )}
+                <i className="corner-tools-divider" aria-hidden="true" />
+                {/* LibTV-style launcher: the OpenKino mark, named while the panel is closed */}
+                <button
                   type="button"
-                  className="icon-button browser-dock-settings"
-                  aria-label={language?.locale === "zh-CN" ? "浏览器设置与登录态" : "Browser settings & logins"}
-                  title={language?.locale === "zh-CN" ? "浏览器设置与登录态" : "Browser settings & logins"}
-                  onClick={() => openSettings("browser")}
+                  className="agent-launcher"
+                  data-open={agentOpen || undefined}
+                  aria-label={agentOpen ? copy.agentCollapseShortcut : copy.agentOpen}
+                  title={agentOpen ? copy.agentCollapseShortcut : copy.agentOpen}
+                  aria-expanded={agentOpen}
+                  data-testid="agent-open"
+                  onClick={() => setAgentOpen(!agentOpen)}
                 >
-                  <Settings2 size={16} aria-hidden="true" />
+                  <img src={openkinoMark} alt="" aria-hidden="true" />
+                  {!agentOpen && <span>{copy.agentLauncher}</span>}
                 </button>
-              : <ExternalAgentEntry onOpen={() => openSettings("agent")} />}
-            <i className="corner-tools-divider" aria-hidden="true" />
-            {/* LibTV-style launcher: the OpenKino mark, named while the panel is closed */}
-            <button type="button" className="agent-launcher" data-open={agentOpen || undefined}
-              aria-label={agentOpen ? copy.agentCollapseShortcut : copy.agentOpen} title={agentOpen ? copy.agentCollapseShortcut : copy.agentOpen}
-              aria-expanded={agentOpen} data-testid="agent-open" onClick={() => setAgentOpen(!agentOpen)}>
-              <img src={openkinoMark} alt="" aria-hidden="true" />
-              {!agentOpen && <span>{copy.agentLauncher}</span>}
-            </button>
-          </>}
-        </div>
+              </>
+            )}
+          </div>
         </div>
       </main>
       <div
@@ -2385,15 +2700,19 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           visible={!homeOpen && agentOpen && !canvasPicking.active && !historyExpanded}
           entryRequest={agentEntry?.projectId === project.id ? agentEntry : undefined}
           creationRequest={agentCreationRequest?.projectId === project.id ? agentCreationRequest : undefined}
-          onCreationPrepared={id => setAgentCreationRequest(current => current?.id === id ? undefined : current)}
+          onCreationPrepared={id => setAgentCreationRequest(current => (current?.id === id ? undefined : current))}
           homeModel={homeTaskModel}
           viewingName={viewingNode?.title}
           project={project}
           settings={settings}
           selection={viewingNode ? [viewingNode.id, ...selection.filter(id => id !== viewingNode.id)] : selection}
-          onLocate={nodeId => { void locateNode(nodeId); }}
+          onLocate={nodeId => {
+            void locateNode(nodeId);
+          }}
           onCollapse={() => setAgentOpen(false)}
-          onPlatformSignIn={() => {  setPlatformOpen(true); }}
+          onPlatformSignIn={() => {
+            setPlatformOpen(true);
+          }}
           onRunningChange={setAgentRunning}
         />
       </div>
@@ -2406,20 +2725,20 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         </div>
       )}
       {subjectPicker?.projectId === project.id &&
-        project.nodes.some((node) => node.id === subjectPicker.targetNodeId) && (
+        project.nodes.some(node => node.id === subjectPicker.targetNodeId) && (
           <SubjectPicker
             key={project.id + ":" + subjectPicker.targetNodeId}
             project={project}
             selection={selection}
             targetNodeId={subjectPicker.targetNodeId}
             point={{
-              x: (project.nodes.find((node) => node.id === subjectPicker.targetNodeId)?.x ?? 0) - 320,
-              y: project.nodes.find((node) => node.id === subjectPicker.targetNodeId)?.y ?? 0,
+              x: (project.nodes.find(node => node.id === subjectPicker.targetNodeId)?.x ?? 0) - 320,
+              y: project.nodes.find(node => node.id === subjectPicker.targetNodeId)?.y ?? 0,
             }}
             onClose={() => setSubjectPicker(undefined)}
             onSelectCanvas={canvasPicking.pick}
             canvasPicking={canvasPicking.active}
-            onApplied={(next) => {
+            onApplied={next => {
               if (projectRef.current?.id !== next.id) return;
               receive(next);
               setSubjectPicker(undefined);
@@ -2428,128 +2747,186 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           />
         )}
       <Suspense fallback={null}>
-      {settingsOpen && (
-        <SettingsModal
-          project={project}
-          initial={settings}
-          intent={settingsIntent}
-          initialPage={settingsPage}
-          onClose={() => { setSettingsOpen(false); setSettingsIntent(undefined); setSettingsPage(undefined); }}
-          onOpenCredits={(tab) => {
-            setSettingsOpen(false);
-            setSettingsIntent(undefined);
-            setSettingsPage(undefined);
-            openCreditsCenter(tab ?? "topup");
-          }}
-          onSaved={setSettings}
-          notify={notify}
-        />
-      )}
-      {cloudOpen && <CloudPanel project={project} selectedNodeIds={selection} initialTab={cloudOpen} initialConfirm={cloudIntent} onClose={() => setCloudOpen(undefined)} onOpenProject={async (id) => { await switchProject(() => window.studio.selectProject(id)); setCloudOpen(undefined); }} onLogin={() => {  setPlatformOpen(true); }} onLocateNode={(nodeId) => { setCloudLocate(nodeId); setCloudOpen(undefined); }} />}
-      {creditsCenterTab && <PlatformCreditsModal initialTab={creditsCenterTab} onClose={() => setCreditsCenterTab(undefined)} />}
-      {platformOpen&&<PlatformPanel projectId={project.id} onClose={()=>setPlatformOpen(false)}/>}
-      {templateDraft && templateDraft.projectId === project.id && (
-        <TemplateEditor
-          initial={templateDraft.template}
-          projectId={project.id}
-          assets={project.assets}
-          onClose={() => setTemplateDraft(undefined)}
-          onSave={async (template) => {
-            if (projectRef.current?.id !== templateDraft.projectId)
-              throw new Error("画布已切换，请重新选择模板内容");
-            await window.studio.editLibrary({
-              sourceProjectId: templateDraft.projectId,
-              change: { kind: "template", previous: null, next: template },
-            });
-            notify({ id: "catalog.templateSaved" });
-            setDrawer("templates");
-          }}
-        />
-      )}
-      {nameDialog && (
-        <NameModal
-          initial={nameDialog === "rename" ? project.name : copy.untitledProject}
-          title={nameDialog === "new" ? copy.newProject : copy.renameProject}
-          onClose={() => setNameDialog(undefined)}
-          onSave={async (name) => {
-            if (nameDialog === "new") {
-              try {
-                await switchProject(() => window.studio.newProject(name));
-              } catch (e) {
-                notify(String(e));
-              }
-            } else await dispatch({ type: "rename_project", name });
-            setNameDialog(undefined);
-          }}
-        />
-      )}
-      {productionPlan?.projectId === project.id && <ProductionPlanDialog key={project.id} project={project} selectedNodeIds={selection} initialNodeId={productionPlan.nodeId}
-        dispatch={dispatch} onClose={() => setProductionPlan(undefined)} onLocate={id => { void locateNode(id); }}
-        onOpenCut={id => {
-          void flushProjectDrafts(project.id).then(saved => {
-            if (saved && projectRef.current?.id === project.id) {
-              setProductionPlan(undefined);
-              setOpenEdit(id);
-            }
-          });
-        }}/>}
-      {edit && editNode?.assetId && (
-        <ImageEditor
-          key={project.id + editNode.id + editNode.assetId + edit.operation}
-          project={project}
-          node={editNode}
-          operation={edit.operation}
-          canvasElement={workspaceRef.current}
-          onViewport={changeView}
-          onCreated={(ids) => {
-            const current = projectRef.current;
-            if (
-              current?.id === project.id &&
-              current.nodes.some(
-                (item) =>
-                  item.id === editNode.id && item.assetId === editNode.assetId,
-              )
-            ) {
-              setSelection(ids);
-              focus(ids, current);
-            }
-          }}
-          onClose={() => {
-            setEdit(undefined);
-            requestAnimationFrame(() =>
-              workspaceRef.current
-                ?.querySelector<HTMLElement>(".canvas")
-                ?.focus({ preventScroll: true }),
-            );
-          }}
-          dispatch={dispatch}
-          notify={notify}
-        />
-      )}
-      {imageVersions?.projectId === project.id && project.nodes.some(n => n.id === imageVersions.nodeId) && <Modal title={project.nodes.find(n => n.id === imageVersions.nodeId)!.kind === "image" ? t("mediaVersions.imageTitle") : t("nodeAction.mediaVersions")} wide onClose={() => setImageVersions(undefined)}>
-        <MediaVersions key={imageVersions.nodeId} project={project} node={project.nodes.find(n => n.id === imageVersions.nodeId)!} draft="" dispatch={dispatch} notify={notify} defaultOpen />
-      </Modal>}
-      {localMedia && localMedia.projectId===project.id && project.nodes.some(n=>n.id===localMedia.nodeId&&n.assetId) && <LocalMediaDialog project={project} nodeId={localMedia.nodeId} operation={localMedia.operation} onClose={()=>setLocalMedia(undefined)} onSaved={notify}/>}
-      {videoEditId &&
-        project.nodes.find((n) => n.id === videoEditId)?.assetId && (
-          <VideoEditor
-            key={
-              project.id +
-              videoEditId +
-              project.nodes.find((n) => n.id === videoEditId)!.assetId
-            }
+        {settingsOpen && (
+          <SettingsModal
             project={project}
-            node={project.nodes.find((n) => n.id === videoEditId)!}
+            initial={settings}
+            intent={settingsIntent}
+            initialPage={settingsPage}
+            onClose={() => {
+              setSettingsOpen(false);
+              setSettingsIntent(undefined);
+              setSettingsPage(undefined);
+            }}
+            onOpenCredits={tab => {
+              setSettingsOpen(false);
+              setSettingsIntent(undefined);
+              setSettingsPage(undefined);
+              openCreditsCenter(tab ?? "topup");
+            }}
+            onSaved={setSettings}
+            notify={notify}
+          />
+        )}
+        {cloudOpen && (
+          <CloudPanel
+            project={project}
+            selectedNodeIds={selection}
+            initialTab={cloudOpen}
+            initialConfirm={cloudIntent}
+            onClose={() => setCloudOpen(undefined)}
+            onOpenProject={async id => {
+              await switchProject(() => window.studio.selectProject(id));
+              setCloudOpen(undefined);
+            }}
+            onLogin={() => {
+              setPlatformOpen(true);
+            }}
+            onLocateNode={nodeId => {
+              setCloudLocate(nodeId);
+              setCloudOpen(undefined);
+            }}
+          />
+        )}
+        {creditsCenterTab && (
+          <PlatformCreditsModal initialTab={creditsCenterTab} onClose={() => setCreditsCenterTab(undefined)} />
+        )}
+        {platformOpen && <PlatformPanel projectId={project.id} onClose={() => setPlatformOpen(false)} />}
+        {templateDraft && templateDraft.projectId === project.id && (
+          <TemplateEditor
+            initial={templateDraft.template}
+            projectId={project.id}
+            assets={project.assets}
+            onClose={() => setTemplateDraft(undefined)}
+            onSave={async template => {
+              if (projectRef.current?.id !== templateDraft.projectId) throw new Error("画布已切换，请重新选择模板内容");
+              await window.studio.editLibrary({
+                sourceProjectId: templateDraft.projectId,
+                change: { kind: "template", previous: null, next: template },
+              });
+              notify({ id: "catalog.templateSaved" });
+              setDrawer("templates");
+            }}
+          />
+        )}
+        {nameDialog && (
+          <NameModal
+            initial={nameDialog === "rename" ? project.name : copy.untitledProject}
+            title={nameDialog === "new" ? copy.newProject : copy.renameProject}
+            onClose={() => setNameDialog(undefined)}
+            onSave={async name => {
+              if (nameDialog === "new") {
+                try {
+                  await switchProject(() => window.studio.newProject(name));
+                } catch (e) {
+                  notify(String(e));
+                }
+              } else await dispatch({ type: "rename_project", name });
+              setNameDialog(undefined);
+            }}
+          />
+        )}
+        {productionPlan?.projectId === project.id && (
+          <ProductionPlanDialog
+            key={project.id}
+            project={project}
+            selectedNodeIds={selection}
+            initialNodeId={productionPlan.nodeId}
+            dispatch={dispatch}
+            onClose={() => setProductionPlan(undefined)}
+            onLocate={id => {
+              void locateNode(id);
+            }}
+            onOpenCut={id => {
+              void flushProjectDrafts(project.id).then(saved => {
+                if (saved && projectRef.current?.id === project.id) {
+                  setProductionPlan(undefined);
+                  setOpenEdit(id);
+                }
+              });
+            }}
+          />
+        )}
+        {edit && editNode?.assetId && (
+          <ImageEditor
+            key={project.id + editNode.id + editNode.assetId + edit.operation}
+            project={project}
+            node={editNode}
+            operation={edit.operation}
+            canvasElement={workspaceRef.current}
+            onViewport={changeView}
+            onCreated={ids => {
+              const current = projectRef.current;
+              if (
+                current?.id === project.id &&
+                current.nodes.some(item => item.id === editNode.id && item.assetId === editNode.assetId)
+              ) {
+                setSelection(ids);
+                focus(ids, current);
+              }
+            }}
+            onClose={() => {
+              setEdit(undefined);
+              requestAnimationFrame(() =>
+                workspaceRef.current?.querySelector<HTMLElement>(".canvas")?.focus({ preventScroll: true }),
+              );
+            }}
+            dispatch={dispatch}
+            notify={notify}
+          />
+        )}
+        {imageVersions?.projectId === project.id && project.nodes.some(n => n.id === imageVersions.nodeId) && (
+          <Modal
+            title={
+              project.nodes.find(n => n.id === imageVersions.nodeId)!.kind === "image"
+                ? t("mediaVersions.imageTitle")
+                : t("nodeAction.mediaVersions")
+            }
+            wide
+            onClose={() => setImageVersions(undefined)}
+          >
+            <MediaVersions
+              key={imageVersions.nodeId}
+              project={project}
+              node={project.nodes.find(n => n.id === imageVersions.nodeId)!}
+              draft=""
+              dispatch={dispatch}
+              notify={notify}
+              defaultOpen
+            />
+          </Modal>
+        )}
+        {localMedia &&
+          localMedia.projectId === project.id &&
+          project.nodes.some(n => n.id === localMedia.nodeId && n.assetId) && (
+            <LocalMediaDialog
+              project={project}
+              nodeId={localMedia.nodeId}
+              operation={localMedia.operation}
+              onClose={() => setLocalMedia(undefined)}
+              onSaved={notify}
+            />
+          )}
+        {videoEditId && project.nodes.find(n => n.id === videoEditId)?.assetId && (
+          <VideoEditor
+            key={project.id + videoEditId + project.nodes.find(n => n.id === videoEditId)!.assetId}
+            project={project}
+            node={project.nodes.find(n => n.id === videoEditId)!}
             onClose={() => setVideoEditId(undefined)}
             dispatch={dispatch}
             notify={notify}
           />
         )}
-      {audioEditId && project.nodes.find(n => n.id === audioEditId)?.assetId && (
-        <AudioEditor key={project.id + audioEditId + project.nodes.find(n => n.id === audioEditId)!.assetId}
-          project={project} node={project.nodes.find(n => n.id === audioEditId)!}
-          onClose={() => setAudioEditId(undefined)} dispatch={dispatch} notify={notify}/>
-      )}
+        {audioEditId && project.nodes.find(n => n.id === audioEditId)?.assetId && (
+          <AudioEditor
+            key={project.id + audioEditId + project.nodes.find(n => n.id === audioEditId)!.assetId}
+            project={project}
+            node={project.nodes.find(n => n.id === audioEditId)!}
+            onClose={() => setAudioEditId(undefined)}
+            dispatch={dispatch}
+            notify={notify}
+          />
+        )}
       </Suspense>
     </div>
   );
@@ -2572,7 +2949,7 @@ function NameModal({
     <Modal title={title} onClose={onClose}>
       <form
         className="form"
-        onSubmit={(e) => {
+        onSubmit={e => {
           e.preventDefault();
           if (value.trim()) onSave(value.trim());
         }}
@@ -2582,7 +2959,7 @@ function NameModal({
           aria-label={copy.projectName}
           value={value}
           maxLength={120}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={e => setValue(e.target.value)}
         />
         <button className="primary" disabled={!value.trim()}>
           {copy.done}

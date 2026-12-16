@@ -6,7 +6,9 @@ export const homeInspiration = desktopCopy("zh-CN").inspiration;
 
 export function useHomeInspiration(paused: boolean, suggestions = homeInspiration) {
   const [hidden, setHidden] = useState(() => document.hidden);
-  const [reduced, setReduced] = useState(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
+  const [reduced, setReduced] = useState(
+    () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
+  );
   const frame = useRef({ index: 0, count: 0, deleting: false });
   const [display, setDisplay] = useState(frame.current);
   useEffect(() => {
@@ -32,9 +34,12 @@ export function useHomeInspiration(paused: boolean, suggestions = homeInspiratio
       timer = setTimeout(() => {
         if (document.hidden) return;
         const next = { ...frame.current };
-        if (next.count >= length && !next.deleting) { next.deleting = true; next.count--; }
-        else if (next.deleting && next.count === 0) {
-          next.index = (next.index + 1) % suggestions.length; next.deleting = false;
+        if (next.count >= length && !next.deleting) {
+          next.deleting = true;
+          next.count--;
+        } else if (next.deleting && next.count === 0) {
+          next.index = (next.index + 1) % suggestions.length;
+          next.deleting = false;
         } else next.count += next.deleting ? -1 : 1;
         frame.current = next;
         setDisplay(next);

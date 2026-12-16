@@ -10,7 +10,10 @@ export const useDesktopCopy = () => desktopCopy(useDesktopLanguage()?.locale ?? 
 
 export function useDesktopMessage() {
   const locale = useDesktopLanguage()?.locale ?? "en";
-  return useCallback((id: DesktopMessageId, values?: Record<string, unknown>) => desktopMessage(locale, id, values), [locale]);
+  return useCallback(
+    (id: DesktopMessageId, values?: Record<string, unknown>) => desktopMessage(locale, id, values),
+    [locale],
+  );
 }
 
 export function DesktopLanguageProvider({ children }: { children: ReactNode }) {
@@ -25,14 +28,30 @@ export function DesktopLanguageProvider({ children }: { children: ReactNode }) {
       receivedUpdate = true;
       setState(next);
     });
-    void api.desktopLanguage({ action: "read" }).then(next => {
-      if (active && !receivedUpdate) setState(next);
-    }, cause => { if (active) setError(cause); });
-    return () => { active = false; unsubscribe(); };
+    void api.desktopLanguage({ action: "read" }).then(
+      next => {
+        if (active && !receivedUpdate) setState(next);
+      },
+      cause => {
+        if (active) setError(cause);
+      },
+    );
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [api]);
   const locale = state?.locale ?? "en";
-  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
-  if (error) return <div className="fatal" role="alert"><h2>{desktopCopy(locale).workspaceFailed}</h2><p>{String(error)}</p></div>;
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+  if (error)
+    return (
+      <div className="fatal" role="alert">
+        <h2>{desktopCopy(locale).workspaceFailed}</h2>
+        <p>{String(error)}</p>
+      </div>
+    );
   if (api && !state) return null;
   return <DesktopLanguageContext.Provider value={state ?? { locale }}>{children}</DesktopLanguageContext.Provider>;
 }

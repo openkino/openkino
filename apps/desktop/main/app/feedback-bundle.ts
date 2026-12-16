@@ -42,7 +42,10 @@ export function redactFeedbackText(input: string, activeSecrets?: Iterable<strin
     .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, "$1[REDACTED]")
     .replace(/(\bKey\s+)[A-Za-z0-9_-]{4,}:[A-Za-z0-9_-]{4,}/gi, "$1[REDACTED]")
     .replace(/\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pou]_[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{20,})\b/g, "[REDACTED]")
-    .replace(/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|authorization)["']?\s*[:=]\s*["']?)(?!Bearer\b|Key\b)[^\s"',}&]+/gi, "$1[REDACTED]");
+    .replace(
+      /((?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|authorization)["']?\s*[:=]\s*["']?)(?!Bearer\b|Key\b)[^\s"',}&]+/gi,
+      "$1[REDACTED]",
+    );
 }
 
 async function logFiles(directory: string): Promise<string[]> {
@@ -50,10 +53,12 @@ async function logFiles(directory: string): Promise<string[]> {
     if (error.code === "ENOENT") return [];
     throw error;
   });
-  const files = await Promise.all(entries.map(entry => {
-    const full = path.join(directory, entry.name);
-    return entry.isDirectory() ? logFiles(full) : entry.isFile() ? [full] : [];
-  }));
+  const files = await Promise.all(
+    entries.map(entry => {
+      const full = path.join(directory, entry.name);
+      return entry.isDirectory() ? logFiles(full) : entry.isFile() ? [full] : [];
+    }),
+  );
   return files.flat();
 }
 
@@ -78,7 +83,10 @@ export async function writeFeedbackBundle(request: FeedbackBundleRequest): Promi
   const target = path.join(request.outputDirectory, `openkino-feedback-${stamp}.zip`);
   const zip = new ZipFile();
   const header = request.contact?.trim() ? `Contact: ${request.contact.trim()}\n\n` : "";
-  zip.addBuffer(Buffer.from(redactFeedbackText(`${header}${request.description}`, request.activeSecrets), "utf8"), "description.txt");
+  zip.addBuffer(
+    Buffer.from(redactFeedbackText(`${header}${request.description}`, request.activeSecrets), "utf8"),
+    "description.txt",
+  );
   zip.addBuffer(Buffer.from(JSON.stringify(request.environment, null, 2)), "environment.json");
   for (const [index, file] of (await validFeedbackScreenshots(request.screenshots)).entries()) {
     zip.addFile(file, `screenshots/${index + 1}-${path.basename(file)}`);
@@ -98,7 +106,10 @@ export async function writeFeedbackBundle(request: FeedbackBundleRequest): Promi
           // Read tail of oversized log files so the most recent errors are preserved.
           const offset = Math.max(0, info.size - sliceSize);
           const { bytesRead } = await handle.read(buf, 0, sliceSize, offset);
-          const redacted = Buffer.from(redactFeedbackText(buf.subarray(0, bytesRead).toString("utf8"), request.activeSecrets), "utf8");
+          const redacted = Buffer.from(
+            redactFeedbackText(buf.subarray(0, bytesRead).toString("utf8"), request.activeSecrets),
+            "utf8",
+          );
           const relZipPath = path.relative(directory, file).replaceAll("\\", "/");
           zip.addBuffer(redacted, `logs/${index + 1}-${path.basename(directory)}/${relZipPath}`);
           budget -= bytesRead;

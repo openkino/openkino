@@ -4,7 +4,11 @@ import { useDesktopLanguage } from "./desktop-language";
 import "../canvas/duration-input.css";
 
 /** Duration selector with a full-width slider, numeric input, and optional Auto toggle. */
-export function DurationInput({ value, allowed, onChange }: {
+export function DurationInput({
+  value,
+  allowed,
+  onChange,
+}: {
   value: number;
   allowed: readonly number[];
   onChange(value: number): void;
@@ -22,7 +26,8 @@ export function DurationInput({ value, allowed, onChange }: {
   const valid = isAuto || (Number.isFinite(parsed) && (allowedSet.size === 0 || allowedSet.has(parsed)));
   const current = !isAuto && valid ? parsed : value;
   const index = isAuto || current === -1 ? 0 : Math.max(0, options.indexOf(current));
-  const label = isAuto || current === -1 ? (locale === "zh-CN" ? "自动时长" : "Auto duration") : copy.durationValue(current);
+  const label =
+    isAuto || current === -1 ? (locale === "zh-CN" ? "自动时长" : "Auto duration") : copy.durationValue(current);
   const percent = options.length > 1 && !isAuto && current !== -1 ? (index / (options.length - 1)) * 100 : 0;
 
   return (
@@ -39,7 +44,9 @@ export function DurationInput({ value, allowed, onChange }: {
           disabled={options.length < 2}
           aria-valuetext={label}
           title={label}
-          style={{ background: `linear-gradient(to right, rgba(255,255,255,0.78) ${percent}%, var(--ok-n750) ${percent}%)` }}
+          style={{
+            background: `linear-gradient(to right, rgba(255,255,255,0.78) ${percent}%, var(--ok-n750) ${percent}%)`,
+          }}
           onKeyDown={event => event.stopPropagation()}
           onChange={event => {
             const next = options[Number(event.target.value)];
@@ -64,10 +71,15 @@ export function DurationInput({ value, allowed, onChange }: {
             const next = text.trim() === "" ? Number.NaN : Number(text);
             if (Number.isFinite(next) && (allowedSet.size === 0 || allowedSet.has(next))) onChange(next);
           }}
-          onBlur={() => { if (!valid) setDraft(String(value)); }}
+          onBlur={() => {
+            if (!valid) setDraft(String(value));
+          }}
           onKeyDown={event => {
             event.stopPropagation();
-            if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
+            if (event.key === "Enter") {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
           }}
         />
       </div>

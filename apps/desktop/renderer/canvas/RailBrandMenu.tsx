@@ -29,8 +29,14 @@ export function RailBrandMenu({
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearTimers = () => {
-    if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; }
-    if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
+    if (openTimer.current) {
+      clearTimeout(openTimer.current);
+      openTimer.current = null;
+    }
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
   };
 
   useEffect(() => clearTimers, []);
@@ -38,7 +44,10 @@ export function RailBrandMenu({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { event.stopPropagation(); setOpen(false); }
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setOpen(false);
+      }
     };
     const onPointerDown = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
@@ -88,7 +97,10 @@ export function RailBrandMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         data-open={open || undefined}
-        onClick={() => { clearTimers(); setOpen(v => !v); }}
+        onClick={() => {
+          clearTimers();
+          setOpen(v => !v);
+        }}
       >
         <img className="rail-brand-logo" src={openkinoMark} alt="" aria-hidden="true" />
         <Menu size={18} className="rail-brand-hamburger" aria-hidden="true" />

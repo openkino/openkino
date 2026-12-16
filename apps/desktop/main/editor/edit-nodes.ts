@@ -16,7 +16,13 @@ import { applyCommand, createNode } from "../../../../packages/shared/domain/dom
 import { createAddToGroupCommand, createGroupingCommand } from "../../../../packages/shared/domain/grouping";
 import { resultBatchProjection } from "../../../../packages/shared/domain/result-batch";
 import { FOLDER_CARD } from "../../../../packages/shared/domain/folders";
-import { editNodeTitle, isEditNode, readingOrder, timelineExportRevision, type EditNodeState } from "../../../../packages/shared/domain/edit-node";
+import {
+  editNodeTitle,
+  isEditNode,
+  readingOrder,
+  timelineExportRevision,
+  type EditNodeState,
+} from "../../../../packages/shared/domain/edit-node";
 import { placeMediaGroup } from "../../../../packages/shared/media/media-placement";
 import { editRatios, type EditRatio } from "../../../../packages/shared/ipc/video-editor";
 import { executable, probe } from "../media/media";
@@ -27,7 +33,15 @@ import type { FilmHost, FilmOp } from "./film-host";
 type Store = {
   get(id: string): Project;
   snapshot(id: string): Project;
-  dispatch(command: Command, id?: string, expectedRevision?: number, requireActiveProject?: boolean, validate?: (project: Project) => void, prepare?: (project: Project) => Command, recordHistory?: boolean): Promise<Project>;
+  dispatch(
+    command: Command,
+    id?: string,
+    expectedRevision?: number,
+    requireActiveProject?: boolean,
+    validate?: (project: Project) => void,
+    prepare?: (project: Project) => Command,
+    recordHistory?: boolean,
+  ): Promise<Project>;
   readonly assetDirectory: string;
   readonly root: string;
 };
@@ -39,7 +53,13 @@ type Preparation = {
   onExportCompleted?(event: { ok: boolean; durationMs: number }): void;
 };
 export type CreateFromNodesOrder = "input" | "spatial";
-export type CreateFromNodesOptions = { title?: string; order?: CreateFromNodesOrder; compositionWidth?: number; compositionHeight?: number; unplacedNodeIds?: string[] };
+export type CreateFromNodesOptions = {
+  title?: string;
+  order?: CreateFromNodesOrder;
+  compositionWidth?: number;
+  compositionHeight?: number;
+  unplacedNodeIds?: string[];
+};
 
 /** A film's clip as Studio reads it (packages/film src/film-doc.mjs). */
 type FilmClip = { id: string; src: string; at?: number; time?: number[]; speed?: number };
@@ -66,16 +86,25 @@ function availableEditTitle(project: Project, locale: DesktopLocale, title?: str
 
 /** Media in rows of up to four (in edit order) with the edit node to their right, anchored at the media's top-left. */
 function compactEditBlock(media: CanvasNode[], edit: CanvasNode): CanvasNode[] {
-  const gap = 40, columns = Math.min(4, media.length);
-  const cellWidth = Math.max(...media.map(item => item.width)), cellHeight = Math.max(...media.map(item => item.height));
-  const left = Math.min(...media.map(item => item.x)), top = Math.min(...media.map(item => item.y));
-  const laid = media.map((item, index) => ({ ...item, x: left + (index % columns) * (cellWidth + gap), y: top + Math.floor(index / columns) * (cellHeight + gap) }));
+  const gap = 40,
+    columns = Math.min(4, media.length);
+  const cellWidth = Math.max(...media.map(item => item.width)),
+    cellHeight = Math.max(...media.map(item => item.height));
+  const left = Math.min(...media.map(item => item.x)),
+    top = Math.min(...media.map(item => item.y));
+  const laid = media.map((item, index) => ({
+    ...item,
+    x: left + (index % columns) * (cellWidth + gap),
+    y: top + Math.floor(index / columns) * (cellHeight + gap),
+  }));
   return [...laid, { ...edit, x: left + columns * (cellWidth + gap) + gap, y: top }];
 }
 
 function formatVttStamp(ms: number): string {
   const t = Math.max(0, Math.round(ms));
-  const h = Math.floor(t / 3_600_000), m = Math.floor(t / 60_000) % 60, s = Math.floor(t / 1000) % 60;
+  const h = Math.floor(t / 3_600_000),
+    m = Math.floor(t / 60_000) % 60,
+    s = Math.floor(t / 1000) % 60;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(t % 1000).padStart(3, "0")}`;
 }
 
@@ -85,14 +114,20 @@ function escapeVttText(text: string): string {
 
 /** Formats a completed canvas transcript for `assetId` as a word-timed WebVTT matching `studio/server/transcripts.mjs`. */
 function transcriptVttForAsset(project: Project, assetId: string): string | null {
-  const node = project.nodes.find(n => n.transcription?.status === "complete" && n.transcription.sourceAssetId === assetId);
+  const node = project.nodes.find(
+    n => n.transcription?.status === "complete" && n.transcription.sourceAssetId === assetId,
+  );
   if (!node || node.transcription?.status !== "complete" || !node.transcription.original.length) return null;
   const blocks = ["WEBVTT"];
   for (const utterance of node.transcription.original) {
     const start = formatVttStamp(utterance.start);
     const end = formatVttStamp(utterance.end);
     const body = utterance.words.length
-      ? utterance.words.map((word, idx) => (idx === 0 ? escapeVttText(word.text) : `<${formatVttStamp(word.start)}>${escapeVttText(word.text)}`)).join("")
+      ? utterance.words
+          .map((word, idx) =>
+            idx === 0 ? escapeVttText(word.text) : `<${formatVttStamp(word.start)}>${escapeVttText(word.text)}`,
+          )
+          .join("")
       : escapeVttText(utterance.text);
     if (body.trim()) blocks.push(`${start} --> ${end}\n${body}`);
   }
@@ -102,7 +137,12 @@ function transcriptVttForAsset(project: Project, assetId: string): string | null
 /** A file's name in the film's assets/: readable, and unique to its canvas asset. */
 function filmAssetName(asset: Pick<MediaAsset, "id" | "name" | "path">): string {
   const ext = path.extname(asset.path).toLowerCase();
-  const stem = path.basename(asset.name || asset.id, path.extname(asset.name || "")).replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "media";
+  const stem =
+    path
+      .basename(asset.name || asset.id, path.extname(asset.name || ""))
+      .replace(/[^\p{L}\p{N}_-]+/gu, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48) || "media";
   return `${stem}-${asset.id.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8)}${ext}`;
 }
 
@@ -120,12 +160,24 @@ export function filmDuration(doc: FilmDoc, native: Map<string, number>): number 
 }
 
 export class EditNodes {
-  private readonly timelineWatchers = new Map<string, { file: string; watcher: FSWatcher; timer?: ReturnType<typeof setTimeout> }>();
+  private readonly timelineWatchers = new Map<
+    string,
+    { file: string; watcher: FSWatcher; timer?: ReturnType<typeof setTimeout> }
+  >();
   private readonly webpageRenders = new Set<string>();
-  constructor(private readonly store: Store, private readonly film: Film,
-    private readonly importAsset: (file: string, directory: string, source: MediaAsset["source"]) => Promise<MediaAsset>,
+  constructor(
+    private readonly store: Store,
+    private readonly film: Film,
+    private readonly importAsset: (
+      file: string,
+      directory: string,
+      source: MediaAsset["source"],
+    ) => Promise<MediaAsset>,
     private readonly preparation: Preparation = {},
-    private readonly mediaProbe: (file: string) => Promise<{ audio?: boolean; duration?: number; width?: number; height?: number }> = probe) {}
+    private readonly mediaProbe: (
+      file: string,
+    ) => Promise<{ audio?: boolean; duration?: number; width?: number; height?: number }> = probe,
+  ) {}
 
   node(projectId: string, nodeId: string): CanvasNode & { edit: EditNodeState } {
     const node = this.store.get(projectId).nodes.find(candidate => candidate.id === nodeId);
@@ -148,7 +200,12 @@ export class EditNodes {
   private async linkAsset(dir: string, asset: MediaAsset, project?: Project): Promise<string> {
     const src = `assets/${filmAssetName(asset)}`;
     const target = path.join(dir, src);
-    if (!(await stat(target).then(() => true, () => false))) {
+    if (
+      !(await stat(target).then(
+        () => true,
+        () => false,
+      ))
+    ) {
       await mkdir(path.dirname(target), { recursive: true });
       await link(this.assetFile(asset), target).catch(async (error: NodeJS.ErrnoException) => {
         if (error.code !== "EXDEV") throw error;
@@ -164,7 +221,13 @@ export class EditNodes {
     if (!vtt) return;
     const ext = path.extname(src);
     const vttPath = path.join(dir, `${ext ? src.slice(0, -ext.length) : src}.vtt`);
-    if (await stat(vttPath).then(() => true, () => false)) return;
+    if (
+      await stat(vttPath).then(
+        () => true,
+        () => false,
+      )
+    )
+      return;
     await writeFile(vttPath, vtt, "utf8");
   }
 
@@ -172,11 +235,15 @@ export class EditNodes {
   async createFromNodes(projectId: string, nodeIds: string[], options: CreateFromNodesOptions = {}) {
     const project = this.store.get(projectId);
     const order = options.order ?? "spatial";
-    const ordered = order === "input"
-      ? nodeIds.flatMap(id => readingOrder(project, [id]))
-        .filter((node, index, all) => all.findIndex(candidate => candidate.id === node.id) === index)
-      : readingOrder(project, nodeIds);
-    const media = ordered.filter(node => node.assetId && ["video", "audio", "image"].includes(project.assets[node.assetId]?.kind));
+    const ordered =
+      order === "input"
+        ? nodeIds
+            .flatMap(id => readingOrder(project, [id]))
+            .filter((node, index, all) => all.findIndex(candidate => candidate.id === node.id) === index)
+        : readingOrder(project, nodeIds);
+    const media = ordered.filter(
+      node => node.assetId && ["video", "audio", "image"].includes(project.assets[node.assetId]?.kind),
+    );
     if (!media.length) throw new Error("请先选择已就绪的视频、图片或音频节点");
     const unplacedIds = options.unplacedNodeIds ?? [];
     const unknown = unplacedIds.filter(id => !project.nodes.some(candidate => candidate.id === id));
@@ -184,44 +251,80 @@ export class EditNodes {
     const unplaced = new Set(readingOrder(project, unplacedIds).map(node => node.id));
     const stray = [...unplaced].filter(id => !media.some(node => node.id === id));
     if (stray.length) throw new Error(`unplacedNodeIds 必须是 nodeIds 里的媒体节点（或其组成员）：${stray.join(", ")}`);
-    if ((options.compositionWidth === undefined) !== (options.compositionHeight === undefined)) throw new Error("compositionWidth 和 compositionHeight 要同时给出");
-    const size = options.compositionWidth === undefined ? pictureSize(project, media) : { width: options.compositionWidth, height: options.compositionHeight! };
+    if ((options.compositionWidth === undefined) !== (options.compositionHeight === undefined))
+      throw new Error("compositionWidth 和 compositionHeight 要同时给出");
+    const size =
+      options.compositionWidth === undefined
+        ? pictureSize(project, media)
+        : { width: options.compositionWidth, height: options.compositionHeight! };
     const placed = media.filter(node => !unplaced.has(node.id));
     const lengths = new Map<string, number>();
     for (const source of placed) {
       const asset = project.assets[source.assetId!];
-      if (asset.kind === "image") lengths.set(asset.id, path.extname(asset.path).toLowerCase() === ".gif"
-        ? getGifMetadataFromBytes(await readFile(this.assetFile(asset))).durationInSeconds : EDITOR_STILL_SECONDS);
+      if (asset.kind === "image")
+        lengths.set(
+          asset.id,
+          path.extname(asset.path).toLowerCase() === ".gif"
+            ? getGifMetadataFromBytes(await readFile(this.assetFile(asset))).durationInSeconds
+            : EDITOR_STILL_SECONDS,
+        );
       else {
-        if (!asset.duration || !Number.isFinite(asset.duration)) throw new Error(`素材「${source.title}」缺少有效时长，请先完成媒体探测`);
+        if (!asset.duration || !Number.isFinite(asset.duration))
+          throw new Error(`素材「${source.title}」缺少有效时长，请先完成媒体探测`);
         lengths.set(asset.id, asset.duration);
       }
     }
     const locale = this.preparation.locale?.() ?? "zh-CN";
-    const node = await this.createNode(projectId, availableEditTitle(project, locale, options.title ?? editNodeTitle(project, nodeIds, locale)), media, undefined, async dir => {
-      const ops: FilmOp[] = [{ op: "stage", w: size.width, h: size.height }];
-      for (const item of media) await this.linkAsset(dir, project.assets[item.assetId!], project);
-      // Pictures one after another on the first track; sounds one after another on a track of their own below it.
-      // A video plays its own sound: no separate sound clip.
-      const lane = (items: CanvasNode[], track: number) => items.reduce(async (atPromise, item, index) => {
-        const at = await atPromise;
-        const asset = project.assets[item.assetId!];
-        const length = lengths.get(asset.id)!;
-        ops.push({ op: "insert", clip: { src: await this.linkAsset(dir, asset, project), time: [0, length] }, at, track: index ? track : { insert: track } });
-        return at + length;
-      }, Promise.resolve(0));
-      const pictures = placed.filter(item => project.assets[item.assetId!].kind !== "audio");
-      await lane(pictures, 0);
-      await lane(placed.filter(item => project.assets[item.assetId!].kind === "audio"), pictures.length ? 1 : 0);
-      return ops;
-    });
-    return { nodeId: node.id, title: node.title, placed: placed.length, unplaced: media.length - placed.length, skipped: [
-      ...nodeIds.filter(id => !project.nodes.some(candidate => candidate.id === id)),
-    ] };
+    const node = await this.createNode(
+      projectId,
+      availableEditTitle(project, locale, options.title ?? editNodeTitle(project, nodeIds, locale)),
+      media,
+      undefined,
+      async dir => {
+        const ops: FilmOp[] = [{ op: "stage", w: size.width, h: size.height }];
+        for (const item of media) await this.linkAsset(dir, project.assets[item.assetId!], project);
+        // Pictures one after another on the first track; sounds one after another on a track of their own below it.
+        // A video plays its own sound: no separate sound clip.
+        const lane = (items: CanvasNode[], track: number) =>
+          items.reduce(async (atPromise, item, index) => {
+            const at = await atPromise;
+            const asset = project.assets[item.assetId!];
+            const length = lengths.get(asset.id)!;
+            ops.push({
+              op: "insert",
+              clip: { src: await this.linkAsset(dir, asset, project), time: [0, length] },
+              at,
+              track: index ? track : { insert: track },
+            });
+            return at + length;
+          }, Promise.resolve(0));
+        const pictures = placed.filter(item => project.assets[item.assetId!].kind !== "audio");
+        await lane(pictures, 0);
+        await lane(
+          placed.filter(item => project.assets[item.assetId!].kind === "audio"),
+          pictures.length ? 1 : 0,
+        );
+        return ops;
+      },
+    );
+    return {
+      nodeId: node.id,
+      title: node.title,
+      placed: placed.length,
+      unplaced: media.length - placed.length,
+      skipped: [...nodeIds.filter(id => !project.nodes.some(candidate => candidate.id === id))],
+    };
   }
 
   async createEmpty(projectId: string, position?: { x: number; y: number }, title?: string, parentId?: string) {
-    const node = await this.createNode(projectId, availableEditTitle(this.store.get(projectId), this.preparation.locale?.() ?? "zh-CN", title), [], position, async () => [], parentId);
+    const node = await this.createNode(
+      projectId,
+      availableEditTitle(this.store.get(projectId), this.preparation.locale?.() ?? "zh-CN", title),
+      [],
+      position,
+      async () => [],
+      parentId,
+    );
     return { nodeId: node.id, title: node.title };
   }
 
@@ -234,7 +337,10 @@ export class EditNodes {
   /** A rendered file into the film's assets/ under a name made from its content: the same render is there once. */
   private async addRenderedFile(projectId: string, editNodeId: string, file: string, name: string) {
     const target = path.join(this.filmDirectory(projectId, editNodeId), "assets", name);
-    const alreadyPresent = await stat(target).then(() => true, () => false);
+    const alreadyPresent = await stat(target).then(
+      () => true,
+      () => false,
+    );
     if (!alreadyPresent) {
       await mkdir(path.dirname(target), { recursive: true });
       await copyFile(file, target);
@@ -243,40 +349,88 @@ export class EditNodes {
     return { src: `assets/${name}`, alreadyPresent };
   }
 
-  async addWebpageStill(projectId: string, editNodeId: string, frame: {
-    nodeId: string; sourceRevision: string; png: Buffer; width: number; height: number; diagnostics?: string[];
-  }, { validate }: { validate: () => void; signal?: AbortSignal }) {
+  async addWebpageStill(
+    projectId: string,
+    editNodeId: string,
+    frame: {
+      nodeId: string;
+      sourceRevision: string;
+      png: Buffer;
+      width: number;
+      height: number;
+      diagnostics?: string[];
+    },
+    { validate }: { validate: () => void; signal?: AbortSignal },
+  ) {
     validate();
     this.assertEditTarget(projectId, editNodeId);
-    const assetId = `webpage-still-${createHash("sha256").update(JSON.stringify([frame.nodeId, frame.sourceRevision])).update(frame.png).digest("hex")}`;
+    const assetId = `webpage-still-${createHash("sha256")
+      .update(JSON.stringify([frame.nodeId, frame.sourceRevision]))
+      .update(frame.png)
+      .digest("hex")}`;
     const scratch = await mkdtemp(path.join(this.store.assetDirectory, ".webpage-still-"));
     try {
       const file = path.join(scratch, "frame.png");
       await writeFile(file, frame.png);
-      const { src, alreadyPresent } = await this.addRenderedFile(projectId, editNodeId, file, `${assetId.slice(0, 32)}.png`);
-      return { committed: true, alreadyPresent, assetId, src, editNodeId, sourceNodeId: frame.nodeId,
-        sourceRevision: frame.sourceRevision, width: frame.width, height: frame.height, diagnostics: frame.diagnostics };
+      const { src, alreadyPresent } = await this.addRenderedFile(
+        projectId,
+        editNodeId,
+        file,
+        `${assetId.slice(0, 32)}.png`,
+      );
+      return {
+        committed: true,
+        alreadyPresent,
+        assetId,
+        src,
+        editNodeId,
+        sourceNodeId: frame.nodeId,
+        sourceRevision: frame.sourceRevision,
+        width: frame.width,
+        height: frame.height,
+        diagnostics: frame.diagnostics,
+      };
     } finally {
       await rm(scratch, { recursive: true, force: true });
     }
   }
 
-  async captureWebpageStill(projectId: string, editNodeId: string, input: {
-    nodeId: string; expectedVersion: string; viewport?: { width: number; height: number };
-  }, signal: AbortSignal, validate: () => void) {
+  async captureWebpageStill(
+    projectId: string,
+    editNodeId: string,
+    input: {
+      nodeId: string;
+      expectedVersion: string;
+      viewport?: { width: number; height: number };
+    },
+    signal: AbortSignal,
+    validate: () => void,
+  ) {
     const project = this.store.get(projectId);
     const node = project.nodes.find(candidate => candidate.id === input.nodeId);
     if (!node?.html || canvasNodeVersion(project, node) !== input.expectedVersion)
       throw new Error("网页节点或版本已变化，请重新读取");
     const { captureCanvasHtml } = await import("../canvas/canvas-html");
-    const frame = await captureCanvasHtml({ project, node, assetDirectory: this.store.assetDirectory,
-      ...(input.viewport ?? { width: 1280, height: 720 }), signal });
+    const frame = await captureCanvasHtml({
+      project,
+      node,
+      assetDirectory: this.store.assetDirectory,
+      ...(input.viewport ?? { width: 1280, height: 720 }),
+      signal,
+    });
     return this.addWebpageStill(projectId, editNodeId, { ...frame, nodeId: node.id }, { signal, validate });
   }
 
-  async renderWebpageVideo(projectId: string, editNodeId: string, input: {
-    nodeId: string; expectedVersion: string;
-  }, signal: AbortSignal | undefined, validate: () => void) {
+  async renderWebpageVideo(
+    projectId: string,
+    editNodeId: string,
+    input: {
+      nodeId: string;
+      expectedVersion: string;
+    },
+    signal: AbortSignal | undefined,
+    validate: () => void,
+  ) {
     const project = this.store.get(projectId);
     const node = project.nodes.find(candidate => candidate.id === input.nodeId);
     if (!node?.html || canvasNodeVersion(project, node) !== input.expectedVersion)
@@ -284,21 +438,40 @@ export class EditNodes {
     const animation = node.html.animation;
     if (!animation) throw new Error("请先在网页源码设置中启用动画并保存画幅、帧率和时长");
     const sourceRevision = canvasHtmlRevision(node.html);
-    const assetId = `webpage-video-${createHash("sha256").update(JSON.stringify([node.id, sourceRevision])).digest("hex")}`;
+    const assetId = `webpage-video-${createHash("sha256")
+      .update(JSON.stringify([node.id, sourceRevision]))
+      .digest("hex")}`;
     const frames = Math.round(animation.durationSeconds * animation.fps);
-    const receipt = { committed: true, assetId, editNodeId, sourceNodeId: node.id, sourceRevision, type: "video" as const,
-      ...animation, frames, durationSeconds: frames / animation.fps };
-    const checkBinding = () => { signal?.throwIfAborted(); validate(); };
+    const receipt = {
+      committed: true,
+      assetId,
+      editNodeId,
+      sourceNodeId: node.id,
+      sourceRevision,
+      type: "video" as const,
+      ...animation,
+      frames,
+      durationSeconds: frames / animation.fps,
+    };
+    const checkBinding = () => {
+      signal?.throwIfAborted();
+      validate();
+    };
     const checkTarget = () => {
       checkBinding();
       const current = this.store.get(projectId).nodes.find(candidate => candidate.id === node.id);
-      if (!current?.html || (canvasHtmlRevision(current.html) !== sourceRevision))
+      if (!current?.html || canvasHtmlRevision(current.html) !== sourceRevision)
         throw new Error("网页源码或动画设置已变化，请重新渲染");
       this.assertEditTarget(projectId, editNodeId);
     };
     checkTarget();
     const name = `${assetId.slice(0, 32)}.mp4`;
-    if (await stat(path.join(this.filmDirectory(projectId, editNodeId), "assets", name)).then(() => true, () => false))
+    if (
+      await stat(path.join(this.filmDirectory(projectId, editNodeId), "assets", name)).then(
+        () => true,
+        () => false,
+      )
+    )
       return { ...receipt, src: `assets/${name}`, alreadyPresent: true };
     const key = JSON.stringify([projectId, editNodeId, assetId]);
     if (this.webpageRenders.has(key)) throw new Error("这段网页动画正在渲染");
@@ -307,8 +480,15 @@ export class EditNodes {
     try {
       const output = path.join(scratch, "render.mp4");
       const { encodeCanvasHtmlVideo } = await import("../canvas/canvas-html");
-      const rendered = await encodeCanvasHtmlVideo({ project, node, assetDirectory: this.store.assetDirectory,
-        animation, output, signal: signal ?? new AbortController().signal, validate: checkBinding });
+      const rendered = await encodeCanvasHtmlVideo({
+        project,
+        node,
+        assetDirectory: this.store.assetDirectory,
+        animation,
+        output,
+        signal: signal ?? new AbortController().signal,
+        validate: checkBinding,
+      });
       checkTarget();
       const { src } = await this.addRenderedFile(projectId, editNodeId, output, name);
       return { ...receipt, ...rendered, src, alreadyPresent: false };
@@ -323,21 +503,34 @@ export class EditNodes {
   async canvasMedia(projectId: string, editNodeId: string) {
     const project = this.store.get(projectId);
     const dir = this.filmDirectory(projectId, editNodeId);
-    const media = project.nodes.filter(node => !node.edit && node.assetId && ["image", "video", "audio"].includes(project.assets[node.assetId]?.kind));
-    return Promise.all([...media].reverse().map(async node => {
-      const asset = project.assets[node.assetId!];
-      return {
-        id: node.id, name: node.title || asset.name, kind: asset.kind as "image" | "video" | "audio", file: this.assetFile(asset),
-        ...(asset.duration ? { durationMs: Math.round(asset.duration * 1000) } : {}),
-        added: await stat(path.join(dir, "assets", filmAssetName(asset))).then(() => true, () => false),
-      };
-    }));
+    const media = project.nodes.filter(
+      node => !node.edit && node.assetId && ["image", "video", "audio"].includes(project.assets[node.assetId]?.kind),
+    );
+    return Promise.all(
+      [...media].reverse().map(async node => {
+        const asset = project.assets[node.assetId!];
+        return {
+          id: node.id,
+          name: node.title || asset.name,
+          kind: asset.kind as "image" | "video" | "audio",
+          file: this.assetFile(asset),
+          ...(asset.duration ? { durationMs: Math.round(asset.duration * 1000) } : {}),
+          added: await stat(path.join(dir, "assets", filmAssetName(asset))).then(
+            () => true,
+            () => false,
+          ),
+        };
+      }),
+    );
   }
 
   /** Whether a project's asset is already in this film's media pool (the editor's 资产库 marks it 已添加). */
   async hasFilmAsset(projectId: string, editNodeId: string, source: { projectId: string; assetId: string }) {
     const asset = this.store.snapshot(source.projectId).assets[source.assetId];
-    return stat(path.join(this.filmDirectory(projectId, editNodeId), "assets", filmAssetName(asset))).then(() => true, () => false);
+    return stat(path.join(this.filmDirectory(projectId, editNodeId), "assets", filmAssetName(asset))).then(
+      () => true,
+      () => false,
+    );
   }
 
   /** Assets of any project (Home's and the canvas's 资产) into the film's media pool, as addCanvasMedia brings canvas media. */
@@ -358,27 +551,44 @@ export class EditNodes {
     const ordered = readingOrder(project, nodeIds);
     const skipped = nodeIds.filter(id => !project.nodes.some(node => node.id === id));
     const mediaNodes = ordered.filter(node => {
-      const supported = node.id !== editNodeId && node.assetId && ["image", "video", "audio"].includes(project.assets[node.assetId]?.kind);
+      const supported =
+        node.id !== editNodeId &&
+        node.assetId &&
+        ["image", "video", "audio"].includes(project.assets[node.assetId]?.kind);
       if (!supported) skipped.push(node.id);
       return supported;
     });
-    const added: string[] = [], alreadyPresent: string[] = [];
+    const added: string[] = [],
+      alreadyPresent: string[] = [];
     for (const node of mediaNodes) {
       const asset = project.assets[node.assetId!];
-      const present = await stat(path.join(dir, "assets", filmAssetName(asset))).then(() => true, () => false);
+      const present = await stat(path.join(dir, "assets", filmAssetName(asset))).then(
+        () => true,
+        () => false,
+      );
       if (!present) await this.linkAsset(dir, asset, project);
       (present ? alreadyPresent : added).push(node.id);
     }
     const current = this.node(projectId, editNodeId);
     const sources = [...new Set([...(current.edit.sources ?? []), ...mediaNodes.map(node => node.id)])];
     if (JSON.stringify(sources) !== JSON.stringify(current.edit.sources ?? []))
-      await this.store.dispatch({ type: "patch_node", id: editNodeId, patch: { edit: { ...current.edit, sources } } }, projectId);
+      await this.store.dispatch(
+        { type: "patch_node", id: editNodeId, patch: { edit: { ...current.edit, sources } } },
+        projectId,
+      );
     if (added.length) this.preparation.mediaChanged?.(projectId, editNodeId);
     return { added, alreadyPresent, skipped };
   }
 
   /** The canvas node first (so its film folder is known), then the film, written by Studio. */
-  private async createNode(projectId: string, title: string, near: CanvasNode[], position: { x: number; y: number } | undefined, ops: (dir: string) => Promise<FilmOp[]>, parentId?: string) {
+  private async createNode(
+    projectId: string,
+    title: string,
+    near: CanvasNode[],
+    position: { x: number; y: number } | undefined,
+    ops: (dir: string) => Promise<FilmOp[]>,
+    parentId?: string,
+  ) {
     const project = this.store.get(projectId);
     let node: CanvasNode = { ...createNode("video", position?.x ?? 0, position?.y ?? 0), ...FOLDER_CARD };
     node.title = title;
@@ -388,7 +598,17 @@ export class EditNodes {
     const { rev } = await this.film.read(dir);
     const first = await ops(dir);
     if (first.length) await this.film.edit(dir, rev, first);
-    node = { ...node, edit: { ...node.edit, ...await this.summaryOf(dir, near.map(item => item.id), project) } };
+    node = {
+      ...node,
+      edit: {
+        ...node.edit,
+        ...(await this.summaryOf(
+          dir,
+          near.map(item => item.id),
+          project,
+        )),
+      },
+    };
     const batches = resultBatchProjection(project);
     const selectedIds = new Set(near.map(item => item.id));
     const batch = [...batches.roots.values()].find(result => result.members.some(member => selectedIds.has(member.id)));
@@ -396,12 +616,30 @@ export class EditNodes {
     const right = anchors.length ? Math.max(...anchors.map(item => item.x + item.width)) : 0;
     const top = anchors.length ? Math.min(...anchors.map(item => item.y)) : 0;
     const targetGroupId = batch ? batch.root.parentId : near.map(item => item.parentId).find(Boolean);
-    const occupied = batch ? project.nodes.filter(item => item.parentId === targetGroupId && !batches.hidden.has(item.id)) : project.nodes;
-    const placed = position ? node : placeMediaGroup([{ ...node, x: right + 80, y: top }], occupied, Infinity, { preserveOffsets: Boolean(batch) })[0];
+    const occupied = batch
+      ? project.nodes.filter(item => item.parentId === targetGroupId && !batches.hidden.has(item.id))
+      : project.nodes;
+    const placed = position
+      ? node
+      : placeMediaGroup([{ ...node, x: right + 80, y: top }], occupied, Infinity, {
+          preserveOffsets: Boolean(batch),
+        })[0];
     if (targetGroupId) {
-      const plan = createAddToGroupCommand(applyCommand(project, { type: "create_node", node: placed }), [placed.id], targetGroupId);
-      await this.store.dispatch({ type: "batch", commands: [{ type: "create_node", node: placed },
-        ...(plan.command.type === "batch" ? plan.command.commands : [plan.command])] }, projectId);
+      const plan = createAddToGroupCommand(
+        applyCommand(project, { type: "create_node", node: placed }),
+        [placed.id],
+        targetGroupId,
+      );
+      await this.store.dispatch(
+        {
+          type: "batch",
+          commands: [
+            { type: "create_node", node: placed },
+            ...(plan.command.type === "batch" ? plan.command.commands : [plan.command]),
+          ],
+        },
+        projectId,
+      );
       return this.node(projectId, placed.id);
     }
     // Batch outputs share a card. Place the edit beside it and leave the sources in place.
@@ -410,33 +648,66 @@ export class EditNodes {
       // so its frame never encloses unrelated nodes that sat between scattered sources.
       const block = compactEditBlock(near, placed);
       const nearIds = new Set(near.map(item => item.id));
-      const moved = placeMediaGroup(block, project.nodes.filter(item => !nearIds.has(item.id) && !item.parentId), Infinity, { preserveOffsets: true });
+      const moved = placeMediaGroup(
+        block,
+        project.nodes.filter(item => !nearIds.has(item.id) && !item.parentId),
+        Infinity,
+        { preserveOffsets: true },
+      );
       const edit = { ...placed, x: moved.at(-1)!.x, y: moved.at(-1)!.y };
       const moves = moved.slice(0, -1).map(item => ({ id: item.id, x: item.x, y: item.y }));
-      const projected = applyCommand(applyCommand(project, { type: "move_nodes", moves }), { type: "create_node", node: edit });
+      const projected = applyCommand(applyCommand(project, { type: "move_nodes", moves }), {
+        type: "create_node",
+        node: edit,
+      });
       const plan = createGroupingCommand(projected, [...near.map(item => item.id), edit.id]);
-      await this.store.dispatch({ type: "batch", commands: [
-        { type: "move_nodes", moves },
-        { type: "create_node", node: edit },
-        ...(plan.command.type === "batch" ? plan.command.commands : [plan.command]),
-        { type: "patch_node", id: plan.groupId, patch: { title: `剪辑：${title}` } },
-      ] }, projectId, undefined, false, undefined, undefined, false);
+      await this.store.dispatch(
+        {
+          type: "batch",
+          commands: [
+            { type: "move_nodes", moves },
+            { type: "create_node", node: edit },
+            ...(plan.command.type === "batch" ? plan.command.commands : [plan.command]),
+            { type: "patch_node", id: plan.groupId, patch: { title: `剪辑：${title}` } },
+          ],
+        },
+        projectId,
+        undefined,
+        false,
+        undefined,
+        undefined,
+        false,
+      );
       return this.node(projectId, edit.id);
     }
     await this.store.dispatch({ type: "create_node", node: parentId ? { ...placed, parentId } : placed }, projectId);
     return this.node(projectId, placed.id);
   }
 
-  private async summaryOf(dir: string, known: string[], project: Project): Promise<Pick<EditNodeState, "summary" | "sources" | "timelineFingerprint">> {
-    const { rev, doc } = await this.film.read(dir) as { rev: string; doc: FilmDoc };
+  private async summaryOf(
+    dir: string,
+    known: string[],
+    project: Project,
+  ): Promise<Pick<EditNodeState, "summary" | "sources" | "timelineFingerprint">> {
+    const { rev, doc } = (await this.film.read(dir)) as { rev: string; doc: FilmDoc };
     const clips = doc.tracks.flatMap(track => track.clips);
     const native = new Map<string, number>();
-    for (const clip of clips) if (!clip.time || clip.time.length < 2)
-      native.set(clip.src, (await this.mediaProbe(path.join(dir, clip.src))).duration!);
+    for (const clip of clips)
+      if (!clip.time || clip.time.length < 2)
+        native.set(clip.src, (await this.mediaProbe(path.join(dir, clip.src))).duration!);
     const names = new Set(clips.map(clip => path.basename(clip.src)));
-    const used = project.nodes.filter(item => !item.edit && item.assetId && project.assets[item.assetId] && names.has(filmAssetName(project.assets[item.assetId])));
-    return { summary: { durationSeconds: filmDuration(doc, native), clips: clips.length }, timelineFingerprint: rev,
-      sources: [...new Set([...known, ...used.map(item => item.id)])] };
+    const used = project.nodes.filter(
+      item =>
+        !item.edit &&
+        item.assetId &&
+        project.assets[item.assetId] &&
+        names.has(filmAssetName(project.assets[item.assetId])),
+    );
+    return {
+      summary: { durationSeconds: filmDuration(doc, native), clips: clips.length },
+      timelineFingerprint: rev,
+      sources: [...new Set([...known, ...used.map(item => item.id)])],
+    };
   }
 
   async summary(projectId: string, nodeId: string) {
@@ -447,20 +718,31 @@ export class EditNodes {
   async refreshSummary(projectId: string, nodeId: string) {
     const result = await this.summary(projectId, nodeId);
     const node = this.node(projectId, nodeId);
-    if (JSON.stringify(result) === JSON.stringify({ summary: node.edit.summary, timelineFingerprint: node.edit.timelineFingerprint, sources: node.edit.sources ?? [] })) return;
+    if (
+      JSON.stringify(result) ===
+      JSON.stringify({
+        summary: node.edit.summary,
+        timelineFingerprint: node.edit.timelineFingerprint,
+        sources: node.edit.sources ?? [],
+      })
+    )
+      return;
     const project = this.store.get(projectId);
     const groupId = node.parentId;
     const known = new Set(node.edit.sources);
-    const additions = groupId ? (result.sources ?? []).filter(sourceId => {
-      if (known.has(sourceId)) return false;
-      const source = project.nodes.find(item => item.id === sourceId);
-      return Boolean(source && !source.parentId && !source.locked && !source.stackId && source.id !== nodeId);
-    }) : [];
+    const additions = groupId
+      ? (result.sources ?? []).filter(sourceId => {
+          if (known.has(sourceId)) return false;
+          const source = project.nodes.find(item => item.id === sourceId);
+          return Boolean(source && !source.parentId && !source.locked && !source.stackId && source.id !== nodeId);
+        })
+      : [];
     if (groupId && additions.length) {
       // Media first used mid-edit (a new voice-over, sound effects…) joins the group as one row under its current members,
       // so the group frame does not stretch across the canvas to wherever the media was imported.
       const members = project.nodes.filter(item => item.parentId === groupId);
-      const left = Math.min(...members.map(item => item.x)), bottom = Math.max(...members.map(item => item.y + item.height));
+      const left = Math.min(...members.map(item => item.x)),
+        bottom = Math.max(...members.map(item => item.y + item.height));
       let x = left;
       const moves = additions.map(id => {
         const source = project.nodes.find(item => item.id === id)!;
@@ -470,14 +752,28 @@ export class EditNodes {
       });
       const moved = applyCommand(project, { type: "move_nodes", moves });
       const plan = createAddToGroupCommand(moved, additions, groupId);
-      await this.store.dispatch({ type: "batch", commands: [
-        { type: "patch_node", id: nodeId, patch: { edit: { ...node.edit, ...result } } },
-        { type: "move_nodes", moves },
-        ...(plan.command.type === "batch" ? plan.command.commands : [plan.command]),
-      ] }, projectId);
+      await this.store.dispatch(
+        {
+          type: "batch",
+          commands: [
+            { type: "patch_node", id: nodeId, patch: { edit: { ...node.edit, ...result } } },
+            { type: "move_nodes", moves },
+            ...(plan.command.type === "batch" ? plan.command.commands : [plan.command]),
+          ],
+        },
+        projectId,
+      );
       return;
     }
-    await this.store.dispatch({ type: "patch_node", id: nodeId, patch: { edit: { ...node.edit, ...result } } }, projectId, undefined, false, undefined, undefined, false);
+    await this.store.dispatch(
+      { type: "patch_node", id: nodeId, patch: { edit: { ...node.edit, ...result } } },
+      projectId,
+      undefined,
+      false,
+      undefined,
+      undefined,
+      false,
+    );
   }
 
   /** The card follows film.html however it changes: the editor page, an agent's edit, a hand edit. */
@@ -494,7 +790,11 @@ export class EditNodes {
       if (String(filename) !== "film.html") return;
       const current = this.timelineWatchers.get(key);
       if (current?.timer) clearTimeout(current.timer);
-      if (current) current.timer = setTimeout(() => { current.timer = undefined; void this.refreshCard(projectId, nodeId); }, 250);
+      if (current)
+        current.timer = setTimeout(() => {
+          current.timer = undefined;
+          void this.refreshCard(projectId, nodeId);
+        }, 250);
     });
     this.timelineWatchers.set(key, { file, watcher });
   }
@@ -505,8 +805,12 @@ export class EditNodes {
    */
   async refreshCard(projectId: string, nodeId: string): Promise<string | undefined> {
     const failures: string[] = [];
-    await this.refreshSummary(projectId, nodeId).catch(error => { failures.push(`summary: ${error instanceof Error ? error.message : String(error)}`); });
-    await this.refreshCover(projectId, nodeId).catch(error => { failures.push(`cover: ${error instanceof Error ? error.message : String(error)}`); });
+    await this.refreshSummary(projectId, nodeId).catch(error => {
+      failures.push(`summary: ${error instanceof Error ? error.message : String(error)}`);
+    });
+    await this.refreshCover(projectId, nodeId).catch(error => {
+      failures.push(`cover: ${error instanceof Error ? error.message : String(error)}`);
+    });
     if (!failures.length) return undefined;
     return `\n\nThe edit was saved, but the canvas card could not refresh (${failures.join("; ")}). Do not repeat the edit; read the film to see the saved state.`;
   }
@@ -515,8 +819,9 @@ export class EditNodes {
   async refreshCover(projectId: string, nodeId: string) {
     const node = this.node(projectId, nodeId);
     const dir = this.filmDirectory(projectId, nodeId);
-    const { doc } = await this.film.read(dir) as { doc: FilmDoc };
-    const first = doc.tracks.flatMap(track => track.hidden ? [] : track.clips)
+    const { doc } = (await this.film.read(dir)) as { doc: FilmDoc };
+    const first = doc.tracks
+      .flatMap(track => (track.hidden ? [] : track.clips))
       .filter(clip => (clip.at ?? 0) === 0 && !/\.(mp3|wav|m4a|aac|ogg|flac|opus)$/i.test(clip.src))
       .find(clip => !/\.html?$/i.test(clip.src));
     if (!first) {
@@ -526,12 +831,61 @@ export class EditNodes {
     const outputDir = await mkdtemp(path.join(this.store.assetDirectory, ".edit-cover-"));
     try {
       const frame = path.join(outputDir, "cover.jpg");
-      await run(await executable("ffmpeg"), ["-v", "error", "-ss", String(first.time?.[0] ?? 0), "-i", path.join(dir, first.src), "-frames:v", "1", "-vf", "scale='min(640,iw)':-2", "-q:v", "3", "-y", frame], { windowsHide: true });
+      await run(
+        await executable("ffmpeg"),
+        [
+          "-v",
+          "error",
+          "-ss",
+          String(first.time?.[0] ?? 0),
+          "-i",
+          path.join(dir, first.src),
+          "-frames:v",
+          "1",
+          "-vf",
+          "scale='min(640,iw)':-2",
+          "-q:v",
+          "3",
+          "-y",
+          frame,
+        ],
+        { windowsHide: true },
+      );
       const cover = await this.importAsset(frame, this.store.assetDirectory, "edit");
-      await this.store.dispatch({ type: "batch", commands: [{ type: "add_asset", asset: cover }, { type: "patch_node", id: nodeId, patch: { edit: { ...this.node(projectId, nodeId).edit, coverAssetId: cover.id, coverError: undefined } } }] }, projectId, undefined, false, undefined, undefined, false);
+      await this.store.dispatch(
+        {
+          type: "batch",
+          commands: [
+            { type: "add_asset", asset: cover },
+            {
+              type: "patch_node",
+              id: nodeId,
+              patch: { edit: { ...this.node(projectId, nodeId).edit, coverAssetId: cover.id, coverError: undefined } },
+            },
+          ],
+        },
+        projectId,
+        undefined,
+        false,
+        undefined,
+        undefined,
+        false,
+      );
       return cover;
     } catch (error) {
-      await this.store.dispatch({ type: "patch_node", id: nodeId, patch: { edit: { ...node.edit, coverError: String(error instanceof Error ? error.message : error) } } }, projectId, undefined, false, undefined, undefined, false);
+      await this.store.dispatch(
+        {
+          type: "patch_node",
+          id: nodeId,
+          patch: { edit: { ...node.edit, coverError: String(error instanceof Error ? error.message : error) } },
+        },
+        projectId,
+        undefined,
+        false,
+        undefined,
+        undefined,
+        false,
+      );
       throw error;
     } finally {
       await rm(outputDir, { recursive: true, force: true });
@@ -541,7 +895,19 @@ export class EditNodes {
   async saveCover(projectId: string, nodeId: string, dataUrl: string | null) {
     const node = this.node(projectId, nodeId);
     if (dataUrl === null) {
-      await this.store.dispatch({ type: "patch_node", id: nodeId, patch: { edit: { ...node.edit, coverAssetId: undefined, coverError: undefined } } }, projectId, undefined, false, undefined, undefined, false);
+      await this.store.dispatch(
+        {
+          type: "patch_node",
+          id: nodeId,
+          patch: { edit: { ...node.edit, coverAssetId: undefined, coverError: undefined } },
+        },
+        projectId,
+        undefined,
+        false,
+        undefined,
+        undefined,
+        false,
+      );
       return;
     }
     const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
@@ -551,7 +917,25 @@ export class EditNodes {
       const file = path.join(outputDir, `cover.${match[1] === "jpeg" ? "jpg" : match[1]}`);
       await writeFile(file, Buffer.from(match[2], "base64"));
       const cover = await this.importAsset(file, this.store.assetDirectory, "edit");
-      await this.store.dispatch({ type: "batch", commands: [{ type: "add_asset", asset: cover }, { type: "patch_node", id: nodeId, patch: { edit: { ...this.node(projectId, nodeId).edit, coverAssetId: cover.id, coverError: undefined } } }] }, projectId, undefined, false, undefined, undefined, false);
+      await this.store.dispatch(
+        {
+          type: "batch",
+          commands: [
+            { type: "add_asset", asset: cover },
+            {
+              type: "patch_node",
+              id: nodeId,
+              patch: { edit: { ...this.node(projectId, nodeId).edit, coverAssetId: cover.id, coverError: undefined } },
+            },
+          ],
+        },
+        projectId,
+        undefined,
+        false,
+        undefined,
+        undefined,
+        false,
+      );
       return cover;
     } finally {
       await rm(outputDir, { recursive: true, force: true });
@@ -560,7 +944,7 @@ export class EditNodes {
 
   /** The film's stage size and the nearest offered ratio. */
   async format(projectId: string, nodeId: string): Promise<{ width: number; height: number; ratio?: EditRatio }> {
-    const { doc } = await this.film.read(this.filmDirectory(projectId, nodeId)) as { doc: FilmDoc };
+    const { doc } = (await this.film.read(this.filmDirectory(projectId, nodeId))) as { doc: FilmDoc };
     const { w: width, h: height } = doc.stage ?? { w: 1920, h: 1080 };
     const ratio = editRatios.find(candidate => {
       const [a, b] = candidate.split(":").map(Number);
@@ -573,19 +957,32 @@ export class EditNodes {
   async readFilm(projectId: string, nodeId: string) {
     const node = this.node(projectId, nodeId);
     const dir = this.filmDirectory(projectId, nodeId);
-    const { doc, rev, problems } = await this.film.read(dir) as { doc: FilmDoc; rev: string; problems?: string[] };
+    const { doc, rev, problems } = (await this.film.read(dir)) as { doc: FilmDoc; rev: string; problems?: string[] };
     const seen = new Set<string>();
-    const media: Array<{ src: string; path: string; width?: number; height?: number; duration?: number; hasTranscript: boolean }> = [];
+    const media: Array<{
+      src: string;
+      path: string;
+      width?: number;
+      height?: number;
+      duration?: number;
+      hasTranscript: boolean;
+    }> = [];
     for (const track of doc.tracks ?? []) {
       for (const clip of track.clips ?? []) {
         if (!clip.src || !clip.src.startsWith("assets/") || seen.has(clip.src)) continue;
         seen.add(clip.src);
         const abs = path.join(dir, clip.src);
-        const exists = await stat(abs).then(() => true, () => false);
+        const exists = await stat(abs).then(
+          () => true,
+          () => false,
+        );
         if (!exists) continue;
         const ext = path.extname(clip.src);
         const vttPath = path.join(dir, `${ext ? clip.src.slice(0, -ext.length) : clip.src}.vtt`);
-        const hasTranscript = await stat(vttPath).then(() => true, () => false);
+        const hasTranscript = await stat(vttPath).then(
+          () => true,
+          () => false,
+        );
         const probed = await this.mediaProbe(abs).catch(() => null);
         media.push({
           src: clip.src,
@@ -602,7 +999,7 @@ export class EditNodes {
       doc,
       media,
       sources: node.edit.sources ?? [],
-      ...problems?.length ? { problems } : {},
+      ...(problems?.length ? { problems } : {}),
     };
   }
 
@@ -629,12 +1026,13 @@ export class EditNodes {
     };
     const allowedCategories = new Set(["text", "transition", "effect", "layer", "filter", "sticker", "sound", "music"]);
     const installableKinds = new Set(["page", "sound"]);
-    const category = options.category && options.category !== "all"
-      ? (categoryAliases[options.category.toLowerCase()] ?? options.category.toLowerCase())
-      : undefined;
+    const category =
+      options.category && options.category !== "all"
+        ? (categoryAliases[options.category.toLowerCase()] ?? options.category.toLowerCase())
+        : undefined;
     const query = options.query?.trim().toLowerCase() ?? "";
     const limit = Math.max(1, Math.min(options.limit ?? 40, 100));
-    const filtered = rawItems.filter((entry) => {
+    const filtered = rawItems.filter(entry => {
       const cat = typeof entry.cat === "string" ? entry.cat.toLowerCase() : "";
       const id = typeof entry.id === "string" ? entry.id : "";
       const kind = typeof entry.kind === "string" ? entry.kind : "";
@@ -650,7 +1048,7 @@ export class EditNodes {
     });
     return {
       total: filtered.length,
-      items: filtered.slice(0, limit).map((entry) => {
+      items: filtered.slice(0, limit).map(entry => {
         const id = String(entry.id);
         return {
           itemPath: id.startsWith("openfilm/") ? id : `openfilm/${id}`,
@@ -688,22 +1086,29 @@ export class EditNodes {
       itemPath,
       ...taken,
       ...(editableProps ? { editableProps } : {}),
-      usageHint: "Use apply_edit with {op:\"insert\", clip, at:<seconds>, track:{insert:0}} to place this transparent editable component on its own timeline track above the video. Override text or CSS vars in clip.overrides (e.g. [{at:\"<selector>\", text:\"...\" }, {at:\":root\", style:{\"--color\":\"#ffffff\"}}]).",
+      usageHint:
+        'Use apply_edit with {op:"insert", clip, at:<seconds>, track:{insert:0}} to place this transparent editable component on its own timeline track above the video. Override text or CSS vars in clip.overrides (e.g. [{at:"<selector>", text:"..." }, {at:":root", style:{"--color":"#ffffff"}}]).',
     };
   }
 
   /** Studio's ops against revision `base`; Studio checks them and rebases onto a newer film by clip id. */
   async applyOps(projectId: string, nodeId: string, base: string, ops: FilmOp[]) {
     const dir = this.filmDirectory(projectId, nodeId);
-    const resolved = await Promise.all(ops.map(async op => {
-      if (op.op !== "captions" || typeof op.text !== "string") return op;
-      const { text, name = "Captions", captions = {} } = op as FilmOp & { text: string; name?: string; captions?: Record<string, unknown> };
-      const made = await this.film.createCaptionTrack(dir, String(name), text);
-      return { ...op, captions: { ...captions, src: made.src }, text: undefined, name: undefined };
-    }));
+    const resolved = await Promise.all(
+      ops.map(async op => {
+        if (op.op !== "captions" || typeof op.text !== "string") return op;
+        const {
+          text,
+          name = "Captions",
+          captions = {},
+        } = op as FilmOp & { text: string; name?: string; captions?: Record<string, unknown> };
+        const made = await this.film.createCaptionTrack(dir, String(name), text);
+        return { ...op, captions: { ...captions, src: made.src }, text: undefined, name: undefined };
+      }),
+    );
     const { rev, rebased } = await this.film.edit(dir, base, resolved);
     const note = await this.refreshCard(projectId, nodeId);
-    return { rev, rebased, ...note ? { note } : {} };
+    return { rev, rebased, ...(note ? { note } : {}) };
   }
 
   /** Reshapes the stage, keeping its long side. */
@@ -713,7 +1118,7 @@ export class EditNodes {
     const long = Math.max(width, height);
     const [a, b] = ratio.split(":").map(Number);
     const even = (value: number) => Math.round(value / 2) * 2;
-    const stage = a >= b ? { w: long, h: even(long * b / a) } : { w: even(long * a / b), h: long };
+    const stage = a >= b ? { w: long, h: even((long * b) / a) } : { w: even((long * a) / b), h: long };
     const { rev } = await this.film.read(dir);
     await this.film.edit(dir, rev, [{ op: "stage", ...stage }]);
     await this.refreshCard(projectId, nodeId);
@@ -763,19 +1168,31 @@ export class EditNodes {
   }
 
   /** Persist the finished film against the version it was rendered from. */
-  async addExport(projectId: string, nodeId: string, { file, exportId, revision }: { file: string; exportId: string; revision: string }) {
+  async addExport(
+    projectId: string,
+    nodeId: string,
+    { file, exportId, revision }: { file: string; exportId: string; revision: string },
+  ) {
     // Studio names the file after the film folder (an id); the canvas names it after the edit node.
     const name = `${this.node(projectId, nodeId).title}${path.extname(file)}`;
-    return persistEditOutput(this.store, { projectId, sourceEditNodeId: nodeId, revision, exportId, name,
-      loadAsset: async () => ({ ...await this.importAsset(file, this.store.assetDirectory, "edit"), name }) });
+    return persistEditOutput(this.store, {
+      projectId,
+      sourceEditNodeId: nodeId,
+      revision,
+      exportId,
+      name,
+      loadAsset: async () => ({ ...(await this.importAsset(file, this.store.assetDirectory, "edit")), name }),
+    });
   }
 }
 
 /** The first picture's shape, its long side at most 1920 and both sides even; 1920×1080 without a picture. */
 function pictureSize(project: Project, media: CanvasNode[]) {
-  const first = media.map(node => project.assets[node.assetId!]).find(asset => asset.kind !== "audio" && asset.width && asset.height);
+  const first = media
+    .map(node => project.assets[node.assetId!])
+    .find(asset => asset.kind !== "audio" && asset.width && asset.height);
   if (!first) return { width: 1920, height: 1080 };
   const scale = Math.min(1, 1920 / Math.max(first.width!, first.height!));
-  const even = (value: number) => Math.max(2, Math.round(value * scale / 2) * 2);
+  const even = (value: number) => Math.max(2, Math.round((value * scale) / 2) * 2);
   return { width: even(first.width!), height: even(first.height!) };
 }

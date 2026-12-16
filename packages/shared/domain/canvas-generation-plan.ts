@@ -12,15 +12,17 @@ export interface CanvasVideoPlan {
   endpoint: string;
   prompt: string;
   config: GenerationConfig;
-  references: Array<GenerationReference & {
-    kind?: "image" | "video" | "audio";
-    name?: string;
-    width?: number;
-    height?: number;
-    duration?: number;
-    bytes?: number;
-    contentHash?: string;
-  }>;
+  references: Array<
+    GenerationReference & {
+      kind?: "image" | "video" | "audio";
+      name?: string;
+      width?: number;
+      height?: number;
+      duration?: number;
+      bytes?: number;
+      contentHash?: string;
+    }
+  >;
   generateAudio: boolean;
   /** Exact gateway quote for one generation request, before any batch sum. */
   quoteCredits?: number;

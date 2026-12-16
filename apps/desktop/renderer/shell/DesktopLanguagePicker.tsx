@@ -21,24 +21,43 @@ export function DesktopLanguagePicker({ compact = false }: { compact?: boolean }
     const locale = desktopLocale.parse(next);
     setError(undefined);
     setSaving(true);
-    try { await window.studio.desktopLanguage({ action: "set", locale }); }
-    catch (cause) { setError(String(cause)); }
-    finally { setSaving(false); }
+    try {
+      await window.studio.desktopLanguage({ action: "set", locale });
+    } catch (cause) {
+      setError(String(cause));
+    } finally {
+      setSaving(false);
+    }
   };
-  return <div className={compact ? "home-language" : "settings-language"}>
-    {!compact && <><span className="settings-row-icon" aria-hidden="true"><Globe size={18} /></span><label htmlFor={id}>{copy.language}</label></>}
-    <Select
-      id={id}
-      aria-label={copy.language}
-      title={`${copy.language}: ${label}`}
-      value={language.locale}
-      disabled={saving}
-      size={compact ? "sm" : "md"}
-      align={compact ? "end" : "end"}
-      leading={compact ? <Globe size={14} /> : undefined}
-      options={LANGUAGE_OPTIONS}
-      onChange={next => { void handleLocaleChange(next); }}
-    />
-    {error && <p role="alert">{copy.languageSaveFailed}: {error}</p>}
-  </div>;
+  return (
+    <div className={compact ? "home-language" : "settings-language"}>
+      {!compact && (
+        <>
+          <span className="settings-row-icon" aria-hidden="true">
+            <Globe size={18} />
+          </span>
+          <label htmlFor={id}>{copy.language}</label>
+        </>
+      )}
+      <Select
+        id={id}
+        aria-label={copy.language}
+        title={`${copy.language}: ${label}`}
+        value={language.locale}
+        disabled={saving}
+        size={compact ? "sm" : "md"}
+        align={compact ? "end" : "end"}
+        leading={compact ? <Globe size={14} /> : undefined}
+        options={LANGUAGE_OPTIONS}
+        onChange={next => {
+          void handleLocaleChange(next);
+        }}
+      />
+      {error && (
+        <p role="alert">
+          {copy.languageSaveFailed}: {error}
+        </p>
+      )}
+    </div>
+  );
 }

@@ -6,7 +6,8 @@ import { mirrorInvoke } from "../apps/desktop/main/app/ipc-mirror";
 vi.mock("../apps/desktop/main/app/ipc-mirror", () => ({ mirrorInvoke: vi.fn(), mirrorSend: vi.fn() }));
 
 it.each(["studio:browserAccounts:list", "studio:browserAccounts:importBatch", "studio:appBrowser"])(
-  "keeps %s and browser state off the web session", async channel => {
+  "keeps %s and browser state off the web session",
+  async channel => {
     const socket = Object.assign(new EventEmitter(), { OPEN: 1, readyState: 1, close: vi.fn(), send: vi.fn() });
     const shadow = Object.assign(new EventEmitter(), { webContents: { send: vi.fn() } });
     await attachWebSession(socket as never, shadow as never, () => true);

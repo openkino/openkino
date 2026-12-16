@@ -17,10 +17,7 @@ const changed = () => {
 /** Serialize our own read/compare/write pairs within a project, so several dirty
  * fields flushed together do not invalidate each other's revision CAS.
  */
-export function serializeProjectDraftWrite<T>(
-  projectId: string,
-  write: () => Promise<T>,
-): Promise<T> {
+export function serializeProjectDraftWrite<T>(projectId: string, write: () => Promise<T>): Promise<T> {
   const previous = writeQueues.get(projectId) ?? Promise.resolve();
   const result = previous.then(write);
   const settled = result.then(
@@ -47,23 +44,15 @@ export function hasProjectDrafts(projectId: string): boolean {
 
 function hasProjectDraftsExcept(projectId: string, excluded?: Entry): boolean {
   return (
-    [...(states.get(projectId)?.values() ?? [])].some(
-      (state) => state.dirty || state.pending,
-    ) ||
-    [...(projects.get(projectId)?.values() ?? [])].some(
-      (entry) => entry !== excluded && Boolean(entry.pending),
-    )
+    [...(states.get(projectId)?.values() ?? [])].some(state => state.dirty || state.pending) ||
+    [...(projects.get(projectId)?.values() ?? [])].some(entry => entry !== excluded && Boolean(entry.pending))
   );
 }
 
 /** Registration survives an unmounted component until its caller confirms a clean flush.
  * The returned cleanup only removes this registration, not a newer remount's entry.
  */
-export function registerProjectDraft(
-  projectId: string,
-  key: string,
-  flush: Flush,
-): () => void {
+export function registerProjectDraft(projectId: string, key: string, flush: Flush): () => void {
   let entries = projects.get(projectId);
   if (!entries) projects.set(projectId, (entries = new Map()));
   const entry: Entry = { flush };
@@ -86,7 +75,7 @@ function flushEntry(entry: Entry): Promise<boolean> {
   const pending = Promise.resolve()
     .then(entry.flush)
     .then(
-      (result) => result === true,
+      result => result === true,
       () => false,
     );
   entry.pending = pending;
@@ -101,10 +90,7 @@ function flushEntry(entry: Entry): Promise<boolean> {
 /** A timeout blocks switching; it does not pretend to cancel a native write.
  * Future calls still join the original operation, never submit duplicate writes.
  */
-export async function flushProjectDrafts(
-  projectId: string,
-  timeoutMs = 30_000,
-): Promise<boolean> {
+export async function flushProjectDrafts(projectId: string, timeoutMs = 30_000): Promise<boolean> {
   return (await flushProjectDraftEntries(projectId, timeoutMs)) === "ready";
 }
 
@@ -161,27 +147,23 @@ async function flushProjectDraftEntries(
   timeoutMs: number,
   excluded?: Entry,
 ): Promise<CanvasEditPreparation> {
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 30_000)
-    return "drafts";
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 30_000) return "drafts";
   const observed = new Set<Entry>();
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const entries = [...(projects.get(projectId)?.values() ?? [])].filter(
-      (entry) => entry !== excluded && !observed.has(entry),
+      entry => entry !== excluded && !observed.has(entry),
     );
     if (!entries.length) return hasProjectDraftsExcept(projectId, excluded) ? "drafts" : "ready";
-    entries.forEach((entry) => observed.add(entry));
+    entries.forEach(entry => observed.add(entry));
     let timer: ReturnType<typeof setTimeout> | undefined;
     const complete = Promise.all(entries.map(flushEntry)).then((results): CanvasEditPreparation =>
       results.every(Boolean) ? "ready" : "drafts",
     );
     const result = await Promise.race([
       complete,
-      new Promise<CanvasEditPreparation>((resolve) => {
-        timer = setTimeout(
-          () => resolve("busy"),
-          Math.max(1, deadline - Date.now()),
-        );
+      new Promise<CanvasEditPreparation>(resolve => {
+        timer = setTimeout(() => resolve("busy"), Math.max(1, deadline - Date.now()));
       }),
     ]);
     clearTimeout(timer);
@@ -201,8 +183,7 @@ export class TextDraft {
   dirty = false;
   conflict = false;
   private flight?: Promise<boolean>;
-  private writer: (value: string, base: string) => Promise<boolean> =
-    async () => false;
+  private writer: (value: string, base: string) => Promise<boolean> = async () => false;
   private subscribers = new Set<() => void>();
   private writing?: string;
   private editVersion = 0;
@@ -229,9 +210,7 @@ export class TextDraft {
   change(value: string): void {
     this.editVersion++;
     this.value = value;
-    this.dirty =
-      value !== this.base ||
-      (this.writing !== undefined && value !== this.writing);
+    this.dirty = value !== this.base || (this.writing !== undefined && value !== this.writing);
     if (!this.dirty) this.conflict = false;
     this.emit();
   }
@@ -306,8 +285,7 @@ export class TextDraft {
     const latest = await remote();
     // A slow native read cannot discard typing made after the reload click, or
     // overwrite a newer reload that returned first.
-    if (request !== this.reloadVersion || editVersion !== this.editVersion)
-      return;
+    if (request !== this.reloadVersion || editVersion !== this.editVersion) return;
     this.value = this.base = this.remote = latest;
     this.dirty = false;
     this.conflict = false;
@@ -315,11 +293,7 @@ export class TextDraft {
   }
 }
 
-export function getProjectTextDraft(
-  projectId: string,
-  key: string,
-  initial: string,
-): TextDraft {
+export function getProjectTextDraft(projectId: string, key: string, initial: string): TextDraft {
   let entries = states.get(projectId);
   if (!entries) states.set(projectId, (entries = new Map()));
   let state = entries.get(key);
@@ -349,11 +323,7 @@ export function retainProjectTextDraft(projectId: string, key: string, state: Te
   };
 }
 
-export function releaseProjectTextDraft(
-  projectId: string,
-  key: string,
-  state: TextDraft,
-): void {
+export function releaseProjectTextDraft(projectId: string, key: string, state: TextDraft): void {
   if (owners.has(state)) return;
   if (projects.get(projectId)?.has(key)) return;
   const entries = states.get(projectId);

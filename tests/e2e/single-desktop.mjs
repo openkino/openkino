@@ -12,13 +12,23 @@ await mkdir(".local-data", { recursive: true });
 const root = await mkdtemp(path.resolve(".local-data/single-window-"));
 const session = path.join(root, "session.json");
 await writeFile(session, JSON.stringify({ access_token: "offline-test-token" }));
-const env = { ...process.env, STUDIO_HIDDEN_ACCEPTANCE: "1", STUDIO_EXTERNAL_CONTROL: "1",
-  STUDIO_DATA_DIR: root, OPENKINO_E2E_SESSION_FILE: session, VITE_DEV_SERVER_URL: "" };
+const env = {
+  ...process.env,
+  STUDIO_HIDDEN_ACCEPTANCE: "1",
+  STUDIO_EXTERNAL_CONTROL: "1",
+  STUDIO_DATA_DIR: root,
+  OPENKINO_E2E_SESSION_FILE: session,
+  VITE_DEV_SERVER_URL: "",
+};
 const args = ["tests/e2e/offline-main.cjs", "--use-mock-keychain"];
 const launchAgain = (...extra) => exec(electron, [...args, ...extra], { env, timeout: 30000 });
 const read = async file => JSON.parse(await readFile(path.join(root, file), "utf8"));
 const call = async (name, input) => {
-  const { stdout } = await exec(process.execPath, ["dist-electron/canvas-control.cjs", "call", name, JSON.stringify(input)], { env });
+  const { stdout } = await exec(
+    process.execPath,
+    ["dist-electron/canvas-control.cjs", "call", name, JSON.stringify(input)],
+    { env },
+  );
   return JSON.parse(JSON.parse(stdout).content[0].text);
 };
 async function run(check) {
@@ -30,8 +40,10 @@ async function run(check) {
   try {
     const page = await app.firstWindow();
     await page.getByTestId("canvas").waitFor({ state: "attached" });
-    const windowState = () => app.evaluate(({ BrowserWindow }) =>
-      BrowserWindow.getAllWindows().map(win => [win.id, win.isVisible(), win.isFocused()]));
+    const windowState = () =>
+      app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows().map(win => [win.id, win.isVisible(), win.isFocused()]),
+      );
     const windows = await windowState();
     expect(windows).toEqual([[expect.any(Number), false, false]]);
     console.log("Window ready", windows);
@@ -42,7 +54,8 @@ async function run(check) {
     throw error;
   } finally {
     console.log("Closing isolated instance");
-    const exited = app.process().exitCode === null ? new Promise(resolve => app.process().once("exit", resolve)) : Promise.resolve();
+    const exited =
+      app.process().exitCode === null ? new Promise(resolve => app.process().once("exit", resolve)) : Promise.resolve();
     await app.close();
     await exited;
   }
@@ -56,7 +69,10 @@ await run(async page => {
 });
 const registry = await read("desktops.json");
 const legacy = [a.id, "deleted", b.id].map((projectId, i) => ({
-  ...registry.desktops[0], id: randomUUID(), number: i + 1, projectId,
+  ...registry.desktops[0],
+  id: randomUUID(),
+  number: i + 1,
+  projectId,
 }));
 await writeFile(path.join(root, "desktops.json"), JSON.stringify({ version: 2, desktops: legacy }));
 await run(async (page, checkWindow, app) => {

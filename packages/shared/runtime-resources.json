@@ -1,216 +1,1323 @@
 {
   "upscale": {
-    "label": "本地 AI 超分", "version": "20220424", "format": "zip", "license": "MIT / BSD-3-Clause / bundled notices",
-    "source": { "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-macos.zip", "bytes": 51817124, "sha256": "e0ad05580abfeb25f8d8fb55aaf7bedf552c375b5b4d9bd3c8d59764d2cc333a" },
+    "label": "本地 AI 超分",
+    "version": "20220424",
+    "format": "zip",
+    "license": "MIT / BSD-3-Clause / bundled notices",
+    "source": {
+      "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-macos.zip",
+      "bytes": 51817124,
+      "sha256": "e0ad05580abfeb25f8d8fb55aaf7bedf552c375b5b4d9bd3c8d59764d2cc333a"
+    },
     "files": [
-      { "path": "realesrgan-ncnn-vulkan", "archivePath": "realesrgan-ncnn-vulkan", "bytes": 26787080, "sha256": "c1c35d92079085de96b9d547fd7e4464bc8a2e9ccf28d7b8c712d72ade91b7cc", "executable": true },
-      { "path": "models/realesrgan-x4plus.bin", "archivePath": "models/realesrgan-x4plus.bin", "bytes": 33424520, "sha256": "713ee713b0353afaa27976f0563a64a5043bd70b9bd8936c2e26e25ebcdbcddf" },
-      { "path": "models/realesrgan-x4plus.param", "archivePath": "models/realesrgan-x4plus.param", "bytes": 116029, "sha256": "35330ececcea33b6c397a72548e788d5d53becee4734c50b7fada36e89f10a86" }
+      {
+        "path": "realesrgan-ncnn-vulkan",
+        "archivePath": "realesrgan-ncnn-vulkan",
+        "bytes": 26787080,
+        "sha256": "c1c35d92079085de96b9d547fd7e4464bc8a2e9ccf28d7b8c712d72ade91b7cc",
+        "executable": true
+      },
+      {
+        "path": "models/realesrgan-x4plus.bin",
+        "archivePath": "models/realesrgan-x4plus.bin",
+        "bytes": 33424520,
+        "sha256": "713ee713b0353afaa27976f0563a64a5043bd70b9bd8936c2e26e25ebcdbcddf"
+      },
+      {
+        "path": "models/realesrgan-x4plus.param",
+        "archivePath": "models/realesrgan-x4plus.param",
+        "bytes": 116029,
+        "sha256": "35330ececcea33b6c397a72548e788d5d53becee4734c50b7fada36e89f10a86"
+      }
     ]
   },
   "denoise": {
-    "label": "本地人声降噪", "version": "0.5.4", "format": "file", "license": "MIT OR Apache-2.0",
-    "source": { "url": "https://github.com/Rikorose/DeepFilterNet/releases/download/v0.5.4/deep-filter-0.5.4-aarch64-apple-darwin", "bytes": 27355161, "sha256": "a7b4f3f63deeb8c5018ff5cd2d521b7190ff0f2a9902130cd32973b91724a096" },
-    "files": [{ "path": "deep-filter", "bytes": 27355161, "sha256": "a7b4f3f63deeb8c5018ff5cd2d521b7190ff0f2a9902130cd32973b91724a096", "executable": true }]
+    "label": "本地人声降噪",
+    "version": "0.5.4",
+    "format": "file",
+    "license": "MIT OR Apache-2.0",
+    "source": {
+      "url": "https://github.com/Rikorose/DeepFilterNet/releases/download/v0.5.4/deep-filter-0.5.4-aarch64-apple-darwin",
+      "bytes": 27355161,
+      "sha256": "a7b4f3f63deeb8c5018ff5cd2d521b7190ff0f2a9902130cd32973b91724a096"
+    },
+    "files": [
+      {
+        "path": "deep-filter",
+        "bytes": 27355161,
+        "sha256": "a7b4f3f63deeb8c5018ff5cd2d521b7190ff0f2a9902130cd32973b91724a096",
+        "executable": true
+      }
+    ]
   },
   "claude": {
-    "label": "Claude Code 本机 Agent", "version": "0.3.319", "format": "tgz", "license": "Anthropic Commercial Terms",
-    "source": {"url": "https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk-darwin-arm64/-/claude-agent-sdk-darwin-arm64-0.3.319.tgz", "bytes": 146936949, "sha256": "0818d84e7295ef43314373d35823afca5b0037e750c183642eb16cf785826f37"},
-    "files": [{"path": "claude", "archivePath": "package/claude", "bytes": 321995200, "sha256": "1f53587e92dee8e089fa349188a4cda64fa34ace6e7b0ca2ee278ddaa3cc2ebd", "executable": true}]
+    "label": "Claude Code 本机 Agent",
+    "version": "0.3.319",
+    "format": "tgz",
+    "license": "Anthropic Commercial Terms",
+    "source": {
+      "url": "https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk-darwin-arm64/-/claude-agent-sdk-darwin-arm64-0.3.319.tgz",
+      "bytes": 146936949,
+      "sha256": "0818d84e7295ef43314373d35823afca5b0037e750c183642eb16cf785826f37"
+    },
+    "files": [
+      {
+        "path": "claude",
+        "archivePath": "package/claude",
+        "bytes": 321995200,
+        "sha256": "1f53587e92dee8e089fa349188a4cda64fa34ace6e7b0ca2ee278ddaa3cc2ebd",
+        "executable": true
+      }
+    ]
   },
   "codex": {
-    "label": "Codex 本机 Agent", "version": "0.166.0", "format": "tgz", "license": "Apache-2.0",
-    "source": {"url": "https://registry.npmjs.org/@openai/codex/-/codex-0.166.0-darwin-arm64.tgz", "bytes": 147077955, "sha256": "181d2eda8addbeca0b689c996df207293947928bdd9c88a097837ae1c7e69ca5"},
+    "label": "Codex 本机 Agent",
+    "version": "0.166.0",
+    "format": "tgz",
+    "license": "Apache-2.0",
+    "source": {
+      "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.166.0-darwin-arm64.tgz",
+      "bytes": 147077955,
+      "sha256": "181d2eda8addbeca0b689c996df207293947928bdd9c88a097837ae1c7e69ca5"
+    },
     "files": [
-      {"path": "vendor/aarch64-apple-darwin/bin/codex", "archivePath": "package/vendor/aarch64-apple-darwin/bin/codex", "bytes": 268972064, "sha256": "39acf979729dd290f9a24ee38b2914e036c91b65952872e28ae2a6b88a7db7c1", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/bin/codex-code-mode-host", "archivePath": "package/vendor/aarch64-apple-darwin/bin/codex-code-mode-host", "bytes": 69182864, "sha256": "fd37051bfdce0b65cf22a7077e265720a7bd6709d5e400dcbc26197f3041400a", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-package.json", "archivePath": "package/vendor/aarch64-apple-darwin/codex-package.json", "bytes": 200, "sha256": "384d5773b5570ae3afddc33bfeeb12fd704d1b7220b18bd737edcd7a833b4110"},
-      {"path": "vendor/aarch64-apple-darwin/codex-path/rg", "archivePath": "package/vendor/aarch64-apple-darwin/codex-path/rg", "bytes": 4030432, "sha256": "db94328a1765b7d5fd4ee6a94442ebf24a78d1fce246fe3219b578561ab3dfc1", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/NOTICE.md", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/NOTICE.md", "bytes": 2403, "sha256": "40097a1799441051aa0b6645cdc819cceb19be73cdd265eb602aa2b15e0b1f48"},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/bin/codex-voice-host", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/bin/codex-voice-host", "bytes": 9572880, "sha256": "fd1c7f5e50cfb5a4e429409a55250775155a0638cb876f5544bf0d489bd6ed92", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libffi.8.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libffi.8.dylib", "bytes": 136768, "sha256": "dbf54fa0ceed6923761104469e7a08adc698f69b53b9cfa4df3276d3a27f85ca", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgio-2.0.0.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgio-2.0.0.dylib", "bytes": 1902992, "sha256": "27593f8bbbea13807c613bdaa012c60c6489a08a66fd8dd4d7f20af7d91fd489", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libglib-2.0.0.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libglib-2.0.0.dylib", "bytes": 1353984, "sha256": "d9faacd54a231c400fa79062c15f16fc90d068f4f379c1334b079ee1f1665958", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgmodule-2.0.0.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgmodule-2.0.0.dylib", "bytes": 68720, "sha256": "2536f89ff59b71308a4b90e9627576020b02d9c535e7e702731319dfae1bdf32", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgobject-2.0.0.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgobject-2.0.0.dylib", "bytes": 416896, "sha256": "e5a03e7e7491c3ac67cdd8d5acdad457ff72c51a7d53b2be9bd03d7ce7b636fc", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstapp-1.0.0.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstapp-1.0.0.dylib", "bytes": 151984, "sha256": "4eb8b4f3e404bf447aadd38c135ea201cc352380f4e0f57adb7f6ad74cad4fb6", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstaudio-1.0.0.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstaudio-1.0.0.dylib", "bytes": 560336, "sha256": "f71dfa81459c9f5e2633d2e9041ed1490485dd8ca39ccf7c29bc38a9fddf399a", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstbase-1.0.0.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstbase-1.0.0.dylib", "bytes": 520240, "sha256": "d5e0c5f9af330ab56fe407235813dc91b35382e5319247fd509fab1cd5f0760c", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstnet-1.0.0.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstnet-1.0.0.dylib", "bytes": 115920, "sha256": "2bf4f715052e27ff4d18e434d4f9fb2ea143be1627b9a098bb322913598b5773", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstpbutils-1.0.0.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstpbutils-1.0.0.dylib", "bytes": 323552, "sha256": "164adfc7bf0b6098848758943f2fa2defab5ef88f18c8a92f1e77eb91643a84b", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstreamer-1.0.0.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstreamer-1.0.0.dylib", "bytes": 1341328, "sha256": "d2826bea7ffc2bb614a1e1d6b87467df7dd234f5c6cb6f095706ed9ce53625ae", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstrtp-1.0.0.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstrtp-1.0.0.dylib", "bytes": 222176, "sha256": "f6bb1a1709e8d0d2b0cdccc79605b53b314d2811b61a720221f0ce91a4af9482", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgsttag-1.0.0.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgsttag-1.0.0.dylib", "bytes": 283280, "sha256": "10be6ac3eaf9dfd99299ac63439e11006e848333c42adb0a62ea1fc6bf22ec11", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstvideo-1.0.0.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstvideo-1.0.0.dylib", "bytes": 932496, "sha256": "eca01c3ad6b3f588c36de5d87a1bcbc841a1821f40f91b5e6f08b2c81facda52", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libintl.8.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libintl.8.dylib", "bytes": 50080, "sha256": "9e62640081319bd817aa87d4452bb122874c98749ecacf0fbf2b2ac3a07cea9b", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libopus.0.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libopus.0.dylib", "bytes": 504080, "sha256": "968f97996e7ef013993df7ea36f7fe55f5d0e98303f0281ffeed8dff52dd065c", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libpcre2-8.0.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libpcre2-8.0.dylib", "bytes": 456816, "sha256": "0826393e367d3bc892aad61f19ad5731efdf774a246ad08970155e8b30f979c9", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libz.1.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libz.1.dylib", "bytes": 123312, "sha256": "334667fff3f0182f766d1d2a7ca21db0bfe7b09d045f8ebeff18a0b6a5dbf465", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/licenses/LGPL-2.1.txt", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/licenses/LGPL-2.1.txt", "bytes": 26431, "sha256": "ad2eec519ebd4b5df86ea84dff24ae3bfa2edea846a703b58902dd221ae375db"},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/licenses/Opus.txt", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/licenses/Opus.txt", "bytes": 1945, "sha256": "01e1167d54a096d123cf6dfbbeb19587278845c6481d2d66d545669846079551"},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/licenses/PCRE2.md", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/licenses/PCRE2.md", "bytes": 4011, "sha256": "197d8a73ffee0d6b09adba2f9c677b5f5aede24edf89258a68e48248d010d811"},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/licenses/libffi.txt", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/licenses/libffi.txt", "bytes": 1132, "sha256": "17b64dc60f3b6897a60f971e288b973f655c2edcdf08b25f3c3dd5549857881c"},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/licenses/proxy-libintl.txt", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/licenses/proxy-libintl.txt", "bytes": 25292, "sha256": "d245807f90032872d1438d741ed21e2490e1175dc8aa3afa5ddb6c8e529b58e5"},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/licenses/sljit.txt", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/licenses/sljit.txt", "bytes": 1444, "sha256": "5f216505c0f6ea3273caec89e766eef93cdeb7bbb0c429f9360116d7c938feeb"},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/licenses/zlib.txt", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/licenses/zlib.txt", "bytes": 1002, "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2"},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/manifest.json", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/manifest.json", "bytes": 4637, "sha256": "3dd83509b6e2a59b618889038fd74104c8da3733a7a8977e5b9a6ad928c95a04"},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstapp.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstapp.dylib", "bytes": 49872, "sha256": "3acbd669616aa5dabfa8bc835d838a6ddc4e036f84286cd29111e92e2e020c9c", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstaudioconvert.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstaudioconvert.dylib", "bytes": 93344, "sha256": "4d42e95c5f2a721f5e480b11b6e833bc2aa48677d95f9286ca3740aaa0601e2d", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstaudioresample.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstaudioresample.dylib", "bytes": 91696, "sha256": "48853de0438210321ec15699cce043223259679257ecce1551464ac53814839c", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstcoreelements.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstcoreelements.dylib", "bytes": 458768, "sha256": "95b75eb27dbe62a542b30eb179c8d655a4b93b6b543d38cf38a419cbfc03f17e", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstopus.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstopus.dylib", "bytes": 131120, "sha256": "399b2e6e3070ead2f55f3d2b0d051cc97af5c8450c431bed5ed918052eb62d62", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstrtp.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstrtp.dylib", "bytes": 674896, "sha256": "4a46bd6a00effb3c2047223efbf07ed012189eac1baf3e72072b179b958cdcc1", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstrtpmanager.dylib", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstrtpmanager.dylib", "bytes": 538368, "sha256": "ca350e42881083c96001a4def9fcc9770a6f8780265fe6200b1ddb924810c46b", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/runtime.json", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/runtime.json", "bytes": 14915, "sha256": "0e5ea0ce3f0e7f21dfaf72d9e545aa1e3a93deca4af1be2e6d60b519b6d4e437", "executable": true},
-      {"path": "vendor/aarch64-apple-darwin/codex-resources/voice/sources.json", "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/sources.json", "bytes": 4911, "sha256": "e2f6b124f6277e7c3c4f5c7cc8830c66190f671ad65e972bb2cc9507dbfcb937"}
+      {
+        "path": "vendor/aarch64-apple-darwin/bin/codex",
+        "archivePath": "package/vendor/aarch64-apple-darwin/bin/codex",
+        "bytes": 268972064,
+        "sha256": "39acf979729dd290f9a24ee38b2914e036c91b65952872e28ae2a6b88a7db7c1",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/bin/codex-code-mode-host",
+        "archivePath": "package/vendor/aarch64-apple-darwin/bin/codex-code-mode-host",
+        "bytes": 69182864,
+        "sha256": "fd37051bfdce0b65cf22a7077e265720a7bd6709d5e400dcbc26197f3041400a",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-package.json",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-package.json",
+        "bytes": 200,
+        "sha256": "384d5773b5570ae3afddc33bfeeb12fd704d1b7220b18bd737edcd7a833b4110"
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-path/rg",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-path/rg",
+        "bytes": 4030432,
+        "sha256": "db94328a1765b7d5fd4ee6a94442ebf24a78d1fce246fe3219b578561ab3dfc1",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/NOTICE.md",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/NOTICE.md",
+        "bytes": 2403,
+        "sha256": "40097a1799441051aa0b6645cdc819cceb19be73cdd265eb602aa2b15e0b1f48"
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/bin/codex-voice-host",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/bin/codex-voice-host",
+        "bytes": 9572880,
+        "sha256": "fd1c7f5e50cfb5a4e429409a55250775155a0638cb876f5544bf0d489bd6ed92",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libffi.8.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libffi.8.dylib",
+        "bytes": 136768,
+        "sha256": "dbf54fa0ceed6923761104469e7a08adc698f69b53b9cfa4df3276d3a27f85ca",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgio-2.0.0.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgio-2.0.0.dylib",
+        "bytes": 1902992,
+        "sha256": "27593f8bbbea13807c613bdaa012c60c6489a08a66fd8dd4d7f20af7d91fd489",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libglib-2.0.0.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libglib-2.0.0.dylib",
+        "bytes": 1353984,
+        "sha256": "d9faacd54a231c400fa79062c15f16fc90d068f4f379c1334b079ee1f1665958",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgmodule-2.0.0.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgmodule-2.0.0.dylib",
+        "bytes": 68720,
+        "sha256": "2536f89ff59b71308a4b90e9627576020b02d9c535e7e702731319dfae1bdf32",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgobject-2.0.0.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgobject-2.0.0.dylib",
+        "bytes": 416896,
+        "sha256": "e5a03e7e7491c3ac67cdd8d5acdad457ff72c51a7d53b2be9bd03d7ce7b636fc",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstapp-1.0.0.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstapp-1.0.0.dylib",
+        "bytes": 151984,
+        "sha256": "4eb8b4f3e404bf447aadd38c135ea201cc352380f4e0f57adb7f6ad74cad4fb6",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstaudio-1.0.0.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstaudio-1.0.0.dylib",
+        "bytes": 560336,
+        "sha256": "f71dfa81459c9f5e2633d2e9041ed1490485dd8ca39ccf7c29bc38a9fddf399a",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstbase-1.0.0.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstbase-1.0.0.dylib",
+        "bytes": 520240,
+        "sha256": "d5e0c5f9af330ab56fe407235813dc91b35382e5319247fd509fab1cd5f0760c",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstnet-1.0.0.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstnet-1.0.0.dylib",
+        "bytes": 115920,
+        "sha256": "2bf4f715052e27ff4d18e434d4f9fb2ea143be1627b9a098bb322913598b5773",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstpbutils-1.0.0.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstpbutils-1.0.0.dylib",
+        "bytes": 323552,
+        "sha256": "164adfc7bf0b6098848758943f2fa2defab5ef88f18c8a92f1e77eb91643a84b",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstreamer-1.0.0.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstreamer-1.0.0.dylib",
+        "bytes": 1341328,
+        "sha256": "d2826bea7ffc2bb614a1e1d6b87467df7dd234f5c6cb6f095706ed9ce53625ae",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstrtp-1.0.0.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstrtp-1.0.0.dylib",
+        "bytes": 222176,
+        "sha256": "f6bb1a1709e8d0d2b0cdccc79605b53b314d2811b61a720221f0ce91a4af9482",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgsttag-1.0.0.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgsttag-1.0.0.dylib",
+        "bytes": 283280,
+        "sha256": "10be6ac3eaf9dfd99299ac63439e11006e848333c42adb0a62ea1fc6bf22ec11",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstvideo-1.0.0.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libgstvideo-1.0.0.dylib",
+        "bytes": 932496,
+        "sha256": "eca01c3ad6b3f588c36de5d87a1bcbc841a1821f40f91b5e6f08b2c81facda52",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libintl.8.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libintl.8.dylib",
+        "bytes": 50080,
+        "sha256": "9e62640081319bd817aa87d4452bb122874c98749ecacf0fbf2b2ac3a07cea9b",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libopus.0.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libopus.0.dylib",
+        "bytes": 504080,
+        "sha256": "968f97996e7ef013993df7ea36f7fe55f5d0e98303f0281ffeed8dff52dd065c",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libpcre2-8.0.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libpcre2-8.0.dylib",
+        "bytes": 456816,
+        "sha256": "0826393e367d3bc892aad61f19ad5731efdf774a246ad08970155e8b30f979c9",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/lib/libz.1.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/lib/libz.1.dylib",
+        "bytes": 123312,
+        "sha256": "334667fff3f0182f766d1d2a7ca21db0bfe7b09d045f8ebeff18a0b6a5dbf465",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/licenses/LGPL-2.1.txt",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/licenses/LGPL-2.1.txt",
+        "bytes": 26431,
+        "sha256": "ad2eec519ebd4b5df86ea84dff24ae3bfa2edea846a703b58902dd221ae375db"
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/licenses/Opus.txt",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/licenses/Opus.txt",
+        "bytes": 1945,
+        "sha256": "01e1167d54a096d123cf6dfbbeb19587278845c6481d2d66d545669846079551"
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/licenses/PCRE2.md",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/licenses/PCRE2.md",
+        "bytes": 4011,
+        "sha256": "197d8a73ffee0d6b09adba2f9c677b5f5aede24edf89258a68e48248d010d811"
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/licenses/libffi.txt",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/licenses/libffi.txt",
+        "bytes": 1132,
+        "sha256": "17b64dc60f3b6897a60f971e288b973f655c2edcdf08b25f3c3dd5549857881c"
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/licenses/proxy-libintl.txt",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/licenses/proxy-libintl.txt",
+        "bytes": 25292,
+        "sha256": "d245807f90032872d1438d741ed21e2490e1175dc8aa3afa5ddb6c8e529b58e5"
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/licenses/sljit.txt",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/licenses/sljit.txt",
+        "bytes": 1444,
+        "sha256": "5f216505c0f6ea3273caec89e766eef93cdeb7bbb0c429f9360116d7c938feeb"
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/licenses/zlib.txt",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/licenses/zlib.txt",
+        "bytes": 1002,
+        "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2"
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/manifest.json",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/manifest.json",
+        "bytes": 4637,
+        "sha256": "3dd83509b6e2a59b618889038fd74104c8da3733a7a8977e5b9a6ad928c95a04"
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstapp.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstapp.dylib",
+        "bytes": 49872,
+        "sha256": "3acbd669616aa5dabfa8bc835d838a6ddc4e036f84286cd29111e92e2e020c9c",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstaudioconvert.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstaudioconvert.dylib",
+        "bytes": 93344,
+        "sha256": "4d42e95c5f2a721f5e480b11b6e833bc2aa48677d95f9286ca3740aaa0601e2d",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstaudioresample.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstaudioresample.dylib",
+        "bytes": 91696,
+        "sha256": "48853de0438210321ec15699cce043223259679257ecce1551464ac53814839c",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstcoreelements.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstcoreelements.dylib",
+        "bytes": 458768,
+        "sha256": "95b75eb27dbe62a542b30eb179c8d655a4b93b6b543d38cf38a419cbfc03f17e",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstopus.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstopus.dylib",
+        "bytes": 131120,
+        "sha256": "399b2e6e3070ead2f55f3d2b0d051cc97af5c8450c431bed5ed918052eb62d62",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstrtp.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstrtp.dylib",
+        "bytes": 674896,
+        "sha256": "4a46bd6a00effb3c2047223efbf07ed012189eac1baf3e72072b179b958cdcc1",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstrtpmanager.dylib",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/plugins/libgstrtpmanager.dylib",
+        "bytes": 538368,
+        "sha256": "ca350e42881083c96001a4def9fcc9770a6f8780265fe6200b1ddb924810c46b",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/runtime.json",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/runtime.json",
+        "bytes": 14915,
+        "sha256": "0e5ea0ce3f0e7f21dfaf72d9e545aa1e3a93deca4af1be2e6d60b519b6d4e437",
+        "executable": true
+      },
+      {
+        "path": "vendor/aarch64-apple-darwin/codex-resources/voice/sources.json",
+        "archivePath": "package/vendor/aarch64-apple-darwin/codex-resources/voice/sources.json",
+        "bytes": 4911,
+        "sha256": "e2f6b124f6277e7c3c4f5c7cc8830c66190f671ad65e972bb2cc9507dbfcb937"
+      }
     ]
   },
   "ytdlp": {
-    "label": "网页视频下载（yt-dlp）", "version": "2026.10.21", "format": "zip", "license": "Unlicense / bundled notices",
-    "win32": { "version": "2026.10.21", "format": "file", "source": { "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.21/yt-dlp.exe", "bytes": 17880111, "sha256": "33121d192d706e62f684a06f80918e3f3a8ba52ac3a65213b6951c39c7d9f555" }, "files": [{ "path": "yt-dlp.exe", "bytes": 17880111, "sha256": "33121d192d706e62f684a06f80918e3f3a8ba52ac3a65213b6951c39c7d9f555", "executable": true }] },
-    "source": {"url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.21/yt-dlp_macos.zip", "bytes": 53879210, "sha256": "2b5251788b36fcbc476568b4eea8cb239f0a775759456f2ff9344a437c52f000"},
+    "label": "网页视频下载（yt-dlp）",
+    "version": "2026.10.21",
+    "format": "zip",
+    "license": "Unlicense / bundled notices",
+    "win32": {
+      "version": "2026.10.21",
+      "format": "file",
+      "source": {
+        "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.21/yt-dlp.exe",
+        "bytes": 17880111,
+        "sha256": "33121d192d706e62f684a06f80918e3f3a8ba52ac3a65213b6951c39c7d9f555"
+      },
+      "files": [
+        {
+          "path": "yt-dlp.exe",
+          "bytes": 17880111,
+          "sha256": "33121d192d706e62f684a06f80918e3f3a8ba52ac3a65213b6951c39c7d9f555",
+          "executable": true
+        }
+      ]
+    },
+    "source": {
+      "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.21/yt-dlp_macos.zip",
+      "bytes": 53879210,
+      "sha256": "2b5251788b36fcbc476568b4eea8cb239f0a775759456f2ff9344a437c52f000"
+    },
     "files": [
-      {"path": "_internal/Cryptodome/Cipher/_ARC4.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_ARC4.abi3.so", "bytes": 118176, "sha256": "ced5765dd92f3823a545c17d4a0952c482af763cd828402f24cea81cd6a2c4dc", "executable": true},
-      {"path": "_internal/Cryptodome/Cipher/_Salsa20.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_Salsa20.abi3.so", "bytes": 118560, "sha256": "bcae3905fab605d47f761d7afca6ceb61bcb390f67d5a12aeb1fe234ee8a6b12", "executable": true},
-      {"path": "_internal/Cryptodome/Cipher/_chacha20.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_chacha20.abi3.so", "bytes": 118656, "sha256": "a084f3ca2172157f463bb0c5228bd55331d3f48e6c7c04c786f2c786bf41bc71", "executable": true},
-      {"path": "_internal/Cryptodome/Cipher/_pkcs1_decode.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_pkcs1_decode.abi3.so", "bytes": 118224, "sha256": "74797989abe11e15a01b3dbdb1b4b230b36f5c2e142a22b61ff179602aff101f", "executable": true},
-      {"path": "_internal/Cryptodome/Cipher/_raw_aes.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_raw_aes.abi3.so", "bytes": 151760, "sha256": "940de02db2adcaa430de5af6ad5eede9870ccdca32aa9b908e899027a11333b2", "executable": true},
-      {"path": "_internal/Cryptodome/Cipher/_raw_arc2.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_raw_arc2.abi3.so", "bytes": 134912, "sha256": "80c269857abae7b10cadbcc58ee6ba9fc1f913067c497344de33c6e86824c63c", "executable": true},
-      {"path": "_internal/Cryptodome/Cipher/_raw_blowfish.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_raw_blowfish.abi3.so", "bytes": 135056, "sha256": "786f767f403f188e96beb6c916325ce7d55f4897ebcef87e2ff4f3431b450769", "executable": true},
-      {"path": "_internal/Cryptodome/Cipher/_raw_cast.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_raw_cast.abi3.so", "bytes": 135376, "sha256": "7ecfaa890c57fa994c2c7d5fd1a509c007d7e178ea4a14eb9d20229aba38ecda", "executable": true},
-      {"path": "_internal/Cryptodome/Cipher/_raw_cbc.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_raw_cbc.abi3.so", "bytes": 118528, "sha256": "50c2c54e2dcfac103e2f29d4628f3cec946d5229a3a0c3096bf6e63621dcfb44", "executable": true},
-      {"path": "_internal/Cryptodome/Cipher/_raw_cfb.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_raw_cfb.abi3.so", "bytes": 118768, "sha256": "c5f98957fe4dfda54f8a55b01fc86c01e104b9dc514f400e7a4a61535c5c17cd", "executable": true},
-      {"path": "_internal/Cryptodome/Cipher/_raw_ctr.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_raw_ctr.abi3.so", "bytes": 118784, "sha256": "8dec0beb30bde37d5f64657799cddcf122725f94ef283f826749297b13dd4d7b", "executable": true},
-      {"path": "_internal/Cryptodome/Cipher/_raw_des.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_raw_des.abi3.so", "bytes": 201488, "sha256": "6167505e6daf4791842ba4739ea3514f7b61cc1f59698fd602ef11d7d689d02d", "executable": true},
-      {"path": "_internal/Cryptodome/Cipher/_raw_des3.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_raw_des3.abi3.so", "bytes": 201520, "sha256": "a53b72ecf03fbecc5215924f72c97bad1f2d79da7cf59067693caec29c0df40b", "executable": true},
-      {"path": "_internal/Cryptodome/Cipher/_raw_ecb.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_raw_ecb.abi3.so", "bytes": 84944, "sha256": "a71fa90a8c6c2fbd45fa8aa6a0076faa9dd6b2a8b2a0e34dcdc31ce4acafaaaa", "executable": true},
-      {"path": "_internal/Cryptodome/Cipher/_raw_eksblowfish.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_raw_eksblowfish.abi3.so", "bytes": 135264, "sha256": "f1eb14f03d407ccb45f8321bf8c860450d0b42c654fcc62d25e3b25f72eb1d47", "executable": true},
-      {"path": "_internal/Cryptodome/Cipher/_raw_ocb.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_raw_ocb.abi3.so", "bytes": 118992, "sha256": "f20d7936de1f5ef70141c465a7b89accb30632b51b6ad7e97744554d38ca6b75", "executable": true},
-      {"path": "_internal/Cryptodome/Cipher/_raw_ofb.abi3.so", "archivePath": "_internal/Cryptodome/Cipher/_raw_ofb.abi3.so", "bytes": 118480, "sha256": "f64504944597172bb3c5941b775213c030d85be0579956c6e93462362a5e719f", "executable": true},
-      {"path": "_internal/Cryptodome/Hash/_BLAKE2b.abi3.so", "archivePath": "_internal/Cryptodome/Hash/_BLAKE2b.abi3.so", "bytes": 118880, "sha256": "0aa5231c432820ac3c962ab8371353107e0276a118102adc0ffbd8e0b266b6e6", "executable": true},
-      {"path": "_internal/Cryptodome/Hash/_BLAKE2s.abi3.so", "archivePath": "_internal/Cryptodome/Hash/_BLAKE2s.abi3.so", "bytes": 118880, "sha256": "83e0eebe406ab196b242b8dda798c3da139e57a9ccd2712d724ec40f2f7f8603", "executable": true},
-      {"path": "_internal/Cryptodome/Hash/_MD2.abi3.so", "archivePath": "_internal/Cryptodome/Hash/_MD2.abi3.so", "bytes": 118784, "sha256": "dada85468715b70c6202f2dbf8a1f1c650b4589ef045a5216f88efdd7d5f53bc", "executable": true},
-      {"path": "_internal/Cryptodome/Hash/_MD4.abi3.so", "archivePath": "_internal/Cryptodome/Hash/_MD4.abi3.so", "bytes": 118800, "sha256": "bf1b1da2bc5d3cec5efecd96d3a261f89db32559998488a8da8456959956cd59", "executable": true},
-      {"path": "_internal/Cryptodome/Hash/_MD5.abi3.so", "archivePath": "_internal/Cryptodome/Hash/_MD5.abi3.so", "bytes": 135888, "sha256": "c5f4c7da217a2a2e8487490903c195252ef78dc90ff2dca8a2f6c0d0bc657727", "executable": true},
-      {"path": "_internal/Cryptodome/Hash/_RIPEMD160.abi3.so", "archivePath": "_internal/Cryptodome/Hash/_RIPEMD160.abi3.so", "bytes": 118768, "sha256": "8c69a6a970f2497a50015b5307015e05c7d870024d934744b103b9c9fcb10763", "executable": true},
-      {"path": "_internal/Cryptodome/Hash/_SHA1.abi3.so", "archivePath": "_internal/Cryptodome/Hash/_SHA1.abi3.so", "bytes": 135888, "sha256": "6d3e5c458a3fac3d638c6b3499718c7c6c516ddfe0a5a89c79e29ea9908cda4b", "executable": true},
-      {"path": "_internal/Cryptodome/Hash/_SHA224.abi3.so", "archivePath": "_internal/Cryptodome/Hash/_SHA224.abi3.so", "bytes": 135904, "sha256": "4ccfcf52131657b2a9aaf6324a8121db737a5e08273a30acf18fd9d056496c6e", "executable": true},
-      {"path": "_internal/Cryptodome/Hash/_SHA256.abi3.so", "archivePath": "_internal/Cryptodome/Hash/_SHA256.abi3.so", "bytes": 135904, "sha256": "09a4ba09c4e877a4a5e7b530fa5e38397efce7d9367670d66004868d096924a3", "executable": true},
-      {"path": "_internal/Cryptodome/Hash/_SHA384.abi3.so", "archivePath": "_internal/Cryptodome/Hash/_SHA384.abi3.so", "bytes": 135904, "sha256": "ba0a26aedab01ac07d5f643fd29b8ea51fe3c2bba8048650ac70f4bbf0d4173f", "executable": true},
-      {"path": "_internal/Cryptodome/Hash/_SHA512.abi3.so", "archivePath": "_internal/Cryptodome/Hash/_SHA512.abi3.so", "bytes": 135920, "sha256": "984b049bcd6f1b904e6c396a910a0568f7e43979b61c7ff11470639c8e29795b", "executable": true},
-      {"path": "_internal/Cryptodome/Hash/_ghash_portable.abi3.so", "archivePath": "_internal/Cryptodome/Hash/_ghash_portable.abi3.so", "bytes": 118400, "sha256": "33891e74274e2fbe8e3b385e1e2001d3dea73645d0e6eaf74ae1efd20e9a1b59", "executable": true},
-      {"path": "_internal/Cryptodome/Hash/_keccak.abi3.so", "archivePath": "_internal/Cryptodome/Hash/_keccak.abi3.so", "bytes": 135952, "sha256": "a5198d6c44628f1beefcd689035a0c21b79a2517af6a3b7ec1776d7af170c7ee", "executable": true},
-      {"path": "_internal/Cryptodome/Hash/_poly1305.abi3.so", "archivePath": "_internal/Cryptodome/Hash/_poly1305.abi3.so", "bytes": 119120, "sha256": "1bde2343fd2d29d4363786e73392ffc5cbc7393a5d30b243d649514d97714718", "executable": true},
-      {"path": "_internal/Cryptodome/Math/_modexp.abi3.so", "archivePath": "_internal/Cryptodome/Math/_modexp.abi3.so", "bytes": 174784, "sha256": "b1893f0150e30cb241d2dfedd236d3792b4b91d554faf7681680850e8ac3d085", "executable": true},
-      {"path": "_internal/Cryptodome/Protocol/_scrypt.abi3.so", "archivePath": "_internal/Cryptodome/Protocol/_scrypt.abi3.so", "bytes": 118160, "sha256": "8576299838df1a5087af8f1f647b25f08e4d3c78fcdd28f250c068ff02dca652", "executable": true},
-      {"path": "_internal/Cryptodome/PublicKey/_curve25519.abi3.so", "archivePath": "_internal/Cryptodome/PublicKey/_curve25519.abi3.so", "bytes": 136720, "sha256": "bc029030f644357765bc0925afc51f85a28e3742ca3475aee3d1cddcc5ea632e", "executable": true},
-      {"path": "_internal/Cryptodome/PublicKey/_curve448.abi3.so", "archivePath": "_internal/Cryptodome/PublicKey/_curve448.abi3.so", "bytes": 175664, "sha256": "452bb444ccb30de5f67be15000b1e299cb1c0e310f7bb78e5b7d939747eaa3ec", "executable": true},
-      {"path": "_internal/Cryptodome/PublicKey/_ec_ws.abi3.so", "archivePath": "_internal/Cryptodome/PublicKey/_ec_ws.abi3.so", "bytes": 1514448, "sha256": "a31b6fc563d937406a48d496dfbf63eb403beaf89d9645024e1102d07897198c", "executable": true},
-      {"path": "_internal/Cryptodome/PublicKey/_ed25519.abi3.so", "archivePath": "_internal/Cryptodome/PublicKey/_ed25519.abi3.so", "bytes": 137440, "sha256": "661805f17c7ac6eb2ced4abdfd3d33469b3329bb4dc1f8924f2ccd1964994b34", "executable": true},
-      {"path": "_internal/Cryptodome/PublicKey/_ed448.abi3.so", "archivePath": "_internal/Cryptodome/PublicKey/_ed448.abi3.so", "bytes": 176352, "sha256": "5796b76a1303545bd14feeb89349a2dcd7e7518ebedb525084f25101d191088e", "executable": true},
-      {"path": "_internal/Cryptodome/Util/_cpuid_c.abi3.so", "archivePath": "_internal/Cryptodome/Util/_cpuid_c.abi3.so", "bytes": 84704, "sha256": "fa851c596a23013543717e848a5f5c4e9587bbf7e9d3ae6b477f6bcbb55ac29c", "executable": true},
-      {"path": "_internal/Cryptodome/Util/_strxor.abi3.so", "archivePath": "_internal/Cryptodome/Util/_strxor.abi3.so", "bytes": 84672, "sha256": "20a788c1b5141196c119185642f3d91e94ef35d1f82f6fecf82808a1585fbcc8", "executable": true},
-      {"path": "_internal/Python", "archivePath": "_internal/Python", "bytes": 14691264, "sha256": "7dfac393d414946e43c184085dcc47f15c94d0e28e8500637589e9862415e3b6", "executable": true},
-      {"path": "_internal/Python.framework/Python", "archivePath": "_internal/Python.framework/Python", "bytes": 14691264, "sha256": "7dfac393d414946e43c184085dcc47f15c94d0e28e8500637589e9862415e3b6", "executable": true},
-      {"path": "_internal/Python.framework/Resources/Info.plist", "archivePath": "_internal/Python.framework/Resources/Info.plist", "bytes": 973, "sha256": "43f73ed996d116e6164161f5be1b35487618776bee221e3c753c46c477c5e450"},
-      {"path": "_internal/Python.framework/Versions/3.14/Python", "archivePath": "_internal/Python.framework/Versions/3.14/Python", "bytes": 14691264, "sha256": "7dfac393d414946e43c184085dcc47f15c94d0e28e8500637589e9862415e3b6", "executable": true},
-      {"path": "_internal/Python.framework/Versions/3.14/Resources/Info.plist", "archivePath": "_internal/Python.framework/Versions/3.14/Resources/Info.plist", "bytes": 973, "sha256": "43f73ed996d116e6164161f5be1b35487618776bee221e3c753c46c477c5e450"},
-      {"path": "_internal/Python.framework/Versions/Current/Python", "archivePath": "_internal/Python.framework/Versions/Current/Python", "bytes": 14691264, "sha256": "7dfac393d414946e43c184085dcc47f15c94d0e28e8500637589e9862415e3b6", "executable": true},
-      {"path": "_internal/Python.framework/Versions/Current/Resources/Info.plist", "archivePath": "_internal/Python.framework/Versions/Current/Resources/Info.plist", "bytes": 973, "sha256": "43f73ed996d116e6164161f5be1b35487618776bee221e3c753c46c477c5e450"},
-      {"path": "_internal/THIRD_PARTY_LICENSES.txt", "archivePath": "_internal/THIRD_PARTY_LICENSES.txt", "bytes": 243550, "sha256": "472aefe951c7db35e1657c1d13fd337140511ed6f2b329205105ad441c5a02b7"},
-      {"path": "_internal/_brotli.cpython-314-darwin.so", "archivePath": "_internal/_brotli.cpython-314-darwin.so", "bytes": 1987360, "sha256": "ffdc295fe608cee83496fdf0d81cdd38659d3ecea5f542386879df6efcef8c17", "executable": true},
-      {"path": "_internal/_cffi_backend.cpython-314-darwin.so", "archivePath": "_internal/_cffi_backend.cpython-314-darwin.so", "bytes": 476976, "sha256": "80b178d9aee0fe72443aded36a0c90d8aacb9ee2f42bad50a54e2073ea30bd3a", "executable": true},
-      {"path": "_internal/base_library.zip", "archivePath": "_internal/base_library.zip", "bytes": 1394119, "sha256": "8da103e87f558bacea9e7dc1b8ff1b97814d824508ed4667b165714841b72579"},
-      {"path": "_internal/certifi/cacert.pem", "archivePath": "_internal/certifi/cacert.pem", "bytes": 238856, "sha256": "50f79f98dac192b20dbf73f35c56f0b0c557ab267ff5199d1117cc1180b70785"},
-      {"path": "_internal/certifi/py.typed", "archivePath": "_internal/certifi/py.typed", "bytes": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
-      {"path": "_internal/charset_normalizer/cd.cpython-314-darwin.so", "archivePath": "_internal/charset_normalizer/cd.cpython-314-darwin.so", "bytes": 366384, "sha256": "f6a7ad6709d99556e4bbe2b31c03cc40132739d3a2e3db247ab899c5502c2b3a", "executable": true},
-      {"path": "_internal/charset_normalizer/md.cpython-314-darwin.so", "archivePath": "_internal/charset_normalizer/md.cpython-314-darwin.so", "bytes": 635952, "sha256": "cd6ed959d2895ef4dff7c5296bd4fa0737fbfc5204984e34cf091153c547f9a0", "executable": true},
-      {"path": "_internal/curl_cffi-0.16.3.dist-info/INSTALLER", "archivePath": "_internal/curl_cffi-0.16.3.dist-info/INSTALLER", "bytes": 4, "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"},
-      {"path": "_internal/curl_cffi-0.16.3.dist-info/METADATA", "archivePath": "_internal/curl_cffi-0.16.3.dist-info/METADATA", "bytes": 17139, "sha256": "834887f19fc5aee53f3adcafcd82f59f919b0aec976fcbef09965f316ac52fa8"},
-      {"path": "_internal/curl_cffi-0.16.3.dist-info/RECORD", "archivePath": "_internal/curl_cffi-0.16.3.dist-info/RECORD", "bytes": 4882, "sha256": "1ab8317c3b948938a88740ad1e49f97c3bfc24028a0e4491828607ba34776447"},
-      {"path": "_internal/curl_cffi-0.16.3.dist-info/REQUESTED", "archivePath": "_internal/curl_cffi-0.16.3.dist-info/REQUESTED", "bytes": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
-      {"path": "_internal/curl_cffi-0.16.3.dist-info/WHEEL", "archivePath": "_internal/curl_cffi-0.16.3.dist-info/WHEEL", "bytes": 140, "sha256": "8a0146248ce0f13779616e0e65bc744ca4de7b7d8ad24620561b7431f33a7477"},
-      {"path": "_internal/curl_cffi-0.16.3.dist-info/direct_url.json", "archivePath": "_internal/curl_cffi-0.16.3.dist-info/direct_url.json", "bytes": 313, "sha256": "f902d21121857743ff2ea7fb12a4c8be0bb8a82a063ec16c07221cc518555bcd"},
-      {"path": "_internal/curl_cffi-0.16.3.dist-info/entry_points.txt", "archivePath": "_internal/curl_cffi-0.16.3.dist-info/entry_points.txt", "bytes": 49, "sha256": "1f34f0a14a5b88a228e6e26baa7c4f93939dc59d0f853d1d3d34aa50ff09b3bd"},
-      {"path": "_internal/curl_cffi-0.16.3.dist-info/licenses/LICENSE", "archivePath": "_internal/curl_cffi-0.16.3.dist-info/licenses/LICENSE", "bytes": 1106, "sha256": "3e88b029b50b6afd36d6b18642ce4c8b6eee4c903f1cfabef5b811f61e07050b"},
-      {"path": "_internal/curl_cffi-0.16.3.dist-info/top_level.txt", "archivePath": "_internal/curl_cffi-0.16.3.dist-info/top_level.txt", "bytes": 10, "sha256": "6f9d58079d08fefbba5c06d21119aab606987226000c203f6da56867f4f92f3b"},
-      {"path": "_internal/curl_cffi/_wrapper.abi3.so", "archivePath": "_internal/curl_cffi/_wrapper.abi3.so", "bytes": 13639792, "sha256": "a59f50487b2c11c67358bd0f8b56a80cb92b6870149a424965fab5b23369ca6a", "executable": true},
-      {"path": "_internal/libcrypto.3.dylib", "archivePath": "_internal/libcrypto.3.dylib", "bytes": 10784976, "sha256": "c96da31a84be430d98ba2d4d2695ecd0d7c77faf478a9b731d3f4c214f8684b1", "executable": true},
-      {"path": "_internal/libssl.3.dylib", "archivePath": "_internal/libssl.3.dylib", "bytes": 2084928, "sha256": "fdbf1797f930791b1415bae2916571266767386f9466a57506bb5fabf5134253", "executable": true},
-      {"path": "_internal/libzstd.1.dylib", "archivePath": "_internal/libzstd.1.dylib", "bytes": 4337376, "sha256": "d0bb4929120c5442c048ca58684d7288d256a943c542e7cdc1c04c5bb0456a76", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_asyncio.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_asyncio.cpython-314-darwin.so", "bytes": 263120, "sha256": "db287d6d2e0815b95caa0c3c49bee61412e15991960c63f9c9a6cc647962d893", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_bisect.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_bisect.cpython-314-darwin.so", "bytes": 137856, "sha256": "8937c8e171fb4459b61ea6bae1c56ed2d981b147262572832e817a49f575eec8", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_blake2.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_blake2.cpython-314-darwin.so", "bytes": 190336, "sha256": "0c9ce02b0de49794ef92667b452359f28d8529ee1826ef4e99184693d88cbbb4", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_bz2.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_bz2.cpython-314-darwin.so", "bytes": 140560, "sha256": "21420ca9b6b6ad94be803969edd3444e4e2c42459b42983517fdd8132bcea6d2", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_codecs_cn.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_codecs_cn.cpython-314-darwin.so", "bytes": 384800, "sha256": "f9eb0d377b597079a840e7bb51245d4f09af2f4ce083e4f2b5143901bdef6b56", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_codecs_hk.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_codecs_hk.cpython-314-darwin.so", "bytes": 384368, "sha256": "e6e7ce2908797fa1fae59c73c0dbc029faf2fa9b193ebe9b25d19a968b144b2e", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_codecs_iso2022.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_codecs_iso2022.cpython-314-darwin.so", "bytes": 141776, "sha256": "b58ae9309c1eaec4c0ee7bb07da438eaf4e0f773d992050a50f69ca7cfd80bf4", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_codecs_jp.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_codecs_jp.cpython-314-darwin.so", "bytes": 599792, "sha256": "c36550e368c1d9ea78a360335b2e2f6bc38383bfd916eb8a6ea96a53a564e551", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_codecs_kr.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_codecs_kr.cpython-314-darwin.so", "bytes": 351760, "sha256": "e0dfd26cbc308c50ecc0fcf59ac328837518a013993c4cfce9e45edb748e0852", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_codecs_tw.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_codecs_tw.cpython-314-darwin.so", "bytes": 334512, "sha256": "81210c5c9d91a2f93296a231532b67c3855b02e7d097c1c7d56c3c406dde4345", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_csv.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_csv.cpython-314-darwin.so", "bytes": 176656, "sha256": "33b892be6844e55f8b8aab6647dd53e95929bf9172e217e968447ceaf3d4d7c6", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_ctypes.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_ctypes.cpython-314-darwin.so", "bytes": 417824, "sha256": "670593ec14b5413663a05ba313f94a5a2a1c4d0972caf0007d49ef1abf84c7a7", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_decimal.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_decimal.cpython-314-darwin.so", "bytes": 735584, "sha256": "1490b5edc776fe93229544efb204aac9a1b224787214d509446e88254d28a89f", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_elementtree.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_elementtree.cpython-314-darwin.so", "bytes": 258480, "sha256": "dc21908b6129f8e7ade485cad58b16b39725f17d66b88c844682ab78a31defe8", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_hashlib.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_hashlib.cpython-314-darwin.so", "bytes": 219664, "sha256": "8a252957b6a6638fc1ad233deda1e616e47149644e5357e3ee94adf98743a2d8", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_heapq.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_heapq.cpython-314-darwin.so", "bytes": 137392, "sha256": "fc3fa6ca41f90f6cd52f67e47cd7c6433f20fdc5f6f52771b0c9cecea97e20cb", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_hmac.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_hmac.cpython-314-darwin.so", "bytes": 318176, "sha256": "bfe58b53d8648da98c14aa6c1acd02e76ba9b25aeb3a35fd0320ff43738c1082", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_interpqueues.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_interpqueues.cpython-314-darwin.so", "bytes": 161392, "sha256": "dfe0cf80cee3b9bffa45932ac099a90c3be161d9658d6a92a36cc8f7d84d0e29", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_interpreters.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_interpreters.cpython-314-darwin.so", "bytes": 180912, "sha256": "0705d4be9ad408eab4556e58a7d188902169922f890c9070e1cc8b4de36284d0", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_json.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_json.cpython-314-darwin.so", "bytes": 175216, "sha256": "b7014e4ee5b4e0cc7caa00f48083f81caa6552d6bd0443b41644e6201764dc19", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_lzma.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_lzma.cpython-314-darwin.so", "bytes": 538352, "sha256": "9caf3726a54a4dcde6b616c2c57258762d389723d69f7b00dea7a6860a0a568f", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_md5.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_md5.cpython-314-darwin.so", "bytes": 139424, "sha256": "e98db0e52ecb87e818bba93d35c4111356f7a6d300bd29fd01312bb6737c404c", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_multibytecodec.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_multibytecodec.cpython-314-darwin.so", "bytes": 200432, "sha256": "444e014c2a30befb4512adf173e62a11e45e5efd56887ad44668b1574375eaf5", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_multiprocessing.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_multiprocessing.cpython-314-darwin.so", "bytes": 141504, "sha256": "fa1da8d6cb090465caa20437e7b1f12174283138e3da2d2dfacafccf29213a2a", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_pickle.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_pickle.cpython-314-darwin.so", "bytes": 358944, "sha256": "4838dd3382ab4a4cd9d3cfd7177c61affaaae9328fed809fcc6a6ca82c24780c", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_posixshmem.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_posixshmem.cpython-314-darwin.so", "bytes": 136032, "sha256": "d9fcd837fec725d19da1b34128db3c7880c53b7735152367f1ed7e3538cfc18a", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_posixsubprocess.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_posixsubprocess.cpython-314-darwin.so", "bytes": 139296, "sha256": "b439271be5b7f4fc36893d8e5805436b801f6486907ef16740aff55461be8215", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_queue.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_queue.cpython-314-darwin.so", "bytes": 139808, "sha256": "ef5fd84adee2e6a64536be5fefd58b432274abafd624ca5f9fe102b4b33d0b80", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_random.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_random.cpython-314-darwin.so", "bytes": 139104, "sha256": "516dca9fd2eff4a38ed51e21ec2b2d90172447b1923072db8cbb6378574a0330", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_scproxy.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_scproxy.cpython-314-darwin.so", "bytes": 137584, "sha256": "61299a4dbc3537f5fdc3cd4fd28b781193750e9a6f79d41a74c4505264305e88", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_sha1.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_sha1.cpython-314-darwin.so", "bytes": 139344, "sha256": "19b2a724c40109546ad5d0fb1908bc276c7f5984908ba4bbadd7a1e2c3711145", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_sha2.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_sha2.cpython-314-darwin.so", "bytes": 191344, "sha256": "c1ea92f705956ed317a3925ac58af812589c7a487f72803d3707a803ef3292be", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_sha3.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_sha3.cpython-314-darwin.so", "bytes": 158784, "sha256": "f747e80af17cf1e66930a5c08948d286e92e6c17a32bcd321c0d2e46eb04131a", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_socket.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_socket.cpython-314-darwin.so", "bytes": 273728, "sha256": "24af2a923a7285f099fc43bc95f69bb1f405c9267bf987c8ca292ddf574c3382", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_sqlite3.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_sqlite3.cpython-314-darwin.so", "bytes": 2564496, "sha256": "5d3f67e7d2225691553a4bf8814984371b1cb3c6bf8a82553b834e3bbcfbf2c8", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_ssl.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_ssl.cpython-314-darwin.so", "bytes": 484848, "sha256": "5807d694da982ac73bf886ee088f6cd9bf270c9a0e8f57b259b04bcfa9f39b09", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_statistics.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_statistics.cpython-314-darwin.so", "bytes": 118512, "sha256": "02a5c9937718fd195ded23a7e3fe4ee5881158afd133e87da9d955c063889696", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_struct.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_struct.cpython-314-darwin.so", "bytes": 203008, "sha256": "52121500a120a9f5eb0fcceb3a81c145269da7b33a8804068509529997b086e8", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_uuid.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_uuid.cpython-314-darwin.so", "bytes": 118336, "sha256": "c4481c16bfc69292cb79ce549dd60ad8afc93a06f54d3f04bf1f045c105d7ece", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/_zstd.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/_zstd.cpython-314-darwin.so", "bytes": 219552, "sha256": "b8085e46bcb207420e78a627b49505a8e74fcac1cd9cd26007211369c466f223", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/array.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/array.cpython-314-darwin.so", "bytes": 237312, "sha256": "aea1c3ead76ef2470e64ff45ddab4e331f4f21d79b4b338d0d440e73e6da8ad3", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/binascii.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/binascii.cpython-314-darwin.so", "bytes": 156544, "sha256": "05c9b0df0b451c9ce6e268ea70c021874ef674544f6b114e14bcff3a4e9348d6", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/fcntl.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/fcntl.cpython-314-darwin.so", "bytes": 137824, "sha256": "57b71583c37fd1a062cabb0737bedcf1e68d85220c04a99b7bc23b75b8802997", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/grp.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/grp.cpython-314-darwin.so", "bytes": 138064, "sha256": "7049ee63a4f61967fab226f8e9d406a784c1632c51ce88f12cbb39b68e511006", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/math.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/math.cpython-314-darwin.so", "bytes": 232448, "sha256": "ec5b65f37c4dccc80dd8474f010de157968e7602ae8ba6ce0b833a50ecb2d1e6", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/mmap.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/mmap.cpython-314-darwin.so", "bytes": 159360, "sha256": "ba56fb0805e0005559722d6654f94858ebda7f1c324aabd23c1c0364d05ff2c0", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/pyexpat.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/pyexpat.cpython-314-darwin.so", "bytes": 532816, "sha256": "615e276314aadc08caf7d398b8bb45f95954c9cde7f9d92f196d6b735a3c4dcb", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/readline.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/readline.cpython-314-darwin.so", "bytes": 165280, "sha256": "5f5e10a263c7fea3627d8b1b5796d6f80b05b35af34cf8a4a59ac8a381875164", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/resource.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/resource.cpython-314-darwin.so", "bytes": 138384, "sha256": "832166bbab104730536750f1a637a6de01026b5c9a7ef11ff683d71c4d368432", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/select.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/select.cpython-314-darwin.so", "bytes": 178304, "sha256": "88cb11e35b0fac25402a2eb2aeaf07c1c0754da32a4b0fb43c4504f3fb481326", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/termios.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/termios.cpython-314-darwin.so", "bytes": 139600, "sha256": "17f6429cc0f42ee0aaef97ca04ff45d229b27ad71661865a5792b91f19f75bd4", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/unicodedata.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/unicodedata.cpython-314-darwin.so", "bytes": 1608288, "sha256": "824a2322388ea1ee120d5f396fdb0490380e67eabe50a3656befa7c4fc9c28aa", "executable": true},
-      {"path": "_internal/python3.14/lib-dynload/zlib.cpython-314-darwin.so", "archivePath": "_internal/python3.14/lib-dynload/zlib.cpython-314-darwin.so", "bytes": 197600, "sha256": "4701bb490854ade4ebdebd8a53bdb3e8afcfd9d8b9fe6c68a8b114f04f4b652b", "executable": true},
-      {"path": "_internal/websockets-17.2.dist-info/INSTALLER", "archivePath": "_internal/websockets-17.2.dist-info/INSTALLER", "bytes": 4, "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"},
-      {"path": "_internal/websockets-17.2.dist-info/METADATA", "archivePath": "_internal/websockets-17.2.dist-info/METADATA", "bytes": 6336, "sha256": "0d5f1279d095e7ba84ef21614af0822dc500ccb2e51b7c3a19eda7159b2dade4"},
-      {"path": "_internal/websockets-17.2.dist-info/RECORD", "archivePath": "_internal/websockets-17.2.dist-info/RECORD", "bytes": 8354, "sha256": "f26a24177a4b5eaa802ef44c1806cb64512e041dcc994a6325712e382e1dbe2b"},
-      {"path": "_internal/websockets-17.2.dist-info/REQUESTED", "archivePath": "_internal/websockets-17.2.dist-info/REQUESTED", "bytes": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
-      {"path": "_internal/websockets-17.2.dist-info/WHEEL", "archivePath": "_internal/websockets-17.2.dist-info/WHEEL", "bytes": 142, "sha256": "95800352a0f1fe2341252933c80754a4a0cf0510f5421ac3419c5a0e8fc66159"},
-      {"path": "_internal/websockets-17.2.dist-info/direct_url.json", "archivePath": "_internal/websockets-17.2.dist-info/direct_url.json", "bytes": 310, "sha256": "a8776f8f6217aa02c09a6edaf241664758d68396cecae12508e153872933911f"},
-      {"path": "_internal/websockets-17.2.dist-info/entry_points.txt", "archivePath": "_internal/websockets-17.2.dist-info/entry_points.txt", "bytes": 51, "sha256": "0e7867e1d9b912c23864c02c1e574617a0b005766b1979d1edc9cadbe5d1ef36"},
-      {"path": "_internal/websockets-17.2.dist-info/licenses/LICENSE", "archivePath": "_internal/websockets-17.2.dist-info/licenses/LICENSE", "bytes": 1514, "sha256": "3d6a0c050d8bec52fabad502e45fb25bd02bcadbd70dea34d447b6a0ff4e6da8"},
-      {"path": "_internal/websockets-17.2.dist-info/top_level.txt", "archivePath": "_internal/websockets-17.2.dist-info/top_level.txt", "bytes": 11, "sha256": "08ca5d2a49712acbd980283296dc5458e1e26d95d9d6e60856971af71b10f079"},
-      {"path": "_internal/websockets/speedups.cpython-314-darwin.so", "archivePath": "_internal/websockets/speedups.cpython-314-darwin.so", "bytes": 118624, "sha256": "23d607539d43c93b3dbd4abf33f1161e7124986dcccd35133d6c1adf859ca5cb", "executable": true},
-      {"path": "_internal/yt_dlp_ejs/yt/solver/core.min.js", "archivePath": "_internal/yt_dlp_ejs/yt/solver/core.min.js", "bytes": 6945, "sha256": "18da6ce0758b416e7ae645084f4f8801f9f9d59d6c477c05eaa0ff94ebd8cc00"},
-      {"path": "_internal/yt_dlp_ejs/yt/solver/lib.min.js", "archivePath": "_internal/yt_dlp_ejs/yt/solver/lib.min.js", "bytes": 151561, "sha256": "c55987fe697e5b9ee18830163f7af85327e9bb5c3e674b969d38c8d205eaa577"},
-      {"path": "yt-dlp_macos", "archivePath": "yt-dlp_macos", "bytes": 10632624, "sha256": "c30b56b0ff1e1259e3431c78d3e0e319c9ef00e97b874f2fb235c6e60b2aab24", "executable": true}
+      {
+        "path": "_internal/Cryptodome/Cipher/_ARC4.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_ARC4.abi3.so",
+        "bytes": 118176,
+        "sha256": "ced5765dd92f3823a545c17d4a0952c482af763cd828402f24cea81cd6a2c4dc",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Cipher/_Salsa20.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_Salsa20.abi3.so",
+        "bytes": 118560,
+        "sha256": "bcae3905fab605d47f761d7afca6ceb61bcb390f67d5a12aeb1fe234ee8a6b12",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Cipher/_chacha20.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_chacha20.abi3.so",
+        "bytes": 118656,
+        "sha256": "a084f3ca2172157f463bb0c5228bd55331d3f48e6c7c04c786f2c786bf41bc71",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Cipher/_pkcs1_decode.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_pkcs1_decode.abi3.so",
+        "bytes": 118224,
+        "sha256": "74797989abe11e15a01b3dbdb1b4b230b36f5c2e142a22b61ff179602aff101f",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Cipher/_raw_aes.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_raw_aes.abi3.so",
+        "bytes": 151760,
+        "sha256": "940de02db2adcaa430de5af6ad5eede9870ccdca32aa9b908e899027a11333b2",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Cipher/_raw_arc2.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_raw_arc2.abi3.so",
+        "bytes": 134912,
+        "sha256": "80c269857abae7b10cadbcc58ee6ba9fc1f913067c497344de33c6e86824c63c",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Cipher/_raw_blowfish.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_raw_blowfish.abi3.so",
+        "bytes": 135056,
+        "sha256": "786f767f403f188e96beb6c916325ce7d55f4897ebcef87e2ff4f3431b450769",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Cipher/_raw_cast.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_raw_cast.abi3.so",
+        "bytes": 135376,
+        "sha256": "7ecfaa890c57fa994c2c7d5fd1a509c007d7e178ea4a14eb9d20229aba38ecda",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Cipher/_raw_cbc.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_raw_cbc.abi3.so",
+        "bytes": 118528,
+        "sha256": "50c2c54e2dcfac103e2f29d4628f3cec946d5229a3a0c3096bf6e63621dcfb44",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Cipher/_raw_cfb.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_raw_cfb.abi3.so",
+        "bytes": 118768,
+        "sha256": "c5f98957fe4dfda54f8a55b01fc86c01e104b9dc514f400e7a4a61535c5c17cd",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Cipher/_raw_ctr.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_raw_ctr.abi3.so",
+        "bytes": 118784,
+        "sha256": "8dec0beb30bde37d5f64657799cddcf122725f94ef283f826749297b13dd4d7b",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Cipher/_raw_des.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_raw_des.abi3.so",
+        "bytes": 201488,
+        "sha256": "6167505e6daf4791842ba4739ea3514f7b61cc1f59698fd602ef11d7d689d02d",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Cipher/_raw_des3.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_raw_des3.abi3.so",
+        "bytes": 201520,
+        "sha256": "a53b72ecf03fbecc5215924f72c97bad1f2d79da7cf59067693caec29c0df40b",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Cipher/_raw_ecb.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_raw_ecb.abi3.so",
+        "bytes": 84944,
+        "sha256": "a71fa90a8c6c2fbd45fa8aa6a0076faa9dd6b2a8b2a0e34dcdc31ce4acafaaaa",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Cipher/_raw_eksblowfish.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_raw_eksblowfish.abi3.so",
+        "bytes": 135264,
+        "sha256": "f1eb14f03d407ccb45f8321bf8c860450d0b42c654fcc62d25e3b25f72eb1d47",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Cipher/_raw_ocb.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_raw_ocb.abi3.so",
+        "bytes": 118992,
+        "sha256": "f20d7936de1f5ef70141c465a7b89accb30632b51b6ad7e97744554d38ca6b75",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Cipher/_raw_ofb.abi3.so",
+        "archivePath": "_internal/Cryptodome/Cipher/_raw_ofb.abi3.so",
+        "bytes": 118480,
+        "sha256": "f64504944597172bb3c5941b775213c030d85be0579956c6e93462362a5e719f",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Hash/_BLAKE2b.abi3.so",
+        "archivePath": "_internal/Cryptodome/Hash/_BLAKE2b.abi3.so",
+        "bytes": 118880,
+        "sha256": "0aa5231c432820ac3c962ab8371353107e0276a118102adc0ffbd8e0b266b6e6",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Hash/_BLAKE2s.abi3.so",
+        "archivePath": "_internal/Cryptodome/Hash/_BLAKE2s.abi3.so",
+        "bytes": 118880,
+        "sha256": "83e0eebe406ab196b242b8dda798c3da139e57a9ccd2712d724ec40f2f7f8603",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Hash/_MD2.abi3.so",
+        "archivePath": "_internal/Cryptodome/Hash/_MD2.abi3.so",
+        "bytes": 118784,
+        "sha256": "dada85468715b70c6202f2dbf8a1f1c650b4589ef045a5216f88efdd7d5f53bc",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Hash/_MD4.abi3.so",
+        "archivePath": "_internal/Cryptodome/Hash/_MD4.abi3.so",
+        "bytes": 118800,
+        "sha256": "bf1b1da2bc5d3cec5efecd96d3a261f89db32559998488a8da8456959956cd59",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Hash/_MD5.abi3.so",
+        "archivePath": "_internal/Cryptodome/Hash/_MD5.abi3.so",
+        "bytes": 135888,
+        "sha256": "c5f4c7da217a2a2e8487490903c195252ef78dc90ff2dca8a2f6c0d0bc657727",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Hash/_RIPEMD160.abi3.so",
+        "archivePath": "_internal/Cryptodome/Hash/_RIPEMD160.abi3.so",
+        "bytes": 118768,
+        "sha256": "8c69a6a970f2497a50015b5307015e05c7d870024d934744b103b9c9fcb10763",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Hash/_SHA1.abi3.so",
+        "archivePath": "_internal/Cryptodome/Hash/_SHA1.abi3.so",
+        "bytes": 135888,
+        "sha256": "6d3e5c458a3fac3d638c6b3499718c7c6c516ddfe0a5a89c79e29ea9908cda4b",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Hash/_SHA224.abi3.so",
+        "archivePath": "_internal/Cryptodome/Hash/_SHA224.abi3.so",
+        "bytes": 135904,
+        "sha256": "4ccfcf52131657b2a9aaf6324a8121db737a5e08273a30acf18fd9d056496c6e",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Hash/_SHA256.abi3.so",
+        "archivePath": "_internal/Cryptodome/Hash/_SHA256.abi3.so",
+        "bytes": 135904,
+        "sha256": "09a4ba09c4e877a4a5e7b530fa5e38397efce7d9367670d66004868d096924a3",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Hash/_SHA384.abi3.so",
+        "archivePath": "_internal/Cryptodome/Hash/_SHA384.abi3.so",
+        "bytes": 135904,
+        "sha256": "ba0a26aedab01ac07d5f643fd29b8ea51fe3c2bba8048650ac70f4bbf0d4173f",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Hash/_SHA512.abi3.so",
+        "archivePath": "_internal/Cryptodome/Hash/_SHA512.abi3.so",
+        "bytes": 135920,
+        "sha256": "984b049bcd6f1b904e6c396a910a0568f7e43979b61c7ff11470639c8e29795b",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Hash/_ghash_portable.abi3.so",
+        "archivePath": "_internal/Cryptodome/Hash/_ghash_portable.abi3.so",
+        "bytes": 118400,
+        "sha256": "33891e74274e2fbe8e3b385e1e2001d3dea73645d0e6eaf74ae1efd20e9a1b59",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Hash/_keccak.abi3.so",
+        "archivePath": "_internal/Cryptodome/Hash/_keccak.abi3.so",
+        "bytes": 135952,
+        "sha256": "a5198d6c44628f1beefcd689035a0c21b79a2517af6a3b7ec1776d7af170c7ee",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Hash/_poly1305.abi3.so",
+        "archivePath": "_internal/Cryptodome/Hash/_poly1305.abi3.so",
+        "bytes": 119120,
+        "sha256": "1bde2343fd2d29d4363786e73392ffc5cbc7393a5d30b243d649514d97714718",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Math/_modexp.abi3.so",
+        "archivePath": "_internal/Cryptodome/Math/_modexp.abi3.so",
+        "bytes": 174784,
+        "sha256": "b1893f0150e30cb241d2dfedd236d3792b4b91d554faf7681680850e8ac3d085",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Protocol/_scrypt.abi3.so",
+        "archivePath": "_internal/Cryptodome/Protocol/_scrypt.abi3.so",
+        "bytes": 118160,
+        "sha256": "8576299838df1a5087af8f1f647b25f08e4d3c78fcdd28f250c068ff02dca652",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/PublicKey/_curve25519.abi3.so",
+        "archivePath": "_internal/Cryptodome/PublicKey/_curve25519.abi3.so",
+        "bytes": 136720,
+        "sha256": "bc029030f644357765bc0925afc51f85a28e3742ca3475aee3d1cddcc5ea632e",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/PublicKey/_curve448.abi3.so",
+        "archivePath": "_internal/Cryptodome/PublicKey/_curve448.abi3.so",
+        "bytes": 175664,
+        "sha256": "452bb444ccb30de5f67be15000b1e299cb1c0e310f7bb78e5b7d939747eaa3ec",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/PublicKey/_ec_ws.abi3.so",
+        "archivePath": "_internal/Cryptodome/PublicKey/_ec_ws.abi3.so",
+        "bytes": 1514448,
+        "sha256": "a31b6fc563d937406a48d496dfbf63eb403beaf89d9645024e1102d07897198c",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/PublicKey/_ed25519.abi3.so",
+        "archivePath": "_internal/Cryptodome/PublicKey/_ed25519.abi3.so",
+        "bytes": 137440,
+        "sha256": "661805f17c7ac6eb2ced4abdfd3d33469b3329bb4dc1f8924f2ccd1964994b34",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/PublicKey/_ed448.abi3.so",
+        "archivePath": "_internal/Cryptodome/PublicKey/_ed448.abi3.so",
+        "bytes": 176352,
+        "sha256": "5796b76a1303545bd14feeb89349a2dcd7e7518ebedb525084f25101d191088e",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Util/_cpuid_c.abi3.so",
+        "archivePath": "_internal/Cryptodome/Util/_cpuid_c.abi3.so",
+        "bytes": 84704,
+        "sha256": "fa851c596a23013543717e848a5f5c4e9587bbf7e9d3ae6b477f6bcbb55ac29c",
+        "executable": true
+      },
+      {
+        "path": "_internal/Cryptodome/Util/_strxor.abi3.so",
+        "archivePath": "_internal/Cryptodome/Util/_strxor.abi3.so",
+        "bytes": 84672,
+        "sha256": "20a788c1b5141196c119185642f3d91e94ef35d1f82f6fecf82808a1585fbcc8",
+        "executable": true
+      },
+      {
+        "path": "_internal/Python",
+        "archivePath": "_internal/Python",
+        "bytes": 14691264,
+        "sha256": "7dfac393d414946e43c184085dcc47f15c94d0e28e8500637589e9862415e3b6",
+        "executable": true
+      },
+      {
+        "path": "_internal/Python.framework/Python",
+        "archivePath": "_internal/Python.framework/Python",
+        "bytes": 14691264,
+        "sha256": "7dfac393d414946e43c184085dcc47f15c94d0e28e8500637589e9862415e3b6",
+        "executable": true
+      },
+      {
+        "path": "_internal/Python.framework/Resources/Info.plist",
+        "archivePath": "_internal/Python.framework/Resources/Info.plist",
+        "bytes": 973,
+        "sha256": "43f73ed996d116e6164161f5be1b35487618776bee221e3c753c46c477c5e450"
+      },
+      {
+        "path": "_internal/Python.framework/Versions/3.14/Python",
+        "archivePath": "_internal/Python.framework/Versions/3.14/Python",
+        "bytes": 14691264,
+        "sha256": "7dfac393d414946e43c184085dcc47f15c94d0e28e8500637589e9862415e3b6",
+        "executable": true
+      },
+      {
+        "path": "_internal/Python.framework/Versions/3.14/Resources/Info.plist",
+        "archivePath": "_internal/Python.framework/Versions/3.14/Resources/Info.plist",
+        "bytes": 973,
+        "sha256": "43f73ed996d116e6164161f5be1b35487618776bee221e3c753c46c477c5e450"
+      },
+      {
+        "path": "_internal/Python.framework/Versions/Current/Python",
+        "archivePath": "_internal/Python.framework/Versions/Current/Python",
+        "bytes": 14691264,
+        "sha256": "7dfac393d414946e43c184085dcc47f15c94d0e28e8500637589e9862415e3b6",
+        "executable": true
+      },
+      {
+        "path": "_internal/Python.framework/Versions/Current/Resources/Info.plist",
+        "archivePath": "_internal/Python.framework/Versions/Current/Resources/Info.plist",
+        "bytes": 973,
+        "sha256": "43f73ed996d116e6164161f5be1b35487618776bee221e3c753c46c477c5e450"
+      },
+      {
+        "path": "_internal/THIRD_PARTY_LICENSES.txt",
+        "archivePath": "_internal/THIRD_PARTY_LICENSES.txt",
+        "bytes": 243550,
+        "sha256": "472aefe951c7db35e1657c1d13fd337140511ed6f2b329205105ad441c5a02b7"
+      },
+      {
+        "path": "_internal/_brotli.cpython-314-darwin.so",
+        "archivePath": "_internal/_brotli.cpython-314-darwin.so",
+        "bytes": 1987360,
+        "sha256": "ffdc295fe608cee83496fdf0d81cdd38659d3ecea5f542386879df6efcef8c17",
+        "executable": true
+      },
+      {
+        "path": "_internal/_cffi_backend.cpython-314-darwin.so",
+        "archivePath": "_internal/_cffi_backend.cpython-314-darwin.so",
+        "bytes": 476976,
+        "sha256": "80b178d9aee0fe72443aded36a0c90d8aacb9ee2f42bad50a54e2073ea30bd3a",
+        "executable": true
+      },
+      {
+        "path": "_internal/base_library.zip",
+        "archivePath": "_internal/base_library.zip",
+        "bytes": 1394119,
+        "sha256": "8da103e87f558bacea9e7dc1b8ff1b97814d824508ed4667b165714841b72579"
+      },
+      {
+        "path": "_internal/certifi/cacert.pem",
+        "archivePath": "_internal/certifi/cacert.pem",
+        "bytes": 238856,
+        "sha256": "50f79f98dac192b20dbf73f35c56f0b0c557ab267ff5199d1117cc1180b70785"
+      },
+      {
+        "path": "_internal/certifi/py.typed",
+        "archivePath": "_internal/certifi/py.typed",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "_internal/charset_normalizer/cd.cpython-314-darwin.so",
+        "archivePath": "_internal/charset_normalizer/cd.cpython-314-darwin.so",
+        "bytes": 366384,
+        "sha256": "f6a7ad6709d99556e4bbe2b31c03cc40132739d3a2e3db247ab899c5502c2b3a",
+        "executable": true
+      },
+      {
+        "path": "_internal/charset_normalizer/md.cpython-314-darwin.so",
+        "archivePath": "_internal/charset_normalizer/md.cpython-314-darwin.so",
+        "bytes": 635952,
+        "sha256": "cd6ed959d2895ef4dff7c5296bd4fa0737fbfc5204984e34cf091153c547f9a0",
+        "executable": true
+      },
+      {
+        "path": "_internal/curl_cffi-0.16.3.dist-info/INSTALLER",
+        "archivePath": "_internal/curl_cffi-0.16.3.dist-info/INSTALLER",
+        "bytes": 4,
+        "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+      },
+      {
+        "path": "_internal/curl_cffi-0.16.3.dist-info/METADATA",
+        "archivePath": "_internal/curl_cffi-0.16.3.dist-info/METADATA",
+        "bytes": 17139,
+        "sha256": "834887f19fc5aee53f3adcafcd82f59f919b0aec976fcbef09965f316ac52fa8"
+      },
+      {
+        "path": "_internal/curl_cffi-0.16.3.dist-info/RECORD",
+        "archivePath": "_internal/curl_cffi-0.16.3.dist-info/RECORD",
+        "bytes": 4882,
+        "sha256": "1ab8317c3b948938a88740ad1e49f97c3bfc24028a0e4491828607ba34776447"
+      },
+      {
+        "path": "_internal/curl_cffi-0.16.3.dist-info/REQUESTED",
+        "archivePath": "_internal/curl_cffi-0.16.3.dist-info/REQUESTED",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "_internal/curl_cffi-0.16.3.dist-info/WHEEL",
+        "archivePath": "_internal/curl_cffi-0.16.3.dist-info/WHEEL",
+        "bytes": 140,
+        "sha256": "8a0146248ce0f13779616e0e65bc744ca4de7b7d8ad24620561b7431f33a7477"
+      },
+      {
+        "path": "_internal/curl_cffi-0.16.3.dist-info/direct_url.json",
+        "archivePath": "_internal/curl_cffi-0.16.3.dist-info/direct_url.json",
+        "bytes": 313,
+        "sha256": "f902d21121857743ff2ea7fb12a4c8be0bb8a82a063ec16c07221cc518555bcd"
+      },
+      {
+        "path": "_internal/curl_cffi-0.16.3.dist-info/entry_points.txt",
+        "archivePath": "_internal/curl_cffi-0.16.3.dist-info/entry_points.txt",
+        "bytes": 49,
+        "sha256": "1f34f0a14a5b88a228e6e26baa7c4f93939dc59d0f853d1d3d34aa50ff09b3bd"
+      },
+      {
+        "path": "_internal/curl_cffi-0.16.3.dist-info/licenses/LICENSE",
+        "archivePath": "_internal/curl_cffi-0.16.3.dist-info/licenses/LICENSE",
+        "bytes": 1106,
+        "sha256": "3e88b029b50b6afd36d6b18642ce4c8b6eee4c903f1cfabef5b811f61e07050b"
+      },
+      {
+        "path": "_internal/curl_cffi-0.16.3.dist-info/top_level.txt",
+        "archivePath": "_internal/curl_cffi-0.16.3.dist-info/top_level.txt",
+        "bytes": 10,
+        "sha256": "6f9d58079d08fefbba5c06d21119aab606987226000c203f6da56867f4f92f3b"
+      },
+      {
+        "path": "_internal/curl_cffi/_wrapper.abi3.so",
+        "archivePath": "_internal/curl_cffi/_wrapper.abi3.so",
+        "bytes": 13639792,
+        "sha256": "a59f50487b2c11c67358bd0f8b56a80cb92b6870149a424965fab5b23369ca6a",
+        "executable": true
+      },
+      {
+        "path": "_internal/libcrypto.3.dylib",
+        "archivePath": "_internal/libcrypto.3.dylib",
+        "bytes": 10784976,
+        "sha256": "c96da31a84be430d98ba2d4d2695ecd0d7c77faf478a9b731d3f4c214f8684b1",
+        "executable": true
+      },
+      {
+        "path": "_internal/libssl.3.dylib",
+        "archivePath": "_internal/libssl.3.dylib",
+        "bytes": 2084928,
+        "sha256": "fdbf1797f930791b1415bae2916571266767386f9466a57506bb5fabf5134253",
+        "executable": true
+      },
+      {
+        "path": "_internal/libzstd.1.dylib",
+        "archivePath": "_internal/libzstd.1.dylib",
+        "bytes": 4337376,
+        "sha256": "d0bb4929120c5442c048ca58684d7288d256a943c542e7cdc1c04c5bb0456a76",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_asyncio.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_asyncio.cpython-314-darwin.so",
+        "bytes": 263120,
+        "sha256": "db287d6d2e0815b95caa0c3c49bee61412e15991960c63f9c9a6cc647962d893",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_bisect.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_bisect.cpython-314-darwin.so",
+        "bytes": 137856,
+        "sha256": "8937c8e171fb4459b61ea6bae1c56ed2d981b147262572832e817a49f575eec8",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_blake2.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_blake2.cpython-314-darwin.so",
+        "bytes": 190336,
+        "sha256": "0c9ce02b0de49794ef92667b452359f28d8529ee1826ef4e99184693d88cbbb4",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_bz2.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_bz2.cpython-314-darwin.so",
+        "bytes": 140560,
+        "sha256": "21420ca9b6b6ad94be803969edd3444e4e2c42459b42983517fdd8132bcea6d2",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_codecs_cn.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_codecs_cn.cpython-314-darwin.so",
+        "bytes": 384800,
+        "sha256": "f9eb0d377b597079a840e7bb51245d4f09af2f4ce083e4f2b5143901bdef6b56",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_codecs_hk.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_codecs_hk.cpython-314-darwin.so",
+        "bytes": 384368,
+        "sha256": "e6e7ce2908797fa1fae59c73c0dbc029faf2fa9b193ebe9b25d19a968b144b2e",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_codecs_iso2022.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_codecs_iso2022.cpython-314-darwin.so",
+        "bytes": 141776,
+        "sha256": "b58ae9309c1eaec4c0ee7bb07da438eaf4e0f773d992050a50f69ca7cfd80bf4",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_codecs_jp.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_codecs_jp.cpython-314-darwin.so",
+        "bytes": 599792,
+        "sha256": "c36550e368c1d9ea78a360335b2e2f6bc38383bfd916eb8a6ea96a53a564e551",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_codecs_kr.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_codecs_kr.cpython-314-darwin.so",
+        "bytes": 351760,
+        "sha256": "e0dfd26cbc308c50ecc0fcf59ac328837518a013993c4cfce9e45edb748e0852",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_codecs_tw.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_codecs_tw.cpython-314-darwin.so",
+        "bytes": 334512,
+        "sha256": "81210c5c9d91a2f93296a231532b67c3855b02e7d097c1c7d56c3c406dde4345",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_csv.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_csv.cpython-314-darwin.so",
+        "bytes": 176656,
+        "sha256": "33b892be6844e55f8b8aab6647dd53e95929bf9172e217e968447ceaf3d4d7c6",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_ctypes.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_ctypes.cpython-314-darwin.so",
+        "bytes": 417824,
+        "sha256": "670593ec14b5413663a05ba313f94a5a2a1c4d0972caf0007d49ef1abf84c7a7",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_decimal.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_decimal.cpython-314-darwin.so",
+        "bytes": 735584,
+        "sha256": "1490b5edc776fe93229544efb204aac9a1b224787214d509446e88254d28a89f",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_elementtree.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_elementtree.cpython-314-darwin.so",
+        "bytes": 258480,
+        "sha256": "dc21908b6129f8e7ade485cad58b16b39725f17d66b88c844682ab78a31defe8",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_hashlib.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_hashlib.cpython-314-darwin.so",
+        "bytes": 219664,
+        "sha256": "8a252957b6a6638fc1ad233deda1e616e47149644e5357e3ee94adf98743a2d8",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_heapq.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_heapq.cpython-314-darwin.so",
+        "bytes": 137392,
+        "sha256": "fc3fa6ca41f90f6cd52f67e47cd7c6433f20fdc5f6f52771b0c9cecea97e20cb",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_hmac.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_hmac.cpython-314-darwin.so",
+        "bytes": 318176,
+        "sha256": "bfe58b53d8648da98c14aa6c1acd02e76ba9b25aeb3a35fd0320ff43738c1082",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_interpqueues.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_interpqueues.cpython-314-darwin.so",
+        "bytes": 161392,
+        "sha256": "dfe0cf80cee3b9bffa45932ac099a90c3be161d9658d6a92a36cc8f7d84d0e29",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_interpreters.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_interpreters.cpython-314-darwin.so",
+        "bytes": 180912,
+        "sha256": "0705d4be9ad408eab4556e58a7d188902169922f890c9070e1cc8b4de36284d0",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_json.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_json.cpython-314-darwin.so",
+        "bytes": 175216,
+        "sha256": "b7014e4ee5b4e0cc7caa00f48083f81caa6552d6bd0443b41644e6201764dc19",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_lzma.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_lzma.cpython-314-darwin.so",
+        "bytes": 538352,
+        "sha256": "9caf3726a54a4dcde6b616c2c57258762d389723d69f7b00dea7a6860a0a568f",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_md5.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_md5.cpython-314-darwin.so",
+        "bytes": 139424,
+        "sha256": "e98db0e52ecb87e818bba93d35c4111356f7a6d300bd29fd01312bb6737c404c",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_multibytecodec.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_multibytecodec.cpython-314-darwin.so",
+        "bytes": 200432,
+        "sha256": "444e014c2a30befb4512adf173e62a11e45e5efd56887ad44668b1574375eaf5",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_multiprocessing.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_multiprocessing.cpython-314-darwin.so",
+        "bytes": 141504,
+        "sha256": "fa1da8d6cb090465caa20437e7b1f12174283138e3da2d2dfacafccf29213a2a",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_pickle.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_pickle.cpython-314-darwin.so",
+        "bytes": 358944,
+        "sha256": "4838dd3382ab4a4cd9d3cfd7177c61affaaae9328fed809fcc6a6ca82c24780c",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_posixshmem.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_posixshmem.cpython-314-darwin.so",
+        "bytes": 136032,
+        "sha256": "d9fcd837fec725d19da1b34128db3c7880c53b7735152367f1ed7e3538cfc18a",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_posixsubprocess.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_posixsubprocess.cpython-314-darwin.so",
+        "bytes": 139296,
+        "sha256": "b439271be5b7f4fc36893d8e5805436b801f6486907ef16740aff55461be8215",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_queue.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_queue.cpython-314-darwin.so",
+        "bytes": 139808,
+        "sha256": "ef5fd84adee2e6a64536be5fefd58b432274abafd624ca5f9fe102b4b33d0b80",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_random.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_random.cpython-314-darwin.so",
+        "bytes": 139104,
+        "sha256": "516dca9fd2eff4a38ed51e21ec2b2d90172447b1923072db8cbb6378574a0330",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_scproxy.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_scproxy.cpython-314-darwin.so",
+        "bytes": 137584,
+        "sha256": "61299a4dbc3537f5fdc3cd4fd28b781193750e9a6f79d41a74c4505264305e88",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_sha1.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_sha1.cpython-314-darwin.so",
+        "bytes": 139344,
+        "sha256": "19b2a724c40109546ad5d0fb1908bc276c7f5984908ba4bbadd7a1e2c3711145",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_sha2.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_sha2.cpython-314-darwin.so",
+        "bytes": 191344,
+        "sha256": "c1ea92f705956ed317a3925ac58af812589c7a487f72803d3707a803ef3292be",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_sha3.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_sha3.cpython-314-darwin.so",
+        "bytes": 158784,
+        "sha256": "f747e80af17cf1e66930a5c08948d286e92e6c17a32bcd321c0d2e46eb04131a",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_socket.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_socket.cpython-314-darwin.so",
+        "bytes": 273728,
+        "sha256": "24af2a923a7285f099fc43bc95f69bb1f405c9267bf987c8ca292ddf574c3382",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_sqlite3.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_sqlite3.cpython-314-darwin.so",
+        "bytes": 2564496,
+        "sha256": "5d3f67e7d2225691553a4bf8814984371b1cb3c6bf8a82553b834e3bbcfbf2c8",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_ssl.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_ssl.cpython-314-darwin.so",
+        "bytes": 484848,
+        "sha256": "5807d694da982ac73bf886ee088f6cd9bf270c9a0e8f57b259b04bcfa9f39b09",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_statistics.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_statistics.cpython-314-darwin.so",
+        "bytes": 118512,
+        "sha256": "02a5c9937718fd195ded23a7e3fe4ee5881158afd133e87da9d955c063889696",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_struct.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_struct.cpython-314-darwin.so",
+        "bytes": 203008,
+        "sha256": "52121500a120a9f5eb0fcceb3a81c145269da7b33a8804068509529997b086e8",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_uuid.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_uuid.cpython-314-darwin.so",
+        "bytes": 118336,
+        "sha256": "c4481c16bfc69292cb79ce549dd60ad8afc93a06f54d3f04bf1f045c105d7ece",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/_zstd.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/_zstd.cpython-314-darwin.so",
+        "bytes": 219552,
+        "sha256": "b8085e46bcb207420e78a627b49505a8e74fcac1cd9cd26007211369c466f223",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/array.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/array.cpython-314-darwin.so",
+        "bytes": 237312,
+        "sha256": "aea1c3ead76ef2470e64ff45ddab4e331f4f21d79b4b338d0d440e73e6da8ad3",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/binascii.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/binascii.cpython-314-darwin.so",
+        "bytes": 156544,
+        "sha256": "05c9b0df0b451c9ce6e268ea70c021874ef674544f6b114e14bcff3a4e9348d6",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/fcntl.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/fcntl.cpython-314-darwin.so",
+        "bytes": 137824,
+        "sha256": "57b71583c37fd1a062cabb0737bedcf1e68d85220c04a99b7bc23b75b8802997",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/grp.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/grp.cpython-314-darwin.so",
+        "bytes": 138064,
+        "sha256": "7049ee63a4f61967fab226f8e9d406a784c1632c51ce88f12cbb39b68e511006",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/math.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/math.cpython-314-darwin.so",
+        "bytes": 232448,
+        "sha256": "ec5b65f37c4dccc80dd8474f010de157968e7602ae8ba6ce0b833a50ecb2d1e6",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/mmap.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/mmap.cpython-314-darwin.so",
+        "bytes": 159360,
+        "sha256": "ba56fb0805e0005559722d6654f94858ebda7f1c324aabd23c1c0364d05ff2c0",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/pyexpat.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/pyexpat.cpython-314-darwin.so",
+        "bytes": 532816,
+        "sha256": "615e276314aadc08caf7d398b8bb45f95954c9cde7f9d92f196d6b735a3c4dcb",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/readline.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/readline.cpython-314-darwin.so",
+        "bytes": 165280,
+        "sha256": "5f5e10a263c7fea3627d8b1b5796d6f80b05b35af34cf8a4a59ac8a381875164",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/resource.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/resource.cpython-314-darwin.so",
+        "bytes": 138384,
+        "sha256": "832166bbab104730536750f1a637a6de01026b5c9a7ef11ff683d71c4d368432",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/select.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/select.cpython-314-darwin.so",
+        "bytes": 178304,
+        "sha256": "88cb11e35b0fac25402a2eb2aeaf07c1c0754da32a4b0fb43c4504f3fb481326",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/termios.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/termios.cpython-314-darwin.so",
+        "bytes": 139600,
+        "sha256": "17f6429cc0f42ee0aaef97ca04ff45d229b27ad71661865a5792b91f19f75bd4",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/unicodedata.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/unicodedata.cpython-314-darwin.so",
+        "bytes": 1608288,
+        "sha256": "824a2322388ea1ee120d5f396fdb0490380e67eabe50a3656befa7c4fc9c28aa",
+        "executable": true
+      },
+      {
+        "path": "_internal/python3.14/lib-dynload/zlib.cpython-314-darwin.so",
+        "archivePath": "_internal/python3.14/lib-dynload/zlib.cpython-314-darwin.so",
+        "bytes": 197600,
+        "sha256": "4701bb490854ade4ebdebd8a53bdb3e8afcfd9d8b9fe6c68a8b114f04f4b652b",
+        "executable": true
+      },
+      {
+        "path": "_internal/websockets-17.2.dist-info/INSTALLER",
+        "archivePath": "_internal/websockets-17.2.dist-info/INSTALLER",
+        "bytes": 4,
+        "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+      },
+      {
+        "path": "_internal/websockets-17.2.dist-info/METADATA",
+        "archivePath": "_internal/websockets-17.2.dist-info/METADATA",
+        "bytes": 6336,
+        "sha256": "0d5f1279d095e7ba84ef21614af0822dc500ccb2e51b7c3a19eda7159b2dade4"
+      },
+      {
+        "path": "_internal/websockets-17.2.dist-info/RECORD",
+        "archivePath": "_internal/websockets-17.2.dist-info/RECORD",
+        "bytes": 8354,
+        "sha256": "f26a24177a4b5eaa802ef44c1806cb64512e041dcc994a6325712e382e1dbe2b"
+      },
+      {
+        "path": "_internal/websockets-17.2.dist-info/REQUESTED",
+        "archivePath": "_internal/websockets-17.2.dist-info/REQUESTED",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "_internal/websockets-17.2.dist-info/WHEEL",
+        "archivePath": "_internal/websockets-17.2.dist-info/WHEEL",
+        "bytes": 142,
+        "sha256": "95800352a0f1fe2341252933c80754a4a0cf0510f5421ac3419c5a0e8fc66159"
+      },
+      {
+        "path": "_internal/websockets-17.2.dist-info/direct_url.json",
+        "archivePath": "_internal/websockets-17.2.dist-info/direct_url.json",
+        "bytes": 310,
+        "sha256": "a8776f8f6217aa02c09a6edaf241664758d68396cecae12508e153872933911f"
+      },
+      {
+        "path": "_internal/websockets-17.2.dist-info/entry_points.txt",
+        "archivePath": "_internal/websockets-17.2.dist-info/entry_points.txt",
+        "bytes": 51,
+        "sha256": "0e7867e1d9b912c23864c02c1e574617a0b005766b1979d1edc9cadbe5d1ef36"
+      },
+      {
+        "path": "_internal/websockets-17.2.dist-info/licenses/LICENSE",
+        "archivePath": "_internal/websockets-17.2.dist-info/licenses/LICENSE",
+        "bytes": 1514,
+        "sha256": "3d6a0c050d8bec52fabad502e45fb25bd02bcadbd70dea34d447b6a0ff4e6da8"
+      },
+      {
+        "path": "_internal/websockets-17.2.dist-info/top_level.txt",
+        "archivePath": "_internal/websockets-17.2.dist-info/top_level.txt",
+        "bytes": 11,
+        "sha256": "08ca5d2a49712acbd980283296dc5458e1e26d95d9d6e60856971af71b10f079"
+      },
+      {
+        "path": "_internal/websockets/speedups.cpython-314-darwin.so",
+        "archivePath": "_internal/websockets/speedups.cpython-314-darwin.so",
+        "bytes": 118624,
+        "sha256": "23d607539d43c93b3dbd4abf33f1161e7124986dcccd35133d6c1adf859ca5cb",
+        "executable": true
+      },
+      {
+        "path": "_internal/yt_dlp_ejs/yt/solver/core.min.js",
+        "archivePath": "_internal/yt_dlp_ejs/yt/solver/core.min.js",
+        "bytes": 6945,
+        "sha256": "18da6ce0758b416e7ae645084f4f8801f9f9d59d6c477c05eaa0ff94ebd8cc00"
+      },
+      {
+        "path": "_internal/yt_dlp_ejs/yt/solver/lib.min.js",
+        "archivePath": "_internal/yt_dlp_ejs/yt/solver/lib.min.js",
+        "bytes": 151561,
+        "sha256": "c55987fe697e5b9ee18830163f7af85327e9bb5c3e674b969d38c8d205eaa577"
+      },
+      {
+        "path": "yt-dlp_macos",
+        "archivePath": "yt-dlp_macos",
+        "bytes": 10632624,
+        "sha256": "c30b56b0ff1e1259e3431c78d3e0e319c9ef00e97b874f2fb235c6e60b2aab24",
+        "executable": true
+      }
     ]
   },
   "antigravity": {
-    "label": "Antigravity 本机 Agent", "version": "1.5.17", "format": "tgz", "license": "Google Antigravity Terms",
-    "source": { "url": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.17-4823843970351104/darwin-arm/cli_mac_arm64.tar.gz", "bytes": 85162736, "sha256": "94d4c4755c9edbae3feba8f7d3c7b2764e6b239326efb0477b28407635c9e764" },
+    "label": "Antigravity 本机 Agent",
+    "version": "1.5.17",
+    "format": "tgz",
+    "license": "Google Antigravity Terms",
+    "source": {
+      "url": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.17-4823843970351104/darwin-arm/cli_mac_arm64.tar.gz",
+      "bytes": 85162736,
+      "sha256": "94d4c4755c9edbae3feba8f7d3c7b2764e6b239326efb0477b28407635c9e764"
+    },
     "files": [
-      { "path": "agy", "archivePath": "antigravity", "bytes": 226898720, "sha256": "e6cabc85878e5beaaac911993751abe314f6c1d89ebfd30a4fc578b7703638eb", "executable": true }
+      {
+        "path": "agy",
+        "archivePath": "antigravity",
+        "bytes": 226898720,
+        "sha256": "e6cabc85878e5beaaac911993751abe314f6c1d89ebfd30a4fc578b7703638eb",
+        "executable": true
+      }
     ]
   }
 }

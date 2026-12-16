@@ -22,8 +22,20 @@ import type { NodeKind } from "../../../../packages/shared/ipc/types";
 // input should raise a tooltip (the same modality rule as :focus-visible).
 let keyboardModality = false;
 if (typeof document !== "undefined") {
-  document.addEventListener("keydown", event => { if (!event.metaKey && !event.ctrlKey && !event.altKey) keyboardModality = true; }, true);
-  document.addEventListener("pointerdown", () => { keyboardModality = false; }, true);
+  document.addEventListener(
+    "keydown",
+    event => {
+      if (!event.metaKey && !event.ctrlKey && !event.altKey) keyboardModality = true;
+    },
+    true,
+  );
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      keyboardModality = false;
+    },
+    true,
+  );
 }
 
 export function IconButton({
@@ -41,32 +53,70 @@ export function IconButton({
   const tooltip = props.title ?? label;
   return (
     <>
-    <button
-      {...props}
-      className={
-        "icon-button " + (active ? "active " : "") + (props.className ?? "")
-      }
-      title={props.disabled ? props.title : undefined}
-      aria-describedby={anchor && tooltip ? tooltipId : props["aria-describedby"]}
-      onMouseEnter={event => { setAnchor(event.currentTarget.getBoundingClientRect()); props.onMouseEnter?.(event); }}
-      onMouseLeave={event => { setAnchor(undefined); props.onMouseLeave?.(event); }}
-      onFocus={event => { if (keyboardModality) setAnchor(event.currentTarget.getBoundingClientRect()); props.onFocus?.(event); }}
-      onBlur={event => { setAnchor(undefined); props.onBlur?.(event); }}
-      onPointerDown={event => { setAnchor(undefined); props.onPointerDown?.(event); }}
-      onKeyDown={event => { if (event.key === "Escape") setAnchor(undefined); props.onKeyDown?.(event); }}
-      aria-label={label}
-      aria-pressed={props["aria-pressed"] ?? active}
-    >
-      {children}
-    </button>
-    {anchor && tooltip && createPortal(<span id={tooltipId} role="tooltip" className="canvas-tool-tooltip" style={{
-      left: Math.max(8, Math.min(anchor.left + anchor.width / 2 - 130, window.innerWidth - 268)),
-      ...(anchor.top > 90 ? { bottom: window.innerHeight - anchor.top + 8 } : { top: anchor.bottom + 8 }),
-    }}>{tooltip}</span>, document.body)}
+      <button
+        {...props}
+        className={"icon-button " + (active ? "active " : "") + (props.className ?? "")}
+        title={props.disabled ? props.title : undefined}
+        aria-describedby={anchor && tooltip ? tooltipId : props["aria-describedby"]}
+        onMouseEnter={event => {
+          setAnchor(event.currentTarget.getBoundingClientRect());
+          props.onMouseEnter?.(event);
+        }}
+        onMouseLeave={event => {
+          setAnchor(undefined);
+          props.onMouseLeave?.(event);
+        }}
+        onFocus={event => {
+          if (keyboardModality) setAnchor(event.currentTarget.getBoundingClientRect());
+          props.onFocus?.(event);
+        }}
+        onBlur={event => {
+          setAnchor(undefined);
+          props.onBlur?.(event);
+        }}
+        onPointerDown={event => {
+          setAnchor(undefined);
+          props.onPointerDown?.(event);
+        }}
+        onKeyDown={event => {
+          if (event.key === "Escape") setAnchor(undefined);
+          props.onKeyDown?.(event);
+        }}
+        aria-label={label}
+        aria-pressed={props["aria-pressed"] ?? active}
+      >
+        {children}
+      </button>
+      {anchor &&
+        tooltip &&
+        createPortal(
+          <span
+            id={tooltipId}
+            role="tooltip"
+            className="canvas-tool-tooltip"
+            style={{
+              left: Math.max(8, Math.min(anchor.left + anchor.width / 2 - 130, window.innerWidth - 268)),
+              ...(anchor.top > 90 ? { bottom: window.innerHeight - anchor.top + 8 } : { top: anchor.bottom + 8 }),
+            }}
+          >
+            {tooltip}
+          </span>,
+          document.body,
+        )}
     </>
   );
 }
-export function HintTooltip({ label, children, className = "", buttonClassName = "" }: { label: string; children: ReactNode; className?: string; buttonClassName?: string }) {
+export function HintTooltip({
+  label,
+  children,
+  className = "",
+  buttonClassName = "",
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+  buttonClassName?: string;
+}) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<DOMRect>();
@@ -89,18 +139,46 @@ export function HintTooltip({ label, children, className = "", buttonClassName =
       window.removeEventListener("resize", dismissOnViewportChange);
     };
   }, [anchor]);
-  return <span className={className}>
-    <button ref={trigger} type="button" className={buttonClassName} aria-label={label} aria-describedby={anchor ? id : undefined}
-      onFocus={show} onBlur={() => setAnchor(undefined)} onMouseEnter={show}
-      onMouseLeave={() => { if (document.activeElement !== trigger.current) setAnchor(undefined); }}
-      onKeyDown={event => { if (event.key === "Escape") setAnchor(undefined); }} onClick={show}>
-      <Info size={14} />
-    </button>
-    {anchor && createPortal(<div id={id} role="tooltip" className="canvas-hint-tooltip" style={{
-      left: Math.max(12, Math.min(anchor.left, window.innerWidth - 332)),
-      ...(anchor.top > window.innerHeight / 2 ? { bottom: window.innerHeight - anchor.top + 8 } : { top: anchor.bottom + 8 }),
-    }}>{children}</div>, document.body)}
-  </span>;
+  return (
+    <span className={className}>
+      <button
+        ref={trigger}
+        type="button"
+        className={buttonClassName}
+        aria-label={label}
+        aria-describedby={anchor ? id : undefined}
+        onFocus={show}
+        onBlur={() => setAnchor(undefined)}
+        onMouseEnter={show}
+        onMouseLeave={() => {
+          if (document.activeElement !== trigger.current) setAnchor(undefined);
+        }}
+        onKeyDown={event => {
+          if (event.key === "Escape") setAnchor(undefined);
+        }}
+        onClick={show}
+      >
+        <Info size={14} />
+      </button>
+      {anchor &&
+        createPortal(
+          <div
+            id={id}
+            role="tooltip"
+            className="canvas-hint-tooltip"
+            style={{
+              left: Math.max(12, Math.min(anchor.left, window.innerWidth - 332)),
+              ...(anchor.top > window.innerHeight / 2
+                ? { bottom: window.innerHeight - anchor.top + 8 }
+                : { top: anchor.bottom + 8 }),
+            }}
+          >
+            {children}
+          </div>,
+          document.body,
+        )}
+    </span>
+  );
 }
 export const kindLabels: Record<NodeKind, string> = {
   image: "图片",
@@ -123,13 +201,7 @@ export const kindIcons = {
   stack: Layers,
   model: Box,
 };
-export function KindIcon({
-  kind,
-  size = 14,
-}: {
-  kind: NodeKind | "model";
-  size?: number;
-}) {
+export function KindIcon({ kind, size = 14 }: { kind: NodeKind | "model"; size?: number }) {
   const Icon = kindIcons[kind];
   return <Icon size={size} />;
 }
@@ -160,7 +232,7 @@ export function Modal({
   return (
     <div
       className="modal-shade"
-      onPointerDown={(e) => {
+      onPointerDown={e => {
         if (!closeDisabled && e.target === e.currentTarget) onClose();
       }}
     >
@@ -171,7 +243,7 @@ export function Modal({
         role="dialog"
         aria-label={title}
         aria-modal="true"
-        onKeyDown={(event) => {
+        onKeyDown={event => {
           if (event.key !== "Escape") return;
           event.stopPropagation();
           if (closeDisabled || event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -181,7 +253,13 @@ export function Modal({
       >
         <header>
           <h2>{title}</h2>
-          <IconButton label={copy.close} disabled={closeDisabled} onClick={() => { if (!closeDisabled) onClose(); }}>
+          <IconButton
+            label={copy.close}
+            disabled={closeDisabled}
+            onClick={() => {
+              if (!closeDisabled) onClose();
+            }}
+          >
             <X size={18} />
           </IconButton>
         </header>
@@ -211,7 +289,8 @@ export function Popover({
   useEffect(() => {
     const previous = document.activeElement;
     const onPress = (event: PointerEvent) => {
-      if ((event.button !== undefined && event.button !== 0) || (event.isPrimary === false && event.pointerId > 1)) return;
+      if ((event.button !== undefined && event.button !== 0) || (event.isPrimary === false && event.pointerId > 1))
+        return;
       const target = event.target as Element;
       if (!root.current?.contains(target) && !target.closest("[data-popover-anchor]")) close.current();
     };
@@ -225,10 +304,15 @@ export function Popover({
     return () => {
       window.removeEventListener("pointerdown", onPress, true);
       window.removeEventListener("keydown", onKey, true);
-      if (document.activeElement === document.body && previous instanceof HTMLElement && previous.isConnected) previous.focus();
+      if (document.activeElement === document.body && previous instanceof HTMLElement && previous.isConnected)
+        previous.focus();
     };
   }, []);
-  return <div ref={root} role={role} aria-label={label} className={"popover " + (className ?? "")}>{children}</div>;
+  return (
+    <div ref={root} role={role} aria-label={label} className={"popover " + (className ?? "")}>
+      {children}
+    </div>
+  );
 }
 export function Loading({ text }: { text: string }) {
   return (
@@ -239,15 +323,10 @@ export function Loading({ text }: { text: string }) {
   );
 }
 export const uid = () => crypto.randomUUID();
-export const seconds = (n: number) =>
-  Number.isFinite(n) ? n.toFixed(1) + "s" : "0.0s";
+export const seconds = (n: number) => (Number.isFinite(n) ? n.toFixed(1) + "s" : "0.0s");
 export function isEditing(target: EventTarget | null) {
   return (
     target instanceof Element &&
-    Boolean(
-      target.closest(
-        'input,textarea,select,[contenteditable="true"],[role="dialog"]',
-      ),
-    )
+    Boolean(target.closest('input,textarea,select,[contenteditable="true"],[role="dialog"]'))
   );
 }

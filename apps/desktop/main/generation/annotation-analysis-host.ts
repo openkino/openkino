@@ -3,8 +3,12 @@ import { analysisActivationSchema, type AnalysisActivation } from "./annotation-
 import type { AnnotationAnalysisStart } from "../../../../packages/shared/media/annotation-analysis-control";
 
 /** UI approval uses the same prepared intent and stop epoch as Agent approval. */
-export async function startAnnotationAnalysisWithApproval(host: AnnotationAnalysisHost, input: AnnotationAnalysisStart,
-  validate: () => void, authorizeNonVideoGeneration: () => Promise<void>) {
+export async function startAnnotationAnalysisWithApproval(
+  host: AnnotationAnalysisHost,
+  input: AnnotationAnalysisStart,
+  validate: () => void,
+  authorizeNonVideoGeneration: () => Promise<void>,
+) {
   const request = await host.prepare(input, validate);
   await authorizeNonVideoGeneration();
   validate();
@@ -26,17 +30,26 @@ export function createAnnotationAnalysisHost(options: {
     config: options.config,
     prepare: async (input, validate) => {
       const epoch = startEpoch;
-      validate(); options.requireProject(input?.projectId);
-      const catalog = await options.config(); validate(); options.requireProject(input.projectId);
+      validate();
+      options.requireProject(input?.projectId);
+      const catalog = await options.config();
+      validate();
+      options.requireProject(input.projectId);
       if (epoch !== startEpoch) throw new Error("分析启用已取消");
-      const request = analysisActivationSchema.parse({ ...input, provider: catalog.provider, analysisVersion: "claude-visual-v1" });
+      const request = analysisActivationSchema.parse({
+        ...input,
+        provider: catalog.provider,
+        analysisVersion: "claude-visual-v1",
+      });
       if (!catalog.models.some(m => m.id === request.model)) throw new Error("模型不在当前 Claude 配置中");
       preparedEpochs.set(request, epoch);
       return request;
     },
     start: async (input, validate) => {
-      validate(); options.requireProject(input.projectId);
-      if (starting || options.status()?.state === "enabled" || options.status()?.working) throw new Error("已有分析任务，请先停止并等待结束");
+      validate();
+      options.requireProject(input.projectId);
+      if (starting || options.status()?.state === "enabled" || options.status()?.working)
+        throw new Error("已有分析任务，请先停止并等待结束");
       // A stop during Agent preflight/approval also invalidates its prepared
       // object. This identity never crosses a transport or survives restart.
       const preparedEpoch = preparedEpochs.get(input);
@@ -50,11 +63,21 @@ export function createAnnotationAnalysisHost(options: {
       try {
         const request = await host.prepare(input, validateStart);
         validateStart();
-        if ((input.provider !== undefined && request.provider !== input.provider) || (input.analysisVersion !== undefined && request.analysisVersion !== input.analysisVersion)) throw new Error("供应商配置已变化，请重新确认");
+        if (
+          (input.provider !== undefined && request.provider !== input.provider) ||
+          (input.analysisVersion !== undefined && request.analysisVersion !== input.analysisVersion)
+        )
+          throw new Error("供应商配置已变化，请重新确认");
         return await options.enable(request, validateStart);
-      } finally { starting = false; }
+      } finally {
+        starting = false;
+      }
     },
-    status: projectId => { options.requireProject(projectId); const state = options.status(); return state?.projectId === projectId ? state : undefined; },
+    status: projectId => {
+      options.requireProject(projectId);
+      const state = options.status();
+      return state?.projectId === projectId ? state : undefined;
+    },
     stop: (projectId, runId) => {
       const state = host.status(projectId);
       if (!state || state.runId !== runId) throw new Error("分析任务已变化，请刷新状态");

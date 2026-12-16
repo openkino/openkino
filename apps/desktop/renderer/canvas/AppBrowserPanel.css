@@ -160,7 +160,7 @@
 .app:has(> .shell-tabstrip) .app-browser {
   inset: var(--canvas-surface-top) var(--canvas-surface-inset) var(--canvas-surface-inset) var(--canvas-surface-inset);
   border-radius: var(--ok-radius-shell-surface);
-  box-shadow: inset 0 0 0 .5px var(--ok-shell-hairline);
+  box-shadow: inset 0 0 0 0.5px var(--ok-shell-hairline);
   overflow: hidden;
 }
 .app-browser-body {
@@ -198,8 +198,12 @@
   pointer-events: none;
 }
 @keyframes app-browser-loading-bar {
-  0% { background-position: -45% 0; }
-  100% { background-position: 145% 0; }
+  0% {
+    background-position: -45% 0;
+  }
+  100% {
+    background-position: 145% 0;
+  }
 }
 .app-browser-address {
   display: flex;
@@ -211,7 +215,7 @@
   margin-left: 4px;
   padding: 0 12px;
   box-sizing: border-box;
-  border: .5px solid var(--ok-shell-hairline-strong);
+  border: 0.5px solid var(--ok-shell-hairline-strong);
   border-radius: var(--ok-radius-content);
   background: var(--ok-shell-composer);
   color: var(--ok-shell-text-secondary);
@@ -338,7 +342,10 @@
   background: transparent !important;
   color: var(--ok-shell-text-secondary) !important;
   cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
 }
 .app-browser-quick-site:hover {
   border-color: var(--ok-shell-hairline) !important;
@@ -463,7 +470,10 @@
   background: rgb(30 30 35 / 94%);
   backdrop-filter: blur(14px);
   box-shadow: 0 8px 24px rgb(0 0 0 / 44%);
-  transition: opacity 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+  transition:
+    opacity 0.14s ease,
+    background 0.14s ease,
+    border-color 0.14s ease;
 }
 .app .workspace:has(> .app-browser):not(.with-agent) .undo-tools:hover,
 .app .workspace:has(> .app-browser):not(.with-agent) .undo-tools:focus-within {

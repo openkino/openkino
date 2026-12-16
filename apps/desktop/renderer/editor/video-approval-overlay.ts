@@ -1,29 +1,57 @@
 import { desktopCopy } from "../../../../packages/shared/i18n/desktop-copy";
 import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
 import type { CanvasVideoPlan } from "../../../../packages/shared/domain/canvas-generation-plan";
-import { displayPaymentApproval, paymentApproval, paymentCostLabel, videoPaymentApproval, type PaymentApproval, type PaymentApprovalItem } from "../../../../packages/shared/ipc/payment-approval";
+import {
+  displayPaymentApproval,
+  paymentApproval,
+  paymentCostLabel,
+  videoPaymentApproval,
+  type PaymentApproval,
+  type PaymentApprovalItem,
+} from "../../../../packages/shared/ipc/payment-approval";
 
-const escape = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const escape = (value: unknown) =>
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+  );
 
 export type ApprovalEntry = { key: string; card: PaymentApproval };
 export type ApprovalAnswer = boolean | { approve: string[] };
-export type ApprovalCard = { close: () => void; append: (entry: ApprovalEntry) => void; remove: (key: string) => void; alive: () => boolean; setLocale(locale: DesktopLocale): void };
+export type ApprovalCard = {
+  close: () => void;
+  append: (entry: ApprovalEntry) => void;
+  remove: (key: string) => void;
+  alive: () => boolean;
+  setLocale(locale: DesktopLocale): void;
+};
 
 /** Canvas-anchored UI owned by the isolated preload. */
 /** One payment card per Agent request or batch: anchor node, items, credit ceiling. */
-export function mountVideoApproval(input: CanvasVideoPlan | PaymentApproval, answer: (allow: boolean) => void): (() => void) | undefined {
+export function mountVideoApproval(
+  input: CanvasVideoPlan | PaymentApproval,
+  answer: (allow: boolean) => void,
+): (() => void) | undefined {
   const card = "items" in input ? input : videoPaymentApproval(input);
-  return mountApprovalCard([{ key: "only", card }], result => answer(result === true || typeof result === "object" && result.approve.length > 0))?.close;
+  return mountApprovalCard([{ key: "only", card }], result =>
+    answer(result === true || (typeof result === "object" && result.approve.length > 0)),
+  )?.close;
 }
 
-const itemRow = (item: PaymentApprovalItem, titled: boolean, locale: DesktopLocale) => `<p class="model" title="${escape(item.endpoint)}">${escape(item.model)}${titled ? `<span class="item-title"> · ${escape(item.title)}</span>` : ""}${titled && item.credits !== undefined ? `<span class="item-credits">${item.credits.toLocaleString(locale)}</span>` : ""}</p><p class="effect">${escape(item.effect)}</p><p class="parameters">${escape(item.parameters)}</p>`;
+const itemRow = (item: PaymentApprovalItem, titled: boolean, locale: DesktopLocale) =>
+  `<p class="model" title="${escape(item.endpoint)}">${escape(item.model)}${titled ? `<span class="item-title"> · ${escape(item.title)}</span>` : ""}${titled && item.credits !== undefined ? `<span class="item-credits">${item.credits.toLocaleString(locale)}</span>` : ""}</p><p class="effect">${escape(item.effect)}</p><p class="parameters">${escape(item.parameters)}</p>`;
 
 /**
  * Pending paid requests for one canvas. One entry keeps the original card; more
  * entries dock beside the canvas as a checklist where each request is approved
  * or rejected on its own, and later requests append while the card is open.
  */
-export function mountApprovalCard(initial: ApprovalEntry[], answer: (result: ApprovalAnswer) => void, locate?: (key: string) => void, locale: DesktopLocale = "zh-CN"): ApprovalCard | undefined {
+export function mountApprovalCard(
+  initial: ApprovalEntry[],
+  answer: (result: ApprovalAnswer) => void,
+  locate?: (key: string) => void,
+  locale: DesktopLocale = "zh-CN",
+): ApprovalCard | undefined {
   const entries = initial.filter(entry => entry.card.items.length);
   if (!entries.length) return;
   const canvas = document.querySelector<HTMLElement>('[data-testid="canvas"]');
@@ -54,46 +82,83 @@ export function mountApprovalCard(initial: ApprovalEntry[], answer: (result: App
     .tip{width:10px;height:10px;position:absolute;bottom:-5px;background:var(--home-surface,#161618);border-right:1px solid var(--home-line-2,#ffffff1f);border-bottom:1px solid var(--home-line-2,#ffffff1f);transform:rotate(45deg);pointer-events:none}:host(.below) .tip{bottom:auto;top:-5px;transform:rotate(225deg)}
     :host(.docked) .tip{display:none}
     </style><div class="card" role="dialog" aria-describedby="approval-title"><header><h2></h2><span class="request-label"></span></header><main id="approval-title"></main><footer><button id="cancel"></button><button id="approve"></button></footer></div><div class="tip"></div>`;
-  const dialog = shadow.querySelector<HTMLElement>(".card")!, main = shadow.querySelector<HTMLElement>("main")!;
-  const approveButton = shadow.querySelector<HTMLButtonElement>("#approve")!, cancelButton = shadow.querySelector<HTMLButtonElement>("#cancel")!;
+  const dialog = shadow.querySelector<HTMLElement>(".card")!,
+    main = shadow.querySelector<HTMLElement>("main")!;
+  const approveButton = shadow.querySelector<HTMLButtonElement>("#approve")!,
+    cancelButton = shadow.querySelector<HTMLButtonElement>("#cancel")!;
   const batched = () => entries.length > 1;
   const selected = () => entries.filter(entry => !rejected.has(entry.key));
   const render = () => {
     const copy = desktopCopy(locale);
-    const single = !batched(), card = single ? displayPaymentApproval(entries[0].card, locale) : paymentApproval({ projectId: entries[0].card.projectId,
-      anchorNodeId: entries[0].card.anchorNodeId, heading: copy.confirmBatch(entries.length),
-      items: selected().flatMap(entry => entry.card.items), note: entries.map(entry => displayPaymentApproval(entry.card, locale).note).join("\n") });
+    const single = !batched(),
+      card = single
+        ? displayPaymentApproval(entries[0].card, locale)
+        : paymentApproval({
+            projectId: entries[0].card.projectId,
+            anchorNodeId: entries[0].card.anchorNodeId,
+            heading: copy.confirmBatch(entries.length),
+            items: selected().flatMap(entry => entry.card.items),
+            note: entries.map(entry => displayPaymentApproval(entry.card, locale).note).join("\n"),
+          });
     const heading = card.heading;
     shadow.querySelector(".request-label")!.textContent = copy.agentRequest;
     shadow.querySelector("h2")!.textContent = heading;
     dialog.setAttribute("aria-label", heading);
     host.classList.toggle("docked", !single);
-    const plan = single ? card.video : undefined, multi = card.items.length > 1;
+    const plan = single ? card.video : undefined,
+      multi = card.items.length > 1;
     const list = single
       ? `<ol class="items">${card.items.map(item => `<li>${itemRow(item, multi, locale)}</li>`).join("")}</ol>`
-      : `<ol class="items batch">${entries.map(entry => `<li data-key="${escape(entry.key)}" class="${rejected.has(entry.key) ? "off" : ""}"><input type="checkbox" aria-label="${escape(entry.card.items.map(item => item.title).join("、"))}"${rejected.has(entry.key) ? "" : " checked"}><div class="group">${displayPaymentApproval(entry.card, locale).items.map(item => itemRow(item, true, locale)).join("")}</div><button class="locate" type="button" title="${escape(copy.locateCanvas)}" aria-label="${escape(copy.locate(entry.card.items[0].title))}">⌖</button></li>`).join("")}</ol>`;
-    const technical = plan ? { endpoint: plan.endpoint, config: plan.config, planId: plan.planId } : entries.flatMap(entry => entry.card.items);
+      : `<ol class="items batch">${entries
+          .map(
+            entry =>
+              `<li data-key="${escape(entry.key)}" class="${rejected.has(entry.key) ? "off" : ""}"><input type="checkbox" aria-label="${escape(entry.card.items.map(item => item.title).join("、"))}"${rejected.has(entry.key) ? "" : " checked"}><div class="group">${displayPaymentApproval(
+                entry.card,
+                locale,
+              )
+                .items.map(item => itemRow(item, true, locale))
+                .join(
+                  "",
+                )}</div><button class="locate" type="button" title="${escape(copy.locateCanvas)}" aria-label="${escape(copy.locate(entry.card.items[0].title))}">⌖</button></li>`,
+          )
+          .join("")}</ol>`;
+    const technical = plan
+      ? { endpoint: plan.endpoint, config: plan.config, planId: plan.planId }
+      : entries.flatMap(entry => entry.card.items);
     const chosen = single ? 1 : selected().length;
     main.innerHTML = `${list}<p class="cost"><span>${single && !multi ? copy.estimateCost : copy.totalCeiling}${copy.costSeparator}${chosen ? escape(paymentCostLabel(card, locale)) : "—"}</span><span class="cost-note">· ${copy.noAutoRetry}</span><span class="cost-info" tabindex="0" role="img" aria-label="${escape(card.note)}" title="${escape(card.note)}">ⓘ</span></p>${plan ? `<details><summary>${copy.promptDetails(plan.prompt.length)}</summary><pre>${escape(plan.prompt)}</pre></details><details><summary>${copy.referenceDetails(plan.references.length)}</summary>${plan.references.length ? `<ul>${plan.references.map((ref, i) => `<li>${escape(ref.name || copy.referenceName(i + 1))} <span>· ${escape(ref.kind === "video" ? copy.video : ref.kind === "audio" ? copy.audio : ref.text ? copy.text : copy.image)}</span></li>`).join("")}</ul>` : `<p>${copy.noReferences}</p>`}</details>` : ""}<details><summary>${copy.technicalDetails}</summary><pre>${escape(JSON.stringify(technical, null, 2))}</pre></details>`;
-    approveButton.textContent = single ? multi ? copy.approveAllGenerate : copy.approveGenerate : copy.approveSelected(chosen);
+    approveButton.textContent = single
+      ? multi
+        ? copy.approveAllGenerate
+        : copy.approveGenerate
+      : copy.approveSelected(chosen);
     approveButton.disabled = !chosen;
     cancelButton.textContent = single ? copy.cancel : copy.rejectAll;
     main.querySelectorAll<HTMLLIElement>("ol.batch > li").forEach(row => {
-      const key = row.dataset.key!, box = row.querySelector("input")!;
+      const key = row.dataset.key!,
+        box = row.querySelector("input")!;
       box.addEventListener("change", event => {
-        if (!event.isTrusted) { box.checked = !rejected.has(key); return; }
-        if (box.checked) rejected.delete(key); else rejected.add(key);
+        if (!event.isTrusted) {
+          box.checked = !rejected.has(key);
+          return;
+        }
+        if (box.checked) rejected.delete(key);
+        else rejected.add(key);
         render();
       });
-      row.querySelector(".locate")!.addEventListener("click", event => { if (event.isTrusted) locate?.(key); });
+      row.querySelector(".locate")!.addEventListener("click", event => {
+        if (event.isTrusted) locate?.(key);
+      });
     });
   };
   render();
   const previousFocus = document.activeElement as HTMLElement | null;
-  let stopped = false, frame = 0;
+  let stopped = false,
+    frame = 0;
   const cleanup = () => {
     if (stopped) return;
-    stopped = true; cancelAnimationFrame(frame);
+    stopped = true;
+    cancelAnimationFrame(frame);
     document.removeEventListener("keydown", key, true);
     const hadFocus = document.activeElement === host;
     host.remove();
@@ -104,43 +169,71 @@ export function mountApprovalCard(initial: ApprovalEntry[], answer: (result: App
     answer(!allow ? false : batched() ? { approve: selected().map(entry => entry.key) } : true);
   };
   const key = (event: KeyboardEvent) => {
-    if (event.isTrusted && event.key === "Escape") { event.preventDefault(); event.stopPropagation(); finish(false); }
+    if (event.isTrusted && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      finish(false);
+    }
   };
-  cancelButton.addEventListener("click", event => { if (event.isTrusted) finish(false); });
-  approveButton.addEventListener("click", event => { if (event.isTrusted && !approveButton.disabled) { shadow.querySelectorAll("button").forEach(button => button.disabled = true); finish(true); } });
+  cancelButton.addEventListener("click", event => {
+    if (event.isTrusted) finish(false);
+  });
+  approveButton.addEventListener("click", event => {
+    if (event.isTrusted && !approveButton.disabled) {
+      shadow.querySelectorAll("button").forEach(button => (button.disabled = true));
+      finish(true);
+    }
+  });
   const place = () => {
     if (stopped) return;
-    if (!canvas.isConnected || !host.isConnected) { finish(false); return; }
+    if (!canvas.isConnected || !host.isConnected) {
+      finish(false);
+      return;
+    }
     const bounds = canvas.getBoundingClientRect();
-    const top = Math.max(8, bounds.top + 8), bottom = Math.min(innerHeight - 8, bounds.bottom - 8);
-    const leftEdge = Math.max(8, bounds.left + 8), rightEdge = Math.min(innerWidth - 8, bounds.right - 8);
+    const top = Math.max(8, bounds.top + 8),
+      bottom = Math.min(innerHeight - 8, bounds.bottom - 8);
+    const leftEdge = Math.max(8, bounds.left + 8),
+      rightEdge = Math.min(innerWidth - 8, bounds.right - 8);
     if (batched()) {
       // A checklist spans several nodes, so it docks to the canvas corner and survives panning to any of them.
       const width = Math.min(460, rightEdge - leftEdge);
-      host.style.width = `${width}px`; host.style.maxHeight = `${Math.min(560, bottom - top)}px`;
-      host.style.left = `${rightEdge - width}px`; host.style.top = `${top}px`;
+      host.style.width = `${width}px`;
+      host.style.maxHeight = `${Math.min(560, bottom - top)}px`;
+      host.style.left = `${rightEdge - width}px`;
+      host.style.top = `${top}px`;
       frame = requestAnimationFrame(place);
       return;
     }
     // A single request stays pinned to its node; losing sight of it cancels.
     if (!node.isConnected || node.dataset.nodeId !== entries[0].card.anchorNodeId) {
       const current = canvas.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(entries[0].card.anchorNodeId)}"]`);
-      if (!current) { finish(false); return; }
-      node = current; host.dataset.videoApproval = entries[0].card.anchorNodeId;
+      if (!current) {
+        finish(false);
+        return;
+      }
+      node = current;
+      host.dataset.videoApproval = entries[0].card.anchorNodeId;
     }
     const rect = node.getBoundingClientRect();
-    if (rect.bottom < top || rect.top > bottom || rect.right < leftEdge || rect.left > rightEdge) { finish(false); return; }
-    const above = rect.top - top - 12, below = bottom - rect.bottom - 12;
+    if (rect.bottom < top || rect.top > bottom || rect.right < leftEdge || rect.left > rightEdge) {
+      finish(false);
+      return;
+    }
+    const above = rect.top - top - 12,
+      below = bottom - rect.bottom - 12;
     const useBelow = above < 150 && below > above;
     const available = Math.max(140, useBelow ? below : above);
     const width = Math.min(460, rightEdge - leftEdge);
     const left = Math.max(leftEdge, Math.min(rightEdge - width, rect.left + rect.width / 2 - width / 2));
-    host.style.width = `${width}px`; host.style.maxHeight = `${Math.min(390, available, bottom - top)}px`;
+    host.style.width = `${width}px`;
+    host.style.maxHeight = `${Math.min(390, available, bottom - top)}px`;
     host.classList.toggle("below", useBelow);
     const height = host.getBoundingClientRect().height;
     host.style.left = `${left}px`;
     host.style.top = `${Math.max(top, Math.min(bottom - height, useBelow ? rect.bottom + 12 : rect.top - height - 12))}px`;
-    (shadow.querySelector(".tip") as HTMLElement).style.left = `${Math.max(16, Math.min(width - 26, rect.left + rect.width / 2 - left - 5))}px`;
+    (shadow.querySelector(".tip") as HTMLElement).style.left =
+      `${Math.max(16, Math.min(width - 26, rect.left + rect.width / 2 - left - 5))}px`;
     frame = requestAnimationFrame(place);
   };
   document.body.append(host);
@@ -156,13 +249,21 @@ export function mountApprovalCard(initial: ApprovalEntry[], answer: (result: App
   document.addEventListener("keydown", key, true);
   return {
     close: cleanup,
-    setLocale: next => { locale = next; render(); },
+    setLocale: next => {
+      locale = next;
+      render();
+    },
     alive: () => !stopped && host.isConnected,
-    append: entry => { if (stopped || !entry.card.items.length || entries.some(item => item.key === entry.key)) return; entries.push(entry); render(); },
+    append: entry => {
+      if (stopped || !entry.card.items.length || entries.some(item => item.key === entry.key)) return;
+      entries.push(entry);
+      render();
+    },
     remove: key => {
       const index = entries.findIndex(entry => entry.key === key);
       if (stopped || index < 0) return;
-      entries.splice(index, 1); rejected.delete(key);
+      entries.splice(index, 1);
+      rejected.delete(key);
       if (entries.length) render();
     },
   };

@@ -70,9 +70,11 @@ export function retainCanvasActivity(
   return sameIds(previous.ids, ids) && sameIds(previous.recentlyVisibleIds, recentlyVisibleIds)
     ? previous
     : {
-      ids: sameIds(previous.ids, ids) ? previous.ids : ids,
-      recentlyVisibleIds: sameIds(previous.recentlyVisibleIds, recentlyVisibleIds) ? previous.recentlyVisibleIds : recentlyVisibleIds,
-    };
+        ids: sameIds(previous.ids, ids) ? previous.ids : ids,
+        recentlyVisibleIds: sameIds(previous.recentlyVisibleIds, recentlyVisibleIds)
+          ? previous.recentlyVisibleIds
+          : recentlyVisibleIds,
+      };
 }
 
 /**

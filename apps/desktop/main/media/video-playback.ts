@@ -27,7 +27,10 @@ export function isChromiumPlayableStream(
  */
 export class VideoPlaybackRenditions {
   private readonly decisions = new Map<string, Promise<string>>();
-  constructor(readonly directory: string, private readonly platform: NodeJS.Platform = process.platform) {}
+  constructor(
+    readonly directory: string,
+    private readonly platform: NodeJS.Platform = process.platform,
+  ) {}
 
   async file(asset: Pick<MediaAsset, "id" | "path">): Promise<string> {
     const stat = await fs.stat(asset.path);
@@ -42,16 +45,57 @@ export class VideoPlaybackRenditions {
   }
 
   private async resolve(master: string, key: string): Promise<string> {
-    const probe = JSON.parse(await runMedia("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name,pix_fmt", "-of", "json", master]));
+    const probe = JSON.parse(
+      await runMedia("ffprobe", [
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "stream=codec_name,pix_fmt",
+        "-of",
+        "json",
+        master,
+      ]),
+    );
     if (isChromiumPlayableStream(probe.streams?.[0], this.platform)) return master;
     const rendition = path.join(this.directory, `${key}.mp4`);
-    if (await fs.stat(rendition).then(() => true, () => false)) return rendition;
+    if (
+      await fs.stat(rendition).then(
+        () => true,
+        () => false,
+      )
+    )
+      return rendition;
     await fs.mkdir(this.directory, { recursive: true });
     const temporary = path.join(this.directory, `.${key}.${process.pid}.mp4`);
     const encoding = await h264EncoderArgs({ crf: 20, preset: "fast", pixFmt: "yuv420p" });
-    await runMedia("ffmpeg", ["-v", "error", "-nostdin", "-y", "-i", master, "-map", "0:v:0", "-map", "0:a:0?",
-      "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",
-      ...encoding, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", temporary], { timeoutMs: 0 });
+    await runMedia(
+      "ffmpeg",
+      [
+        "-v",
+        "error",
+        "-nostdin",
+        "-y",
+        "-i",
+        master,
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a:0?",
+        "-vf",
+        "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+        ...encoding,
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-movflags",
+        "+faststart",
+        temporary,
+      ],
+      { timeoutMs: 0 },
+    );
     await fs.rename(temporary, rendition);
     return rendition;
   }

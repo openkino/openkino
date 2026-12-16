@@ -10,10 +10,9 @@ import { promptDocumentFromText } from "../packages/shared/media/prompt-document
 
 describe("Cloud Agent network resilience (ECONNRESET + proxy resolution)", () => {
   it("resolves system HTTP proxy even when ALL_PROXY=socks5 is inherited and handles multi-entry PAC strings", async () => {
-    const env = await embeddedAgentNetworkEnvironment(
-      async () => "SOCKS5 127.0.0.1:15235; PROXY 127.0.0.1:15236",
-      { ALL_PROXY: "socks5://127.0.0.1:15235" },
-    );
+    const env = await embeddedAgentNetworkEnvironment(async () => "SOCKS5 127.0.0.1:15235; PROXY 127.0.0.1:15236", {
+      ALL_PROXY: "socks5://127.0.0.1:15235",
+    });
     expect(env.HTTPS_PROXY).toBe("http://127.0.0.1:15236");
     expect(env.HTTP_PROXY).toBe("http://127.0.0.1:15236");
     expect(env.NO_PROXY).toContain("127.0.0.1");
@@ -54,8 +53,14 @@ describe("Cloud Agent network resilience (ECONNRESET + proxy resolution)", () =>
     const providerOrigin = "https://desktop.openkino.app";
     const controller = new AbortController();
     const request = new Request(providerOrigin, {
-      method: "POST", signal: controller.signal,
-      body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode("prompt")); c.close(); } }),
+      method: "POST",
+      signal: controller.signal,
+      body: new ReadableStream({
+        start(c) {
+          c.enqueue(new TextEncoder().encode("prompt"));
+          c.close();
+        },
+      }),
       duplex: "half",
     } as RequestInit);
     const rawFetch = vi.fn(async (input: RequestInfo | URL) => {
@@ -67,7 +72,9 @@ describe("Cloud Agent network resilience (ECONNRESET + proxy resolution)", () =>
     expect(rawFetch).toHaveBeenCalledTimes(1);
     controller.abort();
     const cancelled = createPiProviderFetch({ providerOrigin, token: "test", rawFetch: fetch });
-    await expect(cancelled(providerOrigin, { method: "POST", signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+    await expect(cancelled(providerOrigin, { method: "POST", signal: controller.signal })).rejects.toMatchObject({
+      name: "AbortError",
+    });
   });
 
   it("blocks redirects and non-provider token leaks", async () => {
@@ -77,7 +84,9 @@ describe("Cloud Agent network resilience (ECONNRESET + proxy resolution)", () =>
       token: "ok_live_secret1234567890",
       rawFetch,
     });
-    await expect(wrapped("https://desktop.openkino.app/v1/chat/completions")).rejects.toThrow("Blocked unexpected HTTP redirect");
+    await expect(wrapped("https://desktop.openkino.app/v1/chat/completions")).rejects.toThrow(
+      "Blocked unexpected HTTP redirect",
+    );
     expect(rawFetch).toHaveBeenCalledTimes(1);
 
     await expect(

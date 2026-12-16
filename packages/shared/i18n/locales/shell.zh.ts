@@ -15,7 +15,9 @@ export const shellMessages = {
   "desktop.shell.feedbackScreenshots": ["附加截图（可选）"],
   "desktop.shell.feedbackScreenshotsHint": ["支持 PNG、JPEG、WebP"],
   "desktop.shell.feedbackPickScreenshots": ["选择截图"],
-  "desktop.shell.feedbackNotice": ["会把问题描述、本机诊断日志、所选截图以及应用版本和系统信息整理成一个 ZIP，并在访达中显示。目前不会自动上传，请把 ZIP 发给我们。"],
+  "desktop.shell.feedbackNotice": [
+    "会把问题描述、本机诊断日志、所选截图以及应用版本和系统信息整理成一个 ZIP，并在访达中显示。目前不会自动上传，请把 ZIP 发给我们。",
+  ],
   "desktop.shell.feedbackCancel": ["取消"],
   "desktop.shell.feedbackSubmit": ["生成反馈包"],
   "desktop.shell.feedbackDone": ["反馈包已生成："],

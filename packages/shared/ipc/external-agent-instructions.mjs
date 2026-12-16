@@ -1,14 +1,16 @@
 import path from "node:path";
 import { createHash } from "node:crypto";
 
-export const shellQuote = (value) => "'" + value.replaceAll("'", "'\\''") + "'";
+export const shellQuote = value => "'" + value.replaceAll("'", "'\\''") + "'";
 
 export function formatExternalAgentInstructions(launcher, root, desktopNumber, publicRelease, options) {
   // Profiles have distinct names; a test or preview-channel installation cannot replace the normal registration.
   const suffix = desktopNumber === undefined ? "" : `${String(desktopNumber).padStart(2, "0")}-`;
   const setupArgs = desktopNumber === undefined ? "" : ` --desktop-number ${desktopNumber}`;
   const name = publicRelease
-    ? desktopNumber === undefined ? "openkino" : `openkino-${String(desktopNumber).padStart(2, "0")}`
+    ? desktopNumber === undefined
+      ? "openkino"
+      : `openkino-${String(desktopNumber).padStart(2, "0")}`
     : `openkino-${suffix}${createHash("sha256").update(path.resolve(root)).digest("hex").slice(0, 4)}`;
   const locale = options?.locale === "zh-CN" ? "zh-CN" : "en";
 

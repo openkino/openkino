@@ -31,19 +31,25 @@ export function buildGenerationPrompt(
   let requestPrompt = prompt;
   let imageMapping = "";
   if (document && hasPromptReferences(document)) {
-    if (promptDocumentText(document) !== prompt)
-      throw new PromptIssue("promptIssue.projectionMismatch");
+    if (promptDocumentText(document) !== prompt) throw new PromptIssue("promptIssue.projectionMismatch");
     const mentions = resolvePromptReferences(document, references);
     const bindings = new Map<string, string>();
     let imageCount = 0;
     const counts = { image: 0, video: 0, audio: 0 };
     const openkinoStyle = openkinoModelSpec(model)?.promptRefStyle;
     const hasOpenkinoStyle = Boolean(openkinoStyle && openkinoStyle !== "default");
-    const multimodal = hasOpenkinoStyle || (model.startsWith("openkino/") && references.some(ref => ref.text === undefined && ["video", "audio"].includes(assets[ref.assetId ?? ref.sourceNodeId]?.kind ?? "")));
-    const tokens = references.map((reference) => {
+    const multimodal =
+      hasOpenkinoStyle ||
+      (model.startsWith("openkino/") &&
+        references.some(
+          ref =>
+            ref.text === undefined && ["video", "audio"].includes(assets[ref.assetId ?? ref.sourceNodeId]?.kind ?? ""),
+        ));
+    const tokens = references.map(reference => {
       if (!multimodal || reference.text !== undefined) return undefined;
       const kind = assets[reference.assetId ?? reference.sourceNodeId]?.kind;
-      if (!kind || kind === "font" || kind === "lut" || kind === "model") throw new PromptIssue("promptIssue.unknownMedia");
+      if (!kind || kind === "font" || kind === "lut" || kind === "model")
+        throw new PromptIssue("promptIssue.unknownMedia");
       const ordinal = ++counts[kind];
       if (openkinoStyle === "plain-zh") {
         return `${{ image: "图", video: "视频", audio: "音频" }[kind]}${ordinal}`;
@@ -53,9 +59,7 @@ export function buildGenerationPrompt(
       }
       return `@${{ image: "Image", video: "Video", audio: "Audio" }[kind]}${ordinal}`;
     });
-    const imagePositions = references.map((reference) =>
-      reference.text === undefined ? ++imageCount : undefined,
-    );
+    const imagePositions = references.map(reference => (reference.text === undefined ? ++imageCount : undefined));
     for (const mention of mentions) {
       if (mention.status === "unresolved") throw new PromptIssue(mention.issue);
       bindings.set(
@@ -68,11 +72,10 @@ export function buildGenerationPrompt(
       );
     }
     requestPrompt = document.parts
-      .map((part) => {
+      .map(part => {
         if (part.type === "text") return part.text;
         const binding = bindings.get(part.id);
-        if (!binding)
-          throw new PromptIssue("promptIssue.unbound");
+        if (!binding) throw new PromptIssue("promptIssue.unbound");
         return binding;
       })
       .join("");
@@ -86,10 +89,8 @@ export function buildGenerationPrompt(
   const context: string[] = [];
   for (const [index, reference] of references.entries()) {
     if (reference.text === undefined) continue;
-    if (!supportsTextReferences(model))
-      throw new PromptIssue("promptIssue.unsupportedText");
-    if (!reference.text.trim())
-      throw new PromptIssue("promptIssue.emptyTextReference");
+    if (!supportsTextReferences(model)) throw new PromptIssue("promptIssue.unsupportedText");
+    if (!reference.text.trim()) throw new PromptIssue("promptIssue.emptyTextReference");
     context.push(`[参考文本 ${index + 1}]\n${reference.text}`);
   }
   return context.length || imageMapping

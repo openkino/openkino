@@ -25,7 +25,9 @@ export const AGENT_SOURCE_OPTIONS: readonly AgentSourceOption[] = [
     label: "OpenKino Cloud",
     badge: "Cloud",
     // Read the active gateway catalog whenever the picker is rendered.
-    get models() { return openkinoCloud.defaultChatModels.map(({ id, name }) => ({ id, label: name })); },
+    get models() {
+      return openkinoCloud.defaultChatModels.map(({ id, name }) => ({ id, label: name }));
+    },
   },
   {
     source: "claude-local",
@@ -58,10 +60,10 @@ export const AGENT_SOURCE_OPTIONS: readonly AgentSourceOption[] = [
   },
 ] as const;
 
-export function resolveDefaultAgentSelection(settings?: {
-  agentSource?: AgentSource;
-  agentModel?: string;
-}): { source: AgentSource; model: string } {
+export function resolveDefaultAgentSelection(settings?: { agentSource?: AgentSource; agentModel?: string }): {
+  source: AgentSource;
+  model: string;
+} {
   const source: AgentSource = isAgentSource(settings?.agentSource) ? settings.agentSource : AGENT_SOURCES[0]!;
   const option = AGENT_SOURCE_OPTIONS.find(item => item.source === source) ?? AGENT_SOURCE_OPTIONS[0]!;
   const explicitModel = typeof settings?.agentModel === "string" ? settings.agentModel.trim() : "";

@@ -93,32 +93,70 @@ export function AppUpdatePrompt() {
   }
 
   if (!state || dismissed === state) return null;
-  if (state.kind === "available") return <div className="app-update-prompt app-update-ready">
-    <div className="app-update-row">
-      <span role="status">{text.available(state.version)}</span>
-      <button type="button" className="primary" disabled={requesting} onClick={() => void install()}>{text.download}</button>
-      <button type="button" className="app-update-dismiss" onClick={() => setDismissed(state)}>{text.dismiss}</button>
-    </div>
-    {installError && <div className="app-update-error-detail" role="alert">{text.downloadFailed} · {installError}</div>}
-  </div>;
-  if (state.kind === "ready") return <div className="app-update-prompt app-update-ready">
-    <div className="app-update-row">
-      <span role="status">{text.ready(state.version)}</span>
-      <button type="button" className="primary" disabled={requesting} onClick={() => void install()}>{text.restart}</button>
-    </div>
-    {installError && <div className="app-update-error-detail" role="alert">{text.installFailed} · {installError}</div>}
-  </div>;
-  if (state.kind === "error" && state.phase !== "check") return <div className="app-update-prompt app-update-error app-update-row">
-    <span role="alert">{state.phase === "install" ? text.installFailed : text.downloadFailed} · {state.message}</span>
-    <button type="button" className="app-update-dismiss" onClick={() => setDismissed(state)}>{text.dismiss}</button>
-  </div>;
+  if (state.kind === "available")
+    return (
+      <div className="app-update-prompt app-update-ready">
+        <div className="app-update-row">
+          <span role="status">{text.available(state.version)}</span>
+          <button type="button" className="primary" disabled={requesting} onClick={() => void install()}>
+            {text.download}
+          </button>
+          <button type="button" className="app-update-dismiss" onClick={() => setDismissed(state)}>
+            {text.dismiss}
+          </button>
+        </div>
+        {installError && (
+          <div className="app-update-error-detail" role="alert">
+            {text.downloadFailed} · {installError}
+          </div>
+        )}
+      </div>
+    );
+  if (state.kind === "ready")
+    return (
+      <div className="app-update-prompt app-update-ready">
+        <div className="app-update-row">
+          <span role="status">{text.ready(state.version)}</span>
+          <button type="button" className="primary" disabled={requesting} onClick={() => void install()}>
+            {text.restart}
+          </button>
+        </div>
+        {installError && (
+          <div className="app-update-error-detail" role="alert">
+            {text.installFailed} · {installError}
+          </div>
+        )}
+      </div>
+    );
+  if (state.kind === "error" && state.phase !== "check")
+    return (
+      <div className="app-update-prompt app-update-error app-update-row">
+        <span role="alert">
+          {state.phase === "install" ? text.installFailed : text.downloadFailed} · {state.message}
+        </span>
+        <button type="button" className="app-update-dismiss" onClick={() => setDismissed(state)}>
+          {text.dismiss}
+        </button>
+      </div>
+    );
 
   let message: string;
   switch (state.kind) {
-    case "downloading": message = text.downloading(state.version, state.percent); break;
-    case "staging": message = text.staging(state.version); break;
-    case "installing": message = text.installing(state.version); break;
-    default: return null;
+    case "downloading":
+      message = text.downloading(state.version, state.percent);
+      break;
+    case "staging":
+      message = text.staging(state.version);
+      break;
+    case "installing":
+      message = text.installing(state.version);
+      break;
+    default:
+      return null;
   }
-  return <div className="app-update-prompt" role="status">{message}</div>;
+  return (
+    <div className="app-update-prompt" role="status">
+      {message}
+    </div>
+  );
 }

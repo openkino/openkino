@@ -2,10 +2,21 @@ import { z } from "zod";
 
 const positive = z.number().finite().positive();
 export const compositionRenderFields = {
-  newOutput: z.boolean().optional().describe("For a complete edit-node film, create another independent output video. Default adds a version to its bound output. Preview/range/frames remain internal working files."),
-  cacheMaxBytes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional().describe(
-    "Resource protection, not an Agent/count limit. Total composition cache budget in bytes; default 1073741824 (1 GiB), 0 disables new cache writes. Complete graphics/audio entries use LRU eviction. ENOSPC preflight sums output/temp/cache allocations per volume; free space then explicitly resume the SAME runId, preserving completed operation receipts. See docs/render-disk-resilience.md for estimates.",
-  ),
+  newOutput: z
+    .boolean()
+    .optional()
+    .describe(
+      "For a complete edit-node film, create another independent output video. Default adds a version to its bound output. Preview/range/frames remain internal working files.",
+    ),
+  cacheMaxBytes: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(Number.MAX_SAFE_INTEGER)
+    .optional()
+    .describe(
+      "Resource protection, not an Agent/count limit. Total composition cache budget in bytes; default 1073741824 (1 GiB), 0 disables new cache writes. Complete graphics/audio entries use LRU eviction. ENOSPC preflight sums output/temp/cache allocations per volume; free space then explicitly resume the SAME runId, preserving completed operation receipts. See docs/render-disk-resilience.md for estimates.",
+    ),
   cacheMode: z
     .enum(["reuse", "bypass"])
     .optional()
@@ -49,14 +60,10 @@ export const compositionRenderFields = {
     .object({ width: positive.int(), height: positive.int() })
     .strict()
     .optional()
-    .describe(
-      "Fit within this box preserving document aspect ratio; independent of fps.",
-    ),
+    .describe("Fit within this box preserving document aspect ratio; independent of fps."),
   previewFps: positive
     .optional()
-    .describe(
-      "Optional output sampling fps. Effects retain document-time durations; omitted preserves document fps.",
-    ),
+    .describe("Optional output sampling fps. Effects retain document-time durations; omitted preserves document fps."),
   range: z
     .object({
       start: z.number().finite().nonnegative(),
@@ -80,17 +87,11 @@ export const compositionRenderRequestSchema = z
   .object(compositionRenderFields)
   .strict()
   .superRefine((v, ctx) => {
-    if (
-      v.frames &&
-      (v.codec !== undefined ||
-        v.bitrate !== undefined ||
-        v.encoderQuality !== undefined)
-    )
+    if (v.frames && (v.codec !== undefined || v.bitrate !== undefined || v.encoderQuality !== undefined))
       ctx.addIssue({
         code: "custom",
         path: ["frames"],
-        message:
-          "frames outputs lossless PNG; codec/bitrate/encoderQuality apply to video only",
+        message: "frames outputs lossless PNG; codec/bitrate/encoderQuality apply to video only",
       });
     if (v.frames && new Set(v.frames).size !== v.frames.length)
       ctx.addIssue({
@@ -104,10 +105,7 @@ export const compositionRenderRequestSchema = z
         path: ["range"],
         message: "end must exceed start",
       });
-    if (
-      v.range?.unit === "frames" &&
-      (!Number.isInteger(v.range.start) || !Number.isInteger(v.range.end))
-    )
+    if (v.range?.unit === "frames" && (!Number.isInteger(v.range.start) || !Number.isInteger(v.range.end)))
       ctx.addIssue({
         code: "custom",
         path: ["range"],
@@ -126,6 +124,4 @@ export const compositionRenderRequestSchema = z
         message: "Choose bitrate or encoderQuality",
       });
   });
-export type CompositionRenderRequest = z.infer<
-  typeof compositionRenderRequestSchema
->;
+export type CompositionRenderRequest = z.infer<typeof compositionRenderRequestSchema>;

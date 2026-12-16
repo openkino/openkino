@@ -23,14 +23,20 @@ export function readWindowNavigation(): WindowNavigation {
     const state = value as Partial<WindowNavigation>;
     if (typeof state.homeOpen !== "boolean" || typeof state.agentOpen !== "boolean") return fallback;
     return {
-      homeOpen: state.homeOpen, agentOpen: state.agentOpen,
-      homeSection: sections.includes(state.homeSection as HomeSection) ? state.homeSection as HomeSection : "home",
+      homeOpen: state.homeOpen,
+      agentOpen: state.agentOpen,
+      homeSection: sections.includes(state.homeSection as HomeSection) ? (state.homeSection as HomeSection) : "home",
       tabs: Array.isArray(state.tabs) ? state.tabs.filter((id): id is string => typeof id === "string") : [],
     };
-  } catch { return fallback; }
+  } catch {
+    return fallback;
+  }
 }
 
 export function saveWindowNavigation(state: WindowNavigation): void {
-  try { sessionStorage.setItem(key, JSON.stringify(state)); }
-  catch { /* Navigation must still work when session storage is unavailable. */ }
+  try {
+    sessionStorage.setItem(key, JSON.stringify(state));
+  } catch {
+    /* Navigation must still work when session storage is unavailable. */
+  }
 }

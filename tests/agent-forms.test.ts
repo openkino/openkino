@@ -64,7 +64,15 @@ describe("OpenKino native reply forms and actions", () => {
     const { widget } = segments[1];
     expect(widget.title).toBe("Shot setup");
     expect(widget.submitLabel).toBe("Start");
-    expect(widget.fields.map((f) => f.kind)).toEqual(["single", "multi", "text", "textarea", "number", "files", "visual"]);
+    expect(widget.fields.map(f => f.kind)).toEqual([
+      "single",
+      "multi",
+      "text",
+      "textarea",
+      "number",
+      "files",
+      "visual",
+    ]);
 
     const radio = widget.fields[0]!;
     expect(radio.kind === "single" && radio.allowOther).toBe(false);
@@ -72,20 +80,22 @@ describe("OpenKino native reply forms and actions", () => {
 
     const gallery = widget.fields[6]!;
     expect(answerText(gallery, ["node_1", "asset_2"])).toBe("Take 1, Take 2");
-    expect(formatWidgetAnswers([{ label: "Aspect ratio：", value: "16:9 Widescreen" }])).toBe("Aspect ratio：16:9 Widescreen");
+    expect(formatWidgetAnswers([{ label: "Aspect ratio：", value: "16:9 Widescreen" }])).toBe(
+      "Aspect ratio：16:9 Widescreen",
+    );
   });
 
   it("hides unfinished streaming openkino-form and openkino-actions fences until closed", () => {
-    const partialForm = "Hold on:\n\n```openkino-form\n{\"fields\":[{\"id\":\"a\"";
+    const partialForm = 'Hold on:\n\n```openkino-form\n{"fields":[{"id":"a"';
     expect(hasReplyWidget(partialForm)).toBe(true);
     expect(splitReplyWidgets(partialForm)).toEqual([{ type: "text", text: "Hold on:\n\n" }]);
 
-    const partialActions = "Storyboard ready.\n\n```openkino-actions\n[\"Generate all\"";
+    const partialActions = 'Storyboard ready.\n\n```openkino-actions\n["Generate all"';
     expect(splitReplyChoices(partialActions)).toEqual({ body: "Storyboard ready.", options: [] });
   });
 
   it("splits trailing openkino-actions JSON arrays and leaves malformed blocks visible as text", () => {
-    const reply = "Done with storyboard.\n\n```openkino-actions\n[\"Generate all six shots\", \"Redo shot 3\"]\n```\n";
+    const reply = 'Done with storyboard.\n\n```openkino-actions\n["Generate all six shots", "Redo shot 3"]\n```\n';
     expect(splitReplyChoices(reply)).toEqual({
       body: "Done with storyboard.",
       options: ["Generate all six shots", "Redo shot 3"],
@@ -94,13 +104,14 @@ describe("OpenKino native reply forms and actions", () => {
     const malformed = "Check this:\n\n```openkino-form\n{not valid json}\n```";
     expect(parseOpenKinoForm("{not valid json}")).toBeNull();
     const segments = splitReplyWidgets(malformed);
-    expect(segments.every((s) => s.type === "text")).toBe(true);
+    expect(segments.every(s => s.type === "text")).toBe(true);
   });
 
   it("keeps OpenKino prompt, Skill, and parser free of legacy XML widget syntax", () => {
-    const legacyXml = "Pick one:\n<widget><form-single id=\"x\" label=\"X\" options='[\"a|A\"]'/></widget>\n<choices options='[\"Go\"]'/>";
+    const legacyXml =
+      'Pick one:\n<widget><form-single id="x" label="X" options=\'["a|A"]\'/></widget>\n<choices options=\'["Go"]\'/>';
     expect(hasReplyWidget(legacyXml)).toBe(false);
-    expect(splitReplyWidgets(legacyXml).every((s) => s.type === "text")).toBe(true);
+    expect(splitReplyWidgets(legacyXml).every(s => s.type === "text")).toBe(true);
     expect(splitReplyChoices(legacyXml).options).toEqual([]);
 
     const skillText = fs.readFileSync(

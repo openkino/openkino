@@ -36,7 +36,13 @@ export function readEnvPath(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /** Exact executable candidates for a CLI, in search order. */
-export function executableCandidates(name: LocalCli, envPath: string, platform: string = process.platform, env: NodeJS.ProcessEnv = process.env, home = homedir()): string[] {
+export function executableCandidates(
+  name: LocalCli,
+  envPath: string,
+  platform: string = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+  home = homedir(),
+): string[] {
   if (platform === "win32") {
     const pathApi = path.win32;
     const npmBinaries = WINDOWS_NPM_BINARIES[name] ?? [];
@@ -66,10 +72,7 @@ export function executableCandidates(name: LocalCli, envPath: string, platform: 
   return [...new Set(dirs)].filter(dir => isAbsolute(dir)).map(dir => join(dir, name));
 }
 
-export async function discoverExecutable(
-  name: LocalCli,
-  envPath = readEnvPath(),
-): Promise<string | undefined> {
+export async function discoverExecutable(name: LocalCli, envPath = readEnvPath()): Promise<string | undefined> {
   for (const candidate of executableCandidates(name, envPath)) {
     try {
       await access(candidate, constants.X_OK);
@@ -89,20 +92,27 @@ function loginShellConfig(): Promise<{ path: string; claudeConfigDir?: string }>
   if (process.platform === "win32") return Promise.resolve({ path: readEnvPath() });
   shellConfig ??= new Promise(resolve => {
     const marker = "__OPENKINO_PATH__";
-    execFile(process.env.SHELL || "/bin/zsh", ["-l", "-i", "-c", `printf '%s%s\\000%s\\000' ${marker} "$PATH" "$CLAUDE_CONFIG_DIR"`],
+    execFile(
+      process.env.SHELL || "/bin/zsh",
+      ["-l", "-i", "-c", `printf '%s%s\\000%s\\000' ${marker} "$PATH" "$CLAUDE_CONFIG_DIR"`],
       { timeout: 5000, maxBuffer: 1024 * 1024, env: { ...process.env, PS1: "", PROMPT: "" } },
       (_error, stdout) => {
         const index = String(stdout ?? "").lastIndexOf(marker);
         if (index < 0) return resolve({ path: "" });
-        const [path, claudeConfigDir] = String(stdout).slice(index + marker.length).split("\0");
+        const [path, claudeConfigDir] = String(stdout)
+          .slice(index + marker.length)
+          .split("\0");
         resolve({ path, claudeConfigDir });
-      });
+      },
+    );
   });
   return shellConfig;
 }
 
 /** The interactive login shell's PATH, so npm/volta/nvm launchers can find node. */
-export async function loginShellPath(): Promise<string> { return (await loginShellConfig()).path; }
+export async function loginShellPath(): Promise<string> {
+  return (await loginShellConfig()).path;
+}
 
 export async function loginShellClaudeConfigDir(): Promise<string | undefined> {
   return (await loginShellConfig()).claudeConfigDir;
@@ -110,13 +120,10 @@ export async function loginShellClaudeConfigDir(): Promise<string | undefined> {
 
 export async function localCliPath(executable: string): Promise<string> {
   const winExtra = process.platform === "win32" && process.env.APPDATA ? [join(process.env.APPDATA, "npm")] : [];
-  const posixExtra = process.platform === "win32" ? [] : [
-    join(homedir(), ".volta/bin"),
-    "/opt/homebrew/bin",
-    "/usr/local/bin",
-    "/usr/bin",
-    "/bin",
-  ];
+  const posixExtra =
+    process.platform === "win32"
+      ? []
+      : [join(homedir(), ".volta/bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
   const entries = [
     ...readEnvPath().split(delimiter),
     ...(await loginShellPath()).split(delimiter),
@@ -141,5 +148,5 @@ export async function cliNetworkEnvironment(): Promise<NodeJS.ProcessEnv> {
 
 /** Environment for spawning a local CLI found by discoverExecutable from a GUI launch. */
 export async function localCliEnvironment(executable: string): Promise<NodeJS.ProcessEnv> {
-  return withCanonicalPath({ ...process.env, ...await cliNetworkEnvironment() }, await localCliPath(executable));
+  return withCanonicalPath({ ...process.env, ...(await cliNetworkEnvironment()) }, await localCliPath(executable));
 }

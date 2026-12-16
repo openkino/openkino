@@ -15,7 +15,11 @@ import { SKILL_MANIFEST, syncSkills, type SkillFiles } from "../apps/desktop/mai
 import { HistoryService } from "../apps/desktop/main/canvas/history";
 import { ProjectStore } from "../apps/desktop/main/canvas/storage";
 import { EditNodes } from "../apps/desktop/main/editor/edit-nodes";
-import { editorToolCatalog, runEditorTool, type VideoEditorToolHost } from "../apps/desktop/main/editor/video-editor-tool";
+import {
+  editorToolCatalog,
+  runEditorTool,
+  type VideoEditorToolHost,
+} from "../apps/desktop/main/editor/video-editor-tool";
 import { OpenkinoMediaClient, StagedMediaCache } from "../apps/desktop/main/generation/openkino-cloud-client";
 import { requestOpenkinoQuote } from "../apps/desktop/main/generation/openkino-quote";
 import { GenerationService } from "../apps/desktop/main/generation/providers";
@@ -32,16 +36,28 @@ beforeAll(async () => {
   try {
     const file = path.join(dir, "clip.mp4");
     await runMedia("ffmpeg", [
-      "-f", "lavfi", "-i", "color=c=navy:s=64x64:d=0.2",
-      "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", file,
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=navy:s=64x64:d=0.2",
+      "-an",
+      "-c:v",
+      "libx264",
+      "-pix_fmt",
+      "yuv420p",
+      file,
     ]);
     sampleVideo = await readFile(file);
     sampleImage = await sharp({
       create: { width: 128, height: 128, channels: 3, background: { r: 40, g: 90, b: 160 } },
-    }).png().toBuffer();
+    })
+      .png()
+      .toBuffer();
     largePng = await sharp({
       create: { width: 3000, height: 2000, channels: 3, background: { r: 22, g: 130, b: 185 } },
-    }).png({ compressionLevel: 0 }).toBuffer();
+    })
+      .png({ compressionLevel: 0 })
+      .toBuffer();
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -67,7 +83,7 @@ async function addImageRefNode(root: string, store: ProjectStore, bytes: Buffer,
   const refNode = createNode("image");
   refNode.title = name;
   refNode.assetId = asset.id;
-  await store.updateDocument(store.current.id, (p) =>
+  await store.updateDocument(store.current.id, p =>
     applyCommand(p, {
       type: "batch",
       commands: [
@@ -93,9 +109,7 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
       duration: 5,
       count: 1,
     };
-    await store.updateDocument(store.current.id, (p) =>
-      applyCommand(p, { type: "create_node", node }),
-    );
+    await store.updateDocument(store.current.id, p => applyCommand(p, { type: "create_node", node }));
 
     const postHeaders: Array<string | null> = [];
     let pollCalls = 0;
@@ -104,14 +118,20 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
       const target = String(url);
       if (target === "https://desktop.openkino.app/v1/videos/generations" && init?.method === "POST") {
         postHeaders.push(new Headers(init.headers).get("Idempotency-Key"));
-        return Response.json({ id: "ok_job_real_001", task_id: "ok_job_real_001", status: "submitted" }, { status: 202 });
+        return Response.json(
+          { id: "ok_job_real_001", task_id: "ok_job_real_001", status: "submitted" },
+          { status: 202 },
+        );
       }
       if (target === "https://desktop.openkino.app/v1/videos/generations/ok_job_real_001") {
         pollCalls += 1;
         if (!allowComplete) {
           // Transient 502 / 503 with processing payload from gateway
           if (pollCalls === 1) {
-            return Response.json({ id: "ok_job_real_001", status: "processing", error: { message: "upstream timeout" } }, { status: 502 });
+            return Response.json(
+              { id: "ok_job_real_001", status: "processing", error: { message: "upstream timeout" } },
+              { status: 502 },
+            );
           }
           if (pollCalls === 2) {
             throw new Error("net::ERR_HTTP2_PING_FAILED");
@@ -134,11 +154,12 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     const service1 = new GenerationService(store, root, {
       onWalletChanged: () => walletRefreshes.push(pollCalls),
       openkinoSessionToken: () => "tok_session_1",
-      openkinoClientFactory: (token, opts) => new OpenkinoMediaClient(token, {
-        dnsLookup: async () => ["93.184.216.34"],
-        fetchImpl,
-        stagedMediaCache: opts?.stagedMediaCache,
-      }),
+      openkinoClientFactory: (token, opts) =>
+        new OpenkinoMediaClient(token, {
+          dnsLookup: async () => ["93.184.216.34"],
+          fetchImpl,
+          stagedMediaCache: opts?.stagedMediaCache,
+        }),
       pollIntervalMs: 5,
       maxTransientPollErrors: 2,
     });
@@ -154,16 +175,14 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     expect(walletRefreshes).toEqual([0, 3]);
 
     // Simulate deleting the canvas node and reopening the store from disk (app restart).
-    await store.updateDocument(store.current.id, (p) =>
-      applyCommand(p, { type: "delete_nodes", ids: [node.id] }),
-    );
+    await store.updateDocument(store.current.id, p => applyCommand(p, { type: "delete_nodes", ids: [node.id] }));
     await store.flush();
 
     const reopened = new ProjectStore(root);
     await reopened.initialize();
     const history = new HistoryService(reopened);
     const page = await history.query({ scope: "current", projectId: reopened.current.id });
-    const card = page.items.find((item) => item.taskId === submitted.id)!;
+    const card = page.items.find(item => item.taskId === submitted.id)!;
     expect(card.canResume).toBe(true);
     expect(card.canRetry).toBe(false);
 
@@ -171,11 +190,12 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     allowComplete = true;
     const service2 = new GenerationService(reopened, root, {
       openkinoSessionToken: () => "tok_session_1",
-      openkinoClientFactory: (token, opts) => new OpenkinoMediaClient(token, {
-        dnsLookup: async () => ["93.184.216.34"],
-        fetchImpl,
-        stagedMediaCache: opts?.stagedMediaCache,
-      }),
+      openkinoClientFactory: (token, opts) =>
+        new OpenkinoMediaClient(token, {
+          dnsLookup: async () => ["93.184.216.34"],
+          fetchImpl,
+          stagedMediaCache: opts?.stagedMediaCache,
+        }),
       pollIntervalMs: 5,
     });
     services.push(service2);
@@ -205,9 +225,7 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
       duration: 0,
       count: 1,
     };
-    await store.updateDocument(store.current.id, (p) =>
-      applyCommand(p, { type: "create_node", node }),
-    );
+    await store.updateDocument(store.current.id, p => applyCommand(p, { type: "create_node", node }));
 
     let postCount = 0;
     let failDownload = true;
@@ -241,10 +259,11 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
 
     const service = new GenerationService(store, root, {
       openkinoSessionToken: () => session,
-      openkinoClientFactory: (token) => new OpenkinoMediaClient(token, {
-        dnsLookup: async () => ["93.184.216.34"],
-        fetchImpl,
-      }),
+      openkinoClientFactory: token =>
+        new OpenkinoMediaClient(token, {
+          dnsLookup: async () => ["93.184.216.34"],
+          fetchImpl,
+        }),
     });
     services.push(service);
 
@@ -271,7 +290,7 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     const recovered = await service.waitForTask(task.id, store.current.id);
     expect(recovered.status).toBe("succeeded");
     expect(recovered.resultAssetIds).toHaveLength(1);
-    expect(store.current.nodes.find((n) => n.id === node.id)?.assetId).toBe(recovered.resultAssetIds[0]);
+    expect(store.current.nodes.find(n => n.id === node.id)?.assetId).toBe(recovered.resultAssetIds[0]);
     expect(postCount).toBe(1);
     expect(checks).toBe(3);
   });
@@ -280,28 +299,38 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     const { root, store } = await makeStore("ok-stopped-");
     const node = createNode("image");
     node.prompt = "dawn";
-    node.config = { provider: "openkino", model: "openkino/nano-banana-3",
-      mode: "标准", ratio: "1:1", resolution: "1K", duration: 0, count: 1 };
+    node.config = {
+      provider: "openkino",
+      model: "openkino/nano-banana-3",
+      mode: "标准",
+      ratio: "1:1",
+      resolution: "1K",
+      duration: 0,
+      count: 1,
+    };
     await store.updateDocument(store.current.id, p => applyCommand(p, { type: "create_node", node }));
-    let posts = 0, polls = 0;
+    let posts = 0,
+      polls = 0;
     const service = new GenerationService(store, root, {
       openkinoSessionToken: () => "tok_stop",
-      openkinoClientFactory: token => new OpenkinoMediaClient(token, {
-        dnsLookup: async () => ["93.184.216.34"],
-        fetchImpl: async (url, init) => {
-          if (init?.method === "POST") {
-            posts++;
-            return Response.json({ task_id: "ok_stopped", status: "submitted" }, { status: 202 });
-          }
-          if (String(url).endsWith("/tasks/ok_stopped")) {
-            polls++;
-            return polls === 1 ? Response.json({ status: "processing" })
-              : Response.json({ status: "completed", data: [{ url: "https://cdn.example.com/dawn.png" }] });
-          }
-          expect(String(url)).toBe("https://cdn.example.com/dawn.png");
-          return new Response(Uint8Array.from(sampleImage), { headers: { "Content-Type": "image/png" } });
-        },
-      }),
+      openkinoClientFactory: token =>
+        new OpenkinoMediaClient(token, {
+          dnsLookup: async () => ["93.184.216.34"],
+          fetchImpl: async (url, init) => {
+            if (init?.method === "POST") {
+              posts++;
+              return Response.json({ task_id: "ok_stopped", status: "submitted" }, { status: 202 });
+            }
+            if (String(url).endsWith("/tasks/ok_stopped")) {
+              polls++;
+              return polls === 1
+                ? Response.json({ status: "processing" })
+                : Response.json({ status: "completed", data: [{ url: "https://cdn.example.com/dawn.png" }] });
+            }
+            expect(String(url)).toBe("https://cdn.example.com/dawn.png");
+            return new Response(Uint8Array.from(sampleImage), { headers: { "Content-Type": "image/png" } });
+          },
+        }),
       pollIntervalMs: 60_000,
     });
     services.push(service);
@@ -318,7 +347,7 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     expect(polls).toBe(2);
   });
 
-  it.each([false, true])("#3: recovers only the missing last frame (video node deleted: %s)", async (deleted) => {
+  it.each([false, true])("#3: recovers only the missing last frame (video node deleted: %s)", async deleted => {
     const { root, store } = await makeStore("ok-lastframe-fail-");
     const node = createNode("video");
     node.prompt = "ocean waves";
@@ -332,9 +361,7 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
       count: 1,
       parameters: { return_last_frame: true },
     };
-    await store.updateDocument(store.current.id, (p) =>
-      applyCommand(p, { type: "create_node", node }),
-    );
+    await store.updateDocument(store.current.id, p => applyCommand(p, { type: "create_node", node }));
 
     let videoDownloads = 0;
     let failLastFrame = true;
@@ -364,10 +391,11 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
 
     const service = new GenerationService(store, root, {
       openkinoSessionToken: () => "tok_lf",
-      openkinoClientFactory: (token) => new OpenkinoMediaClient(token, {
-        dnsLookup: async () => ["93.184.216.34"],
-        fetchImpl,
-      }),
+      openkinoClientFactory: token =>
+        new OpenkinoMediaClient(token, {
+          dnsLookup: async () => ["93.184.216.34"],
+          fetchImpl,
+        }),
       pollIntervalMs: 5,
     });
     services.push(service);
@@ -378,29 +406,30 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     expect(done.missingLastFrame).toBe(true);
     expect(done.providerRequestId).toBe("ok_vid_lf_9");
     expect(done.resultAssetIds).toHaveLength(1);
-    expect(store.current.nodes.find((n) => n.id === node.id)?.assetId).toBe(done.resultAssetIds[0]);
-    expect(store.current.nodes.filter((n) => n.kind === "image")).toHaveLength(0);
+    expect(store.current.nodes.find(n => n.id === node.id)?.assetId).toBe(done.resultAssetIds[0]);
+    expect(store.current.nodes.filter(n => n.kind === "image")).toHaveLength(0);
 
     // History card exposes missingLastFrame recovery without re-billing.
     const history = new HistoryService(store);
-    const card = (await history.query({ scope: "current", projectId: store.current.id }))
-      .items.find((item) => item.taskId === task.id)!;
+    const card = (await history.query({ scope: "current", projectId: store.current.id })).items.find(
+      item => item.taskId === task.id,
+    )!;
     expect(card.canResume).toBe(true);
     expect(card.missingLastFrame).toBe(true);
     expect(card.statusNote).toEqual({ code: "missingLastFrame" });
 
     // Recover only the missing last frame without re-downloading the primary video.
     failLastFrame = false;
-    if (deleted) await store.updateDocument(store.current.id, p =>
-      applyCommand(p, { type: "delete_nodes", ids: [node.id] }));
+    if (deleted)
+      await store.updateDocument(store.current.id, p => applyCommand(p, { type: "delete_nodes", ids: [node.id] }));
     await service.checkCloudRecovery(true);
     await expect.poll(() => service.liveTaskIds().size, { timeout: 10_000 }).toBe(0);
-    const updated = store.current.tasks.find((t) => t.id === task.id)!;
+    const updated = store.current.tasks.find(t => t.id === task.id)!;
     expect(updated.status).toBe("succeeded");
     expect(updated.missingLastFrame).toBeUndefined();
     expect(updated.error).toBeUndefined();
     expect(videoDownloads).toBe(1);
-    const lastFrameNodes = store.current.nodes.filter((n) => n.kind === "image" && n.title.includes("Last frame"));
+    const lastFrameNodes = store.current.nodes.filter(n => n.kind === "image" && n.title.includes("Last frame"));
     expect(lastFrameNodes).toHaveLength(deleted ? 0 : 1);
     const frameId = deleted ? store.current.library[0] : lastFrameNodes[0]!.assetId;
     expect(store.current.assets[frameId!]?.kind).toBe("image");
@@ -421,7 +450,7 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
       duration: 0,
       count: 1,
     };
-    await store.updateDocument(store.current.id, (p) =>
+    await store.updateDocument(store.current.id, p =>
       applyCommand(p, {
         type: "batch",
         commands: [
@@ -458,7 +487,7 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
 
     const serviceA = new GenerationService(store, root, {
       openkinoSessionToken: () => "tok_up_fail",
-      openkinoClientFactory: (token) => new OpenkinoMediaClient(token, { fetchImpl: fetchUploadFail }),
+      openkinoClientFactory: token => new OpenkinoMediaClient(token, { fetchImpl: fetchUploadFail }),
     });
     services.push(serviceA);
 
@@ -473,12 +502,12 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
 
     // Case B (#6): user edits node prompt while reference upload is in flight -> revalidation blocks paid POST.
     let mutateOnce = true;
-    const fetchMutateDuringUpload: typeof fetch = async (url) => {
+    const fetchMutateDuringUpload: typeof fetch = async url => {
       const targetUrl = String(url);
       if (targetUrl.endsWith("/media/upload")) {
         if (mutateOnce) {
           mutateOnce = false;
-          await store.updateDocument(store.current.id, (p) =>
+          await store.updateDocument(store.current.id, p =>
             applyCommand(p, { type: "patch_node", id: target.id, patch: { prompt: "edited while uploading" } }),
           );
         }
@@ -490,7 +519,7 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
 
     const serviceB = new GenerationService(store, root, {
       openkinoSessionToken: () => "tok_mutate",
-      openkinoClientFactory: (token) => new OpenkinoMediaClient(token, { fetchImpl: fetchMutateDuringUpload }),
+      openkinoClientFactory: token => new OpenkinoMediaClient(token, { fetchImpl: fetchMutateDuringUpload }),
     });
     services.push(serviceB);
 
@@ -515,7 +544,7 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
       duration: 5,
       count: 2,
     };
-    await store.updateDocument(store.current.id, (p) =>
+    await store.updateDocument(store.current.id, p =>
       applyCommand(p, {
         type: "batch",
         commands: [
@@ -595,15 +624,30 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
       store,
       receiptRoot: path.join(root, "receipts"),
       imageDefaults: () => ({
-        provider: "openkino", model: "openkino/nano-banana-3", mode: "标准",
-        ratio: "16:9", resolution: "1K", duration: 0, count: 1,
+        provider: "openkino",
+        model: "openkino/nano-banana-3",
+        mode: "标准",
+        ratio: "16:9",
+        resolution: "1K",
+        duration: 0,
+        count: 1,
       }),
       videoDefaults: () => ({
-        provider: "openkino", model: "openkino/magi-2", mode: "全能参考",
-        ratio: "16:9", resolution: "1080p", duration: 5, count: 1,
+        provider: "openkino",
+        model: "openkino/magi-2",
+        mode: "全能参考",
+        ratio: "16:9",
+        resolution: "1080p",
+        duration: 5,
+        count: 1,
       }),
-      generate: async () => { throw new Error("not used"); },
-      recoverTask: async (taskId) => { recoveredTasks.push(taskId); return { taskId }; },
+      generate: async () => {
+        throw new Error("not used");
+      },
+      recoverTask: async taskId => {
+        recoveredTasks.push(taskId);
+        return { taskId };
+      },
     });
     const grant = defaultCanvasGrant(store.current.id);
     const bound = tools.bind(
@@ -636,7 +680,7 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
       });
       expect(createdOmitted.isError).toBeFalsy();
       const id1 = (createdOmitted.structuredContent as { nodeId: string }).nodeId;
-      expect(store.current.nodes.find((n) => n.id === id1)?.config?.duration).toBe(30);
+      expect(store.current.nodes.find(n => n.id === id1)?.config?.duration).toBe(30);
 
       // Explicit 5s duration is respected; updating same model without duration preserves 5s (does NOT silently bump to 30s).
       const createdShort = await bound.call("canvas_create_node", {
@@ -645,13 +689,18 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
         title: "Explicit 5s",
         prompt: "short clip",
         config: {
-          provider: "openkino", model: "openkino/magi-2", mode: "全能参考",
-          ratio: "16:9", resolution: "1080p", duration: 5, count: 1,
+          provider: "openkino",
+          model: "openkino/magi-2",
+          mode: "全能参考",
+          ratio: "16:9",
+          resolution: "1080p",
+          duration: 5,
+          count: 1,
         },
       });
       expect(createdShort.isError).toBeFalsy();
       const id2 = (createdShort.structuredContent as { nodeId: string }).nodeId;
-      expect(store.current.nodes.find((n) => n.id === id2)?.config?.duration).toBe(5);
+      expect(store.current.nodes.find(n => n.id === id2)?.config?.duration).toBe(5);
 
       const updatedSame = await bound.call("canvas_update_node", {
         operationId: "op-update-same",
@@ -659,13 +708,17 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
         patch: {
           prompt: "short clip refined",
           config: {
-            provider: "openkino", model: "openkino/magi-2", mode: "全能参考",
-            ratio: "16:9", resolution: "1080p", count: 1,
+            provider: "openkino",
+            model: "openkino/magi-2",
+            mode: "全能参考",
+            ratio: "16:9",
+            resolution: "1080p",
+            count: 1,
           },
         },
       });
       expect(updatedSame.isError).toBeFalsy();
-      expect(store.current.nodes.find((n) => n.id === id2)?.config?.duration).toBe(5);
+      expect(store.current.nodes.find(n => n.id === id2)?.config?.duration).toBe(5);
 
       // Switching to another model without duration uses the new model's maximum (45s for happywan).
       const updatedSwitch = await bound.call("canvas_update_node", {
@@ -673,17 +726,21 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
         nodeId: id2,
         patch: {
           config: {
-            provider: "openkino", model: "openkino/happywan", mode: "全能参考",
-            ratio: "16:9", resolution: "720P", count: 1,
+            provider: "openkino",
+            model: "openkino/happywan",
+            mode: "全能参考",
+            ratio: "16:9",
+            resolution: "720P",
+            count: 1,
           },
         },
       });
       expect(updatedSwitch.isError).toBeFalsy();
-      expect(store.current.nodes.find((n) => n.id === id2)?.config?.duration).toBe(45);
+      expect(store.current.nodes.find(n => n.id === id2)?.config?.duration).toBe(45);
 
       // Interrupted OpenKino cloud task with providerRequestId is exposed as recoverable to Agents via track_progress.
       const now = new Date().toISOString();
-      await store.updateDocument(store.current.id, (p) =>
+      await store.updateDocument(store.current.id, p =>
         applyCommand(p, {
           type: "set_task",
           task: {
@@ -692,8 +749,13 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
             kind: "video",
             prompt: "cloud task",
             config: {
-              provider: "openkino", model: "openkino/happywan", mode: "全能参考",
-              ratio: "16:9", resolution: "720P", duration: 45, count: 1,
+              provider: "openkino",
+              model: "openkino/happywan",
+              mode: "全能参考",
+              ratio: "16:9",
+              resolution: "720P",
+              duration: 45,
+              count: 1,
             },
             referenceAssetIds: [],
             status: "interrupted",
@@ -757,12 +819,14 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
 
     // Sync failure (corrupt manifest) must reject cleanly to the caller with zero unhandledRejection events.
     const unhandled: unknown[] = [];
-    const onUnhandled = (reason: unknown) => { unhandled.push(reason); };
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
     process.on("unhandledRejection", onUnhandled);
     try {
       await writeFile(path.join(root, SKILL_MANIFEST), "{not-valid-json");
       await expect(syncSkills(root, v2)).rejects.toThrow();
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      await new Promise(resolve => setTimeout(resolve, 30));
       expect(unhandled).toEqual([]);
     } finally {
       process.off("unhandledRejection", onUnhandled);
@@ -770,34 +834,40 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
   });
 
   it("keeps canvas node toolbar labels concise in zh-CN and en", () => {
-    const zhVideo = nodeActions({
-      kind: "video",
-      isUpload: false,
-      hasMedia: true,
-      hasAudio: true,
-      locked: false,
-      canPaste: false,
-    }, "zh-CN");
-    const zhLabels = Object.fromEntries(zhVideo.map((a) => [a.id, a.label]));
+    const zhVideo = nodeActions(
+      {
+        kind: "video",
+        isUpload: false,
+        hasMedia: true,
+        hasAudio: true,
+        locked: false,
+        canPaste: false,
+      },
+      "zh-CN",
+    );
+    const zhLabels = Object.fromEntries(zhVideo.map(a => [a.id, a.label]));
     expect(zhLabels.trim).toBe("裁切");
     expect(zhLabels.reframe_video).toBe("改比例");
     expect(zhLabels.person_cutout_video).toBe("人像抠图");
     expect(zhLabels.denoise).toBe("人声降噪");
     expect(zhLabels.download).toBe("下载");
-    for (const action of zhVideo.filter((a) => a.group === "primary")) {
+    for (const action of zhVideo.filter(a => a.group === "primary")) {
       expect(action.label).not.toContain("本机免费");
       expect(action.label.length).toBeLessThanOrEqual(4);
     }
 
-    const enVideo = nodeActions({
-      kind: "video",
-      isUpload: false,
-      hasMedia: true,
-      hasAudio: true,
-      locked: false,
-      canPaste: false,
-    }, "en");
-    const enLabels = Object.fromEntries(enVideo.map((a) => [a.id, a.label]));
+    const enVideo = nodeActions(
+      {
+        kind: "video",
+        isUpload: false,
+        hasMedia: true,
+        hasAudio: true,
+        locked: false,
+        canPaste: false,
+      },
+      "en",
+    );
+    const enLabels = Object.fromEntries(enVideo.map(a => [a.id, a.label]));
     expect(enLabels.trim).toBe("Trim");
     expect(enLabels.reframe_video).toBe("Reframe");
     expect(enLabels.person_cutout_video).toBe("Cutout");
@@ -814,9 +884,7 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
       owner: editNode.id,
       sources: [],
     };
-    await store.updateDocument(store.current.id, (p) =>
-      applyCommand(p, { type: "create_node", node: editNode }),
-    );
+    await store.updateDocument(store.current.id, p => applyCommand(p, { type: "create_node", node: editNode }));
 
     const takenCalls: Array<{ dir: string; itemPath: string }> = [];
     const editNodes = new EditNodes(
@@ -829,8 +897,21 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
         finishExport: async () => [],
         listLibrary: async () => ({
           items: [
-            { id: "text/looks/bold-shadow", cat: "text", kind: "textstyle", group: "looks", name: { en: "Bold shadow" } },
-            { id: "text/lower-simple", cat: "text", kind: "page", group: "lower", name: { en: "Lower third", zh: "人物字卡" }, about: "Simple lower third" },
+            {
+              id: "text/looks/bold-shadow",
+              cat: "text",
+              kind: "textstyle",
+              group: "looks",
+              name: { en: "Bold shadow" },
+            },
+            {
+              id: "text/lower-simple",
+              cat: "text",
+              kind: "page",
+              group: "lower",
+              name: { en: "Lower third", zh: "人物字卡" },
+              about: "Simple lower third",
+            },
             { id: "transitions/fade-black", cat: "transition", kind: "page", group: "basic", name: { en: "Fade" } },
             { id: "audio/track-1", cat: "audio", kind: "file", group: "music" },
           ],
@@ -857,7 +938,7 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     const host: VideoEditorToolHost = {
       openEditNode: () => editNode.id,
       listEdits: () => [{ nodeId: editNode.id, title: editNode.title, open: true, exports: 0 }],
-      listLibrary: (opts) => editNodes.listLibrary(opts),
+      listLibrary: opts => editNodes.listLibrary(opts),
       addLibraryItem: (pid, eid, itemPath) => editNodes.addLibraryItem(pid, eid, itemPath),
       createFromNodes: async () => ({ nodeId: editNode.id, title: editNode.title }),
       addCanvasMedia: async () => ({ added: [], alreadyPresent: [], skipped: [] }),
@@ -910,9 +991,9 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     });
 
     const catalog = editorToolCatalog();
-    expect(catalog.some((tool) => tool.name === "list_edit_library")).toBe(true);
-    expect(catalog.some((tool) => tool.name === "add_edit_library_item")).toBe(true);
-    const renderTool = catalog.find((tool) => tool.name === "render_webpage_video")!;
+    expect(catalog.some(tool => tool.name === "list_edit_library")).toBe(true);
+    expect(catalog.some(tool => tool.name === "add_edit_library_item")).toBe(true);
+    const renderTool = catalog.find(tool => tool.name === "render_webpage_video")!;
     expect(renderTool.description).toContain("NEVER use this to composite or re-render footage");
     expect(openkinoAgentPrompt).toContain("list_edit_library");
     expect(openkinoAgentPrompt).toContain("never bake footage");
@@ -921,7 +1002,17 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
   it("supports Seed Audio 1.5 seed-voice (audio+video refs staged via upload) and seed-stems (labeled multi-track stems)", async () => {
     const { root, store } = await makeStore("ok-seed-audio-");
     const wavPath = path.join(root, "voice.wav");
-    await runMedia("ffmpeg", ["-f", "lavfi", "-i", "sine=frequency=440:duration=2.5", "-ar", "16000", "-ac", "1", wavPath]);
+    await runMedia("ffmpeg", [
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=440:duration=2.5",
+      "-ar",
+      "16000",
+      "-ac",
+      "1",
+      wavPath,
+    ]);
     const wavAsset = await importAsset(wavPath, store.assetDirectory, "import");
     const videoPath = path.join(root, "clip.mp4");
     await writeFile(videoPath, sampleVideo);
@@ -957,7 +1048,7 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
       duration: 0,
       count: 1,
     };
-    await store.updateDocument(store.current.id, (p) =>
+    await store.updateDocument(store.current.id, p =>
       applyCommand(p, {
         type: "batch",
         commands: [
@@ -975,8 +1066,18 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     const tools = new CanvasAgentTools({
       store,
       receiptRoot: path.join(root, "receipts"),
-      imageDefaults: () => ({ provider: "openkino", model: "openkino/nano-banana-3", mode: "标准", ratio: "1:1", resolution: "1K", duration: 0, count: 1 }),
-      generate: async () => { throw new Error("not used"); },
+      imageDefaults: () => ({
+        provider: "openkino",
+        model: "openkino/nano-banana-3",
+        mode: "标准",
+        ratio: "1:1",
+        resolution: "1K",
+        duration: 0,
+        count: 1,
+      }),
+      generate: async () => {
+        throw new Error("not used");
+      },
     });
     const grant = defaultCanvasGrant(store.current.id);
     const bound = tools.bind(
@@ -1002,7 +1103,7 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
       sourceNodeIds: [voiceRef.id, videoRef.id],
     });
     expect(linkRes.isError).toBeFalsy();
-    await store.updateDocument(store.current.id, (p) =>
+    await store.updateDocument(store.current.id, p =>
       applyCommand(p, {
         type: "connect",
         edge: { id: randomUUID(), source: voiceRef.id, target: stemsTarget.id, role: "reference" },
@@ -1047,11 +1148,12 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
 
     const service = new GenerationService(store, root, {
       openkinoSessionToken: () => "tok_seed_audio",
-      openkinoClientFactory: (token, opts) => new OpenkinoMediaClient(token, {
-        dnsLookup: async () => ["93.184.216.34"],
-        fetchImpl,
-        stagedMediaCache: opts?.stagedMediaCache,
-      }),
+      openkinoClientFactory: (token, opts) =>
+        new OpenkinoMediaClient(token, {
+          dnsLookup: async () => ["93.184.216.34"],
+          fetchImpl,
+          stagedMediaCache: opts?.stagedMediaCache,
+        }),
       pollIntervalMs: 5,
     });
     services.push(service);
@@ -1067,7 +1169,9 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
 
     // Shared model preset & preflight both allow empty prompt on seed-stems when 1 audio ref is connected.
     const stemsPreset = generationModel("audio", "openkino/seed-stems");
-    expect(stemsPreset && "allowEmptyPromptWithMedia" in stemsPreset && stemsPreset.allowEmptyPromptWithMedia).toBe(true);
+    expect(stemsPreset && "allowEmptyPromptWithMedia" in stemsPreset && stemsPreset.allowEmptyPromptWithMedia).toBe(
+      true,
+    );
     expect(
       generationPreflightIssue(
         "audio",
@@ -1090,8 +1194,10 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     });
     // Voice ref audio was reused from StagedMediaCache (still only 2 uploads total).
     expect(stagedUploads).toHaveLength(2);
-    const primaryStemNode = store.current.nodes.find((n) => n.id === stemsTarget.id);
-    const derivedStemNode = store.current.nodes.find((n) => stemsDone.resultNodeIds?.includes(n.id) && n.id !== stemsTarget.id);
+    const primaryStemNode = store.current.nodes.find(n => n.id === stemsTarget.id);
+    const derivedStemNode = store.current.nodes.find(
+      n => stemsDone.resultNodeIds?.includes(n.id) && n.id !== stemsTarget.id,
+    );
     expect(primaryStemNode?.title).toBe("Track Stems · 人声");
     expect(derivedStemNode?.title).toBe("Track Stems · 背景音乐");
   });
@@ -1119,7 +1225,9 @@ describe("OpenKino 0.1.5 cloud generation resilience", () => {
     const largeDataUri = `data:image/png;base64,${largePng.toString("base64")}`;
     const distinctMask = await sharp({
       create: { width: 3000, height: 1500, channels: 3, background: { r: 255, g: 255, b: 255 } },
-    }).png().toBuffer();
+    })
+      .png()
+      .toBuffer();
     const maskDataUri = `data:image/png;base64,${distinctMask.toString("base64")}`;
     const prepared = await client.prepare("openkino/nano-banana-3", {
       _kind: "image",

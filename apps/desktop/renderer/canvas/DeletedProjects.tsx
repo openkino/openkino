@@ -6,9 +6,7 @@ import type { NativeAPI } from "../../../../packages/shared/ipc/types";
 export function DeletedProjects({ onRefresh, page = false }: { onRefresh: () => void; page?: boolean }) {
   const text = useDesktopCopy().deletedProjects;
   const locale = useDesktopLanguage()?.locale ?? "en";
-  const [deleted, setDeleted] = useState<
-      Awaited<ReturnType<NativeAPI["listDeletedProjects"]>>
-    >([]),
+  const [deleted, setDeleted] = useState<Awaited<ReturnType<NativeAPI["listDeletedProjects"]>>>([]),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -26,9 +24,10 @@ export function DeletedProjects({ onRefresh, page = false }: { onRefresh: () => 
       setBusy(false);
     }
   };
-  const read = () =>
-    perform(async () => setDeleted(await window.studio.listDeletedProjects()));
-  useEffect(() => { if (page) void read(); }, [page]);
+  const read = () => perform(async () => setDeleted(await window.studio.listDeletedProjects()));
+  useEffect(() => {
+    if (page) void read();
+  }, [page]);
   const body = (
     <>
       <p>{text.hint}</p>
@@ -36,24 +35,18 @@ export function DeletedProjects({ onRefresh, page = false }: { onRefresh: () => 
         {text.refresh}
       </button>
       {notice && <p role="alert">{text.failed(notice)}</p>}
-      {busy ? (
-        <p role="status">{text.working}</p>
-      ) : (
-        !deleted.length && <p>{text.empty}</p>
-      )}
-      {deleted.map((entry) => (
+      {busy ? <p role="status">{text.working}</p> : !deleted.length && <p>{text.empty}</p>}
+      {deleted.map(entry => (
         <div className="deleted-project-row" key={entry.id}>
           <span>{entry.name}</span>
-          <time dateTime={entry.deletedAt}>
-            {new Date(entry.deletedAt).toLocaleDateString(locale)}
-          </time>
+          <time dateTime={entry.deletedAt}>{new Date(entry.deletedAt).toLocaleDateString(locale)}</time>
           <button
             disabled={busy}
             aria-label={text.restoreProject(entry.name)}
             onClick={() =>
               void perform(async () => {
                 await window.studio.restoreProject(entry.id);
-                setDeleted((rows) => rows.filter((row) => row.id !== entry.id));
+                setDeleted(rows => rows.filter(row => row.id !== entry.id));
                 onRefresh();
               })
             }
@@ -68,7 +61,7 @@ export function DeletedProjects({ onRefresh, page = false }: { onRefresh: () => 
   return (
     <details
       className="deleted-projects"
-      onToggle={(event) => {
+      onToggle={event => {
         if (event.currentTarget.open) void read();
       }}
     >

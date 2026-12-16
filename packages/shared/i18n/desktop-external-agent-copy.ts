@@ -1,16 +1,27 @@
 import { desktopMessage } from "./desktop-i18n";
 import type { DesktopLocale } from "../ipc/desktop-language";
-import { externalAgentConnectionLabel, externalAgentIdleMinutes, type ExternalAgentBinding, type ExternalAgentSetupResult, type ExternalAgentStatus } from "../ipc/external-agent";
+import {
+  externalAgentConnectionLabel,
+  externalAgentIdleMinutes,
+  type ExternalAgentBinding,
+  type ExternalAgentSetupResult,
+  type ExternalAgentStatus,
+} from "../ipc/external-agent";
 
-const enGeneration = "Non-video AI actions (image generation, music, voiceover, sound effects, voice isolation) ask for approval each time and may incur charges, unless auto-allow is turned on in Settings. Video generation, lip sync, avatars, and video translation require approval every time.";
-const zhGeneration = "图片、音乐、配音、音效和人声分离等非视频 AI 操作默认每次单独确认（可能收费），设置里打开自动允许后不再询问；视频、口型、数字人和视频翻译逐次确认。";
+const enGeneration =
+  "Non-video AI actions (image generation, music, voiceover, sound effects, voice isolation) ask for approval each time and may incur charges, unless auto-allow is turned on in Settings. Video generation, lip sync, avatars, and video translation require approval every time.";
+const zhGeneration =
+  "图片、音乐、配音、音效和人声分离等非视频 AI 操作默认每次单独确认（可能收费），设置里打开自动允许后不再询问；视频、口型、数字人和视频翻译逐次确认。";
 
 const en = {
   title: desktopMessage("en", "desktop.external.agent.title"),
   homeTitle: desktopMessage("en", "desktop.external.agent.homeTitle"),
   currentDesktop: desktopMessage("en", "desktop.external.agent.currentDesktop"),
   loading: desktopMessage("en", "desktop.external.agent.loading"),
-  service: { ready: "Service ready", disabled: "Connections disabled", error: "Service unavailable" } satisfies Record<ExternalAgentStatus["state"], string>,
+  service: { ready: "Service ready", disabled: "Connections disabled", error: "Service unavailable" } satisfies Record<
+    ExternalAgentStatus["state"],
+    string
+  >,
   statusFailed: desktopMessage("en", "desktop.external.agent.statusFailed"),
   localAgents: desktopMessage("en", "desktop.external.agent.localAgents"),
   connectAll: desktopMessage("en", "desktop.external.agent.connectAll"),
@@ -19,11 +30,16 @@ const en = {
   checking: desktopMessage("en", "desktop.external.agent.checking"),
   unchecked: desktopMessage("en", "desktop.external.agent.unchecked"),
   setup: {
-    registered: "Connected", not_registered: "Not connected", not_installed: "Not installed",
-    conflict: "Configuration conflict", check_failed: "Check failed", removed: "Removed",
+    registered: "Connected",
+    not_registered: "Not connected",
+    not_installed: "Not installed",
+    conflict: "Configuration conflict",
+    check_failed: "Check failed",
+    removed: "Removed",
   } satisfies Record<ExternalAgentSetupResult["results"][number]["status"], string>,
   connectClient: (name: string) => desktopMessage("en", "desktop.external.agent.connectClient", { name }),
-  connectClientStatus: (name: string, status: string) => desktopMessage("en", "desktop.external.agent.connectClientStatus", { name, status }),
+  connectClientStatus: (name: string, status: string) =>
+    desktopMessage("en", "desktop.external.agent.connectClientStatus", { name, status }),
   conflictHint: desktopMessage("en", "desktop.external.agent.conflictHint"),
   checkFailedHint: desktopMessage("en", "desktop.external.agent.checkFailedHint"),
   checkFailed: (detail: string) => desktopMessage("en", "desktop.external.agent.checkFailed", { detail }),
@@ -53,7 +69,8 @@ const en = {
   pendingApprovals: desktopMessage("en", "desktop.external.agent.pendingApprovals"),
   pendingCount: (count: number) => `${count} pending approval ${count === 1 ? "request" : "requests"}`,
   externalClient: desktopMessage("en", "desktop.external.agent.externalClient"),
-  requestTimes: (requested: string, expires: string) => desktopMessage("en", "desktop.external.agent.requestTimes", { requested, expires }),
+  requestTimes: (requested: string, expires: string) =>
+    desktopMessage("en", "desktop.external.agent.requestTimes", { requested, expires }),
   remaining: (seconds: number) => `${seconds} ${seconds === 1 ? "second" : "seconds"} left`,
   expired: desktopMessage("en", "desktop.external.agent.expired"),
   nativeApproval: desktopMessage("en", "desktop.external.agent.nativeApproval"),
@@ -63,14 +80,16 @@ const en = {
   readOnly: desktopMessage("en", "desktop.external.agent.readOnly"),
   readPermission: desktopMessage("en", "desktop.external.agent.readPermission"),
   editPermission: `Can read and edit the current project. ${enGeneration}`,
-  permissionLabel: (name: string, id: string) => desktopMessage("en", "desktop.external.agent.permissionLabel", { name, id }),
+  permissionLabel: (name: string, id: string) =>
+    desktopMessage("en", "desktop.external.agent.permissionLabel", { name, id }),
   connectionsLabel: desktopMessage("en", "desktop.external.agent.connectionsLabel"),
   allConnections: desktopMessage("en", "desktop.external.agent.allConnections"),
   desktopConnections: desktopMessage("en", "desktop.external.agent.desktopConnections"),
   onlyThisDesktop: desktopMessage("en", "desktop.external.agent.onlyThisDesktop"),
   allDesktops: desktopMessage("en", "desktop.external.agent.allDesktops"),
   noConnections: desktopMessage("en", "desktop.external.agent.noConnections"),
-  bindingDetails: (clientId: string | undefined, bindingId: string, connectedAt: string) => `Client ID: ${clientId ?? "Not provided"}\nBinding ID: ${bindingId}\nConnected at: ${connectedAt}`,
+  bindingDetails: (clientId: string | undefined, bindingId: string, connectedAt: string) =>
+    `Client ID: ${clientId ?? "Not provided"}\nBinding ID: ${bindingId}\nConnected at: ${connectedAt}`,
   legacy: desktopMessage("en", "desktop.external.agent.legacy"),
   window: (id: number) => desktopMessage("en", "desktop.external.agent.window", { id }),
   idle: (minutes: number) => `Idle for ${minutes} ${minutes === 1 ? "minute" : "minutes"}`,
@@ -92,14 +111,16 @@ const en = {
     `${enGeneration} You can revoke access.`,
   ],
   diagnose: desktopMessage("en", "desktop.external.agent.diagnose"),
-  entryStatus: (count: number, idle: number) => `${count} external ${count === 1 ? "Agent" : "Agents"} connected${idle ? ` (${idle} idle)` : ""}`,
+  entryStatus: (count: number, idle: number) =>
+    `${count} external ${count === 1 ? "Agent" : "Agents"} connected${idle ? ` (${idle} idle)` : ""}`,
   connectionLabel: (binding: ExternalAgentBinding, now: number) => {
     const idle = externalAgentIdleMinutes(binding, now);
     const identity = `${binding.clientName || "External Agent"} · ${binding.projectName}`;
     return idle === undefined ? `Connected: ${identity}` : `Idle: ${identity} · No requests for ${idle} minutes`;
   },
   targetUnavailable: desktopMessage("en", "desktop.external.agent.targetUnavailable"),
-  targetCopied: (desktop: string | undefined, project: string | undefined) => desktopMessage("en", "desktop.external.agent.targetCopied", { desktop, project }),
+  targetCopied: (desktop: string | undefined, project: string | undefined) =>
+    desktopMessage("en", "desktop.external.agent.targetCopied", { desktop, project }),
   targetCopyFailed: desktopMessage("en", "desktop.external.agent.targetCopyFailed"),
 };
 
@@ -116,9 +137,17 @@ const zh: typeof en = {
   connecting: desktopMessage("zh-CN", "desktop.external.agent.connecting"),
   checking: desktopMessage("zh-CN", "desktop.external.agent.checking"),
   unchecked: desktopMessage("zh-CN", "desktop.external.agent.unchecked"),
-  setup: { registered: "已连接", not_registered: "未连接", not_installed: "未安装", conflict: "配置冲突", check_failed: "检测失败", removed: "已移除" },
+  setup: {
+    registered: "已连接",
+    not_registered: "未连接",
+    not_installed: "未安装",
+    conflict: "配置冲突",
+    check_failed: "检测失败",
+    removed: "已移除",
+  },
   connectClient: name => desktopMessage("zh-CN", "desktop.external.agent.connectClient", { name }),
-  connectClientStatus: (name, status) => desktopMessage("zh-CN", "desktop.external.agent.connectClientStatus", { name, status }),
+  connectClientStatus: (name, status) =>
+    desktopMessage("zh-CN", "desktop.external.agent.connectClientStatus", { name, status }),
   conflictHint: desktopMessage("zh-CN", "desktop.external.agent.conflictHint"),
   checkFailedHint: desktopMessage("zh-CN", "desktop.external.agent.checkFailedHint"),
   checkFailed: detail => desktopMessage("zh-CN", "desktop.external.agent.checkFailed", { detail }),
@@ -148,7 +177,8 @@ const zh: typeof en = {
   pendingApprovals: desktopMessage("zh-CN", "desktop.external.agent.pendingApprovals"),
   pendingCount: count => `${count} 个待授权请求`,
   externalClient: desktopMessage("zh-CN", "desktop.external.agent.externalClient"),
-  requestTimes: (requested, expires) => desktopMessage("zh-CN", "desktop.external.agent.requestTimes", { requested, expires }),
+  requestTimes: (requested, expires) =>
+    desktopMessage("zh-CN", "desktop.external.agent.requestTimes", { requested, expires }),
   remaining: seconds => `剩余 ${seconds} 秒`,
   expired: desktopMessage("zh-CN", "desktop.external.agent.expired"),
   nativeApproval: desktopMessage("zh-CN", "desktop.external.agent.nativeApproval"),
@@ -165,7 +195,8 @@ const zh: typeof en = {
   onlyThisDesktop: desktopMessage("zh-CN", "desktop.external.agent.onlyThisDesktop"),
   allDesktops: desktopMessage("zh-CN", "desktop.external.agent.allDesktops"),
   noConnections: desktopMessage("zh-CN", "desktop.external.agent.noConnections"),
-  bindingDetails: (clientId, bindingId, connectedAt) => `客户端 ID：${clientId ?? "未提供"}\n绑定 ID：${bindingId}\n连接于：${connectedAt}`,
+  bindingDetails: (clientId, bindingId, connectedAt) =>
+    `客户端 ID：${clientId ?? "未提供"}\n绑定 ID：${bindingId}\n连接于：${connectedAt}`,
   legacy: desktopMessage("zh-CN", "desktop.external.agent.legacy"),
   window: id => desktopMessage("zh-CN", "desktop.external.agent.window", { id }),
   idle: minutes => `空闲 ${minutes} 分钟`,
@@ -190,7 +221,8 @@ const zh: typeof en = {
   entryStatus: (count, idle) => `已连接 ${count} 个外部 Agent${idle ? `（${idle} 个空闲）` : ""}`,
   connectionLabel: externalAgentConnectionLabel,
   targetUnavailable: desktopMessage("zh-CN", "desktop.external.agent.targetUnavailable"),
-  targetCopied: (desktop, project) => desktopMessage("zh-CN", "desktop.external.agent.targetCopied", { desktop, project }),
+  targetCopied: (desktop, project) =>
+    desktopMessage("zh-CN", "desktop.external.agent.targetCopied", { desktop, project }),
   targetCopyFailed: desktopMessage("zh-CN", "desktop.external.agent.targetCopyFailed"),
 };
 

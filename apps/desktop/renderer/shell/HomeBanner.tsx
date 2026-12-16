@@ -96,8 +96,12 @@ function parseBanner(raw: unknown): HomeBannerConfig | null {
     ...(typeof data.textEn === "string" && data.textEn.trim() ? { textEn: data.textEn.trim() } : {}),
     ...(typeof data.ctaLabel === "string" && data.ctaLabel.trim() ? { ctaLabel: data.ctaLabel.trim() } : {}),
     ...(typeof data.ctaLabelEn === "string" && data.ctaLabelEn.trim() ? { ctaLabelEn: data.ctaLabelEn.trim() } : {}),
-    ...(typeof data.ctaUrl === "string" && /^https?:\/\//i.test(data.ctaUrl.trim()) ? { ctaUrl: data.ctaUrl.trim() } : {}),
-    ...(typeof data.imageUrl === "string" && /^https?:\/\//i.test(data.imageUrl.trim()) ? { imageUrl: data.imageUrl.trim() } : {}),
+    ...(typeof data.ctaUrl === "string" && /^https?:\/\//i.test(data.ctaUrl.trim())
+      ? { ctaUrl: data.ctaUrl.trim() }
+      : {}),
+    ...(typeof data.imageUrl === "string" && /^https?:\/\//i.test(data.imageUrl.trim())
+      ? { imageUrl: data.imageUrl.trim() }
+      : {}),
     ...(accent ? { accent } : {}),
     ...(typeof data.expiresAt === "string" ? { expiresAt: data.expiresAt } : {}),
     dismissible: data.dismissible !== false,
@@ -182,8 +186,9 @@ export function HomeBanner({
   useEffect(() => {
     if (readOverride() || !window.studio.getHomeBanner) return;
     let active = true;
-    void window.studio.getHomeBanner()
-      .then((payload) => {
+    void window.studio
+      .getHomeBanner()
+      .then(payload => {
         if (!active) return;
         const parsed = parseBannerList(payload);
         if (parsed.length === 0) return;
@@ -193,7 +198,9 @@ export function HomeBanner({
         setActiveIndex(0);
       })
       .catch(() => undefined);
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -278,30 +285,36 @@ export function HomeBanner({
     >
       {banners.some(item => Boolean(item.imageUrl)) && (
         <div className="home-notice-backdrop" aria-hidden="true">
-          {banners.map((item, index) => item.imageUrl && (
-            <img
-              key={item.id}
-              className={`home-notice-backdrop-img${index === safeIndex ? " is-active" : ""}`}
-              style={item.focalY ? { objectPosition: `center ${item.focalY}` } : undefined}
-              src={item.imageUrl}
-              alt=""
-            />
-          ))}
+          {banners.map(
+            (item, index) =>
+              item.imageUrl && (
+                <img
+                  key={item.id}
+                  className={`home-notice-backdrop-img${index === safeIndex ? " is-active" : ""}`}
+                  style={item.focalY ? { objectPosition: `center ${item.focalY}` } : undefined}
+                  src={item.imageUrl}
+                  alt=""
+                />
+              ),
+          )}
         </div>
       )}
       <div className="home-notice-banner-body">
         {banners.some(item => Boolean(item.imageUrl)) && (
           <div className="home-notice-thumb" aria-hidden="true">
-            {banners.map((item, index) => item.imageUrl && (
-              <img
-                key={item.id}
-                className={`home-notice-thumb-img${index === safeIndex ? " is-active" : ""}`}
-                style={item.focalY ? { objectPosition: `center ${item.focalY}` } : undefined}
-                src={item.imageUrl}
-                alt=""
-                draggable={false}
-              />
-            ))}
+            {banners.map(
+              (item, index) =>
+                item.imageUrl && (
+                  <img
+                    key={item.id}
+                    className={`home-notice-thumb-img${index === safeIndex ? " is-active" : ""}`}
+                    style={item.focalY ? { objectPosition: `center ${item.focalY}` } : undefined}
+                    src={item.imageUrl}
+                    alt=""
+                    draggable={false}
+                  />
+                ),
+            )}
           </div>
         )}
         <div className="home-notice-copy" key={banner.id}>
@@ -325,7 +338,11 @@ export function HomeBanner({
       {(multi || hasCta || banner.dismissible !== false) && (
         <div className="home-notice-actions">
           {multi && (
-            <div className="home-notice-dots" role="tablist" aria-label={english ? "Choose spotlight slide" : "切换推荐模型"}>
+            <div
+              className="home-notice-dots"
+              role="tablist"
+              aria-label={english ? "Choose spotlight slide" : "切换推荐模型"}
+            >
               {banners.map((item, index) => {
                 const label = (english && item.titleEn ? item.titleEn : item.title) ?? item.text;
                 const active = index === safeIndex;
@@ -345,12 +362,7 @@ export function HomeBanner({
             </div>
           )}
           {hasCta && (
-            <button
-              type="button"
-              className="home-notice-cta"
-              disabled={!banner.ctaUrl && busy}
-              onClick={handleCta}
-            >
+            <button type="button" className="home-notice-cta" disabled={!banner.ctaUrl && busy} onClick={handleCta}>
               {ctaLabel}
             </button>
           )}

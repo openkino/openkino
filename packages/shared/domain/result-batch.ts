@@ -22,7 +22,8 @@ function validBatch(project: BatchProject, task: GenerationTask): ResultBatch | 
     ids.length < 2 ||
     ids.length !== task.resultAssetIds.length ||
     new Set(ids).size !== ids.length
-  ) return;
+  )
+    return;
   const byId = new Map(project.nodes.map(node => [node.id, node]));
   const members: CanvasNode[] = [];
   for (let index = 0; index < ids.length; index++) {
@@ -34,10 +35,13 @@ function validBatch(project: BatchProject, task: GenerationTask): ResultBatch | 
       node.stackId ||
       node.assetId !== assetId ||
       project.assets[assetId]?.kind !== "image"
-    ) return;
-    if (node.id !== task.nodeId && !project.edges.some(edge =>
-      edge.source === task.nodeId && edge.target === node.id && edge.role === "derived"
-    )) return;
+    )
+      return;
+    if (
+      node.id !== task.nodeId &&
+      !project.edges.some(edge => edge.source === task.nodeId && edge.target === node.id && edge.role === "derived")
+    )
+      return;
     members.push(node);
   }
   const root = members[0];
@@ -45,24 +49,35 @@ function validBatch(project: BatchProject, task: GenerationTask): ResultBatch | 
   const hidden = new Set(members.slice(1).map(node => node.id));
   // Manual connections make a child independently addressable. The provider's
   // copied model inputs and source→result provenance are the only exceptions.
-  const frozenInputs = new Set((task.inputReferences ?? []).map(reference =>
-    JSON.stringify([reference.sourceNodeId, reference.role, reference.sourceMemberId ?? "", reference.sourceOutputIndex ?? null])));
-  if (project.edges.some(edge =>
-    hidden.has(edge.source) ||
-    (hidden.has(edge.target) &&
-      (edge.role === "derived"
-        ? edge.source !== task.nodeId
-        : !frozenInputs.has(JSON.stringify([edge.source, edge.role, edge.sourceMemberId ?? "", edge.sourceOutputIndex ?? null]))))
-  )) return;
+  const frozenInputs = new Set(
+    (task.inputReferences ?? []).map(reference =>
+      JSON.stringify([
+        reference.sourceNodeId,
+        reference.role,
+        reference.sourceMemberId ?? "",
+        reference.sourceOutputIndex ?? null,
+      ]),
+    ),
+  );
+  if (
+    project.edges.some(
+      edge =>
+        hidden.has(edge.source) ||
+        (hidden.has(edge.target) &&
+          (edge.role === "derived"
+            ? edge.source !== task.nodeId
+            : !frozenInputs.has(
+                JSON.stringify([edge.source, edge.role, edge.sourceMemberId ?? "", edge.sourceOutputIndex ?? null]),
+              ))),
+    )
+  )
+    return;
   const primaryIndex = root.batchPrimaryIndex ?? 0;
   if (primaryIndex >= members.length) return;
   return { task, root, members, primaryIndex, primary: members[primaryIndex] };
 }
 
-export function resultBatchForRoot(
-  project: BatchProject,
-  rootId: string,
-): ResultBatch | undefined {
+export function resultBatchForRoot(project: BatchProject, rootId: string): ResultBatch | undefined {
   for (let index = project.tasks.length - 1; index >= 0; index--) {
     const task = project.tasks[index];
     if (task.resultNodeIds?.[0] !== rootId) continue;
@@ -80,8 +95,7 @@ export function resultBatchProjection(project: BatchProject): {
   const hidden = new Set<string>();
   for (let index = project.tasks.length - 1; index >= 0; index--) {
     const batch = validBatch(project, project.tasks[index]);
-    if (!batch || roots.has(batch.root.id) ||
-      batch.members.some(member => hidden.has(member.id))) continue;
+    if (!batch || roots.has(batch.root.id) || batch.members.some(member => hidden.has(member.id))) continue;
     roots.set(batch.root.id, batch);
     for (const member of batch.members.slice(1)) hidden.add(member.id);
   }
@@ -90,28 +104,25 @@ export function resultBatchProjection(project: BatchProject): {
 
 /** Primary is a presentation/default-reference choice, never a mutation of
  * output slot identity or the immutable result assets. */
-export function selectBatchPrimaryCommand(
-  project: Project,
-  rootId: string,
-  index: number,
-): Command {
+export function selectBatchPrimaryCommand(project: Project, rootId: string, index: number): Command {
   if (!Number.isInteger(index)) throw new Error("主图序号无效");
   const batch = resultBatchForRoot(project, rootId);
-  if (!batch || index < 0 || index >= batch.members.length)
-    throw new Error("生成结果已变化，请重新选择主图");
+  if (!batch || index < 0 || index >= batch.members.length) throw new Error("生成结果已变化，请重新选择主图");
   const byId = new Map(project.nodes.map(node => [node.id, node]));
   let current: CanvasNode | undefined = batch.root;
   const seen = new Set<string>();
   while (current) {
-    if (seen.has(current.id) || current.locked)
-      throw new Error("节点或所属分组已锁定，不能设置主图");
+    if (seen.has(current.id) || current.locked) throw new Error("节点或所属分组已锁定，不能设置主图");
     seen.add(current.id);
     current = current.parentId ? byId.get(current.parentId) : undefined;
   }
-  if (project.tasks.some(task =>
-    ["queued", "running"].includes(task.status) &&
-    (task.nodeId === rootId ||
-      task.inputReferences?.some(reference => reference.sourceNodeId === rootId))
-  )) throw new Error("下游仍在生成，请等待任务结束后再设置主图");
+  if (
+    project.tasks.some(
+      task =>
+        ["queued", "running"].includes(task.status) &&
+        (task.nodeId === rootId || task.inputReferences?.some(reference => reference.sourceNodeId === rootId)),
+    )
+  )
+    throw new Error("下游仍在生成，请等待任务结束后再设置主图");
   return { type: "patch_node", id: rootId, patch: { batchPrimaryIndex: index } };
 }

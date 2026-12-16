@@ -70,7 +70,10 @@
   background: var(--ok-field);
   border: 1px solid var(--ok-border-subtle);
   color: var(--ok-n200);
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
 }
 
 .add-node-item:hover .add-node-item-icon,

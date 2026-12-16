@@ -12,9 +12,13 @@ export function isLocalMediaHandle(id: string) {
 }
 
 export function canResumeCloudTask(task: GenerationTask) {
-  return task.config.provider === "openkino" && Boolean(task.providerRequestId && !isLocalMediaHandle(task.providerRequestId)) &&
+  return (
+    task.config.provider === "openkino" &&
+    Boolean(task.providerRequestId && !isLocalMediaHandle(task.providerRequestId)) &&
     (task.kind === "image" || task.kind === "video" || task.kind === "audio") &&
-    (task.status === "interrupted" || (task.kind === "video" && task.status === "succeeded" && task.missingLastFrame === true));
+    (task.status === "interrupted" ||
+      (task.kind === "video" && task.status === "succeeded" && task.missingLastFrame === true))
+  );
 }
 export const GENERATION_NOT_SUBMITTED = "GENERATION_NOT_SUBMITTED: ";
 export const LOCAL_GENERATION_RECOVERY_STAGE = "recovering-local-result";
@@ -28,16 +32,17 @@ export function videoGenerationCancelledError(): Error {
 export function generationNotSubmittedError(error: unknown): Error {
   const message = error instanceof Error ? error.message : String(error);
   return new Error(
-    message.startsWith(GENERATION_NOT_SUBMITTED)
-      ? message
-      : GENERATION_NOT_SUBMITTED + message + noSubmissionSuffix,
+    message.startsWith(GENERATION_NOT_SUBMITTED) ? message : GENERATION_NOT_SUBMITTED + message + noSubmissionSuffix,
     { cause: error },
   );
 }
 /** Synchronous native admission checks, before any job or paid request starts. */
 export function checkGenerationPreflight<T>(check: () => T): T {
-  try { return check(); }
-  catch (error) { throw generationNotSubmittedError(error); }
+  try {
+    return check();
+  } catch (error) {
+    throw generationNotSubmittedError(error);
+  }
 }
 export function generationSubmissionFailure(error: unknown) {
   const message = String(error);
@@ -48,17 +53,34 @@ export function generationSubmissionFailure(error: unknown) {
   return { message: reason, notSubmitted: true, cancelled: reason === VIDEO_GENERATION_CANCELLED };
 }
 
-export function generationSubmissionMessage(error: unknown, paidAttempted: boolean, locale: DesktopLocale = "zh-CN"): string {
+export function generationSubmissionMessage(
+  error: unknown,
+  paidAttempted: boolean,
+  locale: DesktopLocale = "zh-CN",
+): string {
   const { message, notSubmitted, cancelled } = generationSubmissionFailure(error);
-  if (notSubmitted) return desktopMessage(locale, "platform.error.notSubmitted", { message: cancelled ? desktopCopy(locale).videoCancelled : message });
+  if (notSubmitted)
+    return desktopMessage(locale, "platform.error.notSubmitted", {
+      message: cancelled ? desktopCopy(locale).videoCancelled : message,
+    });
   return paidAttempted ? desktopCopy(locale).submissionUnknown + "\n" + message : message;
 }
 /** Paid video-class routes: the main process holds them behind a native per-request sheet unless the user's
  * Settings switch approves them. Non-video authorization is host-owned and shared across generation/processing. */
-export function generationNeedsNativeConfirmation(kind: string, config: Pick<GenerationConfig, "model" | "provider">, videoAutoApproved: boolean): boolean {
+export function generationNeedsNativeConfirmation(
+  kind: string,
+  config: Pick<GenerationConfig, "model" | "provider">,
+  videoAutoApproved: boolean,
+): boolean {
   return config.provider !== "mock" && isVideoOperation(generationOperation(kind, config)) && !videoAutoApproved;
 }
 /** Name the confirmation sheet instead of implying slow preparation. */
-export function generationSubmissionStage(kind: string, config: Pick<GenerationConfig, "model" | "provider">, videoAutoApproved: boolean) {
-  return generationNeedsNativeConfirmation(kind, config, videoAutoApproved) ? "desktop.confirmInDialog" : "desktop.preparingReferences";
+export function generationSubmissionStage(
+  kind: string,
+  config: Pick<GenerationConfig, "model" | "provider">,
+  videoAutoApproved: boolean,
+) {
+  return generationNeedsNativeConfirmation(kind, config, videoAutoApproved)
+    ? "desktop.confirmInDialog"
+    : "desktop.preparingReferences";
 }

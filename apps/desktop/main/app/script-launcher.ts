@@ -15,13 +15,23 @@ function cmdArgument(value: string): string {
 }
 
 /** Env expansion happens once; embedded literal %TEMP% is not expanded again. */
-export function launcherInvocation(file: string, args: string[] = [], platform: string = process.platform, start = false) {
+export function launcherInvocation(
+  file: string,
+  args: string[] = [],
+  platform: string = process.platform,
+  start = false,
+) {
   if (platform !== "win32") return { file, args, options: { shell: false as const } };
   const command = start ? `start "" "${file}"` : [`"${file}"`, ...args.map(cmdArgument)].join(" ");
   return {
     file: "cmd.exe",
     args: ["/d", "/v:off", "/s", "/c", '"%OPENKINO_LAUNCH_COMMAND%"'],
-    options: { shell: false as const, windowsVerbatimArguments: true, windowsHide: !start, env: { OPENKINO_LAUNCH_COMMAND: command } },
+    options: {
+      shell: false as const,
+      windowsVerbatimArguments: true,
+      windowsHide: !start,
+      env: { OPENKINO_LAUNCH_COMMAND: command },
+    },
   };
 }
 
@@ -29,7 +39,9 @@ export function launcherInvocation(file: string, args: string[] = [], platform: 
 export function executeLauncher(file: string, args: string[], options: ExecFileOptions = {}) {
   const invocation = launcherInvocation(file, args);
   return promisify(execFile)(invocation.file, invocation.args, {
-    ...options, ...invocation.options,
-    env: { ...process.env, ...options.env, ...invocation.options.env }, encoding: "utf8",
+    ...options,
+    ...invocation.options,
+    env: { ...process.env, ...options.env, ...invocation.options.env },
+    encoding: "utf8",
   });
 }

@@ -63,7 +63,11 @@ export function BrowserSiteLogo({ siteId, size = "md" }: { siteId?: string; size
   }
   const fallbackPx = size === "xs" ? 12 : size === "sm" ? 14 : 18;
   return (
-    <span className={cls} style={{ background: "var(--ok-hover-strong)", color: "var(--ok-fg-secondary)" }} aria-hidden="true">
+    <span
+      className={cls}
+      style={{ background: "var(--ok-hover-strong)", color: "var(--ok-fg-secondary)" }}
+      aria-hidden="true"
+    >
       <Globe size={fallbackPx} />
     </span>
   );

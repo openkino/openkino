@@ -73,8 +73,7 @@ export function MediaPreview({
   windowFullscreenRef.current = windowFullscreen;
   const fullscreen = screenFullscreen || windowFullscreen;
   useEffect(() => {
-    const changed = () =>
-      setScreenFullscreen(document.fullscreenElement === root.current);
+    const changed = () => setScreenFullscreen(document.fullscreenElement === root.current);
     document.addEventListener("fullscreenchange", changed);
     return () => document.removeEventListener("fullscreenchange", changed);
   }, []);
@@ -105,19 +104,26 @@ export function MediaPreview({
       if (
         event.key === " " &&
         !event.isComposing &&
-        !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !event.shiftKey &&
         player
       ) {
         const target = event.target;
-        if (target instanceof HTMLElement && target.closest(
-          'textarea,select,input:not([type="range"]),[contenteditable]:not([contenteditable="false"]),[role="textbox"],.preview-episodes,[data-episode-toggle],.media-preview-actions',
-        )) return;
+        if (
+          target instanceof HTMLElement &&
+          target.closest(
+            'textarea,select,input:not([type="range"]),[contenteditable]:not([contenteditable="false"]),[role="textbox"],.preview-episodes,[data-episode-toggle],.media-preview-actions',
+          )
+        )
+          return;
         // Capture before focused buttons or the canvas handle Space. Reuse the
         // playback button so keyboard and pointer share error handling.
         event.preventDefault();
         event.stopImmediatePropagation();
         if (!event.repeat)
-          surface.querySelector<HTMLButtonElement>('[data-preview-playback],.audio-node-toggle')?.click();
+          surface.querySelector<HTMLButtonElement>("[data-preview-playback],.audio-node-toggle")?.click();
         return;
       }
       if (event.key === "Tab") {
@@ -127,9 +133,7 @@ export function MediaPreview({
         if (
           focused === surface ||
           (backwards && focused === items[0]) ||
-          (!backwards &&
-            focused === items.at(-1) &&
-            !(focused instanceof HTMLMediaElement))
+          (!backwards && focused === items.at(-1) && !(focused instanceof HTMLMediaElement))
         ) {
           event.preventDefault();
           focusEdge();
@@ -142,9 +146,8 @@ export function MediaPreview({
       if (!event.repeat) {
         if (episodesOpenRef.current) {
           setEpisodesOpen(false);
-          surface.querySelector<HTMLButtonElement>('[data-episode-toggle]')?.focus();
-        } else if (document.fullscreenElement === surface)
-          void document.exitFullscreen().catch(() => {});
+          surface.querySelector<HTMLButtonElement>("[data-episode-toggle]")?.focus();
+        } else if (document.fullscreenElement === surface) void document.exitFullscreen().catch(() => {});
         else if (windowFullscreenRef.current && !startMaximized) setWindowFullscreen(false);
         else latestClose.current(true);
       }
@@ -153,34 +156,42 @@ export function MediaPreview({
     return () => {
       window.removeEventListener("keydown", key, true);
       if (player instanceof HTMLMediaElement) player.pause();
-      if (!embedded && previous instanceof HTMLElement && previous.isConnected)
-        previous.focus({ preventScroll: true });
+      if (!embedded && previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
     };
   }, [embedded, onEnded ? undefined : asset.id]);
 
   const prompt = task ? task.prompt : node?.prompt;
-  const model = task?.config.provider === "mock" || (!task && asset.source === "mock")
-    ? MOCK_PROVIDER_ENABLED
-      ? locale === "en"
-        ? task ? `${task.config.model} · Local mock` : "Local mock · Unknown model"
-        : task ? `${task.config.model} · Mock 本地模拟` : "Mock 本地模拟 · 模型未知"
-      : copy.historicalTest
-    : task
-      ? task.config.model
-      : asset.source === "recovered"
-        ? copy.recovered
-        : asset.source === "import"
-          ? copy.imported
-          : asset.source === "edit"
-            ? copy.edited
-            : copy.modelUnknown;
-  const dimensions =
-    asset.width && asset.height ? `${asset.width} × ${asset.height}` : copy.unknown;
+  const model =
+    task?.config.provider === "mock" || (!task && asset.source === "mock")
+      ? MOCK_PROVIDER_ENABLED
+        ? locale === "en"
+          ? task
+            ? `${task.config.model} · Local mock`
+            : "Local mock · Unknown model"
+          : task
+            ? `${task.config.model} · Mock 本地模拟`
+            : "Mock 本地模拟 · 模型未知"
+        : copy.historicalTest
+      : task
+        ? task.config.model
+        : asset.source === "recovered"
+          ? copy.recovered
+          : asset.source === "import"
+            ? copy.imported
+            : asset.source === "edit"
+              ? copy.edited
+              : copy.modelUnknown;
+  const dimensions = asset.width && asset.height ? `${asset.width} × ${asset.height}` : copy.unknown;
   const aspect =
     asset.kind === "image" && decodedImage?.url === asset.url
       ? decodedImage.aspect
-      : asset.width && asset.height && Number.isFinite(asset.width / asset.height) && asset.width > 0 && asset.height > 0
-        ? asset.width / asset.height : 16 / 9;
+      : asset.width &&
+          asset.height &&
+          Number.isFinite(asset.width / asset.height) &&
+          asset.width > 0 &&
+          asset.height > 0
+        ? asset.width / asset.height
+        : 16 / 9;
   const date = new Date(asset.createdAt);
   const dateLabel = Number.isNaN(date.valueOf())
     ? copy.unknown
@@ -196,22 +207,18 @@ export function MediaPreview({
       className={`media-preview${fullscreen ? " is-fullscreen" : ""}${embedded ? " is-workbench-preview" : ""}`}
       role={embedded ? "region" : "dialog"}
       aria-label={
-        asset.kind === "video"
-          ? copy.videoPreview
-          : asset.kind === "image"
-            ? copy.imagePreview
-            : copy.audioPreview
+        asset.kind === "video" ? copy.videoPreview : asset.kind === "image" ? copy.imagePreview : copy.audioPreview
       }
       tabIndex={-1}
       style={{ "--preview-aspect": aspect } as CSSProperties}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => {
+      onPointerDown={event => event.stopPropagation()}
+      onClick={event => {
         event.stopPropagation();
         if (event.target === event.currentTarget) onClose(false);
       }}
-      onDoubleClick={(event) => event.stopPropagation()}
-      onKeyDown={(event) => event.stopPropagation()}
-      onWheel={(event) => event.stopPropagation()}
+      onDoubleClick={event => event.stopPropagation()}
+      onKeyDown={event => event.stopPropagation()}
+      onWheel={event => event.stopPropagation()}
     >
       <div className="media-preview-actions">
         <button
@@ -222,7 +229,11 @@ export function MediaPreview({
           disabled={downloading}
           onClick={() => onDownload(asset.id)}
         >
-          {downloading ? <LoaderCircle size={18} className="spin" aria-hidden="true" /> : <ArrowDownToLine size={18} aria-hidden="true" />}
+          {downloading ? (
+            <LoaderCircle size={18} className="spin" aria-hidden="true" />
+          ) : (
+            <ArrowDownToLine size={18} aria-hidden="true" />
+          )}
         </button>
         {onRevealInFinder && (
           <button
@@ -244,7 +255,7 @@ export function MediaPreview({
             src={resolveMediaUrl(asset.url)}
             alt={asset.name}
             draggable={false}
-            onLoad={(event) => {
+            onLoad={event => {
               // The browser's decoded dimensions include EXIF orientation;
               // stored dimensions can be absent or describe the raw raster.
               const { naturalWidth, naturalHeight } = event.currentTarget;
@@ -265,8 +276,7 @@ export function MediaPreview({
             windowFullscreen={windowFullscreen}
             onWindowFullscreen={() => setWindowFullscreen(value => !value)}
             onFullscreen={async () => {
-              if (document.fullscreenElement === root.current)
-                await document.exitFullscreen();
+              if (document.fullscreenElement === root.current) await document.exitFullscreen();
               else await root.current?.requestFullscreen();
             }}
           />
@@ -291,10 +301,18 @@ export function MediaPreview({
         )}
         <div>
           <dt>{copy.model}</dt>
-          <dd className="media-preview-model" title={model}>{model}</dd>
+          <dd className="media-preview-model" title={model}>
+            {model}
+          </dd>
         </div>
         <div>
-          <dt>{asset.source === "import" ? copy.importedOn : asset.source === "recovered" ? copy.recoveredOn : copy.createdOn}</dt>
+          <dt>
+            {asset.source === "import"
+              ? copy.importedOn
+              : asset.source === "recovered"
+                ? copy.recoveredOn
+                : copy.createdOn}
+          </dt>
           <dd>{dateLabel}</dd>
         </div>
         {asset.kind !== "image" && (
@@ -303,10 +321,12 @@ export function MediaPreview({
             <dd>
               {asset.duration === undefined
                 ? copy.unknown
-                : copy.durationSeconds(asset.duration.toLocaleString(locale, {
-                    minimumFractionDigits: 1,
-                    maximumFractionDigits: 1,
-                  }))}
+                : copy.durationSeconds(
+                    asset.duration.toLocaleString(locale, {
+                      minimumFractionDigits: 1,
+                      maximumFractionDigits: 1,
+                    }),
+                  )}
             </dd>
           </div>
         )}
@@ -333,15 +353,22 @@ function EpisodePoster({ asset }: { asset: MediaAsset }) {
   useEffect(() => {
     const element = slot.current;
     if (!element) return;
-    if (typeof IntersectionObserver === "undefined") { setVisible(true); return; }
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting),
-      { root: element.closest(".preview-episode-list"), rootMargin: "100px" });
+    if (typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {
+      root: element.closest(".preview-episode-list"),
+      rootMargin: "100px",
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  return <span ref={slot} className="preview-episode-cover" aria-hidden="true">
-    {visible ? <EpisodePosterImage asset={asset} /> : <Play size={18} />}
-  </span>;
+  return (
+    <span ref={slot} className="preview-episode-cover" aria-hidden="true">
+      {visible ? <EpisodePosterImage asset={asset} /> : <Play size={18} />}
+    </span>
+  );
 }
 type VideoError = "videoPlayRetry" | "videoPlayError" | "videoLoadError" | "fullscreenError";
 
@@ -380,7 +407,9 @@ function PreviewVideo({
   };
   useEffect(() => {
     if (episodesOpen)
-      document.querySelector<HTMLElement>('.preview-episodes [aria-current="true"]')?.scrollIntoView?.({ block: "nearest" });
+      document
+        .querySelector<HTMLElement>('.preview-episodes [aria-current="true"]')
+        ?.scrollIntoView?.({ block: "nearest" });
   }, [episodesOpen, episodes?.currentId]);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
@@ -400,29 +429,32 @@ function PreviewVideo({
     if (autoPlay) {
       let active = true;
       void video.current?.play().catch(cause => {
-        if (active && !(cause instanceof DOMException && cause.name === "AbortError"))
-          setError("videoPlayError");
+        if (active && !(cause instanceof DOMException && cause.name === "AbortError")) setError("videoPlayError");
       });
-      return () => { active = false; };
+      return () => {
+        active = false;
+      };
     }
   }, [asset.id, asset.url, autoPlay]);
   const hasDuration = Number.isFinite(duration) && duration > 0;
   const progress = hasDuration ? Math.min(100, (current / duration) * 100) : 0;
-  const volumePanel = <>
-    <span>{Math.round((muted ? 0 : volume) * 100)}</span>
-    <input
-      type="range"
-      aria-label={copy.volume}
-      min={0}
-      max={1}
-      step={0.01}
-      value={muted ? 0 : volume}
-      onChange={(event) => {
-        video.current!.volume = Number(event.currentTarget.value);
-        video.current!.muted = false;
-      }}
-    />
-  </>;
+  const volumePanel = (
+    <>
+      <span>{Math.round((muted ? 0 : volume) * 100)}</span>
+      <input
+        type="range"
+        aria-label={copy.volume}
+        min={0}
+        max={1}
+        step={0.01}
+        value={muted ? 0 : volume}
+        onChange={event => {
+          video.current!.volume = Number(event.currentTarget.value);
+          video.current!.muted = false;
+        }}
+      />
+    </>
+  );
   const togglePlayback = async () => {
     const player = video.current!;
     setError(undefined);
@@ -432,8 +464,7 @@ function PreviewVideo({
         await player.play();
       } catch (cause) {
         // A quick Pause or closing the viewer can interrupt an in-flight play.
-        if (!(cause instanceof DOMException && cause.name === "AbortError"))
-          setError("videoPlayError");
+        if (!(cause instanceof DOMException && cause.name === "AbortError")) setError("videoPlayError");
       }
     }
   };
@@ -446,13 +477,16 @@ function PreviewVideo({
         playsInline
         preload="metadata"
         aria-label={asset.name}
-        onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
-        onDurationChange={(event) => setDuration(event.currentTarget.duration)}
-        onTimeUpdate={(event) => setCurrent(event.currentTarget.currentTime)}
+        onLoadedMetadata={event => setDuration(event.currentTarget.duration)}
+        onDurationChange={event => setDuration(event.currentTarget.duration)}
+        onTimeUpdate={event => setCurrent(event.currentTarget.currentTime)}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        onEnded={() => { setPlaying(false); onEnded?.(); }}
-        onVolumeChange={(event) => {
+        onEnded={() => {
+          setPlaying(false);
+          onEnded?.();
+        }}
+        onVolumeChange={event => {
           setVolume(event.currentTarget.volume);
           setMuted(event.currentTarget.muted);
         }}
@@ -466,28 +500,41 @@ function PreviewVideo({
           {copy[error]}
         </p>
       )}
-      {episodes && episodesOpen && <Popover label={copy.episodeList} className="preview-episode-popover" onClose={() => onEpisodesOpen(false)}>
-        <section className="preview-episodes" aria-label={copy.episodeList}>
-          <header><strong>{copy.episodes} <span>{copy.episodeCount(episodes.items.length)}</span></strong>
-            <button aria-label={copy.closeEpisodes} onClick={() => onEpisodesOpen(false)}><X size={18} /></button></header>
-          <div className="preview-episode-list">
-            {episodes.items.map((item, index) => <button key={item.id}
-              aria-current={item.id === episodes.currentId ? "true" : undefined}
-              aria-label={copy.playEpisode(index + 1, item.title)}
-              onClick={() => chooseEpisode(item.id)}>
-              <span className="preview-episode-number">{index + 1}</span>
-              {item.asset && <EpisodePoster asset={item.asset} />}
-              <span className="preview-episode-title">{item.title}<small>{item.id === episodes.currentId ? copy.nowPlaying : ""}</small></span>
-              <span className="preview-episode-duration">{item.duration === undefined ? "" : clockTime(item.duration)}</span>
-            </button>)}
-          </div>
-        </section>
-      </Popover>}
-      <div
-        className="preview-video-controls"
-        role="group"
-        aria-label={copy.videoControls}
-      >
+      {episodes && episodesOpen && (
+        <Popover label={copy.episodeList} className="preview-episode-popover" onClose={() => onEpisodesOpen(false)}>
+          <section className="preview-episodes" aria-label={copy.episodeList}>
+            <header>
+              <strong>
+                {copy.episodes} <span>{copy.episodeCount(episodes.items.length)}</span>
+              </strong>
+              <button aria-label={copy.closeEpisodes} onClick={() => onEpisodesOpen(false)}>
+                <X size={18} />
+              </button>
+            </header>
+            <div className="preview-episode-list">
+              {episodes.items.map((item, index) => (
+                <button
+                  key={item.id}
+                  aria-current={item.id === episodes.currentId ? "true" : undefined}
+                  aria-label={copy.playEpisode(index + 1, item.title)}
+                  onClick={() => chooseEpisode(item.id)}
+                >
+                  <span className="preview-episode-number">{index + 1}</span>
+                  {item.asset && <EpisodePoster asset={item.asset} />}
+                  <span className="preview-episode-title">
+                    {item.title}
+                    <small>{item.id === episodes.currentId ? copy.nowPlaying : ""}</small>
+                  </span>
+                  <span className="preview-episode-duration">
+                    {item.duration === undefined ? "" : clockTime(item.duration)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        </Popover>
+      )}
+      <div className="preview-video-controls" role="group" aria-label={copy.videoControls}>
         <button
           type="button"
           aria-label={playing ? copy.pause : copy.play}
@@ -496,18 +543,28 @@ function PreviewVideo({
           title={playing ? copy.pauseShortcut : copy.playShortcut}
           onClick={() => void togglePlayback()}
         >
-          {playing ? (
-            <Pause size={16} fill="currentColor" />
-          ) : (
-            <Play size={16} fill="currentColor" />
-          )}
+          {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
         </button>
-        {episodes && <>
-          <button aria-label={copy.previousEpisode} title={copy.previousEpisode} disabled={episodeIndex <= 0}
-            onClick={() => chooseEpisode(episodes.items[episodeIndex - 1].id)}><SkipBack size={16} /></button>
-          <button aria-label={copy.nextEpisode} title={copy.nextEpisode} disabled={episodeIndex < 0 || episodeIndex >= episodes.items.length - 1}
-            onClick={() => chooseEpisode(episodes.items[episodeIndex + 1].id)}><SkipForward size={16} /></button>
-        </>}
+        {episodes && (
+          <>
+            <button
+              aria-label={copy.previousEpisode}
+              title={copy.previousEpisode}
+              disabled={episodeIndex <= 0}
+              onClick={() => chooseEpisode(episodes.items[episodeIndex - 1].id)}
+            >
+              <SkipBack size={16} />
+            </button>
+            <button
+              aria-label={copy.nextEpisode}
+              title={copy.nextEpisode}
+              disabled={episodeIndex < 0 || episodeIndex >= episodes.items.length - 1}
+              onClick={() => chooseEpisode(episodes.items[episodeIndex + 1].id)}
+            >
+              <SkipForward size={16} />
+            </button>
+          </>
+        )}
         <input
           type="range"
           className="preview-video-seek"
@@ -519,11 +576,8 @@ function PreviewVideo({
           value={hasDuration ? Math.min(current, duration) : 0}
           disabled={!hasDuration}
           style={{ "--progress": `${progress}%` } as CSSProperties}
-          onChange={(event) => {
-            const time = Math.max(
-              0,
-              Math.min(duration, Number(event.currentTarget.value)),
-            );
+          onChange={event => {
+            const time = Math.max(0, Math.min(duration, Number(event.currentTarget.value)));
             video.current!.currentTime = time;
             setCurrent(time);
           }}
@@ -532,13 +586,27 @@ function PreviewVideo({
           {clockTime(current)} / {clockTime(duration)}
         </span>
         <PlaybackSpeed player={video} />
-        {episodes && <button className="preview-episode-toggle" data-episode-toggle data-popover-anchor
-          aria-label={copy.episodes} aria-expanded={episodesOpen} onClick={() => onEpisodesOpen(!episodesOpen)}>
-          <ListVideo size={17} /><span>{copy.episodePosition(episodeIndex + 1, episodes.items.length)}</span>
-        </button>}
+        {episodes && (
+          <button
+            className="preview-episode-toggle"
+            data-episode-toggle
+            data-popover-anchor
+            aria-label={copy.episodes}
+            aria-expanded={episodesOpen}
+            onClick={() => onEpisodesOpen(!episodesOpen)}
+          >
+            <ListVideo size={17} />
+            <span>{copy.episodePosition(episodeIndex + 1, episodes.items.length)}</span>
+          </button>
+        )}
         <div className="preview-video-volume">
-          {volumeOpen ? <Popover label={copy.volume} className="preview-volume-popover" onClose={() => setVolumeOpen(false)}>{volumePanel}</Popover>
-            : <div className="preview-volume-popover is-closed">{volumePanel}</div>}
+          {volumeOpen ? (
+            <Popover label={copy.volume} className="preview-volume-popover" onClose={() => setVolumeOpen(false)}>
+              {volumePanel}
+            </Popover>
+          ) : (
+            <div className="preview-volume-popover is-closed">{volumePanel}</div>
+          )}
           <button
             type="button"
             data-popover-anchor
@@ -553,11 +621,7 @@ function PreviewVideo({
               } else player.muted = !player.muted;
             }}
           >
-            {muted || volume === 0 ? (
-              <VolumeX size={16} />
-            ) : (
-              <Volume2 size={16} />
-            )}
+            {muted || volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </button>
         </div>
         <button

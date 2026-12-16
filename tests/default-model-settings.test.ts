@@ -90,7 +90,7 @@ describe("default ASR, LLM, and Agent settings", () => {
     const models = new LocalAsrModels({
       runtimeRoot,
       dataRoot,
-      fetch: async (input) => {
+      fetch: async input => {
         requestedUrls.push(String(input));
         throw new Error("stop-after-request-check");
       },

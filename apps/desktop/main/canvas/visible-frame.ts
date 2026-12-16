@@ -14,7 +14,8 @@ export async function persistVisibleFrame(
   input: { time: number; png: Uint8Array },
   assetRoot: string,
 ): Promise<MediaAsset> {
-  const frames = asset.kind === "video" ? { duration: asset.duration, width: asset.width, height: asset.height } : undefined;
+  const frames =
+    asset.kind === "video" ? { duration: asset.duration, width: asset.width, height: asset.height } : undefined;
   if (
     !frames ||
     !Number.isFinite(frames.duration) ||
@@ -26,43 +27,34 @@ export async function persistVisibleFrame(
     frames.width! * frames.height! > MAX_PIXELS ||
     !input ||
     typeof input !== "object" ||
-    Object.keys(input).some((key) => key !== "time" && key !== "png") ||
+    Object.keys(input).some(key => key !== "time" && key !== "png") ||
     !Number.isFinite(input.time) ||
     input.time < 0 ||
     input.time > frames.duration!
   )
     throw new Error("当前帧来源、视频尺寸或时间无效");
-  if (
-    !(input.png instanceof Uint8Array) ||
-    input.png.byteLength > MAX_PNG_BYTES
-  )
+  if (!(input.png instanceof Uint8Array) || input.png.byteLength > MAX_PNG_BYTES)
     throw new Error("当前帧必须是 PNG 字节，且不能超过 64 MiB");
   // Own a byte snapshot before any await; the caller cannot mutate its backing
   // buffer between signature validation, metadata inspection and full decoding.
   const bytes = Buffer.from(input.png);
-  if (
-    bytes.length < PNG_SIGNATURE.length ||
-    !bytes.subarray(0, 8).equals(PNG_SIGNATURE)
-  )
+  if (bytes.length < PNG_SIGNATURE.length || !bytes.subarray(0, 8).equals(PNG_SIGNATURE))
     throw new Error("当前帧不是有效的 PNG 图片");
 
   const root = await fs.realpath(assetRoot);
   const source = await fs.realpath(asset.path);
-  if (!source.startsWith(`${root}${path.sep}`))
-    throw new Error("只能保存项目素材目录内的视频当前帧");
+  if (!source.startsWith(`${root}${path.sep}`)) throw new Error("只能保存项目素材目录内的视频当前帧");
   const stat = await fs.stat(source);
   if (!stat.isFile() || stat.size <= 0 || stat.size > 4 * 1024 ** 3)
     throw new Error("源视频为空、不是文件，或超过 4GB 限制");
 
   const options = { limitInputPixels: MAX_PIXELS, failOn: "warning" as const };
   const metadata = await sharp(bytes, options).metadata();
-  if (metadata.format !== "png" || (metadata.pages ?? 1) !== 1)
-    throw new Error("当前帧必须是单帧 PNG 图片");
+  if (metadata.format !== "png" || (metadata.pages ?? 1) !== 1) throw new Error("当前帧必须是单帧 PNG 图片");
   const matchesDimensions =
     (metadata.width === frames.width && metadata.height === frames.height) ||
     (metadata.width === frames.height && metadata.height === frames.width);
-  if (!matchesDimensions)
-    throw new Error("当前帧尺寸与来源视频不符，请重新打开预览");
+  if (!matchesDimensions) throw new Error("当前帧尺寸与来源视频不符，请重新打开预览");
 
   const temporary = await fs.mkdtemp(path.join(root, ".visible-frame-"));
   try {

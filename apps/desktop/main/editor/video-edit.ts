@@ -6,38 +6,17 @@ import { importAsset, runMedia, h264EncoderArgs } from "../media/media";
 
 // The editor only accepts owned video files, never a playlist or a URL that can
 // make FFmpeg fetch another local/remote resource while inspecting its contents.
-const localVideoInput = [
-  "-protocol_whitelist",
-  "file",
-  "-format_whitelist",
-  "mov,matroska,webm",
-];
+const localVideoInput = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm"];
 
-export async function extractVideoAudio(
-  asset: MediaAsset,
-  assetRoot: string,
-): Promise<MediaAsset> {
+export async function extractVideoAudio(asset: MediaAsset, assetRoot: string): Promise<MediaAsset> {
   if (asset.kind !== "video") throw new Error("请选择视频素材");
   const root = await fs.realpath(assetRoot);
   const source = await fs.realpath(asset.path);
-  if (!source.startsWith(`${root}${path.sep}`))
-    throw new Error("只能提取项目素材目录内的视频");
+  if (!source.startsWith(`${root}${path.sep}`)) throw new Error("只能提取项目素材目录内的视频");
   const metadata = JSON.parse(
-    await runMedia("ffprobe", [
-      "-v",
-      "error",
-      ...localVideoInput,
-      "-show_streams",
-      "-of",
-      "json",
-      source,
-    ]),
+    await runMedia("ffprobe", ["-v", "error", ...localVideoInput, "-show_streams", "-of", "json", source]),
   );
-  if (
-    !metadata.streams?.some(
-      (stream: { codec_type: string }) => stream.codec_type === "audio",
-    )
-  )
+  if (!metadata.streams?.some((stream: { codec_type: string }) => stream.codec_type === "audio"))
     throw new Error("这个视频没有音轨，无法提取音频。");
   const temporary = await fs.mkdtemp(path.join(root, ".video-audio-"));
   try {
@@ -78,7 +57,7 @@ export async function trimVideoAsset(
     asset.kind !== "video" ||
     !input ||
     typeof input !== "object" ||
-    Object.keys(input).some((key) => key !== "in" && key !== "out") ||
+    Object.keys(input).some(key => key !== "in" && key !== "out") ||
     !Number.isFinite(input.in) ||
     !Number.isFinite(input.out) ||
     input.in < 0 ||
@@ -86,14 +65,11 @@ export async function trimVideoAsset(
     !Number.isFinite(asset.duration) ||
     input.out > asset.duration!
   )
-    throw new Error(
-      `裁切范围无效：起点不能小于 0，终点不能超过视频时长，至少保留 ${MIN_VIDEO_CLIP_SECONDS} 秒`,
-    );
+    throw new Error(`裁切范围无效：起点不能小于 0，终点不能超过视频时长，至少保留 ${MIN_VIDEO_CLIP_SECONDS} 秒`);
 
   const root = await fs.realpath(assetRoot);
   const source = await fs.realpath(asset.path);
-  if (!source.startsWith(`${root}${path.sep}`))
-    throw new Error("只能裁切项目素材目录内的视频");
+  if (!source.startsWith(`${root}${path.sep}`)) throw new Error("只能裁切项目素材目录内的视频");
   const stat = await fs.stat(source);
   if (!stat.isFile() || !stat.size || stat.size > 4 * 1024 ** 3)
     throw new Error("源视频为空、不是文件，或超过 4GB 限制");
@@ -112,11 +88,7 @@ export async function trimVideoAsset(
   );
   const duration = Number(metadata.format?.duration);
   const streams: { codec_type?: string }[] = metadata.streams ?? [];
-  if (
-    !streams.some((stream) => stream.codec_type === "video") ||
-    !Number.isFinite(duration) ||
-    input.out > duration
-  )
+  if (!streams.some(stream => stream.codec_type === "video") || !Number.isFinite(duration) || input.out > duration)
     throw new Error("源视频实际时长与裁切范围不符，请重新导入素材");
 
   const temporary = await fs.mkdtemp(path.join(root, ".video-trim-"));
@@ -144,7 +116,7 @@ export async function trimVideoAsset(
       "-1",
       "-vf",
       "pad=ceil(iw/2)*2:ceil(ih/2)*2",
-      ...await h264EncoderArgs({preset: "fast", crf: 20, pixFmt: "yuv420p"}),
+      ...(await h264EncoderArgs({ preset: "fast", crf: 20, pixFmt: "yuv420p" })),
       "-c:a",
       "aac",
       "-movflags",

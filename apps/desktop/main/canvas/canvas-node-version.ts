@@ -5,7 +5,9 @@ import { canvasHtmlContent } from "../../../../packages/shared/domain/canvas-htm
 export { canvasNodeAncestors } from "../../../../packages/shared/domain/canvas-node-snapshot";
 
 export function canvasNodeVersion(project: Project, node: CanvasNode) {
-  return createHash("sha256").update(JSON.stringify(canvasNodeSnapshot(project, node))).digest("hex");
+  return createHash("sha256")
+    .update(JSON.stringify(canvasNodeSnapshot(project, node)))
+    .digest("hex");
 }
 
 export function canvasHtmlRevision(html: NonNullable<CanvasNode["html"]>) {

@@ -82,7 +82,7 @@ export function shareMediaAssetId(node: CanvasNode): string | undefined {
 }
 
 export function resolveShareSelection(project: Project, nodeIds: readonly string[]): CanvasNode[] {
-  const byId = new Map(project.nodes.map((node) => [node.id, node]));
+  const byId = new Map(project.nodes.map(node => [node.id, node]));
   const children = new Map<string, CanvasNode[]>();
   for (const node of project.nodes) {
     if (!node.parentId) continue;
@@ -104,7 +104,7 @@ export function resolveShareSelection(project: Project, nodeIds: readonly string
     if (node) visit(id, (children.get(id)?.length ?? 0) > 0);
   }
   if (!included.size) throw new Error("分享的节点已全部删除");
-  return project.nodes.filter((node) => included.has(node.id));
+  return project.nodes.filter(node => included.has(node.id));
 }
 
 /**
@@ -120,11 +120,10 @@ export function buildShareManifest(
   createdAt = new Date().toISOString(),
   options: ShareManifestOptions = {},
 ): ShareManifest {
-  const selectedNodes = options.scope === "selection"
-    ? resolveShareSelection(project, options.nodeIds ?? [])
-    : project.nodes;
-  const selectedIds = new Set(selectedNodes.map((node) => node.id));
-  const nodes = selectedNodes.map<ShareManifestNode>((node) => {
+  const selectedNodes =
+    options.scope === "selection" ? resolveShareSelection(project, options.nodeIds ?? []) : project.nodes;
+  const selectedIds = new Set(selectedNodes.map(node => node.id));
+  const nodes = selectedNodes.map<ShareManifestNode>(node => {
     const result: ShareManifestNode = {
       id: node.id,
       kind: node.kind,
@@ -139,10 +138,15 @@ export function buildShareManifest(
     if (node.noteColor !== undefined) result.noteColor = node.noteColor;
     if (node.textStyle !== undefined) result.textStyle = node.textStyle;
     if (node.textFormat !== undefined) result.textFormat = node.textFormat;
-    if (node.textAppearance !== undefined) result.textAppearance = { theme: node.textAppearance.theme, fontSize: node.textAppearance.fontSize };
+    if (node.textAppearance !== undefined)
+      result.textAppearance = { theme: node.textAppearance.theme, fontSize: node.textAppearance.fontSize };
     if (node.collapsed) result.collapsed = true;
     const bundle = options.htmlBundles?.get(node.id);
-    if (bundle !== undefined) result.html = { bundle, ...(options.htmlPosters?.get(node.id) ? { poster: options.htmlPosters.get(node.id) } : {}) };
+    if (bundle !== undefined)
+      result.html = {
+        bundle,
+        ...(options.htmlPosters?.get(node.id) ? { poster: options.htmlPosters.get(node.id) } : {}),
+      };
     const mediaAssetId = shareMediaAssetId(node);
     if (mediaAssetId !== undefined) {
       const asset = media.get(mediaAssetId);
@@ -152,12 +156,13 @@ export function buildShareManifest(
   });
 
   const edges = project.edges
-    .filter((edge) => selectedIds.has(edge.source) && selectedIds.has(edge.target))
+    .filter(edge => selectedIds.has(edge.source) && selectedIds.has(edge.target))
     .map<ShareManifestEdge>((edge: CanvasEdge) => ({ id: edge.id, from: edge.source, to: edge.target }));
 
-  const viewport = options.scope === "selection"
-    ? fitViewport(selectedNodes, options.viewportSize ?? { width: 800, height: 600 }, options.viewportPadding ?? 80)
-    : { x: project.viewport.x, y: project.viewport.y, zoom: project.viewport.zoom };
+  const viewport =
+    options.scope === "selection"
+      ? fitViewport(selectedNodes, options.viewportSize ?? { width: 800, height: 600 }, options.viewportPadding ?? 80)
+      : { x: project.viewport.x, y: project.viewport.y, zoom: project.viewport.zoom };
 
   return {
     kind: "openkino-share",

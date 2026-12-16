@@ -14,7 +14,9 @@ import {
 import {
   needsCompositionPixels,
   renderCompositionPixels,
-  compositionTrackingFrame, sourceMap, type CompositionSubjects,
+  compositionTrackingFrame,
+  sourceMap,
+  type CompositionSubjects,
 } from "./composition-effects";
 import {
   codeDraftSchema,
@@ -23,11 +25,11 @@ import {
   type CodeDraft,
 } from "../../../../packages/shared/media/code-draft";
 import { dualBackgroundMatte } from "../../../../packages/shared/media/dual-background-matte";
-import {timed, type CompositionTiming} from './composition-profile';
-import {compositionFrameStream} from './composition-frame-stream';
-import {renderCompositionParallel,compositionParallelRanges} from './composition-parallel';
-import {compositionKernels,compositionKernelBackend} from './composition-kernels';
-import {powerSaveBlocker} from 'electron';
+import { timed, type CompositionTiming } from "./composition-profile";
+import { compositionFrameStream } from "./composition-frame-stream";
+import { renderCompositionParallel, compositionParallelRanges } from "./composition-parallel";
+import { compositionKernels, compositionKernelBackend } from "./composition-kernels";
+import { powerSaveBlocker } from "electron";
 import { runMedia, h264EncoderArgs } from "../media/media";
 import {
   compositionTiming,
@@ -42,12 +44,16 @@ import {
   compositionRenderRequestSchema,
   type CompositionRenderRequest,
 } from "../../../../packages/shared/media/composition/render";
-import {
-  prepareCompositionAudio,
-  measureCompositionAudio,
-} from "./composition-audio";
+import { prepareCompositionAudio, measureCompositionAudio } from "./composition-audio";
 import { openBrowserDraft } from "../canvas/browser-draft-renderer";
-import { assertCompositionSpace, checkCompositionVolumes, estimateCompositionSpace, isDiskFull, CompositionDiskFull, peakCompositionSourceBytes } from "./composition-resources";
+import {
+  assertCompositionSpace,
+  checkCompositionVolumes,
+  estimateCompositionSpace,
+  isDiskFull,
+  CompositionDiskFull,
+  peakCompositionSourceBytes,
+} from "./composition-resources";
 import { compositionCache } from "./composition-cache";
 
 export type CompositionFrames = {
@@ -60,7 +66,7 @@ export type CompositionFrames = {
   warmupFrames?: number;
   reusedFrames?: number;
   raw?: { file: string; width: number; height: number };
-  stream?: {width:number;height:number;readFrame:(frame:number)=>Promise<Buffer>;close:()=>Promise<void>};
+  stream?: { width: number; height: number; readFrame: (frame: number) => Promise<Buffer>; close: () => Promise<void> };
 };
 export type CompositionInputs = {
   assets: Readonly<Record<string, string>>;
@@ -78,8 +84,7 @@ export type CompositionInputs = {
   sourceColors?: Readonly<Record<string, string | undefined>>;
 };
 const localPath = (file: string) => {
-  if (!path.isAbsolute(file) || file.includes("\0"))
-    throw new Error("合成输入输出必须使用本地绝对路径");
+  if (!path.isAbsolute(file) || file.includes("\0")) throw new Error("合成输入输出必须使用本地绝对路径");
   return file;
 };
 /** Every visual boundary is rounded once to the output frame grid. */
@@ -89,19 +94,9 @@ export function buildCompositionGraph(
 ): { args: string[]; filterGraph: string } {
   const doc = compositionDocumentSchema.parse(input);
   if (needsCompositionPixels(doc) && !inputs.precomposedVideo)
-    throw new Error(
-      "新合成效果需要逐帧处理；请使用 renderComposition 或提供 precomposedVideo",
-    );
+    throw new Error("新合成效果需要逐帧处理；请使用 renderComposition 或提供 precomposedVideo");
   const request = { preview: inputs.preview, ...inputs.request };
-  const {
-    fps,
-    frames,
-    duration,
-    width,
-    height,
-    start: rangeStart,
-    fullDuration,
-  } = compositionTiming(doc, request);
+  const { fps, frames, duration, width, height, start: rangeStart, fullDuration } = compositionTiming(doc, request);
   const fullFrames = Math.round(fullDuration * fps);
   const rangeStartFrame = Math.round(rangeStart * fps);
   const rangeEndFrame = Math.min(fullFrames, rangeStartFrame + frames);
@@ -112,8 +107,7 @@ export function buildCompositionGraph(
   let index = 0,
     cursor = 0;
   const asset = (id: string) => {
-    if (!Object.hasOwn(inputs.assets, id))
-      throw new Error(`合成素材未解析：${id}`);
+    if (!Object.hasOwn(inputs.assets, id)) throw new Error(`合成素材未解析：${id}`);
     return localPath(inputs.assets[id]);
   };
   const blank = (count: number) => {
@@ -137,9 +131,7 @@ export function buildCompositionGraph(
       "-i",
       inputs.precomposedStream ? "pipe:0" : localPath(inputs.precomposedVideo),
     );
-    filters.push(
-      `[${index++}:v:0]trim=end_frame=${frames},setpts=PTS-STARTPTS,setsar=1[base]`,
-    );
+    filters.push(`[${index++}:v:0]trim=end_frame=${frames},setpts=PTS-STARTPTS,setsar=1[base]`);
   } else {
     // Retain the global frame clock (including seeded grain) without decoding
     // footage before the selection. Per-shot effects still use their original clock.
@@ -205,27 +197,18 @@ export function buildCompositionGraph(
           `hue=s=${shot.grade.saturation ?? 1}`,
         );
       if (selectedStart !== start || selectedEnd !== end)
-        chain.push(
-          `trim=start_frame=${selectedStart - start}:end_frame=${selectedEnd - start}`,
-          "setpts=PTS-STARTPTS",
-        );
+        chain.push(`trim=start_frame=${selectedStart - start}:end_frame=${selectedEnd - start}`, "setpts=PTS-STARTPTS");
       chain.push("setsar=1", "format=yuv420p");
       filters.push(`${chain.join(",")}[${label}]`);
       segments.push(`[${label}]`);
     }
     blank(rangeEndFrame - cursor);
-    filters.push(
-      `${segments.join("")}concat=n=${segments.length}:v=1:a=0[base]`,
-    );
+    filters.push(`${segments.join("")}concat=n=${segments.length}:v=1:a=0[base]`);
   }
   filters.push(`[base]settb=expr=1/${fps},setpts=N[timedBase]`);
   let video = "timedBase";
-  if (!inputs.precomposedVideo && typeof doc.finish.grain === 'number' && doc.finish.grain > 0) {
-    const chain = [
-      ...(doc.finish.grain
-        ? [`noise=alls=${doc.finish.grain}:allf=t+u:all_seed=1`]
-        : []),
-    ];
+  if (!inputs.precomposedVideo && typeof doc.finish.grain === "number" && doc.finish.grain > 0) {
+    const chain = [...(doc.finish.grain ? [`noise=alls=${doc.finish.grain}:allf=t+u:all_seed=1`] : [])];
     filters.push(`[${video}]${chain.join(",")}[finish]`);
     video = "finish";
   }
@@ -233,27 +216,15 @@ export function buildCompositionGraph(
     if (inputs.precomposedVideo) return;
     let start = Math.round(graphic.start * fps);
     const end = Math.round(graphic.end * fps);
-    if (
-      end <= Math.round(rangeStart * fps) ||
-      start >= Math.round((rangeStart + duration) * fps)
-    )
-      return;
+    if (end <= Math.round(rangeStart * fps) || start >= Math.round((rangeStart + duration) * fps)) return;
     if (end === start) return;
-    const sequence =
-      inputs.graphics?.[i] ??
-      (graphic.source.kind === "png_sequence" ? graphic.source : undefined);
+    const sequence = inputs.graphics?.[i] ?? (graphic.source.kind === "png_sequence" ? graphic.source : undefined);
     if (!sequence) throw new Error(`代码图形帧未解析：${i}`);
-    start += Math.round(
-      (("timeOffset" in sequence ? sequence.timeOffset : 0) ?? 0) * fps,
-    );
-    if (
-      !Number.isSafeInteger(sequence.startFrame ?? 0) ||
-      (sequence.startFrame ?? 0) < 0
-    )
+    start += Math.round((("timeOffset" in sequence ? sequence.timeOffset : 0) ?? 0) * fps);
+    if (!Number.isSafeInteger(sequence.startFrame ?? 0) || (sequence.startFrame ?? 0) < 0)
       throw new Error("图形起始帧无效");
     const sequenceFps = "fps" in sequence ? (sequence.fps ?? doc.fps) : doc.fps;
-    if (!Number.isFinite(sequenceFps) || sequenceFps <= 0)
-      throw new Error("图形序列帧率无效");
+    if (!Number.isFinite(sequenceFps) || sequenceFps <= 0) throw new Error("图形序列帧率无效");
     const raw = "raw" in sequence ? sequence.raw : undefined;
     args.push(
       "-protocol_whitelist",
@@ -325,9 +296,7 @@ export function buildCompositionGraph(
       const length = Math.min(
         fullDuration - audio.start,
         (audio.end ?? fullDuration) - audio.start,
-        audio.srcOut === undefined
-          ? Infinity
-          : audio.srcOut - (audio.srcIn ?? 0),
+        audio.srcOut === undefined ? Infinity : audio.srcOut - (audio.srcIn ?? 0),
       );
       if (length <= 0) return;
       args.push(
@@ -350,10 +319,7 @@ export function buildCompositionGraph(
         `volume=${audio.gain ?? 1}`,
       ];
       if (audio.fadeIn) chain.push(`afade=t=in:st=0:d=${audio.fadeIn}`);
-      if (audio.fadeOut)
-        chain.push(
-          `afade=t=out:st=${Math.max(0, length - audio.fadeOut)}:d=${audio.fadeOut}`,
-        );
+      if (audio.fadeOut) chain.push(`afade=t=out:st=${Math.max(0, length - audio.fadeOut)}:d=${audio.fadeOut}`);
       chain.push(`adelay=${Math.round(audio.start * 48000)}S:all=1`);
       filters.push(`${chain.join(",")}[a${i}]`);
       audioLabels.push(`[a${i}]`);
@@ -363,13 +329,8 @@ export function buildCompositionGraph(
     // Leave extra headroom for AAC inter-sample reconstruction at every
     // final audio exit, including the direct (non-parallel) renderer.
     const limit = 10 ** (Math.min(tp, -2) / 20);
-    if (
-      doc.finish.audioMastering?.mode === "normalize" ||
-      (!doc.finish.audioMastering && doc.finish.loudness)
-    )
-      throw Error(
-        "normalize requires full-film two-pass audio; use renderComposition",
-      );
+    if (doc.finish.audioMastering?.mode === "normalize" || (!doc.finish.audioMastering && doc.finish.loudness))
+      throw Error("normalize requires full-film two-pass audio; use renderComposition");
     // Every final AAC exit uses the same conservative oversampled limiter,
     // including preserve/default mixes whose source is a video's embedded
     // audio track.
@@ -392,14 +353,7 @@ export function buildCompositionGraph(
     String(duration),
     "-r",
     String(fps),
-    ...(inputs.videoEncoderArgs ?? [
-      "-c:v",
-      "h264_videotoolbox",
-      "-allow_sw",
-      "1",
-      "-q:v",
-      "85",
-    ]),
+    ...(inputs.videoEncoderArgs ?? ["-c:v", "h264_videotoolbox", "-allow_sw", "1", "-q:v", "85"]),
     "-colorspace",
     "bt709",
     "-color_primaries",
@@ -410,10 +364,7 @@ export function buildCompositionGraph(
     "tv",
     ...((inputs.videoEncoderArgs ?? []).includes("prores_ks")
       ? []
-      : [
-          "-bsf:v",
-          "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1",
-        ]),
+      : ["-bsf:v", "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1"]),
     "-pix_fmt",
     inputs.pixelFormat ?? "yuv420p",
     "-c:a",
@@ -433,7 +384,7 @@ export function buildCompositionGraph(
 /** Local frame adapter; node lookup/authorization stays with the caller. */
 export async function renderCodeDraftFrames(options: {
   profile?: CompositionTiming;
-  frameData?:{key:string;at:(localTime:number)=>unknown};
+  frameData?: { key: string; at: (localTime: number) => unknown };
   draft: CodeDraft;
   images?: ReadonlyMap<string, string>;
   dir: string;
@@ -444,7 +395,7 @@ export async function renderCodeDraftFrames(options: {
   startTick?: number;
   format?: "png" | "raw" | "stream";
   /** Internal bounded consumer; never persisted in a document or public tool. */
-  consumeFrame?: (frame:number,pixels:Buffer)=>Promise<void>;
+  consumeFrame?: (frame: number, pixels: Buffer) => Promise<void>;
   cacheDir?: string;
   cacheMaxBytes?: number;
   cacheVersion?: string;
@@ -454,17 +405,10 @@ export async function renderCodeDraftFrames(options: {
   onWarmupProgress?: (done: number) => void;
 }): Promise<CompositionFrames> {
   const controller = new AbortController(),
-    signal = options.signal
-      ? AbortSignal.any([options.signal, controller.signal])
-      : controller.signal;
+    signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
   const draft = codeDraftSchema.parse(options.draft),
     images = options.images ?? new Map<string, string>();
-  if (
-    !Number.isFinite(options.fps) ||
-    options.fps <= 0 ||
-    !Number.isFinite(options.duration) ||
-    options.duration <= 0
-  )
+  if (!Number.isFinite(options.fps) || options.fps <= 0 || !Number.isFinite(options.duration) || options.duration <= 0)
     throw new Error("图形帧时长或帧率无效");
   if (
     !Number.isSafeInteger(Math.round(options.duration * options.fps)) ||
@@ -475,8 +419,7 @@ export async function renderCodeDraftFrames(options: {
   signal?.throwIfAborted();
   const count = Math.round(options.duration * options.fps),
     startTime = options.startTime ?? 0;
-  if (!Number.isFinite(startTime) || startTime < 0)
-    throw Error("图层局部时间无效");
+  if (!Number.isFinite(startTime) || startTime < 0) throw Error("图层局部时间无效");
   if (
     (options.timeBase === undefined) !== (options.startTick === undefined) ||
     (options.timeBase !== undefined &&
@@ -489,14 +432,11 @@ export async function renderCodeDraftFrames(options: {
   // Native glyph raster caches can depend on skipped preceding frames. Keep
   // a layer's timeline serial by default; distinct jobs/layers may still run concurrently.
   const concurrency = options.concurrency ?? 1;
-  if (!Number.isSafeInteger(concurrency) || concurrency < 1)
-    throw Error("图形并发必须是正整数");
+  if (!Number.isSafeInteger(concurrency) || concurrency < 1) throw Error("图形并发必须是正整数");
   const cacheKey = contentHash({
     draft,
     version: options.cacheVersion,
-    images: [...images]
-      .map(([id, url]) => [id, createHash("sha256").update(url).digest("hex")])
-      .sort(),
+    images: [...images].map(([id, url]) => [id, createHash("sha256").update(url).digest("hex")]).sort(),
     renderer: COMPOSITION_RENDERER_VERSION,
     host: {
       platform: process.platform,
@@ -507,13 +447,21 @@ export async function renderCodeDraftFrames(options: {
     captureWorkers: draft.browser ? concurrency : 1,
     glyphHistory: "sequential-v1",
     rasterTimeBase: options.timeBase ?? options.fps,
-    frameData:options.frameData?.key,
+    frameData: options.frameData?.key,
   });
-  if(options.format==='stream')return compositionFrameStream({dir:options.dir,width:draft.width,height:draft.height,fps:options.fps,timeOffset:startTime,count,signal,
-    produce:(consumeFrame,signal)=>renderCodeDraftFrames({...options,format:'raw',concurrency:1,consumeFrame,signal})});
-  const cache = options.cacheDir
-    ? path.join(options.cacheDir, "graphics", cacheKey)
-    : undefined;
+  if (options.format === "stream")
+    return compositionFrameStream({
+      dir: options.dir,
+      width: draft.width,
+      height: draft.height,
+      fps: options.fps,
+      timeOffset: startTime,
+      count,
+      signal,
+      produce: (consumeFrame, signal) =>
+        renderCodeDraftFrames({ ...options, format: "raw", concurrency: 1, consumeFrame, signal }),
+    });
+  const cache = options.cacheDir ? path.join(options.cacheDir, "graphics", cacheKey) : undefined;
   const zip = promisify(deflate),
     unzip = promisify(inflate),
     size = draft.width * draft.height * 4;
@@ -523,8 +471,7 @@ export async function renderCodeDraftFrames(options: {
     await compositionCache(options.cacheDir).refresh();
     await compositionCache(options.cacheDir).trim(options.cacheMaxBytes);
   }
-  if (options.format === "raw"&&!options.consumeFrame)
-    await assertCompositionSpace(options.dir, count * size);
+  if (options.format === "raw" && !options.consumeFrame) await assertCompositionSpace(options.dir, count * size);
   const renderers: { close: () => void }[] = [];
   let next = 0,
     done = 0,
@@ -549,13 +496,13 @@ export async function renderCodeDraftFrames(options: {
     ]);
   }
   const rawFile = path.join(options.dir, "frames.rgba"),
-    raw = options.format === "raw"&&!options.consumeFrame ? await fs.open(rawFile, "wx") : undefined;
+    raw = options.format === "raw" && !options.consumeFrame ? await fs.open(rawFile, "wx") : undefined;
   const generatedFiles = new Set<string>(raw ? [rawFile] : []);
   let complete = false;
   try {
     const worker = async () => {
       let renderer: Awaited<ReturnType<typeof openBrowserDraft>> | undefined;
-      let lastRgba:Buffer|undefined;
+      let lastRgba: Buffer | undefined;
       let glyphTick = 0;
       const historyFps = options.timeBase ?? options.fps;
       for (;;) {
@@ -566,13 +513,10 @@ export async function renderCodeDraftFrames(options: {
           options.timeBase !== undefined && options.startTick !== undefined
             ? options.timeBase === options.fps
               ? (options.startTick + frame) / options.timeBase
-              : (options.startTick + (frame * options.timeBase) / options.fps) /
-                options.timeBase
+              : (options.startTick + (frame * options.timeBase) / options.fps) / options.timeBase
             : startTime + frame / options.fps;
         const time = Math.min(sampleTime, draft.duration),
-          cached = cache
-            ? path.join(cache, `${time.toPrecision(17)}.rgba.deflate`)
-            : undefined;
+          cached = cache ? path.join(cache, `${time.toPrecision(17)}.rgba.deflate`) : undefined;
         let rgba: Buffer | undefined;
         if (cached) {
           try {
@@ -597,96 +541,104 @@ export async function renderCodeDraftFrames(options: {
             // a sequential film render as well as warm-cache stills do.
             while (glyphTick / historyFps < time - 1e-9) {
               signal?.throwIfAborted();
-              if(options.frameData)await renderer.setCompositionData(options.frameData.at(glyphTick/historyFps));
+              if (options.frameData) await renderer.setCompositionData(options.frameData.at(glyphTick / historyFps));
               for (const background of ["#000000", "#ffffff"] as const) {
-                if (renderer.rgb)
-                  await renderer.rgb(glyphTick / historyFps, background);
+                if (renderer.rgb) await renderer.rgb(glyphTick / historyFps, background);
                 else await renderer.png(glyphTick / historyFps, background);
               }
               glyphTick++;
               options.onWarmupProgress?.(++warmupFrames);
             }
             captures = [];
-            if(options.frameData)await renderer.setCompositionData(options.frameData.at(time));
-            const unchanged=await renderer.unchanged?.(time);
-            if(unchanged&&lastRgba){rgba=lastRgba;capturedFrames--;reusedFrames++;}
-            // Keep both matte passes on the same surface and glyph raster state.
-            if(!rgba)for (const background of ["#000000", "#ffffff"] as const) {
-              captures.push(
-                await (renderer.rgb
-                  ? renderer.rgb(time, background)
-                  : sharp(await renderer.png(time, background), {
-                      ignoreIcc: true,
-                    })
-                      .removeAlpha()
-                      .raw()
-                      .toBuffer()),
-              );
+            if (options.frameData) await renderer.setCompositionData(options.frameData.at(time));
+            const unchanged = await renderer.unchanged?.(time);
+            if (unchanged && lastRgba) {
+              rgba = lastRgba;
+              capturedFrames--;
+              reusedFrames++;
             }
+            // Keep both matte passes on the same surface and glyph raster state.
+            if (!rgba)
+              for (const background of ["#000000", "#ffffff"] as const) {
+                captures.push(
+                  await (renderer.rgb
+                    ? renderer.rgb(time, background)
+                    : sharp(await renderer.png(time, background), {
+                        ignoreIcc: true,
+                      })
+                        .removeAlpha()
+                        .raw()
+                        .toBuffer()),
+                );
+              }
             glyphTick = Math.floor(time * historyFps + 1e-9) + 1;
           } else
             captures = await Promise.all(
-              ["#000000", "#ffffff"].map((background) =>
-                sharp(
-                  Buffer.from(
-                    codeDraftSvg({ ...draft, background }, time, (id) =>
-                      images.get(id)!,
-                    ),
-                  ),
-                )
+              ["#000000", "#ffffff"].map(background =>
+                sharp(Buffer.from(codeDraftSvg({ ...draft, background }, time, id => images.get(id)!)))
                   .removeAlpha()
                   .raw()
                   .toBuffer(),
               ),
             );
           signal?.throwIfAborted();
-          rgba ??= timed(options.profile,'capture.matte',()=>compositionKernels(captures[0].length/3*4)?.run(7,captures,[])??Buffer.from(dualBackgroundMatte(captures[0], captures[1])));
-          lastRgba=rgba;
+          rgba ??= timed(
+            options.profile,
+            "capture.matte",
+            () =>
+              compositionKernels((captures[0].length / 3) * 4)?.run(7, captures, []) ??
+              Buffer.from(dualBackgroundMatte(captures[0], captures[1])),
+          );
+          lastRgba = rgba;
           if (original && mask) {
-            if (original.length !== rgba.length)
-              throw Error("局部修改原图尺寸不一致");
-            for (let i = 0; i < mask.length; i++)
-              if (mask[i] === 0) original.copy(rgba, i * 4, i * 4, i * 4 + 4);
+            if (original.length !== rgba.length) throw Error("局部修改原图尺寸不一致");
+            for (let i = 0; i < mask.length; i++) if (mask[i] === 0) original.copy(rgba, i * 4, i * 4, i * 4 + 4);
           }
           if (cached) {
             const compressed = await zip(rgba, { level: 1 });
             const key = path.relative(options.cacheDir!, cached);
-            await compositionCache(options.cacheDir!).publish(key, [key], compressed.length, options.cacheMaxBytes, async () => {
-              const temp = cached + "." + randomUUID();
-              try {
-                await fs.writeFile(temp, compressed, { flag: "wx" });
-                await fs.link(temp, cached).catch((e) => {
-                  if (e.code !== "EEXIST") throw e;
-                });
-              } finally {
-                await fs.rm(temp, { force: true });
-              }
-            });
+            await compositionCache(options.cacheDir!).publish(
+              key,
+              [key],
+              compressed.length,
+              options.cacheMaxBytes,
+              async () => {
+                const temp = cached + "." + randomUUID();
+                try {
+                  await fs.writeFile(temp, compressed, { flag: "wx" });
+                  await fs.link(temp, cached).catch(e => {
+                    if (e.code !== "EEXIST") throw e;
+                  });
+                } finally {
+                  await fs.rm(temp, { force: true });
+                }
+              },
+            );
           }
         }
-        if(options.consumeFrame)await options.consumeFrame(frame,rgba);
+        if (options.consumeFrame) await options.consumeFrame(frame, rgba);
         else if (raw) {
           let offset = 0;
           while (offset < rgba.length) {
-            const result = await raw.write(
-              rgba,
-              offset,
-              rgba.length - offset,
-              frame * size + offset,
-            );
+            const result = await raw.write(rgba, offset, rgba.length - offset, frame * size + offset);
             if (!result.bytesWritten) throw Error("图形原始帧写入失败");
             offset += result.bytesWritten;
           }
         } else {
           const file = path.join(options.dir, `${String(frame).padStart(5, "0")}.png`);
-          const handle = await fs.open(file, "wx"); generatedFiles.add(file);
-          try { await handle.writeFile(
-            await sharp(rgba, {
-              raw: { width: draft.width, height: draft.height, channels: 4 },
-            })
-              .png()
-              .toBuffer(),
-          ); } finally { await handle.close(); }
+          const handle = await fs.open(file, "wx");
+          generatedFiles.add(file);
+          try {
+            await handle.writeFile(
+              await sharp(rgba, {
+                raw: { width: draft.width, height: draft.height, channels: 4 },
+              })
+                .png()
+                .toBuffer(),
+            );
+          } finally {
+            await handle.close();
+          }
         }
         options.onProgress?.(++done, count);
       }
@@ -694,14 +646,13 @@ export async function renderCodeDraftFrames(options: {
     // Wait for every worker before closing windows or deleting private files.
     const results = await Promise.allSettled(
       Array.from({ length: Math.min(concurrency, count) }, () =>
-        worker().catch((error) => {
+        worker().catch(error => {
           controller.abort(error);
           throw error;
         }),
       ),
     );
-    for (const result of results)
-      if (result.status === "rejected") throw result.reason;
+    for (const result of results) if (result.status === "rejected") throw result.reason;
     complete = true;
     return {
       dir: options.dir,
@@ -712,9 +663,7 @@ export async function renderCodeDraftFrames(options: {
       capturedFrames,
       warmupFrames,
       reusedFrames,
-      ...(raw
-        ? { raw: { file: rawFile, width: draft.width, height: draft.height } }
-        : {}),
+      ...(raw ? { raw: { file: rawFile, width: draft.width, height: draft.height } } : {}),
     };
   } catch (error) {
     if (isDiskFull(error)) throw new CompositionDiskFull(undefined, error);
@@ -738,7 +687,9 @@ export type CompositionProgress = {
   elapsedSeconds?: number;
 };
 export type CompositionRenderReceipt = {
-  storage?: ReturnType<typeof estimateCompositionSpace> & { volumes: Awaited<ReturnType<typeof checkCompositionVolumes>> };
+  storage?: ReturnType<typeof estimateCompositionSpace> & {
+    volumes: Awaited<ReturnType<typeof checkCompositionVolumes>>;
+  };
   encoding: (
     | ReturnType<typeof compositionEncoding>
     | {
@@ -785,14 +736,14 @@ export type CompositionRenderReceipt = {
   }[];
 };
 export type RenderCompositionOptions = CompositionRenderRequest & {
-  _serial?:boolean;
-  _parallelWorkers?:number;
-  _preparedAudioMaster?:Awaited<ReturnType<typeof prepareCompositionAudio>>;
-  _pixelClock?:{start:number;offset:number};
-  _onPixelFrame?:(pixels:Buffer,time:number)=>void;
-  _renderActivity?:boolean;
-  _validatedPreflight?:Awaited<ReturnType<typeof compositionPreflight>>;
-  subjects?:CompositionSubjects;
+  _serial?: boolean;
+  _parallelWorkers?: number;
+  _preparedAudioMaster?: Awaited<ReturnType<typeof prepareCompositionAudio>>;
+  _pixelClock?: { start: number; offset: number };
+  _onPixelFrame?: (pixels: Buffer, time: number) => void;
+  _renderActivity?: boolean;
+  _validatedPreflight?: Awaited<ReturnType<typeof compositionPreflight>>;
+  subjects?: CompositionSubjects;
   doc: CompositionDocument;
   resolveAssetPath: (assetId: string) => string | Promise<string>;
   graphicsFrames?: (
@@ -810,7 +761,7 @@ export type RenderCompositionOptions = CompositionRenderRequest & {
       onProgress?: (done: number, total: number) => void;
       onWarmupProgress?: (done: number) => void;
       signal?: AbortSignal;
-      frameData?:{key:string;at:(localTime:number)=>unknown};
+      frameData?: { key: string; at: (localTime: number) => unknown };
     },
   ) => Promise<CompositionFrames>;
   dependencies?: unknown;
@@ -824,48 +775,42 @@ export type RenderCompositionOptions = CompositionRenderRequest & {
   signal?: AbortSignal;
   onProgress?: (progress: CompositionProgress) => void;
 };
-export async function renderComposition(
-  options: RenderCompositionOptions,
-): Promise<CompositionRenderReceipt> {
-  let activity:number|undefined;
+export async function renderComposition(options: RenderCompositionOptions): Promise<CompositionRenderReceipt> {
+  let activity: number | undefined;
   // A long hidden-window export must remain runnable while its UI is in the
   // background. This app-scoped assertion ends on success, failure and cancel;
   // it does not prevent display sleep or change machine-wide settings.
-  if(process.versions.electron)try{activity=powerSaveBlocker?.start('prevent-app-suspension');}catch{}
-  try{return await renderCompositionLocal({...options,_renderActivity:activity!==undefined});}
-  finally{if(activity!==undefined)try{if(powerSaveBlocker.isStarted(activity))powerSaveBlocker.stop(activity);}catch{}}
+  if (process.versions.electron)
+    try {
+      activity = powerSaveBlocker?.start("prevent-app-suspension");
+    } catch {}
+  try {
+    return await renderCompositionLocal({ ...options, _renderActivity: activity !== undefined });
+  } finally {
+    if (activity !== undefined)
+      try {
+        if (powerSaveBlocker.isStarted(activity)) powerSaveBlocker.stop(activity);
+      } catch {}
+  }
 }
-async function renderCompositionLocal(
-  options: RenderCompositionOptions,
-): Promise<CompositionRenderReceipt> {
+async function renderCompositionLocal(options: RenderCompositionOptions): Promise<CompositionRenderReceipt> {
   const doc = compositionDocumentSchema.parse(options.doc),
     { signal } = options;
   const request = compositionRenderRequestSchema.parse(
     Object.fromEntries(
       Object.keys(compositionRenderRequestSchema.shape)
-        .filter((k) => (options as any)[k] !== undefined)
-        .map((k) => [k, (options as any)[k]]),
+        .filter(k => (options as any)[k] !== undefined)
+        .map(k => [k, (options as any)[k]]),
     ),
   );
-  const cacheDir =
-    request.cacheMode === "bypass" || request.cacheMaxBytes === 0 ? undefined : options.cacheDir;
-  const {
-    fps,
-    frames,
-    duration,
-    width,
-    height,
-    start: rangeStart,
-    end: rangeEnd,
-  } = compositionTiming(doc, request);
+  const cacheDir = request.cacheMode === "bypass" || request.cacheMaxBytes === 0 ? undefined : options.cacheDir;
+  const { fps, frames, duration, width, height, start: rangeStart, end: rangeEnd } = compositionTiming(doc, request);
   const started = performance.now();
-  let cumulativeFrames = 0, lastRatio = 0;
+  let cumulativeFrames = 0,
+    lastRatio = 0;
   const progress = (p: CompositionProgress) => {
     lastRatio = Math.max(lastRatio, p.ratio);
-    cumulativeFrames = Math.max(
-      cumulativeFrames,
-      p.cumulativeFrames ?? p.frame,
-    );
+    cumulativeFrames = Math.max(cumulativeFrames, p.cumulativeFrames ?? p.frame);
     options.onProgress?.({
       ...p,
       ratio: request.frames || options._stillOutput ? p.ratio : lastRatio,
@@ -886,51 +831,88 @@ async function renderCompositionLocal(
     }
   }
   if (unresolved.length && !options.preflightOnly)
-    throw Error(
-      `Composition preflight unresolved resources: ${unresolved.join("; ")}`,
-    );
+    throw Error(`Composition preflight unresolved resources: ${unresolved.join("; ")}`);
   const preflight = options._validatedPreflight
-    ? {...options._validatedPreflight,issues:[...options._validatedPreflight.issues]}
+    ? { ...options._validatedPreflight, issues: [...options._validatedPreflight.issues] }
     : await compositionPreflight(doc, assets, signal);
-  for(const shot of doc.shots){
-    const behind=doc.graphics.some(g=>g.behind&&g.start<shot.end&&g.end>shot.start);
-    const targeted=doc.hits?.some(h=>(h.punch?.target||h.reframe?.target)&&h.time<shot.end&&h.time>=shot.start-(shot.offset??0));
-    if((behind||targeted)&&!shot.subjectAnalysis)preflight.issues.push({kind:'subject_dependency',message:`Subject-targeted effects or behind graphics require subjectAnalysis: ${shot.id??shot.assetId}`});
-    if(!shot.subjectAnalysis)continue;
-    const analysis=options.subjects?.[shot.subjectAnalysis.nodeId];
-    if(!analysis||analysis.source.assetId!==shot.assetId)preflight.issues.push({kind:'subject_dependency',message:`Missing or mismatched subject analysis: ${shot.subjectAnalysis.nodeId}`});
-    else if(behind&&!analysis.samples.some(s=>s.matte))preflight.issues.push({kind:'subject_dependency',message:`behind requires person mattes: analyze ${shot.assetId} with matte:true`});
+  for (const shot of doc.shots) {
+    const behind = doc.graphics.some(g => g.behind && g.start < shot.end && g.end > shot.start);
+    const targeted = doc.hits?.some(
+      h => (h.punch?.target || h.reframe?.target) && h.time < shot.end && h.time >= shot.start - (shot.offset ?? 0),
+    );
+    if ((behind || targeted) && !shot.subjectAnalysis)
+      preflight.issues.push({
+        kind: "subject_dependency",
+        message: `Subject-targeted effects or behind graphics require subjectAnalysis: ${shot.id ?? shot.assetId}`,
+      });
+    if (!shot.subjectAnalysis) continue;
+    const analysis = options.subjects?.[shot.subjectAnalysis.nodeId];
+    if (!analysis || analysis.source.assetId !== shot.assetId)
+      preflight.issues.push({
+        kind: "subject_dependency",
+        message: `Missing or mismatched subject analysis: ${shot.subjectAnalysis.nodeId}`,
+      });
+    else if (behind && !analysis.samples.some(s => s.matte))
+      preflight.issues.push({
+        kind: "subject_dependency",
+        message: `behind requires person mattes: analyze ${shot.assetId} with matte:true`,
+      });
   }
-  preflight.issues.push(
-    ...unresolved.map((message) => ({ kind: "unresolved_resource", message })),
-  );
+  preflight.issues.push(...unresolved.map(message => ({ kind: "unresolved_resource", message })));
   preflight.issues.push(...(options.preflightIssues ?? []));
-  const fatal = preflight.issues.filter(
-    (i) => i.kind !== "invalid_source_range",
-  );
-  if (fatal.length && !options.preflightOnly)
-    throw Error(`Composition preflight failed: ${JSON.stringify(fatal)}`);
+  const fatal = preflight.issues.filter(i => i.kind !== "invalid_source_range");
+  if (fatal.length && !options.preflightOnly) throw Error(`Composition preflight failed: ${JSON.stringify(fatal)}`);
   if (cacheDir) await compositionCache(cacheDir).refresh();
-  const sourceMargin = doc.shots.reduce((margin, s) => Math.max(margin, typeof s.transition === "object" ? (s.transition.duration ?? 0) / 2 : 0), .5);
-  const liveGraphicsBytes=peakCompositionSourceBytes(doc.graphics.map(g=>{
-    const size=g.source.kind==='code_draft'?options.graphicsSizes?.[g.source.nodeId]:undefined;
-    return {start:g.start,end:g.end,bytes:(size?size.width*size.height:Math.max(width*height,doc.width*doc.height))*4};
-  }));
+  const sourceMargin = doc.shots.reduce(
+    (margin, s) => Math.max(margin, typeof s.transition === "object" ? (s.transition.duration ?? 0) / 2 : 0),
+    0.5,
+  );
+  const liveGraphicsBytes = peakCompositionSourceBytes(
+    doc.graphics.map(g => {
+      const size = g.source.kind === "code_draft" ? options.graphicsSizes?.[g.source.nodeId] : undefined;
+      return {
+        start: g.start,
+        end: g.end,
+        bytes: (size ? size.width * size.height : Math.max(width * height, doc.width * doc.height)) * 4,
+      };
+    }),
+  );
   // A fallback to the existing spool path, never a document/layer limit.
-  const streamGraphics=needsCompositionPixels(doc)&&!options._stillOutput&&liveGraphicsBytes*4<=256*1024*1024;
+  const streamGraphics =
+    needsCompositionPixels(doc) && !options._stillOutput && liveGraphicsBytes * 4 <= 256 * 1024 * 1024;
   const storage = estimateCompositionSpace(doc, request, {
     streamGraphics,
-    pixelEffects: needsCompositionPixels(doc), still: options._stillOutput,
+    pixelEffects: needsCompositionPixels(doc),
+    still: options._stillOutput,
     graphicsSizes: options.graphicsSizes,
     // Full source decode bounds reverse maps/handles without assuming speed=1.
-    sourceBytes: peakCompositionSourceBytes(doc.shots.flatMap(shot => {
-      if (shot.end + sourceMargin < rangeStart || shot.start - sourceMargin > rangeEnd) return [];
-      const a = preflight.assets[shot.assetId]; if (!a?.hasVideo) return [];
-      let minimum = Infinity, maximum = -Infinity;
-      for (const [, time] of sourceMap(doc, shot)) { minimum = Math.min(minimum, time); maximum = Math.max(maximum, time); }
-      const count = Math.max(1, Math.min(a.frames ?? Math.ceil((a.duration ?? duration) * (a.fps ?? fps)), Math.ceil((maximum - Math.max(0, minimum)) * (a.fps ?? fps)) + 2));
-      return [{start:shot.start-sourceMargin,end:shot.end+sourceMargin+1/fps,bytes:(a.width ?? doc.width) * (a.height ?? doc.height) * 3 * count}];
-    })),
+    sourceBytes: peakCompositionSourceBytes(
+      doc.shots.flatMap(shot => {
+        if (shot.end + sourceMargin < rangeStart || shot.start - sourceMargin > rangeEnd) return [];
+        const a = preflight.assets[shot.assetId];
+        if (!a?.hasVideo) return [];
+        let minimum = Infinity,
+          maximum = -Infinity;
+        for (const [, time] of sourceMap(doc, shot)) {
+          minimum = Math.min(minimum, time);
+          maximum = Math.max(maximum, time);
+        }
+        const count = Math.max(
+          1,
+          Math.min(
+            a.frames ?? Math.ceil((a.duration ?? duration) * (a.fps ?? fps)),
+            Math.ceil((maximum - Math.max(0, minimum)) * (a.fps ?? fps)) + 2,
+          ),
+        );
+        return [
+          {
+            start: shot.start - sourceMargin,
+            end: shot.end + sourceMargin + 1 / fps,
+            bytes: (a.width ?? doc.width) * (a.height ?? doc.height) * 3 * count,
+          },
+        ];
+      }),
+    ),
     cacheBytes: cacheDir ? await compositionCache(cacheDir).size() : 0,
   });
   const storageChecks = await checkCompositionVolumes([
@@ -956,8 +938,8 @@ async function renderCompositionLocal(
       : compositionEncoding(doc, request, encoders);
   const renderer = {
     version: COMPOSITION_RENDERER_VERSION,
-    pixelBackend:compositionKernelBackend(),
-    preventAppSuspension:options._renderActivity??false,
+    pixelBackend: compositionKernelBackend(),
+    preventAppSuspension: options._renderActivity ?? false,
     host: {
       platform: process.platform,
       arch: process.arch,
@@ -976,14 +958,14 @@ async function renderCompositionLocal(
         compositionEncoding,
         renderCompositionParallel,
         compositionParallelRanges,
-      ].map((fn) => fn.toString()),
+      ].map(fn => fn.toString()),
     ),
     ffmpeg: await runMedia("ffmpeg", ["-version"], { signal }),
   };
   const dependencyFingerprint = contentHash({
     compositionHash: contentHash(doc),
     dependencies: options.dependencies ?? null,
-    subjects:options.subjects??null,
+    subjects: options.subjects ?? null,
     assets: preflight.assets,
     renderer,
   });
@@ -1023,7 +1005,7 @@ async function renderCompositionLocal(
         previewFps: doc.fps,
         _stillOutput: true,
         out: file,
-        onProgress: (p) =>
+        onProgress: p =>
           progress({
             ...p,
             cumulativeFrames: base + (p.cumulativeFrames ?? p.frame),
@@ -1049,32 +1031,63 @@ async function renderCompositionLocal(
       graphics: graphicStats,
     };
   }
-  const parallelWorkers=options._parallelWorkers??(doc.graphics.length?Math.max(1,Math.min(2,os.availableParallelism()-1)):1);
-  if(!options._serial&&!options._stillOutput&&parallelWorkers>1&&duration>=8&&fps===doc.fps&&needsCompositionPixels(doc)&&encoding.codec!=='prores_ks'&&compositionParallelRanges(doc,request).length>1){
-    try{
-      return await renderCompositionParallel({options:{...options,doc},request,assets,preflight,workers:parallelWorkers,render:renderComposition,progress,
-        base:{encoding,manifest,manifestHash,storage:{...storage,volumes:storageChecks},shots:preflight.shots,preflight:preflight.issues}});
-    }catch(error){
+  const parallelWorkers =
+    options._parallelWorkers ?? (doc.graphics.length ? Math.max(1, Math.min(2, os.availableParallelism() - 1)) : 1);
+  if (
+    !options._serial &&
+    !options._stillOutput &&
+    parallelWorkers > 1 &&
+    duration >= 8 &&
+    fps === doc.fps &&
+    needsCompositionPixels(doc) &&
+    encoding.codec !== "prores_ks" &&
+    compositionParallelRanges(doc, request).length > 1
+  ) {
+    try {
+      return await renderCompositionParallel({
+        options: { ...options, doc },
+        request,
+        assets,
+        preflight,
+        workers: parallelWorkers,
+        render: renderComposition,
+        progress,
+        base: {
+          encoding,
+          manifest,
+          manifestHash,
+          storage: { ...storage, volumes: storageChecks },
+          shots: preflight.shots,
+          preflight: preflight.issues,
+        },
+      });
+    } catch (error) {
       signal?.throwIfAborted();
-      if(isDiskFull(error))throw new CompositionDiskFull(undefined,error);
-      if(!request.codec&&((encoding.codec==='h264_videotoolbox'&&/VideoToolbox|h264_videotoolbox/i.test(String(error)))||(encoding.codec==='h264_mf'&&/h264_mf|MediaFoundation|mfplat/i.test(String(error)))))return renderComposition({...options,_serial:true});
+      if (isDiskFull(error)) throw new CompositionDiskFull(undefined, error);
+      if (
+        !request.codec &&
+        ((encoding.codec === "h264_videotoolbox" && /VideoToolbox|h264_videotoolbox/i.test(String(error))) ||
+          (encoding.codec === "h264_mf" && /h264_mf|MediaFoundation|mfplat/i.test(String(error))))
+      )
+        return renderComposition({ ...options, _serial: true });
       throw error;
     }
   }
-  const directory = await fs.mkdtemp(
-    path.join(os.tmpdir(), "canvas-composition-"),
-  );
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "canvas-composition-"));
   const temporary = path.join(
     path.dirname(options.out),
     `.composition-${randomUUID()}.${options._stillOutput ? "png" : encoding.container}`,
   );
   const manifestTemporary = temporary + ".manifest.json";
-  let publishedOutput = false, publicationComplete = false;
+  let publishedOutput = false,
+    publicationComplete = false;
   const graphics: Array<CompositionFrames | undefined> = [];
   const publish = async (receipt: CompositionRenderReceipt) => {
     await fs.writeFile(manifestTemporary, JSON.stringify(receipt, null, 2), { flag: "wx" });
-    await fs.link(temporary, options.out); publishedOutput = true;
-    await fs.link(manifestTemporary, options.out + ".manifest.json"); publicationComplete = true;
+    await fs.link(temporary, options.out);
+    publishedOutput = true;
+    await fs.link(manifestTemporary, options.out + ".manifest.json");
+    publicationComplete = true;
   };
   try {
     if (cacheDir) await compositionCache(cacheDir).trim(request.cacheMaxBytes);
@@ -1087,7 +1100,8 @@ async function renderCompositionLocal(
     });
     const master = options._stillOutput
       ? undefined
-      : options._preparedAudioMaster ?? await prepareCompositionAudio(
+      : (options._preparedAudioMaster ??
+        (await prepareCompositionAudio(
           doc,
           assets,
           directory,
@@ -1095,21 +1109,14 @@ async function renderCompositionLocal(
           signal,
           preflight.assets,
           request.cacheMaxBytes,
-        );
-    manifest.audio = master
-      ? { ...master, file: undefined, cacheHit: undefined }
-      : undefined;
+        )));
+    manifest.audio = master ? { ...master, file: undefined, cacheHit: undefined } : undefined;
     manifestHash = contentHash(manifest);
-    await fs.writeFile(
-      path.join(directory, "input.manifest.json"),
-      JSON.stringify(manifest),
-      { flag: "wx" },
-    );
+    await fs.writeFile(path.join(directory, "input.manifest.json"), JSON.stringify(manifest), { flag: "wx" });
     const shotTails: Array<string | undefined> = [];
     for (const [i, shot] of doc.shots.entries()) {
       if (needsCompositionPixels(doc)) break;
-      if (shot.end <= rangeStart || shot.start >= rangeEnd)
-        continue;
+      if (shot.end <= rangeStart || shot.start >= rangeEnd) continue;
       if (Math.round(shot.end * fps) === Math.round(shot.start * fps)) continue;
       try {
         progress({
@@ -1148,7 +1155,7 @@ async function renderCompositionLocal(
           {
             signal,
             timeoutMs: 0,
-            onStdout: (chunk) => {
+            onStdout: chunk => {
               bytes += chunk.length;
             },
           },
@@ -1184,12 +1191,9 @@ async function renderCompositionLocal(
           {
             signal,
             timeoutMs: 0,
-            onStdout: (chunk) => {
+            onStdout: chunk => {
               for (let from = 0; from < chunk.length;) {
-                const count = Math.min(
-                  frame.length - offset,
-                  chunk.length - from,
-                );
+                const count = Math.min(frame.length - offset, chunk.length - from);
                 chunk.copy(frame, offset, from, from + count);
                 from += count;
                 offset += count;
@@ -1211,22 +1215,25 @@ async function renderCompositionLocal(
         );
       }
     }
-    const subjectMaps=doc.shots.map(s=>sourceMap(doc,s)),subjectDataKey=contentHash({doc,subjects:options.subjects});
+    const subjectMaps = doc.shots.map(s => sourceMap(doc, s)),
+      subjectDataKey = contentHash({ doc, subjects: options.subjects });
     let graphicDone = 0;
     for (const [i, graphic] of doc.graphics.entries()) {
       signal?.throwIfAborted();
-      const start = Math.max(
-          Math.round(graphic.start * doc.fps) / doc.fps,
-          rangeStart,
-        ),
+      const start = Math.max(Math.round(graphic.start * doc.fps) / doc.fps, rangeStart),
         end = Math.min(Math.round(graphic.end * doc.fps) / doc.fps, rangeEnd);
       if (end <= start) continue;
       if (graphic.source.kind === "png_sequence") graphics[i] = graphic.source;
       else {
-        if (!options.graphicsFrames)
-          throw new Error("代码图形需要本地逐帧渲染回调");
-        let warmupDone = 0,completed=0,accounted=0;
-        const accountGraphics=()=>{const next=completed+warmupDone;graphicDone+=Math.max(0,next-accounted);accounted=Math.max(accounted,next);};
+        if (!options.graphicsFrames) throw new Error("代码图形需要本地逐帧渲染回调");
+        let warmupDone = 0,
+          completed = 0,
+          accounted = 0;
+        const accountGraphics = () => {
+          const next = completed + warmupDone;
+          graphicDone += Math.max(0, next - accounted);
+          accounted = Math.max(accounted, next);
+        };
         progress({
           frame: graphicDone,
           totalFrames: frames,
@@ -1240,44 +1247,59 @@ async function renderCompositionLocal(
           duration: end - start,
           startTime: start - Math.round(graphic.start * doc.fps) / doc.fps,
           timeBase: doc.fps,
-          startTick:
-            Math.round(start * doc.fps) - Math.round(graphic.start * doc.fps),
+          startTick: Math.round(start * doc.fps) - Math.round(graphic.start * doc.fps),
           fps,
           format: streamGraphics ? "stream" : "raw",
           cacheDir,
           cacheMaxBytes: request.cacheMaxBytes,
           signal,
-          ...(graphic.tracking?{frameData:{key:subjectDataKey,at:(localTime:number)=>compositionTrackingFrame(doc,localTime+Math.round(graphic.start*doc.fps)/doc.fps,options.subjects,doc.width,doc.height,subjectMaps)}}:{}),
-          onWarmupProgress: (done) => {
-            warmupDone = Math.max(warmupDone,done);accountGraphics();
+          ...(graphic.tracking
+            ? {
+                frameData: {
+                  key: subjectDataKey,
+                  at: (localTime: number) =>
+                    compositionTrackingFrame(
+                      doc,
+                      localTime + Math.round(graphic.start * doc.fps) / doc.fps,
+                      options.subjects,
+                      doc.width,
+                      doc.height,
+                      subjectMaps,
+                    ),
+                },
+              }
+            : {}),
+          onWarmupProgress: done => {
+            warmupDone = Math.max(warmupDone, done);
+            accountGraphics();
             progress({
               frame: done,
               totalFrames: Math.max(done, frames),
               seconds: done / doc.fps,
               ratio: 0,
               phase: "graphics_warmup",
-              layer: graphic.id ?? (graphic.source.kind === "code_draft"
-                ? graphic.source.nodeId : String(i)),
+              layer: graphic.id ?? (graphic.source.kind === "code_draft" ? graphic.source.nodeId : String(i)),
               cumulativeFrames: graphicDone,
             });
           },
           onProgress: (done, total) => {
-            completed=Math.max(completed,done);accountGraphics();
+            completed = Math.max(completed, done);
+            accountGraphics();
             progress({
               frame: done,
               totalFrames: total,
               seconds: done / fps,
               ratio: 0,
               phase: "graphics",
-              layer:
-                graphic.id ??
-                (graphic.source.kind === "code_draft"
-                  ? graphic.source.nodeId
-                  : String(i)),
+              layer: graphic.id ?? (graphic.source.kind === "code_draft" ? graphic.source.nodeId : String(i)),
               cumulativeFrames: graphicDone,
-            });},
+            });
+          },
         });
-        if(!graphics[i]?.stream){completed=Math.max(completed,Math.round((end-start)*fps));accountGraphics();}
+        if (!graphics[i]?.stream) {
+          completed = Math.max(completed, Math.round((end - start) * fps));
+          accountGraphics();
+        }
         progress({
           frame: graphicDone,
           totalFrames: Math.max(frames, graphicDone),
@@ -1289,9 +1311,7 @@ async function renderCompositionLocal(
         });
       }
     }
-    const portableEncoder = options._stillOutput
-      ? []
-      : await h264EncoderArgs({ preset: "fast", crf: 18 });
+    const portableEncoder = options._stillOutput ? [] : await h264EncoderArgs({ preset: "fast", crf: 18 });
     const decoders = await runMedia("ffmpeg", ["-hide_banner", "-decoders"], {
       signal,
     });
@@ -1308,26 +1328,14 @@ async function renderCompositionLocal(
           for (let frame = sequence.startFrame ?? 0; ; frame++) {
             signal?.throwIfAborted();
             const png = await fs
-              .readFile(
-                path.join(
-                  sequence.dir,
-                  `${String(frame).padStart(5, "0")}.png`,
-                ),
-              )
-              .catch((error) => {
+              .readFile(path.join(sequence.dir, `${String(frame).padStart(5, "0")}.png`))
+              .catch(error => {
                 if (error.code === "ENOENT") return undefined;
                 throw error;
               });
             if (!png) break;
-            const { data, info } = await sharp(png)
-              .ensureAlpha()
-              .raw()
-              .toBuffer({ resolveWithObject: true });
-            if (
-              size &&
-              (info.width !== size.width || info.height !== size.height)
-            )
-              throw Error("图形帧尺寸不一致");
+            const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+            if (size && (info.width !== size.width || info.height !== size.height)) throw Error("图形帧尺寸不一致");
             size = { width: info.width, height: info.height };
             await handle.writeFile(data);
           }
@@ -1337,19 +1345,20 @@ async function renderCompositionLocal(
         if (!size) throw Error("图形序列没有可读取的帧");
         graphics[i] = { ...sequence, raw: { file, ...size } };
       }
-    const graphicsStats = () => graphics.flatMap((sequence, i) =>
-      sequence
-        ? [
-            {
-              layer: doc.graphics[i].id ?? String(i),
-              cacheHits: sequence.cacheHits ?? 0,
-              capturedFrames: sequence.capturedFrames ?? 0,
-              warmupFrames: sequence.warmupFrames ?? 0,
-              reusedFrames: sequence.reusedFrames ?? 0,
-            },
-          ]
-        : [],
-    );
+    const graphicsStats = () =>
+      graphics.flatMap((sequence, i) =>
+        sequence
+          ? [
+              {
+                layer: doc.graphics[i].id ?? String(i),
+                cacheHits: sequence.cacheHits ?? 0,
+                capturedFrames: sequence.capturedFrames ?? 0,
+                warmupFrames: sequence.warmupFrames ?? 0,
+                reusedFrames: sequence.reusedFrames ?? 0,
+              },
+            ]
+          : [],
+      );
     const graphicStats = graphicsStats();
     const inputs: CompositionInputs = {
       assets,
@@ -1359,66 +1368,84 @@ async function renderCompositionLocal(
       request,
       pixelFormat: encoding.pixelFormat,
       stillOutput: options._stillOutput,
-      sourceColors: Object.fromEntries(
-        Object.entries(preflight.assets).map(([id, a]) => [
-          id,
-          a.colorConversion,
-        ]),
-      ),
+      sourceColors: Object.fromEntries(Object.entries(preflight.assets).map(([id, a]) => [id, a.colorConversion])),
       videoEncoderArgs: encoding.args,
       audioEncoder: /\baac_at\b/.test(encoders) ? "aac_at" : "aac",
     };
     let pixelFrame = 0;
-    const composePixels = (writeFrame?: (frame: Buffer) => Promise<void>, inputSignal?: AbortSignal) => renderCompositionPixels({
-      subjects: options.subjects,
-        doc, assets, graphics, dir: directory, out: path.join(directory, "composed.rgb"), width, height, fps, frames,
-        startTime: rangeStart,clock:options._pixelClock, signal: inputSignal && signal ? AbortSignal.any([inputSignal, signal]) : inputSignal ?? signal,
-        writeFrame:writeFrame?async frame=>{options._onPixelFrame?.(frame,(options._pixelClock?.start??rangeStart)+((options._pixelClock?.offset??0)+pixelFrame)/fps);await writeFrame(frame);}:undefined,
-        onProgress: frame => { pixelFrame = frame; progress({ frame, totalFrames: frames, seconds: frame / fps, ratio: frame / frames * .9,
-          phase: "pixels", shot: preflight.shots.find(s => rangeStart + frame / fps >= s.start && rangeStart + frame / fps < s.end)?.shot,
-          cumulativeFrames: graphicDone + frame }); },
-    });
-    if (needsCompositionPixels(doc)) {
-      // Compose authored pixel effects before the caller-selected encoding.
-      inputs.precomposedVideo = path.join(directory, "composed.rgb");
-      if (options._stillOutput) await renderCompositionPixels({
+    const composePixels = (writeFrame?: (frame: Buffer) => Promise<void>, inputSignal?: AbortSignal) =>
+      renderCompositionPixels({
+        subjects: options.subjects,
         doc,
-        subjects:options.subjects,
         assets,
         graphics,
         dir: directory,
-        out: inputs.precomposedVideo,
+        out: path.join(directory, "composed.rgb"),
         width,
         height,
         fps,
         frames,
         startTime: rangeStart,
-        signal,
-        onProgress: (frame) =>
+        clock: options._pixelClock,
+        signal: inputSignal && signal ? AbortSignal.any([inputSignal, signal]) : (inputSignal ?? signal),
+        writeFrame: writeFrame
+          ? async frame => {
+              options._onPixelFrame?.(
+                frame,
+                (options._pixelClock?.start ?? rangeStart) + ((options._pixelClock?.offset ?? 0) + pixelFrame) / fps,
+              );
+              await writeFrame(frame);
+            }
+          : undefined,
+        onProgress: frame => {
+          pixelFrame = frame;
           progress({
             frame,
             totalFrames: frames,
             seconds: frame / fps,
             ratio: (frame / frames) * 0.9,
             phase: "pixels",
-            shot: preflight.shots.find(
-              (s) =>
-                rangeStart + frame / fps >= s.start &&
-                rangeStart + frame / fps < s.end,
-            )?.shot,
+            shot: preflight.shots.find(s => rangeStart + frame / fps >= s.start && rangeStart + frame / fps < s.end)
+              ?.shot,
             cumulativeFrames: graphicDone + frame,
-          }),
+          });
+        },
       });
+    if (needsCompositionPixels(doc)) {
+      // Compose authored pixel effects before the caller-selected encoding.
+      inputs.precomposedVideo = path.join(directory, "composed.rgb");
+      if (options._stillOutput)
+        await renderCompositionPixels({
+          doc,
+          subjects: options.subjects,
+          assets,
+          graphics,
+          dir: directory,
+          out: inputs.precomposedVideo,
+          width,
+          height,
+          fps,
+          frames,
+          startTime: rangeStart,
+          signal,
+          onProgress: frame =>
+            progress({
+              frame,
+              totalFrames: frames,
+              seconds: frame / fps,
+              ratio: (frame / frames) * 0.9,
+              phase: "pixels",
+              shot: preflight.shots.find(s => rangeStart + frame / fps >= s.start && rangeStart + frame / fps < s.end)
+                ?.shot,
+              cumulativeFrames: graphicDone + frame,
+            }),
+        });
       else inputs.precomposedStream = true;
     }
     if (options._stillOutput) {
       const raw = inputs.precomposedVideo ?? path.join(directory, "still.rgb");
       if (!inputs.precomposedVideo)
-        await runMedia(
-          "ffmpeg",
-          [...buildCompositionGraph(doc, inputs).args, raw],
-          { signal, timeoutMs: 0 },
-        );
+        await runMedia("ffmpeg", [...buildCompositionGraph(doc, inputs).args, raw], { signal, timeoutMs: 0 });
       const rgb = await fs.readFile(raw);
       await sharp(rgb, { raw: { width, height, channels: 3 } })
         .png()
@@ -1447,16 +1474,16 @@ async function renderCompositionLocal(
       for (const line of lines) {
         const [key, value] = line.trim().split("=");
         if (key === "frame") frame = Number(value) || 0;
-        if (key === "out_time_us")
-          seconds = Math.max(0, (Number(value) || 0) / 1_000_000);
+        if (key === "out_time_us") seconds = Math.max(0, (Number(value) || 0) / 1_000_000);
         if (key === "progress")
           progress({
             frame: Math.min(frame, frames),
             totalFrames: frames,
             seconds: Math.min(seconds, duration),
-            ratio: inputs.precomposedVideo && !inputs.precomposedStream
-              ? 0.9 + Math.min(frame / frames, 1) * 0.1
-              : Math.min(frame / frames, 1),
+            ratio:
+              inputs.precomposedVideo && !inputs.precomposedStream
+                ? 0.9 + Math.min(frame / frames, 1) * 0.1
+                : Math.min(frame / frames, 1),
             phase: "encode",
             cumulativeFrames:
               graphicDone +
@@ -1467,11 +1494,12 @@ async function renderCompositionLocal(
     };
     while (true) {
       try {
-        await runMedia(
-          "ffmpeg",
-          [...buildCompositionGraph(doc, inputs).args, temporary],
-          { signal, onStdout, timeoutMs: 0, ...(inputs.precomposedStream ? { input: composePixels } : {}) },
-        );
+        await runMedia("ffmpeg", [...buildCompositionGraph(doc, inputs).args, temporary], {
+          signal,
+          onStdout,
+          timeoutMs: 0,
+          ...(inputs.precomposedStream ? { input: composePixels } : {}),
+        });
         break;
       } catch (error) {
         signal?.throwIfAborted();
@@ -1492,16 +1520,10 @@ async function renderCompositionLocal(
         const videoFailure = vtFailure || mfFailure;
         const audioFailure =
           inputs.audioEncoder === "aac_at" &&
-          /aac_at.*(?:error|failed|not available|cannot)|(?:error|failed).*aac_at/i.test(
-            message,
-          );
+          /aac_at.*(?:error|failed|not available|cannot)|(?:error|failed).*aac_at/i.test(message);
         if (!videoFailure && !audioFailure) throw error;
         if (videoFailure) {
-          encoding = compositionEncoding(
-            doc,
-            { ...request, codec: mfFailure ? "libopenh264" : "libx264" },
-            encoders,
-          );
+          encoding = compositionEncoding(doc, { ...request, codec: mfFailure ? "libopenh264" : "libx264" }, encoders);
           inputs.videoEncoderArgs = encoding.args;
         }
         if (audioFailure) inputs.audioEncoder = "aac";
@@ -1512,8 +1534,8 @@ async function renderCompositionLocal(
       }
     }
     signal?.throwIfAborted();
-    await Promise.all(graphics.map(sequence=>sequence?.stream?.close()));
-    graphicStats.splice(0,graphicStats.length,...graphicsStats());
+    await Promise.all(graphics.map(sequence => sequence?.stream?.close()));
+    graphicStats.splice(0, graphicStats.length, ...graphicsStats());
     progress({
       frame: frames,
       totalFrames: frames,
@@ -1531,28 +1553,18 @@ async function renderCompositionLocal(
       bitrate: 256000,
     };
     manifestHash = contentHash(manifest);
-    if(!options._validatedPreflight)for (const [id, asset] of Object.entries(preflight.assets))
-      if ((await fileHash(assets[id])) !== asset.sha256)
-        throw Error(`合成资源在渲染中改变：${id}`);
+    if (!options._validatedPreflight)
+      for (const [id, asset] of Object.entries(preflight.assets))
+        if ((await fileHash(assets[id])) !== asset.sha256) throw Error(`合成资源在渲染中改变：${id}`);
     const info = JSON.parse(
-      await runMedia(
-        "ffprobe",
-        ["-v", "error", "-show_streams", "-of", "json", temporary],
-        { signal },
-      ),
+      await runMedia("ffprobe", ["-v", "error", "-show_streams", "-of", "json", temporary], { signal }),
     );
-    const video = info.streams?.find(
-      (stream: { codec_type: string }) => stream.codec_type === "video",
-    );
+    const video = info.streams?.find((stream: { codec_type: string }) => stream.codec_type === "video");
     if (
       Number(video?.nb_frames) !== frames ||
-      !info.streams?.some(
-        (stream: { codec_type: string }) => stream.codec_type === "audio",
-      )
+      !info.streams?.some((stream: { codec_type: string }) => stream.codec_type === "audio")
     )
-      throw new Error(
-        "合成输出帧数或音轨不完整；请检查素材入点是否超出可解码范围",
-      );
+      throw new Error("合成输出帧数或音轨不完整；请检查素材入点是否超出可解码范围");
     const actualEncoding = {
       ...encoding,
       actualBitrate: Number(video.bit_rate) || undefined,
@@ -1566,9 +1578,7 @@ async function renderCompositionLocal(
         range: video.color_range,
       },
     };
-    const sound = info.streams.find(
-      (stream: { codec_type: string }) => stream.codec_type === "audio",
-    );
+    const sound = info.streams.find((stream: { codec_type: string }) => stream.codec_type === "audio");
     manifest.encoding = actualEncoding;
     manifestHash = contentHash(manifest);
     const receipt: CompositionRenderReceipt = {
@@ -1597,7 +1607,7 @@ async function renderCompositionLocal(
     if (isDiskFull(error)) throw new CompositionDiskFull(undefined, error);
     throw error;
   } finally {
-    await Promise.all(graphics.map(sequence=>sequence?.stream?.close()));
+    await Promise.all(graphics.map(sequence => sequence?.stream?.close()));
     if (publishedOutput && !publicationComplete) await fs.rm(options.out, { force: true });
     await fs.rm(manifestTemporary, { force: true });
     await fs.rm(temporary, { force: true });

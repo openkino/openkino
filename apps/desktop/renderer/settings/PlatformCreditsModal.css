@@ -130,7 +130,9 @@
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.14s ease, color 0.14s ease;
+  transition:
+    background 0.14s ease,
+    color 0.14s ease;
 }
 
 .credits-modal-tab:hover {
@@ -421,7 +423,9 @@
   border-radius: 13px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(16, 18, 24, 0.56);
-  transition: border-color 0.14s ease, background 0.14s ease;
+  transition:
+    border-color 0.14s ease,
+    background 0.14s ease;
 }
 
 .credits-deal-card:hover {
@@ -612,7 +616,9 @@
   color: rgba(244, 244, 246, 0.68);
   font-size: 12px;
   cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease;
+  transition:
+    background 0.14s ease,
+    color 0.14s ease;
 }
 
 .credits-more-pill:hover {

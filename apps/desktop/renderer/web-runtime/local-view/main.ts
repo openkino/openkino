@@ -12,12 +12,19 @@ const root = document.getElementById("root")!;
 let canvas: ReturnType<typeof mountReadonlyCanvas> | undefined;
 // Until the viewer pans or zooms, every update fits all cards, so nodes an Agent adds off-screen come into view.
 let followAll = true;
-for (const type of ["pointerdown", "wheel"]) root.addEventListener(type, () => { followAll = false; }, { capture: true, passive: true });
+for (const type of ["pointerdown", "wheel"])
+  root.addEventListener(
+    type,
+    () => {
+      followAll = false;
+    },
+    { capture: true, passive: true },
+  );
 
 async function render() {
   const response = await fetch(withToken("manifest"), { cache: "no-store" });
   if (!response.ok) throw new Error(`manifest ${response.status}`);
-  const manifest = await response.json() as ShareManifest;
+  const manifest = (await response.json()) as ShareManifest;
   const viewport = followAll ? undefined : canvas?.getViewport();
   canvas?.destroy();
   canvas = OpenKinoCanvas.mount(root, {

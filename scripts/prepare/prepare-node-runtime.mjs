@@ -23,16 +23,33 @@ async function digest(file) {
 
 mkdirSync(cache, { recursive: true });
 if (!existsSync(archive))
-  execFileSync("curl", ["--fail", "--location", "--show-error", "--max-time", "300", "--output", archive, `https://nodejs.org/dist/v22.23.1/${archiveName}`], { stdio: "inherit", timeout: 310000 });
-if (await digest(archive) !== archiveHash) throw new Error(`Node archive SHA-256 mismatch: ${archive}`);
+  execFileSync(
+    "curl",
+    [
+      "--fail",
+      "--location",
+      "--show-error",
+      "--max-time",
+      "300",
+      "--output",
+      archive,
+      `https://nodejs.org/dist/v22.23.1/${archiveName}`,
+    ],
+    { stdio: "inherit", timeout: 310000 },
+  );
+if ((await digest(archive)) !== archiveHash) throw new Error(`Node archive SHA-256 mismatch: ${archive}`);
 
 const stage = `${destination}.stage`;
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
-const node = path.join(stage, "node"), fd = openSync(node, "w", 0o755);
-try { execFileSync("tar", ["-xOf", archive, "node-v22.23.1-darwin-arm64/bin/node"], { stdio: ["ignore", fd, "inherit"] }); }
-finally { closeSync(fd); }
-if (await digest(node) !== nodeHash) throw new Error("Node executable SHA-256 mismatch");
+const node = path.join(stage, "node"),
+  fd = openSync(node, "w", 0o755);
+try {
+  execFileSync("tar", ["-xOf", archive, "node-v22.23.1-darwin-arm64/bin/node"], { stdio: ["ignore", fd, "inherit"] });
+} finally {
+  closeSync(fd);
+}
+if ((await digest(node)) !== nodeHash) throw new Error("Node executable SHA-256 mismatch");
 execFileSync("tar", ["-xf", archive, "-C", stage, "--strip-components=1", "node-v22.23.1-darwin-arm64/LICENSE"]);
 rmSync(destination, { recursive: true, force: true });
 renameSync(stage, destination);

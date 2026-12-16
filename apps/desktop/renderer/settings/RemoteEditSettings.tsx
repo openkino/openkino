@@ -16,17 +16,37 @@ export function RemoteEditSettings({ projectId, projectName }: { projectId: stri
   const toggle = () => {
     const next = !allowed;
     setError(undefined);
-    window.studio.setRemoteEditAllowed(projectId, next).then(() => setAllowed(next), e => setError(String(e)));
+    window.studio.setRemoteEditAllowed(projectId, next).then(
+      () => setAllowed(next),
+      e => setError(String(e)),
+    );
   };
   const meta = allowed === undefined ? copy.reading : undefined;
-  return <section className="settings-provider settings-compact desktop-power-settings" aria-label={copy.title}>
-    <div className="settings-section-heading"><h3>{copy.title}</h3></div>
-    <SettingsRow icon={Smartphone} name={copy.allowEdit} meta={meta} hint={copy.hint(projectName)}>
-      <button type="button" className="desktop-power-switch" role="switch" aria-label={copy.switchLabel}
-        aria-checked={allowed === true} disabled={allowed === undefined} onClick={toggle}>
-        <span className="desktop-power-switch-track" aria-hidden="true"><span /></span>
-      </button>
-    </SettingsRow>
-    {error && <div className="desktop-power-error" role="alert"><p>{error}</p></div>}
-  </section>;
+  return (
+    <section className="settings-provider settings-compact desktop-power-settings" aria-label={copy.title}>
+      <div className="settings-section-heading">
+        <h3>{copy.title}</h3>
+      </div>
+      <SettingsRow icon={Smartphone} name={copy.allowEdit} meta={meta} hint={copy.hint(projectName)}>
+        <button
+          type="button"
+          className="desktop-power-switch"
+          role="switch"
+          aria-label={copy.switchLabel}
+          aria-checked={allowed === true}
+          disabled={allowed === undefined}
+          onClick={toggle}
+        >
+          <span className="desktop-power-switch-track" aria-hidden="true">
+            <span />
+          </span>
+        </button>
+      </SettingsRow>
+      {error && (
+        <div className="desktop-power-error" role="alert">
+          <p>{error}</p>
+        </div>
+      )}
+    </section>
+  );
 }

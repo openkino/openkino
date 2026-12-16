@@ -1,6 +1,11 @@
 import type { CanvasNode } from "../../../../packages/shared/ipc/types";
 
-export interface BatchRect { x: number; y: number; width: number; height: number }
+export interface BatchRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 export interface BatchPlacement {
   cards: BatchRect[];
   bounds: BatchRect;
@@ -9,10 +14,9 @@ export interface BatchPlacement {
 }
 
 function intersects(a: BatchRect, b: BatchRect, gap: number): boolean {
-  return a.x < b.x + b.width + gap &&
-    a.x + a.width + gap > b.x &&
-    a.y < b.y + b.height + gap &&
-    a.y + a.height + gap > b.y;
+  return (
+    a.x < b.x + b.width + gap && a.x + a.width + gap > b.x && a.y < b.y + b.height + gap && a.y + a.height + gap > b.y
+  );
 }
 
 function boundsOf(rects: BatchRect[]): BatchRect {
@@ -25,10 +29,12 @@ function boundsOf(rects: BatchRect[]): BatchRect {
 
 const GROUP_INSET = 24;
 function within(group: BatchRect, card: BatchRect): boolean {
-  return card.x >= group.x + GROUP_INSET &&
+  return (
+    card.x >= group.x + GROUP_INSET &&
     card.y >= group.y + GROUP_INSET &&
     card.x + card.width <= group.x + group.width - GROUP_INSET &&
-    card.y + card.height <= group.y + group.height - GROUP_INSET;
+    card.y + card.height <= group.y + group.height - GROUP_INSET
+  );
 }
 
 function groupFrameFor(group: BatchRect, bounds: BatchRect): BatchRect | undefined {
@@ -39,9 +45,9 @@ function groupFrameFor(group: BatchRect, bounds: BatchRect): BatchRect | undefin
     height: bounds.height + GROUP_INSET * 2,
   };
   const frame = boundsOf([group, padded]);
-  return frame.x === group.x && frame.y === group.y &&
-    frame.width === group.width && frame.height === group.height
-    ? undefined : frame;
+  return frame.x === group.x && frame.y === group.y && frame.width === group.width && frame.height === group.height
+    ? undefined
+    : frame;
 }
 
 /** Expansion is a visual projection: find nearby empty canvas space without
@@ -52,40 +58,45 @@ export function placeResultBatchCards(
   occupied: readonly BatchRect[],
   parentGroup?: BatchRect,
 ): BatchPlacement {
-  if (!Number.isInteger(extraCount) || extraCount < 1 || extraCount > 15)
-    throw new Error("生成结果数量无效");
+  if (!Number.isInteger(extraCount) || extraCount < 1 || extraCount > 15) throw new Error("生成结果数量无效");
   const gap = 28;
   const clearance = 42; // Titles, handles and hover controls extend past media.
   // Four alternatives should read as one comparison row, like inline stacks.
   const columns = Math.min(3, extraCount);
   const directions = ["right", "left", "below", "above"] as const;
-  const candidate = (direction: typeof directions[number], distance: number): BatchRect[] =>
+  const candidate = (direction: (typeof directions)[number], distance: number): BatchRect[] =>
     Array.from({ length: extraCount }, (_, index) => {
       const column = index % columns;
       const row = Math.floor(index / columns);
-      if (direction === "right") return {
-        x: root.x + root.width + gap + distance + column * (root.width + gap),
-        y: root.y + row * (root.height + gap),
-        width: root.width, height: root.height,
-      };
-      if (direction === "left") return {
-        x: root.x - distance - (columns - column) * (root.width + gap),
-        y: root.y + row * (root.height + gap),
-        width: root.width, height: root.height,
-      };
-      if (direction === "below") return {
-        x: root.x + column * (root.width + gap),
-        y: root.y + root.height + gap + distance + row * (root.height + gap),
-        width: root.width, height: root.height,
-      };
+      if (direction === "right")
+        return {
+          x: root.x + root.width + gap + distance + column * (root.width + gap),
+          y: root.y + row * (root.height + gap),
+          width: root.width,
+          height: root.height,
+        };
+      if (direction === "left")
+        return {
+          x: root.x - distance - (columns - column) * (root.width + gap),
+          y: root.y + row * (root.height + gap),
+          width: root.width,
+          height: root.height,
+        };
+      if (direction === "below")
+        return {
+          x: root.x + column * (root.width + gap),
+          y: root.y + root.height + gap + distance + row * (root.height + gap),
+          width: root.width,
+          height: root.height,
+        };
       return {
         x: root.x + column * (root.width + gap),
         y: root.y - root.height - gap - distance - row * (root.height + gap),
-        width: root.width, height: root.height,
+        width: root.width,
+        height: root.height,
       };
     });
-  const clear = (cards: BatchRect[]) =>
-    !cards.some(card => occupied.some(other => intersects(card, other, clearance)));
+  const clear = (cards: BatchRect[]) => !cards.some(card => occupied.some(other => intersects(card, other, clearance)));
   const placement = (cards: BatchRect[]): BatchPlacement => {
     const bounds = boundsOf([root, ...cards]);
     const groupFrame = parentGroup && groupFrameFor(parentGroup, bounds);
@@ -107,14 +118,15 @@ export function placeResultBatchCards(
 
   // Search the saved group first. Moving farther along a direction cannot
   // re-enter it once the entire candidate has passed its boundary.
-  const innerRings = Math.min(256,
-    Math.ceil((Math.max(parentGroup.width, parentGroup.height) + root.width + root.height) / step) + 1);
+  const innerRings = Math.min(
+    256,
+    Math.ceil((Math.max(parentGroup.width, parentGroup.height) + root.width + root.height) / step) + 1,
+  );
   for (let ring = 0; ring < innerRings; ring++) {
     const distance = ring * step;
     for (const direction of directions) {
       const cards = candidate(direction, distance);
-      if (cards.every(card => within(parentGroup, card)) && clear(cards))
-        return placement(cards);
+      if (cards.every(card => within(parentGroup, card)) && clear(cards)) return placement(cards);
     }
   }
 

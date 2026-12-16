@@ -20,6 +20,9 @@ export interface CanvasToolApproval {
   payment?: PaymentApproval;
 }
 export interface CanvasToolSink {
-  requestForm?(request: import("../ipc/agent-reply-form").AgentReplyFormRequest, signal: AbortSignal): Promise<import("../ipc/agent-reply-form").AgentReplyFormResult>;
+  requestForm?(
+    request: import("../ipc/agent-reply-form").AgentReplyFormRequest,
+    signal: AbortSignal,
+  ): Promise<import("../ipc/agent-reply-form").AgentReplyFormResult>;
   approve(request: CanvasToolApproval): Promise<{ allow: boolean }>;
 }

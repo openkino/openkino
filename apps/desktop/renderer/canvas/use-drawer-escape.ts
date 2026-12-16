@@ -6,9 +6,14 @@ export function useDrawerEscape(enabled: boolean, close: () => unknown) {
   useEffect(() => {
     if (!enabled) return;
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
-          event.keyCode === 229 || (event.target instanceof Element &&
-          event.target.closest('[role="dialog"], [aria-modal="true"]'))) return;
+      if (
+        event.key !== "Escape" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.keyCode === 229 ||
+        (event.target instanceof Element && event.target.closest('[role="dialog"], [aria-modal="true"]'))
+      )
+        return;
       event.preventDefault();
       event.stopPropagation();
       void close();

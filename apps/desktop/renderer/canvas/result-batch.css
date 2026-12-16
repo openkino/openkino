@@ -1,6 +1,10 @@
 /* Generated variants share one graph anchor while their immutable output nodes remain in the project. */
-.node.result-batch-root { isolation: isolate; }
-.node.result-batch-root .node-body { z-index: 1; }
+.node.result-batch-root {
+  isolation: isolate;
+}
+.node.result-batch-root .node-body {
+  z-index: 1;
+}
 .result-batch-layer {
   position: absolute;
   left: 6px;
@@ -11,7 +15,9 @@
   border-radius: var(--canvas-card-radius, 14px);
   background: var(--ok-n900);
   transform: rotate(1deg);
-  box-shadow: 7px 7px 0 var(--ok-n975), 8px 8px 0 1px var(--ok-n750);
+  box-shadow:
+    7px 7px 0 var(--ok-n975),
+    8px 8px 0 1px var(--ok-n750);
   pointer-events: none;
   z-index: 0;
 }
@@ -46,7 +52,9 @@
   background: var(--ok-n650);
   outline: 1px solid var(--ok-n250);
 }
-.node.batch-expanded { z-index: 25; }
+.node.batch-expanded {
+  z-index: 25;
+}
 .node.result-batch-root.batch-expanded.media-framed .node-body {
   left: 0;
   width: 100%;

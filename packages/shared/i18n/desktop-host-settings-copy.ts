@@ -21,19 +21,25 @@ const en = {
     pendingSignIn: desktopMessage("en", "desktop.host.settings.browserAccounts.pendingSignIn"),
     signedIn: desktopMessage("en", "desktop.host.settings.browserAccounts.signedIn"),
     notSignedIn: desktopMessage("en", "desktop.host.settings.browserAccounts.notSignedIn"),
-    lastLogin: ([amount, unit]: readonly [number, LastLoginUnit]) => `Last signed in ${enElapsed.format(-amount, unit)}`,
+    lastLogin: ([amount, unit]: readonly [number, LastLoginUnit]) =>
+      `Last signed in ${enElapsed.format(-amount, unit)}`,
     signInAgain: desktopMessage("en", "desktop.host.settings.browserAccounts.signInAgain"),
-    signInAgainFor: (name: string) => desktopMessage("en", "desktop.host.settings.browserAccounts.signInAgainFor", { name }),
+    signInAgainFor: (name: string) =>
+      desktopMessage("en", "desktop.host.settings.browserAccounts.signInAgainFor", { name }),
     rename: desktopMessage("en", "desktop.host.settings.browserAccounts.rename"),
-    renameAccount: (name: string) => desktopMessage("en", "desktop.host.settings.browserAccounts.renameAccount", { name }),
+    renameAccount: (name: string) =>
+      desktopMessage("en", "desktop.host.settings.browserAccounts.renameAccount", { name }),
     remove: desktopMessage("en", "desktop.host.settings.browserAccounts.remove"),
-    removeAccount: (name: string) => desktopMessage("en", "desktop.host.settings.browserAccounts.removeAccount", { name }),
+    removeAccount: (name: string) =>
+      desktopMessage("en", "desktop.host.settings.browserAccounts.removeAccount", { name }),
     openSignIn: desktopMessage("en", "desktop.host.settings.browserAccounts.openSignIn"),
     addAccount: desktopMessage("en", "desktop.host.settings.browserAccounts.addAccount"),
     importFromBrowser: desktopMessage("en", "desktop.host.settings.browserAccounts.importFromBrowser"),
     removeTitle: desktopMessage("en", "desktop.host.settings.browserAccounts.removeTitle"),
-    removeSiteDetail: (host: string) => desktopMessage("en", "desktop.host.settings.browserAccounts.removeSiteDetail", { host }),
-    removeImportedDetail: (name: string) => desktopMessage("en", "desktop.host.settings.browserAccounts.removeImportedDetail", { name }),
+    removeSiteDetail: (host: string) =>
+      desktopMessage("en", "desktop.host.settings.browserAccounts.removeSiteDetail", { host }),
+    removeImportedDetail: (name: string) =>
+      desktopMessage("en", "desktop.host.settings.browserAccounts.removeImportedDetail", { name }),
     confirmRemove: desktopMessage("en", "desktop.host.settings.browserAccounts.confirmRemove"),
   },
   browserImport: {
@@ -44,7 +50,8 @@ const en = {
     websiteUrlPlaceholder: desktopMessage("en", "desktop.host.settings.browserImport.websiteUrlPlaceholder"),
     browserProfile: desktopMessage("en", "desktop.host.settings.browserImport.browserProfile"),
     note: desktopMessage("en", "desktop.host.settings.browserImport.note"),
-    result: (imported: number, skipped: number, undecryptable: number) => desktopMessage("en", "desktop.host.settings.browserImport.result", { imported, skipped, undecryptable }),
+    result: (imported: number, skipped: number, undecryptable: number) =>
+      desktopMessage("en", "desktop.host.settings.browserImport.result", { imported, skipped, undecryptable }),
     done: desktopMessage("en", "desktop.host.settings.browserImport.done"),
     importing: desktopMessage("en", "desktop.host.settings.browserImport.importing"),
     import: desktopMessage("en", "desktop.host.settings.browserImport.import"),
@@ -123,8 +130,10 @@ const zh: typeof en = {
     addAccount: desktopMessage("zh-CN", "desktop.host.settings.browserAccounts.addAccount"),
     importFromBrowser: desktopMessage("zh-CN", "desktop.host.settings.browserAccounts.importFromBrowser"),
     removeTitle: desktopMessage("zh-CN", "desktop.host.settings.browserAccounts.removeTitle"),
-    removeSiteDetail: host => desktopMessage("zh-CN", "desktop.host.settings.browserAccounts.removeSiteDetail", { host }),
-    removeImportedDetail: name => desktopMessage("zh-CN", "desktop.host.settings.browserAccounts.removeImportedDetail", { name }),
+    removeSiteDetail: host =>
+      desktopMessage("zh-CN", "desktop.host.settings.browserAccounts.removeSiteDetail", { host }),
+    removeImportedDetail: name =>
+      desktopMessage("zh-CN", "desktop.host.settings.browserAccounts.removeImportedDetail", { name }),
     confirmRemove: desktopMessage("zh-CN", "desktop.host.settings.browserAccounts.confirmRemove"),
   },
   browserImport: {
@@ -135,7 +144,8 @@ const zh: typeof en = {
     websiteUrlPlaceholder: desktopMessage("zh-CN", "desktop.host.settings.browserImport.websiteUrlPlaceholder"),
     browserProfile: desktopMessage("zh-CN", "desktop.host.settings.browserImport.browserProfile"),
     note: desktopMessage("zh-CN", "desktop.host.settings.browserImport.note"),
-    result: (imported, skipped, undecryptable) => desktopMessage("zh-CN", "desktop.host.settings.browserImport.result", { imported, skipped, undecryptable }),
+    result: (imported, skipped, undecryptable) =>
+      desktopMessage("zh-CN", "desktop.host.settings.browserImport.result", { imported, skipped, undecryptable }),
     done: desktopMessage("zh-CN", "desktop.host.settings.browserImport.done"),
     importing: desktopMessage("zh-CN", "desktop.host.settings.browserImport.importing"),
     import: desktopMessage("zh-CN", "desktop.host.settings.browserImport.import"),
@@ -188,4 +198,4 @@ const zh: typeof en = {
   },
 };
 
-export const desktopHostSettingsCopy = (locale: DesktopLocale) => locale === "en" ? en : zh;
+export const desktopHostSettingsCopy = (locale: DesktopLocale) => (locale === "en" ? en : zh);

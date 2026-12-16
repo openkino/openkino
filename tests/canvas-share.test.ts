@@ -16,7 +16,13 @@ test("the first video share can stage its display file in a fresh profile", asyn
 
     const project = createProject("First share");
     project.assets.video = {
-      id: "video", name: "Source", kind: "video", path: source, url: "", createdAt: project.createdAt, source: "import",
+      id: "video",
+      name: "Source",
+      kind: "video",
+      path: source,
+      url: "",
+      createdAt: project.createdAt,
+      source: "import",
     };
     const group = createNode("group");
     project.nodes.push(group, { ...createNode("video"), parentId: group.id, assetId: "video" });

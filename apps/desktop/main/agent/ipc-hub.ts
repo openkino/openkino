@@ -3,7 +3,15 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { EventEmitter } from "node:events";
 import { AGENT_SOURCE_OPTIONS } from "../../../../packages/shared/ipc/agent-source-options";
 import { notCommitted } from "../../../../packages/shared/ipc/agent-tool-errors";
-import type { AgentAttachment, AgentChatState, AgentElicitation, AgentElicitationAnswer, AgentPart, AgentSource, AgentUserReference } from "../../../../packages/shared/ipc/agent-chat-contract";
+import type {
+  AgentAttachment,
+  AgentChatState,
+  AgentElicitation,
+  AgentElicitationAnswer,
+  AgentPart,
+  AgentSource,
+  AgentUserReference,
+} from "../../../../packages/shared/ipc/agent-chat-contract";
 import { ApprovalBridge, ApprovalCancelled } from "./approval-bridge";
 import { acpKind, type AgentCatalog, type ChatStore } from "./chat-store";
 import type { AgentRuntime, RuntimeContext } from "./runtime";
@@ -11,12 +19,13 @@ import type { AgentReplyForms } from "./reply-forms";
 import type { AgentReplyFormRequest, AgentReplyFormResult } from "../../../../packages/shared/ipc/agent-reply-form";
 import type { AgentFormOption } from "../../../../packages/shared/ipc/agent-chat-contract";
 
-export type AgentStalledEvent = { type: "stalled"; stalled: import("../../../../packages/shared/ipc/agent-chat-contract").AgentStalled | undefined };
+export type AgentStalledEvent = {
+  type: "stalled";
+  stalled: import("../../../../packages/shared/ipc/agent-chat-contract").AgentStalled | undefined;
+};
 export type AgentIpcEvent = Record<string, unknown> | (AgentStalledEvent & Record<string, unknown>);
 
-export type SequencedAgentIpcEvent<
-  Event extends AgentIpcEvent = AgentIpcEvent,
-> = Event & {
+export type SequencedAgentIpcEvent<Event extends AgentIpcEvent = AgentIpcEvent> = Event & {
   seq: number;
 };
 
@@ -37,12 +46,13 @@ export interface AgentIpcHandlers {
     feedback?: string,
   ): void | Promise<void>;
   respondToElicitation?(chatId: string, id: string, answer: AgentElicitationAnswer): void | Promise<void>;
-  pickElicitationFiles?(chatId: string, id: string, field: string, uploadedPaths?: string[]): Promise<AgentFormOption[]>;
-  selectSource(
+  pickElicitationFiles?(
     chatId: string,
-    source: AgentSource,
-    model: string,
-  ): AgentChatState | Promise<AgentChatState>;
+    id: string,
+    field: string,
+    uploadedPaths?: string[],
+  ): Promise<AgentFormOption[]>;
+  selectSource(chatId: string, source: AgentSource, model: string): AgentChatState | Promise<AgentChatState>;
   createChat(source: AgentSource, model: string): AgentChatState | Promise<AgentChatState>;
   setMode(chatId: string, modeId: string): void | Promise<void>;
   setConfigOption?(chatId: string, id: string, value: string): void | Promise<void>;
@@ -97,10 +107,7 @@ export class AgentIpcHub {
 
   constructor(private readonly handlers: AgentIpcHandlers) {}
 
-  emit<Event extends AgentIpcEvent>(
-    chatId: string,
-    event: Event,
-  ): SequencedAgentIpcEvent<Event> {
+  emit<Event extends AgentIpcEvent>(chatId: string, event: Event): SequencedAgentIpcEvent<Event> {
     const stream = this.streams.get(chatId) ?? { seq: 0, events: [] };
     const sequenced = {
       ...event,
@@ -119,12 +126,10 @@ export class AgentIpcHub {
   replay(chatId: string, afterSeq = 0): SequencedAgentIpcEvent[] {
     const stream = this.streams.get(chatId);
     if (!stream) return [];
-    return stream.events.filter((event) => event.seq > afterSeq);
+    return stream.events.filter(event => event.seq > afterSeq);
   }
 
-  invoke(
-    request: AgentIpcRequest,
-  ): ReturnType<NonNullable<AgentIpcHandlers[AgentIpcMethod]>>;
+  invoke(request: AgentIpcRequest): ReturnType<NonNullable<AgentIpcHandlers[AgentIpcMethod]>>;
   invoke(
     chatId: string,
     method: "send",
@@ -132,10 +137,7 @@ export class AgentIpcHub {
     attachments?: AgentAttachment[],
     references?: AgentUserReference[],
   ): ReturnType<AgentIpcHandlers["send"]>;
-  invoke(
-    chatId: string,
-    method: "cancel",
-  ): ReturnType<AgentIpcHandlers["cancel"]>;
+  invoke(chatId: string, method: "cancel"): ReturnType<AgentIpcHandlers["cancel"]>;
   invoke(
     chatId: string,
     method: "steer",
@@ -163,12 +165,13 @@ export class AgentIpcHub {
     source: AgentSource,
     model: string,
   ): ReturnType<AgentIpcHandlers["selectSource"]>;
+  invoke(chatId: string, method: "setMode", modeId: string): ReturnType<AgentIpcHandlers["setMode"]>;
   invoke(
     chatId: string,
-    method: "setMode",
-    modeId: string,
-  ): ReturnType<AgentIpcHandlers["setMode"]>;
-  invoke(chatId: string, method: "setConfigOption", id: string, value: string): ReturnType<NonNullable<AgentIpcHandlers["setConfigOption"]>>;
+    method: "setConfigOption",
+    id: string,
+    value: string,
+  ): ReturnType<NonNullable<AgentIpcHandlers["setConfigOption"]>>;
   invoke(chatId: string, method: "renameChat", title: string): ReturnType<NonNullable<AgentIpcHandlers["renameChat"]>>;
   invoke(chatId: string, method: "deleteChat"): ReturnType<NonNullable<AgentIpcHandlers["deleteChat"]>>;
   invoke(chatId: string, method: "prepareChat"): ReturnType<NonNullable<AgentIpcHandlers["prepareChat"]>>;
@@ -180,8 +183,7 @@ export class AgentIpcHub {
     ...args: unknown[]
   ): ReturnType<NonNullable<AgentIpcHandlers[AgentIpcMethod]>> {
     if (typeof requestOrChatId === "string") {
-      if (requestOrChatId === "listChats" && method === undefined)
-        return this.handlers.listChats();
+      if (requestOrChatId === "listChats" && method === undefined) return this.handlers.listChats();
       if (method === "listChats") return this.handlers.listChats();
       const chatId = requestOrChatId;
       switch (method) {
@@ -209,11 +211,7 @@ export class AgentIpcHub {
         case "respondToElicitation":
           return this.handlers.respondToElicitation!(chatId, args[0] as string, args[1] as AgentElicitationAnswer);
         case "selectSource":
-          return this.handlers.selectSource(
-            chatId,
-            args[0] as AgentSource,
-            args[1] as string,
-          );
+          return this.handlers.selectSource(chatId, args[0] as AgentSource, args[1] as string);
         case "setMode":
           return this.handlers.setMode(chatId, args[0] as string);
         case "setConfigOption":
@@ -233,7 +231,12 @@ export class AgentIpcHub {
 
     switch (requestOrChatId.method) {
       case "pickElicitationFiles":
-        return this.handlers.pickElicitationFiles!(requestOrChatId.chatId, requestOrChatId.id, requestOrChatId.field, requestOrChatId.uploadedPaths);
+        return this.handlers.pickElicitationFiles!(
+          requestOrChatId.chatId,
+          requestOrChatId.id,
+          requestOrChatId.field,
+          requestOrChatId.uploadedPaths,
+        );
       case "send":
         return this.handlers.send(
           requestOrChatId.chatId,
@@ -256,11 +259,7 @@ export class AgentIpcHub {
       case "respondToElicitation":
         return this.handlers.respondToElicitation!(requestOrChatId.chatId, requestOrChatId.id, requestOrChatId.answer);
       case "selectSource":
-        return this.handlers.selectSource(
-          requestOrChatId.chatId,
-          requestOrChatId.source,
-          requestOrChatId.model,
-        );
+        return this.handlers.selectSource(requestOrChatId.chatId, requestOrChatId.source, requestOrChatId.model);
       case "setMode":
         return this.handlers.setMode(requestOrChatId.chatId, requestOrChatId.modeId);
       case "setConfigOption":
@@ -316,27 +315,69 @@ export interface AgentChatServiceOptions {
 }
 
 export type AgentTurnStatus = "running" | "done" | "failed" | "stopped";
-type TurnRecord = { turnId: string; status: AgentTurnStatus; failure?: unknown; startedAt: number; endedAt?: number; settled: Promise<void> };
-export type ExternalSendInput = { chatId?: string; text: string; source?: AgentSource; model?: string; clientRequestId: string; clientName?: string };
+type TurnRecord = {
+  turnId: string;
+  status: AgentTurnStatus;
+  failure?: unknown;
+  startedAt: number;
+  endedAt?: number;
+  settled: Promise<void>;
+};
+export type ExternalSendInput = {
+  chatId?: string;
+  text: string;
+  source?: AgentSource;
+  model?: string;
+  clientRequestId: string;
+  clientName?: string;
+};
 export type ExternalSendResult = { chatId: string; turnId: string; status: "running" | "steered" };
-export type ExternalTurnState = { chatId: string; status: AgentTurnStatus | "waiting_user" | "idle"; turnId?: string; error?: string; startedAt?: number; endedAt?: number; reply: string; replyTruncated?: boolean };
+export type ExternalTurnState = {
+  chatId: string;
+  status: AgentTurnStatus | "waiting_user" | "idle";
+  turnId?: string;
+  error?: string;
+  startedAt?: number;
+  endedAt?: number;
+  reply: string;
+  replyTruncated?: boolean;
+};
 const REPLY_LIMIT = 16_000;
-const textOf = (message: AgentChatState["messages"][number]) => message.parts.flatMap(part => part.type === "text" ? [part.text] : []).join("\n");
+const textOf = (message: AgentChatState["messages"][number]) =>
+  message.parts.flatMap(part => (part.type === "text" ? [part.text] : [])).join("\n");
 
-export function createAgentChatService({ chats, currentProjectId, createRuntime, turnContext, signIn, readCodexVersion, prewarmLocalSessions = false, replyForms, onShowChat, onUserWaiting, onTurnStarted, onTurnEnded, defaultAgent }: AgentChatServiceOptions) {
+export function createAgentChatService({
+  chats,
+  currentProjectId,
+  createRuntime,
+  turnContext,
+  signIn,
+  readCodexVersion,
+  prewarmLocalSessions = false,
+  replyForms,
+  onShowChat,
+  onUserWaiting,
+  onTurnStarted,
+  onTurnEnded,
+  defaultAgent,
+}: AgentChatServiceOptions) {
   // The last turn of each chat, memory only like the turn itself; external callers wait on it.
   const turns = new Map<string, TurnRecord>();
   // Fires a chat's id when its turn ends or a card/form starts or stops waiting on the user; the version lets a
   // waiter that read the state before an event notice it missed the event.
-  const changes = new EventEmitter(); changes.setMaxListeners(0);
+  const changes = new EventEmitter();
+  changes.setMaxListeners(0);
   const versions = new Map<string, number>();
-  const changed = (chatId: string) => { versions.set(chatId, (versions.get(chatId) ?? 0) + 1); changes.emit(chatId); };
+  const changed = (chatId: string) => {
+    versions.set(chatId, (versions.get(chatId) ?? 0) + 1);
+    changes.emit(chatId);
+  };
   const runtimes = new Map<string, AgentRuntime>();
   const chatProjects = new Map<string, string>();
   // Each turn gets a fresh object; async tool work retains it even after the chat starts another turn.
   const activeTurns = new Map<string, { projectId: string; chatId: string }>();
   const invocationTurn = new AsyncLocalStorage<{ projectId: string; chatId: string }>();
-  const runWithChatTurn = <T,>(projectId: string, chatId: string, action: () => T): T => {
+  const runWithChatTurn = <T>(projectId: string, chatId: string, action: () => T): T => {
     const turn = activeTurns.get(chatId);
     if (!turn || turn.projectId !== projectId) throw new Error(`No running Agent turn for chat ${chatId}`);
     return invocationTurn.run(turn, action);
@@ -346,7 +387,8 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
   // One episode per stretch in which a chat has cards/forms waiting, so an external wait reports each stretch once.
   const waitingEpisodes = new Map<string, number>();
   let episodeSeq = 0;
-  const waitingIn = (chatId: string) => approvals.waitingFor(chatId) + [...elicitations.values()].filter(pending => pending.chatId === chatId).length;
+  const waitingIn = (chatId: string) =>
+    approvals.waitingFor(chatId) + [...elicitations.values()].filter(pending => pending.chatId === chatId).length;
   const notifyWaiting = (chatId: string) => {
     if (!waitingIn(chatId)) waitingEpisodes.delete(chatId);
     else if (!waitingEpisodes.has(chatId)) waitingEpisodes.set(chatId, ++episodeSeq);
@@ -359,30 +401,69 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
     appendPart: async (chatId, part) => {
       const projectId = chatProjects.get(chatId)!;
       const last = (await chats.state(projectId, chatId)).messages.at(-1);
-      return last?.role === "assistant" && activeTurns.has(chatId) ? chats.appendPart(projectId, chatId, last.id, part)
-        : chats.appendMessage(projectId, chatId, { id: randomUUID(), role: "assistant", createdAt: Date.now(), parts: [part] });
+      return last?.role === "assistant" && activeTurns.has(chatId)
+        ? chats.appendPart(projectId, chatId, last.id, part)
+        : chats.appendMessage(projectId, chatId, {
+            id: randomUUID(),
+            role: "assistant",
+            createdAt: Date.now(),
+            parts: [part],
+          });
     },
     updatePart: async (chatId, partId, update) => {
       const projectId = chatProjects.get(chatId)!;
-      const message = (await chats.state(projectId, chatId)).messages.find(item => item.parts.some(part => "id" in part && part.id === partId));
+      const message = (await chats.state(projectId, chatId)).messages.find(item =>
+        item.parts.some(part => "id" in part && part.id === partId),
+      );
       if (!message) throw new Error(`approval part not found: ${partId}`);
       await chats.updatePart(projectId, chatId, message.id, partId, update);
     },
-    onWaiting: (count, chatId) => { approvalsWaiting = count; notifyWaiting(chatId); },
+    onWaiting: (count, chatId) => {
+      approvalsWaiting = count;
+      notifyWaiting(chatId);
+    },
   });
   // An adapter asks one question at a time and blocks its turn until the answer comes back.
-  type PendingElicitation = { chatId: string; validate?(answer: AgentElicitationAnswer): Promise<void>; resolve(answer: AgentElicitationAnswer): void };
-  const elicitations = new class extends Map<string, PendingElicitation> {
-    override set(id: string, pending: PendingElicitation) { super.set(id, pending); notifyWaiting(pending.chatId); return this; }
-    override delete(id: string) { const pending = this.get(id); const deleted = super.delete(id); if (pending) notifyWaiting(pending.chatId); return deleted; }
-  }();
-  const requestElicitation = (projectId: string, chatId: string, request: Omit<AgentElicitation, "id"> | undefined, id: string = randomUUID(), validate?: (answer: AgentElicitationAnswer) => Promise<void>) => new Promise<AgentElicitationAnswer>((resolve, reject) => {
-    if ([...elicitations.values()].some(p => p.chatId === chatId)) { reject(new Error(`Agent chat ${chatId} already has a pending form`)); return; }
-    elicitations.set(id, { chatId, resolve, validate });
-    if (request) chats.publishElicitation(projectId, chatId, { id, ...request });
-  });
+  type PendingElicitation = {
+    chatId: string;
+    validate?(answer: AgentElicitationAnswer): Promise<void>;
+    resolve(answer: AgentElicitationAnswer): void;
+  };
+  const elicitations = new (class extends Map<string, PendingElicitation> {
+    override set(id: string, pending: PendingElicitation) {
+      super.set(id, pending);
+      notifyWaiting(pending.chatId);
+      return this;
+    }
+    override delete(id: string) {
+      const pending = this.get(id);
+      const deleted = super.delete(id);
+      if (pending) notifyWaiting(pending.chatId);
+      return deleted;
+    }
+  })();
+  const requestElicitation = (
+    projectId: string,
+    chatId: string,
+    request: Omit<AgentElicitation, "id"> | undefined,
+    id: string = randomUUID(),
+    validate?: (answer: AgentElicitationAnswer) => Promise<void>,
+  ) =>
+    new Promise<AgentElicitationAnswer>((resolve, reject) => {
+      if ([...elicitations.values()].some(p => p.chatId === chatId)) {
+        reject(new Error(`Agent chat ${chatId} already has a pending form`));
+        return;
+      }
+      elicitations.set(id, { chatId, resolve, validate });
+      if (request) chats.publishElicitation(projectId, chatId, { id, ...request });
+    });
   const settleElicitations = (chatId: string, answer: AgentElicitationAnswer) => {
-    for (const [id, pending] of elicitations) if (pending.chatId === chatId) { elicitations.delete(id); pending.resolve(answer); chats.publishElicitation(chatProjects.get(chatId)!, chatId, undefined); }
+    for (const [id, pending] of elicitations)
+      if (pending.chatId === chatId) {
+        elicitations.delete(id);
+        pending.resolve(answer);
+        chats.publishElicitation(chatProjects.get(chatId)!, chatId, undefined);
+      }
   };
   const running = new Set<string>();
   const runtimeProjects = new Map<string, string>();
@@ -393,7 +474,11 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
     // A chat back in use must not lose its adapter when an earlier call finishes.
     pendingDisposals.delete(chatId);
     let runtime = runtimes.get(chatId);
-    if (!runtime) { runtime = createRuntime(projectId, chat.source, chat.model); runtimes.set(chatId, runtime); runtimeProjects.set(chatId, projectId); }
+    if (!runtime) {
+      runtime = createRuntime(projectId, chat.source, chat.model);
+      runtimes.set(chatId, runtime);
+      runtimeProjects.set(chatId, projectId);
+    }
     return runtime;
   };
   const disposeRuntime = async (chatId: string) => {
@@ -440,49 +525,98 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
   const probeChats = new Set<string>();
   const probeCatalog = (source: AgentSource, kind: string) => {
     let probe = probes.get(kind);
-    if (!probe) probes.set(kind, probe = (async () => {
-      const contextProjectId = currentProjectId();
-      const { sessionId } = await chats.createChat(CATALOG_PROBE_PROJECT, source, "acp-auto");
-      probeChats.add(sessionId);
-      runtimes.set(sessionId, createRuntime(CATALOG_PROBE_PROJECT, source, "acp-auto")); runtimeProjects.set(sessionId, CATALOG_PROBE_PROJECT);
-      try { await prepare(CATALOG_PROBE_PROJECT, sessionId, runtimes.get(sessionId)!, contextProjectId); }
-      finally { await disposeRuntime(sessionId); await chats.delete(CATALOG_PROBE_PROJECT, sessionId); probeChats.delete(sessionId); probes.delete(kind); }
-    })());
+    if (!probe)
+      probes.set(
+        kind,
+        (probe = (async () => {
+          const contextProjectId = currentProjectId();
+          const { sessionId } = await chats.createChat(CATALOG_PROBE_PROJECT, source, "acp-auto");
+          probeChats.add(sessionId);
+          runtimes.set(sessionId, createRuntime(CATALOG_PROBE_PROJECT, source, "acp-auto"));
+          runtimeProjects.set(sessionId, CATALOG_PROBE_PROJECT);
+          try {
+            await prepare(CATALOG_PROBE_PROJECT, sessionId, runtimes.get(sessionId)!, contextProjectId);
+          } finally {
+            await disposeRuntime(sessionId);
+            await chats.delete(CATALOG_PROBE_PROJECT, sessionId);
+            probeChats.delete(sessionId);
+            probes.delete(kind);
+          }
+        })()),
+      );
     return probe;
   };
   const stopRequested = new Set<string>();
-  const runTurn = async (record: TurnRecord, chatId: string, projectId: string, text: string, references: AgentUserReference[], attachments: AgentAttachment[]) => {
+  const runTurn = async (
+    record: TurnRecord,
+    chatId: string,
+    projectId: string,
+    text: string,
+    references: AgentUserReference[],
+    attachments: AgentAttachment[],
+  ) => {
     stopRequested.delete(chatId);
     let outcome: AgentTurnStatus = "failed";
     try {
       const runtime = await runtimeFor(projectId, chatId);
       chatProjects.set(chatId, projectId);
       activeTurns.set(chatId, { projectId, chatId });
-      await runWithChatTurn(projectId, chatId, async () => runtime.startTurn(chatId, text, { ...await turnContext(projectId, references, chatId), references, attachments: await chats.saveAttachments(projectId, chatId, attachments), requestPermission: payload => approvals.request(chatId, "permission", payload), requestElicitation: request => requestElicitation(projectId, chatId, request) })); outcome = "done"; }
-    catch (error) { record.failure = error; }
-    finally {
+      await runWithChatTurn(projectId, chatId, async () =>
+        runtime.startTurn(chatId, text, {
+          ...(await turnContext(projectId, references, chatId)),
+          references,
+          attachments: await chats.saveAttachments(projectId, chatId, attachments),
+          requestPermission: payload => approvals.request(chatId, "permission", payload),
+          requestElicitation: request => requestElicitation(projectId, chatId, request),
+        }),
+      );
+      outcome = "done";
+    } catch (error) {
+      record.failure = error;
+    } finally {
       approvals.cancelChat(chatId, new ApprovalCancelled("Agent turn ended"));
       settleElicitations(chatId, { action: "cancel" });
       if (chats.live(chatId).plan) chats.publishPlan(projectId, chatId, undefined);
       activeTurns.delete(chatId);
-      if (stopRequested.delete(chatId)) { outcome = "stopped"; await chats.markStopped(projectId, chatId, Date.now()); }
+      if (stopRequested.delete(chatId)) {
+        outcome = "stopped";
+        await chats.markStopped(projectId, chatId, Date.now());
+      }
       onTurnEnded?.(outcome, chatId, projectId);
     }
     return outcome;
   };
   /** The one way a turn starts, from the panel or from outside; `settled` never rejects, the record carries the failure. */
-  const beginTurn = async (projectId: string, chatId: string, text: string, attachments: AgentAttachment[], references: AgentUserReference[]) => {
+  const beginTurn = async (
+    projectId: string,
+    chatId: string,
+    text: string,
+    attachments: AgentAttachment[],
+    references: AgentUserReference[],
+  ) => {
     const chat = await chats.state(projectId, chatId);
     if (chat.model === "external-form") throw new Error("Continue this form in the external Agent that requested it");
     if (running.has(chatId)) throw new Error(`Agent chat ${chatId} already has a running turn`);
     running.add(chatId);
     chats.publishRunning(projectId, chatId, true);
     onTurnStarted?.(projectId, text, { runtime: chat.source, model: chat.model });
-    const record: TurnRecord = { turnId: randomUUID(), status: "running", startedAt: Date.now(), settled: Promise.resolve() };
+    const record: TurnRecord = {
+      turnId: randomUUID(),
+      status: "running",
+      startedAt: Date.now(),
+      settled: Promise.resolve(),
+    };
     turns.set(chatId, record);
     record.settled = runTurn(record, chatId, projectId, text, references, attachments)
-      .then(outcome => { record.status = outcome; record.endedAt = Date.now(); })
-      .finally(() => { running.delete(chatId); chats.publishRunning(projectId, chatId, false); changed(chatId); });
+      .then(outcome => {
+        record.status = outcome;
+        record.endedAt = Date.now();
+      })
+      .finally(() => {
+        running.delete(chatId);
+        chats.publishRunning(projectId, chatId, false);
+        changed(chatId);
+      });
     return record;
   };
   const signingIn = new Map<Exclude<AgentSource, "cloud">, Promise<void>>();
@@ -490,7 +624,9 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
     const pending = signingIn.get(source);
     if (pending) return pending;
     // Stop the source's adapters after their existing turns finish so they reload the authorized account.
-    const attempt = Promise.all([...runtimes].filter(([, runtime]) => runtime.source === source).map(([id]) => disposeWhenIdle(id)))
+    const attempt = Promise.all(
+      [...runtimes].filter(([, runtime]) => runtime.source === source).map(([id]) => disposeWhenIdle(id)),
+    )
       .then(() => signIn!(source, switchAccount))
       .finally(() => signingIn.delete(source));
     signingIn.set(source, attempt);
@@ -511,11 +647,15 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
       // No runtime yet when Stop lands while send is still loading the chat.
       await runtimes.get(chatId)?.cancel();
     },
-    steer: async (chatId, text, references) => running.has(chatId) && await runtimes.get(chatId)?.steer?.(text, references) === true,
-    resolveApproval: async (_chatId, id, approved, always, feedback) => { approvals.resolve(id, approved, always, feedback); },
+    steer: async (chatId, text, references) =>
+      running.has(chatId) && (await runtimes.get(chatId)?.steer?.(text, references)) === true,
+    resolveApproval: async (_chatId, id, approved, always, feedback) => {
+      approvals.resolve(id, approved, always, feedback);
+    },
     respondToElicitation: async (chatId, id, answer) => {
       const pending = elicitations.get(id);
-      if (!pending || pending.chatId !== chatId || chatProjects.get(chatId) !== currentProjectId()) throw new Error(`Elicitation ${id} is not pending in this chat`);
+      if (!pending || pending.chatId !== chatId || chatProjects.get(chatId) !== currentProjectId())
+        throw new Error(`Elicitation ${id} is not pending in this chat`);
       await pending.validate?.(answer);
       if (elicitations.get(id) !== pending) throw new Error(`Elicitation ${id} is no longer pending`);
       elicitations.delete(id);
@@ -523,7 +663,8 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
       pending.resolve(answer);
     },
     pickElicitationFiles: async (chatId, id, field, uploadedPaths) => {
-      if (chatProjects.get(chatId) !== currentProjectId() || elicitations.get(id)?.chatId !== chatId) throw new Error(`Elicitation ${id} is not pending in this chat`);
+      if (chatProjects.get(chatId) !== currentProjectId() || elicitations.get(id)?.chatId !== chatId)
+        throw new Error(`Elicitation ${id} is not pending in this chat`);
       return replyForms!.pick(chatId, id, field, uploadedPaths);
     },
     createChat: async (source, model) => chats.createChat(currentProjectId(), source, model),
@@ -541,7 +682,11 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
       const projectId = currentProjectId();
       if ((await chats.state(projectId, chatId)).model === "external-form") return;
       // Opening a chat releases the adapters of the project's other idle chats; a running turn keeps its own.
-      await Promise.all([...runtimeProjects].filter(([id, project]) => id !== chatId && project === projectId && !running.has(id) && !probeChats.has(id)).map(([id]) => disposeWhenIdle(id)));
+      await Promise.all(
+        [...runtimeProjects]
+          .filter(([id, project]) => id !== chatId && project === projectId && !running.has(id) && !probeChats.has(id))
+          .map(([id]) => disposeWhenIdle(id)),
+      );
       if (!prewarmLocalSessions) return;
       await prepare(projectId, chatId, await runtimeFor(projectId, chatId));
     },
@@ -560,7 +705,12 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
     },
     renameChat: async (chatId, title) => {
       const chat = await chats.rename(currentProjectId(), chatId, title);
-      return { ...chat, running: running.has(chatId), modes: runtimes.get(chatId)?.modes, config: runtimes.get(chatId)?.config };
+      return {
+        ...chat,
+        running: running.has(chatId),
+        modes: runtimes.get(chatId)?.modes,
+        config: runtimes.get(chatId)?.config,
+      };
     },
     deleteChat: async chatId => {
       if (running.has(chatId)) throw new Error(`Cannot delete running Agent chat ${chatId}`);
@@ -584,7 +734,12 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
     // Modes live in the running session, so a reopened chat reads them from there.
     listChats: async () => {
       const chatsList = await chats.listChats(currentProjectId());
-      return chatsList.map(chat => ({ ...chat, running: running.has(chat.sessionId), modes: runtimes.get(chat.sessionId)?.modes, config: runtimes.get(chat.sessionId)?.config }));
+      return chatsList.map(chat => ({
+        ...chat,
+        running: running.has(chat.sessionId),
+        modes: runtimes.get(chat.sessionId)?.modes,
+        config: runtimes.get(chat.sessionId)?.config,
+      }));
     },
     listChatSummaries: () => chats.listChatSummaries(currentProjectId()),
   };
@@ -605,26 +760,66 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
       const record = turns.get(chatId);
       const messages = (await chats.state(projectId, chatId)).messages;
       const lastUser = messages.map(message => message.role).lastIndexOf("user");
-      const full = messages.slice(lastUser + 1).filter(message => message.role === "assistant").map(textOf).filter(Boolean).join("\n\n");
-      const reply = full.length > REPLY_LIMIT ? { reply: full.slice(-REPLY_LIMIT), replyTruncated: true } : { reply: full };
+      const full = messages
+        .slice(lastUser + 1)
+        .filter(message => message.role === "assistant")
+        .map(textOf)
+        .filter(Boolean)
+        .join("\n\n");
+      const reply =
+        full.length > REPLY_LIMIT ? { reply: full.slice(-REPLY_LIMIT), replyTruncated: true } : { reply: full };
       if (!record) return { chatId, status: running.has(chatId) ? "running" : "idle", ...reply };
       const waiting = waitingIn(chatId);
-      const failure = record.failure instanceof Error ? record.failure.message : record.failure === undefined ? undefined : String(record.failure);
-      return { chatId, turnId: record.turnId, status: record.status === "running" && waiting ? "waiting_user" : record.status, startedAt: record.startedAt,
-        ...(record.endedAt ? { endedAt: record.endedAt } : {}), ...(failure ? { error: failure } : {}), ...reply };
+      const failure =
+        record.failure instanceof Error
+          ? record.failure.message
+          : record.failure === undefined
+            ? undefined
+            : String(record.failure);
+      return {
+        chatId,
+        turnId: record.turnId,
+        status: record.status === "running" && waiting ? "waiting_user" : record.status,
+        startedAt: record.startedAt,
+        ...(record.endedAt ? { endedAt: record.endedAt } : {}),
+        ...(failure ? { error: failure } : {}),
+        ...reply,
+      };
     };
-    const nextChange = (chatId: string, seen: number, until: number, signal?: AbortSignal) => new Promise<void>(resolve => {
-      if ((versions.get(chatId) ?? 0) !== seen) { resolve(); return; }
-      const done = () => { clearTimeout(timer); changes.off(chatId, done); signal?.removeEventListener("abort", done); resolve(); };
-      const timer = setTimeout(done, Math.max(0, until - Date.now()));
-      changes.on(chatId, done);
-      signal?.addEventListener("abort", done, { once: true });
-    });
+    const nextChange = (chatId: string, seen: number, until: number, signal?: AbortSignal) =>
+      new Promise<void>(resolve => {
+        if ((versions.get(chatId) ?? 0) !== seen) {
+          resolve();
+          return;
+        }
+        const done = () => {
+          clearTimeout(timer);
+          changes.off(chatId, done);
+          signal?.removeEventListener("abort", done);
+          resolve();
+        };
+        const timer = setTimeout(done, Math.max(0, until - Date.now()));
+        changes.on(chatId, done);
+        signal?.addEventListener("abort", done, { once: true });
+      });
     return {
-      sources: () => AGENT_SOURCE_OPTIONS.map(option => ({ source: option.source, label: option.label, models: option.models.map(model => model.id) })),
+      sources: () =>
+        AGENT_SOURCE_OPTIONS.map(option => ({
+          source: option.source,
+          label: option.label,
+          models: option.models.map(model => model.id),
+        })),
       async list(projectId: string) {
-        return (await chats.listChats(projectId)).map(chat => ({ chatId: chat.sessionId, ...(chat.title ? { title: chat.title } : {}), source: chat.source, model: chat.model,
-          running: running.has(chat.sessionId), createdAt: chat.createdAt, lastActivityAt: chat.messages.at(-1)?.createdAt ?? chat.createdAt, messageCount: chat.messages.length }));
+        return (await chats.listChats(projectId)).map(chat => ({
+          chatId: chat.sessionId,
+          ...(chat.title ? { title: chat.title } : {}),
+          source: chat.source,
+          model: chat.model,
+          running: running.has(chat.sessionId),
+          createdAt: chat.createdAt,
+          lastActivityAt: chat.messages.at(-1)?.createdAt ?? chat.createdAt,
+          messageCount: chat.messages.length,
+        }));
       },
       async send(projectId: string, input: ExternalSendInput): Promise<ExternalSendResult> {
         const prior = requests.get(input.clientRequestId);
@@ -637,25 +832,35 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
             await chatIn(projectId, input.chatId);
             if (running.has(input.chatId)) {
               // A busy chat takes the text as a mid-turn steer where the agent supports it; nothing queues outside the panel.
-              if (!await handlers.steer(input.chatId, input.text)) throw notCommitted(new Error("这个对话正在运行，且当前 Agent 不支持运行中追加消息；用 agent_chat_wait 等它结束后再发送"));
+              if (!(await handlers.steer(input.chatId, input.text)))
+                throw notCommitted(
+                  new Error("这个对话正在运行，且当前 Agent 不支持运行中追加消息；用 agent_chat_wait 等它结束后再发送"),
+                );
               return { chatId: input.chatId, turnId: turns.get(input.chatId)!.turnId, status: "steered" };
             }
             const record = await beginTurn(projectId, input.chatId, input.text, [], []);
             return { chatId: input.chatId, turnId: record.turnId, status: "running" };
           }
-          const fallback = defaultAgent?.() ?? { source: "cloud" as const, model: AGENT_SOURCE_OPTIONS[0]!.models[0]!.id };
-          const option = AGENT_SOURCE_OPTIONS.find(item => item.source === (input.source ?? fallback.source)) ?? AGENT_SOURCE_OPTIONS[0]!;
+          const fallback = defaultAgent?.() ?? {
+            source: "cloud" as const,
+            model: AGENT_SOURCE_OPTIONS[0]!.models[0]!.id,
+          };
+          const option =
+            AGENT_SOURCE_OPTIONS.find(item => item.source === (input.source ?? fallback.source)) ??
+            AGENT_SOURCE_OPTIONS[0]!;
           const defaultModel = input.source ? (option.models[0]?.id ?? "acp-auto") : fallback.model;
           const created = await chats.createChat(projectId, option.source, input.model ?? defaultModel);
           const chat = await chats.rename(projectId, created.sessionId, `外部 Agent · ${input.clientName ?? "未命名"}`);
           const record = await beginTurn(projectId, chat.sessionId, input.text, [], []);
-          onShowChat?.(projectId, { ...await chats.state(projectId, chat.sessionId), running: true });
+          onShowChat?.(projectId, { ...(await chats.state(projectId, chat.sessionId)), running: true });
           return { chatId: chat.sessionId, turnId: record.turnId, status: "running" };
         })();
         requests.set(input.clientRequestId, { projectId, result });
         if (requests.size > 500) requests.delete(requests.keys().next().value!);
         // A request that committed nothing may be sent again under the same id.
-        result.catch(() => { if (requests.get(input.clientRequestId)?.result === result) requests.delete(input.clientRequestId); });
+        result.catch(() => {
+          if (requests.get(input.clientRequestId)?.result === result) requests.delete(input.clientRequestId);
+        });
         return result;
       },
       /** Returns once the turn ends, starts waiting on the user, or the timeout passes. */
@@ -668,7 +873,10 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
           if (state.status === "waiting_user") {
             // Each waiting stretch is reported once; a later wait blocks until the user answers.
             const episode = waitingEpisodes.get(chatId)!;
-            if (reportedEpisodes.get(chatId) !== episode) { reportedEpisodes.set(chatId, episode); break; }
+            if (reportedEpisodes.get(chatId) !== episode) {
+              reportedEpisodes.set(chatId, episode);
+              break;
+            }
           } else if (state.status !== "running") break;
           if (Date.now() >= until || signal?.aborted) break;
           await nextChange(chatId, seen, until, signal);
@@ -680,12 +888,27 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
       async read(projectId: string, chatId: string, before: number | undefined, limit: number) {
         await chatIn(projectId, chatId);
         const messages = (await chats.state(projectId, chatId)).messages;
-        const end = Math.min(before ?? messages.length, messages.length), start = Math.max(0, end - limit);
+        const end = Math.min(before ?? messages.length, messages.length),
+          start = Math.max(0, end - limit);
         return {
-          chatId, total: messages.length, running: running.has(chatId), ...(start > 0 ? { nextBefore: start } : {}),
-          messages: messages.slice(start, end).map((message, offset) => ({ index: start + offset, role: message.role, createdAt: message.createdAt, text: textOf(message),
+          chatId,
+          total: messages.length,
+          running: running.has(chatId),
+          ...(start > 0 ? { nextBefore: start } : {}),
+          messages: messages.slice(start, end).map((message, offset) => ({
+            index: start + offset,
+            role: message.role,
+            createdAt: message.createdAt,
+            text: textOf(message),
             ...(message.stoppedAt ? { stoppedAt: message.stoppedAt } : {}),
-            tools: message.parts.flatMap((part): { name: string; status: string }[] => part.type === "tool" ? [{ name: part.name, status: part.status }] : part.type === "approval" ? [{ name: `approval:${part.kind}`, status: part.state }] : []) })),
+            tools: message.parts.flatMap((part): { name: string; status: string }[] =>
+              part.type === "tool"
+                ? [{ name: part.name, status: part.status }]
+                : part.type === "approval"
+                  ? [{ name: `approval:${part.kind}`, status: part.state }]
+                  : [],
+            ),
+          })),
         };
       },
       async cancel(projectId: string, chatId: string) {
@@ -698,7 +921,12 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
   return {
     handlers,
     runWithChatTurn,
-    async requestReplyForm(projectId: string, request: AgentReplyFormRequest, signal: AbortSignal, internal: boolean): Promise<AgentReplyFormResult> {
+    async requestReplyForm(
+      projectId: string,
+      request: AgentReplyFormRequest,
+      signal: AbortSignal,
+      internal: boolean,
+    ): Promise<AgentReplyFormResult> {
       signal.throwIfAborted();
       const turn = invocationTurn.getStore();
       if (internal && (!turn || turn.projectId !== projectId || activeTurns.get(turn.chatId) !== turn))
@@ -712,28 +940,51 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
       const messageId = randomUUID();
       if (!internal) {
         running.add(chatId);
-        await chats.appendMessage(projectId, chatId, { id: messageId, role: "assistant", createdAt: Date.now(), parts: [{ type: "tool", id: toolId, name: "canvas_request_form", input: request, status: "running" }] });
+        await chats.appendMessage(projectId, chatId, {
+          id: messageId,
+          role: "assistant",
+          createdAt: Date.now(),
+          parts: [{ type: "tool", id: toolId, name: "canvas_request_form", input: request, status: "running" }],
+        });
         chats.publishRunning(projectId, chatId, true);
       }
       // Register before thumbnail preparation so Stop settles this request with its turn.
-      const pending = requestElicitation(projectId, chatId, undefined, formId, async answer => { result = await replyForms!.answer(chatId, formId, answer); });
-      const cancel = () => { const entry = elicitations.get(formId); if (entry) { elicitations.delete(formId); entry.resolve({ action: "cancel" }); chats.publishElicitation(projectId, chatId, undefined); } };
-      const timer = request.timeoutSeconds === undefined ? undefined : setTimeout(cancel, request.timeoutSeconds * 1000);
+      const pending = requestElicitation(projectId, chatId, undefined, formId, async answer => {
+        result = await replyForms!.answer(chatId, formId, answer);
+      });
+      const cancel = () => {
+        const entry = elicitations.get(formId);
+        if (entry) {
+          elicitations.delete(formId);
+          entry.resolve({ action: "cancel" });
+          chats.publishElicitation(projectId, chatId, undefined);
+        }
+      };
+      const timer =
+        request.timeoutSeconds === undefined ? undefined : setTimeout(cancel, request.timeoutSeconds * 1000);
       signal.addEventListener("abort", cancel, { once: true });
       if (signal.aborted) cancel();
       try {
         const form = await replyForms!.prepare(projectId, chatId, request, formId);
         if (elicitations.has(formId)) {
           chats.publishElicitation(projectId, chatId, form);
-          if (!internal) onShowChat?.(projectId, { ...await chats.state(projectId, chatId), running: true, elicitation: form });
+          if (!internal)
+            onShowChat?.(projectId, { ...(await chats.state(projectId, chatId)), running: true, elicitation: form });
         }
         const answer = await pending;
         const outcome = answer.action === "accept" ? result! : answer;
-        if (!internal) await chats.updatePart(projectId, chatId, messageId, toolId, { status: "done", output: outcome });
+        if (!internal)
+          await chats.updatePart(projectId, chatId, messageId, toolId, { status: "done", output: outcome });
         return outcome;
       } finally {
-        cancel(); clearTimeout(timer); signal.removeEventListener("abort", cancel); replyForms!.release(formId);
-        if (!internal) { running.delete(chatId); chats.publishRunning(projectId, chatId, false); }
+        cancel();
+        clearTimeout(timer);
+        signal.removeEventListener("abort", cancel);
+        replyForms!.release(formId);
+        if (!internal) {
+          running.delete(chatId);
+          chats.publishRunning(projectId, chatId, false);
+        }
       }
     },
     /** A permission card in this chat for a call OpenKino gates outside its own tools (the connector proxy); the raw decision comes back. */
@@ -753,13 +1004,16 @@ export function createAgentChatService({ chats, currentProjectId, createRuntime,
         throw new Error(`No running Agent turn for project ${projectId}`);
       return approvals.request(turn.chatId, kind, payload).then(decision => {
         // The tool call fails with the user's words, so the agent changes the request instead of retrying it as is.
-        if (typeof decision === "object") throw new Error(`用户没有批准，要求先调整：${decision.adjust}（未提交、未扣费，请按此调整后重新发起）`);
+        if (typeof decision === "object")
+          throw new Error(`用户没有批准，要求先调整：${decision.adjust}（未提交、未扣费，请按此调整后重新发起）`);
         return decision !== false;
       });
     },
     external: createExternalChats(),
     isRunning: (chatId: string) => running.has(chatId),
-    get hasRunningTurns() { return running.size > 0; },
+    get hasRunningTurns() {
+      return running.size > 0;
+    },
     disposeAll: () => Promise.all([...runtimes.values()].map(runtime => runtime.dispose())),
   };
 }

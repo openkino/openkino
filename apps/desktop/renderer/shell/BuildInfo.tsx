@@ -1,45 +1,31 @@
 import { useEffect, useState } from "react";
 import brand from "../../../../packages/shared/brand.json";
-import {
-  isRuntimeInfo,
-  type RuntimeInfo,
-  type RuntimeInfoAPI,
-} from "../../../../packages/shared/ipc/runtime-info";
+import { isRuntimeInfo, type RuntimeInfo, type RuntimeInfoAPI } from "../../../../packages/shared/ipc/runtime-info";
 import { useDesktopLanguage, useDesktopMessage } from "../shared-ui/desktop-language";
 import "./build-info.css";
 
 function requestRuntimeInfo(): Promise<RuntimeInfo> {
   const api = window.studio as Partial<RuntimeInfoAPI> | undefined;
-  if (typeof api?.getRuntimeInfo !== "function")
-    return Promise.reject(new Error("Legacy native process"));
+  if (typeof api?.getRuntimeInfo !== "function") return Promise.reject(new Error("Legacy native process"));
   return api.getRuntimeInfo();
 }
 
 /** Mount inside the open project menu, not on the canvas or during app startup. */
-export function BuildInfo({
-  getRuntimeInfo = requestRuntimeInfo,
-}: {
-  getRuntimeInfo?: () => Promise<RuntimeInfo>;
-}) {
+export function BuildInfo({ getRuntimeInfo = requestRuntimeInfo }: { getRuntimeInfo?: () => Promise<RuntimeInfo> }) {
   const t = useDesktopMessage();
   const locale = useDesktopLanguage()?.locale ?? "en";
   const displayTime = (timestamp: string) => new Date(timestamp).toLocaleString(locale, { hour12: false });
-  const [state, setState] = useState<
-    | { kind: "loading" }
-    | { kind: "error" }
-    | { kind: "ready"; info: RuntimeInfo }
-  >({ kind: "loading" });
+  const [state, setState] = useState<{ kind: "loading" } | { kind: "error" } | { kind: "ready"; info: RuntimeInfo }>({
+    kind: "loading",
+  });
   useEffect(() => {
     let active = true;
     setState({ kind: "loading" });
     // Promise boundary also contains a synchronous legacy bridge failure.
     void Promise.resolve()
       .then(() => (active ? getRuntimeInfo() : undefined))
-      .then((info) => {
-        if (active)
-          setState(
-            isRuntimeInfo(info) ? { kind: "ready", info } : { kind: "error" },
-          );
+      .then(info => {
+        if (active) setState(isRuntimeInfo(info) ? { kind: "ready", info } : { kind: "error" });
       })
       .catch(() => {
         if (active) setState({ kind: "error" });
@@ -53,7 +39,10 @@ export function BuildInfo({
     <details className="build-info">
       <summary aria-label={t("buildInfo.label")}>
         <span className="build-info-heading">
-          <span>{brand.displayName}{info ? ` ${info.appVersion}` : ""}</span>
+          <span>
+            {brand.displayName}
+            {info ? ` ${info.appVersion}` : ""}
+          </span>
           <span className="build-info-chevron" aria-hidden="true">
             ›
           </span>
@@ -86,36 +75,24 @@ export function BuildInfo({
             <dt>{t("buildInfo.builtAt")}</dt>
             <dd>
               {info.build ? (
-                <time dateTime={info.build.builtAt}>
-                  {displayTime(info.build.builtAt)}
-                </time>
+                <time dateTime={info.build.builtAt}>{displayTime(info.build.builtAt)}</time>
               ) : (
                 t("buildInfo.unknown")
               )}
             </dd>
             <dt>{t("buildInfo.startedAt")}</dt>
             <dd>
-              <time dateTime={info.startedAt}>
-                {displayTime(info.startedAt)}
-              </time>
+              <time dateTime={info.startedAt}>{displayTime(info.startedAt)}</time>
             </dd>
             <dt>{t("buildInfo.renderer")}</dt>
             <dd>
-              {info.renderer === "development-server"
-                ? t("buildInfo.devRenderer")
-                : t("buildInfo.localRenderer")}
+              {info.renderer === "development-server" ? t("buildInfo.devRenderer") : t("buildInfo.localRenderer")}
             </dd>
           </dl>
           <p className="build-info-note">
-            {info.renderer === "development-server"
-              ? t("buildInfo.devNote")
-              : t("buildInfo.localNote")}
+            {info.renderer === "development-server" ? t("buildInfo.devNote") : t("buildInfo.localNote")}
           </p>
-          {info.dataDirectory === "custom" && (
-            <p className="build-info-note">
-              {t("buildInfo.customNote")}
-            </p>
-          )}
+          {info.dataDirectory === "custom" && <p className="build-info-note">{t("buildInfo.customNote")}</p>}
         </div>
       ) : state.kind === "error" ? (
         <p className="build-info-error" role="status">

@@ -13,7 +13,10 @@ function scan(file) {
   visited.add(file);
   const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
   function visit(node) {
-    if (ts.isCallExpression(node) && (node.expression.getText(source) === "require" || node.expression.kind === ts.SyntaxKind.ImportKeyword)) {
+    if (
+      ts.isCallExpression(node) &&
+      (node.expression.getText(source) === "require" || node.expression.kind === ts.SyntaxKind.ImportKeyword)
+    ) {
       const argument = node.arguments[0];
       if (argument && ts.isStringLiteral(argument) && argument.text.startsWith(".")) {
         const target = resolve(dirname(file), argument.text);

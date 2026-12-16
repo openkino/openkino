@@ -2,9 +2,11 @@
 export class FrameUpdate<T> {
   private frame: number | undefined;
   private pending: T | undefined;
-  constructor(private apply: (value: T) => void,
+  constructor(
+    private apply: (value: T) => void,
     private request = (callback: FrameRequestCallback) => requestAnimationFrame(callback),
-    private cancelRequest = (id: number) => cancelAnimationFrame(id)) {}
+    private cancelRequest = (id: number) => cancelAnimationFrame(id),
+  ) {}
   schedule(value: T) {
     this.pending = value;
     if (this.frame !== undefined) return;

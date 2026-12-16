@@ -1,8 +1,20 @@
 // Read the actual runtime JSON Schema. Never maintain a parallel action list.
 export function discriminatorValues(schema, key) {
   const field = schema?.properties?.[key];
-  const direct = typeof field?.const === "string" ? [field.const] : Array.isArray(field?.enum) ? field.enum.filter(value => typeof value === "string") : [];
-  return [...new Set([...direct, ...["oneOf", "anyOf"].flatMap(union => (schema?.[union] ?? []).flatMap(branch => discriminatorValues(branch, key)))])];
+  const direct =
+    typeof field?.const === "string"
+      ? [field.const]
+      : Array.isArray(field?.enum)
+        ? field.enum.filter(value => typeof value === "string")
+        : [];
+  return [
+    ...new Set([
+      ...direct,
+      ...["oneOf", "anyOf"].flatMap(union =>
+        (schema?.[union] ?? []).flatMap(branch => discriminatorValues(branch, key)),
+      ),
+    ]),
+  ];
 }
 export function schemaSelectors(schema) {
   const result = {};

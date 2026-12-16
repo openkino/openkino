@@ -42,7 +42,11 @@ describe("PlatformService user profile & avatarUrl", () => {
         development: true,
         openExternal: async () => {},
       });
-      const login = await svc.authenticate({ action: "login", email: "qiyuan@openkino.app", password: "password12345" });
+      const login = await svc.authenticate({
+        action: "login",
+        email: "qiyuan@openkino.app",
+        password: "password12345",
+      });
       expect(login.authenticated).toBe(true);
       expect(login.name).toBe("Qiyuan");
       expect(login.avatarUrl).toBe("https://lh3.googleusercontent.com/a/example-avatar=s96-c");
@@ -101,52 +105,83 @@ describe("PlatformService user profile & avatarUrl", () => {
     const dir = await mkdtemp(join(tmpdir(), "openkino-platform-p1-10-"));
     try {
       let releaseLink!: () => void;
-      const linkGate = new Promise<void>(resolve => { releaseLink = resolve; });
+      const linkGate = new Promise<void>(resolve => {
+        releaseLink = resolve;
+      });
       let getSessionCalls = 0;
 
       const fakeFetch = (async (input: RequestInfo | URL) => {
         const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         if (url.endsWith("/api/auth/sign-in/email")) {
-          return new Response(JSON.stringify({
-            token: "tok-10",
-            user: { id: "user-10", email: "user10@openkino.app", name: "User 10" },
-          }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(
+            JSON.stringify({
+              token: "tok-10",
+              user: { id: "user-10", email: "user10@openkino.app", name: "User 10" },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
         }
         if (url.endsWith("/api/auth/desktop-account/link")) {
           await linkGate;
-          return new Response(JSON.stringify({
-            url: `http://127.0.0.1:4321/account#desktop_link=${"a".repeat(64)}`,
-          }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(
+            JSON.stringify({
+              url: `http://127.0.0.1:4321/account#desktop_link=${"a".repeat(64)}`,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
         }
         if (url.endsWith("/api/account/wallet")) {
           // Include a spoofed avatarUrl in wallet payload to verify allowlisting (P2-14)
-          return new Response(JSON.stringify({
-            wallet: { available: 900, reserved: 0 },
-            avatarUrl: "data:image/png;base64,spoofed",
-          }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(
+            JSON.stringify({
+              wallet: { available: 900, reserved: 0 },
+              avatarUrl: "data:image/png;base64,spoofed",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
         }
         if (url.endsWith("/api/account/ledger")) {
-          return new Response(JSON.stringify({ entries: [] }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(JSON.stringify({ entries: [] }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
         }
         if (url.endsWith("/api/account/orders")) {
-          return new Response(JSON.stringify({
-            orders: [{ id: "ord-1", status: "pending", credits: 100, checkout_url: "https://pancake.waffo.ai/pay/123", created_at: 1 }],
-          }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(
+            JSON.stringify({
+              orders: [
+                {
+                  id: "ord-1",
+                  status: "pending",
+                  credits: 100,
+                  checkout_url: "https://pancake.waffo.ai/pay/123",
+                  created_at: 1,
+                },
+              ],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
         }
         if (url.endsWith("/api/auth/get-session")) {
           getSessionCalls++;
           // P2-12: first call returns transient 503; second call succeeds with HTTPS avatar
           if (getSessionCalls === 1) {
-            return new Response(JSON.stringify({ error: "temporarily unavailable" }), { status: 503, headers: { "Content-Type": "application/json" } });
+            return new Response(JSON.stringify({ error: "temporarily unavailable" }), {
+              status: 503,
+              headers: { "Content-Type": "application/json" },
+            });
           }
-          return new Response(JSON.stringify({
-            user: {
-              id: "user-10",
-              email: "user10@openkino.app",
-              name: "User 10",
-              image: "https://lh3.googleusercontent.com/a/enriched=s96-c",
-            },
-          }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(
+            JSON.stringify({
+              user: {
+                id: "user-10",
+                email: "user10@openkino.app",
+                name: "User 10",
+                image: "https://lh3.googleusercontent.com/a/enriched=s96-c",
+              },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
         }
         return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
       }) as typeof fetch;
@@ -180,13 +215,15 @@ describe("PlatformService user profile & avatarUrl", () => {
       const { writeFile } = await import("node:fs/promises");
       await writeFile(
         join(dir, "session.bin"),
-        passThroughCipher.encryptString(JSON.stringify({
-          token: "tok-10",
-          userId: "user-10",
-          email: "user10@openkino.app",
-          name: "User 10",
-          avatarUrl: "http://insecure.example/avatar.png",
-        })),
+        passThroughCipher.encryptString(
+          JSON.stringify({
+            token: "tok-10",
+            userId: "user-10",
+            email: "user10@openkino.app",
+            name: "User 10",
+            avatarUrl: "http://insecure.example/avatar.png",
+          }),
+        ),
       );
       const reloaded = new PlatformService(dir, {} as never, passThroughCipher, fakeFetch, {
         origin: "http://127.0.0.1:4321",
@@ -209,21 +246,35 @@ describe("PlatformService user profile & avatarUrl", () => {
       const fakeFetch = (async (input: RequestInfo | URL) => {
         const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         if (url.endsWith("/api/auth/device/code")) {
-          return new Response(JSON.stringify({
-            device_code: "dev-code-1",
-            user_code: "ABCD-1234",
-            verification_uri_complete: "https://desktop.openkino.app/device?user_code=ABCD-1234",
-            expires_in: 300,
-            interval: 5,
-          }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(
+            JSON.stringify({
+              device_code: "dev-code-1",
+              user_code: "ABCD-1234",
+              verification_uri_complete: "https://desktop.openkino.app/device?user_code=ABCD-1234",
+              expires_in: 300,
+              interval: 5,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
         }
         if (url.endsWith("/api/auth/device/token")) {
-          return new Response(JSON.stringify({ access_token: "google-tok-1" }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(JSON.stringify({ access_token: "google-tok-1" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
         }
         if (url.endsWith("/api/auth/get-session")) {
-          return new Response(JSON.stringify({
-            user: { id: "g-user-1", email: "g@openkino.app", name: "Google User", image: "https://lh3.googleusercontent.com/a/g=s96-c" },
-          }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(
+            JSON.stringify({
+              user: {
+                id: "g-user-1",
+                email: "g@openkino.app",
+                name: "Google User",
+                image: "https://lh3.googleusercontent.com/a/g=s96-c",
+              },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
         }
         if (url.endsWith("/api/account/wallet")) {
           // Empty / non-JSON 401 response must still clear session and invalidate google-poll receipt
@@ -273,10 +324,13 @@ describe("PlatformService user profile & avatarUrl", () => {
       const fakeFetch = (async (input: RequestInfo | URL) => {
         const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         if (url.endsWith("/api/auth/sign-in/email")) {
-          return new Response(JSON.stringify({
-            token: "tok-cache",
-            user: { id: "user-cache", email: "cache@openkino.app", name: "Cache User" },
-          }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(
+            JSON.stringify({
+              token: "tok-cache",
+              user: { id: "user-cache", email: "cache@openkino.app", name: "Cache User" },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
         }
         if (url.endsWith("/api/account/wallet")) {
           return new Response(JSON.stringify({ wallet: { available: 400, reserved: 0 } }), {
@@ -286,26 +340,35 @@ describe("PlatformService user profile & avatarUrl", () => {
         }
         if (url.endsWith("/api/auth/get-session")) {
           // Simulate get-session without image, forcing fallback to /api/account/me
-          return new Response(JSON.stringify({
-            user: { id: "user-cache", email: "cache@openkino.app", name: "Cache User", image: null },
-          }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(
+            JSON.stringify({
+              user: { id: "user-cache", email: "cache@openkino.app", name: "Cache User", image: null },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
         }
         if (url.endsWith("/api/account/me")) {
-          return new Response(JSON.stringify({
-            user: {
-              id: "user-cache",
-              email: "cache@openkino.app",
-              name: "Cache User",
-              image: "https://lh3.googleusercontent.com/a/cached-google-avatar=s96-c",
-            },
-          }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(
+            JSON.stringify({
+              user: {
+                id: "user-cache",
+                email: "cache@openkino.app",
+                name: "Cache User",
+                image: "https://lh3.googleusercontent.com/a/cached-google-avatar=s96-c",
+              },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
         }
         if (url === "https://lh3.googleusercontent.com/a/cached-google-avatar=s96-c") {
           avatarFetches += 1;
           return new Response(pngBytes, { status: 200, headers: { "Content-Type": "image/png" } });
         }
         if (url.endsWith("/api/auth/sign-out")) {
-          return new Response(JSON.stringify({ success: true }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(JSON.stringify({ success: true }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
         }
         return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
       }) as typeof fetch;
@@ -360,10 +423,18 @@ describe("PlatformService user profile & avatarUrl", () => {
       const fakeFetch = (async (input: RequestInfo | URL) => {
         const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         if (url.endsWith("/api/auth/sign-in/email")) {
-          return new Response(JSON.stringify({
-            token: "tok-race",
-            user: { id: "user-race", email: "race@openkino.app", name: "Race User", image: "https://127.0.0.1/ssrf.png" },
-          }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(
+            JSON.stringify({
+              token: "tok-race",
+              user: {
+                id: "user-race",
+                email: "race@openkino.app",
+                name: "Race User",
+                image: "https://127.0.0.1/ssrf.png",
+              },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
         }
         if (url.endsWith("/api/account/wallet")) {
           return new Response(JSON.stringify({ wallet: { available: 100, reserved: 0 } }), {
@@ -372,9 +443,12 @@ describe("PlatformService user profile & avatarUrl", () => {
           });
         }
         if (url.endsWith("/api/auth/get-session")) {
-          return new Response(JSON.stringify({
-            user: { id: "user-race", email: "race@openkino.app", name: "Race User", image: null },
-          }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(
+            JSON.stringify({
+              user: { id: "user-race", email: "race@openkino.app", name: "Race User", image: null },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
         }
         if (url.endsWith("/api/account/me")) {
           meCalls += 1;
@@ -384,21 +458,27 @@ describe("PlatformService user profile & avatarUrl", () => {
               headers: { "Content-Type": "application/json" },
             });
           }
-          return new Response(JSON.stringify({
-            user: {
-              id: "user-race",
-              email: "race@openkino.app",
-              name: "Race User",
-              image: "https://lh3.googleusercontent.com/a/late-avatar=s96-c",
-            },
-          }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(
+            JSON.stringify({
+              user: {
+                id: "user-race",
+                email: "race@openkino.app",
+                name: "Race User",
+                image: "https://lh3.googleusercontent.com/a/late-avatar=s96-c",
+              },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
         }
         if (url === "https://lh3.googleusercontent.com/a/late-avatar=s96-c") {
           resolveAvatarFetch(new Response());
           return avatarResponsePromise;
         }
         if (url.endsWith("/api/auth/sign-out")) {
-          return new Response(JSON.stringify({ success: true }), { status: 200, headers: { "Content-Type": "application/json" } });
+          return new Response(JSON.stringify({ success: true }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
         }
         return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
       }) as typeof fetch;

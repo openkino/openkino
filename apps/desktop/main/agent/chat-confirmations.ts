@@ -7,16 +7,36 @@ import type { ElicitRequestFormParams, ElicitResult } from "@modelcontextprotoco
  * identical request then consumes that approval exactly once. */
 export function createChatConfirmations(ttlMs = 300_000, now = Date.now) {
   const pending = new Map<string, { key: string; summary: string; expiresAt: number; approved: boolean }>();
-  const prune = () => { for (const [id, entry] of pending) if (entry.expiresAt <= now()) pending.delete(id); };
-  const keyFor = (message: string, detail: string, label: string) => createHash("sha256").update(JSON.stringify([message, detail, label])).digest("hex");
+  const prune = () => {
+    for (const [id, entry] of pending) if (entry.expiresAt <= now()) pending.delete(id);
+  };
+  const keyFor = (message: string, detail: string, label: string) =>
+    createHash("sha256")
+      .update(JSON.stringify([message, detail, label]))
+      .digest("hex");
   return {
-    async confirmInClient(message: string, detail: string, label: string, signal: AbortSignal,
-      elicit?: (params: ElicitRequestFormParams, signal: AbortSignal) => Promise<ElicitResult>): Promise<boolean> {
+    async confirmInClient(
+      message: string,
+      detail: string,
+      label: string,
+      signal: AbortSignal,
+      elicit?: (params: ElicitRequestFormParams, signal: AbortSignal) => Promise<ElicitResult>,
+    ): Promise<boolean> {
       signal.throwIfAborted();
       prune();
       if (elicit && ![...pending.values()].some(entry => entry.key === keyFor(message, detail, label))) {
         try {
-          const result = await elicit({ message: `${message}\n\n${detail}`, requestedSchema: { type: "object", properties: { allow: { type: "boolean", title: label } }, required: ["allow"] } }, signal);
+          const result = await elicit(
+            {
+              message: `${message}\n\n${detail}`,
+              requestedSchema: {
+                type: "object",
+                properties: { allow: { type: "boolean", title: label } },
+                required: ["allow"],
+              },
+            },
+            signal,
+          );
           if (result.action === "accept" && result.content?.allow === true) return true;
         } catch {
           // Elicitation is an external-client boundary; failed forms use explicit chat consent.
@@ -28,13 +48,25 @@ export function createChatConfirmations(ttlMs = 300_000, now = Date.now) {
     require(message: string, detail: string, label: string): true {
       prune();
       const key = keyFor(message, detail, label);
-      for (const [id, entry] of pending) if (entry.key === key && entry.approved) { pending.delete(id); return true; }
+      for (const [id, entry] of pending)
+        if (entry.key === key && entry.approved) {
+          pending.delete(id);
+          return true;
+        }
       let id = [...pending].find(([, entry]) => entry.key === key)?.[0];
       if (!id) {
         id = randomBytes(4).toString("hex");
-        pending.set(id, { key, summary: `${label}：${message}${detail ? `\n${detail}` : ""}`, expiresAt: now() + ttlMs, approved: false });
+        pending.set(id, {
+          key,
+          summary: `${label}：${message}${detail ? `\n${detail}` : ""}`,
+          expiresAt: now() + ttlMs,
+          approved: false,
+        });
       }
-      throw new ToolRecoveryError("CONFIRMATION_REQUIRED", `需要用户确认（确认码 ${id}，5 分钟内有效）：\n${pending.get(id)!.summary}`);
+      throw new ToolRecoveryError(
+        "CONFIRMATION_REQUIRED",
+        `需要用户确认（确认码 ${id}，5 分钟内有效）：\n${pending.get(id)!.summary}`,
+      );
     },
     approve(id: string) {
       prune();

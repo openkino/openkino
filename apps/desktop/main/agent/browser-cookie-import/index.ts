@@ -1,6 +1,13 @@
 // Adapted from Orca. Copyright (c) 2026 Lovecast Inc. MIT; see third_party/orca/LICENSE.
 import { DatabaseSync } from "node:sqlite";
-import { browsers, cookiesPath, detectBrowserImportSources, readBrowserProfileAvatarDataUrl, rootPath, safeDirectory } from "./sources";
+import {
+  browsers,
+  cookiesPath,
+  detectBrowserImportSources,
+  readBrowserProfileAvatarDataUrl,
+  rootPath,
+  safeDirectory,
+} from "./sources";
 import { createSnapshot } from "./snapshot";
 import { decryptValue, readKey } from "./decryption";
 import {
@@ -55,7 +62,7 @@ export async function readBrowserImportCookies(
   input: { browser: string; profileDirectory: string; targetSite?: CookieImportTargetSite },
   options: Options = {},
 ): Promise<{ cookies: AgentBrowserCookie[]; skipped: number; undecryptable: number }> {
-  const browser = browsers.find((entry) => entry.browser === input.browser);
+  const browser = browsers.find(entry => entry.browser === input.browser);
   if (!browser) throw new Error(`Unknown browser: ${input.browser}`);
   if (!safeDirectory(input.profileDirectory)) throw new Error("Invalid browser profile directory");
   const root = rootPath(browser.root, options.home);
@@ -67,7 +74,12 @@ export async function readBrowserImportCookies(
   try {
     const db = new DatabaseSync(snapshot.databasePath, { readOnly: true });
     try {
-      columns = new Set(db.prepare("PRAGMA table_info(cookies)").all().map((column) => column.name as string));
+      columns = new Set(
+        db
+          .prepare("PRAGMA table_info(cookies)")
+          .all()
+          .map(column => column.name as string),
+      );
       const statement = db.prepare("SELECT * FROM cookies ORDER BY rowid");
       statement.setReadBigInts(true);
       rows = statement.all() as Row[];
@@ -78,13 +90,16 @@ export async function readBrowserImportCookies(
     snapshot.cleanup();
   }
   const scopedRows = input.targetSite
-    ? rows.filter((row) => typeof row.host_key === "string" && cookieMatchesTargetSite(row.host_key, input.targetSite!))
+    ? rows.filter(row => typeof row.host_key === "string" && cookieMatchesTargetSite(row.host_key, input.targetSite!))
     : rows;
   if (input.targetSite && !scopedRows.length) {
     throw new Error(`No cookies found for ${input.targetSite.siteDomain} in this browser profile.`);
   }
-  const candidates = scopedRows.filter((row) => eligible(row, columns));
-  const needsKey = candidates.some((row) => row.encrypted_value instanceof Uint8Array && Buffer.from(row.encrypted_value).subarray(0, 3).toString() === "v10");
+  const candidates = scopedRows.filter(row => eligible(row, columns));
+  const needsKey = candidates.some(
+    row =>
+      row.encrypted_value instanceof Uint8Array && Buffer.from(row.encrypted_value).subarray(0, 3).toString() === "v10",
+  );
   const key = needsKey ? await (options.readKey ?? readKey)(browser.service, browser.account) : undefined;
   const cookies: AgentBrowserCookie[] = [];
   let skipped = scopedRows.length - candidates.length;
@@ -113,7 +128,13 @@ export async function readBrowserImportCookies(
       expires,
       secure: row.is_secure === 1n,
       httpOnly: row.is_httponly === 1n,
-      ...(sameSite === 0 ? { sameSite: "None" as const } : sameSite === 1 ? { sameSite: "Lax" as const } : sameSite === 2 ? { sameSite: "Strict" as const } : {}),
+      ...(sameSite === 0
+        ? { sameSite: "None" as const }
+        : sameSite === 1
+          ? { sameSite: "Lax" as const }
+          : sameSite === 2
+            ? { sameSite: "Strict" as const }
+            : {}),
     });
   }
   if (!cookies.length) {
@@ -134,7 +155,7 @@ export function scanBrowserImportSites(
   input: { browser: string; profileDirectory: string; targetSites: CookieImportTargetSite[] },
   options: Pick<Options, "home"> = {},
 ): { siteDomain: string; cookieCount: number }[] {
-  const browser = browsers.find((entry) => entry.browser === input.browser);
+  const browser = browsers.find(entry => entry.browser === input.browser);
   if (!browser) throw new Error(`Unknown browser: ${input.browser}`);
   if (!safeDirectory(input.profileDirectory)) throw new Error("Invalid browser profile directory");
   const root = rootPath(browser.root, options.home);
@@ -146,7 +167,12 @@ export function scanBrowserImportSites(
   try {
     const db = new DatabaseSync(snapshot.databasePath, { readOnly: true });
     try {
-      columns = new Set(db.prepare("PRAGMA table_info(cookies)").all().map((column) => column.name as string));
+      columns = new Set(
+        db
+          .prepare("PRAGMA table_info(cookies)")
+          .all()
+          .map(column => column.name as string),
+      );
       const selectCols = columns.has("top_frame_site_key")
         ? "host_key, expires_utc, top_frame_site_key"
         : "host_key, expires_utc";
@@ -173,9 +199,11 @@ export function scanBrowserImportSites(
 export async function readBrowserImportCookiesBatch(
   input: { browser: string; profileDirectory: string; targetSites: CookieImportTargetSite[] },
   options: Options = {},
-): Promise<{ targetSite: CookieImportTargetSite; cookies: AgentBrowserCookie[]; skipped: number; undecryptable: number }[]> {
+): Promise<
+  { targetSite: CookieImportTargetSite; cookies: AgentBrowserCookie[]; skipped: number; undecryptable: number }[]
+> {
   if (!input.targetSites.length) return [];
-  const browser = browsers.find((entry) => entry.browser === input.browser);
+  const browser = browsers.find(entry => entry.browser === input.browser);
   if (!browser) throw new Error(`Unknown browser: ${input.browser}`);
   if (!safeDirectory(input.profileDirectory)) throw new Error("Invalid browser profile directory");
   const root = rootPath(browser.root, options.home);
@@ -187,7 +215,12 @@ export async function readBrowserImportCookiesBatch(
   try {
     const db = new DatabaseSync(snapshot.databasePath, { readOnly: true });
     try {
-      columns = new Set(db.prepare("PRAGMA table_info(cookies)").all().map((column) => column.name as string));
+      columns = new Set(
+        db
+          .prepare("PRAGMA table_info(cookies)")
+          .all()
+          .map(column => column.name as string),
+      );
       const statement = db.prepare("SELECT * FROM cookies ORDER BY rowid");
       statement.setReadBigInts(true);
       rows = statement.all() as Row[];
@@ -198,12 +231,18 @@ export async function readBrowserImportCookiesBatch(
     snapshot.cleanup();
   }
   const perSite = input.targetSites.map(targetSite => {
-    const scopedRows = rows.filter(row => typeof row.host_key === "string" && cookieMatchesTargetSite(row.host_key, targetSite));
+    const scopedRows = rows.filter(
+      row => typeof row.host_key === "string" && cookieMatchesTargetSite(row.host_key, targetSite),
+    );
     const candidates = scopedRows.filter(row => eligible(row, columns));
     return { targetSite, scopedRows, candidates };
   });
   const needsKey = perSite.some(item =>
-    item.candidates.some(row => row.encrypted_value instanceof Uint8Array && Buffer.from(row.encrypted_value).subarray(0, 3).toString() === "v10"),
+    item.candidates.some(
+      row =>
+        row.encrypted_value instanceof Uint8Array &&
+        Buffer.from(row.encrypted_value).subarray(0, 3).toString() === "v10",
+    ),
   );
   const key = needsKey ? await (options.readKey ?? readKey)(browser.service, browser.account) : undefined;
   return perSite.map(({ targetSite, scopedRows, candidates }) => {
@@ -234,7 +273,13 @@ export async function readBrowserImportCookiesBatch(
         expires,
         secure: row.is_secure === 1n,
         httpOnly: row.is_httponly === 1n,
-        ...(sameSite === 0 ? { sameSite: "None" as const } : sameSite === 1 ? { sameSite: "Lax" as const } : sameSite === 2 ? { sameSite: "Strict" as const } : {}),
+        ...(sameSite === 0
+          ? { sameSite: "None" as const }
+          : sameSite === 1
+            ? { sameSite: "Lax" as const }
+            : sameSite === 2
+              ? { sameSite: "Strict" as const }
+              : {}),
       });
     }
     return { targetSite, cookies, skipped, undecryptable };

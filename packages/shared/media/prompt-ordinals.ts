@@ -7,8 +7,12 @@ const kinds = { Image: "image", Video: "video", Audio: "audio" } as const;
 /** Explicit, case-sensitive notation; emails and Latin identifier suffixes are
  * ordinary text. Chinese prose and punctuation can touch a reference token. */
 export function promptOrdinals(text: string) {
-  return [...text.matchAll(/(?<![A-Za-z0-9_.%+@-])@(Image|Video|Audio)([1-9]\d*)(?![A-Za-z0-9_])/g)]
-    .map(match => ({ token: match[0], index: match.index!, kind: kinds[match[1] as keyof typeof kinds], ordinal: Number(match[2]) }));
+  return [...text.matchAll(/(?<![A-Za-z0-9_.%+@-])@(Image|Video|Audio)([1-9]\d*)(?![A-Za-z0-9_])/g)].map(match => ({
+    token: match[0],
+    index: match.index!,
+    kind: kinds[match[1] as keyof typeof kinds],
+    ordinal: Number(match[2]),
+  }));
 }
 
 /** Keep duplicate slots. The upload cache can reuse a URL but cannot remove a

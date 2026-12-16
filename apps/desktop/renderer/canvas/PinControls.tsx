@@ -1,10 +1,6 @@
 import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
 import { useEffect, useId, useRef, useState } from "react";
-import type {
-  CSSProperties,
-  KeyboardEvent as ReactKeyboardEvent,
-  RefObject,
-} from "react";
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, RefObject } from "react";
 import { Check, Tag, X } from "lucide-react";
 import type { CanvasNode, Project } from "../../../../packages/shared/ipc/types";
 import { PIN_COLORS, nodePins, pinColorMessage, pinGroups } from "../../../../packages/shared/domain/pins";
@@ -45,10 +41,8 @@ function usePinScope(identity: string) {
   }, []);
   return scope;
 }
-const currentScope = (scope: RefObject<Scope>, epoch: number) =>
-  scope.current.alive && scope.current.epoch === epoch;
-const ime = (event: ReactKeyboardEvent) =>
-  event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+const currentScope = (scope: RefObject<Scope>, epoch: number) => scope.current.alive && scope.current.epoch === epoch;
+const ime = (event: ReactKeyboardEvent) => event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
 function navigateMenu(event: ReactKeyboardEvent<HTMLElement>) {
   if (ime(event)) {
     event.preventDefault();
@@ -60,20 +54,11 @@ function navigateMenu(event: ReactKeyboardEvent<HTMLElement>) {
     event.stopPropagation();
     return;
   }
-  const keys = [
-    "ArrowDown",
-    "ArrowRight",
-    "ArrowUp",
-    "ArrowLeft",
-    "Home",
-    "End",
-  ];
+  const keys = ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"];
   if (!keys.includes(event.key)) return;
   const items = [
-    ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
-      '[role="menuitem"],[role="menuitemcheckbox"]',
-    ),
-  ].filter((button) => !button.disabled);
+    ...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"],[role="menuitemcheckbox"]'),
+  ].filter(button => !button.disabled);
   if (!items.length) return;
   event.preventDefault();
   event.stopPropagation();
@@ -83,36 +68,19 @@ function navigateMenu(event: ReactKeyboardEvent<HTMLElement>) {
       ? 0
       : event.key === "End"
         ? items.length - 1
-        : (position +
-            (event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1) +
-            items.length) %
-          items.length;
+        : (position + (event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1) + items.length) % items.length;
   items[index].focus();
 }
-function useDismiss(
-  open: boolean,
-  container: RefObject<HTMLDivElement | null>,
-  dismiss: (focus?: boolean) => void,
-) {
+function useDismiss(open: boolean, container: RefObject<HTMLDivElement | null>, dismiss: (focus?: boolean) => void) {
   const latest = useRef(dismiss);
   latest.current = dismiss;
   useEffect(() => {
     if (!open) return;
     const pointer = (event: PointerEvent) => {
-      if (
-        event.target instanceof Node &&
-        !container.current?.contains(event.target)
-      )
-        latest.current();
+      if (event.target instanceof Node && !container.current?.contains(event.target)) latest.current();
     };
     const key = (event: KeyboardEvent) => {
-      if (
-        event.key !== "Escape" ||
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.keyCode === 229
-      )
-        return;
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       event.preventDefault();
       event.stopPropagation();
       latest.current(true);
@@ -132,13 +100,7 @@ const PIN_LIST_HEIGHT = 288;
 
 /** A controlled multi-color menu. Only authoritative node props change checks;
  * native rejection never optimistically claims a pin was saved. */
-export function PinButton({
-  node,
-  projectId = "",
-  onChange,
-  disabled = false,
-  iconOnly = false,
-}: PinButtonProps) {
+export function PinButton({ node, projectId = "", onChange, disabled = false, iconOnly = false }: PinButtonProps) {
   const t = useDesktopMessage();
   const identity = JSON.stringify([projectId, node.id]);
   const scope = usePinScope(identity),
@@ -156,15 +118,13 @@ export function PinButton({
     [error, setError] = useState<DesktopMessageId>();
   const shown = open && owner === identity && !disabled;
   const colors = nodePins(node);
-  const customColors = colors.filter(
-    (color) => !PIN_COLORS.some((entry) => entry.color === color),
-  );
+  const customColors = colors.filter(color => !PIN_COLORS.some(entry => entry.color === color));
   const choices = [
-    ...PIN_COLORS.map((entry) => ({
+    ...PIN_COLORS.map(entry => ({
       color: entry.color as string,
       label: t(`pin.color.${entry.id}`),
     })),
-    ...customColors.map((color) => ({ color, label: color })),
+    ...customColors.map(color => ({ color, label: color })),
   ];
   const close = (focus = false) => {
     menuEpoch.current++;
@@ -185,21 +145,11 @@ export function PinButton({
     if (disabled) close();
   }, [disabled]);
   useEffect(() => {
-    if (shown)
-      menu.current
-        ?.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]')
-        ?.focus();
+    if (shown) menu.current?.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]')?.focus();
   }, [shown]);
   const change = async (color: string | null) => {
-    if (
-      request.current ||
-      !shown ||
-      latest.current.disabled ||
-      latest.current.node.locked
-    )
-      return;
-    if (color !== null && !choices.some((choice) => choice.color === color))
-      return;
+    if (request.current || !shown || latest.current.disabled || latest.current.node.locked) return;
+    if (color !== null && !choices.some(choice => choice.color === color)) return;
     const token = {},
       epoch = scope.current.epoch,
       menuVersion = menuEpoch.current;
@@ -208,12 +158,10 @@ export function PinButton({
     setError(undefined);
     try {
       const result = await latest.current.onChange(color);
-      if (!currentScope(scope, epoch) || menuEpoch.current !== menuVersion)
-        return;
+      if (!currentScope(scope, epoch) || menuEpoch.current !== menuVersion) return;
       if (result === false) setError("pin.notSaved");
     } catch {
-      if (currentScope(scope, epoch) && menuEpoch.current === menuVersion)
-        setError("pin.saveFailed");
+      if (currentScope(scope, epoch) && menuEpoch.current === menuVersion) setError("pin.saveFailed");
     } finally {
       if (request.current === token) request.current = undefined;
       if (currentScope(scope, epoch)) setPending(false);
@@ -223,21 +171,19 @@ export function PinButton({
     <div
       className="pin-control"
       ref={container}
-      onPointerDown={(event) => event.stopPropagation()}
-      onKeyDown={(event) => event.stopPropagation()}
+      onPointerDown={event => event.stopPropagation()}
+      onKeyDown={event => event.stopPropagation()}
     >
       <button
         ref={trigger}
-        className={
-          "pin-action pin-control-trigger" + (colors.length ? " pinned" : "")
-        }
+        className={"pin-action pin-control-trigger" + (colors.length ? " pinned" : "")}
         aria-label={t("pin.action")}
         title={t("pin.action")}
         aria-haspopup="menu"
         aria-expanded={shown}
         aria-controls={shown ? menuId : undefined}
         disabled={disabled || Boolean(node.locked) || pending}
-        onKeyDown={(event) => {
+        onKeyDown={event => {
           if (ime(event) || event.repeat) {
             event.preventDefault();
             return;
@@ -249,16 +195,11 @@ export function PinButton({
           }
         }}
         onClick={() => {
-          if (
-            request.current ||
-            latest.current.disabled ||
-            latest.current.node.locked
-          )
-            return;
+          if (request.current || latest.current.disabled || latest.current.node.locked) return;
           menuEpoch.current++;
           setError(undefined);
           setOwner(identity);
-          setOpen((value) => !value);
+          setOpen(value => !value);
         }}
       >
         {iconOnly ? (
@@ -266,13 +207,7 @@ export function PinButton({
         ) : (
           <>
             <span className="pin-trigger-colors" aria-hidden="true">
-              {colors.length ? (
-                colors
-                  .slice(0, 3)
-                  .map((color) => <i key={color} style={dotStyle(color)} />)
-              ) : (
-                <i />
-              )}
+              {colors.length ? colors.slice(0, 3).map(color => <i key={color} style={dotStyle(color)} />) : <i />}
             </span>
             {t("pin.action")}
           </>
@@ -299,11 +234,7 @@ export function PinButton({
               disabled={pending || Boolean(node.locked)}
               onClick={() => void change(color)}
             >
-              <i
-                className="pin-color-dot"
-                style={dotStyle(color)}
-                aria-hidden="true"
-              />
+              <i className="pin-color-dot" style={dotStyle(color)} aria-hidden="true" />
               <span>{label}</span>
               {colors.includes(color) && <Check size={14} aria-hidden="true" />}
             </button>
@@ -354,9 +285,7 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
     [activeNodeId, setActiveNodeId] = useState<string>();
   const focusRow = useRef(false);
   const controller = useRef<AbortController | undefined>(undefined);
-  const restoreFocus = useRef<{ color: string; epoch: number } | undefined>(
-    undefined,
-  );
+  const restoreFocus = useRef<{ color: string; epoch: number } | undefined>(undefined);
   const menuEpoch = useRef(0),
     request = useRef<object | undefined>(undefined);
   const [hint, setHint] = useState<{ color: string; left: number }>();
@@ -368,11 +297,11 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
     [error, setError] = useState<DesktopMessageId>();
   const groups = pinGroups(project.nodes),
     visible = open?.projectId === project.id && !disabled ? open : undefined;
-  const byId = new Map(project.nodes.map((node) => [node.id, node]));
+  const byId = new Map(project.nodes.map(node => [node.id, node]));
   const [namesFit, setNamesFit] = useState(true);
   const [room, setRoom] = useState<number>();
   const summaryKey = JSON.stringify(
-    groups.map((item) => [
+    groups.map(item => [
       item.color,
       item.nodeIds,
       item.nodeIds.length === 1 ? pinNodeName(byId.get(item.nodeIds[0])!) : "",
@@ -394,16 +323,10 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
       const available = Math.min(520, Math.max(0, 2 * (Math.min(center - left, right - center) - 12)));
       setRoom(box.width === 0 ? undefined : available);
       // A hidden/unlaid-out canvas must not permanently force compact mode.
-      setNamesFit(
-        parent.clientWidth === 0 ||
-          probe.getBoundingClientRect().width <= available,
-      );
+      setNamesFit(parent.clientWidth === 0 || probe.getBoundingClientRect().width <= available);
     };
     measure();
-    const observer =
-      typeof ResizeObserver === "undefined"
-        ? undefined
-        : new ResizeObserver(measure);
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
     observer?.observe(parent);
     observer?.observe(probe);
     if (title) observer?.observe(title);
@@ -415,33 +338,25 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
     };
   }, [project.id, summaryKey]);
   const showNames = groups.length <= 4 && namesFit;
-  const group = groups.find((item) => item.color === visible?.color);
+  const group = groups.find(item => item.color === visible?.color);
   const nodeIds = group?.nodeIds ?? [];
   const groupSummary = (color: string, count: number) => `${paletteLabel(color)} · ${t("pin.count", { count })}`;
   const hoveredGroup = groups.find(item => item.color === hint?.color);
-  const hoveredName = hoveredGroup?.nodeIds.length === 1
-    ? pinNodeName(byId.get(hoveredGroup.nodeIds[0])!)
-    : hoveredGroup && groupSummary(hoveredGroup.color, hoveredGroup.nodeIds.length);
+  const hoveredName =
+    hoveredGroup?.nodeIds.length === 1
+      ? pinNodeName(byId.get(hoveredGroup.nodeIds[0])!)
+      : hoveredGroup && groupSummary(hoveredGroup.color, hoveredGroup.nodeIds.length);
   const activeIndex = Math.max(0, nodeIds.indexOf(activeNodeId ?? ""));
   const effectiveScroll = Math.min(
     Math.max(0, scrollTop),
     Math.max(0, nodeIds.length * PIN_ROW_HEIGHT - PIN_LIST_HEIGHT),
   );
-  const windowStart = Math.max(
-    0,
-    Math.floor(effectiveScroll / PIN_ROW_HEIGHT) - 1,
-  );
-  const windowEnd = Math.min(
-    nodeIds.length,
-    Math.ceil((effectiveScroll + PIN_LIST_HEIGHT) / PIN_ROW_HEIGHT) + 2,
-  );
+  const windowStart = Math.max(0, Math.floor(effectiveScroll / PIN_ROW_HEIGHT) - 1);
+  const windowEnd = Math.min(nodeIds.length, Math.ceil((effectiveScroll + PIN_LIST_HEIGHT) / PIN_ROW_HEIGHT) + 2);
   // The focused item remains mounted even when the user scrolls it offscreen.
   const renderedIndices = [
     ...new Set([
-      ...Array.from(
-        { length: Math.max(0, windowEnd - windowStart) },
-        (_, offset) => windowStart + offset,
-      ),
+      ...Array.from({ length: Math.max(0, windowEnd - windowStart) }, (_, offset) => windowStart + offset),
       ...(nodeIds.length ? [activeIndex] : []),
     ]),
   ].sort((a, b) => a - b);
@@ -450,10 +365,7 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
     menuEpoch.current++;
     setOpen(undefined);
     setError(undefined);
-    restoreFocus.current =
-      focus && visible
-        ? { color: visible.color, epoch: scope.current.epoch }
-        : undefined;
+    restoreFocus.current = focus && visible ? { color: visible.color, epoch: scope.current.epoch } : undefined;
   };
   useDismiss(Boolean(visible), container, close);
   useEffect(() => {
@@ -473,18 +385,9 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
     restoreFocus.current = undefined;
     if (!currentScope(scope, restore.epoch) || disabled) return;
     const focused = document.activeElement;
-    if (
-      focused &&
-      focused !== document.body &&
-      !container.current?.contains(focused)
-    )
-      return;
-    [
-      ...(container.current?.querySelectorAll<HTMLButtonElement>(
-        "[data-pin-color]",
-      ) ?? []),
-    ]
-      .find((button) => button.dataset.pinColor === restore.color)
+    if (focused && focused !== document.body && !container.current?.contains(focused)) return;
+    [...(container.current?.querySelectorAll<HTMLButtonElement>("[data-pin-color]") ?? [])]
+      .find(button => button.dataset.pinColor === restore.color)
       ?.focus();
   }, [pending, visible, project.id, disabled]);
   useEffect(() => {
@@ -499,26 +402,14 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
   }, [visible?.projectId, visible?.color]);
   useEffect(() => {
     if (!visible) return;
-    if (activeNodeId && !nodeIds.includes(activeNodeId))
-      setActiveNodeId(nodeIds[0]);
+    if (activeNodeId && !nodeIds.includes(activeNodeId)) setActiveNodeId(nodeIds[0]);
     if (focusRow.current && nodeIds.length) {
       focusRow.current = false;
-      [
-        ...(menu.current?.querySelectorAll<HTMLButtonElement>(
-          "[data-pin-node-id]",
-        ) ?? []),
-      ]
-        .find((button) => button.dataset.pinNodeId === nodeIds[activeIndex])
+      [...(menu.current?.querySelectorAll<HTMLButtonElement>("[data-pin-node-id]") ?? [])]
+        .find(button => button.dataset.pinNodeId === nodeIds[activeIndex])
         ?.focus();
     }
-  }, [
-    visible?.projectId,
-    visible?.color,
-    activeNodeId,
-    nodeIds.join("\0"),
-    windowStart,
-    windowEnd,
-  ]);
+  }, [visible?.projectId, visible?.color, activeNodeId, nodeIds.join("\0"), windowStart, windowEnd]);
   const navigateNodes = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (ime(event)) {
       event.preventDefault();
@@ -529,14 +420,7 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
       event.preventDefault();
       return;
     }
-    const keys = [
-      "ArrowDown",
-      "ArrowRight",
-      "ArrowUp",
-      "ArrowLeft",
-      "Home",
-      "End",
-    ];
+    const keys = ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"];
     if (!keys.includes(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -550,10 +434,7 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
               0,
               Math.min(
                 nodeIds.length - 1,
-                activeIndex +
-                  (event.key === "ArrowUp" || event.key === "ArrowLeft"
-                    ? -1
-                    : 1),
+                activeIndex + (event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1),
               ),
             );
     focusRow.current = true;
@@ -562,11 +443,7 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
       height = list.current?.clientHeight || PIN_LIST_HEIGHT;
     const previous = list.current?.scrollTop ?? scrollTop;
     const nextScroll =
-      top < previous
-        ? top
-        : top + PIN_ROW_HEIGHT > previous + height
-          ? top + PIN_ROW_HEIGHT - height
-          : previous;
+      top < previous ? top : top + PIN_ROW_HEIGHT > previous + height ? top + PIN_ROW_HEIGHT - height : previous;
     if (list.current) list.current.scrollTop = nextScroll;
     setScrollTop(nextScroll);
   };
@@ -574,9 +451,7 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
     if (request.current || !color || latest.current.disabled) return;
     const valid = () =>
       latest.current.project.id === project.id &&
-      latest.current.project.nodes.some(
-        (node) => node.id === nodeId && nodePins(node).includes(color),
-      );
+      latest.current.project.nodes.some(node => node.id === nodeId && nodePins(node).includes(color));
     if (!valid()) {
       setError("pin.targetChanged");
       return;
@@ -591,8 +466,7 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
     setError(undefined);
     try {
       const result = await latest.current.onLocate(nodeId, color, abort.signal);
-      if (!currentScope(scope, epoch) || menuEpoch.current !== menuVersion)
-        return;
+      if (!currentScope(scope, epoch) || menuEpoch.current !== menuVersion) return;
       if (result === false || !valid()) {
         setError("pin.locateUnavailable");
         return;
@@ -600,8 +474,7 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
       close();
       restoreFocus.current = { color, epoch };
     } catch {
-      if (currentScope(scope, epoch) && menuEpoch.current === menuVersion)
-        setError("pin.locateFailed");
+      if (currentScope(scope, epoch) && menuEpoch.current === menuVersion) setError("pin.locateFailed");
     } finally {
       if (request.current === token) request.current = undefined;
       if (controller.current === abort) controller.current = undefined;
@@ -620,42 +493,40 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
       className="pin-bar canvas-overlay"
       ref={container}
       // Too little room between title and actions: hide instead of squeezing into a sliver. Stays mounted so resizing can bring it back.
-      style={room === undefined ? undefined : room < PIN_BAR_MIN_ROOM ? { maxWidth: room, visibility: "hidden" } : { maxWidth: room }}
+      style={
+        room === undefined
+          ? undefined
+          : room < PIN_BAR_MIN_ROOM
+            ? { maxWidth: room, visibility: "hidden" }
+            : { maxWidth: room }
+      }
       aria-label={t("pin.navigation")}
-      onPointerDown={(event) => event.stopPropagation()}
-      onKeyDown={(event) => event.stopPropagation()}
+      onPointerDown={event => event.stopPropagation()}
+      onKeyDown={event => event.stopPropagation()}
     >
-      <div
-        className="pin-bar-colors"
-        role="toolbar"
-        aria-label={t("pin.navigateByColor")}
-      >
-        {groups.map((item) => {
-          const single =
-            item.nodeIds.length === 1 ? byId.get(item.nodeIds[0]) : undefined;
+      <div className="pin-bar-colors" role="toolbar" aria-label={t("pin.navigateByColor")}>
+        {groups.map(item => {
+          const single = item.nodeIds.length === 1 ? byId.get(item.nodeIds[0]) : undefined;
           const name = single ? pinNodeName(single) : undefined;
           return (
             <button
               key={item.color}
               data-pin-color={item.color}
               type="button"
-              className={
-                "pin-bar-color" +
-                (visible?.color === item.color ? " active" : "")
-              }
+              className={"pin-bar-color" + (visible?.color === item.color ? " active" : "")}
               aria-label={
                 single
                   ? t("pin.locate", { name })
                   : `${t("pin.group", { color: paletteLabel(item.color) })} · ${t("pin.count", { count: item.nodeIds.length })}`
               }
               data-hint={name ?? groupSummary(item.color, item.nodeIds.length)}
-              onPointerEnter={(event) => showHint(event.currentTarget, item.color)}
+              onPointerEnter={event => showHint(event.currentTarget, item.color)}
               onPointerLeave={() => setHint(undefined)}
               aria-haspopup={single ? undefined : "menu"}
               aria-expanded={single ? undefined : visible?.color === item.color}
               aria-controls={visible?.color === item.color ? menuId : undefined}
               disabled={disabled || pending}
-              onKeyDown={(event) => {
+              onKeyDown={event => {
                 if (ime(event) || event.repeat) event.preventDefault();
               }}
               onClick={() => {
@@ -678,11 +549,7 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
                 );
               }}
             >
-              <i
-                className="pin-color-dot"
-                style={dotStyle(item.color)}
-                aria-hidden="true"
-              />
+              <i className="pin-color-dot" style={dotStyle(item.color)} aria-hidden="true" />
               {single && showNames ? (
                 <span className="pin-bar-name">{name}</span>
               ) : (
@@ -693,17 +560,14 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
         })}
       </div>
       {hint && hoveredName && !disabled && !pending && !visible && (
-        <div className="pin-bar-hint" role="tooltip" style={{ left: hint.left }}>{hoveredName}</div>
+        <div className="pin-bar-hint" role="tooltip" style={{ left: hint.left }}>
+          {hoveredName}
+        </div>
       )}
       {/* Always measure the expanded form so compact mode can recover on resize. */}
-      <div
-        className="pin-bar-colors pin-bar-measure"
-        ref={summaryMeasure}
-        aria-hidden="true"
-      >
-        {groups.map((item) => {
-          const single =
-            item.nodeIds.length === 1 ? byId.get(item.nodeIds[0]) : undefined;
+      <div className="pin-bar-colors pin-bar-measure" ref={summaryMeasure} aria-hidden="true">
+        {groups.map(item => {
+          const single = item.nodeIds.length === 1 ? byId.get(item.nodeIds[0]) : undefined;
           return (
             <span className="pin-bar-color" key={item.color}>
               <i className="pin-color-dot" />
@@ -730,31 +594,21 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
           aria-busy={pending}
           onKeyDown={navigateNodes}
         >
-          <small>
-            {groupSummary(visible.color, nodeIds.length)}
-          </small>
+          <small>{groupSummary(visible.color, nodeIds.length)}</small>
           <div
             className="pin-node-list"
             ref={list}
             style={{
-              height: Math.min(
-                nodeIds.length * PIN_ROW_HEIGHT,
-                PIN_LIST_HEIGHT,
-              ),
+              height: Math.min(nodeIds.length * PIN_ROW_HEIGHT, PIN_LIST_HEIGHT),
             }}
-            onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+            onScroll={event => setScrollTop(event.currentTarget.scrollTop)}
           >
-            <div
-              className="pin-node-list-space"
-              style={{ height: nodeIds.length * PIN_ROW_HEIGHT }}
-            >
-              {renderedIndices.map((index) => {
+            <div className="pin-node-list-space" style={{ height: nodeIds.length * PIN_ROW_HEIGHT }}>
+              {renderedIndices.map(index => {
                 const nodeId = nodeIds[index];
                 const node = byId.get(nodeId);
                 if (!node) return null;
-                const asset = node.assetId
-                  ? project.assets[node.assetId]
-                  : undefined;
+                const asset = node.assetId ? project.assets[node.assetId] : undefined;
                 return (
                   <button
                     key={node.id}
@@ -780,18 +634,12 @@ export function PinBar({ project, onLocate, disabled = false }: PinBarProps) {
                           alt=""
                           draggable={false}
                           loading="lazy"
-                          onError={(event) => {
+                          onError={event => {
                             event.currentTarget.style.visibility = "hidden";
                           }}
                         />
                       ) : asset?.kind === "video" ? (
-                        <video
-                          src={resolveMediaUrl(asset.url)}
-                          muted
-                          playsInline
-                          preload="metadata"
-                          tabIndex={-1}
-                        />
+                        <video src={resolveMediaUrl(asset.url)} muted playsInline preload="metadata" tabIndex={-1} />
                       ) : (
                         <KindIcon kind={node.kind} size={18} />
                       )}

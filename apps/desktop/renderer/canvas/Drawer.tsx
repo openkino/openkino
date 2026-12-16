@@ -1,19 +1,8 @@
 import { useDesktopMessage } from "../shared-ui/desktop-language";
 import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
 import { useEffect, useRef, useState } from "react";
-import {
-  Copy,
-  Pencil,
-  Trash2,
-  Plus,
-  Search,
-  X,
-} from "lucide-react";
-import type {
-  ElementRecord,
-  MediaAsset,
-  Project,
-} from "../../../../packages/shared/ipc/types";
+import { Copy, Pencil, Trash2, Plus, Search, X } from "lucide-react";
+import type { ElementRecord, MediaAsset, Project } from "../../../../packages/shared/ipc/types";
 import type {
   CatalogMutation,
   LibraryPoint,
@@ -22,11 +11,7 @@ import type {
 } from "../../../../packages/shared/domain/library";
 import type { DrawerName } from "../App";
 import { IconButton, KindIcon, uid } from "./ui";
-import {
-  CatalogRecordDialog,
-  TemplateDiagram,
-  TemplateEditor,
-} from "../generation/CatalogDialogs";
+import { CatalogRecordDialog, TemplateDiagram, TemplateEditor } from "../generation/CatalogDialogs";
 import { ElementEditor } from "./ElementEditor";
 import type { ElementCanvasPicker } from "./use-element-canvas-picker";
 import "./catalog-editor.css";
@@ -87,21 +72,8 @@ export function Drawer({
   const pending = useRef(false),
     alive = useRef(true);
   const catalogRequest = useRef(0);
-  useEffect(
-    () =>
-      registerProjectDraft(
-        project.id,
-        "catalog-operation",
-        async () => !pending.current,
-      ),
-    [project.id],
-  );
-  const catalogKey = JSON.stringify([
-    project.id,
-    project.name,
-    project.elements,
-    project.templates,
-  ]);
+  useEffect(() => registerProjectDraft(project.id, "catalog-operation", async () => !pending.current), [project.id]);
+  const catalogKey = JSON.stringify([project.id, project.name, project.elements, project.templates]);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -114,19 +86,18 @@ export function Drawer({
     const request = ++catalogRequest.current;
     setCatalogError("");
     void window.studio.librarySnapshot().then(
-      (snapshot) => {
+      snapshot => {
         if (!stale && request === catalogRequest.current) setCatalog(snapshot);
       },
-      (error) => {
-        if (!stale && request === catalogRequest.current)
-          setCatalogError(String(error));
+      error => {
+        if (!stale && request === catalogRequest.current) setCatalogError(String(error));
       },
     );
     return () => {
       stale = true;
     };
   }, [catalogKey, refresh, name]);
-  const useSaved = async (operation: () => Promise<void>) => {
+  const runSaved = async (operation: () => Promise<void>) => {
     if (pending.current) return;
     pending.current = true;
     setUsing(true);
@@ -145,40 +116,26 @@ export function Drawer({
       ++catalogRequest.current;
       setCatalog(next);
       setCatalogError("");
-      setRefresh((value) => value + 1);
+      setRefresh(value => value + 1);
     }
   };
   const applyTemplate = async (row: LibraryTemplateEntry) => {
-    const result = await window.studio.useLibraryTemplate(
-      row.sourceProjectId,
-      row.template.id,
-      project.id,
-      point,
-    );
+    const result = await window.studio.useLibraryTemplate(row.sourceProjectId, row.template.id, project.id, point);
     if (alive.current) {
       onFocus(result.nodeIds, result.project);
       notify(t("catalog.templateAdded"));
     }
   };
-  const matching = (value: string) =>
-    value.toLowerCase().includes(query.toLowerCase());
-  const elements = (catalog?.elements ?? []).filter((row) =>
-    matching(
-      `${row.element.name} ${row.element.description} ${row.sourceProjectName}`,
-    ),
+  const matching = (value: string) => value.toLowerCase().includes(query.toLowerCase());
+  const elements = (catalog?.elements ?? []).filter(row =>
+    matching(`${row.element.name} ${row.element.description} ${row.sourceProjectName}`),
   );
-  const templates = (catalog?.templates ?? []).filter((row) =>
-    matching(
-      `${row.template.name} ${row.template.description ?? ""} ${row.sourceProjectName}`,
-    ),
+  const templates = (catalog?.templates ?? []).filter(row =>
+    matching(`${row.template.name} ${row.template.description ?? ""} ${row.sourceProjectName}`),
   );
   return (
     <>
-      <aside
-        className="drawer"
-        inert={canvasPicking}
-        style={{ display: canvasPicking ? "none" : undefined }}
-      >
+      <aside className="drawer" inert={canvasPicking} style={{ display: canvasPicking ? "none" : undefined }}>
         <header>
           <strong>{t(`catalog.drawer.${name}`)}</strong>
           <IconButton label={t("catalog.closeDrawer")} onClick={onClose} disabled={using}>
@@ -191,7 +148,7 @@ export function Drawer({
             aria-label={t("catalog.search")}
             placeholder={t("catalog.searchHint")}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={e => setQuery(e.target.value)}
             autoFocus
           />
         </div>
@@ -199,21 +156,16 @@ export function Drawer({
           {catalogError && (
             <div role="alert" className="drawer-empty">
               {catalogError}
-              <button
-                className="secondary"
-                onClick={() => setRefresh((value) => value + 1)}
-              >
+              <button className="secondary" onClick={() => setRefresh(value => value + 1)}>
                 {t("catalog.reloadLibrary")}
               </button>
             </div>
           )}
-          {!catalog &&
-            !catalogError &&
-            ["elements", "templates"].includes(name) && (
-              <div role="status" className="drawer-empty">
-                {t("catalog.loadingLibrary")}
-              </div>
-            )}
+          {!catalog && !catalogError && ["elements", "templates"].includes(name) && (
+            <div role="status" className="drawer-empty">
+              {t("catalog.loadingLibrary")}
+            </div>
+          )}
           {name === "elements" && catalog && (
             <button
               className="import-card"
@@ -239,25 +191,32 @@ export function Drawer({
           {name === "elements" &&
             catalog &&
             (elements.length ? (
-              elements.map(
-                ({ element, sourceProjectId, sourceProjectName }) => (
-                  <div
-                    className="element-card"
-                    key={`${sourceProjectId}:${element.id}`}
+              elements.map(({ element, sourceProjectId, sourceProjectName }) => (
+                <div className="element-card" key={`${sourceProjectId}:${element.id}`}>
+                  <div className="element-images">
+                    {element.assetIds.map(
+                      id => catalog.assetMap[id] && <AssetPreview key={id} asset={catalog.assetMap[id]} />,
+                    )}
+                  </div>
+                  <button
+                    className="text-button"
+                    onClick={() =>
+                      setElementEdit({
+                        sourceProjectId,
+                        previous: element,
+                        initial: element,
+                      })
+                    }
                   >
-                    <div className="element-images">
-                      {element.assetIds.map(
-                        (id) =>
-                          catalog.assetMap[id] && (
-                            <AssetPreview
-                              key={id}
-                              asset={catalog.assetMap[id]}
-                            />
-                          ),
-                      )}
-                    </div>
-                    <button
-                      className="text-button"
+                    <strong>{element.name}</strong>
+                    <Pencil size={12} />
+                  </button>
+                  <p>{element.description || t("catalog.subjectHint")}</p>
+                  <p>{t("catalog.fromProject", { name: sourceProjectName })}</p>
+                  <p>{t("catalog.orderedReferences", { count: elementReferences(element).length })}</p>
+                  <div className="catalog-card-actions">
+                    <IconButton
+                      label={t("catalog.editElement", { name: element.name })}
                       onClick={() =>
                         setElementEdit({
                           sourceProjectId,
@@ -266,169 +225,139 @@ export function Drawer({
                         })
                       }
                     >
-                      <strong>{element.name}</strong>
-                      <Pencil size={12} />
-                    </button>
-                    <p>{element.description || t("catalog.subjectHint")}</p>
-                    <p>{t("catalog.fromProject", { name: sourceProjectName })}</p>
-                    <p>{t("catalog.orderedReferences", { count: elementReferences(element).length })}</p>
-                    <div className="catalog-card-actions">
-                      <IconButton
-                        label={t("catalog.editElement", { name: element.name })}
-                        onClick={() =>
-                          setElementEdit({
-                            sourceProjectId,
-                            previous: element,
-                            initial: element,
-                          })
-                        }
-                      >
-                        <Pencil size={13} />
-                      </IconButton>
-                      <IconButton
-                        label={t("catalog.copyElement", { name: element.name })}
-                        onClick={() =>
-                          setElementEdit({
-                            sourceProjectId,
-                            previous: null,
-                            initial: {
-                              ...structuredClone(element),
-                              id: uid(),
-                              name: t("catalog.copyName", { name: element.name }),
-                            },
-                          })
-                        }
-                      >
-                        <Copy size={13} />
-                      </IconButton>
-                      <IconButton
-                        label={t("catalog.deleteElement", { name: element.name })}
-                        onClick={() =>
-                          setRecordDialog({
-                            sourceProjectId,
-                            change: {
-                              kind: "element",
-                              previous: element,
-                              next: null,
-                            },
-                          })
-                        }
-                      >
-                        <Trash2 size={13} />
-                      </IconButton>
-                    </div>
-                    <button
-                      className="secondary"
-                      disabled={using || !elementReferences(element).length}
+                      <Pencil size={13} />
+                    </IconButton>
+                    <IconButton
+                      label={t("catalog.copyElement", { name: element.name })}
                       onClick={() =>
-                        void useSaved(async () => {
-                          const result = await window.studio.useLibraryElement(
-                            sourceProjectId,
-                            element.id,
-                            project.id,
-                            point,
-                          );
-                          if (alive.current) {
-                            onFocus(result.nodeIds, result.project);
-                            notify(t("catalog.subjectAdded"));
-                          }
+                        setElementEdit({
+                          sourceProjectId,
+                          previous: null,
+                          initial: {
+                            ...structuredClone(element),
+                            id: uid(),
+                            name: t("catalog.copyName", { name: element.name }),
+                          },
                         })
                       }
                     >
-                      {t("catalog.addReferencesToCanvas")}
-                    </button>
+                      <Copy size={13} />
+                    </IconButton>
+                    <IconButton
+                      label={t("catalog.deleteElement", { name: element.name })}
+                      onClick={() =>
+                        setRecordDialog({
+                          sourceProjectId,
+                          change: {
+                            kind: "element",
+                            previous: element,
+                            next: null,
+                          },
+                        })
+                      }
+                    >
+                      <Trash2 size={13} />
+                    </IconButton>
                   </div>
-                ),
-              )
+                  <button
+                    className="secondary"
+                    disabled={using || !elementReferences(element).length}
+                    onClick={() =>
+                      void runSaved(async () => {
+                        const result = await window.studio.useLibraryElement(
+                          sourceProjectId,
+                          element.id,
+                          project.id,
+                          point,
+                        );
+                        if (alive.current) {
+                          onFocus(result.nodeIds, result.project);
+                          notify(t("catalog.subjectAdded"));
+                        }
+                      })
+                    }
+                  >
+                    {t("catalog.addReferencesToCanvas")}
+                  </button>
+                </div>
+              ))
             ) : (
-              <div className="drawer-empty">
-                {t("catalog.emptyElements")}
-              </div>
+              <div className="drawer-empty">{t("catalog.emptyElements")}</div>
             ))}
           {name === "templates" &&
             catalog &&
             (templates.length ? (
-              templates.map(
-                ({ template, sourceProjectId, sourceProjectName }) => (
-                  <div
-                    className="template-card"
-                    key={`${sourceProjectId}:${template.id}`}
+              templates.map(({ template, sourceProjectId, sourceProjectName }) => (
+                <div className="template-card" key={`${sourceProjectId}:${template.id}`}>
+                  <button
+                    className="template-diagram-button"
+                    aria-label={t("catalog.previewTemplateNamed", { name: template.name })}
+                    onClick={() =>
+                      setTemplateEdit({
+                        row: { template, sourceProjectId, sourceProjectName },
+                        editable: false,
+                      })
+                    }
                   >
-                    <button
-                      className="template-diagram-button"
-                      aria-label={t("catalog.previewTemplateNamed", { name: template.name })}
+                    <TemplateDiagram template={template} assets={catalog.assetMap} />
+                  </button>
+                  <strong>{template.name}</strong>
+                  <p>
+                    {t("catalog.templateStructure", { nodes: template.nodes.length, edges: template.edges.length })}
+                  </p>
+                  <p>{t("catalog.fromProject", { name: sourceProjectName })}</p>
+                  <p>{template.description}</p>
+                  <div className="catalog-card-actions">
+                    <IconButton
+                      label={t("catalog.editTemplate", { name: template.name })}
                       onClick={() =>
                         setTemplateEdit({
-                          row: { template, sourceProjectId, sourceProjectName },
-                          editable: false,
-                        })
-                      }
-                    >
-                      <TemplateDiagram
-                        template={template}
-                        assets={catalog.assetMap}
-                      />
-                    </button>
-                    <strong>{template.name}</strong>
-                    <p>
-                      {t("catalog.templateStructure", { nodes: template.nodes.length, edges: template.edges.length })}
-                    </p>
-                    <p>{t("catalog.fromProject", { name: sourceProjectName })}</p>
-                    <p>{template.description}</p>
-                    <div className="catalog-card-actions">
-                      <IconButton
-                        label={t("catalog.editTemplate", { name: template.name })}
-                        onClick={() =>
-                          setTemplateEdit({
-                            row: {
-                              template,
-                              sourceProjectId,
-                              sourceProjectName,
-                            },
-                            editable: true,
-                          })
-                        }
-                      >
-                        <Pencil size={13} />
-                      </IconButton>
-                      <IconButton
-                        label={t("catalog.deleteTemplate", { name: template.name })}
-                        onClick={() =>
-                          setRecordDialog({
-                            sourceProjectId,
-                            change: {
-                              kind: "template",
-                              previous: template,
-                              next: null,
-                            },
-                          })
-                        }
-                      >
-                        <Trash2 size={13} />
-                      </IconButton>
-                    </div>
-                    <button
-                      className="secondary"
-                      disabled={using}
-                      onClick={() =>
-                        void useSaved(() =>
-                          applyTemplate({
+                          row: {
                             template,
                             sourceProjectId,
                             sourceProjectName,
-                          }),
-                        )
+                          },
+                          editable: true,
+                        })
                       }
                     >
-                      {t("catalog.addToCanvas")}
-                    </button>
+                      <Pencil size={13} />
+                    </IconButton>
+                    <IconButton
+                      label={t("catalog.deleteTemplate", { name: template.name })}
+                      onClick={() =>
+                        setRecordDialog({
+                          sourceProjectId,
+                          change: {
+                            kind: "template",
+                            previous: template,
+                            next: null,
+                          },
+                        })
+                      }
+                    >
+                      <Trash2 size={13} />
+                    </IconButton>
                   </div>
-                ),
-              )
+                  <button
+                    className="secondary"
+                    disabled={using}
+                    onClick={() =>
+                      void runSaved(() =>
+                        applyTemplate({
+                          template,
+                          sourceProjectId,
+                          sourceProjectName,
+                        }),
+                      )
+                    }
+                  >
+                    {t("catalog.addToCanvas")}
+                  </button>
+                </div>
+              ))
             ) : (
-              <div className="drawer-empty">
-                {t("catalog.emptyTemplates")}
-              </div>
+              <div className="drawer-empty">{t("catalog.emptyTemplates")}</div>
             ))}
         </div>
       </aside>
@@ -450,7 +379,7 @@ export function Drawer({
           assets={{ ...catalog.assetMap, ...project.assets }}
           onUpload={() => window.studio.importMedia()}
           onSelectCanvas={onSelectCanvas}
-          onSave={(element) =>
+          onSave={element =>
             editRecord({
               sourceProjectId: elementEdit.sourceProjectId,
               change: {
@@ -470,7 +399,7 @@ export function Drawer({
           projectId={project.id}
           assets={catalog.assetMap}
           editable={templateEdit.editable}
-          onSave={(template) =>
+          onSave={template =>
             editRecord({
               sourceProjectId: templateEdit.row.sourceProjectId,
               change: {

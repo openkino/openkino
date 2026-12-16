@@ -2,7 +2,8 @@
  * editor page (the same halo injected by the host, the editor's own cursor restyled by agent-presence.css). */
 
 /** The pointer arrow both cursors draw (the editor's own cursor uses the same path). */
-export const AGENT_CURSOR_PATH = "M4.04 4.69a.5.5 0 0 1 .65-.65l16 6.5a.5.5 0 0 1-.06.95l-6.13 1.58a2 2 0 0 0-1.43 1.43l-1.58 6.13a.5.5 0 0 1-.95.06z";
+export const AGENT_CURSOR_PATH =
+  "M4.04 4.69a.5.5 0 0 1 .65-.65l16 6.5a.5.5 0 0 1-.06.95l-6.13 1.58a2 2 0 0 0-1.43 1.43l-1.58 6.13a.5.5 0 0 1-.95.06z";
 
 /** The halo's fade-in/out length; agent-presence.css uses the same .6s transition. */
 export const AGENT_HALO_FADE_MS = 600;
@@ -10,7 +11,10 @@ export const AGENT_HALO_FADE_MS = 600;
 /** The window halo's ring width (openkino-agent-presence.css); the editor view leaves this gap at the window edges while it shows. */
 export const AGENT_HALO_WIDTH = 2;
 
-export interface Point { x: number; y: number }
+export interface Point {
+  x: number;
+  y: number;
+}
 
 /** A stable resting spot inside a target (fractions of its box) that differs between targets, so the cursor never sits dead
  *  centre and two neighbouring nodes do not share a spot. */
@@ -26,11 +30,19 @@ const ARC_STEPS = 12;
 
 /** The path between two points: straight for short hops, otherwise a half-sine swing to the travel direction's right, at most 80px. */
 export function agentCursorArc(from: Point, to: Point): Keyframe[] {
-  const dx = to.x - from.x, dy = to.y - from.y, distance = Math.hypot(dx, dy);
+  const dx = to.x - from.x,
+    dy = to.y - from.y,
+    distance = Math.hypot(dx, dy);
   const swing = distance < 24 ? 0 : Math.min(distance * 0.18, 80);
   return Array.from({ length: ARC_STEPS + 1 }, (_, index) => {
-    const t = index / ARC_STEPS, offset = swing * Math.sin(Math.PI * t);
-    return { transform: agentCursorTransform({ x: from.x + dx * t - (dy / distance) * offset, y: from.y + dy * t + (dx / distance) * offset }) };
+    const t = index / ARC_STEPS,
+      offset = swing * Math.sin(Math.PI * t);
+    return {
+      transform: agentCursorTransform({
+        x: from.x + dx * t - (dy / distance) * offset,
+        y: from.y + dy * t + (dx / distance) * offset,
+      }),
+    };
   });
 }
 

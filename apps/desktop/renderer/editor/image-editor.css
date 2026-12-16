@@ -13,38 +13,210 @@
   -webkit-app-region: no-drag;
   animation: image-editor-enter 120ms ease-out;
 }
-.image-doodle-overlay { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
-.doodle-selectable { cursor: move; pointer-events: bounding-box; }
-.doodle-selection [data-resize] { cursor: nwse-resize; }
-.doodle-toolbar { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; width: max-content; max-width: calc(100vw - 48px); padding: 10px 14px; border: 1px solid var(--ok-border-subtle); border-radius: var(--ok-radius-panel); background: var(--ok-n900); box-shadow: 0 8px 30px #0006; }
-.doodle-toolbar button { border: 0; border-radius: 12px; padding: 6px 10px; color: var(--ok-n200); background: var(--ok-n800); cursor: pointer; }
-.doodle-toolbar button[aria-pressed="true"] { background: var(--ok-n050); color: var(--ok-n900); }
-.doodle-toolbar button:disabled { opacity: .35; cursor: default; }
-.doodle-toolbar input[type="range"] { width: 80px; }
-.doodle-toolbar input[type="color"] { width: 30px; height: 28px; padding: 0; border: 0; background: transparent; }
-.doodle-toolbar input[type="text"] { width: 180px; padding: 6px; background: var(--ok-n975); color: var(--ok-n050); border: 1px solid var(--ok-border-subtle); border-radius: var(--ok-radius-control); }
-.doodle-color-control { position: relative; }
-.doodle-toolbar .doodle-color-swatch { width: 28px; height: 28px; border: 1px solid var(--ok-n500); border-radius: 50%; padding: 0; }
-.doodle-color-menu { position: absolute; z-index: 5; top: calc(100% + 12px); left: 50%; transform: translateX(-50%); width: 168px; padding: 10px; border: 1px solid var(--ok-border-subtle); border-radius: 12px; background: var(--ok-n900); box-shadow: 0 8px 24px #0008; display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
-.doodle-color-menu > button { width: 30px; height: 30px; padding: 0; border: 2px solid transparent; }
-.doodle-color-menu > button[aria-pressed="true"] { border-color: var(--ok-n350); }
-.doodle-color-menu > label { grid-column: 1/-1; font-size: 12px; }
-.doodle-color-menu input[type="text"] { width: 104px; box-sizing: border-box; }
-.doodle-toolbar label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.doodle-toolbar input[type="checkbox"], .image-transform-controls input[type="checkbox"], .image-editor-pixels input[type="checkbox"] { width: 14px; height: 14px; margin: 0; accent-color: var(--ok-n200); }
-.doodle-layers { position: fixed; z-index: 4; right: 20px; top: 150px; width: 230px; max-height: calc(100vh - 280px); display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--ok-border-subtle); border-radius: var(--ok-radius-content); background: var(--ok-n900); color: var(--ok-n050); box-shadow: 0 8px 30px #0006; }
-.doodle-layers-heading { display: flex; justify-content: space-between; align-items: center; }
-.doodle-layers p { font-size: 12px; color: var(--ok-n400); margin: 0; }
-.doodle-layers button { border: 1px solid transparent; border-radius: var(--ok-radius-control); padding: 7px; color: var(--ok-n200); background: var(--ok-n800); cursor: pointer; }
-.doodle-layer-list { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
-.doodle-layer-list button { display: flex; align-items: center; gap: 8px; text-align: left; }
-.doodle-layer-list button span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.doodle-layer-list button[aria-pressed="true"] { border-color: var(--ok-n350); background: var(--ok-hover-strong); }
-.doodle-layer-color { flex: 0 0 12px; width: 12px; height: 12px; border: 1px solid var(--ok-n500); border-radius: 3px; }
-.doodle-layer-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-.doodle-layers button:disabled { opacity: .35; cursor: default; }
-.doodle-layers { overflow-y: auto; }
-.doodle-layers [role="alert"] { color: #fca5a5; }
+.image-doodle-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.doodle-selectable {
+  cursor: move;
+  pointer-events: bounding-box;
+}
+.doodle-selection [data-resize] {
+  cursor: nwse-resize;
+}
+.doodle-toolbar {
+  position: fixed;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: calc(100vw - 48px);
+  padding: 10px 14px;
+  border: 1px solid var(--ok-border-subtle);
+  border-radius: var(--ok-radius-panel);
+  background: var(--ok-n900);
+  box-shadow: 0 8px 30px #0006;
+}
+.doodle-toolbar button {
+  border: 0;
+  border-radius: 12px;
+  padding: 6px 10px;
+  color: var(--ok-n200);
+  background: var(--ok-n800);
+  cursor: pointer;
+}
+.doodle-toolbar button[aria-pressed="true"] {
+  background: var(--ok-n050);
+  color: var(--ok-n900);
+}
+.doodle-toolbar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.doodle-toolbar input[type="range"] {
+  width: 80px;
+}
+.doodle-toolbar input[type="color"] {
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.doodle-toolbar input[type="text"] {
+  width: 180px;
+  padding: 6px;
+  background: var(--ok-n975);
+  color: var(--ok-n050);
+  border: 1px solid var(--ok-border-subtle);
+  border-radius: var(--ok-radius-control);
+}
+.doodle-color-control {
+  position: relative;
+}
+.doodle-toolbar .doodle-color-swatch {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--ok-n500);
+  border-radius: 50%;
+  padding: 0;
+}
+.doodle-color-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 168px;
+  padding: 10px;
+  border: 1px solid var(--ok-border-subtle);
+  border-radius: 12px;
+  background: var(--ok-n900);
+  box-shadow: 0 8px 24px #0008;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.doodle-color-menu > button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 2px solid transparent;
+}
+.doodle-color-menu > button[aria-pressed="true"] {
+  border-color: var(--ok-n350);
+}
+.doodle-color-menu > label {
+  grid-column: 1/-1;
+  font-size: 12px;
+}
+.doodle-color-menu input[type="text"] {
+  width: 104px;
+  box-sizing: border-box;
+}
+.doodle-toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.doodle-toolbar input[type="checkbox"],
+.image-transform-controls input[type="checkbox"],
+.image-editor-pixels input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--ok-n200);
+}
+.doodle-layers {
+  position: fixed;
+  z-index: 4;
+  right: 20px;
+  top: 150px;
+  width: 230px;
+  max-height: calc(100vh - 280px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--ok-border-subtle);
+  border-radius: var(--ok-radius-content);
+  background: var(--ok-n900);
+  color: var(--ok-n050);
+  box-shadow: 0 8px 30px #0006;
+}
+.doodle-layers-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.doodle-layers p {
+  font-size: 12px;
+  color: var(--ok-n400);
+  margin: 0;
+}
+.doodle-layers button {
+  border: 1px solid transparent;
+  border-radius: var(--ok-radius-control);
+  padding: 7px;
+  color: var(--ok-n200);
+  background: var(--ok-n800);
+  cursor: pointer;
+}
+.doodle-layer-list {
+  overflow-y: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.doodle-layer-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+.doodle-layer-list button span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.doodle-layer-list button[aria-pressed="true"] {
+  border-color: var(--ok-n350);
+  background: var(--ok-hover-strong);
+}
+.doodle-layer-color {
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--ok-n500);
+  border-radius: 3px;
+}
+.doodle-layer-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.doodle-layers button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.doodle-layers {
+  overflow-y: auto;
+}
+.doodle-layers [role="alert"] {
+  color: #fca5a5;
+}
 .image-editor button,
 .image-editor input,
 .image-editor textarea,
@@ -54,10 +226,29 @@
 .image-editor button {
   -webkit-app-region: no-drag;
 }
-.image-transform-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; }
-.image-transform-controls button { padding: 8px 12px; color: var(--ok-n050); background: var(--ok-n800); border: 1px solid var(--ok-border-subtle); border-radius: var(--ok-radius-control); cursor: pointer; }
-.image-transform-controls button[aria-pressed="true"] { background: var(--ok-n050); color: var(--ok-n900); }
-.image-transform-controls button:disabled { opacity: .45; cursor: default; }
+.image-transform-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+}
+.image-transform-controls button {
+  padding: 8px 12px;
+  color: var(--ok-n050);
+  background: var(--ok-n800);
+  border: 1px solid var(--ok-border-subtle);
+  border-radius: var(--ok-radius-control);
+  cursor: pointer;
+}
+.image-transform-controls button[aria-pressed="true"] {
+  background: var(--ok-n050);
+  color: var(--ok-n900);
+}
+.image-transform-controls button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .image-editor-topline {
   flex: 0 0 55px;
   display: flex;
@@ -99,7 +290,8 @@
   position: relative;
   flex-shrink: 0;
   user-select: none;
-  background: conic-gradient(var(--ok-n800) 25%, var(--ok-n900) 0 50%, var(--ok-n800) 0 75%, var(--ok-n900) 0) 0 0 / 20px 20px;
+  background: conic-gradient(var(--ok-n800) 25%, var(--ok-n900) 0 50%, var(--ok-n800) 0 75%, var(--ok-n900) 0) 0 0 /
+    20px 20px;
 }
 .image-editor-source {
   display: block;
@@ -465,13 +657,7 @@
 }
 .canvas-image-editing
   .node.selected
-  :is(
-    .resize-handle,
-    .input-handle,
-    .output-handle,
-    .derive-button,
-    .node-media-replace
-  ) {
+  :is(.resize-handle, .input-handle, .output-handle, .derive-button, .node-media-replace) {
   display: none;
 }
 .canvas-image-editing .node.selected .node-body {
@@ -701,8 +887,47 @@ body:has(.image-editor-crop) :is(.node-toolbar, .node-composer, .prompt-generati
     padding-top: 5px;
   }
 }
-.image-editor-discard{position:absolute;z-index:20;inset:0;background:#0009;display:flex;align-items:center;justify-content:center}.image-editor-discard>div{max-width:90%;padding:24px;border:1px solid var(--ok-border-subtle);border-radius:16px;background:var(--ok-n950);display:flex;flex-wrap:wrap;gap:12px}.image-editor-discard p{flex-basis:100%;margin:0 0 8px}.image-editor-discard button{padding:10px 16px;border-radius:var(--ok-radius-control)}
-.image-annotation-recovery{position:absolute;z-index:4;bottom:12px;max-width:90%;padding:8px 12px;border-radius:var(--ok-radius-control);background:#222e;color:var(--ok-n050);font-size:12px}.image-annotation-recovery button{margin-left:8px}
+.image-editor-discard {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  background: #0009;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.image-editor-discard > div {
+  max-width: 90%;
+  padding: 24px;
+  border: 1px solid var(--ok-border-subtle);
+  border-radius: 16px;
+  background: var(--ok-n950);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.image-editor-discard p {
+  flex-basis: 100%;
+  margin: 0 0 8px;
+}
+.image-editor-discard button {
+  padding: 10px 16px;
+  border-radius: var(--ok-radius-control);
+}
+.image-annotation-recovery {
+  position: absolute;
+  z-index: 4;
+  bottom: 12px;
+  max-width: 90%;
+  padding: 8px 12px;
+  border-radius: var(--ok-radius-control);
+  background: #222e;
+  color: var(--ok-n050);
+  font-size: 12px;
+}
+.image-annotation-recovery button {
+  margin-left: 8px;
+}
 .image-annotation-save-status {
   display: flex;
   align-items: center;
@@ -721,4 +946,7 @@ body:has(.image-editor-crop) :is(.node-toolbar, .node-composer, .prompt-generati
   background: var(--ok-surface);
   cursor: pointer;
 }
-.image-annotation-save-status button:disabled { opacity: .5; cursor: default; }
+.image-annotation-save-status button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

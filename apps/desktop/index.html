@@ -3,9 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' studio-media: data: blob: https:; media-src 'self' studio-media: blob: https:; connect-src 'self' studio-media: ws://127.0.0.1:*; font-src 'self'; object-src 'none'; frame-src 'self' studio-media: openkino-webpage:; base-uri 'self'" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' studio-media: data: blob: https:; media-src 'self' studio-media: blob: https:; connect-src 'self' studio-media: ws://127.0.0.1:*; font-src 'self'; object-src 'none'; frame-src 'self' studio-media: openkino-webpage:; base-uri 'self'"
+    />
     <title>OpenKino</title>
     <link rel="icon" href="../../assets/brand/openkino-icon.ico" />
   </head>
-  <body><div id="root"></div><script type="module" src="/renderer/main.tsx"></script></body>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/renderer/main.tsx"></script>
+  </body>
 </html>

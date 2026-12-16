@@ -48,12 +48,10 @@ class Boundary extends Component<
             {this.state.recoveryError}
           </p>
         )}
-        <button
-          className="secondary"
-          disabled={this.state.recovering}
-          onClick={() => void this.recover()}
-        >
-          {this.state.recovering ? this.props.t("desktop.errorBoundary.recovering") : this.props.t("desktop.errorBoundary.reload")}
+        <button className="secondary" disabled={this.state.recovering} onClick={() => void this.recover()}>
+          {this.state.recovering
+            ? this.props.t("desktop.errorBoundary.recovering")
+            : this.props.t("desktop.errorBoundary.reload")}
         </button>
       </div>
     );

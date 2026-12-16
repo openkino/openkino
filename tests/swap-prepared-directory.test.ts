@@ -20,7 +20,8 @@ function readMarker(directory: string) {
   return fs.readFileSync(path.join(directory, "marker.txt"), "utf8");
 }
 
-describe("swap-prepared-directory", () => {
+// The swap helper is a POSIX prepare-script dependency and hardcodes /usr/bin/python3.
+describe.runIf(process.platform !== "win32")("swap-prepared-directory", () => {
   it("renames staging onto a missing destination", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "openkino-swap-"));
     const staging = path.join(root, "staging");

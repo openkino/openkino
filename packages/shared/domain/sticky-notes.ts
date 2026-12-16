@@ -21,7 +21,11 @@ export function assertNoteWritable(project: Project, nodeId: string) {
     const parentId: CanvasNode["parentId"] = current.parentId;
     current = project.nodes.find(item => item.id === parentId);
   }
-  if (project.tasks.some(task => ["queued", "running"].includes(task.status) && (task.nodeId === nodeId || task.resultNodeId === nodeId))) {
+  if (
+    project.tasks.some(
+      task => ["queued", "running"].includes(task.status) && (task.nodeId === nodeId || task.resultNodeId === nodeId),
+    )
+  ) {
     throw new NoteWriteError("stickyNote.generating");
   }
   return node;

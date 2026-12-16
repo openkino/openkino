@@ -32,7 +32,9 @@
   color: var(--ok-n400);
   -webkit-app-region: no-drag;
 }
-.video-favorites header button:hover { color: var(--ok-n100); }
+.video-favorites header button:hover {
+  color: var(--ok-n100);
+}
 .video-favorites button {
   border: 1px solid var(--ok-border-subtle);
   border-radius: 6px;
@@ -52,9 +54,21 @@
   font-size: 11px;
   outline: none;
 }
-.favorite-kind-filters { display: flex; gap: 4px; }
-.favorite-kind-filters button { border: 0; color: var(--ok-n500); font-size: 11px; padding: 5px 9px; border-radius: var(--ok-radius-control); }
-.favorite-kind-filters button[aria-pressed="true"] { background: var(--ok-n800); color: var(--ok-n200); }
+.favorite-kind-filters {
+  display: flex;
+  gap: 4px;
+}
+.favorite-kind-filters button {
+  border: 0;
+  color: var(--ok-n500);
+  font-size: 11px;
+  padding: 5px 9px;
+  border-radius: var(--ok-radius-control);
+}
+.favorite-kind-filters button[aria-pressed="true"] {
+  background: var(--ok-n800);
+  color: var(--ok-n200);
+}
 .video-favorites-list {
   min-height: 0;
   overflow: auto;
@@ -66,7 +80,9 @@
   flex-shrink: 0;
   font-size: 12px;
 }
-.favorite-playlist strong { overflow-wrap: anywhere; }
+.favorite-playlist strong {
+  overflow-wrap: anywhere;
+}
 .favorite-playlist video {
   display: block;
   width: 100%;
@@ -76,8 +92,14 @@
   border-radius: 6px;
   object-fit: contain;
 }
-.favorite-playlist-actions { display: flex; gap: 6px; }
-.video-favorites button:disabled { opacity: .45; cursor: default; }
+.favorite-playlist-actions {
+  display: flex;
+  gap: 6px;
+}
+.video-favorites button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .video-favorites-list article {
   display: flex;
   gap: 10px;

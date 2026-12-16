@@ -4,11 +4,7 @@ export function createPiProviderFetch(options: {
   rawFetch: typeof fetch;
 }): typeof fetch {
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const targetUrl = typeof input === "string"
-      ? input
-      : input instanceof URL
-        ? input.href
-        : input.url;
+    const targetUrl = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     let targetOrigin = "";
     try {
       targetOrigin = new URL(targetUrl).origin;

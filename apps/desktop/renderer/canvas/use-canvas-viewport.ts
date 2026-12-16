@@ -11,12 +11,13 @@ export function useCanvasViewport(projectId: string, viewport: Viewport, publish
   callback.current = publish;
   const ownPublications = useRef(new WeakSet<Viewport>());
   const queue = useRef<FrameUpdate<{ projectId: string; viewport: Viewport }>>(undefined);
-  if (!queue.current) queue.current = new FrameUpdate(value => {
-    if (source.current.projectId === value.projectId) {
-      ownPublications.current.add(value.viewport);
-      callback.current(value.viewport);
-    }
-  });
+  if (!queue.current)
+    queue.current = new FrameUpdate(value => {
+      if (source.current.projectId === value.projectId) {
+        ownPublications.current.add(value.viewport);
+        callback.current(value.viewport);
+      }
+    });
   const previous = source.current;
   // Unrelated selection/provider renders must not reset unpainted wheel deltas.
   if (previous.projectId !== projectId) {
@@ -35,7 +36,10 @@ export function useCanvasViewport(projectId: string, viewport: Viewport, publish
       queue.current!.flush();
       return true;
     });
-    return () => { queue.current!.cancel(); unregister(); };
+    return () => {
+      queue.current!.cancel();
+      unregister();
+    };
   }, [projectId]);
   return {
     latest,

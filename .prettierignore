@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-electron/
+dist-share/
+release/
+coverage/
+.local-data/
+.pnpm-store/
+packages/film/
+pnpm-lock.yaml

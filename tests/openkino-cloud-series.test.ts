@@ -15,13 +15,30 @@ let images: Buffer[];
 let video: Buffer;
 
 beforeAll(async () => {
-  images = await Promise.all(["red", "green", "blue"].map(background => sharp({
-    create: { width: 32, height: 32, channels: 3, background },
-  }).png().toBuffer()));
+  images = await Promise.all(
+    ["red", "green", "blue"].map(background =>
+      sharp({
+        create: { width: 32, height: 32, channels: 3, background },
+      })
+        .png()
+        .toBuffer(),
+    ),
+  );
   const root = await mkdtemp(path.join(os.tmpdir(), "openkino-draft-fixture-"));
   try {
     const file = path.join(root, "video.mp4");
-    await runMedia("ffmpeg", ["-f", "lavfi", "-i", "color=c=blue:s=32x32:d=0.2", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", file]);
+    await runMedia("ffmpeg", [
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=blue:s=32x32:d=0.2",
+      "-an",
+      "-c:v",
+      "libx264",
+      "-pix_fmt",
+      "yuv420p",
+      file,
+    ]);
     video = await readFile(file);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -42,8 +59,13 @@ describe("Kling image series persistence", () => {
     const node = createNode("image");
     node.prompt = "A three-panel color study";
     node.config = {
-      provider: "openkino", model: "openkino/kling-image-4", mode: "标准", ratio: "1:1",
-      resolution: "2K", duration: 0, count: 1,
+      provider: "openkino",
+      model: "openkino/kling-image-4",
+      mode: "标准",
+      ratio: "1:1",
+      resolution: "2K",
+      duration: 0,
+      count: 1,
       parameters: { sequential_image_generation: "auto", sequential_max_images: 3 },
     };
     await store.updateDocument(store.current.id, project => applyCommand(project, { type: "create_node", node }));
@@ -53,16 +75,19 @@ describe("Kling image series persistence", () => {
       fetchImpl: async (url, init) => {
         const target = String(url);
         calls.push({ url: target, init });
-        if (target === "https://desktop.openkino.app/v1/images/generations") return Response.json({
-          data: images.slice(0, count).map((_, index) => ({ url: `https://cdn.example.com/${index}.png` })),
-        });
+        if (target === "https://desktop.openkino.app/v1/images/generations")
+          return Response.json({
+            data: images.slice(0, count).map((_, index) => ({ url: `https://cdn.example.com/${index}.png` })),
+          });
         const index = images.findIndex((_, index) => target === `https://cdn.example.com/${index}.png`);
-        if (index >= 0) return new Response(Uint8Array.from(images[index]), { headers: { "Content-Type": "image/png" } });
+        if (index >= 0)
+          return new Response(Uint8Array.from(images[index]), { headers: { "Content-Type": "image/png" } });
         throw new Error(`Unexpected HTTP request: ${target}`);
       },
     });
     const service = new GenerationService(store, root, {
-      openkinoSessionToken: () => "mock-session-token", openkinoClientFactory: () => client,
+      openkinoSessionToken: () => "mock-session-token",
+      openkinoClientFactory: () => client,
     });
     services.push(service);
     const task = await service.generate(node.id, true);
@@ -72,7 +97,9 @@ describe("Kling image series persistence", () => {
     expect(finished.status).toBe("succeeded");
     expect(finished.config.count).toBe(1);
     expect(finished.resultAssetIds).toHaveLength(count);
-    const resultNodes = store.current.nodes.filter(item => item.assetId && finished.resultAssetIds.includes(item.assetId));
+    const resultNodes = store.current.nodes.filter(
+      item => item.assetId && finished.resultAssetIds.includes(item.assetId),
+    );
     expect(resultNodes).toHaveLength(count);
     for (const [index, id] of finished.resultAssetIds.entries()) {
       expect(store.current.assets[id].kind).toBe("image");
@@ -81,15 +108,18 @@ describe("Kling image series persistence", () => {
     const submitted = calls.filter(call => call.init?.method === "POST");
     expect(submitted).toHaveLength(1);
     expect(JSON.parse(String(submitted[0].init?.body))).toMatchObject({
-      n: 1, sequential_image_generation: "auto", sequential_image_generation_options: { max_images: 3 },
+      n: 1,
+      sequential_image_generation: "auto",
+      sequential_image_generation_options: { max_images: 3 },
     });
     const reopened = new ProjectStore(root);
     await reopened.initialize();
     expect(reopened.current.tasks.find(item => item.id === task.id)?.status).toBe("succeeded");
-    expect(reopened.current.nodes.filter(item => item.assetId && finished.resultAssetIds.includes(item.assetId))).toHaveLength(count);
+    expect(
+      reopened.current.nodes.filter(item => item.assetId && finished.resultAssetIds.includes(item.assetId)),
+    ).toHaveLength(count);
   });
 });
-
 
 it("persists the asynchronous OpenKino draft task ID with its successful video", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "openkino-draft-receipt-"));
@@ -98,7 +128,16 @@ it("persists the asynchronous OpenKino draft task ID with its successful video",
   await store.initialize();
   const node = createNode("video");
   node.prompt = "Moving clouds";
-  node.config = { provider: "openkino", model: "openkino/seedance-2.5", mode: "全能参考", ratio: "adaptive", resolution: "480p", duration: 5, count: 1, parameters: { draft: true } };
+  node.config = {
+    provider: "openkino",
+    model: "openkino/seedance-2.5",
+    mode: "全能参考",
+    ratio: "adaptive",
+    resolution: "480p",
+    duration: 5,
+    count: 1,
+    parameters: { draft: true },
+  };
   await store.updateDocument(store.current.id, project => applyCommand(project, { type: "create_node", node }));
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   const client = new OpenkinoMediaClient("mock-session-token", {
@@ -106,13 +145,19 @@ it("persists the asynchronous OpenKino draft task ID with its successful video",
     fetchImpl: async (url, init) => {
       const target = String(url);
       calls.push({ url: target, init });
-      if (target === "https://desktop.openkino.app/v1/videos/generations") return Response.json({ task_id: "ok_task_draft_123" });
-      if (target === "https://desktop.openkino.app/v1/videos/generations/ok_task_draft_123") return Response.json({ status: "completed", data: [{ url: "https://cdn.example.com/draft.mp4" }] });
-      if (target === "https://cdn.example.com/draft.mp4") return new Response(Uint8Array.from(video), { headers: { "Content-Type": "video/mp4" } });
+      if (target === "https://desktop.openkino.app/v1/videos/generations")
+        return Response.json({ task_id: "ok_task_draft_123" });
+      if (target === "https://desktop.openkino.app/v1/videos/generations/ok_task_draft_123")
+        return Response.json({ status: "completed", data: [{ url: "https://cdn.example.com/draft.mp4" }] });
+      if (target === "https://cdn.example.com/draft.mp4")
+        return new Response(Uint8Array.from(video), { headers: { "Content-Type": "video/mp4" } });
       throw new Error(`Unexpected HTTP request: ${target}`);
     },
   });
-  const service = new GenerationService(store, root, { openkinoSessionToken: () => "mock-session-token", openkinoClientFactory: () => client });
+  const service = new GenerationService(store, root, {
+    openkinoSessionToken: () => "mock-session-token",
+    openkinoClientFactory: () => client,
+  });
   services.push(service);
   const task = await service.generate(node.id, true);
   await expect.poll(() => service.liveTaskIds().size, { timeout: 10_000 }).toBe(0);
@@ -125,5 +170,8 @@ it("persists the asynchronous OpenKino draft task ID with its successful video",
   expect(JSON.parse(String(submitted[0].init?.body))).toMatchObject({ draft: true, resolution: "480p" });
   const reopened = new ProjectStore(root);
   await reopened.initialize();
-  expect(reopened.current.tasks.find(item => item.id === task.id)).toMatchObject({ status: "succeeded", providerRequestId: "ok_task_draft_123" });
+  expect(reopened.current.tasks.find(item => item.id === task.id)).toMatchObject({
+    status: "succeeded",
+    providerRequestId: "ok_task_draft_123",
+  });
 });

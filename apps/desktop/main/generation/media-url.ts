@@ -13,12 +13,7 @@ function stripBracketsAndZone(ip: string): string {
 function parseIpv4(raw: string): readonly [number, number, number, number] | null {
   const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(raw);
   if (!match) return null;
-  const octets = [
-    Number(match[1]),
-    Number(match[2]),
-    Number(match[3]),
-    Number(match[4]),
-  ] as const;
+  const octets = [Number(match[1]), Number(match[2]), Number(match[3]), Number(match[4])] as const;
   for (const octet of octets) {
     if (!Number.isInteger(octet) || octet < 0 || octet > 255) return null;
   }
@@ -95,12 +90,7 @@ function parseIpv6(raw: string): readonly number[] | null {
 }
 
 function isPrivateOrReservedIpv6(groups: readonly number[]): boolean {
-  const allZeroPrefix5 =
-    groups[0] === 0 &&
-    groups[1] === 0 &&
-    groups[2] === 0 &&
-    groups[3] === 0 &&
-    groups[4] === 0;
+  const allZeroPrefix5 = groups[0] === 0 && groups[1] === 0 && groups[2] === 0 && groups[3] === 0 && groups[4] === 0;
 
   // :: (unspecified) and ::1 (loopback)
   if (allZeroPrefix5 && groups[5] === 0 && groups[6] === 0 && (groups[7] === 0 || groups[7] === 1)) {

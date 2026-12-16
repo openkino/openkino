@@ -13,7 +13,13 @@ type Rect = { left: number; top: number; width: number; height: number };
  * below the node, and if the space below is off-canvas or taken by the
  * node's prompt editor it stays just under the strip, over the node's top edge.
  */
-export function nodeToolbarTop({ aboveTop, node, height, canvasHeight, avoid }: {
+export function nodeToolbarTop({
+  aboveTop,
+  node,
+  height,
+  canvasHeight,
+  avoid,
+}: {
   aboveTop: number;
   node: Rect;
   height: number;
@@ -23,14 +29,22 @@ export function nodeToolbarTop({ aboveTop, node, height, canvasHeight, avoid }: 
   if (aboveTop >= NODE_TOOLBAR_MIN_TOP) return aboveTop;
   const belowTop = node.top + node.height + NODE_TOOLBAR_GAP;
   const fitsBelow = belowTop + height <= canvasHeight - NODE_TOOLBAR_GAP;
-  const blocked = avoid !== undefined &&
-    avoid.top < belowTop + height && avoid.top + avoid.height > belowTop &&
-    avoid.left < node.left + node.width && avoid.left + avoid.width > node.left;
+  const blocked =
+    avoid !== undefined &&
+    avoid.top < belowTop + height &&
+    avoid.top + avoid.height > belowTop &&
+    avoid.left < node.left + node.width &&
+    avoid.left + avoid.width > node.left;
   return fitsBelow && !blocked ? belowTop : NODE_TOOLBAR_MIN_TOP;
 }
 
 /** Screen-space center for a floating node toolbar, kept clear of the canvas edges. */
-export function nodeToolbarLeft({ center, width, minLeft, maxRight }: {
+export function nodeToolbarLeft({
+  center,
+  width,
+  minLeft,
+  maxRight,
+}: {
   center: number;
   width: number;
   minLeft: number;

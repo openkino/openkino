@@ -1,18 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-  ArrowUpRight,
-  ChevronDown,
-  Gem,
-  Gift,
-  Info,
-  Layers,
-  Receipt,
-  RefreshCw,
-  Search,
-  X,
-  Zap,
-} from "lucide-react";
+import { ArrowUpRight, ChevronDown, Gem, Gift, Info, Layers, Receipt, RefreshCw, Search, X, Zap } from "lucide-react";
 import { openkinoCloud } from "../../../../packages/shared/ipc/openkino-cloud";
 import {
   PLATFORM_TOPUP_PACKS,
@@ -119,7 +107,10 @@ function formatCreditsRate(usd: number | undefined, locale: string): string {
   return credits.toLocaleString(locale, { maximumFractionDigits: 4 });
 }
 
-function computeOfficialSave(listUsd: number | undefined, officialUsd?: number | null): { savePct: number; parity: boolean } {
+function computeOfficialSave(
+  listUsd: number | undefined,
+  officialUsd?: number | null,
+): { savePct: number; parity: boolean } {
   if (listUsd === undefined || officialUsd == null || !Number.isFinite(officialUsd) || officialUsd <= 0) {
     return { savePct: 0, parity: false };
   }
@@ -223,7 +214,7 @@ export function PlatformCreditsModal({
       polling = true;
       void window.studio
         .platformAuth({ action: "google-poll" })
-        .then(async (result) => {
+        .then(async result => {
           if (!active) return;
           if (result.authenticated) {
             setDeviceLogin(undefined);
@@ -233,7 +224,7 @@ export function PlatformCreditsModal({
             setDeviceLogin(result.deviceLogin);
           }
         })
-        .catch((error) => {
+        .catch(error => {
           if (active) {
             setDeviceLogin(undefined);
             setNotice({ tone: "error", text: platformUiMessage(error, locale) });
@@ -373,11 +364,7 @@ export function PlatformCreditsModal({
       : `At current 20% off rates: ~${sdFlashSecs.toLocaleString(locale)}s Seedance 2.5 Flash video, or ~${magiSecs.toLocaleString(locale)}s MAGI-2 / Nano Banana 3 images. Credits never expire.`;
 
     return (
-      <div
-        key={pack.id}
-        className={`credits-deal-card credits-deal-card--${theme}`}
-        data-pack-id={pack.id}
-      >
+      <div key={pack.id} className={`credits-deal-card credits-deal-card--${theme}`} data-pack-id={pack.id}>
         <div className="credits-deal-top">
           <span className="credits-deal-label">
             {theme === "blue" ? <Zap size={12} aria-hidden="true" /> : <Gem size={12} aria-hidden="true" />}
@@ -403,7 +390,10 @@ export function PlatformCreditsModal({
         <div className="credits-deal-price-row">
           <div className="credits-deal-prices">
             <span className="credits-deal-price">{formatUsdAmount(priceUsd)}</span>
-            <s className="credits-deal-origin" title={zh ? "对比官方直连等值价格" : "Official direct-API equivalent value"}>
+            <s
+              className="credits-deal-origin"
+              title={zh ? "对比官方直连等值价格" : "Official direct-API equivalent value"}
+            >
               {formatUsdAmount(officialEquivalentUsd)}
             </s>
           </div>
@@ -418,13 +408,7 @@ export function PlatformCreditsModal({
           disabled={Boolean(buyingPackId) || (account?.authenticated && account.purchaseEnabled === false)}
           onClick={() => void handleBuyPack(pack)}
         >
-          {busy
-            ? zh
-              ? "正在打开收银台…"
-              : "Opening checkout…"
-            : zh
-              ? "立即购买"
-              : "Buy now"}
+          {busy ? (zh ? "正在打开收银台…" : "Opening checkout…") : zh ? "立即购买" : "Buy now"}
         </button>
 
         <div className="credits-deal-foot" title={estimateTooltip}>
@@ -439,7 +423,7 @@ export function PlatformCreditsModal({
     <div
       className="credits-modal-shade"
       data-testid="credits-center-modal"
-      onPointerDown={(e) => {
+      onPointerDown={e => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
@@ -450,7 +434,7 @@ export function PlatformCreditsModal({
         role="dialog"
         aria-modal="true"
         aria-label={zh ? "OpenKino 积分超市" : "OpenKino Credits Store"}
-        onKeyDown={(e) => {
+        onKeyDown={e => {
           if (e.key === "Escape") {
             e.stopPropagation();
             e.preventDefault();
@@ -488,11 +472,7 @@ export function PlatformCreditsModal({
                 </button>
               </div>
             ) : !deviceLogin ? (
-              <button
-                type="button"
-                className="credits-text-link"
-                onClick={() => void startGoogleSignIn()}
-              >
+              <button type="button" className="credits-text-link" onClick={() => void startGoogleSignIn()}>
                 {zh ? "Google 登录" : "Sign in"}
               </button>
             ) : null}
@@ -538,12 +518,7 @@ export function PlatformCreditsModal({
           </div>
 
           <div className="credits-modal-close-wrap">
-            <button
-              type="button"
-              className="credits-modal-close"
-              aria-label={zh ? "关闭" : "Close"}
-              onClick={onClose}
-            >
+            <button type="button" className="credits-modal-close" aria-label={zh ? "关闭" : "Close"} onClick={onClose}>
               <X size={18} />
             </button>
           </div>
@@ -621,17 +596,23 @@ export function PlatformCreditsModal({
                     <strong>{countdown.days}</strong>
                     <span>{zh ? "天" : "D"}</span>
                   </div>
-                  <span className="credits-countdown-sep" aria-hidden="true">:</span>
+                  <span className="credits-countdown-sep" aria-hidden="true">
+                    :
+                  </span>
                   <div className="credits-countdown-cell">
                     <strong>{countdown.hours}</strong>
                     <span>{zh ? "时" : "H"}</span>
                   </div>
-                  <span className="credits-countdown-sep" aria-hidden="true">:</span>
+                  <span className="credits-countdown-sep" aria-hidden="true">
+                    :
+                  </span>
                   <div className="credits-countdown-cell">
                     <strong>{countdown.minutes}</strong>
                     <span>{zh ? "分" : "M"}</span>
                   </div>
-                  <span className="credits-countdown-sep" aria-hidden="true">:</span>
+                  <span className="credits-countdown-sep" aria-hidden="true">
+                    :
+                  </span>
                   <div className="credits-countdown-cell">
                     <strong>{countdown.seconds}</strong>
                     <span>{zh ? "秒" : "S"}</span>
@@ -646,22 +627,16 @@ export function PlatformCreditsModal({
                     <h3>{zh ? "通用积分特惠包" : "Universal Credit Packs"}</h3>
                   </div>
                   <span className="credits-zone-sub">
-                    {zh
-                      ? `全站 ${totalModelCount} 款模型通用，8 折直享`
-                      : `All ${totalModelCount} models · 20% off`}
+                    {zh ? `全站 ${totalModelCount} 款模型通用，8 折直享` : `All ${totalModelCount} models · 20% off`}
                   </span>
                 </div>
                 <div className="credits-deal-grid credits-deal-grid--4">
-                  {creatorPacks.map((pack) => renderPackCard(pack, "blue"))}
+                  {creatorPacks.map(pack => renderPackCard(pack, "blue"))}
                 </div>
               </section>
 
               <div className="credits-zone-divider">
-                <button
-                  type="button"
-                  className="credits-more-pill"
-                  onClick={() => jumpToRates("all")}
-                >
+                <button type="button" className="credits-more-pill" onClick={() => jumpToRates("all")}>
                   <span>{zh ? "查看模型费率" : "View model rates"}</span>
                   <ChevronDown size={14} aria-hidden="true" />
                 </button>
@@ -675,14 +650,12 @@ export function PlatformCreditsModal({
                       <h3>{zh ? "工作室大额专享包" : "Studio Volume Packs"}</h3>
                     </div>
                     <span className="credits-zone-sub">
-                      {zh
-                        ? "大额特惠直充，即时到账"
-                        : "Studio volume savings · Instant delivery"}
+                      {zh ? "大额特惠直充，即时到账" : "Studio volume savings · Instant delivery"}
                     </span>
                   </div>
 
                   <div className="credits-deal-grid credits-deal-grid--2">
-                    {studioPacks.map((pack) => renderPackCard(pack, "purple"))}
+                    {studioPacks.map(pack => renderPackCard(pack, "purple"))}
                   </div>
                 </section>
               )}
@@ -693,7 +666,7 @@ export function PlatformCreditsModal({
                   <span>{zh ? "安全加密结算 · 即时到账" : "Encrypted checkout · Instant delivery"}</span>
                 </div>
                 <div className="credits-pay-methods-grid">
-                  {PAYMENT_METHOD_ORDER.map((method) => (
+                  {PAYMENT_METHOD_ORDER.map(method => (
                     <div key={method.key} className="credits-pm-chip" data-payment-method={method.key}>
                       <span
                         className="credits-pm-badge"
@@ -721,7 +694,7 @@ export function PlatformCreditsModal({
                       { id: "llm", label: zh ? "对话大模型" : "LLM", count: chatModels.length },
                       { id: "audio", label: zh ? "音频" : "Audio", count: audioModels.length },
                     ] as const
-                  ).map((cat) => (
+                  ).map(cat => (
                     <button
                       key={cat.id}
                       type="button"
@@ -740,7 +713,7 @@ export function PlatformCreditsModal({
                   <input
                     type="search"
                     value={rateQuery}
-                    onChange={(e) => setRateQuery(e.target.value)}
+                    onChange={e => setRateQuery(e.target.value)}
                     placeholder={zh ? "搜索模型名称、ID 或厂商…" : "Search model, ID, or vendor…"}
                     aria-label={zh ? "搜索模型" : "Search models"}
                   />
@@ -749,14 +722,20 @@ export function PlatformCreditsModal({
 
               {!hasAnyRateMatch && (
                 <div className="credits-empty">
-                  {zh ? "未找到匹配的模型，试试搜索 claude、gpt、gemini、magi-2 或 nano-banana。" : "No matching models. Try claude, gpt, gemini, magi-2, or nano-banana."}
+                  {zh
+                    ? "未找到匹配的模型，试试搜索 claude、gpt、gemini、magi-2 或 nano-banana。"
+                    : "No matching models. Try claude, gpt, gemini, magi-2, or nano-banana."}
                 </div>
               )}
 
               {showVideoSection && (
                 <div className="credits-section" data-testid="credits-rates-video">
                   <div className="credits-section-head">
-                    <h3>{zh ? `视频生成模型（${filteredVideoModels.length} 款）` : `Video models (${filteredVideoModels.length})`}</h3>
+                    <h3>
+                      {zh
+                        ? `视频生成模型（${filteredVideoModels.length} 款）`
+                        : `Video models (${filteredVideoModels.length})`}
+                    </h3>
                     <span>{zh ? "按生成秒数计费 · 1 Credit = $0.10" : "Billed per second · 1 Credit = $0.10"}</span>
                   </div>
                   <div className="credits-rate-table-wrap">
@@ -771,7 +750,7 @@ export function PlatformCreditsModal({
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredVideoModels.map((model) => {
+                        {filteredVideoModels.map(model => {
                           const usd = model.listUsdPerSecond ?? model.creditsPerSecond / 10;
                           const official = model.officialUsdPerSecond;
                           const { savePct, parity } = computeOfficialSave(usd, official);
@@ -784,7 +763,14 @@ export function PlatformCreditsModal({
                                   {model.vendor && <span className="credits-table-vendor">{model.vendor}</span>}
                                 </div>
                                 <small className="credits-table-id">
-                                  {model.id} · {model.maxDuration === undefined ? (zh ? "与输入视频等长" : "Matches input duration") : zh ? `最长 ${model.maxDuration}s` : `up to ${model.maxDuration}s`}
+                                  {model.id} ·{" "}
+                                  {model.maxDuration === undefined
+                                    ? zh
+                                      ? "与输入视频等长"
+                                      : "Matches input duration"
+                                    : zh
+                                      ? `最长 ${model.maxDuration}s`
+                                      : `up to ${model.maxDuration}s`}
                                 </small>
                               </td>
                               <td className="credits-table-spec">{zh ? model.specZh : model.specEn}</td>
@@ -799,7 +785,11 @@ export function PlatformCreditsModal({
                               <td className="is-right credits-table-official" title={note}>
                                 {official != null ? (
                                   <>
-                                    {savePct > 0 ? <s>{formatUsdRate(official)}</s> : <span>{formatUsdRate(official)}</span>}{" "}
+                                    {savePct > 0 ? (
+                                      <s>{formatUsdRate(official)}</s>
+                                    ) : (
+                                      <span>{formatUsdRate(official)}</span>
+                                    )}{" "}
                                     <span className="credits-table-unit">/ {zh ? "秒" : "s"}</span>
                                   </>
                                 ) : (
@@ -827,7 +817,11 @@ export function PlatformCreditsModal({
               {showImageSection && (
                 <div className="credits-section" data-testid="credits-rates-image">
                   <div className="credits-section-head">
-                    <h3>{zh ? `图片生成模型（${filteredImageModels.length} 款）` : `Image models (${filteredImageModels.length})`}</h3>
+                    <h3>
+                      {zh
+                        ? `图片生成模型（${filteredImageModels.length} 款）`
+                        : `Image models (${filteredImageModels.length})`}
+                    </h3>
                     <span>{zh ? "按生成张数计费 · 1 Credit = $0.10" : "Billed per image · 1 Credit = $0.10"}</span>
                   </div>
                   <div className="credits-rate-table-wrap">
@@ -842,7 +836,7 @@ export function PlatformCreditsModal({
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredImageModels.map((model) => {
+                        {filteredImageModels.map(model => {
                           const usd = model.listUsdPerImage ?? model.creditsPerImage / 10;
                           const official = model.officialUsdPerImage;
                           const { savePct, parity } = computeOfficialSave(usd, official);
@@ -868,7 +862,11 @@ export function PlatformCreditsModal({
                               <td className="is-right credits-table-official" title={note}>
                                 {official != null ? (
                                   <>
-                                    {savePct > 0 ? <s>{formatUsdRate(official)}</s> : <span>{formatUsdRate(official)}</span>}{" "}
+                                    {savePct > 0 ? (
+                                      <s>{formatUsdRate(official)}</s>
+                                    ) : (
+                                      <span>{formatUsdRate(official)}</span>
+                                    )}{" "}
                                     <span className="credits-table-unit">/ {zh ? "张" : "img"}</span>
                                   </>
                                 ) : (
@@ -896,7 +894,11 @@ export function PlatformCreditsModal({
               {showChatSection && (
                 <div className="credits-section" data-testid="credits-rates-llm">
                   <div className="credits-section-head">
-                    <h3>{zh ? `内置 Agent 对话大模型（${filteredChatModels.length} 款）` : `Built-in Agent LLMs (${filteredChatModels.length})`}</h3>
+                    <h3>
+                      {zh
+                        ? `内置 Agent 对话大模型（${filteredChatModels.length} 款）`
+                        : `Built-in Agent LLMs (${filteredChatModels.length})`}
+                    </h3>
                     <span>{zh ? "单位：每百万 tokens（1 Credit = $0.10）" : "Per 1M tokens (1 Credit = $0.10)"}</span>
                   </div>
                   <div className="credits-rate-table-wrap">
@@ -911,7 +913,7 @@ export function PlatformCreditsModal({
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredChatModels.map((model) => {
+                        {filteredChatModels.map(model => {
                           const inputUsd = model.inputUsdPerMillion;
                           const outputUsd = model.outputUsdPerMillion;
                           const cacheUsd = model.cacheReadUsdPerMillion;
@@ -932,14 +934,24 @@ export function PlatformCreditsModal({
                                 <strong>{formatUsdRate(inputUsd)}</strong>
                                 <small>
                                   {formatCreditsRate(inputUsd, locale)} Credits
-                                  {inputUsd !== undefined && officialInput != null && officialInput > inputUsd && <> · <s>{formatUsdRate(officialInput)}</s></>}
+                                  {inputUsd !== undefined && officialInput != null && officialInput > inputUsd && (
+                                    <>
+                                      {" "}
+                                      · <s>{formatUsdRate(officialInput)}</s>
+                                    </>
+                                  )}
                                 </small>
                               </td>
                               <td className="is-right credits-table-num">
                                 <strong>{formatUsdRate(outputUsd)}</strong>
                                 <small>
                                   {formatCreditsRate(outputUsd, locale)} Credits
-                                  {outputUsd !== undefined && officialOutput != null && officialOutput > outputUsd && <> · <s>{formatUsdRate(officialOutput)}</s></>}
+                                  {outputUsd !== undefined && officialOutput != null && officialOutput > outputUsd && (
+                                    <>
+                                      {" "}
+                                      · <s>{formatUsdRate(officialOutput)}</s>
+                                    </>
+                                  )}
                                 </small>
                               </td>
                               <td className="is-right credits-table-num">
@@ -967,7 +979,11 @@ export function PlatformCreditsModal({
               {showAudioSection && (
                 <div className="credits-section" data-testid="credits-rates-audio">
                   <div className="credits-section-head">
-                    <h3>{zh ? `音频与音乐模型（${filteredAudioModels.length} 款）` : `Audio models (${filteredAudioModels.length})`}</h3>
+                    <h3>
+                      {zh
+                        ? `音频与音乐模型（${filteredAudioModels.length} 款）`
+                        : `Audio models (${filteredAudioModels.length})`}
+                    </h3>
                     <span>{zh ? "按模型计费 · 1 Credit = $0.10" : "Rates vary by model · 1 Credit = $0.10"}</span>
                   </div>
                   <div className="credits-rate-table-wrap">
@@ -982,8 +998,19 @@ export function PlatformCreditsModal({
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredAudioModels.map((model) => {
-                          const unit = model.unit === 'second' ? (zh ? '秒' : 'second') : model.unit === '1k_chars' ? (zh ? '千字符' : '1k characters') : (zh ? '首' : 'track');
+                        {filteredAudioModels.map(model => {
+                          const unit =
+                            model.unit === "second"
+                              ? zh
+                                ? "秒"
+                                : "second"
+                              : model.unit === "1k_chars"
+                                ? zh
+                                  ? "千字符"
+                                  : "1k characters"
+                                : zh
+                                  ? "首"
+                                  : "track";
                           const usd = model.listUsdPerTrack ?? model.creditsPerTrack / 10;
                           const official = model.officialUsdPerTrack;
                           const { savePct, parity } = computeOfficialSave(usd, official);
@@ -1009,7 +1036,11 @@ export function PlatformCreditsModal({
                               <td className="is-right credits-table-official" title={note}>
                                 {official != null ? (
                                   <>
-                                    {savePct > 0 ? <s>{formatUsdRate(official)}</s> : <span>{formatUsdRate(official)}</span>}{" "}
+                                    {savePct > 0 ? (
+                                      <s>{formatUsdRate(official)}</s>
+                                    ) : (
+                                      <span>{formatUsdRate(official)}</span>
+                                    )}{" "}
                                     <span className="credits-table-unit">/ {unit}</span>
                                   </>
                                 ) : (
@@ -1059,7 +1090,9 @@ export function PlatformCreditsModal({
                     <div className="credits-section-head">
                       <h3>{zh ? "最近充值订单" : "Recent recharge orders"}</h3>
                       <div className="credits-section-actions">
-                        <span>{zh ? `共 ${(account.orders ?? []).length} 笔` : `${(account.orders ?? []).length} orders`}</span>
+                        <span>
+                          {zh ? `共 ${(account.orders ?? []).length} 笔` : `${(account.orders ?? []).length} orders`}
+                        </span>
                         <button type="button" className="credits-text-link" onClick={() => void openWebAccount()}>
                           <span>{zh ? "网页账户与账单" : "Web account & billing"}</span>
                           <ArrowUpRight size={12} aria-hidden="true" />
@@ -1070,7 +1103,7 @@ export function PlatformCreditsModal({
                       <div className="credits-empty">{zh ? "暂无充值订单" : "No recharge orders yet."}</div>
                     ) : (
                       <div className="credits-history-list">
-                        {(account.orders ?? []).slice(0, 12).map((order) => (
+                        {(account.orders ?? []).slice(0, 12).map(order => (
                           <div key={order.id} className="credits-history-row">
                             <div className="credits-history-meta">
                               <strong>
@@ -1103,7 +1136,9 @@ export function PlatformCreditsModal({
                   <div className="credits-section">
                     <div className="credits-section-head">
                       <h3>{zh ? "积分流水明细" : "Credit ledger"}</h3>
-                      <span>{zh ? `最近 ${(account.entries ?? []).length} 条` : `Latest ${(account.entries ?? []).length}`}</span>
+                      <span>
+                        {zh ? `最近 ${(account.entries ?? []).length} 条` : `Latest ${(account.entries ?? []).length}`}
+                      </span>
                     </div>
                     {!(account.entries ?? []).length ? (
                       <div className="credits-empty">{zh ? "暂无积分变动记录" : "No credit activity yet."}</div>

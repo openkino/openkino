@@ -12,13 +12,24 @@ export const LOCAL_CLI_PROVIDER = "local_cli" as const;
 /** Extension point: add a CLI here, then its descriptor and electron adapter. */
 export type LocalCli = "codex" | "antigravity";
 
-export interface LocalCliStatus { available: boolean; detail: string; model?: string }
+export interface LocalCliStatus {
+  available: boolean;
+  detail: string;
+  model?: string;
+}
 
 export interface LocalCliPreset {
-  id: string; aliases: string[]; label: string;
-  kind: "image" | "video"; provider: typeof LOCAL_CLI_PROVIDER;
-  ratios: string[]; resolutions: string[]; durations: number[];
-  counts: number[]; modes: string[]; references: "images";
+  id: string;
+  aliases: string[];
+  label: string;
+  kind: "image" | "video";
+  provider: typeof LOCAL_CLI_PROVIDER;
+  ratios: string[];
+  resolutions: string[];
+  durations: number[];
+  counts: number[];
+  modes: string[];
+  references: "images";
 }
 
 export interface LocalCliMediaDescriptor {
@@ -40,4 +51,3 @@ export function localCliOf(model: string): LocalCliMediaDescriptor | undefined {
 export function isLocalCliProvider(provider: unknown): provider is typeof LOCAL_CLI_PROVIDER {
   return provider === LOCAL_CLI_PROVIDER;
 }
-

@@ -6,9 +6,15 @@ export const codexAdapter: LocalCliAdapter = {
   status: codexImageStatus,
   async run(request) {
     const result = await runCodexImage({
-      taskId: request.taskId, directory: request.directory, assetDirectory: request.assetDirectory,
-      prompt: request.prompt, imagePaths: request.references.map(reference => reference.path),
-      signal: request.signal, onStage: request.onStage, onIdentity: request.onIdentity, beforeSubmit: request.beforeSubmit,
+      taskId: request.taskId,
+      directory: request.directory,
+      assetDirectory: request.assetDirectory,
+      prompt: request.prompt,
+      imagePaths: request.references.map(reference => reference.path),
+      signal: request.signal,
+      onStage: request.onStage,
+      onIdentity: request.onIdentity,
+      beforeSubmit: request.beforeSubmit,
     });
     return { file: result.file, requestId: result.threadId, model: result.model };
   },

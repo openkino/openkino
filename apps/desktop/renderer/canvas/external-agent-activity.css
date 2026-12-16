@@ -1,27 +1,115 @@
-.external-agent-activity { display: flex; align-items: center; gap: 6px; height: 28px; box-sizing: border-box; max-width: 260px; margin-left: 2px; padding: 0 10px 0 9px; border: 0; border-left: 1px solid var(--ok-border-subtle); border-radius: 0 var(--ok-radius-chrome) var(--ok-radius-chrome) 0; background: transparent; color: #d8d8df; font-size: 12px; transition: opacity 1s; }
-.external-agent-activity:hover:not(:disabled) { background: var(--ok-hover); color: var(--ok-fg); }
-.external-agent-activity[data-fading="true"] { opacity: 0; }
-.external-agent-activity span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.external-agent-activity-dot { color: #86cba0; }
+.external-agent-activity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  box-sizing: border-box;
+  max-width: 260px;
+  margin-left: 2px;
+  padding: 0 10px 0 9px;
+  border: 0;
+  border-left: 1px solid var(--ok-border-subtle);
+  border-radius: 0 var(--ok-radius-chrome) var(--ok-radius-chrome) 0;
+  background: transparent;
+  color: #d8d8df;
+  font-size: 12px;
+  transition: opacity 1s;
+}
+.external-agent-activity:hover:not(:disabled) {
+  background: var(--ok-hover);
+  color: var(--ok-fg);
+}
+.external-agent-activity[data-fading="true"] {
+  opacity: 0;
+}
+.external-agent-activity span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.external-agent-activity-dot {
+  color: #86cba0;
+}
 .node[data-working]::after {
-  content: ""; position: absolute; inset: 0; border-radius: var(--prompt-status-radius, 14px);
-  pointer-events: none; z-index: 20; --ring-scale: var(--canvas-node-zoom, var(--node-zoom, 1));
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--prompt-status-radius, 14px);
+  pointer-events: none;
+  z-index: 20;
+  --ring-scale: var(--canvas-node-zoom, var(--node-zoom, 1));
   /* --ring-scale undoes canvas zoom. The ring repaints only when the zoom changes; the breath is opacity (agent-presence.css). */
-  box-shadow: inset 0 0 0 calc(2px / var(--ring-scale)) #a4ff24; will-change: opacity;
+  box-shadow: inset 0 0 0 calc(2px / var(--ring-scale)) #a4ff24;
+  will-change: opacity;
   animation: openkino-halo-breathe 2.4s ease-in-out infinite;
 }
-.node[data-agent-touched="true"] > .node-body { outline: 2px solid var(--ok-primary); outline-offset: 3px; box-shadow: 0 0 18px color-mix(in srgb, var(--ok-primary) 33%, transparent); }
-.node[data-agent-placeholder] > .node-body { outline: 1.5px dashed color-mix(in srgb, var(--ok-primary) 67%, transparent); outline-offset: 3px; }
-.node[data-agent-placeholder="interrupted"] > .node-body { outline-color: #ffffff40; }
-.agent-placeholder-status { max-width: 90%; padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--ok-outline) 80%, transparent); border-radius: var(--ok-radius-chrome); background: color-mix(in srgb, var(--ok-card) 92%, transparent); color: var(--ok-n150); box-shadow: var(--tap-menu-shadow, 0 4px 16px #0006); font-size: 11px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.agent-placeholder-preflight { max-width: 90%; padding: 0 8px; color: #c8c8d0; font-size: 12px; line-height: 1.5; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }
-.empty-media[data-agent-placeholder="interrupted"] .agent-placeholder-status { background: var(--ok-hover); color: var(--ok-n350); }
-.agent-placeholder-clear { margin-top: 2px; padding: 2px 8px; border: 1px solid #ffffff2a; border-radius: 6px; background: transparent; color: #c8c8d0; font-size: 11px; cursor: pointer; }
-.agent-placeholder-clear:hover { background: #ffffff12; }
-.node[data-agent-touched="true"][data-agent-placeholder] > .node-body { outline: 2px solid var(--ok-primary); }
-.node[data-agent-placeholder="needs-user"] > .node-body { outline: 1.5px solid #e8b65a; }
+.node[data-agent-touched="true"] > .node-body {
+  outline: 2px solid var(--ok-primary);
+  outline-offset: 3px;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ok-primary) 33%, transparent);
+}
+.node[data-agent-placeholder] > .node-body {
+  outline: 1.5px dashed color-mix(in srgb, var(--ok-primary) 67%, transparent);
+  outline-offset: 3px;
+}
+.node[data-agent-placeholder="interrupted"] > .node-body {
+  outline-color: #ffffff40;
+}
+.agent-placeholder-status {
+  max-width: 90%;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--ok-outline) 80%, transparent);
+  border-radius: var(--ok-radius-chrome);
+  background: color-mix(in srgb, var(--ok-card) 92%, transparent);
+  color: var(--ok-n150);
+  box-shadow: var(--tap-menu-shadow, 0 4px 16px #0006);
+  font-size: 11px;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-placeholder-preflight {
+  max-width: 90%;
+  padding: 0 8px;
+  color: #c8c8d0;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.empty-media[data-agent-placeholder="interrupted"] .agent-placeholder-status {
+  background: var(--ok-hover);
+  color: var(--ok-n350);
+}
+.agent-placeholder-clear {
+  margin-top: 2px;
+  padding: 2px 8px;
+  border: 1px solid #ffffff2a;
+  border-radius: 6px;
+  background: transparent;
+  color: #c8c8d0;
+  font-size: 11px;
+  cursor: pointer;
+}
+.agent-placeholder-clear:hover {
+  background: #ffffff12;
+}
+.node[data-agent-touched="true"][data-agent-placeholder] > .node-body {
+  outline: 2px solid var(--ok-primary);
+}
+.node[data-agent-placeholder="needs-user"] > .node-body {
+  outline: 1.5px solid #e8b65a;
+}
 /* 「待生成」已画同色描边时不再叠第二道 */
-.node[data-agent-placeholder="needs-user"]:has(.prompt-generation-status:not([data-prompt-state="unknown"])) > .node-body { outline: none; }
-.empty-media[data-agent-placeholder="needs-user"] .agent-placeholder-status { background: #e8b65a26; color: #f2cd85; }
+.node[data-agent-placeholder="needs-user"]:has(.prompt-generation-status:not([data-prompt-state="unknown"]))
+  > .node-body {
+  outline: none;
+}
+.empty-media[data-agent-placeholder="needs-user"] .agent-placeholder-status {
+  background: #e8b65a26;
+  color: #f2cd85;
+}
 
 /* External Agents' named cursors over the canvas (AgentCursors.tsx): placed each frame by transform. */

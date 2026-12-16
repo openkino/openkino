@@ -53,7 +53,9 @@ socket.addEventListener("message", event => {
     // Native dialogs of the shadow window are answered in this tab (electron/canvas-web-session.ts).
     if (message.channel === "openkino-web:dialog") {
       const [id, request] = message.args as [number, Parameters<typeof answerWebDialog>[0]];
-      void answerWebDialog(request, file => transport.getPathForFile(file)).then(value => transmit({ t: "dialog-reply", id, value }));
+      void answerWebDialog(request, file => transport.getPathForFile(file)).then(value =>
+        transmit({ t: "dialog-reply", id, value }),
+      );
       return;
     }
     if (message.channel === "openkino-web:download") {
@@ -93,7 +95,7 @@ const transport: StudioTransport = {
     const url = new URL(uploadUrl);
     url.searchParams.set("name", file.name);
     const response = await fetch(url, { method: "POST", body: file });
-    if (!response.ok) throw new Error(await response.text() || `上传失败（HTTP ${response.status}）`);
+    if (!response.ok) throw new Error((await response.text()) || `上传失败（HTTP ${response.status}）`);
     const result: { path: string } = await response.json();
     return result.path;
   },
@@ -109,7 +111,12 @@ studio.importMedia = async kind => {
   const selected = studio.loadProject();
   const [project, paths] = await Promise.all([
     selected,
-    pickWebFilePaths(transport.getPathForFile, { multiple: !kind, accept: mediaPickerExtensions(kind).map(extension => `.${extension}`).join(",") }),
+    pickWebFilePaths(transport.getPathForFile, {
+      multiple: !kind,
+      accept: mediaPickerExtensions(kind)
+        .map(extension => `.${extension}`)
+        .join(","),
+    }),
   ]);
   return paths.length ? transport.invoke("studio:importPaths", paths, project.id) : [];
 };

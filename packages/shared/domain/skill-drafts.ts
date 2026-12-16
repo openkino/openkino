@@ -5,8 +5,12 @@ export const skillDrafts: Record<string, string> = {
   "screen-demo": "录一段网页产品演示，按点击位置做推近，放进剪辑台并导出成片。网址是：",
   "video-shot-breakdown": "帮我把这段视频拆成镜头并写分镜，先让我导入视频，再分析景别、运镜、画面内容和镜头时长。",
   "storyboard-film": "把我的想法写成分镜，先出关键帧，确认后再生成视频并放到画布。视频生成前等我确认。",
-  ...Object.fromEntries(registry.skills.map(({ id, title }) => [id,
-    `使用「${title}」技能（${id}）：请先确认当前项目，再询问我关于${title}的目标和需求。`])),
+  ...Object.fromEntries(
+    registry.skills.map(({ id, title }) => [
+      id,
+      `使用「${title}」技能（${id}）：请先确认当前项目，再询问我关于${title}的目标和需求。`,
+    ]),
+  ),
 };
 
 const marketSkillId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -18,8 +22,22 @@ export function marketSkillPrompt(id: string, name?: string, english = false): s
 }
 
 /** The task a Skill page starts: the Skill, then each filled-in input with its local file paths. */
-export function skillTaskPrompt({ id, name, english, person, products, link, notes }: {
-  id: string; name: string; english: boolean; person?: string; products: string[]; link: string; notes: string;
+export function skillTaskPrompt({
+  id,
+  name,
+  english,
+  person,
+  products,
+  link,
+  notes,
+}: {
+  id: string;
+  name: string;
+  english: boolean;
+  person?: string;
+  products: string[];
+  link: string;
+  notes: string;
 }): string {
   const lines = [marketSkillPrompt(id, name, english).replace(/[:：] ?$/, english ? "." : "。")];
   if (english) {

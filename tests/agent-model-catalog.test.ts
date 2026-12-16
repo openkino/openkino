@@ -1,6 +1,6 @@
 import { gatewayQuote as quote } from "./gateway-quote";
-import { openkinoCatalog } from '../packages/shared/models/openkino-catalog';
-import { openkinoModelSpec } from '../packages/shared/models/openkino-models';
+import { openkinoCatalog } from "../packages/shared/models/openkino-catalog";
+import { openkinoModelSpec } from "../packages/shared/models/openkino-models";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -10,10 +10,7 @@ import { defaultCanvasGrant } from "../packages/shared/domain/canvas-agent";
 import { AGENT_SOURCE_OPTIONS } from "../packages/shared/ipc/agent-source-options";
 import { openkinoCloud } from "../packages/shared/ipc/openkino-cloud";
 import { hostedGenerationConfig } from "../packages/shared/ipc/platform-generation";
-import {
-  CanvasAgentTools,
-  publicCanvasToolCatalog,
-} from "../apps/desktop/main/agent/canvas-agent-tools";
+import { CanvasAgentTools, publicCanvasToolCatalog } from "../apps/desktop/main/agent/canvas-agent-tools";
 import { ProjectStore } from "../apps/desktop/main/canvas/storage";
 import { PlatformService } from "../apps/desktop/main/platform/platform";
 
@@ -28,11 +25,10 @@ afterEach(async () => {
 
 describe("OpenKino defaults, Agent catalog and batch normalization", () => {
   it("produces valid OpenKino Cloud defaults from defaultConfig (production mode & hosted) and hostedGenerationConfig without openkino-cloud/*", async () => {
-
     // Production builds set MOCK_PROVIDER_ENABLED = false (import.meta.env.DEV === false).
     // Verify real defaultConfig("image" | "video" | "audio") under MOCK_PROVIDER_ENABLED = false.
     vi.resetModules();
-    vi.doMock("../packages/shared/models/mock-provider", async (importOriginal) => {
+    vi.doMock("../packages/shared/models/mock-provider", async importOriginal => {
       const actual = await importOriginal<typeof import("../packages/shared/models/mock-provider")>();
       return { ...actual, MOCK_PROVIDER_ENABLED: false };
     });
@@ -115,7 +111,11 @@ describe("OpenKino defaults, Agent catalog and batch normalization", () => {
 
   it("lists only gateway chat models in the cloud Agent picker", () => {
     const cloud = AGENT_SOURCE_OPTIONS.find(option => option.source === "cloud")!;
-    expect(cloud.models).toEqual(openkinoCatalog().data.filter(m => m.kind === "chat").map(m => ({ id: m.id, label: m.name })));
+    expect(cloud.models).toEqual(
+      openkinoCatalog()
+        .data.filter(m => m.kind === "chat")
+        .map(m => ({ id: m.id, label: m.name })),
+    );
   });
 
   it("returns unified OpenKino Cloud models from PlatformService action=models through the gateway /v1/models", async () => {
@@ -125,7 +125,7 @@ describe("OpenKino defaults, Agent catalog and batch normalization", () => {
     await store.create("Platform Test");
 
     const requestedUrls: string[] = [];
-    const fakeFetch: typeof fetch = async (url) => {
+    const fakeFetch: typeof fetch = async url => {
       const target = String(url);
       requestedUrls.push(target);
       if (target.endsWith("/api/auth/sign-in/email")) {
@@ -159,7 +159,6 @@ describe("OpenKino defaults, Agent catalog and batch normalization", () => {
     expect(allModels.gatewayCatalog?.data.some(m => m.id === "magi-2")).toBe(true);
     expect(allModels.gatewayCatalog?.data.some(m => m.id === "suno")).toBe(true);
     await expect(platform.command({ action: "models", capability: "music" })).rejects.toThrow();
-
   });
 
   it("exposes public models through both Agent tools, normalizes batch edits and previews a free gateway quote", async () => {
@@ -167,7 +166,9 @@ describe("OpenKino defaults, Agent catalog and batch normalization", () => {
     tempDirs.push(root);
     const store = new ProjectStore(root);
     const project = await store.create("Agent Catalog Test");
-    const generate = vi.fn(async () => { throw new Error("Unexpected submission"); });
+    const generate = vi.fn(async () => {
+      throw new Error("Unexpected submission");
+    });
 
     const tools = new CanvasAgentTools({
       store,
@@ -215,8 +216,12 @@ describe("OpenKino defaults, Agent catalog and batch normalization", () => {
       expect(JSON.stringify(ctx)).not.toMatch(/byok|openrouter|\bfal\b|byteplus|xai/i);
       const platform = await bound.call("canvas_platform", { action: "models" });
       expect(platform.isError).toBeFalsy();
-      expect(platform.structuredContent).toMatchObject({ gatewayCatalog: { data: expect.arrayContaining([expect.objectContaining({ id: "magi-2" })]) } });
-      expect(JSON.stringify(platform.structuredContent)).not.toMatch(/upstream-only|byok|openrouter|\bfal\b|byteplus|xai/i);
+      expect(platform.structuredContent).toMatchObject({
+        gatewayCatalog: { data: expect.arrayContaining([expect.objectContaining({ id: "magi-2" })]) },
+      });
+      expect(JSON.stringify(platform.structuredContent)).not.toMatch(
+        /upstream-only|byok|openrouter|\bfal\b|byteplus|xai/i,
+      );
 
       const imageIds = ctx.imageModels.map(m => m.id);
       const videoIds = ctx.videoModels.map(m => m.id);

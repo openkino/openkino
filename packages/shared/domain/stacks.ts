@@ -17,16 +17,15 @@ export interface UnstackPlan {
 
 /** Gallery/front-card ordering follows the original document, not click order. */
 export function stackMembers(project: Project, stackId: string): CanvasNode[] {
-  return project.nodes.filter((node) => node.stackId === stackId);
+  return project.nodes.filter(node => node.stackId === stackId);
 }
 
 function assertUnlocked(project: Project, nodes: CanvasNode[]): void {
-  const byId = new Map(project.nodes.map((node) => [node.id, node]));
+  const byId = new Map(project.nodes.map(node => [node.id, node]));
   for (const node of nodes) {
     let current: CanvasNode | undefined = node;
     while (current) {
-      if (current.locked)
-        throw new Error("节点或所属分组已锁定，请先解锁后操作堆叠");
+      if (current.locked) throw new Error("节点或所属分组已锁定，请先解锁后操作堆叠");
       current = current.parentId ? byId.get(current.parentId) : undefined;
     }
   }
@@ -39,20 +38,14 @@ export function createStackCommand(project: Project, ids: string[], stableId?: s
     !Array.isArray(ids) ||
     ids.length < 2 ||
     ids.length > 999 ||
-    ids.some((id) => typeof id !== "string") ||
+    ids.some(id => typeof id !== "string") ||
     new Set(ids).size !== ids.length
   )
     throw new Error("堆叠需要选择 2 至 999 个不重复的图片或视频节点");
   const selected = new Set(ids);
-  const members = project.nodes.filter((node) => selected.has(node.id));
-  if (members.length !== ids.length)
-    throw new Error("选中节点已不存在，请重新选择后堆叠");
-  if (
-    members.some(
-      (node) =>
-        !["image", "video"].includes(node.kind) || node.stackId !== undefined,
-    )
-  )
+  const members = project.nodes.filter(node => selected.has(node.id));
+  if (members.length !== ids.length) throw new Error("选中节点已不存在，请重新选择后堆叠");
+  if (members.some(node => !["image", "video"].includes(node.kind) || node.stackId !== undefined))
     throw new Error("只能堆叠尚未属于其他堆叠的图片或视频节点");
   assertUnlocked(project, members);
   const bounds = selectionBounds(members)!;
@@ -68,10 +61,7 @@ export function createStackCommand(project: Project, ids: string[], stableId?: s
   stack.stackInline = true;
   stack.stackPrimaryId = front.id;
   stack.title = front.title;
-  if (
-    front.parentId !== undefined &&
-    members.every((node) => node.parentId === front.parentId)
-  )
+  if (front.parentId !== undefined && members.every(node => node.parentId === front.parentId))
     stack.parentId = front.parentId;
   const command: Command = {
     type: "batch",
@@ -88,64 +78,56 @@ export function createStackCommand(project: Project, ids: string[], stableId?: s
   return {
     command,
     stackId: stack.id,
-    memberIds: members.map((node) => node.id),
+    memberIds: members.map(node => node.id),
   };
 }
 
 /** Adds one existing media node without changing document order or its content. */
-export function createAddStackMemberCommand(
-  project: Project,
-  stackId: string,
-  memberId: string,
-): Command {
+export function createAddStackMemberCommand(project: Project, stackId: string, memberId: string): Command {
   assertProject(project);
-  const stack = project.nodes.find((node) => node.id === stackId);
-  if (!stack || stack.kind !== "stack")
-    throw new Error("堆叠已不存在，请重新选择后加入节点");
-  const member = project.nodes.find((node) => node.id === memberId);
-  if (
-    !member ||
-    memberId === stackId ||
-    !["image", "video"].includes(member.kind) ||
-    member.stackId !== undefined
-  )
+  const stack = project.nodes.find(node => node.id === stackId);
+  if (!stack || stack.kind !== "stack") throw new Error("堆叠已不存在，请重新选择后加入节点");
+  const member = project.nodes.find(node => node.id === memberId);
+  if (!member || memberId === stackId || !["image", "video"].includes(member.kind) || member.stackId !== undefined)
     throw new Error("只能加入尚未属于堆叠的图片或视频节点");
   const count = stackMembers(project, stackId).length;
-  if (count >= 999)
-    throw new Error("素材槽位最多支持 999 个候选");
+  if (count >= 999) throw new Error("素材槽位最多支持 999 个候选");
   assertUnlocked(project, [stack, member]);
   const command: Command = {
     type: "batch",
     commands: [
-      {type:"patch_node",id:memberId,patch:{stackId}},
-      ...(!count ? [{type:"patch_node" as const,id:stackId,patch:{stackPrimaryId:memberId,width:stack.height*member.width/member.height}}] : []),
+      { type: "patch_node", id: memberId, patch: { stackId } },
+      ...(!count
+        ? [
+            {
+              type: "patch_node" as const,
+              id: stackId,
+              patch: { stackPrimaryId: memberId, width: (stack.height * member.width) / member.height },
+            },
+          ]
+        : []),
     ],
   };
-  assertReferenceInputsUnchanged(project, applyCommand(project, command),
-    count === 0 ? { stackId, memberId } : undefined);
+  assertReferenceInputsUnchanged(
+    project,
+    applyCommand(project, command),
+    count === 0 ? { stackId, memberId } : undefined,
+  );
   return command;
 }
 
 /** Compact reverse-order rows match the observed two/four-member release layout.
  * Larger collections use the same rule but have not had native visual acceptance.
  */
-export function createUnstackCommand(
-  project: Project,
-  stackId: string,
-): UnstackPlan {
+export function createUnstackCommand(project: Project, stackId: string): UnstackPlan {
   assertProject(project);
-  const stack = project.nodes.find((node) => node.id === stackId);
-  if (!stack || stack.kind !== "stack")
-    throw new Error("堆叠已不存在，请重新选择后取消堆叠");
+  const stack = project.nodes.find(node => node.id === stackId);
+  if (!stack || stack.kind !== "stack") throw new Error("堆叠已不存在，请重新选择后取消堆叠");
   const members = stackMembers(project, stackId);
   if (!members.length) throw new Error("空堆叠没有可展开的成员");
   if (members.length > 999) throw new Error("单次取消堆叠最多支持 999 个成员");
   assertUnlocked(project, [stack, ...members]);
-  if (
-    project.edges.some(
-      (edge) => edge.source === stackId || edge.target === stackId,
-    )
-  )
+  if (project.edges.some(edge => edge.source === stackId || edge.target === stackId))
     throw new Error("堆叠容器本身仍有连线，请先调整连线后取消堆叠");
   const columns = Math.ceil(Math.sqrt(members.length));
   const reversed = [...members].reverse();
@@ -158,7 +140,7 @@ export function createUnstackCommand(
       layout.push({ ...node, x, y });
       x += node.width + 100;
     }
-    y += Math.max(...row.map((node) => node.height)) + 100;
+    y += Math.max(...row.map(node => node.height)) + 100;
   }
   const bounds = selectionBounds(layout)!;
   const dx = stack.x + stack.width / 2 - (bounds.x + bounds.width / 2);
@@ -175,7 +157,7 @@ export function createUnstackCommand(
     ],
   };
   assertReferenceInputsUnchanged(project, applyCommand(project, command));
-  return { command, memberIds: members.map((node) => node.id) };
+  return { command, memberIds: members.map(node => node.id) };
 }
 
 /** The destination is the extracted node's top-left position in canvas units. */

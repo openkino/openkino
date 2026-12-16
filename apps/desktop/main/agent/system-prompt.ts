@@ -1,5 +1,9 @@
 import { languageInstruction, subagentInstruction } from "./subagents";
-import { canvasEventWorkflowGuidance, canvasGenerationWorkflowGuidance, canvasInformationGuidance } from "../../../../packages/shared/domain/canvas-agent-guidance";
+import {
+  canvasEventWorkflowGuidance,
+  canvasGenerationWorkflowGuidance,
+  canvasInformationGuidance,
+} from "../../../../packages/shared/domain/canvas-agent-guidance";
 
 /**
  * OpenKino's agent playbook: the whole system prompt of the cloud Agent, and an addition after the CLI's own prompt on the

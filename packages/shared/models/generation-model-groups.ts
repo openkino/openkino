@@ -6,8 +6,16 @@ import { localTextOwner } from "./text-models";
 export type GenerationMenuKind = "image" | "video" | "audio" | "text";
 /** Hosted vendors come from the platform catalog, so any key is possible. */
 export type GenerationVendorKey = string;
-export interface GenerationVendor { key: GenerationVendorKey; name: string }
-interface MenuModel { id: string; label: string; kind: string; provider: string }
+export interface GenerationVendor {
+  key: GenerationVendorKey;
+  name: string;
+}
+interface MenuModel {
+  id: string;
+  label: string;
+  kind: string;
+  provider: string;
+}
 
 export const MODEL_USE_GROUPS: Record<GenerationMenuKind, readonly string[]> = {
   video: ["视频生成", "视频编辑", "画质增强", "数字人与口型", "配乐"],
@@ -40,7 +48,10 @@ export function modelUseGroup(kind: string, id: string): string {
 }
 
 const VENDORS: [RegExp, GenerationVendor][] = [
-  [/seedvr|omnihuman|seedance|seedream|seed-(?:dubbing|voice|stems)|doubao|bytedance/, { key: "bytedance", name: "字节跳动" }],
+  [
+    /seedvr|omnihuman|seedance|seedream|seed-(?:dubbing|voice|stems)|doubao|bytedance/,
+    { key: "bytedance", name: "字节跳动" },
+  ],
   [/google|veo|gemini|nano-banana|^local\/antigravity\//, { key: "google", name: "Google" }],
   [/kling/, { key: "kling", name: "可灵" }],
   [/minimax/, { key: "minimax", name: "MiniMax" }],
@@ -69,7 +80,10 @@ const VENDORS: [RegExp, GenerationVendor][] = [
 
 export function modelVendor(id: string, label = ""): GenerationVendor | undefined {
   const v = id.toLowerCase();
-  return VENDORS.find(([pattern]) => pattern.test(v))?.[1] ?? VENDORS.find(([pattern]) => pattern.test(label.toLowerCase()))?.[1];
+  return (
+    VENDORS.find(([pattern]) => pattern.test(v))?.[1] ??
+    VENDORS.find(([pattern]) => pattern.test(label.toLowerCase()))?.[1]
+  );
 }
 
 export function modelRoute(provider: string, id: string): string | undefined {
@@ -79,10 +93,12 @@ export function modelRoute(provider: string, id: string): string | undefined {
 
 /** Drops channel/vendor affixes from catalog labels; keeps the capability note. */
 export function modelDisplayName(label: string): string {
-  return label
-    .replace(/^(Google|Gemini) · /, "")
-    .replace(/ · (Google)$/, "")
-    .trim() || label;
+  return (
+    label
+      .replace(/^(Google|Gemini) · /, "")
+      .replace(/ · (Google)$/, "")
+      .trim() || label
+  );
 }
 
 const VENDOR_ORDER: GenerationVendorKey[] = ["bytedance", "google", "kling", "minimax", "openai", "anthropic"];
@@ -105,7 +121,10 @@ export function groupGenerationModels<T extends MenuModel>(items: readonly T[]):
     const group = modelUseGroup(item.kind, item.id);
     groups.set(group, [...(groups.get(group) ?? []), item]);
   }
-  const rank = (group: string) => { const index = order.indexOf(group); return index < 0 ? order.length : index; };
+  const rank = (group: string) => {
+    const index = order.indexOf(group);
+    return index < 0 ? order.length : index;
+  };
   return [...groups.entries()]
     .sort(([a], [b]) => rank(a) - rank(b))
     .map(([group, list]) => ({
@@ -115,44 +134,109 @@ export function groupGenerationModels<T extends MenuModel>(items: readonly T[]):
     }));
 }
 
+export interface ModelCapabilityChips {
+  resolution?: string;
+  duration?: string;
+  audio?: boolean;
+}
 
-export interface ModelCapabilityChips { resolution?: string; duration?: string; audio?: boolean }
-
-export function modelReferenceRequirement(id: string): { references: "images" | "multimodal" | "none"; minReferences: number } | undefined {
+export function modelReferenceRequirement(
+  id: string,
+): { references: "images" | "multimodal" | "none"; minReferences: number } | undefined {
   const spec = openkinoModelSpec(id);
   if (spec) return { references: spec.references, minReferences: 0 };
 }
 
 /** Presentation-only capability summary from catalog metadata; unknown values are omitted. */
-export function modelCapabilityChips(item: { id?: string; kind?: string; resolutions?: readonly unknown[]; durations?: readonly unknown[]; capability?: { resolutions?: readonly unknown[]; durations?: readonly unknown[]; fields?: readonly { key?: string; label?: string }[] }; input?: Record<string, unknown> }): ModelCapabilityChips {
-  const source: { resolutions?: readonly unknown[]; durations?: readonly unknown[]; fields?: readonly { key?: string; label?: string }[] } = item.capability ?? item;
-  const resolutions = (source.resolutions ?? []).filter((value): value is string => typeof value === "string")
-    .map(value => value.trim()).filter(value => /^(?:\d+(?:\.\d+)?)(?:k|p)$/i.test(value));
-  const resolution = resolutions.length ? resolutions.sort((a, b) => {
-    const n = (v: string) => { const m = v.match(/^(\d+(?:\.\d+)?)([kp])$/i)!; return Number(m[1]) * (m[2].toLowerCase() === "k" ? 10000 : 1); };
-    return n(b) - n(a);
-  })[0].toUpperCase() : undefined;
+export function modelCapabilityChips(item: {
+  id?: string;
+  kind?: string;
+  resolutions?: readonly unknown[];
+  durations?: readonly unknown[];
+  capability?: {
+    resolutions?: readonly unknown[];
+    durations?: readonly unknown[];
+    fields?: readonly { key?: string; label?: string }[];
+  };
+  input?: Record<string, unknown>;
+}): ModelCapabilityChips {
+  const source: {
+    resolutions?: readonly unknown[];
+    durations?: readonly unknown[];
+    fields?: readonly { key?: string; label?: string }[];
+  } = item.capability ?? item;
+  const resolutions = (source.resolutions ?? [])
+    .filter((value): value is string => typeof value === "string")
+    .map(value => value.trim())
+    .filter(value => /^(?:\d+(?:\.\d+)?)(?:k|p)$/i.test(value));
+  const resolution = resolutions.length
+    ? resolutions
+        .sort((a, b) => {
+          const n = (v: string) => {
+            const m = v.match(/^(\d+(?:\.\d+)?)([kp])$/i)!;
+            return Number(m[1]) * (m[2].toLowerCase() === "k" ? 10000 : 1);
+          };
+          return n(b) - n(a);
+        })[0]
+        .toUpperCase()
+    : undefined;
   // Images carry a placeholder duration and some endpoints allow fractional minimums; neither is worth a chip.
-  const durations = item.kind === "image" ? [] : (source.durations ?? []).filter((value): value is number => typeof value === "number" && Number.isInteger(value) && value > 0).sort((a, b) => a - b);
-  const duration = durations.length ? (durations[0] === durations[durations.length - 1] ? `${durations[0]}s` : `${durations[0]}–${durations[durations.length - 1]}s`) : undefined;
+  const durations =
+    item.kind === "image"
+      ? []
+      : (source.durations ?? [])
+          .filter((value): value is number => typeof value === "number" && Number.isInteger(value) && value > 0)
+          .sort((a, b) => a - b);
+  const duration = durations.length
+    ? durations[0] === durations[durations.length - 1]
+      ? `${durations[0]}s`
+      : `${durations[0]}–${durations[durations.length - 1]}s`
+    : undefined;
   const fields = source.fields ?? [];
-  const audio = fields.some(field => field.key === "generate_audio" || field.label?.includes("生成音频")) || item.input?.generate_audio === true;
-  return { ...(resolution ? { resolution } : {}), ...(duration ? { duration } : {}), ...(audio ? { audio: true } : {}) };
+  const audio =
+    fields.some(field => field.key === "generate_audio" || field.label?.includes("生成音频")) ||
+    item.input?.generate_audio === true;
+  return {
+    ...(resolution ? { resolution } : {}),
+    ...(duration ? { duration } : {}),
+    ...(audio ? { audio: true } : {}),
+  };
 }
 
 /** Returns a conservative reason only when catalog metadata explicitly requires a media input. */
 export function modelInputBlocker(
-  item: { id?: string; kind?: string; references?: string; minReferences?: number; capability?: { minReferences?: number; maxReferences?: number } },
+  item: {
+    id?: string;
+    kind?: string;
+    references?: string;
+    minReferences?: number;
+    capability?: { minReferences?: number; maxReferences?: number };
+  },
   references: readonly { assetId?: string }[] = [],
   assets: Record<string, { kind?: string }> = {},
 ): string | undefined {
   const inferred = item.id ? modelReferenceRequirement(item.id) : undefined;
-  const localInferred = inferred && item.id && (item.references === undefined || item.references === "multimodal") ? inferred : undefined;
+  const localInferred =
+    inferred && item.id && (item.references === undefined || item.references === "multimodal") ? inferred : undefined;
   const referenceType = localInferred?.references ?? item.references ?? inferred?.references;
-  const required = localInferred?.minReferences ?? item.minReferences ?? item.capability?.minReferences ?? inferred?.minReferences ?? 0;
+  const required =
+    localInferred?.minReferences ??
+    item.minReferences ??
+    item.capability?.minReferences ??
+    inferred?.minReferences ??
+    0;
   if (required <= 0 || referenceType === "none" || referenceType === "multimodal") return undefined;
-  const kinds = references.map(reference => reference.assetId ? assets[reference.assetId]?.kind : undefined).filter(Boolean);
-  const expected = referenceType === "audio" ? "audio" : referenceType === "video" ? "video" : referenceType === "images" || referenceType === "first-frame" ? "image" : undefined;
+  const kinds = references
+    .map(reference => (reference.assetId ? assets[reference.assetId]?.kind : undefined))
+    .filter(Boolean);
+  const expected =
+    referenceType === "audio"
+      ? "audio"
+      : referenceType === "video"
+        ? "video"
+        : referenceType === "images" || referenceType === "first-frame"
+          ? "image"
+          : undefined;
   if (!expected || kinds.includes(expected)) return undefined;
   return expected === "image" ? "需要图片输入" : expected === "video" ? "需要视频输入" : "需要音频输入";
 }

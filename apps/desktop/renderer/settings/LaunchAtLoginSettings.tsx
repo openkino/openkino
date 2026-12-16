@@ -15,13 +15,13 @@ export function LaunchAtLoginSettings() {
   useEffect(() => {
     let active = true;
     void window.studio.getLoginItem().then(
-      (next) => {
+      next => {
         if (active) {
           setStatus(next);
           setError(undefined);
         }
       },
-      (cause) => {
+      cause => {
         if (active) setError(cause instanceof Error ? cause.message : String(cause));
       },
     );
@@ -44,15 +44,17 @@ export function LaunchAtLoginSettings() {
   };
 
   const title = en ? "Launch at login" : "开机自启动";
-  const hint = en
-    ? "Automatically start OpenKino when you sign in to your computer."
-    : "登录系统后自动启动 OpenKino。";
+  const hint = en ? "Automatically start OpenKino when you sign in to your computer." : "登录系统后自动启动 OpenKino。";
   const meta = busy
     ? undefined
     : !status
-      ? en ? "Reading…" : "读取中…"
+      ? en
+        ? "Reading…"
+        : "读取中…"
       : !status.supported
-        ? en ? "Unavailable" : "当前环境不支持"
+        ? en
+          ? "Unavailable"
+          : "当前环境不支持"
         : undefined;
 
   return (

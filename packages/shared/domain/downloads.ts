@@ -19,21 +19,10 @@ export interface HistoryDownloadResult extends DownloadResult {
 }
 
 /** Group export expands direct children only, not nested groups or playlists. */
-export function canvasDownloadAssets(
-  project: Project,
-  selectedIds: string[],
-): string[] {
+export function canvasDownloadAssets(project: Project, selectedIds: string[]): string[] {
   const selected = new Set(selectedIds);
-  const groups = new Set(
-    project.nodes
-      .filter((n) => selected.has(n.id) && n.kind === "group")
-      .map((n) => n.id),
-  );
-  const active = new Set(
-    project.tasks
-      .filter((t) => t.status === "queued" || t.status === "running")
-      .map((t) => t.nodeId),
-  );
+  const groups = new Set(project.nodes.filter(n => selected.has(n.id) && n.kind === "group").map(n => n.id));
+  const active = new Set(project.tasks.filter(t => t.status === "queued" || t.status === "running").map(t => t.nodeId));
   const batchByMember = new Map<string, CanvasNode[]>();
   for (const batch of resultBatchProjection(project).roots.values()) {
     if (!batch.root.parentId || !groups.has(batch.root.parentId)) continue;
@@ -47,7 +36,8 @@ export function canvasDownloadAssets(
       !active.has(node.id) &&
       node.assetId &&
       project.assets[node.assetId]?.kind === node.kind
-    ) assets.push(node.assetId);
+    )
+      assets.push(node.assetId);
   };
   for (const node of project.nodes) {
     const directGroupChild = !node.stackId && !!node.parentId && groups.has(node.parentId);
@@ -74,7 +64,9 @@ export function downloadNotice(result: DownloadResult, locale: DesktopLocale = "
     result.path
       ? desktopMessage(locale, "catalog.exportedTo", { count, path: result.path })
       : desktopMessage(locale, "catalog.exported", { count }),
-    ...(result.skippedCount ? [desktopMessage(locale, "catalog.exportSkipped", { count: result.skippedCount.toLocaleString(locale) })] : []),
+    ...(result.skippedCount
+      ? [desktopMessage(locale, "catalog.exportSkipped", { count: result.skippedCount.toLocaleString(locale) })]
+      : []),
     ...(result.warnings.length ? [desktopMessage(locale, "catalog.exportWarnings")] : []),
   ].join(locale === "zh-CN" ? "；" : " ");
 }
