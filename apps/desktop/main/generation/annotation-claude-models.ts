@@ -17,7 +17,10 @@ export function claudeModelLabel(id: string) {
 }
 
 // Only model identifiers/labels cross IPC, never the underlying config or env.
-export function claudeModelCatalog(settings: any, inherited: NodeJS.ProcessEnv = {}): ClaudeModelCatalog {
+export function claudeModelCatalog(
+  settings: { env?: Record<string, string | undefined>; model?: unknown },
+  inherited: NodeJS.ProcessEnv = {},
+): ClaudeModelCatalog {
   const env = { ...inherited, ...settings?.env };
   const models = new Map<string, string>();
   const add = (id: unknown, label?: string) => {

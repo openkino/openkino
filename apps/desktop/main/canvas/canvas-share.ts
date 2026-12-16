@@ -440,7 +440,7 @@ export class ShareService {
       for (const item of all) missing.add(item.hash);
     }
     const pending = all.filter(item => missing.has(item.hash));
-    if (typeof (this.options.sync as any).uploadMany === 'function') {
+    if (typeof this.options.sync.uploadMany === 'function') {
       await this.options.sync.uploadMany(pending, signal, (progress: { done: number; total: number; bytes: number }) =>
         options.onProgress?.({ phase: 'upload', done: progress.done, total: progress.total, bytes: progress.bytes }),
       );
