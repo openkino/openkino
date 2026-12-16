@@ -70,7 +70,7 @@
   opacity: 0.4;
   cursor: default;
 }
-.audio-editor [role="alert"] {
+.audio-editor [role='alert'] {
   color: var(--ok-destructive);
   font-size: var(--ok-font-sm);
 }

@@ -1,15 +1,15 @@
-import { desktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
-import type { DesktopMessageId } from "../../../../packages/shared/i18n/locales/desktop.en";
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { desktopCopy } from "../../../../packages/shared/i18n/desktop-copy";
-import { type DesktopLanguage } from "../../../../packages/shared/ipc/desktop-language";
+import { desktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
+import type { DesktopMessageId } from '../../../../packages/shared/i18n/locales/desktop.en';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { desktopCopy } from '../../../../packages/shared/i18n/desktop-copy';
+import type { DesktopLanguage } from '../../../../packages/shared/ipc/desktop-language';
 
 const DesktopLanguageContext = createContext<DesktopLanguage | undefined>(undefined);
 export const useDesktopLanguage = () => useContext(DesktopLanguageContext);
-export const useDesktopCopy = () => desktopCopy(useDesktopLanguage()?.locale ?? "en");
+export const useDesktopCopy = () => desktopCopy(useDesktopLanguage()?.locale ?? 'en');
 
 export function useDesktopMessage() {
-  const locale = useDesktopLanguage()?.locale ?? "en";
+  const locale = useDesktopLanguage()?.locale ?? 'en';
   return useCallback(
     (id: DesktopMessageId, values?: Record<string, unknown>) => desktopMessage(locale, id, values),
     [locale],
@@ -28,7 +28,7 @@ export function DesktopLanguageProvider({ children }: { children: ReactNode }) {
       receivedUpdate = true;
       setState(next);
     });
-    void api.desktopLanguage({ action: "read" }).then(
+    void api.desktopLanguage({ action: 'read' }).then(
       next => {
         if (active && !receivedUpdate) setState(next);
       },
@@ -41,13 +41,13 @@ export function DesktopLanguageProvider({ children }: { children: ReactNode }) {
       unsubscribe();
     };
   }, [api]);
-  const locale = state?.locale ?? "en";
+  const locale = state?.locale ?? 'en';
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
   if (error)
     return (
-      <div className="fatal" role="alert">
+      <div className='fatal' role='alert'>
         <h2>{desktopCopy(locale).workspaceFailed}</h2>
         <p>{String(error)}</p>
       </div>

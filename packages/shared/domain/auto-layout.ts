@@ -1,14 +1,14 @@
-import type { ELK, ElkNode } from "elkjs/lib/elk-api.js";
-import { applyCommand, assertProject } from "./domain";
-import { selectionBounds } from "./geometry";
-import type { CanvasNode, Command, Project } from "../ipc/types";
-import { resultBatchProjection } from "./result-batch";
-import { inlineStackFootprint } from "./stack-footprint";
-import { layoutNameFamilies } from "./layout-names";
-import { FOLDER_CARD, folderProjection, isFolder } from "./folders";
-import { animationCardHeight, canvasHtmlContent } from "./canvas-html";
+import type { ELK, ElkNode } from 'elkjs/lib/elk-api.js';
+import { applyCommand, assertProject } from './domain';
+import { selectionBounds } from './geometry';
+import type { CanvasNode, Command, Project } from '../ipc/types';
+import { resultBatchProjection } from './result-batch';
+import { inlineStackFootprint } from './stack-footprint';
+import { layoutNameFamilies } from './layout-names';
+import { FOLDER_CARD, folderProjection, isFolder } from './folders';
+import { animationCardHeight, canvasHtmlContent } from './canvas-html';
 
-import { LAYOUT, layoutSubmissionTimes, packBlocks, packCards, simpleGraphLayout } from "./layout-rules";
+import { LAYOUT, layoutSubmissionTimes, packBlocks, packCards, simpleGraphLayout } from './layout-rules';
 
 export type WebpageMeasurement = { content: string; width: number; height: number };
 
@@ -17,6 +17,7 @@ export function measuredWebpageHeight(node: CanvasNode, measurement?: WebpageMea
   if (node.html.animation) return animationCardHeight(node.width, node.html.animation);
   if (measurement?.width === node.width && measurement.content === canvasHtmlContent(node.html))
     return measurement.height;
+  return undefined;
 }
 
 /** Project only the visible card sizes. Persist positions and group frames, never these HTML heights. */
@@ -63,7 +64,7 @@ export function withoutWorkFiles(project: Project): Project {
 
 export async function createAutoLayout(
   project: Project,
-  elk: Pick<ELK, "layout">,
+  elk: Pick<ELK, 'layout'>,
   expandedStackIds: ReadonlySet<string> = new Set(),
   expandedResultBatchId?: string,
   aspectRatio = 1.6,
@@ -72,7 +73,7 @@ export async function createAutoLayout(
   const ratio = Number.isFinite(aspectRatio) && aspectRatio > 0 ? Math.max(0.5, Math.min(2.5, aspectRatio)) : 1.6;
   const original = project;
   const expanded = 0;
-  const retainedStacks = original.nodes.filter(n => n.kind === "stack").length;
+  const retainedStacks = original.nodes.filter(n => n.kind === 'stack').length;
   const rootOf = (node: CanvasNode): string => {
     const parent = node.stackId ?? node.parentId;
     return parent ? rootOf(original.nodes.find(n => n.id === parent)!) : node.id;
@@ -89,7 +90,7 @@ export async function createAutoLayout(
   const submitted = layoutSubmissionTimes(project.tasks);
   const timeOf = (node: CanvasNode): number => {
     const contents = members(node);
-    const times = contents.map(n => submitted.get(n.id) ?? Date.parse(n.createdAt ?? "")).filter(Number.isFinite);
+    const times = contents.map(n => submitted.get(n.id) ?? Date.parse(n.createdAt ?? '')).filter(Number.isFinite);
     return times.length ? Math.max(...times) : -Infinity;
   };
   // Layout-only blocks keep one generation's alternatives together. These
@@ -97,7 +98,7 @@ export async function createAutoLayout(
   const batchOf = new Map<string, string>();
   const byId = new Map(project.nodes.map(node => [node.id, node]));
   for (const task of project.tasks) {
-    if (!["image", "video"].includes(task.kind)) continue;
+    if (!['image', 'video'].includes(task.kind)) continue;
     const key = task.batchId ?? JSON.stringify([task.nodeId, task.createdAt, task.prompt, task.config]);
     // Receipts identify the actual output nodes. Assets are immutable and may
     // be shared by manual copies, which must remain independent layout units.
@@ -105,7 +106,7 @@ export async function createAutoLayout(
     for (const [index, id] of resultIds.entries()) {
       const node = byId.get(id);
       if (!node || node.kind !== task.kind) continue;
-      if (task.status === "succeeded" && (!task.resultAssetIds[index] || node.assetId !== task.resultAssetIds[index]))
+      if (task.status === 'succeeded' && (!task.resultAssetIds[index] || node.assetId !== task.resultAssetIds[index]))
         continue;
       batchOf.set(id, key);
     }
@@ -115,11 +116,11 @@ export async function createAutoLayout(
   const virtualIds = new Set<string>();
   for (const [parent, siblings] of [...children]) {
     // A retained stack owns hidden members; never insert layout wrappers there.
-    if (project.nodes.find(n => n.id === parent)?.kind === "stack") continue;
+    if (project.nodes.find(n => n.id === parent)?.kind === 'stack') continue;
     const batches = new Map<string, CanvasNode[]>();
     for (const n of siblings) {
       const key = batchOf.get(n.id);
-      if (!key || !["image", "video"].includes(n.kind) || lockedRoots.has(rootOf(n))) continue;
+      if (!key || !['image', 'video'].includes(n.kind) || lockedRoots.has(rootOf(n))) continue;
       batches.set(key, [...(batches.get(key) ?? []), n]);
     }
     const replacements = new Map<string, CanvasNode>();
@@ -127,7 +128,7 @@ export async function createAutoLayout(
     for (const batch of batches.values()) {
       if (batch.length < 2) continue;
       let id = `layout-batch-${batch[0].id}`;
-      while (project.nodes.some(n => n.id === id) || virtualIds.has(id)) id += "-layout";
+      while (project.nodes.some(n => n.id === id) || virtualIds.has(id)) id += '-layout';
       // A single-task result batch paints only its anchor while folded. Keep
       // hidden outputs attached, but do not reserve their historical spread.
       const foldedRoot = batch.find(node => {
@@ -145,7 +146,7 @@ export async function createAutoLayout(
         x: bounds.x - 32,
         y: bounds.y - (foldedRoot ? 48 : 80),
         id,
-        kind: "group",
+        kind: 'group',
       };
       virtualIds.add(id);
       children.set(id, batch);
@@ -223,7 +224,7 @@ export async function createAutoLayout(
       const referenceBuckets = new Map<string, Set<number>>();
       for (const edge of project.edges) {
         const target = owner.get(edge.target);
-        if (edge.role !== "reference" || target === undefined) continue;
+        if (edge.role !== 'reference' || target === undefined) continue;
         if (!referenceTargets.has(edge.source)) referenceTargets.set(edge.source, new Set());
         if (!referenceBuckets.has(edge.source)) referenceBuckets.set(edge.source, new Set());
         referenceTargets.get(edge.source)!.add(edge.target);
@@ -233,7 +234,7 @@ export async function createAutoLayout(
         const a = owner.get(edge.source),
           b = owner.get(edge.target);
         if (
-          edge.role === "reference" &&
+          edge.role === 'reference' &&
           (referenceTargets.get(edge.source)?.size ?? 0) >= 8 &&
           (referenceBuckets.get(edge.source)?.size ?? 0) >= 3
         )
@@ -276,7 +277,7 @@ export async function createAutoLayout(
       const families = layoutNameFamilies(nodes);
       const peers = new Map<string, CanvasNode[]>();
       for (const n of nodes) {
-        if (!["image", "video"].includes(n.kind) || outgoing.has(n.id) || !incoming.has(n.id)) continue;
+        if (!['image', 'video'].includes(n.kind) || outgoing.has(n.id) || !incoming.has(n.id)) continue;
         const key = JSON.stringify([n.kind, families.get(n.id), [...incoming.get(n.id)!].sort()]);
         peers.set(key, [...(peers.get(key) ?? []), n]);
       }
@@ -285,8 +286,8 @@ export async function createAutoLayout(
       for (const batch of peers.values()) {
         if (batch.length < LAYOUT.peerThreshold) continue;
         let id = `layout-peers-${batch[0].id}`;
-        while (byId.has(id) || virtualIds.has(id)) id += "-layout";
-        const virtual: CanvasNode = { ...batch[0], id, kind: "group" };
+        while (byId.has(id) || virtualIds.has(id)) id += '-layout';
+        const virtual: CanvasNode = { ...batch[0], id, kind: 'group' };
         virtualIds.add(id);
         children.set(id, batch);
         peerContainers.push(virtual);
@@ -301,7 +302,7 @@ export async function createAutoLayout(
         geometry.set(n.id, { x: 0, y: 0, ...FOLDER_CARD });
         continue;
       }
-      if (n.kind === "group" && children.has(n.id)) {
+      if (n.kind === 'group' && children.has(n.id)) {
         const foldedRoot = foldedVirtualRoots.get(n.id);
         if (foldedRoot) {
           // Preserve each hidden output's offset from its visible anchor, so
@@ -361,7 +362,7 @@ export async function createAutoLayout(
       const pair = JSON.stringify([source, target]);
       if (!source || !target || source === target || pairs.has(pair)) return [];
       pairs.add(pair);
-      return [{ id: edge.id, sources: [source + ":out"], targets: [target + ":in"] }];
+      return [{ id: edge.id, sources: [source + ':out'], targets: [target + ':in'] }];
     });
     // Independent material boards need no graph solver: pack stable rows using
     // actual card sizes (including titles), without inventing reference edges.
@@ -377,16 +378,16 @@ export async function createAutoLayout(
       return packed;
     }
     const graph: ElkNode = {
-      id: "layout-root",
+      id: 'layout-root',
       layoutOptions: {
-        "elk.algorithm": "layered",
-        "elk.direction": "RIGHT",
-        "elk.spacing.nodeNode": String(LAYOUT.nodeGap),
-        "elk.layered.spacing.nodeNodeBetweenLayers": String(LAYOUT.layerGap),
-        "elk.spacing.componentComponent": String(LAYOUT.componentGap),
-        "elk.padding": "[top=0,left=0,bottom=0,right=0]",
-        "elk.randomSeed": "1",
-        "elk.separateConnectedComponents": "true",
+        'elk.algorithm': 'layered',
+        'elk.direction': 'RIGHT',
+        'elk.spacing.nodeNode': String(LAYOUT.nodeGap),
+        'elk.layered.spacing.nodeNodeBetweenLayers': String(LAYOUT.layerGap),
+        'elk.spacing.componentComponent': String(LAYOUT.componentGap),
+        'elk.padding': '[top=0,left=0,bottom=0,right=0]',
+        'elk.randomSeed': '1',
+        'elk.separateConnectedComponents': 'true',
       },
       children: nodes.map(n => {
         const g = geometry.get(n.id)!;
@@ -394,23 +395,23 @@ export async function createAutoLayout(
           id: n.id,
           width: g.width,
           height: g.height + 32,
-          layoutOptions: { "elk.portConstraints": "FIXED_POS" },
+          layoutOptions: { 'elk.portConstraints': 'FIXED_POS' },
           ports: [
             {
-              id: n.id + ":in",
+              id: n.id + ':in',
               x: 0,
               y: 32 + g.height / 2,
               width: 0,
               height: 0,
-              layoutOptions: { "elk.port.side": "WEST" },
+              layoutOptions: { 'elk.port.side': 'WEST' },
             },
             {
-              id: n.id + ":out",
+              id: n.id + ':out',
               x: g.width,
               y: 32 + g.height / 2,
               width: 0,
               height: 0,
-              layoutOptions: { "elk.port.side": "EAST" },
+              layoutOptions: { 'elk.port.side': 'EAST' },
             },
           ],
         };
@@ -435,7 +436,7 @@ export async function createAutoLayout(
       : await elk.layout(graph);
     let layoutBounds = { width: result.width ?? 0, height: result.height ?? 0 };
     for (const n of result.children ?? []) {
-      if (!Number.isFinite(n.x) || !Number.isFinite(n.y)) throw new Error("布局计算未返回有效位置");
+      if (!Number.isFinite(n.x) || !Number.isFinite(n.y)) throw new Error('布局计算未返回有效位置');
       Object.assign(geometry.get(n.id)!, { x: n.x!, y: n.y! + 32 });
     }
     const graphRatio = layoutBounds.width / Math.max(1, layoutBounds.height);
@@ -477,6 +478,7 @@ export async function createAutoLayout(
     }
     return layoutBounds;
   }
+
   await arrange(movable);
   const originalBounds = selectionBounds(movable);
   const fixedBounds = selectionBounds(
@@ -499,6 +501,7 @@ export async function createAutoLayout(
   };
   const moves: { id: string; x: number; y: number }[] = [];
   const resizes: Command[] = [];
+
   function place(node: CanvasNode, x: number, y: number) {
     const g = geometry.get(node.id)!;
     const absolute = { id: node.id, x: x + g.x, y: y + g.y };
@@ -513,16 +516,16 @@ export async function createAutoLayout(
     }
     // Expanded inline stacks have a layout-only media footprint. Persisting it
     // would resize the slot and every thumbnail on the next paint.
-    if (!virtualIds.has(node.id) && node.kind !== "stack" && (g.width !== node.width || g.height !== node.height))
+    if (!virtualIds.has(node.id) && node.kind !== 'stack' && (g.width !== node.width || g.height !== node.height))
       resizes.push({
-        type: "patch_node",
+        type: 'patch_node',
         id: node.id,
         patch: { width: g.width, height: g.height },
       });
-    if (node.kind === "group") {
+    if (node.kind === 'group') {
       for (const child of children.get(node.id) ?? [])
         place(child, absolute.x + LAYOUT.groupX, absolute.y + LAYOUT.groupY);
-    } else if (node.kind === "stack") {
+    } else if (node.kind === 'stack') {
       // Hidden stack members retain their relative geometry and membership.
       for (const child of children.get(node.id) ?? []) {
         if (absolute.x !== node.x || absolute.y !== node.y)
@@ -534,10 +537,11 @@ export async function createAutoLayout(
       }
     }
   }
+
   for (const node of movable) place(node, offset.x, offset.y - 32);
   const command: Command = {
-    type: "batch",
-    commands: [...(moves.length ? [{ type: "move_nodes" as const, moves }] : []), ...resizes],
+    type: 'batch',
+    commands: [...(moves.length ? [{ type: 'move_nodes' as const, moves }] : []), ...resizes],
   };
   if (command.commands.length) applyCommand(original, command);
   return {

@@ -5,9 +5,11 @@
  */
 export class AgentResultAuthority {
   private readonly seenThisRun = new Set<string>();
+
   noteSession(sessionId: string) {
     this.seenThisRun.add(sessionId);
   }
+
   canApply(sessionId: string, validators: Iterable<() => boolean> = []) {
     if (!this.seenThisRun.has(sessionId)) return true;
     for (const valid of validators) if (valid()) return true;

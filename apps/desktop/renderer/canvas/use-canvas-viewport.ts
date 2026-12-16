@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef } from "react";
-import type { Viewport } from "../../../../packages/shared/ipc/types";
-import { registerProjectDraft } from "./draft-registry";
-import { FrameUpdate } from "./frame-update";
+import { useLayoutEffect, useRef } from 'react';
+import type { Viewport } from '../../../../packages/shared/ipc/types';
+import { registerProjectDraft } from './draft-registry';
+import { FrameUpdate } from './frame-update';
 
 /** Coalesce native input without losing deltas or deferring a close-time save. */
 export function useCanvasViewport(projectId: string, viewport: Viewport, publish: (next: Viewport) => void) {
@@ -32,7 +32,7 @@ export function useCanvasViewport(projectId: string, viewport: Viewport, publish
   }
   source.current = { projectId, viewport };
   useLayoutEffect(() => {
-    const unregister = registerProjectDraft(projectId, "canvas:viewport", async () => {
+    const unregister = registerProjectDraft(projectId, 'canvas:viewport', async () => {
       queue.current!.flush();
       return true;
     });

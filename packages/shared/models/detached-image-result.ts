@@ -1,12 +1,12 @@
-import { createNode } from "../domain/domain";
-import { remapPromptDocument } from "../media/prompt-document";
-import { placeGeneratedOutput } from "../domain/canvas-output-placement";
-import type { CanvasNode, Project, GenerationTask, MediaAsset, CanvasEdge, Command } from "../ipc/types";
-import { imageNodeFit } from "../media/image-node-fit";
-export { imageNodeFit } from "../media/image-node-fit";
+import { createNode } from '../domain/domain';
+import { remapPromptDocument } from '../media/prompt-document';
+import { placeGeneratedOutput } from '../domain/canvas-output-placement';
+import type { CanvasNode, Project, GenerationTask, MediaAsset, CanvasEdge, Command } from '../ipc/types';
+import { imageNodeFit } from '../media/image-node-fit';
+export { imageNodeFit } from '../media/image-node-fit';
 
 export function detachedImageResult(project: Project, source: CanvasNode, task: GenerationTask, asset: MediaAsset) {
-  const output = createNode("image");
+  const output = createNode('image');
   const references = task.inputReferences ?? [];
   const inputs: CanvasEdge[] = references.map(reference => ({
     id: crypto.randomUUID(),
@@ -41,14 +41,14 @@ export function detachedImageResult(project: Project, source: CanvasNode, task: 
     id: crypto.randomUUID(),
     source: source.id,
     target: output.id,
-    role: "derived",
+    role: 'derived',
   };
   const command: Command = {
-    type: "batch",
+    type: 'batch',
     commands: [
       ...commands,
-      { type: "connect", edge },
-      ...inputs.map(input => ({ type: "connect" as const, edge: input })),
+      { type: 'connect', edge },
+      ...inputs.map(input => ({ type: 'connect' as const, edge: input })),
     ],
   };
   return { output: placed, edge, command };

@@ -71,7 +71,7 @@
   background: var(--ok-hover-strong);
   pointer-events: none;
 }
-.canvas-node-shell[data-result-batch-visual-group="true"] .node.node-group .node-body {
+.canvas-node-shell[data-result-batch-visual-group='true'] .node.node-group .node-body {
   border-color: transparent;
   background: transparent;
 }

@@ -1,5 +1,5 @@
-import type { CanvasNode, Command, MediaAsset, Project } from "../ipc/types";
-import { imageNodeFit } from "./image-node-fit";
+import type { CanvasNode, Command, MediaAsset, Project } from '../ipc/types';
+import { imageNodeFit } from './image-node-fit';
 
 /** Known versions plus actual local-edit ancestors; masks are never history candidates. */
 export function mediaVersionIds(project: Project, node: CanvasNode): string[] {
@@ -10,13 +10,13 @@ export function mediaVersionIds(project: Project, node: CanvasNode): string[] {
       .flatMap(task => task.resultAssetIds),
     ...(node.assetId ? [node.assetId] : []),
   ]);
-  if (node.kind === "image") {
+  if (node.kind === 'image') {
     let current = node.assetId;
     const seen = new Set<string>();
     while (current && !seen.has(current)) {
       seen.add(current);
       const asset = project.assets[current];
-      if (!asset || asset.kind !== "image") break;
+      if (!asset || asset.kind !== 'image') break;
       ids.add(current);
       current = asset.doodleLayer?.baseAssetId ?? asset.sourceAssetId;
     }
@@ -33,7 +33,7 @@ function assertVersionable(project: Project, node: CanvasNode) {
     const item = pending.pop()!;
     if (seen.has(item.id)) continue;
     seen.add(item.id);
-    if (item.locked) throw new Error("节点或所属容器已锁定，不能采用版本");
+    if (item.locked) throw new Error('节点或所属容器已锁定，不能采用版本');
     for (const id of [item.parentId, item.stackId]) {
       const parent = project.nodes.find(n => n.id === id);
       if (parent) pending.push(parent);
@@ -42,11 +42,11 @@ function assertVersionable(project: Project, node: CanvasNode) {
   if (
     project.tasks.some(
       task =>
-        ["running", "queued"].includes(task.status) &&
+        ['running', 'queued'].includes(task.status) &&
         (task.nodeId === node.id || task.resultNodeId === node.id || task.resultNodeIds?.includes(node.id)),
     )
   )
-    throw new Error("节点正在生成，完成后才能采用版本");
+    throw new Error('节点正在生成，完成后才能采用版本');
 }
 
 export function adoptMediaVersionCommand(
@@ -56,14 +56,14 @@ export function adoptMediaVersionCommand(
   expectedAssetId: string,
 ): Command {
   const node = project.nodes.find(item => item.id === nodeId);
-  if (!node || !["image", "video", "audio"].includes(node.kind) || node.assetId !== expectedAssetId)
-    throw new Error("当前媒体已变化，请重新读取版本");
+  if (!node || !['image', 'video', 'audio'].includes(node.kind) || node.assetId !== expectedAssetId)
+    throw new Error('当前媒体已变化，请重新读取版本');
   assertVersionable(project, node);
   const ids = mediaVersionIds(project, node),
     asset = project.assets[assetId];
-  if (!asset || !ids.includes(assetId)) throw new Error("此素材不是该节点的已知版本");
+  if (!asset || !ids.includes(assetId)) throw new Error('此素材不是该节点的已知版本');
   return {
-    type: "patch_node",
+    type: 'patch_node',
     id: nodeId,
     patch: {
       assetId,
@@ -76,11 +76,11 @@ export function adoptMediaVersionCommand(
 /** A media file made outside a task (e.g. re-rendered from code) becomes the node's newest version. */
 export function addMediaVersionCommand(project: Project, nodeId: string, asset: MediaAsset): Command {
   const node = project.nodes.find(item => item.id === nodeId);
-  if (!node || !["image", "video", "audio"].includes(node.kind)) throw new Error("只能给图片、视频或音频节点添加版本");
+  if (!node || !['image', 'video', 'audio'].includes(node.kind)) throw new Error('只能给图片、视频或音频节点添加版本');
   if (node.kind !== asset.kind) throw new Error(`新版本是${asset.kind}，节点是${node.kind}`);
   assertVersionable(project, node);
   return {
-    type: "patch_node",
+    type: 'patch_node',
     id: nodeId,
     patch: {
       assetId: asset.id,

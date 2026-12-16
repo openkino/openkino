@@ -1,7 +1,7 @@
-import type { CanvasEdge, CanvasNode, Project } from "../ipc/types";
-import { fitViewport } from "./geometry";
+import type { CanvasEdge, CanvasNode, Project } from '../ipc/types';
+import { fitViewport } from './geometry';
 
-export type ShareScope = "project" | "selection";
+export type ShareScope = 'project' | 'selection';
 
 export interface ShareManifestOptions {
   /** Re-resolved against the current project each time a selection is shared. */
@@ -31,7 +31,7 @@ export interface ShareMedia {
 
 export interface ShareManifestNode {
   id: string;
-  kind: CanvasNode["kind"];
+  kind: CanvasNode['kind'];
   title?: string;
   x: number;
   y: number;
@@ -39,10 +39,10 @@ export interface ShareManifestNode {
   h: number;
   parentId?: string;
   text?: string;
-  noteColor?: CanvasNode["noteColor"];
-  textStyle?: CanvasNode["textStyle"];
-  textFormat?: CanvasNode["textFormat"];
-  textAppearance?: CanvasNode["textAppearance"];
+  noteColor?: CanvasNode['noteColor'];
+  textStyle?: CanvasNode['textStyle'];
+  textFormat?: CanvasNode['textFormat'];
+  textAppearance?: CanvasNode['textAppearance'];
   collapsed?: true;
   media?: ShareMedia;
   /** A webpage node's page, served by the share host from this bundle. */
@@ -51,7 +51,7 @@ export interface ShareManifestNode {
 
 /** Everything the share host needs to serve one webpage node; `assets` and `three` are blob hashes. */
 export interface ShareHtmlBundle {
-  kind: "openkino-share-html";
+  kind: 'openkino-share-html';
   document: string;
   assets: Record<string, string>;
   three?: string;
@@ -64,11 +64,11 @@ export interface ShareManifestEdge {
 }
 
 export interface ShareManifest {
-  kind: "openkino-share";
+  kind: 'openkino-share';
   schemaVersion: 1;
   title: string;
   createdAt: string;
-  viewport: Project["viewport"];
+  viewport: Project['viewport'];
   nodes: ShareManifestNode[];
   edges: ShareManifestEdge[];
 }
@@ -103,7 +103,7 @@ export function resolveShareSelection(project: Project, nodeIds: readonly string
     const node = byId.get(id);
     if (node) visit(id, (children.get(id)?.length ?? 0) > 0);
   }
-  if (!included.size) throw new Error("分享的节点已全部删除");
+  if (!included.size) throw new Error('分享的节点已全部删除');
   return project.nodes.filter(node => included.has(node.id));
 }
 
@@ -121,7 +121,7 @@ export function buildShareManifest(
   options: ShareManifestOptions = {},
 ): ShareManifest {
   const selectedNodes =
-    options.scope === "selection" ? resolveShareSelection(project, options.nodeIds ?? []) : project.nodes;
+    options.scope === 'selection' ? resolveShareSelection(project, options.nodeIds ?? []) : project.nodes;
   const selectedIds = new Set(selectedNodes.map(node => node.id));
   const nodes = selectedNodes.map<ShareManifestNode>(node => {
     const result: ShareManifestNode = {
@@ -160,12 +160,12 @@ export function buildShareManifest(
     .map<ShareManifestEdge>((edge: CanvasEdge) => ({ id: edge.id, from: edge.source, to: edge.target }));
 
   const viewport =
-    options.scope === "selection"
+    options.scope === 'selection'
       ? fitViewport(selectedNodes, options.viewportSize ?? { width: 800, height: 600 }, options.viewportPadding ?? 80)
       : { x: project.viewport.x, y: project.viewport.y, zoom: project.viewport.zoom };
 
   return {
-    kind: "openkino-share",
+    kind: 'openkino-share',
     schemaVersion: 1,
     title: project.name,
     createdAt,

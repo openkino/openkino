@@ -36,8 +36,8 @@ export function initialWindowBounds(workArea: WindowRectangle) {
   };
 }
 
-type WindowEvent = "move" | "resize" | "unmaximize" | "leave-full-screen" | "restore" | "closed";
-type DisplayEvent = "display-added" | "display-removed" | "display-metrics-changed";
+type WindowEvent = 'move' | 'resize' | 'unmaximize' | 'leave-full-screen' | 'restore' | 'closed';
+type DisplayEvent = 'display-added' | 'display-removed' | 'display-metrics-changed';
 interface ManagedWindow {
   isDestroyed(): boolean;
   isFullScreen(): boolean;
@@ -107,18 +107,18 @@ export function attachWindowBounds(target: ManagedWindow, displays: DisplaySourc
         fit();
       }, 250);
   };
-  const windowEvents: WindowEvent[] = ["move", "resize", "unmaximize", "leave-full-screen", "restore"];
-  const displayEvents: DisplayEvent[] = ["display-added", "display-removed", "display-metrics-changed"];
+  const windowEvents: WindowEvent[] = ['move', 'resize', 'unmaximize', 'leave-full-screen', 'restore'];
+  const displayEvents: DisplayEvent[] = ['display-added', 'display-removed', 'display-metrics-changed'];
   const dispose = () => {
     disposed = true;
     clearTimer();
     for (const event of windowEvents) target.removeListener(event, schedule);
     for (const event of displayEvents) displays.removeListener(event, schedule);
-    target.removeListener("closed", dispose);
+    target.removeListener('closed', dispose);
   };
   for (const event of windowEvents) target.on(event, schedule);
   for (const event of displayEvents) displays.on(event, schedule);
-  target.on("closed", dispose);
+  target.on('closed', dispose);
   fit();
   return {
     dispose,

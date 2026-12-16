@@ -1,11 +1,11 @@
-import { parentPort } from "node:worker_threads";
-import { createHash } from "node:crypto";
-import { CanvasQueryIndex } from "../../../../packages/shared/domain/canvas-query-engine";
-import { CanvasQueryError, parseCanvasQuery, type QueryData } from "../../../../packages/shared/domain/canvas-query";
+import { parentPort } from 'node:worker_threads';
+import { createHash } from 'node:crypto';
+import { CanvasQueryIndex } from '../../../../packages/shared/domain/canvas-query-engine';
+import { CanvasQueryError, parseCanvasQuery, type QueryData } from '../../../../packages/shared/domain/canvas-query';
 const indexes = new Map<string, { index: CanvasQueryIndex; fingerprints: Map<string, string> }>();
-parentPort!.on("message", message => {
+parentPort!.on('message', message => {
   try {
-    if (message.type === "sync") {
+    if (message.type === 'sync') {
       const data = message.data as QueryData;
       const entry = indexes.get(data.id);
       if (entry) {
@@ -17,7 +17,7 @@ parentPort!.on("message", message => {
     }
     const entry = indexes.get(message.projectId);
     if (!entry || entry.index.data.revision !== message.revision)
-      throw new CanvasQueryError("INDEX_NOT_READY", "索引版本不匹配，请重新查询");
+      throw new CanvasQueryError('INDEX_NOT_READY', '索引版本不匹配，请重新查询');
     indexes.delete(message.projectId);
     indexes.set(message.projectId, entry);
     const query = parseCanvasQuery(message.query),
@@ -25,7 +25,7 @@ parentPort!.on("message", message => {
       maxTime = query.budget?.timeMs ?? 2000;
     const guard = () => {
       if (performance.now() - started > maxTime)
-        throw new CanvasQueryError("BUDGET_EXCEEDED", "查询及内容指纹预算耗尽，请缩小查询范围", "narrow_query");
+        throw new CanvasQueryError('BUDGET_EXCEEDED', '查询及内容指纹预算耗尽，请缩小查询范围', 'narrow_query');
     };
     const result = entry.index.evaluate(query);
     result.fingerprints = Object.create(null);
@@ -34,9 +34,9 @@ parentPort!.on("message", message => {
       const key = `${item.entity}:${item.id}`;
       let fingerprint = entry.fingerprints.get(key);
       if (!fingerprint) {
-        fingerprint = createHash("sha256")
-          .update(item.entity === "node" ? entry.index.fingerprintData(String(item.id)) : JSON.stringify(item))
-          .digest("hex");
+        fingerprint = createHash('sha256')
+          .update(item.entity === 'node' ? entry.index.fingerprintData(String(item.id)) : JSON.stringify(item))
+          .digest('hex');
         entry.fingerprints.set(key, fingerprint);
       } else {
         entry.fingerprints.delete(key);
@@ -51,8 +51,8 @@ parentPort!.on("message", message => {
     parentPort!.postMessage({
       id: message.id,
       error: {
-        code: error instanceof CanvasQueryError ? error.code : "INDEX_NOT_READY",
-        message: error instanceof CanvasQueryError ? error.message : "查询执行失败，请重新查询",
+        code: error instanceof CanvasQueryError ? error.code : 'INDEX_NOT_READY',
+        message: error instanceof CanvasQueryError ? error.message : '查询执行失败，请重新查询',
       },
     });
   }

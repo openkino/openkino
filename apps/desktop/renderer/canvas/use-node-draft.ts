@@ -1,24 +1,24 @@
-import { useEffect, useInsertionEffect, useMemo, useRef, useState } from "react";
-import type { CanvasNode } from "../../../../packages/shared/ipc/types";
-import type { Dispatch } from "../App";
-import { kindLabels } from "./ui";
+import { useEffect, useInsertionEffect, useMemo, useRef, useState } from 'react';
+import type { CanvasNode } from '../../../../packages/shared/ipc/types';
+import type { Dispatch } from '../App';
+import { kindLabels } from './ui';
 import {
   getProjectTextDraft,
   registerProjectDraft,
   retainProjectTextDraft,
   releaseProjectTextDraft,
   serializeProjectDraftWrite,
-} from "./draft-registry";
+} from './draft-registry';
 
 /** Debounced drafts survive selection/unmount; concurrent external edits are never silently overwritten. */
 export function useNodeDraft(
   projectId: string,
   node: CanvasNode,
-  field: "text" | "prompt" | "title",
+  field: 'text' | 'prompt' | 'title',
   dispatch: Dispatch,
 ) {
   const key = `${node.id}:${field}`;
-  const state = useMemo(() => getProjectTextDraft(projectId, key, node[field] ?? ""), [projectId, key]);
+  const state = useMemo(() => getProjectTextDraft(projectId, key, node[field] ?? ''), [projectId, key]);
   useInsertionEffect(() => retainProjectTextDraft(projectId, key, state), [projectId, key, state]);
   const [value, setValue] = useState(state.value),
     [conflict, setConflict] = useState(state.conflict),
@@ -39,14 +39,14 @@ export function useNodeDraft(
         state.markConflict();
         return false;
       }
-      const remote = live[field] ?? "";
+      const remote = live[field] ?? '';
       if (remote !== base) {
         state.receive(remote);
         return false;
       }
       const saved = await latest.current.dispatch(
         {
-          type: "patch_node",
+          type: 'patch_node',
           id: node.id,
           patch: { [field]: writing },
         },
@@ -59,7 +59,7 @@ export function useNodeDraft(
   );
   const flush = async (): Promise<boolean> => {
     clearTimeout(timer.current);
-    if (field === "title" && state.dirty) state.change(state.value.trim() || kindLabels[node.kind]);
+    if (field === 'title' && state.dirty) state.change(state.value.trim() || kindLabels[node.kind]);
     const saved = await state.flush();
     if (alive.current) setFailed(!saved);
     return saved;
@@ -67,7 +67,7 @@ export function useNodeDraft(
   const flushRef = useRef(flush);
   flushRef.current = flush;
   useEffect(() => {
-    state.receive(node[field] ?? "");
+    state.receive(node[field] ?? '');
   }, [node[field], field, state]);
   useEffect(() => {
     alive.current = true;
@@ -98,7 +98,7 @@ export function useNodeDraft(
     state.change(next);
     clearTimeout(timer.current);
     // Preserve title's blur/explicit-save interaction; text and prompts remain debounced.
-    if (field !== "title")
+    if (field !== 'title')
       timer.current = setTimeout(() => {
         void flushRef.current();
       }, 350);
@@ -108,10 +108,10 @@ export function useNodeDraft(
     try {
       await state.reload(async () => {
         const current = await window.studio.loadProject();
-        if (current.id !== projectId) throw new Error("项目已切换");
+        if (current.id !== projectId) throw new Error('项目已切换');
         const live = current.nodes.find(item => item.id === node.id);
-        if (!live) throw new Error("节点已移除");
-        return live[field] ?? "";
+        if (!live) throw new Error('节点已移除');
+        return live[field] ?? '';
       });
       if (alive.current) {
         setFailed(false);

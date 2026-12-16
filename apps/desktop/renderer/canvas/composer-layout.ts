@@ -140,13 +140,13 @@ export function stackComposerPosition(
 export function minimapSideForComposer(
   composer: { left: number; top: number; width: number; maxHeight?: number } | undefined,
   canvas: { width: number; height: number },
-): "left" | "right" | "top-right" {
-  if (!composer) return "left";
+): 'left' | 'right' | 'top-right' {
+  if (!composer) return 'left';
   const intersects = (left: number, bottom: number) =>
     composer.left < left + 160 &&
     composer.left + composer.width > left &&
     composer.top < canvas.height - bottom &&
     composer.top + (composer.maxHeight ?? 412) > canvas.height - bottom - 116;
-  if (intersects(12, 46)) return intersects(canvas.width - 172, canvas.width < 440 ? 100 : 58) ? "top-right" : "right";
-  return "left";
+  if (intersects(12, 46)) return intersects(canvas.width - 172, canvas.width < 440 ? 100 : 58) ? 'top-right' : 'right';
+  return 'left';
 }

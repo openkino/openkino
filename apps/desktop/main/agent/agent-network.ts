@@ -7,18 +7,18 @@ export async function agentNetworkEnvironment(
   const env = { ...inherited };
   // Explicit HTTP(S) proxy configuration wins over the desktop/system configuration.
   // Do not let ALL_PROXY (often socks5://) suppress HTTP proxy resolution: undici's EnvHttpProxyAgent only honors HTTP(S)_PROXY.
-  if (["HTTPS_PROXY", "https_proxy"].some(key => env[key])) return env;
+  if (['HTTPS_PROXY', 'https_proxy'].some(key => env[key])) return env;
   const entries = (await resolveProxy(endpoint))
-    .split(";")
+    .split(';')
     .map(entry => entry.trim())
     .filter(Boolean);
-  if (!entries.length || entries.every(entry => entry === "DIRECT")) return env;
+  if (!entries.length || entries.every(entry => entry === 'DIRECT')) return env;
   const httpEntry = entries.map(entry => /^(PROXY|HTTPS)\s+([^\s/]+:\d+)$/.exec(entry)).find(Boolean);
   if (!httpEntry) {
     if (env.ALL_PROXY || env.all_proxy) return env;
-    throw new Error("当前系统代理类型无法用于 Claude CLI；请为应用配置 HTTP 或 HTTPS 代理");
+    throw new Error('当前系统代理类型无法用于 Claude CLI；请为应用配置 HTTP 或 HTTPS 代理');
   }
-  env.HTTPS_PROXY = `${httpEntry[1] === "HTTPS" ? "https" : "http"}://${httpEntry[2]}`;
+  env.HTTPS_PROXY = `${httpEntry[1] === 'HTTPS' ? 'https' : 'http'}://${httpEntry[2]}`;
   return env;
 }
 
@@ -31,19 +31,19 @@ export async function embeddedAgentNetworkEnvironment(
   inherited: NodeJS.ProcessEnv = process.env,
 ): Promise<NodeJS.ProcessEnv> {
   const keys = [
-    "HTTP_PROXY",
-    "HTTPS_PROXY",
-    "ALL_PROXY",
-    "NO_PROXY",
-    "http_proxy",
-    "https_proxy",
-    "all_proxy",
-    "no_proxy",
+    'HTTP_PROXY',
+    'HTTPS_PROXY',
+    'ALL_PROXY',
+    'NO_PROXY',
+    'http_proxy',
+    'https_proxy',
+    'all_proxy',
+    'no_proxy',
   ];
   const selected = Object.fromEntries(keys.filter(key => inherited[key]).map(key => [key, inherited[key]]));
-  let env = await agentNetworkEnvironment("https://api.anthropic.com", resolveProxy, selected);
+  let env = await agentNetworkEnvironment('https://api.anthropic.com', resolveProxy, selected);
   if (!env.HTTPS_PROXY && !env.https_proxy) {
-    env = await agentNetworkEnvironment("https://desktop.openkino.app", resolveProxy, env);
+    env = await agentNetworkEnvironment('https://desktop.openkino.app', resolveProxy, env);
   }
   // Bun/Claude/undici use HTTPS_PROXY for external APIs; HTTP_PROXY also covers tools
   // fetching ordinary HTTP URLs. Keep any explicit protocol-specific value.
@@ -53,14 +53,14 @@ export async function embeddedAgentNetworkEnvironment(
   // take a trip through the VPN. Preserve the user's existing bypasses as well.
   const bypasses = [
     ...new Set(
-      [env.NO_PROXY, env.no_proxy, "localhost,127.0.0.1,::1"].filter(Boolean).flatMap(value =>
+      [env.NO_PROXY, env.no_proxy, 'localhost,127.0.0.1,::1'].filter(Boolean).flatMap(value =>
         value!
-          .split(",")
+          .split(',')
           .map(part => part.trim())
           .filter(Boolean),
       ),
     ),
-  ].join(",");
+  ].join(',');
   env.NO_PROXY = bypasses;
   env.no_proxy = bypasses;
   return env;

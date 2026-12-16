@@ -1,17 +1,17 @@
-import { useEffect, useRef, useState } from "react";
-import type { Project, ProviderSettings } from "../../../../packages/shared/ipc/types";
-import { clearAgentEntry, type AgentEntryRequest } from "../home/home-onboarding";
-import { AgentChatPanel } from "./AgentChatPanel";
-import type { AgentChatState } from "../../../../packages/shared/ipc/agent-chat-contract";
-import type { AgentChatList } from "./AgentChatSwitcher";
-import type { AgentComposerRequest, AgentRequestHandoff } from "./AgentComposer";
-import { useAgentChatIpcRuntime } from "./runtime";
+import { useEffect, useRef, useState } from 'react';
+import type { Project, ProviderSettings } from '../../../../packages/shared/ipc/types';
+import { clearAgentEntry, type AgentEntryRequest } from '../home/home-onboarding';
+import { AgentChatPanel } from './AgentChatPanel';
+import type { AgentChatState } from '../../../../packages/shared/ipc/agent-chat-contract';
+import type { AgentChatList } from './AgentChatSwitcher';
+import type { AgentComposerRequest, AgentRequestHandoff } from './AgentComposer';
+import { useAgentChatIpcRuntime } from './runtime';
 import {
   AGENT_SOURCE_OPTIONS,
   resolveDefaultAgentSelection,
-} from "../../../../packages/shared/ipc/agent-source-options";
-import { AgentPanelResizer } from "./AgentPanelResizer";
-import type { HomeAgentModel } from "../home/home-models";
+} from '../../../../packages/shared/ipc/agent-source-options';
+import { AgentPanelResizer } from './AgentPanelResizer';
+import type { HomeAgentModel } from '../home/home-models';
 
 export interface AgentCreationRequest {
   id: string;
@@ -25,21 +25,21 @@ export interface AgentCreationRequest {
 
 const lastActivity = (chat: AgentChatState) => chat.messages.at(-1)?.createdAt ?? chat.createdAt ?? 0;
 const listChats = async () =>
-  ((await window.studio.agentInvoke!({ method: "listChats" })) as AgentChatState[]).sort(
+  ((await window.studio.agentInvoke!({ method: 'listChats' })) as AgentChatState[]).sort(
     (a, b) => lastActivity(b) - lastActivity(a),
   );
-const createChat = async (source: AgentChatState["source"], model: string) =>
+const createChat = async (source: AgentChatState['source'], model: string) =>
   (await window.studio.agentInvoke!({
-    method: "createChat",
-    source: model === "external-form" ? defaultSource.source : source,
-    model: model === "external-form" ? defaultSource.models[0]!.id : model,
+    method: 'createChat',
+    source: model === 'external-form' ? defaultSource.source : source,
+    model: model === 'external-form' ? defaultSource.models[0].id : model,
   })) as AgentChatState;
 const renameChat = async (chatId: string, title: string) =>
-  (await window.studio.agentInvoke!({ chatId, method: "renameChat", title })) as AgentChatState;
+  (await window.studio.agentInvoke!({ chatId, method: 'renameChat', title })) as AgentChatState;
 const deleteChat = async (chatId: string) => {
-  await window.studio.agentInvoke!({ chatId, method: "deleteChat" });
+  await window.studio.agentInvoke!({ chatId, method: 'deleteChat' });
 };
-const defaultSource = AGENT_SOURCE_OPTIONS[0]!;
+const defaultSource = AGENT_SOURCE_OPTIONS[0];
 
 /** A home task opens its own chat with the home-selected model; otherwise the
  * project's most recent chat, and a project without chats gets a new OpenKino Cloud chat
@@ -202,7 +202,7 @@ export function AgentPanel({
   );
   // Stays mounted while hidden: the chat state lives in the runtime hook and must survive Cmd+J and home.
   return (
-    <div className="agent-panel" style={visible ? undefined : { display: "none" }}>
+    <div className='agent-panel' style={visible ? undefined : { display: 'none' }}>
       <AgentPanelResizer />
       {/* A switch keeps the chat and its history but changes the agent behind it: a fresh mount drops the old agent's modes and settings. */}
       {chat && (
@@ -224,23 +224,23 @@ export function AgentPanel({
       )}
       {!chat && loadError && (
         <div
-          className="openkino-agent-chat"
-          data-testid="agent-panel"
+          className='openkino-agent-chat'
+          data-testid='agent-panel'
           style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
             gap: 12,
             padding: 24,
-            textAlign: "center",
+            textAlign: 'center',
           }}
         >
           <p style={{ margin: 0, opacity: 0.85, fontSize: 13 }}>Agent 面板加载失败：{loadError}</p>
           <button
-            type="button"
+            type='button'
             onClick={() => setRetryCount(n => n + 1)}
-            style={{ padding: "6px 14px", borderRadius: 8, cursor: "pointer" }}
+            style={{ padding: '6px 14px', borderRadius: 8, cursor: 'pointer' }}
           >
             重试
           </button>

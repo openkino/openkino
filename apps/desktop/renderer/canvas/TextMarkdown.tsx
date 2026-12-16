@@ -1,18 +1,18 @@
-import { memo, useMemo } from "react";
-import { MarkdownDocument, MarkdownView } from "./MarkdownView";
-import { useDesktopMessage } from "../shared-ui/desktop-language";
+import { memo, useMemo } from 'react';
+import { MarkdownDocument, MarkdownView } from './MarkdownView';
+import { useDesktopMessage } from '../shared-ui/desktop-language';
 
 function useMarkdownLabels() {
   const t = useDesktopMessage();
   return useMemo(
     () => ({
-      deepNesting: t("textDocument.previewDeepNesting"),
-      failed: t("textDocument.previewFailed"),
-      excerpt: t("textDocument.cardExcerpt"),
-      pagination: t("textDocument.previewPagination"),
-      previousPage: t("textDocument.previousPage"),
-      nextPage: t("textDocument.nextPage"),
-      page: (current: number, total: number) => t("textDocument.previewPage", { current, total }),
+      deepNesting: t('textDocument.previewDeepNesting'),
+      failed: t('textDocument.previewFailed'),
+      excerpt: t('textDocument.cardExcerpt'),
+      pagination: t('textDocument.previewPagination'),
+      previousPage: t('textDocument.previousPage'),
+      nextPage: t('textDocument.nextPage'),
+      page: (current: number, total: number) => t('textDocument.previewPage', { current, total }),
     }),
     [t],
   );

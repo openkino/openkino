@@ -1,5 +1,5 @@
-import { fft } from "./fft";
-import { hitOptionsSchema, type HitOptions, type MusicHit } from "./hit-options";
+import { fft } from './fft';
+import { hitOptionsSchema, type HitOptions, type MusicHit } from './hit-options';
 import {
   bandEnvelope,
   clamp01,
@@ -13,7 +13,7 @@ import {
   round3,
   strengths,
   uniform,
-} from "./hit-dsp";
+} from './hit-dsp';
 
 export interface MusicSection {
   start: number;
@@ -22,19 +22,19 @@ export interface MusicSection {
   /** v7 renderer editorial energy for confirmed names, otherwise measured mix RMS / P97. */
   energy: number;
   rmsDb: number;
-  energySource: "section-rule" | "mix-rms-p97";
+  energySource: 'section-rule' | 'mix-rms-p97';
 }
 export interface MusicHitAnalysis {
   hits: MusicHit[];
   sections: MusicSection[];
   hitDetection: {
-    method: "v7-band-onsets-v1";
-    input: "mix" | "drum-stem";
-    riserInput: "mix" | "riser-stem";
+    method: 'v7-band-onsets-v1';
+    input: 'mix' | 'drum-stem';
+    riserInput: 'mix' | 'riser-stem';
     warnings: string[];
     annotations: MusicHit[];
-    annotationMode?: "replace" | "append";
-    sectionSource: "provided" | "mix-novelty";
+    annotationMode?: 'replace' | 'append';
+    sectionSource: 'provided' | 'mix-novelty';
   };
 }
 
@@ -46,6 +46,7 @@ interface Spectrum {
   hf: Float64Array;
   step: number;
 }
+
 /** V7 centred periodic Hann, log1p(10*|FFT|) positive mean pop, 1024/256 at 44.1k. */
 function spectrum(pcm: Float32Array, sr: number): Spectrum {
   const size = 2 ** Math.ceil(Math.log2(Math.max(32, (1024 * sr) / 44100))),
@@ -99,11 +100,13 @@ function spectrum(pcm: Float32Array, sr: number): Spectrum {
   }
   return { low, mid, high, db, hf, step };
 }
+
 function nearMax(x: Float64Array, i: number): number {
   let value = 0;
   for (let j = Math.max(0, i - 3); j <= Math.min(x.length - 1, i + 3); j++) value = Math.max(value, x[j]);
   return value;
 }
+
 function nearest(times: number[], t: number): number {
   if (!times.length) return -1;
   let a = 0,
@@ -115,11 +118,13 @@ function nearest(times: number[], t: number): number {
   }
   return a > 0 && (a === times.length || t - times[a - 1] <= times[a] - t) ? a - 1 : a;
 }
+
 function countIn(times: number[], start: number, end: number): number {
   let n = 0;
   for (const t of times) if (t > start && t < end) n++;
   return n;
 }
+
 /** librosa peak_pick normalized adaptive threshold and greedy wait, including its half-open windows. */
 function pickSpectrum(x: Float64Array, step: number, wait: number): number[] {
   const ref = percentile(x, 99.5) + 1e-9,
@@ -145,11 +150,13 @@ function pickSpectrum(x: Float64Array, step: number, wait: number): number[] {
   }
   return peaks;
 }
+
 /** First matching style rule for a section name, case-insensitive substring; undefined when none match. */
 export function ruleSectionEnergy(name: string, rules: { match: string; energy: number }[] = []): number | undefined {
   const n = name.toLowerCase();
   return rules.find(rule => n.includes(rule.match.toLowerCase()))?.energy;
 }
+
 function sectionsFor(
   pcm: Float32Array,
   sr: number,
@@ -202,7 +209,7 @@ function sectionsFor(
       name: r.name ?? `S${i + 1}`,
       energy: named ?? round3(clamp01(rms / reference)),
       rmsDb: round3(20 * Math.log10(rms + 1e-12)),
-      energySource: named === undefined ? "mix-rms-p97" : "section-rule",
+      energySource: named === undefined ? 'mix-rms-p97' : 'section-rule',
     };
   });
 }
@@ -217,36 +224,36 @@ export function analyzePCMHits(
   riserPCM?: Float32Array,
 ): MusicHitAnalysis {
   if (!(pcm instanceof Float32Array) || !Number.isFinite(sampleRate) || sampleRate <= 0)
-    throw Error("音频采样数据或采样率无效");
-  if (pcm.some(v => !Number.isFinite(v))) throw Error("音频包含无效采样值");
+    throw Error('音频采样数据或采样率无效');
+  if (pcm.some(v => !Number.isFinite(v))) throw Error('音频包含无效采样值');
   const options = hitOptionsSchema.parse(rawOptions),
     duration = pcm.length / sampleRate;
   if (options.sections?.some(s => s.end > duration + 1e-6) || options.annotations?.some(h => h.time >= duration))
-    throw Error("打点标注或段落超出音频时长");
+    throw Error('打点标注或段落超出音频时长');
   if (drumPCM && (drumPCM.length !== pcm.length || drumPCM.some(v => !Number.isFinite(v))))
-    throw Error("鼓轨必须与音频同起点、同采样数且采样有效");
+    throw Error('鼓轨必须与音频同起点、同采样数且采样有效');
   if (riserPCM && (riserPCM.length !== pcm.length || riserPCM.some(v => !Number.isFinite(v))))
-    throw Error("上升音效参考轨必须与音频同起点、同采样数且采样有效");
+    throw Error('上升音效参考轨必须与音频同起点、同采样数且采样有效');
   const warnings = [
-    "Detected strengths are per-kind relative salience (0–1), not confidence or a loudness measurement.",
-    "tape_stop/cut/stutter/key_change require confirmed annotations; v7 also merged authored FX impacts/risers from post reports.",
+    'Detected strengths are per-kind relative salience (0–1), not confidence or a loudness measurement.',
+    'tape_stop/cut/stutter/key_change require confirmed annotations; v7 also merged authored FX impacts/risers from post reports.',
   ];
   if (!drumPCM)
     warnings.push(
-      "Mix-only drum proxy: bass/vocals/FX can bleed into kick/snare/hat/fill. V7 used separated drum stems; provide drumStem for cleaner detection.",
+      'Mix-only drum proxy: bass/vocals/FX can bleed into kick/snare/hat/fill. V7 used separated drum stems; provide drumStem for cleaner detection.',
     );
   if (sampleRate < 32000) warnings.push("Sample rate below 32 kHz truncates v7's 16 kHz hat band.");
   const empty = (): MusicHitAnalysis => ({
     hits: [],
     sections: [],
     hitDetection: {
-      method: "v7-band-onsets-v1",
-      input: drumPCM ? "drum-stem" : "mix",
-      riserInput: riserPCM ? "riser-stem" : "mix",
+      method: 'v7-band-onsets-v1',
+      input: drumPCM ? 'drum-stem' : 'mix',
+      riserInput: riserPCM ? 'riser-stem' : 'mix',
       warnings,
       annotations: options.annotations ?? [],
-      annotationMode: options.annotationMode ?? "replace",
-      sectionSource: options.sections?.length ? "provided" : "mix-novelty",
+      annotationMode: options.annotationMode ?? 'replace',
+      sectionSource: options.sections?.length ? 'provided' : 'mix-novelty',
     },
   });
   if (!pcm.length) return empty();
@@ -288,15 +295,15 @@ export function analyzePCMHits(
   const snS = strengths(sn.map(i => Math.max(omd[spk[i]], nearMax(ock, spk[i]))));
   const hpk = pickEnvelope(ohi, 45, 0.2),
     hs = strengths(hpk.map(i => ohi[i]));
-  const add = (time: number, kind: MusicHit["kind"], strength: number) => {
+  const add = (time: number, kind: MusicHit['kind'], strength: number) => {
     if (time >= 0 && time < duration) result.hits.push({ time: round3(time), kind, strength: round3(strength) });
   };
-  kt.forEach((t, i) => add(t, "kick", ks[i]));
+  kt.forEach((t, i) => add(t, 'kick', ks[i]));
   sn.forEach((i, j) => {
-    if (snS[j] >= 0.06) add(st[i], "snare", snS[j]);
+    if (snS[j] >= 0.06) add(st[i], 'snare', snS[j]);
   });
   hpk.forEach((p, i) => {
-    if (hs[i] >= 0.08) add(p * bt, "hat", hs[i]);
+    if (hs[i] >= 0.08) add(p * bt, 'hat', hs[i]);
   });
 
   const nrm = (x: Float64Array) => {
@@ -326,7 +333,7 @@ export function analyzePCMHits(
     bt,
     -0.02,
     0.02,
-  ).forEach((t, j) => add(t, "impact", score[selected[j]] / (selectedMax + 1e-9)));
+  ).forEach((t, j) => add(t, 'impact', score[selected[j]] / (selectedMax + 1e-9)));
 
   const tom = rise(bandEnvelope(drums, sampleRate, 70, 400, 3), 8);
   const tomTimes = pickEnvelope(tom, 45, 0.25)
@@ -352,7 +359,7 @@ export function analyzePCMHits(
     const c2 = countIn(percussion, b - 2 * period + 0.02, b - period + 0.02),
       first = b - (c2 >= Math.max(3, baseCount + 2) ? 2 : 1) * period;
     const on = percussion.find(t => t > first + 0.01 && t < b - 0.02) ?? first;
-    add(on, "fill", clamp01((c1 - baseCount) / 5 + (result.sections.some(s => round3(s.start) === b) ? 0.2 : 0)));
+    add(on, 'fill', clamp01((c1 - baseCount) / 5 + (result.sections.some(s => round3(s.start) === b) ? 0.2 : 0)));
   }
   // V7 uses other+drums for this band, not the vocal-containing mix.
   // We expose that approximation rather than claiming stem separation.
@@ -373,16 +380,16 @@ export function analyzePCMHits(
         ) ?? 0;
     const riseDb = mean(seg, seg.length - Math.floor(0.4 / spec.step)) - mean(seg, 0, Math.floor(1 / spec.step));
     const strength = clamp01(r) * clamp01(riseDb / 9);
-    if (strength >= 0.3) add(b, "riser_end", strength);
+    if (strength >= 0.3) add(b, 'riser_end', strength);
   }
   if (!riserPCM)
     warnings.push(
-      "Risers use mix HF growth instead of v7 other+drums; provide riserStem for the original reference bus.",
+      'Risers use mix HF growth instead of v7 other+drums; provide riserStem for the original reference bus.',
     );
   if (!options.sections?.length)
-    warnings.push("Auto sections use mix-energy novelty, not semantic song labels or v7 stem/chroma/MFCC evidence.");
+    warnings.push('Auto sections use mix-energy novelty, not semantic song labels or v7 stem/chroma/MFCC evidence.');
   for (const annotation of options.annotations ?? []) {
-    if (options.annotationMode !== "append")
+    if (options.annotationMode !== 'append')
       result.hits = result.hits.filter(
         h => h.kind !== annotation.kind || Math.abs(h.time - annotation.time) > 0.001 + 1e-9,
       );

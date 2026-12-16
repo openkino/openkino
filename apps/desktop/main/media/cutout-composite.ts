@@ -1,5 +1,5 @@
-import sharp from "sharp";
-import { setImmediate as yieldTurn } from "node:timers/promises";
+import sharp from 'sharp';
+import { setImmediate as yieldTurn } from 'node:timers/promises';
 
 export interface CutoutRefinement {
   /** Pixels in the oriented, full-resolution image. Negative shrinks. */
@@ -12,6 +12,7 @@ export interface CutoutRefinement {
 }
 
 const MAX_PIXELS = 24_000_000;
+
 /** Separable sliding-window grayscale min/max; soft alpha is never thresholded. */
 async function shiftAlpha(input: Buffer, width: number, height: number, shift: number, signal?: AbortSignal) {
   if (shift === 0) return input;
@@ -48,6 +49,7 @@ async function shiftAlpha(input: Buffer, width: number, height: number, shift: n
   }
   return output;
 }
+
 function settings(input: CutoutRefinement) {
   const { edgeShift = 0, feather = 0, decontaminate = 0, preserveTexture = false } = input;
   if (
@@ -59,9 +61,9 @@ function settings(input: CutoutRefinement) {
     !Number.isFinite(decontaminate) ||
     decontaminate < 0 ||
     decontaminate > 1 ||
-    typeof preserveTexture !== "boolean"
+    typeof preserveTexture !== 'boolean'
   ) {
-    throw Error("抠图边缘参数无效");
+    throw Error('抠图边缘参数无效');
   }
   return { edgeShift, feather, decontaminate, preserveTexture };
 }
@@ -76,26 +78,26 @@ export async function compositeCutout(
   const config = settings(options);
   const check = () => signal?.throwIfAborted();
   check();
-  const image = sharp(source, { limitInputPixels: MAX_PIXELS, failOn: "warning" });
-  const maskImage = sharp(mask, { limitInputPixels: MAX_PIXELS, failOn: "warning" });
+  const image = sharp(source, { limitInputPixels: MAX_PIXELS, failOn: 'warning' });
+  const maskImage = sharp(mask, { limitInputPixels: MAX_PIXELS, failOn: 'warning' });
   const [metadata, maskMetadata] = await Promise.all([image.metadata(), maskImage.metadata()]);
   // The native helper produces a single grayscale PNG, never a colour/layered mask.
   if (
-    maskMetadata.format !== "png" ||
+    maskMetadata.format !== 'png' ||
     maskMetadata.channels !== 1 ||
     (maskMetadata.pages ?? 1) !== 1 ||
     (metadata.pages ?? 1) !== 1
   )
-    throw Error("抠图输入或蒙版格式无效");
+    throw Error('抠图输入或蒙版格式无效');
   check();
   const { data: rgba, info } = await image
     .autoOrient()
-    .toColourspace("srgb")
+    .toColourspace('srgb')
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
   if (info.width !== maskMetadata.width || info.height !== maskMetadata.height || info.channels !== 4)
-    throw Error("抠图蒙版与图片方向或尺寸不一致");
+    throw Error('抠图蒙版与图片方向或尺寸不一致');
   const rawMask = await maskImage.extractChannel(0).raw().toBuffer();
   let alpha = await shiftAlpha(rawMask, info.width, info.height, config.edgeShift, signal);
   if (config.feather > 0)

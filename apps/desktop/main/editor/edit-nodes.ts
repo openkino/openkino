@@ -1,34 +1,34 @@
 // Edit nodes: a canvas video node that owns a film (packages/film, OpenFilm's format) in its own folder under the
 // data root. The film is the timeline; every change to it goes through Studio's edit route (FilmHost.edit), the same
 // path the editor page writes by. The canvas card (summary, cover, exports) is a projection of the film.
-import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
-import { desktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
-import path from "node:path";
-import { canvasHtmlRevision, canvasNodeVersion } from "../canvas/canvas-node-version";
-import { createHash } from "node:crypto";
-import { copyFile, link, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { watch, type FSWatcher } from "node:fs";
-import type { CanvasNode, Command, MediaAsset, Project } from "../../../../packages/shared/ipc/types";
-import { canvasNodeAncestors } from "../../../../packages/shared/domain/canvas-node-snapshot";
-import { applyCommand, createNode } from "../../../../packages/shared/domain/domain";
-import { createAddToGroupCommand, createGroupingCommand } from "../../../../packages/shared/domain/grouping";
-import { resultBatchProjection } from "../../../../packages/shared/domain/result-batch";
-import { FOLDER_CARD } from "../../../../packages/shared/domain/folders";
+import type { DesktopLocale } from '../../../../packages/shared/ipc/desktop-language';
+import { desktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
+import path from 'node:path';
+import { canvasHtmlRevision, canvasNodeVersion } from '../canvas/canvas-node-version';
+import { createHash } from 'node:crypto';
+import { copyFile, link, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { watch, type FSWatcher } from 'node:fs';
+import type { CanvasNode, Command, MediaAsset, Project } from '../../../../packages/shared/ipc/types';
+import { canvasNodeAncestors } from '../../../../packages/shared/domain/canvas-node-snapshot';
+import { applyCommand, createNode } from '../../../../packages/shared/domain/domain';
+import { createAddToGroupCommand, createGroupingCommand } from '../../../../packages/shared/domain/grouping';
+import { resultBatchProjection } from '../../../../packages/shared/domain/result-batch';
+import { FOLDER_CARD } from '../../../../packages/shared/domain/folders';
 import {
   editNodeTitle,
   isEditNode,
   readingOrder,
   timelineExportRevision,
   type EditNodeState,
-} from "../../../../packages/shared/domain/edit-node";
-import { placeMediaGroup } from "../../../../packages/shared/media/media-placement";
-import { editRatios, type EditRatio } from "../../../../packages/shared/ipc/video-editor";
-import { executable, probe } from "../media/media";
-import { persistEditOutput } from "./edit-output";
-import { getGifMetadataFromBytes } from "../../../../packages/shared/media/gif-metadata";
-import type { FilmHost, FilmOp } from "./film-host";
+} from '../../../../packages/shared/domain/edit-node';
+import { placeMediaGroup } from '../../../../packages/shared/media/media-placement';
+import { editRatios, type EditRatio } from '../../../../packages/shared/ipc/video-editor';
+import { executable, probe } from '../media/media';
+import { persistEditOutput } from './edit-output';
+import { getGifMetadataFromBytes } from '../../../../packages/shared/media/gif-metadata';
+import type { FilmHost, FilmOp } from './film-host';
 
 type Store = {
   get(id: string): Project;
@@ -45,14 +45,14 @@ type Store = {
   readonly assetDirectory: string;
   readonly root: string;
 };
-export type Film = Pick<FilmHost, "read" | "edit" | "createCaptionTrack" | "startExport" | "finishExport"> &
-  Partial<Pick<FilmHost, "listLibrary" | "takeSaved">>;
+export type Film = Pick<FilmHost, 'read' | 'edit' | 'createCaptionTrack' | 'startExport' | 'finishExport'> &
+  Partial<Pick<FilmHost, 'listLibrary' | 'takeSaved'>>;
 type Preparation = {
   locale?(): DesktopLocale;
   mediaChanged?(projectId: string, nodeId: string): void;
   onExportCompleted?(event: { ok: boolean; durationMs: number }): void;
 };
-export type CreateFromNodesOrder = "input" | "spatial";
+export type CreateFromNodesOrder = 'input' | 'spatial';
 export type CreateFromNodesOptions = {
   title?: string;
   order?: CreateFromNodesOrder;
@@ -66,9 +66,9 @@ type FilmClip = { id: string; src: string; at?: number; time?: number[]; speed?:
 type FilmDoc = { stage?: { w: number; h: number }; tracks: Array<{ clips: FilmClip[]; hidden?: boolean }> };
 
 function editorProjectId(projectId: string): string {
-  const uuid = projectId.replace(/^project-/, "");
+  const uuid = projectId.replace(/^project-/, '');
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uuid)) return uuid.toLowerCase();
-  const hash = createHash("sha256").update(projectId).digest("hex");
+  const hash = createHash('sha256').update(projectId).digest('hex');
   return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
 }
 
@@ -78,7 +78,7 @@ const run = promisify(execFile);
 function availableEditTitle(project: Project, locale: DesktopLocale, title?: string): string {
   const titles = new Set(project.nodes.filter(isEditNode).map(node => node.title));
   if (title !== undefined && !titles.has(title)) return title;
-  const base = title ?? desktopMessage(locale, "edit.title");
+  const base = title ?? desktopMessage(locale, 'edit.title');
   let number = title === undefined ? 1 : 2;
   while (titles.has(`${base} ${number}`)) number++;
   return `${base} ${number}`;
@@ -105,20 +105,20 @@ function formatVttStamp(ms: number): string {
   const h = Math.floor(t / 3_600_000),
     m = Math.floor(t / 60_000) % 60,
     s = Math.floor(t / 1000) % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(t % 1000).padStart(3, "0")}`;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(t % 1000).padStart(3, '0')}`;
 }
 
 function escapeVttText(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 /** Formats a completed canvas transcript for `assetId` as a word-timed WebVTT matching `studio/server/transcripts.mjs`. */
 function transcriptVttForAsset(project: Project, assetId: string): string | null {
   const node = project.nodes.find(
-    n => n.transcription?.status === "complete" && n.transcription.sourceAssetId === assetId,
+    n => n.transcription?.status === 'complete' && n.transcription.sourceAssetId === assetId,
   );
-  if (!node || node.transcription?.status !== "complete" || !node.transcription.original.length) return null;
-  const blocks = ["WEBVTT"];
+  if (!node || node.transcription?.status !== 'complete' || !node.transcription.original.length) return null;
+  const blocks = ['WEBVTT'];
   for (const utterance of node.transcription.original) {
     const start = formatVttStamp(utterance.start);
     const end = formatVttStamp(utterance.end);
@@ -127,23 +127,23 @@ function transcriptVttForAsset(project: Project, assetId: string): string | null
           .map((word, idx) =>
             idx === 0 ? escapeVttText(word.text) : `<${formatVttStamp(word.start)}>${escapeVttText(word.text)}`,
           )
-          .join("")
+          .join('')
       : escapeVttText(utterance.text);
     if (body.trim()) blocks.push(`${start} --> ${end}\n${body}`);
   }
-  return blocks.length > 1 ? `${blocks.join("\n\n")}\n` : null;
+  return blocks.length > 1 ? `${blocks.join('\n\n')}\n` : null;
 }
 
 /** A file's name in the film's assets/: readable, and unique to its canvas asset. */
-function filmAssetName(asset: Pick<MediaAsset, "id" | "name" | "path">): string {
+function filmAssetName(asset: Pick<MediaAsset, 'id' | 'name' | 'path'>): string {
   const ext = path.extname(asset.path).toLowerCase();
   const stem =
     path
-      .basename(asset.name || asset.id, path.extname(asset.name || ""))
-      .replace(/[^\p{L}\p{N}_-]+/gu, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 48) || "media";
-  return `${stem}-${asset.id.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8)}${ext}`;
+      .basename(asset.name || asset.id, path.extname(asset.name || ''))
+      .replace(/[^\p{L}\p{N}_-]+/gu, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48) || 'media';
+  return `${stem}-${asset.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8)}${ext}`;
 }
 
 /** The film's length: the end of its last visible clip. `native` is a source's own length, for a clip without a trim. */
@@ -164,14 +164,16 @@ export class EditNodes {
     string,
     { file: string; watcher: FSWatcher; timer?: ReturnType<typeof setTimeout> }
   >();
+
   private readonly webpageRenders = new Set<string>();
+
   constructor(
     private readonly store: Store,
     private readonly film: Film,
     private readonly importAsset: (
       file: string,
       directory: string,
-      source: MediaAsset["source"],
+      source: MediaAsset['source'],
     ) => Promise<MediaAsset>,
     private readonly preparation: Preparation = {},
     private readonly mediaProbe: (
@@ -181,13 +183,13 @@ export class EditNodes {
 
   node(projectId: string, nodeId: string): CanvasNode & { edit: EditNodeState } {
     const node = this.store.get(projectId).nodes.find(candidate => candidate.id === nodeId);
-    if (!isEditNode(node)) throw new Error("指定节点不是剪辑节点");
+    if (!isEditNode(node)) throw new Error('指定节点不是剪辑节点');
     return node;
   }
 
   /** The edit's film folder: film.html, assets/, exports/. A copied node shares its original's film. */
   filmDirectory(projectId: string, nodeId: string): string {
-    return path.join(this.store.root, "films", this.node(projectId, nodeId).edit.projectId);
+    return path.join(this.store.root, 'films', this.node(projectId, nodeId).edit.projectId);
   }
 
   private assetFile(asset: MediaAsset) {
@@ -208,7 +210,7 @@ export class EditNodes {
     ) {
       await mkdir(path.dirname(target), { recursive: true });
       await link(this.assetFile(asset), target).catch(async (error: NodeJS.ErrnoException) => {
-        if (error.code !== "EXDEV") throw error;
+        if (error.code !== 'EXDEV') throw error;
         await copyFile(this.assetFile(asset), target);
       });
     }
@@ -228,31 +230,31 @@ export class EditNodes {
       )
     )
       return;
-    await writeFile(vttPath, vtt, "utf8");
+    await writeFile(vttPath, vtt, 'utf8');
   }
 
   /** 剪成片: a new edit node with the selection laid out in canvas reading order. Unplaced nodes become edit assets only. */
   async createFromNodes(projectId: string, nodeIds: string[], options: CreateFromNodesOptions = {}) {
     const project = this.store.get(projectId);
-    const order = options.order ?? "spatial";
+    const order = options.order ?? 'spatial';
     const ordered =
-      order === "input"
+      order === 'input'
         ? nodeIds
             .flatMap(id => readingOrder(project, [id]))
             .filter((node, index, all) => all.findIndex(candidate => candidate.id === node.id) === index)
         : readingOrder(project, nodeIds);
     const media = ordered.filter(
-      node => node.assetId && ["video", "audio", "image"].includes(project.assets[node.assetId]?.kind),
+      node => node.assetId && ['video', 'audio', 'image'].includes(project.assets[node.assetId]?.kind),
     );
-    if (!media.length) throw new Error("请先选择已就绪的视频、图片或音频节点");
+    if (!media.length) throw new Error('请先选择已就绪的视频、图片或音频节点');
     const unplacedIds = options.unplacedNodeIds ?? [];
     const unknown = unplacedIds.filter(id => !project.nodes.some(candidate => candidate.id === id));
-    if (unknown.length) throw new Error(`unplacedNodeIds 里有画布上不存在的节点：${unknown.join(", ")}`);
+    if (unknown.length) throw new Error(`unplacedNodeIds 里有画布上不存在的节点：${unknown.join(', ')}`);
     const unplaced = new Set(readingOrder(project, unplacedIds).map(node => node.id));
     const stray = [...unplaced].filter(id => !media.some(node => node.id === id));
-    if (stray.length) throw new Error(`unplacedNodeIds 必须是 nodeIds 里的媒体节点（或其组成员）：${stray.join(", ")}`);
+    if (stray.length) throw new Error(`unplacedNodeIds 必须是 nodeIds 里的媒体节点（或其组成员）：${stray.join(', ')}`);
     if ((options.compositionWidth === undefined) !== (options.compositionHeight === undefined))
-      throw new Error("compositionWidth 和 compositionHeight 要同时给出");
+      throw new Error('compositionWidth 和 compositionHeight 要同时给出');
     const size =
       options.compositionWidth === undefined
         ? pictureSize(project, media)
@@ -261,10 +263,10 @@ export class EditNodes {
     const lengths = new Map<string, number>();
     for (const source of placed) {
       const asset = project.assets[source.assetId!];
-      if (asset.kind === "image")
+      if (asset.kind === 'image')
         lengths.set(
           asset.id,
-          path.extname(asset.path).toLowerCase() === ".gif"
+          path.extname(asset.path).toLowerCase() === '.gif'
             ? getGifMetadataFromBytes(await readFile(this.assetFile(asset))).durationInSeconds
             : EDITOR_STILL_SECONDS,
         );
@@ -274,14 +276,14 @@ export class EditNodes {
         lengths.set(asset.id, asset.duration);
       }
     }
-    const locale = this.preparation.locale?.() ?? "zh-CN";
+    const locale = this.preparation.locale?.() ?? 'zh-CN';
     const node = await this.createNode(
       projectId,
       availableEditTitle(project, locale, options.title ?? editNodeTitle(project, nodeIds, locale)),
       media,
       undefined,
       async dir => {
-        const ops: FilmOp[] = [{ op: "stage", w: size.width, h: size.height }];
+        const ops: FilmOp[] = [{ op: 'stage', w: size.width, h: size.height }];
         for (const item of media) await this.linkAsset(dir, project.assets[item.assetId!], project);
         // Pictures one after another on the first track; sounds one after another on a track of their own below it.
         // A video plays its own sound: no separate sound clip.
@@ -291,17 +293,17 @@ export class EditNodes {
             const asset = project.assets[item.assetId!];
             const length = lengths.get(asset.id)!;
             ops.push({
-              op: "insert",
+              op: 'insert',
               clip: { src: await this.linkAsset(dir, asset, project), time: [0, length] },
               at,
               track: index ? track : { insert: track },
             });
             return at + length;
           }, Promise.resolve(0));
-        const pictures = placed.filter(item => project.assets[item.assetId!].kind !== "audio");
+        const pictures = placed.filter(item => project.assets[item.assetId!].kind !== 'audio');
         await lane(pictures, 0);
         await lane(
-          placed.filter(item => project.assets[item.assetId!].kind === "audio"),
+          placed.filter(item => project.assets[item.assetId!].kind === 'audio'),
           pictures.length ? 1 : 0,
         );
         return ops;
@@ -319,7 +321,7 @@ export class EditNodes {
   async createEmpty(projectId: string, position?: { x: number; y: number }, title?: string, parentId?: string) {
     const node = await this.createNode(
       projectId,
-      availableEditTitle(this.store.get(projectId), this.preparation.locale?.() ?? "zh-CN", title),
+      availableEditTitle(this.store.get(projectId), this.preparation.locale?.() ?? 'zh-CN', title),
       [],
       position,
       async () => [],
@@ -336,7 +338,7 @@ export class EditNodes {
 
   /** A rendered file into the film's assets/ under a name made from its content: the same render is there once. */
   private async addRenderedFile(projectId: string, editNodeId: string, file: string, name: string) {
-    const target = path.join(this.filmDirectory(projectId, editNodeId), "assets", name);
+    const target = path.join(this.filmDirectory(projectId, editNodeId), 'assets', name);
     const alreadyPresent = await stat(target).then(
       () => true,
       () => false,
@@ -364,13 +366,13 @@ export class EditNodes {
   ) {
     validate();
     this.assertEditTarget(projectId, editNodeId);
-    const assetId = `webpage-still-${createHash("sha256")
+    const assetId = `webpage-still-${createHash('sha256')
       .update(JSON.stringify([frame.nodeId, frame.sourceRevision]))
       .update(frame.png)
-      .digest("hex")}`;
-    const scratch = await mkdtemp(path.join(this.store.assetDirectory, ".webpage-still-"));
+      .digest('hex')}`;
+    const scratch = await mkdtemp(path.join(this.store.assetDirectory, '.webpage-still-'));
     try {
-      const file = path.join(scratch, "frame.png");
+      const file = path.join(scratch, 'frame.png');
       await writeFile(file, frame.png);
       const { src, alreadyPresent } = await this.addRenderedFile(
         projectId,
@@ -409,8 +411,8 @@ export class EditNodes {
     const project = this.store.get(projectId);
     const node = project.nodes.find(candidate => candidate.id === input.nodeId);
     if (!node?.html || canvasNodeVersion(project, node) !== input.expectedVersion)
-      throw new Error("网页节点或版本已变化，请重新读取");
-    const { captureCanvasHtml } = await import("../canvas/canvas-html");
+      throw new Error('网页节点或版本已变化，请重新读取');
+    const { captureCanvasHtml } = await import('../canvas/canvas-html');
     const frame = await captureCanvasHtml({
       project,
       node,
@@ -434,13 +436,13 @@ export class EditNodes {
     const project = this.store.get(projectId);
     const node = project.nodes.find(candidate => candidate.id === input.nodeId);
     if (!node?.html || canvasNodeVersion(project, node) !== input.expectedVersion)
-      throw new Error("网页节点或版本已变化，请重新读取");
+      throw new Error('网页节点或版本已变化，请重新读取');
     const animation = node.html.animation;
-    if (!animation) throw new Error("请先在网页源码设置中启用动画并保存画幅、帧率和时长");
+    if (!animation) throw new Error('请先在网页源码设置中启用动画并保存画幅、帧率和时长');
     const sourceRevision = canvasHtmlRevision(node.html);
-    const assetId = `webpage-video-${createHash("sha256")
+    const assetId = `webpage-video-${createHash('sha256')
       .update(JSON.stringify([node.id, sourceRevision]))
-      .digest("hex")}`;
+      .digest('hex')}`;
     const frames = Math.round(animation.durationSeconds * animation.fps);
     const receipt = {
       committed: true,
@@ -448,7 +450,7 @@ export class EditNodes {
       editNodeId,
       sourceNodeId: node.id,
       sourceRevision,
-      type: "video" as const,
+      type: 'video' as const,
       ...animation,
       frames,
       durationSeconds: frames / animation.fps,
@@ -461,25 +463,25 @@ export class EditNodes {
       checkBinding();
       const current = this.store.get(projectId).nodes.find(candidate => candidate.id === node.id);
       if (!current?.html || canvasHtmlRevision(current.html) !== sourceRevision)
-        throw new Error("网页源码或动画设置已变化，请重新渲染");
+        throw new Error('网页源码或动画设置已变化，请重新渲染');
       this.assertEditTarget(projectId, editNodeId);
     };
     checkTarget();
     const name = `${assetId.slice(0, 32)}.mp4`;
     if (
-      await stat(path.join(this.filmDirectory(projectId, editNodeId), "assets", name)).then(
+      await stat(path.join(this.filmDirectory(projectId, editNodeId), 'assets', name)).then(
         () => true,
         () => false,
       )
     )
       return { ...receipt, src: `assets/${name}`, alreadyPresent: true };
     const key = JSON.stringify([projectId, editNodeId, assetId]);
-    if (this.webpageRenders.has(key)) throw new Error("这段网页动画正在渲染");
+    if (this.webpageRenders.has(key)) throw new Error('这段网页动画正在渲染');
     this.webpageRenders.add(key);
-    const scratch = await mkdtemp(path.join(this.store.assetDirectory, ".webpage-video-"));
+    const scratch = await mkdtemp(path.join(this.store.assetDirectory, '.webpage-video-'));
     try {
-      const output = path.join(scratch, "render.mp4");
-      const { encodeCanvasHtmlVideo } = await import("../canvas/canvas-html");
+      const output = path.join(scratch, 'render.mp4');
+      const { encodeCanvasHtmlVideo } = await import('../canvas/canvas-html');
       const rendered = await encodeCanvasHtmlVideo({
         project,
         node,
@@ -504,7 +506,7 @@ export class EditNodes {
     const project = this.store.get(projectId);
     const dir = this.filmDirectory(projectId, editNodeId);
     const media = project.nodes.filter(
-      node => !node.edit && node.assetId && ["image", "video", "audio"].includes(project.assets[node.assetId]?.kind),
+      node => !node.edit && node.assetId && ['image', 'video', 'audio'].includes(project.assets[node.assetId]?.kind),
     );
     return Promise.all(
       [...media].reverse().map(async node => {
@@ -512,10 +514,10 @@ export class EditNodes {
         return {
           id: node.id,
           name: node.title || asset.name,
-          kind: asset.kind as "image" | "video" | "audio",
+          kind: asset.kind as 'image' | 'video' | 'audio',
           file: this.assetFile(asset),
           ...(asset.duration ? { durationMs: Math.round(asset.duration * 1000) } : {}),
-          added: await stat(path.join(dir, "assets", filmAssetName(asset))).then(
+          added: await stat(path.join(dir, 'assets', filmAssetName(asset))).then(
             () => true,
             () => false,
           ),
@@ -527,7 +529,7 @@ export class EditNodes {
   /** Whether a project's asset is already in this film's media pool (the editor's 资产库 marks it 已添加). */
   async hasFilmAsset(projectId: string, editNodeId: string, source: { projectId: string; assetId: string }) {
     const asset = this.store.snapshot(source.projectId).assets[source.assetId];
-    return stat(path.join(this.filmDirectory(projectId, editNodeId), "assets", filmAssetName(asset))).then(
+    return stat(path.join(this.filmDirectory(projectId, editNodeId), 'assets', filmAssetName(asset))).then(
       () => true,
       () => false,
     );
@@ -554,7 +556,7 @@ export class EditNodes {
       const supported =
         node.id !== editNodeId &&
         node.assetId &&
-        ["image", "video", "audio"].includes(project.assets[node.assetId]?.kind);
+        ['image', 'video', 'audio'].includes(project.assets[node.assetId]?.kind);
       if (!supported) skipped.push(node.id);
       return supported;
     });
@@ -562,7 +564,7 @@ export class EditNodes {
       alreadyPresent: string[] = [];
     for (const node of mediaNodes) {
       const asset = project.assets[node.assetId!];
-      const present = await stat(path.join(dir, "assets", filmAssetName(asset))).then(
+      const present = await stat(path.join(dir, 'assets', filmAssetName(asset))).then(
         () => true,
         () => false,
       );
@@ -573,7 +575,7 @@ export class EditNodes {
     const sources = [...new Set([...(current.edit.sources ?? []), ...mediaNodes.map(node => node.id)])];
     if (JSON.stringify(sources) !== JSON.stringify(current.edit.sources ?? []))
       await this.store.dispatch(
-        { type: "patch_node", id: editNodeId, patch: { edit: { ...current.edit, sources } } },
+        { type: 'patch_node', id: editNodeId, patch: { edit: { ...current.edit, sources } } },
         projectId,
       );
     if (added.length) this.preparation.mediaChanged?.(projectId, editNodeId);
@@ -590,10 +592,10 @@ export class EditNodes {
     parentId?: string,
   ) {
     const project = this.store.get(projectId);
-    let node: CanvasNode = { ...createNode("video", position?.x ?? 0, position?.y ?? 0), ...FOLDER_CARD };
+    let node: CanvasNode = { ...createNode('video', position?.x ?? 0, position?.y ?? 0), ...FOLDER_CARD };
     node.title = title;
     node.edit = { projectId: editorProjectId(node.id), owner: node.id, sources: near.map(item => item.id) };
-    const dir = path.join(this.store.root, "films", node.edit.projectId);
+    const dir = path.join(this.store.root, 'films', node.edit.projectId);
     await mkdir(dir, { recursive: true });
     const { rev } = await this.film.read(dir);
     const first = await ops(dir);
@@ -626,16 +628,16 @@ export class EditNodes {
         })[0];
     if (targetGroupId) {
       const plan = createAddToGroupCommand(
-        applyCommand(project, { type: "create_node", node: placed }),
+        applyCommand(project, { type: 'create_node', node: placed }),
         [placed.id],
         targetGroupId,
       );
       await this.store.dispatch(
         {
-          type: "batch",
+          type: 'batch',
           commands: [
-            { type: "create_node", node: placed },
-            ...(plan.command.type === "batch" ? plan.command.commands : [plan.command]),
+            { type: 'create_node', node: placed },
+            ...(plan.command.type === 'batch' ? plan.command.commands : [plan.command]),
           ],
         },
         projectId,
@@ -656,19 +658,19 @@ export class EditNodes {
       );
       const edit = { ...placed, x: moved.at(-1)!.x, y: moved.at(-1)!.y };
       const moves = moved.slice(0, -1).map(item => ({ id: item.id, x: item.x, y: item.y }));
-      const projected = applyCommand(applyCommand(project, { type: "move_nodes", moves }), {
-        type: "create_node",
+      const projected = applyCommand(applyCommand(project, { type: 'move_nodes', moves }), {
+        type: 'create_node',
         node: edit,
       });
       const plan = createGroupingCommand(projected, [...near.map(item => item.id), edit.id]);
       await this.store.dispatch(
         {
-          type: "batch",
+          type: 'batch',
           commands: [
-            { type: "move_nodes", moves },
-            { type: "create_node", node: edit },
-            ...(plan.command.type === "batch" ? plan.command.commands : [plan.command]),
-            { type: "patch_node", id: plan.groupId, patch: { title: `剪辑：${title}` } },
+            { type: 'move_nodes', moves },
+            { type: 'create_node', node: edit },
+            ...(plan.command.type === 'batch' ? plan.command.commands : [plan.command]),
+            { type: 'patch_node', id: plan.groupId, patch: { title: `剪辑：${title}` } },
           ],
         },
         projectId,
@@ -680,7 +682,7 @@ export class EditNodes {
       );
       return this.node(projectId, edit.id);
     }
-    await this.store.dispatch({ type: "create_node", node: parentId ? { ...placed, parentId } : placed }, projectId);
+    await this.store.dispatch({ type: 'create_node', node: parentId ? { ...placed, parentId } : placed }, projectId);
     return this.node(projectId, placed.id);
   }
 
@@ -688,7 +690,7 @@ export class EditNodes {
     dir: string,
     known: string[],
     project: Project,
-  ): Promise<Pick<EditNodeState, "summary" | "sources" | "timelineFingerprint">> {
+  ): Promise<Pick<EditNodeState, 'summary' | 'sources' | 'timelineFingerprint'>> {
     const { rev, doc } = (await this.film.read(dir)) as { rev: string; doc: FilmDoc };
     const clips = doc.tracks.flatMap(track => track.clips);
     const native = new Map<string, number>();
@@ -750,15 +752,15 @@ export class EditNodes {
         x += source.width + 40;
         return move;
       });
-      const moved = applyCommand(project, { type: "move_nodes", moves });
+      const moved = applyCommand(project, { type: 'move_nodes', moves });
       const plan = createAddToGroupCommand(moved, additions, groupId);
       await this.store.dispatch(
         {
-          type: "batch",
+          type: 'batch',
           commands: [
-            { type: "patch_node", id: nodeId, patch: { edit: { ...node.edit, ...result } } },
-            { type: "move_nodes", moves },
-            ...(plan.command.type === "batch" ? plan.command.commands : [plan.command]),
+            { type: 'patch_node', id: nodeId, patch: { edit: { ...node.edit, ...result } } },
+            { type: 'move_nodes', moves },
+            ...(plan.command.type === 'batch' ? plan.command.commands : [plan.command]),
           ],
         },
         projectId,
@@ -766,7 +768,7 @@ export class EditNodes {
       return;
     }
     await this.store.dispatch(
-      { type: "patch_node", id: nodeId, patch: { edit: { ...node.edit, ...result } } },
+      { type: 'patch_node', id: nodeId, patch: { edit: { ...node.edit, ...result } } },
       projectId,
       undefined,
       false,
@@ -778,7 +780,7 @@ export class EditNodes {
 
   /** The card follows film.html however it changes: the editor page, an agent's edit, a hand edit. */
   watchTimeline(projectId: string, nodeId: string) {
-    const file = path.join(this.filmDirectory(projectId, nodeId), "film.html");
+    const file = path.join(this.filmDirectory(projectId, nodeId), 'film.html');
     const key = `${projectId}:${nodeId}`;
     const previous = this.timelineWatchers.get(key);
     if (previous?.file === file) return;
@@ -787,7 +789,7 @@ export class EditNodes {
       clearTimeout(previous.timer);
     }
     const watcher = watch(path.dirname(file), { persistent: false }, (_event, filename) => {
-      if (String(filename) !== "film.html") return;
+      if (String(filename) !== 'film.html') return;
       const current = this.timelineWatchers.get(key);
       if (current?.timer) clearTimeout(current.timer);
       if (current)
@@ -812,7 +814,7 @@ export class EditNodes {
       failures.push(`cover: ${error instanceof Error ? error.message : String(error)}`);
     });
     if (!failures.length) return undefined;
-    return `\n\nThe edit was saved, but the canvas card could not refresh (${failures.join("; ")}). Do not repeat the edit; read the film to see the saved state.`;
+    return `\n\nThe edit was saved, but the canvas card could not refresh (${failures.join('; ')}). Do not repeat the edit; read the film to see the saved state.`;
   }
 
   /** The card's picture: the first frame of the film's first picture clip. */
@@ -828,37 +830,37 @@ export class EditNodes {
       if (node.edit.coverAssetId || node.edit.coverError) await this.saveCover(projectId, nodeId, null);
       return undefined;
     }
-    const outputDir = await mkdtemp(path.join(this.store.assetDirectory, ".edit-cover-"));
+    const outputDir = await mkdtemp(path.join(this.store.assetDirectory, '.edit-cover-'));
     try {
-      const frame = path.join(outputDir, "cover.jpg");
+      const frame = path.join(outputDir, 'cover.jpg');
       await run(
-        await executable("ffmpeg"),
+        await executable('ffmpeg'),
         [
-          "-v",
-          "error",
-          "-ss",
+          '-v',
+          'error',
+          '-ss',
           String(first.time?.[0] ?? 0),
-          "-i",
+          '-i',
           path.join(dir, first.src),
-          "-frames:v",
-          "1",
-          "-vf",
+          '-frames:v',
+          '1',
+          '-vf',
           "scale='min(640,iw)':-2",
-          "-q:v",
-          "3",
-          "-y",
+          '-q:v',
+          '3',
+          '-y',
           frame,
         ],
         { windowsHide: true },
       );
-      const cover = await this.importAsset(frame, this.store.assetDirectory, "edit");
+      const cover = await this.importAsset(frame, this.store.assetDirectory, 'edit');
       await this.store.dispatch(
         {
-          type: "batch",
+          type: 'batch',
           commands: [
-            { type: "add_asset", asset: cover },
+            { type: 'add_asset', asset: cover },
             {
-              type: "patch_node",
+              type: 'patch_node',
               id: nodeId,
               patch: { edit: { ...this.node(projectId, nodeId).edit, coverAssetId: cover.id, coverError: undefined } },
             },
@@ -875,7 +877,7 @@ export class EditNodes {
     } catch (error) {
       await this.store.dispatch(
         {
-          type: "patch_node",
+          type: 'patch_node',
           id: nodeId,
           patch: { edit: { ...node.edit, coverError: String(error instanceof Error ? error.message : error) } },
         },
@@ -897,7 +899,7 @@ export class EditNodes {
     if (dataUrl === null) {
       await this.store.dispatch(
         {
-          type: "patch_node",
+          type: 'patch_node',
           id: nodeId,
           patch: { edit: { ...node.edit, coverAssetId: undefined, coverError: undefined } },
         },
@@ -911,19 +913,19 @@ export class EditNodes {
       return;
     }
     const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
-    if (!match) throw new Error("无效的剪辑封面图片");
-    const outputDir = await mkdtemp(path.join(this.store.assetDirectory, ".edit-cover-"));
+    if (!match) throw new Error('无效的剪辑封面图片');
+    const outputDir = await mkdtemp(path.join(this.store.assetDirectory, '.edit-cover-'));
     try {
-      const file = path.join(outputDir, `cover.${match[1] === "jpeg" ? "jpg" : match[1]}`);
-      await writeFile(file, Buffer.from(match[2], "base64"));
-      const cover = await this.importAsset(file, this.store.assetDirectory, "edit");
+      const file = path.join(outputDir, `cover.${match[1] === 'jpeg' ? 'jpg' : match[1]}`);
+      await writeFile(file, Buffer.from(match[2], 'base64'));
+      const cover = await this.importAsset(file, this.store.assetDirectory, 'edit');
       await this.store.dispatch(
         {
-          type: "batch",
+          type: 'batch',
           commands: [
-            { type: "add_asset", asset: cover },
+            { type: 'add_asset', asset: cover },
             {
-              type: "patch_node",
+              type: 'patch_node',
               id: nodeId,
               patch: { edit: { ...this.node(projectId, nodeId).edit, coverAssetId: cover.id, coverError: undefined } },
             },
@@ -947,7 +949,7 @@ export class EditNodes {
     const { doc } = (await this.film.read(this.filmDirectory(projectId, nodeId))) as { doc: FilmDoc };
     const { w: width, h: height } = doc.stage ?? { w: 1920, h: 1080 };
     const ratio = editRatios.find(candidate => {
-      const [a, b] = candidate.split(":").map(Number);
+      const [a, b] = candidate.split(':').map(Number);
       return Math.abs(width / height - a / b) < 0.01;
     });
     return { width, height, ratio };
@@ -969,7 +971,7 @@ export class EditNodes {
     }> = [];
     for (const track of doc.tracks ?? []) {
       for (const clip of track.clips ?? []) {
-        if (!clip.src || !clip.src.startsWith("assets/") || seen.has(clip.src)) continue;
+        if (!clip.src || !clip.src.startsWith('assets/') || seen.has(clip.src)) continue;
         seen.add(clip.src);
         const abs = path.join(dir, clip.src);
         const exists = await stat(abs).then(
@@ -1005,42 +1007,42 @@ export class EditNodes {
 
   /** Lists Studio's built-in editable timeline components (title/text cards, transitions, effects, filters, stickers, sounds). */
   async listLibrary(options: { category?: string; query?: string; limit?: number } = {}) {
-    if (!this.film.listLibrary) throw new Error("此剪辑服务不支持列出内置组件库");
+    if (!this.film.listLibrary) throw new Error('此剪辑服务不支持列出内置组件库');
     const catalog = await this.film.listLibrary();
     const rawItems = Array.isArray(catalog.items) ? catalog.items : [];
     const categoryAliases: Record<string, string> = {
-      text: "text",
-      transition: "transition",
-      transitions: "transition",
-      effect: "effect",
-      effects: "effect",
-      layer: "layer",
-      layers: "layer",
-      filter: "filter",
-      filters: "filter",
-      sticker: "sticker",
-      stickers: "sticker",
-      sound: "sound",
-      sounds: "sound",
-      music: "music",
+      text: 'text',
+      transition: 'transition',
+      transitions: 'transition',
+      effect: 'effect',
+      effects: 'effect',
+      layer: 'layer',
+      layers: 'layer',
+      filter: 'filter',
+      filters: 'filter',
+      sticker: 'sticker',
+      stickers: 'sticker',
+      sound: 'sound',
+      sounds: 'sound',
+      music: 'music',
     };
-    const allowedCategories = new Set(["text", "transition", "effect", "layer", "filter", "sticker", "sound", "music"]);
-    const installableKinds = new Set(["page", "sound"]);
+    const allowedCategories = new Set(['text', 'transition', 'effect', 'layer', 'filter', 'sticker', 'sound', 'music']);
+    const installableKinds = new Set(['page', 'sound']);
     const category =
-      options.category && options.category !== "all"
+      options.category && options.category !== 'all'
         ? (categoryAliases[options.category.toLowerCase()] ?? options.category.toLowerCase())
         : undefined;
-    const query = options.query?.trim().toLowerCase() ?? "";
+    const query = options.query?.trim().toLowerCase() ?? '';
     const limit = Math.max(1, Math.min(options.limit ?? 40, 100));
     const filtered = rawItems.filter(entry => {
-      const cat = typeof entry.cat === "string" ? entry.cat.toLowerCase() : "";
-      const id = typeof entry.id === "string" ? entry.id : "";
-      const kind = typeof entry.kind === "string" ? entry.kind : "";
+      const cat = typeof entry.cat === 'string' ? entry.cat.toLowerCase() : '';
+      const id = typeof entry.id === 'string' ? entry.id : '';
+      const kind = typeof entry.kind === 'string' ? entry.kind : '';
       if (!id || !allowedCategories.has(cat)) return false;
       // Only clip bundles (`page` or `sound`) can be installed into saved/ via add_edit_library_item.
       // Inline styles (`textstyle`, `look`, `fade`) are not saved/take bundles.
       if (kind && !installableKinds.has(kind)) return false;
-      if (id.includes("..")) return false;
+      if (id.includes('..')) return false;
       if (category && cat !== category) return false;
       if (!query) return true;
       const hay = JSON.stringify([id, entry.name, entry.about, entry.group, entry.tags]).toLowerCase();
@@ -1051,7 +1053,7 @@ export class EditNodes {
       items: filtered.slice(0, limit).map(entry => {
         const id = String(entry.id);
         return {
-          itemPath: id.startsWith("openfilm/") ? id : `openfilm/${id}`,
+          itemPath: id.startsWith('openfilm/') ? id : `openfilm/${id}`,
           id,
           category: String(entry.cat),
           ...(entry.kind ? { kind: String(entry.kind) } : {}),
@@ -1066,17 +1068,17 @@ export class EditNodes {
   /** Installs a built-in editable timeline component (e.g. "openfilm/text/lower-simple") into the edit project's saved/ folder. */
   async addLibraryItem(projectId: string, nodeId: string, itemPath: string) {
     this.assertEditTarget(projectId, nodeId);
-    if (!this.film.takeSaved) throw new Error("此剪辑服务不支持添加内置组件");
-    if (itemPath.includes("..") || !/^openfilm\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_.-]+)+$/.test(itemPath)) {
-      throw new Error("组件路径无效；请先用 list_edit_library 查询可用组件（如 openfilm/text/lower-simple）。");
+    if (!this.film.takeSaved) throw new Error('此剪辑服务不支持添加内置组件');
+    if (itemPath.includes('..') || !/^openfilm\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_.-]+)+$/.test(itemPath)) {
+      throw new Error('组件路径无效；请先用 list_edit_library 查询可用组件（如 openfilm/text/lower-simple）。');
     }
     const dir = this.filmDirectory(projectId, nodeId);
     const taken = await this.film.takeSaved(dir, itemPath);
     const clip = taken.clip as { src?: string; time?: [number, number]; attrs?: Record<string, string> } | undefined;
     let editableProps: unknown[] | undefined;
-    if (typeof clip?.attrs?.["data-props"] === "string") {
+    if (typeof clip?.attrs?.['data-props'] === 'string') {
       try {
-        const parsed = JSON.parse(clip.attrs["data-props"]);
+        const parsed = JSON.parse(clip.attrs['data-props']);
         if (Array.isArray(parsed)) editableProps = parsed;
       } catch {
         editableProps = undefined;
@@ -1096,10 +1098,10 @@ export class EditNodes {
     const dir = this.filmDirectory(projectId, nodeId);
     const resolved = await Promise.all(
       ops.map(async op => {
-        if (op.op !== "captions" || typeof op.text !== "string") return op;
+        if (op.op !== 'captions' || typeof op.text !== 'string') return op;
         const {
           text,
-          name = "Captions",
+          name = 'Captions',
           captions = {},
         } = op as FilmOp & { text: string; name?: string; captions?: Record<string, unknown> };
         const made = await this.film.createCaptionTrack(dir, String(name), text);
@@ -1116,11 +1118,11 @@ export class EditNodes {
     const dir = this.filmDirectory(projectId, nodeId);
     const { width, height } = await this.format(projectId, nodeId);
     const long = Math.max(width, height);
-    const [a, b] = ratio.split(":").map(Number);
+    const [a, b] = ratio.split(':').map(Number);
     const even = (value: number) => Math.round(value / 2) * 2;
     const stage = a >= b ? { w: long, h: even((long * b) / a) } : { w: even((long * a) / b), h: long };
     const { rev } = await this.film.read(dir);
-    await this.film.edit(dir, rev, [{ op: "stage", ...stage }]);
+    await this.film.edit(dir, rev, [{ op: 'stage', ...stage }]);
     await this.refreshCard(projectId, nodeId);
     return this.format(projectId, nodeId);
   }
@@ -1131,12 +1133,12 @@ export class EditNodes {
   }
 
   /** Render the film as it is now and add it to the canvas as the edit's newest version. */
-  async exportFilm(projectId: string, nodeId: string, ask: Record<string, unknown> = { kind: "video" }) {
+  async exportFilm(projectId: string, nodeId: string, ask: Record<string, unknown> = { kind: 'video' }) {
     const startedAt = Date.now();
     try {
       const dir = this.filmDirectory(projectId, nodeId);
       const revision = await this.exportVersion(projectId, nodeId);
-      const job = await this.film.startExport(dir, ask, path.join(dir, "exports"));
+      const job = await this.film.startExport(dir, ask, path.join(dir, 'exports'));
       const [file] = await this.film.finishExport(dir, job.id);
       const receipt = await this.addExport(projectId, nodeId, { file, exportId: job.id, revision });
       await this.refreshCard(projectId, nodeId);
@@ -1163,7 +1165,7 @@ export class EditNodes {
   }
 
   async rename(projectId: string, nodeId: string, title: string) {
-    await this.store.dispatch({ type: "patch_node", id: nodeId, patch: { title } }, projectId);
+    await this.store.dispatch({ type: 'patch_node', id: nodeId, patch: { title } }, projectId);
     return this.node(projectId, nodeId).title;
   }
 
@@ -1181,7 +1183,7 @@ export class EditNodes {
       revision,
       exportId,
       name,
-      loadAsset: async () => ({ ...(await this.importAsset(file, this.store.assetDirectory, "edit")), name }),
+      loadAsset: async () => ({ ...(await this.importAsset(file, this.store.assetDirectory, 'edit')), name }),
     });
   }
 }
@@ -1190,7 +1192,7 @@ export class EditNodes {
 function pictureSize(project: Project, media: CanvasNode[]) {
   const first = media
     .map(node => project.assets[node.assetId!])
-    .find(asset => asset.kind !== "audio" && asset.width && asset.height);
+    .find(asset => asset.kind !== 'audio' && asset.width && asset.height);
   if (!first) return { width: 1920, height: 1080 };
   const scale = Math.min(1, 1920 / Math.max(first.width!, first.height!));
   const even = (value: number) => Math.max(2, Math.round((value * scale) / 2) * 2);

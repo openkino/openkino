@@ -1,21 +1,21 @@
-import { build } from "esbuild";
-import { nativeBuildDefine } from "./build-info.mjs";
-import { writeFile } from "node:fs/promises";
-import { buildCreativeSkills, buildCreativePlugin } from "./build-creative-skills.mjs";
-import { buildToolCatalog } from "./build-tool-catalog.mjs";
-import { buildShareCanvas } from "./build-share-canvas.mjs";
-import { buildNativeVision } from "./build-native-vision.mjs";
-import { buildNativeCutout } from "./build-native-cutout.mjs";
-import { buildNativeLocalVideo } from "./build-native-local-video.mjs";
-import { buildNativeLocalPersonVideo } from "./build-native-local-person-video.mjs";
-import { buildNativeVTVideo } from "./build-native-vt-video.mjs";
-import { buildImageUpscale } from "./build-image-upscale.mjs";
-import { buildCompositionKernels } from "./build-composition-kernels.mjs";
-import { buildNativePower } from "./build-native-power.mjs";
+import { build } from 'esbuild';
+import { nativeBuildDefine } from './build-info.mjs';
+import { writeFile } from 'node:fs/promises';
+import { buildCreativeSkills, buildCreativePlugin } from './build-creative-skills.mjs';
+import { buildToolCatalog } from './build-tool-catalog.mjs';
+import { buildShareCanvas } from './build-share-canvas.mjs';
+import { buildNativeVision } from './build-native-vision.mjs';
+import { buildNativeCutout } from './build-native-cutout.mjs';
+import { buildNativeLocalVideo } from './build-native-local-video.mjs';
+import { buildNativeLocalPersonVideo } from './build-native-local-person-video.mjs';
+import { buildNativeVTVideo } from './build-native-vt-video.mjs';
+import { buildImageUpscale } from './build-image-upscale.mjs';
+import { buildCompositionKernels } from './build-composition-kernels.mjs';
+import { buildNativePower } from './build-native-power.mjs';
 
 /** `platform` is the target desktop platform; a Windows package is cross-built on macOS. */
 export async function buildElectron({ development = false, platform = process.platform } = {}) {
-  if (process.env.OPENKINO_FAST_BUILD !== "1") {
+  if (process.env.OPENKINO_FAST_BUILD !== '1') {
     await buildNativePower();
     await buildCompositionKernels();
     await buildNativeVision();
@@ -27,24 +27,24 @@ export async function buildElectron({ development = false, platform = process.pl
   }
   await build({
     entryPoints: {
-      main: "apps/desktop/main/index.ts",
-      preload: "apps/desktop/main/preload.ts",
-      "film-editor-preload": "apps/desktop/main/editor/film-editor-preload.ts",
-      "canvas-query-worker": "apps/desktop/main/canvas/canvas-query-worker.ts",
-      "media-analysis-worker": "apps/desktop/main/media/media-analysis-worker.ts",
-      "canvas-control": "scripts/control/canvas-control.mjs",
+      main: 'apps/desktop/main/index.ts',
+      preload: 'apps/desktop/main/preload.ts',
+      'film-editor-preload': 'apps/desktop/main/editor/film-editor-preload.ts',
+      'canvas-query-worker': 'apps/desktop/main/canvas/canvas-query-worker.ts',
+      'media-analysis-worker': 'apps/desktop/main/media/media-analysis-worker.ts',
+      'canvas-control': 'scripts/control/canvas-control.mjs',
     },
-    outdir: "dist-electron",
-    outExtension: { ".js": ".cjs" },
+    outdir: 'dist-electron',
+    outExtension: { '.js': '.cjs' },
     bundle: true,
-    platform: "node",
-    format: "cjs",
-    target: "node22",
-    external: ["electron", "sharp", "draco3dgltf", "@anthropic-ai/claude-agent-sdk", "pdfjs-dist", "@napi-rs/canvas"],
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+    external: ['electron', 'sharp', 'draco3dgltf', '@anthropic-ai/claude-agent-sdk', 'pdfjs-dist', '@napi-rs/canvas'],
     define: {
       ...nativeBuildDefine(),
-      __OPENKINO_DISTRIBUTION__: JSON.stringify(process.env.CANVAS_STUDIO_DISTRIBUTION === "openkino"),
-      ...(development && { "import.meta.env.DEV": "__openkinoDevServer" }),
+      __OPENKINO_DISTRIBUTION__: JSON.stringify(process.env.CANVAS_STUDIO_DISTRIBUTION === 'openkino'),
+      ...(development && { 'import.meta.env.DEV': '__openkinoDevServer' }),
     },
     // A dev bundle also requires the existing dev server at runtime.
     ...(development && {
@@ -58,36 +58,36 @@ export async function buildElectron({ development = false, platform = process.pl
   });
   // The cloud Agent's pi process runs on the bundled Node as ESM; pi and the ACP SDK load from node_modules.
   await build({
-    entryPoints: { "pi-agent": "apps/desktop/main/agent/pi-agent.ts" },
-    outdir: "dist-electron",
-    outExtension: { ".js": ".mjs" },
+    entryPoints: { 'pi-agent': 'apps/desktop/main/agent/pi-agent.ts' },
+    outdir: 'dist-electron',
+    outExtension: { '.js': '.mjs' },
     bundle: true,
-    platform: "node",
-    format: "esm",
-    target: "node22",
-    packages: "external",
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+    packages: 'external',
     minifySyntax: !development,
     sourcemap: true,
     sourcesContent: development,
   });
   // The film Studio's process loads packages/film at run time (its files are found by import.meta.url), so it is not bundled.
   await build({
-    entryPoints: { "film-studio-process": "apps/desktop/main/editor/film-studio-process.mjs" },
-    outdir: "dist-electron",
-    outExtension: { ".js": ".mjs" },
+    entryPoints: { 'film-studio-process': 'apps/desktop/main/editor/film-studio-process.mjs' },
+    outdir: 'dist-electron',
+    outExtension: { '.js': '.mjs' },
     bundle: false,
-    platform: "node",
-    format: "esm",
-    target: "node22",
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
   });
   await writeFile(
-    "dist-electron/distribution.json",
+    'dist-electron/distribution.json',
     JSON.stringify({ distribution: process.env.CANVAS_STUDIO_DISTRIBUTION ?? null }),
   );
-  await buildToolCatalog("dist-electron/tools.json", platform);
-  await buildCreativeSkills("dist-electron/skills");
-  await buildShareCanvas("dist-electron/local-view", { localView: true });
-  for (const host of ["claude", "codex"]) await buildCreativePlugin(`dist-electron/plugins/${host}`, { host });
+  await buildToolCatalog('dist-electron/tools.json', platform);
+  await buildCreativeSkills('dist-electron/skills');
+  await buildShareCanvas('dist-electron/local-view', { localView: true });
+  for (const host of ['claude', 'codex']) await buildCreativePlugin(`dist-electron/plugins/${host}`, { host });
 }
 
 if (import.meta.main) await buildElectron();

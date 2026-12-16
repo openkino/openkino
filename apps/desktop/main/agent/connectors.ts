@@ -1,18 +1,18 @@
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { randomBytes } from "node:crypto";
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import { Readable } from "node:stream";
-import { auth, type OAuthClientProvider, type OAuthDiscoveryState } from "@modelcontextprotocol/sdk/client/auth.js";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { OAuthClientInformationMixed, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
-import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { CONNECTORS, type ConnectorId, type ConnectorStatus } from "../../../../packages/shared/ipc/connectors";
-import type { PermissionApprovalPayload } from "../../../../packages/shared/ipc/agent-chat-contract";
-import type { ApprovalDecision } from "./approval-bridge";
-import type { RuntimeMcpServer } from "./runtime";
-import { ownLoopback } from "../app/own-loopback";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { randomBytes } from 'node:crypto';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import { auth, type OAuthClientProvider, type OAuthDiscoveryState } from '@modelcontextprotocol/sdk/client/auth.js';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import type { OAuthClientInformationMixed, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js';
+import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { CONNECTORS, type ConnectorId, type ConnectorStatus } from '../../../../packages/shared/ipc/connectors';
+import type { PermissionApprovalPayload } from '../../../../packages/shared/ipc/agent-chat-contract';
+import type { ApprovalDecision } from './approval-bridge';
+import type { RuntimeMcpServer } from './runtime';
+import { ownLoopback } from '../app/own-loopback';
 
 type Connector = { readonly id: ConnectorId; readonly name: string; readonly url: string; readonly homepage: string };
 /** What one authorization leaves behind: the dynamically registered client, its tokens and the discovered servers. */
@@ -41,8 +41,8 @@ class AuthorizationRequired extends Error {}
 /** The user gave up on the browser authorization from OpenKino. */
 class AuthorizationCancelled extends Error {}
 
-const forwardedRequestHeaders = ["content-type", "accept", "mcp-session-id", "mcp-protocol-version", "last-event-id"];
-const forwardedResponseHeaders = ["content-type", "mcp-session-id", "cache-control"];
+const forwardedRequestHeaders = ['content-type', 'accept', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id'];
+const forwardedResponseHeaders = ['content-type', 'mcp-session-id', 'cache-control'];
 
 /**
  * Remote MCP creative services for every Agent session. The main process owns the OAuth grant;
@@ -74,7 +74,7 @@ export function createConnectorService(options: ConnectorServiceOptions) {
     const cached = grants.get(id);
     if (cached) return cached;
     const data = await fs.readFile(grantFile(id)).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT") return undefined;
+      if (error.code === 'ENOENT') return undefined;
       throw error;
     });
     const grant: Grant = data ? JSON.parse(options.crypt.decryptString(data)) : {};
@@ -105,11 +105,11 @@ export function createConnectorService(options: ConnectorServiceOptions) {
       },
       get clientMetadata() {
         return {
-          client_name: "OpenKino",
+          client_name: 'OpenKino',
           redirect_uris: [redirectUrl],
-          grant_types: ["authorization_code", "refresh_token"],
-          response_types: ["code"],
-          token_endpoint_auth_method: "none",
+          grant_types: ['authorization_code', 'refresh_token'],
+          response_types: ['code'],
+          token_endpoint_auth_method: 'none',
         };
       },
       state: () => {
@@ -138,18 +138,18 @@ export function createConnectorService(options: ConnectorServiceOptions) {
       codeVerifier: () => interactive!.verifier.value!,
       // The SDK drops what the provider rejected (a refused refresh token, an unknown client) and runs the flow again.
       invalidateCredentials: async scope => {
-        if (scope === "all") {
+        if (scope === 'all') {
           delete grant.client;
           delete grant.tokens;
           delete grant.expiresAt;
           delete grant.discovery;
         }
-        if (scope === "client") delete grant.client;
-        if (scope === "tokens") {
+        if (scope === 'client') delete grant.client;
+        if (scope === 'tokens') {
           delete grant.tokens;
           delete grant.expiresAt;
         }
-        if (scope === "discovery") delete grant.discovery;
+        if (scope === 'discovery') delete grant.discovery;
         await saveGrant(id, grant);
       },
       discoveryState: () => grant.discovery,
@@ -187,7 +187,7 @@ export function createConnectorService(options: ConnectorServiceOptions) {
 
   const listTools = async (id: ConnectorId) => {
     const token = await accessToken(id);
-    const client = new Client({ name: "openkino-connectors", version: "1.0.0" });
+    const client = new Client({ name: 'openkino-connectors', version: '1.0.0' });
     await client.connect(
       new StreamableHTTPClientTransport(new URL(connector(id).url), {
         requestInit: { headers: { Authorization: `Bearer ${token}` } },
@@ -225,12 +225,12 @@ export function createConnectorService(options: ConnectorServiceOptions) {
       allowAlways: true,
       allowAdjust: true,
     });
-    if (decision === "always") {
+    if (decision === 'always') {
       alwaysAllowed.add(key);
       return undefined;
     }
     if (decision === true) return undefined;
-    if (typeof decision === "object")
+    if (typeof decision === 'object')
       return `用户没有批准，要求先调整：${decision.adjust}（未提交、未扣费，请按此调整后重新发起）`;
     return `用户拒绝了这次 ${item.name} 调用（未提交、未扣费）。不要自动重试，先问用户要怎么改。`;
   };
@@ -241,7 +241,7 @@ export function createConnectorService(options: ConnectorServiceOptions) {
     return Buffer.concat(chunks);
   };
   const refusalResult = (id: unknown, text: string) =>
-    JSON.stringify({ jsonrpc: "2.0", id, result: { isError: true, content: [{ type: "text", text }] } });
+    JSON.stringify({ jsonrpc: '2.0', id, result: { isError: true, content: [{ type: 'text', text }] } });
 
   /** A tool call can wait minutes on the user's approval and on the service. Like openkino_desktop, the response opens at
    * once as an SSE stream and keeps alive, so the Agent's request deadline never fires while the card is open. */
@@ -252,8 +252,8 @@ export function createConnectorService(options: ConnectorServiceOptions) {
     message: { id: unknown; params: { name: string; arguments?: unknown } },
     forward: () => Promise<Response | string>,
   ) => {
-    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" }).flushHeaders();
-    const keepAlive = setInterval(() => res.write(": keep-alive\n\n"), 15_000);
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' }).flushHeaders();
+    const keepAlive = setInterval(() => res.write(': keep-alive\n\n'), 15_000);
     const event = (data: string) => res.end(`event: message\ndata: ${data}\n\n`);
     let upstream: Response | string;
     try {
@@ -266,13 +266,13 @@ export function createConnectorService(options: ConnectorServiceOptions) {
     } finally {
       clearInterval(keepAlive);
     }
-    if (typeof upstream === "string") {
+    if (typeof upstream === 'string') {
       event(refusalResult(message.id, upstream));
       return;
     }
-    if (upstream.headers.get("content-type")?.startsWith("text/event-stream")) {
+    if (upstream.headers.get('content-type')?.startsWith('text/event-stream')) {
       Readable.fromWeb(upstream.body as never)
-        .on("error", error => res.destroy(error))
+        .on('error', error => res.destroy(error))
         .pipe(res);
       return;
     }
@@ -281,9 +281,9 @@ export function createConnectorService(options: ConnectorServiceOptions) {
   };
 
   const handle = async (req: IncomingMessage, res: ServerResponse, host: string) => {
-    const supplied = req.headers.authorization?.replace(/^Bearer /, "");
+    const supplied = req.headers.authorization?.replace(/^Bearer /, '');
     const chatId = supplied ? chatTokens.get(supplied) : undefined;
-    const match = /^\/([a-z0-9-]+)\/mcp$/.exec(req.url ?? "");
+    const match = /^\/([a-z0-9-]+)\/mcp$/.exec(req.url ?? '');
     const item = match ? connectors.find(candidate => candidate.id === match[1]) : undefined;
     // 403 rather than 401: a 401 would send the Agent's own MCP client looking for OAuth on this loopback address.
     if (!chatId || req.headers.host !== host || req.headers.origin) {
@@ -294,21 +294,21 @@ export function createConnectorService(options: ConnectorServiceOptions) {
       res.writeHead(404).end();
       return;
     }
-    const body = req.method === "POST" ? await readBody(req) : undefined;
-    const message = body ? JSON.parse(body.toString("utf8")) : undefined;
+    const body = req.method === 'POST' ? await readBody(req) : undefined;
+    const message = body ? JSON.parse(body.toString('utf8')) : undefined;
     if (Array.isArray(message)) {
-      res.writeHead(400).end("JSON-RPC batches are not proxied");
+      res.writeHead(400).end('JSON-RPC batches are not proxied');
       return;
     }
     const abort = new AbortController();
     // The Agent hung up mid-response (a cancelled call): stop the upstream request too.
-    res.once("close", () => {
+    res.once('close', () => {
       if (!res.writableFinished) abort.abort();
     });
     const headers: Record<string, string> = {};
     for (const name of forwardedRequestHeaders) {
       const value = req.headers[name];
-      if (typeof value === "string") headers[name] = value;
+      if (typeof value === 'string') headers[name] = value;
     }
     const send = (token: string) =>
       fetchFn(item.url, {
@@ -329,14 +329,14 @@ export function createConnectorService(options: ConnectorServiceOptions) {
         return `${item.name} 授权已失效或未连接。请用户在 OpenKino 设置 → 创作服务 里重新连接 ${item.name}；不要索要 API key。`;
       }
     };
-    if (message?.method === "tools/call") {
+    if (message?.method === 'tools/call') {
       await streamCall(res, chatId, item, message, forward);
       return;
     }
     const upstream = await forward();
-    if (typeof upstream === "string") {
+    if (typeof upstream === 'string') {
       if (message?.id !== undefined)
-        res.writeHead(200, { "Content-Type": "application/json" }).end(refusalResult(message.id, upstream));
+        res.writeHead(200, { 'Content-Type': 'application/json' }).end(refusalResult(message.id, upstream));
       else res.writeHead(503).end(upstream);
       return;
     }
@@ -348,23 +348,23 @@ export function createConnectorService(options: ConnectorServiceOptions) {
     res.writeHead(upstream.status, responseHeaders);
     if (upstream.body)
       Readable.fromWeb(upstream.body as never)
-        .on("error", error => res.destroy(error))
+        .on('error', error => res.destroy(error))
         .pipe(res);
     else res.end();
   };
 
   const listen = () =>
     (proxy ??= new Promise((resolve, reject) => {
-      let host = "";
+      let host = '';
       const server = createServer((req, res) => {
         handle(req, res, host).catch(error => {
           // The proxy is the Agent's boundary with a remote service: its error goes back as the response, verbatim.
           if (res.headersSent) res.destroy(error);
-          else res.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" }).end(String(error?.message ?? error));
+          else res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' }).end(String(error?.message ?? error));
         });
       });
-      server.once("error", reject);
-      server.listen(0, "127.0.0.1", () => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', () => {
         host = `127.0.0.1:${(server.address() as { port: number }).port}`;
         ownLoopback(`http://${host}`);
         resolve({ server, host });
@@ -380,11 +380,11 @@ export function createConnectorService(options: ConnectorServiceOptions) {
     // again: the callback port is new each time and a provider may hold the client to the redirect it registered with.
     delete grant.discovery;
     delete grant.client;
-    const state = randomBytes(16).toString("hex");
+    const state = randomBytes(16).toString('hex');
     const callbackServer = createServer();
     await new Promise<void>((resolve, reject) => {
-      callbackServer.once("error", reject);
-      callbackServer.listen(0, "127.0.0.1", resolve);
+      callbackServer.once('error', reject);
+      callbackServer.listen(0, '127.0.0.1', resolve);
     });
     const redirectUrl = `http://127.0.0.1:${(callbackServer.address() as { port: number }).port}/oauth/callback`;
     ownLoopback(redirectUrl);
@@ -398,39 +398,39 @@ export function createConnectorService(options: ConnectorServiceOptions) {
           clearTimeout(timer);
           reject(new AuthorizationCancelled());
         });
-        callbackServer.on("request", (req, res) => {
-          const url = new URL(req.url ?? "/", redirectUrl);
+        callbackServer.on('request', (req, res) => {
+          const url = new URL(req.url ?? '/', redirectUrl);
           // Anything else reaching the port (a favicon, a probe without the state) is not the callback.
-          if (url.pathname !== "/oauth/callback" || url.searchParams.get("state") !== state) {
+          if (url.pathname !== '/oauth/callback' || url.searchParams.get('state') !== state) {
             res.writeHead(404).end();
             return;
           }
           const page = (text: string) =>
             res
-              .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
+              .writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
               .end(
                 `<!doctype html><meta charset="utf-8"><title>OpenKino</title><body style="font:16px -apple-system,sans-serif;padding:48px">${text}</body>`,
               );
           clearTimeout(timer);
-          const error = url.searchParams.get("error");
+          const error = url.searchParams.get('error');
           if (error) {
             page(`${item.name} 没有授权。可以关闭这个页面。`);
             reject(
               new Error(
-                `${item.name} 授权未完成：${error}${url.searchParams.get("error_description") ? ` ${url.searchParams.get("error_description")}` : ""}`,
+                `${item.name} 授权未完成：${error}${url.searchParams.get('error_description') ? ` ${url.searchParams.get('error_description')}` : ''}`,
               ),
             );
             return;
           }
           page(`${item.name} 已连接到 OpenKino，可以关闭这个页面回到 OpenKino。`);
-          resolve(url.searchParams.get("code")!);
+          resolve(url.searchParams.get('code')!);
         });
       });
       // Cancel or timeout can settle the callback before the flow awaits it; the flow still sees the rejection below.
       code.catch(() => undefined);
       const interactive = { redirectUrl, state, verifier: {} as { value?: string } };
       const flow = provider(id, grant, interactive);
-      if ((await auth(flow, { serverUrl: item.url, fetchFn })) === "REDIRECT")
+      if ((await auth(flow, { serverUrl: item.url, fetchFn })) === 'REDIRECT')
         await auth(flow, { serverUrl: item.url, authorizationCode: await code, fetchFn });
     } finally {
       cancels.delete(id);
@@ -451,14 +451,14 @@ export function createConnectorService(options: ConnectorServiceOptions) {
             id: item.id,
             name: item.name,
             homepage: item.homepage,
-            kind: "remote_mcp" as const,
+            kind: 'remote_mcp' as const,
             state: pending?.connecting
-              ? "connecting"
+              ? 'connecting'
               : grant.tokens
-                ? "connected"
+                ? 'connected'
                 : pending?.expired
-                  ? "expired"
-                  : "disconnected",
+                  ? 'expired'
+                  : 'disconnected',
             ...(pending?.error ? { error: pending.error } : {}),
           };
         }),
@@ -497,12 +497,12 @@ export function createConnectorService(options: ConnectorServiceOptions) {
     },
     /** The connected services as this chat's MCP servers; a service connected later joins the chat's next session. */
     async sessionServers(chatId: string): Promise<RuntimeMcpServer[]> {
-      const connected = (await this.list()).filter(item => item.state === "connected");
+      const connected = (await this.list()).filter(item => item.state === 'connected');
       if (!connected.length) return [];
       const { host } = await listen();
       let token = [...chatTokens].find(([, chat]) => chat === chatId)?.[0];
       if (!token) {
-        token = randomBytes(32).toString("hex");
+        token = randomBytes(32).toString('hex');
         chatTokens.set(token, chatId);
       }
       return connected.map(item => ({

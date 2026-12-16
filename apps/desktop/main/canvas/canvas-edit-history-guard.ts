@@ -1,5 +1,5 @@
-import { orderedReferences } from "../../../../packages/shared/domain/references";
-import type { CanvasNode, Project } from "../../../../packages/shared/ipc/types";
+import { orderedReferences } from '../../../../packages/shared/domain/references';
+import type { CanvasNode, Project } from '../../../../packages/shared/ipc/types';
 
 export interface CanvasHistoryProtection {
   isNodeReserved?: (projectId: string, nodeId: string) => boolean;
@@ -14,9 +14,9 @@ export function assertCanvasHistoryTransition(
   after: Project,
   protection: CanvasHistoryProtection = {},
 ): void {
-  for (const field of ["tasks", "assets", "viewport"] as const)
+  for (const field of ['tasks', 'assets', 'viewport'] as const)
     if (before[field] !== after[field] && !same(before[field], after[field]))
-      throw new Error("编辑历史不能回滚任务、素材或画布视图状态");
+      throw new Error('编辑历史不能回滚任务、素材或画布视图状态');
   const oldNodes = new Map(before.nodes.map(node => [node.id, node]));
   const newNodes = new Map(after.nodes.map(node => [node.id, node]));
   const affected = new Set<string>();
@@ -120,24 +120,24 @@ export function assertCanvasHistoryTransition(
         // Reinstating an absent saved locked node preserves its lock; existing
         // locks and existing locked parents may never be bypassed by history.
         if (oldNodes.has(ancestorId) && index.get(ancestorId)?.locked)
-          throw new Error("撤销或重做会修改已锁定的节点、分组或堆叠");
+          throw new Error('撤销或重做会修改已锁定的节点、分组或堆叠');
       }
   }
   for (const task of before.tasks) {
-    if (!["queued", "running"].includes(task.status)) continue;
+    if (!['queued', 'running'].includes(task.status)) continue;
     if ([task.nodeId, task.resultNodeId, ...(task.resultNodeIds ?? [])].some(id => id && protectedContext.has(id)))
-      throw new Error("撤销或重做涉及正在生成的节点，请等待完成或先取消任务");
+      throw new Error('撤销或重做涉及正在生成的节点，请等待完成或先取消任务');
   }
   // A container change also affects descendants with active transcription.
   for (const index of [oldNodes, newNodes])
     for (const node of index.values()) {
-      if (!["group", "stack"].includes(node.kind) && !affected.has(node.id)) {
+      if (!['group', 'stack'].includes(node.kind) && !affected.has(node.id)) {
         if (![...ancestors(node.id, index)].some(id => affected.has(id))) continue;
       } else if (!affected.has(node.id) && !protectedContext.has(node.id)) continue;
       if (protection.isNodeReserved?.(before.id, node.id))
-        throw new Error("撤销或重做涉及正在运行的节点（转写），请等待运行结束");
+        throw new Error('撤销或重做涉及正在运行的节点（转写），请等待运行结束');
     }
   for (const id of protectedContext)
     if (protection.isNodeReserved?.(before.id, id))
-      throw new Error("撤销或重做涉及正在运行的节点（转写），请等待运行结束");
+      throw new Error('撤销或重做涉及正在运行的节点（转写），请等待运行结束');
 }

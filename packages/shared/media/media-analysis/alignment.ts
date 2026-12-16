@@ -1,10 +1,10 @@
-import { fft } from "./beats";
+import { fft } from './beats';
 import {
   wordAlignmentOptionsSchema,
   spectralAlignmentOptionsSchema,
   type WordAlignmentOptions,
   type SpectralAlignmentOptions,
-} from "./options";
+} from './options';
 
 export interface AlignmentNear {
   start: number;
@@ -22,8 +22,8 @@ export interface AudioAlignment {
   offsetSeconds: number | null;
   /** Heuristic evidence strength [0,1], not a calibrated probability or frame-accuracy guarantee. */
   confidence: number;
-  status: "matched" | "ambiguous" | "no_match";
-  method: "spectral-envelope-correlation" | "word-time-consensus";
+  status: 'matched' | 'ambiguous' | 'no_match';
+  method: 'spectral-envelope-correlation' | 'word-time-consensus';
   resolutionSeconds: number;
   candidates: AudioAlignmentCandidate[];
   warning?: string;
@@ -47,7 +47,7 @@ export function median(values: number[]) {
 
 function checkNear(near?: AlignmentNear) {
   if (near && (!Number.isFinite(near.start) || !Number.isFinite(near.radius) || near.radius < 0))
-    throw Error("音频对齐 near 无效");
+    throw Error('音频对齐 near 无效');
 }
 
 /** SequenceMatcher's longest contiguous block, recursively before/after the
@@ -93,9 +93,9 @@ export function alignWordTimes(
   const policy = wordAlignmentOptionsSchema.parse(options);
   const norm = (text: string) =>
     text
-      .normalize("NFKC")
+      .normalize('NFKC')
       .toLowerCase()
-      .replace(/[^\p{L}]/gu, "");
+      .replace(/[^\p{L}]/gu, '');
   // Unspaced scripts (Chinese lines, Japanese) match per character, timed evenly across the word.
   const words = (input: AlignmentWord[]) =>
     input
@@ -107,7 +107,7 @@ export function alignWordTimes(
           w.end < w.start ||
           (index > 0 && w.start < input[index - 1].start)
         )
-          throw Error("词时间必须有效且按序");
+          throw Error('词时间必须有效且按序');
         return { ...w, text: norm(w.text), index };
       })
       .slice(policy.skipLeadingWords)
@@ -182,15 +182,15 @@ export function alignWordTimes(
       (first.medianAbsoluteDeviationSeconds ?? 0) > policy.maxDeviationSeconds);
   return {
     offsetSeconds: good ? first.offsetSeconds : null,
-    status: !good ? "no_match" : ambiguous ? "ambiguous" : "matched",
+    status: !good ? 'no_match' : ambiguous ? 'ambiguous' : 'matched',
     confidence: good ? clamp(first.score * (ambiguous ? policy.ambiguousConfidenceScale : 1)) : 0,
-    method: "word-time-consensus",
+    method: 'word-time-consensus',
     parameters: policy,
     resolutionSeconds: 0.02,
     candidates: distinct,
     ...(near ? { near } : {}),
     warning:
-      "ASR word times are estimates; resolution is not timing uncertainty. Leading-word exclusion and minimum sequence evidence follow parameters. Verify phonemes/lips before frame-accurate placement.",
+      'ASR word times are estimates; resolution is not timing uncertainty. Leading-word exclusion and minimum sequence evidence follow parameters. Verify phonemes/lips before frame-accurate placement.',
   };
 }
 
@@ -203,21 +203,21 @@ export function combineAudioAlignment(
   options: WordAlignmentOptions = {},
 ) {
   const policy = wordAlignmentOptionsSchema.parse(options);
-  const primary = wordEvidence && wordEvidence.status !== "no_match" ? wordEvidence : spectral;
+  const primary = wordEvidence && wordEvidence.status !== 'no_match' ? wordEvidence : spectral;
   const difference =
     wordEvidence?.offsetSeconds != null && spectral.offsetSeconds != null
       ? wordEvidence.offsetSeconds - spectral.offsetSeconds
       : null;
   const consistency = {
     status:
-      difference === null ? "unavailable" : Math.abs(difference) <= policy.consistencySeconds ? "agree" : "disagree",
+      difference === null ? 'unavailable' : Math.abs(difference) <= policy.consistencySeconds ? 'agree' : 'disagree',
     differenceSeconds: difference,
     toleranceSeconds: policy.consistencySeconds,
   };
   return {
     ...primary,
-    ...(consistency.status === "disagree"
-      ? { status: "ambiguous" as const, confidence: Math.min(primary.confidence, policy.disagreementConfidenceCap) }
+    ...(consistency.status === 'disagree'
+      ? { status: 'ambiguous' as const, confidence: Math.min(primary.confidence, policy.disagreementConfidenceCap) }
       : {}),
     spectral,
     wordEvidence,
@@ -270,16 +270,16 @@ export function alignPCM(
 ): AudioAlignment {
   checkNear(near);
   const policy = spectralAlignmentOptionsSchema.parse(options);
-  if (!Number.isFinite(sampleRate) || sampleRate < 1000) throw Error("音频对齐采样率无效");
+  if (!Number.isFinite(sampleRate) || sampleRate < 1000) throw Error('音频对齐采样率无效');
   for (const pcm of [source, reference])
-    for (const value of pcm) if (!Number.isFinite(value)) throw Error("音频包含无效采样值");
+    for (const value of pcm) if (!Number.isFinite(value)) throw Error('音频包含无效采样值');
   const hop = Math.max(1, Math.round(sampleRate * 0.01)),
     resolutionSeconds = hop / sampleRate;
   const result: AudioAlignment = {
     offsetSeconds: null,
     confidence: 0,
-    status: "no_match",
-    method: "spectral-envelope-correlation",
+    status: 'no_match',
+    method: 'spectral-envelope-correlation',
     parameters: policy,
     resolutionSeconds,
     candidates: [],
@@ -365,6 +365,6 @@ export function alignPCM(
   const separation = best.score - (second?.score ?? 0);
   result.offsetSeconds = best.offsetSeconds;
   result.confidence = clamp(best.score * Math.min(1, separation / policy.confidenceSeparation));
-  result.status = separation < policy.ambiguousSeparation ? "ambiguous" : "matched";
+  result.status = separation < policy.ambiguousSeparation ? 'ambiguous' : 'matched';
   return result;
 }

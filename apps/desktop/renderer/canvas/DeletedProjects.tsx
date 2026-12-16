@@ -1,20 +1,20 @@
-import { useEffect, useRef, useState } from "react";
-import { useDesktopCopy, useDesktopLanguage } from "../shared-ui/desktop-language";
-import type { NativeAPI } from "../../../../packages/shared/ipc/types";
+import { useEffect, useRef, useState } from 'react';
+import { useDesktopCopy, useDesktopLanguage } from '../shared-ui/desktop-language';
+import type { NativeAPI } from '../../../../packages/shared/ipc/types';
 
 /** The project trash: a collapsible list in the canvas project menu, or the full home "trash" view when `page` is set. */
 export function DeletedProjects({ onRefresh, page = false }: { onRefresh: () => void; page?: boolean }) {
   const text = useDesktopCopy().deletedProjects;
-  const locale = useDesktopLanguage()?.locale ?? "en";
-  const [deleted, setDeleted] = useState<Awaited<ReturnType<NativeAPI["listDeletedProjects"]>>>([]),
-    [notice, setNotice] = useState(""),
+  const locale = useDesktopLanguage()?.locale ?? 'en';
+  const [deleted, setDeleted] = useState<Awaited<ReturnType<NativeAPI['listDeletedProjects']>>>([]),
+    [notice, setNotice] = useState(''),
     [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const perform = async (action: () => Promise<void>) => {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
-    setNotice("");
+    setNotice('');
     try {
       await action();
     } catch (error) {
@@ -34,10 +34,10 @@ export function DeletedProjects({ onRefresh, page = false }: { onRefresh: () => 
       <button disabled={busy} onClick={() => void read()}>
         {text.refresh}
       </button>
-      {notice && <p role="alert">{text.failed(notice)}</p>}
-      {busy ? <p role="status">{text.working}</p> : !deleted.length && <p>{text.empty}</p>}
+      {notice && <p role='alert'>{text.failed(notice)}</p>}
+      {busy ? <p role='status'>{text.working}</p> : !deleted.length && <p>{text.empty}</p>}
       {deleted.map(entry => (
-        <div className="deleted-project-row" key={entry.id}>
+        <div className='deleted-project-row' key={entry.id}>
           <span>{entry.name}</span>
           <time dateTime={entry.deletedAt}>{new Date(entry.deletedAt).toLocaleDateString(locale)}</time>
           <button
@@ -57,10 +57,10 @@ export function DeletedProjects({ onRefresh, page = false }: { onRefresh: () => 
       ))}
     </>
   );
-  if (page) return <section className="deleted-projects deleted-projects-page">{body}</section>;
+  if (page) return <section className='deleted-projects deleted-projects-page'>{body}</section>;
   return (
     <details
-      className="deleted-projects"
+      className='deleted-projects'
       onToggle={event => {
         if (event.currentTarget.open) void read();
       }}

@@ -1,9 +1,9 @@
-import { useDesktopCopy } from "../shared-ui/desktop-language";
-import { useEffect, useRef, useState } from "react";
-import { PlatformCreditsButton } from "./PlatformCreditsButton";
-import { PlatformPanel } from "./PlatformPanel";
-import { Popover } from "../canvas/ui";
-import type { PlatformResult } from "../../../../packages/shared/ipc/platform";
+import { useDesktopCopy } from '../shared-ui/desktop-language';
+import { useEffect, useRef, useState } from 'react';
+import { PlatformCreditsButton } from './PlatformCreditsButton';
+import { PlatformPanel } from './PlatformPanel';
+import { Popover } from '../canvas/ui';
+import type { PlatformResult } from '../../../../packages/shared/ipc/platform';
 
 export function PlatformAccountDropdown({
   projectId,
@@ -26,7 +26,7 @@ export function PlatformAccountDropdown({
   return (
     <div
       ref={host}
-      className="platform-credits-anchor"
+      className='platform-credits-anchor'
       onPointerDown={event => event.stopPropagation()}
       onDoubleClick={event => event.stopPropagation()}
     >
@@ -42,8 +42,8 @@ export function PlatformAccountDropdown({
       {open && (
         <Popover
           label={copy.accountAndCredits}
-          role="dialog"
-          className="platform-account-dropdown"
+          role='dialog'
+          className='platform-account-dropdown'
           onClose={() => setOpen(false)}
         >
           <PlatformPanel

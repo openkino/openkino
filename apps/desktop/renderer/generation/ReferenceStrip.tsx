@@ -1,25 +1,25 @@
-import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { ArrowLeftRight, Plus, X } from "lucide-react";
-import type { GenerationReference, MediaAsset, Project } from "../../../../packages/shared/ipc/types";
-import { orderedReferences } from "../../../../packages/shared/domain/references";
-import { resultBatchForRoot } from "../../../../packages/shared/domain/result-batch";
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import type { Dispatch } from "../App";
-import { registerProjectDraft } from "../canvas/draft-registry";
-import { HoverPreviewBody, hoverMedia, hoverPreviewPosition, type HoverMedia } from "./reference-hover-preview";
-import { createReferencePointerSort, type ReferencePointerVisual } from "./reference-pointer-sort";
-import { KindIcon } from "../canvas/ui";
-import { useVideoPoster } from "../canvas/use-video-poster";
-import "./reference-strip.css";
+import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ArrowLeftRight, Plus, X } from 'lucide-react';
+import type { GenerationReference, MediaAsset, Project } from '../../../../packages/shared/ipc/types';
+import { orderedReferences } from '../../../../packages/shared/domain/references';
+import { resultBatchForRoot } from '../../../../packages/shared/domain/result-batch';
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import type { Dispatch } from '../App';
+import { registerProjectDraft } from '../canvas/draft-registry';
+import { HoverPreviewBody, hoverMedia, hoverPreviewPosition, type HoverMedia } from './reference-hover-preview';
+import { createReferencePointerSort, type ReferencePointerVisual } from './reference-pointer-sort';
+import { KindIcon } from '../canvas/ui';
+import { useVideoPoster } from '../canvas/use-video-poster';
+import './reference-strip.css';
 
 function VideoReferenceThumbnail({ asset }: { asset: MediaAsset }) {
   const poster = useVideoPoster(asset.id, asset.url);
-  return poster.status === "ready" && poster.url ? (
-    <img src={resolveMediaUrl(poster.url)} alt="" draggable={false} />
+  return poster.status === 'ready' && poster.url ? (
+    <img src={resolveMediaUrl(poster.url)} alt='' draggable={false} />
   ) : (
-    <KindIcon kind="video" size={18} />
+    <KindIcon kind='video' size={18} />
   );
 }
 
@@ -61,7 +61,7 @@ function blocked(project: Project, nodeId: string) {
     project.tasks.some(
       task =>
         (task.nodeId === nodeId || task.resultNodeId === nodeId) &&
-        (task.status === "queued" || task.status === "running"),
+        (task.status === 'queued' || task.status === 'running'),
     )
   );
 }
@@ -84,7 +84,7 @@ function inputIdentity(project: Project, nodeId: string) {
         reference.sourceMemberId ?? null,
         reference.assetId ?? null,
         source?.kind ?? null,
-        source?.kind === "text" ? (source.text ?? "") : null,
+        source?.kind === 'text' ? (source.text ?? '') : null,
       ];
     }),
   ]);
@@ -206,7 +206,7 @@ export function ReferenceStrip({
         source,
         asset,
         reference?.sourceMemberId
-          ? `${source.title} · ${byId.get(reference.sourceMemberId)?.title ?? t("reference.invalidVersion")}`
+          ? `${source.title} · ${byId.get(reference.sourceMemberId)?.title ?? t('reference.invalidVersion')}`
           : source.title,
         reference?.text,
       );
@@ -266,17 +266,17 @@ export function ReferenceStrip({
       if (event.target !== focusRequest.current?.element) relinquishFocus();
     };
     const focusTraversal = (event: KeyboardEvent) => {
-      if (event.key === "Tab") relinquishFocus();
-      if (event.key === "Escape") hidePreview();
+      if (event.key === 'Tab') relinquishFocus();
+      if (event.key === 'Escape') hidePreview();
     };
-    document.addEventListener("pointerdown", relinquishFocus, true);
-    document.addEventListener("focusin", focusChanged, true);
-    document.addEventListener("keydown", focusTraversal, true);
-    window.addEventListener("blur", relinquishFocus);
-    window.addEventListener("blur", hidePreview);
-    window.addEventListener("resize", hidePreview);
+    document.addEventListener('pointerdown', relinquishFocus, true);
+    document.addEventListener('focusin', focusChanged, true);
+    document.addEventListener('keydown', focusTraversal, true);
+    window.addEventListener('blur', relinquishFocus);
+    window.addEventListener('blur', hidePreview);
+    window.addEventListener('resize', hidePreview);
     // Capture catches scrolls from both the reference strip and any ancestor.
-    window.addEventListener("scroll", hidePreview, true);
+    window.addEventListener('scroll', hidePreview, true);
     // Native events invalidate a drag/read immediately, even before React
     // renders a project switch (including switch-away-and-back in one tick).
     const remove = window.studio.onProject?.(next => {
@@ -300,13 +300,13 @@ export function ReferenceStrip({
       drag.current = undefined;
       pointerSort.current?.cancel();
       relinquishFocus();
-      document.removeEventListener("pointerdown", relinquishFocus, true);
-      document.removeEventListener("focusin", focusChanged, true);
-      document.removeEventListener("keydown", focusTraversal, true);
-      window.removeEventListener("blur", relinquishFocus);
-      window.removeEventListener("blur", hidePreview);
-      window.removeEventListener("resize", hidePreview);
-      window.removeEventListener("scroll", hidePreview, true);
+      document.removeEventListener('pointerdown', relinquishFocus, true);
+      document.removeEventListener('focusin', focusChanged, true);
+      document.removeEventListener('keydown', focusTraversal, true);
+      window.removeEventListener('blur', relinquishFocus);
+      window.removeEventListener('blur', hidePreview);
+      window.removeEventListener('resize', hidePreview);
+      window.removeEventListener('scroll', hidePreview, true);
       remove?.();
     };
   }, []);
@@ -342,7 +342,7 @@ export function ReferenceStrip({
     if (request.current) return;
     if (!isCurrent(intent)) {
       if (scope.current.alive && latest.current.project.id === intent.projectId)
-        latest.current.notify(latest.current.t("reference.reorderChanged"));
+        latest.current.notify(latest.current.t('reference.reorderChanged'));
       return;
     }
     const token = {};
@@ -360,7 +360,7 @@ export function ReferenceStrip({
       const fresh = await window.studio.loadProject();
       if (!isCurrent(intent) || inputIdentity(fresh, intent.nodeId) !== intent.identity) {
         if (scope.current.alive && latest.current.project.id === intent.projectId)
-          latest.current.notify(latest.current.t("reference.reorderStale"));
+          latest.current.notify(latest.current.t('reference.reorderStale'));
         return;
       }
       const focused = document.activeElement;
@@ -379,11 +379,11 @@ export function ReferenceStrip({
       const saved = await save();
       if (!saved || saved.id !== intent.projectId || !matches(saved)) {
         if (scope.current.alive && latest.current.project.id === intent.projectId)
-          latest.current.notify(latest.current.t("reference.reorderFailed"));
+          latest.current.notify(latest.current.t('reference.reorderFailed'));
       } else acknowledged = true;
     } catch {
       if (scope.current.alive && latest.current.project.id === intent.projectId)
-        latest.current.notify(latest.current.t("reference.reorderFailed"));
+        latest.current.notify(latest.current.t('reference.reorderFailed'));
     } finally {
       if (!acknowledged && focusRequest.current?.token === token) focusRequest.current = undefined;
       if (request.current === token) request.current = undefined;
@@ -398,7 +398,7 @@ export function ReferenceStrip({
   const reorder = (intent: Intent, edgeIds: string[]) =>
     latest.current.dispatch(
       {
-        type: "reorder_references",
+        type: 'reorder_references',
         nodeId: intent.nodeId,
         edgeIds,
         expectedEdgeIds: intent.edgeIds,
@@ -419,7 +419,7 @@ export function ReferenceStrip({
     const save = () =>
       onRemove
         ? onRemove(reference)
-        : dispatch({ type: "delete_edges", ids: [reference.edgeId] }, { projectId: project.id });
+        : dispatch({ type: 'delete_edges', ids: [reference.edgeId] }, { projectId: project.id });
     const intent = begin(reference.edgeId);
     if (intent)
       return writeReferenceOrder(
@@ -434,6 +434,7 @@ export function ReferenceStrip({
           );
         },
       );
+    return undefined;
   };
 
   const activationTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -449,8 +450,8 @@ export function ReferenceStrip({
       onActivateReference?.(
         reference,
         reference.sourceMemberId
-          ? `${byId.get(reference.sourceNodeId)?.title ?? t("reference.expired")} · ${byId.get(reference.sourceMemberId)?.title ?? t("reference.invalidVersion")}`
-          : (byId.get(reference.sourceNodeId)?.title ?? t("reference.expired")),
+          ? `${byId.get(reference.sourceNodeId)?.title ?? t('reference.expired')} · ${byId.get(reference.sourceMemberId)?.title ?? t('reference.invalidVersion')}`
+          : (byId.get(reference.sourceNodeId)?.title ?? t('reference.expired')),
       );
   };
   const scheduleActivation = (intent: Intent) => {
@@ -474,7 +475,7 @@ export function ReferenceStrip({
         void pointerCallbacks.current.move(intent, targetId);
       },
       click: (intent, anchor, pointerType) => {
-        if (pointerType !== "touch") pointerCallbacks.current.showPreview(intent.edgeId, anchor);
+        if (pointerType !== 'touch') pointerCallbacks.current.showPreview(intent.edgeId, anchor);
         pointerCallbacks.current.activate(intent);
       },
     });
@@ -501,15 +502,15 @@ export function ReferenceStrip({
     ? [
         refs.find(
           reference =>
-            reference.role === "first-frame" &&
-            Boolean(reference.assetId && project.assets[reference.assetId]?.kind === "image"),
+            reference.role === 'first-frame' &&
+            Boolean(reference.assetId && project.assets[reference.assetId]?.kind === 'image'),
         ),
         ...(frameSlots.count === 2
           ? [
               refs.find(
                 reference =>
-                  reference.role === "last-frame" &&
-                  Boolean(reference.assetId && project.assets[reference.assetId]?.kind === "image"),
+                  reference.role === 'last-frame' &&
+                  Boolean(reference.assetId && project.assets[reference.assetId]?.kind === 'image'),
               ),
             ]
           : []),
@@ -519,7 +520,7 @@ export function ReferenceStrip({
     ? refs.filter(
         reference =>
           !frames.includes(reference) &&
-          !(reference.role === "reference" && byId.get(reference.sourceNodeId)?.kind === "text"),
+          !(reference.role === 'reference' && byId.get(reference.sourceNodeId)?.kind === 'text'),
       )
     : [];
   const slots = frameSlots ? [...frames, ...extraReferences] : refs;
@@ -527,10 +528,10 @@ export function ReferenceStrip({
     frameSlots?.count === 2 && !!frameSlots.onSwap && extraReferences.length === 0 && frames.every(Boolean);
   const swap = frameSlots?.count === 2 && (
     <button
-      type="button"
-      className="reference-strip-swap"
-      aria-label={t("reference.swap")}
-      title={t("reference.swap")}
+      type='button'
+      className='reference-strip-swap'
+      aria-label={t('reference.swap')}
+      title={t('reference.swap')}
       disabled={unavailable || !canSwap}
       onClick={() => {
         const [first, last] = frames;
@@ -541,8 +542,8 @@ export function ReferenceStrip({
           void writeReferenceOrder(intent, edgeIds, frameSlots.onSwap, saved => {
             const savedRefs = orderedReferences(saved, intent.nodeId);
             return (
-              savedRefs.some(reference => reference.edgeId === first.edgeId && reference.role === "last-frame") &&
-              savedRefs.some(reference => reference.edgeId === last.edgeId && reference.role === "first-frame")
+              savedRefs.some(reference => reference.edgeId === first.edgeId && reference.role === 'last-frame') &&
+              savedRefs.some(reference => reference.edgeId === last.edgeId && reference.role === 'first-frame')
             );
           });
       }}
@@ -554,9 +555,9 @@ export function ReferenceStrip({
   return (
     <div
       ref={strip}
-      className="reference-strip"
-      role="group"
-      aria-label={frameSlots ? t("reference.frameSlots") : t("reference.order")}
+      className='reference-strip'
+      role='group'
+      aria-label={frameSlots ? t('reference.frameSlots') : t('reference.order')}
       aria-busy={pending}
       data-frame-slots={frameSlots?.count}
       data-pointer-sorting={!!pointerVisual || undefined}
@@ -579,27 +580,27 @@ export function ReferenceStrip({
         setOver(undefined);
       }}
     >
-      <span id={descriptionId} className="reference-strip-description">
-        {frameSlots ? t("reference.frameHelp") : t("reference.sortHelp")}
-        {pending ? t("reference.savingOrder") : ""}
-        {onLocateReference ? t("reference.locateHelp") : ""}
+      <span id={descriptionId} className='reference-strip-description'>
+        {frameSlots ? t('reference.frameHelp') : t('reference.sortHelp')}
+        {pending ? t('reference.savingOrder') : ''}
+        {onLocateReference ? t('reference.locateHelp') : ''}
       </span>
       {slots.map((reference, index) => {
         const label =
           frameSlots && index < frameSlots.count
             ? index === 0
-              ? t("reference.first")
-              : t("reference.last")
-            : t("reference.numbered", { number: index + 1 });
+              ? t('reference.first')
+              : t('reference.last')
+            : t('reference.numbered', { number: index + 1 });
         if (!reference)
           return (
             <Fragment key={`empty-${index}`}>
               {index === 1 && swap}
               <button
-                type="button"
-                className="reference-strip-empty"
-                aria-label={t("reference.addSlot", { label })}
-                title={t("reference.chooseSlot", { label: label.toLocaleLowerCase() })}
+                type='button'
+                className='reference-strip-empty'
+                aria-label={t('reference.addSlot', { label })}
+                title={t('reference.chooseSlot', { label: label.toLocaleLowerCase() })}
                 disabled={unavailable}
                 onClick={() => {
                   if (!request.current) frameSlots?.onAdd(index as 0 | 1);
@@ -612,27 +613,27 @@ export function ReferenceStrip({
         const source = byId.get(reference.sourceNodeId);
         const asset = reference.assetId ? project.assets[reference.assetId] : undefined;
         const imageNumber =
-          asset?.kind === "image"
-            ? slots.slice(0, index + 1).filter(item => item?.assetId && project.assets[item.assetId]?.kind === "image")
+          asset?.kind === 'image'
+            ? slots.slice(0, index + 1).filter(item => item?.assetId && project.assets[item.assetId]?.kind === 'image')
                 .length
             : undefined;
         const title = reference.sourceMemberId
-          ? `${source?.title ?? t("reference.expired")} · ${byId.get(reference.sourceMemberId)?.title ?? t("reference.invalidVersion")}`
-          : (source?.title ?? t("reference.expired"));
+          ? `${source?.title ?? t('reference.expired')} · ${byId.get(reference.sourceMemberId)?.title ?? t('reference.invalidVersion')}`
+          : (source?.title ?? t('reference.expired'));
         return (
           <Fragment key={reference.edgeId}>
             {index === 1 && swap}
             <div
-              className="reference-strip-item"
+              className='reference-strip-item'
               onPointerEnter={event => {
-                const anchor = event.currentTarget.querySelector<HTMLButtonElement>(".reference-strip-handle");
+                const anchor = event.currentTarget.querySelector<HTMLButtonElement>('.reference-strip-handle');
                 if (anchor) showPreview(reference.edgeId, anchor);
               }}
               onPointerLeave={() => hidePreview()}
             >
               <button
-                type="button"
-                className="reference-strip-handle"
+                type='button'
+                className='reference-strip-handle'
                 data-reference-kind={source?.kind}
                 data-reference-edge-id={reference.edgeId}
                 data-reference-member-id={reference.sourceMemberId}
@@ -641,11 +642,11 @@ export function ReferenceStrip({
                 aria-label={`${label}：${title}`}
                 title={
                   onLocateReference
-                    ? t("reference.locateTitle", { title })
+                    ? t('reference.locateTitle', { title })
                     : reference.sourceMemberId
-                      ? t("reference.fixed", { title })
+                      ? t('reference.fixed', { title })
                       : imageNumber
-                        ? t("reference.imageNumber", { number: imageNumber, title })
+                        ? t('reference.imageNumber', { number: imageNumber, title })
                         : undefined
                 }
                 aria-describedby={
@@ -694,7 +695,7 @@ export function ReferenceStrip({
                       ? resultBatchForRoot(snapshot, current.sourceNodeId)?.members[current.sourceOutputIndex]?.id
                       : current?.sourceNodeId;
                   if (!id || !latest.current.project.nodes.some(item => item.id === id)) {
-                    notify(t("reference.locateUnavailable"));
+                    notify(t('reference.locateUnavailable'));
                     return;
                   }
                   hidePreview();
@@ -724,14 +725,14 @@ export function ReferenceStrip({
                     return;
                   }
                   drag.current = intent;
-                  event.dataTransfer.effectAllowed = "move";
-                  event.dataTransfer.setData("application/x-studio-reference", reference.edgeId);
+                  event.dataTransfer.effectAllowed = 'move';
+                  event.dataTransfer.setData('application/x-studio-reference', reference.edgeId);
                 }}
                 onDragOver={event => {
                   event.preventDefault();
                   event.stopPropagation();
                   if (!frameSlots && drag.current && !unavailable && isCurrent(drag.current)) {
-                    event.dataTransfer.dropEffect = "move";
+                    event.dataTransfer.dropEffect = 'move';
                     setOver(reference.edgeId);
                   }
                 }}
@@ -746,10 +747,10 @@ export function ReferenceStrip({
                 onKeyDown={event => {
                   event.stopPropagation();
                   if (pointerSort.current?.active) {
-                    if (event.altKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) event.preventDefault();
+                    if (event.altKey && ['ArrowLeft', 'ArrowRight'].includes(event.key)) event.preventDefault();
                     return;
                   }
-                  if (!event.altKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+                  if (!event.altKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
                   event.preventDefault();
                   if (
                     frameSlots ||
@@ -760,25 +761,25 @@ export function ReferenceStrip({
                     event.ctrlKey
                   )
                     return;
-                  const target = refs[index + (event.key === "ArrowLeft" ? -1 : 1)];
+                  const target = refs[index + (event.key === 'ArrowLeft' ? -1 : 1)];
                   const intent = target && begin(reference.edgeId);
                   if (intent) void move(intent, target.edgeId);
                 }}
               >
-                {asset?.kind === "image" ? (
-                  <img src={resolveMediaUrl(asset.url)} alt="" draggable={false} />
-                ) : asset?.kind === "video" ? (
+                {asset?.kind === 'image' ? (
+                  <img src={resolveMediaUrl(asset.url)} alt='' draggable={false} />
+                ) : asset?.kind === 'video' ? (
                   <VideoReferenceThumbnail asset={asset} />
                 ) : (
-                  <KindIcon kind={source?.kind ?? "image"} size={18} />
+                  <KindIcon kind={source?.kind ?? 'image'} size={18} />
                 )}
                 {imageNumber !== undefined && (
-                  <span className="reference-strip-number" aria-hidden="true">
+                  <span className='reference-strip-number' aria-hidden='true'>
                     {imageNumber}
                   </span>
                 )}
                 {reference.sourceMemberId && (
-                  <span className="reference-strip-version" aria-hidden="true">
+                  <span className='reference-strip-version' aria-hidden='true'>
                     {project.nodes
                       .filter(item => item.stackId === source?.id)
                       .findIndex(item => item.id === reference.sourceMemberId) + 1}
@@ -786,12 +787,12 @@ export function ReferenceStrip({
                 )}
               </button>
               <button
-                type="button"
-                className="reference-strip-remove"
+                type='button'
+                className='reference-strip-remove'
                 aria-label={
-                  frameSlots ? t("reference.removeSlot", { label, title }) : t("reference.removeItem", { title })
+                  frameSlots ? t('reference.removeSlot', { label, title }) : t('reference.removeItem', { title })
                 }
-                title={t("reference.remove")}
+                title={t('reference.remove')}
                 disabled={unavailable}
                 onClick={() => void remove(reference)}
               >
@@ -802,26 +803,26 @@ export function ReferenceStrip({
         );
       })}
       {frameSlots && extraReferences.length > 0 && (
-        <span role="status" className="reference-strip-overflow">
-          {t("reference.unassigned")}
+        <span role='status' className='reference-strip-overflow'>
+          {t('reference.unassigned')}
         </span>
       )}
       {pointerVisual &&
         draggedReference &&
         createPortal(
           <div
-            className="reference-strip-drag-preview"
+            className='reference-strip-drag-preview'
             data-composer-kind={byId.get(nodeId)?.kind}
             data-reference-kind={draggedSource?.kind}
-            aria-hidden="true"
+            aria-hidden='true'
             style={{ left: pointerVisual.left, top: pointerVisual.top }}
           >
-            {draggedAsset?.kind === "image" ? (
-              <img src={resolveMediaUrl(draggedAsset.url)} alt="" draggable={false} />
-            ) : draggedAsset?.kind === "video" ? (
+            {draggedAsset?.kind === 'image' ? (
+              <img src={resolveMediaUrl(draggedAsset.url)} alt='' draggable={false} />
+            ) : draggedAsset?.kind === 'video' ? (
               <VideoReferenceThumbnail asset={draggedAsset} />
             ) : (
-              <KindIcon kind={draggedSource?.kind ?? "image"} size={18} />
+              <KindIcon kind={draggedSource?.kind ?? 'image'} size={18} />
             )}
           </div>,
           document.body,
@@ -830,8 +831,8 @@ export function ReferenceStrip({
         createPortal(
           <div
             id={previewId}
-            role="tooltip"
-            className="reference-strip-preview"
+            role='tooltip'
+            className='reference-strip-preview'
             style={{
               left: visiblePreview.left,
               top: visiblePreview.top,

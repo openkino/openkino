@@ -25,7 +25,7 @@
   outline: none;
 }
 .reference-node-hit::after {
-  content: "";
+  content: '';
   position: absolute;
   inset: 27px 0 0;
   border-radius: var(--canvas-card-radius, 14px);
@@ -37,7 +37,7 @@
   outline: 1.5px solid var(--selected, var(--ok-n300));
 }
 .reference-node-ineligible,
-.reference-node-hit[aria-disabled="true"] {
+.reference-node-hit[aria-disabled='true'] {
   cursor: default;
 }
 .reference-node-check {
@@ -88,7 +88,7 @@
 }
 .input-reference-stack-members > button:hover,
 .input-reference-stack-members > button:focus-visible,
-.input-reference-stack-members > button[aria-pressed="true"] {
+.input-reference-stack-members > button[aria-pressed='true'] {
   background: var(--ok-n750);
 }
 .input-reference-stack-members > button:disabled {

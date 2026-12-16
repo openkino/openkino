@@ -55,7 +55,7 @@
   background: var(--ok-n800);
   cursor: pointer;
 }
-.doodle-toolbar button[aria-pressed="true"] {
+.doodle-toolbar button[aria-pressed='true'] {
   background: var(--ok-n050);
   color: var(--ok-n900);
 }
@@ -63,17 +63,17 @@
   opacity: 0.35;
   cursor: default;
 }
-.doodle-toolbar input[type="range"] {
+.doodle-toolbar input[type='range'] {
   width: 80px;
 }
-.doodle-toolbar input[type="color"] {
+.doodle-toolbar input[type='color'] {
   width: 30px;
   height: 28px;
   padding: 0;
   border: 0;
   background: transparent;
 }
-.doodle-toolbar input[type="text"] {
+.doodle-toolbar input[type='text'] {
   width: 180px;
   padding: 6px;
   background: var(--ok-n975);
@@ -113,14 +113,14 @@
   padding: 0;
   border: 2px solid transparent;
 }
-.doodle-color-menu > button[aria-pressed="true"] {
+.doodle-color-menu > button[aria-pressed='true'] {
   border-color: var(--ok-n350);
 }
 .doodle-color-menu > label {
   grid-column: 1/-1;
   font-size: 12px;
 }
-.doodle-color-menu input[type="text"] {
+.doodle-color-menu input[type='text'] {
   width: 104px;
   box-sizing: border-box;
 }
@@ -130,9 +130,9 @@
   gap: 4px;
   white-space: nowrap;
 }
-.doodle-toolbar input[type="checkbox"],
-.image-transform-controls input[type="checkbox"],
-.image-editor-pixels input[type="checkbox"] {
+.doodle-toolbar input[type='checkbox'],
+.image-transform-controls input[type='checkbox'],
+.image-editor-pixels input[type='checkbox'] {
   width: 14px;
   height: 14px;
   margin: 0;
@@ -191,7 +191,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.doodle-layer-list button[aria-pressed="true"] {
+.doodle-layer-list button[aria-pressed='true'] {
   border-color: var(--ok-n350);
   background: var(--ok-hover-strong);
 }
@@ -214,7 +214,7 @@
 .doodle-layers {
   overflow-y: auto;
 }
-.doodle-layers [role="alert"] {
+.doodle-layers [role='alert'] {
   color: #fca5a5;
 }
 .image-editor button,
@@ -241,7 +241,7 @@
   border-radius: var(--ok-radius-control);
   cursor: pointer;
 }
-.image-transform-controls button[aria-pressed="true"] {
+.image-transform-controls button[aria-pressed='true'] {
   background: var(--ok-n050);
   color: var(--ok-n900);
 }
@@ -345,7 +345,7 @@
   touch-action: none;
 }
 .image-editor-handle::before {
-  content: "";
+  content: '';
   position: absolute;
   inset: -7px;
 }

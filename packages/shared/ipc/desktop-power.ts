@@ -1,6 +1,6 @@
-import { z } from "zod";
+import { z } from 'zod';
 
-export const desktopPowerCommandSchema = z.object({ action: z.enum(["status", "enable", "disable"]) }).strict();
+export const desktopPowerCommandSchema = z.object({ action: z.enum(['status', 'enable', 'disable']) }).strict();
 export type DesktopPowerCommand = z.infer<typeof desktopPowerCommandSchema>;
 export interface DesktopPowerStatus {
   supported: boolean;
@@ -10,7 +10,7 @@ export interface DesktopPowerStatus {
   previouslyEnabled: boolean;
 }
 export interface DesktopPowerReceipt {
-  state: "active" | "stopped" | "failed";
+  state: 'active' | 'stopped' | 'failed';
   previouslyEnabled: boolean;
   error?: string;
 }

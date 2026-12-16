@@ -1,24 +1,24 @@
-import { createHash, randomBytes } from "node:crypto";
-import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import path from "node:path";
-import { CreativeSkills } from "./creative-skills";
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import path from 'node:path';
+import { CreativeSkills } from './creative-skills';
 
 /** Which skill directories in a root OpenKino wrote, by content hash: only those are ever replaced or removed. */
-export const SKILL_MANIFEST = ".openkino-desktop-skills.json";
+export const SKILL_MANIFEST = '.openkino-desktop-skills.json';
 type Manifest = { schemaVersion: 1; skills: Record<string, string> };
 export type SkillFiles = Record<string, Record<string, Buffer>>;
 
 const skillHash = (files: Record<string, Buffer>) => {
-  const hash = createHash("sha256");
+  const hash = createHash('sha256');
   for (const [file, bytes] of Object.entries(files).sort(([a], [b]) => a.localeCompare(b)))
     hash.update(JSON.stringify([file, bytes.length])).update(bytes);
-  return hash.digest("hex");
+  return hash.digest('hex');
 };
 
-async function readTree(directory: string, prefix = ""): Promise<Record<string, Buffer>> {
+async function readTree(directory: string, prefix = ''): Promise<Record<string, Buffer>> {
   const files: Record<string, Buffer> = {};
-  const currentDir = prefix ? path.join(directory, ...prefix.split("/")) : directory;
+  const currentDir = prefix ? path.join(directory, ...prefix.split('/')) : directory;
   for (const entry of await readdir(currentDir, { withFileTypes: true })) {
     // Always use forward-slash keys so hashes match openkinoSkillFiles() on Windows too.
     const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
@@ -32,7 +32,7 @@ const exists = (directory: string) =>
   readdir(directory).then(
     () => true,
     error => {
-      if (error.code === "ENOENT") return false;
+      if (error.code === 'ENOENT') return false;
       throw error;
     },
   );
@@ -47,8 +47,8 @@ export async function openkinoSkillFiles(source?: string): Promise<SkillFiles> {
   const skills: SkillFiles = {};
   for (const skill of registry.skills) skills[skill.id] = {};
   for (const [file, bytes] of Object.entries(resources)) {
-    const [id, ...rest] = file.split("/");
-    if (skills[id!] && rest.length) skills[id!]![rest.join("/")] = bytes;
+    const [id, ...rest] = file.split('/');
+    if (skills[id] && rest.length) skills[id][rest.join('/')] = bytes;
   }
   return skills;
 }
@@ -78,10 +78,10 @@ export function syncSkills(root: string, skills: SkillFiles) {
 async function syncSkillsSerial(root: string, skills: SkillFiles) {
   await mkdir(root, { recursive: true });
   const manifestPath = path.join(root, SKILL_MANIFEST);
-  const old: Manifest = await readFile(manifestPath, "utf8").then(
+  const old: Manifest = await readFile(manifestPath, 'utf8').then(
     text => JSON.parse(text),
     error => {
-      if (error.code === "ENOENT") return { schemaVersion: 1, skills: {} };
+      if (error.code === 'ENOENT') return { schemaVersion: 1, skills: {} };
       throw error;
     },
   );
@@ -103,7 +103,7 @@ async function syncSkillsSerial(root: string, skills: SkillFiles) {
         continue;
       }
     }
-    const temporary = path.join(root, `.${id}.openkino-${process.pid}-${randomBytes(4).toString("hex")}.tmp`);
+    const temporary = path.join(root, `.${id}.openkino-${process.pid}-${randomBytes(4).toString('hex')}.tmp`);
     await rm(temporary, { recursive: true, force: true });
     for (const [file, bytes] of Object.entries(files)) {
       await mkdir(path.dirname(path.join(temporary, file)), { recursive: true });
@@ -122,13 +122,13 @@ async function syncSkillsSerial(root: string, skills: SkillFiles) {
       removed.push(id);
     } else next.skills[id] = old.skills[id];
   }
-  await writeFile(manifestPath, JSON.stringify(next, null, 2) + "\n");
+  await writeFile(manifestPath, JSON.stringify(next, null, 2) + '\n');
   return { written, removed };
 }
 
 /** The user-level skill directories OpenKino installs into: Codex (and other agents) read ~/.agents/skills, Claude Code its config dir, Antigravity ~/.gemini/config/skills. */
 export const userSkillRoots = (env: NodeJS.ProcessEnv = process.env, home = homedir()) => [
-  path.join(home, ".agents", "skills"),
-  path.join(env.CLAUDE_CONFIG_DIR ?? path.join(home, ".claude"), "skills"),
-  path.join(home, ".gemini", "config", "skills"),
+  path.join(home, '.agents', 'skills'),
+  path.join(env.CLAUDE_CONFIG_DIR ?? path.join(home, '.claude'), 'skills'),
+  path.join(home, '.gemini', 'config', 'skills'),
 ];

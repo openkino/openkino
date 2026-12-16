@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { Check, ChevronLeft, ChevronRight, LoaderCircle, X } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { Check, ChevronLeft, ChevronRight, LoaderCircle, X } from 'lucide-react';
 import type {
   AgentChatActions,
   AgentElicitation,
@@ -7,13 +7,13 @@ import type {
   AgentElicitationField,
   AgentElicitationValue,
   AgentFormOption,
-} from "../../../../packages/shared/ipc/agent-chat-contract";
-import { replyFormExtensions } from "../../../../packages/shared/ipc/agent-reply-form";
-import { pickWebFilePaths } from "../canvas/web-file-picker";
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import type { DesktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
+} from '../../../../packages/shared/ipc/agent-chat-contract';
+import { replyFormExtensions } from '../../../../packages/shared/ipc/agent-reply-form';
+import { pickWebFilePaths } from '../canvas/web-file-picker';
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import type { DesktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
 
-type Kind = "single" | "multi" | "text" | "number" | "boolean" | "preview" | "files";
+type Kind = 'single' | 'multi' | 'text' | 'number' | 'boolean' | 'preview' | 'files';
 interface Option extends AgentFormOption {
   description?: string;
 }
@@ -41,39 +41,39 @@ interface CodexMeta {
 }
 const codexMeta = (field: AgentElicitationField) => (field._meta?.codex ?? {}) as CodexMeta;
 
-const OTHER = "\u0000other";
+const OTHER = '\u0000other';
 /** Codex's escape-hatch options; the paired note field is what the user actually fills in. */
-const CODEX_OTHER_VALUES = ["Other", "None of the above"];
-const CODEX_WORKING_NOTICE = "Codex keeps working while you answer. An answer sent after it finishes is not delivered.";
+const CODEX_OTHER_VALUES = ['Other', 'None of the above'];
+const CODEX_WORKING_NOTICE = 'Codex keeps working while you answer. An answer sent after it finishes is not delivered.';
 
 const optionsOf = (field: AgentElicitationField): Option[] => {
-  if (field.type === "preview" || field.type === "files") return field.options;
-  if (field.type === "string")
+  if (field.type === 'preview' || field.type === 'files') return field.options;
+  if (field.type === 'string')
     return (
       field.oneOf?.map(o => ({ value: o.const, label: o.title ?? o.const, description: o.description })) ??
       field.enum?.map(v => ({ value: v, label: v })) ??
       []
     );
-  if (field.type === "array")
+  if (field.type === 'array')
     return (
       field.items.anyOf?.map(o => ({ value: o.const, label: o.title ?? o.const, description: o.description })) ??
       field.items.enum?.map(v => ({ value: v, label: v })) ??
       []
     );
-  if (field.type === "boolean")
+  if (field.type === 'boolean')
     return [
-      { value: "true", label: "true" },
-      { value: "false", label: "false" },
+      { value: 'true', label: 'true' },
+      { value: 'false', label: 'false' },
     ];
   return [];
 };
 
 const kindOf = (field: AgentElicitationField): Kind => {
-  if (field.type === "preview" || field.type === "files") return field.type;
-  if (field.type === "array") return "multi";
-  if (field.type === "boolean") return "boolean";
-  if (field.type === "number" || field.type === "integer") return "number";
-  return optionsOf(field).length ? "single" : "text";
+  if (field.type === 'preview' || field.type === 'files') return field.type;
+  if (field.type === 'array') return 'multi';
+  if (field.type === 'boolean') return 'boolean';
+  if (field.type === 'number' || field.type === 'integer') return 'number';
+  return optionsOf(field).length ? 'single' : 'text';
 };
 
 /** `question_<n>` + `question_<n>_custom` (Claude) or `<id>` + `<id>_note` (Codex) is one question (options + "other" input); every other field stands alone. */
@@ -84,11 +84,11 @@ export function toQuestions(elicitation: AgentElicitation): Question[] {
     const previous = questions.at(-1);
     if (
       previous &&
-      previous.kind !== "preview" &&
-      previous.kind !== "files" &&
+      previous.kind !== 'preview' &&
+      previous.kind !== 'files' &&
       !previous.otherKey &&
-      field.type === "string" &&
-      (codexMeta(field).role === "user_note" || key === `${previous.key}_custom` || key === `${previous.key}_note`)
+      field.type === 'string' &&
+      (codexMeta(field).role === 'user_note' || key === `${previous.key}_custom` || key === `${previous.key}_note`)
     ) {
       previous.otherKey = key;
       previous.secret ||= !!codexMeta(field).isSecret;
@@ -96,7 +96,7 @@ export function toQuestions(elicitation: AgentElicitation): Question[] {
     }
     const options = optionsOf(field);
     const otherValue =
-      field.type === "preview" || field.type === "files"
+      field.type === 'preview' || field.type === 'files'
         ? undefined
         : options.find(o => CODEX_OTHER_VALUES.includes(o.value))?.value;
     questions.push({
@@ -108,16 +108,16 @@ export function toQuestions(elicitation: AgentElicitation): Question[] {
       otherValue,
       required: required.includes(key),
       secret: !!codexMeta(field).isSecret,
-      integer: field.type === "integer",
-      multiple: field.type === "preview" || field.type === "files" ? field.multiple : field.type === "array",
-      min: field.type === "number" || field.type === "integer" ? field.minimum : undefined,
-      max: field.type === "number" || field.type === "integer" ? field.maximum : undefined,
+      integer: field.type === 'integer',
+      multiple: field.type === 'preview' || field.type === 'files' ? field.multiple : field.type === 'array',
+      min: field.type === 'number' || field.type === 'integer' ? field.minimum : undefined,
+      max: field.type === 'number' || field.type === 'integer' ? field.maximum : undefined,
     });
   }
   // Without a note field there is nowhere to type, so the escape-hatch option stays a plain option.
   for (const q of questions) {
     if (q.otherValue && !q.otherKey) {
-      const field = properties[q.key]!;
+      const field = properties[q.key];
       q.options = optionsOf(field);
       q.otherValue = undefined;
     }
@@ -125,22 +125,22 @@ export function toQuestions(elicitation: AgentElicitation): Question[] {
   // A lone question is asked by `message`; with several, `message` is adapter boilerplate and each field carries its own question text.
   if (questions.length === 1 && elicitation.message !== CODEX_WORKING_NOTICE) {
     const [only] = questions;
-    only!.label = only!.label ?? (only!.heading === elicitation.message ? undefined : only!.heading);
-    only!.heading = elicitation.message;
+    only.label = only.label ?? (only.heading === elicitation.message ? undefined : only.heading);
+    only.heading = elicitation.message;
   }
   return questions;
 }
 
 /** The user's text for a question, trimmed: the one value both `required` and the reply are judged on. */
-const textOf = (others: Record<string, string>, q: Question) => others[q.key]?.trim() ?? "";
+const textOf = (others: Record<string, string>, q: Question) => others[q.key]?.trim() ?? '';
 
 const numberError = (q: Question, text: string): DesktopMessage | undefined => {
-  if (q.kind !== "number" || !text) return undefined;
+  if (q.kind !== 'number' || !text) return undefined;
   const value = Number(text);
-  if (!Number.isFinite(value)) return { id: "agentForm.number" };
-  if (q.integer && !Number.isInteger(value)) return { id: "agentForm.integer" };
-  if (q.min !== undefined && value < q.min) return { id: "agentForm.minimum", values: { limit: q.min } };
-  if (q.max !== undefined && value > q.max) return { id: "agentForm.maximum", values: { limit: q.max } };
+  if (!Number.isFinite(value)) return { id: 'agentForm.number' };
+  if (q.integer && !Number.isInteger(value)) return { id: 'agentForm.integer' };
+  if (q.min !== undefined && value < q.min) return { id: 'agentForm.minimum', values: { limit: q.min } };
+  if (q.max !== undefined && value > q.max) return { id: 'agentForm.maximum', values: { limit: q.max } };
   return undefined;
 };
 
@@ -174,15 +174,15 @@ export function AgentElicitationSlot({
   const container = useRef<HTMLElement>(null);
   const otherInput = useRef<HTMLInputElement>(null);
 
-  const question = questions[index]!;
+  const question = questions[index];
   const selected = selections[question.key] ?? [];
   const multi = question.multiple;
-  const files = question.kind === "files";
+  const files = question.kind === 'files';
   const hasOtherRow =
-    !files && question.kind !== "preview" && (question.options.length === 0 || question.otherKey !== undefined);
+    !files && question.kind !== 'preview' && (question.options.length === 0 || question.otherKey !== undefined);
   const totalRows = question.options.length + (hasOtherRow ? 1 : 0);
   const last = index === questions.length - 1;
-  const otherText = others[question.key] ?? "";
+  const otherText = others[question.key] ?? '';
   const error = numberError(question, textOf(others, question));
 
   const answered = (q: Question, sel = selRef.current, oth = othRef.current) =>
@@ -196,29 +196,29 @@ export function AgentElicitationSlot({
     setSubmitting(true);
     void Promise.resolve(actions.respondToElicitation!(elicitation.id, answer)).finally(() => setSubmitting(false));
   };
-  const decline = () => respond({ action: "decline" });
-  const cancel = () => respond({ action: "cancel" });
+  const decline = () => respond({ action: 'decline' });
+  const cancel = () => respond({ action: 'cancel' });
 
   const submit = (sel: Record<string, string[]>, oth: Record<string, string>) => {
     const content: Record<string, AgentElicitationValue> = {};
     for (const q of questions) {
       const picked = (sel[q.key] ?? []).filter(v => v !== OTHER);
       const text = textOf(oth, q);
-      if (q.kind === "text") {
+      if (q.kind === 'text') {
         if (text) content[q.key] = text;
         continue;
       }
-      if (q.kind === "number") {
+      if (q.kind === 'number') {
         if (text) content[q.key] = Number(text);
         continue;
       }
       if (text && q.otherValue) picked.push(q.otherValue);
-      if (q.multiple || q.kind === "files") {
+      if (q.multiple || q.kind === 'files') {
         if (picked.length) content[q.key] = picked;
-      } else if (picked[0] !== undefined) content[q.key] = q.kind === "boolean" ? picked[0] === "true" : picked[0];
+      } else if (picked[0] !== undefined) content[q.key] = q.kind === 'boolean' ? picked[0] === 'true' : picked[0];
       if (text && q.otherKey) content[q.otherKey] = text;
     }
-    respond({ action: "accept", content });
+    respond({ action: 'accept', content });
   };
 
   const advance = (sel = selRef.current, oth = othRef.current) => {
@@ -243,21 +243,21 @@ export function AgentElicitationSlot({
           ? []
           : [value],
     };
-    const nextOthers = multi ? othRef.current : { ...othRef.current, [question.key]: "" };
+    const nextOthers = multi ? othRef.current : { ...othRef.current, [question.key]: '' };
     commit(next, nextOthers);
-    if (!multi && !files && next[question.key]!.length) advance(next, nextOthers);
+    if (!multi && !files && next[question.key].length) advance(next, nextOthers);
   };
 
   const pickFiles = async () => {
     setPickingFiles(true);
     setFileError(undefined);
     try {
-      const field = elicitation.requestedSchema.properties[question.key]!;
-      if (field.type !== "files") throw new Error(t("agentForm.noFiles"));
+      const field = elicitation.requestedSchema.properties[question.key];
+      if (field.type !== 'files') throw new Error(t('agentForm.noFiles'));
       const uploadedPaths = globalThis.__OPENKINO_MEDIA_BASE__
         ? await pickWebFilePaths(file => window.studio.getPathForFile(file), {
             multiple: field.multiple,
-            accept: replyFormExtensions(field.accept).join(","),
+            accept: replyFormExtensions(field.accept).join(','),
           })
         : undefined;
       if (uploadedPaths?.length === 0) return;
@@ -266,7 +266,7 @@ export function AgentElicitationSlot({
       setLocalFiles(current => ({ ...current, [question.key]: [...(current[question.key] ?? []), ...picked] }));
       const values = multi
         ? [...new Set([...(selRef.current[question.key] ?? []), ...picked.map(option => option.value)])]
-        : [picked[0]!.value];
+        : [picked[0].value];
       commit({ ...selRef.current, [question.key]: values }, othRef.current);
     } catch (error) {
       setFileError({ field: question.key, message: error instanceof Error ? error.message : String(error) });
@@ -309,7 +309,7 @@ export function AgentElicitationSlot({
       event.target === otherInput.current
     )
       return;
-    if (event.key === "Escape") {
+    if (event.key === 'Escape') {
       event.preventDefault();
       cancel();
       return;
@@ -320,22 +320,22 @@ export function AgentElicitationSlot({
       event.preventDefault();
       if (number - 1 < question.options.length) {
         setFocused(number - 1);
-        toggle(question.options[number - 1]!.value);
+        toggle(question.options[number - 1].value);
       } else focusRow(number - 1);
       return;
     }
-    if (![" ", "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Enter"].includes(event.key)) return;
-    if (event.target instanceof HTMLButtonElement && (event.key === " " || event.key === "Enter")) return;
+    if (![' ', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(event.key)) return;
+    if (event.target instanceof HTMLButtonElement && (event.key === ' ' || event.key === 'Enter')) return;
     event.preventDefault();
-    if (event.key === "ArrowDown") focusRow(Math.min(focused + 1, totalRows - 1));
-    else if (event.key === "ArrowUp") focusRow(Math.max(focused - 1, 0));
-    else if (event.key === "ArrowRight") setIndex(i => Math.min(i + 1, questions.length - 1));
-    else if (event.key === "ArrowLeft") setIndex(i => Math.max(i - 1, 0));
-    else if (event.key === " ") {
-      if (focused < question.options.length) toggle(question.options[focused]!.value);
+    if (event.key === 'ArrowDown') focusRow(Math.min(focused + 1, totalRows - 1));
+    else if (event.key === 'ArrowUp') focusRow(Math.max(focused - 1, 0));
+    else if (event.key === 'ArrowRight') setIndex(i => Math.min(i + 1, questions.length - 1));
+    else if (event.key === 'ArrowLeft') setIndex(i => Math.max(i - 1, 0));
+    else if (event.key === ' ') {
+      if (focused < question.options.length) toggle(question.options[focused].value);
     } else if (multi || question.options.length === 0) {
       if (answered(question)) advance();
-    } else if (focused < question.options.length) toggle(question.options[focused]!.value);
+    } else if (focused < question.options.length) toggle(question.options[focused].value);
   };
 
   const needsButton = files || multi || question.options.length === 0 || last;
@@ -343,82 +343,82 @@ export function AgentElicitationSlot({
     <section
       ref={container}
       tabIndex={-1}
-      className="openkino-agent-elicitation"
-      data-testid="agent-elicitation"
+      className='openkino-agent-elicitation'
+      data-testid='agent-elicitation'
       aria-label={question.heading}
       onKeyDown={onKeyDown}
     >
-      <div className="openkino-agent-elicitation-head">
-        <div className="openkino-agent-elicitation-title">
-          {question.label && <small className="openkino-agent-elicitation-label-tag">{question.label}</small>}
+      <div className='openkino-agent-elicitation-head'>
+        <div className='openkino-agent-elicitation-title'>
+          {question.label && <small className='openkino-agent-elicitation-label-tag'>{question.label}</small>}
           {question.heading}
         </div>
         {questions.length > 1 && (
           <>
             <button
-              type="button"
-              className="openkino-agent-elicitation-icon"
-              aria-label={t("agentForm.previous")}
+              type='button'
+              className='openkino-agent-elicitation-icon'
+              aria-label={t('agentForm.previous')}
               disabled={index === 0}
               onMouseDown={e => e.preventDefault()}
               onClick={() => setIndex(i => i - 1)}
             >
-              <ChevronLeft aria-hidden="true" />
+              <ChevronLeft aria-hidden='true' />
             </button>
-            <span className="openkino-agent-elicitation-pager">
+            <span className='openkino-agent-elicitation-pager'>
               {index + 1}/{questions.length}
             </span>
             <button
-              type="button"
-              className="openkino-agent-elicitation-icon"
-              aria-label={t("agentForm.next")}
+              type='button'
+              className='openkino-agent-elicitation-icon'
+              aria-label={t('agentForm.next')}
               disabled={last}
               onMouseDown={e => e.preventDefault()}
               onClick={() => setIndex(i => i + 1)}
             >
-              <ChevronRight aria-hidden="true" />
+              <ChevronRight aria-hidden='true' />
             </button>
           </>
         )}
         <button
-          type="button"
-          className="openkino-agent-elicitation-icon"
-          aria-label={t("agentForm.cancel")}
+          type='button'
+          className='openkino-agent-elicitation-icon'
+          aria-label={t('agentForm.cancel')}
           onMouseDown={e => e.preventDefault()}
           onClick={cancel}
         >
-          <X aria-hidden="true" />
+          <X aria-hidden='true' />
         </button>
       </div>
       {elicitation.message === CODEX_WORKING_NOTICE && (
-        <div className="openkino-agent-elicitation-notice">{t("agentForm.codexWorking")}</div>
+        <div className='openkino-agent-elicitation-notice'>{t('agentForm.codexWorking')}</div>
       )}
       {files && (
-        <div className="openkino-agent-elicitation-file-tools">
+        <div className='openkino-agent-elicitation-file-tools'>
           <button
-            type="button"
+            type='button'
             disabled={submitting || pickingFiles}
             onClick={() => {
               void pickFiles();
             }}
           >
-            {t("agentForm.localFiles")}
+            {t('agentForm.localFiles')}
           </button>
-          {fileError?.field === question.key && <p role="alert">{fileError.message}</p>}
+          {fileError?.field === question.key && <p role='alert'>{fileError.message}</p>}
           <button
-            type="button"
+            type='button'
             disabled={submitting}
             aria-expanded={canvasOpen}
             onClick={() => setCanvasOpen(open => !open)}
           >
-            {t("agentForm.pickCanvas")}
+            {t('agentForm.pickCanvas')}
           </button>
         </div>
       )}
       <div
-        className={`openkino-agent-elicitation-rows${question.kind === "preview" ? " openkino-agent-elicitation-previews" : ""}`}
-        role="group"
-        aria-label={t(files ? "agentForm.canvasMedia" : "agentForm.options")}
+        className={`openkino-agent-elicitation-rows${question.kind === 'preview' ? ' openkino-agent-elicitation-previews' : ''}`}
+        role='group'
+        aria-label={t(files ? 'agentForm.canvasMedia' : 'agentForm.options')}
       >
         {(!files || canvasOpen) &&
           question.options.map((option, i) => {
@@ -426,8 +426,8 @@ export function AgentElicitationSlot({
             return (
               <button
                 key={option.value}
-                type="button"
-                className="openkino-agent-elicitation-row"
+                type='button'
+                className='openkino-agent-elicitation-row'
                 aria-pressed={isSelected}
                 disabled={submitting}
                 data-testid={`agent-form-option-${option.value}`}
@@ -440,75 +440,75 @@ export function AgentElicitationSlot({
                 }}
               >
                 {multi && (
-                  <span className="openkino-agent-elicitation-check" data-checked={isSelected}>
-                    {isSelected && <Check aria-hidden="true" />}
+                  <span className='openkino-agent-elicitation-check' data-checked={isSelected}>
+                    {isSelected && <Check aria-hidden='true' />}
                   </span>
                 )}
                 {option.thumbnail && (
-                  <img className="openkino-agent-elicitation-thumbnail" src={option.thumbnail} alt="" />
+                  <img className='openkino-agent-elicitation-thumbnail' src={option.thumbnail} alt='' />
                 )}
-                <span className="openkino-agent-elicitation-label">
+                <span className='openkino-agent-elicitation-label'>
                   <span>
-                    {question.kind === "boolean"
-                      ? t(option.value === "true" ? "agentForm.yes" : "agentForm.no")
+                    {question.kind === 'boolean'
+                      ? t(option.value === 'true' ? 'agentForm.yes' : 'agentForm.no')
                       : option.label}
                     {/\(Recommended\)\s*$/i.test(option.label) && (
-                      <em className="openkino-agent-elicitation-badge">{t("agentForm.recommended")}</em>
+                      <em className='openkino-agent-elicitation-badge'>{t('agentForm.recommended')}</em>
                     )}
-                    {!multi && isSelected && <Check className="openkino-agent-elicitation-mark" aria-hidden="true" />}
+                    {!multi && isSelected && <Check className='openkino-agent-elicitation-mark' aria-hidden='true' />}
                   </span>
                   {option.description && <small>{option.description}</small>}
                 </span>
-                <span className="openkino-agent-elicitation-index">{i + 1}</span>
+                <span className='openkino-agent-elicitation-index'>{i + 1}</span>
               </button>
             );
           })}
         {hasOtherRow && (
           <div
-            className="openkino-agent-elicitation-row"
+            className='openkino-agent-elicitation-row'
             data-focused={focused === question.options.length}
             onClick={() => otherInput.current!.focus()}
           >
             {multi && (
-              <span className="openkino-agent-elicitation-check" data-checked={selected.includes(OTHER)}>
-                {selected.includes(OTHER) && <Check aria-hidden="true" />}
+              <span className='openkino-agent-elicitation-check' data-checked={selected.includes(OTHER)}>
+                {selected.includes(OTHER) && <Check aria-hidden='true' />}
               </span>
             )}
             <input
               ref={otherInput}
-              className="openkino-agent-elicitation-input"
-              type={question.secret ? "password" : question.kind === "number" ? "number" : "text"}
-              step={question.kind === "number" ? (question.integer ? 1 : "any") : undefined}
+              className='openkino-agent-elicitation-input'
+              type={question.secret ? 'password' : question.kind === 'number' ? 'number' : 'text'}
+              step={question.kind === 'number' ? (question.integer ? 1 : 'any') : undefined}
               min={question.min}
               max={question.max}
               disabled={submitting}
               aria-invalid={!!error}
-              placeholder={t(question.options.length ? "agentForm.other" : "agentForm.answer")}
+              placeholder={t(question.options.length ? 'agentForm.other' : 'agentForm.answer')}
               value={otherText}
               onChange={event => setOther(event.target.value)}
               onFocus={() => setFocused(question.options.length)}
               onKeyDown={event => {
                 if (event.nativeEvent.isComposing) return;
-                if (event.key === "Escape") {
+                if (event.key === 'Escape') {
                   event.preventDefault();
                   cancel();
-                } else if (event.key === "ArrowUp" && question.options.length) {
+                } else if (event.key === 'ArrowUp' && question.options.length) {
                   event.preventDefault();
                   setFocused(question.options.length - 1);
                   container.current!.focus();
-                } else if (event.key === "ArrowDown") event.preventDefault();
-                else if (event.key === "Enter" && otherText.trim()) {
+                } else if (event.key === 'ArrowDown') event.preventDefault();
+                else if (event.key === 'Enter' && otherText.trim()) {
                   event.preventDefault();
                   advance();
                 }
               }}
             />
-            <span className="openkino-agent-elicitation-index">{question.options.length + 1}</span>
+            <span className='openkino-agent-elicitation-index'>{question.options.length + 1}</span>
           </div>
         )}
       </div>
       {files && (
-        <ul className="openkino-agent-elicitation-files" aria-label={t("agentForm.selectedFiles")}>
+        <ul className='openkino-agent-elicitation-files' aria-label={t('agentForm.selectedFiles')}>
           {selected.map(value => {
             const option = [...question.options, ...(localFiles[question.key] ?? [])].find(
               item => item.value === value,
@@ -516,13 +516,13 @@ export function AgentElicitationSlot({
             return (
               <li key={value}>
                 {option.thumbnail && (
-                  <img className="openkino-agent-elicitation-thumbnail" src={option.thumbnail} alt="" />
+                  <img className='openkino-agent-elicitation-thumbnail' src={option.thumbnail} alt='' />
                 )}
                 <span>{option.label}</span>
                 <button
-                  type="button"
+                  type='button'
                   disabled={submitting}
-                  aria-label={t("agentForm.removeFile", { name: option.label })}
+                  aria-label={t('agentForm.removeFile', { name: option.label })}
                   onClick={() =>
                     commit(
                       { ...selRef.current, [question.key]: selected.filter(item => item !== value) },
@@ -530,7 +530,7 @@ export function AgentElicitationSlot({
                     )
                   }
                 >
-                  <X aria-hidden="true" />
+                  <X aria-hidden='true' />
                 </button>
               </li>
             );
@@ -538,36 +538,36 @@ export function AgentElicitationSlot({
         </ul>
       )}
       {error && (
-        <div className="openkino-agent-elicitation-error" role="alert">
+        <div className='openkino-agent-elicitation-error' role='alert'>
           {t(error.id, error.values)}
         </div>
       )}
-      <div className="openkino-agent-elicitation-actions">
-        <span className="openkino-agent-elicitation-hint">
-          {t(files ? "agentForm.fileHint" : "agentForm.answerHint")}
+      <div className='openkino-agent-elicitation-actions'>
+        <span className='openkino-agent-elicitation-hint'>
+          {t(files ? 'agentForm.fileHint' : 'agentForm.answerHint')}
         </span>
         <button
-          type="button"
-          className="openkino-agent-elicitation-skip"
+          type='button'
+          className='openkino-agent-elicitation-skip'
           disabled={submitting}
           onMouseDown={e => e.preventDefault()}
           onClick={decline}
         >
-          {t("agentForm.skip")}
+          {t('agentForm.skip')}
         </button>
         {needsButton && (
           <button
-            type="button"
-            className="openkino-agent-elicitation-submit"
-            data-testid="agent-elicitation-submit"
+            type='button'
+            className='openkino-agent-elicitation-submit'
+            data-testid='agent-elicitation-submit'
             disabled={submitting || !valid(question) || (last && !canSubmit)}
             onMouseDown={e => e.preventDefault()}
             onClick={() => advance()}
           >
             {submitting ? (
-              <LoaderCircle className="openkino-agent-elicitation-spin" aria-hidden="true" />
+              <LoaderCircle className='openkino-agent-elicitation-spin' aria-hidden='true' />
             ) : (
-              t(last ? "agentForm.submit" : "agentForm.next")
+              t(last ? 'agentForm.submit' : 'agentForm.next')
             )}
           </button>
         )}

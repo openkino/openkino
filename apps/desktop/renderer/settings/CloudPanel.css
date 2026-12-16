@@ -429,7 +429,7 @@
   white-space: nowrap;
 }
 .cloud-top-button:hover,
-.cloud-top-button[aria-expanded="true"] {
+.cloud-top-button[aria-expanded='true'] {
   background: var(--ok-hover);
 }
 .cloud-top-icon {

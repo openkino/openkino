@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 // Provider timing is milliseconds. Strip unknown keys (especially remote URLs)
 // and bound collections before retaining optional music metadata.
@@ -22,7 +22,7 @@ export const platformAudioMetadataSchema = z.object({
   lyrics_sections: z.array(section).max(100).nullish(),
   providerMetadata: z
     .record(z.string(), z.json())
-    .refine(value => JSON.stringify(value).length <= 2 * 1024 * 1024, "Audio metadata too large")
+    .refine(value => JSON.stringify(value).length <= 2 * 1024 * 1024, 'Audio metadata too large')
     .optional(),
 });
 export type PlatformAudioMetadata = z.infer<typeof platformAudioMetadataSchema>;

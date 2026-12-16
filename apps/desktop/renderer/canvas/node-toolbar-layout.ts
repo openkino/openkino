@@ -1,4 +1,4 @@
-import { WINDOW_DRAG_STRIP_HEIGHT } from "../shell/WindowDragStrip";
+import { WINDOW_DRAG_STRIP_HEIGHT } from '../shell/WindowDragStrip';
 
 /** Gap between a floating node toolbar and the window drag strip or the node. */
 export const NODE_TOOLBAR_GAP = 8;

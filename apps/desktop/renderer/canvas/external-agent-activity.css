@@ -19,7 +19,7 @@
   background: var(--ok-hover);
   color: var(--ok-fg);
 }
-.external-agent-activity[data-fading="true"] {
+.external-agent-activity[data-fading='true'] {
   opacity: 0;
 }
 .external-agent-activity span {
@@ -31,7 +31,7 @@
   color: #86cba0;
 }
 .node[data-working]::after {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0;
   border-radius: var(--prompt-status-radius, 14px);
@@ -43,7 +43,7 @@
   will-change: opacity;
   animation: openkino-halo-breathe 2.4s ease-in-out infinite;
 }
-.node[data-agent-touched="true"] > .node-body {
+.node[data-agent-touched='true'] > .node-body {
   outline: 2px solid var(--ok-primary);
   outline-offset: 3px;
   box-shadow: 0 0 18px color-mix(in srgb, var(--ok-primary) 33%, transparent);
@@ -52,7 +52,7 @@
   outline: 1.5px dashed color-mix(in srgb, var(--ok-primary) 67%, transparent);
   outline-offset: 3px;
 }
-.node[data-agent-placeholder="interrupted"] > .node-body {
+.node[data-agent-placeholder='interrupted'] > .node-body {
   outline-color: #ffffff40;
 }
 .agent-placeholder-status {
@@ -79,7 +79,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.empty-media[data-agent-placeholder="interrupted"] .agent-placeholder-status {
+.empty-media[data-agent-placeholder='interrupted'] .agent-placeholder-status {
   background: var(--ok-hover);
   color: var(--ok-n350);
 }
@@ -96,18 +96,18 @@
 .agent-placeholder-clear:hover {
   background: #ffffff12;
 }
-.node[data-agent-touched="true"][data-agent-placeholder] > .node-body {
+.node[data-agent-touched='true'][data-agent-placeholder] > .node-body {
   outline: 2px solid var(--ok-primary);
 }
-.node[data-agent-placeholder="needs-user"] > .node-body {
+.node[data-agent-placeholder='needs-user'] > .node-body {
   outline: 1.5px solid #e8b65a;
 }
 /* 「待生成」已画同色描边时不再叠第二道 */
-.node[data-agent-placeholder="needs-user"]:has(.prompt-generation-status:not([data-prompt-state="unknown"]))
+.node[data-agent-placeholder='needs-user']:has(.prompt-generation-status:not([data-prompt-state='unknown']))
   > .node-body {
   outline: none;
 }
-.empty-media[data-agent-placeholder="needs-user"] .agent-placeholder-status {
+.empty-media[data-agent-placeholder='needs-user'] .agent-placeholder-status {
   background: #e8b65a26;
   color: #f2cd85;
 }

@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Info } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Info } from 'lucide-react';
 
 /** In-flow click-toggle disclosure so help text reserves layout space instead of covering rows below. */
 export function SettingsHint({ label, children }: { label: string; children: ReactNode }) {
@@ -11,8 +11,8 @@ export function SettingsHint({ label, children }: { label: string; children: Rea
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.isComposing) return;
-      if (triggerRef.current?.closest("[hidden]")) return;
+      if (event.key !== 'Escape' || event.isComposing) return;
+      if (triggerRef.current?.closest('[hidden]')) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       setOpen(false);
@@ -21,25 +21,25 @@ export function SettingsHint({ label, children }: { label: string; children: Rea
         triggerRef.current?.focus();
       }
     };
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => document.removeEventListener("keydown", onKeyDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [open]);
 
   return (
-    <span className="settings-hint">
+    <span className='settings-hint'>
       <button
         ref={triggerRef}
-        type="button"
-        className="settings-hint-trigger"
+        type='button'
+        className='settings-hint-trigger'
         aria-label={label}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen(current => !current)}
       >
-        <Info size={14} aria-hidden="true" />
+        <Info size={14} aria-hidden='true' />
       </button>
       {open && (
-        <span ref={bodyRef} id={id} className="settings-hint-body" role="note">
+        <span ref={bodyRef} id={id} className='settings-hint-body' role='note'>
           {children}
         </span>
       )}

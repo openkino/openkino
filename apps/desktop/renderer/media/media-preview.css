@@ -253,7 +253,7 @@
 .preview-episode-list > button:hover {
   background: var(--ok-border-subtle);
 }
-.preview-episode-list > button[aria-current="true"] {
+.preview-episode-list > button[aria-current='true'] {
   color: #f5cf52;
   background: #62563555;
 }

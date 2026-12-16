@@ -1,8 +1,8 @@
-import { execFile, spawn } from "node:child_process";
-import { readdir } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { promisify } from "node:util";
+import { execFile, spawn } from 'node:child_process';
+import { readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
 import {
   parseAntigravityAccountLabel,
   parseAntigravityUsageJson,
@@ -12,19 +12,19 @@ import {
   type AgentQuotaProvider,
   type AgentUsageRequest,
   type AgentUsageSnapshot,
-} from "../../../../packages/shared/ipc/agent-usage";
-import { localCliEnvironment } from "../app/discover-executable";
-import type { RuntimeResources } from "../app/runtime-resources";
-import { antigravityEnvironment, antigravityHome, findAntigravityExecutable } from "./antigravity-executable";
-import { claudeLaunchEnvironment, resolveClaudeExecutable } from "./claude-launch";
-import { resolveCodexExecutable } from "./codex-executable";
+} from '../../../../packages/shared/ipc/agent-usage';
+import { localCliEnvironment } from '../app/discover-executable';
+import type { RuntimeResources } from '../app/runtime-resources';
+import { antigravityEnvironment, antigravityHome, findAntigravityExecutable } from './antigravity-executable';
+import { claudeLaunchEnvironment, resolveClaudeExecutable } from './claude-launch';
+import { resolveCodexExecutable } from './codex-executable';
 
 const execFileAsync = promisify(execFile);
 const CACHE_TTL_MS = 60_000;
 
 async function hasSavedAntigravityLogin(homeDir: string): Promise<boolean> {
   // agy stores file-based OAuth tokens under .gemini/antigravity-cli/antigravity-oauth-token.
-  for (const dir of [path.join(homeDir, ".gemini"), path.join(homeDir, ".gemini", "antigravity-cli")]) {
+  for (const dir of [path.join(homeDir, '.gemini'), path.join(homeDir, '.gemini', 'antigravity-cli')]) {
     try {
       const entries = await readdir(dir);
       if (entries.some(name => /oauth|cred|token|auth/i.test(name))) return true;
@@ -38,8 +38,8 @@ async function hasSavedAntigravityLogin(homeDir: string): Promise<boolean> {
 async function fetchAntigravityProvider(): Promise<AgentQuotaProvider> {
   const fetchedAt = new Date().toISOString();
   const base: AgentQuotaProvider = {
-    id: "antigravity",
-    label: "Antigravity",
+    id: 'antigravity',
+    label: 'Antigravity',
     installed: false,
     authenticated: false,
     windows: [],
@@ -53,7 +53,7 @@ async function fetchAntigravityProvider(): Promise<AgentQuotaProvider> {
     const env = await antigravityEnvironment(executable);
     if (overrideHome) {
       env.HOME = overrideHome;
-      if (process.platform === "win32") env.USERPROFILE = overrideHome;
+      if (process.platform === 'win32') env.USERPROFILE = overrideHome;
     } else delete env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE;
     const cliOptions = {
       env,
@@ -61,11 +61,11 @@ async function fetchAntigravityProvider(): Promise<AgentQuotaProvider> {
       maxBuffer: 2 * 1024 * 1024,
       windowsHide: true,
     };
-    const { stdout } = await execFileAsync(executable, ["usage", "--json"], cliOptions);
+    const { stdout } = await execFileAsync(executable, ['usage', '--json'], cliOptions);
     const windows = parseAntigravityUsageJson(stdout);
     if (windows.length === 0) return base;
 
-    const status = await execFileAsync(executable, ["login", "--status"], { ...cliOptions, timeout: 5_000 }).catch(
+    const status = await execFileAsync(executable, ['login', '--status'], { ...cliOptions, timeout: 5_000 }).catch(
       () => undefined,
     );
     const accountLabel = status && parseAntigravityAccountLabel(status.stdout);
@@ -94,8 +94,8 @@ async function fetchAntigravityProvider(): Promise<AgentQuotaProvider> {
 async function fetchCodexProvider(resources: RuntimeResources): Promise<AgentQuotaProvider> {
   const fetchedAt = new Date().toISOString();
   const base: AgentQuotaProvider = {
-    id: "codex",
-    label: "Codex",
+    id: 'codex',
+    label: 'Codex',
     installed: false,
     authenticated: false,
     windows: [],
@@ -115,11 +115,11 @@ async function fetchCodexProvider(resources: RuntimeResources): Promise<AgentQuo
     let accountResult: Record<string, unknown> | undefined;
     let rateLimitsResult: unknown;
     let rateLimitsError: string | undefined;
-    let buf = "";
+    let buf = '';
 
-    const child = spawn(executable, ["app-server"], {
+    const child = spawn(executable, ['app-server'], {
       env,
-      stdio: ["pipe", "pipe", "ignore"],
+      stdio: ['pipe', 'pipe', 'ignore'],
       windowsHide: true,
     });
 
@@ -140,10 +140,10 @@ async function fetchCodexProvider(resources: RuntimeResources): Promise<AgentQuo
         const windows = parseCodexRateLimits(rateLimitsResult);
         const creditBalance = parseCodexCreditBalance(rateLimitsResult);
         const authenticated = Boolean(account) || windows.length > 0 || creditBalance !== undefined;
-        const email = typeof account?.email === "string" && account.email.trim() ? account.email.trim() : undefined;
+        const email = typeof account?.email === 'string' && account.email.trim() ? account.email.trim() : undefined;
         const plan =
-          typeof account?.planType === "string" && account.planType.trim() ? account.planType.trim() : undefined;
-        const accountLabel = [email, plan].filter(Boolean).join(" · ") || undefined;
+          typeof account?.planType === 'string' && account.planType.trim() ? account.planType.trim() : undefined;
+        const accountLabel = [email, plan].filter(Boolean).join(' · ') || undefined;
         finish({
           ...base,
           authenticated,
@@ -168,29 +168,29 @@ async function fetchCodexProvider(resources: RuntimeResources): Promise<AgentQuo
     };
     const timer = setTimeout(finishWithQuota, 8_000);
 
-    child.on("error", () => finish(base));
-    child.on("exit", finishWithQuota);
+    child.on('error', () => finish(base));
+    child.on('exit', finishWithQuota);
 
-    child.stdout.on("data", (chunk: Buffer) => {
-      buf += chunk.toString("utf8");
-      const lines = buf.split("\n");
-      buf = lines.pop() ?? "";
+    child.stdout.on('data', (chunk: Buffer) => {
+      buf += chunk.toString('utf8');
+      const lines = buf.split('\n');
+      buf = lines.pop() ?? '';
       for (const line of lines) {
         const trimmed = line.trim();
-        if (!trimmed.startsWith("{")) continue;
+        if (!trimmed.startsWith('{')) continue;
         try {
           const msg = JSON.parse(trimmed) as { id?: number; result?: unknown; error?: { message?: string } };
           if (msg.id === 1 && msg.result) {
-            child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "initialized", params: {} }) + "\n");
-            child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "account/read", params: {} }) + "\n");
+            child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'initialized', params: {} }) + '\n');
+            child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'account/read', params: {} }) + '\n');
             child.stdin.write(
-              JSON.stringify({ jsonrpc: "2.0", id: 3, method: "account/rateLimits/read", params: {} }) + "\n",
+              JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'account/rateLimits/read', params: {} }) + '\n',
             );
           } else if (msg.id === 2) {
-            accountResult = (msg.result && typeof msg.result === "object" ? msg.result : {}) as Record<string, unknown>;
+            accountResult = (msg.result && typeof msg.result === 'object' ? msg.result : {}) as Record<string, unknown>;
             maybeComplete();
           } else if (msg.id === 3) {
-            if (msg.error) rateLimitsError = msg.error.message || "unauthorized";
+            if (msg.error) rateLimitsError = msg.error.message || 'unauthorized';
             else rateLimitsResult = msg.result;
             maybeComplete();
           }
@@ -202,11 +202,11 @@ async function fetchCodexProvider(resources: RuntimeResources): Promise<AgentQuo
 
     child.stdin.write(
       JSON.stringify({
-        jsonrpc: "2.0",
+        jsonrpc: '2.0',
         id: 1,
-        method: "initialize",
-        params: { clientInfo: { name: "openkino", version: "0.1.0" } },
-      }) + "\n",
+        method: 'initialize',
+        params: { clientInfo: { name: 'openkino', version: '0.1.0' } },
+      }) + '\n',
     );
   });
 }
@@ -214,8 +214,8 @@ async function fetchCodexProvider(resources: RuntimeResources): Promise<AgentQuo
 async function fetchClaudeProvider(resources: RuntimeResources): Promise<AgentQuotaProvider> {
   const fetchedAt = new Date().toISOString();
   const base: AgentQuotaProvider = {
-    id: "claude",
-    label: "Claude Code",
+    id: 'claude',
+    label: 'Claude Code',
     installed: false,
     authenticated: false,
     windows: [],
@@ -233,7 +233,7 @@ async function fetchClaudeProvider(resources: RuntimeResources): Promise<AgentQu
   let loggedIn = false;
   let accountLabel: string | undefined;
   try {
-    const { stdout } = await execFileAsync(executable, ["auth", "status"], {
+    const { stdout } = await execFileAsync(executable, ['auth', 'status'], {
       env,
       timeout: 5_000,
       maxBuffer: 512 * 1024,
@@ -243,9 +243,9 @@ async function fetchClaudeProvider(resources: RuntimeResources): Promise<AgentQu
     loggedIn = Boolean(status.loggedIn);
     accountLabel =
       [status.email, status.subscriptionType]
-        .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+        .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
         .map(value => value.trim())
-        .join(" · ") || undefined;
+        .join(' · ') || undefined;
   } catch {
     return base;
   }
@@ -256,19 +256,19 @@ async function fetchClaudeProvider(resources: RuntimeResources): Promise<AgentQu
     const { stdout } = await execFileAsync(
       executable,
       [
-        "-p",
-        "/usage",
-        "--output-format",
-        "stream-json",
-        "--verbose",
-        "--no-session-persistence",
-        "--strict-mcp-config",
-        "--mcp-config",
+        '-p',
+        '/usage',
+        '--output-format',
+        'stream-json',
+        '--verbose',
+        '--no-session-persistence',
+        '--strict-mcp-config',
+        '--mcp-config',
         '{"mcpServers":{}}',
-        "--settings",
+        '--settings',
         '{"disableAllHooks":true}',
-        "--tools",
-        "",
+        '--tools',
+        '',
       ],
       {
         cwd: tmpdir(),
@@ -278,9 +278,9 @@ async function fetchClaudeProvider(resources: RuntimeResources): Promise<AgentQu
         windowsHide: true,
       },
     );
-    for (const line of stdout.split("\n")) {
+    for (const line of stdout.split('\n')) {
       const trimmed = line.trim();
-      if (!trimmed.startsWith("{")) continue;
+      if (!trimmed.startsWith('{')) continue;
       try {
         const event = JSON.parse(trimmed) as { usage_report?: unknown };
         if (event.usage_report) {
@@ -300,6 +300,7 @@ async function fetchClaudeProvider(resources: RuntimeResources): Promise<AgentQu
 
 export class AgentUsageService {
   private cache?: { snapshot: AgentUsageSnapshot; expiresAt: number };
+
   private inflight?: Promise<AgentUsageSnapshot>;
 
   constructor(private readonly resources: RuntimeResources) {}
@@ -319,11 +320,11 @@ export class AgentUsageService {
       ]);
       const now = new Date().toISOString();
       const providers: AgentQuotaProvider[] = results.map((res, idx) => {
-        if (res.status === "fulfilled") return res.value;
+        if (res.status === 'fulfilled') return res.value;
         const meta = [
-          { id: "codex" as const, label: "Codex" },
-          { id: "claude" as const, label: "Claude Code" },
-          { id: "antigravity" as const, label: "Antigravity" },
+          { id: 'codex' as const, label: 'Codex' },
+          { id: 'claude' as const, label: 'Claude Code' },
+          { id: 'antigravity' as const, label: 'Antigravity' },
         ][idx];
         return {
           ...meta,

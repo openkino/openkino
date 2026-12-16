@@ -1,21 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Eye, Folder, FolderPlus, Pencil, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
-import type { LibraryEntry, MediaAsset, Project } from "../../../../packages/shared/ipc/types";
-import type { CatalogMutation, LibrarySnapshot } from "../../../../packages/shared/domain/library";
-import type { HistoryPage, HistoryQuery, HistorySelection } from "../../../../packages/shared/domain/history";
-import { downloadNotice } from "../../../../packages/shared/domain/downloads";
-import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
-import { MOCK_PROVIDER_ENABLED } from "../../../../packages/shared/models/mock-provider";
-import { useDesktopLanguage, useDesktopMessage } from "../shared-ui/desktop-language";
-import { CatalogRecordDialog, MediaLibraryPreview } from "../generation/CatalogDialogs";
-import { HistoryPanel, type HistoryApplyResult, type HistoryDownloadResult } from "./HistoryPanel";
-import { IconButton, KindIcon, uid } from "./ui";
-import { catalogEntries, catalogMediaKind, folderTrail, type FolderScope } from "./catalog-ui";
-import { registerProjectDraft } from "./draft-registry";
-import "./catalog-editor.css";
-import "./history-panel.css";
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Copy, Eye, Folder, FolderPlus, Pencil, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react';
+import type { LibraryEntry, MediaAsset, Project } from '../../../../packages/shared/ipc/types';
+import type { CatalogMutation, LibrarySnapshot } from '../../../../packages/shared/domain/library';
+import type { HistoryPage, HistoryQuery, HistorySelection } from '../../../../packages/shared/domain/history';
+import { downloadNotice } from '../../../../packages/shared/domain/downloads';
+import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
+import { MOCK_PROVIDER_ENABLED } from '../../../../packages/shared/models/mock-provider';
+import { useDesktopLanguage, useDesktopMessage } from '../shared-ui/desktop-language';
+import { CatalogRecordDialog, MediaLibraryPreview } from '../generation/CatalogDialogs';
+import { HistoryPanel, type HistoryApplyResult, type HistoryDownloadResult } from './HistoryPanel';
+import { IconButton, KindIcon, uid } from './ui';
+import { catalogEntries, catalogMediaKind, folderTrail, type FolderScope } from './catalog-ui';
+import { registerProjectDraft } from './draft-registry';
+import './catalog-editor.css';
+import './history-panel.css';
 
-export type AssetsTab = "canvas" | "all" | "folders";
+export type AssetsTab = 'canvas' | 'all' | 'folders';
 
 export interface AssetsDrawerProps {
   project: Project;
@@ -46,7 +46,7 @@ function projectAssets(project: Project): MediaAsset[] {
 
 export function AssetsDrawer({
   project,
-  initialTab = "canvas",
+  initialTab = 'canvas',
   librarySeed,
   onLibrarySeedUsed,
   onClose,
@@ -63,12 +63,12 @@ export function AssetsDrawer({
   query,
 }: AssetsDrawerProps) {
   const t = useDesktopMessage();
-  const locale = useDesktopLanguage()?.locale ?? "en";
+  const locale = useDesktopLanguage()?.locale ?? 'en';
   const [tab, setTab] = useState<AssetsTab>(initialTab);
-  const [folderQuery, setFolderQuery] = useState("");
-  const [folderFilter, setFolderFilter] = useState("all");
+  const [folderQuery, setFolderQuery] = useState('');
+  const [folderFilter, setFolderFilter] = useState('all');
   const [catalog, setCatalog] = useState<LibrarySnapshot>();
-  const [catalogError, setCatalogError] = useState("");
+  const [catalogError, setCatalogError] = useState('');
   const [catalogRefresh, setCatalogRefresh] = useState(0);
   const [using, setUsing] = useState(false);
   const [scope, setScope] = useState<FolderScope>();
@@ -90,14 +90,14 @@ export function AssetsDrawer({
     };
   }, []);
 
-  useEffect(() => registerProjectDraft(project.id, "catalog-operation", async () => !pending.current), [project.id]);
+  useEffect(() => registerProjectDraft(project.id, 'catalog-operation', async () => !pending.current), [project.id]);
 
   useEffect(() => {
     if (!librarySeed) return;
-    setTab("folders");
+    setTab('folders');
     setRecordDialog({
       sourceProjectId: project.id,
-      change: { kind: "entry", previous: null, next: librarySeed },
+      change: { kind: 'entry', previous: null, next: librarySeed },
     });
     onLibrarySeedUsed();
   }, [librarySeed, project.id, onLibrarySeedUsed]);
@@ -110,12 +110,12 @@ export function AssetsDrawer({
     project.libraryFolders,
   ]);
 
-  const needsCatalog = tab === "folders" || Boolean(recordDialog);
+  const needsCatalog = tab === 'folders' || Boolean(recordDialog);
   useEffect(() => {
     if (!needsCatalog) return;
     let stale = false;
     const request = ++catalogRequest.current;
-    setCatalogError("");
+    setCatalogError('');
     void window.studio.librarySnapshot().then(
       snapshot => {
         if (!stale && request === catalogRequest.current) setCatalog(snapshot);
@@ -130,10 +130,10 @@ export function AssetsDrawer({
   }, [catalogKey, catalogRefresh, needsCatalog]);
 
   useEffect(() => {
-    if (tab !== "folders") return;
+    if (tab !== 'folders') return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (
-        event.key !== "Escape" ||
+        event.key !== 'Escape' ||
         event.defaultPrevented ||
         event.isComposing ||
         event.keyCode === 229 ||
@@ -147,8 +147,8 @@ export function AssetsDrawer({
       event.stopPropagation();
       void onClose();
     };
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => document.removeEventListener("keydown", onKeyDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [tab, recordDialog, preview, disabled, using, onClose]);
 
   const runSaved = async (operation: () => Promise<void>) => {
@@ -170,7 +170,7 @@ export function AssetsDrawer({
     if (alive.current) {
       ++catalogRequest.current;
       setCatalog(next);
-      setCatalogError("");
+      setCatalogError('');
       setCatalogRefresh(value => value + 1);
     }
   };
@@ -199,7 +199,7 @@ export function AssetsDrawer({
           await editRecord({
             sourceProjectId,
             change: {
-              kind: "entry",
+              kind: 'entry',
               previous: null,
               next: {
                 id: uid(),
@@ -211,10 +211,10 @@ export function AssetsDrawer({
           });
           saved++;
         }
-        if (imported.length) notify(t("catalog.uploaded", { count: saved }));
+        if (imported.length) notify(t('catalog.uploaded', { count: saved }));
       } catch (error) {
         throw new Error(
-          t("catalog.uploadPartial", {
+          t('catalog.uploadPartial', {
             count: saved,
             total: imported.length,
             detail: String(error),
@@ -227,7 +227,7 @@ export function AssetsDrawer({
     const taskAssetIds = new Set(project.tasks.flatMap(task => task.resultAssetIds));
     return projectAssets(project)
       .filter(asset => !taskAssetIds.has(asset.id))
-      .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+      .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
   }, [project]);
 
   const savedEntries = catalog ? catalogEntries(catalog, scope, folderQuery, folderFilter) : [];
@@ -250,20 +250,20 @@ export function AssetsDrawer({
   }
 
   const renderTopTabs = (tabsDisabled = false) => (
-    <div className="assets-top-tabs" role="tablist" aria-label={t("assets.tabs")}>
+    <div className='assets-top-tabs' role='tablist' aria-label={t('assets.tabs')}>
       {(
         [
-          ["canvas", t("assets.tab.canvas")],
-          ["all", t("assets.tab.all")],
-          ["folders", t("assets.tab.folders")],
+          ['canvas', t('assets.tab.canvas')],
+          ['all', t('assets.tab.all')],
+          ['folders', t('assets.tab.folders')],
         ] as const
       ).map(([key, label]) => (
         <button
           key={key}
-          type="button"
-          role="tab"
+          type='button'
+          role='tab'
           aria-selected={tab === key}
-          className={tab === key ? "active" : ""}
+          className={tab === key ? 'active' : ''}
           disabled={tabsDisabled || disabled || using}
           onClick={() => setTab(key)}
         >
@@ -279,18 +279,18 @@ export function AssetsDrawer({
     search,
     disabled: panelDisabled,
   }: {
-    scope: HistoryQuery["scope"];
-    kind: "all" | "text" | "image" | "video" | "audio";
+    scope: HistoryQuery['scope'];
+    kind: 'all' | 'text' | 'image' | 'video' | 'audio';
     search: string;
     expanded: boolean;
     listView: boolean;
     disabled: boolean;
   }) => {
-    if (currentScope !== "current") return null;
+    if (currentScope !== 'current') return null;
     const term = search.trim().toLowerCase();
     const matchingLocal = localImportedAssets.filter(asset => {
       if (term && !asset.name.toLowerCase().includes(term)) return false;
-      if (kind === "all") return true;
+      if (kind === 'all') return true;
       return asset.kind === kind;
     });
     return {
@@ -298,41 +298,41 @@ export function AssetsDrawer({
       content: (
         <>
           <button
-            type="button"
-            className="import-card assets-import-btn"
+            type='button'
+            className='import-card assets-import-btn'
             disabled={using || disabled || panelDisabled}
             onClick={onImportMedia}
           >
             <Upload size={15} />
-            {t("catalog.importCanvas")}
+            {t('catalog.importCanvas')}
           </button>
           {matchingLocal.length > 0 && (
-            <section className="history-date-group assets-local-section" aria-label={t("assets.localImports")}>
+            <section className='history-date-group assets-local-section' aria-label={t('assets.localImports')}>
               <h3>
-                {t("assets.localImports")} · {matchingLocal.length}
+                {t('assets.localImports')} · {matchingLocal.length}
               </h3>
-              <div className="history-date-grid">
+              <div className='history-date-grid'>
                 {matchingLocal.map(asset => (
-                  <article key={asset.id} className="history-result-card">
+                  <article key={asset.id} className='history-result-card'>
                     <button
-                      type="button"
-                      className="history-result-preview"
+                      type='button'
+                      className='history-result-preview'
                       disabled={using || disabled}
                       title={asset.name}
-                      aria-label={t("catalog.previewNamed", { name: asset.name })}
+                      aria-label={t('catalog.previewNamed', { name: asset.name })}
                       onClick={() => setPreview({ asset, title: asset.name, saved: false })}
                     >
-                      <span className="history-result-thumbnail">
+                      <span className='history-result-thumbnail'>
                         <LocalAssetThumb asset={asset} />
-                        <span className="assets-local-badge">
-                          {asset.source === "mock"
+                        <span className='assets-local-badge'>
+                          {asset.source === 'mock'
                             ? MOCK_PROVIDER_ENABLED
-                              ? "Mock"
-                              : t("catalog.pastMedia")
+                              ? 'Mock'
+                              : t('catalog.pastMedia')
                             : t(catalogMediaKind[asset.kind])}
                         </span>
                       </span>
-                      <span className="history-list-prompt" title={asset.name}>
+                      <span className='history-list-prompt' title={asset.name}>
                         {asset.name}
                       </span>
                     </button>
@@ -348,36 +348,36 @@ export function AssetsDrawer({
 
   return (
     <>
-      {tab === "folders" ? (
+      {tab === 'folders' ? (
         <aside
-          className="drawer history-panel assets-drawer"
-          aria-label={t("history.panel")}
+          className='drawer history-panel assets-drawer'
+          aria-label={t('history.panel')}
           onPointerDown={event => event.stopPropagation()}
           onKeyDown={event => event.stopPropagation()}
         >
           <header>
-            <div className="history-heading-title">
-              <IconButton label={t("catalog.closeDrawer")} disabled={disabled || using} onClick={() => void onClose()}>
+            <div className='history-heading-title'>
+              <IconButton label={t('catalog.closeDrawer')} disabled={disabled || using} onClick={() => void onClose()}>
                 <X size={16} />
               </IconButton>
-              <strong>{t("history.panel")}</strong>
+              <strong>{t('history.panel')}</strong>
             </div>
           </header>
           {renderTopTabs()}
-          <div className="history-kind-tabs" role="group" aria-label={t("history.kinds")}>
+          <div className='history-kind-tabs' role='group' aria-label={t('history.kinds')}>
             {(
               [
-                ["all", t("catalog.all")],
-                ["image", t("desktop.image")],
-                ["video", t("desktop.video")],
-                ["audio", t("desktop.audio")],
+                ['all', t('catalog.all')],
+                ['image', t('desktop.image')],
+                ['video', t('desktop.video')],
+                ['audio', t('desktop.audio')],
               ] as const
             ).map(([key, label]) => (
               <button
                 key={key}
-                type="button"
+                type='button'
                 aria-pressed={folderFilter === key}
-                className={folderFilter === key ? "active" : ""}
+                className={folderFilter === key ? 'active' : ''}
                 disabled={disabled || using}
                 onClick={() => setFolderFilter(key)}
               >
@@ -385,69 +385,69 @@ export function AssetsDrawer({
               </button>
             ))}
           </div>
-          <label className="history-search">
+          <label className='history-search'>
             <Search size={13} />
             <input
-              aria-label={t("catalog.search")}
-              placeholder={t("catalog.searchHint")}
+              aria-label={t('catalog.search')}
+              placeholder={t('catalog.searchHint')}
               value={folderQuery}
               disabled={disabled || using}
               onChange={event => setFolderQuery(event.target.value)}
             />
             <IconButton
-              label={t("assets.reloadFolders")}
+              label={t('assets.reloadFolders')}
               disabled={disabled || using}
               onClick={() => setCatalogRefresh(value => value + 1)}
             >
               <RefreshCw size={11} />
             </IconButton>
           </label>
-          <div className="assets-folders-scroll">
+          <div className='assets-folders-scroll'>
             {catalogError && (
-              <div role="alert" className="drawer-empty">
+              <div role='alert' className='drawer-empty'>
                 {catalogError}
-                <button type="button" className="secondary" onClick={() => setCatalogRefresh(value => value + 1)}>
-                  {t("catalog.reloadLibrary")}
+                <button type='button' className='secondary' onClick={() => setCatalogRefresh(value => value + 1)}>
+                  {t('catalog.reloadLibrary')}
                 </button>
               </div>
             )}
             {!catalog && !catalogError && (
-              <div role="status" className="drawer-empty">
-                {t("catalog.loadingLibrary")}
+              <div role='status' className='drawer-empty'>
+                {t('catalog.loadingLibrary')}
               </div>
             )}
             {catalog && (
               <>
-                <div className="catalog-tools">
+                <div className='catalog-tools'>
                   <button
-                    type="button"
-                    className="secondary"
+                    type='button'
+                    className='secondary'
                     disabled={using || disabled}
                     onClick={() =>
                       setRecordDialog({
                         sourceProjectId: scope?.sourceProjectId ?? project.id,
                         change: {
-                          kind: "folder",
+                          kind: 'folder',
                           previous: null,
                           next: {
                             id: uid(),
-                            name: t("catalog.create.folder"),
+                            name: t('catalog.create.folder'),
                             ...(scope ? { parentId: scope.folderId } : {}),
                           },
                         },
                       })
                     }
                   >
-                    <FolderPlus size={13} /> {t("catalog.create.folder")}
+                    <FolderPlus size={13} /> {t('catalog.create.folder')}
                   </button>
                 </div>
-                <div className="catalog-breadcrumb">
-                  <button type="button" onClick={() => setScope(undefined)}>
-                    {t("catalog.rootSaved")}
+                <div className='catalog-breadcrumb'>
+                  <button type='button' onClick={() => setScope(undefined)}>
+                    {t('catalog.rootSaved')}
                   </button>
                   {trail.map(folder => (
                     <button
-                      type="button"
+                      type='button'
                       key={folder.id}
                       onClick={() =>
                         setScope({
@@ -456,15 +456,15 @@ export function AssetsDrawer({
                         })
                       }
                     >
-                      {" "}
+                      {' '}
                       / {folder.name}
                     </button>
                   ))}
-                  {scope && !trail.length && <span>{t("catalog.folderRemoved")}</span>}
+                  {scope && !trail.length && <span>{t('catalog.folderRemoved')}</span>}
                 </div>
                 {folders.map(({ folder, sourceProjectId, sourceProjectName }) => (
-                  <div className="catalog-folder-row" key={sourceProjectId + folder.id}>
-                    <button type="button" onClick={() => setScope({ sourceProjectId, folderId: folder.id })}>
+                  <div className='catalog-folder-row' key={sourceProjectId + folder.id}>
+                    <button type='button' onClick={() => setScope({ sourceProjectId, folderId: folder.id })}>
                       <Folder size={17} />
                       <span>
                         {folder.name}
@@ -472,12 +472,12 @@ export function AssetsDrawer({
                       </span>
                     </button>
                     <IconButton
-                      label={t("catalog.editFolder", { name: folder.name })}
+                      label={t('catalog.editFolder', { name: folder.name })}
                       onClick={() =>
                         setRecordDialog({
                           sourceProjectId,
                           change: {
-                            kind: "folder",
+                            kind: 'folder',
                             previous: folder,
                             next: folder,
                           },
@@ -487,12 +487,12 @@ export function AssetsDrawer({
                       <Pencil size={12} />
                     </IconButton>
                     <IconButton
-                      label={t("catalog.deleteFolder", { name: folder.name })}
+                      label={t('catalog.deleteFolder', { name: folder.name })}
                       onClick={() =>
                         setRecordDialog({
                           sourceProjectId,
                           change: {
-                            kind: "folder",
+                            kind: 'folder',
                             previous: folder,
                             next: null,
                           },
@@ -504,21 +504,21 @@ export function AssetsDrawer({
                   </div>
                 ))}
                 <button
-                  type="button"
-                  className="import-card"
+                  type='button'
+                  className='import-card'
                   disabled={using || disabled}
                   onClick={() => void uploadToLibrary()}
                 >
                   <Upload size={16} />
-                  {t("catalog.uploadLibrary")}
+                  {t('catalog.uploadLibrary')}
                 </button>
                 {savedEntries.length > 0 && (
-                  <div className="asset-grid">
+                  <div className='asset-grid'>
                     {savedEntries.map(({ entry, asset, sourceProjectId, sourceProjectName }) => (
-                      <div className="catalog-asset-card" key={sourceProjectId + ":" + entry.id}>
+                      <div className='catalog-asset-card' key={sourceProjectId + ':' + entry.id}>
                         <button
-                          type="button"
-                          className="asset-tile"
+                          type='button'
+                          className='asset-tile'
                           disabled={using || disabled}
                           title={sourceProjectName}
                           onClick={() => void runSaved(() => applyAsset(asset, true))}
@@ -526,16 +526,16 @@ export function AssetsDrawer({
                           <FolderAssetPreview asset={asset} />
                           <span>{entry.name}</span>
                           <small>
-                            {asset.source === "mock"
+                            {asset.source === 'mock'
                               ? MOCK_PROVIDER_ENABLED
-                                ? "MOCK"
-                                : t("catalog.pastMedia")
+                                ? 'MOCK'
+                                : t('catalog.pastMedia')
                               : t(catalogMediaKind[asset.kind])}
                           </small>
                         </button>
-                        <div className="catalog-card-actions">
+                        <div className='catalog-card-actions'>
                           <IconButton
-                            label={t("catalog.previewNamed", {
+                            label={t('catalog.previewNamed', {
                               name: entry.name,
                             })}
                             onClick={() =>
@@ -549,14 +549,14 @@ export function AssetsDrawer({
                             <Eye size={13} />
                           </IconButton>
                           <IconButton
-                            label={t("catalog.editEntry", {
+                            label={t('catalog.editEntry', {
                               name: entry.name,
                             })}
                             onClick={() =>
                               setRecordDialog({
                                 sourceProjectId,
                                 change: {
-                                  kind: "entry",
+                                  kind: 'entry',
                                   previous: entry,
                                   next: entry,
                                 },
@@ -566,19 +566,19 @@ export function AssetsDrawer({
                             <Pencil size={13} />
                           </IconButton>
                           <IconButton
-                            label={t("catalog.copyEntry", {
+                            label={t('catalog.copyEntry', {
                               name: entry.name,
                             })}
                             onClick={() =>
                               setRecordDialog({
                                 sourceProjectId,
                                 change: {
-                                  kind: "entry",
+                                  kind: 'entry',
                                   previous: null,
                                   next: {
                                     ...entry,
                                     id: uid(),
-                                    name: t("catalog.copyName", {
+                                    name: t('catalog.copyName', {
                                       name: entry.name,
                                     }),
                                   },
@@ -589,14 +589,14 @@ export function AssetsDrawer({
                             <Copy size={13} />
                           </IconButton>
                           <IconButton
-                            label={t("catalog.deleteEntry", {
+                            label={t('catalog.deleteEntry', {
                               name: entry.name,
                             })}
                             onClick={() =>
                               setRecordDialog({
                                 sourceProjectId,
                                 change: {
-                                  kind: "entry",
+                                  kind: 'entry',
                                   previous: entry,
                                   next: null,
                                 },
@@ -611,7 +611,7 @@ export function AssetsDrawer({
                   </div>
                 )}
                 {!savedEntries.length && !folders.length && (
-                  <div className="drawer-empty">{t("assets.foldersEmpty")}</div>
+                  <div className='drawer-empty'>{t('assets.foldersEmpty')}</div>
                 )}
               </>
             )}
@@ -620,9 +620,9 @@ export function AssetsDrawer({
       ) : (
         <HistoryPanel
           project={project}
-          title={t("history.panel")}
-          scope={tab === "canvas" ? "current" : "all"}
-          onScopeChange={next => setTab(next === "current" ? "canvas" : "all")}
+          title={t('history.panel')}
+          scope={tab === 'canvas' ? 'current' : 'all'}
+          onScopeChange={next => setTab(next === 'current' ? 'canvas' : 'all')}
           topTabs={renderTopTabs()}
           renderExtraTop={renderCanvasExtras}
           modalOpen={Boolean(preview || recordDialog)}
@@ -661,29 +661,29 @@ export function AssetsDrawer({
 }
 
 function LocalAssetThumb({ asset }: { asset: MediaAsset }) {
-  if (asset.kind === "image") {
-    return <img src={resolveMediaUrl(asset.url)} alt={asset.name} draggable={false} loading="lazy" />;
+  if (asset.kind === 'image') {
+    return <img src={resolveMediaUrl(asset.url)} alt={asset.name} draggable={false} loading='lazy' />;
   }
-  if (asset.kind === "video") {
-    return <video src={resolveMediaUrl(asset.url)} muted playsInline preload="metadata" tabIndex={-1} />;
+  if (asset.kind === 'video') {
+    return <video src={resolveMediaUrl(asset.url)} muted playsInline preload='metadata' tabIndex={-1} />;
   }
   return (
-    <span className="history-audio-placeholder">
-      <KindIcon kind="audio" size={26} />
+    <span className='history-audio-placeholder'>
+      <KindIcon kind='audio' size={26} />
     </span>
   );
 }
 
 function FolderAssetPreview({ asset }: { asset: MediaAsset }) {
-  if (asset.kind === "image") {
+  if (asset.kind === 'image') {
     return <img src={resolveMediaUrl(asset.url)} draggable={false} alt={asset.name} />;
   }
-  if (asset.kind === "video") {
-    return <video src={resolveMediaUrl(asset.url)} muted preload="metadata" />;
+  if (asset.kind === 'video') {
+    return <video src={resolveMediaUrl(asset.url)} muted preload='metadata' />;
   }
   return (
-    <div className="audio-tile">
-      <KindIcon kind="audio" size={30} />
+    <div className='audio-tile'>
+      <KindIcon kind='audio' size={30} />
     </div>
   );
 }

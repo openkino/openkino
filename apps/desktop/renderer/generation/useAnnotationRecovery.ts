@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import type { DoodleMark } from "../../../../packages/shared/media/image-doodle";
-import type { AnnotationDraftRequest } from "../../../../packages/shared/media/image-annotation-draft";
+import { useEffect, useRef, useState } from 'react';
+import type { DoodleMark } from '../../../../packages/shared/media/image-doodle';
+import type { AnnotationDraftRequest } from '../../../../packages/shared/media/image-annotation-draft';
 import {
   annotationDraftMarksSchema,
   annotationMarksSignature as signature,
-} from "../../../../packages/shared/media/image-annotation-draft";
-import { uid } from "../canvas/ui";
+} from '../../../../packages/shared/media/image-annotation-draft';
+import { uid } from '../canvas/ui';
 
 /** One serialized autosave stream; never replace local edits after a CAS error. */
 export function useAnnotationRecovery(
@@ -18,7 +18,7 @@ export function useAnnotationRecovery(
     latest = useRef(initial);
   const [loading, setLoading] = useState(available),
     [saving, setSaving] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState('');
   const [conflict, setConflict] = useState(false),
     [recovered, setRecovered] = useState(false);
   const [versionConflict, setVersionConflict] = useState(false),
@@ -34,8 +34,8 @@ export function useAnnotationRecovery(
   const discardFlight = useRef<Promise<boolean> | undefined>(undefined),
     pendingDiscard = useRef<AnnotationDraftRequest | undefined>(undefined);
   const failed = (cause: unknown) => {
-    const message = String(cause).replace(/^Error: /, "");
-    if (message.includes("标注草稿已在其他窗口或Agent中变化")) {
+    const message = String(cause).replace(/^Error: /, '');
+    if (message.includes('标注草稿已在其他窗口或Agent中变化')) {
       ready.current = false;
       if (alive.current) setVersionConflict(true);
     }
@@ -54,14 +54,14 @@ export function useAnnotationRecovery(
       };
     ready.current = false;
     setLoading(true);
-    setError("");
-    void window.studio.imageAnnotationDraft!({ projectId: scope.projectId, nodeId: scope.nodeId, action: "read" })
+    setError('');
+    void window.studio.imageAnnotationDraft!({ projectId: scope.projectId, nodeId: scope.nodeId, action: 'read' })
       .then(result => {
         if (cancelled) return;
         version.current = result.version;
-        setConflict(result.state === "source_changed");
+        setConflict(result.state === 'source_changed');
         setVersionConflict(false);
-        if (result.state === "saved" && result.marks) {
+        if (result.state === 'saved' && result.marks) {
           latest.current = result.marks;
           setState(result.marks);
           saved.current = signature(result.marks);
@@ -75,13 +75,13 @@ export function useAnnotationRecovery(
         pending.current = undefined;
         pendingDiscard.current = undefined;
         paused.current = false;
-        ready.current = result.state !== "source_changed";
+        ready.current = result.state !== 'source_changed';
         setLoading(false);
       })
       .catch(cause => {
         if (!cancelled) {
           setLoading(false);
-          setError(String(cause).replace(/^Error: /, ""));
+          setError(String(cause).replace(/^Error: /, ''));
         }
       });
     return () => {
@@ -99,14 +99,14 @@ export function useAnnotationRecovery(
     const save = async () => {
       if (alive.current) {
         setSaving(true);
-        setError("");
+        setError('');
       }
       try {
         while (pending.current || saved.current !== signature(latest.current)) {
           const request = pending.current ?? {
             projectId: scope.projectId,
             nodeId: scope.nodeId,
-            action: "save" as const,
+            action: 'save' as const,
             sourceAssetId: scope.assetId!,
             expectedDraftVersion: version.current,
             operationId: uid(),
@@ -118,7 +118,7 @@ export function useAnnotationRecovery(
           version.current = result.version;
           saved.current = signature(request.marks!);
           pending.current = undefined;
-          if (result.state === "source_changed") {
+          if (result.state === 'source_changed') {
             ready.current = false;
             if (alive.current) setConflict(true);
             return false;
@@ -149,7 +149,7 @@ export function useAnnotationRecovery(
     const operation = (async () => {
       if (alive.current) {
         setDiscarding(true);
-        setError("");
+        setError('');
       }
       if (flight.current) await flight.current;
       try {
@@ -165,7 +165,7 @@ export function useAnnotationRecovery(
         const request = pendingDiscard.current ?? {
           projectId: scope.projectId,
           nodeId: scope.nodeId,
-          action: "discard" as const,
+          action: 'discard' as const,
           expectedDraftVersion: version.current,
           operationId: uid(),
         };

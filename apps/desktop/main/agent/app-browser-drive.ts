@@ -237,26 +237,26 @@ globalThis.__openkinoDrive = { screenshotBlocked, focusedSecret, outline, find, 
 
 /** Keys by the names an agent writes them: what the protocol needs of each. */
 const KEYS: Record<string, { key: string; code: string; keyCode: number; text?: string }> = {
-  enter: { key: "Enter", code: "Enter", keyCode: 13, text: "\r" },
-  return: { key: "Enter", code: "Enter", keyCode: 13, text: "\r" },
-  tab: { key: "Tab", code: "Tab", keyCode: 9 },
-  escape: { key: "Escape", code: "Escape", keyCode: 27 },
-  esc: { key: "Escape", code: "Escape", keyCode: 27 },
-  backspace: { key: "Backspace", code: "Backspace", keyCode: 8 },
-  delete: { key: "Delete", code: "Delete", keyCode: 46 },
-  space: { key: " ", code: "Space", keyCode: 32, text: " " },
-  arrowup: { key: "ArrowUp", code: "ArrowUp", keyCode: 38 },
-  arrowdown: { key: "ArrowDown", code: "ArrowDown", keyCode: 40 },
-  arrowleft: { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37 },
-  arrowright: { key: "ArrowRight", code: "ArrowRight", keyCode: 39 },
-  up: { key: "ArrowUp", code: "ArrowUp", keyCode: 38 },
-  down: { key: "ArrowDown", code: "ArrowDown", keyCode: 40 },
-  left: { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37 },
-  right: { key: "ArrowRight", code: "ArrowRight", keyCode: 39 },
-  home: { key: "Home", code: "Home", keyCode: 36 },
-  end: { key: "End", code: "End", keyCode: 35 },
-  pageup: { key: "PageUp", code: "PageUp", keyCode: 33 },
-  pagedown: { key: "PageDown", code: "PageDown", keyCode: 34 },
+  enter: { key: 'Enter', code: 'Enter', keyCode: 13, text: '\r' },
+  return: { key: 'Enter', code: 'Enter', keyCode: 13, text: '\r' },
+  tab: { key: 'Tab', code: 'Tab', keyCode: 9 },
+  escape: { key: 'Escape', code: 'Escape', keyCode: 27 },
+  esc: { key: 'Escape', code: 'Escape', keyCode: 27 },
+  backspace: { key: 'Backspace', code: 'Backspace', keyCode: 8 },
+  delete: { key: 'Delete', code: 'Delete', keyCode: 46 },
+  space: { key: ' ', code: 'Space', keyCode: 32, text: ' ' },
+  arrowup: { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 },
+  arrowdown: { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 },
+  arrowleft: { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37 },
+  arrowright: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
+  up: { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 },
+  down: { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 },
+  left: { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37 },
+  right: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
+  home: { key: 'Home', code: 'Home', keyCode: 36 },
+  end: { key: 'End', code: 'End', keyCode: 35 },
+  pageup: { key: 'PageUp', code: 'PageUp', keyCode: 33 },
+  pagedown: { key: 'PageDown', code: 'PageDown', keyCode: 34 },
   ...Object.fromEntries(
     Array.from({ length: 12 }, (_, i) => [`f${i + 1}`, { key: `F${i + 1}`, code: `F${i + 1}`, keyCode: 112 + i }]),
   ),
@@ -274,11 +274,11 @@ const MODIFIERS: Record<string, number> = {
 };
 /** macOS's editing commands, which a key with ⌘ reaches only through the menu: given to the protocol by name */
 const MAC_COMMANDS: Record<string, string | undefined> = {
-  a: "selectAll",
-  c: "copy",
-  x: "cut",
-  z: "undo",
-  "shift+z": "redo",
+  a: 'selectAll',
+  c: 'copy',
+  x: 'cut',
+  z: 'undo',
+  'shift+z': 'redo',
 };
 
 export type ParsedKey = {
@@ -296,14 +296,14 @@ export type ParsedKey = {
  */
 export function parseKey(
   combo: string,
-  { mac = process.platform === "darwin" }: { mac?: boolean } = {},
+  { mac = process.platform === 'darwin' }: { mac?: boolean } = {},
 ): { error: string } | ParsedKey {
-  const parts = String(combo ?? "")
+  const parts = String(combo ?? '')
     .trim()
     .split(/\+(?!$)/)
     .map(p => p.trim())
     .filter(Boolean);
-  if (!parts.length) return { error: "No key named." };
+  if (!parts.length) return { error: 'No key named.' };
   const last = parts.pop()!;
   let modifiers = 0;
   for (const m of parts) {
@@ -318,7 +318,7 @@ export function parseKey(
     const ch = last,
       upper = ch.toUpperCase();
     const shifted = Boolean(modifiers & 8) && /[a-z]/i.test(ch);
-    const code = /[a-z]/i.test(ch) ? `Key${upper}` : /\d/.test(ch) ? `Digit${ch}` : "";
+    const code = /[a-z]/i.test(ch) ? `Key${upper}` : /\d/.test(ch) ? `Digit${ch}` : '';
     def = {
       key: shifted ? upper : ch,
       code,
@@ -330,13 +330,13 @@ export function parseKey(
       error: `"${last}" is no key this knows (Enter, Tab, Escape, Backspace, Delete, arrows, Home, End, PageUp, PageDown, Space, F1–F12, or one character).`,
     };
   const lower = last.toLowerCase();
-  if (modifiers & 6 && lower === "v")
+  if (modifiers & 6 && lower === 'v')
     return { error: "Pasting is the person's to do (it would give the page what they copied). Type the text instead." };
   // A key with ⌘ or Ctrl types nothing.
   if (modifiers & 6) delete def.text;
   const commands =
     mac && modifiers & 4
-      ? [MAC_COMMANDS[`${modifiers & 8 ? "shift+" : ""}${lower}`]].filter((c): c is string => Boolean(c))
+      ? [MAC_COMMANDS[`${modifiers & 8 ? 'shift+' : ''}${lower}`]].filter((c): c is string => Boolean(c))
       : [];
   return { ...def, modifiers, commands };
 }
@@ -357,7 +357,7 @@ export type DrivenContents = {
   ): Promise<{
     isEmpty(): boolean;
     getSize(): { width: number; height: number };
-    resize(o: { width: number; height: number; quality: "good" }): { toJPEG(q: number): Buffer };
+    resize(o: { width: number; height: number; quality: 'good' }): { toJPEG(q: number): Buffer };
   }>;
 };
 export type HeldForm = { action: string; button: string | null; fields: { name: string; value: string }[] };
@@ -378,9 +378,9 @@ export function driverOf(
   async function cdp(method: string, params: object = {}) {
     if (!dbg.isAttached()) {
       attaching ??= (async () => {
-        if (!dbg.isAttached()) dbg.attach("1.3");
+        if (!dbg.isAttached()) dbg.attach('1.3');
         // The page behaves as one in front, whatever has the keyboard (the person may be writing in the chat).
-        await dbg.sendCommand("Emulation.setFocusEmulationEnabled", { enabled: true });
+        await dbg.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
       })().finally(() => {
         attaching = null;
       });
@@ -399,12 +399,12 @@ export function driverOf(
 
   /** One of the isolated world's functions, with its arguments. */
   async function page(fn: string, args: object = {}): Promise<any> {
-    if (contents.isDestroyed()) throw new Error("The tab is gone.");
+    if (contents.isDestroyed()) throw new Error('The tab is gone.');
     // A page that goes somewhere else meanwhile may never answer.
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<never>((_, fail) => {
       timer = setTimeout(
-        () => fail(new Error("The page did not answer (it may be loading). Wait for it, then try again.")),
+        () => fail(new Error('The page did not answer (it may be loading). Wait for it, then try again.')),
         PAGE_MS,
       );
     });
@@ -422,66 +422,66 @@ export function driverOf(
     }
   }
 
-  const mouse = (e: object) => cdp("Input.dispatchMouseEvent", e);
+  const mouse = (e: object) => cdp('Input.dispatchMouseEvent', e);
 
   return {
     page,
     /** The page as an outline with refs. */
-    outline: (o: { filter?: string; ref?: string | null; most?: number }) => page("outline", o),
-    find: (o: { query: string; most?: number }) => page("find", o),
-    text: (o: { most?: number }) => page("text", o),
-    point: (ref: string) => page("point", { ref }),
-    at: (x: number, y: number) => page("at", { x, y }),
-    view: () => page("view") as Promise<{ width: number; height: number; title: string; address: string }>,
-    focused: () => page("focused") as Promise<string | null>,
-    focusedSecret: () => page("focusedSecret") as Promise<boolean>,
-    selectAll: (ref: string | null) => page("selectAll", { ref }),
+    outline: (o: { filter?: string; ref?: string | null; most?: number }) => page('outline', o),
+    find: (o: { query: string; most?: number }) => page('find', o),
+    text: (o: { most?: number }) => page('text', o),
+    point: (ref: string) => page('point', { ref }),
+    at: (x: number, y: number) => page('at', { x, y }),
+    view: () => page('view') as Promise<{ width: number; height: number; title: string; address: string }>,
+    focused: () => page('focused') as Promise<string | null>,
+    focusedSecret: () => page('focusedSecret') as Promise<boolean>,
+    selectAll: (ref: string | null) => page('selectAll', { ref }),
 
     /** An action of the Agent's: input to the page, with a form it sends by POST held (`held`: what it would send). */
     async act(run: () => Promise<void>): Promise<{ held: HeldForm | null }> {
-      await page("arm", { ms: 2500 });
+      await page('arm', { ms: 2500 });
       try {
         await run();
       } finally {
         await sleep(150);
       }
-      const held = (await page("heldForm")) as HeldForm | null;
-      await page("disarm");
+      const held = (await page('heldForm')) as HeldForm | null;
+      await page('disarm');
       return { held };
     },
     /** The form held, sent as it would have been (the person said yes), or let go (no). */
-    send: () => page("send"),
-    drop: () => page("drop"),
+    send: () => page('send'),
+    drop: () => page('drop'),
 
     async click(
       x: number,
       y: number,
-      { button = "left", count = 1, modifiers = 0 }: { button?: string; count?: number; modifiers?: number } = {},
+      { button = 'left', count = 1, modifiers = 0 }: { button?: string; count?: number; modifiers?: number } = {},
     ) {
-      await mouse({ type: "mouseMoved", x, y, modifiers });
+      await mouse({ type: 'mouseMoved', x, y, modifiers });
       for (let n = 1; n <= count; n++) {
         await mouse({
-          type: "mousePressed",
+          type: 'mousePressed',
           x,
           y,
           button,
           clickCount: n,
-          buttons: button === "left" ? 1 : button === "right" ? 2 : 4,
+          buttons: button === 'left' ? 1 : button === 'right' ? 2 : 4,
           modifiers,
         });
-        await mouse({ type: "mouseReleased", x, y, button, clickCount: n, buttons: 0, modifiers });
+        await mouse({ type: 'mouseReleased', x, y, button, clickCount: n, buttons: 0, modifiers });
       }
     },
-    hover: (x: number, y: number) => mouse({ type: "mouseMoved", x, y }),
+    hover: (x: number, y: number) => mouse({ type: 'mouseMoved', x, y }),
     async wheel(x: number, y: number, deltaX: number, deltaY: number) {
       const mag = Math.max(Math.abs(deltaX), Math.abs(deltaY));
       const steps = mag > 160 ? Math.min(4, Math.ceil(mag / 160)) : 1;
       for (let i = 0; i < steps; i++) {
-        await mouse({ type: "mouseWheel", x, y, deltaX: deltaX / steps, deltaY: deltaY / steps });
+        await mouse({ type: 'mouseWheel', x, y, deltaX: deltaX / steps, deltaY: deltaY / steps });
         if (i + 1 < steps) await sleep(35);
       }
     },
-    insertText: (text: string) => cdp("Input.insertText", { text }),
+    insertText: (text: string) => cdp('Input.insertText', { text }),
     /** A key pressed and let go (parseKey's). */
     async key(k: ParsedKey) {
       const base = {
@@ -491,13 +491,13 @@ export function driverOf(
         nativeVirtualKeyCode: k.keyCode,
         modifiers: k.modifiers,
       };
-      await cdp("Input.dispatchKeyEvent", {
+      await cdp('Input.dispatchKeyEvent', {
         ...base,
-        type: k.text ? "keyDown" : "rawKeyDown",
+        type: k.text ? 'keyDown' : 'rawKeyDown',
         ...(k.text ? { text: k.text, unmodifiedText: k.text } : {}),
         ...(k.commands.length ? { commands: k.commands } : {}),
       });
-      await cdp("Input.dispatchKeyEvent", { ...base, type: "keyUp" });
+      await cdp('Input.dispatchKeyEvent', { ...base, type: 'keyUp' });
     },
 
     /**
@@ -506,21 +506,21 @@ export function driverOf(
      */
     async screenshot({ hidden = false }: { hidden?: boolean } = {}) {
       const checkPage = async () => {
-        if ((await page("screenshotBlocked")) !== false)
-          throw new Error("Screenshots are unavailable on pages with private fields or embedded frames.");
+        if ((await page('screenshotBlocked')) !== false)
+          throw new Error('Screenshots are unavailable on pages with private fields or embedded frames.');
       };
       await checkPage();
-      const size = (await page("view")) as { width: number; height: number };
+      const size = (await page('view')) as { width: number; height: number };
       const image = await contents.capturePage(undefined, { stayHidden: hidden, stayAwake: true });
       await checkPage();
-      if (image.isEmpty()) throw new Error("The page has not been drawn yet. Wait for it to load, then try again.");
+      if (image.isEmpty()) throw new Error('The page has not been drawn yet. Wait for it to load, then try again.');
       const width = Math.max(1, size.width || image.getSize().width);
       const height = Math.max(1, size.height || image.getSize().height);
       const fit = Math.min(1, SHOT_MOST / Math.max(width, height));
       const w = Math.max(1, Math.round(width * fit)),
         h = Math.max(1, Math.round(height * fit));
-      const out = image.resize({ width: w, height: h, quality: "good" });
-      return { data: out.toJPEG(82).toString("base64"), mimeType: "image/jpeg", width: w, height: h, scale: 1 / fit };
+      const out = image.resize({ width: w, height: h, quality: 'good' });
+      return { data: out.toJPEG(82).toString('base64'), mimeType: 'image/jpeg', width: w, height: h, scale: 1 / fit };
     },
 
     /** Done with the page: the protocol let go. */

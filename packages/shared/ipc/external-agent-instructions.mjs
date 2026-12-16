@@ -1,20 +1,20 @@
-import path from "node:path";
-import { createHash } from "node:crypto";
+import path from 'node:path';
+import { createHash } from 'node:crypto';
 
 export const shellQuote = value => "'" + value.replaceAll("'", "'\\''") + "'";
 
 export function formatExternalAgentInstructions(launcher, root, desktopNumber, publicRelease, options) {
   // Profiles have distinct names; a test or preview-channel installation cannot replace the normal registration.
-  const suffix = desktopNumber === undefined ? "" : `${String(desktopNumber).padStart(2, "0")}-`;
-  const setupArgs = desktopNumber === undefined ? "" : ` --desktop-number ${desktopNumber}`;
+  const suffix = desktopNumber === undefined ? '' : `${String(desktopNumber).padStart(2, '0')}-`;
+  const setupArgs = desktopNumber === undefined ? '' : ` --desktop-number ${desktopNumber}`;
   const name = publicRelease
     ? desktopNumber === undefined
-      ? "openkino"
-      : `openkino-${String(desktopNumber).padStart(2, "0")}`
-    : `openkino-${suffix}${createHash("sha256").update(path.resolve(root)).digest("hex").slice(0, 4)}`;
-  const locale = options?.locale === "zh-CN" ? "zh-CN" : "en";
+      ? 'openkino'
+      : `openkino-${String(desktopNumber).padStart(2, '0')}`
+    : `openkino-${suffix}${createHash('sha256').update(path.resolve(root)).digest('hex').slice(0, 4)}`;
+  const locale = options?.locale === 'zh-CN' ? 'zh-CN' : 'en';
 
-  if (locale === "zh-CN") {
+  if (locale === 'zh-CN') {
     return `连接本机正在运行的 OpenKino，先检查连接并列出项目（暂只读，不要运行付费生成）。
 
 启动器：${launcher}

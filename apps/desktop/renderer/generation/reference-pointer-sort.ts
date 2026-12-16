@@ -1,4 +1,4 @@
-type Bounds = Pick<DOMRect, "left" | "right" | "top" | "bottom" | "width" | "height">;
+type Bounds = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom' | 'width' | 'height'>;
 type Slot = { edgeId: string; rect: Bounds };
 
 /** Hit-test the actual clipped strip, including its gaps and end padding. A gap
@@ -71,7 +71,7 @@ export function createReferencePointerSort<T extends { edgeId: string }>(callbac
       current.x,
       current.y,
       strip.getBoundingClientRect(),
-      [...strip.querySelectorAll<HTMLButtonElement>("[data-reference-edge-id]")].map(anchor => ({
+      [...strip.querySelectorAll<HTMLButtonElement>('[data-reference-edge-id]')].map(anchor => ({
         edgeId: anchor.dataset.referenceEdgeId!,
         rect: anchor.getBoundingClientRect(),
       })),
@@ -127,15 +127,15 @@ export function createReferencePointerSort<T extends { edgeId: string }>(callbac
     }
   };
   const detach = () => {
-    document.removeEventListener("pointermove", pointerMove, true);
-    document.removeEventListener("pointerup", pointerUp, true);
-    document.removeEventListener("pointercancel", pointerCancel, true);
-    document.removeEventListener("lostpointercapture", pointerCancel, true);
-    document.removeEventListener("pointerdown", otherPointer, true);
-    document.removeEventListener("keydown", keyDown, true);
-    window.removeEventListener("blur", cancel);
-    window.removeEventListener("resize", cancel);
-    window.removeEventListener("scroll", scrolled, true);
+    document.removeEventListener('pointermove', pointerMove, true);
+    document.removeEventListener('pointerup', pointerUp, true);
+    document.removeEventListener('pointercancel', pointerCancel, true);
+    document.removeEventListener('lostpointercapture', pointerCancel, true);
+    document.removeEventListener('pointerdown', otherPointer, true);
+    document.removeEventListener('keydown', keyDown, true);
+    window.removeEventListener('blur', cancel);
+    window.removeEventListener('resize', cancel);
+    window.removeEventListener('scroll', scrolled, true);
     if (frame !== undefined) cancelAnimationFrame(frame);
     frame = undefined;
     lastFrame = 0;
@@ -154,9 +154,11 @@ export function createReferencePointerSort<T extends { edgeId: string }>(callbac
     }
     return current;
   };
+
   function cancel() {
     finish();
   }
+
   function scrolled(event: Event) {
     const strip = callbacks.strip();
     if (
@@ -175,11 +177,12 @@ export function createReferencePointerSort<T extends { edgeId: string }>(callbac
     update();
     scheduleScroll();
   }
+
   function pointerMove(event: PointerEvent) {
     if (!gesture || event.pointerId !== gesture.id) return;
     event.stopPropagation();
     event.preventDefault();
-    if (!callbacks.valid(gesture.intent) || (event.pointerType === "mouse" && event.buttons === 0)) {
+    if (!callbacks.valid(gesture.intent) || (event.pointerType === 'mouse' && event.buttons === 0)) {
       cancel();
       return;
     }
@@ -190,6 +193,7 @@ export function createReferencePointerSort<T extends { edgeId: string }>(callbac
     update();
     scheduleScroll();
   }
+
   function pointerUp(event: PointerEvent) {
     if (!gesture || event.pointerId !== gesture.id) return;
     event.stopPropagation();
@@ -212,26 +216,30 @@ export function createReferencePointerSort<T extends { edgeId: string }>(callbac
       }
     }
   }
+
   function pointerCancel(event: PointerEvent) {
     if (gesture && event.pointerId === gesture.id) {
       event.stopPropagation();
       cancel();
     }
   }
+
   function otherPointer() {
     // The initial pointerdown has passed document capture before start(). Any
     // subsequent down is a new interaction, even if a mouse reuses its id.
     if (gesture) cancel();
   }
+
   function keyDown(event: KeyboardEvent) {
-    if (event.key === "Escape" || event.key === "Tab") {
-      if (event.key === "Escape") {
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      if (event.key === 'Escape') {
         event.stopPropagation();
         event.preventDefault();
       }
       cancel();
     }
   }
+
   return {
     get active() {
       return !!gesture;
@@ -273,21 +281,21 @@ export function createReferencePointerSort<T extends { edgeId: string }>(callbac
       } catch {
         /* Document listeners still cover unavailable capture. */
       }
-      document.addEventListener("pointermove", pointerMove, {
+      document.addEventListener('pointermove', pointerMove, {
         capture: true,
         passive: false,
       });
-      document.addEventListener("pointerup", pointerUp, {
+      document.addEventListener('pointerup', pointerUp, {
         capture: true,
         passive: false,
       });
-      document.addEventListener("pointercancel", pointerCancel, true);
-      document.addEventListener("lostpointercapture", pointerCancel, true);
-      document.addEventListener("pointerdown", otherPointer, true);
-      document.addEventListener("keydown", keyDown, true);
-      window.addEventListener("blur", cancel);
-      window.addEventListener("resize", cancel);
-      window.addEventListener("scroll", scrolled, true);
+      document.addEventListener('pointercancel', pointerCancel, true);
+      document.addEventListener('lostpointercapture', pointerCancel, true);
+      document.addEventListener('pointerdown', otherPointer, true);
+      document.addEventListener('keydown', keyDown, true);
+      window.addEventListener('blur', cancel);
+      window.addEventListener('resize', cancel);
+      window.addEventListener('scroll', scrolled, true);
       return true;
     },
   };

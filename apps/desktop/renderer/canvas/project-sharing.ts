@@ -1,4 +1,4 @@
-import type { Project } from "../../../../packages/shared/ipc/types";
+import type { Project } from '../../../../packages/shared/ipc/types';
 
 // Every native round trip delivers a freshly deserialized Project, often twice
 // (command reply and window broadcast). Reusing unchanged parts of the previous
@@ -11,16 +11,16 @@ const json = (value: object): string => {
 };
 const same = (previous: unknown, next: unknown): boolean =>
   previous === next ||
-  (typeof previous === "object" && previous !== null && typeof next === "object" && next !== null
+  (typeof previous === 'object' && previous !== null && typeof next === 'object' && next !== null
     ? json(previous) === json(next)
     : false);
 
 function shareArray(previous: unknown[], next: unknown[]): unknown[] {
   const byId = new Map<unknown, unknown>();
-  for (const item of previous) if (item && typeof item === "object" && "id" in item) byId.set(item.id, item);
+  for (const item of previous) if (item && typeof item === 'object' && 'id' in item) byId.set(item.id, item);
   let reused = previous.length === next.length;
   const result = next.map((item, index) => {
-    const candidate = item && typeof item === "object" && "id" in item ? byId.get(item.id) : previous[index];
+    const candidate = item && typeof item === 'object' && 'id' in item ? byId.get(item.id) : previous[index];
     const value = candidate !== undefined && same(candidate, item) ? candidate : item;
     if (value !== previous[index]) reused = false;
     return value;
@@ -41,7 +41,7 @@ function shareRecord(previous: Record<string, unknown>, next: Record<string, unk
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Returns `previous` itself when nothing changed; otherwise `next` with every
  * unchanged top-level field, array element (matched by id) and record entry
@@ -60,7 +60,7 @@ export function shareUnchanged(previous: Project | undefined, next: Project): Pr
       Array.isArray(old) && Array.isArray(value)
         ? shareArray(old, value)
         : isRecord(old) && isRecord(value)
-          ? key === "assets"
+          ? key === 'assets'
             ? shareRecord(old, value)
             : same(old, value)
               ? old

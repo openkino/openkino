@@ -1,7 +1,7 @@
-const key = "openkino.window-navigation.v2";
+const key = 'openkino.window-navigation.v2';
 
-export type HomeSection = "home" | "projects" | "assets" | "plugins";
-const sections: readonly HomeSection[] = ["home", "projects", "assets", "plugins"];
+export type HomeSection = 'home' | 'projects' | 'assets' | 'plugins';
+const sections: readonly HomeSection[] = ['home', 'projects', 'assets', 'plugins'];
 
 export interface WindowNavigation {
   homeOpen: boolean;
@@ -15,18 +15,18 @@ export interface WindowNavigation {
 /** sessionStorage survives renderer reloads but belongs to this window only.
  * The native window still owns the project; never restore project data here. */
 export function readWindowNavigation(): WindowNavigation {
-  if (globalThis.__OPENKINO_MEDIA_BASE__) return { homeOpen: false, agentOpen: false, homeSection: "home", tabs: [] };
-  const fallback: WindowNavigation = { homeOpen: true, agentOpen: false, homeSection: "home", tabs: [] };
+  if (globalThis.__OPENKINO_MEDIA_BASE__) return { homeOpen: false, agentOpen: false, homeSection: 'home', tabs: [] };
+  const fallback: WindowNavigation = { homeOpen: true, agentOpen: false, homeSection: 'home', tabs: [] };
   try {
-    const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? "null");
-    if (!value || typeof value !== "object") return fallback;
+    const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+    if (!value || typeof value !== 'object') return fallback;
     const state = value as Partial<WindowNavigation>;
-    if (typeof state.homeOpen !== "boolean" || typeof state.agentOpen !== "boolean") return fallback;
+    if (typeof state.homeOpen !== 'boolean' || typeof state.agentOpen !== 'boolean') return fallback;
     return {
       homeOpen: state.homeOpen,
       agentOpen: state.agentOpen,
-      homeSection: sections.includes(state.homeSection as HomeSection) ? (state.homeSection as HomeSection) : "home",
-      tabs: Array.isArray(state.tabs) ? state.tabs.filter((id): id is string => typeof id === "string") : [],
+      homeSection: sections.includes(state.homeSection as HomeSection) ? (state.homeSection as HomeSection) : 'home',
+      tabs: Array.isArray(state.tabs) ? state.tabs.filter((id): id is string => typeof id === 'string') : [],
     };
   } catch {
     return fallback;

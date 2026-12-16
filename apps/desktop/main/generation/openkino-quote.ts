@@ -1,7 +1,7 @@
-import { z } from "zod";
-import { openkinoCloud } from "../../../../packages/shared/ipc/openkino-cloud";
-import { OpenkinoMediaClient, type StagedMediaCache } from "./openkino-cloud-client";
-import { openkinoFetch, redactSecrets } from "./openkino-cloud-request";
+import { z } from 'zod';
+import { openkinoCloud } from '../../../../packages/shared/ipc/openkino-cloud';
+import { OpenkinoMediaClient, type StagedMediaCache } from './openkino-cloud-client';
+import { openkinoFetch, redactSecrets } from './openkino-cloud-request';
 
 const quoteSchema = z.object({
   credits: z.number().nonnegative(),
@@ -9,7 +9,7 @@ const quoteSchema = z.object({
     unit_credits: z.number(),
     quantity: z.number(),
     input_seconds: z.number(),
-    input_billing: z.enum(["input", "max_output_input"]),
+    input_billing: z.enum(['input', 'max_output_input']),
     input_unit_credits: z.number().optional(),
     reference_count: z.number(),
     reference_credits: z.number(),
@@ -46,10 +46,10 @@ export async function requestOpenkinoQuote(
   });
   const payload = await client.stagePayloadMedia(body, signal);
   const response = await openkinoFetch({
-    url: `${openkinoCloud.defaultBaseUrl.replace(/\/$/, "")}/quotes`,
+    url: `${openkinoCloud.defaultBaseUrl.replace(/\/$/, '')}/quotes`,
     sessionToken,
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
     signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
     fetchImpl,
@@ -61,6 +61,6 @@ export async function requestOpenkinoQuote(
 }
 
 async function electronFetch(): Promise<typeof fetch> {
-  const { net } = await import("electron");
-  return (url, init) => net.fetch(url as string, init as Parameters<typeof net.fetch>[1]);
+  const { net } = await import('electron');
+  return (url, init) => net.fetch(url as string, init);
 }

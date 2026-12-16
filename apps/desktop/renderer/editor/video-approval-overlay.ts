@@ -1,6 +1,6 @@
-import { desktopCopy } from "../../../../packages/shared/i18n/desktop-copy";
-import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
-import type { CanvasVideoPlan } from "../../../../packages/shared/domain/canvas-generation-plan";
+import { desktopCopy } from '../../../../packages/shared/i18n/desktop-copy';
+import type { DesktopLocale } from '../../../../packages/shared/ipc/desktop-language';
+import type { CanvasVideoPlan } from '../../../../packages/shared/domain/canvas-generation-plan';
 import {
   displayPaymentApproval,
   paymentApproval,
@@ -8,12 +8,12 @@ import {
   videoPaymentApproval,
   type PaymentApproval,
   type PaymentApprovalItem,
-} from "../../../../packages/shared/ipc/payment-approval";
+} from '../../../../packages/shared/ipc/payment-approval';
 
 const escape = (value: unknown) =>
-  String(value ?? "").replace(
+  String(value ?? '').replace(
     /[&<>"']/g,
-    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
   );
 
 export type ApprovalEntry = { key: string; card: PaymentApproval };
@@ -32,14 +32,14 @@ export function mountVideoApproval(
   input: CanvasVideoPlan | PaymentApproval,
   answer: (allow: boolean) => void,
 ): (() => void) | undefined {
-  const card = "items" in input ? input : videoPaymentApproval(input);
-  return mountApprovalCard([{ key: "only", card }], result =>
-    answer(result === true || (typeof result === "object" && result.approve.length > 0)),
+  const card = 'items' in input ? input : videoPaymentApproval(input);
+  return mountApprovalCard([{ key: 'only', card }], result =>
+    answer(result === true || (typeof result === 'object' && result.approve.length > 0)),
   )?.close;
 }
 
 const itemRow = (item: PaymentApprovalItem, titled: boolean, locale: DesktopLocale) =>
-  `<p class="model" title="${escape(item.endpoint)}">${escape(item.model)}${titled ? `<span class="item-title"> · ${escape(item.title)}</span>` : ""}${titled && item.credits !== undefined ? `<span class="item-credits">${item.credits.toLocaleString(locale)}</span>` : ""}</p><p class="effect">${escape(item.effect)}</p><p class="parameters">${escape(item.parameters)}</p>`;
+  `<p class="model" title="${escape(item.endpoint)}">${escape(item.model)}${titled ? `<span class="item-title"> · ${escape(item.title)}</span>` : ''}${titled && item.credits !== undefined ? `<span class="item-credits">${item.credits.toLocaleString(locale)}</span>` : ''}</p><p class="effect">${escape(item.effect)}</p><p class="parameters">${escape(item.parameters)}</p>`;
 
 /**
  * Pending paid requests for one canvas. One entry keeps the original card; more
@@ -50,7 +50,7 @@ export function mountApprovalCard(
   initial: ApprovalEntry[],
   answer: (result: ApprovalAnswer) => void,
   locate?: (key: string) => void,
-  locale: DesktopLocale = "zh-CN",
+  locale: DesktopLocale = 'zh-CN',
 ): ApprovalCard | undefined {
   const entries = initial.filter(entry => entry.card.items.length);
   if (!entries.length) return;
@@ -58,10 +58,10 @@ export function mountApprovalCard(
   const first = canvas?.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(entries[0].card.anchorNodeId)}"]`);
   if (!canvas || !first) return;
   let node: HTMLElement = first;
-  const host = document.createElement("div");
+  const host = document.createElement('div');
   host.dataset.videoApproval = entries[0].card.anchorNodeId;
-  host.style.cssText = "position:fixed;z-index:10000;";
-  const shadow = host.attachShadow({ mode: "open" });
+  host.style.cssText = 'position:fixed;z-index:10000;';
+  const shadow = host.attachShadow({ mode: 'open' });
   // Unchecked keys live here, never in the DOM, so page scripts cannot re-check a rejected item.
   const rejected = new Set<string>();
   shadow.innerHTML = `<style>
@@ -82,10 +82,10 @@ export function mountApprovalCard(
     .tip{width:10px;height:10px;position:absolute;bottom:-5px;background:var(--home-surface,#161618);border-right:1px solid var(--home-line-2,#ffffff1f);border-bottom:1px solid var(--home-line-2,#ffffff1f);transform:rotate(45deg);pointer-events:none}:host(.below) .tip{bottom:auto;top:-5px;transform:rotate(225deg)}
     :host(.docked) .tip{display:none}
     </style><div class="card" role="dialog" aria-describedby="approval-title"><header><h2></h2><span class="request-label"></span></header><main id="approval-title"></main><footer><button id="cancel"></button><button id="approve"></button></footer></div><div class="tip"></div>`;
-  const dialog = shadow.querySelector<HTMLElement>(".card")!,
-    main = shadow.querySelector<HTMLElement>("main")!;
-  const approveButton = shadow.querySelector<HTMLButtonElement>("#approve")!,
-    cancelButton = shadow.querySelector<HTMLButtonElement>("#cancel")!;
+  const dialog = shadow.querySelector<HTMLElement>('.card')!,
+    main = shadow.querySelector<HTMLElement>('main')!;
+  const approveButton = shadow.querySelector<HTMLButtonElement>('#approve')!,
+    cancelButton = shadow.querySelector<HTMLButtonElement>('#cancel')!;
   const batched = () => entries.length > 1;
   const selected = () => entries.filter(entry => !rejected.has(entry.key));
   const render = () => {
@@ -98,35 +98,35 @@ export function mountApprovalCard(
             anchorNodeId: entries[0].card.anchorNodeId,
             heading: copy.confirmBatch(entries.length),
             items: selected().flatMap(entry => entry.card.items),
-            note: entries.map(entry => displayPaymentApproval(entry.card, locale).note).join("\n"),
+            note: entries.map(entry => displayPaymentApproval(entry.card, locale).note).join('\n'),
           });
     const heading = card.heading;
-    shadow.querySelector(".request-label")!.textContent = copy.agentRequest;
-    shadow.querySelector("h2")!.textContent = heading;
-    dialog.setAttribute("aria-label", heading);
-    host.classList.toggle("docked", !single);
+    shadow.querySelector('.request-label')!.textContent = copy.agentRequest;
+    shadow.querySelector('h2')!.textContent = heading;
+    dialog.setAttribute('aria-label', heading);
+    host.classList.toggle('docked', !single);
     const plan = single ? card.video : undefined,
       multi = card.items.length > 1;
     const list = single
-      ? `<ol class="items">${card.items.map(item => `<li>${itemRow(item, multi, locale)}</li>`).join("")}</ol>`
+      ? `<ol class="items">${card.items.map(item => `<li>${itemRow(item, multi, locale)}</li>`).join('')}</ol>`
       : `<ol class="items batch">${entries
           .map(
             entry =>
-              `<li data-key="${escape(entry.key)}" class="${rejected.has(entry.key) ? "off" : ""}"><input type="checkbox" aria-label="${escape(entry.card.items.map(item => item.title).join("、"))}"${rejected.has(entry.key) ? "" : " checked"}><div class="group">${displayPaymentApproval(
+              `<li data-key="${escape(entry.key)}" class="${rejected.has(entry.key) ? 'off' : ''}"><input type="checkbox" aria-label="${escape(entry.card.items.map(item => item.title).join('、'))}"${rejected.has(entry.key) ? '' : ' checked'}><div class="group">${displayPaymentApproval(
                 entry.card,
                 locale,
               )
                 .items.map(item => itemRow(item, true, locale))
                 .join(
-                  "",
+                  '',
                 )}</div><button class="locate" type="button" title="${escape(copy.locateCanvas)}" aria-label="${escape(copy.locate(entry.card.items[0].title))}">⌖</button></li>`,
           )
-          .join("")}</ol>`;
+          .join('')}</ol>`;
     const technical = plan
       ? { endpoint: plan.endpoint, config: plan.config, planId: plan.planId }
       : entries.flatMap(entry => entry.card.items);
     const chosen = single ? 1 : selected().length;
-    main.innerHTML = `${list}<p class="cost"><span>${single && !multi ? copy.estimateCost : copy.totalCeiling}${copy.costSeparator}${chosen ? escape(paymentCostLabel(card, locale)) : "—"}</span><span class="cost-note">· ${copy.noAutoRetry}</span><span class="cost-info" tabindex="0" role="img" aria-label="${escape(card.note)}" title="${escape(card.note)}">ⓘ</span></p>${plan ? `<details><summary>${copy.promptDetails(plan.prompt.length)}</summary><pre>${escape(plan.prompt)}</pre></details><details><summary>${copy.referenceDetails(plan.references.length)}</summary>${plan.references.length ? `<ul>${plan.references.map((ref, i) => `<li>${escape(ref.name || copy.referenceName(i + 1))} <span>· ${escape(ref.kind === "video" ? copy.video : ref.kind === "audio" ? copy.audio : ref.text ? copy.text : copy.image)}</span></li>`).join("")}</ul>` : `<p>${copy.noReferences}</p>`}</details>` : ""}<details><summary>${copy.technicalDetails}</summary><pre>${escape(JSON.stringify(technical, null, 2))}</pre></details>`;
+    main.innerHTML = `${list}<p class="cost"><span>${single && !multi ? copy.estimateCost : copy.totalCeiling}${copy.costSeparator}${chosen ? escape(paymentCostLabel(card, locale)) : '—'}</span><span class="cost-note">· ${copy.noAutoRetry}</span><span class="cost-info" tabindex="0" role="img" aria-label="${escape(card.note)}" title="${escape(card.note)}">ⓘ</span></p>${plan ? `<details><summary>${copy.promptDetails(plan.prompt.length)}</summary><pre>${escape(plan.prompt)}</pre></details><details><summary>${copy.referenceDetails(plan.references.length)}</summary>${plan.references.length ? `<ul>${plan.references.map((ref, i) => `<li>${escape(ref.name || copy.referenceName(i + 1))} <span>· ${escape(ref.kind === 'video' ? copy.video : ref.kind === 'audio' ? copy.audio : ref.text ? copy.text : copy.image)}</span></li>`).join('')}</ul>` : `<p>${copy.noReferences}</p>`}</details>` : ''}<details><summary>${copy.technicalDetails}</summary><pre>${escape(JSON.stringify(technical, null, 2))}</pre></details>`;
     approveButton.textContent = single
       ? multi
         ? copy.approveAllGenerate
@@ -134,10 +134,10 @@ export function mountApprovalCard(
       : copy.approveSelected(chosen);
     approveButton.disabled = !chosen;
     cancelButton.textContent = single ? copy.cancel : copy.rejectAll;
-    main.querySelectorAll<HTMLLIElement>("ol.batch > li").forEach(row => {
+    main.querySelectorAll<HTMLLIElement>('ol.batch > li').forEach(row => {
       const key = row.dataset.key!,
-        box = row.querySelector("input")!;
-      box.addEventListener("change", event => {
+        box = row.querySelector('input')!;
+      box.addEventListener('change', event => {
         if (!event.isTrusted) {
           box.checked = !rejected.has(key);
           return;
@@ -146,7 +146,7 @@ export function mountApprovalCard(
         else rejected.add(key);
         render();
       });
-      row.querySelector(".locate")!.addEventListener("click", event => {
+      row.querySelector('.locate')!.addEventListener('click', event => {
         if (event.isTrusted) locate?.(key);
       });
     });
@@ -159,7 +159,7 @@ export function mountApprovalCard(
     if (stopped) return;
     stopped = true;
     cancelAnimationFrame(frame);
-    document.removeEventListener("keydown", key, true);
+    document.removeEventListener('keydown', key, true);
     const hadFocus = document.activeElement === host;
     host.remove();
     if (hadFocus && previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
@@ -169,18 +169,18 @@ export function mountApprovalCard(
     answer(!allow ? false : batched() ? { approve: selected().map(entry => entry.key) } : true);
   };
   const key = (event: KeyboardEvent) => {
-    if (event.isTrusted && event.key === "Escape") {
+    if (event.isTrusted && event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
       finish(false);
     }
   };
-  cancelButton.addEventListener("click", event => {
+  cancelButton.addEventListener('click', event => {
     if (event.isTrusted) finish(false);
   });
-  approveButton.addEventListener("click", event => {
+  approveButton.addEventListener('click', event => {
     if (event.isTrusted && !approveButton.disabled) {
-      shadow.querySelectorAll("button").forEach(button => (button.disabled = true));
+      shadow.querySelectorAll('button').forEach(button => (button.disabled = true));
       finish(true);
     }
   });
@@ -228,25 +228,25 @@ export function mountApprovalCard(
     const left = Math.max(leftEdge, Math.min(rightEdge - width, rect.left + rect.width / 2 - width / 2));
     host.style.width = `${width}px`;
     host.style.maxHeight = `${Math.min(390, available, bottom - top)}px`;
-    host.classList.toggle("below", useBelow);
+    host.classList.toggle('below', useBelow);
     const height = host.getBoundingClientRect().height;
     host.style.left = `${left}px`;
     host.style.top = `${Math.max(top, Math.min(bottom - height, useBelow ? rect.bottom + 12 : rect.top - height - 12))}px`;
-    (shadow.querySelector(".tip") as HTMLElement).style.left =
+    (shadow.querySelector('.tip') as HTMLElement).style.left =
       `${Math.max(16, Math.min(width - 26, rect.left + rect.width / 2 - left - 5))}px`;
     frame = requestAnimationFrame(place);
   };
   document.body.append(host);
   // Delay until the isolated preload has registered this request's cleanup.
   frame = requestAnimationFrame(place);
-  host.style.visibility = "hidden";
+  host.style.visibility = 'hidden';
   requestAnimationFrame(() => {
     if (!stopped) {
-      host.style.visibility = "visible";
-      (shadow.querySelector("#cancel") as HTMLButtonElement).focus({ preventScroll: true });
+      host.style.visibility = 'visible';
+      (shadow.querySelector('#cancel') as HTMLButtonElement).focus({ preventScroll: true });
     }
   });
-  document.addEventListener("keydown", key, true);
+  document.addEventListener('keydown', key, true);
   return {
     close: cleanup,
     setLocale: next => {

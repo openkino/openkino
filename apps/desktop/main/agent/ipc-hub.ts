@@ -1,8 +1,8 @@
-import { randomUUID } from "node:crypto";
-import { AsyncLocalStorage } from "node:async_hooks";
-import { EventEmitter } from "node:events";
-import { AGENT_SOURCE_OPTIONS } from "../../../../packages/shared/ipc/agent-source-options";
-import { notCommitted } from "../../../../packages/shared/ipc/agent-tool-errors";
+import { randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { EventEmitter } from 'node:events';
+import { AGENT_SOURCE_OPTIONS } from '../../../../packages/shared/ipc/agent-source-options';
+import { notCommitted } from '../../../../packages/shared/ipc/agent-tool-errors';
 import type {
   AgentAttachment,
   AgentChatState,
@@ -11,17 +11,17 @@ import type {
   AgentPart,
   AgentSource,
   AgentUserReference,
-} from "../../../../packages/shared/ipc/agent-chat-contract";
-import { ApprovalBridge, ApprovalCancelled } from "./approval-bridge";
-import { acpKind, type AgentCatalog, type ChatStore } from "./chat-store";
-import type { AgentRuntime, RuntimeContext } from "./runtime";
-import type { AgentReplyForms } from "./reply-forms";
-import type { AgentReplyFormRequest, AgentReplyFormResult } from "../../../../packages/shared/ipc/agent-reply-form";
-import type { AgentFormOption } from "../../../../packages/shared/ipc/agent-chat-contract";
+} from '../../../../packages/shared/ipc/agent-chat-contract';
+import { ApprovalBridge, ApprovalCancelled } from './approval-bridge';
+import { acpKind, type AgentCatalog, type ChatStore } from './chat-store';
+import type { AgentRuntime, RuntimeContext } from './runtime';
+import type { AgentReplyForms } from './reply-forms';
+import type { AgentReplyFormRequest, AgentReplyFormResult } from '../../../../packages/shared/ipc/agent-reply-form';
+import type { AgentFormOption } from '../../../../packages/shared/ipc/agent-chat-contract';
 
 export type AgentStalledEvent = {
-  type: "stalled";
-  stalled: import("../../../../packages/shared/ipc/agent-chat-contract").AgentStalled | undefined;
+  type: 'stalled';
+  stalled: import('../../../../packages/shared/ipc/agent-chat-contract').AgentStalled | undefined;
 };
 export type AgentIpcEvent = Record<string, unknown> | (AgentStalledEvent & Record<string, unknown>);
 
@@ -70,32 +70,32 @@ export interface AgentIpcHandlers {
 }
 
 export type AgentIpcRequest =
-  | { chatId: string; method: "send"; text: string; attachments?: AgentAttachment[]; references?: AgentUserReference[] }
-  | { chatId: string; method: "cancel" }
-  | { chatId: string; method: "steer"; text: string; references?: AgentUserReference[] }
-  | { chatId: string; method: "resolveApproval"; id: string; approved: boolean; always?: boolean; feedback?: string }
-  | { chatId: string; method: "respondToElicitation"; id: string; answer: AgentElicitationAnswer }
-  | { chatId: string; method: "pickElicitationFiles"; id: string; field: string; uploadedPaths?: string[] }
+  | { chatId: string; method: 'send'; text: string; attachments?: AgentAttachment[]; references?: AgentUserReference[] }
+  | { chatId: string; method: 'cancel' }
+  | { chatId: string; method: 'steer'; text: string; references?: AgentUserReference[] }
+  | { chatId: string; method: 'resolveApproval'; id: string; approved: boolean; always?: boolean; feedback?: string }
+  | { chatId: string; method: 'respondToElicitation'; id: string; answer: AgentElicitationAnswer }
+  | { chatId: string; method: 'pickElicitationFiles'; id: string; field: string; uploadedPaths?: string[] }
   | {
       chatId: string;
-      method: "selectSource";
+      method: 'selectSource';
       source: AgentSource;
       model: string;
     }
-  | { chatId: string; method: "setMode"; modeId: string }
-  | { chatId: string; method: "setConfigOption"; id: string; value: string }
-  | { chatId: string; method: "renameChat"; title: string }
-  | { chatId: string; method: "deleteChat" }
-  | { chatId: string; method: "prepareChat" }
-  | { chatId: string; method: "signIn"; switchAccount?: boolean }
-  | { method: "createChat"; source: AgentSource; model: string }
-  | { method: "listChats" }
-  | { method: "listChatSummaries" }
-  | { method: "agentDefaults"; source: AgentSource; cachedOnly?: boolean }
-  | { method: "setDefaultMode"; source: AgentSource; modeId: string }
-  | { method: "setDefaultConfig"; source: AgentSource; id: string; value: string };
+  | { chatId: string; method: 'setMode'; modeId: string }
+  | { chatId: string; method: 'setConfigOption'; id: string; value: string }
+  | { chatId: string; method: 'renameChat'; title: string }
+  | { chatId: string; method: 'deleteChat' }
+  | { chatId: string; method: 'prepareChat' }
+  | { chatId: string; method: 'signIn'; switchAccount?: boolean }
+  | { method: 'createChat'; source: AgentSource; model: string }
+  | { method: 'listChats' }
+  | { method: 'listChatSummaries' }
+  | { method: 'agentDefaults'; source: AgentSource; cachedOnly?: boolean }
+  | { method: 'setDefaultMode'; source: AgentSource; modeId: string }
+  | { method: 'setDefaultConfig'; source: AgentSource; id: string; value: string };
 
-export type AgentIpcMethod = AgentIpcRequest["method"];
+export type AgentIpcMethod = AgentIpcRequest['method'];
 
 type Stream = {
   seq: number;
@@ -132,75 +132,75 @@ export class AgentIpcHub {
   invoke(request: AgentIpcRequest): ReturnType<NonNullable<AgentIpcHandlers[AgentIpcMethod]>>;
   invoke(
     chatId: string,
-    method: "send",
+    method: 'send',
     text: string,
     attachments?: AgentAttachment[],
     references?: AgentUserReference[],
-  ): ReturnType<AgentIpcHandlers["send"]>;
-  invoke(chatId: string, method: "cancel"): ReturnType<AgentIpcHandlers["cancel"]>;
+  ): ReturnType<AgentIpcHandlers['send']>;
+  invoke(chatId: string, method: 'cancel'): ReturnType<AgentIpcHandlers['cancel']>;
   invoke(
     chatId: string,
-    method: "steer",
+    method: 'steer',
     text: string,
     references?: AgentUserReference[],
-  ): ReturnType<AgentIpcHandlers["steer"]>;
+  ): ReturnType<AgentIpcHandlers['steer']>;
   invoke(
     chatId: string,
-    method: "resolveApproval",
+    method: 'resolveApproval',
     id: string,
     approved: boolean,
     always?: boolean,
     feedback?: string,
-  ): ReturnType<AgentIpcHandlers["resolveApproval"]>;
+  ): ReturnType<AgentIpcHandlers['resolveApproval']>;
   invoke(
     chatId: string,
-    method: "respondToElicitation",
+    method: 'respondToElicitation',
     id: string,
     answer: AgentElicitationAnswer,
-  ): ReturnType<NonNullable<AgentIpcHandlers["respondToElicitation"]>>;
-  invoke(chatId: string, method: "pickElicitationFiles", id: string, field: string): Promise<AgentFormOption[]>;
+  ): ReturnType<NonNullable<AgentIpcHandlers['respondToElicitation']>>;
+  invoke(chatId: string, method: 'pickElicitationFiles', id: string, field: string): Promise<AgentFormOption[]>;
   invoke(
     chatId: string,
-    method: "selectSource",
+    method: 'selectSource',
     source: AgentSource,
     model: string,
-  ): ReturnType<AgentIpcHandlers["selectSource"]>;
-  invoke(chatId: string, method: "setMode", modeId: string): ReturnType<AgentIpcHandlers["setMode"]>;
+  ): ReturnType<AgentIpcHandlers['selectSource']>;
+  invoke(chatId: string, method: 'setMode', modeId: string): ReturnType<AgentIpcHandlers['setMode']>;
   invoke(
     chatId: string,
-    method: "setConfigOption",
+    method: 'setConfigOption',
     id: string,
     value: string,
-  ): ReturnType<NonNullable<AgentIpcHandlers["setConfigOption"]>>;
-  invoke(chatId: string, method: "renameChat", title: string): ReturnType<NonNullable<AgentIpcHandlers["renameChat"]>>;
-  invoke(chatId: string, method: "deleteChat"): ReturnType<NonNullable<AgentIpcHandlers["deleteChat"]>>;
-  invoke(chatId: string, method: "prepareChat"): ReturnType<NonNullable<AgentIpcHandlers["prepareChat"]>>;
-  invoke(chatId: string, method: "signIn"): ReturnType<NonNullable<AgentIpcHandlers["signIn"]>>;
-  invoke(method: "listChats"): ReturnType<AgentIpcHandlers["listChats"]>;
+  ): ReturnType<NonNullable<AgentIpcHandlers['setConfigOption']>>;
+  invoke(chatId: string, method: 'renameChat', title: string): ReturnType<NonNullable<AgentIpcHandlers['renameChat']>>;
+  invoke(chatId: string, method: 'deleteChat'): ReturnType<NonNullable<AgentIpcHandlers['deleteChat']>>;
+  invoke(chatId: string, method: 'prepareChat'): ReturnType<NonNullable<AgentIpcHandlers['prepareChat']>>;
+  invoke(chatId: string, method: 'signIn'): ReturnType<NonNullable<AgentIpcHandlers['signIn']>>;
+  invoke(method: 'listChats'): ReturnType<AgentIpcHandlers['listChats']>;
   invoke(
     requestOrChatId: AgentIpcRequest | string,
     method?: AgentIpcMethod,
     ...args: unknown[]
   ): ReturnType<NonNullable<AgentIpcHandlers[AgentIpcMethod]>> {
-    if (typeof requestOrChatId === "string") {
-      if (requestOrChatId === "listChats" && method === undefined) return this.handlers.listChats();
-      if (method === "listChats") return this.handlers.listChats();
+    if (typeof requestOrChatId === 'string') {
+      if (requestOrChatId === 'listChats' && method === undefined) return this.handlers.listChats();
+      if (method === 'listChats') return this.handlers.listChats();
       const chatId = requestOrChatId;
       switch (method) {
-        case "pickElicitationFiles":
+        case 'pickElicitationFiles':
           return this.handlers.pickElicitationFiles!(chatId, args[0] as string, args[1] as string);
-        case "send":
+        case 'send':
           return this.handlers.send(
             chatId,
             args[0] as string,
             args[1] as AgentAttachment[] | undefined,
             args[2] as AgentUserReference[] | undefined,
           );
-        case "cancel":
+        case 'cancel':
           return this.handlers.cancel(chatId);
-        case "steer":
+        case 'steer':
           return this.handlers.steer(chatId, args[0] as string, args[1] as AgentUserReference[] | undefined);
-        case "resolveApproval":
+        case 'resolveApproval':
           return this.handlers.resolveApproval(
             chatId,
             args[0] as string,
@@ -208,47 +208,55 @@ export class AgentIpcHub {
             args[2] as boolean | undefined,
             args[3] as string | undefined,
           );
-        case "respondToElicitation":
+        case 'respondToElicitation':
           return this.handlers.respondToElicitation!(chatId, args[0] as string, args[1] as AgentElicitationAnswer);
-        case "selectSource":
+        case 'selectSource':
           return this.handlers.selectSource(chatId, args[0] as AgentSource, args[1] as string);
-        case "setMode":
+        case 'setMode':
           return this.handlers.setMode(chatId, args[0] as string);
-        case "setConfigOption":
+        case 'setConfigOption':
           return this.handlers.setConfigOption!(chatId, args[0] as string, args[1] as string);
-        case "renameChat":
+        case 'renameChat':
           return this.handlers.renameChat!(chatId, args[0] as string);
-        case "deleteChat":
+        case 'deleteChat':
           return this.handlers.deleteChat!(chatId);
-        case "prepareChat":
+        case 'prepareChat':
           return this.handlers.prepareChat!(chatId);
-        case "signIn":
+        case 'signIn':
           return this.handlers.signIn!(chatId);
+        // These methods need the request-shaped overload; reject them when
+        // called with only a chat id.
+        case 'createChat':
+        case 'listChatSummaries':
+        case 'agentDefaults':
+        case 'setDefaultMode':
+        case 'setDefaultConfig':
+        case undefined:
         default:
           throw new Error(`Unknown agent IPC method: ${String(method)}`);
       }
     }
 
     switch (requestOrChatId.method) {
-      case "pickElicitationFiles":
+      case 'pickElicitationFiles':
         return this.handlers.pickElicitationFiles!(
           requestOrChatId.chatId,
           requestOrChatId.id,
           requestOrChatId.field,
           requestOrChatId.uploadedPaths,
         );
-      case "send":
+      case 'send':
         return this.handlers.send(
           requestOrChatId.chatId,
           requestOrChatId.text,
           requestOrChatId.attachments,
           requestOrChatId.references,
         );
-      case "cancel":
+      case 'cancel':
         return this.handlers.cancel(requestOrChatId.chatId);
-      case "steer":
+      case 'steer':
         return this.handlers.steer(requestOrChatId.chatId, requestOrChatId.text, requestOrChatId.references);
-      case "resolveApproval":
+      case 'resolveApproval':
         return this.handlers.resolveApproval(
           requestOrChatId.chatId,
           requestOrChatId.id,
@@ -256,41 +264,41 @@ export class AgentIpcHub {
           requestOrChatId.always,
           requestOrChatId.feedback,
         );
-      case "respondToElicitation":
+      case 'respondToElicitation':
         return this.handlers.respondToElicitation!(requestOrChatId.chatId, requestOrChatId.id, requestOrChatId.answer);
-      case "selectSource":
+      case 'selectSource':
         return this.handlers.selectSource(requestOrChatId.chatId, requestOrChatId.source, requestOrChatId.model);
-      case "setMode":
+      case 'setMode':
         return this.handlers.setMode(requestOrChatId.chatId, requestOrChatId.modeId);
-      case "setConfigOption":
+      case 'setConfigOption':
         return this.handlers.setConfigOption!(requestOrChatId.chatId, requestOrChatId.id, requestOrChatId.value);
-      case "renameChat":
+      case 'renameChat':
         return this.handlers.renameChat!(requestOrChatId.chatId, requestOrChatId.title);
-      case "deleteChat":
+      case 'deleteChat':
         return this.handlers.deleteChat!(requestOrChatId.chatId);
-      case "prepareChat":
+      case 'prepareChat':
         return this.handlers.prepareChat!(requestOrChatId.chatId);
-      case "signIn":
+      case 'signIn':
         return this.handlers.signIn!(requestOrChatId.chatId, requestOrChatId.switchAccount);
-      case "createChat":
+      case 'createChat':
         return this.handlers.createChat(requestOrChatId.source, requestOrChatId.model);
-      case "listChats":
+      case 'listChats':
         return this.handlers.listChats();
-      case "listChatSummaries":
+      case 'listChatSummaries':
         return this.handlers.listChatSummaries ? this.handlers.listChatSummaries() : this.handlers.listChats();
-      case "agentDefaults":
+      case 'agentDefaults':
         return this.handlers.agentDefaults!(requestOrChatId.source, requestOrChatId.cachedOnly);
-      case "setDefaultMode":
+      case 'setDefaultMode':
         return this.handlers.setDefaultMode!(requestOrChatId.source, requestOrChatId.modeId);
-      case "setDefaultConfig":
+      case 'setDefaultConfig':
         return this.handlers.setDefaultConfig!(requestOrChatId.source, requestOrChatId.id, requestOrChatId.value);
       default:
-        throw new Error("Unknown agent IPC method");
+        throw new Error('Unknown agent IPC method');
     }
   }
 }
 
-type ApprovalPart = Extract<AgentPart, { type: "approval" }>;
+type ApprovalPart = Extract<AgentPart, { type: 'approval' }>;
 
 export interface AgentChatServiceOptions {
   chats: ChatStore;
@@ -298,7 +306,7 @@ export interface AgentChatServiceOptions {
   createRuntime(projectId: string, source: AgentSource, model: string): AgentRuntime;
   turnContext(projectId: string, references: readonly AgentUserReference[], chatId: string): Promise<RuntimeContext>;
   /** Runs the local agent's own login; the chat's next send starts a fresh adapter that reads it. */
-  signIn?(source: Exclude<AgentSource, "cloud">, switchAccount?: boolean): Promise<void>;
+  signIn?(source: Exclude<AgentSource, 'cloud'>, switchAccount?: boolean): Promise<void>;
   readCodexVersion?(): Promise<string>;
   prewarmLocalSessions?: boolean;
   replyForms?: AgentReplyForms;
@@ -311,10 +319,10 @@ export interface AgentChatServiceOptions {
   /** Default Agent source and model configured in Settings → Model management. */
   defaultAgent?(): { source: AgentSource; model: string };
   /** A chat's turn settled; a long production finishes while the user is elsewhere. */
-  onTurnEnded?(outcome: "done" | "failed" | "stopped", chatId: string, projectId: string): void;
+  onTurnEnded?(outcome: 'done' | 'failed' | 'stopped', chatId: string, projectId: string): void;
 }
 
-export type AgentTurnStatus = "running" | "done" | "failed" | "stopped";
+export type AgentTurnStatus = 'running' | 'done' | 'failed' | 'stopped';
 type TurnRecord = {
   turnId: string;
   status: AgentTurnStatus;
@@ -331,10 +339,10 @@ export type ExternalSendInput = {
   clientRequestId: string;
   clientName?: string;
 };
-export type ExternalSendResult = { chatId: string; turnId: string; status: "running" | "steered" };
+export type ExternalSendResult = { chatId: string; turnId: string; status: 'running' | 'steered' };
 export type ExternalTurnState = {
   chatId: string;
-  status: AgentTurnStatus | "waiting_user" | "idle";
+  status: AgentTurnStatus | 'waiting_user' | 'idle';
   turnId?: string;
   error?: string;
   startedAt?: number;
@@ -343,8 +351,8 @@ export type ExternalTurnState = {
   replyTruncated?: boolean;
 };
 const REPLY_LIMIT = 16_000;
-const textOf = (message: AgentChatState["messages"][number]) =>
-  message.parts.flatMap(part => (part.type === "text" ? [part.text] : [])).join("\n");
+const textOf = (message: AgentChatState['messages'][number]) =>
+  message.parts.flatMap(part => (part.type === 'text' ? [part.text] : [])).join('\n');
 
 export function createAgentChatService({
   chats,
@@ -401,11 +409,11 @@ export function createAgentChatService({
     appendPart: async (chatId, part) => {
       const projectId = chatProjects.get(chatId)!;
       const last = (await chats.state(projectId, chatId)).messages.at(-1);
-      return last?.role === "assistant" && activeTurns.has(chatId)
+      return last?.role === 'assistant' && activeTurns.has(chatId)
         ? chats.appendPart(projectId, chatId, last.id, part)
         : chats.appendMessage(projectId, chatId, {
             id: randomUUID(),
-            role: "assistant",
+            role: 'assistant',
             createdAt: Date.now(),
             parts: [part],
           });
@@ -413,7 +421,7 @@ export function createAgentChatService({
     updatePart: async (chatId, partId, update) => {
       const projectId = chatProjects.get(chatId)!;
       const message = (await chats.state(projectId, chatId)).messages.find(item =>
-        item.parts.some(part => "id" in part && part.id === partId),
+        item.parts.some(part => 'id' in part && part.id === partId),
       );
       if (!message) throw new Error(`approval part not found: ${partId}`);
       await chats.updatePart(projectId, chatId, message.id, partId, update);
@@ -435,6 +443,7 @@ export function createAgentChatService({
       notifyWaiting(pending.chatId);
       return this;
     }
+
     override delete(id: string) {
       const pending = this.get(id);
       const deleted = super.delete(id);
@@ -445,7 +454,7 @@ export function createAgentChatService({
   const requestElicitation = (
     projectId: string,
     chatId: string,
-    request: Omit<AgentElicitation, "id"> | undefined,
+    request: Omit<AgentElicitation, 'id'> | undefined,
     id: string = randomUUID(),
     validate?: (answer: AgentElicitationAnswer) => Promise<void>,
   ) =>
@@ -519,7 +528,7 @@ export function createAgentChatService({
   // so no model call) to record what a new chat offers, then remove that chat.
   // Keep probe chats in a dedicated internal slot rather than the active project's chats/ directory so concurrent
   // listChats() calls never see phantom probe chats or hit ENOENT when the probe deletes its throwaway folder.
-  const CATALOG_PROBE_PROJECT = "__catalog-probe__";
+  const CATALOG_PROBE_PROJECT = '__catalog-probe__';
   const probes = new Map<string, Promise<void>>();
   // Opening a chat releases the project's other idle adapters; a probe's throwaway chat is not one of them.
   const probeChats = new Set<string>();
@@ -530,9 +539,9 @@ export function createAgentChatService({
         kind,
         (probe = (async () => {
           const contextProjectId = currentProjectId();
-          const { sessionId } = await chats.createChat(CATALOG_PROBE_PROJECT, source, "acp-auto");
+          const { sessionId } = await chats.createChat(CATALOG_PROBE_PROJECT, source, 'acp-auto');
           probeChats.add(sessionId);
-          runtimes.set(sessionId, createRuntime(CATALOG_PROBE_PROJECT, source, "acp-auto"));
+          runtimes.set(sessionId, createRuntime(CATALOG_PROBE_PROJECT, source, 'acp-auto'));
           runtimeProjects.set(sessionId, CATALOG_PROBE_PROJECT);
           try {
             await prepare(CATALOG_PROBE_PROJECT, sessionId, runtimes.get(sessionId)!, contextProjectId);
@@ -556,7 +565,7 @@ export function createAgentChatService({
     attachments: AgentAttachment[],
   ) => {
     stopRequested.delete(chatId);
-    let outcome: AgentTurnStatus = "failed";
+    let outcome: AgentTurnStatus = 'failed';
     try {
       const runtime = await runtimeFor(projectId, chatId);
       chatProjects.set(chatId, projectId);
@@ -566,20 +575,20 @@ export function createAgentChatService({
           ...(await turnContext(projectId, references, chatId)),
           references,
           attachments: await chats.saveAttachments(projectId, chatId, attachments),
-          requestPermission: payload => approvals.request(chatId, "permission", payload),
+          requestPermission: payload => approvals.request(chatId, 'permission', payload),
           requestElicitation: request => requestElicitation(projectId, chatId, request),
         }),
       );
-      outcome = "done";
+      outcome = 'done';
     } catch (error) {
       record.failure = error;
     } finally {
-      approvals.cancelChat(chatId, new ApprovalCancelled("Agent turn ended"));
-      settleElicitations(chatId, { action: "cancel" });
+      approvals.cancelChat(chatId, new ApprovalCancelled('Agent turn ended'));
+      settleElicitations(chatId, { action: 'cancel' });
       if (chats.live(chatId).plan) chats.publishPlan(projectId, chatId, undefined);
       activeTurns.delete(chatId);
       if (stopRequested.delete(chatId)) {
-        outcome = "stopped";
+        outcome = 'stopped';
         await chats.markStopped(projectId, chatId, Date.now());
       }
       onTurnEnded?.(outcome, chatId, projectId);
@@ -595,14 +604,14 @@ export function createAgentChatService({
     references: AgentUserReference[],
   ) => {
     const chat = await chats.state(projectId, chatId);
-    if (chat.model === "external-form") throw new Error("Continue this form in the external Agent that requested it");
+    if (chat.model === 'external-form') throw new Error('Continue this form in the external Agent that requested it');
     if (running.has(chatId)) throw new Error(`Agent chat ${chatId} already has a running turn`);
     running.add(chatId);
     chats.publishRunning(projectId, chatId, true);
     onTurnStarted?.(projectId, text, { runtime: chat.source, model: chat.model });
     const record: TurnRecord = {
       turnId: randomUUID(),
-      status: "running",
+      status: 'running',
       startedAt: Date.now(),
       settled: Promise.resolve(),
     };
@@ -619,8 +628,8 @@ export function createAgentChatService({
       });
     return record;
   };
-  const signingIn = new Map<Exclude<AgentSource, "cloud">, Promise<void>>();
-  const signInSource = (source: Exclude<AgentSource, "cloud">, switchAccount?: boolean) => {
+  const signingIn = new Map<Exclude<AgentSource, 'cloud'>, Promise<void>>();
+  const signInSource = (source: Exclude<AgentSource, 'cloud'>, switchAccount?: boolean) => {
     const pending = signingIn.get(source);
     if (pending) return pending;
     // Stop the source's adapters after their existing turns finish so they reload the authorized account.
@@ -638,12 +647,12 @@ export function createAgentChatService({
       const record = await beginTurn(currentProjectId(), chatId, text, attachments, references);
       await record.settled;
       // As before the ledger: the panel's send rejects with the runtime's own error, even when Stop ended the turn.
-      if ("failure" in record) throw record.failure;
+      if ('failure' in record) throw record.failure;
     },
     cancel: async chatId => {
       if (running.has(chatId)) stopRequested.add(chatId);
       approvals.cancelChat(chatId);
-      settleElicitations(chatId, { action: "cancel" });
+      settleElicitations(chatId, { action: 'cancel' });
       // No runtime yet when Stop lands while send is still loading the chat.
       await runtimes.get(chatId)?.cancel();
     },
@@ -671,16 +680,16 @@ export function createAgentChatService({
     // The chat stays one conversation across agents and models: the next agent's first send carries the messages its session
     // has not seen (ChatStore.handoff), and an agent switched back to resumes its own session. Its adapter goes, the next one starts on demand.
     selectSource: async (chatId, source, model) => {
-      if (running.has(chatId)) throw new Error("请先停止正在运行的回合，再切换 Agent 或模型");
+      if (running.has(chatId)) throw new Error('请先停止正在运行的回合，再切换 Agent 或模型');
       // A chat that never sent a message has no runtime to dispose.
       await disposeWhenIdle(chatId);
-      approvals.cancelChat(chatId, new ApprovalCancelled("Agent chat source changed"));
+      approvals.cancelChat(chatId, new ApprovalCancelled('Agent chat source changed'));
       return chats.selectSource(currentProjectId(), chatId, source, model);
     },
     // Only the open chat warms up, and modes/config reach the panel as events, so nothing waits on the adapter.
     prepareChat: async chatId => {
       const projectId = currentProjectId();
-      if ((await chats.state(projectId, chatId)).model === "external-form") return;
+      if ((await chats.state(projectId, chatId)).model === 'external-form') return;
       // Opening a chat releases the adapters of the project's other idle chats; a running turn keeps its own.
       await Promise.all(
         [...runtimeProjects]
@@ -692,7 +701,7 @@ export function createAgentChatService({
     },
     signIn: async (chatId, switchAccount) => {
       const { source } = await chats.state(currentProjectId(), chatId);
-      if (source === "cloud") throw new Error("OpenKino 云端不需要本机登录");
+      if (source === 'cloud') throw new Error('OpenKino 云端不需要本机登录');
       await signInSource(source, switchAccount);
     },
     setMode: async (chatId, modeId) => {
@@ -715,7 +724,7 @@ export function createAgentChatService({
     deleteChat: async chatId => {
       if (running.has(chatId)) throw new Error(`Cannot delete running Agent chat ${chatId}`);
       await disposeWhenIdle(chatId);
-      approvals.cancelChat(chatId, new ApprovalCancelled("Agent chat deleted"));
+      approvals.cancelChat(chatId, new ApprovalCancelled('Agent chat deleted'));
       await chats.delete(currentProjectId(), chatId);
     },
     agentDefaults: async (source, cachedOnly) => {
@@ -723,10 +732,10 @@ export function createAgentChatService({
       if (!kind) return {};
       const cached = await chats.defaults(kind);
       if (cachedOnly) return cached;
-      const version = kind === "codex" ? await readCodexVersion?.() : undefined;
-      if (Object.keys(cached).length && (kind !== "codex" || version === refreshedCodexVersion)) return cached;
+      const version = kind === 'codex' ? await readCodexVersion?.() : undefined;
+      if (Object.keys(cached).length && (kind !== 'codex' || version === refreshedCodexVersion)) return cached;
       await probeCatalog(source, kind);
-      if (kind === "codex") refreshedCodexVersion = version;
+      if (kind === 'codex') refreshedCodexVersion = version;
       return chats.defaults(kind);
     },
     setDefaultMode: (source, modeId) => chats.setPreferredMode(acpKind(source)!, modeId),
@@ -743,6 +752,7 @@ export function createAgentChatService({
     },
     listChatSummaries: () => chats.listChatSummaries(currentProjectId()),
   };
+
   /**
    * Chats driven by an Agent outside OpenKino (desktop-control MCP). Every call names its project, never the focused
    * window's, and a chat is only reachable through the project that holds it.
@@ -759,16 +769,16 @@ export function createAgentChatService({
     const stateOf = async (projectId: string, chatId: string): Promise<ExternalTurnState> => {
       const record = turns.get(chatId);
       const messages = (await chats.state(projectId, chatId)).messages;
-      const lastUser = messages.map(message => message.role).lastIndexOf("user");
+      const lastUser = messages.map(message => message.role).lastIndexOf('user');
       const full = messages
         .slice(lastUser + 1)
-        .filter(message => message.role === "assistant")
+        .filter(message => message.role === 'assistant')
         .map(textOf)
         .filter(Boolean)
-        .join("\n\n");
+        .join('\n\n');
       const reply =
         full.length > REPLY_LIMIT ? { reply: full.slice(-REPLY_LIMIT), replyTruncated: true } : { reply: full };
-      if (!record) return { chatId, status: running.has(chatId) ? "running" : "idle", ...reply };
+      if (!record) return { chatId, status: running.has(chatId) ? 'running' : 'idle', ...reply };
       const waiting = waitingIn(chatId);
       const failure =
         record.failure instanceof Error
@@ -779,7 +789,7 @@ export function createAgentChatService({
       return {
         chatId,
         turnId: record.turnId,
-        status: record.status === "running" && waiting ? "waiting_user" : record.status,
+        status: record.status === 'running' && waiting ? 'waiting_user' : record.status,
         startedAt: record.startedAt,
         ...(record.endedAt ? { endedAt: record.endedAt } : {}),
         ...(failure ? { error: failure } : {}),
@@ -795,12 +805,12 @@ export function createAgentChatService({
         const done = () => {
           clearTimeout(timer);
           changes.off(chatId, done);
-          signal?.removeEventListener("abort", done);
+          signal?.removeEventListener('abort', done);
           resolve();
         };
         const timer = setTimeout(done, Math.max(0, until - Date.now()));
         changes.on(chatId, done);
-        signal?.addEventListener("abort", done, { once: true });
+        signal?.addEventListener('abort', done, { once: true });
       });
     return {
       sources: () =>
@@ -824,7 +834,7 @@ export function createAgentChatService({
       async send(projectId: string, input: ExternalSendInput): Promise<ExternalSendResult> {
         const prior = requests.get(input.clientRequestId);
         if (prior) {
-          if (prior.projectId !== projectId) throw notCommitted(new Error("clientRequestId 已用于另一个项目的请求"));
+          if (prior.projectId !== projectId) throw notCommitted(new Error('clientRequestId 已用于另一个项目的请求'));
           return prior.result;
         }
         const result = (async (): Promise<ExternalSendResult> => {
@@ -834,26 +844,26 @@ export function createAgentChatService({
               // A busy chat takes the text as a mid-turn steer where the agent supports it; nothing queues outside the panel.
               if (!(await handlers.steer(input.chatId, input.text)))
                 throw notCommitted(
-                  new Error("这个对话正在运行，且当前 Agent 不支持运行中追加消息；用 agent_chat_wait 等它结束后再发送"),
+                  new Error('这个对话正在运行，且当前 Agent 不支持运行中追加消息；用 agent_chat_wait 等它结束后再发送'),
                 );
-              return { chatId: input.chatId, turnId: turns.get(input.chatId)!.turnId, status: "steered" };
+              return { chatId: input.chatId, turnId: turns.get(input.chatId)!.turnId, status: 'steered' };
             }
             const record = await beginTurn(projectId, input.chatId, input.text, [], []);
-            return { chatId: input.chatId, turnId: record.turnId, status: "running" };
+            return { chatId: input.chatId, turnId: record.turnId, status: 'running' };
           }
           const fallback = defaultAgent?.() ?? {
-            source: "cloud" as const,
-            model: AGENT_SOURCE_OPTIONS[0]!.models[0]!.id,
+            source: 'cloud' as const,
+            model: AGENT_SOURCE_OPTIONS[0].models[0].id,
           };
           const option =
             AGENT_SOURCE_OPTIONS.find(item => item.source === (input.source ?? fallback.source)) ??
-            AGENT_SOURCE_OPTIONS[0]!;
-          const defaultModel = input.source ? (option.models[0]?.id ?? "acp-auto") : fallback.model;
+            AGENT_SOURCE_OPTIONS[0];
+          const defaultModel = input.source ? (option.models[0]?.id ?? 'acp-auto') : fallback.model;
           const created = await chats.createChat(projectId, option.source, input.model ?? defaultModel);
-          const chat = await chats.rename(projectId, created.sessionId, `外部 Agent · ${input.clientName ?? "未命名"}`);
+          const chat = await chats.rename(projectId, created.sessionId, `外部 Agent · ${input.clientName ?? '未命名'}`);
           const record = await beginTurn(projectId, chat.sessionId, input.text, [], []);
           onShowChat?.(projectId, { ...(await chats.state(projectId, chat.sessionId)), running: true });
-          return { chatId: chat.sessionId, turnId: record.turnId, status: "running" };
+          return { chatId: chat.sessionId, turnId: record.turnId, status: 'running' };
         })();
         requests.set(input.clientRequestId, { projectId, result });
         if (requests.size > 500) requests.delete(requests.keys().next().value!);
@@ -870,14 +880,14 @@ export function createAgentChatService({
         let seen = versions.get(chatId) ?? 0;
         let state = await stateOf(projectId, chatId);
         while (true) {
-          if (state.status === "waiting_user") {
+          if (state.status === 'waiting_user') {
             // Each waiting stretch is reported once; a later wait blocks until the user answers.
             const episode = waitingEpisodes.get(chatId)!;
             if (reportedEpisodes.get(chatId) !== episode) {
               reportedEpisodes.set(chatId, episode);
               break;
             }
-          } else if (state.status !== "running") break;
+          } else if (state.status !== 'running') break;
           if (Date.now() >= until || signal?.aborted) break;
           await nextChange(chatId, seen, until, signal);
           seen = versions.get(chatId) ?? 0;
@@ -902,9 +912,9 @@ export function createAgentChatService({
             text: textOf(message),
             ...(message.stoppedAt ? { stoppedAt: message.stoppedAt } : {}),
             tools: message.parts.flatMap((part): { name: string; status: string }[] =>
-              part.type === "tool"
+              part.type === 'tool'
                 ? [{ name: part.name, status: part.status }]
-                : part.type === "approval"
+                : part.type === 'approval'
                   ? [{ name: `approval:${part.kind}`, status: part.state }]
                   : [],
             ),
@@ -918,6 +928,7 @@ export function createAgentChatService({
       },
     };
   }
+
   return {
     handlers,
     runWithChatTurn,
@@ -931,8 +942,8 @@ export function createAgentChatService({
       const turn = invocationTurn.getStore();
       if (internal && (!turn || turn.projectId !== projectId || activeTurns.get(turn.chatId) !== turn))
         throw new Error(`No running Agent turn for project ${projectId}`);
-      const chatId = internal ? turn!.chatId : (await chats.createChat(projectId, "cloud", "external-form")).sessionId;
-      if (!internal) await chats.rename(projectId, chatId, "外部 Agent 表单");
+      const chatId = internal ? turn!.chatId : (await chats.createChat(projectId, 'cloud', 'external-form')).sessionId;
+      if (!internal) await chats.rename(projectId, chatId, '外部 Agent 表单');
       chatProjects.set(chatId, projectId);
       const formId = randomUUID();
       let result: AgentReplyFormResult;
@@ -942,9 +953,9 @@ export function createAgentChatService({
         running.add(chatId);
         await chats.appendMessage(projectId, chatId, {
           id: messageId,
-          role: "assistant",
+          role: 'assistant',
           createdAt: Date.now(),
-          parts: [{ type: "tool", id: toolId, name: "canvas_request_form", input: request, status: "running" }],
+          parts: [{ type: 'tool', id: toolId, name: 'canvas_request_form', input: request, status: 'running' }],
         });
         chats.publishRunning(projectId, chatId, true);
       }
@@ -956,13 +967,13 @@ export function createAgentChatService({
         const entry = elicitations.get(formId);
         if (entry) {
           elicitations.delete(formId);
-          entry.resolve({ action: "cancel" });
+          entry.resolve({ action: 'cancel' });
           chats.publishElicitation(projectId, chatId, undefined);
         }
       };
       const timer =
         request.timeoutSeconds === undefined ? undefined : setTimeout(cancel, request.timeoutSeconds * 1000);
-      signal.addEventListener("abort", cancel, { once: true });
+      signal.addEventListener('abort', cancel, { once: true });
       if (signal.aborted) cancel();
       try {
         const form = await replyForms!.prepare(projectId, chatId, request, formId);
@@ -972,14 +983,14 @@ export function createAgentChatService({
             onShowChat?.(projectId, { ...(await chats.state(projectId, chatId)), running: true, elicitation: form });
         }
         const answer = await pending;
-        const outcome = answer.action === "accept" ? result! : answer;
+        const outcome = answer.action === 'accept' ? result! : answer;
         if (!internal)
-          await chats.updatePart(projectId, chatId, messageId, toolId, { status: "done", output: outcome });
+          await chats.updatePart(projectId, chatId, messageId, toolId, { status: 'done', output: outcome });
         return outcome;
       } finally {
         cancel();
         clearTimeout(timer);
-        signal.removeEventListener("abort", cancel);
+        signal.removeEventListener('abort', cancel);
         replyForms!.release(formId);
         if (!internal) {
           running.delete(chatId);
@@ -988,8 +999,8 @@ export function createAgentChatService({
       }
     },
     /** A permission card in this chat for a call OpenKino gates outside its own tools (the connector proxy); the raw decision comes back. */
-    requestChatPermission(chatId: string, payload: Extract<ApprovalPart, { kind: "permission" }>["payload"]) {
-      return approvals.request(chatId, "permission", payload);
+    requestChatPermission(chatId: string, payload: Extract<ApprovalPart, { kind: 'permission' }>['payload']) {
+      return approvals.request(chatId, 'permission', payload);
     },
     /** Signs in or switches the active account for a local built-in Agent across all open sessions. */
     signInSource,
@@ -998,13 +1009,13 @@ export function createAgentChatService({
     async restartSessions() {
       await Promise.all([...runtimes.keys()].map(disposeWhenIdle));
     },
-    requestApproval(projectId: string, kind: ApprovalPart["kind"], payload: ApprovalPart["payload"]) {
+    requestApproval(projectId: string, kind: ApprovalPart['kind'], payload: ApprovalPart['payload']) {
       const turn = invocationTurn.getStore();
       if (!turn || turn.projectId !== projectId || activeTurns.get(turn.chatId) !== turn)
         throw new Error(`No running Agent turn for project ${projectId}`);
       return approvals.request(turn.chatId, kind, payload).then(decision => {
         // The tool call fails with the user's words, so the agent changes the request instead of retrying it as is.
-        if (typeof decision === "object")
+        if (typeof decision === 'object')
           throw new Error(`用户没有批准，要求先调整：${decision.adjust}（未提交、未扣费，请按此调整后重新发起）`);
         return decision !== false;
       });

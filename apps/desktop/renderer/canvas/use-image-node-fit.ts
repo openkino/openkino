@@ -1,10 +1,10 @@
-import { useEffect, useRef } from "react";
-import { createImageFitTracker } from "../../../../packages/shared/media/image-node-fit";
-import type { Project } from "../../../../packages/shared/ipc/types";
-import type { Dispatch } from "../App";
+import { useEffect, useRef } from 'react';
+import { createImageFitTracker } from '../../../../packages/shared/media/image-node-fit';
+import type { Project } from '../../../../packages/shared/ipc/types';
+import type { Dispatch } from '../App';
 
 export function useImageNodeFit(project: Project | undefined, dispatch: Dispatch) {
-  const attempted = useRef("");
+  const attempted = useRef('');
   const tracker = useRef<ReturnType<typeof createImageFitTracker> | null>(null);
   useEffect(() => {
     if (!project) return;

@@ -2,13 +2,13 @@
 // it (an agent's edit tool or the editor view), never only when a window opens, so headless runs can edit and export.
 // Host-agnostic: the desktop app forks it with Electron's utilityProcess, the headless npm runtime with child_process.
 // Every change to a film goes through Studio's edit route (its ops.mjs), the same path its editor page writes by.
-import { spawn as spawnChild } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { delimiter } from "node:path";
-import { ownLoopback } from "../app/own-loopback";
+import { spawn as spawnChild } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { delimiter } from 'node:path';
+import { ownLoopback } from '../app/own-loopback';
 
 /** Default OpenKino self-hosted CC0 audio/music CDN (Cloudflare R2). Set OPENFILM_LIBRARY_URL="" to disable. */
-export const DEFAULT_OPENKINO_LIBRARY_URL = "https://library.popshot.ai";
+export const DEFAULT_OPENKINO_LIBRARY_URL = 'https://library.popshot.ai';
 
 export function resolvedFilmLibraryUrl(env: NodeJS.ProcessEnv = process.env): string {
   const raw = env.OPENFILM_LIBRARY_URL;
@@ -27,7 +27,7 @@ export type FilmEdited = { text: string; rev: string; value: unknown; doc: unkno
 /** A Studio export job as exports.mjs reports it. */
 export type FilmExportJob = {
   id: string;
-  status: "waiting" | "running" | "done" | "failed" | "cancelled";
+  status: 'waiting' | 'running' | 'done' | 'failed' | 'cancelled';
   outputs?: string[];
   error?: string;
 } & Record<string, unknown>;
@@ -60,7 +60,9 @@ type Running = { child: FilmStudioChild; origin: string; filmOrigin: string; key
 
 export class FilmHost {
   #options: FilmHostOptions;
+
   #running: Promise<Running> | null = null;
+
   #projects = new Map<string, FilmProject>();
 
   constructor(options: FilmHostOptions) {
@@ -75,16 +77,16 @@ export class FilmHost {
 
   #start(): Promise<Running> {
     const { fork, entry, packageDir, homeDir, browsersDir, fontDirs } = this.#options;
-    const key = randomBytes(24).toString("hex");
+    const key = randomBytes(24).toString('hex');
     const libraryUrl = resolvedFilmLibraryUrl();
     const child = fork(entry, {
       OPENKINO_FILM_DIR: packageDir,
       OPENFILM_HOME: homeDir,
       PLAYWRIGHT_BROWSERS_PATH: browsersDir,
       // No community counts, no npm update check, no remote openfilm.dev calls: Studio ships inside OpenKino and updates with it.
-      OPENFILM_NO_STATS: "1",
-      OPENFILM_NO_UPDATE_CHECK: "1",
-      OPENFILM_NO_REMOTE: "1",
+      OPENFILM_NO_STATS: '1',
+      OPENFILM_NO_UPDATE_CHECK: '1',
+      OPENFILM_NO_REMOTE: '1',
       ...(libraryUrl ? { OPENFILM_LIBRARY_URL: libraryUrl } : {}),
       ...(fontDirs?.length ? { OPENKINO_FONTS_DIRS: fontDirs.join(delimiter) } : {}),
     });
@@ -98,35 +100,35 @@ export class FilmHost {
     browser.catch(() => undefined);
     return new Promise<Running>((resolve, reject) => {
       child.onMessage(message => {
-        if (message?.type === "browser" && message.state === "ready") browserReady();
-        if (message?.type === "browser" && message.state === "failed")
+        if (message?.type === 'browser' && message.state === 'ready') browserReady();
+        if (message?.type === 'browser' && message.state === 'failed')
           browserFailed(new Error(`剪辑导出所需的浏览器内核不可用：${message.message}`));
-        if (message?.type === "ready") {
+        if (message?.type === 'ready') {
           ownLoopback(message.origin);
           ownLoopback(message.filmOrigin);
           resolve({ child, origin: message.origin, filmOrigin: message.filmOrigin, key, browser });
         }
-        if (message?.type === "failed") reject(new Error(`剪辑服务启动失败：${message.message}`));
+        if (message?.type === 'failed') reject(new Error(`剪辑服务启动失败：${message.message}`));
       });
       child.onExit(code => {
         this.#running = null;
         this.#projects.clear();
         reject(new Error(`剪辑服务已退出（code ${code}）`));
       });
-      child.send({ type: "start", key });
+      child.send({ type: 'start', key });
     });
   }
 
   async #api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
     const { origin, key } = await this.ensure();
     const response = await fetch(`${origin}/api/${path}`, {
-      method: init.method ?? "GET",
-      headers: { "x-studio-key": key, ...(init.body === undefined ? {} : { "content-type": "application/json" }) },
+      method: init.method ?? 'GET',
+      headers: { 'x-studio-key': key, ...(init.body === undefined ? {} : { 'content-type': 'application/json' }) },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
     const text = await response.text();
     if (!response.ok)
-      throw new Error(`剪辑服务 ${init.method ?? "GET"} /api/${path} 失败（${response.status}）：${text}`);
+      throw new Error(`剪辑服务 ${init.method ?? 'GET'} /api/${path} 失败（${response.status}）：${text}`);
     return JSON.parse(text) as T;
   }
 
@@ -134,7 +136,7 @@ export class FilmHost {
   async open(dir: string): Promise<FilmProject> {
     const known = this.#projects.get(dir);
     if (known) return known;
-    const { project } = await this.#api<{ project: FilmProject }>("projects", { method: "POST", body: { path: dir } });
+    const { project } = await this.#api<{ project: FilmProject }>('projects', { method: 'POST', body: { path: dir } });
     this.#projects.set(dir, project);
     return project;
   }
@@ -147,24 +149,24 @@ export class FilmHost {
   /** Apply ops against revision `base` (null: whatever is on disk). Studio rebases onto a newer film by clip id. */
   async edit(dir: string, base: string | null, ops: FilmOp[]): Promise<FilmEdited> {
     const { id } = await this.open(dir);
-    return this.#api<FilmEdited>(`projects/${id}/edit`, { method: "POST", body: { base, ops } });
+    return this.#api<FilmEdited>(`projects/${id}/edit`, { method: 'POST', body: { base, ops } });
   }
 
   async createCaptionTrack(dir: string, name: string, text: string): Promise<{ src: string }> {
     const { id } = await this.open(dir);
-    return this.#api<{ src: string }>(`projects/${id}/caption-tracks/new`, { method: "POST", body: { name, text } });
+    return this.#api<{ src: string }>(`projects/${id}/caption-tracks/new`, { method: 'POST', body: { name, text } });
   }
 
   /** Studio's built-in library catalog (editable text/title cards, transitions, effects, filters). */
   async listLibrary(): Promise<{ items?: Array<Record<string, unknown>>; groups?: Record<string, unknown[]> }> {
-    return this.#api<{ items?: Array<Record<string, unknown>>; groups?: Record<string, unknown[]> }>("library");
+    return this.#api<{ items?: Array<Record<string, unknown>>; groups?: Record<string, unknown[]> }>('library');
   }
 
   /** Copies a built-in library item (e.g. "openfilm/text/lower-simple") into the edit project and returns its editable clip descriptor. */
   async takeSaved(dir: string, itemPath: string): Promise<Record<string, unknown>> {
     const { id } = await this.open(dir);
     return this.#api<Record<string, unknown>>(`projects/${id}/saved/take`, {
-      method: "POST",
+      method: 'POST',
       body: { path: itemPath },
     });
   }
@@ -178,7 +180,7 @@ export class FilmHost {
     const {
       exports: [job],
     } = await this.#api<{ exports: FilmExportJob[] }>(`projects/${id}/exports`, {
-      method: "POST",
+      method: 'POST',
       body: { jobs: [ask], folder },
     });
     return job;
@@ -189,9 +191,9 @@ export class FilmHost {
     for (;;) {
       const job = (await this.exports(dir)).find(j => j.id === jobId);
       if (!job) throw new Error(`导出任务 ${jobId} 不在队列中`);
-      if (job.status === "done") return job.outputs as string[];
-      if (job.status === "failed" || job.status === "cancelled")
-        throw new Error(`导出${job.status === "failed" ? "失败" : "已取消"}：${String(job.error ?? "")}`);
+      if (job.status === 'done') return job.outputs as string[];
+      if (job.status === 'failed' || job.status === 'cancelled')
+        throw new Error(`导出${job.status === 'failed' ? '失败' : '已取消'}：${String(job.error ?? '')}`);
       await new Promise(r => setTimeout(r, pollMs));
     }
   }
@@ -212,14 +214,14 @@ export class FilmHost {
   /** Starts Studio and returns a signed shell address so a hidden view can warm Chromium and Studio assets on Home. */
   async warmUrl(): Promise<string> {
     const { origin, key } = await this.ensure();
-    return `${origin}/open?key=${key}&to=${encodeURIComponent("/")}`;
+    return `${origin}/open?key=${key}&to=${encodeURIComponent('/')}`;
   }
 
   async stop(): Promise<void> {
     if (!this.#running) return;
     const { child } = await this.#running;
     const exited = new Promise<void>(done => child.onExit(() => done()));
-    child.send({ type: "quit" });
+    child.send({ type: 'quit' });
     await exited;
   }
 }
@@ -228,12 +230,12 @@ export class FilmHost {
 export const nodeFork: FilmStudioFork = (entry, env) => {
   const child = spawnChild(process.execPath, [entry], {
     env: { ...process.env, ...env },
-    stdio: ["ignore", "inherit", "inherit", "ipc"],
+    stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
     windowsHide: true,
   });
   return {
     send: message => child.send(message as object),
-    onMessage: listener => child.on("message", listener),
-    onExit: listener => child.on("exit", listener),
+    onMessage: listener => child.on('message', listener),
+    onExit: listener => child.on('exit', listener),
   };
 };

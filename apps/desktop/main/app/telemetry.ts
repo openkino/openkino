@@ -1,8 +1,8 @@
-import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import path from "node:path";
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 
-export const DEFAULT_TELEMETRY_ORIGIN = "https://desktop.openkino.app";
+export const DEFAULT_TELEMETRY_ORIGIN = 'https://desktop.openkino.app';
 export const TELEMETRY_TIMEOUT_MS = 5_000;
 export const TELEMETRY_MAX_STRING_LENGTH = 120;
 
@@ -10,13 +10,13 @@ const SENSITIVE_KEY_PATTERN = /prompt|text|path|file|email|token|key|secret|url|
 const INSTALL_ID_PATTERN = /^desktop-[a-f0-9-]{8,64}$/i;
 
 export const RENDERER_TELEMETRY_EVENTS = [
-  "home_banner_impression",
-  "home_banner_clicked",
-  "generation_model_selected",
-  "view_switched",
-  "agent_error_upgrade_clicked",
-  "update_prompt_shown",
-  "update_prompt_accepted",
+  'home_banner_impression',
+  'home_banner_clicked',
+  'generation_model_selected',
+  'view_switched',
+  'agent_error_upgrade_clicked',
+  'update_prompt_shown',
+  'update_prompt_accepted',
 ] as const;
 
 export type RendererTelemetryEvent = (typeof RENDERER_TELEMETRY_EVENTS)[number];
@@ -39,19 +39,19 @@ export interface DesktopTelemetryOptions {
 }
 
 export function isAllowedRendererTelemetryEvent(event: unknown): event is RendererTelemetryEvent {
-  return typeof event === "string" && ALLOWED_RENDERER_EVENTS.has(event);
+  return typeof event === 'string' && ALLOWED_RENDERER_EVENTS.has(event);
 }
 
 export function sanitizeTelemetryProperties(raw?: TelemetryProperties): Record<string, TelemetryPropertyValue> {
   const clean: Record<string, TelemetryPropertyValue> = {};
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return clean;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
   for (const [key, value] of Object.entries(raw)) {
     if (!key || SENSITIVE_KEY_PATTERN.test(key)) continue;
-    if (typeof value === "string") {
+    if (typeof value === 'string') {
       clean[key] = value.slice(0, TELEMETRY_MAX_STRING_LENGTH);
-    } else if (typeof value === "number") {
+    } else if (typeof value === 'number') {
       if (Number.isFinite(value)) clean[key] = value;
-    } else if (typeof value === "boolean") {
+    } else if (typeof value === 'boolean') {
       clean[key] = value;
     }
   }
@@ -59,18 +59,18 @@ export function sanitizeTelemetryProperties(raw?: TelemetryProperties): Record<s
 }
 
 export function hashDesktopUserId(userId: string): string {
-  return createHash("sha256").update(`openkino-desktop-uid:${userId}`).digest("hex");
+  return createHash('sha256').update(`openkino-desktop-uid:${userId}`).digest('hex');
 }
 
 function loadOrCreateInstallId(dataRoot: string): { id: string; firstLaunch: boolean } {
-  const file = path.join(dataRoot, "telemetry-id");
+  const file = path.join(dataRoot, 'telemetry-id');
   try {
-    const existing = readFileSync(file, "utf8").trim();
+    const existing = readFileSync(file, 'utf8').trim();
     if (INSTALL_ID_PATTERN.test(existing)) {
       return { id: existing, firstLaunch: false };
     }
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
       // Unreadable file: generate an in-memory anonymous ID rather than breaking app startup.
       return { id: `desktop-${randomUUID()}`, firstLaunch: false };
     }
@@ -89,20 +89,28 @@ function loadOrCreateInstallId(dataRoot: string): { id: string; firstLaunch: boo
 
 export class DesktopTelemetry {
   readonly anonymousId: string;
+
   readonly isFirstLaunch: boolean;
+
   private identifiedId?: string;
+
   private lastIdentifiedSent?: string;
+
   private readonly endpoint: string;
+
   private readonly fetchImpl: typeof fetch;
+
   private readonly env: NodeJS.ProcessEnv;
+
   private readonly platform: string;
+
   private readonly arch: string;
 
   constructor(private readonly options: DesktopTelemetryOptions) {
     const loaded = loadOrCreateInstallId(options.dataRoot);
     this.anonymousId = loaded.id;
     this.isFirstLaunch = loaded.firstLaunch;
-    const origin = (options.platformOrigin || DEFAULT_TELEMETRY_ORIGIN).replace(/\/+$/, "");
+    const origin = (options.platformOrigin || DEFAULT_TELEMETRY_ORIGIN).replace(/\/+$/, '');
     this.endpoint = `${origin}/ph/e`;
     this.fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.env = options.env ?? process.env;
@@ -115,21 +123,21 @@ export class DesktopTelemetry {
   }
 
   get enabled(): boolean {
-    if (this.env.OPENKINO_TELEMETRY === "0") return false;
+    if (this.env.OPENKINO_TELEMETRY === '0') return false;
     return this.options.isEnabled() === true;
   }
 
   /** Associates events with a salted/pseudonymous ID (never raw email or raw userId). */
   identify(saltedDistinctId: string | undefined): void {
     const next =
-      typeof saltedDistinctId === "string" && saltedDistinctId.trim()
+      typeof saltedDistinctId === 'string' && saltedDistinctId.trim()
         ? saltedDistinctId.trim().slice(0, TELEMETRY_MAX_STRING_LENGTH)
         : undefined;
     this.identifiedId = next;
     if (!next || next === this.lastIdentifiedSent || !this.enabled) return;
     this.lastIdentifiedSent = next;
     this.send({
-      event: "$identify",
+      event: '$identify',
       distinct_id: next,
       properties: {
         ...this.baseProperties(next),
@@ -141,11 +149,11 @@ export class DesktopTelemetry {
 
   /** Identifies a signed-in platform user using server analyticsDistinctId or a salted SHA-256 hash. */
   identifyUser(userId: string | undefined, analyticsDistinctId?: string): void {
-    if (typeof analyticsDistinctId === "string" && analyticsDistinctId.trim()) {
+    if (typeof analyticsDistinctId === 'string' && analyticsDistinctId.trim()) {
       this.identify(analyticsDistinctId.trim());
       return;
     }
-    if (typeof userId === "string" && userId.trim()) {
+    if (typeof userId === 'string' && userId.trim()) {
       this.identify(hashDesktopUserId(userId.trim()));
       return;
     }
@@ -153,13 +161,13 @@ export class DesktopTelemetry {
   }
 
   captureStartup(): void {
-    if (this.isFirstLaunch) this.capture("desktop_first_launch");
-    this.capture("desktop_opened");
+    if (this.isFirstLaunch) this.capture('desktop_first_launch');
+    this.capture('desktop_opened');
   }
 
   capture(event: string, properties?: TelemetryProperties): void {
     if (!this.enabled) return;
-    if (typeof event !== "string" || !event.trim() || event.length > TELEMETRY_MAX_STRING_LENGTH) return;
+    if (typeof event !== 'string' || !event.trim() || event.length > TELEMETRY_MAX_STRING_LENGTH) return;
     const distinctId = this.distinctId;
     this.send({
       event: event.trim(),
@@ -181,7 +189,7 @@ export class DesktopTelemetry {
   private baseProperties(distinctId: string): Record<string, TelemetryPropertyValue> {
     return {
       distinct_id: distinctId,
-      surface: "desktop",
+      surface: 'desktop',
       app_version: this.options.appVersion.slice(0, TELEMETRY_MAX_STRING_LENGTH),
       os_platform: this.platform,
       os_arch: this.arch,
@@ -192,8 +200,8 @@ export class DesktopTelemetry {
   private send(payload: Record<string, unknown>): void {
     try {
       const result = this.fetchImpl(this.endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(TELEMETRY_TIMEOUT_MS),
       });

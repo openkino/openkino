@@ -1,4 +1,4 @@
-import { createToolSearchExtension } from "@earendil-works/pi-coding-agent";
+import { createToolSearchExtension } from '@earendil-works/pi-coding-agent';
 
 /** Tools a free-text tool_search loads when the model names no limit. pi's own default (8) pulls in tools the turn never
  *  calls, and each one's schema then rides on every later request. */
@@ -10,7 +10,7 @@ const SEPARATORS = /[\s,]+/;
  *  names no loadable tool. */
 function namedTools(query: string, loadable: string[]) {
   const words = query
-    .replace(/^\s*select:/i, "")
+    .replace(/^\s*select:/i, '')
     .split(SEPARATORS)
     .filter(Boolean);
   const names = words.map(word => loadable.find(name => name === word || name.endsWith(`__${word}`)));
@@ -33,7 +33,7 @@ export function createOpenKinoToolSearchExtension() {
             const active = pi.getActiveTools() as string[];
             // Names already loaded still count as named, so re-asking for one does not fall back to a ranked search.
             const loadable = (pi.getAllTools() as Array<{ name: string; exposure?: string }>)
-              .filter(tool => tool.exposure === "deferred" || tool.exposure === "codemode")
+              .filter(tool => tool.exposure === 'deferred' || tool.exposure === 'codemode')
               .map(tool => tool.name);
             const names = namedTools(params.query, loadable);
             if (!names)
@@ -44,7 +44,7 @@ export function createOpenKinoToolSearchExtension() {
               );
             pi.setActiveTools([...new Set([...active, ...names])]);
             return {
-              content: [{ type: "text", text: `Loaded ${names.join(", ")}. They are available from your next call.` }],
+              content: [{ type: 'text', text: `Loaded ${names.join(', ')}. They are available from your next call.` }],
               details: { loaded: names },
             };
           },
@@ -57,9 +57,9 @@ export function createOpenKinoToolSearchExtension() {
 function withRegisterTool(pi: any, registerTool: (definition: any) => void) {
   return new Proxy(pi, {
     get: (target, key) =>
-      key === "registerTool"
+      key === 'registerTool'
         ? registerTool
-        : typeof target[key] === "function"
+        : typeof target[key] === 'function'
           ? target[key].bind(target)
           : target[key],
   });

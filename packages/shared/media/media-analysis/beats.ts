@@ -1,8 +1,8 @@
-import { analyzePCMHits, type MusicHitAnalysis } from "./hits";
-import type { HitOptions } from "./hit-options";
-import { fft } from "./fft";
-export { fft } from "./fft";
-import { beatAnalysisOptionsSchema, type BeatAnalysisOptions } from "./options";
+import { analyzePCMHits, type MusicHitAnalysis } from './hits';
+import type { HitOptions } from './hit-options';
+import { fft } from './fft';
+export { fft } from './fft';
+import { beatAnalysisOptionsSchema, type BeatAnalysisOptions } from './options';
 
 export interface BeatAnalysis extends MusicHitAnalysis {
   parameters?: BeatAnalysisOptions;
@@ -51,12 +51,12 @@ export function analyzePCMBeats(
 ): BeatAnalysis {
   const policy = beatAnalysisOptionsSchema.parse(beatOptions);
   if (!(pcm instanceof Float32Array) || !Number.isFinite(sampleRate) || sampleRate <= 0)
-    throw Error("音频采样数据或采样率无效");
+    throw Error('音频采样数据或采样率无效');
   if (
     drumPCM &&
     (!(drumPCM instanceof Float32Array) || drumPCM.length !== pcm.length || drumPCM.some(v => !Number.isFinite(v)))
   )
-    throw Error("鼓轨必须与音频同起点、同采样数且采样有效");
+    throw Error('鼓轨必须与音频同起点、同采样数且采样有效');
   // V7 fits its rhythm on drums. A provided stem must also drive the grid:
   // fitting the mastered vocal mix can move the downbeat/phrase phase and
   // misclassify otherwise accurately detected percussion fills.
@@ -68,7 +68,7 @@ export function analyzePCMBeats(
     second = 0;
   for (let i = 0; i < pcm.length; i++) {
     const value = pcm[i];
-    if (!Number.isFinite(value)) throw Error("音频包含无效采样值");
+    if (!Number.isFinite(value)) throw Error('音频包含无效采样值');
     const bin = Math.floor(i / sampleRate);
     if (bin !== second) {
       rms.push(Math.sqrt(sum / count));

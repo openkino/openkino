@@ -1,4 +1,4 @@
-import type { Viewport } from "../../../../packages/shared/ipc/types";
+import type { Viewport } from '../../../../packages/shared/ipc/types';
 
 const MAX_VIEWPORT_HISTORY = 20;
 

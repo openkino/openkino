@@ -1,14 +1,14 @@
 /** Local RGB post-production primitives. Coordinates and pixel amounts use the
  * document design width, scaled by the caller for preview. No filter expressions,
  * paths, native Vision, network or providers are evaluated here. */
-import sharp from "sharp";
-import { compositionKernels } from "./composition-kernels";
-import type { z } from "zod";
+import sharp from 'sharp';
+import { compositionKernels } from './composition-kernels';
+import type { z } from 'zod';
 import type {
   compositionGradeSchema,
   compositionPrintSchema,
   CompositionDocument,
-} from "../../../../packages/shared/media/composition/document";
+} from '../../../../packages/shared/media/composition/document';
 
 export const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 export const smooth = (x: number) => {
@@ -194,16 +194,16 @@ export function parseCube(text: string): Cube {
     max = [1, 1, 1];
   const values: number[] = [];
   for (const line of text.split(/\r?\n/)) {
-    const tokens = line.replace(/#.*/, "").trim().split(/\s+/);
-    if (!tokens[0] || tokens[0] === "TITLE") continue;
+    const tokens = line.replace(/#.*/, '').trim().split(/\s+/);
+    if (!tokens[0] || tokens[0] === 'TITLE') continue;
     if (/^LUT_[13]D_SIZE$/.test(tokens[0])) {
-      if (size || tokens.length !== 2) throw Error("LUT 尺寸无效");
+      if (size || tokens.length !== 2) throw Error('LUT 尺寸无效');
       size = Number(tokens[1]);
-      dimensions = tokens[0] === "LUT_1D_SIZE" ? 1 : 3;
-    } else if (tokens[0] === "DOMAIN_MIN") min = tokens.slice(1).map(Number);
-    else if (tokens[0] === "DOMAIN_MAX") max = tokens.slice(1).map(Number);
+      dimensions = tokens[0] === 'LUT_1D_SIZE' ? 1 : 3;
+    } else if (tokens[0] === 'DOMAIN_MIN') min = tokens.slice(1).map(Number);
+    else if (tokens[0] === 'DOMAIN_MAX') max = tokens.slice(1).map(Number);
     else {
-      if (tokens.length !== 3 || tokens.some(v => !Number.isFinite(Number(v)))) throw Error("LUT 包含无效数据");
+      if (tokens.length !== 3 || tokens.some(v => !Number.isFinite(Number(v)))) throw Error('LUT 包含无效数据');
       values.push(...tokens.map(Number));
     }
   }
@@ -216,17 +216,17 @@ export function parseCube(text: string): Cube {
     max.length !== 3 ||
     min.some((v, i) => !Number.isFinite(v) || !Number.isFinite(max[i]) || max[i] <= v)
   )
-    throw Error("LUT 尺寸、域或数据长度无效");
+    throw Error('LUT 尺寸、域或数据长度无效');
   return { size, dimensions, data: Float32Array.from(values), min, max };
 }
 export function gradePixels(src: Buffer, grade?: Grade, cube?: Cube) {
   if (!grade && !cube) return src;
-  const tables = ["r", "g", "b"].map((channel, ch) =>
+  const tables = ['r', 'g', 'b'].map((channel, ch) =>
     Uint8Array.from({ length: 256 }, (_, i) => {
       const x = i / 255;
       let y = Math.pow(clamp((x - 0.5) * (grade?.contrast ?? 1) + 0.5), 1 / (grade?.gamma ?? 1));
       if (grade?.curves?.rgb) y = interpolate(grade.curves.rgb, y);
-      const curve = grade?.curves?.[channel as "r" | "g" | "b"];
+      const curve = grade?.curves?.[channel as 'r' | 'g' | 'b'];
       if (curve) y = interpolate(curve, y);
       if (grade?.splitTone) {
         const s = grade.splitTone;
@@ -290,19 +290,23 @@ export function gradePixels(src: Buffer, grade?: Grade, cube?: Cube) {
 }
 export function printSettings(settings: z.infer<typeof compositionPrintSchema>) {
   if (settings.preset) throw Error(`Unresolved print preset: ${settings.preset}`);
-  return { cell: 1, amount: 0, misregistration: 0, ...settings, kind: settings.screen ?? "dots" };
+  return { cell: 1, amount: 0, misregistration: 0, ...settings, kind: settings.screen ?? 'dots' };
 }
-type Bitmap = NonNullable<Extract<CompositionDocument["shots"][number]["transition"], object>["bitmap"]>;
-type FlashAppearance = NonNullable<CompositionDocument["effectSettings"]>["flashAppearance"];
+type Bitmap = NonNullable<Extract<CompositionDocument['shots'][number]['transition'], object>['bitmap']>;
+type FlashAppearance = NonNullable<CompositionDocument['effectSettings']>['flashAppearance'];
 export class PixelContext {
   private screens = new Map<string, Buffer>();
+
   private vign = new Map<string, Buffer>();
+
   private grains = new Map<string, Buffer>();
+
   constructor(
     readonly width: number,
     readonly height: number,
     readonly scale = 1,
   ) {}
+
   private screen(kind: string, cell: number, angle: number) {
     const key = `${kind}:${cell}:${angle}`;
     let result = this.screens.get(key);
@@ -317,11 +321,12 @@ export class PixelContext {
           v = (-x * s + y * c) / cell,
           fu = u - Math.floor(u) - 0.5,
           fv = v - Math.floor(v) - 0.5;
-        result[i] = Math.floor(clamp(kind === "dots" ? Math.hypot(fu, fv) / 0.7072 : Math.abs(fv) * 2) * 255);
+        result[i] = Math.floor(clamp(kind === 'dots' ? Math.hypot(fu, fv) / 0.7072 : Math.abs(fv) * 2) * 255);
       }
     this.screens.set(key, result);
     return result;
   }
+
   split(src: Buffer, shift: number, scale = 0, dy = 0) {
     if (!shift && !scale && !dy) return src;
     const native = Math.max(this.width, this.height) <= 16384 ? compositionKernels(src.length) : undefined;
@@ -339,7 +344,7 @@ export class PixelContext {
       [2, -1],
     ]) {
       const sc = 1 + sign * scale;
-      if (Math.abs(sc) < 1e-8) throw Error("色散缩放不能使通道尺寸为零");
+      if (Math.abs(sc) < 1e-8) throw Error('色散缩放不能使通道尺寸为零');
       const xa = new Int32Array(w),
         xb = new Int32Array(w),
         weights = new Float64Array(w);
@@ -369,6 +374,7 @@ export class PixelContext {
     }
     return out;
   }
+
   print(src: Buffer, settings: z.infer<typeof compositionPrintSchema>) {
     const p = printSettings(settings),
       cell = Math.max(p.minimumCell ?? 1, p.cell * this.scale),
@@ -377,13 +383,13 @@ export class PixelContext {
     if (amt) {
       const screens = (p.angles ?? [0, 0, 0]).map(a => this.screen(p.kind, cell, a));
       const native = compositionKernels(src.length);
-      if (native) out = native.run(2, [src, ...screens], [amt, p.saturationBoost ?? 0, p.kind === "dots" ? 1 : 0]);
+      if (native) out = native.run(2, [src, ...screens], [amt, p.saturationBoost ?? 0, p.kind === 'dots' ? 1 : 0]);
       else {
         out = Buffer.allocUnsafe(src.length);
         const sqrt = Uint8Array.from({ length: 256 }, (_, i) => Math.floor(Math.sqrt(i / 255) * 255));
         for (let i = 0, px = 0; i < src.length; i += 3, px++) {
           for (let k = 0; k < 3; k++) {
-            const r = p.kind === "dots" ? sqrt[255 - src[i + k]] : 255 - src[i + k],
+            const r = p.kind === 'dots' ? sqrt[255 - src[i + k]] : 255 - src[i + k],
               dot = 255 - byte(4 * r - 4 * screens[k][px] + 128);
             out[i + k] = byte(src[i + k] * (1 - amt) + dot * amt);
           }
@@ -402,6 +408,7 @@ export class PixelContext {
       p.misregistration * this.scale * (p.misregistrationY ?? 0),
     );
   }
+
   bitmap(src: Buffer, strength: number, settings: Bitmap) {
     const out = Buffer.allocUnsafe(src.length),
       paper = (settings.paper ?? [1, 1, 1]).map(v => v * 255),
@@ -423,6 +430,7 @@ export class PixelContext {
       }
     return out;
   }
+
   dither(a: Buffer, b: Buffer, progress: number, bitmap?: Bitmap, cell = 1) {
     const out = Buffer.from(a),
       threshold = Math.floor(clamp(progress) * 255);
@@ -437,6 +445,7 @@ export class PixelContext {
       ? this.bitmap(out, bitmap.amount * (1 - Math.abs(2 * progress - 1)) ** (bitmap.power ?? 1), bitmap)
       : out;
   }
+
   whip(
     a: Buffer,
     b: Buffer,
@@ -474,6 +483,7 @@ export class PixelContext {
       }
     return result;
   }
+
   async bloom(src: Buffer, amount: number, sigma: number, threshold: number) {
     if (!amount) return src;
     const bright = Buffer.from(src);
@@ -487,6 +497,7 @@ export class PixelContext {
     for (let i = 0; i < src.length; i++) out[i] = byte(src[i] + blurred[i] * amount);
     return out;
   }
+
   async grainField(seed: number, sigma = 0) {
     const key = `${seed}:${sigma}`,
       cached = this.grains.get(key);
@@ -504,7 +515,7 @@ export class PixelContext {
     const blurred = sigma
       ? await sharp(raw, { raw: { width: w, height: h, channels: 1 } })
           .blur(Math.max(0.3, sigma))
-          .toColourspace("b-w")
+          .toColourspace('b-w')
           .raw()
           .toBuffer()
       : Buffer.from(raw);
@@ -519,6 +530,7 @@ export class PixelContext {
     this.grains.set(key, blurred);
     return blurred;
   }
+
   async finish(
     src: Buffer,
     options: {

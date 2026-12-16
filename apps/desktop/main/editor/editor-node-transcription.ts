@@ -1,6 +1,6 @@
 export class TranscriptionConsentDeclined extends DOMException {
   constructor() {
-    super("用户取消本地转写", "AbortError");
+    super('用户取消本地转写', 'AbortError');
   }
 }
 
@@ -8,7 +8,7 @@ export type PendingTranscription = {
   assetId: string;
   contentSha256: string;
   status: string;
-  assetType?: "audio" | "video";
+  assetType?: 'audio' | 'video';
 };
 export type TranscriptionEvent = {
   projectId: string;
@@ -30,23 +30,23 @@ export function createLocalTranscriptionResume(deps: {
     if (active) return { ...active, created: false };
     const source = await deps.source(projectId, asset.assetId);
     if (source.contentSha256 !== asset.contentSha256) throw new Error(`Transcription source changed: ${asset.assetId}`);
-    await deps.updateProject(projectId, "prepare_transcription_source", {
+    await deps.updateProject(projectId, 'prepare_transcription_source', {
       assetId: asset.assetId,
       path: source.path,
       contentSha256: asset.contentSha256,
     });
-    const current = await deps.updateProject(projectId, "set_transcription_status", {
+    const current = await deps.updateProject(projectId, 'set_transcription_status', {
       assetId: asset.assetId,
       status: asset.status,
       expectedStatus: asset.status,
     });
-    if (current.outcome === "superseded" || current.outcome === "complete") return null;
+    if (current.outcome === 'superseded' || current.outcome === 'complete') return null;
     return deps.start(projectId, asset, source.path);
   };
   return async (request: { projectId: string; pendingAssets: PendingTranscription[] }) => {
     const events: TranscriptionEvent[] = [];
     for (const asset of request.pendingAssets) {
-      if (!["pending", "preparing", "uploading", "running", "waiting_retry"].includes(asset.status)) continue;
+      if (!['pending', 'preparing', 'uploading', 'running', 'waiting_retry'].includes(asset.status)) continue;
       const key = JSON.stringify([request.projectId, asset.assetId]);
       const previous = admissions.get(key);
       let finish!: () => void;

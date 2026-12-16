@@ -1,9 +1,9 @@
 function stripBracketsAndZone(ip: string): string {
   let value = ip.trim().toLowerCase();
-  if (value.startsWith("[") && value.endsWith("]")) {
+  if (value.startsWith('[') && value.endsWith(']')) {
     value = value.slice(1, -1);
   }
-  const zoneIndex = value.indexOf("%");
+  const zoneIndex = value.indexOf('%');
   if (zoneIndex !== -1) {
     value = value.slice(0, zoneIndex);
   }
@@ -38,29 +38,29 @@ function isPrivateOrReservedIpv4(a: number, b: number, c: number, _d: number): b
 }
 
 function parseIpv6(raw: string): readonly number[] | null {
-  if (!raw.includes(":")) return null;
+  if (!raw.includes(':')) return null;
   let working = raw;
   let embeddedIpv4Words: [number, number] | null = null;
-  const lastColon = working.lastIndexOf(":");
+  const lastColon = working.lastIndexOf(':');
   const tail = working.slice(lastColon + 1);
-  if (tail.includes(".")) {
+  if (tail.includes('.')) {
     const ipv4 = parseIpv4(tail);
     if (!ipv4) return null;
     embeddedIpv4Words = [(ipv4[0] << 8) | ipv4[1], (ipv4[2] << 8) | ipv4[3]];
     working = working.slice(0, lastColon);
-    if (working.endsWith(":")) {
+    if (working.endsWith(':')) {
       // Preserve trailing `::` compression marker (e.g. `::127.0.0.1` -> `::`)
       working = `${working}:`;
     }
   }
 
   const targetGroups = embeddedIpv4Words ? 6 : 8;
-  const doubleColonParts = working.split("::");
+  const doubleColonParts = working.split('::');
   if (doubleColonParts.length > 2) return null;
 
   const parseSegmentList = (segment: string): number[] | null => {
     if (!segment) return [];
-    const parts = segment.split(":");
+    const parts = segment.split(':');
     const result: number[] = [];
     for (const part of parts) {
       if (!/^[0-9a-f]{1,4}$/i.test(part)) return null;
@@ -162,7 +162,7 @@ export function isPrivateOrReservedIp(ip: string): boolean {
 
 export function isLoopbackHost(hostname: string): boolean {
   const cleaned = stripBracketsAndZone(hostname);
-  return cleaned === "localhost" || cleaned === "127.0.0.1" || cleaned === "::1";
+  return cleaned === 'localhost' || cleaned === '127.0.0.1' || cleaned === '::1';
 }
 
 function isIpLiteral(hostname: string): boolean {
@@ -175,40 +175,40 @@ export function validateSafeBaseUrl(
 ): { ok: true; url: URL; isLoopback: boolean } | { ok: false; reason: string } {
   const trimmed = raw.trim();
   if (!trimmed) {
-    return { ok: false, reason: "Base URL is required." };
+    return { ok: false, reason: 'Base URL is required.' };
   }
 
   let url: URL;
   try {
     url = new URL(trimmed);
   } catch {
-    return { ok: false, reason: "Invalid base URL." };
+    return { ok: false, reason: 'Invalid base URL.' };
   }
 
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    return { ok: false, reason: "Base URL must use https:// (or http:// for localhost)." };
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return { ok: false, reason: 'Base URL must use https:// (or http:// for localhost).' };
   }
 
   if (url.username || url.password) {
-    return { ok: false, reason: "Base URL must not include embedded credentials." };
+    return { ok: false, reason: 'Base URL must not include embedded credentials.' };
   }
 
   const host = url.hostname.toLowerCase();
   if (!host) {
-    return { ok: false, reason: "Base URL must include a host." };
+    return { ok: false, reason: 'Base URL must include a host.' };
   }
 
-  if (host === "openfilm.dev" || host.endsWith(".openfilm.dev")) {
-    return { ok: false, reason: "Host openfilm.dev is not allowed." };
+  if (host === 'openfilm.dev' || host.endsWith('.openfilm.dev')) {
+    return { ok: false, reason: 'Host openfilm.dev is not allowed.' };
   }
 
   const isLoopback = isLoopbackHost(host);
-  if (!isLoopback && url.protocol !== "https:") {
-    return { ok: false, reason: "Non-loopback base URL must use https://." };
+  if (!isLoopback && url.protocol !== 'https:') {
+    return { ok: false, reason: 'Non-loopback base URL must use https://.' };
   }
 
   if (isIpLiteral(host) && !isLoopback && isPrivateOrReservedIp(host)) {
-    return { ok: false, reason: "Private or reserved IP addresses are not allowed." };
+    return { ok: false, reason: 'Private or reserved IP addresses are not allowed.' };
   }
 
   return { ok: true, url, isLoopback };

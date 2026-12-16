@@ -1,9 +1,9 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from 'react';
 
-import type { generationSubmissionStage } from "../../../../packages/shared/models/generation-submission";
+import type { generationSubmissionStage } from '../../../../packages/shared/models/generation-submission';
 
 type PreparationStage =
-  "generation.card.savingDraft" | "desktop.checkingInputs" | ReturnType<typeof generationSubmissionStage>;
+  'generation.card.savingDraft' | 'desktop.checkingInputs' | ReturnType<typeof generationSubmissionStage>;
 type Preparation = { stage: PreparationStage; createdAt: string };
 type Entry = { token: symbol; value: Preparation };
 const entries = new Map<string, Entry>();
@@ -18,7 +18,7 @@ export function beginGenerationPreparation(projectId: string, nodeId: string) {
   if (entries.has(key)) return undefined;
   const entry: Entry = {
     token: Symbol(),
-    value: { stage: "generation.card.savingDraft", createdAt: new Date().toISOString() },
+    value: { stage: 'generation.card.savingDraft', createdAt: new Date().toISOString() },
   };
   entries.set(key, entry);
   emit(key);

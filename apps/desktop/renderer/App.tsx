@@ -1,44 +1,32 @@
-import { useDesktopCopy, useDesktopLanguage, useDesktopMessage } from "./shared-ui/desktop-language";
-import type { DesktopMessage } from "../../../packages/shared/i18n/desktop-i18n";
-import { withoutWorkFiles } from "../../../packages/shared/domain/auto-layout";
-import openkinoMark from "../../../assets/brand/openkino-mark.svg";
-import { useNodeDeletionConfirmation } from "./canvas/NodeDeletionConfirmation";
-import { readWindowNavigation, saveWindowNavigation } from "./canvas/window-navigation";
-import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { agentViewFocus, initialAgentViewFocus } from "./agent-chat/agent-view-focus";
-import { TopBar } from "./canvas/TopBar";
-import { RailBrandMenu } from "./canvas/RailBrandMenu";
-import { AppBrowserHeaderTabs, AppBrowserViewport, useAppBrowserState } from "./canvas/AppBrowserPanel";
-import { Home } from "./home/Home";
-import { consumePendingSkillDraft, type SkillDraft } from "./home/skill-draft-consumer";
-import { TabStrip } from "./shell/TabStrip";
-import { DeletedProjects } from "./canvas/DeletedProjects";
-import { ProjectActions, openProjectActions } from "./canvas/ProjectActions";
-import { homeProjectName, readAgentEntry, saveAgentEntry, type AgentEntryRequest } from "./home/home-onboarding";
-import type { SettingsPage } from "./settings/SettingsModal";
-import { CloudPanel, CloudTopActions } from "./settings/CloudPanel";
-import { PlatformAccountDropdown } from "./settings/PlatformAccountDropdown";
-import { PlatformCreditsModal, type CreditsTab } from "./settings/PlatformCreditsModal";
-import { canvasLinkScheme } from "../../../packages/shared/domain/canvas-link";
-import { useRecentNodes } from "./canvas/use-recent-nodes";
-import { ExternalAgentEntry, copyAgentConnection } from "./agent-chat/ExternalAgentConnection";
-import { ExternalAgentActivity } from "./agent-chat/ExternalAgentActivity";
-import { CanvasStepRunActivity } from "./canvas/CanvasStepRunActivity";
-import type { LocalMediaDialogOperation } from "./settings/LocalMediaDialog";
-import { flushSync } from "react-dom";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  ArrowDownToLine,
-  Check,
-  Code2,
-  ChevronDown,
-  FolderOpen,
-  LoaderCircle,
-  Plus,
-  Settings2,
-  X,
-} from "lucide-react";
+import { useDesktopCopy, useDesktopLanguage, useDesktopMessage } from './shared-ui/desktop-language';
+import type { DesktopMessage } from '../../../packages/shared/i18n/desktop-i18n';
+import { withoutWorkFiles } from '../../../packages/shared/domain/auto-layout';
+import openkinoMark from '../../../assets/brand/openkino-mark.svg';
+import { useNodeDeletionConfirmation } from './canvas/NodeDeletionConfirmation';
+import { readWindowNavigation, saveWindowNavigation } from './canvas/window-navigation';
+import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { agentViewFocus, initialAgentViewFocus } from './agent-chat/agent-view-focus';
+import { TopBar } from './canvas/TopBar';
+import { RailBrandMenu } from './canvas/RailBrandMenu';
+import { AppBrowserHeaderTabs, AppBrowserViewport, useAppBrowserState } from './canvas/AppBrowserPanel';
+import { Home } from './home/Home';
+import { consumePendingSkillDraft, type SkillDraft } from './home/skill-draft-consumer';
+import { TabStrip } from './shell/TabStrip';
+import { DeletedProjects } from './canvas/DeletedProjects';
+import { ProjectActions, openProjectActions } from './canvas/ProjectActions';
+import { homeProjectName, readAgentEntry, saveAgentEntry, type AgentEntryRequest } from './home/home-onboarding';
+import type { SettingsPage } from './settings/SettingsModal';
+import { CloudPanel, CloudTopActions } from './settings/CloudPanel';
+import { PlatformAccountDropdown } from './settings/PlatformAccountDropdown';
+import { PlatformCreditsModal, type CreditsTab } from './settings/PlatformCreditsModal';
+import { canvasLinkScheme } from '../../../packages/shared/domain/canvas-link';
+import { useRecentNodes } from './canvas/use-recent-nodes';
+import { ExternalAgentEntry, copyAgentConnection } from './agent-chat/ExternalAgentConnection';
+import { ExternalAgentActivity } from './agent-chat/ExternalAgentActivity';
+import { CanvasStepRunActivity } from './canvas/CanvasStepRunActivity';
+import type { LocalMediaDialogOperation } from './settings/LocalMediaDialog';
+import { flushSync } from 'react-dom';
+import { AlertTriangle, ArrowLeft, ArrowDownToLine, Check, FolderOpen, Plus, Settings2, X } from 'lucide-react';
 import type {
   CanvasImportRejection,
   CanvasNode,
@@ -52,79 +40,77 @@ import type {
   ProviderSettings,
   TemplateRecord,
   Viewport,
-} from "../../../packages/shared/ipc/types";
-import { createNode, defaultConfig, duplicateNodes } from "../../../packages/shared/domain/domain";
-import { MOCK_PROVIDER_ENABLED } from "../../../packages/shared/models/mock-provider";
-import { isFolder, placeNewNodesIn } from "../../../packages/shared/domain/folders";
-import { screenToWorld } from "../../../packages/shared/domain/geometry";
-import { CanvasHtmlPreview, type WebpageOutput } from "./canvas/CanvasHtmlCard";
-import { EditsDrawer, QuickOpenEditShortcut } from "./canvas/EditsDrawer";
-import { coloredPencilCommand } from "../../../packages/shared/media/colored-pencil";
-import { useImageNodeFit } from "./canvas/use-image-node-fit";
-import { shareUnchanged } from "./canvas/project-sharing";
-import { effectiveMediaNode, primaryMedia } from "../../../packages/shared/media/media-slot";
-import { fitViewport } from "../../../packages/shared/domain/geometry";
-import { agentFollowTarget, glidePlan } from "../../../packages/shared/ipc/agent-follow";
-import { useAgentCursorTarget } from "./agent-chat/agent-presence/AgentPresence";
-import { projectSaveError } from "../../../packages/shared/domain/project-save-error";
-import { Canvas, agentFileTask } from "./canvas/Canvas";
-import { SCANNED_PDF_TEXT_ERROR } from "../../../packages/shared/domain/document-errors";
-import { useDrawerEscape } from "./canvas/use-drawer-escape";
-import { AgentPanel, type AgentCreationRequest } from "./agent-chat/AgentPanel";
-import { DEFAULT_AGENT_WIDTH } from "./agent-chat/AgentPanelResizer";
-import { Drawer } from "./canvas/Drawer";
-import { VideoEditorWorkspace } from "./editor/VideoEditorWorkspace";
-import type { EditNodeCreated } from "../../../packages/shared/ipc/video-editor";
-import { WindowDragStrip } from "./shell/WindowDragStrip";
-import { MediaPreview } from "./media/MediaPreview";
-import { SubjectPicker } from "./generation/SubjectPicker";
-const SettingsModal = lazy(() => import("./settings/SettingsModal").then(m => ({ default: m.SettingsModal })));
-const PlatformPanel = lazy(() => import("./settings/PlatformPanel").then(m => ({ default: m.PlatformPanel })));
-const LocalMediaDialog = lazy(() => import("./settings/LocalMediaDialog").then(m => ({ default: m.LocalMediaDialog })));
-const ImageEditor = lazy(() => import("./editor/ImageEditor").then(m => ({ default: m.ImageEditor })));
+} from '../../../packages/shared/ipc/types';
+import { createNode, defaultConfig, duplicateNodes } from '../../../packages/shared/domain/domain';
+import { MOCK_PROVIDER_ENABLED } from '../../../packages/shared/models/mock-provider';
+import { isFolder, placeNewNodesIn } from '../../../packages/shared/domain/folders';
+import { screenToWorld } from '../../../packages/shared/domain/geometry';
+import { CanvasHtmlPreview, type WebpageOutput } from './canvas/CanvasHtmlCard';
+import { EditsDrawer, QuickOpenEditShortcut } from './canvas/EditsDrawer';
+import { coloredPencilCommand } from '../../../packages/shared/media/colored-pencil';
+import { useImageNodeFit } from './canvas/use-image-node-fit';
+import { shareUnchanged } from './canvas/project-sharing';
+import { effectiveMediaNode, primaryMedia } from '../../../packages/shared/media/media-slot';
+import { fitViewport } from '../../../packages/shared/domain/geometry';
+import { agentFollowTarget, glidePlan } from '../../../packages/shared/ipc/agent-follow';
+import { useAgentCursorTarget } from './agent-chat/agent-presence/AgentPresence';
+import { projectSaveError } from '../../../packages/shared/domain/project-save-error';
+import { Canvas, agentFileTask } from './canvas/Canvas';
+import { SCANNED_PDF_TEXT_ERROR } from '../../../packages/shared/domain/document-errors';
+import { useDrawerEscape } from './canvas/use-drawer-escape';
+import { AgentPanel, type AgentCreationRequest } from './agent-chat/AgentPanel';
+import { DEFAULT_AGENT_WIDTH } from './agent-chat/AgentPanelResizer';
+import { Drawer } from './canvas/Drawer';
+import { VideoEditorWorkspace } from './editor/VideoEditorWorkspace';
+import type { EditNodeCreated } from '../../../packages/shared/ipc/video-editor';
+import { MediaPreview } from './media/MediaPreview';
+import { SubjectPicker } from './generation/SubjectPicker';
+const SettingsModal = lazy(() => import('./settings/SettingsModal').then(m => ({ default: m.SettingsModal })));
+const PlatformPanel = lazy(() => import('./settings/PlatformPanel').then(m => ({ default: m.PlatformPanel })));
+const LocalMediaDialog = lazy(() => import('./settings/LocalMediaDialog').then(m => ({ default: m.LocalMediaDialog })));
+const ImageEditor = lazy(() => import('./editor/ImageEditor').then(m => ({ default: m.ImageEditor })));
 const ProductionPlanDialog = lazy(() =>
-  import("./editor/ProductionPlanDialog").then(m => ({ default: m.ProductionPlanDialog })),
+  import('./editor/ProductionPlanDialog').then(m => ({ default: m.ProductionPlanDialog })),
 );
-const MediaVersions = lazy(() => import("./media/MediaVersions").then(m => ({ default: m.MediaVersions })));
-const VideoEditor = lazy(() => import("./editor/VideoEditor").then(m => ({ default: m.VideoEditor })));
-const AudioEditor = lazy(() => import("./editor/AudioEditor").then(m => ({ default: m.AudioEditor })));
-const TemplateEditor = lazy(() => import("./generation/CatalogDialogs").then(m => ({ default: m.TemplateEditor })));
-import { useElementCanvasPicker } from "./canvas/use-element-canvas-picker";
-import { NodeSearch } from "./canvas/NodeSearch";
-import { AssetsDrawer, type AssetsTab } from "./canvas/AssetsDrawer";
-import { ProjectTrash } from "./canvas/ProjectTrash";
-import { BuildInfo } from "./shell/BuildInfo";
-import type { HistorySelection } from "../../../packages/shared/domain/history";
-import { canvasDownloadAssets, downloadNotice } from "../../../packages/shared/domain/downloads";
-import { createPinCommand, nodePins } from "../../../packages/shared/domain/pins";
-import { recordViewport, takePreviousViewport } from "./canvas/viewport-history";
-import { derivedMediaCommand } from "../../../packages/shared/media/media-edits";
-import { configuredGeneration } from "./generation/generation-preferences";
-import type { GenerationSetupIntent } from "../../../packages/shared/models/generation-ui";
-import { duplicateOffsetNearSource, placeMediaGroup } from "../../../packages/shared/media/media-placement";
-import { placeCanvasOutputs } from "../../../packages/shared/domain/canvas-output-placement";
-import { resultBatchProjection } from "../../../packages/shared/domain/result-batch";
-import { visibleSelectionBounds } from "./canvas/canvas-spatial";
-import { generationModel, generationFingerprint } from "../../../packages/shared/models/generation-ui";
-import { initialReferenceRole } from "../../../packages/shared/domain/references";
-import { videoFrameCount } from "../../../packages/shared/media/video-inputs";
+const MediaVersions = lazy(() => import('./media/MediaVersions').then(m => ({ default: m.MediaVersions })));
+const VideoEditor = lazy(() => import('./editor/VideoEditor').then(m => ({ default: m.VideoEditor })));
+const AudioEditor = lazy(() => import('./editor/AudioEditor').then(m => ({ default: m.AudioEditor })));
+const TemplateEditor = lazy(() => import('./generation/CatalogDialogs').then(m => ({ default: m.TemplateEditor })));
+import { useElementCanvasPicker } from './canvas/use-element-canvas-picker';
+import { NodeSearch } from './canvas/NodeSearch';
+import { AssetsDrawer, type AssetsTab } from './canvas/AssetsDrawer';
+import { ProjectTrash } from './canvas/ProjectTrash';
+import { BuildInfo } from './shell/BuildInfo';
+import type { HistorySelection } from '../../../packages/shared/domain/history';
+import { canvasDownloadAssets, downloadNotice } from '../../../packages/shared/domain/downloads';
+import { createPinCommand, nodePins } from '../../../packages/shared/domain/pins';
+import { recordViewport, takePreviousViewport } from './canvas/viewport-history';
+import { derivedMediaCommand } from '../../../packages/shared/media/media-edits';
+import { configuredGeneration } from './generation/generation-preferences';
+import type { GenerationSetupIntent } from '../../../packages/shared/models/generation-ui';
+import { duplicateOffsetNearSource, placeMediaGroup } from '../../../packages/shared/media/media-placement';
+import { placeCanvasOutputs } from '../../../packages/shared/domain/canvas-output-placement';
+import { resultBatchProjection } from '../../../packages/shared/domain/result-batch';
+import { visibleSelectionBounds } from './canvas/canvas-spatial';
+import { initialReferenceRole } from '../../../packages/shared/domain/references';
+import { videoFrameCount } from '../../../packages/shared/media/video-inputs';
 import {
   flushProjectDrafts,
   prepareProjectDraftsForAgentWrite,
   hasProjectDrafts,
   registerProjectDraft,
-} from "./canvas/draft-registry";
-import { IconButton, Loading, Modal, Popover, uid } from "./canvas/ui";
+} from './canvas/draft-registry';
+import { IconButton, Loading, Modal, Popover, uid } from './canvas/ui';
 
 export type Dispatch = (
   command: Command,
-  expected?: Parameters<NativeAPI["dispatch"]>[1],
+  expected?: Parameters<NativeAPI['dispatch']>[1],
 ) => Promise<Project | undefined>;
-export type DrawerName = "search" | "assets" | "templates" | "elements" | "trash" | "favorites" | "edits";
+export type DrawerName = 'search' | 'assets' | 'templates' | 'elements' | 'trash' | 'favorites' | 'edits';
 
 const removesDraftOwner = (command: Command): boolean =>
-  ["delete_nodes", "undo", "redo"].includes(command.type) ||
-  (command.type === "batch" && command.commands.some(removesDraftOwner));
+  ['delete_nodes', 'undo', 'redo'].includes(command.type) ||
+  (command.type === 'batch' && command.commands.some(removesDraftOwner));
 
 type AppNotice = string | DesktopMessage | { rejected: CanvasImportRejection[]; showFormats: boolean };
 
@@ -184,7 +170,7 @@ export function App() {
   const [agentCreationRequest, setAgentCreationRequest] = useState<AgentCreationRequest>();
   // The home task's model, readable by the new project's panel before newProject
   // resolves: the main process announces the new project before its IPC reply.
-  const [homeTaskModel, setHomeTaskModel] = useState<import("./home/home-models").HomeAgentModel>();
+  const [homeTaskModel, setHomeTaskModel] = useState<import('./home/home-models').HomeAgentModel>();
   const [homeRefresh, setHomeRefresh] = useState(0);
   useEffect(() => window.studio.onToggleAgentPanel?.(() => setAgentOpen(value => !value)), []);
   // A chat started elsewhere (an outside Agent, a reply form) shows over Home too: the user needs to see it run.
@@ -202,7 +188,7 @@ export function App() {
   useEffect(
     () =>
       window.studio.onOpenExternalAgent?.(() =>
-        document.querySelector<HTMLButtonElement>(".undo-tools .external-agent-entry")!.click(),
+        document.querySelector<HTMLButtonElement>('.undo-tools .external-agent-entry')!.click(),
       ),
     [],
   );
@@ -220,18 +206,18 @@ export function App() {
   /** The edit node shown over the canvas, if any. */
   const [agentView, updateAgentView] = useReducer(agentViewFocus, initialAgentViewFocus);
   const { openEdit } = agentView;
-  const activeView = homeOpen ? "home" : openEdit ? "editor" : "canvas";
+  const activeView = homeOpen ? 'home' : openEdit ? 'editor' : 'canvas';
   const lastViewRef = useRef(activeView);
   useEffect(() => {
     if (lastViewRef.current === activeView) return;
     lastViewRef.current = activeView;
-    void window.studio.trackEvent?.("view_switched", { view: activeView });
+    void window.studio.trackEvent?.('view_switched', { view: activeView });
   }, [activeView]);
   const setOpenEdit = (nodeId: string | undefined) => {
-    updateAgentView(nodeId === undefined ? { type: "close" } : { type: "open", nodeId });
+    updateAgentView(nodeId === undefined ? { type: 'close' } : { type: 'open', nodeId });
   };
   useEffect(() => {
-    if (!agentRunning) updateAgentView({ type: "idle" });
+    if (!agentRunning) updateAgentView({ type: 'idle' });
   }, [agentRunning]);
   const [editIntent, setEditIntent] = useState<{ export?: boolean }>();
   useEffect(
@@ -239,12 +225,12 @@ export function App() {
       window.studio.onEditNodeEvent?.(event => {
         if (event.projectId !== projectRef.current?.id) return;
         // open_edit is an explicit request to show the editor; on the home screen it must not resolve invisibly.
-        if (event.type === "open") {
+        if (event.type === 'open') {
           setHomeOpen(false);
-          updateAgentView({ type: "reveal", nodeId: event.nodeId });
-        } else if (event.type === "close") setOpenEdit(undefined);
-        else if (event.type === "exported")
-          setNotice({ id: "desktop.exportSaved", values: { version: event.version } });
+          updateAgentView({ type: 'reveal', nodeId: event.nodeId });
+        } else if (event.type === 'close') setOpenEdit(undefined);
+        else if (event.type === 'exported')
+          setNotice({ id: 'desktop.exportSaved', values: { version: event.version } });
       }),
     [],
   );
@@ -259,9 +245,9 @@ export function App() {
       }
     });
   }, [project?.id]);
-  const [assetsInitialTab, setAssetsInitialTab] = useState<AssetsTab>("canvas");
+  const [assetsInitialTab, setAssetsInitialTab] = useState<AssetsTab>('canvas');
   const [historyExpandedProject, setHistoryExpandedProject] = useState<string>();
-  const historyExpanded = drawer === "assets" && historyExpandedProject === project?.id;
+  const historyExpanded = drawer === 'assets' && historyExpandedProject === project?.id;
   const [elementSeed, setElementSeed] = useState<{
     projectId: string;
     element: ElementRecord;
@@ -277,14 +263,14 @@ export function App() {
   const [settings, setSettings] = useState<ProviderSettings>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [creditsCenterTab, setCreditsCenterTab] = useState<CreditsTab>();
-  const openCreditsCenter = useCallback((tab: CreditsTab = "topup") => setCreditsCenterTab(tab), []);
+  const openCreditsCenter = useCallback((tab: CreditsTab = 'topup') => setCreditsCenterTab(tab), []);
   const [settingsPage, setSettingsPage] = useState<SettingsPage>();
   const openSettings = useCallback((page?: SettingsPage) => {
     setSettingsPage(page);
     setSettingsOpen(true);
   }, []);
   const [platformOpen, setPlatformOpen] = useState(false);
-  const [cloudOpen, setCloudOpen] = useState<"backup" | "share" | undefined>();
+  const [cloudOpen, setCloudOpen] = useState<'backup' | 'share' | undefined>();
   const drawerRef = useRef(drawer);
   drawerRef.current = drawer;
   const closeDrawerRef = useRef<() => Promise<boolean>>(async () => true);
@@ -309,11 +295,11 @@ export function App() {
     },
     [setBrowserOpen],
   );
-  const appBrowserEnabled = !browserCanvas && typeof window.studio.appBrowser === "function";
+  const appBrowserEnabled = !browserCanvas && typeof window.studio.appBrowser === 'function';
   const appBrowserState = useAppBrowserState(project?.id, appBrowserEnabled);
-  const prevBrowserTabCountRef = useRef<{ projectId: string; count: number }>({ projectId: "", count: 0 });
+  const prevBrowserTabCountRef = useRef<{ projectId: string; count: number }>({ projectId: '', count: 0 });
   useEffect(() => {
-    const pid = project?.id ?? "";
+    const pid = project?.id ?? '';
     if (!pid || appBrowserState.projectId !== pid) return;
     const prev = prevBrowserTabCountRef.current;
     if (prev.projectId === pid && prev.count > 0 && appBrowserState.tabs.length === 0) {
@@ -327,10 +313,10 @@ export function App() {
       setSettingsOpen(false);
       setHomeOpen(false);
       setOpenEdit(undefined);
-      requestBrowserOpen(true);
+      void requestBrowserOpen(true);
     });
     const offSettings = window.studio.onAppBrowserOpenSettings?.(() => {
-      openSettings("browser");
+      openSettings('browser');
     });
     return () => {
       offOpen?.();
@@ -339,13 +325,13 @@ export function App() {
   }, [appBrowserEnabled, openSettings, requestBrowserOpen]);
   const browserActive =
     appBrowserEnabled &&
-    Boolean(browserOpenProjects[project?.id ?? ""]) &&
+    Boolean(browserOpenProjects[project?.id ?? '']) &&
     appBrowserState.tabs.length > 0 &&
     !homeOpen &&
     !openEdit &&
     !canvasPicking.active &&
     !drawer;
-  const [cloudIntent, setCloudIntent] = useState<"publish-selection">();
+  const [cloudIntent, setCloudIntent] = useState<'publish-selection'>();
   // Locating is blocked while the cloud panel is open, so close it first and locate after it unmounts.
   const [cloudLocate, setCloudLocate] = useState<string>();
   useEffect(() => {
@@ -357,7 +343,7 @@ export function App() {
   const [settingsIntent, setSettingsIntent] = useState<GenerationSetupIntent>();
   const [projectMenu, setProjectMenu] = useState(false);
   const [showAllProjects, setShowAllProjects] = useState(false);
-  const [projectQuery, setProjectQuery] = useState("");
+  const [projectQuery, setProjectQuery] = useState('');
   const [projectListReady, setProjectListReady] = useState(false);
   const [projectListError, setProjectListError] = useState(false);
   const projectMenuContainer = useRef<HTMLDivElement>(null);
@@ -365,7 +351,7 @@ export function App() {
   useEffect(() => {
     if (!projectMenu) return;
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== 'Escape') return;
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
         event.stopPropagation();
         return;
@@ -383,11 +369,11 @@ export function App() {
     const pointer = (event: PointerEvent) => {
       if (event.button !== 0 || event.isPrimary === false) event.stopPropagation();
     };
-    window.addEventListener("keydown", key, true);
-    window.addEventListener("pointerdown", pointer, true);
+    window.addEventListener('keydown', key, true);
+    window.addEventListener('pointerdown', pointer, true);
     return () => {
-      window.removeEventListener("keydown", key, true);
-      window.removeEventListener("pointerdown", pointer, true);
+      window.removeEventListener('keydown', key, true);
+      window.removeEventListener('pointerdown', pointer, true);
     };
   }, [projectMenu]);
   const toggleProjectMenu = (opener: HTMLButtonElement) => {
@@ -397,12 +383,12 @@ export function App() {
   useEffect(() => {
     if (projectMenu) return;
     setShowAllProjects(false);
-    setProjectQuery("");
+    setProjectQuery('');
   }, [projectMenu]);
   const [recentProjects, setRecentProjects] = useState<Awaited<ReturnType<typeof window.studio.listProjects>>>([]);
   const [notice, setNotice] = useState<AppNotice>();
   const projectDeleteLock = useRef(false);
-  const deleteProject = async (id: string, source?: "home") => {
+  const deleteProject = async (id: string, source?: 'home') => {
     if (projectDeleteLock.current) return false;
     projectDeleteLock.current = true;
     try {
@@ -418,7 +404,7 @@ export function App() {
     } catch (error) {
       notify(
         error instanceof Error
-          ? error.message.replace(/^Error invoking remote method 'studio:deleteProject': (Error: )?/, "")
+          ? error.message.replace(/^Error invoking remote method 'studio:deleteProject': (Error: )?/, '')
           : String(error),
       );
       return false;
@@ -426,7 +412,7 @@ export function App() {
       projectDeleteLock.current = false;
     }
   };
-  const [fatal, setFatal] = useState("");
+  const [fatal, setFatal] = useState('');
   const [preparingClose, setPreparingClose] = useState(false);
   const closeHandler = useRef<() => Promise<boolean>>(async () => false);
   const focusBeforeClose = useRef<HTMLElement | null>(null);
@@ -461,7 +447,7 @@ export function App() {
   const [documentNodeId, setDocumentNodeId] = useState<string>();
   const closeWebpagePreview = useCallback(() => setDocumentNodeId(undefined), []);
   const [webpageOutputs, setWebpageOutputs] = useState<Record<string, WebpageOutput[]>>({});
-  const [nameDialog, setNameDialog] = useState<"new" | "rename">();
+  const [nameDialog, setNameDialog] = useState<'new' | 'rename'>();
   useEffect(() => {
     if (previewId) touchRecentNodes([previewId.nodeId]);
   }, [previewId?.nodeId, previewId?.assetId, touchRecentNodes]);
@@ -576,7 +562,7 @@ export function App() {
   }, []);
   useEffect(() => {
     if (!window.studio) {
-      setFatal("需要在桌面应用中打开。请在项目目录运行 npm run dev。");
+      setFatal('需要在桌面应用中打开。请在项目目录运行 npm run dev。');
       return;
     }
     let active = true;
@@ -585,7 +571,7 @@ export function App() {
       observedEvents++;
       if (active) {
         receive(p);
-        if (navigation && "showCanvas" in navigation) {
+        if (navigation && 'showCanvas' in navigation) {
           setHomeOpen(false);
           setOpenEdit(undefined);
           setProjectMenu(false);
@@ -627,15 +613,15 @@ export function App() {
           projectRef.current?.id !== boundProjectId ||
           (expected && expected.projectId !== boundProjectId)
         )
-          throw new Error("画布已切换；旧编辑未应用到其他项目。");
-        if (command.type === "delete_nodes") {
+          throw new Error('画布已切换；旧编辑未应用到其他项目。');
+        if (command.type === 'delete_nodes') {
           const snapshot = projectRef.current;
           if (!(await nodeDeletion.confirmDeletion(snapshot, command.ids))) return;
           if (projectRef.current?.id !== snapshot.id || projectRef.current.revision !== snapshot.revision)
-            throw new Error("画布已变化，请重新选择要删除的节点。");
+            throw new Error('画布已变化，请重新选择要删除的节点。');
         }
         if (removesDraftOwner(command) && !(await flushProjectDrafts(boundProjectId)))
-          throw new Error("还有未保存或冲突的输入，不能删除节点或切换历史。");
+          throw new Error('还有未保存或冲突的输入，不能删除节点或切换历史。');
         const p = await window.studio.dispatch(
           viewFolderRef.current ? placeNewNodesIn(command, viewFolderRef.current) : command,
           expected ?? { projectId: boundProjectId },
@@ -645,6 +631,7 @@ export function App() {
       } catch (e) {
         notify(projectSaveError(e));
       }
+      return undefined;
     },
     [receive, notify, project?.id, nodeDeletion.confirmDeletion],
   );
@@ -653,7 +640,7 @@ export function App() {
     async (pending: NonNullable<typeof pendingViewport.current>) => {
       if (pending.save) return pending.save;
       pending.save = dispatch(
-        { type: "set_viewport", viewport: pending.viewport },
+        { type: 'set_viewport', viewport: pending.viewport },
         { projectId: pending.projectId },
       ).then(saved => {
         if (saved && pendingViewport.current === pending) pendingViewport.current = undefined;
@@ -690,9 +677,9 @@ export function App() {
   useEffect(
     () =>
       window.studio.onCanvasPrepareEdit?.(async (projectId, annotationOperationId) => {
-        if (projectRef.current?.id !== projectId) return "unavailable";
+        if (projectRef.current?.id !== projectId) return 'unavailable';
         const result = await prepareProjectDraftsForAgentWrite(projectId, annotationOperationId);
-        return projectRef.current?.id === projectId ? result : "unavailable";
+        return projectRef.current?.id === projectId ? result : 'unavailable';
       }),
     [],
   );
@@ -771,7 +758,7 @@ export function App() {
       signal?.throwIfAborted();
       // Closing this read-only list must cancel an in-flight locate immediately;
       // its temporary draft barrier is released asynchronously after abort.
-      if (next === null && drawer === "favorites") {
+      if (next === null && drawer === 'favorites') {
         flushSync(() => setDrawer(null));
         return true;
       }
@@ -788,7 +775,7 @@ export function App() {
       const projectId = projectRef.current.id;
       const operation = (async () => {
         if (!(await flushProjectDrafts(projectId))) {
-          notify("请先完成或取消当前编辑，并等待素材操作结束，再切换侧栏。");
+          notify('请先完成或取消当前编辑，并等待素材操作结束，再切换侧栏。');
           return false;
         }
         if (projectRef.current?.id !== projectId) return false;
@@ -796,7 +783,7 @@ export function App() {
         // A successful panel transition is also used by Agent view readback.
         flushSync(() => {
           if (next !== null) setBrowserOpen(false);
-          if (next !== "assets") setAssetsInitialTab("canvas");
+          if (next !== 'assets') setAssetsInitialTab('canvas');
           setDrawer(next);
         });
         return true;
@@ -819,9 +806,9 @@ export function App() {
     if (switchingProject.current || !project) return false;
     switchingProject.current = true;
     try {
-      if (!(await flushProjectDrafts(project.id))) throw new Error("尚有未保存或冲突的输入，请处理后再切换画布。");
+      if (!(await flushProjectDrafts(project.id))) throw new Error('尚有未保存或冲突的输入，请处理后再切换画布。');
       clearTimeout(viewportTimer.current);
-      if (!(await flushViewport())) throw new Error("当前画布位置未能保存，请重试。");
+      if (!(await flushViewport())) throw new Error('当前画布位置未能保存，请重试。');
       const next = await operation();
       if (!next) return false;
       load(next, entry?.());
@@ -867,7 +854,7 @@ export function App() {
         window.studio.takeSkillDraft,
         draft => {
           setPendingSkillDraft(draft);
-          setHomeSection("home");
+          setHomeSection('home');
           if (projectRef.current) void openHomeRef.current();
           else setHomeOpen(true);
         },
@@ -887,7 +874,7 @@ export function App() {
     try {
       saveAgentEntry(request);
     } catch {
-      notify("无法保存任务恢复副本，请保留原文。");
+      notify('无法保存任务恢复副本，请保留原文。');
       return;
     }
     setAgentEntry(request);
@@ -901,8 +888,8 @@ export function App() {
     setAgentCreationRequest({
       id: uid(),
       projectId: current.id,
-      title: "",
-      prompt: "",
+      title: '',
+      prompt: '',
       submit: false,
       append: true,
       nodeIds: valid,
@@ -911,8 +898,8 @@ export function App() {
   }, []);
   const submitHomeTask = async (
     text: string,
-    model?: import("./home/home-models").HomeAgentModel,
-    options?: import("../../../packages/shared/domain/home-composer").HomeTaskOptions,
+    model?: import('./home/home-models').HomeAgentModel,
+    options?: import('../../../packages/shared/domain/home-composer').HomeTaskOptions,
   ) => {
     let request: AgentEntryRequest | undefined;
     const opened = await switchProject(
@@ -939,7 +926,7 @@ export function App() {
               receipt.nodeIds.length !== options.paths.length ||
               receipt.nodeIds.some(id => !next.nodes.some(node => node.id === id))
             )
-              throw new Error("附件导入回读不匹配，请检查新项目。");
+              throw new Error('附件导入回读不匹配，请检查新项目。');
             request.nodeIds = receipt.nodeIds;
             saveAgentEntry(request);
           } catch (error) {
@@ -947,7 +934,7 @@ export function App() {
             // a message with missing attachments or repeat an uncertain import.
             request = undefined;
             load(await window.studio.loadProject());
-            throw new Error("附件导入未确认，任务未发送。请检查新项目与导入回执：" + String(error));
+            throw new Error('附件导入未确认，任务未发送。请检查新项目与导入回执：' + String(error));
           }
         }
         return next;
@@ -965,8 +952,8 @@ export function App() {
     const projectId = project.id;
     exportingProject.current = true;
     try {
-      if (!(await flushProjectDrafts(projectId))) throw new Error("还有未完成的编辑或素材操作，请完成后再导出项目。");
-      if (projectRef.current?.id !== projectId) throw new Error("画布已切换，请重新选择要导出的项目。");
+      if (!(await flushProjectDrafts(projectId))) throw new Error('还有未完成的编辑或素材操作，请完成后再导出项目。');
+      if (projectRef.current?.id !== projectId) throw new Error('画布已切换，请重新选择要导出的项目。');
       const file = await window.studio.exportProject();
       if (file) notify(copy.projectSaved(file));
     } catch (error) {
@@ -975,10 +962,10 @@ export function App() {
       exportingProject.current = false;
     }
   };
-  const openCloudPanel = async (tab: "backup" | "share", intent?: "publish-selection") => {
+  const openCloudPanel = async (tab: 'backup' | 'share', intent?: 'publish-selection') => {
     if (!project || organizationBusy.current?.epoch === organizationScope.current.epoch) return;
     if (!(await flushProjectDrafts(project.id))) {
-      notify("还有未完成的编辑或素材操作，请完成后再继续。");
+      notify('还有未完成的编辑或素材操作，请完成后再继续。');
       return;
     }
     setCloudIntent(intent);
@@ -994,32 +981,32 @@ export function App() {
       centered = false,
       sourceMemberId?: string,
       sourceOutputIndex?: number,
-      textStyle?: "sticky",
+      textStyle?: 'sticky',
     ) => {
       const projectId = projectRef.current?.id;
       const n: CanvasNode = createNode(kind, x, y);
-      if (kind === "image" || kind === "video" || kind === "audio" || kind === "text") n.title = copy[kind];
+      if (kind === 'image' || kind === 'video' || kind === 'audio' || kind === 'text') n.title = copy[kind];
       // Text keeps createNode's article column; the reducer derives its height.
-      if (kind === "image" || kind === "video") {
-        n.width = kind === "video" ? 360 : 200;
+      if (kind === 'image' || kind === 'video') {
+        n.width = kind === 'video' ? 360 : 200;
         n.height = 200;
       }
-      if (kind === "text" && textStyle === "sticky") {
-        n.textStyle = "sticky";
-        n.noteColor = "yellow";
-        n.title = "便签";
+      if (kind === 'text' && textStyle === 'sticky') {
+        n.textStyle = 'sticky';
+        n.noteColor = 'yellow';
+        n.title = '便签';
         n.width = 240;
         n.height = 220;
       }
       n.y -= n.height / 2;
       if (centered) n.x -= n.width / 2;
       if (n.config && settings) n.config = configuredGeneration(kind, settings);
-      else if (n.config && canvasLinkScheme === "openkino") n.config = defaultConfig(kind, true);
+      else if (n.config && canvasLinkScheme === 'openkino') n.config = defaultConfig(kind, true);
       // A node dropped at an explicit click stays where the user put it; toolbar
       // and connector creation take the shared placement used by Agents.
       const autoPlace = centered || sourceIds.length > 0;
-      const commands: Command[] = [{ type: "create_node", node: n, ...(autoPlace ? { autoPlace: true } : {}) }];
-      if (!["group", "playlist", "stack"].includes(kind))
+      const commands: Command[] = [{ type: 'create_node', node: n, ...(autoPlace ? { autoPlace: true } : {}) }];
+      if (!['group', 'playlist', 'stack'].includes(kind))
         sourceIds.forEach(source => {
           const sourceNode = projectRef.current?.nodes.find(node => node.id === source);
           const sourceKind =
@@ -1029,7 +1016,7 @@ export function App() {
                 ? effectiveMediaNode(projectRef.current, sourceNode).kind
                 : sourceNode?.kind;
           commands.push({
-            type: "connect",
+            type: 'connect',
             edge: {
               id: uid(),
               source,
@@ -1039,17 +1026,17 @@ export function App() {
                 ? { sourceOutputIndex }
                 : {}),
               role:
-                sourceKind === "text" ||
-                (kind === "video" &&
-                  (videoFrameCount(n.config?.mode) === 0 || (sourceKind !== undefined && sourceKind !== "image")))
-                  ? "reference"
+                sourceKind === 'text' ||
+                (kind === 'video' &&
+                  (videoFrameCount(n.config?.mode) === 0 || (sourceKind !== undefined && sourceKind !== 'image')))
+                  ? 'reference'
                   : initialReferenceRole(kind, sourceIds.length),
             },
           });
         });
       const current = projectRef.current;
       if (!current || current.id !== projectId) return undefined;
-      const saved = await dispatch({ type: "batch", commands: placeCanvasOutputs(current, commands, undefined, n.id) });
+      const saved = await dispatch({ type: 'batch', commands: placeCanvasOutputs(current, commands, undefined, n.id) });
       if (!saved || saved.id !== projectId || projectRef.current?.id !== projectId) return undefined;
       setSelection([n.id]);
       return saved.nodes.find(node => node.id === n.id);
@@ -1057,7 +1044,7 @@ export function App() {
     [copy, dispatch, settings],
   );
   const addAssets = useCallback(
-    async (assets: MediaAsset[], point?: { x: number; y: number }, mediaOrigin?: "upload") => {
+    async (assets: MediaAsset[], point?: { x: number; y: number }, mediaOrigin?: 'upload') => {
       if (!assets.length) return;
       const projectId = projectRef.current?.id;
       const placementViewport = viewportRef.current;
@@ -1065,29 +1052,29 @@ export function App() {
         x: ((drawer ? 400 : 230) - placementViewport.x) / placementViewport.zoom,
         y: (200 - placementViewport.y) / placementViewport.zoom,
       };
-      const media = assets.flatMap(asset => (asset.kind === "model" ? [] : [{ ...asset, kind: asset.kind }]));
+      const media = assets.flatMap(asset => (asset.kind === 'model' ? [] : [{ ...asset, kind: asset.kind }]));
       if (!media.length) return;
       const prepared = media.map(asset => {
         const n = createNode(
-          asset.kind === "font" || asset.kind === "lut" ? "text" : asset.kind,
+          asset.kind === 'font' || asset.kind === 'lut' ? 'text' : asset.kind,
           location.x,
           location.y,
         );
         n.title = asset.name;
-        if (asset.kind === "font")
+        if (asset.kind === 'font')
           n.text = `Font asset: ${asset.id}\n${asset.name}\nUse this asset ID in browser.fonts with a font-family alias.`;
         else n.assetId = asset.id;
-        if (asset.kind === "lut") n.text = `颜色 LUT：${asset.name}\n已保存为项目素材，可用于合成调色。`;
-        if (n.config && settings && asset.kind !== "font" && asset.kind !== "lut")
+        if (asset.kind === 'lut') n.text = `颜色 LUT：${asset.name}\n已保存为项目素材，可用于合成调色。`;
+        if (n.config && settings && asset.kind !== 'font' && asset.kind !== 'lut')
           n.config = configuredGeneration(asset.kind, settings);
         const resolvedOrigin =
-          mediaOrigin ?? (asset.source === "import" && !asset.generationPrompt ? "upload" : undefined);
-        if (resolvedOrigin && (n.kind === "image" || n.kind === "video")) {
+          mediaOrigin ?? (asset.source === 'import' && !asset.generationPrompt ? 'upload' : undefined);
+        if (resolvedOrigin && (n.kind === 'image' || n.kind === 'video')) {
           n.mediaOrigin = resolvedOrigin;
-          n.title = asset.name.replace(/\.[^.]+$/, "") || asset.name;
+          n.title = asset.name.replace(/\.[^.]+$/, '') || asset.name;
         }
         if (asset.width && asset.height) {
-          if (n.mediaOrigin === "upload") {
+          if (n.mediaOrigin === 'upload') {
             n.height = 200;
             n.width = (n.height * asset.width) / asset.height;
           } else {
@@ -1097,20 +1084,20 @@ export function App() {
         return n;
       });
       const agentWidth = agentOpen
-        ? (document.querySelector(".haha-agent")?.getBoundingClientRect().width ?? DEFAULT_AGENT_WIDTH)
+        ? (document.querySelector('.haha-agent')?.getBoundingClientRect().width ?? DEFAULT_AGENT_WIDTH)
         : 0;
       const maxRight = (window.innerWidth - agentWidth - 48 - placementViewport.x) / placementViewport.zoom;
       const nodes = placeMediaGroup(prepared, projectRef.current?.nodes ?? [], maxRight);
       const result = await dispatch({
-        type: "batch",
-        commands: nodes.map(node => ({ type: "create_node", node, autoPlace: true })),
+        type: 'batch',
+        commands: nodes.map(node => ({ type: 'create_node', node, autoPlace: true })),
       });
       if (result && result.id === projectId && projectRef.current?.id === projectId) {
         setSelection(nodes.map(n => n.id));
         // Automatic placement resolves positions at commit; locate the saved nodes.
         const savedById = new Map(result.nodes.map(node => [node.id, node]));
         const placedNodes = nodes.map(node => savedById.get(node.id) ?? node);
-        const drawerRight = drawer ? document.querySelector(".drawer")?.getBoundingClientRect().right || 380 : 0;
+        const drawerRight = drawer ? document.querySelector('.drawer')?.getBoundingClientRect().right || 380 : 0;
         const right = window.innerWidth - agentWidth;
         const visible = placedNodes.every(node => {
           const left = node.x * placementViewport.zoom + placementViewport.x;
@@ -1148,7 +1135,7 @@ export function App() {
       const projectId = project?.id;
       if (!projectId || projectRef.current?.id !== projectId) return;
       if (importingMedia.current) {
-        notify("素材仍在导入，请稍候再试。");
+        notify('素材仍在导入，请稍候再试。');
         return;
       }
       importingMedia.current = true;
@@ -1156,15 +1143,15 @@ export function App() {
       // Own the whole renderer continuation, not only its first native IPC.
       let finish: (() => void) | undefined;
       try {
-        finish = registerProjectDraft(projectId, "canvas-import:" + uid(), async () => false);
+        finish = registerProjectDraft(projectId, 'canvas-import:' + uid(), async () => false);
         if (!paths) {
-          await addAssets(await window.studio.importMedia(), point, "upload");
+          await addAssets(await window.studio.importMedia(), point, 'upload');
           return;
         }
-        const mediaExtensions = new Set(["png", "jpg", "jpeg", "webp", "gif", "avif", "mp4", "mov", "webm"]);
-        const mediaOnly = paths.every(file => mediaExtensions.has(file.split(".").at(-1)?.toLowerCase() ?? ""));
+        const mediaExtensions = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'mp4', 'mov', 'webm']);
+        const mediaOnly = paths.every(file => mediaExtensions.has(file.split('.').at(-1)?.toLowerCase() ?? ''));
         if (mediaOnly) {
-          await addAssets(await window.studio.importPaths(paths), point, "upload");
+          await addAssets(await window.studio.importPaths(paths), point, 'upload');
           return;
         }
         const location = point ?? {
@@ -1187,14 +1174,14 @@ export function App() {
       } catch (e) {
         if (String(e).includes(SCANNED_PDF_TEXT_ERROR) && paths?.length) {
           enterAgentTask(agentFileTask(paths), true);
-          notify("已交给 Agent");
+          notify('已交给 Agent');
           return;
         }
         notify(
           String(e)
-            .replace(/^Error: /, "")
-            .replace(/^Error invoking remote method '[^']+':\s*/, "")
-            .replace(/^Error:\s*/, ""),
+            .replace(/^Error: /, '')
+            .replace(/^Error invoking remote method '[^']+':\s*/, '')
+            .replace(/^Error:\s*/, ''),
         );
       } finally {
         finish?.();
@@ -1207,8 +1194,8 @@ export function App() {
   const pasteClipboardResource = useCallback(
     async (point: { x: number; y: number }) => {
       const projectId = projectRef.current?.id;
-      if (!projectId) return { kind: "empty" as const };
-      const finish = registerProjectDraft(projectId, "canvas-paste-image:" + uid(), async () => false);
+      if (!projectId) return { kind: 'empty' as const };
+      const finish = registerProjectDraft(projectId, 'canvas-paste-image:' + uid(), async () => false);
       try {
         const result = await window.studio.pasteClipboardResource({
           projectId,
@@ -1217,11 +1204,11 @@ export function App() {
           y: point.y,
           parentId: viewFolderRef.current,
         });
-        if (result.kind === "textTooLarge") {
-          notify({ id: "clipboard.textTooLarge" });
-          return { kind: "empty" as const };
+        if (result.kind === 'textTooLarge') {
+          notify({ id: 'clipboard.textTooLarge' });
+          return { kind: 'empty' as const };
         }
-        if (result.kind === "imported") {
+        if (result.kind === 'imported') {
           if (result.rejected.length) notify({ rejected: result.rejected, showFormats: false });
           if (result.nodeIds.length && projectRef.current?.id === projectId) receive(await window.studio.loadProject());
           return result;
@@ -1236,14 +1223,14 @@ export function App() {
   const visibleCanvas = (includeDrawer: boolean) => {
     const workspace = workspaceRef.current?.getBoundingClientRect();
     const agentWidth = agentOpen
-      ? (document.querySelector(".haha-agent")?.getBoundingClientRect().width ?? DEFAULT_AGENT_WIDTH)
+      ? (document.querySelector('.haha-agent')?.getBoundingClientRect().width ?? DEFAULT_AGENT_WIDTH)
       : 0;
     const width = workspace?.width || window.innerWidth - agentWidth;
-    const drawerElement = document.querySelector(".drawer:not(.history-panel-backdrop)");
+    const drawerElement = document.querySelector('.drawer:not(.history-panel-backdrop)');
     // Expanded History leaves its compact drawer mounted as an inert backdrop.
     // That is where the panel will be after a successful action collapses it.
-    const drawerRight = drawerElement?.classList.contains("history-panel-expanded")
-      ? document.querySelector(".history-panel-backdrop")?.getBoundingClientRect().right || (workspace?.left ?? 0) + 268
+    const drawerRight = drawerElement?.classList.contains('history-panel-expanded')
+      ? document.querySelector('.history-panel-backdrop')?.getBoundingClientRect().right || (workspace?.left ?? 0) + 268
       : (drawerElement?.getBoundingClientRect().right ?? 0);
     const left = includeDrawer ? Math.max(0, Math.min(width - 1, drawerRight - (workspace?.left ?? 0))) : 0;
     return { width, left };
@@ -1258,7 +1245,7 @@ export function App() {
       const stack = node.stackId ? allNodes.find(item => item.id === node.stackId) : undefined;
       const target = stack ?? node;
       const visible =
-        target.kind === "stack" && target.stackInline ? visibleSelectionBounds(target, allNodes, target.id) : target;
+        target.kind === 'stack' && target.stackInline ? visibleSelectionBounds(target, allNodes, target.id) : target;
       return {
         x: target.x,
         y: target.y,
@@ -1267,7 +1254,7 @@ export function App() {
       };
     });
     // Search closes after locating; the other drawers stay open over the canvas.
-    const visible = visibleCanvas(Boolean(drawer && drawer !== "search"));
+    const visible = visibleCanvas(Boolean(drawer && drawer !== 'search'));
     const fitted = fitViewport(bounds, { width: visible.width - visible.left, height: window.innerHeight }, 160, 2);
     const to = { ...fitted, x: fitted.x + visible.left };
     if (animate)
@@ -1278,7 +1265,7 @@ export function App() {
     const p = projectRef.current;
     if (!p || homeOpen || performance.now() - userViewAt.current < 3000) return;
     const nodes = p.nodes.filter(node => nodeIds.includes(node.id));
-    const visible = visibleCanvas(Boolean(drawer && drawer !== "search"));
+    const visible = visibleCanvas(Boolean(drawer && drawer !== 'search'));
     const to = agentFollowTarget(viewportRef.current, nodes, {
       left: visible.left,
       width: visible.width,
@@ -1287,13 +1274,14 @@ export function App() {
     if (!to) return;
     glideTo(to, { center: { x: (visible.left + visible.width) / 2, y: window.innerHeight / 2 } }, true);
   };
+
   // Animated camera move; persists only the settled view. An Agent glide does not
   // count as the user's own move, a user-requested locate does.
   function glideTo(to: Viewport, options: Parameters<typeof glidePlan>[3], agent = false) {
     const plan = glidePlan(
       viewportRef.current,
       to,
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
       options,
     );
     const start = performance.now();
@@ -1312,12 +1300,13 @@ export function App() {
     };
     glideFrame.current = requestAnimationFrame(step);
   }
+
   useEffect(
     () =>
       window.studio?.onAgentTouched?.((projectId, nodeIds, surface) => {
         if (projectId !== projectRef.current?.id) return;
-        updateAgentView({ type: "touch", surface, nodeId: nodeIds[0] });
-        if (surface === "editor") setHomeOpen(false);
+        updateAgentView({ type: 'touch', surface, nodeId: nodeIds[0] });
+        if (surface === 'editor') setHomeOpen(false);
         else agentFollow.current?.(nodeIds);
       }),
     [],
@@ -1347,7 +1336,7 @@ export function App() {
     )
       return;
     if (!showBoundProjectCanvas(p.id)) {
-      notify({ id: "canvas.locate.recoveredMedia" });
+      notify({ id: 'canvas.locate.recoveredMedia' });
       return;
     }
     recordViewport(viewportHistory.current, p.id, viewportRef.current);
@@ -1375,23 +1364,23 @@ export function App() {
     organizationBusy.current = { epoch, token };
     let finish = () => {};
     try {
-      if (!(await flushProjectDrafts(source.id))) return fail({ id: "canvas.locate.unsavedDraft" });
+      if (!(await flushProjectDrafts(source.id))) return fail({ id: 'canvas.locate.unsavedDraft' });
       if (!valid()) return false;
-      finish = registerProjectDraft(source.id, "canvas-locate:" + uid(), async () => false);
+      finish = registerProjectDraft(source.id, 'canvas-locate:' + uid(), async () => false);
       const fresh = await new Promise<Project>((resolve, reject) => {
         const aborted = () => reject(signal?.reason);
         if (signal?.aborted) {
           aborted();
           return;
         }
-        signal?.addEventListener("abort", aborted, { once: true });
+        signal?.addEventListener('abort', aborted, { once: true });
         // Cancelling this read releases our UI/draft barrier; it does not attempt
         // to cancel native work or discard an already-authorized project write.
         window.studio
           .loadProject()
           .then(resolve, reject)
           .finally(() => {
-            signal?.removeEventListener("abort", aborted);
+            signal?.removeEventListener('abort', aborted);
           });
       });
       if (!valid()) return false;
@@ -1401,21 +1390,21 @@ export function App() {
         !fresh.nodes.some(node => node.id === nodeId) ||
         !projectRef.current?.nodes.some(node => node.id === nodeId)
       )
-        return fail({ id: "canvas.locate.nodeChanged" });
+        return fail({ id: 'canvas.locate.nodeChanged' });
       if (!withoutWorkFiles(fresh).nodes.some(node => node.id === nodeId))
-        return fail({ id: "canvas.locate.workFile" });
+        return fail({ id: 'canvas.locate.workFile' });
       if (
         pinColor &&
         (!nodePins(fresh.nodes.find(node => node.id === nodeId)!).includes(pinColor) ||
-          !nodePins(projectRef.current!.nodes.find(node => node.id === nodeId)!).includes(pinColor))
+          !nodePins(projectRef.current.nodes.find(node => node.id === nodeId)!).includes(pinColor))
       )
-        return fail({ id: "canvas.locate.pinChanged" });
-      if (hasProjectDrafts(source.id)) return fail({ id: "canvas.locate.newDraft" });
+        return fail({ id: 'canvas.locate.pinChanged' });
+      if (hasProjectDrafts(source.id)) return fail({ id: 'canvas.locate.newDraft' });
       // A native read returns a new object graph even when nothing changed.
       // Retain the validated current revision so a locate does not invalidate
       // every canvas/media/group memo just to move the camera. Newer native
       // revisions still replace the renderer snapshot before focusing.
-      const current = projectRef.current!;
+      const current = projectRef.current;
       const target = fresh.revision === current.revision ? current : fresh;
       if (target !== current) receive(target);
       recordViewport(viewportHistory.current, source.id, viewportRef.current);
@@ -1423,7 +1412,7 @@ export function App() {
       // Pin navigation glides so the move is visible; search keeps its instant fit.
       focus([nodeId], target, Boolean(pinColor));
       touchRecentNodes([nodeId]);
-      if (drawer === "search") setDrawer(null);
+      if (drawer === 'search') setDrawer(null);
       setLocatedNode({
         projectId: source.id,
         nodeId,
@@ -1431,7 +1420,7 @@ export function App() {
       });
       return true;
     } catch (error) {
-      if (valid()) notify(String(error).replace(/^Error: /, ""));
+      if (valid()) notify(String(error).replace(/^Error: /, ''));
       return false;
     } finally {
       finish();
@@ -1457,7 +1446,7 @@ export function App() {
       // Capture the marker CAS before awaiting draft writes: a concurrent marker
       // change must be rejected, while an unrelated title save remains allowed.
       const command = createPinCommand(source, nodeId, color);
-      if (!(await flushProjectDrafts(source.id))) throw new Error("请先保存或取消当前编辑，再修改 Pin。");
+      if (!(await flushProjectDrafts(source.id))) throw new Error('请先保存或取消当前编辑，再修改 Pin。');
       if (
         !organizationMounted.current ||
         organizationBlocked.current ||
@@ -1465,11 +1454,11 @@ export function App() {
         projectRef.current?.id !== source.id
       )
         return false;
-      finish = registerProjectDraft(source.id, "canvas-pin:" + uid(), async () => false);
+      finish = registerProjectDraft(source.id, 'canvas-pin:' + uid(), async () => false);
       return Boolean(await dispatch(command, { projectId: source.id }));
     } catch (error) {
       if (organizationMounted.current && projectRef.current?.id === source.id)
-        notify(String(error).replace(/^Error: /, ""));
+        notify(String(error).replace(/^Error: /, ''));
       return false;
     } finally {
       finish();
@@ -1487,14 +1476,14 @@ export function App() {
       organizationScope.current.epoch === epoch &&
       !organizationBlocked.current;
     if (!source || !valid() || organizationBusy.current?.epoch === epoch)
-      throw new Error("当前编辑或操作尚未完成，请稍后重试。");
+      throw new Error('当前编辑或操作尚未完成，请稍后重试。');
     const token = {};
     organizationBusy.current = { epoch, token };
     let finish = () => {};
     try {
-      if (!(await flushProjectDrafts(source.id))) throw new Error("请先保存或取消当前编辑，再使用历史记录。");
-      if (!valid()) throw new Error("画布或面板已变化，未继续旧操作。");
-      finish = registerProjectDraft(source.id, "history-operation:" + uid(), async () => false);
+      if (!(await flushProjectDrafts(source.id))) throw new Error('请先保存或取消当前编辑，再使用历史记录。');
+      if (!valid()) throw new Error('画布或面板已变化，未继续旧操作。');
+      finish = registerProjectDraft(source.id, 'history-operation:' + uid(), async () => false);
       return await operation(source, valid);
     } finally {
       finish();
@@ -1506,8 +1495,8 @@ export function App() {
     return historyOperation(async (source, valid) => {
       const fresh = await window.studio.loadProject();
       if (!valid() || fresh.id !== source.id || fresh.revision < (projectRef.current?.revision ?? 0))
-        throw new Error("画布已变化，历史结果尚未应用。请重试。");
-      if (hasProjectDrafts(source.id)) throw new Error("出现新的未保存输入，请保存后再应用历史结果。");
+        throw new Error('画布已变化，历史结果尚未应用。请重试。');
+      if (hasProjectDrafts(source.id)) throw new Error('出现新的未保存输入，请保存后再应用历史结果。');
       const placementViewport = viewportRef.current;
       const visible = visibleCanvas(true);
       const result = await window.studio.restoreHistory({
@@ -1562,11 +1551,11 @@ export function App() {
   const downloadAssets = async (assetIds: string[]): Promise<void> => {
     const source = project;
     if (!source || projectRef.current?.id !== source.id || exportingMedia.current) return;
-    if (!assetIds.length) return notify("选中节点没有已就绪的源文件可下载。");
+    if (!assetIds.length) return notify('选中节点没有已就绪的源文件可下载。');
     const token = {};
     exportingMedia.current = token;
     setMediaExporting(true);
-    const finish = registerProjectDraft(source.id, "canvas-download:" + uid(), async () => false);
+    const finish = registerProjectDraft(source.id, 'canvas-download:' + uid(), async () => false);
     try {
       const result = await window.studio.exportAssets(assetIds, source.id);
       if (organizationMounted.current && projectRef.current?.id === source.id)
@@ -1589,7 +1578,7 @@ export function App() {
     const projectId = project.id;
     try {
       if (!(await flushProjectDrafts(projectId))) {
-        notify("输入尚未保存，请先检查草稿后复制节点。");
+        notify('输入尚未保存，请先检查草稿后复制节点。');
         return;
       }
       const current = await window.studio.loadProject();
@@ -1597,7 +1586,7 @@ export function App() {
       const source = ids.length === 1 ? current.nodes.find(node => node.id === ids[0]) : undefined;
       const hidden = source ? resultBatchProjection(current).hidden : new Set<string>();
       const occupied = source
-        ? current.nodes.filter(node => node.kind !== "group" && !node.stackId && !hidden.has(node.id))
+        ? current.nodes.filter(node => node.kind !== 'group' && !node.stackId && !hidden.has(node.id))
         : [];
       const copy = duplicateNodes(current, ids, source ? duplicateOffsetNearSource(source, occupied) : undefined, {
         preserveInputs: true,
@@ -1611,17 +1600,17 @@ export function App() {
       )
         setSelection(copy.nodeIds);
     } catch (error) {
-      notify(String(error).replace(/^Error: /, ""));
+      notify(String(error).replace(/^Error: /, ''));
     }
   };
   const notifyEditError = (e: unknown) =>
     notify(`${copy.editFailed}
-${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(e)}`);
+${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e)}`);
   const createEdit = async (ids: string[]) => {
     if (!project) return;
     try {
       const created = (await window.studio.videoEditor?.({
-        action: "create_from_nodes",
+        action: 'create_from_nodes',
         projectId: project.id,
         nodeIds: ids,
       })) as EditNodeCreated;
@@ -1635,7 +1624,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
     if (!project) return;
     try {
       const created = (await window.studio.videoEditor?.({
-        action: "create_empty",
+        action: 'create_empty',
         projectId: project.id,
         x,
         y,
@@ -1646,15 +1635,16 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
     } catch (e) {
       notifyEditError(e);
     }
+    return undefined;
   };
   // The edit node exists before home closes, so home hands straight over to the editor without an empty-canvas frame.
   const newEdit = async () => {
     let created: EditNodeCreated | undefined;
     const switched = await switchProject(async () => {
-      const next = await window.studio.newProject("");
+      const next = await window.studio.newProject('');
       try {
         created = (await window.studio.videoEditor!({
-          action: "create_empty",
+          action: 'create_empty',
           projectId: next.id,
           x: 0,
           y: 0,
@@ -1671,15 +1661,15 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
   };
   const action = async (node: CanvasNode, operation: string, time?: number, png?: Uint8Array) => {
     touchRecentNodes([node.id]);
-    if (operation === "document-open") {
+    if (operation === 'document-open') {
       setDocumentNodeId(node.id);
       return;
     }
-    if (operation === "document-close") {
+    if (operation === 'document-close') {
       setDocumentNodeId(current => (current === node.id ? undefined : current));
       return;
     }
-    if (operation === "reveal-in-finder") {
+    if (operation === 'reveal-in-finder') {
       const projectId = projectRef.current?.id;
       if (!projectId || !window.studio.revealNodeInFinder) return;
       try {
@@ -1687,34 +1677,34 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
       } catch (error) {
         notify(
           String(error)
-            .replace(/^Error: /, "")
-            .replace(/^Error invoking remote method '[^']+':\s*/, "")
-            .replace(/^Error:\s*/, ""),
+            .replace(/^Error: /, '')
+            .replace(/^Error invoking remote method '[^']+':\s*/, '')
+            .replace(/^Error:\s*/, ''),
         );
       }
       return;
     }
-    if (operation === "open-webpage") {
+    if (operation === 'open-webpage') {
       if (node.html?.source) setDocumentNodeId(node.id);
       return;
     }
-    if (operation === "production-plan") {
+    if (operation === 'production-plan') {
       const current = projectRef.current;
       if (current && (await flushProjectDrafts(current.id)))
         setProductionPlan({ projectId: current.id, nodeId: node.id });
       return;
     }
-    if (operation === "image-versions" || operation === "media-versions") {
+    if (operation === 'image-versions' || operation === 'media-versions') {
       if (!projectRef.current || !(await flushProjectDrafts(projectRef.current.id))) return;
       setImageVersions({ projectId: projectRef.current.id, nodeId: node.id });
       return;
     }
-    if (operation === "download-variant" && node.assetId) return downloadAssets([node.assetId]);
-    if (operation === "preview-variant" && node.assetId) {
+    if (operation === 'download-variant' && node.assetId) return downloadAssets([node.assetId]);
+    if (operation === 'preview-variant' && node.assetId) {
       setPreviewId({ nodeId: node.id, assetId: node.assetId });
       return;
     }
-    if (node.kind === "stack" && operation !== "delete") {
+    if (node.kind === 'stack' && operation !== 'delete') {
       const current = projectRef.current;
       const media =
         current &&
@@ -1723,13 +1713,13 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           current.nodes.find(n => n.id === node.id),
         );
       if (!media) {
-        notify("素材槽位为空，请添加候选素材");
+        notify('素材槽位为空，请添加候选素材');
         return;
       }
       node = media;
     }
-    if (node.kind === "image" && project) node = effectiveMediaNode(project, node);
-    if (operation === "colored-pencil" || operation === "minimal-sketch") {
+    if (node.kind === 'image' && project) node = effectiveMediaNode(project, node);
+    if (operation === 'colored-pencil' || operation === 'minimal-sketch') {
       try {
         const projectId = projectRef.current?.id;
         if (!projectId || !settings || !(await flushProjectDrafts(projectId))) return;
@@ -1739,21 +1729,21 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           current,
           node.id,
           node.assetId,
-          configuredGeneration("image", settings),
+          configuredGeneration('image', settings),
           operation,
         );
         const saved = await dispatch(prepared.command, { projectId, revision: current.revision });
         if (saved && projectRef.current?.id === projectId) {
           focus([prepared.nodeId], saved);
-          notify(`已准备${operation === "minimal-sketch" ? "手绘极简" : "彩铅画"}，点击生成即可转换；原图保留。`);
+          notify(`已准备${operation === 'minimal-sketch' ? '手绘极简' : '彩铅画'}，点击生成即可转换；原图保留。`);
         }
       } catch (error) {
-        notify(String(error).replace(/^Error: /, ""));
+        notify(String(error).replace(/^Error: /, ''));
       }
       return;
     }
-    if (operation === "upload" || operation === "replace") {
-      const replacing = operation === "replace";
+    if (operation === 'upload' || operation === 'replace') {
+      const replacing = operation === 'replace';
       const projectId = project?.id;
       const kind = node.kind;
       if (!projectId || projectRef.current?.id !== projectId) return;
@@ -1770,33 +1760,33 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           snapshot.id === projectId &&
           target?.kind === kind &&
           (replacing
-            ? target.mediaOrigin === "upload" && !!node.assetId && target.assetId === node.assetId
+            ? target.mediaOrigin === 'upload' && !!node.assetId && target.assetId === node.assetId
             : !target.assetId) &&
-          !snapshot.tasks.some(task => task.nodeId === node.id && ["running", "queued"].includes(task.status))
+          !snapshot.tasks.some(task => task.nodeId === node.id && ['running', 'queued'].includes(task.status))
         );
       };
-      if ((kind !== "image" && kind !== "video") || !canUpload(projectRef.current)) {
+      if ((kind !== 'image' && kind !== 'video') || !canUpload(projectRef.current)) {
         notify(
-          replacing ? "只能替换未锁定、未在生成的上传图片或视频节点。" : "只能向未开始生成的空图片或视频节点上传素材。",
+          replacing ? '只能替换未锁定、未在生成的上传图片或视频节点。' : '只能向未开始生成的空图片或视频节点上传素材。',
         );
         return;
       }
       uploadingNodes.current.add(node.id);
-      const finish = registerProjectDraft(projectId, "node-upload:" + node.id, async () => false);
+      const finish = registerProjectDraft(projectId, 'node-upload:' + node.id, async () => false);
       try {
         const assets = await window.studio.importMedia(kind);
         if (!assets.length) return;
         if (assets.length !== 1 || assets[0].kind !== kind)
-          throw new Error(`请选择一个${kind === "image" ? "图片" : "视频"}文件。`);
+          throw new Error(`请选择一个${kind === 'image' ? '图片' : '视频'}文件。`);
         const fresh = await window.studio.loadProject();
         if (projectRef.current?.id !== projectId || !canUpload(fresh))
-          throw new Error("画布或目标节点已变更，上传素材未替换现有内容。");
+          throw new Error('画布或目标节点已变更，上传素材未替换现有内容。');
         const target = fresh.nodes.find(item => item.id === node.id)!;
         const asset = assets[0];
         const width = asset.width && asset.height ? (target.height * asset.width) / asset.height : target.width;
         const saved = await dispatch(
           {
-            type: "patch_node",
+            type: 'patch_node',
             id: target.id,
             patch: {
               assetId: asset.id,
@@ -1815,66 +1805,66 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
       }
       return;
     }
-    if (operation === "copy-image") {
-      if (!node.assetId || node.kind !== "image" || !project) return notify({ id: "clipboard.imageNotReady" });
+    if (operation === 'copy-image') {
+      if (!node.assetId || node.kind !== 'image' || !project) return notify({ id: 'clipboard.imageNotReady' });
       try {
         await window.studio.copyImage(node.assetId, project.id);
-        notify({ id: "clipboard.imageCopied" });
+        notify({ id: 'clipboard.imageCopied' });
       } catch (error) {
-        notify({ id: "clipboard.imageCopyFailed", values: { error: String(error) } });
+        notify({ id: 'clipboard.imageCopyFailed', values: { error: String(error) } });
       }
       return;
     }
-    if (operation === "duplicate") return duplicate([node.id]);
-    if (operation === "favorite-image") {
-      if (node.kind !== "image" || !node.assetId || project?.assets[node.assetId]?.kind !== "image") return;
-      await dispatch({ type: "patch_node", id: node.id, patch: { favoriteImage: !node.favoriteImage } });
+    if (operation === 'duplicate') return duplicate([node.id]);
+    if (operation === 'favorite-image') {
+      if (node.kind !== 'image' || !node.assetId || project?.assets[node.assetId]?.kind !== 'image') return;
+      await dispatch({ type: 'patch_node', id: node.id, patch: { favoriteImage: !node.favoriteImage } });
       return;
     }
-    if (operation === "favorite-audio") {
-      if (node.kind !== "audio" || !node.assetId || project?.assets[node.assetId]?.kind !== "audio") return;
-      await dispatch({ type: "patch_node", id: node.id, patch: { favoriteAudio: !node.favoriteAudio } });
+    if (operation === 'favorite-audio') {
+      if (node.kind !== 'audio' || !node.assetId || project?.assets[node.assetId]?.kind !== 'audio') return;
+      await dispatch({ type: 'patch_node', id: node.id, patch: { favoriteAudio: !node.favoriteAudio } });
       return;
     }
-    if (operation === "favorite-text") {
-      if (node.kind !== "text" || !node.text?.trim()) return;
-      await dispatch({ type: "patch_node", id: node.id, patch: { favoriteText: !node.favoriteText } });
+    if (operation === 'favorite-text') {
+      if (node.kind !== 'text' || !node.text?.trim()) return;
+      await dispatch({ type: 'patch_node', id: node.id, patch: { favoriteText: !node.favoriteText } });
       return;
     }
-    if (operation === "favorite-video") {
-      if (node.kind === "video" && node.assetId)
-        await dispatch({ type: "patch_node", id: node.id, patch: { favoriteVideo: !node.favoriteVideo } });
+    if (operation === 'favorite-video') {
+      if (node.kind === 'video' && node.assetId)
+        await dispatch({ type: 'patch_node', id: node.id, patch: { favoriteVideo: !node.favoriteVideo } });
       return;
     }
-    if (operation === "delete") {
-      await dispatch({ type: "delete_nodes", ids: [node.id] });
+    if (operation === 'delete') {
+      await dispatch({ type: 'delete_nodes', ids: [node.id] });
       return;
     }
-    if (operation === "create-edit") return createEdit([node.id]);
-    if (operation === "open-edit") {
+    if (operation === 'create-edit') return createEdit([node.id]);
+    if (operation === 'open-edit') {
       setOpenEdit(node.id);
       return;
     }
     // "已用在" jumps to the edit node on the canvas; opening the editor stays a deliberate double-click there.
-    if (operation.startsWith("locate-edit:")) {
-      void locateNode(operation.slice("locate-edit:".length));
+    if (operation.startsWith('locate-edit:')) {
+      void locateNode(operation.slice('locate-edit:'.length));
       return;
     }
-    if (operation === "export-edit") {
+    if (operation === 'export-edit') {
       setEditIntent({ export: true });
       setOpenEdit(node.id);
       return;
     }
-    if (operation === "preview") {
+    if (operation === 'preview') {
       if (node.assetId) setPreviewId({ nodeId: node.id, assetId: node.assetId });
       return;
     }
-    if (["library", "element"].includes(operation) && node.assetId && project) {
+    if (['library', 'element'].includes(operation) && node.assetId && project) {
       if (openingCatalog.current) return;
       openingCatalog.current = true;
       try {
-        if (operation === "library") setAssetsInitialTab("folders");
-        if (!(await changeDrawer(operation === "library" ? "assets" : "elements"))) return;
+        if (operation === 'library') setAssetsInitialTab('folders');
+        if (!(await changeDrawer(operation === 'library' ? 'assets' : 'elements'))) return;
         const fresh = await window.studio.loadProject();
         const current = fresh.nodes.find(item => item.id === node.id);
         const currentMedia = current ? effectiveMediaNode(fresh, current) : undefined;
@@ -1884,10 +1874,10 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           !current ||
           currentMedia?.assetId !== node.assetId
         ) {
-          notify({ id: "catalog.sourceChanged" });
+          notify({ id: 'catalog.sourceChanged' });
           return;
         }
-        if (operation === "library")
+        if (operation === 'library')
           setLibrarySeed({
             projectId: fresh.id,
             entry: {
@@ -1902,7 +1892,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             element: {
               id: uid(),
               name: current.title,
-              description: current.prompt ?? "",
+              description: current.prompt ?? '',
               assetIds: [node.assetId],
             },
           });
@@ -1913,19 +1903,19 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
       }
       return;
     }
-    if (operation === "download" && node.assetId) {
+    if (operation === 'download' && node.assetId) {
       return downloadNodes([node.id]);
     }
-    if (["reframe_video", "person_cutout_video", "denoise"].includes(operation) && node.assetId && project) {
+    if (['reframe_video', 'person_cutout_video', 'denoise'].includes(operation) && node.assetId && project) {
       if (!(await flushProjectDrafts(project.id))) return;
       setLocalMedia({ projectId: project.id, nodeId: node.id, operation: operation as LocalMediaDialogOperation });
       return;
     }
-    if (operation === "trim-audio" && node.kind === "audio" && node.assetId) {
+    if (operation === 'trim-audio' && node.kind === 'audio' && node.assetId) {
       setAudioEditId(node.id);
       return;
     }
-    if (operation === "transcribe") {
+    if (operation === 'transcribe') {
       const projectId = projectRef.current?.id;
       if (!projectId || !node.assetId) return;
       try {
@@ -1946,27 +1936,27 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
       }
       return;
     }
-    if (operation === "trim" && node.assetId) {
+    if (operation === 'trim' && node.assetId) {
       setVideoEditId(node.id);
       return;
     }
-    if (["frame", "frame-current", "frame-last", "extract-audio"].includes(operation) && node.assetId && project) {
-      const finish = registerProjectDraft(project.id, "canvas-frame:" + uid(), async () => false);
+    if (['frame', 'frame-current', 'frame-last', 'extract-audio'].includes(operation) && node.assetId && project) {
+      const finish = registerProjectDraft(project.id, 'canvas-frame:' + uid(), async () => false);
       try {
         const source = {
           projectId: project.id,
           nodeId: node.id,
           assetId: node.assetId,
         };
-        if (operation === "extract-audio") notify("正在本地提取音频…");
-        const position = operation === "frame-last" ? (project.assets[node.assetId]?.duration ?? 0) : (time ?? 0);
+        if (operation === 'extract-audio') notify('正在本地提取音频…');
+        const position = operation === 'frame-last' ? (project.assets[node.assetId]?.duration ?? 0) : (time ?? 0);
         const result =
-          operation === "extract-audio"
+          operation === 'extract-audio'
             ? await window.studio.extractAudio({
                 assetId: node.assetId,
                 projectId: project.id,
               })
-            : operation === "frame-current"
+            : operation === 'frame-current'
               ? await window.studio.captureVisibleFrame({
                   assetId: node.assetId,
                   projectId: project.id,
@@ -1980,21 +1970,21 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             fresh,
             source,
             result,
-            operation === "extract-audio"
-              ? "音轨"
-              : operation === "frame-last"
-                ? "尾帧"
-                : operation === "frame"
-                  ? "首帧"
-                  : "当前帧",
+            operation === 'extract-audio'
+              ? '音轨'
+              : operation === 'frame-last'
+                ? '尾帧'
+                : operation === 'frame'
+                  ? '首帧'
+                  : '当前帧',
           ),
           { projectId: fresh.id, revision: fresh.revision },
         );
         if (saved)
           notify(
-            operation === "extract-audio"
-              ? "已提取 WAV 音频并创建关联节点，原视频保留。"
-              : "已创建关联图片节点，原视频保留。",
+            operation === 'extract-audio'
+              ? '已提取 WAV 音频并创建关联节点，原视频保留。'
+              : '已创建关联图片节点，原视频保留。',
           );
       } catch (e) {
         notify(String(e));
@@ -2006,39 +1996,39 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
     if (
       node.assetId &&
       [
-        "crop",
-        "resize",
-        "transform",
-        "convert",
-        "split",
-        ...(MOCK_PROVIDER_ENABLED ? ["redraw", "erase", "relight", "angle", "annotate"] : []),
-        "enhance",
-        "cutout",
-        "doodle",
+        'crop',
+        'resize',
+        'transform',
+        'convert',
+        'split',
+        ...(MOCK_PROVIDER_ENABLED ? ['redraw', 'erase', 'relight', 'angle', 'annotate'] : []),
+        'enhance',
+        'cutout',
+        'doodle',
       ].includes(operation)
     )
       setEdit({ nodeId: node.id, operation });
-    else notify("先导入或生成素材，再使用此工具。");
+    else notify('先导入或生成素材，再使用此工具。');
   };
   if (fatal)
     return (
-      <div className="fatal">
+      <div className='fatal'>
         <AlertTriangle />
         <h2>{copy.workspaceFailed}</h2>
         <p>{fatal}</p>
       </div>
     );
   if (!project) return <Loading text={copy.workspaceLoading} />;
-  let noticeText = typeof notice === "string" ? notice : copy.importingMedia;
-  if (typeof notice === "object") {
-    if ("id" in notice) {
+  let noticeText = typeof notice === 'string' ? notice : copy.importingMedia;
+  if (typeof notice === 'object') {
+    if ('id' in notice) {
       noticeText = t(notice.id, notice.values);
     } else {
       const entries = notice.rejected.map(({ name, reason }) =>
-        t("canvasImport.rejectedFile", { name, reason: t(`canvasImport.reason.${reason}`) }),
+        t('canvasImport.rejectedFile', { name, reason: t(`canvasImport.reason.${reason}`) }),
       );
-      const files = new Intl.ListFormat(language?.locale ?? "en", { type: "unit" }).format(entries);
-      noticeText = t(notice.showFormats ? "canvasImport.rejectedWithFormats" : "canvasImport.rejected", { files });
+      const files = new Intl.ListFormat(language?.locale ?? 'en', { type: 'unit' }).format(entries);
+      noticeText = t(notice.showFormats ? 'canvasImport.rejectedWithFormats' : 'canvasImport.rejected', { files });
     }
   }
   const editNode = project.nodes.find(n => n.id === edit?.nodeId);
@@ -2064,13 +2054,13 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
   const canvasEdits = project.nodes.filter(node => node.edit);
   // An empty edit at the window's centre, opened straight away (rail drawer and ⌘E with no edit yet).
   const createCenteredEdit = () => {
-    const { width, height } = createNode("video");
+    const { width, height } = createNode('video');
     const point = screenToWorld({ x: window.innerWidth / 2, y: window.innerHeight / 2 }, viewportRef.current);
     void createEmptyEdit(point.x - width / 2, point.y - height / 2).then(id => id && setOpenEdit(id));
   };
   return (
     <div
-      className="app"
+      className='app'
       onKeyDownCapture={event => {
         if (preparingClose) {
           event.preventDefault();
@@ -2083,21 +2073,21 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         <TabStrip
           homeActive={homeOpen}
           tabs={openTabs.map(id => {
-            const name = id === project.id ? project.name : (recentProjects.find(item => item.id === id)?.name ?? "…");
+            const name = id === project.id ? project.name : (recentProjects.find(item => item.id === id)?.name ?? '…');
             return { id, name, active: !homeOpen && id === project.id, busy: agentRunning && id === project.id };
           })}
           onHome={() => void openHome()}
           onActivate={activateTab}
           onClose={id => void closeTab(id)}
           onMove={moveTab}
-          onNew={() => void switchProject(() => window.studio.newProject(""))}
+          onNew={() => void switchProject(() => window.studio.newProject(''))}
           account={
-            canvasLinkScheme === "openkino" ? (
-              <PlatformAccountDropdown projectId={project.id} onOpenCredits={() => openCreditsCenter("topup")} />
+            canvasLinkScheme === 'openkino' ? (
+              <PlatformAccountDropdown projectId={project.id} onOpenCredits={() => openCreditsCenter('topup')} />
             ) : (
               <button
-                type="button"
-                className="shell-tab-account"
+                type='button'
+                className='shell-tab-account'
                 onClick={() => {
                   setPlatformOpen(true);
                 }}
@@ -2117,7 +2107,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           pendingSkillDraft={pendingSkillDraft}
           onSkillDraftConsumed={() => setPendingSkillDraft(null)}
           onSettings={openSettings}
-          onCredits={() => openCreditsCenter("topup")}
+          onCredits={() => openCreditsCenter('topup')}
           onAccount={
             browserCanvas
               ? () => {
@@ -2141,26 +2131,26 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           error={projectListError}
           onRefresh={() => setHomeRefresh(n => n + 1)}
           onSubmit={submitHomeTask}
-          onNew={() => switchProject(() => window.studio.newProject(""))}
+          onNew={() => switchProject(() => window.studio.newProject(''))}
           onNewEdit={window.studio.platformFeatures.videoEditor ? newEdit : undefined}
           onOpen={id =>
             id === project.id
               ? Promise.resolve(setHomeOpen(false))
               : switchProject(() => window.studio.selectProject(id))
           }
-          onDelete={id => deleteProject(id, "home")}
+          onDelete={id => deleteProject(id, 'home')}
         />
       )}
       {preparingClose && (
         <div
-          className="closing-shade"
-          role="dialog"
-          aria-modal="true"
-          aria-label="正在保存并退出"
+          className='closing-shade'
+          role='dialog'
+          aria-modal='true'
+          aria-label='正在保存并退出'
           tabIndex={-1}
           ref={element => element?.focus()}
         >
-          <Loading text="正在保存输入并等待本地媒体处理结束…" />
+          <Loading text='正在保存输入并等待本地媒体处理结束…' />
         </div>
       )}
       <main
@@ -2169,13 +2159,13 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           const target = event.target as HTMLElement;
           // Search rows move when touched; record only after successful location
           // so pointerdown cannot move a result out from under its pending click.
-          if (target.closest(".node-search")) return;
-          const member = target.closest<HTMLElement>("[data-stack-member]")?.dataset.stackMember;
-          const id = member ?? target.closest<HTMLElement>("[data-node-id]")?.dataset.nodeId;
+          if (target.closest('.node-search')) return;
+          const member = target.closest<HTMLElement>('[data-stack-member]')?.dataset.stackMember;
+          const id = member ?? target.closest<HTMLElement>('[data-node-id]')?.dataset.nodeId;
           if (id) touchRecentNodes([id]);
         }}
-        className={"workspace " + (agentOpen && !canvasPicking.active ? "with-agent" : "")}
-        style={{ display: homeOpen ? "none" : undefined }}
+        className={'workspace ' + (agentOpen && !canvasPicking.active ? 'with-agent' : '')}
+        style={{ display: homeOpen ? 'none' : undefined }}
         inert={homeOpen}
       >
         <TopBar
@@ -2202,10 +2192,10 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           }
         >
           {projectMenu && (
-            <div id="titlebar-project-menu" style={{ display: "contents" }}>
+            <div id='titlebar-project-menu' style={{ display: 'contents' }}>
               <Popover
                 label={copy.projectDesktop}
-                className={"project-popover" + (showAllProjects ? " all-projects" : "")}
+                className={'project-popover' + (showAllProjects ? ' all-projects' : '')}
                 onClose={() => setProjectMenu(false)}
               >
                 {showAllProjects ? (
@@ -2216,8 +2206,8 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
                     </button>
                     <input
                       autoFocus
-                      className="project-search"
-                      type="search"
+                      className='project-search'
+                      type='search'
                       aria-label={copy.searchCanvases}
                       placeholder={copy.allCanvases}
                       value={projectQuery}
@@ -2230,7 +2220,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
                           ? copy.canvasCount(recentProjects.length)
                           : copy.canvasLoading}
                     </small>
-                    <div className="project-results">
+                    <div className='project-results'>
                       {projectListReady &&
                         !projectListError &&
                         recentProjects
@@ -2238,14 +2228,14 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
                             item.name.toLocaleLowerCase().includes(projectQuery.trim().toLocaleLowerCase()),
                           )
                           .map(item => (
-                            <div key={item.id} className="project-list-item" onContextMenu={openProjectActions}>
+                            <div key={item.id} className='project-list-item' onContextMenu={openProjectActions}>
                               <button
                                 disabled={item.id === project.id}
                                 aria-label={copy.openCanvas(item.name)}
                                 onClick={() => void switchProject(() => window.studio.selectProject(item.id))}
                               >
-                                <span className="project-result-name">{item.name}</span>
-                                <span className="project-result-meta">
+                                <span className='project-result-name'>{item.name}</span>
+                                <span className='project-result-meta'>
                                   {item.id === project.id ? copy.current : copy.nodeCount(item.nodeCount)}
                                 </span>
                               </button>
@@ -2264,9 +2254,9 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
                   <>
                     <small>{copy.project}</small>
                     {recentProjects.slice(0, 5).map(p => (
-                      <div key={p.id} className="project-list-item" onContextMenu={openProjectActions}>
+                      <div key={p.id} className='project-list-item' onContextMenu={openProjectActions}>
                         <button
-                          aria-current={p.id === project.id ? "true" : undefined}
+                          aria-current={p.id === project.id ? 'true' : undefined}
                           onClick={() => void switchProject(() => window.studio.selectProject(p.id))}
                         >
                           <span>{p.name}</span>
@@ -2275,21 +2265,21 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
                         <ProjectActions id={p.id} name={p.name} onDelete={deleteProject} />
                       </div>
                     ))}
-                    {projectListError && <p role="alert">{copy.canvasLoadFailed}</p>}
+                    {projectListError && <p role='alert'>{copy.canvasLoadFailed}</p>}
                     <button onClick={() => setShowAllProjects(true)}>
                       <FolderOpen />
                       {copy.openOtherProjects}
                     </button>
                     <button
                       onClick={() => {
-                        setNameDialog("new");
+                        setNameDialog('new');
                         setProjectMenu(false);
                       }}
                     >
                       <Plus />
                       {copy.newProject}
                     </button>
-                    <details className="project-more-actions">
+                    <details className='project-more-actions'>
                       <summary>{copy.moreProjectActions}</summary>
                       <button
                         onClick={() => {
@@ -2301,7 +2291,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
                       </button>
                       <button
                         onClick={() => {
-                          setNameDialog("rename");
+                          setNameDialog('rename');
                           setProjectMenu(false);
                         }}
                       >
@@ -2316,7 +2306,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
                         <ArrowDownToLine />
                         {copy.exportProject}
                       </button>
-                      <div className="divider" />
+                      <div className='divider' />
                       <button
                         onClick={() => {
                           setSettingsOpen(true);
@@ -2336,14 +2326,14 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           )}
         </TopBar>
         <div
-          className="top-actions"
+          className='top-actions'
           inert={canvasPicking.active || historyExpanded}
-          style={{ visibility: canvasPicking.active ? "hidden" : undefined }}
+          style={{ visibility: canvasPicking.active ? 'hidden' : undefined }}
         >
           {!browserActive && !openEdit && !canvasPicking.active && !historyExpanded && (
-            <div key={project.id} className="generation-navigator-host" ref={setGenerationNavigatorHost} />
+            <div key={project.id} className='generation-navigator-host' ref={setGenerationNavigatorHost} />
           )}
-          <div className="top-actions-capsule">
+          <div className='top-actions-capsule'>
             <CloudTopActions
               project={project}
               panelOpen={Boolean(cloudOpen)}
@@ -2352,8 +2342,8 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
               }}
             />
             {browserCanvas &&
-              (canvasLinkScheme === "openkino" ? (
-                <PlatformAccountDropdown projectId={project.id} onOpenCredits={() => openCreditsCenter("topup")} />
+              (canvasLinkScheme === 'openkino' ? (
+                <PlatformAccountDropdown projectId={project.id} onOpenCredits={() => openCreditsCenter('topup')} />
               ) : (
                 <button
                   onClick={() => {
@@ -2374,11 +2364,11 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             }}
             onNewProject={() => {
               setProjectMenu(false);
-              setNameDialog("new");
+              setNameDialog('new');
             }}
             onRenameProject={() => {
               setProjectMenu(false);
-              setNameDialog("rename");
+              setNameDialog('rename');
             }}
             onExportProject={() => {
               setProjectMenu(false);
@@ -2386,7 +2376,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             }}
             onDeleteProject={() => {
               setProjectMenu(false);
-              void deleteProject(project.id, "home");
+              void deleteProject(project.id, 'home');
             }}
           />
         )}
@@ -2397,7 +2387,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             open={browserActive}
             visible={!homeOpen && !openEdit && !canvasPicking.active}
             agentOpen={agentOpen && !canvasPicking.active}
-            onOpenBrowserAccounts={() => openSettings("browser")}
+            onOpenBrowserAccounts={() => openSettings('browser')}
             onLocateDownloadNode={nodeId => {
               setBrowserOpen(false);
               void locateNode(nodeId);
@@ -2419,18 +2409,18 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             onOpenFolder={setOpenFolderId}
             onCreate={create}
             onShareSelection={() => {
-              void openCloudPanel("share", "publish-selection");
+              void openCloudPanel('share', 'publish-selection');
             }}
             onMusic={
-              canvasLinkScheme === "openkino"
+              canvasLinkScheme === 'openkino'
                 ? () => {
                     void (async () => {
                       const projectId = project.id;
                       const providerSettings = await window.studio.getSettings();
                       if (projectRef.current?.id !== projectId) return;
-                      const node = createNode("audio");
-                      node.config = configuredGeneration("audio", providerSettings);
-                      const saved = await dispatch({ type: "create_node", node, autoPlace: true }, { projectId });
+                      const node = createNode('audio');
+                      node.config = configuredGeneration('audio', providerSettings);
+                      const saved = await dispatch({ type: 'create_node', node, autoPlace: true }, { projectId });
                       if (saved && projectRef.current?.id === projectId) focus([node.id], saved);
                     })().catch(error => notify(String(error)));
                   }
@@ -2470,7 +2460,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             onOpenSettings={() => openSettings()}
             onSettings={intent => {
               setSettingsIntent(intent);
-              openSettings(intent?.model.startsWith("openkino/") ? "account" : "models");
+              openSettings(intent?.model.startsWith('openkino/') ? 'account' : 'models');
             }}
             onCreateTemplate={template => setTemplateDraft({ projectId: project.id, template })}
             onDownload={downloadNodes}
@@ -2486,9 +2476,9 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
               historyExpanded ||
               productionPlan?.projectId === project.id ||
               (Boolean(subjectPicker?.projectId === project.id) && !canvasPicking.active) ||
-              (edit?.operation === "crop" && Boolean(editNode?.assetId))
+              (edit?.operation === 'crop' && Boolean(editNode?.assetId))
             }
-            imageEditing={edit?.operation === "crop" && Boolean(editNode?.assetId)}
+            imageEditing={edit?.operation === 'crop' && Boolean(editNode?.assetId)}
             onPin={setNodePin}
             onLocate={locateNode}
             highlightedNodeId={locatedNode?.projectId === project.id ? locatedNode.nodeId : undefined}
@@ -2496,8 +2486,8 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           />
         </ExternalAgentActivity>
         <NodeSearch
-          key={"search:" + project.id}
-          open={drawer === "search"}
+          key={'search:' + project.id}
+          open={drawer === 'search'}
           project={withoutWorkFiles(project)}
           recentNodeIds={recentNodeIds}
           onAnnotationCommit={async (command, projectId) => Boolean(await dispatch(command, { projectId }))}
@@ -2505,9 +2495,9 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           onClose={() => changeDrawer(null)}
           disabled={canvasPicking.active || preparingClose}
         />
-        {drawer === "assets" && (
+        {drawer === 'assets' && (
           <AssetsDrawer
-            key={"assets:" + project.id}
+            key={'assets:' + project.id}
             project={project}
             initialTab={assetsInitialTab}
             librarySeed={librarySeed?.projectId === project.id ? librarySeed.entry : undefined}
@@ -2532,10 +2522,10 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             disabled={canvasPicking.active || preparingClose}
           />
         )}
-        {drawer === "trash" && (
+        {drawer === 'trash' && (
           <ProjectTrash key={project.id} project={project} dispatch={dispatch} onClose={() => changeDrawer(null)} />
         )}
-        {drawer === "edits" && !openEdit && (
+        {drawer === 'edits' && !openEdit && (
           <EditsDrawer
             key={project.id}
             edits={canvasEdits}
@@ -2548,11 +2538,11 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
           />
         )}
         {drawer &&
-          drawer !== "search" &&
-          drawer !== "assets" &&
-          drawer !== "trash" &&
-          drawer !== "favorites" &&
-          drawer !== "edits" && (
+          drawer !== 'search' &&
+          drawer !== 'assets' &&
+          drawer !== 'trash' &&
+          drawer !== 'favorites' &&
+          drawer !== 'edits' && (
             <Drawer
               key={project.id + drawer}
               name={drawer}
@@ -2590,7 +2580,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             project={project}
             node={webpagePreview}
             outputs={(webpageOutputs[JSON.stringify([project.id, webpagePreview.id])] ?? []).filter(output =>
-              output.kind === "image"
+              output.kind === 'image'
                 ? project.assets[output.assetId]
                 : project.nodes.some(node => node.id === output.editNodeId && node.edit),
             )}
@@ -2601,8 +2591,8 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         )}
         {preview && (
           <MediaPreview
-            startMaximized={preview.kind === "image" || preview.kind === "video"}
-            key={previewId?.queue ? "favorite-sequence" : preview.id}
+            startMaximized={preview.kind === 'image' || preview.kind === 'video'}
+            key={previewId?.queue ? 'favorite-sequence' : preview.id}
             episodes={
               previewId?.queue
                 ? {
@@ -2610,14 +2600,14 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
                     items: previewId.queue.flatMap(item => {
                       const node = project.nodes.find(n => n.id === item.nodeId);
                       const asset = project.assets[item.assetId];
-                      return node && asset?.kind === "video"
+                      return node && asset?.kind === 'video'
                         ? [{ id: item.nodeId, title: node.title, duration: asset.duration, asset }]
                         : [];
                     }),
                     onSelect: id =>
                       setPreviewId(current => {
                         const item = current?.queue?.find(item => item.nodeId === id);
-                        return item && project.assets[item.assetId]?.kind === "video"
+                        return item && project.assets[item.assetId]?.kind === 'video'
                           ? { ...item, queue: current!.queue }
                           : current;
                       }),
@@ -2634,7 +2624,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
                         .slice(index + 1)
                         .find(
                           item =>
-                            project.assets[item.assetId]?.kind === "video" &&
+                            project.assets[item.assetId]?.kind === 'video' &&
                             project.nodes.some(n => n.id === item.nodeId),
                         );
                       return next ? { ...next, queue: current.queue } : current;
@@ -2656,7 +2646,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             downloading={mediaExporting}
           />
         )}
-        <div className="corner-tools">
+        <div className='corner-tools'>
           {!openEdit && (
             <QuickOpenEditShortcut
               edits={canvasEdits}
@@ -2666,40 +2656,40 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             />
           )}
           <div
-            className="undo-tools"
-            role="group"
+            className='undo-tools'
+            role='group'
             aria-label={copy.canvasShortcuts}
             inert={canvasPicking.active || historyExpanded}
-            style={{ visibility: canvasPicking.active ? "hidden" : undefined }}
+            style={{ visibility: canvasPicking.active ? 'hidden' : undefined }}
           >
             {!browserCanvas && (
               <>
                 {browserActive ? (
                   <button
-                    type="button"
-                    className="icon-button browser-dock-settings"
-                    aria-label={language?.locale === "zh-CN" ? "浏览器设置与登录态" : "Browser settings & logins"}
-                    title={language?.locale === "zh-CN" ? "浏览器设置与登录态" : "Browser settings & logins"}
-                    onClick={() => openSettings("browser")}
+                    type='button'
+                    className='icon-button browser-dock-settings'
+                    aria-label={language?.locale === 'zh-CN' ? '浏览器设置与登录态' : 'Browser settings & logins'}
+                    title={language?.locale === 'zh-CN' ? '浏览器设置与登录态' : 'Browser settings & logins'}
+                    onClick={() => openSettings('browser')}
                   >
-                    <Settings2 size={16} aria-hidden="true" />
+                    <Settings2 size={16} aria-hidden='true' />
                   </button>
                 ) : (
-                  <ExternalAgentEntry onOpen={() => openSettings("agent")} />
+                  <ExternalAgentEntry onOpen={() => openSettings('agent')} />
                 )}
-                <i className="corner-tools-divider" aria-hidden="true" />
+                <i className='corner-tools-divider' aria-hidden='true' />
                 {/* LibTV-style launcher: the OpenKino mark, named while the panel is closed */}
                 <button
-                  type="button"
-                  className="agent-launcher"
+                  type='button'
+                  className='agent-launcher'
                   data-open={agentOpen || undefined}
                   aria-label={agentOpen ? copy.agentCollapseShortcut : copy.agentOpen}
                   title={agentOpen ? copy.agentCollapseShortcut : copy.agentOpen}
                   aria-expanded={agentOpen}
-                  data-testid="agent-open"
+                  data-testid='agent-open'
                   onClick={() => setAgentOpen(!agentOpen)}
                 >
-                  <img src={openkinoMark} alt="" aria-hidden="true" />
+                  <img src={openkinoMark} alt='' aria-hidden='true' />
                   {!agentOpen && <span>{copy.agentLauncher}</span>}
                 </button>
               </>
@@ -2708,10 +2698,10 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         </div>
       </main>
       <div
-        className="agent-host"
+        className='agent-host'
         inert={canvasPicking.active || historyExpanded}
         style={{
-          display: !homeOpen && agentOpen && !canvasPicking.active ? "contents" : "none",
+          display: !homeOpen && agentOpen && !canvasPicking.active ? 'contents' : 'none',
         }}
       >
         <AgentPanel
@@ -2737,8 +2727,8 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         />
       </div>
       {(notice || mediaImporting) && (
-        <div role="status" className="toast">
-          <span className="toast-message">{noticeText}</span>
+        <div role='status' className='toast'>
+          <span className='toast-message'>{noticeText}</span>
           <IconButton label={copy.dismissNotice} onClick={() => setNotice(undefined)}>
             <X size={14} />
           </IconButton>
@@ -2747,7 +2737,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
       {subjectPicker?.projectId === project.id &&
         project.nodes.some(node => node.id === subjectPicker.targetNodeId) && (
           <SubjectPicker
-            key={project.id + ":" + subjectPicker.targetNodeId}
+            key={project.id + ':' + subjectPicker.targetNodeId}
             project={project}
             selection={selection}
             targetNodeId={subjectPicker.targetNodeId}
@@ -2762,7 +2752,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
               if (projectRef.current?.id !== next.id) return;
               receive(next);
               setSubjectPicker(undefined);
-              notify({ id: "catalog.subjectAttached" });
+              notify({ id: 'catalog.subjectAttached' });
             }}
           />
         )}
@@ -2782,7 +2772,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
               setSettingsOpen(false);
               setSettingsIntent(undefined);
               setSettingsPage(undefined);
-              openCreditsCenter(tab ?? "topup");
+              openCreditsCenter(tab ?? 'topup');
             }}
             onSaved={setSettings}
             notify={notify}
@@ -2819,29 +2809,29 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             assets={project.assets}
             onClose={() => setTemplateDraft(undefined)}
             onSave={async template => {
-              if (projectRef.current?.id !== templateDraft.projectId) throw new Error("画布已切换，请重新选择模板内容");
+              if (projectRef.current?.id !== templateDraft.projectId) throw new Error('画布已切换，请重新选择模板内容');
               await window.studio.editLibrary({
                 sourceProjectId: templateDraft.projectId,
-                change: { kind: "template", previous: null, next: template },
+                change: { kind: 'template', previous: null, next: template },
               });
-              notify({ id: "catalog.templateSaved" });
-              setDrawer("templates");
+              notify({ id: 'catalog.templateSaved' });
+              setDrawer('templates');
             }}
           />
         )}
         {nameDialog && (
           <NameModal
-            initial={nameDialog === "rename" ? project.name : copy.untitledProject}
-            title={nameDialog === "new" ? copy.newProject : copy.renameProject}
+            initial={nameDialog === 'rename' ? project.name : copy.untitledProject}
+            title={nameDialog === 'new' ? copy.newProject : copy.renameProject}
             onClose={() => setNameDialog(undefined)}
             onSave={async name => {
-              if (nameDialog === "new") {
+              if (nameDialog === 'new') {
                 try {
                   await switchProject(() => window.studio.newProject(name));
                 } catch (e) {
                   notify(String(e));
                 }
-              } else await dispatch({ type: "rename_project", name });
+              } else await dispatch({ type: 'rename_project', name });
               setNameDialog(undefined);
             }}
           />
@@ -2888,7 +2878,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
             onClose={() => {
               setEdit(undefined);
               requestAnimationFrame(() =>
-                workspaceRef.current?.querySelector<HTMLElement>(".canvas")?.focus({ preventScroll: true }),
+                workspaceRef.current?.querySelector<HTMLElement>('.canvas')?.focus({ preventScroll: true }),
               );
             }}
             dispatch={dispatch}
@@ -2898,9 +2888,9 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
         {imageVersions?.projectId === project.id && project.nodes.some(n => n.id === imageVersions.nodeId) && (
           <Modal
             title={
-              project.nodes.find(n => n.id === imageVersions.nodeId)!.kind === "image"
-                ? t("mediaVersions.imageTitle")
-                : t("nodeAction.mediaVersions")
+              project.nodes.find(n => n.id === imageVersions.nodeId)!.kind === 'image'
+                ? t('mediaVersions.imageTitle')
+                : t('nodeAction.mediaVersions')
             }
             wide
             onClose={() => setImageVersions(undefined)}
@@ -2909,7 +2899,7 @@ ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':
               key={imageVersions.nodeId}
               project={project}
               node={project.nodes.find(n => n.id === imageVersions.nodeId)!}
-              draft=""
+              draft=''
               dispatch={dispatch}
               notify={notify}
               defaultOpen
@@ -2968,7 +2958,7 @@ function NameModal({
   return (
     <Modal title={title} onClose={onClose}>
       <form
-        className="form"
+        className='form'
         onSubmit={e => {
           e.preventDefault();
           if (value.trim()) onSave(value.trim());
@@ -2981,7 +2971,7 @@ function NameModal({
           maxLength={120}
           onChange={e => setValue(e.target.value)}
         />
-        <button className="primary" disabled={!value.trim()}>
+        <button className='primary' disabled={!value.trim()}>
           {copy.done}
         </button>
       </form>

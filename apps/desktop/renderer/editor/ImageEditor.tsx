@@ -1,8 +1,8 @@
-import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { flushSync } from "react-dom";
-import { AnnotationImageViewport } from "../canvas/ImageViewport";
-import { Select } from "../shared-ui/Select";
+import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { flushSync } from 'react-dom';
+import { AnnotationImageViewport } from '../canvas/ImageViewport';
+import { Select } from '../shared-ui/Select';
 import {
   ArrowUp,
   Check,
@@ -16,29 +16,29 @@ import {
   RotateCcw,
   Sparkles,
   X,
-} from "lucide-react";
-import { createNode, defaultConfig } from "../../../../packages/shared/domain/domain";
-import { MOCK_PROVIDER_ENABLED, mockProviderIssue } from "../../../../packages/shared/models/mock-provider";
-import { imageNodeFit } from "../../../../packages/shared/media/image-node-fit";
-import { placeMediaGroup } from "../../../../packages/shared/media/media-placement";
-import type { CanvasNode, Command, MediaAsset, Project, Viewport } from "../../../../packages/shared/ipc/types";
-import type { Dispatch } from "../App";
-import type { DesktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
-import type { DesktopMessageId } from "../../../../packages/shared/i18n/locales/desktop.en";
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import { registerProjectDraft } from "../canvas/draft-registry";
-import { useAnnotationRecovery } from "../generation/useAnnotationRecovery";
-import { useAnnotationSave } from "../generation/useAnnotationSave";
-import type { AnnotationSaveResult } from "../../../../packages/shared/media/image-annotation-save";
-import { annotationMarksSignature } from "../../../../packages/shared/media/image-annotation-draft";
-import { IconButton, Popover, uid } from "../canvas/ui";
-import "./image-editor.css";
-import { ImageDoodle } from "../canvas/ImageDoodle";
-import type { DoodleMark } from "../../../../packages/shared/media/image-doodle";
-import { doodleMarksSchema } from "../../../../packages/shared/media/image-doodle";
-import { unavailableImageOperations } from "../../../../packages/shared/media/image-editing";
-import { ImageCutoutEditor } from "../canvas/ImageCutoutEditor";
-import { ImageEnhanceEditor } from "../canvas/ImageEnhanceEditor";
+} from 'lucide-react';
+import { createNode, defaultConfig } from '../../../../packages/shared/domain/domain';
+import { MOCK_PROVIDER_ENABLED, mockProviderIssue } from '../../../../packages/shared/models/mock-provider';
+import { imageNodeFit } from '../../../../packages/shared/media/image-node-fit';
+import { placeMediaGroup } from '../../../../packages/shared/media/media-placement';
+import type { CanvasNode, Command, MediaAsset, Project, Viewport } from '../../../../packages/shared/ipc/types';
+import type { Dispatch } from '../App';
+import type { DesktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
+import type { DesktopMessageId } from '../../../../packages/shared/i18n/locales/desktop.en';
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import { registerProjectDraft } from '../canvas/draft-registry';
+import { useAnnotationRecovery } from '../generation/useAnnotationRecovery';
+import { useAnnotationSave } from '../generation/useAnnotationSave';
+import type { AnnotationSaveResult } from '../../../../packages/shared/media/image-annotation-save';
+import { annotationMarksSignature } from '../../../../packages/shared/media/image-annotation-draft';
+import { IconButton, Popover, uid } from '../canvas/ui';
+import './image-editor.css';
+import { ImageDoodle } from '../canvas/ImageDoodle';
+import type { DoodleMark } from '../../../../packages/shared/media/image-doodle';
+import { doodleMarksSchema } from '../../../../packages/shared/media/image-doodle';
+import { unavailableImageOperations } from '../../../../packages/shared/media/image-editing';
+import { ImageCutoutEditor } from '../canvas/ImageCutoutEditor';
+import { ImageEnhanceEditor } from '../canvas/ImageEnhanceEditor';
 
 interface Props {
   project: Project;
@@ -57,7 +57,7 @@ interface CropBounds {
   width: number;
   height: number;
 }
-type Handle = "move" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw";
+type Handle = 'move' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw';
 interface Drag {
   pointerId: number;
   handle: Handle;
@@ -68,69 +68,70 @@ interface Drag {
 }
 const operations = {
   transform: {
-    title: "imageEdit.transform.title",
-    instruction: "imageEdit.transform.instruction",
-    verb: "imageEdit.transform.verb",
+    title: 'imageEdit.transform.title',
+    instruction: 'imageEdit.transform.instruction',
+    verb: 'imageEdit.transform.verb',
   },
   convert: {
-    title: "imageEdit.convert.title",
-    instruction: "imageEdit.convert.instruction",
-    verb: "imageEdit.convert.verb",
+    title: 'imageEdit.convert.title',
+    instruction: 'imageEdit.convert.instruction',
+    verb: 'imageEdit.convert.verb',
   },
   doodle: {
-    title: "imageEdit.doodle.title",
-    instruction: "imageEdit.doodle.instruction",
-    verb: "imageEdit.doodle.verb",
+    title: 'imageEdit.doodle.title',
+    instruction: 'imageEdit.doodle.instruction',
+    verb: 'imageEdit.doodle.verb',
   },
-  crop: { title: "imageEdit.crop.title", instruction: "imageEdit.crop.instruction", verb: "imageEdit.crop.verb" },
+  crop: { title: 'imageEdit.crop.title', instruction: 'imageEdit.crop.instruction', verb: 'imageEdit.crop.verb' },
   resize: {
-    title: "imageEdit.resize.title",
-    instruction: "imageEdit.resize.instruction",
-    verb: "imageEdit.resize.verb",
+    title: 'imageEdit.resize.title',
+    instruction: 'imageEdit.resize.instruction',
+    verb: 'imageEdit.resize.verb',
   },
-  split: { title: "imageEdit.split.title", instruction: "imageEdit.split.instruction", verb: "imageEdit.split.verb" },
+  split: { title: 'imageEdit.split.title', instruction: 'imageEdit.split.instruction', verb: 'imageEdit.split.verb' },
   redraw: {
-    title: "imageEdit.redraw.title",
-    instruction: "imageEdit.redraw.instruction",
-    verb: "imageEdit.redraw.verb",
+    title: 'imageEdit.redraw.title',
+    instruction: 'imageEdit.redraw.instruction',
+    verb: 'imageEdit.redraw.verb',
   },
-  erase: { title: "imageEdit.erase.title", instruction: "imageEdit.erase.instruction", verb: "imageEdit.erase.verb" },
+  erase: { title: 'imageEdit.erase.title', instruction: 'imageEdit.erase.instruction', verb: 'imageEdit.erase.verb' },
   relight: {
-    title: "imageEdit.relight.title",
-    instruction: "imageEdit.relight.instruction",
-    verb: "imageEdit.relight.verb",
+    title: 'imageEdit.relight.title',
+    instruction: 'imageEdit.relight.instruction',
+    verb: 'imageEdit.relight.verb',
   },
-  angle: { title: "imageEdit.angle.title", instruction: "imageEdit.angle.instruction", verb: "imageEdit.angle.verb" },
+  angle: { title: 'imageEdit.angle.title', instruction: 'imageEdit.angle.instruction', verb: 'imageEdit.angle.verb' },
   enhance: {
-    title: "imageEdit.enhance.title",
-    instruction: "imageEdit.enhance.instruction",
-    verb: "imageEdit.enhance.verb",
+    title: 'imageEdit.enhance.title',
+    instruction: 'imageEdit.enhance.instruction',
+    verb: 'imageEdit.enhance.verb',
   },
   cutout: {
-    title: "imageEdit.cutout.title",
-    instruction: "imageEdit.cutout.instruction",
-    verb: "imageEdit.cutout.verb",
+    title: 'imageEdit.cutout.title',
+    instruction: 'imageEdit.cutout.instruction',
+    verb: 'imageEdit.cutout.verb',
   },
   annotate: {
-    title: "imageEdit.annotate.title",
-    instruction: "imageEdit.annotate.instruction",
-    verb: "imageEdit.annotate.verb",
+    title: 'imageEdit.annotate.title',
+    instruction: 'imageEdit.annotate.instruction',
+    verb: 'imageEdit.annotate.verb',
   },
-} satisfies Record<string, Record<"title" | "instruction" | "verb", DesktopMessageId>>;
-const ratios = ["free", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"];
-const handles: Handle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+} satisfies Record<string, Record<'title' | 'instruction' | 'verb', DesktopMessageId>>;
+const ratios = ['free', '1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3'];
+const handles: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const positiveInteger = (value: number) => Number.isInteger(value) && value > 0;
 
 export function ImageEditor(props: Props) {
-  return props.operation === "enhance" ? (
+  return props.operation === 'enhance' ? (
     <ImageEnhanceEditor {...props} />
-  ) : props.operation === "cutout" ? (
+  ) : props.operation === 'cutout' ? (
     <ImageCutoutEditor {...props} />
   ) : (
     <StandardImageEditor {...props} />
   );
 }
+
 function StandardImageEditor({
   project,
   node,
@@ -159,10 +160,10 @@ function StandardImageEditor({
   const sourceHeight = naturalSize?.height ?? asset?.height ?? 1;
   const t = useDesktopMessage();
   const tool = operations[operation as keyof typeof operations] ?? operations.redraw;
-  const local = ["crop", "resize", "split", "doodle", "transform", "convert"].includes(operation);
-  const [format, setFormat] = useState<"png" | "jpeg" | "webp">("png");
+  const local = ['crop', 'resize', 'split', 'doodle', 'transform', 'convert'].includes(operation);
+  const [format, setFormat] = useState<'png' | 'jpeg' | 'webp'>('png');
   const [quality, setQuality] = useState(90);
-  const [background, setBackground] = useState("#ffffff");
+  const [background, setBackground] = useState('#ffffff');
   const [aspectLocked, setAspectLocked] = useState(true);
   const [lockedAspect, setLockedAspect] = useState<number>();
   const unavailable =
@@ -172,11 +173,11 @@ function StandardImageEditor({
   const [flipVertical, setFlipVertical] = useState(false);
   const transformed = rotation !== 0 || flipHorizontal || flipVertical;
   const [initialMarks] = useState<DoodleMark[]>(() => structuredClone(source.asset?.doodleLayer?.marks ?? []));
-  const recovery = useAnnotationRecovery(source, initialMarks, operation === "doodle");
+  const recovery = useAnnotationRecovery(source, initialMarks, operation === 'doodle');
   const { marks, setMarks } = recovery;
   const annotationSave = useAnnotationSave(
-    { projectId: source.projectId, nodeId: source.nodeId, assetId: source.assetId ?? "missing" },
-    operation === "doodle",
+    { projectId: source.projectId, nodeId: source.nodeId, assetId: source.assetId ?? 'missing' },
+    operation === 'doodle',
   );
   const doodleDirty = annotationMarksSignature(marks) !== annotationMarksSignature(initialMarks);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -184,22 +185,22 @@ function StandardImageEditor({
   const [savedImageAwaitingCleanup, setSavedImageAwaitingCleanup] = useState(false);
   const requestClose = () => {
     if (savedImageAwaitingCleanup) {
-      notify(recovery.versionConflict ? t("imageEdit.newerDraftClose") : t("imageEdit.cleanupCheck"));
+      notify(recovery.versionConflict ? t('imageEdit.newerDraftClose') : t('imageEdit.cleanupCheck'));
       return;
     }
-    if (operation === "doodle" && doodleDirty) setConfirmDiscard(true);
+    if (operation === 'doodle' && doodleDirty) setConfirmDiscard(true);
     else onClose();
   };
   const validDoodle = useMemo(
-    () => operation !== "doodle" || doodleMarksSchema.safeParse(marks).success,
+    () => operation !== 'doodle' || doodleMarksSchema.safeParse(marks).success,
     [marks, operation],
   );
   useEffect(() => {
-    if (operation !== "doodle") return;
+    if (operation !== 'doodle') return;
     return registerProjectDraft(source.projectId, `image-doodle:${source.nodeId}`, recovery.flush);
   }, [marks, recovery.loading, recovery.conflict, operation, source.projectId, source.nodeId]);
-  const cropSelection = ["crop", "redraw", "erase", "annotate"].includes(operation);
-  const cropping = operation === "crop";
+  const cropSelection = ['crop', 'redraw', 'erase', 'annotate'].includes(operation);
+  const cropping = operation === 'crop';
   const [box, setBox] = useState<CropBounds>({
     x: cropping ? Math.floor((sourceWidth - Math.round(sourceWidth * 0.8)) / 2) : 0,
     y: cropping ? Math.floor((sourceHeight - Math.round(sourceHeight * 0.8)) / 2) : 0,
@@ -210,16 +211,16 @@ function StandardImageEditor({
     width: sourceWidth,
     height: sourceHeight,
   });
-  const [ratio, setRatio] = useState("free");
+  const [ratio, setRatio] = useState('free');
   const [grid, setGrid] = useState(2);
-  const [prompt, setPrompt] = useState("");
+  const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
   const applying = useRef(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const [advanced, setAdvanced] = useState(false);
   const [ratioMenu, setRatioMenu] = useState(false);
   const [customRatio, setCustomRatio] = useState(false);
-  const [ratioInput, setRatioInput] = useState({ width: "", height: "" });
+  const [ratioInput, setRatioInput] = useState({ width: '', height: '' });
   const ratioButton = useRef<HTMLButtonElement>(null);
   const ratioWidthInput = useRef<HTMLInputElement>(null);
   const [canvasBounds, setCanvasBounds] = useState({
@@ -235,7 +236,7 @@ function StandardImageEditor({
   const latest = useRef({ project, node });
   latest.current = { project, node };
   const extent =
-    operation === "transform" && rotation % 180 !== 0
+    operation === 'transform' && rotation % 180 !== 0
       ? { width: sourceHeight, height: sourceWidth }
       : { width: sourceWidth, height: sourceHeight };
   const cropZoom = Math.max(
@@ -250,7 +251,7 @@ function StandardImageEditor({
   const cropLeft = canvasBounds.left + (canvasBounds.width - displayWidth) / 2;
   const cropTop = canvasBounds.top + (canvasBounds.height - displayHeight) / 2 - 3;
   const validSource =
-    asset?.kind === "image" && positiveInteger(asset.width ?? 0) && positiveInteger(asset.height ?? 0);
+    asset?.kind === 'image' && positiveInteger(asset.width ?? 0) && positiveInteger(asset.height ?? 0);
   const validBox =
     [box.x, box.y, box.width, box.height].every(Number.isInteger) &&
     box.x >= 0 &&
@@ -269,11 +270,11 @@ function StandardImageEditor({
     validSource &&
     !savedImageAwaitingCleanup &&
     !unavailable &&
-    (operation !== "transform" || transformed) &&
-    (operation !== "doodle" || (doodleDirty && !recovery.blocked && annotationSave.canSave)) &&
+    (operation !== 'transform' || transformed) &&
+    (operation !== 'doodle' || (doodleDirty && !recovery.blocked && annotationSave.canSave)) &&
     validDoodle &&
     !busy &&
-    (operation === "crop" ? validBox : operation === "resize" ? validOutput : true);
+    (operation === 'crop' ? validBox : operation === 'resize' ? validOutput : true);
 
   useEffect(() => {
     if (!stageRef.current) return;
@@ -335,8 +336,8 @@ function StandardImageEditor({
       width: sourceWidth,
       height: sourceHeight,
     });
-    setRatio("free");
-    setError("");
+    setRatio('free');
+    setError('');
   };
   const imageLoaded = (image: HTMLImageElement) => {
     if (!image.naturalWidth || !image.naturalHeight) return;
@@ -358,7 +359,7 @@ function StandardImageEditor({
     if (!cropping || !asset) return;
     const image = new Image();
     image.onload = () => imageLoaded(image);
-    image.onerror = () => setError(t("imageEdit.loadFailed"));
+    image.onerror = () => setError(t('imageEdit.loadFailed'));
     image.src = resolveMediaUrl(asset.url);
     return () => {
       image.onload = null;
@@ -367,10 +368,10 @@ function StandardImageEditor({
   }, [cropping, asset?.url]);
   const chooseRatio = (nextRatio: string) => {
     setRatio(nextRatio);
-    if (nextRatio === "free") return;
-    const [a, b] = nextRatio.split(":").map(Number);
+    if (nextRatio === 'free') return;
+    const [a, b] = nextRatio.split(':').map(Number);
     const target = a / b;
-    if (operation === "resize") {
+    if (operation === 'resize') {
       setLockedAspect(target);
       setOutput(current => ({
         ...current,
@@ -387,17 +388,17 @@ function StandardImageEditor({
       height,
     });
   };
-  const updateOutput = (key: "width" | "height", value: number) => {
+  const updateOutput = (key: 'width' | 'height', value: number) => {
     setOutput(current => {
-      if (operation !== "resize" || !aspectLocked || !positiveInteger(value)) return { ...current, [key]: value };
+      if (operation !== 'resize' || !aspectLocked || !positiveInteger(value)) return { ...current, [key]: value };
       const aspect = lockedAspect ?? sourceWidth / sourceHeight;
-      return key === "width"
+      return key === 'width'
         ? { width: value, height: Math.max(1, Math.round(value / aspect)) }
         : { width: Math.max(1, Math.round(value * aspect)), height: value };
     });
-    setRatio("free");
+    setRatio('free');
   };
-  const updateCustomRatio = (dimension: "width" | "height", value: string) => {
+  const updateCustomRatio = (dimension: 'width' | 'height', value: string) => {
     const next = { ...ratioInput, [dimension]: value };
     setRatioInput(next);
     if (!positiveInteger(Number(next.width)) || !positiveInteger(Number(next.height))) return;
@@ -423,7 +424,7 @@ function StandardImageEditor({
     const dx = Math.round((event.clientX - drag.clientX) / drag.scale);
     const dy = Math.round((event.clientY - drag.clientY) / drag.scale);
     const original = drag.box;
-    if (drag.handle === "move") {
+    if (drag.handle === 'move') {
       setBox({
         ...original,
         x: clamp(original.x + dx, 0, sourceWidth - original.width),
@@ -435,25 +436,25 @@ function StandardImageEditor({
     let top = original.y;
     let right = original.x + original.width;
     let bottom = original.y + original.height;
-    if (drag.handle.includes("w")) left = clamp(original.x + dx, 0, right - 1);
-    if (drag.handle.includes("e")) right = clamp(original.x + original.width + dx, left + 1, sourceWidth);
-    if (drag.handle.includes("n")) top = clamp(original.y + dy, 0, bottom - 1);
-    if (drag.handle.includes("s")) bottom = clamp(original.y + original.height + dy, top + 1, sourceHeight);
-    if (ratio !== "free") {
-      const [a, b] = ratio.split(":").map(Number);
+    if (drag.handle.includes('w')) left = clamp(original.x + dx, 0, right - 1);
+    if (drag.handle.includes('e')) right = clamp(original.x + original.width + dx, left + 1, sourceWidth);
+    if (drag.handle.includes('n')) top = clamp(original.y + dy, 0, bottom - 1);
+    if (drag.handle.includes('s')) bottom = clamp(original.y + original.height + dy, top + 1, sourceHeight);
+    if (ratio !== 'free') {
+      const [a, b] = ratio.split(':').map(Number);
       const target = a / b;
       let width = right - left;
       let height = bottom - top;
-      if (drag.handle === "n" || drag.handle === "s") width = Math.round(height * target);
+      if (drag.handle === 'n' || drag.handle === 's') width = Math.round(height * target);
       else height = Math.round(width / target);
-      const availableWidth = drag.handle.includes("w") ? original.x + original.width : sourceWidth - left;
-      const availableHeight = drag.handle.includes("n") ? original.y + original.height : sourceHeight - top;
+      const availableWidth = drag.handle.includes('w') ? original.x + original.width : sourceWidth - left;
+      const availableHeight = drag.handle.includes('n') ? original.y + original.height : sourceHeight - top;
       const fit = Math.min(1, availableWidth / width, availableHeight / height);
       width = Math.max(1, Math.round(width * fit));
       height = Math.max(1, Math.round(height * fit));
-      if (drag.handle.includes("w")) left = original.x + original.width - width;
+      if (drag.handle.includes('w')) left = original.x + original.width - width;
       else right = left + width;
-      if (drag.handle.includes("n")) top = original.y + original.height - height;
+      if (drag.handle.includes('n')) top = original.y + original.height - height;
       else bottom = top + height;
     }
     setBox({ x: left, y: top, width: right - left, height: bottom - top });
@@ -462,7 +463,7 @@ function StandardImageEditor({
     dragRef.current = null;
   };
   const commitAssets = async (assets: MediaAsset[]) => {
-    if (!sourceIsCurrent()) throw new Error(t("imageEdit.sourceContextChanged"));
+    if (!sourceIsCurrent()) throw new Error(t('imageEdit.sourceContextChanged'));
     const current = window.studio.loadProject ? await window.studio.loadProject() : latest.current.project;
     const live = current.nodes.find(item => item.id === source.nodeId);
     if (
@@ -472,19 +473,19 @@ function StandardImageEditor({
       JSON.stringify(current.assets[source.assetId!]) !== JSON.stringify(source.asset) ||
       (source.baseAsset && JSON.stringify(current.assets[source.baseAsset.id]) !== JSON.stringify(source.baseAsset))
     )
-      throw new Error(t("imageEdit.sourceLayerChanged"));
+      throw new Error(t('imageEdit.sourceLayerChanged'));
     const createdIds: string[] = [];
     const prepared = assets.map((result, index) => {
-      const derived = createNode("image");
+      const derived = createNode('image');
       derived.assetId = result.id;
       derived.title = cropping
-        ? "Cropped Image"
-        : `${node.title} · ${t(tool.title)}${assets.length > 1 ? ` ${index + 1}` : ""}`;
+        ? 'Cropped Image'
+        : `${node.title} · ${t(tool.title)}${assets.length > 1 ? ` ${index + 1}` : ''}`;
       createdIds.push(derived.id);
       Object.assign(derived, imageNodeFit(derived, result));
-      derived.prompt = node.prompt ?? "";
+      derived.prompt = node.prompt ?? '';
       derived.config =
-        node.config && !mockProviderIssue(node.config.provider) ? { ...node.config } : defaultConfig("image");
+        node.config && !mockProviderIssue(node.config.provider) ? { ...node.config } : defaultConfig('image');
       // A derived crop/transform is a new source, not the old frozen mask job.
       delete derived.config.inpaint;
       return derived;
@@ -492,52 +493,52 @@ function StandardImageEditor({
     // Final displayed sizes feed the same shelves/source column as Agent edits.
     const placed = placeMediaGroup(prepared, current.nodes, Infinity, { anchor: live });
     const commands: Command[] = placed.flatMap(derived => [
-      { type: "create_node" as const, node: derived },
+      { type: 'create_node' as const, node: derived },
       {
-        type: "connect" as const,
+        type: 'connect' as const,
         edge: {
           id: uid(),
           source: source.nodeId,
           target: derived.id,
-          role: "derived" as const,
+          role: 'derived' as const,
         },
       },
     ]);
-    if (!(await dispatch({ type: "batch", commands }, { projectId: current.id, revision: current.revision })))
-      throw new Error(t("imageEdit.canvasWriteFailed"));
+    if (!(await dispatch({ type: 'batch', commands }, { projectId: current.id, revision: current.revision })))
+      throw new Error(t('imageEdit.canvasWriteFailed'));
     onCreated?.(createdIds);
   };
   const finishAnnotationSave = async (result: AnnotationSaveResult, preserveDraft = false) => {
-    if (result.state !== "completed") {
-      setError(result.message ?? t("imageEdit.annotationSaveUnknown"));
+    if (result.state !== 'completed') {
+      setError(result.message ?? t('imageEdit.annotationSaveUnknown'));
       return false;
     }
     if (preserveDraft) {
       // Reopening may have loaded a newer draft from a human or Agent. An old
       // image receipt is never authority to discard that current draft.
       if (!recovery.available || !(await recovery.flush())) {
-        setError(t("imageEdit.keepCurrentDraft"));
+        setError(t('imageEdit.keepCurrentDraft'));
         return false;
       }
       await annotationSave.acknowledge();
       onCreated?.(result.nodeIds ?? []);
-      notify(t("imageEdit.annotationSavedWithDraft"));
+      notify(t('imageEdit.annotationSavedWithDraft'));
       return true;
     }
     setSavedImageAwaitingCleanup(true);
     onCreated?.(result.nodeIds ?? []);
     if (!(await recovery.discard())) {
-      notify(t("imageEdit.cleanupRetry"));
+      notify(t('imageEdit.cleanupRetry'));
       return false;
     }
     await annotationSave.acknowledge();
-    notify(t("imageEdit.annotationSaved"));
+    notify(t('imageEdit.annotationSaved'));
     return true;
   };
   const queryAnnotationSave = async () => {
     if (busy) return;
     setBusy(true);
-    setError("");
+    setError('');
     try {
       if (await finishAnnotationSave(await annotationSave.query(), true)) onClose();
     } catch (cause) {
@@ -560,108 +561,108 @@ function StandardImageEditor({
   const apply = async () => {
     if (applying.current || !canApply || !asset) return;
     if (!sourceIsCurrent()) {
-      setError(t("imageEdit.imageChanged"));
+      setError(t('imageEdit.imageChanged'));
       return;
     }
     const saveOperationId = crypto.randomUUID();
     const releaseOperation = registerProjectDraft(
       source.projectId,
-      "image-editor-apply:" + saveOperationId,
+      'image-editor-apply:' + saveOperationId,
       async () => false,
     );
     applying.current = true;
     setBusy(true);
-    setError("");
+    setError('');
     try {
-      if (operation === "doodle" && recovery.available && !(await recovery.flush()))
-        throw Error(t("imageEdit.saveDraftFirst"));
-      if (operation === "doodle") {
+      if (operation === 'doodle' && recovery.available && !(await recovery.flush()))
+        throw Error(t('imageEdit.saveDraftFirst'));
+      if (operation === 'doodle') {
         if (!(await finishAnnotationSave(await annotationSave.save(marks, saveOperationId)))) return;
       } else if (local) {
         const results = await window.studio.editImage(
-          operation === "convert"
-            ? { assetId: asset.id, projectId: source.projectId, operation: "convert", format, quality, background }
-            : operation === "transform"
+          operation === 'convert'
+            ? { assetId: asset.id, projectId: source.projectId, operation: 'convert', format, quality, background }
+            : operation === 'transform'
               ? {
                   assetId: asset.id,
                   projectId: source.projectId,
-                  operation: "transform",
+                  operation: 'transform',
                   rotation,
                   flipHorizontal,
                   flipVertical,
                 }
-              : operation === "crop"
+              : operation === 'crop'
                 ? {
                     assetId: asset.id,
                     projectId: source.projectId,
-                    operation: "crop",
-                    coordinateSpace: "display",
+                    operation: 'crop',
+                    coordinateSpace: 'display',
                     ...box,
                   }
-                : operation === "resize"
+                : operation === 'resize'
                   ? {
                       assetId: asset.id,
                       projectId: source.projectId,
-                      operation: "resize",
-                      coordinateSpace: "display",
+                      operation: 'resize',
+                      coordinateSpace: 'display',
                       ...output,
                     }
                   : {
                       assetId: asset.id,
                       projectId: source.projectId,
-                      operation: "split",
-                      coordinateSpace: "display",
+                      operation: 'split',
+                      coordinateSpace: 'display',
                       grid,
                     },
         );
         await commitAssets(results);
-        notify(t("imageEdit.outputSaved", { action: t(tool.title), count: results.length }));
+        notify(t('imageEdit.outputSaved', { action: t(tool.title), count: results.length }));
       } else if (MOCK_PROVIDER_ENABLED) {
-        const derived = createNode("image", node.x + node.width + 120, node.y);
+        const derived = createNode('image', node.x + node.width + 120, node.y);
         derived.title = `${node.title} · ${t(tool.title)}`;
-        const bounds = cropSelection ? t("imageEdit.mockRegion", { ...box }) : "";
-        derived.prompt = t("imageEdit.mockPrompt", {
+        const bounds = cropSelection ? t('imageEdit.mockRegion', { ...box }) : '';
+        derived.prompt = t('imageEdit.mockPrompt', {
           verb: t(tool.verb),
           bounds,
-          prompt: prompt.trim() ? "\n" + prompt.trim() : "",
+          prompt: prompt.trim() ? '\n' + prompt.trim() : '',
         });
         derived.config = {
-          ...defaultConfig("image"),
+          ...defaultConfig('image'),
           ...node.config,
-          provider: "mock",
-          model: "mock-image",
+          provider: 'mock',
+          model: 'mock-image',
           count: 1,
           mode: operation,
-          ratio: ratio === "free" ? (node.config?.ratio ?? "1:1") : ratio,
+          ratio: ratio === 'free' ? (node.config?.ratio ?? '1:1') : ratio,
         };
         const result = await dispatch({
-          type: "batch",
+          type: 'batch',
           commands: [
-            { type: "create_node", node: derived },
+            { type: 'create_node', node: derived },
             {
-              type: "connect",
+              type: 'connect',
               edge: {
                 id: uid(),
                 source: source.nodeId,
                 target: derived.id,
-                role: "reference",
+                role: 'reference',
               },
             },
           ],
         });
-        if (!result) throw new Error(t("imageEdit.noEditDraft"));
+        if (!result) throw new Error(t('imageEdit.noEditDraft'));
         try {
           await window.studio.generate(derived.id, false, source.projectId);
         } catch (cause) {
-          notify(t("imageEdit.mockStartFailed") + String(cause).replace(/^Error: /, ""));
+          notify(t('imageEdit.mockStartFailed') + String(cause).replace(/^Error: /, ''));
           onClose();
           return;
         }
-        notify(t("imageEdit.mockStarted"));
+        notify(t('imageEdit.mockStarted'));
       }
       onClose();
     } catch (cause) {
-      setError(String(cause).replace(/^Error: /, ""));
+      setError(String(cause).replace(/^Error: /, ''));
     } finally {
       releaseOperation();
       applying.current = false;
@@ -671,12 +672,12 @@ function StandardImageEditor({
 
   const trapKeys = (event: React.KeyboardEvent<HTMLElement>) => {
     event.stopPropagation();
-    if (event.key === "Escape" && busy && operation === "doodle" && annotationSave.processing) {
+    if (event.key === 'Escape' && busy && operation === 'doodle' && annotationSave.processing) {
       event.preventDefault();
       void annotationSave.cancel();
       return;
     }
-    if (event.key === "Escape" && !busy) {
+    if (event.key === 'Escape' && !busy) {
       event.preventDefault();
       if (ratioMenu || customRatio) {
         setRatioMenu(false);
@@ -690,7 +691,7 @@ function StandardImageEditor({
         dialogRef.current?.focus();
       } else requestClose();
     }
-    if (event.key === "Tab") {
+    if (event.key === 'Tab') {
       const focusScope =
         confirmDiscard || confirmDraftReload
           ? (event.currentTarget.querySelector('[role="alertdialog"]') ?? event.currentTarget)
@@ -713,14 +714,14 @@ function StandardImageEditor({
   };
   const selection = (
     <div
-      className={"image-editor-selection " + (cropping ? "" : "ai-selection")}
+      className={'image-editor-selection ' + (cropping ? '' : 'ai-selection')}
       style={{
         left: box.x * scale,
         top: box.y * scale,
         width: box.width * scale,
         height: box.height * scale,
       }}
-      onPointerDown={event => beginDrag(event, "move")}
+      onPointerDown={event => beginDrag(event, 'move')}
       onPointerMove={moveDrag}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
@@ -728,7 +729,7 @@ function StandardImageEditor({
       {!cropping && (
         <>
           <GridLines grid={3} />
-          <span className="image-editor-size-label">
+          <span className='image-editor-size-label'>
             {box.width} × {box.height}
           </span>
         </>
@@ -736,12 +737,12 @@ function StandardImageEditor({
       {handles.map(handle => (
         <span
           key={handle}
-          className={"image-editor-handle handle-" + handle}
+          className={'image-editor-handle handle-' + handle}
           onPointerDown={event => beginDrag(event, handle)}
           onPointerMove={moveDrag}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
-          aria-hidden="true"
+          aria-hidden='true'
         />
       ))}
     </div>
@@ -749,15 +750,15 @@ function StandardImageEditor({
   if (cropping)
     return (
       <section
-        className="image-editor image-editor-crop"
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("imageEdit.crop")}
+        className='image-editor image-editor-crop'
+        role='dialog'
+        aria-modal='true'
+        aria-label={t('imageEdit.crop')}
         tabIndex={-1}
         ref={dialogRef}
         onKeyDown={trapKeys}
         onPointerDown={event => {
-          if (!(event.target as Element).closest(".crop-ratio-control")) {
+          if (!(event.target as Element).closest('.crop-ratio-control')) {
             setRatioMenu(false);
             setCustomRatio(false);
           }
@@ -765,7 +766,7 @@ function StandardImageEditor({
       >
         {validSource && (
           <div
-            className="crop-image-bounds"
+            className='crop-image-bounds'
             style={{
               left: cropLeft,
               top: cropTop,
@@ -777,7 +778,7 @@ function StandardImageEditor({
           </div>
         )}
         <form
-          className="crop-toolbar"
+          className='crop-toolbar'
           style={{
             left: cropLeft + displayWidth / 2,
             top: cropTop + displayHeight + 18,
@@ -787,16 +788,16 @@ function StandardImageEditor({
             void apply();
           }}
         >
-          <IconButton label={t("imageEdit.cancelCrop")} onClick={onClose} disabled={busy} type="button">
+          <IconButton label={t('imageEdit.cancelCrop')} onClick={onClose} disabled={busy} type='button'>
             <X size={14} />
           </IconButton>
-          <span className="crop-divider" />
-          <div className="crop-ratio-control">
+          <span className='crop-divider' />
+          <div className='crop-ratio-control'>
             <button
               ref={ratioButton}
-              type="button"
-              data-popover-anchor="true"
-              aria-label={t("imageEdit.aspectRatio")}
+              type='button'
+              data-popover-anchor='true'
+              aria-label={t('imageEdit.aspectRatio')}
               aria-expanded={ratioMenu || customRatio}
               disabled={busy}
               onClick={() => {
@@ -806,51 +807,51 @@ function StandardImageEditor({
               }}
             >
               <Crop size={13} />
-              {t("imageEdit.aspectRatio")}
+              {t('imageEdit.aspectRatio')}
             </button>
             {ratioMenu && (
               <Popover
-                label={t("imageEdit.cropRatio")}
-                className="crop-ratio-menu"
+                label={t('imageEdit.cropRatio')}
+                className='crop-ratio-menu'
                 onClose={() => {
                   setRatioMenu(false);
                   setCustomRatio(false);
                   ratioButton.current?.focus();
                 }}
               >
-                {["original", "1 : 1", "4 : 3", "3 : 4", "16 : 9", "9 : 16", "21 : 9"].map(item => (
+                {['original', '1 : 1', '4 : 3', '3 : 4', '16 : 9', '9 : 16', '21 : 9'].map(item => (
                   <button
                     key={item}
-                    type="button"
+                    type='button'
                     onClick={() => {
                       setRatioMenu(false);
                       setCustomRatio(false);
-                      chooseRatio(item === "original" ? `${sourceWidth}:${sourceHeight}` : item.replaceAll(" ", ""));
+                      chooseRatio(item === 'original' ? `${sourceWidth}:${sourceHeight}` : item.replaceAll(' ', ''));
                       ratioButton.current?.focus();
                     }}
                   >
-                    {item === "original" ? t("imageEdit.originalRatio") : item}
+                    {item === 'original' ? t('imageEdit.originalRatio') : item}
                   </button>
                 ))}
                 {customRatio ? (
                   <div
-                    className="crop-custom-ratio"
+                    className='crop-custom-ratio'
                     onKeyDown={event => {
-                      if (event.key === "Enter") {
+                      if (event.key === 'Enter') {
                         event.preventDefault();
                         event.stopPropagation();
                       }
                     }}
                   >
-                    {(["width", "height"] as const).map((dimension, index) => (
+                    {(['width', 'height'] as const).map((dimension, index) => (
                       <span key={dimension}>
                         {index === 1 && <span>:</span>}
                         <input
                           ref={index === 0 ? ratioWidthInput : undefined}
-                          aria-label={index === 0 ? t("imageEdit.ratioWidth") : t("imageEdit.ratioHeight")}
-                          placeholder={index === 0 ? t("imageEdit.width") : t("imageEdit.height")}
-                          type="number"
-                          min="1"
+                          aria-label={index === 0 ? t('imageEdit.ratioWidth') : t('imageEdit.ratioHeight')}
+                          placeholder={index === 0 ? t('imageEdit.width') : t('imageEdit.height')}
+                          type='number'
+                          min='1'
                           value={ratioInput[dimension]}
                           onChange={e => updateCustomRatio(dimension, e.target.value)}
                         />
@@ -859,27 +860,27 @@ function StandardImageEditor({
                   </div>
                 ) : (
                   <button
-                    type="button"
-                    className="crop-custom-option"
+                    type='button'
+                    className='crop-custom-option'
                     onClick={() => {
-                      setRatioInput({ width: "", height: "" });
+                      setRatioInput({ width: '', height: '' });
                       setCustomRatio(true);
                     }}
                   >
-                    {t("imageEdit.customRatio")}
+                    {t('imageEdit.customRatio')}
                   </button>
                 )}
               </Popover>
             )}
           </div>
-          <span className="crop-divider" />
-          <button className="crop-confirm" type="submit" aria-label={t("imageEdit.confirmCrop")} disabled={!canApply}>
-            {busy ? <LoaderCircle size={13} className="spin" /> : <Check size={13} />}
-            {t("imageEdit.confirmCrop")}
+          <span className='crop-divider' />
+          <button className='crop-confirm' type='submit' aria-label={t('imageEdit.confirmCrop')} disabled={!canApply}>
+            {busy ? <LoaderCircle size={13} className='spin' /> : <Check size={13} />}
+            {t('imageEdit.confirmCrop')}
           </button>
           {(error || !validSource) && (
-            <div className="image-editor-error crop-error" role="alert">
-              {error || t("imageEdit.imageDimensions")}
+            <div className='image-editor-error crop-error' role='alert'>
+              {error || t('imageEdit.imageDimensions')}
             </div>
           )}
         </form>
@@ -887,9 +888,9 @@ function StandardImageEditor({
     );
   return (
     <section
-      className="image-editor"
-      role="dialog"
-      aria-modal="true"
+      className='image-editor'
+      role='dialog'
+      aria-modal='true'
       aria-label={t(tool.title)}
       tabIndex={-1}
       ref={dialogRef}
@@ -897,145 +898,145 @@ function StandardImageEditor({
     >
       {confirmDiscard && (
         <div
-          className="image-editor-discard"
-          role="alertdialog"
-          aria-modal="true"
-          aria-label={t("imageEdit.unsavedAnnotation")}
+          className='image-editor-discard'
+          role='alertdialog'
+          aria-modal='true'
+          aria-label={t('imageEdit.unsavedAnnotation')}
         >
           <div>
-            <p>{recovery.available ? t("imageEdit.discardWithDraft") : t("imageEdit.discardWithoutDraft")}</p>
+            <p>{recovery.available ? t('imageEdit.discardWithDraft') : t('imageEdit.discardWithoutDraft')}</p>
             <button
-              type="button"
+              type='button'
               autoFocus
               onClick={() => {
                 setConfirmDiscard(false);
                 dialogRef.current?.focus();
               }}
             >
-              {t("imageEdit.continue")}
+              {t('imageEdit.continue')}
             </button>
             <button
-              type="button"
+              type='button'
               disabled={!canApply}
               onClick={() => {
                 setConfirmDiscard(false);
                 void apply();
               }}
             >
-              {t("imageEdit.saveAnnotation")}
+              {t('imageEdit.saveAnnotation')}
             </button>
             {annotationSave.pending && (
               <button
-                type="button"
+                type='button'
                 disabled={busy}
                 onClick={() => {
                   setConfirmDiscard(false);
                   void queryAnnotationSave();
                 }}
               >
-                {t("imageEdit.checkOriginalSave")}
+                {t('imageEdit.checkOriginalSave')}
               </button>
             )}
             {recovery.available && (
               <button
-                type="button"
+                type='button'
                 disabled={busy || recovery.blocked}
                 onClick={async () => {
                   if (await recovery.flush()) onClose();
                 }}
               >
-                {t("imageEdit.keepDraft")}
+                {t('imageEdit.keepDraft')}
               </button>
             )}
             <button
-              type="button"
+              type='button'
               disabled={busy}
               onClick={async () => {
                 if (await recovery.discard()) onClose();
               }}
             >
-              {t("imageEdit.discardDraft")}
+              {t('imageEdit.discardDraft')}
             </button>
           </div>
         </div>
       )}
-      <div className="image-editor-topline">
+      <div className='image-editor-topline'>
         <span>
-          {operation === "crop" ? (
+          {operation === 'crop' ? (
             <Crop size={14} />
-          ) : operation === "split" ? (
+          ) : operation === 'split' ? (
             <Grid2X2 size={14} />
-          ) : operation === "resize" ? (
+          ) : operation === 'resize' ? (
             <ImageUpscale size={14} />
           ) : (
             <Sparkles size={14} />
           )}
           {t(tool.title)}
         </span>
-        <span className="image-editor-source-name">{node.title}</span>
-        <IconButton label={t("imageEdit.close")} onClick={requestClose} disabled={busy}>
+        <span className='image-editor-source-name'>{node.title}</span>
+        <IconButton label={t('imageEdit.close')} onClick={requestClose} disabled={busy}>
           <X size={17} />
         </IconButton>
       </div>
-      <div className="image-editor-stage" ref={stageRef}>
-        {operation === "doodle" && recovery.available && (
-          <div className="image-annotation-recovery" role={recovery.error || recovery.conflict ? "alert" : "status"}>
+      <div className='image-editor-stage' ref={stageRef}>
+        {operation === 'doodle' && recovery.available && (
+          <div className='image-annotation-recovery' role={recovery.error || recovery.conflict ? 'alert' : 'status'}>
             {recovery.loading
-              ? t("imageEdit.restoreLoading")
+              ? t('imageEdit.restoreLoading')
               : recovery.versionConflict
                 ? savedImageAwaitingCleanup
-                  ? t("imageEdit.newerDraftKept")
-                  : t("imageEdit.newerDraftConflict")
+                  ? t('imageEdit.newerDraftKept')
+                  : t('imageEdit.newerDraftConflict')
                 : recovery.conflict
-                  ? t("imageEdit.sourceDraftConflict")
+                  ? t('imageEdit.sourceDraftConflict')
                   : recovery.error
-                    ? t("imageEdit.draftError", { reason: recovery.error })
+                    ? t('imageEdit.draftError', { reason: recovery.error })
                     : recovery.saving
-                      ? t("imageEdit.draftSaving")
+                      ? t('imageEdit.draftSaving')
                       : recovery.recovered
-                        ? t("imageEdit.draftRecovered")
-                        : t("imageEdit.draftAutoSave")}
-            {savedImageAwaitingCleanup && !recovery.versionConflict && <p>{t("imageEdit.cleanupUnknown")}</p>}
+                        ? t('imageEdit.draftRecovered')
+                        : t('imageEdit.draftAutoSave')}
+            {savedImageAwaitingCleanup && !recovery.versionConflict && <p>{t('imageEdit.cleanupUnknown')}</p>}
             {savedImageAwaitingCleanup && recovery.versionConflict && (
               <button
-                type="button"
+                type='button'
                 onClick={() => {
-                  notify(t("imageEdit.latestDraftKept"));
+                  notify(t('imageEdit.latestDraftKept'));
                   void closeAfterAnnotationCleanup();
                 }}
               >
-                {t("imageEdit.keepLatestDraft")}
+                {t('imageEdit.keepLatestDraft')}
               </button>
             )}
             {savedImageAwaitingCleanup && !recovery.versionConflict && (
               <button
-                type="button"
+                type='button'
                 disabled={busy || recovery.loading}
                 onClick={async () => {
                   if (await recovery.discard()) await closeAfterAnnotationCleanup();
                 }}
               >
-                {t("imageEdit.retryCleanup")}
+                {t('imageEdit.retryCleanup')}
               </button>
             )}
             {recovery.error && !recovery.versionConflict && !savedImageAwaitingCleanup && (
-              <button type="button" onClick={() => void recovery.retry()}>
-                {t("imageEdit.retryDraft")}
+              <button type='button' onClick={() => void recovery.retry()}>
+                {t('imageEdit.retryDraft')}
               </button>
             )}
             {recovery.versionConflict && !savedImageAwaitingCleanup && !confirmDraftReload && (
-              <button type="button" onClick={() => setConfirmDraftReload(true)}>
-                {t("imageEdit.readLatest")}
+              <button type='button' onClick={() => setConfirmDraftReload(true)}>
+                {t('imageEdit.readLatest')}
               </button>
             )}
             {confirmDraftReload && !savedImageAwaitingCleanup && (
-              <div role="alertdialog" aria-label={t("imageEdit.reloadDraft")}>
-                <p>{t("imageEdit.reloadDraftWarning")}</p>
-                <button type="button" autoFocus onClick={() => setConfirmDraftReload(false)}>
-                  {t("imageEdit.keepLocalChanges")}
+              <div role='alertdialog' aria-label={t('imageEdit.reloadDraft')}>
+                <p>{t('imageEdit.reloadDraftWarning')}</p>
+                <button type='button' autoFocus onClick={() => setConfirmDraftReload(false)}>
+                  {t('imageEdit.keepLocalChanges')}
                 </button>
                 <button
-                  type="button"
+                  type='button'
                   onClick={async () => {
                     if (await recovery.reload(true)) {
                       setConfirmDraftReload(false);
@@ -1043,27 +1044,27 @@ function StandardImageEditor({
                     }
                   }}
                 >
-                  {t("imageEdit.replaceWithLatest")}
+                  {t('imageEdit.replaceWithLatest')}
                 </button>
               </div>
             )}
             {recovery.conflict && (
               <button
-                type="button"
+                type='button'
                 onClick={async () => {
                   if (await recovery.discard()) onClose();
                 }}
               >
-                {t("imageEdit.discardOldSourceDraft")}
+                {t('imageEdit.discardOldSourceDraft')}
               </button>
             )}
           </div>
         )}
         {!validSource ? (
-          <p className="image-editor-empty">{t("imageEdit.imageDimensions")}</p>
+          <p className='image-editor-empty'>{t('imageEdit.imageDimensions')}</p>
         ) : (
           <AnnotationImageViewport
-            enabled={operation === "doodle"}
+            enabled={operation === 'doodle'}
             source={{ projectId: source.projectId, nodeId: source.nodeId, assetId: asset.id }}
             width={sourceWidth}
             height={sourceHeight}
@@ -1078,72 +1079,72 @@ function StandardImageEditor({
             }
             disabledReason={
               !naturalSize
-                ? t("imageEdit.readingDimensions")
+                ? t('imageEdit.readingDimensions')
                 : annotationSave.pending
-                  ? t("imageEdit.checkSaveFirst")
+                  ? t('imageEdit.checkSaveFirst')
                   : undefined
             }
             onCloseViewport={async signal => {
-              if (busy) return { closed: false, code: "VIEWPORT_BUSY", message: t("imageEdit.imagePending") };
+              if (busy) return { closed: false, code: 'VIEWPORT_BUSY', message: t('imageEdit.imagePending') };
               signal.throwIfAborted();
               if (savedImageAwaitingCleanup) {
                 if (!recovery.versionConflict && !(await recovery.discard()))
-                  return { closed: false, code: "DRAFT_NOT_DURABLE", message: t("imageEdit.cleanupStillUnknown") };
+                  return { closed: false, code: 'DRAFT_NOT_DURABLE', message: t('imageEdit.cleanupStillUnknown') };
                 signal.throwIfAborted();
                 if (!(await closeAfterAnnotationCleanup(signal)))
                   return {
                     closed: false,
-                    code: "SAVE_NOT_ACKNOWLEDGED",
-                    message: t("imageEdit.annotationCloseUnknown"),
+                    code: 'SAVE_NOT_ACKNOWLEDGED',
+                    message: t('imageEdit.annotationCloseUnknown'),
                   };
                 return { closed: true };
               }
               if (!sourceIsCurrent())
-                return { closed: false, code: "STALE_SOURCE", message: t("imageEdit.oldSourceDraftKept") };
+                return { closed: false, code: 'STALE_SOURCE', message: t('imageEdit.oldSourceDraftKept') };
               if (!(await recovery.flush()))
-                return { closed: false, code: "DRAFT_NOT_DURABLE", message: t("imageEdit.draftUnconfirmed") };
+                return { closed: false, code: 'DRAFT_NOT_DURABLE', message: t('imageEdit.draftUnconfirmed') };
               signal.throwIfAborted();
               if (!sourceIsCurrent())
-                return { closed: false, code: "STALE_SOURCE", message: t("imageEdit.sourceChangedDuringDraft") };
+                return { closed: false, code: 'STALE_SOURCE', message: t('imageEdit.sourceChangedDuringDraft') };
               flushSync(() => onClose());
               return { closed: true };
             }}
           >
             <div
-              className="image-editor-frame"
+              className='image-editor-frame'
               style={{
-                width: operation === "doodle" ? "100%" : displayWidth,
-                height: operation === "doodle" ? "100%" : displayHeight,
+                width: operation === 'doodle' ? '100%' : displayWidth,
+                height: operation === 'doodle' ? '100%' : displayHeight,
               }}
             >
               <img
-                className="image-editor-source"
-                src={resolveMediaUrl(operation === "doodle" ? (source.baseAsset?.url ?? asset.url) : asset.url)}
+                className='image-editor-source'
+                src={resolveMediaUrl(operation === 'doodle' ? (source.baseAsset?.url ?? asset.url) : asset.url)}
                 onLoad={event => imageLoaded(event.currentTarget)}
-                onError={() => setError(t("imageEdit.loadFailed"))}
+                onError={() => setError(t('imageEdit.loadFailed'))}
                 alt={node.title}
                 draggable={false}
                 style={
-                  operation === "transform"
+                  operation === 'transform'
                     ? {
                         width: sourceWidth * scale,
                         height: sourceHeight * scale,
-                        position: "absolute",
-                        left: "50%",
-                        top: "50%",
+                        position: 'absolute',
+                        left: '50%',
+                        top: '50%',
                         transform: `translate(-50%, -50%) scale(${flipHorizontal ? -1 : 1}, ${flipVertical ? -1 : 1}) rotate(${rotation}deg)`,
                       }
-                    : operation === "doodle" &&
+                    : operation === 'doodle' &&
                         asset.doodleLayer?.version === 2 &&
-                        asset.doodleLayer.output.format === "jpeg"
-                      ? { backgroundColor: asset.doodleLayer.output.background ?? "#ffffff" }
-                      : operation === "convert" && format === "jpeg"
+                        asset.doodleLayer.output.format === 'jpeg'
+                      ? { backgroundColor: asset.doodleLayer.output.background ?? '#ffffff' }
+                      : operation === 'convert' && format === 'jpeg'
                         ? { backgroundColor: background }
                         : undefined
                 }
               />
               {cropSelection && selection}
-              {operation === "doodle" && !recovery.loading && (
+              {operation === 'doodle' && !recovery.loading && (
                 <ImageDoodle
                   marks={marks}
                   onChange={setMarks}
@@ -1161,7 +1162,7 @@ function StandardImageEditor({
                   }
                   onMoveIntoFrame={(draft, ids) =>
                     window.studio.alignDoodleDraft({
-                      action: "move_into_frame",
+                      action: 'move_into_frame',
                       projectId: source.projectId,
                       assetId: asset.id,
                       marks: draft,
@@ -1170,8 +1171,8 @@ function StandardImageEditor({
                   }
                 />
               )}
-              {operation === "split" && (
-                <div className="image-editor-split-grid" style={{ "--split-grid": grid } as CSSProperties}>
+              {operation === 'split' && (
+                <div className='image-editor-split-grid' style={{ '--split-grid': grid } as CSSProperties}>
                   {Array.from({ length: grid * grid }, (_, index) => (
                     <div key={index}>
                       <span>{index + 1}</span>
@@ -1179,8 +1180,8 @@ function StandardImageEditor({
                   ))}
                 </div>
               )}
-              {operation === "resize" && (
-                <div className="image-editor-resize-caption">
+              {operation === 'resize' && (
+                <div className='image-editor-resize-caption'>
                   <Maximize2 size={13} />
                   {sourceWidth} × {sourceHeight} <span>→</span> {output.width} × {output.height}
                 </div>
@@ -1189,112 +1190,112 @@ function StandardImageEditor({
           </AnnotationImageViewport>
         )}
       </div>
-      <div className={"image-editor-bottom " + (!local ? "image-editor-ai" : "")}>
+      <div className={'image-editor-bottom ' + (!local ? 'image-editor-ai' : '')}>
         {error && (
-          <div className="image-editor-error" role="alert">
+          <div className='image-editor-error' role='alert'>
             {error}
           </div>
         )}
-        {operation === "doodle" && !validDoodle && (
-          <div className="image-editor-error" role="alert">
-            {t("imageEdit.emptyAnnotation")}
+        {operation === 'doodle' && !validDoodle && (
+          <div className='image-editor-error' role='alert'>
+            {t('imageEdit.emptyAnnotation')}
           </div>
         )}
-        {operation === "doodle" && (annotationSave.loading || annotationSave.error || annotationSave.pending) && (
-          <div className="image-annotation-save-status" role="status">
+        {operation === 'doodle' && (annotationSave.loading || annotationSave.error || annotationSave.pending) && (
+          <div className='image-annotation-save-status' role='status'>
             {annotationSave.loading
-              ? t("imageEdit.checkingSave")
+              ? t('imageEdit.checkingSave')
               : annotationSave.processing
                 ? annotationSave.cancelRequested
-                  ? t("imageEdit.waitingForCancellation")
-                  : t("imageEdit.savingAnnotation")
+                  ? t('imageEdit.waitingForCancellation')
+                  : t('imageEdit.savingAnnotation')
                 : annotationSave.error}
             {annotationSave.processing && (
               <button
-                type="button"
+                type='button'
                 disabled={annotationSave.cancelRequested}
                 onClick={() => void annotationSave.cancel()}
               >
-                {t("imageEdit.cancelSave")}
+                {t('imageEdit.cancelSave')}
               </button>
             )}
             {annotationSave.pending && !busy && !savedImageAwaitingCleanup && (
-              <button type="button" onClick={() => void queryAnnotationSave()}>
-                {t("imageEdit.checkSave")}
+              <button type='button' onClick={() => void queryAnnotationSave()}>
+                {t('imageEdit.checkSave')}
               </button>
             )}
             {!busy && !savedImageAwaitingCleanup && annotationSave.error && (
-              <button type="button" onClick={() => void annotationSave.refresh()}>
-                {t("imageEdit.reloadSave")}
+              <button type='button' onClick={() => void annotationSave.refresh()}>
+                {t('imageEdit.reloadSave')}
               </button>
             )}
           </div>
         )}
         <form
-          className="image-editor-controls"
+          className='image-editor-controls'
           onSubmit={event => {
             event.preventDefault();
             void apply();
           }}
         >
-          <div className="image-editor-toolrow">
-            <IconButton label={t("imageEdit.cancel")} onClick={requestClose} disabled={busy} type="button">
+          <div className='image-editor-toolrow'>
+            <IconButton label={t('imageEdit.cancel')} onClick={requestClose} disabled={busy} type='button'>
               <X size={16} />
             </IconButton>
-            {operation === "split" ? (
+            {operation === 'split' ? (
               <Select
-                size="sm"
+                size='sm'
                 leading={<Grid2X2 size={13} />}
-                aria-label={t("imageEdit.grid")}
+                aria-label={t('imageEdit.grid')}
                 value={String(grid)}
                 disabled={busy}
                 onChange={next => setGrid(Number(next))}
                 options={[2, 3, 4].map(value => ({ value: String(value), label: `${value} × ${value}` }))}
               />
-            ) : ["doodle", "transform", "convert"].includes(operation) ? null : (
+            ) : ['doodle', 'transform', 'convert'].includes(operation) ? null : (
               <Select
-                size="sm"
+                size='sm'
                 leading={<Expand size={13} />}
-                aria-label={t("imageEdit.editRatio")}
+                aria-label={t('imageEdit.editRatio')}
                 value={ratio}
                 disabled={busy}
                 onChange={chooseRatio}
-                options={ratios.map(value => ({ value, label: value === "free" ? t("imageEdit.free") : value }))}
+                options={ratios.map(value => ({ value, label: value === 'free' ? t('imageEdit.free') : value }))}
               />
             )}
-            <span className="image-editor-instruction">{t(tool.instruction)}</span>
+            <span className='image-editor-instruction'>{t(tool.instruction)}</span>
             <IconButton
-              label={t("imageEdit.reset")}
+              label={t('imageEdit.reset')}
               onClick={reset}
-              disabled={busy || operation === "doodle"}
-              type="button"
+              disabled={busy || operation === 'doodle'}
+              type='button'
             >
               <RotateCcw size={13} />
             </IconButton>
           </div>
-          {operation === "convert" && (
-            <div className="image-transform-controls">
+          {operation === 'convert' && (
+            <div className='image-transform-controls'>
               <label>
-                {t("imageEdit.format")}
+                {t('imageEdit.format')}
                 <Select
-                  size="sm"
-                  aria-label={t("imageEdit.imageFormat")}
+                  size='sm'
+                  aria-label={t('imageEdit.imageFormat')}
                   value={format}
                   disabled={busy}
                   onChange={next => setFormat(next as typeof format)}
                   options={[
-                    { value: "png", label: t("imageEdit.png") },
-                    { value: "jpeg", label: t("imageEdit.jpeg") },
-                    { value: "webp", label: t("imageEdit.webp") },
+                    { value: 'png', label: t('imageEdit.png') },
+                    { value: 'jpeg', label: t('imageEdit.jpeg') },
+                    { value: 'webp', label: t('imageEdit.webp') },
                   ]}
                 />
               </label>
-              {format !== "png" && (
+              {format !== 'png' && (
                 <label>
-                  {t("imageEdit.quality")}
+                  {t('imageEdit.quality')}
                   <input
-                    aria-label={t("imageEdit.compressionQuality")}
-                    type="range"
+                    aria-label={t('imageEdit.compressionQuality')}
+                    type='range'
                     min={1}
                     max={100}
                     value={quality}
@@ -1304,12 +1305,12 @@ function StandardImageEditor({
                   {quality}
                 </label>
               )}
-              {format === "jpeg" && (
+              {format === 'jpeg' && (
                 <label>
-                  {t("imageEdit.background")}
+                  {t('imageEdit.background')}
                   <input
-                    aria-label={t("imageEdit.jpegBackground")}
-                    type="color"
+                    aria-label={t('imageEdit.jpegBackground')}
+                    type='color'
                     value={background}
                     disabled={busy}
                     onChange={e => setBackground(e.target.value)}
@@ -1318,50 +1319,50 @@ function StandardImageEditor({
               )}
             </div>
           )}
-          {operation === "transform" && (
-            <div className="image-transform-controls" role="group" aria-label={t("imageEdit.orientation")}>
+          {operation === 'transform' && (
+            <div className='image-transform-controls' role='group' aria-label={t('imageEdit.orientation')}>
               <button
-                type="button"
+                type='button'
                 disabled={busy}
                 onClick={() => setRotation(value => ((value + 270) % 360) as typeof rotation)}
               >
-                {t("imageEdit.rotateLeft")}
+                {t('imageEdit.rotateLeft')}
               </button>
               <button
-                type="button"
+                type='button'
                 disabled={busy}
                 onClick={() => setRotation(value => ((value + 90) % 360) as typeof rotation)}
               >
-                {t("imageEdit.rotateRight")}
+                {t('imageEdit.rotateRight')}
               </button>
               <button
-                type="button"
+                type='button'
                 disabled={busy}
                 aria-pressed={flipHorizontal}
                 onClick={() => setFlipHorizontal(value => !value)}
               >
-                {t("imageEdit.flipHorizontal")}
+                {t('imageEdit.flipHorizontal')}
               </button>
               <button
-                type="button"
+                type='button'
                 disabled={busy}
                 aria-pressed={flipVertical}
                 onClick={() => setFlipVertical(value => !value)}
               >
-                {t("imageEdit.flipVertical")}
+                {t('imageEdit.flipVertical')}
               </button>
               <span>
                 {extent.width} × {extent.height} px
               </span>
             </div>
           )}
-          {operation === "resize" && (
-            <div className="image-editor-pixels output-pixels">
-              {operation === "resize" && (
+          {operation === 'resize' && (
+            <div className='image-editor-pixels output-pixels'>
+              {operation === 'resize' && (
                 <label>
                   <input
-                    type="checkbox"
-                    aria-label={t("imageEdit.keepAspect")}
+                    type='checkbox'
+                    aria-label={t('imageEdit.keepAspect')}
                     checked={aspectLocked}
                     disabled={busy}
                     onChange={e => {
@@ -1370,88 +1371,88 @@ function StandardImageEditor({
                         setLockedAspect(output.width / output.height);
                     }}
                   />
-                  {t("imageEdit.keepAspect")}
+                  {t('imageEdit.keepAspect')}
                 </label>
               )}
               <label>
-                {t("imageEdit.width")}
+                {t('imageEdit.width')}
                 <input
-                  aria-label={t("imageEdit.outputWidth")}
-                  type="number"
+                  aria-label={t('imageEdit.outputWidth')}
+                  type='number'
                   min={1}
                   max={16384}
                   value={output.width}
                   disabled={busy}
-                  onChange={event => updateOutput("width", Number(event.target.value))}
+                  onChange={event => updateOutput('width', Number(event.target.value))}
                 />
               </label>
               <span>×</span>
               <label>
-                {t("imageEdit.height")}
+                {t('imageEdit.height')}
                 <input
-                  aria-label={t("imageEdit.outputHeight")}
-                  type="number"
+                  aria-label={t('imageEdit.outputHeight')}
+                  type='number'
                   min={1}
                   max={16384}
                   value={output.height}
                   disabled={busy}
-                  onChange={event => updateOutput("height", Number(event.target.value))}
+                  onChange={event => updateOutput('height', Number(event.target.value))}
                 />
               </label>
               <span>px</span>
-              {!validOutput && <span className="invalid-dimensions">{t("imageEdit.invalidDimensions")}</span>}
+              {!validOutput && <span className='invalid-dimensions'>{t('imageEdit.invalidDimensions')}</span>}
             </div>
           )}
           {MOCK_PROVIDER_ENABLED && !local && (
             <>
               <textarea
-                aria-label={t("imageEdit.editInstructions")}
-                placeholder={t("imageEdit.prompt")}
+                aria-label={t('imageEdit.editInstructions')}
+                placeholder={t('imageEdit.prompt')}
                 value={prompt}
                 disabled={busy}
                 onChange={event => setPrompt(event.target.value)}
                 rows={2}
               />
-              <button className="image-editor-disclosure" type="button" onClick={() => setAdvanced(!advanced)}>
-                {t("imageEdit.mockCapabilities")}{" "}
-                <ChevronDown size={11} style={{ transform: advanced ? "rotate(180deg)" : undefined }} />
+              <button className='image-editor-disclosure' type='button' onClick={() => setAdvanced(!advanced)}>
+                {t('imageEdit.mockCapabilities')}{' '}
+                <ChevronDown size={11} style={{ transform: advanced ? 'rotate(180deg)' : undefined }} />
               </button>
-              {advanced && <p className="image-editor-capability">{t("imageEdit.mockDescription")}</p>}
+              {advanced && <p className='image-editor-capability'>{t('imageEdit.mockDescription')}</p>}
             </>
           )}
-          <div className="image-editor-actionrow">
-            <span className={"image-editor-mode " + (local ? "local-mode" : "mock-mode")}>
+          <div className='image-editor-actionrow'>
+            <span className={'image-editor-mode ' + (local ? 'local-mode' : 'mock-mode')}>
               {local ? <Check size={11} /> : <Sparkles size={11} />}
-              {MOCK_PROVIDER_ENABLED && !local ? t("imageEdit.mockOutput") : t("imageEdit.local")}
+              {MOCK_PROVIDER_ENABLED && !local ? t('imageEdit.mockOutput') : t('imageEdit.local')}
             </span>
-            <span className="image-editor-count">
-              {operation === "split" ? t("imageEdit.splitCount", { count: grid * grid }) : "×1"}
+            <span className='image-editor-count'>
+              {operation === 'split' ? t('imageEdit.splitCount', { count: grid * grid }) : '×1'}
             </span>
             <button
-              className="image-editor-apply"
-              type="submit"
+              className='image-editor-apply'
+              type='submit'
               aria-label={
                 MOCK_PROVIDER_ENABLED && !local
-                  ? t("imageEdit.runMock")
-                  : t("imageEdit.confirmAction", { action: t(tool.title) })
+                  ? t('imageEdit.runMock')
+                  : t('imageEdit.confirmAction', { action: t(tool.title) })
               }
-              title={MOCK_PROVIDER_ENABLED && !local ? t("imageEdit.runMock") : t(tool.verb)}
+              title={MOCK_PROVIDER_ENABLED && !local ? t('imageEdit.runMock') : t(tool.verb)}
               disabled={!canApply}
             >
-              {busy ? <LoaderCircle size={18} className="spin" /> : local ? <Check size={18} /> : <ArrowUp size={19} />}
+              {busy ? <LoaderCircle size={18} className='spin' /> : local ? <Check size={18} /> : <ArrowUp size={19} />}
             </button>
           </div>
         </form>
-        <div className="image-editor-footer-note">
+        <div className='image-editor-footer-note'>
           {busy
-            ? t("imageEdit.processing")
+            ? t('imageEdit.processing')
             : unavailable
-              ? t("imageEdit.unavailable")
-              : asset?.doodleLayer && ["crop", "resize", "split", "transform", "convert"].includes(operation)
-                ? t("imageEdit.editableAnnotations")
-                : operation !== "doodle" && asset?.doodleLayer
-                  ? t("imageEdit.compositeAnnotations")
-                  : t("imageEdit.escCancel")}
+              ? t('imageEdit.unavailable')
+              : asset?.doodleLayer && ['crop', 'resize', 'split', 'transform', 'convert'].includes(operation)
+                ? t('imageEdit.editableAnnotations')
+                : operation !== 'doodle' && asset?.doodleLayer
+                  ? t('imageEdit.compositeAnnotations')
+                  : t('imageEdit.escCancel')}
         </div>
       </div>
     </section>
@@ -1460,12 +1461,12 @@ function StandardImageEditor({
 
 function GridLines({ grid }: { grid: number }) {
   return (
-    <div className="image-editor-thirds" aria-hidden="true">
+    <div className='image-editor-thirds' aria-hidden='true'>
       {Array.from({ length: grid - 1 }, (_, index) => (
-        <span key={"x" + index} className="vertical" style={{ left: `${((index + 1) / grid) * 100}%` }} />
+        <span key={'x' + index} className='vertical' style={{ left: `${((index + 1) / grid) * 100}%` }} />
       ))}
       {Array.from({ length: grid - 1 }, (_, index) => (
-        <span key={"y" + index} className="horizontal" style={{ top: `${((index + 1) / grid) * 100}%` }} />
+        <span key={'y' + index} className='horizontal' style={{ top: `${((index + 1) / grid) * 100}%` }} />
       ))}
     </div>
   );

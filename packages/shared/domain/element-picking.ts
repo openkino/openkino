@@ -1,6 +1,6 @@
-import type { CanvasNode, Project } from "../ipc/types";
-import { effectiveMediaNode } from "../media/media-slot";
-import { CANVAS_TEXT_MAX_BYTES } from "./canvas-text-limit";
+import type { CanvasNode, Project } from '../ipc/types';
+import { effectiveMediaNode } from '../media/media-slot';
+import { CANVAS_TEXT_MAX_BYTES } from './canvas-text-limit';
 
 export const ELEMENT_SELECTION_MAX_NODES = 10_000;
 
@@ -8,13 +8,13 @@ export const ELEMENT_SELECTION_MAX_NODES = 10_000;
 export type ElementSelectionNode =
   | Readonly<{
       nodeId: string;
-      kind: "image" | "video" | "audio";
+      kind: 'image' | 'video' | 'audio';
       title: string;
       assetId: string;
     }>
   | Readonly<{
       nodeId: string;
-      kind: "text";
+      kind: 'text';
       title: string;
       text: string;
     }>;
@@ -29,17 +29,17 @@ export interface ElementSelectionSnapshot {
 }
 
 const safeId = (value: unknown): value is string =>
-  typeof value === "string" &&
+  typeof value === 'string' &&
   /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,159}$/.test(value) &&
-  !["constructor", "prototype", "__proto__"].includes(value);
+  !['constructor', 'prototype', '__proto__'].includes(value);
 const record = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
+  value !== null && typeof value === 'object' && !Array.isArray(value);
 const boundedText = (value: unknown, limit: number): value is string =>
-  typeof value === "string" && value.length <= limit;
-const mediaKind = (value: unknown): value is "image" | "video" | "audio" =>
-  value === "image" || value === "video" || value === "audio";
-const invalidSelection = () => new Error("请选择 1–10000 个不重复且有效的画布节点。");
-const invalidSnapshot = () => new Error("元素选择快照无效，请重新选择画布内容。");
+  typeof value === 'string' && value.length <= limit;
+const mediaKind = (value: unknown): value is 'image' | 'video' | 'audio' =>
+  value === 'image' || value === 'video' || value === 'audio';
+const invalidSelection = () => new Error('请选择 1–10000 个不重复且有效的画布节点。');
+const invalidSnapshot = () => new Error('元素选择快照无效，请重新选择画布内容。');
 
 function projectNodes(project: Project): Map<string, CanvasNode> {
   if (
@@ -49,11 +49,11 @@ function projectNodes(project: Project): Map<string, CanvasNode> {
     project.nodes.length > ELEMENT_SELECTION_MAX_NODES ||
     !record(project.assets)
   )
-    throw new Error("当前画布数据无效，无法选择元素引用。");
+    throw new Error('当前画布数据无效，无法选择元素引用。');
   const nodes = new Map<string, CanvasNode>();
   for (const node of project.nodes) {
     if (!record(node) || !safeId(node.id) || nodes.has(node.id))
-      throw new Error("当前画布节点身份无效，无法选择元素引用。");
+      throw new Error('当前画布节点身份无效，无法选择元素引用。');
     nodes.set(node.id, node);
   }
   return nodes;
@@ -63,8 +63,8 @@ function contentOf(node: CanvasNode, project: Project): ElementSelectionNode | u
   if (node.stackId) return;
   node = effectiveMediaNode(project, node);
   if (!boundedText(node.title, 1_000)) return;
-  if (node.kind === "text") {
-    const text = node.text === undefined ? "" : node.text;
+  if (node.kind === 'text') {
+    const text = node.text === undefined ? '' : node.text;
     if (!boundedText(text, CANVAS_TEXT_MAX_BYTES)) return;
     return Object.freeze({
       nodeId: node.id,
@@ -125,7 +125,7 @@ export function captureElementSelection(project: Project, nodeIds: readonly stri
     nodes = ids.map(id => {
       const node = byId.get(id),
         content = node && contentOf(node, project);
-      if (!content) throw new Error("所选节点已删除、素材尚未就绪或类型不匹配，请重新选择；分组不会自动展开。");
+      if (!content) throw new Error('所选节点已删除、素材尚未就绪或类型不匹配，请重新选择；分组不会自动展开。');
       return content;
     });
   return Object.freeze({
@@ -139,9 +139,9 @@ export function captureElementSelection(project: Project, nodeIds: readonly stri
 function checkedSnapshot(snapshot: ElementSelectionSnapshot): ElementSelectionNode[] {
   if (
     !record(snapshot) ||
-    Object.keys(snapshot).sort().join(",") !== "fingerprint,nodeIds,nodes,projectId" ||
+    Object.keys(snapshot).sort().join(',') !== 'fingerprint,nodeIds,nodes,projectId' ||
     !safeId(snapshot.projectId) ||
-    typeof snapshot.fingerprint !== "string"
+    typeof snapshot.fingerprint !== 'string'
   )
     throw invalidSnapshot();
   const ids = checkedIds(snapshot.nodeIds);
@@ -150,9 +150,9 @@ function checkedSnapshot(snapshot: ElementSelectionSnapshot): ElementSelectionNo
   for (let index = 0; index < ids.length; index++) {
     const node = snapshot.nodes[index];
     if (!record(node) || node.nodeId !== ids[index] || !boundedText(node.title, 1_000)) throw invalidSnapshot();
-    if (node.kind === "text") {
+    if (node.kind === 'text') {
       if (
-        Object.keys(node).sort().join(",") !== "kind,nodeId,text,title" ||
+        Object.keys(node).sort().join(',') !== 'kind,nodeId,text,title' ||
         !boundedText(node.text, CANVAS_TEXT_MAX_BYTES)
       )
         throw invalidSnapshot();
@@ -164,7 +164,7 @@ function checkedSnapshot(snapshot: ElementSelectionSnapshot): ElementSelectionNo
       });
     } else {
       if (
-        Object.keys(node).sort().join(",") !== "assetId,kind,nodeId,title" ||
+        Object.keys(node).sort().join(',') !== 'assetId,kind,nodeId,title' ||
         !mediaKind(node.kind) ||
         !safeId(node.assetId)
       )
@@ -192,7 +192,7 @@ export function updateElementSelection(
   nodeIds: readonly string[],
 ): ElementSelectionSnapshot | undefined {
   const retained = new Map(previous ? checkedSnapshot(previous).map(node => [node.nodeId, node]) : []);
-  if (previous && previous.projectId !== project?.id) throw new Error("当前项目已切换，请重新选择元素引用。");
+  if (previous && previous.projectId !== project?.id) throw new Error('当前项目已切换，请重新选择元素引用。');
   if (!Array.isArray(nodeIds)) throw invalidSelection();
   const ids = nodeIds.length ? checkedIds(nodeIds) : [],
     byId = projectNodes(project);
@@ -202,7 +202,7 @@ export function updateElementSelection(
     if (original) return Object.freeze(original);
     const node = byId.get(id),
       content = node && contentOf(node, project);
-    if (!content) throw new Error("新增选择的节点无法引用，请重新选择就绪的媒体或文字。");
+    if (!content) throw new Error('新增选择的节点无法引用，请重新选择就绪的媒体或文字。');
     return content;
   });
   return Object.freeze({
@@ -226,9 +226,9 @@ export function verifyElementSelection(
   fresh: Project,
 ): readonly ElementSelectionNode[] {
   checkedSnapshot(snapshot);
-  if (snapshot.projectId !== fresh?.id) throw new Error("当前项目已切换，请重新选择元素引用。");
+  if (snapshot.projectId !== fresh?.id) throw new Error('当前项目已切换，请重新选择元素引用。');
   const current = captureElementSelection(fresh, snapshot.nodeIds);
   if (snapshot.fingerprint !== current.fingerprint)
-    throw new Error("所选节点的标题、文字、类型或素材已变化，请重新选择后确认。");
+    throw new Error('所选节点的标题、文字、类型或素材已变化，请重新选择后确认。');
   return current.nodes;
 }

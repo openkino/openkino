@@ -1,5 +1,5 @@
-import type { TrimRange } from "./media-edits";
-import type { Project } from "../ipc/types";
+import type { TrimRange } from './media-edits';
+import type { Project } from '../ipc/types';
 
 export interface ShotSource {
   projectId: string;

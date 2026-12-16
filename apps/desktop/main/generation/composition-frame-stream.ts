@@ -1,4 +1,4 @@
-import type { CompositionFrames } from "./composition-render";
+import type { CompositionFrames } from './composition-render';
 
 /** One-frame rendezvous between a serial browser timeline and its consumer.
  * Independent layers can run concurrently, but each glyph history stays serial.
@@ -23,6 +23,7 @@ export function compositionFrameStream(options: {
     fps: options.fps,
     timeOffset: options.timeOffset,
   };
+
   function start() {
     const controller = new AbortController(),
       signal = options.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal;
@@ -44,7 +45,7 @@ export function compositionFrameStream(options: {
       request = undefined;
       wake?.();
     };
-    signal.addEventListener("abort", abort, { once: true });
+    signal.addEventListener('abort', abort, { once: true });
     const task = options
       .produce(async (frame, data) => {
         while (!request) {
@@ -56,7 +57,7 @@ export function compositionFrameStream(options: {
         }
         signal.throwIfAborted();
         if (frame < request.frame) return;
-        if (frame !== request.frame) throw Error("Graphics stream frame clock mismatch");
+        if (frame !== request.frame) throw Error('Graphics stream frame clock mismatch');
         last = frame;
         pixels = data;
         const pending = request;
@@ -79,11 +80,11 @@ export function compositionFrameStream(options: {
       .finally(() => {
         finished = true;
         if (request) {
-          failure ??= Error("Graphics stream ended before requested frame");
+          failure ??= Error('Graphics stream ended before requested frame');
           request.reject(failure);
           request = undefined;
         }
-        signal.removeEventListener("abort", abort);
+        signal.removeEventListener('abort', abort);
         wake?.();
       });
     return {
@@ -94,27 +95,28 @@ export function compositionFrameStream(options: {
         signal.throwIfAborted();
         if (failure) throw failure;
         if (frame === last && pixels) return Promise.resolve(pixels);
-        if (finished) throw Error("Graphics stream ended before requested frame");
-        if (request) throw Error("Graphics stream already reading a frame");
+        if (finished) throw Error('Graphics stream ended before requested frame');
+        if (request) throw Error('Graphics stream already reading a frame');
         return new Promise<Buffer>((resolve, reject) => {
           request = { frame, resolve, reject };
           wake?.();
         });
       },
       async stop() {
-        controller.abort(Error("Graphics stream closed"));
+        controller.abort(Error('Graphics stream closed'));
         wake?.();
         await task;
       },
       task,
     };
   }
+
   receipt.stream = {
     width: options.width,
     height: options.height,
     async readFrame(frame) {
-      if (closed) throw Error("Graphics stream is closed");
-      if (!Number.isSafeInteger(frame) || frame < 0) throw Error("Invalid graphics stream frame");
+      if (closed) throw Error('Graphics stream is closed');
+      if (!Number.isSafeInteger(frame) || frame < 0) throw Error('Invalid graphics stream frame');
       const n = Math.min(frame, options.count - 1);
       if (state && n < state.last) {
         await state.stop();

@@ -3,41 +3,41 @@
 // prepare). Production dependencies come from a throwaway `pnpm install --prod --node-linker=hoisted` tree in a temp
 // directory, because the repository installs packages/film with pnpm's isolated linker while the packaged runtime
 // needs a flat, symlink-free node_modules. Files are hard-linked, not copied.
-import { execFileSync } from "node:child_process";
-import { copyFileSync, linkSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, linkSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
-const source = join(root, "packages", "film");
-const target = join(root, "release", "film");
-const runtime = join(root, ".local-data", "film-package-runtime");
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const source = join(root, 'packages', 'film');
+const target = join(root, 'release', 'film');
+const runtime = join(root, '.local-data', 'film-package-runtime');
 
 /* npm pack runs "prepare" (Studio's UI build) even on a dry run; its JSON follows the build's own output */
-const packed = execFileSync("npm", ["pack", "--dry-run", "--json"], { cwd: source, encoding: "utf8" });
-const [pack] = JSON.parse(packed.slice(packed.indexOf("\n[") + 1));
+const packed = execFileSync('npm', ['pack', '--dry-run', '--json'], { cwd: source, encoding: 'utf8' });
+const [pack] = JSON.parse(packed.slice(packed.indexOf('\n[') + 1));
 
 /* Throwaway flat production tree, installed from the film package's own lockfile. */
 rmSync(runtime, { recursive: true, force: true });
 mkdirSync(runtime, { recursive: true });
-copyFileSync(join(source, "package.json"), join(runtime, "package.json"));
-copyFileSync(join(source, "pnpm-lock.yaml"), join(runtime, "pnpm-lock.yaml"));
+copyFileSync(join(source, 'package.json'), join(runtime, 'package.json'));
+copyFileSync(join(source, 'pnpm-lock.yaml'), join(runtime, 'pnpm-lock.yaml'));
 execFileSync(
-  "pnpm",
+  'pnpm',
   [
-    "--dir",
+    '--dir',
     runtime,
-    "--ignore-workspace",
-    "install",
-    "--prod",
-    "--ignore-scripts",
-    "--frozen-lockfile",
-    "--node-linker=hoisted",
+    '--ignore-workspace',
+    'install',
+    '--prod',
+    '--ignore-scripts',
+    '--frozen-lockfile',
+    '--node-linker=hoisted',
   ],
-  { cwd: root, stdio: "inherit" },
+  { cwd: root, stdio: 'inherit' },
 );
-const runtimeModules = join(runtime, "node_modules");
-for (const bookkeeping of [".pnpm", ".modules.yaml", ".pnpm-workspace-state-v1.json"])
+const runtimeModules = join(runtime, 'node_modules');
+for (const bookkeeping of ['.pnpm', '.modules.yaml', '.pnpm-workspace-state-v1.json'])
   rmSync(join(runtimeModules, bookkeeping), { recursive: true, force: true });
 
 rmSync(target, { recursive: true, force: true });
@@ -65,7 +65,7 @@ const dependencies = readdirSync(runtimeModules).length;
 rmSync(runtime, { recursive: true, force: true });
 
 const files = pack.files.length + runtimeFiles;
-const megabytes = Number(execFileSync("du", ["-sk", target], { encoding: "utf8" }).split("\t")[0]) / 1024;
+const megabytes = Number(execFileSync('du', ['-sk', target], { encoding: 'utf8' }).split('\t')[0]) / 1024;
 console.log(
   JSON.stringify({
     staged: relative(root, target),
@@ -74,4 +74,4 @@ console.log(
     megabytes: Math.round(megabytes),
   }),
 );
-statSync(join(target, "studio", "ui", "dist", "index.html")); // the UI must be in the published set
+statSync(join(target, 'studio', 'ui', 'dist', 'index.html')); // the UI must be in the published set

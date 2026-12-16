@@ -1,6 +1,6 @@
 // Official payment method brand marks (bundled inline so zero third-party requests fail),
 // synced with openkino-platform/src/payment-icons.ts.
-export type PaymentMethodKey = "alipay" | "wechatPay" | "visa" | "mastercard" | "applePay" | "googlePay";
+export type PaymentMethodKey = 'alipay' | 'wechatPay' | 'visa' | 'mastercard' | 'applePay' | 'googlePay';
 
 export const PAYMENT_METHOD_ORDER: readonly {
   key: PaymentMethodKey;
@@ -8,12 +8,12 @@ export const PAYMENT_METHOD_ORDER: readonly {
   labelZh: string;
   labelEn: string;
 }[] = [
-  { key: "alipay", square: true, labelZh: "支付宝", labelEn: "Alipay" },
-  { key: "wechatPay", square: true, labelZh: "微信支付", labelEn: "WeChat Pay" },
-  { key: "visa", square: false, labelZh: "Visa", labelEn: "Visa" },
-  { key: "mastercard", square: false, labelZh: "Mastercard", labelEn: "Mastercard" },
-  { key: "applePay", square: false, labelZh: "Apple Pay", labelEn: "Apple Pay" },
-  { key: "googlePay", square: false, labelZh: "Google Pay", labelEn: "Google Pay" },
+  { key: 'alipay', square: true, labelZh: '支付宝', labelEn: 'Alipay' },
+  { key: 'wechatPay', square: true, labelZh: '微信支付', labelEn: 'WeChat Pay' },
+  { key: 'visa', square: false, labelZh: 'Visa', labelEn: 'Visa' },
+  { key: 'mastercard', square: false, labelZh: 'Mastercard', labelEn: 'Mastercard' },
+  { key: 'applePay', square: false, labelZh: 'Apple Pay', labelEn: 'Apple Pay' },
+  { key: 'googlePay', square: false, labelZh: 'Google Pay', labelEn: 'Google Pay' },
 ] as const;
 
 export const PAYMENT_ICONS: Record<PaymentMethodKey, string> = {

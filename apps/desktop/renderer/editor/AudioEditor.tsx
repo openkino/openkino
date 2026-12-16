@@ -1,14 +1,14 @@
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import type { DesktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
-import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
-import { useEffect, useRef, useState } from "react";
-import { LoaderCircle } from "lucide-react";
-import { derivedMediaCommand, validAudioTrim } from "../../../../packages/shared/media/media-edits";
-import type { CanvasNode, Project } from "../../../../packages/shared/ipc/types";
-import type { Dispatch } from "../App";
-import { registerProjectDraft } from "../canvas/draft-registry";
-import { Modal, uid } from "../canvas/ui";
-import "./audio-editor.css";
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import type { DesktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
+import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
+import { useEffect, useRef, useState } from 'react';
+import { LoaderCircle } from 'lucide-react';
+import { derivedMediaCommand, validAudioTrim } from '../../../../packages/shared/media/media-edits';
+import type { CanvasNode, Project } from '../../../../packages/shared/ipc/types';
+import type { Dispatch } from '../App';
+import { registerProjectDraft } from '../canvas/draft-registry';
+import { Modal, uid } from '../canvas/ui';
+import './audio-editor.css';
 
 export function AudioEditor({
   project,
@@ -27,13 +27,13 @@ export function AudioEditor({
   const [source] = useState(() => ({ projectId: project.id, nodeId: node.id, assetId: node.assetId! }));
   const [asset] = useState(() => project.assets[source.assetId]);
   const [duration, setDuration] = useState(asset?.duration ?? 0);
-  const [start, setStart] = useState("0"),
+  const [start, setStart] = useState('0'),
     [end, setEnd] = useState(String(duration));
   const range = { in: start.trim() ? Number(start) : NaN, out: end.trim() ? Number(end) : NaN };
   const valid = validAudioTrim(range, duration);
   const [playing, setPlaying] = useState(false),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState('');
   const audioRef = useRef<HTMLAudioElement>(null),
     dialogRef = useRef<HTMLElement>(null);
   const pending = useRef(false),
@@ -49,7 +49,7 @@ export function AudioEditor({
       alive.current = false;
       if (audio) {
         audio.pause();
-        audio.removeAttribute("src");
+        audio.removeAttribute('src');
         audio.load();
       }
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
@@ -90,62 +90,62 @@ export function AudioEditor({
       await audio.play();
       if (alive.current) setPlaying(true);
     } catch {
-      if (alive.current) setError(t("mediaTrim.audioPlayback"));
+      if (alive.current) setError(t('mediaTrim.audioPlayback'));
     }
   };
   const finish = async () => {
     if (pending.current || !asset || !valid) return;
     pending.current = true;
-    const release = registerProjectDraft(source.projectId, "audio-editor-apply:" + uid(), async () => false);
+    const release = registerProjectDraft(source.projectId, 'audio-editor-apply:' + uid(), async () => false);
     setBusy(true);
-    setError("");
+    setError('');
     audioRef.current?.pause();
     setPlaying(false);
     try {
       const result = await window.studio.trimAudio({ assetId: source.assetId, projectId: source.projectId, ...range });
       const fresh = await window.studio.loadProject();
       if (!alive.current) {
-        notify({ id: "mediaTrim.audioUnattached" });
+        notify({ id: 'mediaTrim.audioUnattached' });
         return;
       }
       const command = derivedMediaCommand(
         fresh,
         source,
         result,
-        t("mediaTrim.clipName", { start: range.in, end: range.out }),
+        t('mediaTrim.clipName', { start: range.in, end: range.out }),
       );
       const saved = await dispatch(command, { projectId: fresh.id, revision: fresh.revision });
-      if (!saved) throw new Error(t("mediaTrim.audioSourceChanged"));
-      notify({ id: "mediaTrim.audioSaved" });
+      if (!saved) throw new Error(t('mediaTrim.audioSourceChanged'));
+      notify({ id: 'mediaTrim.audioSaved' });
       if (alive.current) onClose();
     } catch (cause) {
-      if (alive.current) setError(String(cause).replace(/^Error: /, ""));
+      if (alive.current) setError(String(cause).replace(/^Error: /, ''));
     } finally {
       release();
       pending.current = false;
       if (alive.current) setBusy(false);
     }
   };
-  if (!asset || asset.kind !== "audio") return null;
+  if (!asset || asset.kind !== 'audio') return null;
   return (
     <Modal
-      title={t("mediaTrim.audioTitle")}
+      title={t('mediaTrim.audioTitle')}
       onClose={() => {
         if (!busy) onClose();
       }}
     >
       <section
-        className="audio-editor"
+        className='audio-editor'
         ref={dialogRef}
         tabIndex={-1}
         onPointerDown={event => event.stopPropagation()}
         onWheel={event => event.stopPropagation()}
         onKeyDown={event => {
           event.stopPropagation();
-          if (event.key === "Escape" && !pending.current) onClose();
-          if (event.key === "Tab") {
+          if (event.key === 'Escape' && !pending.current) onClose();
+          if (event.key === 'Tab') {
             const controls = [
-              ...event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled),input:not(:disabled)"),
+              ...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled)'),
             ];
             const first = controls[0],
               last = controls.at(-1);
@@ -170,26 +170,26 @@ export function AudioEditor({
         }}
       >
         <button
-          type="button"
-          className="audio-editor-close"
-          aria-label={t("mediaTrim.closeAudio")}
+          type='button'
+          className='audio-editor-close'
+          aria-label={t('mediaTrim.closeAudio')}
           disabled={busy}
           onClick={onClose}
         />
         <p
-          className="audio-editor-source"
-          title={t("mediaTrim.audioDuration", { name: node.title, duration: duration.toFixed(3) })}
+          className='audio-editor-source'
+          title={t('mediaTrim.audioDuration', { name: node.title, duration: duration.toFixed(3) })}
         >
           {node.title}
         </p>
         <audio
           ref={audioRef}
           src={resolveMediaUrl(asset.url)}
-          preload="metadata"
+          preload='metadata'
           onTimeUpdate={stopAtBoundary}
           onPause={() => setPlaying(false)}
           onEnded={() => setPlaying(false)}
-          onError={() => setError(t("mediaTrim.audioPlayback"))}
+          onError={() => setError(t('mediaTrim.audioPlayback'))}
           onLoadedMetadata={event => {
             const actual = event.currentTarget.duration;
             if (Number.isFinite(actual) && actual > 0 && actual < duration) {
@@ -198,7 +198,7 @@ export function AudioEditor({
             }
           }}
         />
-        <div className="audio-editor-selection" aria-label={t("mediaTrim.audioSelection")}>
+        <div className='audio-editor-selection' aria-label={t('mediaTrim.audioSelection')}>
           {valid && (
             <span
               style={{
@@ -208,14 +208,14 @@ export function AudioEditor({
             />
           )}
         </div>
-        <div className="audio-editor-boundaries">
+        <div className='audio-editor-boundaries'>
           <label>
-            {t("mediaTrim.audioStartLabel")}
+            {t('mediaTrim.audioStartLabel')}
             <input
-              aria-label={t("mediaTrim.audioStart")}
-              type="number"
-              step="0.001"
-              min="0"
+              aria-label={t('mediaTrim.audioStart')}
+              type='number'
+              step='0.001'
+              min='0'
               max={duration}
               value={start}
               disabled={busy}
@@ -226,12 +226,12 @@ export function AudioEditor({
             />
           </label>
           <label>
-            {t("mediaTrim.audioEndLabel")}
+            {t('mediaTrim.audioEndLabel')}
             <input
-              aria-label={t("mediaTrim.audioEnd")}
-              type="number"
-              step="0.001"
-              min="0"
+              aria-label={t('mediaTrim.audioEnd')}
+              type='number'
+              step='0.001'
+              min='0'
               max={duration}
               value={end}
               disabled={busy}
@@ -242,25 +242,25 @@ export function AudioEditor({
             />
           </label>
         </div>
-        {!valid && <p className="audio-editor-hint">{t("mediaTrim.audioRangeHelp")}</p>}
-        {error && <p role="alert">{error}</p>}
+        {!valid && <p className='audio-editor-hint'>{t('mediaTrim.audioRangeHelp')}</p>}
+        {error && <p role='alert'>{error}</p>}
         <footer>
-          <button className="audio-editor-secondary" disabled={!valid || busy} onClick={() => void play()}>
-            {playing ? t("mediaTrim.pausePreview") : t("mediaTrim.playRange")}
+          <button className='audio-editor-secondary' disabled={!valid || busy} onClick={() => void play()}>
+            {playing ? t('mediaTrim.pausePreview') : t('mediaTrim.playRange')}
           </button>
           <button
-            className="audio-editor-primary"
-            title={valid ? t("mediaTrim.saveWav", { duration: (range.out - range.in).toFixed(3) }) : undefined}
+            className='audio-editor-primary'
+            title={valid ? t('mediaTrim.saveWav', { duration: (range.out - range.in).toFixed(3) }) : undefined}
             disabled={!valid || busy}
             onClick={() => void finish()}
           >
             {busy ? (
               <>
-                <LoaderCircle size={16} className="spin" />
-                {t("mediaTrim.audioWorking")}
+                <LoaderCircle size={16} className='spin' />
+                {t('mediaTrim.audioWorking')}
               </>
             ) : (
-              t("mediaTrim.saveAudio")
+              t('mediaTrim.saveAudio')
             )}
           </button>
         </footer>

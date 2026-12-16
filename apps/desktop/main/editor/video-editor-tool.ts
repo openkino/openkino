@@ -1,14 +1,14 @@
 // The Agent's editing tools: edit nodes on the canvas, each a film folder edited through Studio (packages/film).
 // Reads and writes go through the same FilmHost routes the editor page uses, so the Agent and the user share one film.
-import { z } from "zod";
-import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { canvasNodeLink } from "../../../../packages/shared/domain/canvas-link";
-import type { CreateFromNodesOptions } from "./edit-nodes";
-import type { EditorSelection } from "./film-editor-view";
-import type { FilmOp } from "./film-host";
+import { z } from 'zod';
+import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { canvasNodeLink } from '../../../../packages/shared/domain/canvas-link';
+import type { CreateFromNodesOptions } from './edit-nodes';
+import type { EditorSelection } from './film-editor-view';
+import type { FilmOp } from './film-host';
 
 export type ToolResult = {
-  content: Array<{ type: "text"; text: string } | { type: "image"; mimeType: string; data: string }>;
+  content: Array<{ type: 'text'; text: string } | { type: 'image'; mimeType: string; data: string }>;
   isError?: boolean;
   structuredContent?: Record<string, unknown>;
 };
@@ -68,7 +68,7 @@ export interface VideoEditorToolHost {
 const nodeId = z.string().min(1).max(200);
 const editNodeId = nodeId
   .optional()
-  .describe("Edit node to work on. Omit to use the one the user has open, or the only edit node in the project.");
+  .describe('Edit node to work on. Omit to use the one the user has open, or the only edit node in the project.');
 const webpageTargetSchema = z.object({
   editNodeId: nodeId,
   nodeId,
@@ -81,31 +81,31 @@ export const editNodeToolSchemas = {
     .object({
       category: z
         .enum([
-          "all",
-          "text",
-          "transition",
-          "transitions",
-          "effect",
-          "effects",
-          "layer",
-          "layers",
-          "filter",
-          "filters",
-          "sticker",
-          "stickers",
-          "sound",
-          "sounds",
-          "music",
+          'all',
+          'text',
+          'transition',
+          'transitions',
+          'effect',
+          'effects',
+          'layer',
+          'layers',
+          'filter',
+          'filters',
+          'sticker',
+          'stickers',
+          'sound',
+          'sounds',
+          'music',
         ])
-        .default("text")
+        .default('text')
         .describe(
-          "Component category: text (editable titles, name cards, lower thirds, chapter & end cards), transition, effect, layer, sticker, sound, or all.",
+          'Component category: text (editable titles, name cards, lower thirds, chapter & end cards), transition, effect, layer, sticker, sound, or all.',
         ),
       query: z
         .string()
         .max(100)
         .optional()
-        .describe("Optional search keyword (e.g. lower, chapter, end, title, bubble)."),
+        .describe('Optional search keyword (e.g. lower, chapter, end, title, bubble).'),
       limit: z.number().int().min(1).max(100).default(40).optional(),
     })
     .strict(),
@@ -115,9 +115,9 @@ export const editNodeToolSchemas = {
       itemPath: z
         .string()
         .regex(/^openfilm\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_.-]+)+$/)
-        .refine(v => !v.includes(".."), "Invalid path")
+        .refine(v => !v.includes('..'), 'Invalid path')
         .describe(
-          "Built-in component path returned by list_edit_library, e.g. openfilm/text/lower-simple or openfilm/text/chapter.",
+          'Built-in component path returned by list_edit_library, e.g. openfilm/text/lower-simple or openfilm/text/chapter.',
         ),
     })
     .strict(),
@@ -126,9 +126,9 @@ export const editNodeToolSchemas = {
       nodeIds: z.array(nodeId).min(1).max(500),
       title: z.string().min(1).max(200).optional(),
       order: z
-        .enum(["input", "spatial"])
-        .default("spatial")
-        .describe("Media order: spatial canvas reading order (default), or the order of nodeIds as supplied."),
+        .enum(['input', 'spatial'])
+        .default('spatial')
+        .describe('Media order: spatial canvas reading order (default), or the order of nodeIds as supplied.'),
       compositionWidth: z
         .number()
         .int()
@@ -146,7 +146,7 @@ export const editNodeToolSchemas = {
         .max(7680)
         .multipleOf(2)
         .optional()
-        .describe("Film height in pixels (even), with compositionWidth."),
+        .describe('Film height in pixels (even), with compositionWidth.'),
       unplacedNodeIds: z
         .array(nodeId)
         .max(500)
@@ -164,12 +164,12 @@ export const editNodeToolSchemas = {
       base: z
         .string()
         .regex(/^[0-9a-f]{16}$/)
-        .describe("rev from read_edit (or the last apply_edit) the ops were planned against."),
+        .describe('rev from read_edit (or the last apply_edit) the ops were planned against.'),
       ops: z
         .array(z.object({ op: z.string() }).passthrough())
         .min(1)
         .max(500)
-        .describe("Studio ops, applied in order as one edit."),
+        .describe('Studio ops, applied in order as one edit.'),
     })
     .strict(),
   export_edit: z.object({ editNodeId }).strict(),
@@ -224,16 +224,16 @@ export function editorToolCatalog(): Tool[] {
   return Object.entries(editNodeToolSchemas).map(([name, schema]) => ({
     name,
     description: editNodeToolDescriptions[name as EditNodeToolName],
-    inputSchema: z.toJSONSchema(schema, { target: "draft-7", io: "input" }) as Tool["inputSchema"],
+    inputSchema: z.toJSONSchema(schema, { target: 'draft-7', io: 'input' }) as Tool['inputSchema'],
   }));
 }
 
 export function editorToolWrites(name: string): boolean {
-  return !["list_edits", "list_edit_library", "read_edit"].includes(name);
+  return !['list_edits', 'list_edit_library', 'read_edit'].includes(name);
 }
 
 const text = (value: unknown): ToolResult => ({
-  content: [{ type: "text", text: JSON.stringify(value) }],
+  content: [{ type: 'text', text: JSON.stringify(value) }],
   structuredContent: value as Record<string, unknown>,
 });
 
@@ -252,7 +252,7 @@ export function resolveEditNode(host: VideoEditorToolHost, projectId: string, re
   if (edits.length === 1) return edits[0].nodeId;
   if (!edits.length)
     throw new Error(
-      "这个项目还没有剪辑节点。先用 create_from_nodes 创建剪辑节点，再用 read_edit → apply_edit → export_edit。",
+      '这个项目还没有剪辑节点。先用 create_from_nodes 创建剪辑节点，再用 read_edit → apply_edit → export_edit。',
     );
   throw new Error(
     `项目里有 ${edits.length} 个剪辑节点，用户没有打开任何一个。剪一条新片子先用 create_from_nodes 新建剪辑节点，不要改动已有剪辑；只有用户明确要改某个已有剪辑时才传它的 editNodeId：${JSON.stringify(edits.map(({ nodeId, title }) => ({ nodeId, title })))}`,
@@ -270,7 +270,7 @@ function withEditNodeContext(
   const deepLink = canvasNodeLink(projectId, editNodeId);
   return {
     ...result,
-    content: [...result.content, { type: "text", text: `剪辑节点：[${title}](${deepLink})（nodeId=${editNodeId}）` }],
+    content: [...result.content, { type: 'text', text: `剪辑节点：[${title}](${deepLink})（nodeId=${editNodeId}）` }],
     ...(result.structuredContent
       ? { structuredContent: { ...result.structuredContent, editNode: { nodeId: editNodeId, title, deepLink } } }
       : {}),
@@ -288,47 +288,41 @@ export async function runEditorTool(
   signal.throwIfAborted();
   if (!(name in editNodeToolSchemas)) throw new Error(`没有这个剪辑工具：${name}`);
   const tool = name as EditNodeToolName;
-  if (tool === "list_edits") return text({ edits: host.listEdits(projectId) });
-  if (tool === "list_edit_library") {
-    if (!host.listLibrary) throw new Error("此宿主未提供剪辑器内置组件库");
+  if (tool === 'list_edits') return text({ edits: host.listEdits(projectId) });
+  if (tool === 'list_edit_library') {
+    if (!host.listLibrary) throw new Error('此宿主未提供剪辑器内置组件库');
     const parsed = editNodeToolSchemas.list_edit_library.parse(input ?? {});
     return text(await host.listLibrary(parsed));
   }
-  if (tool === "create_from_nodes") {
+  if (tool === 'create_from_nodes') {
     const { nodeIds, ...options } = editNodeToolSchemas.create_from_nodes.parse(input ?? {});
     const created = await host.createFromNodes(projectId, nodeIds, options);
     host.agentFocus?.(projectId, created.nodeId);
     return withEditNodeContext(host, projectId, created.nodeId, text(created));
   }
-  if (tool === "capture_webpage_still" || tool === "render_webpage_video") {
-    if (!validateWebpageWrite) throw new Error("此宿主无法渲染网页");
+  if (tool === 'capture_webpage_still' || tool === 'render_webpage_video') {
+    if (!validateWebpageWrite) throw new Error('此宿主无法渲染网页');
     const request = editNodeToolSchemas[tool].parse(input);
     const target = resolveEditNode(host, projectId, request.editNodeId);
     host.agentFocus?.(projectId, target);
     const made =
-      tool === "capture_webpage_still"
-        ? await host.captureWebpageStill!(
-            projectId,
-            target,
-            request as WebpageStillRequest,
-            signal,
-            validateWebpageWrite,
-          )
+      tool === 'capture_webpage_still'
+        ? await host.captureWebpageStill!(projectId, target, request, signal, validateWebpageWrite)
         : await host.renderWebpageVideo!(projectId, target, request, signal, validateWebpageWrite);
     return withEditNodeContext(host, projectId, target, text(made));
   }
   const args = editNodeToolSchemas[tool].parse(input ?? {}) as { editNodeId?: string } & Record<string, any>;
   const target = resolveEditNode(host, projectId, args.editNodeId);
   if (editorToolWrites(tool)) host.agentFocus?.(projectId, target);
-  if (tool === "add_canvas_media")
+  if (tool === 'add_canvas_media')
     return withEditNodeContext(
       host,
       projectId,
       target,
       text(await host.addCanvasMedia(projectId, target, args.nodeIds)),
     );
-  if (tool === "add_edit_library_item") {
-    if (!host.addLibraryItem) throw new Error("此宿主未提供剪辑器内置组件库");
+  if (tool === 'add_edit_library_item') {
+    if (!host.addLibraryItem) throw new Error('此宿主未提供剪辑器内置组件库');
     return withEditNodeContext(
       host,
       projectId,
@@ -336,19 +330,19 @@ export async function runEditorTool(
       text(await host.addLibraryItem(projectId, target, args.itemPath)),
     );
   }
-  if (tool === "read_edit") {
+  if (tool === 'read_edit') {
     const film = await host.readFilm(projectId, target);
     const editorSelection = host.editorSelection?.(projectId, target);
     return withEditNodeContext(host, projectId, target, text(editorSelection ? { ...film, editorSelection } : film));
   }
-  if (tool === "apply_edit")
+  if (tool === 'apply_edit')
     return withEditNodeContext(
       host,
       projectId,
       target,
       text(await host.applyOps(projectId, target, args.base, args.ops as FilmOp[])),
     );
-  if (tool === "export_edit")
+  if (tool === 'export_edit')
     return withEditNodeContext(host, projectId, target, text(await host.exportFilm(projectId, target)));
   await host.open(projectId, target);
   return withEditNodeContext(host, projectId, target, text({ opened: target }));

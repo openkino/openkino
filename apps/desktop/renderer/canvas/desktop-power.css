@@ -34,10 +34,10 @@
   background: #fff;
   transition: transform 150ms;
 }
-.desktop-power-switch[aria-checked="true"] .desktop-power-switch-track {
+.desktop-power-switch[aria-checked='true'] .desktop-power-switch-track {
   background: var(--ok-primary);
 }
-.desktop-power-switch[aria-checked="true"] .desktop-power-switch-track > span {
+.desktop-power-switch[aria-checked='true'] .desktop-power-switch-track > span {
   transform: translateX(16px);
 }
 .desktop-power-error {

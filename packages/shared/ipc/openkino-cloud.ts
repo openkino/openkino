@@ -1,7 +1,7 @@
-import { openkinoCatalog, openkinoCatalogDescription } from "../models/openkino-catalog";
+import { openkinoCatalog, openkinoCatalogDescription } from '../models/openkino-catalog';
 
 interface OpenkinoCloud {
-  readonly id: "openkino";
+  readonly id: 'openkino';
   readonly label: string;
   readonly defaultBaseUrl: string;
   readonly defaultChatModels: readonly {
@@ -57,7 +57,7 @@ interface OpenkinoCloud {
     specEn?: string;
     specZh?: string;
     creditsPerTrack: number;
-    unit: "second" | "1k_chars" | "track";
+    unit: 'second' | '1k_chars' | 'track';
     listUsdPerTrack?: number;
     officialUsdPerTrack?: number | null;
     officialNoteEn?: string;
@@ -67,12 +67,12 @@ interface OpenkinoCloud {
 }
 
 export const openkinoCloud: OpenkinoCloud = {
-  id: "openkino",
-  label: "OpenKino Cloud",
-  defaultBaseUrl: "https://desktop.openkino.app/v1",
+  id: 'openkino',
+  label: 'OpenKino Cloud',
+  defaultBaseUrl: 'https://desktop.openkino.app/v1',
   get defaultChatModels() {
     return openkinoCatalog()
-      .data.filter(m => m.kind === "chat")
+      .data.filter(m => m.kind === 'chat')
       .map(m => ({
         id: m.id,
         name: m.name,
@@ -97,13 +97,13 @@ export const openkinoCloud: OpenkinoCloud = {
   },
   get defaultImageModels() {
     return openkinoCatalog()
-      .data.filter(m => m.kind === "image")
+      .data.filter(m => m.kind === 'image')
       .map(m => ({
         id: `openkino/${m.id}`,
         name: m.name,
         ...(m.vendor ? { vendor: m.vendor } : {}),
-        specEn: openkinoCatalogDescription(m, "en"),
-        specZh: openkinoCatalogDescription(m, "zh"),
+        specEn: openkinoCatalogDescription(m, 'en'),
+        specZh: openkinoCatalogDescription(m, 'zh'),
         creditsPerImage: m.credits_per_image!,
         ...(m.list_usd_per_image !== undefined ? { listUsdPerImage: m.list_usd_per_image } : {}),
         ...(m.official_usd_per_image !== undefined ? { officialUsdPerImage: m.official_usd_per_image } : {}),
@@ -114,13 +114,13 @@ export const openkinoCloud: OpenkinoCloud = {
   },
   get defaultVideoModels() {
     return openkinoCatalog()
-      .data.filter(m => m.kind === "video")
+      .data.filter(m => m.kind === 'video')
       .map(m => ({
         id: `openkino/${m.id}`,
         name: m.name,
         ...(m.vendor ? { vendor: m.vendor } : {}),
-        specEn: openkinoCatalogDescription(m, "en"),
-        specZh: openkinoCatalogDescription(m, "zh"),
+        specEn: openkinoCatalogDescription(m, 'en'),
+        specZh: openkinoCatalogDescription(m, 'zh'),
         defaultDuration: m.capabilities!.default_duration_sec!,
         maxDuration: m.capabilities!.max_duration_sec ?? m.max_duration_sec,
         creditsPerSecond: m.credits_per_second!,
@@ -133,14 +133,14 @@ export const openkinoCloud: OpenkinoCloud = {
   },
   get defaultAudioModels() {
     return openkinoCatalog()
-      .data.filter(m => m.kind === "audio")
+      .data.filter(m => m.kind === 'audio')
       .map(m => {
         const unit =
-          m.billing_unit === "second" || m.credits_per_second !== undefined
-            ? ("second" as const)
-            : m.billing_unit === "1k_chars" || m.credits_per_1k_chars !== undefined
-              ? ("1k_chars" as const)
-              : ("track" as const);
+          m.billing_unit === 'second' || m.credits_per_second !== undefined
+            ? ('second' as const)
+            : m.billing_unit === '1k_chars' || m.credits_per_1k_chars !== undefined
+              ? ('1k_chars' as const)
+              : ('track' as const);
         const listUsdPerTrack = m.list_usd_per_generation ?? m.list_usd_per_1k_chars ?? m.list_usd_per_second;
         const officialUsdPerTrack =
           m.official_usd_per_generation !== undefined
@@ -152,8 +152,8 @@ export const openkinoCloud: OpenkinoCloud = {
           id: `openkino/${m.id}`,
           name: m.name,
           ...(m.vendor ? { vendor: m.vendor } : {}),
-          specEn: openkinoCatalogDescription(m, "en"),
-          specZh: openkinoCatalogDescription(m, "zh"),
+          specEn: openkinoCatalogDescription(m, 'en'),
+          specZh: openkinoCatalogDescription(m, 'zh'),
           creditsPerTrack: (m.credits_per_generation ?? m.credits_per_1k_chars ?? m.credits_per_second)!,
           unit,
           ...(listUsdPerTrack !== undefined ? { listUsdPerTrack } : {}),
@@ -168,7 +168,7 @@ export const openkinoCloud: OpenkinoCloud = {
 
 export function parseOpenkinoModelId(model: string): { upstreamModel: string } | null {
   const trimmed = model.trim();
-  if (!trimmed.startsWith("openkino/")) return null;
-  const upstreamModel = trimmed.slice("openkino/".length).trim();
+  if (!trimmed.startsWith('openkino/')) return null;
+  const upstreamModel = trimmed.slice('openkino/'.length).trim();
   return upstreamModel ? { upstreamModel } : null;
 }

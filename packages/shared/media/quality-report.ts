@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 const finite = z.number().finite(),
   positive = finite.positive(),
@@ -16,7 +16,7 @@ export const qualityTempoSchema = z
     downbeat: finite,
     subdivision: positive
       .optional()
-      .describe("Grid divisions per beat, default 1; e.g. 2 for half-beat cuts. Caller/style chooses the grid."),
+      .describe('Grid divisions per beat, default 1; e.g. 2 for half-beat cuts. Caller/style chooses the grid.'),
   })
   .strict();
 export const qualityAlignmentSchema = z
@@ -24,7 +24,7 @@ export const qualityAlignmentSchema = z
     ...qualityNodeTarget.shape,
     songShiftSeconds: finite
       .optional()
-      .describe("Explicit shift for a repeated chorus: measured reference time + this shift = target song time."),
+      .describe('Explicit shift for a repeated chorus: measured reference time + this shift = target song time.'),
   })
   .strict();
 export const qualityReportFields = {
@@ -32,7 +32,7 @@ export const qualityReportFields = {
     .object({ ...qualityNodeTarget.shape, assetId: z.string().min(1) })
     .strict()
     .describe(
-      "Persisted final video bound to this node. Asset must be its current displayed asset. No rendering or paid calls occur.",
+      'Persisted final video bound to this node. Asset must be its current displayed asset. No rendering or paid calls occur.',
     ),
   lyrics: z
     .union([z.string(), qualityNodeTarget])
@@ -43,23 +43,23 @@ export const qualityReportFields = {
   songAnalysis: qualityNodeTarget
     .optional()
     .describe(
-      "Persisted analyze_audio JSON with transcript.words in song seconds and optional sections. Detected beats are NEVER used as the cut grid.",
+      'Persisted analyze_audio JSON with transcript.words in song seconds and optional sections. Detected beats are NEVER used as the cut grid.',
     ),
   alignments: z
     .array(z.object({ shotId: z.string().min(1), ...qualityAlignmentSchema.shape }).strict())
     .optional()
     .describe(
-      "Versioned analyze_audio JSON per sung shot: audio alignment and/or visual lipSync with accepted curves + native inner-lip contours/PTS. Source assetId must match the shot. Audio reference time = source time + offsetSeconds + songShiftSeconds; may instead use shot.alignment. Missing/ambiguous/low-confidence audio stays unknown. lipClosures independently tests relative aperture at ORIGINAL p/b/m onsets; correlation lag/status is not used to invent closure or visual synchrony.",
+      'Versioned analyze_audio JSON per sung shot: audio alignment and/or visual lipSync with accepted curves + native inner-lip contours/PTS. Source assetId must match the shot. Audio reference time = source time + offsetSeconds + songShiftSeconds; may instead use shot.alignment. Missing/ambiguous/low-confidence audio stays unknown. lipClosures independently tests relative aperture at ORIGINAL p/b/m onsets; correlation lag/status is not used to invent closure or visual synchrony.',
     ),
   tempo: qualityTempoSchema
     .optional()
     .describe(
-      "Confirmed generator/song BPM and downbeat in SONG seconds, not detected beats; overrides composition.quality.tempo.",
+      'Confirmed generator/song BPM and downbeat in SONG seconds, not detected beats; overrides composition.quality.tempo.',
     ),
   sections: z
     .array(qualitySectionSchema)
     .optional()
-    .describe("Section boundaries in SONG seconds; fallback composition.quality.sections, then songAnalysis.sections."),
+    .describe('Section boundaries in SONG seconds; fallback composition.quality.sections, then songAnalysis.sections.'),
   pacing: z
     .array(
       z
@@ -70,7 +70,7 @@ export const qualityReportFields = {
           bands: z
             .array(nonnegative)
             .optional()
-            .describe("Caller-supplied increasing shot-length band edges in seconds."),
+            .describe('Caller-supplied increasing shot-length band edges in seconds.'),
           minBands: positive.int().optional(),
           minSectionSeconds: nonnegative.default(0),
         })
@@ -78,7 +78,7 @@ export const qualityReportFields = {
     )
     .optional()
     .describe(
-      "Style-owned pacing table. Whole shot durations grouped by shot start; boundary-clipped sections are unknown, with separate overlap/clipped statistics. No global aesthetic limits.",
+      'Style-owned pacing table. Whole shot durations grouped by shot start; boundary-clipped sections are unknown, with separate overlap/clipped statistics. No global aesthetic limits.',
     ),
   thresholds: z
     .object({
@@ -89,7 +89,7 @@ export const qualityReportFields = {
         .int()
         .optional()
         .describe(
-          "Allowed total EOF/flat-source-map held frames; omitted means inventory only, so authored freeze frames are not automatically rejected.",
+          'Allowed total EOF/flat-source-map held frames; omitted means inventory only, so authored freeze frames are not automatically rejected.',
         ),
       lipClosures: z
         .object({
@@ -101,7 +101,7 @@ export const qualityReportFields = {
         .strict()
         .optional()
         .describe(
-          "p/b/m ORIGINAL lyric word onsets, ±windowFrames on output grid. Closed iff minimum usable inner-lip aperture <= supplied shot quantile. Minimum sample count and dynamic range are caller-supplied; incomplete window/flat or missing Vision evidence stays unknown. Relative closure only, not phoneme-sync certification.",
+          'p/b/m ORIGINAL lyric word onsets, ±windowFrames on output grid. Closed iff minimum usable inner-lip aperture <= supplied shot quantile. Minimum sample count and dynamic range are caller-supplied; incomplete window/flat or missing Vision evidence stays unknown. Relative closure only, not phoneme-sync certification.',
         ),
       alignmentConfidence: finite.min(0).max(1).optional(),
       lufs: finite.optional(),
@@ -113,7 +113,7 @@ export const qualityReportFields = {
         .strict()
         .optional()
         .describe(
-          "Output-pixel margins for content. Explicit data-quality-role=fullFrame uses full-frame bounds including stroke/scale peaks. Decoration excluded. Unmarked content measured conservatively and warned; padded alpha captures detect clipping.",
+          'Output-pixel margins for content. Explicit data-quality-role=fullFrame uses full-frame bounds including stroke/scale peaks. Decoration excluded. Unmarked content measured conservatively and warned; padded alpha captures detect clipping.',
         ),
       encoding: z
         .object({
@@ -136,18 +136,18 @@ export const qualityReportOptionsSchema = z
   .superRefine((v, ctx) => {
     for (const [i, row] of (v.pacing ?? []).entries())
       if (row.bands?.some((b, j) => j > 0 && b <= row.bands![j - 1]))
-        ctx.addIssue({ code: "custom", path: ["pacing", i, "bands"], message: "Band edges must increase" });
+        ctx.addIssue({ code: 'custom', path: ['pacing', i, 'bands'], message: 'Band edges must increase' });
     if ((v.thresholds.lufs === undefined) !== (v.thresholds.lufsTolerance === undefined))
-      ctx.addIssue({ code: "custom", path: ["thresholds", "lufs"], message: "Supply lufs and lufsTolerance together" });
+      ctx.addIssue({ code: 'custom', path: ['thresholds', 'lufs'], message: 'Supply lufs and lufsTolerance together' });
     for (const [i, row] of (v.pacing ?? []).entries())
       if (row.minBands && !row.bands?.length)
         ctx.addIssue({
-          code: "custom",
-          path: ["pacing", i, "bands"],
-          message: "minBands requires explicit band edges",
+          code: 'custom',
+          path: ['pacing', i, 'bands'],
+          message: 'minBands requires explicit band edges',
         });
     if (v.thresholds.lra && v.thresholds.lra.max < v.thresholds.lra.min)
-      ctx.addIssue({ code: "custom", path: ["thresholds", "lra"], message: "Invalid LRA range" });
+      ctx.addIssue({ code: 'custom', path: ['thresholds', 'lra'], message: 'Invalid LRA range' });
   });
 export type QualityOptions = z.infer<typeof qualityReportOptionsSchema>;
 export type QualityEvidence = {
@@ -163,7 +163,7 @@ export type QualityMetric = {
   id: string;
   value: unknown;
   threshold: unknown;
-  status: "pass" | "fail" | "unknown";
+  status: 'pass' | 'fail' | 'unknown';
   method: string;
   violations: QualityEvidence[];
   reason?: string;
@@ -184,13 +184,13 @@ export const qualityBindingSchema = z
   .strict();
 export type QualityBinding = z.infer<typeof qualityBindingSchema>;
 export type QualityReport = {
-  kind: "openkino-quality-report";
+  kind: 'openkino-quality-report';
   schemaVersion: 1;
   createdAt: string;
   binding: QualityBinding;
   inputManifestHash: string;
   parameters: QualityOptions;
-  measurement: { engine: "quality-report-v1"; ffmpegVersion: string };
+  measurement: { engine: 'quality-report-v1'; ffmpegVersion: string };
   scope: {
     songStart: number;
     songEnd: number;
@@ -200,7 +200,7 @@ export type QualityReport = {
     clock: { offset: number; status: string; source: string; reason?: string };
   };
   metrics: QualityMetric[];
-  verdict: "fail" | "needs_review" | "machine_checks_passed";
-  visualReview: "pending";
-  humanComparableToReference: "pending";
+  verdict: 'fail' | 'needs_review' | 'machine_checks_passed';
+  visualReview: 'pending';
+  humanComparableToReference: 'pending';
 };

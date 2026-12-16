@@ -111,7 +111,7 @@
   opacity: 0.55;
   cursor: default;
 }
-.subject-picker-card[aria-pressed="true"] {
+.subject-picker-card[aria-pressed='true'] {
   border-color: var(--ok-n150);
 }
 .subject-picker-preview {

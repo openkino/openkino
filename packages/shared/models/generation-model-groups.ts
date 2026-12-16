@@ -1,9 +1,9 @@
-import { openkinoModelSpec } from "./openkino-models";
-import { localCliOf } from "../media/local-cli-media";
-import { localTextOwner } from "./text-models";
+import { openkinoModelSpec } from './openkino-models';
+import { localCliOf } from '../media/local-cli-media';
+import { localTextOwner } from './text-models';
 // Menu organisation for the node composer's model picker: use-case groups,
 // vendor (maker, not channel) and the channel tag shown at the end of a row.
-export type GenerationMenuKind = "image" | "video" | "audio" | "text";
+export type GenerationMenuKind = 'image' | 'video' | 'audio' | 'text';
 /** Hosted vendors come from the platform catalog, so any key is possible. */
 export type GenerationVendorKey = string;
 export interface GenerationVendor {
@@ -18,67 +18,67 @@ interface MenuModel {
 }
 
 export const MODEL_USE_GROUPS: Record<GenerationMenuKind, readonly string[]> = {
-  video: ["视频生成", "视频编辑", "画质增强", "数字人与口型", "配乐"],
-  image: ["图片生成", "图片编辑", "画质增强"],
-  audio: ["配音", "音乐", "音效", "音频处理"],
-  text: ["文本模型"],
+  video: ['视频生成', '视频编辑', '画质增强', '数字人与口型', '配乐'],
+  image: ['图片生成', '图片编辑', '画质增强'],
+  audio: ['配音', '音乐', '音效', '音频处理'],
+  text: ['文本模型'],
 };
 
 export function modelUseGroup(kind: string, id: string): string {
   const v = id.toLowerCase();
-  if (kind === "video") {
-    if (/topaz|seedvr/.test(v)) return "画质增强";
-    if (/omnihuman|avatar4|heygen.*(translate|lipsync)/.test(v)) return "数字人与口型";
-    if (/sonilo/.test(v)) return "配乐";
-    if (/seed-dubbing|omni.*edit|extend|reframe|sam-?3|background-removal/.test(v)) return "视频编辑";
-    return "视频生成";
+  if (kind === 'video') {
+    if (/topaz|seedvr/.test(v)) return '画质增强';
+    if (/omnihuman|avatar4|heygen.*(translate|lipsync)/.test(v)) return '数字人与口型';
+    if (/sonilo/.test(v)) return '配乐';
+    if (/seed-dubbing|omni.*edit|extend|reframe|sam-?3|background-removal/.test(v)) return '视频编辑';
+    return '视频生成';
   }
-  if (kind === "image") {
-    if (/topaz/.test(v)) return "画质增强";
-    if (/layerize|background|expand/.test(v)) return "图片编辑";
-    return "图片生成";
+  if (kind === 'image') {
+    if (/topaz/.test(v)) return '画质增强';
+    if (/layerize|background|expand/.test(v)) return '图片编辑';
+    return '图片生成';
   }
-  if (kind === "audio") {
-    if (/clean-audio|audio-isolation|seed-stems/.test(v)) return "音频处理";
-    if (/sound-effects|sfx|suno-sounds/.test(v)) return "音效";
-    if (/stable-audio|music|mureka|suno/.test(v)) return "音乐";
-    return "配音";
+  if (kind === 'audio') {
+    if (/clean-audio|audio-isolation|seed-stems/.test(v)) return '音频处理';
+    if (/sound-effects|sfx|suno-sounds/.test(v)) return '音效';
+    if (/stable-audio|music|mureka|suno/.test(v)) return '音乐';
+    return '配音';
   }
-  return "文本模型";
+  return '文本模型';
 }
 
 const VENDORS: [RegExp, GenerationVendor][] = [
   [
     /seedvr|omnihuman|seedance|seedream|seed-(?:dubbing|voice|stems)|doubao|bytedance/,
-    { key: "bytedance", name: "字节跳动" },
+    { key: 'bytedance', name: '字节跳动' },
   ],
-  [/google|veo|gemini|nano-banana|^local\/antigravity\//, { key: "google", name: "Google" }],
-  [/kling/, { key: "kling", name: "可灵" }],
-  [/minimax/, { key: "minimax", name: "MiniMax" }],
-  [/^local\/claude\/|claude|anthropic|\b(?:opus|sonnet|haiku|fable)\b/, { key: "anthropic", name: "Anthropic" }],
-  [/openai|gpt|codex|^o[134](?:-|$)/, { key: "openai", name: "OpenAI" }],
-  [/deepseek/, { key: "deepseek", name: "DeepSeek" }],
-  [/qwen/, { key: "qwen", name: "Qwen" }],
-  [/grok|xai/, { key: "xai", name: "xAI" }],
-  [/kimi|moonshot/, { key: "kimi", name: "Moonshot AI" }],
-  [/glm|zhipu|chatglm/, { key: "zhipu", name: "智谱" }],
-  [/heygen/, { key: "heygen", name: "HeyGen" }],
-  [/elevenlabs/, { key: "elevenlabs", name: "ElevenLabs" }],
-  [/topaz/, { key: "topaz", name: "Topaz Labs" }],
-  [/bria/, { key: "bria", name: "Bria" }],
-  [/sam-?3|muse-|llama|meta/, { key: "meta", name: "Meta" }],
-  [/flux/, { key: "bfl", name: "Black Forest Labs" }],
-  [/stable-audio/, { key: "stability", name: "Stability AI" }],
-  [/mureka/, { key: "mureka", name: "Mureka" }],
-  [/suno/, { key: "suno", name: "Suno" }],
-  [/veed/, { key: "veed", name: "VEED" }],
-  [/sonilo/, { key: "sonilo", name: "Sonilo" }],
-  [/wan-?\d|happywan|alibaba\//, { key: "alibaba", name: "阿里巴巴" }],
-  [/magi-/, { key: "sandai", name: "Sand AI" }],
-  [/vidu/, { key: "vidu", name: "Vidu" }],
+  [/google|veo|gemini|nano-banana|^local\/antigravity\//, { key: 'google', name: 'Google' }],
+  [/kling/, { key: 'kling', name: '可灵' }],
+  [/minimax/, { key: 'minimax', name: 'MiniMax' }],
+  [/^local\/claude\/|claude|anthropic|\b(?:opus|sonnet|haiku|fable)\b/, { key: 'anthropic', name: 'Anthropic' }],
+  [/openai|gpt|codex|^o[134](?:-|$)/, { key: 'openai', name: 'OpenAI' }],
+  [/deepseek/, { key: 'deepseek', name: 'DeepSeek' }],
+  [/qwen/, { key: 'qwen', name: 'Qwen' }],
+  [/grok|xai/, { key: 'xai', name: 'xAI' }],
+  [/kimi|moonshot/, { key: 'kimi', name: 'Moonshot AI' }],
+  [/glm|zhipu|chatglm/, { key: 'zhipu', name: '智谱' }],
+  [/heygen/, { key: 'heygen', name: 'HeyGen' }],
+  [/elevenlabs/, { key: 'elevenlabs', name: 'ElevenLabs' }],
+  [/topaz/, { key: 'topaz', name: 'Topaz Labs' }],
+  [/bria/, { key: 'bria', name: 'Bria' }],
+  [/sam-?3|muse-|llama|meta/, { key: 'meta', name: 'Meta' }],
+  [/flux/, { key: 'bfl', name: 'Black Forest Labs' }],
+  [/stable-audio/, { key: 'stability', name: 'Stability AI' }],
+  [/mureka/, { key: 'mureka', name: 'Mureka' }],
+  [/suno/, { key: 'suno', name: 'Suno' }],
+  [/veed/, { key: 'veed', name: 'VEED' }],
+  [/sonilo/, { key: 'sonilo', name: 'Sonilo' }],
+  [/wan-?\d|happywan|alibaba\//, { key: 'alibaba', name: '阿里巴巴' }],
+  [/magi-/, { key: 'sandai', name: 'Sand AI' }],
+  [/vidu/, { key: 'vidu', name: 'Vidu' }],
 ];
 
-export function modelVendor(id: string, label = ""): GenerationVendor | undefined {
+export function modelVendor(id: string, label = ''): GenerationVendor | undefined {
   const v = id.toLowerCase();
   return (
     VENDORS.find(([pattern]) => pattern.test(v))?.[1] ??
@@ -87,24 +87,24 @@ export function modelVendor(id: string, label = ""): GenerationVendor | undefine
 }
 
 export function modelRoute(provider: string, id: string): string | undefined {
-  if (provider === "local_cli") return localCliOf(id)?.label ?? localTextOwner(id);
-  return provider === "openkino" ? "OpenKino" : undefined;
+  if (provider === 'local_cli') return localCliOf(id)?.label ?? localTextOwner(id);
+  return provider === 'openkino' ? 'OpenKino' : undefined;
 }
 
 /** Drops channel/vendor affixes from catalog labels; keeps the capability note. */
 export function modelDisplayName(label: string): string {
   return (
     label
-      .replace(/^(Google|Gemini) · /, "")
-      .replace(/ · (Google)$/, "")
+      .replace(/^(Google|Gemini) · /, '')
+      .replace(/ · (Google)$/, '')
       .trim() || label
   );
 }
 
-const VENDOR_ORDER: GenerationVendorKey[] = ["bytedance", "google", "kling", "minimax", "openai", "anthropic"];
+const VENDOR_ORDER: GenerationVendorKey[] = ['bytedance', 'google', 'kling', 'minimax', 'openai', 'anthropic'];
 
 export function groupGenerationModels<T extends MenuModel>(items: readonly T[]): { group: string; items: T[] }[] {
-  const kind = (items[0]?.kind ?? "text") as GenerationMenuKind;
+  const kind = (items[0]?.kind ?? 'text') as GenerationMenuKind;
   const order = MODEL_USE_GROUPS[kind] ?? [];
   const firstSeen = new Map<string, number>();
   items.forEach((item, index) => {
@@ -113,7 +113,7 @@ export function groupGenerationModels<T extends MenuModel>(items: readonly T[]):
   });
   const vendorRank = (item: T) => {
     const key = modelVendor(item.id, item.label)?.key ?? item.id;
-    const fixed = VENDOR_ORDER.indexOf(key as GenerationVendorKey);
+    const fixed = VENDOR_ORDER.indexOf(key);
     return fixed >= 0 ? fixed : VENDOR_ORDER.length + firstSeen.get(key)!;
   };
   const groups = new Map<string, T[]>();
@@ -142,9 +142,10 @@ export interface ModelCapabilityChips {
 
 export function modelReferenceRequirement(
   id: string,
-): { references: "images" | "multimodal" | "none"; minReferences: number } | undefined {
+): { references: 'images' | 'multimodal' | 'none'; minReferences: number } | undefined {
   const spec = openkinoModelSpec(id);
   if (spec) return { references: spec.references, minReferences: 0 };
+  return undefined;
 }
 
 /** Presentation-only capability summary from catalog metadata; unknown values are omitted. */
@@ -166,7 +167,7 @@ export function modelCapabilityChips(item: {
     fields?: readonly { key?: string; label?: string }[];
   } = item.capability ?? item;
   const resolutions = (source.resolutions ?? [])
-    .filter((value): value is string => typeof value === "string")
+    .filter((value): value is string => typeof value === 'string')
     .map(value => value.trim())
     .filter(value => /^(?:\d+(?:\.\d+)?)(?:k|p)$/i.test(value));
   const resolution = resolutions.length
@@ -174,7 +175,7 @@ export function modelCapabilityChips(item: {
         .sort((a, b) => {
           const n = (v: string) => {
             const m = v.match(/^(\d+(?:\.\d+)?)([kp])$/i)!;
-            return Number(m[1]) * (m[2].toLowerCase() === "k" ? 10000 : 1);
+            return Number(m[1]) * (m[2].toLowerCase() === 'k' ? 10000 : 1);
           };
           return n(b) - n(a);
         })[0]
@@ -182,10 +183,10 @@ export function modelCapabilityChips(item: {
     : undefined;
   // Images carry a placeholder duration and some endpoints allow fractional minimums; neither is worth a chip.
   const durations =
-    item.kind === "image"
+    item.kind === 'image'
       ? []
       : (source.durations ?? [])
-          .filter((value): value is number => typeof value === "number" && Number.isInteger(value) && value > 0)
+          .filter((value): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0)
           .sort((a, b) => a - b);
   const duration = durations.length
     ? durations[0] === durations[durations.length - 1]
@@ -194,7 +195,7 @@ export function modelCapabilityChips(item: {
     : undefined;
   const fields = source.fields ?? [];
   const audio =
-    fields.some(field => field.key === "generate_audio" || field.label?.includes("生成音频")) ||
+    fields.some(field => field.key === 'generate_audio' || field.label?.includes('生成音频')) ||
     item.input?.generate_audio === true ||
     (item.id ? openkinoModelSpec(item.id)?.defaultAudio === true : false);
   return {
@@ -218,7 +219,7 @@ export function modelInputBlocker(
 ): string | undefined {
   const inferred = item.id ? modelReferenceRequirement(item.id) : undefined;
   const localInferred =
-    inferred && item.id && (item.references === undefined || item.references === "multimodal") ? inferred : undefined;
+    inferred && item.id && (item.references === undefined || item.references === 'multimodal') ? inferred : undefined;
   const referenceType = localInferred?.references ?? item.references ?? inferred?.references;
   const required =
     localInferred?.minReferences ??
@@ -226,18 +227,18 @@ export function modelInputBlocker(
     item.capability?.minReferences ??
     inferred?.minReferences ??
     0;
-  if (required <= 0 || referenceType === "none" || referenceType === "multimodal") return undefined;
+  if (required <= 0 || referenceType === 'none' || referenceType === 'multimodal') return undefined;
   const kinds = references
     .map(reference => (reference.assetId ? assets[reference.assetId]?.kind : undefined))
     .filter(Boolean);
   const expected =
-    referenceType === "audio"
-      ? "audio"
-      : referenceType === "video"
-        ? "video"
-        : referenceType === "images" || referenceType === "first-frame"
-          ? "image"
+    referenceType === 'audio'
+      ? 'audio'
+      : referenceType === 'video'
+        ? 'video'
+        : referenceType === 'images' || referenceType === 'first-frame'
+          ? 'image'
           : undefined;
   if (!expected || kinds.includes(expected)) return undefined;
-  return expected === "image" ? "需要图片输入" : expected === "video" ? "需要视频输入" : "需要音频输入";
+  return expected === 'image' ? '需要图片输入' : expected === 'video' ? '需要视频输入' : '需要音频输入';
 }

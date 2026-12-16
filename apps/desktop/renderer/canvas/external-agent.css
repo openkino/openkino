@@ -19,11 +19,11 @@
   width: 16px;
   height: 16px;
 }
-.connected-agent-icon[data-brand="claude"] svg {
+.connected-agent-icon[data-brand='claude'] svg {
   fill: #d97757;
 }
-.connected-agent-icon[data-brand="openai"] svg,
-.connected-agent-icon[data-brand="grok"] svg {
+.connected-agent-icon[data-brand='openai'] svg,
+.connected-agent-icon[data-brand='grok'] svg {
   fill: #fff;
 }
 .connected-agent-dot {
@@ -119,10 +119,10 @@
   border-radius: 50%;
   background: #9298a2;
 }
-.external-agent-status[data-state="ready"] i {
+.external-agent-status[data-state='ready'] i {
   background: #83bd9d;
 }
-.external-agent-status[data-state="error"] i {
+.external-agent-status[data-state='error'] i {
   background: #e6a38c;
 }
 .external-agent-setup {
@@ -184,10 +184,10 @@ button.external-agent-client:hover:not(:disabled) {
   width: 18px;
   height: 18px;
 }
-.external-agent-client[data-brand="claude"] > svg {
+.external-agent-client[data-brand='claude'] > svg {
   fill: #d97757;
 }
-.external-agent-client:is([data-brand="openai"], [data-brand="grok"]) > svg {
+.external-agent-client:is([data-brand='openai'], [data-brand='grok']) > svg {
   fill: #fff;
 }
 .external-agent-client > span {
@@ -204,10 +204,10 @@ button.external-agent-client:hover:not(:disabled) {
 .external-agent-client small {
   font-size: 11px;
 }
-.external-agent-client[data-state="registered"] small {
+.external-agent-client[data-state='registered'] small {
   color: #83bd9d;
 }
-.external-agent-client:is([data-state="conflict"], [data-state="check_failed"]) small {
+.external-agent-client:is([data-state='conflict'], [data-state='check_failed']) small {
   color: #e6b17e;
 }
 .external-agent-client-notes {
@@ -313,12 +313,12 @@ button.external-agent-client:hover:not(:disabled) {
 .external-agent-help .local-agent-connect {
   margin-bottom: 8px;
 }
-.external-agent-help [role="status"] ul {
+.external-agent-help [role='status'] ul {
   margin: 8px 0;
   padding-left: 18px;
   line-height: 1.7;
 }
-.external-agent-help [role="status"] li p {
+.external-agent-help [role='status'] li p {
   margin: 0;
   color: #7d8590;
 }
@@ -416,25 +416,25 @@ button.external-agent-client:hover:not(:disabled) {
   border-radius: 4px;
   object-fit: contain;
 }
-.external-agent-client[data-state="connected"] small {
+.external-agent-client[data-state='connected'] small {
   color: #83bd9d;
 }
-.external-agent-client[data-state="expired"] small {
+.external-agent-client[data-state='expired'] small {
   color: #e6b17e;
 }
-.connector-tile > button.external-agent-client[data-state="coming-soon"],
-.external-agent-client[data-state="coming-soon"] {
+.connector-tile > button.external-agent-client[data-state='coming-soon'],
+.external-agent-client[data-state='coming-soon'] {
   opacity: 0.62;
   cursor: default;
   border-color: transparent;
   background: var(--ok-hover);
 }
-.connector-tile > button.external-agent-client[data-state="coming-soon"]:hover {
+.connector-tile > button.external-agent-client[data-state='coming-soon']:hover {
   border-color: transparent;
   background: var(--ok-hover);
   transform: none;
 }
-.external-agent-client[data-state="coming-soon"] small {
+.external-agent-client[data-state='coming-soon'] small {
   color: #8c939e;
 }
 .connector-disconnect {
@@ -551,7 +551,7 @@ button.external-agent-client:hover:not(:disabled) {
   background: rgba(59, 130, 246, 0.11);
   color: #ffffff;
 }
-.external-agent-content button.external-agent-logo-chip[data-copied="true"] {
+.external-agent-content button.external-agent-logo-chip[data-copied='true'] {
   border-color: rgba(52, 211, 153, 0.45);
   background: rgba(16, 185, 129, 0.14);
   color: #a7f3d0;

@@ -46,7 +46,7 @@
   opacity: 0.4;
   cursor: default;
 }
-.cutout-editor button[aria-pressed="true"] {
+.cutout-editor button[aria-pressed='true'] {
   background: var(--ok-n750);
   border-color: var(--ok-n350);
 }
@@ -142,7 +142,7 @@
   justify-content: space-between;
   gap: 8px;
 }
-.cutout-editor input[type="number"] {
+.cutout-editor input[type='number'] {
   width: 70px;
 }
 .cutout-editor input,
@@ -154,7 +154,7 @@
   padding: 5px;
   min-width: 0;
 }
-.cutout-editor input[type="range"] {
+.cutout-editor input[type='range'] {
   width: 110px;
   padding: 0;
 }
@@ -181,7 +181,7 @@
   min-width: 0;
   overflow: auto;
 }
-.cutout-editor [role="alert"] {
+.cutout-editor [role='alert'] {
   color: #ffb4a4;
 }
 .cutout-editor .cutout-save {
@@ -208,7 +208,7 @@
 .cutout-editor input.cutout-number {
   width: 70px;
 }
-.cutout-editor input[aria-invalid="true"] {
+.cutout-editor input[aria-invalid='true'] {
   border-color: #ef9c88;
 }
 .cutout-editor :is(strong, h2, h3) {

@@ -80,7 +80,7 @@
   color: var(--ok-primary-button-fg);
   background: var(--ok-primary-button-bg);
 }
-.node-recovery [role="alert"] {
+.node-recovery [role='alert'] {
   width: 100%;
   overflow-wrap: anywhere;
 }
@@ -112,13 +112,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.generation-error-panel [role="status"] {
+.generation-error-panel [role='status'] {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   line-height: 1.6;
 }
-.generation-error-panel [role="status"]:empty {
+.generation-error-panel [role='status']:empty {
   display: none;
 }
 .generation-error-shade {

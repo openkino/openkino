@@ -1,7 +1,7 @@
-import type { MediaAsset } from "../../../../packages/shared/ipc/types";
-import type { DownloadResult, HistoryDownloadResult } from "../../../../packages/shared/domain/downloads";
-import type { HistoryExportResolution } from "../canvas/history";
-import type { ProjectStore } from "../canvas/storage";
+import type { MediaAsset } from '../../../../packages/shared/ipc/types';
+import type { DownloadResult, HistoryDownloadResult } from '../../../../packages/shared/domain/downloads';
+import type { HistoryExportResolution } from '../canvas/history';
+import type { ProjectStore } from '../canvas/storage';
 import {
   prepareMediaExport,
   prepareMediaExportDestination,
@@ -10,7 +10,7 @@ import {
   type MediaExportDirectory,
   type MediaExportLocation,
   type MediaExportResult,
-} from "../media/media-export";
+} from '../media/media-export';
 
 export interface DownloadDialogs {
   choosePath(suggestedName: string): Promise<string | undefined>;
@@ -19,11 +19,12 @@ export interface DownloadDialogs {
 /** The exporter positively reported that no target was published. */
 export class DownloadNotCommitted extends Error {
   readonly code?: string;
+
   constructor(error: unknown) {
     super(error instanceof Error ? error.message : String(error), { cause: error });
-    this.name = "DownloadNotCommitted";
+    this.name = 'DownloadNotCommitted';
     this.code =
-      error && typeof error === "object" && "code" in error && typeof error.code === "string" ? error.code : undefined;
+      error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
   }
 }
 
@@ -31,8 +32,9 @@ export class DownloadNotCommitted extends Error {
  * not trusted to prevent duplicate dialogs or overlapping exports. */
 export class DesktopDownloads {
   private busy = false;
+
   constructor(
-    private readonly store: Pick<ProjectStore, "root" | "assetDirectory">,
+    private readonly store: Pick<ProjectStore, 'root' | 'assetDirectory'>,
     private readonly dialogs: DownloadDialogs,
   ) {}
 
@@ -42,7 +44,7 @@ export class DesktopDownloads {
     fileName: string | undefined,
     options: { signal: AbortSignal; validate: () => void },
   ): Promise<MediaExportResult> {
-    if (this.busy) throw new Error("另一个下载正在选择位置或写入，请等待完成。");
+    if (this.busy) throw new Error('另一个下载正在选择位置或写入，请等待完成。');
     this.busy = true;
     let submitted = false;
     try {
@@ -54,8 +56,8 @@ export class DesktopDownloads {
       options.validate();
       submitted = true;
       const result = await exportMedia(plan, destination.path, { destination, allowOverwrite: false, ...options });
-      if (result.status === "failed")
-        throw new DownloadNotCommitted(result.error?.message ?? "文件交付失败，未报告成功。");
+      if (result.status === 'failed')
+        throw new DownloadNotCommitted(result.error?.message ?? '文件交付失败，未报告成功。');
       return result;
     } catch (error) {
       throw submitted ? error : new DownloadNotCommitted(error);
@@ -70,7 +72,7 @@ export class DesktopDownloads {
     selectedPath?: string | MediaExportLocation,
     options?: { signal?: AbortSignal; validate?: () => void },
   ): Promise<MediaExportResult> {
-    if (this.busy) throw new Error("另一个下载正在选择位置或写入，请等待完成。");
+    if (this.busy) throw new Error('另一个下载正在选择位置或写入，请等待完成。');
     this.busy = true;
     let submitted = false;
     try {
@@ -78,7 +80,7 @@ export class DesktopDownloads {
       options?.validate?.();
       const plan = await prepareMediaExport(assets, this.store);
       const cancelled = (): MediaExportResult => ({
-        status: "cancelled",
+        status: 'cancelled',
         format: plan.format,
         filesExported: 0,
         exportedAssetIds: [],
@@ -86,11 +88,11 @@ export class DesktopDownloads {
         skipped: [...plan.skipped],
         warnings: [],
       });
-      const location = typeof selectedPath === "object" ? selectedPath : undefined;
+      const location = typeof selectedPath === 'object' ? selectedPath : undefined;
       const filePath =
         selectedPath === undefined
           ? await this.dialogs.choosePath(plan.suggestedName)
-          : typeof selectedPath === "string"
+          : typeof selectedPath === 'string'
             ? selectedPath
             : selectedPath.path;
       if (!filePath) return cancelled();
@@ -107,8 +109,8 @@ export class DesktopDownloads {
         signal: options?.signal,
         validate: options?.validate,
       });
-      if (result.status === "failed")
-        throw new DownloadNotCommitted(result.error?.message ?? "文件导出失败，未报告成功。");
+      if (result.status === 'failed')
+        throw new DownloadNotCommitted(result.error?.message ?? '文件导出失败，未报告成功。');
       return result;
     } catch (error) {
       throw submitted ? error : new DownloadNotCommitted(error);
@@ -120,10 +122,10 @@ export class DesktopDownloads {
 
 export function publicDownload(result: MediaExportResult): DownloadResult {
   return {
-    cancelled: result.status === "cancelled",
+    cancelled: result.status === 'cancelled',
     filesExported: result.filesExported,
     ...(result.path ? { path: result.path } : {}),
-    skippedCount: result.skipped.filter(item => item.reason !== "duplicate-source").length,
+    skippedCount: result.skipped.filter(item => item.reason !== 'duplicate-source').length,
     warnings: [...result.warnings],
   };
 }
@@ -136,20 +138,20 @@ export function historyDownloadResult(
 ): HistoryDownloadResult {
   const exported = new Set(result?.exportedAssetIds ?? []);
   const skipped = [...resolution.skipped];
-  if (result?.status === "exported") {
+  if (result?.status === 'exported') {
     for (const { selection, asset } of resolution.resolved) {
       if (exported.has(asset.id)) continue;
       const reason = result.skipped.find(item => item.assetId === asset.id)?.reason;
       skipped.push({
         selection,
-        reason: reason === "missing-file" ? "missing-file" : "unsafe-file",
+        reason: reason === 'missing-file' ? 'missing-file' : 'unsafe-file',
       });
     }
   }
   return {
     ...(result ? publicDownload(result) : { cancelled: false, filesExported: 0, skippedCount: 0, warnings: [] }),
     completedSelections:
-      result?.status === "exported"
+      result?.status === 'exported'
         ? resolution.resolved.filter(row => exported.has(row.asset.id)).map(row => row.selection)
         : [],
     skipped,

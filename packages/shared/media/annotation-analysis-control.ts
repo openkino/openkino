@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 export interface AnnotationAnalysisStart {
   projectId: string;
@@ -12,7 +12,7 @@ export interface AnnotationAnalysisStart {
 export interface AnnotationAnalysisStatus {
   runId: string;
   projectId: string;
-  state: "enabled" | "cancelled" | "budget_exhausted" | "error";
+  state: 'enabled' | 'cancelled' | 'budget_exhausted' | 'error';
   working: boolean;
   submittedCalls: number;
   reservedUSD: number;
@@ -41,5 +41,5 @@ export const analysisActivationSchema = z
     videoTimes: z.array(z.number().finite().min(0).max(86400)).min(1).max(4).optional(),
   })
   .strict()
-  .refine(v => v.perCallUSD <= v.maxCostUSD, "单次预算不能超过总预算");
+  .refine(v => v.perCallUSD <= v.maxCostUSD, '单次预算不能超过总预算');
 export type AnalysisActivation = z.infer<typeof analysisActivationSchema>;

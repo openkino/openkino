@@ -1,13 +1,13 @@
-import { lookup as defaultDnsLookup } from "node:dns/promises";
-import https, { type RequestOptions } from "node:https";
-import type { ClientRequest, IncomingMessage } from "node:http";
+import { lookup as defaultDnsLookup } from 'node:dns/promises';
+import https, { type RequestOptions } from 'node:https';
+import type { ClientRequest, IncomingMessage } from 'node:http';
 import {
   isLocalHost,
   safeFaviconMime,
   safeFaviconUrls,
   sanitizeInlineFaviconDataUrl,
   sniffRasterFaviconMime,
-} from "./app-browser-policy";
+} from './app-browser-policy';
 
 export const FAVICON_MAX_BYTES = 65_536;
 export const FAVICON_MAX_REDIRECTS = 3;
@@ -26,7 +26,7 @@ export type FetchFaviconOptions = {
   timeoutMs?: number;
 };
 
-type HopOutcome = { kind: "redirect"; location: string } | { kind: "data"; dataUrl: string } | { kind: "reject" };
+type HopOutcome = { kind: 'redirect'; location: string } | { kind: 'data'; dataUrl: string } | { kind: 'reject' };
 
 function fetchPinnedHttpsHop(
   target: URL,
@@ -45,40 +45,40 @@ function fetchPinnedHttpsHop(
     };
 
     const options: RequestOptions = {
-      protocol: "https:",
+      protocol: 'https:',
       hostname: target.hostname,
       port: target.port ? Number(target.port) : 443,
       path: `${target.pathname}${target.search}`,
-      method: "GET",
+      method: 'GET',
       agent: false,
       rejectUnauthorized: true,
       servername: target.hostname,
       headers: {
         Host: target.host,
-        Accept: "image/png,image/webp,image/x-icon,image/jpeg,image/gif,*/*;q=0.1",
-        "Accept-Encoding": "identity",
-        Connection: "close",
+        Accept: 'image/png,image/webp,image/x-icon,image/jpeg,image/gif,*/*;q=0.1',
+        'Accept-Encoding': 'identity',
+        Connection: 'close',
       },
       // Pin the TCP connection strictly to the already-validated non-local resolved IP
       // while preserving `servername` + `Host` for HTTPS certificate & SNI validation.
-      lookup: ((_hostname: string, opts: unknown, cb?: unknown) => {
-        const callback = (typeof opts === "function" ? opts : cb) as (
+      lookup: (_hostname: string, opts: unknown, cb?: unknown) => {
+        const callback = (typeof opts === 'function' ? opts : cb) as (
           err: NodeJS.ErrnoException | null,
           address: string | { address: string; family: number }[],
           family?: number,
         ) => void;
-        if (opts && typeof opts === "object" && (opts as { all?: boolean }).all) {
+        if (opts && typeof opts === 'object' && (opts as { all?: boolean }).all) {
           callback(null, [{ address: pinned.address, family: pinned.family }]);
           return;
         }
         callback(null, pinned.address, pinned.family);
-      }) as RequestOptions["lookup"],
+      },
     };
 
     let req: ClientRequest;
     const timer = setTimeout(() => {
       req?.destroy();
-      finish({ kind: "reject" });
+      finish({ kind: 'reject' });
     }, timeoutMs);
     timer.unref?.();
 
@@ -91,74 +91,74 @@ function fetchPinnedHttpsHop(
           res.resume();
           res.destroy();
           if (!loc) {
-            finish({ kind: "reject" });
+            finish({ kind: 'reject' });
             return;
           }
-          finish({ kind: "redirect", location: loc });
+          finish({ kind: 'redirect', location: loc });
           return;
         }
         if (status < 200 || status >= 300) {
           res.resume();
           res.destroy();
-          finish({ kind: "reject" });
+          finish({ kind: 'reject' });
           return;
         }
-        const ctHeader = res.headers["content-type"];
+        const ctHeader = res.headers['content-type'];
         const rawCt =
-          (Array.isArray(ctHeader) ? ctHeader[0] : (ctHeader ?? "")).split(";", 1)[0]?.trim().toLowerCase() ?? "";
+          (Array.isArray(ctHeader) ? ctHeader[0] : (ctHeader ?? '')).split(';', 1)[0]?.trim().toLowerCase() ?? '';
         const headerMime = safeFaviconMime(rawCt);
-        if (!headerMime && rawCt && rawCt !== "application/octet-stream" && rawCt !== "binary/octet-stream") {
+        if (!headerMime && rawCt && rawCt !== 'application/octet-stream' && rawCt !== 'binary/octet-stream') {
           res.resume();
           res.destroy();
-          finish({ kind: "reject" });
+          finish({ kind: 'reject' });
           return;
         }
-        const clHeader = res.headers["content-length"];
-        const cl = Number(Array.isArray(clHeader) ? clHeader[0] : (clHeader ?? "0"));
+        const clHeader = res.headers['content-length'];
+        const cl = Number(Array.isArray(clHeader) ? clHeader[0] : (clHeader ?? '0'));
         if (Number.isFinite(cl) && cl > maxBytes) {
           res.resume();
           res.destroy();
-          finish({ kind: "reject" });
+          finish({ kind: 'reject' });
           return;
         }
 
         const chunks: Buffer[] = [];
         let total = 0;
-        res.on("data", (chunk: Buffer | string) => {
+        res.on('data', (chunk: Buffer | string) => {
           if (settled) return;
-          const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+          const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
           total += buf.byteLength;
           if (total > maxBytes) {
             res.destroy();
             req.destroy();
-            finish({ kind: "reject" });
+            finish({ kind: 'reject' });
             return;
           }
           chunks.push(buf);
         });
-        res.on("end", () => {
+        res.on('end', () => {
           if (settled) return;
           if (total === 0) {
-            finish({ kind: "reject" });
+            finish({ kind: 'reject' });
             return;
           }
           const buf = Buffer.concat(chunks, total);
           const sniffed = sniffRasterFaviconMime(buf);
           if (!sniffed) {
-            finish({ kind: "reject" });
+            finish({ kind: 'reject' });
             return;
           }
-          finish({ kind: "data", dataUrl: `data:${sniffed};base64,${buf.toString("base64")}` });
+          finish({ kind: 'data', dataUrl: `data:${sniffed};base64,${buf.toString('base64')}` });
         });
-        res.on("error", () => finish({ kind: "reject" }));
-        res.on("aborted", () => finish({ kind: "reject" }));
+        res.on('error', () => finish({ kind: 'reject' }));
+        res.on('aborted', () => finish({ kind: 'reject' }));
       });
     } catch {
-      finish({ kind: "reject" });
+      finish({ kind: 'reject' });
       return;
     }
 
-    req.on("error", () => finish({ kind: "reject" }));
+    req.on('error', () => finish({ kind: 'reject' }));
     req.end();
   });
 }
@@ -185,7 +185,7 @@ export async function fetchSafeFaviconDataUrl(
   for (let hop = 0; hop <= maxRedirects; hop++) {
     const checked = safeFaviconUrls([current], own)[0] ?? null;
     if (!checked) return null;
-    if (checked.startsWith("data:")) return hop === 0 ? sanitizeInlineFaviconDataUrl(checked, maxBytes) : null;
+    if (checked.startsWith('data:')) return hop === 0 ? sanitizeInlineFaviconDataUrl(checked, maxBytes) : null;
 
     let target: URL;
     try {
@@ -193,7 +193,7 @@ export async function fetchSafeFaviconDataUrl(
     } catch {
       return null;
     }
-    if (target.protocol !== "https:") return null;
+    if (target.protocol !== 'https:') return null;
 
     let resolved: ResolvedAddress[];
     try {
@@ -209,8 +209,8 @@ export async function fetchSafeFaviconDataUrl(
     }
 
     const outcome = await fetchPinnedHttpsHop(target, resolved[0], httpsRequest, maxBytes, timeoutMs);
-    if (outcome.kind === "data") return outcome.dataUrl;
-    if (outcome.kind === "reject") return null;
+    if (outcome.kind === 'data') return outcome.dataUrl;
+    if (outcome.kind === 'reject') return null;
     if (hop === maxRedirects) return null;
     try {
       current = new URL(outcome.location, checked).href;

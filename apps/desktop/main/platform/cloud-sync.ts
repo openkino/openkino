@@ -1,12 +1,12 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import { sha256File } from "../app/file-sha256";
-import { createHash, randomUUID } from "node:crypto";
-import { gunzipSync, gzipSync } from "node:zlib";
-import { atomicWrite, type ProjectStore } from "../canvas/storage";
-import { installPortableProject } from "../canvas/portable-project";
-import { analysisReference } from "../generation/analysis-text";
-import type { Project } from "../../../../packages/shared/ipc/types";
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { sha256File } from '../app/file-sha256';
+import { createHash, randomUUID } from 'node:crypto';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { atomicWrite, type ProjectStore } from '../canvas/storage';
+import { installPortableProject } from '../canvas/portable-project';
+import { analysisReference } from '../generation/analysis-text';
+import type { Project } from '../../../../packages/shared/ipc/types';
 import {
   buildCloudSnapshotManifest,
   CLOUD_ANALYSIS_DIR,
@@ -14,11 +14,11 @@ import {
   snapshotToPortableProject,
   type CloudAssetFile,
   type CloudManifest,
-} from "../../../../packages/shared/domain/cloud-snapshot";
-import type { CloudTransport } from "./platform";
+} from '../../../../packages/shared/domain/cloud-snapshot';
+import type { CloudTransport } from './platform';
 
 export type CloudProgress = {
-  phase: "hash" | "check" | "upload" | "commit" | "publish" | "download" | "install" | "preview" | "optimize";
+  phase: 'hash' | 'check' | 'upload' | 'commit' | 'publish' | 'download' | 'install' | 'preview' | 'optimize';
   done: number;
   total: number;
   bytes: number;
@@ -43,25 +43,28 @@ const DEFAULT_MULTIPART_CONCURRENCY = 4;
 const DEFAULT_UPLOAD_CONCURRENCY = 6;
 const CHECK_BATCH = 1000;
 const MIME: Record<string, string> = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".webp": "image/webp",
-  ".gif": "image/gif",
-  ".mp4": "video/mp4",
-  ".mov": "video/quicktime",
-  ".webm": "video/webm",
-  ".mp3": "audio/mpeg",
-  ".wav": "audio/wav",
-  ".m4a": "audio/mp4",
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.webm': 'video/webm',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
 };
 const checkAbort = (signal?: AbortSignal) => {
-  if (signal?.aborted) throw new DOMException("云端操作已取消", "AbortError");
+  if (signal?.aborted) throw new DOMException('云端操作已取消', 'AbortError');
 };
 export class Semaphore {
   private active = 0;
+
   private readonly waiters: Array<() => void> = [];
+
   constructor(private readonly limit: number) {}
+
   async acquire(signal?: AbortSignal) {
     checkAbort(signal);
     if (this.active < this.limit) {
@@ -72,14 +75,14 @@ export class Semaphore {
     // so its slot can never be swallowed and a later upload never waits forever.
     await new Promise<void>((resolve, reject) => {
       const wake = () => {
-        signal?.removeEventListener("abort", onAbort);
+        signal?.removeEventListener('abort', onAbort);
         resolve();
       };
       const onAbort = () => {
         this.waiters.splice(this.waiters.indexOf(wake), 1);
-        reject(new DOMException("云端操作已取消", "AbortError"));
+        reject(new DOMException('云端操作已取消', 'AbortError'));
       };
-      signal?.addEventListener("abort", onAbort, { once: true });
+      signal?.addEventListener('abort', onAbort, { once: true });
       this.waiters.push(wake);
     });
     if (signal?.aborted) {
@@ -87,12 +90,14 @@ export class Semaphore {
       checkAbort(signal);
     }
   }
+
   release() {
     const next = this.waiters.shift();
     if (next) next();
     else this.active--;
   }
 }
+
 async function mapConcurrent<T>(items: T[], limit: number, task: (item: T) => Promise<void>, signal?: AbortSignal) {
   let next = 0;
   const worker = async () => {
@@ -105,6 +110,7 @@ async function mapConcurrent<T>(items: T[], limit: number, task: (item: T) => Pr
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 }
+
 /** Network errors (no HTTP status) on slow links can last several seconds; back off 1/2/4/8s before giving up. */
 async function retryTransport<T>(operation: () => Promise<T>, signal?: AbortSignal) {
   for (let attempt = 1; ; attempt++) {
@@ -120,12 +126,12 @@ async function retryTransport<T>(operation: () => Promise<T>, signal?: AbortSign
       if (attempt >= 5 || !retryable) throw error;
       await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(resolve, 1000 * 2 ** (attempt - 1));
-        if (signal && typeof signal.addEventListener === "function")
+        if (signal && typeof signal.addEventListener === 'function')
           signal.addEventListener(
-            "abort",
+            'abort',
             () => {
               clearTimeout(timer);
-              reject(new DOMException("云端操作已取消", "AbortError"));
+              reject(new DOMException('云端操作已取消', 'AbortError'));
             },
             { once: true },
           );
@@ -133,6 +139,7 @@ async function retryTransport<T>(operation: () => Promise<T>, signal?: AbortSign
     }
   }
 }
+
 /** Nodes that may carry analysis sidecar references, same set as portable export. */
 const analysisNodes = (project: Project) => [
   ...project.nodes,
@@ -141,11 +148,11 @@ const analysisNodes = (project: Project) => [
 ];
 
 async function readRange(file: string, offset: number, length: number) {
-  const handle = await fs.open(file, "r");
+  const handle = await fs.open(file, 'r');
   try {
     const buffer = Buffer.alloc(length);
     const { bytesRead } = await handle.read(buffer, 0, length, offset);
-    if (bytesRead !== length) throw new Error("素材在上传期间被修改，已停止同步");
+    if (bytesRead !== length) throw new Error('素材在上传期间被修改，已停止同步');
     return buffer;
   } finally {
     await handle.close();
@@ -157,10 +164,15 @@ async function readRange(file: string, offset: number, length: number) {
  * Local sync state is written only after the server accepted the snapshot. */
 export class CloudSync {
   readonly transport: CloudTransport;
+
   private readonly singlePutBytes: number;
+
   private readonly assetConcurrency: number;
+
   private readonly multipartConcurrency: number;
+
   private readonly uploadSemaphore: Semaphore;
+
   constructor(
     private readonly options: {
       dataRoot: string;
@@ -182,18 +194,20 @@ export class CloudSync {
   }
 
   private get root() {
-    return path.join(this.options.dataRoot, "cloud");
+    return path.join(this.options.dataRoot, 'cloud');
   }
+
   private stateFile(projectId: string) {
-    return path.join(this.root, "projects", encodeURIComponent(projectId) + ".json");
+    return path.join(this.root, 'projects', encodeURIComponent(projectId) + '.json');
   }
+
   private get cacheFile() {
-    return path.join(this.root, "hash-cache.json");
+    return path.join(this.root, 'hash-cache.json');
   }
 
   private async readState(projectId: string) {
     return fs
-      .readFile(this.stateFile(projectId), "utf8")
+      .readFile(this.stateFile(projectId), 'utf8')
       .then(text => JSON.parse(text) as SyncState)
       .catch(() => undefined);
   }
@@ -219,9 +233,11 @@ export class CloudSync {
   async setAutoSync(projectId: string, enabled: boolean) {
     await this.writeState(projectId, { autoSync: enabled, ...(enabled ? { lastAutoSyncError: undefined } : {}) });
   }
+
   async recordAutoSyncSuccess(projectId: string, at: number) {
     await this.writeState(projectId, { lastAutoSyncAt: at, lastAutoSyncError: undefined });
   }
+
   async recordAutoSyncFailure(projectId: string, error: string) {
     await this.writeState(projectId, { lastAutoSyncError: error });
   }
@@ -230,7 +246,7 @@ export class CloudSync {
     const { signal, onProgress } = options;
     checkAbort(signal);
     const cache: HashCache = await fs
-      .readFile(this.cacheFile, "utf8")
+      .readFile(this.cacheFile, 'utf8')
       .then(text => JSON.parse(text) as HashCache)
       .catch(() => ({}));
     const entries = new Map<string, Entry>();
@@ -259,14 +275,14 @@ export class CloudSync {
         }
         const ext = path.extname(asset.path).toLowerCase();
         files.set(asset.id, { hash: identity.hash, ext, bytes: identity.bytes });
-        add({ ...identity, file: asset.path, mime: MIME[ext] ?? "application/octet-stream" });
-        onProgress?.({ phase: "hash", done: ++hashed, total: assets.length, bytes: 0 });
+        add({ ...identity, file: asset.path, mime: MIME[ext] ?? 'application/octet-stream' });
+        onProgress?.({ phase: 'hash', done: ++hashed, total: assets.length, bytes: 0 });
       }
     } finally {
       await atomicWrite(this.cacheFile, cache).catch(() => undefined);
     }
     if (missing.length)
-      throw new Error(`有 ${missing.length} 个素材文件丢失，未同步：${missing.slice(0, 5).join("、")}`);
+      throw new Error(`有 ${missing.length} 个素材文件丢失，未同步：${missing.slice(0, 5).join('、')}`);
 
     // Analysis sidecars are referenced from node text by content hash; ship
     // them under analysis/<sha>.analysis.json exactly like portable export.
@@ -276,21 +292,21 @@ export class CloudSync {
       if (!ref) continue;
       const file = path.join(this.options.store.assetDirectory, ref.file);
       const identity = await identify(file);
-      if (!identity || identity.hash !== ref.sha256) throw new Error("分析结果文件丢失或已被修改，未同步");
-      add({ ...identity, file, mime: "application/json" });
+      if (!identity || identity.hash !== ref.sha256) throw new Error('分析结果文件丢失或已被修改，未同步');
+      add({ ...identity, file, mime: 'application/json' });
       node.text = JSON.stringify({ ...ref, file: `${CLOUD_ANALYSIS_DIR}/${ref.sha256}.analysis.json` }, null, 2);
     }
 
     const manifest = gzipSync(Buffer.from(JSON.stringify(buildCloudSnapshotManifest(snapshotProject, files))));
-    const manifestHash = createHash("sha256").update(manifest).digest("hex");
-    add({ hash: manifestHash, bytes: manifest.length, mime: "application/gzip", data: manifest });
+    const manifestHash = createHash('sha256').update(manifest).digest('hex');
+    add({ hash: manifestHash, bytes: manifest.length, mime: 'application/gzip', data: manifest });
 
     const all = [...entries.values()],
       absent = new Set<string>();
     // Asking the account which blobs it lacks is a network round trip per batch; report it, or the bar sits full on hashing.
     for (let i = 0; i < all.length; i += CHECK_BATCH) {
       checkAbort(signal);
-      onProgress?.({ phase: "check", done: i, total: all.length, bytes: 0 });
+      onProgress?.({ phase: 'check', done: i, total: all.length, bytes: 0 });
       const { missing: part } = await this.transport.checkBlobs(
         all.slice(i, i + CHECK_BATCH).map(entry => entry.hash),
         signal,
@@ -299,10 +315,10 @@ export class CloudSync {
     }
     const uploads = all.filter(entry => absent.has(entry.hash));
     const uploadedBytes = await this.uploadMany(uploads, signal, progress =>
-      onProgress?.({ phase: "upload", ...progress }),
+      onProgress?.({ phase: 'upload', ...progress }),
     );
 
-    onProgress?.({ phase: "commit", done: 0, total: 1, bytes: uploadedBytes });
+    onProgress?.({ phase: 'commit', done: 0, total: 1, bytes: uploadedBytes });
     checkAbort(signal);
     const { snapshot } = await this.transport.createSnapshot(
       {
@@ -336,7 +352,7 @@ export class CloudSync {
       await this.uploadSemaphore.acquire(signal);
       try {
         const body = entry.data ?? (await fs.readFile(entry.file!));
-        if (body.length !== entry.bytes) throw new Error("素材在上传期间被修改，已停止同步");
+        if (body.length !== entry.bytes) throw new Error('素材在上传期间被修改，已停止同步');
         await retryTransport(() => this.transport.putBlob(entry.hash, body, entry.mime, signal), signal);
       } finally {
         this.uploadSemaphore.release();
@@ -417,20 +433,20 @@ export class CloudSync {
     const { signal, onProgress } = options;
     checkAbort(signal);
     const detail = await this.transport.getSnapshot(snapshotId, signal);
-    const tmp = path.join(this.options.dataRoot, "tmp");
+    const tmp = path.join(this.options.dataRoot, 'tmp');
     await fs.mkdir(tmp, { recursive: true });
-    const stage = await fs.mkdtemp(path.join(tmp, "cloud-restore-"));
+    const stage = await fs.mkdtemp(path.join(tmp, 'cloud-restore-'));
     try {
       await fs.chmod(stage, 0o700);
       const fetchVerified = async (url: string, hash: string, relative: string) => {
         const file = path.join(stage, relative);
         await fs.mkdir(path.dirname(file), { recursive: true });
         if ((await this.transport.downloadTo(url, file, signal)) !== hash)
-          throw new Error("云端文件校验失败，已放弃恢复");
+          throw new Error('云端文件校验失败，已放弃恢复');
         return file;
       };
-      const manifestFile = await fetchVerified(detail.manifestUrl, detail.manifestHash, "manifest.gz");
-      const manifest = JSON.parse(gunzipSync(await fs.readFile(manifestFile)).toString("utf8")) as CloudManifest;
+      const manifestFile = await fetchVerified(detail.manifestUrl, detail.manifestHash, 'manifest.gz');
+      const manifest = JSON.parse(gunzipSync(await fs.readFile(manifestFile)).toString('utf8')) as CloudManifest;
       const { project, files } = snapshotToPortableProject(manifest);
       const urls = new Map(detail.blobs.map(blob => [blob.hash, blob.url]));
       const sidecars = analysisNodes(project).flatMap(node => {
@@ -447,14 +463,14 @@ export class CloudSync {
       for (const item of downloads) {
         checkAbort(signal);
         const url = urls.get(item.hash);
-        if (!url) throw new Error("云端快照缺少文件，无法恢复");
+        if (!url) throw new Error('云端快照缺少文件，无法恢复');
         await fetchVerified(url, item.hash, item.relativePath);
-        onProgress?.({ phase: "download", done: ++done, total: downloads.length, bytes: 0 });
+        onProgress?.({ phase: 'download', done: ++done, total: downloads.length, bytes: 0 });
       }
       project.name = restoredProjectName(project.name, new Date());
       const projectFile = path.join(stage, `${randomUUID()}.json`);
       await atomicWrite(projectFile, project);
-      onProgress?.({ phase: "install", done: 0, total: 1, bytes: 0 });
+      onProgress?.({ phase: 'install', done: 0, total: 1, bytes: 0 });
       const installed = await installPortableProject(projectFile, this.options.store, { signal });
       // Imports get a fresh local project id and ProjectStore.install resets its
       // revision to zero. Record that local revision as the clean baseline so

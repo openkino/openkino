@@ -1,6 +1,6 @@
-import type { CanvasNode, Command, GenerationTask, Project } from "../ipc/types";
+import type { CanvasNode, Command, GenerationTask, Project } from '../ipc/types';
 
-type BatchProject = Pick<Project, "nodes" | "edges" | "assets" | "tasks">;
+type BatchProject = Pick<Project, 'nodes' | 'edges' | 'assets' | 'tasks'>;
 
 export interface ResultBatch {
   task: GenerationTask;
@@ -16,8 +16,8 @@ export interface ResultBatch {
 function validBatch(project: BatchProject, task: GenerationTask): ResultBatch | undefined {
   const ids = task.resultNodeIds;
   if (
-    task.kind !== "image" ||
-    task.status !== "succeeded" ||
+    task.kind !== 'image' ||
+    task.status !== 'succeeded' ||
     !ids ||
     ids.length < 2 ||
     ids.length !== task.resultAssetIds.length ||
@@ -31,15 +31,15 @@ function validBatch(project: BatchProject, task: GenerationTask): ResultBatch | 
     const assetId = task.resultAssetIds[index];
     if (
       !node ||
-      node.kind !== "image" ||
+      node.kind !== 'image' ||
       node.stackId ||
       node.assetId !== assetId ||
-      project.assets[assetId]?.kind !== "image"
+      project.assets[assetId]?.kind !== 'image'
     )
       return;
     if (
       node.id !== task.nodeId &&
-      !project.edges.some(edge => edge.source === task.nodeId && edge.target === node.id && edge.role === "derived")
+      !project.edges.some(edge => edge.source === task.nodeId && edge.target === node.id && edge.role === 'derived')
     )
       return;
     members.push(node);
@@ -54,7 +54,7 @@ function validBatch(project: BatchProject, task: GenerationTask): ResultBatch | 
       JSON.stringify([
         reference.sourceNodeId,
         reference.role,
-        reference.sourceMemberId ?? "",
+        reference.sourceMemberId ?? '',
         reference.sourceOutputIndex ?? null,
       ]),
     ),
@@ -64,10 +64,10 @@ function validBatch(project: BatchProject, task: GenerationTask): ResultBatch | 
       edge =>
         hidden.has(edge.source) ||
         (hidden.has(edge.target) &&
-          (edge.role === "derived"
+          (edge.role === 'derived'
             ? edge.source !== task.nodeId
             : !frozenInputs.has(
-                JSON.stringify([edge.source, edge.role, edge.sourceMemberId ?? "", edge.sourceOutputIndex ?? null]),
+                JSON.stringify([edge.source, edge.role, edge.sourceMemberId ?? '', edge.sourceOutputIndex ?? null]),
               ))),
     )
   )
@@ -84,6 +84,7 @@ export function resultBatchForRoot(project: BatchProject, rootId: string): Resul
     const batch = validBatch(project, task);
     if (batch) return batch;
   }
+  return undefined;
 }
 
 /** A renderer-only projection; project nodes, edges and task receipts stay put. */
@@ -105,24 +106,24 @@ export function resultBatchProjection(project: BatchProject): {
 /** Primary is a presentation/default-reference choice, never a mutation of
  * output slot identity or the immutable result assets. */
 export function selectBatchPrimaryCommand(project: Project, rootId: string, index: number): Command {
-  if (!Number.isInteger(index)) throw new Error("主图序号无效");
+  if (!Number.isInteger(index)) throw new Error('主图序号无效');
   const batch = resultBatchForRoot(project, rootId);
-  if (!batch || index < 0 || index >= batch.members.length) throw new Error("生成结果已变化，请重新选择主图");
+  if (!batch || index < 0 || index >= batch.members.length) throw new Error('生成结果已变化，请重新选择主图');
   const byId = new Map(project.nodes.map(node => [node.id, node]));
   let current: CanvasNode | undefined = batch.root;
   const seen = new Set<string>();
   while (current) {
-    if (seen.has(current.id) || current.locked) throw new Error("节点或所属分组已锁定，不能设置主图");
+    if (seen.has(current.id) || current.locked) throw new Error('节点或所属分组已锁定，不能设置主图');
     seen.add(current.id);
     current = current.parentId ? byId.get(current.parentId) : undefined;
   }
   if (
     project.tasks.some(
       task =>
-        ["queued", "running"].includes(task.status) &&
+        ['queued', 'running'].includes(task.status) &&
         (task.nodeId === rootId || task.inputReferences?.some(reference => reference.sourceNodeId === rootId)),
     )
   )
-    throw new Error("下游仍在生成，请等待任务结束后再设置主图");
-  return { type: "patch_node", id: rootId, patch: { batchPrimaryIndex: index } };
+    throw new Error('下游仍在生成，请等待任务结束后再设置主图');
+  return { type: 'patch_node', id: rootId, patch: { batchPrimaryIndex: index } };
 }

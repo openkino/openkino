@@ -1,8 +1,8 @@
-import { createWriteStream } from "node:fs";
-import { mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
+import { createWriteStream } from 'node:fs';
+import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import {
   CLOUD_CONNECTORS,
   type CloudConnectorAccount,
@@ -11,10 +11,10 @@ import {
   type GoogleDriveFileEntry,
   type GoogleDrivePickedFile,
   type GoogleDrivePickerResult,
-} from "../../../../packages/shared/ipc/connectors";
-import type { Project } from "../../../../packages/shared/ipc/types";
-import { importCanvasFiles } from "../canvas/canvas-import-files";
-import type { ProjectStore } from "../canvas/storage";
+} from '../../../../packages/shared/ipc/connectors';
+import type { Project } from '../../../../packages/shared/ipc/types';
+import { importCanvasFiles } from '../canvas/canvas-import-files';
+import type { ProjectStore } from '../canvas/storage';
 
 const DEFAULT_POLL_INTERVAL_MS = 1_500;
 const DEFAULT_CONNECT_TIMEOUT_MS = 300_000;
@@ -22,12 +22,12 @@ const DEFAULT_PICKER_TIMEOUT_MS = 600_000;
 /** Must be a multiple of 256 KiB per Google Drive resumable upload protocol. */
 const DEFAULT_UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024;
 const MAX_CACHED_PICKED_FILES = 500;
-const GOOGLE_DRIVE_API_BASE = "https://www.googleapis.com/drive/v3";
-const GOOGLE_DRIVE_UPLOAD_BASE = "https://www.googleapis.com/upload/drive/v3";
+const GOOGLE_DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3';
+const GOOGLE_DRIVE_UPLOAD_BASE = 'https://www.googleapis.com/upload/drive/v3';
 
-export const GOOGLE_DRIVE_SCOPE = "drive.file";
+export const GOOGLE_DRIVE_SCOPE = 'drive.file';
 export const GOOGLE_DRIVE_SCOPE_NOTE =
-  "Only files you explicitly picked via Google Picker or created/uploaded by OpenKino are accessible under the drive.file scope (full Drive browsing is intentionally not granted).";
+  'Only files you explicitly picked via Google Picker or created/uploaded by OpenKino are accessible under the drive.file scope (full Drive browsing is intentionally not granted).';
 
 export class CloudConnectorError extends Error {
   constructor(
@@ -36,7 +36,7 @@ export class CloudConnectorError extends Error {
     readonly status?: number,
   ) {
     super(message);
-    this.name = "CloudConnectorError";
+    this.name = 'CloudConnectorError';
   }
 }
 
@@ -82,69 +82,69 @@ interface PickedFileStoreData {
 }
 
 const MIME_TO_EXT: Record<string, string> = {
-  "video/mp4": ".mp4",
-  "video/quicktime": ".mov",
-  "video/webm": ".webm",
-  "video/x-matroska": ".mkv",
-  "image/png": ".png",
-  "image/jpeg": ".jpg",
-  "image/webp": ".webp",
-  "image/gif": ".gif",
-  "image/avif": ".avif",
-  "image/svg+xml": ".svg",
-  "image/heic": ".heic",
-  "audio/mpeg": ".mp3",
-  "audio/mp3": ".mp3",
-  "audio/wav": ".wav",
-  "audio/x-wav": ".wav",
-  "audio/mp4": ".m4a",
-  "audio/x-m4a": ".m4a",
-  "audio/ogg": ".ogg",
-  "audio/flac": ".flac",
-  "application/pdf": ".pdf",
-  "text/plain": ".txt",
-  "text/markdown": ".md",
-  "text/html": ".html",
-  "application/json": ".json",
+  'video/mp4': '.mp4',
+  'video/quicktime': '.mov',
+  'video/webm': '.webm',
+  'video/x-matroska': '.mkv',
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+  'image/avif': '.avif',
+  'image/svg+xml': '.svg',
+  'image/heic': '.heic',
+  'audio/mpeg': '.mp3',
+  'audio/mp3': '.mp3',
+  'audio/wav': '.wav',
+  'audio/x-wav': '.wav',
+  'audio/mp4': '.m4a',
+  'audio/x-m4a': '.m4a',
+  'audio/ogg': '.ogg',
+  'audio/flac': '.flac',
+  'application/pdf': '.pdf',
+  'text/plain': '.txt',
+  'text/markdown': '.md',
+  'text/html': '.html',
+  'application/json': '.json',
 };
 
 const EXT_TO_MIME: Record<string, string> = {
-  ".mp4": "video/mp4",
-  ".mov": "video/quicktime",
-  ".m4v": "video/mp4",
-  ".webm": "video/webm",
-  ".mkv": "video/x-matroska",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".webp": "image/webp",
-  ".gif": "image/gif",
-  ".avif": "image/avif",
-  ".svg": "image/svg+xml",
-  ".heic": "image/heic",
-  ".mp3": "audio/mpeg",
-  ".wav": "audio/wav",
-  ".m4a": "audio/mp4",
-  ".ogg": "audio/ogg",
-  ".flac": "audio/flac",
-  ".pdf": "application/pdf",
-  ".txt": "text/plain",
-  ".md": "text/markdown",
-  ".html": "text/html",
-  ".htm": "text/html",
-  ".json": "application/json",
+  '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.m4v': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mkv': 'video/x-matroska',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.avif': 'image/avif',
+  '.svg': 'image/svg+xml',
+  '.heic': 'image/heic',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
+  '.ogg': 'audio/ogg',
+  '.flac': 'audio/flac',
+  '.pdf': 'application/pdf',
+  '.txt': 'text/plain',
+  '.md': 'text/markdown',
+  '.html': 'text/html',
+  '.htm': 'text/html',
+  '.json': 'application/json',
 };
 
 export function inferMimeTypeFromFileName(fileName: string): string {
   const ext = path.extname(fileName).toLowerCase();
-  return EXT_TO_MIME[ext] ?? "application/octet-stream";
+  return EXT_TO_MIME[ext] ?? 'application/octet-stream';
 }
 
 function sanitizeDownloadFileName(rawName: string, mimeType: string, fallbackId: string): string {
   const base =
     path
       .basename(rawName.trim() || fallbackId)
-      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
       .trim() || fallbackId;
   const existingExt = path.extname(base);
   if (existingExt) return base;
@@ -153,27 +153,27 @@ function sanitizeDownloadFileName(rawName: string, mimeType: string, fallbackId:
 }
 
 function escapeDriveQueryLiteral(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 
 function parseOptionalByteSize(value: unknown): number | undefined {
-  if (typeof value === "number" && Number.isFinite(value) && value >= 0) return value;
-  if (typeof value === "string" && /^\d+$/.test(value)) return Number(value);
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value;
+  if (typeof value === 'string' && /^\d+$/.test(value)) return Number(value);
   return undefined;
 }
 
 async function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-  if (signal?.aborted) throw signal.reason ?? new Error("Aborted");
+  if (signal?.aborted) throw signal.reason ?? new Error('Aborted');
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
+      signal?.removeEventListener('abort', onAbort);
       resolve();
     }, ms);
     const onAbort = () => {
       clearTimeout(timer);
-      reject(signal?.reason ?? new Error("Aborted"));
+      reject(signal?.reason ?? new Error('Aborted'));
     };
-    signal?.addEventListener("abort", onAbort, { once: true });
+    signal?.addEventListener('abort', onAbort, { once: true });
   });
 }
 
@@ -206,21 +206,21 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
   let pickedStoreCache: PickedFileStoreData | undefined;
 
   const resolveOrigin = () =>
-    (typeof options.origin === "function" ? options.origin() : options.origin).replace(/\/+$/, "");
-  const userBucket = () => options.getUserId?.() || "default";
+    (typeof options.origin === 'function' ? options.origin() : options.origin).replace(/\/+$/, '');
+  const userBucket = () => options.getUserId?.() || 'default';
   const cacheKey = (provider: CloudConnectorId) => `${userBucket()}:${provider}`;
-  const pickedStorePath = () => path.join(options.root, "google-drive-picked-files.json");
+  const pickedStorePath = () => path.join(options.root, 'google-drive-picked-files.json');
   const notifyChanged = () => options.onChange?.();
 
   const connectorMeta = (provider: CloudConnectorId) => {
     const found = CLOUD_CONNECTORS.find(item => item.id === provider);
-    if (!found) throw new CloudConnectorError("UNKNOWN_CONNECTOR", `Unknown cloud connector: ${provider}`);
+    if (!found) throw new CloudConnectorError('UNKNOWN_CONNECTOR', `Unknown cloud connector: ${provider}`);
     return found;
   };
 
   const requireAuthToken = (): string => {
     const token = options.getAuthToken();
-    if (!token) throw new CloudConnectorError("LOGIN_REQUIRED", "请先登录 OpenKino 账号后再使用云端连接器。");
+    if (!token) throw new CloudConnectorError('LOGIN_REQUIRED', '请先登录 OpenKino 账号后再使用云端连接器。');
     return token;
   };
 
@@ -228,7 +228,7 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
     const expected = new URL(resolveOrigin());
     const parsed = new URL(rawUrl);
     if (parsed.origin !== expected.origin || parsed.username || parsed.password) {
-      throw new CloudConnectorError("INVALID_REDIRECT_URL", `${label} 地址无效：${parsed.origin}`);
+      throw new CloudConnectorError('INVALID_REDIRECT_URL', `${label} 地址无效：${parsed.origin}`);
     }
     return parsed.href;
   };
@@ -252,31 +252,31 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
     const text = await response.text();
     const data = parseJsonSafe<Record<string, unknown>>(text);
     if (!response.ok) {
-      const code = typeof data?.error === "string" ? data.error : `HTTP_${response.status}`;
+      const code = typeof data?.error === 'string' ? data.error : `HTTP_${response.status}`;
       const message =
-        typeof data?.message === "string"
+        typeof data?.message === 'string'
           ? data.message
-          : typeof data?.error === "string"
+          : typeof data?.error === 'string'
             ? `${fallbackMessage}: ${data.error}`
             : `${fallbackMessage} (HTTP ${response.status})`;
       throw new CloudConnectorError(code, message, response.status);
     }
     if (data === undefined)
-      throw new CloudConnectorError("INVALID_JSON", `${fallbackMessage}: invalid JSON response`, response.status);
+      throw new CloudConnectorError('INVALID_JSON', `${fallbackMessage}: invalid JSON response`, response.status);
     return data as T;
   };
 
   const loadPickedStore = async (): Promise<PickedFileStoreData> => {
     if (pickedStoreCache) return pickedStoreCache;
     try {
-      const raw = await readFile(pickedStorePath(), "utf8");
+      const raw = await readFile(pickedStorePath(), 'utf8');
       const parsed = JSON.parse(raw) as Partial<PickedFileStoreData>;
-      if (parsed?.version === 1 && parsed.byUser && typeof parsed.byUser === "object") {
+      if (parsed?.version === 1 && parsed.byUser && typeof parsed.byUser === 'object') {
         pickedStoreCache = { version: 1, byUser: { ...parsed.byUser } };
         return pickedStoreCache;
       }
     } catch (error) {
-      if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") throw error;
+      if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') throw error;
     }
     pickedStoreCache = { version: 1, byUser: {} };
     return pickedStoreCache;
@@ -325,13 +325,13 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
   };
 
   const getStatus = async (
-    provider: CloudConnectorId = "google-drive",
+    provider: CloudConnectorId = 'google-drive',
     signal?: AbortSignal,
   ): Promise<CloudConnectorStatusResponse> => {
     connectorMeta(provider);
     const response = await cloudFetch(
       `/api/connectors/oauth/${encodeURIComponent(provider)}/status`,
-      { method: "GET" },
+      { method: 'GET' },
       signal,
     );
     const data = await readJsonResponse<CloudConnectorStatusResponse>(response, `读取 ${provider} 状态失败`);
@@ -373,8 +373,8 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
         id: meta.id,
         name: meta.name,
         homepage: meta.homepage,
-        kind: "cloud_oauth",
-        state: "disconnected",
+        kind: 'cloud_oauth',
+        state: 'disconnected',
         accounts: [],
         requiresSignIn: true,
         pickedFileCount: 0,
@@ -382,18 +382,18 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
     }
     const status = liveStatus ?? cachedStatus.get(cacheKey(provider));
     const connected = Boolean(status?.connected && status.accounts.length > 0);
-    const state: ConnectorStatus["state"] = pending?.connecting
-      ? "connecting"
+    const state: ConnectorStatus['state'] = pending?.connecting
+      ? 'connecting'
       : pending?.expired
-        ? "expired"
+        ? 'expired'
         : connected
-          ? "connected"
-          : "disconnected";
+          ? 'connected'
+          : 'disconnected';
     return {
       id: meta.id,
       name: meta.name,
       homepage: meta.homepage,
-      kind: "cloud_oauth",
+      kind: 'cloud_oauth',
       state,
       ...(pending?.error ? { error: pending.error } : {}),
       accounts: status?.accounts ?? [],
@@ -421,12 +421,12 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
   };
 
   const connect = async (
-    provider: CloudConnectorId = "google-drive",
+    provider: CloudConnectorId = 'google-drive',
     externalSignal?: AbortSignal,
   ): Promise<CloudConnectorStatusResponse> => {
     const meta = connectorMeta(provider);
     if (activeConnects.has(provider)) {
-      throw new CloudConnectorError("CONNECT_IN_PROGRESS", `${meta.name} 正在授权中，请在浏览器中完成`);
+      throw new CloudConnectorError('CONNECT_IN_PROGRESS', `${meta.name} 正在授权中，请在浏览器中完成`);
     }
     const before = await getStatus(provider, externalSignal);
     const beforeRevisions = new Map(before.accounts.map(account => [account.id, account.revision]));
@@ -434,8 +434,8 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
     const ticketRes = await cloudFetch(
       `/api/connectors/oauth/${encodeURIComponent(provider)}/start-ticket`,
       {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       },
       externalSignal,
@@ -469,7 +469,7 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
           return current;
         }
       }
-      throw new CloudConnectorError("OAUTH_TIMEOUT", `${meta.name} 授权超时：浏览器中未完成授权`);
+      throw new CloudConnectorError('OAUTH_TIMEOUT', `${meta.name} 授权超时：浏览器中未完成授权`);
     } catch (error) {
       if (controller.signal.aborted) {
         transient.set(provider, { ...(beforeTransient?.expired ? { expired: true } : {}) });
@@ -484,15 +484,15 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
     }
   };
 
-  const cancel = (provider: CloudConnectorId = "google-drive") => {
+  const cancel = (provider: CloudConnectorId = 'google-drive') => {
     const connectController = activeConnects.get(provider);
-    if (connectController) connectController.abort(new CloudConnectorError("OAUTH_CANCELLED", "授权已取消"));
+    if (connectController) connectController.abort(new CloudConnectorError('OAUTH_CANCELLED', '授权已取消'));
     const pickerController = activePickers.get(provider);
-    if (pickerController) pickerController.abort(new CloudConnectorError("PICKER_CANCELLED", "选文件已取消"));
+    if (pickerController) pickerController.abort(new CloudConnectorError('PICKER_CANCELLED', '选文件已取消'));
   };
 
   const disconnect = async (
-    provider: CloudConnectorId = "google-drive",
+    provider: CloudConnectorId = 'google-drive',
     accountId?: string,
     signal?: AbortSignal,
   ): Promise<{ ok: true; disconnectedAccountIds: string[] }> => {
@@ -508,11 +508,11 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
     for (const id of targetIds) {
       const response = await cloudFetch(
         `/api/connectors/oauth/${encodeURIComponent(provider)}/${encodeURIComponent(id)}`,
-        { method: "DELETE" },
+        { method: 'DELETE' },
         signal,
       );
       await readJsonResponse<{ ok: boolean }>(response, `断开 ${provider} 账号失败`);
-      if (provider === "google-drive") await clearPickedFilesForAccount(id);
+      if (provider === 'google-drive') await clearPickedFilesForAccount(id);
     }
     transient.delete(provider);
     await getStatus(provider, signal).catch(() => undefined);
@@ -523,15 +523,15 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
   const openGoogleDrivePicker = async (
     params: { accountId?: string; signal?: AbortSignal } = {},
   ): Promise<GoogleDrivePickerResult> => {
-    const provider: CloudConnectorId = "google-drive";
+    const provider: CloudConnectorId = 'google-drive';
     if (activePickers.has(provider)) {
-      throw new CloudConnectorError("PICKER_IN_PROGRESS", "Google Drive 文件选择器已打开，请在浏览器中完成选择");
+      throw new CloudConnectorError('PICKER_IN_PROGRESS', 'Google Drive 文件选择器已打开，请在浏览器中完成选择');
     }
     const createRes = await cloudFetch(
-      "/api/connectors/google-drive/picker/session",
+      '/api/connectors/google-drive/picker/session',
       {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(params.accountId ? { accountId: params.accountId } : {}),
       },
       params.signal,
@@ -543,8 +543,8 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
       pickerConfigured: boolean;
       expiresIn: number;
       expiresAt: number;
-    }>(createRes, "创建 Google Picker 会话失败");
-    const launchUrl = assertTrustedOriginUrl(session.url, "Google Picker");
+    }>(createRes, '创建 Google Picker 会话失败');
+    const launchUrl = assertTrustedOriginUrl(session.url, 'Google Picker');
 
     const controller = new AbortController();
     activePickers.set(provider, controller);
@@ -560,12 +560,12 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
         await sleep(pollIntervalMs, combinedSignal);
         const pollRes = await cloudFetch(
           `/api/connectors/google-drive/picker/session/${encodeURIComponent(session.sessionId)}`,
-          { method: "GET" },
+          { method: 'GET' },
           combinedSignal,
         );
         const poll = await readJsonResponse<{
           sessionId: string;
-          status: "pending" | "completed" | "cancelled" | "consumed";
+          status: 'pending' | 'completed' | 'cancelled' | 'consumed';
           consumed: boolean;
           accountId: string;
           files: Array<{
@@ -576,13 +576,13 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
             iconUrl?: string;
             url?: string;
           }>;
-        }>(pollRes, "轮询 Google Picker 结果失败");
+        }>(pollRes, '轮询 Google Picker 结果失败');
 
-        if (poll.status === "pending") continue;
-        if (poll.status === "cancelled") {
-          return { status: "cancelled", accountId: poll.accountId || session.accountId, files: [] };
+        if (poll.status === 'pending') continue;
+        if (poll.status === 'cancelled') {
+          return { status: 'cancelled', accountId: poll.accountId || session.accountId, files: [] };
         }
-        if (poll.status === "completed") {
+        if (poll.status === 'completed') {
           const now = Date.now();
           const authorizedFiles: GoogleDrivePickedFile[] = (poll.files ?? []).map(file => ({
             fileId: file.fileId,
@@ -595,14 +595,14 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
             authorizedAt: now,
           }));
           await recordPickedFiles(authorizedFiles);
-          return { status: "completed", accountId: poll.accountId || session.accountId, files: authorizedFiles };
+          return { status: 'completed', accountId: poll.accountId || session.accountId, files: authorizedFiles };
         }
-        return { status: "cancelled", accountId: poll.accountId || session.accountId, files: [] };
+        return { status: 'cancelled', accountId: poll.accountId || session.accountId, files: [] };
       }
-      throw new CloudConnectorError("PICKER_TIMEOUT", "Google Picker 选择文件超时");
+      throw new CloudConnectorError('PICKER_TIMEOUT', 'Google Picker 选择文件超时');
     } catch (error) {
       if (controller.signal.aborted) {
-        return { status: "cancelled", accountId: session.accountId, files: [] };
+        return { status: 'cancelled', accountId: session.accountId, files: [] };
       }
       throw error;
     } finally {
@@ -619,7 +619,7 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
 
   const proxyGoogleDrive = async (request: {
     url: string;
-    method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD";
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD';
     accountId?: string;
     revision?: number;
     headers?: Record<string, string>;
@@ -628,15 +628,15 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
   }): Promise<Response> => {
     const headers: Record<string, string> = {
       ...(request.headers ?? {}),
-      "x-connector-url": request.url,
-      "x-connector-method": request.method ?? "GET",
-      ...(request.accountId ? { "x-connector-account-id": request.accountId } : {}),
-      ...(request.revision !== undefined ? { "x-connector-revision": String(request.revision) } : {}),
+      'x-connector-url': request.url,
+      'x-connector-method': request.method ?? 'GET',
+      ...(request.accountId ? { 'x-connector-account-id': request.accountId } : {}),
+      ...(request.revision !== undefined ? { 'x-connector-revision': String(request.revision) } : {}),
     };
     const response = await cloudFetch(
-      "/api/connectors/oauth/google-drive/proxy",
+      '/api/connectors/oauth/google-drive/proxy',
       {
-        method: "POST",
+        method: 'POST',
         headers,
         ...(request.body !== undefined ? { body: request.body as BodyInit } : {}),
       },
@@ -645,24 +645,24 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
     if (response.status === 401) {
       const text = await response.text();
       const detail = parseJsonSafe<{ error?: string; reauthRequired?: boolean }>(text);
-      if (detail?.reauthRequired || detail?.error === "connector_reauth_required") {
-        const snapshot = cachedStatus.get(cacheKey("google-drive"));
+      if (detail?.reauthRequired || detail?.error === 'connector_reauth_required') {
+        const snapshot = cachedStatus.get(cacheKey('google-drive'));
         const expiredRevisions: Record<string, number> = {};
         for (const acc of snapshot?.accounts ?? []) expiredRevisions[acc.id] = acc.revision;
-        transient.set("google-drive", {
-          ...transient.get("google-drive"),
+        transient.set('google-drive', {
+          ...transient.get('google-drive'),
           expired: true,
           expiredRevisions,
-          error: "Google Drive 授权已失效，请重新连接",
+          error: 'Google Drive 授权已失效，请重新连接',
         });
         notifyChanged();
         throw new CloudConnectorError(
-          "connector_reauth_required",
-          "Google Drive 授权已失效，请重新连接 Google Drive。",
+          'connector_reauth_required',
+          'Google Drive 授权已失效，请重新连接 Google Drive。',
           401,
         );
       }
-      throw new CloudConnectorError(detail?.error ?? "UNAUTHORIZED", text || "Google Drive 代理请求未授权", 401);
+      throw new CloudConnectorError(detail?.error ?? 'UNAUTHORIZED', text || 'Google Drive 代理请求未授权', 401);
     }
     return response;
   };
@@ -671,16 +671,16 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
     accountId?: string,
     signal?: AbortSignal,
   ): Promise<CloudConnectorAccount> => {
-    const status = await getStatus("google-drive", signal);
+    const status = await getStatus('google-drive', signal);
     if (!status.connected || !status.accounts.length) {
-      throw new CloudConnectorError("NOT_CONNECTED", "尚未连接 Google Drive。请先在设置 → 连接器中连接 Google Drive。");
+      throw new CloudConnectorError('NOT_CONNECTED', '尚未连接 Google Drive。请先在设置 → 连接器中连接 Google Drive。');
     }
     if (accountId) {
       const matched = status.accounts.find(account => account.id === accountId);
-      if (!matched) throw new CloudConnectorError("ACCOUNT_NOT_FOUND", `找不到指定的 Google Drive 账号：${accountId}`);
+      if (!matched) throw new CloudConnectorError('ACCOUNT_NOT_FOUND', `找不到指定的 Google Drive 账号：${accountId}`);
       return matched;
     }
-    return status.accounts[0]!;
+    return status.accounts[0];
   };
 
   const listGoogleDriveFiles = async (
@@ -699,17 +699,17 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
   }> => {
     const account = await resolveGoogleDriveAccount(params.accountId, params.signal);
     const trimmedQuery = params.query?.trim() || undefined;
-    const qParts = ["trashed = false"];
+    const qParts = ['trashed = false'];
     if (trimmedQuery) qParts.push(`name contains '${escapeDriveQueryLiteral(trimmedQuery)}'`);
     const search = new URLSearchParams({
-      q: qParts.join(" and "),
-      fields: "files(id,name,mimeType,size,modifiedTime,webViewLink,iconLink)",
-      orderBy: "modifiedTime desc",
+      q: qParts.join(' and '),
+      fields: 'files(id,name,mimeType,size,modifiedTime,webViewLink,iconLink)',
+      orderBy: 'modifiedTime desc',
       pageSize: String(Math.min(Math.max(params.pageSize ?? 50, 1), 100)),
     });
     const proxyRes = await proxyGoogleDrive({
       url: `${GOOGLE_DRIVE_API_BASE}/files?${search.toString()}`,
-      method: "GET",
+      method: 'GET',
       accountId: account.id,
       signal: params.signal,
     });
@@ -723,7 +723,7 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
         webViewLink?: string;
         iconLink?: string;
       }>;
-    }>(proxyRes, "读取 Google Drive 文件列表失败");
+    }>(proxyRes, '读取 Google Drive 文件列表失败');
 
     const picked = await getPickedFiles(account.id);
     const pickedById = new Map(picked.map(item => [item.fileId, item]));
@@ -740,7 +740,7 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
         ...(file.webViewLink || fromPicker?.url ? { webViewLink: file.webViewLink ?? fromPicker?.url } : {}),
         ...(file.iconLink || fromPicker?.iconUrl ? { iconUrl: file.iconLink ?? fromPicker?.iconUrl } : {}),
         accountId: account.id,
-        source: fromPicker ? "both" : "drive_api",
+        source: fromPicker ? 'both' : 'drive_api',
         ...(fromPicker ? { authorizedAt: fromPicker.authorizedAt } : {}),
       });
     }
@@ -757,7 +757,7 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
         ...(item.url ? { webViewLink: item.url } : {}),
         ...(item.iconUrl ? { iconUrl: item.iconUrl } : {}),
         accountId: item.accountId,
-        source: "picker_cache",
+        source: 'picker_cache',
         authorizedAt: item.authorizedAt,
       });
     }
@@ -786,7 +786,7 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
     const account = await resolveGoogleDriveAccount(params.accountId, params.signal);
     const metaRes = await proxyGoogleDrive({
       url: `${GOOGLE_DRIVE_API_BASE}/files/${encodeURIComponent(params.fileId)}?fields=id,name,mimeType,size,webViewLink`,
-      method: "GET",
+      method: 'GET',
       accountId: account.id,
       signal: params.signal,
     });
@@ -796,16 +796,16 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
       mimeType: string;
       size?: string | number;
       webViewLink?: string;
-    }>(metaRes, "读取 Google Drive 文件信息失败");
+    }>(metaRes, '读取 Google Drive 文件信息失败');
 
-    if (metadata.mimeType.startsWith("application/vnd.google-apps.")) {
+    if (metadata.mimeType.startsWith('application/vnd.google-apps.')) {
       throw new CloudConnectorError(
-        "UNSUPPORTED_GOOGLE_WORKSPACE_FILE",
+        'UNSUPPORTED_GOOGLE_WORKSPACE_FILE',
         `“${metadata.name}” 是 Google 在线文档（${metadata.mimeType}），无法直接按二进制媒体下载。请先在 Google Drive 导出为 PDF/图片/文本后再导入。`,
       );
     }
 
-    const workDir = path.join(params.store.root, "downloads", params.stableId);
+    const workDir = path.join(params.store.root, 'downloads', params.stableId);
     const safeName = sanitizeDownloadFileName(metadata.name, metadata.mimeType, metadata.id);
     const localPath = path.join(workDir, safeName);
 
@@ -813,20 +813,20 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
       await mkdir(workDir, { recursive: true, mode: 0o700 });
       const mediaRes = await proxyGoogleDrive({
         url: `${GOOGLE_DRIVE_API_BASE}/files/${encodeURIComponent(params.fileId)}?alt=media`,
-        method: "GET",
+        method: 'GET',
         accountId: account.id,
         signal: params.signal,
       });
       if (!mediaRes.ok) {
-        const errText = await mediaRes.text().catch(() => "");
+        const errText = await mediaRes.text().catch(() => '');
         throw new CloudConnectorError(
-          "DOWNLOAD_FAILED",
-          `下载 Google Drive 文件失败（HTTP ${mediaRes.status}）${errText ? `: ${errText}` : ""}`,
+          'DOWNLOAD_FAILED',
+          `下载 Google Drive 文件失败（HTTP ${mediaRes.status}）${errText ? `: ${errText}` : ''}`,
           mediaRes.status,
         );
       }
       if (mediaRes.body) {
-        const source = Readable.fromWeb(mediaRes.body as import("node:stream/web").ReadableStream);
+        const source = Readable.fromWeb(mediaRes.body as import('node:stream/web').ReadableStream);
         await pipeline(source, createWriteStream(localPath, { mode: 0o600 }), { signal: params.signal });
       } else {
         const bytes = new Uint8Array(await mediaRes.arrayBuffer());
@@ -887,7 +887,7 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
     const account = await resolveGoogleDriveAccount(params.accountId, params.signal);
     const fileInfo = await stat(params.sourcePath);
     if (!fileInfo.isFile()) {
-      throw new CloudConnectorError("INVALID_SOURCE", `上传路径不是普通文件：${params.sourcePath}`);
+      throw new CloudConnectorError('INVALID_SOURCE', `上传路径不是普通文件：${params.sourcePath}`);
     }
     const totalBytes = fileInfo.size;
     const fileName = params.fileName?.trim() || path.basename(params.sourcePath);
@@ -900,32 +900,32 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
 
     const initRes = await proxyGoogleDrive({
       url: `${GOOGLE_DRIVE_UPLOAD_BASE}/files?uploadType=resumable&fields=id,name,mimeType,size,webViewLink`,
-      method: "POST",
+      method: 'POST',
       accountId: account.id,
       headers: {
-        "Content-Type": "application/json; charset=UTF-8",
-        "X-Upload-Content-Type": mimeType,
-        "X-Upload-Content-Length": String(totalBytes),
+        'Content-Type': 'application/json; charset=UTF-8',
+        'X-Upload-Content-Type': mimeType,
+        'X-Upload-Content-Length': String(totalBytes),
       },
       body: JSON.stringify(initMetadata),
       signal: params.signal,
     });
 
     if (!initRes.ok) {
-      const errText = await initRes.text().catch(() => "");
+      const errText = await initRes.text().catch(() => '');
       throw new CloudConnectorError(
-        "UPLOAD_INIT_FAILED",
-        `初始化 Google Drive 上传失败（HTTP ${initRes.status}）${errText ? `: ${errText}` : ""}`,
+        'UPLOAD_INIT_FAILED',
+        `初始化 Google Drive 上传失败（HTTP ${initRes.status}）${errText ? `: ${errText}` : ''}`,
         initRes.status,
       );
     }
 
-    const uploadUrl = initRes.headers.get("location");
+    const uploadUrl = initRes.headers.get('location');
     if (!uploadUrl || !uploadUrl.startsWith(`${GOOGLE_DRIVE_UPLOAD_BASE}/`)) {
-      throw new CloudConnectorError("INVALID_UPLOAD_LOCATION", "Google Drive 未返回有效的 resumable 上传地址");
+      throw new CloudConnectorError('INVALID_UPLOAD_LOCATION', 'Google Drive 未返回有效的 resumable 上传地址');
     }
 
-    const resolvedAccountId = initRes.headers.get("x-connector-account-id") || account.id;
+    const resolvedAccountId = initRes.headers.get('x-connector-account-id') || account.id;
     let uploadedResult:
       { id: string; name?: string; mimeType?: string; size?: string | number; webViewLink?: string } | undefined;
     let chunksUploaded = 0;
@@ -933,19 +933,19 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
     if (totalBytes === 0) {
       const res = await proxyGoogleDrive({
         url: uploadUrl,
-        method: "PUT",
+        method: 'PUT',
         accountId: resolvedAccountId,
         headers: {
-          "Content-Type": mimeType,
-          "Content-Length": "0",
+          'Content-Type': mimeType,
+          'Content-Length': '0',
         },
         body: new Uint8Array(0),
         signal: params.signal,
       });
-      uploadedResult = await readJsonResponse(res, "上传空文件到 Google Drive 失败");
+      uploadedResult = await readJsonResponse(res, '上传空文件到 Google Drive 失败');
       chunksUploaded = 1;
     } else {
-      const handle = await open(params.sourcePath, "r");
+      const handle = await open(params.sourcePath, 'r');
       try {
         let offset = 0;
         while (offset < totalBytes) {
@@ -968,12 +968,12 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
           const end = offset + chunk.byteLength - 1;
           const chunkRes = await proxyGoogleDrive({
             url: uploadUrl,
-            method: "PUT",
+            method: 'PUT',
             accountId: resolvedAccountId,
             headers: {
-              "Content-Type": mimeType,
-              "Content-Length": String(chunk.byteLength),
-              "Content-Range": `bytes ${offset}-${end}/${totalBytes}`,
+              'Content-Type': mimeType,
+              'Content-Length': String(chunk.byteLength),
+              'Content-Range': `bytes ${offset}-${end}/${totalBytes}`,
             },
             body: chunk,
             signal: params.signal,
@@ -981,19 +981,19 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
           chunksUploaded += 1;
 
           if (chunkRes.status === 308) {
-            const rangeHeader = chunkRes.headers.get("range");
+            const rangeHeader = chunkRes.headers.get('range');
             const rangeMatch = rangeHeader ? /^bytes=0-(\d+)$/i.exec(rangeHeader.trim()) : null;
             offset = rangeMatch ? Number(rangeMatch[1]) + 1 : end + 1;
             continue;
           }
           if (chunkRes.status === 200 || chunkRes.status === 201) {
-            uploadedResult = await readJsonResponse(chunkRes, "完成 Google Drive 分片上传失败");
+            uploadedResult = await readJsonResponse(chunkRes, '完成 Google Drive 分片上传失败');
             break;
           }
-          const errText = await chunkRes.text().catch(() => "");
+          const errText = await chunkRes.text().catch(() => '');
           throw new CloudConnectorError(
-            "UPLOAD_CHUNK_FAILED",
-            `上传文件分片失败（HTTP ${chunkRes.status}）${errText ? `: ${errText}` : ""}`,
+            'UPLOAD_CHUNK_FAILED',
+            `上传文件分片失败（HTTP ${chunkRes.status}）${errText ? `: ${errText}` : ''}`,
             chunkRes.status,
           );
         }
@@ -1003,7 +1003,7 @@ export function createCloudConnectorService(options: CloudConnectorServiceOption
     }
 
     if (!uploadedResult?.id) {
-      throw new CloudConnectorError("UPLOAD_INCOMPLETE", "Google Drive 上传未返回文件 ID");
+      throw new CloudConnectorError('UPLOAD_INCOMPLETE', 'Google Drive 上传未返回文件 ID');
     }
 
     const finalName = uploadedResult.name || fileName;

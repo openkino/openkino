@@ -52,7 +52,7 @@
   border-radius: 50%;
   border: 2px solid transparent;
 }
-.sticky-controls .note-swatch[aria-pressed="true"] {
+.sticky-controls .note-swatch[aria-pressed='true'] {
   outline: 2px solid #eef2ed;
   outline-offset: 2px;
 }

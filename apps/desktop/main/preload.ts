@@ -1,9 +1,9 @@
-import { contextBridge, ipcRenderer, webUtils } from "electron";
-import "./generation/video-approval-overlay";
-import { createStudioApi } from "../../../packages/shared/ipc/studio-api";
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import './generation/video-approval-overlay';
+import { createStudioApi } from '../../../packages/shared/ipc/studio-api';
 
 contextBridge.exposeInMainWorld(
-  "studio",
+  'studio',
   createStudioApi(
     {
       invoke: (channel, ...args) => ipcRenderer.invoke(channel, ...args),
@@ -19,7 +19,7 @@ contextBridge.exposeInMainWorld(
       getPathForFile: file => webUtils.getPathForFile(file),
     },
     {
-      desktopId: process.argv.find(value => value.startsWith("--studio-desktop-id="))?.split("=")[1],
+      desktopId: process.argv.find(value => value.startsWith('--studio-desktop-id='))?.split('=')[1],
       platform: process.platform,
     },
   ),

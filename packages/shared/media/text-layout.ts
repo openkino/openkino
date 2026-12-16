@@ -1,6 +1,6 @@
-import { markdownPreviewEnd } from "./markdown-source";
-import { TEXT_FONT_SIZES, textAppearance } from "./text-appearance";
-import type { CanvasNode } from "../ipc/types";
+import { markdownPreviewEnd } from './markdown-source';
+import { TEXT_FONT_SIZES, textAppearance } from './text-appearance';
+import type { CanvasNode } from '../ipc/types';
 
 /** Text documents read like an article column: fixed width, height follows content. */
 export const DOCUMENT_TEXT_WIDTH = 640;
@@ -19,7 +19,7 @@ const EXCERPT_CHARS = 12_000,
 export function noteHeight(text: string, width = 240) {
   const columns = Math.max(4, (width - 40) / 15);
   const lines = text
-    .split("\n")
+    .split('\n')
     .reduce(
       (sum, line) =>
         sum + Math.max(1, Math.ceil([...line].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 1 : 0.58), 0) / columns)),
@@ -27,17 +27,19 @@ export function noteHeight(text: string, width = 240) {
     );
   return Math.min(640, Math.max(220, Math.ceil(lines * 25 + 48)));
 }
+
 function textUnits(line: string) {
   let units = 0;
   for (const char of line) units += char.charCodeAt(0) > 255 ? 1 : 0.58;
   return units;
 }
+
 function wrapped(line: string, fontSize: number, width: number) {
   return Math.max(1, Math.ceil((textUnits(line) * fontSize) / Math.max(fontSize * 4, width)));
 }
 
 function markdownHeight(source: string, fs: number, width: number) {
-  const lines = source.split("\n");
+  const lines = source.split('\n');
   let height = 0,
     fence = false,
     gap = 0;
@@ -49,7 +51,7 @@ function markdownHeight(source: string, fs: number, width: number) {
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index],
       trimmed = line.trim();
-    if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
       if (fence) {
         fence = false;
         continue;
@@ -74,11 +76,11 @@ function markdownHeight(source: string, fs: number, width: number) {
       block(fs * 1.5, 1, fs * 1.5);
       continue;
     }
-    if (trimmed.startsWith("|")) {
+    if (trimmed.startsWith('|')) {
       let rows = 0;
-      while (index < lines.length && lines[index].trim().startsWith("|")) {
+      while (index < lines.length && lines[index].trim().startsWith('|')) {
         if (!/^\|?[\s:|-]+\|?$/.test(lines[index].trim())) {
-          const cells = lines[index].split("|").filter(Boolean);
+          const cells = lines[index].split('|').filter(Boolean);
           const cellWidth = width / Math.max(1, cells.length) - 18;
           rows += Math.max(...cells.map(cell => wrapped(cell.trim(), fs * 0.95, cellWidth))) * fs * 0.95 * 1.55 + 11;
         }
@@ -105,8 +107,8 @@ function markdownHeight(source: string, fs: number, width: number) {
       lines[index].trim() &&
       !/^\s*(#{1,6}\s|\||```|~~~|([-*+]|\d+[.)])\s)/.test(lines[index])
     ) {
-      const quote = lines[index].trim().startsWith(">");
-      body += wrapped(lines[index].replace(/^\s*(>\s?)+/, ""), fs, width - (quote ? fs : 0)) * fs * 1.7;
+      const quote = lines[index].trim().startsWith('>');
+      body += wrapped(lines[index].replace(/^\s*(>\s?)+/, ''), fs, width - (quote ? fs : 0)) * fs * 1.7;
       index++;
     }
     index--;
@@ -117,19 +119,19 @@ function markdownHeight(source: string, fs: number, width: number) {
 
 /** Canonical card height for a text node; the command reducer is its only writer. */
 export function textNodeHeight(
-  node: Pick<CanvasNode, "text" | "width" | "textStyle" | "textFormat" | "textAppearance" | "collapsed">,
+  node: Pick<CanvasNode, 'text' | 'width' | 'textStyle' | 'textFormat' | 'textAppearance' | 'collapsed'>,
 ) {
-  const text = node.text ?? "";
-  if (node.textStyle === "sticky") return noteHeight(text, node.width);
+  const text = node.text ?? '';
+  if (node.textStyle === 'sticky') return noteHeight(text, node.width);
   if (node.collapsed) return COLLAPSED_TEXT_HEIGHT;
   const fs = TEXT_FONT_SIZES[textAppearance(node).fontSize],
     width = node.width - BODY_INSET - GUTTER;
   let content: number;
-  if (node.textFormat === "markdown" && text) {
+  if (node.textFormat === 'markdown' && text) {
     const end = markdownPreviewEnd(text, 0, EXCERPT_CHARS, EXCERPT_LINES);
     content = markdownHeight(text.slice(0, end), fs, width) + (end < text.length ? fs * 2.7 : 0);
   } else {
-    content = (text || "双击编辑文本").split("\n").reduce((sum, line) => sum + wrapped(line, fs, width), 0) * fs * 1.7;
+    content = (text || '双击编辑文本').split('\n').reduce((sum, line) => sum + wrapped(line, fs, width), 0) * fs * 1.7;
   }
   // One spare line so estimation error rarely shows a scrollbar.
   return Math.round(Math.min(MAX_DOCUMENT_HEIGHT, Math.max(COLLAPSED_TEXT_HEIGHT, content + BODY_INSET + fs * 1.7)));

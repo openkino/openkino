@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import type { Project } from "../../../../packages/shared/ipc/types";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import type { Project } from '../../../../packages/shared/ipc/types';
 import {
   elementSelectionCandidates,
   updateElementSelection,
   verifyElementSelection,
   type ElementSelectionSnapshot,
-} from "../../../../packages/shared/domain/element-picking";
-import { flushProjectDraftsForElementPicker, hasProjectDrafts, registerProjectDraft } from "./draft-registry";
+} from '../../../../packages/shared/domain/element-picking';
+import { flushProjectDraftsForElementPicker, hasProjectDrafts, registerProjectDraft } from './draft-registry';
 
 export type ElementCanvasPickRequest = {
   projectId: string;
@@ -41,11 +41,11 @@ interface PickSession {
   resolve: (result: ElementCanvasPickResult | null) => void;
   reject: (error: Error) => void;
 }
-type CanvasPickIssue = "catalog.pickStale" | "catalog.pickDraft" | "catalog.pickIneligible" | "catalog.pickEmpty";
+type CanvasPickIssue = 'catalog.pickStale' | 'catalog.pickDraft' | 'catalog.pickIneligible' | 'catalog.pickEmpty';
 
 export class ElementCanvasPickPreparationError extends Error {
   constructor() {
-    super("catalog.pickPrepareFailed");
+    super('catalog.pickPrepareFailed');
   }
 }
 
@@ -71,7 +71,7 @@ export function useElementCanvasPicker(project: Project | undefined): {
     (session: PickSession, result: ElementCanvasPickResult | null, error?: Error) => {
       if (session.settled) return;
       session.settled = true;
-      session.signal.removeEventListener("abort", session.abort);
+      session.signal.removeEventListener('abort', session.abort);
       session.unregister();
       if (active.current === session) active.current = undefined;
       if (error) session.reject(error);
@@ -110,7 +110,7 @@ export function useElementCanvasPicker(project: Project | undefined): {
       const eligible = new Set(elementSelectionCandidates(shown).map(node => node.nodeId));
       const selection = [...new Set(request.initialSelection.filter(id => eligible.has(id)))];
       const snapshot = updateElementSelection(undefined, shown, selection);
-      let resolve!: PickSession["resolve"], reject!: PickSession["reject"];
+      let resolve!: PickSession['resolve'], reject!: PickSession['reject'];
       const promise = new Promise<ElementCanvasPickResult | null>((yes, no) => {
         resolve = yes;
         reject = no;
@@ -132,7 +132,7 @@ export function useElementCanvasPicker(project: Project | undefined): {
       // Both the reentrant operation gate and Canvas read-only view are installed
       // before the first await, while ElementEditor hides its retained modal.
       active.current = session;
-      request.signal.addEventListener("abort", session.abort, { once: true });
+      request.signal.addEventListener('abort', session.abort, { once: true });
       render();
       void (async () => {
         try {
@@ -144,7 +144,7 @@ export function useElementCanvasPicker(project: Project | undefined): {
           // ordinary quit/switch/undo cannot dismiss a still-open picker.
           session.unregister = registerProjectDraft(
             session.projectId,
-            "element-canvas-picker:" + session.elementId,
+            'element-canvas-picker:' + session.elementId,
             async () => session.settled,
           );
           const fresh = await window.studio.loadProject();
@@ -156,7 +156,7 @@ export function useElementCanvasPicker(project: Project | undefined): {
               verifyElementSelection(session.snapshot, fresh);
             }
           } catch {
-            session.error = "catalog.pickStale";
+            session.error = 'catalog.pickStale';
           }
           session.pending = false;
           render();
@@ -176,26 +176,26 @@ export function useElementCanvasPicker(project: Project | undefined): {
         eligibleIds:
           project?.id === session.projectId ? elementSelectionCandidates(project).map(node => node.nodeId) : [],
         pending: session.pending,
-        error: session.error ? t(session.error) : "",
+        error: session.error ? t(session.error) : '',
         onSelection: nodeIds => {
           if (!valid(session) || session.pending) return;
           try {
             const shown = current.current.project!;
             if (nodeIds.length > 10_000 || new Set(nodeIds).size !== nodeIds.length)
-              throw new Error("Invalid selection");
+              throw new Error('Invalid selection');
             const snapshot = updateElementSelection(session.snapshot, shown, nodeIds);
             session.selection = [...nodeIds];
             session.snapshot = snapshot;
             session.error = undefined;
           } catch {
-            session.error = "catalog.pickIneligible";
+            session.error = 'catalog.pickIneligible';
           }
           render();
         },
         onConfirm: async () => {
           if (!valid(session) || session.pending) return;
           if (!session.selection.length) {
-            session.error = "catalog.pickEmpty";
+            session.error = 'catalog.pickEmpty';
             render();
             return;
           }
@@ -203,13 +203,13 @@ export function useElementCanvasPicker(project: Project | undefined): {
           session.error = undefined;
           render();
           try {
-            if (hasProjectDrafts(session.projectId)) throw new Error("catalog.pickDraft");
-            if (!session.snapshot) throw new Error("catalog.pickStale");
+            if (hasProjectDrafts(session.projectId)) throw new Error('catalog.pickDraft');
+            if (!session.snapshot) throw new Error('catalog.pickStale');
             verifyElementSelection(session.snapshot, current.current.project!);
             const fresh = await window.studio.loadProject();
             if (!valid(session)) return;
-            if (hasProjectDrafts(session.projectId)) throw new Error("catalog.pickDraft");
-            if (fresh.id !== session.projectId) throw new Error("Wrong project");
+            if (hasProjectDrafts(session.projectId)) throw new Error('catalog.pickDraft');
+            if (fresh.id !== session.projectId) throw new Error('Wrong project');
             verifyElementSelection(session.snapshot, current.current.project!);
             verifyElementSelection(session.snapshot, fresh);
             finish(session, {
@@ -219,9 +219,9 @@ export function useElementCanvasPicker(project: Project | undefined): {
           } catch (error) {
             if (valid(session))
               session.error =
-                error instanceof Error && error.message === "catalog.pickDraft"
-                  ? "catalog.pickDraft"
-                  : "catalog.pickStale";
+                error instanceof Error && error.message === 'catalog.pickDraft'
+                  ? 'catalog.pickDraft'
+                  : 'catalog.pickStale';
           } finally {
             if (valid(session)) {
               session.pending = false;

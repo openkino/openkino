@@ -1,8 +1,8 @@
-import { useDesktopCopy } from "../shared-ui/desktop-language";
-import { WebpageIcon } from "./WebpageIcon";
-import { useEffect, useRef, useState, useId, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import "../shared-ui/ui-tooltip.css";
+import { useDesktopCopy } from '../shared-ui/desktop-language';
+import { WebpageIcon } from './WebpageIcon';
+import { useEffect, useRef, useState, useId, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import '../shared-ui/ui-tooltip.css';
 import {
   X,
   LoaderCircle,
@@ -15,22 +15,22 @@ import {
   Layers,
   Box,
   Info,
-} from "lucide-react";
-import type { NodeKind } from "../../../../packages/shared/ipc/types";
+} from 'lucide-react';
+import type { NodeKind } from '../../../../packages/shared/ipc/types';
 
 // Dialogs focus their first button on open; only focus that follows keyboard
 // input should raise a tooltip (the same modality rule as :focus-visible).
 let keyboardModality = false;
-if (typeof document !== "undefined") {
+if (typeof document !== 'undefined') {
   document.addEventListener(
-    "keydown",
+    'keydown',
     event => {
       if (!event.metaKey && !event.ctrlKey && !event.altKey) keyboardModality = true;
     },
     true,
   );
   document.addEventListener(
-    "pointerdown",
+    'pointerdown',
     () => {
       keyboardModality = false;
     },
@@ -55,9 +55,9 @@ export function IconButton({
     <>
       <button
         {...props}
-        className={"icon-button " + (active ? "active " : "") + (props.className ?? "")}
+        className={'icon-button ' + (active ? 'active ' : '') + (props.className ?? '')}
         title={props.disabled ? props.title : undefined}
-        aria-describedby={anchor && tooltip ? tooltipId : props["aria-describedby"]}
+        aria-describedby={anchor && tooltip ? tooltipId : props['aria-describedby']}
         onMouseEnter={event => {
           setAnchor(event.currentTarget.getBoundingClientRect());
           props.onMouseEnter?.(event);
@@ -79,11 +79,11 @@ export function IconButton({
           props.onPointerDown?.(event);
         }}
         onKeyDown={event => {
-          if (event.key === "Escape") setAnchor(undefined);
+          if (event.key === 'Escape') setAnchor(undefined);
           props.onKeyDown?.(event);
         }}
         aria-label={label}
-        aria-pressed={props["aria-pressed"] ?? active}
+        aria-pressed={props['aria-pressed'] ?? active}
       >
         {children}
       </button>
@@ -92,8 +92,8 @@ export function IconButton({
         createPortal(
           <span
             id={tooltipId}
-            role="tooltip"
-            className="canvas-tool-tooltip"
+            role='tooltip'
+            className='canvas-tool-tooltip'
             style={{
               left: Math.max(8, Math.min(anchor.left + anchor.width / 2 - 130, window.innerWidth - 268)),
               ...(anchor.top > 90 ? { bottom: window.innerHeight - anchor.top + 8 } : { top: anchor.bottom + 8 }),
@@ -109,8 +109,8 @@ export function IconButton({
 export function HintTooltip({
   label,
   children,
-  className = "",
-  buttonClassName = "",
+  className = '',
+  buttonClassName = '',
 }: {
   label: string;
   children: ReactNode;
@@ -124,26 +124,26 @@ export function HintTooltip({
   useEffect(() => {
     if (!anchor) return;
     const dismiss = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopImmediatePropagation();
       setAnchor(undefined);
     };
     const dismissOnViewportChange = () => setAnchor(undefined);
-    document.addEventListener("keydown", dismiss, true);
-    window.addEventListener("scroll", dismissOnViewportChange, true);
-    window.addEventListener("resize", dismissOnViewportChange);
+    document.addEventListener('keydown', dismiss, true);
+    window.addEventListener('scroll', dismissOnViewportChange, true);
+    window.addEventListener('resize', dismissOnViewportChange);
     return () => {
-      document.removeEventListener("keydown", dismiss, true);
-      window.removeEventListener("scroll", dismissOnViewportChange, true);
-      window.removeEventListener("resize", dismissOnViewportChange);
+      document.removeEventListener('keydown', dismiss, true);
+      window.removeEventListener('scroll', dismissOnViewportChange, true);
+      window.removeEventListener('resize', dismissOnViewportChange);
     };
   }, [anchor]);
   return (
     <span className={className}>
       <button
         ref={trigger}
-        type="button"
+        type='button'
         className={buttonClassName}
         aria-label={label}
         aria-describedby={anchor ? id : undefined}
@@ -154,7 +154,7 @@ export function HintTooltip({
           if (document.activeElement !== trigger.current) setAnchor(undefined);
         }}
         onKeyDown={event => {
-          if (event.key === "Escape") setAnchor(undefined);
+          if (event.key === 'Escape') setAnchor(undefined);
         }}
         onClick={show}
       >
@@ -164,8 +164,8 @@ export function HintTooltip({
         createPortal(
           <div
             id={id}
-            role="tooltip"
-            className="canvas-hint-tooltip"
+            role='tooltip'
+            className='canvas-hint-tooltip'
             style={{
               left: Math.max(12, Math.min(anchor.left, window.innerWidth - 332)),
               ...(anchor.top > window.innerHeight / 2
@@ -181,14 +181,14 @@ export function HintTooltip({
   );
 }
 export const kindLabels: Record<NodeKind, string> = {
-  image: "图片",
-  video: "视频",
-  text: "文本",
-  html: "网页",
-  audio: "音频",
-  playlist: "播放列表",
-  group: "分组",
-  stack: "堆叠",
+  image: '图片',
+  video: '视频',
+  text: '文本',
+  html: '网页',
+  audio: '音频',
+  playlist: '播放列表',
+  group: '分组',
+  stack: '堆叠',
 };
 export const kindIcons = {
   image: Image,
@@ -201,7 +201,7 @@ export const kindIcons = {
   stack: Layers,
   model: Box,
 };
-export function KindIcon({ kind, size = 14 }: { kind: NodeKind | "model"; size?: number }) {
+export function KindIcon({ kind, size = 14 }: { kind: NodeKind | 'model'; size?: number }) {
   const Icon = kindIcons[kind];
   return <Icon size={size} />;
 }
@@ -231,7 +231,7 @@ export function Modal({
   }, []);
   return (
     <div
-      className="modal-shade"
+      className='modal-shade'
       onPointerDown={e => {
         if (!closeDisabled && e.target === e.currentTarget) onClose();
       }}
@@ -239,12 +239,12 @@ export function Modal({
       <section
         ref={dialog}
         tabIndex={-1}
-        className={"modal " + (wide ? "wide" : "")}
-        role="dialog"
+        className={'modal ' + (wide ? 'wide' : '')}
+        role='dialog'
         aria-label={title}
-        aria-modal="true"
+        aria-modal='true'
         onKeyDown={event => {
-          if (event.key !== "Escape") return;
+          if (event.key !== 'Escape') return;
           event.stopPropagation();
           if (closeDisabled || event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229) return;
           event.preventDefault();
@@ -273,13 +273,13 @@ export function Modal({
 export function Popover({
   label,
   className,
-  role = "menu",
+  role = 'menu',
   onClose,
   children,
 }: {
   label: string;
   className?: string;
-  role?: "menu" | "dialog";
+  role?: 'menu' | 'dialog';
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -292,38 +292,38 @@ export function Popover({
       if ((event.button !== undefined && event.button !== 0) || (event.isPrimary === false && event.pointerId > 1))
         return;
       const target = event.target as Element;
-      if (!root.current?.contains(target) && !target.closest("[data-popover-anchor]")) close.current();
+      if (!root.current?.contains(target) && !target.closest('[data-popover-anchor]')) close.current();
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       event.stopPropagation();
       close.current();
     };
-    window.addEventListener("pointerdown", onPress, true);
-    window.addEventListener("keydown", onKey, true);
+    window.addEventListener('pointerdown', onPress, true);
+    window.addEventListener('keydown', onKey, true);
     return () => {
-      window.removeEventListener("pointerdown", onPress, true);
-      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener('pointerdown', onPress, true);
+      window.removeEventListener('keydown', onKey, true);
       if (document.activeElement === document.body && previous instanceof HTMLElement && previous.isConnected)
         previous.focus();
     };
   }, []);
   return (
-    <div ref={root} role={role} aria-label={label} className={"popover " + (className ?? "")}>
+    <div ref={root} role={role} aria-label={label} className={'popover ' + (className ?? '')}>
       {children}
     </div>
   );
 }
 export function Loading({ text }: { text: string }) {
   return (
-    <div className="loading">
-      <LoaderCircle size={20} className="spin" />
+    <div className='loading'>
+      <LoaderCircle size={20} className='spin' />
       <span>{text}</span>
     </div>
   );
 }
 export const uid = () => crypto.randomUUID();
-export const seconds = (n: number) => (Number.isFinite(n) ? n.toFixed(1) + "s" : "0.0s");
+export const seconds = (n: number) => (Number.isFinite(n) ? n.toFixed(1) + 's' : '0.0s');
 export function isEditing(target: EventTarget | null) {
   return (
     target instanceof Element &&

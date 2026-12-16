@@ -1,5 +1,5 @@
-import type { GenerationVendorKey } from "../../../../packages/shared/models/generation-model-groups";
-import { homeSourceIconPaths } from "../home/home-source-icons";
+import type { GenerationVendorKey } from '../../../../packages/shared/models/generation-model-groups';
+import { homeSourceIconPaths } from '../home/home-source-icons';
 
 // SVG data: Lobe Icons 1.101.0 (@lobehub/icons-static-svg), MIT license.
 // https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.101.0/icons/
@@ -46,29 +46,29 @@ const vendorSvgs: Partial<Record<GenerationVendorKey, string>> = {
 };
 
 const initials: Record<string, string> = {
-  bytedance: "B",
-  google: "G",
-  kling: "K",
-  minimax: "M",
-  openai: "O",
-  heygen: "H",
-  elevenlabs: "E",
-  topaz: "T",
-  bria: "B",
-  meta: "M",
-  bfl: "F",
-  stability: "S",
-  mureka: "M",
-  suno: "S",
-  veed: "V",
-  sonilo: "S",
-  alibaba: "A",
-  anthropic: "A",
-  deepseek: "D",
-  qwen: "Q",
-  xai: "X",
-  kimi: "K",
-  zhipu: "Z",
+  bytedance: 'B',
+  google: 'G',
+  kling: 'K',
+  minimax: 'M',
+  openai: 'O',
+  heygen: 'H',
+  elevenlabs: 'E',
+  topaz: 'T',
+  bria: 'B',
+  meta: 'M',
+  bfl: 'F',
+  stability: 'S',
+  mureka: 'M',
+  suno: 'S',
+  veed: 'V',
+  sonilo: 'S',
+  alibaba: 'A',
+  anthropic: 'A',
+  deepseek: 'D',
+  qwen: 'Q',
+  xai: 'X',
+  kimi: 'K',
+  zhipu: 'Z',
 };
 
 export function GenerationVendorIcon({ vendor, size = 16 }: { vendor: GenerationVendorKey; size?: number }) {
@@ -76,23 +76,23 @@ export function GenerationVendorIcon({ vendor, size = 16 }: { vendor: Generation
   if (svg)
     return (
       <img
-        className="vendor-icon"
+        className='vendor-icon'
         data-vendor-icon={vendor}
         src={`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`}
         width={size}
         height={size}
         style={size === 16 ? undefined : { width: size, height: size }}
-        alt=""
-        aria-hidden="true"
+        alt=''
+        aria-hidden='true'
         draggable={false}
       />
     );
   return (
     <i
-      className="vendor-icon vendor-initial"
+      className='vendor-icon vendor-initial'
       data-vendor-icon={vendor}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.62) }}
-      aria-hidden="true"
+      aria-hidden='true'
     >
       {initials[vendor] ?? vendor[0].toUpperCase()}
     </i>

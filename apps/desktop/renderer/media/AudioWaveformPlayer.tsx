@@ -1,9 +1,9 @@
-import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
-import { useEffect, useRef, useState } from "react";
-import type { PointerEvent } from "react";
-import { Pause, Play, Rewind, FastForward } from "lucide-react";
-import type { MediaAsset } from "../../../../packages/shared/ipc/types";
-import "./AudioNodePlayer.css";
+import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
+import { useEffect, useRef, useState } from 'react';
+import type { PointerEvent } from 'react';
+import { Pause, Play, Rewind, FastForward } from 'lucide-react';
+import type { MediaAsset } from '../../../../packages/shared/ipc/types';
+import './AudioNodePlayer.css';
 
 const BARS = 36;
 // Fixed bar pitch: the strip scrolls past a centred playhead, so its length follows the audio, not the card.
@@ -19,7 +19,7 @@ function waveform(asset: AudioSource): Promise<number[]> {
   const cached = waveforms.get(asset.id);
   if (cached) return cached;
   const result = (async () => {
-    if (typeof AudioContext === "undefined") return placeholder;
+    if (typeof AudioContext === 'undefined') return placeholder;
     let context: AudioContext | undefined;
     try {
       context = new AudioContext();
@@ -54,11 +54,11 @@ function waveform(asset: AudioSource): Promise<number[]> {
 function formatTime(seconds: number) {
   const value = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
   const minutes = Math.floor(value / 60);
-  const tail = `${String(minutes % 60).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+  const tail = `${String(minutes % 60).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
   return value >= 3600 ? `${Math.floor(value / 3600)}:${tail}` : tail;
 }
 
-export type AudioSource = Pick<MediaAsset, "id" | "url" | "duration">;
+export type AudioSource = Pick<MediaAsset, 'id' | 'url' | 'duration'>;
 export interface AudioPlayerLabels {
   position: string;
   back: string;
@@ -165,11 +165,11 @@ export function AudioWaveformPlayer({
 
   // Only the waveform and buttons swallow pointerdown; the rest of the card still selects and drags the node.
   return (
-    <div className={`audio-node-player${compact ? " is-compact" : ""}`}>
+    <div className={`audio-node-player${compact ? ' is-compact' : ''}`}>
       <audio
         ref={audioRef}
         src={resolveMediaUrl(asset.url)}
-        preload="metadata"
+        preload='metadata'
         hidden
         onLoadedMetadata={event => setDuration(event.currentTarget.duration)}
         onDurationChange={event => setDuration(event.currentTarget.duration)}
@@ -194,8 +194,8 @@ export function AudioWaveformPlayer({
         }}
       />
       <div
-        className="audio-node-waveform"
-        role="slider"
+        className='audio-node-waveform'
+        role='slider'
         tabIndex={0}
         aria-label={labels.position}
         aria-valuemin={0}
@@ -203,10 +203,10 @@ export function AudioWaveformPlayer({
         aria-valuenow={Math.min(time, total)}
         aria-valuetext={`${formatTime(time)}/${formatTime(total)}`}
         onKeyDown={event => {
-          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
           event.preventDefault();
           event.stopPropagation();
-          seek(event.key === "Home" ? 0 : event.key === "End" ? total : time + (event.key === "ArrowRight" ? 5 : -5));
+          seek(event.key === 'Home' ? 0 : event.key === 'End' ? total : time + (event.key === 'ArrowRight' ? 5 : -5));
         }}
         onPointerDown={event => {
           event.stopPropagation();
@@ -245,58 +245,58 @@ export function AudioWaveformPlayer({
         onPointerLeave={() => setHover(null)}
       >
         <div
-          className="audio-node-bars"
-          aria-hidden="true"
+          className='audio-node-bars'
+          aria-hidden='true'
           style={{ width: stripWidth, transform: `translateX(${-progress * stripWidth}px)` }}
         >
           {peaks.map((peak, index) => (
             <i
               key={index}
-              className={index / peaks.length < progress ? "is-played" : ""}
+              className={index / peaks.length < progress ? 'is-played' : ''}
               style={{ height: `${Math.max(3, peak * 80)}%` }}
             />
           ))}
         </div>
         {hover !== null && total > 0 && (
           <div
-            className="audio-node-hover"
-            aria-hidden="true"
+            className='audio-node-hover'
+            aria-hidden='true'
             style={{ left: `calc(50% + ${((hover - time) / total) * stripWidth}px)` }}
           >
             <span>{formatTime(hover)}</span>
           </div>
         )}
-        <div className="audio-node-playhead" />
+        <div className='audio-node-playhead' />
       </div>
-      <span className="audio-node-time">
+      <span className='audio-node-time'>
         {formatTime(time)}/{formatTime(total)}
       </span>
-      <div className="audio-node-controls" onPointerDown={event => event.stopPropagation()}>
+      <div className='audio-node-controls' onPointerDown={event => event.stopPropagation()}>
         <button
-          type="button"
+          type='button'
           aria-label={labels.back}
           onClick={() => seek((audioRef.current?.currentTime ?? time) - 5)}
         >
-          <Rewind size={16} fill="currentColor" />
+          <Rewind size={16} fill='currentColor' />
         </button>
         <button
-          type="button"
-          className="audio-node-toggle"
+          type='button'
+          className='audio-node-toggle'
           aria-label={playing ? labels.pause : labels.play}
           onClick={() => void toggle()}
         >
-          {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
+          {playing ? <Pause size={18} fill='currentColor' /> : <Play size={18} fill='currentColor' />}
         </button>
         <button
-          type="button"
+          type='button'
           aria-label={labels.forward}
           onClick={() => seek((audioRef.current?.currentTime ?? time) + 5)}
         >
-          <FastForward size={16} fill="currentColor" />
+          <FastForward size={16} fill='currentColor' />
         </button>
       </div>
       {failed && (
-        <span className="audio-node-error" role="status">
+        <span className='audio-node-error' role='status'>
           {labels.playbackFailed}
         </span>
       )}

@@ -1,6 +1,6 @@
-import { createHash, randomBytes } from "node:crypto";
-import { ToolRecoveryError } from "../../../../packages/shared/ipc/agent-tool-errors";
-import type { ElicitRequestFormParams, ElicitResult } from "@modelcontextprotocol/sdk/types.js";
+import { createHash, randomBytes } from 'node:crypto';
+import { ToolRecoveryError } from '../../../../packages/shared/ipc/agent-tool-errors';
+import type { ElicitRequestFormParams, ElicitResult } from '@modelcontextprotocol/sdk/types.js';
 
 /** Two-step confirmation for clients that cannot show an MCP form (e.g. a shell-driven phone bot):
  * the request is parked under a short code, the human approves it in their own chat, and the
@@ -11,9 +11,9 @@ export function createChatConfirmations(ttlMs = 300_000, now = Date.now) {
     for (const [id, entry] of pending) if (entry.expiresAt <= now()) pending.delete(id);
   };
   const keyFor = (message: string, detail: string, label: string) =>
-    createHash("sha256")
+    createHash('sha256')
       .update(JSON.stringify([message, detail, label]))
-      .digest("hex");
+      .digest('hex');
   return {
     async confirmInClient(
       message: string,
@@ -30,14 +30,14 @@ export function createChatConfirmations(ttlMs = 300_000, now = Date.now) {
             {
               message: `${message}\n\n${detail}`,
               requestedSchema: {
-                type: "object",
-                properties: { allow: { type: "boolean", title: label } },
-                required: ["allow"],
+                type: 'object',
+                properties: { allow: { type: 'boolean', title: label } },
+                required: ['allow'],
               },
             },
             signal,
           );
-          if (result.action === "accept" && result.content?.allow === true) return true;
+          if (result.action === 'accept' && result.content?.allow === true) return true;
         } catch {
           // Elicitation is an external-client boundary; failed forms use explicit chat consent.
           signal.throwIfAborted();
@@ -55,23 +55,23 @@ export function createChatConfirmations(ttlMs = 300_000, now = Date.now) {
         }
       let id = [...pending].find(([, entry]) => entry.key === key)?.[0];
       if (!id) {
-        id = randomBytes(4).toString("hex");
+        id = randomBytes(4).toString('hex');
         pending.set(id, {
           key,
-          summary: `${label}：${message}${detail ? `\n${detail}` : ""}`,
+          summary: `${label}：${message}${detail ? `\n${detail}` : ''}`,
           expiresAt: now() + ttlMs,
           approved: false,
         });
       }
       throw new ToolRecoveryError(
-        "CONFIRMATION_REQUIRED",
+        'CONFIRMATION_REQUIRED',
         `需要用户确认（确认码 ${id}，5 分钟内有效）：\n${pending.get(id)!.summary}`,
       );
     },
     approve(id: string) {
       prune();
       const entry = pending.get(id);
-      if (!entry) throw new Error("确认码不存在或已过期，请重新发起原操作");
+      if (!entry) throw new Error('确认码不存在或已过期，请重新发起原操作');
       entry.approved = true;
       return { confirmationId: id, summary: entry.summary };
     },

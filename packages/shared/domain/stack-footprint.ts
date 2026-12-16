@@ -1,4 +1,4 @@
-import type { CanvasNode } from "../ipc/types";
+import type { CanvasNode } from '../ipc/types';
 
 export const INLINE_STACK_GAP = 24;
 
@@ -8,7 +8,7 @@ export function inlineStackFootprint(
   members: readonly CanvasNode[],
   expanded: boolean,
 ): { width: number; height: number } {
-  if (stack.kind !== "stack" || !stack.stackInline || !members.length) return stack;
+  if (stack.kind !== 'stack' || !stack.stackInline || !members.length) return stack;
   const requested = members.find(member => member.id === stack.stackPrimaryId) ?? members.at(-1)!;
   const primary = requested.assetId ? requested : ([...members].reverse().find(member => member.assetId) ?? requested);
   const ordered = [primary, ...members.filter(member => member.id !== primary.id)];

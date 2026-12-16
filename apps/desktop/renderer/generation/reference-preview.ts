@@ -1,7 +1,7 @@
 /** Fixed coordinates belong to the viewport, not the transformed canvas or the
  * horizontally scrolling strip. Prefer above, then below, then clamp. */
 export function referencePreviewPosition(
-  anchor: Pick<DOMRect, "left" | "right" | "top" | "bottom">,
+  anchor: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>,
   viewport: { width: number; height: number },
   size?: { width: number; height: number },
 ) {

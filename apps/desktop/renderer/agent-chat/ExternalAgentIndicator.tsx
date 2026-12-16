@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Bot } from "lucide-react";
+import { useEffect, useState } from 'react';
+import { Bot } from 'lucide-react';
 import {
   connectedExternalAgents,
   externalAgentBrand,
@@ -7,11 +7,11 @@ import {
   externalAgentIdleMinutes,
   type ExternalAgentBinding,
   type ExternalAgentConnections,
-} from "../../../../packages/shared/ipc/external-agent";
-import { homeSourceIconPaths } from "../home/home-source-icons";
+} from '../../../../packages/shared/ipc/external-agent';
+import { homeSourceIconPaths } from '../home/home-source-icons';
 // Lobe Icons (MIT), @lobehub/icons-static-svg 1.101.0. 商标归所有者。
-import antigravityIcon from "../../../../assets/brand/antigravity-color.svg";
-import "../canvas/external-agent.css";
+import antigravityIcon from '../../../../assets/brand/antigravity-color.svg';
+import '../canvas/external-agent.css';
 
 /** Subscribe first and ignore an initial read overtaken by a native push. */
 export function useExternalAgentConnectionStatus() {
@@ -56,26 +56,26 @@ export function AgentBrandIcon({ binding }: { binding: ExternalAgentBinding }) {
   const label = externalAgentConnectionLabel(binding, now);
   return (
     <span
-      className="connected-agent-icon"
+      className='connected-agent-icon'
       data-brand={brand}
       data-idle={externalAgentIdleMinutes(binding, now) !== undefined || undefined}
       title={label}
       aria-label={label}
     >
       <AgentBrandGlyph brand={brand} />
-      <i className="connected-agent-dot" aria-hidden="true" />
+      <i className='connected-agent-dot' aria-hidden='true' />
     </span>
   );
 }
 
 /** The bare brand mark; colour comes from the enclosing [data-brand]. */
 export function AgentBrandGlyph({ brand }: { brand: ReturnType<typeof externalAgentBrand> }) {
-  return brand === "generic" ? (
+  return brand === 'generic' ? (
     <Bot size={16} />
-  ) : brand === "antigravity" ? (
-    <img src={antigravityIcon} alt="" />
+  ) : brand === 'antigravity' ? (
+    <img src={antigravityIcon} alt='' />
   ) : (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
+    <svg viewBox='0 0 24 24' aria-hidden='true'>
       <path d={(homeSourceIconPaths as Record<string, string>)[brand]} />
     </svg>
   );

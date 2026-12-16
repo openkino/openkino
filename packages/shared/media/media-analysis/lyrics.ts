@@ -1,14 +1,14 @@
-import type { AlignmentWord } from "./alignment";
-import { lyricAlignmentOptionsSchema, type LyricAlignmentOptions } from "./options";
+import type { AlignmentWord } from './alignment';
+import { lyricAlignmentOptionsSchema, type LyricAlignmentOptions } from './options';
 
 /** Ordered fuzzy lyric matching; execute in media-analysis worker. */
 export function alignLyrics(lyrics: string, words: AlignmentWord[], options: LyricAlignmentOptions = {}) {
   const policy = lyricAlignmentOptionsSchema.parse(options);
   const normalized = (text: string) =>
     text
-      .normalize("NFKC")
+      .normalize('NFKC')
       .toLowerCase()
-      .replace(/[^\p{L}\p{N}]/gu, "");
+      .replace(/[^\p{L}\p{N}]/gu, '');
   const chars: { value: string; word: number }[] = words.flatMap((word, index) =>
     Array.from(normalized(word.text), value => ({ value, word: index })),
   );

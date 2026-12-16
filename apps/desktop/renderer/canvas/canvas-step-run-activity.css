@@ -53,8 +53,8 @@
   color: #b8cdb5;
   text-decoration: underline;
 }
-.canvas-step-runs [role="alert"],
-.canvas-step-run-list [data-state="uncertain"] strong,
-.canvas-step-run-list [data-state="failed"] strong {
+.canvas-step-runs [role='alert'],
+.canvas-step-run-list [data-state='uncertain'] strong,
+.canvas-step-run-list [data-state='failed'] strong {
   color: #e1a08d;
 }

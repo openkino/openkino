@@ -1,21 +1,21 @@
-import { z } from "zod";
-import type { TimelineQualityInput } from "../generation/composition-quality";
-import { metric, shotId } from "../generation/composition-quality";
-import { matches, normalizedWords } from "./quality-lyrics";
-import { qualitySongClock } from "./quality-clock";
-import { sourceMap } from "../generation/composition-effects";
-import { interpolate } from "../generation/composition-pixels";
+import { z } from 'zod';
+import type { TimelineQualityInput } from '../generation/composition-quality';
+import { metric, shotId } from '../generation/composition-quality';
+import { matches, normalizedWords } from './quality-lyrics';
+import { qualitySongClock } from './quality-clock';
+import { sourceMap } from '../generation/composition-effects';
+import { interpolate } from '../generation/composition-pixels';
 
 const n = z.number().finite();
 const point = z.tuple([n, n]);
 const visual = z.object({
-  method: z.literal("vision-aperture-vocal-envelope-v1"),
+  method: z.literal('vision-aperture-vocal-envelope-v1'),
   fps: n.positive(),
   range: z.object({ start: n.nonnegative(), end: n.positive() }),
   evidence: z.object({
     curves: z.array(z.object({ seconds: n.nonnegative(), aperture: n.nonnegative().nullable() })),
     observation: z.object({
-      method: z.literal("apple-vision-mouth-frames-v1"),
+      method: z.literal('apple-vision-mouth-frames-v1'),
       fps: n.positive(),
       samples: z.array(
         z.object({
@@ -33,7 +33,7 @@ type ClosureRow = {
   time: number | null;
   frame: number | null;
   shotId?: string;
-  status: "pass" | "fail" | "unknown";
+  status: 'pass' | 'fail' | 'unknown';
   minimumOpening: number | null;
   thresholdOpening: number | null;
   evidenceFrame: number | null;
@@ -53,12 +53,12 @@ export function measureLipClosures(input: TimelineQualityInput) {
   const rule = options.thresholds.lipClosures;
   if (!rule)
     return metric(
-      "lipClosures",
+      'lipClosures',
       null,
       null,
-      "relative-mouth-closure",
+      'relative-mouth-closure',
       [],
-      "Missing caller-supplied closure thresholds",
+      'Missing caller-supplied closure thresholds',
     );
   const rows: ClosureRow[] = [],
     missing: string[] = [],
@@ -88,18 +88,18 @@ export function measureLipClosures(input: TimelineQualityInput) {
         )
       : [],
   );
-  if (!input.lyrics) missing.push("Missing verbatim original lyrics");
-  if (!parsed.success) missing.push("Missing/invalid songAnalysis word times");
-  if (!ordered) missing.push("SongAnalysis word times are not ordered; no inferred word-onset anchors");
-  if (clock.status === "ambiguous") missing.push(clock.reason ?? "Ambiguous song clock");
+  if (!input.lyrics) missing.push('Missing verbatim original lyrics');
+  if (!parsed.success) missing.push('Missing/invalid songAnalysis word times');
+  if (!ordered) missing.push('SongAnalysis word times are not ordered; no inferred word-onset anchors');
+  if (clock.status === 'ambiguous') missing.push(clock.reason ?? 'Ambiguous song clock');
   const sung = doc.shots
     .map((shot, i) => ({ shot, id: shotId(doc, i) }))
     .filter(({ shot, id }) => shot.sung || shot.alignment || input.alignments?.some(a => a.shotId === id));
-  if (!sung.length) missing.push("No sung/alignment annotations; singing coverage unknown");
+  if (!sung.length) missing.push('No sung/alignment annotations; singing coverage unknown');
   for (const [oi, token] of original.entries()) {
     // Test the original whitespace word's spelling, not an ASR substitution or
     // a later hyphenated subword. Strip leading punctuation only.
-    if (token.part || !/^[pbm]/i.test(raw[token.originalIndex].replace(/^[\p{P}\p{S}]+/u, ""))) continue;
+    if (token.part || !/^[pbm]/i.test(raw[token.originalIndex].replace(/^[\p{P}\p{S}]+/u, ''))) continue;
     const ti = anchors.get(oi),
       time = ti === undefined ? null : timed[ti].start;
     const base: ClosureRow = {
@@ -107,7 +107,7 @@ export function measureLipClosures(input: TimelineQualityInput) {
       originalIndex: token.originalIndex,
       time,
       frame: time === null ? null : Math.round((time - clock.offset) * doc.fps),
-      status: "unknown",
+      status: 'unknown',
       minimumOpening: null,
       thresholdOpening: null,
       evidenceFrame: null,
@@ -130,7 +130,7 @@ export function measureLipClosures(input: TimelineQualityInput) {
         possibleSung,
       });
       if (possibleSung)
-        rows.push({ ...base, reason: "Original word has no ordered analysis anchor; sung membership/onset unknown" });
+        rows.push({ ...base, reason: 'Original word has no ordered analysis anchor; sung membership/onset unknown' });
       continue;
     }
     const owned = sung.find(
@@ -146,8 +146,8 @@ export function measureLipClosures(input: TimelineQualityInput) {
     const data = input.alignments?.find(a => a.shotId === id)?.data as
       { source?: { assetId?: string }; lipSync?: unknown } | undefined;
     const p = visual.safeParse(data?.lipSync);
-    if (!p.success || data?.source?.assetId !== shot.assetId || clock.status === "ambiguous") {
-      rows.push({ ...base, reason: "Missing/invalid/source-mismatched lipSync evidence or ambiguous song clock" });
+    if (!p.success || data?.source?.assetId !== shot.assetId || clock.status === 'ambiguous') {
+      rows.push({ ...base, reason: 'Missing/invalid/source-mismatched lipSync evidence or ambiguous song clock' });
       continue;
     }
     const lip = p.data,
@@ -162,7 +162,7 @@ export function measureLipClosures(input: TimelineQualityInput) {
           (i > 0 && s.seconds <= curve[i - 1].seconds),
       )
     ) {
-      rows.push({ ...base, reason: "Invalid/unordered lipSync PTS range" });
+      rows.push({ ...base, reason: 'Invalid/unordered lipSync PTS range' });
       continue;
     }
     const observations = new Map(observed.samples.map(s => [s.seconds, s]));
@@ -176,7 +176,7 @@ export function measureLipClosures(input: TimelineQualityInput) {
             ?.faces.some(f => f.innerLips.length >= 3 && Math.abs(f.aperture - s.aperture!) < 1e-9),
       )
     ) {
-      rows.push({ ...base, reason: "Accepted aperture curve has no matching native inner-lip contour/PTS evidence" });
+      rows.push({ ...base, reason: 'Accepted aperture curve has no matching native inner-lip contour/PTS evidence' });
       continue;
     }
     const map = sourceMap(doc, shot);
@@ -231,45 +231,45 @@ export function measureLipClosures(input: TimelineQualityInput) {
       base.shotDistribution = { count: openings.length, p10, p90, dynamicRange: p90 - p10 };
     }
     if (openings.length < rule.minShotSamples || (base.shotDistribution?.dynamicRange ?? 0) < rule.minDynamicRange)
-      base.reason = "Insufficient distinct/dynamic shot mouth samples; a flat/open mouth cannot certify closure";
-    else if (!best) base.reason = "No usable inner-lip sample in the onset window";
-    else if (best.aperture! <= base.thresholdOpening!) base.status = "pass";
+      base.reason = 'Insufficient distinct/dynamic shot mouth samples; a flat/open mouth cannot certify closure';
+    else if (!best) base.reason = 'No usable inner-lip sample in the onset window';
+    else if (best.aperture! <= base.thresholdOpening!) base.status = 'pass';
     else if (samples.length < expected || usable.length !== samples.length)
-      base.reason = "Onset window clipped by cut or missing mouth frames; no observed closure cannot certify failure";
-    else base.status = "fail";
+      base.reason = 'Onset window clipped by cut or missing mouth frames; no observed closure cannot certify failure';
+    else base.status = 'fail';
     rows.push(base);
   }
   const counts = {
-    pass: rows.filter(r => r.status === "pass").length,
-    fail: rows.filter(r => r.status === "fail").length,
-    unknown: rows.filter(r => r.status === "unknown").length,
+    pass: rows.filter(r => r.status === 'pass').length,
+    fail: rows.filter(r => r.status === 'fail').length,
+    unknown: rows.filter(r => r.status === 'unknown').length,
   };
   return metric(
-    "lipClosures",
+    'lipClosures',
     {
       words: rows,
       counts,
       missing,
       unanchoredWords,
       interpretation:
-        "Relative low-opening evidence only; not absolute lip contact, phoneme identity or <=1-frame audiovisual sync certification",
+        'Relative low-opening evidence only; not absolute lip contact, phoneme identity or <=1-frame audiovisual sync certification',
     },
     {
       ...rule,
-      comparator: "minimum usable aperture <= nearest-rank shot quantile",
-      aperture: "inner-lip contour area / mouth width squared",
+      comparator: 'minimum usable aperture <= nearest-rank shot quantile',
+      aperture: 'inner-lip contour area / mouth width squared',
     },
-    "original-lyric-pbm/ordered-word-anchors/output-frame-source-map/u28-inner-lips",
+    'original-lyric-pbm/ordered-word-anchors/output-frame-source-map/u28-inner-lips',
     rows
-      .filter(r => r.status === "fail")
+      .filter(r => r.status === 'fail')
       .map(r => ({
         ...r,
         time: r.time!,
         frame: r.frame!,
-        reason: "No relative closure within the complete onset window",
+        reason: 'No relative closure within the complete onset window',
       })),
     missing.length || counts.unknown || !rows.length
-      ? "Incomplete original lyric/word-onset/visible-mouth evidence (see individual words and missing)"
+      ? 'Incomplete original lyric/word-onset/visible-mouth evidence (see individual words and missing)'
       : undefined,
   );
 }

@@ -8,30 +8,30 @@ export type AgentViewFocus = {
 export const initialAgentViewFocus: AgentViewFocus = { agentOpened: false, dismissed: false };
 
 type FocusEvent =
-  | { type: "touch"; surface: "canvas" | "editor"; nodeId: string }
-  | { type: "open"; nodeId: string }
-  | { type: "reveal"; nodeId: string }
-  | { type: "close" }
-  | { type: "idle" };
+  | { type: 'touch'; surface: 'canvas' | 'editor'; nodeId: string }
+  | { type: 'open'; nodeId: string }
+  | { type: 'reveal'; nodeId: string }
+  | { type: 'close' }
+  | { type: 'idle' };
 
 export function agentViewFocus(state: AgentViewFocus, event: FocusEvent): AgentViewFocus {
   switch (event.type) {
-    case "reveal":
+    case 'reveal':
       if (state.dismissed || state.openEdit === event.nodeId) return state;
       return { ...state, openEdit: event.nodeId, agentOpened: false };
-    case "open":
+    case 'open':
       return { ...state, openEdit: event.nodeId, agentOpened: false };
-    case "close":
+    case 'close':
       return {
         ...state,
         openEdit: undefined,
         agentOpened: false,
         dismissed: state.dismissed || (state.agentOpened && state.editingNodeId !== undefined),
       };
-    case "idle":
+    case 'idle':
       return { ...state, dismissed: false, editingNodeId: undefined };
-    case "touch":
-      if (event.surface === "canvas")
+    case 'touch':
+      if (event.surface === 'canvas')
         return {
           openEdit: state.agentOpened ? undefined : state.openEdit,
           agentOpened: false,

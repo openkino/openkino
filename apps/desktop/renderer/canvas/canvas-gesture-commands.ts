@@ -1,4 +1,4 @@
-import type { CanvasNode, Command, Project } from "../../../../packages/shared/ipc/types";
+import type { CanvasNode, Command, Project } from '../../../../packages/shared/ipc/types';
 
 type Point = { x: number; y: number };
 
@@ -39,7 +39,7 @@ export function moveCommandFromPointer(
   snap: boolean,
 ): Command | null {
   if (!movedPastThreshold(start, point)) return null;
-  if (!Number.isFinite(zoom) || zoom <= 0) throw new Error("无效画布缩放");
+  if (!Number.isFinite(zoom) || zoom <= 0) throw new Error('无效画布缩放');
   const movable = originals.filter(node => !node.locked);
   if (!movable.length) return null;
   const dx = (point.x - start.x) / zoom;
@@ -51,10 +51,10 @@ export function moveCommandFromPointer(
   const moves = movable.map(node => {
     const current = currentNodes.get(node.id);
     if (!current || current.locked || current.x !== node.x || current.y !== node.y)
-      throw new Error("拖动期间节点已变化，本次移动未覆盖较新的修改。");
+      throw new Error('拖动期间节点已变化，本次移动未覆盖较新的修改。');
     return { id: node.id, x: node.x + offsetX, y: node.y + offsetY };
   });
-  return { type: "move_nodes", moves };
+  return { type: 'move_nodes', moves };
 }
 
 export function resizeCommandFromPointer(
@@ -65,15 +65,15 @@ export function resizeCommandFromPointer(
   zoom: number,
 ): Command | null {
   if (!movedPastThreshold(start, point) || original.locked) return null;
-  if (!Number.isFinite(zoom) || zoom <= 0) throw new Error("无效画布缩放");
+  if (!Number.isFinite(zoom) || zoom <= 0) throw new Error('无效画布缩放');
   const current = project.nodes.find(node => node.id === original.id);
   if (!current || current.locked || current.width !== original.width || current.height !== original.height)
-    throw new Error("调整期间节点已变化，本次缩放未覆盖较新的修改。");
+    throw new Error('调整期间节点已变化，本次缩放未覆盖较新的修改。');
   const ratio = original.height / original.width;
   const width = Math.min(100000, 100000 / ratio, Math.max(100, original.width + (point.x - start.x) / zoom));
   const height =
-    original.kind === "text" || original.kind === "group"
+    original.kind === 'text' || original.kind === 'group'
       ? Math.min(100000, Math.max(80, original.height + (point.y - start.y) / zoom))
       : width * ratio;
-  return { type: "patch_node", id: original.id, patch: { width, height } };
+  return { type: 'patch_node', id: original.id, patch: { width, height } };
 }

@@ -1,5 +1,5 @@
 /** The desktop host only runs the user's local Claude Code configuration. */
-export type ClaudeProvider = "local";
+export type ClaudeProvider = 'local';
 export interface ClaudeConnection {
   provider: ClaudeProvider;
   region: string;
@@ -7,6 +7,6 @@ export interface ClaudeConnection {
   model: string;
 }
 export interface ClaudeConnectionInput {
-  provider: "local";
+  provider: 'local';
   region?: string;
 }

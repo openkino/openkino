@@ -1,12 +1,12 @@
-import { useDesktopCopy } from "../shared-ui/desktop-language";
-import { useState, type MouseEvent } from "react";
+import { useDesktopCopy } from '../shared-ui/desktop-language';
+import { useState, type MouseEvent } from 'react';
 
 export function openProjectActions(event: MouseEvent<HTMLElement>) {
-  const menu = event.currentTarget.querySelector("details");
+  const menu = event.currentTarget.querySelector('details');
   if (!menu) return;
   event.preventDefault();
   menu.open = true;
-  menu.querySelector<HTMLElement>("summary")?.focus();
+  menu.querySelector<HTMLElement>('summary')?.focus();
 }
 
 export function ProjectActions({
@@ -22,12 +22,12 @@ export function ProjectActions({
   const [busy, setBusy] = useState(false);
   return (
     <details
-      className="project-actions"
+      className='project-actions'
       onKeyDown={event => {
-        if (event.key === "Escape") {
+        if (event.key === 'Escape') {
           event.stopPropagation();
           event.currentTarget.open = false;
-          event.currentTarget.querySelector("summary")?.focus();
+          event.currentTarget.querySelector('summary')?.focus();
         }
       }}
     >
@@ -35,7 +35,7 @@ export function ProjectActions({
       <button
         disabled={busy}
         onClick={async event => {
-          const menu = event.currentTarget.closest("details");
+          const menu = event.currentTarget.closest('details');
           if (busy) return;
           setBusy(true);
           try {

@@ -160,7 +160,7 @@
   font: inherit;
 }
 .text-document-toolbar button:hover,
-.text-document-toolbar button[aria-pressed="true"] {
+.text-document-toolbar button[aria-pressed='true'] {
   background: #242427;
   border-color: #ffffff1f;
 }
@@ -353,7 +353,7 @@
   border-radius: 50%;
   border: 1px solid #ffffff30;
 }
-.text-appearance-popover button[aria-pressed="true"] {
+.text-appearance-popover button[aria-pressed='true'] {
   border-color: #ffffff70;
 }
 .text-size-options {
@@ -361,6 +361,6 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
-.text-appearance-popover [role="alert"] {
+.text-appearance-popover [role='alert'] {
   color: #e6b8a0;
 }

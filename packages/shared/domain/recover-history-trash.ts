@@ -1,5 +1,5 @@
-import { createNode } from "./domain";
-import type { Command, Project } from "../ipc/types";
+import { createNode } from './domain';
+import type { Command, Project } from '../ipc/types';
 
 /** Conservative recovery: only successful outputs whose result node is gone.
  * No inferred graph/position; a labelled reconstructed node is archived atomically. */
@@ -11,7 +11,7 @@ export function recoverHistoryTrash(project: Project): { command: Command; count
   const commands: Command[] = [];
   let count = 0;
   for (const task of project.tasks) {
-    if (task.status !== "succeeded" || task.kind === "text" || live.has(task.resultNodeId ?? task.nodeId)) continue;
+    if (task.status !== 'succeeded' || task.kind === 'text' || live.has(task.resultNodeId ?? task.nodeId)) continue;
     for (const assetId of task.resultAssetIds) {
       const asset = project.assets[assetId];
       if (!asset || owned.has(assetId)) continue;
@@ -22,11 +22,11 @@ export function recoverHistoryTrash(project: Project): { command: Command; count
       node.config = structuredClone(task.config);
       // Exact reference identities are unavailable; do not silently attach substitutes.
       if (task.promptDocument) node.promptDocument = structuredClone(task.promptDocument);
-      commands.push({ type: "create_node", node }, { type: "delete_nodes", ids: [node.id] });
+      commands.push({ type: 'create_node', node }, { type: 'delete_nodes', ids: [node.id] });
       owned.add(assetId);
       count++;
-      if (count === 400) return { command: { type: "batch", commands }, count };
+      if (count === 400) return { command: { type: 'batch', commands }, count };
     }
   }
-  return { command: { type: "batch", commands }, count };
+  return { command: { type: 'batch', commands }, count };
 }

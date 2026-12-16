@@ -1,18 +1,18 @@
-import { useEffect, useInsertionEffect, useMemo, useRef, useState } from "react";
-import type { CanvasNode } from "../../../../packages/shared/ipc/types";
-import { assertNoteWritable } from "../../../../packages/shared/domain/sticky-notes";
-import type { Dispatch } from "../App";
+import { useEffect, useInsertionEffect, useMemo, useRef, useState } from 'react';
+import type { CanvasNode } from '../../../../packages/shared/ipc/types';
+import { assertNoteWritable } from '../../../../packages/shared/domain/sticky-notes';
+import type { Dispatch } from '../App';
 import {
   getProjectTextDraft,
   registerProjectDraft,
   releaseProjectTextDraft,
   retainProjectTextDraft,
   serializeProjectDraftWrite,
-} from "./draft-registry";
+} from './draft-registry';
 
-type Snapshot = { text: string; textFormat?: CanvasNode["textFormat"] };
+type Snapshot = { text: string; textFormat?: CanvasNode['textFormat'] };
 const snapshot = (node: CanvasNode): Snapshot => ({
-  text: node.text ?? "",
+  text: node.text ?? '',
   ...(node.textFormat ? { textFormat: node.textFormat } : {}),
 });
 const encode = (value: Snapshot) => JSON.stringify(value);
@@ -54,7 +54,7 @@ export function useTextDocumentDraft(projectId: string, node: CanvasNode, dispat
       }
       const next = decode(writing);
       const saved = await latest.current.dispatch(
-        { type: "patch_node", id: node.id, patch: next },
+        { type: 'patch_node', id: node.id, patch: next },
         { projectId, revision: current.revision },
       );
       const result = saved?.id === projectId && saved.nodes.find(item => item.id === node.id);
@@ -111,12 +111,12 @@ export function useTextDocumentDraft(projectId: string, node: CanvasNode, dispat
   const value = useMemo(() => decode(state.value), [state, state.value, version]);
   return {
     value: value.text,
-    format: value.textFormat ?? "plain",
+    format: value.textFormat ?? 'plain',
     conflict: state.conflict,
     failed,
     reloadFailed,
     change: (text: string) => change({ text }),
-    changeFormat: (textFormat: NonNullable<CanvasNode["textFormat"]>) => change({ textFormat }),
+    changeFormat: (textFormat: NonNullable<CanvasNode['textFormat']>) => change({ textFormat }),
     composition(active: boolean) {
       composing.current = active;
       if (!active && queuedRemote.current !== undefined) {
@@ -132,9 +132,9 @@ export function useTextDocumentDraft(projectId: string, node: CanvasNode, dispat
       try {
         await state.reload(async () => {
           const current = await window.studio.loadProject();
-          if (current.id !== projectId) throw Error("项目已切换");
+          if (current.id !== projectId) throw Error('项目已切换');
           const live = current.nodes.find(item => item.id === node.id);
-          if (!live) throw Error("节点已移除");
+          if (!live) throw Error('节点已移除');
           return encode(snapshot(live));
         });
         if (alive.current) {

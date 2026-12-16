@@ -1,4 +1,4 @@
-import type { GenerationConfig, GenerationQuote, GenerationReference } from "../ipc/types";
+import type { GenerationConfig, GenerationQuote, GenerationReference } from '../ipc/types';
 
 /** Display-only native preparation receipt. Contains no paths, credentials or media bytes. */
 export interface CanvasVideoPlan {
@@ -8,13 +8,13 @@ export interface CanvasVideoPlan {
   title: string;
   fingerprint: string;
   credentialVersion: number;
-  provider: GenerationConfig["provider"];
+  provider: GenerationConfig['provider'];
   endpoint: string;
   prompt: string;
   config: GenerationConfig;
   references: Array<
     GenerationReference & {
-      kind?: "image" | "video" | "audio";
+      kind?: 'image' | 'video' | 'audio';
       name?: string;
       width?: number;
       height?: number;

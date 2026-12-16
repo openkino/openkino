@@ -1,19 +1,19 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 // Adapter for u28's analyze_audio.lipSync. Do not import or duplicate its
 // detector, and do not upgrade its indeterminate qualityGate to a pass.
 const finite = z.number().finite();
 const proxySchema = z
   .object({
-    method: z.literal("vision-aperture-vocal-envelope-v1"),
-    status: z.enum(["measured", "ambiguous", "insufficient", "unavailable"]),
+    method: z.literal('vision-aperture-vocal-envelope-v1'),
+    status: z.enum(['measured', 'ambiguous', 'insufficient', 'unavailable']),
     offsetFrames: finite.nullable(),
     offsetSeconds: finite.nullable(),
     confidence: finite.min(0).max(1),
     fps: finite.positive(),
     range: z.object({ start: finite, end: finite, referenceStart: finite }),
     uncertaintyFrames: finite.nonnegative().nullable(),
-    qualityGate: z.object({ thresholdFrames: finite, status: z.literal("indeterminate"), reason: z.string() }),
+    qualityGate: z.object({ thresholdFrames: finite, status: z.literal('indeterminate'), reason: z.string() }),
     warnings: z.array(z.string()),
     evidence: z
       .object({
@@ -30,15 +30,15 @@ const proxySchema = z
   .passthrough();
 
 export function readVisualLipSync(data: unknown) {
-  const value = data && typeof data === "object" ? (data as { lipSync?: unknown }).lipSync : undefined;
+  const value = data && typeof data === 'object' ? (data as { lipSync?: unknown }).lipSync : undefined;
   if (value === undefined)
-    return { status: "unknown" as const, reason: "No visual lipSync evidence (u28 analyzer may not be installed)" };
+    return { status: 'unknown' as const, reason: 'No visual lipSync evidence (u28 analyzer may not be installed)' };
   const parsed = proxySchema.safeParse(value);
   if (!parsed.success)
-    return { status: "unknown" as const, reason: "Unsupported/invalid visual lipSync evidence; no inferred pass" };
+    return { status: 'unknown' as const, reason: 'Unsupported/invalid visual lipSync evidence; no inferred pass' };
   const p = parsed.data;
   return {
-    status: "unknown" as const,
+    status: 'unknown' as const,
     method: p.method,
     measurementStatus: p.status,
     offsetFrames: p.offsetFrames,

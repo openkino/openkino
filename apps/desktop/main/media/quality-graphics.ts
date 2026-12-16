@@ -1,19 +1,19 @@
-import sharp from "sharp";
-import type { CompositionDocument } from "../../../../packages/shared/media/composition/document";
-import type { QualityEvidence, QualityOptions } from "../../../../packages/shared/media/quality-report";
-import { dualBackgroundMatte } from "../../../../packages/shared/media/dual-background-matte";
+import sharp from 'sharp';
+import type { CompositionDocument } from '../../../../packages/shared/media/composition/document';
+import type { QualityEvidence, QualityOptions } from '../../../../packages/shared/media/quality-report';
+import { dualBackgroundMatte } from '../../../../packages/shared/media/dual-background-matte';
 import {
   alphaBounds,
   evaluateSafeArea,
   extractStyleData,
   type GraphicInput,
   type SafeSample,
-} from "../generation/composition-quality";
-import { qualitySongClock } from "./quality-clock";
+} from '../generation/composition-quality';
+import { qualitySongClock } from './quality-clock';
 import type {
   GraphicQualityMode,
   GraphicRoleInventory,
-} from "../../../../packages/shared/media/quality-graphic-capture";
+} from '../../../../packages/shared/media/quality-graphic-capture';
 
 export function graphicQualitySchedule(graphic: GraphicInput, fps: number) {
   const frames = new Set<number>(),
@@ -27,19 +27,19 @@ export function graphicQualitySchedule(graphic: GraphicInput, fps: number) {
   add((end - 1) / fps);
   let scheduled = false;
   try {
-    const data = extractStyleData(graphic.draft.browser?.script ?? ""),
+    const data = extractStyleData(graphic.draft.browser?.script ?? ''),
       offset = Number(data.timeOffset) || 0;
     if (
       !Array.isArray(data.qualitySampleTimes) ||
-      !data.qualitySampleTimes.every(t => typeof t === "number" && Number.isFinite(t))
+      !data.qualitySampleTimes.every(t => typeof t === 'number' && Number.isFinite(t))
     )
-      throw Error("Missing explicit quality sample schedule");
+      throw Error('Missing explicit quality sample schedule');
     for (const t of data.qualitySampleTimes as number[]) add(t - offset);
     for (const interval of Array.isArray(data.qualityFullFrameIntervals)
       ? (data.qualityFullFrameIntervals as { start: number; end: number }[])
       : []) {
       if (!Number.isFinite(interval.start) || !Number.isFinite(interval.end) || interval.end <= interval.start)
-        throw Error("Invalid quality interval");
+        throw Error('Invalid quality interval');
       for (
         let f = Math.max(0, Math.floor((interval.start - offset) * fps));
         f < Math.min(end, Math.ceil((interval.end - offset) * fps));
@@ -65,7 +65,7 @@ export function graphicQualitySchedule(graphic: GraphicInput, fps: number) {
 export type QualityGraphicRenderer = {
   qualityPng(
     time: number,
-    background: "#000000" | "#ffffff",
+    background: '#000000' | '#ffffff',
     mode: GraphicQualityMode,
     padding: number,
   ): Promise<{ png: Buffer; inventory: GraphicRoleInventory }>;
@@ -77,7 +77,7 @@ export type QualityGraphicRenderer = {
 export async function measureGraphicSafety(options: {
   doc: CompositionDocument;
   graphics: GraphicInput[];
-  thresholds: QualityOptions["thresholds"];
+  thresholds: QualityOptions['thresholds'];
   signal: AbortSignal;
   images?: ReadonlyMap<string, string>;
   songOffset?: number;
@@ -92,10 +92,10 @@ export async function measureGraphicSafety(options: {
   if (!options.thresholds.safeArea) return evaluateSafeArea([], undefined, doc.width, doc.height);
   const schedules = options.graphics.map(graphic => {
     const browser = graphic.draft.browser;
-    if (!browser) missing.push({ layerId: graphic.id, reason: "No browser graphic capture evidence" });
+    if (!browser) missing.push({ layerId: graphic.id, reason: 'No browser graphic capture evidence' });
     const schedule = graphicQualitySchedule(graphic, doc.fps);
     if (!schedule.scheduled)
-      missing.push({ layerId: graphic.id, reason: "No cue keyframe schedule; only endpoints sampled" });
+      missing.push({ layerId: graphic.id, reason: 'No cue keyframe schedule; only endpoints sampled' });
     return { graphic, schedule };
   });
   let total = schedules.reduce((sum, s) => sum + s.schedule.content.length + s.schedule.fullFrame.length, 0),
@@ -103,7 +103,7 @@ export async function measureGraphicSafety(options: {
   for (const { graphic, schedule } of schedules) {
     if (!graphic.draft.browser) continue;
     signal.throwIfAborted();
-    const browser = graphic.draft.browser!;
+    const browser = graphic.draft.browser;
     // The same saved source renders in the existing sandbox. Excluding marked
     // decoration is a measurement-only CSS change, never a saved draft edit.
     let renderer: QualityGraphicRenderer | undefined,
@@ -112,17 +112,17 @@ export async function measureGraphicSafety(options: {
     try {
       renderer = options.openRenderer
         ? await options.openRenderer(graphic)
-        : await (await import("../canvas/browser-draft-renderer")).openBrowserDraft(browser, signal, options.images);
-      for (const mode of ["content", "fullFrame"] as const)
+        : await (await import('../canvas/browser-draft-renderer')).openBrowserDraft(browser, signal, options.images);
+      for (const mode of ['content', 'fullFrame'] as const)
         for (const frame of schedule[mode]) {
           signal.throwIfAborted();
           const t = frame / doc.fps;
-          const black = await renderer.qualityPng(t, "#000000", mode, padding),
-            white = await renderer.qualityPng(t, "#ffffff", mode, padding);
+          const black = await renderer.qualityPng(t, '#000000', mode, padding),
+            white = await renderer.qualityPng(t, '#ffffff', mode, padding);
           // Dynamic templates may create roles without a literal markup string.
           // Once observed, require full-frame coverage rather than silently
           // omitting those pixels from a content-only capture.
-          if (mode === "content" && black.inventory.fullFrame.length && !schedule.fullFrame.length) {
+          if (mode === 'content' && black.inventory.fullFrame.length && !schedule.fullFrame.length) {
             schedule.fullFrame = Array.from(
               { length: Math.round(graphic.end * doc.fps) - Math.round(graphic.start * doc.fps) },
               (_, i) => i,
@@ -158,17 +158,17 @@ export async function measureGraphicSafety(options: {
             warnings.push({
               layerId: graphic.id,
               reason:
-                "Unmarked graphic elements treated as content (safe margins); add data-quality-role/type to declare intent",
+                'Unmarked graphic elements treated as content (safe margins); add data-quality-role/type to declare intent',
               count: black.inventory.unmarked,
             });
             warned = true;
           }
-          if (mode === "fullFrame" && bounds && !black.inventory.unclippedStage)
+          if (mode === 'fullFrame' && bounds && !black.inventory.unclippedStage)
             missing.push({
               layerId: graphic.id,
               frame: localFrame,
               time,
-              reason: "No data-quality-stage: internal viewport clipping cannot be ruled out",
+              reason: 'No data-quality-stage: internal viewport clipping cannot be ruled out',
             });
           options.progress?.(++done, total);
         }
@@ -185,6 +185,6 @@ export async function measureGraphicSafety(options: {
     }
   }
   if (samples.length && !samples.some(s => s.bounds))
-    missing.push({ reason: "All content samples transparent; visible text coverage not demonstrated" });
+    missing.push({ reason: 'All content samples transparent; visible text coverage not demonstrated' });
   return evaluateSafeArea(samples, options.thresholds.safeArea, doc.width, doc.height, missing, warnings);
 }

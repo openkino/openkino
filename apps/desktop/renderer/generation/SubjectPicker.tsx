@@ -1,20 +1,20 @@
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import type { DesktopMessageId } from "../../../../packages/shared/i18n/locales/desktop.en";
-import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
-import { useEffect, useRef, useState } from "react";
-import { Check, ImagePlus, LoaderCircle, Plus, X } from "lucide-react";
-import type { ElementRecord, Project } from "../../../../packages/shared/ipc/types";
-import type { LibraryElementEntry, LibrarySnapshot } from "../../../../packages/shared/domain/library";
-import { elementReferences } from "../../../../packages/shared/domain/catalog-records";
-import { generationFingerprint } from "../../../../packages/shared/models/generation-ui";
-import { flushProjectDrafts } from "../canvas/draft-registry";
-import { ElementEditor } from "../canvas/ElementEditor";
-import type { ElementCanvasPicker } from "../canvas/use-element-canvas-picker";
-import { uid } from "../canvas/ui";
-import "../canvas/subject-picker.css";
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import type { DesktopMessageId } from '../../../../packages/shared/i18n/locales/desktop.en';
+import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
+import { useEffect, useRef, useState } from 'react';
+import { Check, ImagePlus, LoaderCircle, Plus, X } from 'lucide-react';
+import type { ElementRecord, Project } from '../../../../packages/shared/ipc/types';
+import type { LibraryElementEntry, LibrarySnapshot } from '../../../../packages/shared/domain/library';
+import { elementReferences } from '../../../../packages/shared/domain/catalog-records';
+import { generationFingerprint } from '../../../../packages/shared/models/generation-ui';
+import { flushProjectDrafts } from '../canvas/draft-registry';
+import { ElementEditor } from '../canvas/ElementEditor';
+import type { ElementCanvasPicker } from '../canvas/use-element-canvas-picker';
+import { uid } from '../canvas/ui';
+import '../canvas/subject-picker.css';
 
-const entryKey = (entry: Pick<LibraryElementEntry, "sourceProjectId" | "element">) =>
-  entry.sourceProjectId + ":" + entry.element.id;
+const entryKey = (entry: Pick<LibraryElementEntry, 'sourceProjectId' | 'element'>) =>
+  entry.sourceProjectId + ':' + entry.element.id;
 
 export function SubjectPicker({
   project,
@@ -50,7 +50,7 @@ export function SubjectPicker({
         if (active) setCatalog(snapshot);
       },
       () => {
-        if (active) setError({ id: "catalog.subjectReadFailed" });
+        if (active) setError({ id: 'catalog.subjectReadFailed' });
       },
     );
     return () => {
@@ -76,17 +76,17 @@ export function SubjectPicker({
     setError(undefined);
     try {
       if (!(await flushProjectDrafts(project.id))) {
-        setError({ id: "catalog.subjectDraftPending" });
+        setError({ id: 'catalog.subjectDraftPending' });
         return;
       }
       const current = await window.studio.loadProject();
       if (current.id !== project.id || !current.nodes.some(node => node.id === targetNodeId)) {
-        setError({ id: "catalog.subjectTargetSwitched" });
+        setError({ id: 'catalog.subjectTargetSwitched' });
         return;
       }
       const expectedTargetFingerprint = generationFingerprint(current, targetNodeId);
       if (!expectedTargetFingerprint) {
-        setError({ id: "catalog.subjectTargetChanged" });
+        setError({ id: 'catalog.subjectTargetChanged' });
         return;
       }
       const result = await window.studio.attachLibraryElements({
@@ -102,7 +102,7 @@ export function SubjectPicker({
       });
       onApplied(result.project);
     } catch (failure) {
-      setError(failure instanceof Error ? { detail: failure.message } : { id: "catalog.subjectAttachFailed" });
+      setError(failure instanceof Error ? { detail: failure.message } : { id: 'catalog.subjectAttachFailed' });
     } finally {
       pending.current = false;
       setBusy(false);
@@ -111,7 +111,7 @@ export function SubjectPicker({
   const saveNew = async (element: ElementRecord) => {
     const next = await window.studio.editLibrary({
       sourceProjectId: project.id,
-      change: { kind: "element", previous: null, next: element },
+      change: { kind: 'element', previous: null, next: element },
     });
     setCatalog(next);
     const created = next.elements.find(
@@ -125,125 +125,125 @@ export function SubjectPicker({
   return (
     <>
       <div
-        className="modal-shade subject-picker-shade"
-        style={canvasPicking ? { display: "none" } : undefined}
+        className='modal-shade subject-picker-shade'
+        style={canvasPicking ? { display: 'none' } : undefined}
         onPointerDown={event => {
           event.stopPropagation();
           if (event.target === event.currentTarget) close();
         }}
       >
         <section
-          className="subject-picker"
-          role="dialog"
+          className='subject-picker'
+          role='dialog'
           aria-modal={!editing}
-          aria-label={t("catalog.subjectLibrary")}
+          aria-label={t('catalog.subjectLibrary')}
           tabIndex={-1}
           ref={dialog}
           onKeyDown={event => {
-            if (event.key === "Escape" && !editing) {
+            if (event.key === 'Escape' && !editing) {
               event.stopPropagation();
               close();
             }
           }}
         >
           <header>
-            <h2>{t("catalog.subjectLibrary")}</h2>
+            <h2>{t('catalog.subjectLibrary')}</h2>
             <button
-              type="button"
-              className="subject-picker-close"
-              aria-label={t("catalog.closeSubjectLibrary")}
+              type='button'
+              className='subject-picker-close'
+              aria-label={t('catalog.closeSubjectLibrary')}
               disabled={busy}
               onClick={close}
             >
               <X size={17} />
             </button>
           </header>
-          <nav className="subject-picker-tabs" aria-label={t("catalog.subjectSources")}>
-            <button type="button" aria-current="page">
-              {t("catalog.personal")}
+          <nav className='subject-picker-tabs' aria-label={t('catalog.subjectSources')}>
+            <button type='button' aria-current='page'>
+              {t('catalog.personal')}
             </button>
-            <button type="button" disabled title={t("catalog.teamUnavailable")}>
-              {t("catalog.team")}
+            <button type='button' disabled title={t('catalog.teamUnavailable')}>
+              {t('catalog.team')}
             </button>
           </nav>
           {error && (
-            <p className="subject-picker-error" role="alert">
-              {"id" in error ? t(error.id) : error.detail}
+            <p className='subject-picker-error' role='alert'>
+              {'id' in error ? t(error.id) : error.detail}
             </p>
           )}
-          <div className="subject-picker-grid">
+          <div className='subject-picker-grid'>
             <button
-              type="button"
-              className="subject-picker-create"
+              type='button'
+              className='subject-picker-create'
               disabled={busy}
               onClick={() =>
                 setEditing({
                   id: uid(),
-                  name: t("catalog.newSubject"),
-                  description: "",
+                  name: t('catalog.newSubject'),
+                  description: '',
                   assetIds: [],
                   references: [],
                 })
               }
             >
               <Plus size={25} />
-              <span>{t("catalog.newSubject")}</span>
+              <span>{t('catalog.newSubject')}</span>
             </button>
             {!catalog && !error && (
-              <div className="subject-picker-loading">
-                <LoaderCircle size={18} className="spin" />
-                {t("catalog.loadingSubjects")}
+              <div className='subject-picker-loading'>
+                <LoaderCircle size={18} className='spin' />
+                {t('catalog.loadingSubjects')}
               </div>
             )}
             {catalog?.elements.map(entry => {
               const refs = elementReferences(entry.element);
-              const preview = refs.find(ref => ref.kind === "media");
-              const asset = preview?.kind === "media" ? catalog.assetMap[preview.assetId] : undefined;
+              const preview = refs.find(ref => ref.kind === 'media');
+              const asset = preview?.kind === 'media' ? catalog.assetMap[preview.assetId] : undefined;
               const checked = selected.some(item => entryKey(item) === entryKey(entry));
               return (
                 <button
-                  type="button"
+                  type='button'
                   key={entryKey(entry)}
-                  className="subject-picker-card"
-                  aria-label={t("catalog.selectSubject", { name: entry.element.name })}
+                  className='subject-picker-card'
+                  aria-label={t('catalog.selectSubject', { name: entry.element.name })}
                   aria-pressed={checked}
                   disabled={busy || refs.length === 0}
                   onClick={() => toggle(entry)}
                 >
-                  <span className="subject-picker-preview">
-                    {asset?.kind === "image" ? (
-                      <img src={resolveMediaUrl(asset.url)} alt="" />
+                  <span className='subject-picker-preview'>
+                    {asset?.kind === 'image' ? (
+                      <img src={resolveMediaUrl(asset.url)} alt='' />
                     ) : (
                       <ImagePlus size={23} />
                     )}
                     {checked && (
-                      <span className="subject-picker-check">
+                      <span className='subject-picker-check'>
                         <Check size={13} />
                       </span>
                     )}
                   </span>
                   <strong>{entry.element.name}</strong>
                   <small>
-                    {t("catalog.subjectReferenceCount", { count: refs.length, project: entry.sourceProjectName })}
+                    {t('catalog.subjectReferenceCount', { count: refs.length, project: entry.sourceProjectName })}
                   </small>
                 </button>
               );
             })}
           </div>
           <footer>
-            <span>{t("history.selected", { count: selected.length })}</span>
+            <span>{t('history.selected', { count: selected.length })}</span>
             <div>
-              <button type="button" onClick={close} disabled={busy}>
-                {t("desktop.cancel")}
+              <button type='button' onClick={close} disabled={busy}>
+                {t('desktop.cancel')}
               </button>
               <button
-                type="button"
-                className="subject-picker-done"
+                type='button'
+                className='subject-picker-done'
                 onClick={() => void apply()}
                 disabled={busy || selected.length === 0}
               >
-                {busy && <LoaderCircle size={13} className="spin" />}
-                {t("desktop.done")}
+                {busy && <LoaderCircle size={13} className='spin' />}
+                {t('desktop.done')}
               </button>
             </div>
           </footer>

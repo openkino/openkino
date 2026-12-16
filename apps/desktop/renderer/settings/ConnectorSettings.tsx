@@ -1,20 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
 import {
   UPCOMING_CREATIVE_SERVICES,
   isCloudConnectorId,
   type CloudConnectorId,
   type ConnectorStatus,
-  type UnifiedConnectorId,
-} from "../../../../packages/shared/ipc/connectors";
-import { desktopHostSettingsCopy } from "../../../../packages/shared/i18n/desktop-host-settings-copy";
-import tapnowIcon from "../../../../assets/brand/tapnow.png";
-import libtvIcon from "../../../../assets/brand/libtv.png";
-import higgsfieldIcon from "../../../../assets/brand/higgsfield.png";
-import oiioiiIcon from "../../../../assets/brand/oiioii.png";
-import jimengIcon from "../../../../assets/brand/jimeng.png";
-import { SettingsHint } from "../canvas/SettingsHint";
-import { useDesktopLanguage } from "../shared-ui/desktop-language";
-import "../canvas/external-agent.css";
+} from '../../../../packages/shared/ipc/connectors';
+import { desktopHostSettingsCopy } from '../../../../packages/shared/i18n/desktop-host-settings-copy';
+import tapnowIcon from '../../../../assets/brand/tapnow.png';
+import libtvIcon from '../../../../assets/brand/libtv.png';
+import higgsfieldIcon from '../../../../assets/brand/higgsfield.png';
+import oiioiiIcon from '../../../../assets/brand/oiioii.png';
+import jimengIcon from '../../../../assets/brand/jimeng.png';
+import { SettingsHint } from '../canvas/SettingsHint';
+import { useDesktopLanguage } from '../shared-ui/desktop-language';
+import '../canvas/external-agent.css';
 
 export const CREATIVE_SERVICE_ICONS: Record<string, string> = {
   tapnow: tapnowIcon,
@@ -26,23 +25,23 @@ export const CREATIVE_SERVICE_ICONS: Record<string, string> = {
 
 export function GoogleDriveIcon({ size = 24 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M8.6 3.5h6.8l6.1 10.6h-6.8L8.6 3.5Z" fill="#FBBC04" />
-      <path d="M2.5 14.1 8.6 3.5l3.4 5.9-6.1 10.6-3.4-5.9Z" fill="#0F9D58" />
-      <path d="M5.9 20h12.2l3.4-5.9H9.3L5.9 20Z" fill="#4285F4" />
+    <svg width={size} height={size} viewBox='0 0 24 24' fill='none' aria-hidden='true'>
+      <path d='M8.6 3.5h6.8l6.1 10.6h-6.8L8.6 3.5Z' fill='#FBBC04' />
+      <path d='M2.5 14.1 8.6 3.5l3.4 5.9-6.1 10.6-3.4-5.9Z' fill='#0F9D58' />
+      <path d='M5.9 20h12.2l3.4-5.9H9.3L5.9 20Z' fill='#4285F4' />
     </svg>
   );
 }
 
 export function ConnectorIcon({ id, size = 26 }: { id: string; size?: number }) {
-  if (id === "google-drive") return <GoogleDriveIcon size={size} />;
+  if (id === 'google-drive') return <GoogleDriveIcon size={size} />;
   const src = CREATIVE_SERVICE_ICONS[id];
-  return src ? <img src={src} alt="" style={{ width: size, height: size }} /> : null;
+  return src ? <img src={src} alt='' style={{ width: size, height: size }} /> : null;
 }
 
 /** Unified Connectors panel: Cloud OAuth connectors (Google Drive) + Remote MCP creative services (TapNow). */
 export function ConnectorSettings({ standalone = false }: { standalone?: boolean } = {}) {
-  const { connectors: copy } = desktopHostSettingsCopy(useDesktopLanguage()?.locale ?? "en");
+  const { connectors: copy } = desktopHostSettingsCopy(useDesktopLanguage()?.locale ?? 'en');
   const [list, setList] = useState<ConnectorStatus[]>();
   const [error, setError] = useState<string>();
   const [pickingId, setPickingId] = useState<string>();
@@ -71,8 +70,8 @@ export function ConnectorSettings({ standalone = false }: { standalone?: boolean
   };
 
   const renderStandaloneRow = (item: ConnectorStatus) => {
-    const id = item.id as UnifiedConnectorId;
-    const isCloud = item.kind === "cloud_oauth" || isCloudConnectorId(id);
+    const id = item.id;
+    const isCloud = item.kind === 'cloud_oauth' || isCloudConnectorId(id);
     const accounts = item.accounts ?? [];
     const primaryAccount = accounts[0];
     const isPicking = Boolean(item.picking || pickingId?.startsWith(id));
@@ -83,7 +82,7 @@ export function ConnectorSettings({ standalone = false }: { standalone?: boolean
       ? copy.signInRequired
       : item.configured === false
         ? copy.notConfigured
-        : item.state === "connecting"
+        : item.state === 'connecting'
           ? `${copy.connecting} · ${copy.cancelHint}`
           : isPicking
             ? copy.pickingFiles
@@ -91,53 +90,53 @@ export function ConnectorSettings({ standalone = false }: { standalone?: boolean
               ? copy[item.state]
               : copy.reading;
 
-    const primaryAction = item.state === "disconnected" || item.state === "expired";
+    const primaryAction = item.state === 'disconnected' || item.state === 'expired';
     const connectLabel =
-      item.state === "expired" ? copy.reconnect : id === "google-drive" ? copy.connectGoogleDrive : copy.connect;
+      item.state === 'expired' ? copy.reconnect : id === 'google-drive' ? copy.connectGoogleDrive : copy.connect;
     const actionLabel =
-      item.state === "connected" ? copy.disconnect : item.state === "connecting" ? copy.cancel : connectLabel;
+      item.state === 'connected' ? copy.disconnect : item.state === 'connecting' ? copy.cancel : connectLabel;
 
     return (
       <div
-        className="settings-service-group"
+        className='settings-service-group'
         key={id}
         data-state={item.state}
-        data-connector-kind={item.kind ?? "remote_mcp"}
+        data-connector-kind={item.kind ?? 'remote_mcp'}
       >
-        <div className="settings-row settings-service-row" data-state={item.state} data-testid={`connector-tile-${id}`}>
-          <span className="settings-service-icon" aria-hidden="true">
+        <div className='settings-row settings-service-row' data-state={item.state} data-testid={`connector-tile-${id}`}>
+          <span className='settings-service-icon' aria-hidden='true'>
             <ConnectorIcon id={id} size={26} />
           </span>
-          <div className="settings-row-main">
-            <span className="settings-row-name">{item.name}</span>
+          <div className='settings-row-main'>
+            <span className='settings-row-name'>{item.name}</span>
             <span
-              className="settings-row-desc settings-service-status"
+              className='settings-row-desc settings-service-status'
               data-testid={`connector-state-${id}`}
               data-state={item.state}
             >
               {status}
-              {isCloud && accounts.length === 1 && primaryAccount?.email ? ` · ${primaryAccount.email}` : ""}
-              {isCloud && (item.pickedFileCount ?? 0) > 0 ? ` · ${copy.pickedCount(item.pickedFileCount!)}` : ""}
+              {isCloud && accounts.length === 1 && primaryAccount?.email ? ` · ${primaryAccount.email}` : ''}
+              {isCloud && (item.pickedFileCount ?? 0) > 0 ? ` · ${copy.pickedCount(item.pickedFileCount!)}` : ''}
             </span>
-            {id === "google-drive" && (
+            {id === 'google-drive' && (
               <span
-                className="settings-row-desc settings-connector-scope-note"
-                data-testid="connector-scope-note-google-drive"
+                className='settings-row-desc settings-connector-scope-note'
+                data-testid='connector-scope-note-google-drive'
               >
                 {copy.googleDriveScopeNote}
               </span>
             )}
           </div>
-          <div className="settings-row-control settings-connector-controls">
-            {item.state === "connected" && (
-              <span className="settings-diag-badge" data-status="ok">
+          <div className='settings-row-control settings-connector-controls'>
+            {item.state === 'connected' && (
+              <span className='settings-diag-badge' data-status='ok'>
                 {copy.connected}
               </span>
             )}
-            {isCloud && item.state === "connected" && (
+            {isCloud && item.state === 'connected' && (
               <button
-                type="button"
-                className="settings-service-primary"
+                type='button'
+                className='settings-service-primary'
                 disabled={pickerDisabled}
                 title={item.pickerConfigured === false ? copy.pickerNotConfigured : undefined}
                 data-testid={`connector-pick-${id}`}
@@ -148,13 +147,13 @@ export function ConnectorSettings({ standalone = false }: { standalone?: boolean
             )}
             {(!isCloud || accounts.length <= 1) && (
               <button
-                type="button"
-                className={primaryAction ? "settings-service-primary" : "settings-card-action"}
+                type='button'
+                className={primaryAction ? 'settings-service-primary' : 'settings-card-action'}
                 disabled={primaryAction && connectDisabled}
-                data-testid={item.state === "connected" ? `connector-disconnect-${id}` : `connector-action-${id}`}
+                data-testid={item.state === 'connected' ? `connector-disconnect-${id}` : `connector-action-${id}`}
                 onClick={() => {
-                  if (item.state === "connected") run(window.studio.connectors.disconnect(id, primaryAccount?.id));
-                  else if (item.state === "connecting") run(window.studio.connectors.cancel(id));
+                  if (item.state === 'connected') run(window.studio.connectors.disconnect(id, primaryAccount?.id));
+                  else if (item.state === 'connecting') run(window.studio.connectors.cancel(id));
                   else run(window.studio.connectors.connect(id));
                 }}
               >
@@ -164,24 +163,24 @@ export function ConnectorSettings({ standalone = false }: { standalone?: boolean
           </div>
         </div>
         {isCloud && accounts.length > 1 && (
-          <div className="settings-connector-accounts" data-testid={`connector-accounts-${id}`}>
+          <div className='settings-connector-accounts' data-testid={`connector-accounts-${id}`}>
             {accounts.map(account => (
-              <div className="settings-connector-account-row" key={account.id}>
-                <span className="settings-connector-account-email">
+              <div className='settings-connector-account-row' key={account.id}>
+                <span className='settings-connector-account-email'>
                   {account.email || account.displayName || account.id}
                 </span>
-                <div className="settings-connector-controls">
+                <div className='settings-connector-controls'>
                   <button
-                    type="button"
-                    className="settings-card-action"
+                    type='button'
+                    className='settings-card-action'
                     disabled={pickerDisabled}
                     onClick={() => runPickFiles(id as CloudConnectorId, account.id)}
                   >
                     {copy.pickFiles}
                   </button>
                   <button
-                    type="button"
-                    className="settings-card-action"
+                    type='button'
+                    className='settings-card-action'
                     data-testid={`connector-disconnect-${id}-${account.id}`}
                     onClick={() => run(window.studio.connectors.disconnect(id, account.id))}
                   >
@@ -198,28 +197,28 @@ export function ConnectorSettings({ standalone = false }: { standalone?: boolean
 
   if (standalone) {
     return (
-      <section className="settings-services" aria-label={copy.title} data-testid="connector-settings">
-        <p className="connector-settings-lead">{copy.hint}</p>
-        <div className="settings-card settings-services-card" role="status">
+      <section className='settings-services' aria-label={copy.title} data-testid='connector-settings'>
+        <p className='connector-settings-lead'>{copy.hint}</p>
+        <div className='settings-card settings-services-card' role='status'>
           {(list ?? []).map(renderStandaloneRow)}
           {UPCOMING_CREATIVE_SERVICES.map(item => (
             <div
-              className="settings-row settings-service-row settings-service-row-upcoming"
+              className='settings-row settings-service-row settings-service-row-upcoming'
               key={item.id}
-              data-state="coming-soon"
+              data-state='coming-soon'
               data-testid={`connector-tile-${item.id}`}
             >
-              <span className="settings-service-icon" aria-hidden="true">
+              <span className='settings-service-icon' aria-hidden='true'>
                 <ConnectorIcon id={item.id} size={26} />
               </span>
-              <div className="settings-row-main">
-                <span className="settings-row-name">{item.name}</span>
-                <span className="settings-row-desc" data-testid={`connector-state-${item.id}`} data-state="coming-soon">
+              <div className='settings-row-main'>
+                <span className='settings-row-name'>{item.name}</span>
+                <span className='settings-row-desc' data-testid={`connector-state-${item.id}`} data-state='coming-soon'>
                   {copy.comingSoon}
                 </span>
               </div>
-              <div className="settings-row-control">
-                <span className="settings-service-pill">{copy.comingSoon}</span>
+              <div className='settings-row-control'>
+                <span className='settings-service-pill'>{copy.comingSoon}</span>
               </div>
             </div>
           ))}
@@ -227,12 +226,12 @@ export function ConnectorSettings({ standalone = false }: { standalone?: boolean
         {list
           ?.filter(item => item.error)
           .map(item => (
-            <p key={item.id} className="settings-row-error" role="alert">
+            <p key={item.id} className='settings-row-error' role='alert'>
               {item.name}: {item.error}
             </p>
           ))}
         {error && (
-          <p className="settings-row-error" role="alert">
+          <p className='settings-row-error' role='alert'>
             {error}
           </p>
         )}
@@ -242,38 +241,38 @@ export function ConnectorSettings({ standalone = false }: { standalone?: boolean
 
   return (
     <section
-      className="external-agent-setup connector-settings"
+      className='external-agent-setup connector-settings'
       aria-label={copy.title}
-      data-testid="connector-settings"
+      data-testid='connector-settings'
     >
-      <div className="external-agent-setup-heading">
+      <div className='external-agent-setup-heading'>
         <h3>
           {copy.title} <SettingsHint label={copy.hintLabel}>{copy.hint}</SettingsHint>
         </h3>
       </div>
-      <div className="external-agent-clients" role="status">
+      <div className='external-agent-clients' role='status'>
         {(list ?? []).map(item => {
-          const id = item.id as UnifiedConnectorId;
-          const isCloud = item.kind === "cloud_oauth" || isCloudConnectorId(id);
+          const id = item.id;
+          const isCloud = item.kind === 'cloud_oauth' || isCloudConnectorId(id);
           const primaryAccount = item.accounts?.[0];
           const status = item.requiresSignIn
             ? copy.signInRequired
-            : item.state === "connecting"
+            : item.state === 'connecting'
               ? `${copy.connecting} · ${copy.cancelHint}`
-              : primaryAccount?.email && item.state === "connected"
+              : primaryAccount?.email && item.state === 'connected'
                 ? `${copy.connected} · ${primaryAccount.email}`
                 : copy[item.state];
           return (
-            <div className="connector-tile" key={id}>
+            <div className='connector-tile' key={id}>
               <button
-                type="button"
-                className="external-agent-client"
+                type='button'
+                className='external-agent-client'
                 data-state={item.state}
                 data-testid={`connector-tile-${id}`}
                 aria-label={`${item.name} · ${status}`}
-                disabled={item.state === "connected" || Boolean(item.requiresSignIn || item.configured === false)}
+                disabled={item.state === 'connected' || Boolean(item.requiresSignIn || item.configured === false)}
                 onClick={event => {
-                  if (item.state === "connecting") {
+                  if (item.state === 'connecting') {
                     if (event.detail < 2) run(window.studio.connectors.cancel(id));
                   } else {
                     run(window.studio.connectors.connect(id));
@@ -288,10 +287,10 @@ export function ConnectorSettings({ standalone = false }: { standalone?: boolean
                   </small>
                 </span>
               </button>
-              {isCloud && item.state === "connected" && (
+              {isCloud && item.state === 'connected' && (
                 <button
-                  type="button"
-                  className="connector-disconnect"
+                  type='button'
+                  className='connector-disconnect'
                   data-testid={`connector-pick-${id}`}
                   disabled={Boolean(item.picking || item.pickerConfigured === false)}
                   onClick={() => runPickFiles(id as CloudConnectorId, primaryAccount?.id)}
@@ -299,10 +298,10 @@ export function ConnectorSettings({ standalone = false }: { standalone?: boolean
                   {copy.pickFiles}
                 </button>
               )}
-              {item.state === "connected" && (
+              {item.state === 'connected' && (
                 <button
-                  type="button"
-                  className="connector-disconnect"
+                  type='button'
+                  className='connector-disconnect'
                   data-testid={`connector-disconnect-${id}`}
                   onClick={() => run(window.studio.connectors.disconnect(id, primaryAccount?.id))}
                 >
@@ -313,11 +312,11 @@ export function ConnectorSettings({ standalone = false }: { standalone?: boolean
           );
         })}
         {UPCOMING_CREATIVE_SERVICES.map(item => (
-          <div className="connector-tile" key={item.id}>
+          <div className='connector-tile' key={item.id}>
             <button
-              type="button"
-              className="external-agent-client"
-              data-state="coming-soon"
+              type='button'
+              className='external-agent-client'
+              data-state='coming-soon'
               data-testid={`connector-tile-${item.id}`}
               aria-label={`${item.name} · ${copy.comingSoon}`}
               disabled
@@ -325,7 +324,7 @@ export function ConnectorSettings({ standalone = false }: { standalone?: boolean
               <ConnectorIcon id={item.id} size={22} />
               <span>
                 <strong>{item.name}</strong>
-                <small data-testid={`connector-state-${item.id}`} data-state="coming-soon">
+                <small data-testid={`connector-state-${item.id}`} data-state='coming-soon'>
                   {copy.comingSoon}
                 </small>
               </span>
@@ -336,12 +335,12 @@ export function ConnectorSettings({ standalone = false }: { standalone?: boolean
       {list
         ?.filter(item => item.error)
         .map(item => (
-          <div key={item.id} className="external-agent-client-notes">
+          <div key={item.id} className='external-agent-client-notes'>
             <strong>{item.name}</strong>
-            <p role="alert">{item.error}</p>
+            <p role='alert'>{item.error}</p>
           </div>
         ))}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role='alert'>{error}</p>}
     </section>
   );
 }

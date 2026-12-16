@@ -1,37 +1,38 @@
-import { createHash } from "node:crypto";
-import { realpath } from "node:fs/promises";
-import path from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
-import { canvasNodeAncestors } from "../../../../packages/shared/domain/canvas-node-snapshot";
-import { createNode } from "../../../../packages/shared/domain/domain";
-import { placeMediaGroup } from "../../../../packages/shared/media/media-placement";
+import { createHash } from 'node:crypto';
+import { realpath } from 'node:fs/promises';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { canvasNodeAncestors } from '../../../../packages/shared/domain/canvas-node-snapshot';
+import { createNode } from '../../../../packages/shared/domain/domain';
+import { placeMediaGroup } from '../../../../packages/shared/media/media-placement';
 import {
   canvasTranscriptionRequest,
   canvasTranscriptResult,
   formatCanvasTranscript,
   type CanvasTranscriptionReceipt,
   type CanvasTranscript,
-} from "../../../../packages/shared/domain/canvas-transcript";
-import type { CanvasNode, Command, Project } from "../../../../packages/shared/ipc/types";
-import type { ProjectStore } from "./storage";
-import { editorTranscriptionResult, type RoutedWhisperWords } from "../editor/video-editor-asr";
-import { TranscriptionConsentDeclined } from "../editor/editor-node-transcription";
+} from '../../../../packages/shared/domain/canvas-transcript';
+import type { CanvasNode, Command, Project } from '../../../../packages/shared/ipc/types';
+import type { ProjectStore } from './storage';
+import { editorTranscriptionResult, type RoutedWhisperWords } from '../editor/video-editor-asr';
+import { TranscriptionConsentDeclined } from '../editor/editor-node-transcription';
 
 type Recognize = (input: {
   file: string;
-  engine: "local";
+  engine: 'local';
   language?: string;
   signal: AbortSignal;
 }) => Promise<RoutedWhisperWords>;
 type Active = { controller: AbortController; work: Promise<void> };
 
 function transcriptNodeId(assetId: string) {
-  return "transcript-" + createHash("sha256").update(assetId).digest("hex").slice(0, 32);
+  return 'transcript-' + createHash('sha256').update(assetId).digest('hex').slice(0, 32);
 }
 
 /** One durable transcript per source version in a project. The editor consumes its current text. */
 export class CanvasTranscriptions {
   private active = new Map<string, Active>();
+
   private admissions = new Map<string, Promise<CanvasTranscriptionReceipt>>();
 
   constructor(
@@ -43,18 +44,18 @@ export class CanvasTranscriptions {
     for (const project of this.store.all()) {
       const commands: Command[] = [];
       for (const node of project.nodes) {
-        if (node.transcription?.status === "running")
+        if (node.transcription?.status === 'running')
           commands.push({
-            type: "patch_node",
+            type: 'patch_node',
             id: node.id,
             patch: {
-              transcription: { ...node.transcription, status: "failed", error: "转写已中断，请从原素材重新发起。" },
+              transcription: { ...node.transcription, status: 'failed', error: '转写已中断，请从原素材重新发起。' },
             },
           });
       }
       if (commands.length)
         await this.store.dispatch(
-          { type: "batch", commands },
+          { type: 'batch', commands },
           project.id,
           undefined,
           false,
@@ -67,11 +68,11 @@ export class CanvasTranscriptions {
 
   read(projectId: string, assetId: string) {
     const node = this.store.snapshot(projectId).nodes.find(candidate => candidate.id === transcriptNodeId(assetId));
-    if (node?.transcription?.status !== "complete") return undefined;
+    if (node?.transcription?.status !== 'complete') return undefined;
     const text = node.text!;
     return {
       nodeId: node.id,
-      revision: createHash("sha256").update(text).digest("hex"),
+      revision: createHash('sha256').update(text).digest('hex'),
       result: canvasTranscriptResult(node.transcription, text),
     };
   }
@@ -97,11 +98,11 @@ export class CanvasTranscriptions {
           input.validate,
           input.language,
         );
-    while (receipt.status === "running") {
+    while (receipt.status === 'running') {
       receipt = await this.status(project.id, receipt.nodeId, 45000, input.signal);
     }
-    if (receipt.status === "cancelled") throw new TranscriptionConsentDeclined();
-    if (receipt.status === "failed") throw new Error(receipt.error);
+    if (receipt.status === 'cancelled') throw new TranscriptionConsentDeclined();
+    if (receipt.status === 'failed') throw new Error(receipt.error);
     return this.read(project.id, input.assetId)!;
   }
 
@@ -111,13 +112,13 @@ export class CanvasTranscriptions {
       nodeId: node.id,
       status: state.status,
       reused,
-      ...(state.status === "complete" && {
+      ...(state.status === 'complete' && {
         engine: state.engine,
         model: state.model,
         fallbackReason: state.fallbackReason,
         parts: state.parts,
       }),
-      ...(state.status === "failed" && { error: state.error }),
+      ...(state.status === 'failed' && { error: state.error }),
     };
   }
 
@@ -141,9 +142,9 @@ export class CanvasTranscriptions {
     }
     signal?.throwIfAborted();
     const node = this.store.snapshot(projectId).nodes.find(candidate => candidate.id === nodeId);
-    if (!node?.transcription) throw new Error("转写节点不存在");
-    if (node.transcription.status === "running" && !this.active.has(`${projectId}:${nodeId}`))
-      return { nodeId, status: "failed", reused: true, error: "转写已中断，请从原素材重新发起。" };
+    if (!node?.transcription) throw new Error('转写节点不存在');
+    if (node.transcription.status === 'running' && !this.active.has(`${projectId}:${nodeId}`))
+      return { nodeId, status: 'failed', reused: true, error: '转写已中断，请从原素材重新发起。' };
     return this.receipt(node, true);
   }
 
@@ -171,11 +172,11 @@ export class CanvasTranscriptions {
     language?: string,
   ) {
     let admitted = false;
-    let file = "";
-    const state: CanvasTranscript = { sourceAssetId: args.assetId, operationId: args.operationId, status: "running" };
+    let file = '';
+    const state: CanvasTranscript = { sourceAssetId: args.assetId, operationId: args.operationId, status: 'running' };
     // Persist the node and provenance edge together before handing anything to the model.
     const saved = await this.store.dispatch(
-      { type: "batch", commands: [] },
+      { type: 'batch', commands: [] },
       args.projectId,
       undefined,
       false,
@@ -183,31 +184,31 @@ export class CanvasTranscriptions {
       project => {
         const source = project.nodes.find(node => node.id === args.nodeId);
         const asset = project.assets[args.assetId];
-        if (source?.edit && (!asset || (asset.kind !== "audio" && asset.kind !== "video"))) {
+        if (source?.edit && (!asset || (asset.kind !== 'audio' && asset.kind !== 'video'))) {
           throw new Error(
-            "该节点是剪辑节点，尚未导出带音轨的画布视频（当前 assetId 仅为封面图）。请先调用 read_edit 获取剪辑内部源素材路径（media[].path），若需转写可用 canvas_import_files 直接导入该源素材后再调用 canvas_transcription，或在画布已有原视频节点上发起转写，无需先导出临时成片。",
+            '该节点是剪辑节点，尚未导出带音轨的画布视频（当前 assetId 仅为封面图）。请先调用 read_edit 获取剪辑内部源素材路径（media[].path），若需转写可用 canvas_import_files 直接导入该源素材后再调用 canvas_transcription，或在画布已有原视频节点上发起转写，无需先导出临时成片。',
           );
         }
         if (
           !source ||
           !asset ||
-          (asset.kind !== "audio" && asset.kind !== "video") ||
+          (asset.kind !== 'audio' && asset.kind !== 'video') ||
           (source.assetId !== asset.id && !source.mediaVersionAssetIds?.includes(asset.id))
         )
-          throw new Error("请选择当前节点的音频或视频素材版本");
-        if (asset.hasAudio === false) throw new Error("该素材没有音轨");
-        if (canvasNodeAncestors(project, source).some(node => node.locked)) throw new Error("来源节点或所属分组已锁定");
+          throw new Error('请选择当前节点的音频或视频素材版本');
+        if (asset.hasAudio === false) throw new Error('该素材没有音轨');
+        if (canvasNodeAncestors(project, source).some(node => node.locked)) throw new Error('来源节点或所属分组已锁定');
         const existing = project.nodes.find(node => node.id === nodeId);
         if (
-          existing?.transcription?.status === "complete" ||
+          existing?.transcription?.status === 'complete' ||
           this.active.has(key) ||
           existing?.transcription?.operationId === args.operationId
         )
-          return { type: "batch", commands: [] };
+          return { type: 'batch', commands: [] };
         file = path.resolve(this.store.assetDirectory, asset.path);
         admitted = true;
-        if (existing) return { type: "patch_node", id: nodeId, patch: { transcription: state } };
-        const node = createNode("text", source.x + source.width + 48, source.y);
+        if (existing) return { type: 'patch_node', id: nodeId, patch: { transcription: state } };
+        const node = createNode('text', source.x + source.width + 48, source.y);
         delete node.config;
         delete node.prompt;
         const placed = placeMediaGroup(
@@ -215,10 +216,10 @@ export class CanvasTranscriptions {
           project.nodes,
         )[0];
         return {
-          type: "batch",
+          type: 'batch',
           commands: [
-            { type: "create_node", node: placed },
-            { type: "connect", edge: { id: `${nodeId}-source`, source: source.id, target: nodeId, role: "derived" } },
+            { type: 'create_node', node: placed },
+            { type: 'connect', edge: { id: `${nodeId}-source`, source: source.id, target: nodeId, role: 'derived' } },
           ],
         };
       },
@@ -231,7 +232,7 @@ export class CanvasTranscriptions {
     );
     this.active.set(key, { controller, work });
     // Detached from the initiating tool call. Persisted receipt remains authoritative.
-    void work.catch(error => console.error("保存转写结果失败", error));
+    void work.catch(error => console.error('保存转写结果失败', error));
     return this.receipt(
       saved.nodes.find(node => node.id === nodeId)!,
       false,
@@ -243,14 +244,14 @@ export class CanvasTranscriptions {
     nodeId: string,
     state: CanvasTranscript,
     file: string,
-    engine: "local",
+    engine: 'local',
     signal: AbortSignal,
     language?: string,
   ) {
     let patch: Partial<CanvasNode>;
     try {
       const [root, source] = await Promise.all([realpath(this.store.assetDirectory), realpath(file)]);
-      if (path.dirname(source) !== root) throw new Error("转写素材不属于当前画布的素材目录");
+      if (path.dirname(source) !== root) throw new Error('转写素材不属于当前画布的素材目录');
       const output = await this.recognize({ file: source, engine, signal, language });
       signal.throwIfAborted();
       const { languageCode, utterances, parts } = editorTranscriptionResult(output);
@@ -258,7 +259,7 @@ export class CanvasTranscriptions {
         text: formatCanvasTranscript(utterances),
         transcription: {
           ...state,
-          status: "complete",
+          status: 'complete',
           engine: output.metadata!.engine,
           model: output.model,
           ...(parts && { parts }),
@@ -268,25 +269,25 @@ export class CanvasTranscriptions {
       };
     } catch (error) {
       if (error instanceof TranscriptionConsentDeclined) {
-        patch = { transcription: { ...state, status: "cancelled" } };
+        patch = { transcription: { ...state, status: 'cancelled' } };
       } else {
-        console.error("转写失败", error);
+        console.error('转写失败', error);
         patch = {
-          transcription: { ...state, status: "failed", error: error instanceof Error ? error.message : String(error) },
+          transcription: { ...state, status: 'failed', error: error instanceof Error ? error.message : String(error) },
         };
       }
     }
     await this.store.dispatch(
-      { type: "batch", commands: [] },
+      { type: 'batch', commands: [] },
       projectId,
       undefined,
       false,
       undefined,
       (project): Command => {
         const node = project.nodes.find(candidate => candidate.id === nodeId);
-        if (node?.transcription?.status !== "running" || node.transcription.operationId !== state.operationId)
-          return { type: "batch", commands: [] };
-        return { type: "patch_node", id: nodeId, patch };
+        if (node?.transcription?.status !== 'running' || node.transcription.operationId !== state.operationId)
+          return { type: 'batch', commands: [] };
+        return { type: 'patch_node', id: nodeId, patch };
       },
       false,
     );
@@ -299,7 +300,7 @@ export class CanvasTranscriptions {
 
   async drain() {
     const active = [...this.active.values()];
-    for (const { controller } of active) controller.abort(new Error("应用退出，转写已取消"));
+    for (const { controller } of active) controller.abort(new Error('应用退出，转写已取消'));
     await Promise.allSettled(active.map(task => task.work));
   }
 }

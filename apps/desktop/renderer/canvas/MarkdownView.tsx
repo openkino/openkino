@@ -1,7 +1,7 @@
-import { Component, memo, useMemo, useState, type ReactNode } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { markdownPreviewEnd } from "../../../../packages/shared/media/markdown-source";
+import { Component, memo, useMemo, useState, type ReactNode } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { markdownPreviewEnd } from '../../../../packages/shared/media/markdown-source';
 
 export interface MarkdownViewLabels {
   deepNesting: string;
@@ -10,11 +10,13 @@ export interface MarkdownViewLabels {
 }
 
 class MarkdownBoundary extends Component<{ text: string; notice: string; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
+  override state = { failed: false };
+
   static getDerivedStateFromError() {
     return { failed: true };
   }
-  render() {
+
+  override render() {
     return this.state.failed ? (
       <>
         <p>{this.props.notice}</p>
@@ -39,11 +41,11 @@ const MarkdownContent = memo(function MarkdownContent({ text, labels }: { text: 
       <ReactMarkdown
         skipHtml
         remarkPlugins={[remarkGfm]}
-        disallowedElements={["img", "iframe", "video", "audio", "script", "style"]}
+        disallowedElements={['img', 'iframe', 'video', 'audio', 'script', 'style']}
         components={{
-          a: ({ children }) => <span className="text-document-link">{children}</span>,
+          a: ({ children }) => <span className='text-document-link'>{children}</span>,
           table: ({ children }) => (
-            <div className="text-markdown-table">
+            <div className='text-markdown-table'>
               <table>{children}</table>
             </div>
           ),
@@ -68,9 +70,9 @@ export const MarkdownView = memo(function MarkdownView({
 }) {
   const excerpt = compact ? text.slice(0, markdownPreviewEnd(text, 0, 12_000, 80)) : text;
   return (
-    <div className="text-markdown" data-markdown-preview="true">
+    <div className='text-markdown' data-markdown-preview='true'>
       <MarkdownContent text={excerpt} labels={labels} />
-      {excerpt.length < text.length && <p className="text-preview-excerpt">{labels.excerpt}</p>}
+      {excerpt.length < text.length && <p className='text-preview-excerpt'>{labels.excerpt}</p>}
     </div>
   );
 });
@@ -111,7 +113,7 @@ export function MarkdownDocument({
   return (
     <>
       {pages.length > 2 && (
-        <nav className="text-preview-pages" aria-label={labels.pagination}>
+        <nav className='text-preview-pages' aria-label={labels.pagination}>
           <button disabled={current === 0} onClick={() => setPage(current - 1)}>
             {labels.previousPage}
           </button>

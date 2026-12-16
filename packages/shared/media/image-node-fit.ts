@@ -1,5 +1,5 @@
-import { effectiveMediaNode } from "./media-slot";
-import type { CanvasNode, Command, MediaAsset, Project } from "../ipc/types";
+import { effectiveMediaNode } from './media-slot';
+import type { CanvasNode, Command, MediaAsset, Project } from '../ipc/types';
 
 export const DEFAULT_IMAGE_NODE_HEIGHT = 280;
 /** Target visual area matches a 16:9 card at height 280 (~497.78 × 280),
@@ -8,9 +8,9 @@ export const DEFAULT_MEDIA_NODE_AREA = DEFAULT_IMAGE_NODE_HEIGHT * DEFAULT_IMAGE
 /** Cap the long edge so extreme banners/strips never blow out the canvas. */
 export const MAX_MEDIA_NODE_EDGE = 560;
 
-export function fittedMediaSize(asset: Pick<MediaAsset, "kind" | "width" | "height">) {
+export function fittedMediaSize(asset: Pick<MediaAsset, 'kind' | 'width' | 'height'>) {
   if (
-    !["image", "video"].includes(asset.kind) ||
+    !['image', 'video'].includes(asset.kind) ||
     !asset.width ||
     !asset.height ||
     asset.width <= 0 ||
@@ -31,8 +31,8 @@ export function fittedMediaSize(asset: Pick<MediaAsset, "kind" | "width" | "heig
  * actual image/video aspect; this changes canvas geometry, never the saved pixels.
  * Keep the historical exports so existing result-commit callers share this rule. */
 export function imageNodeFit(
-  node: Pick<CanvasNode, "x" | "y" | "width" | "height">,
-  asset: Pick<MediaAsset, "kind" | "width" | "height">,
+  node: Pick<CanvasNode, 'x' | 'y' | 'width' | 'height'>,
+  asset: Pick<MediaAsset, 'kind' | 'width' | 'height'>,
 ) {
   const size = fittedMediaSize(asset);
   if (!size || Math.max(Math.abs(size.width - node.width), Math.abs(size.height - node.height)) < 0.01) return {};
@@ -54,10 +54,10 @@ export function fitImageNodesCommand(
   const byId = new Map<string, CanvasNode>();
   for (const node of project.nodes) if (!byId.has(node.id)) byId.set(node.id, node);
   const busy = new Set(
-    project.tasks.filter(task => ["running", "queued"].includes(task.status)).map(task => task.nodeId),
+    project.tasks.filter(task => ['running', 'queued'].includes(task.status)).map(task => task.nodeId),
   );
   for (const node of project.nodes) {
-    if (!["image", "video"].includes(node.kind) || node.stackId) continue;
+    if (!['image', 'video'].includes(node.kind) || node.stackId) continue;
     let ancestor: CanvasNode | undefined = node;
     const seen = new Set<string>();
     let locked = false;
@@ -75,21 +75,21 @@ export function fitImageNodesCommand(
     if (!asset) continue;
     if (normalized.has(imageFitKey(project.id, node.id, asset.id))) continue;
     const patch = imageNodeFit(node, asset);
-    if (Object.keys(patch).length) commands.push({ type: "patch_node", id: node.id, patch });
+    if (Object.keys(patch).length) commands.push({ type: 'patch_node', id: node.id, patch });
   }
-  return commands.length ? { type: "batch", commands } : undefined;
+  return commands.length ? { type: 'batch', commands } : undefined;
 }
 
 export const imageFitKey = (projectId: string, nodeId: string, assetId: string) => `${projectId}:${nodeId}:${assetId}`;
 
 /** Remember completed normalization, so subsequent manual resizing stays intact,
  * including after reload. New assets on the same node get the default again. */
-export function createImageFitTracker(storage?: Pick<Storage, "getItem" | "setItem">) {
-  const key = "canvas-studio:media-fit-balanced:v3";
+export function createImageFitTracker(storage?: Pick<Storage, 'getItem' | 'setItem'>) {
+  const key = 'canvas-studio:media-fit-balanced:v3';
   let normalized = new Set<string>();
   try {
-    const saved: unknown = JSON.parse(storage?.getItem(key) ?? "[]");
-    if (Array.isArray(saved)) normalized = new Set(saved.filter((item): item is string => typeof item === "string"));
+    const saved: unknown = JSON.parse(storage?.getItem(key) ?? '[]');
+    if (Array.isArray(saved)) normalized = new Set(saved.filter((item): item is string => typeof item === 'string'));
   } catch {
     /* In-memory tracking still preserves manual resizing this session. */
   }
@@ -97,7 +97,7 @@ export function createImageFitTracker(storage?: Pick<Storage, "getItem" | "setIt
     command: (project: Project) => fitImageNodesCommand(project, normalized),
     accept(project: Project) {
       for (const node of project.nodes) {
-        const media = ["image", "video"].includes(node.kind) ? effectiveMediaNode(project, node) : undefined;
+        const media = ['image', 'video'].includes(node.kind) ? effectiveMediaNode(project, node) : undefined;
         const asset = media?.assetId ? project.assets[media.assetId] : undefined;
         const size = asset && fittedMediaSize(asset);
         if (asset && size && Math.max(Math.abs(node.width - size.width), Math.abs(node.height - size.height)) < 0.01)

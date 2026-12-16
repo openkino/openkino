@@ -1,25 +1,26 @@
-import { copyFile, readFile, access, mkdir, writeFile, rename, rm } from "node:fs/promises";
-import { createHash, randomUUID } from "node:crypto";
-import path from "node:path";
+import { copyFile, readFile, access, mkdir, writeFile, rename, rm } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import path from 'node:path';
 import {
   readCreativeSkillRegistry,
   readCreativeSkillSnapshot,
   readContainedSkillFile,
-} from "../../../../scripts/build/creative-skill-files.mjs";
+} from '../../../../scripts/build/creative-skill-files.mjs';
 
 export const creativeSkillRoot = () =>
   path.join(
-    typeof __dirname === "string"
-      ? path.basename(__dirname) === "electron"
-        ? path.resolve(__dirname, "..")
+    typeof __dirname === 'string'
+      ? path.basename(__dirname) === 'electron'
+        ? path.resolve(__dirname, '..')
         : __dirname
       : process.cwd(),
-    "skills",
+    'skills',
   );
-const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 /** Static, allowlisted application guidance. Never reads user project paths. */
 export class CreativeSkills {
   constructor(private root = creativeSkillRoot()) {}
+
   async bundle(requireIntegrity = false) {
     const { root, registry } = await readCreativeSkillRegistry(this.root);
     const resources: Record<string, Buffer> = {};
@@ -27,11 +28,11 @@ export class CreativeSkills {
       const snapshot = await readCreativeSkillSnapshot(root, skill);
       for (const [file, bytes] of Object.entries(snapshot.files)) resources[`${skill.id}/${file}`] = bytes;
     }
-    resources["registry.json"] = await readContainedSkillFile(root, "registry.json");
+    resources['registry.json'] = await readContainedSkillFile(root, 'registry.json');
     try {
-      resources["integrity.json"] = await readContainedSkillFile(root, "integrity.json");
+      resources['integrity.json'] = await readContainedSkillFile(root, 'integrity.json');
     } catch (error) {
-      if (requireIntegrity || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      if (requireIntegrity || (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
     return { registry, resources };
   }
@@ -42,7 +43,7 @@ export class CreativeSkills {
     const { root, registry } = await readCreativeSkillRegistry(this.root);
     const skill = registry.skills.find(item => item.id === skillId);
     // The agent may guess an id; the ones it can load let it correct itself in one step.
-    if (!skill) throw new Error(`未知 Skill: ${skillId}。可用：${registry.skills.map(item => item.id).join(", ")}`);
+    if (!skill) throw new Error(`未知 Skill: ${skillId}。可用：${registry.skills.map(item => item.id).join(', ')}`);
     const files = await readCreativeSkillSnapshot(root, skill);
     return {
       id: skill.id,
@@ -54,14 +55,14 @@ export class CreativeSkills {
             files: requested.map(file => {
               const bytes = files.files[file];
               if (!bytes)
-                throw new Error(`Skill ${skill.id} 没有文件 ${file}。可读：${Object.keys(files.files).join(", ")}`);
-              return { path: file, content: bytes.toString("utf8") };
+                throw new Error(`Skill ${skill.id} 没有文件 ${file}。可读：${Object.keys(files.files).join(', ')}`);
+              return { path: file, content: bytes.toString('utf8') };
             }),
           }
         : {
-            files: [{ path: "SKILL.md", content: files.files["SKILL.md"]!.toString("utf8") }],
+            files: [{ path: 'SKILL.md', content: files.files['SKILL.md'].toString('utf8') }],
             otherFiles: Object.entries(files.files)
-              .filter(([file]) => file !== "SKILL.md")
+              .filter(([file]) => file !== 'SKILL.md')
               .map(([file, bytes]) => ({ path: file, bytes: bytes.length })),
           }),
     };
@@ -72,126 +73,126 @@ const OPENKINO_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 
 `;
 /** The Codex plugin page: the same fields OpenAI's own plugins declare. */
 const CODEX_PLUGIN_INTERFACE = {
-  displayName: "OpenKino",
-  shortDescription: "Your local AI canvas for images, video and editing",
+  displayName: 'OpenKino',
+  shortDescription: 'Your local AI canvas for images, video and editing',
   longDescription:
-    "Open your OpenKino canvas beside the Codex chat. With your approval, edit the canvas or open a video timeline in the browser. OpenKino must be running on this Mac, where it stores your projects.",
-  developerName: "OpenKino",
-  category: "Productivity",
-  capabilities: ["Interactive", "Write"],
-  websiteURL: "https://openkino.app/",
+    'Open your OpenKino canvas beside the Codex chat. With your approval, edit the canvas or open a video timeline in the browser. OpenKino must be running on this Mac, where it stores your projects.',
+  developerName: 'OpenKino',
+  category: 'Productivity',
+  capabilities: ['Interactive', 'Write'],
+  websiteURL: 'https://openkino.app/',
   defaultPrompt: [
-    "Open my OpenKino canvas beside the chat",
-    "Open my video edit beside the chat so I can cut it",
-    "Split my video edit at 2 seconds and show it beside the chat",
+    'Open my OpenKino canvas beside the chat',
+    'Open my video edit beside the chat so I can cut it',
+    'Split my video edit at 2 seconds and show it beside the chat',
   ],
-  brandColor: "#A4FF24",
-  composerIcon: "./assets/logo.svg",
-  logo: "./assets/logo.svg",
+  brandColor: '#A4FF24',
+  composerIcon: './assets/logo.svg',
+  logo: './assets/logo.svg',
   screenshots: [],
 };
 /** Publish immutable, profile-scoped plugins without editing client configuration. */
 export async function publishCreativeSkillPlugins(directory: string, source: string, launcher: string) {
   const { registry, resources } = await new CreativeSkills(source).bundle(true);
-  const snapshotHash = createHash("sha256").update(JSON.stringify({ launcher, format: 5 }));
+  const snapshotHash = createHash('sha256').update(JSON.stringify({ launcher, format: 5 }));
   for (const [file, bytes] of Object.entries(resources).sort(([a], [b]) => a.localeCompare(b)))
     snapshotHash.update(JSON.stringify([file, bytes.length])).update(bytes);
   // The license files ship in every plugin, so a change to them is a new snapshot.
-  for (const file of ["LICENSE", "NOTICE"])
+  for (const file of ['LICENSE', 'NOTICE'])
     snapshotHash.update(JSON.stringify([file])).update(await readFile(path.join(source, file)));
-  const snapshotId = snapshotHash.digest("hex");
+  const snapshotId = snapshotHash.digest('hex');
   const marketplaceName = `openkino-local-${sha(path.resolve(directory)).slice(0, 12)}`;
-  const snapshots = path.join(directory, "creative-skill-snapshots");
+  const snapshots = path.join(directory, 'creative-skill-snapshots');
   const target = path.join(snapshots, snapshotId);
   await mkdir(snapshots, { recursive: true, mode: 0o700 });
   const temporary = path.join(snapshots, `.preparing-${randomUUID()}`);
   await mkdir(temporary, { mode: 0o700 });
   try {
-    for (const host of ["claude", "codex"]) {
+    for (const host of ['claude', 'codex']) {
       const plugin = path.join(temporary, host);
       for (const [file, text] of Object.entries(resources)) {
-        const output = path.join(plugin, "skills", file);
+        const output = path.join(plugin, 'skills', file);
         await mkdir(path.dirname(output), { recursive: true, mode: 0o700 });
         await writeFile(output, text, { mode: 0o600 });
       }
-      await new CreativeSkills(path.join(plugin, "skills")).bundle(true);
+      await new CreativeSkills(path.join(plugin, 'skills')).bundle(true);
       // Adapted Skills ship with the license and modification notice they were adapted under.
-      for (const file of ["LICENSE", "NOTICE"]) await copyFile(path.join(source, file), path.join(plugin, file));
-      const folder = path.join(plugin, host === "claude" ? ".claude-plugin" : ".codex-plugin");
+      for (const file of ['LICENSE', 'NOTICE']) await copyFile(path.join(source, file), path.join(plugin, file));
+      const folder = path.join(plugin, host === 'claude' ? '.claude-plugin' : '.codex-plugin');
       await mkdir(folder, { recursive: true, mode: 0o700 });
-      if (host === "claude") {
+      if (host === 'claude') {
         await writeFile(
-          path.join(folder, "plugin.json"),
+          path.join(folder, 'plugin.json'),
           JSON.stringify(
             {
-              name: "openkino",
+              name: 'openkino',
               version: registry.pluginVersion,
-              description: "OpenKino local creative workflows",
-              skills: "./skills/",
-              mcpServers: "./.mcp.json",
+              description: 'OpenKino local creative workflows',
+              skills: './skills/',
+              mcpServers: './.mcp.json',
             },
             null,
             2,
-          ) + "\n",
+          ) + '\n',
           { mode: 0o600 },
         );
         await writeFile(
-          path.join(plugin, ".mcp.json"),
-          JSON.stringify({ mcpServers: { openkino: { command: launcher, args: ["mcp"] } } }, null, 2) + "\n",
+          path.join(plugin, '.mcp.json'),
+          JSON.stringify({ mcpServers: { openkino: { command: launcher, args: ['mcp'] } } }, null, 2) + '\n',
           { mode: 0o600 },
         );
       } else {
         // Codex gets the MCP server from `openkino-mcp setup` (`codex mcp add`, profile-specific name);
         // declaring it here too would register the same server twice under two names.
-        await mkdir(path.join(plugin, "assets"), { mode: 0o700 });
-        await writeFile(path.join(plugin, "assets", "logo.svg"), OPENKINO_LOGO_SVG, { mode: 0o600 });
+        await mkdir(path.join(plugin, 'assets'), { mode: 0o700 });
+        await writeFile(path.join(plugin, 'assets', 'logo.svg'), OPENKINO_LOGO_SVG, { mode: 0o600 });
         await writeFile(
-          path.join(folder, "plugin.json"),
+          path.join(folder, 'plugin.json'),
           JSON.stringify(
             {
-              name: "openkino",
+              name: 'openkino',
               version: registry.pluginVersion,
-              description: "OpenKino local creative workflows",
-              skills: "./skills/",
+              description: 'OpenKino local creative workflows',
+              skills: './skills/',
               interface: CODEX_PLUGIN_INTERFACE,
             },
             null,
             2,
-          ) + "\n",
+          ) + '\n',
           { mode: 0o600 },
         );
       }
     }
     const claudeMarketplace = {
       name: marketplaceName,
-      owner: { name: "OpenKino" },
+      owner: { name: 'OpenKino' },
       plugins: [
         {
-          name: "openkino",
-          source: "./claude",
-          description: "OpenKino creative workflows and local canvas tools",
+          name: 'openkino',
+          source: './claude',
+          description: 'OpenKino creative workflows and local canvas tools',
           version: registry.pluginVersion,
         },
       ],
     };
     const codexMarketplace = {
       name: marketplaceName,
-      interface: { displayName: "OpenKino local workspace" },
+      interface: { displayName: 'OpenKino local workspace' },
       plugins: [
         {
-          name: "openkino",
-          source: { source: "local", path: "./codex" },
-          policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
-          category: "Productivity",
+          name: 'openkino',
+          source: { source: 'local', path: './codex' },
+          policy: { installation: 'AVAILABLE', authentication: 'ON_INSTALL' },
+          category: 'Productivity',
         },
       ],
     };
     for (const [folder, catalog] of [
-      [".claude-plugin", claudeMarketplace],
-      [".agents/plugins", codexMarketplace],
+      ['.claude-plugin', claudeMarketplace],
+      ['.agents/plugins', codexMarketplace],
     ] as const) {
       await mkdir(path.join(temporary, folder), { recursive: true, mode: 0o700 });
-      await writeFile(path.join(temporary, folder, "marketplace.json"), JSON.stringify(catalog, null, 2) + "\n", {
+      await writeFile(path.join(temporary, folder, 'marketplace.json'), JSON.stringify(catalog, null, 2) + '\n', {
         mode: 0o600,
       });
     }
@@ -200,34 +201,34 @@ export async function publishCreativeSkillPlugins(directory: string, source: str
     } catch (error) {
       // An existing snapshot with the same content id: POSIX reports EEXIST/ENOTEMPTY,
       // Windows reports EPERM for a directory renamed onto an existing one.
-      const code = (error as NodeJS.ErrnoException).code ?? "";
+      const code = (error as NodeJS.ErrnoException).code ?? '';
       if (!(
-        ["EEXIST", "ENOTEMPTY"].includes(code) ||
-        (code === "EPERM" &&
+        ['EEXIST', 'ENOTEMPTY'].includes(code) ||
+        (code === 'EPERM' &&
           (await access(target).then(
             () => true,
             () => false,
           )))
       ))
         throw error;
-      for (const host of ["claude", "codex"]) await new CreativeSkills(path.join(target, host, "skills")).bundle(true);
+      for (const host of ['claude', 'codex']) await new CreativeSkills(path.join(target, host, 'skills')).bundle(true);
     }
     const descriptor = {
       schemaVersion: 1,
       snapshotId,
       toolContract: registry.toolContract,
-      plugins: { claude: path.join(target, "claude"), codex: path.join(target, "codex") },
+      plugins: { claude: path.join(target, 'claude'), codex: path.join(target, 'codex') },
       marketplace: { name: marketplaceName, root: target },
-      registration: "not_installed",
+      registration: 'not_installed',
     };
     // Keep the historical doctor skillPath usable with all sibling methods and
     // references. Native plugins use immutable snapshots above.
     for (const [file, text] of Object.entries(resources)) {
-      const output = path.join(directory, "skills", file);
+      const output = path.join(directory, 'skills', file);
       await mkdir(path.dirname(output), { recursive: true, mode: 0o700 });
       const temporaryFile = `${output}.${randomUUID()}.tmp`;
       try {
-        await writeFile(temporaryFile, text, { mode: 0o600, flag: "wx" });
+        await writeFile(temporaryFile, text, { mode: 0o600, flag: 'wx' });
         await rename(temporaryFile, output);
       } finally {
         await rm(temporaryFile, { force: true });
@@ -235,8 +236,8 @@ export async function publishCreativeSkillPlugins(directory: string, source: str
     }
     const next = path.join(directory, `creative-skills.${randomUUID()}.tmp`);
     try {
-      await writeFile(next, JSON.stringify(descriptor, null, 2) + "\n", { mode: 0o600, flag: "wx" });
-      await rename(next, path.join(directory, "creative-skills.json"));
+      await writeFile(next, JSON.stringify(descriptor, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
+      await rename(next, path.join(directory, 'creative-skills.json'));
     } finally {
       await rm(next, { force: true });
     }

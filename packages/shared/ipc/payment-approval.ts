@@ -1,16 +1,16 @@
-import { desktopCopy } from "../i18n/desktop-copy";
-import type { DesktopLocale } from "./desktop-language";
-import { desktopNodeComposerCopy } from "../i18n/desktop-node-composer-copy";
-import type { CanvasVideoPlan } from "../domain/canvas-generation-plan";
-import type { GenerationConfig } from "./types";
-import { generationModel } from "../models/generation-ui";
-import { assertMockProviderAvailable, MOCK_PROVIDER_ENABLED } from "../models/mock-provider";
+import { desktopCopy } from '../i18n/desktop-copy';
+import type { DesktopLocale } from './desktop-language';
+import { desktopNodeComposerCopy } from '../i18n/desktop-node-composer-copy';
+import type { CanvasVideoPlan } from '../domain/canvas-generation-plan';
+import type { GenerationConfig } from './types';
+import { generationModel } from '../models/generation-ui';
+import { assertMockProviderAvailable, MOCK_PROVIDER_ENABLED } from '../models/mock-provider';
 
 /** One paid output group shown on the Agent payment card. Display only. */
 export interface PaymentApprovalItem {
   nodeId: string;
   title: string;
-  kind: "image" | "video" | "audio";
+  kind: 'image' | 'video' | 'audio';
   /** Friendly model label; `endpoint` keeps the exact id for the tooltip. */
   model: string;
   endpoint: string;
@@ -43,19 +43,19 @@ export interface PaymentApproval {
 }
 
 function videoHasAudio(config: GenerationConfig) {
-  return config.provider === "mock" || config.parameters?.generate_audio;
+  return config.provider === 'mock' || config.parameters?.generate_audio;
 }
 
 export function paymentItem(
   input: {
     nodeId: string;
     title: string;
-    kind: "image" | "video" | "audio";
+    kind: 'image' | 'video' | 'audio';
     config: GenerationConfig;
     prompt?: string;
     generateAudio?: boolean;
   },
-  locale: DesktopLocale = "zh-CN",
+  locale: DesktopLocale = 'zh-CN',
 ): PaymentApprovalItem {
   const copy = desktopCopy(locale);
   const composer = desktopNodeComposerCopy(locale);
@@ -63,41 +63,41 @@ export function paymentItem(
   assertMockProviderAvailable(config.provider);
   const preset = generationModel(kind, config.model);
   const model =
-    MOCK_PROVIDER_ENABLED && config.provider === "mock"
+    MOCK_PROVIDER_ENABLED && config.provider === 'mock'
       ? `Mock ${kind[0].toUpperCase()}${kind.slice(1)}`
       : preset
         ? composer.modelName(preset.label)
         : copy.kindModel(kind);
-  const sound = kind === "video" ? (input.generateAudio ?? videoHasAudio(config)) : undefined;
+  const sound = kind === 'video' ? (input.generateAudio ?? videoHasAudio(config)) : undefined;
   const effect =
-    kind === "image"
+    kind === 'image'
       ? copy.staticImage
-      : kind === "audio"
+      : kind === 'audio'
         ? `${copy.audio}: ${config.mode ? composer.option(config.mode) : copy.audioDefault}`
         : sound === true
           ? copy.videoSoundEffect
           : sound === false
             ? copy.videoSilentEffect
             : copy.defaultVideoSound;
-  const dubbing = config.model === "openkino/seed-dubbing";
+  const dubbing = config.model === 'openkino/seed-dubbing';
   const parameters = [
     copy.outputCount(config.count, kind),
     dubbing
       ? composer.sourceDuration
-      : kind === "video"
+      : kind === 'video'
         ? config.duration > 0
           ? copy.duration(config.duration)
           : copy.autoDuration
         : undefined,
-    dubbing ? config.parameters?.target_language : kind === "audio" ? undefined : composer.option(config.ratio),
-    kind === "video" ? (sound === undefined ? undefined : sound ? copy.videoSound : copy.videoSilent) : undefined,
+    dubbing ? config.parameters?.target_language : kind === 'audio' ? undefined : composer.option(config.ratio),
+    kind === 'video' ? (sound === undefined ? undefined : sound ? copy.videoSound : copy.videoSilent) : undefined,
     // Seedance 2.5 defaults to a 480p Draft; never show the selected resolution as if it were the output.
-    !dubbing && kind !== "audio" && config.resolution && config.resolution !== "模型默认"
+    !dubbing && kind !== 'audio' && config.resolution && config.resolution !== '模型默认'
       ? composer.option(config.resolution)
       : undefined,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(' · ');
   return {
     nodeId: input.nodeId,
     title: input.title,
@@ -107,9 +107,9 @@ export function paymentItem(
     effect,
     parameters,
     count: config.count,
-    ...(kind === "video" && config.duration > 0 ? { duration: config.duration } : {}),
-    ...(kind !== "audio" && !dubbing ? { resolution: config.resolution } : {}),
-    ...(config.provider === "mock" ? { mock: true } : {}),
+    ...(kind === 'video' && config.duration > 0 ? { duration: config.duration } : {}),
+    ...(kind !== 'audio' && !dubbing ? { resolution: config.resolution } : {}),
+    ...(config.provider === 'mock' ? { mock: true } : {}),
   };
 }
 
@@ -134,13 +134,13 @@ export function paymentApproval(input: {
   };
 }
 
-export function videoPaymentApproval(plan: CanvasVideoPlan, locale: DesktopLocale = "zh-CN"): PaymentApproval {
+export function videoPaymentApproval(plan: CanvasVideoPlan, locale: DesktopLocale = 'zh-CN'): PaymentApproval {
   const copy = desktopCopy(locale);
   const item = paymentItem(
     {
       nodeId: plan.nodeId,
       title: plan.title,
-      kind: "video",
+      kind: 'video',
       config: plan.config,
       prompt: plan.prompt,
       generateAudio: plan.generateAudio,
@@ -149,7 +149,7 @@ export function videoPaymentApproval(plan: CanvasVideoPlan, locale: DesktopLocal
   );
   if (plan.quoteCredits !== undefined) item.credits = plan.quoteCredits * plan.config.count;
   const note =
-    locale === "zh-CN"
+    locale === 'zh-CN'
       ? plan.cost
       : item.credits === undefined
         ? copy.unknownVideoCost
@@ -165,7 +165,7 @@ export function videoPaymentApproval(plan: CanvasVideoPlan, locale: DesktopLocal
 }
 
 export function displayPaymentApproval(card: PaymentApproval, locale: DesktopLocale): PaymentApproval {
-  if (!card.video || locale === "zh-CN") return card;
+  if (!card.video || locale === 'zh-CN') return card;
   const localized = videoPaymentApproval(card.video, locale);
   return {
     ...card,
@@ -185,10 +185,10 @@ export function displayPaymentApproval(card: PaymentApproval, locale: DesktopLoc
 }
 
 /** Display the gateway quote directly, without a local currency conversion. */
-export function paymentCostLabel(card: PaymentApproval, locale: DesktopLocale = "zh-CN") {
+export function paymentCostLabel(card: PaymentApproval, locale: DesktopLocale = 'zh-CN') {
   const copy = desktopCopy(locale);
   if (MOCK_PROVIDER_ENABLED && !card.unpricedCount && card.totalCredits === undefined)
-    return locale === "en" ? "Mock · No charge" : "Mock · 不收费";
+    return locale === 'en' ? 'Mock · No charge' : 'Mock · 不收费';
   const credits = card.totalCredits !== undefined ? copy.credits(card.totalCredits) : undefined;
   if (!card.unpricedCount) return credits!;
   return credits ? copy.plusProviderBilled(credits, card.unpricedCount) : copy.providerBilled;

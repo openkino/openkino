@@ -1,9 +1,9 @@
-import { syncDirectory } from "../app/durable-fs";
-import { constants, promises as fs } from "node:fs";
-import path from "node:path";
-import { randomUUID } from "node:crypto";
-import { assertProject, stripRetiredDirectorData } from "../../../../packages/shared/domain/domain";
-import type { CanvasNode, MediaAsset, Project, GenerationConfig } from "../../../../packages/shared/ipc/types";
+import { syncDirectory } from '../app/durable-fs';
+import { constants, promises as fs } from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { assertProject, stripRetiredDirectorData } from '../../../../packages/shared/domain/domain';
+import type { CanvasNode, MediaAsset, Project, GenerationConfig } from '../../../../packages/shared/ipc/types';
 import {
   completeAssetPublications,
   discardPublishedAsset,
@@ -11,12 +11,12 @@ import {
   localMediaDemuxers,
   prepareAssetPublication,
   runMedia,
-} from "../media/media";
-import { remapComposition } from "../../../../packages/shared/media/composition/document";
-import { parseCube } from "../generation/composition-pixels";
-import { ProjectStore, readProject, atomicWrite } from "./storage";
-import { fontMimeTypes, fontDataUrl } from "../media/font-assets";
-import { analysisReference, readAnalysisText } from "../generation/analysis-text";
+} from '../media/media';
+import { remapComposition } from '../../../../packages/shared/media/composition/document';
+import { parseCube } from '../generation/composition-pixels';
+import { type ProjectStore, readProject, atomicWrite } from './storage';
+import { fontMimeTypes, fontDataUrl } from '../media/font-assets';
+import { analysisReference, readAnalysisText } from '../generation/analysis-text';
 
 const analysisNodes = (project: Project) => [
   ...project.nodes,
@@ -34,25 +34,25 @@ const checkTransfer = (control?: PortableProjectControl) => {
   control?.signal?.throwIfAborted();
 };
 
-const imageExtensions = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif"]);
+const imageExtensions = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif']);
 
 async function portableSources(source: Project, parent: string) {
   const sources = [];
   for (const asset of Object.values(source.assets)) {
-    const relative = asset.path.replaceAll("\\", "/");
+    const relative = asset.path.replaceAll('\\', '/');
     if (
       path.isAbsolute(relative) ||
       path.win32.isAbsolute(asset.path) ||
       /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(relative) ||
-      relative.includes("\0")
+      relative.includes('\0')
     )
-      throw new Error("请选择通过本应用导出的便携项目；不接受任意绝对路径或网络地址");
-    if (relative.split("/").includes("..")) throw new Error("项目资源路径越界");
+      throw new Error('请选择通过本应用导出的便携项目；不接受任意绝对路径或网络地址');
+    if (relative.split('/').includes('..')) throw new Error('项目资源路径越界');
     const file = await fs.realpath(path.resolve(parent, relative));
-    if (!file.startsWith(parent + path.sep)) throw new Error("项目资源路径越界");
+    if (!file.startsWith(parent + path.sep)) throw new Error('项目资源路径越界');
     const stat = await fs.stat(file);
     if (!stat.isFile() || stat.size <= 0 || stat.size > 4 * 1024 ** 3)
-      throw new Error("项目媒体为空、不是普通文件或超过 4 GiB");
+      throw new Error('项目媒体为空、不是普通文件或超过 4 GiB');
     sources.push({ asset, file, stat });
   }
   return sources;
@@ -60,7 +60,7 @@ async function portableSources(source: Project, parent: string) {
 
 /** Read a stable, already-resolved package file, not a path that may be replaced by a symlink. */
 async function copyStableSource(
-  source: Pick<Awaited<ReturnType<typeof portableSources>>[number], "file" | "stat">,
+  source: Pick<Awaited<ReturnType<typeof portableSources>>[number], 'file' | 'stat'>,
   destination: string,
   control?: PortableProjectControl,
 ) {
@@ -75,21 +75,21 @@ async function copyStableSource(
       before.size !== source.stat.size ||
       before.mtimeMs !== source.stat.mtimeMs
     )
-      throw new Error("项目源文件在导入期间发生变化");
-    const output = await fs.open(destination, "wx", 0o600);
+      throw new Error('项目源文件在导入期间发生变化');
+    const output = await fs.open(destination, 'wx', 0o600);
     try {
       const buffer = Buffer.alloc(Math.min(1024 ** 2, before.size));
       let position = 0;
       while (position < before.size) {
         checkTransfer(control);
         const { bytesRead } = await input.read(buffer, 0, Math.min(buffer.length, before.size - position), position);
-        if (!bytesRead) throw new Error("项目源文件在导入期间被截断");
+        if (!bytesRead) throw new Error('项目源文件在导入期间被截断');
         await output.writeFile(buffer.subarray(0, bytesRead));
         position += bytesRead;
       }
       const after = await input.stat();
       if (after.size !== before.size || after.mtimeMs !== before.mtimeMs)
-        throw new Error("项目源文件在导入期间发生变化");
+        throw new Error('项目源文件在导入期间发生变化');
       await output.sync();
     } finally {
       await output.close();
@@ -112,16 +112,16 @@ export async function exportPortableProject(
   const root = await fs.realpath(assetDirectory),
     parent = await fs.realpath(path.dirname(selectedFile));
   const target = path.join(parent, path.basename(selectedFile));
-  if (path.extname(target).toLowerCase() !== ".json") throw new Error("项目导出须使用 .json 文件");
-  if (target === root || target.startsWith(root + path.sep)) throw new Error("不能导出到应用管理的素材目录");
+  if (path.extname(target).toLowerCase() !== '.json') throw new Error('项目导出须使用 .json 文件');
+  if (target === root || target.startsWith(root + path.sep)) throw new Error('不能导出到应用管理的素材目录');
   const parentIdentity = await fs.stat(parent);
   const previous = await fs.lstat(target).catch(error => {
-    if (error.code === "ENOENT") return undefined;
+    if (error.code === 'ENOENT') return undefined;
     throw error;
   });
   if (previous && (!previous.isFile() || previous.isSymbolicLink()))
-    throw new Error("项目导出目标必须是普通文件，不能是符号链接");
-  const folder = await fs.mkdtemp(path.join(parent, `${path.basename(target, ".json")}.assets-`));
+    throw new Error('项目导出目标必须是普通文件，不能是符号链接');
+  const folder = await fs.mkdtemp(path.join(parent, `${path.basename(target, '.json')}.assets-`));
   await fs.chmod(folder, 0o700);
   let committed = false;
   try {
@@ -135,7 +135,7 @@ export async function exportPortableProject(
       const text = (await readAnalysisText(node, root))!,
         filename = `${ref.sha256}.analysis.json`;
       if (!copiedAnalysis.has(filename)) {
-        const handle = await fs.open(path.join(folder, filename), "wx", 0o600);
+        const handle = await fs.open(path.join(folder, filename), 'wx', 0o600);
         try {
           await handle.writeFile(text);
           await handle.sync();
@@ -152,7 +152,7 @@ export async function exportPortableProject(
       const file = await fs.realpath(asset.path),
         stat = await fs.stat(file);
       if (path.dirname(file) !== root || !stat.isFile() || stat.size <= 0 || stat.size > 4 * 1024 ** 3)
-        throw new Error("项目素材丢失、越界或大小无效，未替换导出项目");
+        throw new Error('项目素材丢失、越界或大小无效，未替换导出项目');
       const extension = path.extname(file).toLowerCase();
       await verifyLocalFormat(file);
       const filename = `${index}-${randomUUID()}${extension}`;
@@ -165,7 +165,7 @@ export async function exportPortableProject(
     checkTransfer(control);
     const currentParent = await fs.stat(parent),
       current = await fs.lstat(target).catch(error => {
-        if (error.code === "ENOENT") return undefined;
+        if (error.code === 'ENOENT') return undefined;
         throw error;
       });
     if (
@@ -175,16 +175,16 @@ export async function exportPortableProject(
       Boolean(current) !== Boolean(previous) ||
       (previous &&
         current &&
-        ["dev", "ino", "size", "mtimeMs", "ctimeMs"].some(
+        ['dev', 'ino', 'size', 'mtimeMs', 'ctimeMs'].some(
           key => current[key as keyof typeof current] !== previous[key as keyof typeof previous],
         ))
     )
-      throw new Error("导出目标在保存期间发生变化，未覆盖新文件");
+      throw new Error('导出目标在保存期间发生变化，未覆盖新文件');
     // No abort/validation checks after this point: rename is the commit boundary.
     const receipt = await atomicWrite(target, exported);
     committed = true;
     return {
-      status: "exported" as const,
+      status: 'exported' as const,
       path: target,
       assetFolder: folder,
       projectId: project.id,
@@ -204,23 +204,23 @@ async function verifyLocalFormat(file: string): Promise<void> {
     await fontDataUrl(file);
     return;
   }
-  if (path.extname(file).toLowerCase() === ".cube") {
-    parseCube(await fs.readFile(file, "utf8"));
+  if (path.extname(file).toLowerCase() === '.cube') {
+    parseCube(await fs.readFile(file, 'utf8'));
     return;
   }
   if (imageExtensions.has(path.extname(file).toLowerCase())) {
-    const handle = await fs.open(file, "r");
+    const handle = await fs.open(file, 'r');
     try {
       const header = Buffer.alloc(32);
       await handle.read(header, 0, header.length, 0);
       const raster =
         header.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ||
         (header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) ||
-        /^GIF8[79]a$/.test(header.subarray(0, 6).toString("ascii")) ||
-        (header.subarray(0, 4).toString("ascii") === "RIFF" && header.subarray(8, 12).toString("ascii") === "WEBP") ||
-        (header.subarray(4, 8).toString("ascii") === "ftyp" &&
-          /avif|avis/.test(header.subarray(8, 32).toString("ascii")));
-      if (!raster) throw new Error("便携图片必须是受支持的本地栅格文件，不能是外部资源文档");
+        /^GIF8[79]a$/.test(header.subarray(0, 6).toString('ascii')) ||
+        (header.subarray(0, 4).toString('ascii') === 'RIFF' && header.subarray(8, 12).toString('ascii') === 'WEBP') ||
+        (header.subarray(4, 8).toString('ascii') === 'ftyp' &&
+          /avif|avis/.test(header.subarray(8, 32).toString('ascii')));
+      if (!raster) throw new Error('便携图片必须是受支持的本地栅格文件，不能是外部资源文档');
     } finally {
       await handle.close();
     }
@@ -228,17 +228,17 @@ async function verifyLocalFormat(file: string): Promise<void> {
   }
   // Verify the frozen staged bytes with strict demuxer/protocol limits before the
   // generic importer probes them. A disguised HLS/concat document cannot fetch URLs.
-  await runMedia("ffprobe", [
-    "-v",
-    "error",
-    "-protocol_whitelist",
-    "file",
-    "-format_whitelist",
+  await runMedia('ffprobe', [
+    '-v',
+    'error',
+    '-protocol_whitelist',
+    'file',
+    '-format_whitelist',
     localMediaDemuxers,
-    "-show_entries",
-    "format=format_name",
-    "-of",
-    "json",
+    '-show_entries',
+    'format=format_name',
+    '-of',
+    'json',
     file,
   ]);
 }
@@ -249,7 +249,7 @@ function remapProject(source: Project, assets: Record<string, MediaAsset>, ids: 
   // the immutable inputReferences below remap the actual snapshot assets.
   const mapped = (id: string) => {
     const next = ids.get(id);
-    if (!next) throw new Error("项目中存在没有导入映射的素材引用");
+    if (!next) throw new Error('项目中存在没有导入映射的素材引用');
     return next;
   };
   const node = (old: CanvasNode): CanvasNode => ({
@@ -317,6 +317,7 @@ function remapProject(source: Project, assets: Record<string, MediaAsset>, ids: 
     ...(old.edit?.coverAssetId ? { edit: { ...old.edit, coverAssetId: mapped(old.edit.coverAssetId) } } : {}),
     ...(old.config ? { config: config(old.config) } : {}),
   });
+
   function config(old: GenerationConfig): GenerationConfig {
     return {
       ...old,
@@ -331,6 +332,7 @@ function remapProject(source: Project, assets: Record<string, MediaAsset>, ids: 
         : {}),
     };
   }
+
   for (const old of Object.values(source.assets)) {
     if (old.generationPrompt) assets[mapped(old.id)].generationPrompt = structuredClone(old.generationPrompt);
     if (old.renderSource)
@@ -379,13 +381,13 @@ function remapProject(source: Project, assets: Record<string, MediaAsset>, ids: 
         ? {}
         : {
             references: element.references.map(reference =>
-              reference.kind === "media" ? { ...reference, assetId: mapped(reference.assetId) } : reference,
+              reference.kind === 'media' ? { ...reference, assetId: mapped(reference.assetId) } : reference,
             ),
           }),
     })),
     tasks: source.tasks.map(task => ({
       ...task,
-      status: task.status === "running" || task.status === "queued" ? "interrupted" : task.status,
+      status: task.status === 'running' || task.status === 'queued' ? 'interrupted' : task.status,
       referenceAssetIds: task.referenceAssetIds.map(mapped),
       config: config(task.config),
       ...(task.inputReferences === undefined
@@ -409,10 +411,10 @@ function remapProject(source: Project, assets: Record<string, MediaAsset>, ids: 
 async function removeUnregistered(store: ProjectStore, assets: MediaAsset[], root: string): Promise<void> {
   const known = store.all();
   try {
-    for (const filename of await fs.readdir(path.join(store.root, "projects"))) {
-      if (!filename.endsWith(".json") && !filename.endsWith(".json.bak")) continue;
+    for (const filename of await fs.readdir(path.join(store.root, 'projects'))) {
+      if (!filename.endsWith('.json') && !filename.endsWith('.json.bak')) continue;
       let recovered = false;
-      const project = await readProject(path.join(store.root, "projects", filename), () => {
+      const project = await readProject(path.join(store.root, 'projects', filename), () => {
         recovered = true;
       });
       if (recovered) return;
@@ -426,7 +428,7 @@ async function removeUnregistered(store: ProjectStore, assets: MediaAsset[], roo
     if (
       registered.has(asset.id) ||
       path.dirname(asset.path) !== root ||
-      !path.basename(asset.path).startsWith(asset.id + ".")
+      !path.basename(asset.path).startsWith(asset.id + '.')
     )
       continue;
     await discardPublishedAsset(root, asset.path);
@@ -448,7 +450,7 @@ export async function installPortableProject(
   // otherwise valid imported result after restart.
   const root = path.resolve(store.assetDirectory);
   await fs.realpath(root);
-  const stage = await fs.mkdtemp(path.join(root, ".portable-import-"));
+  const stage = await fs.mkdtemp(path.join(root, '.portable-import-'));
   const published: MediaAsset[] = [];
   const publishedAnalysis: string[] = [];
   let installed = false;
@@ -461,8 +463,8 @@ export async function installPortableProject(
       const input = path.join(stage, `source-${index}${path.extname(current.file).toLowerCase()}`);
       await copyStableSource(current, input, control);
       await verifyLocalFormat(input);
-      const imported = await importAsset(input, path.join(stage, "prepared"), current.asset.source);
-      if (imported.kind !== current.asset.kind) throw new Error("项目素材声明类型与实际文件格式不一致");
+      const imported = await importAsset(input, path.join(stage, 'prepared'), current.asset.source);
+      if (imported.kind !== current.asset.kind) throw new Error('项目素材声明类型与实际文件格式不一致');
       ids.set(current.asset.id, imported.id);
       prepared.push({
         ...imported,
@@ -484,7 +486,7 @@ export async function installPortableProject(
         const text = (await readAnalysisText(node, parent))!;
         filename = `${randomUUID()}.analysis.json`;
         const destination = path.join(root, filename),
-          handle = await fs.open(destination, "wx", 0o600);
+          handle = await fs.open(destination, 'wx', 0o600);
         publishedAnalysis.push(destination);
         try {
           await handle.writeFile(text);
@@ -513,7 +515,7 @@ export async function installPortableProject(
     try {
       await syncDirectory(root);
     } catch (error) {
-      if (!["EINVAL", "ENOTSUP", "EISDIR", "EPERM"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+      if (!['EINVAL', 'ENOTSUP', 'EISDIR', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
     }
     checkTransfer(control);
     const result = await store.install(candidate, { activate: control?.activate });
@@ -539,7 +541,7 @@ export async function installPortableProject(
       // its private staging directory could not be reclaimed immediately.
       if (!installed) throw error;
       try {
-        store.onWarning?.("项目已导入，但临时导入目录未能清理。原始资源和项目均已保留。");
+        store.onWarning?.('项目已导入，但临时导入目录未能清理。原始资源和项目均已保留。');
       } catch {
         /* notification must not undo a committed import */
       }

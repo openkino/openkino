@@ -6,7 +6,7 @@ import type {
   MediaAsset,
   Project,
   TemplateRecord,
-} from "../ipc/types";
+} from '../ipc/types';
 
 export interface LibraryOrigin {
   id: string;
@@ -53,22 +53,22 @@ export type CatalogMutation = {
   sourceProjectId: string;
   change:
     | {
-        kind: "entry";
+        kind: 'entry';
         previous: LibraryEntry | null;
         next: LibraryEntry | null;
       }
     | {
-        kind: "folder";
+        kind: 'folder';
         previous: LibraryFolder | null;
         next: LibraryFolder | null;
       }
     | {
-        kind: "element";
+        kind: 'element';
         previous: ElementRecord | null;
         next: ElementRecord | null;
       }
     | {
-        kind: "template";
+        kind: 'template';
         previous: TemplateRecord | null;
         next: TemplateRecord | null;
       };
@@ -86,7 +86,7 @@ export interface LibraryPoint {
 }
 /** Host-only saved-content placement. No new text, paths, or generic commands are accepted. */
 export interface SavedPlacementInput {
-  action: "use_template" | "use_element";
+  action: 'use_template' | 'use_element';
   sourceProjectId: string;
   recordId: string;
   expectedSourceRevision: number;

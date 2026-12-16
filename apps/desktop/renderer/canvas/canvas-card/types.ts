@@ -1,5 +1,5 @@
-import type { CanvasNode, NodeKind } from "../../../../../packages/shared/ipc/types";
-import type { ShareLocale } from "./parts";
+import type { CanvasNode, NodeKind } from '../../../../../packages/shared/ipc/types';
+import type { ShareLocale } from './parts';
 /** Any kind a desktop has published; kinds newer than this bundle render as a titled card. */
 export type ReadonlyCardKind = NodeKind | (string & {});
 export interface ReadonlyCardNode {
@@ -17,10 +17,10 @@ export interface ReadonlyCardNode {
     play?: string;
   };
   text?: string;
-  noteColor?: CanvasNode["noteColor"];
-  textStyle?: CanvasNode["textStyle"];
-  textFormat?: CanvasNode["textFormat"];
-  textAppearance?: CanvasNode["textAppearance"];
+  noteColor?: CanvasNode['noteColor'];
+  textStyle?: CanvasNode['textStyle'];
+  textFormat?: CanvasNode['textFormat'];
+  textAppearance?: CanvasNode['textAppearance'];
   collapsed?: boolean;
   /** A webpage node's served page. */
   pageUrl?: string;

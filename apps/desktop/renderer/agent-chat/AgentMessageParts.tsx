@@ -1,27 +1,27 @@
-import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
-import { createContext, memo, useContext, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { Check, ChevronRight, Copy, FolderOpen } from "lucide-react";
-import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
-import remarkBreaks from "remark-breaks";
-import remarkGfm from "remark-gfm";
+import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
+import { createContext, memo, useContext, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Check, ChevronRight, Copy, FolderOpen } from 'lucide-react';
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
+import remarkBreaks from 'remark-breaks';
+import remarkGfm from 'remark-gfm';
 import type {
   AgentChatActions,
   AgentMessage,
   AgentPart,
   AgentUserReference,
-} from "../../../../packages/shared/ipc/agent-chat-contract";
-import type { AgentFile, CanvasNode, MediaAsset, Project } from "../../../../packages/shared/ipc/types";
+} from '../../../../packages/shared/ipc/agent-chat-contract';
+import type { AgentFile, CanvasNode, MediaAsset, Project } from '../../../../packages/shared/ipc/types';
 import {
   HoverPreviewBody,
   hoverMedia,
   hoverPreviewPosition,
   type HoverMedia,
-} from "../generation/reference-hover-preview";
-import { collectTurnFileReferences, isLocalFileLink } from "../../../../packages/shared/ipc/agent-tool-activity";
-import { useDesktopCopy, useDesktopLanguage, useDesktopMessage } from "../shared-ui/desktop-language";
-import { promptNodeKindMessages } from "../generation/prompt-editor-model";
-import { approvalHeading, type ApprovalPart } from "./AgentComposerSlots";
+} from '../generation/reference-hover-preview';
+import { collectTurnFileReferences, isLocalFileLink } from '../../../../packages/shared/ipc/agent-tool-activity';
+import { useDesktopCopy, useDesktopLanguage, useDesktopMessage } from '../shared-ui/desktop-language';
+import { promptNodeKindMessages } from '../generation/prompt-editor-model';
+import { approvalHeading, type ApprovalPart } from './AgentComposerSlots';
 import {
   SUBAGENT_TOOLS,
   SubagentGroup,
@@ -30,11 +30,11 @@ import {
   formatWorkDuration,
   useExpandedRow,
   type ToolPart,
-} from "./AgentActivity";
-import { AgentFindQueryContext, highlightFindText, rehypeFindHighlight } from "./AgentChatFind";
-import { splitReplyChoices } from "../../../../packages/shared/ipc/agent-choices";
-import { splitReplyWidgets } from "../../../../packages/shared/ipc/agent-widget";
-import { AgentWidget } from "./AgentWidget";
+} from './AgentActivity';
+import { AgentFindQueryContext, highlightFindText, rehypeFindHighlight } from './AgentChatFind';
+import { splitReplyChoices } from '../../../../packages/shared/ipc/agent-choices';
+import { splitReplyWidgets } from '../../../../packages/shared/ipc/agent-widget';
+import { AgentWidget } from './AgentWidget';
 
 // Test builds use openkino-<id>:// and only the main process knows the current scheme, so it validates the link.
 const NODE_LINK = /^openkino(-[a-z0-9]{1,40})?:\/\//i;
@@ -42,7 +42,7 @@ const LOCAL_FILE_LINK = /^(?:[A-Za-z]:[\\/]|file:\/\/)/i;
 const keepNodeLinks = (url: string) =>
   NODE_LINK.test(url) || LOCAL_FILE_LINK.test(url) ? url : defaultUrlTransform(url);
 
-const ProjectIdContext = createContext("");
+const ProjectIdContext = createContext('');
 
 export function AgentLink({ href, children }: { href?: string; children?: ReactNode }) {
   const projectId = useContext(ProjectIdContext);
@@ -65,7 +65,7 @@ export function AgentLink({ href, children }: { href?: string; children?: ReactN
         {children}
       </a>
       {error && (
-        <span className="openkino-agent-link-error" role="alert">
+        <span className='openkino-agent-link-error' role='alert'>
           {error}
         </span>
       )}
@@ -80,7 +80,7 @@ const formatSize = (bytes: number) =>
 function TurnFileCards({ projectId, paths }: { projectId: string; paths: string[] }) {
   const t = useDesktopMessage();
   const [files, setFiles] = useState<AgentFile[]>([]);
-  const key = paths.join("\n");
+  const key = paths.join('\n');
   useEffect(() => {
     let live = true;
     // A turn can end (stop, quota) while an export runs on: its reserved file is empty until written. Empty files are
@@ -105,34 +105,34 @@ function TurnFileCards({ projectId, paths }: { projectId: string; paths: string[
   }, [projectId, key]);
   if (!files.length) return null;
   return (
-    <div className="openkino-agent-files" data-testid="agent-turn-files">
+    <div className='openkino-agent-files' data-testid='agent-turn-files'>
       {files.map(file => (
         <div
           key={`${file.path}:${file.size}`}
-          className="openkino-agent-file-card"
+          className='openkino-agent-file-card'
           data-kind={file.kind}
           data-path={file.path}
         >
-          <div className="openkino-agent-file-head">
-            <div className="openkino-agent-file-meta">
-              <span className="openkino-agent-file-name">{file.name}</span>
-              <span className="openkino-agent-file-size">
+          <div className='openkino-agent-file-head'>
+            <div className='openkino-agent-file-meta'>
+              <span className='openkino-agent-file-name'>{file.name}</span>
+              <span className='openkino-agent-file-size'>
                 {t(`agentMessage.file.${file.kind}`)} · {formatSize(file.size)}
               </span>
             </div>
             <button
-              type="button"
-              aria-label={t("agentMessage.revealFile")}
-              title={t("agentMessage.revealFile")}
+              type='button'
+              aria-label={t('agentMessage.revealFile')}
+              title={t('agentMessage.revealFile')}
               onClick={() => void window.studio.revealAgentFile(projectId, file.path)}
             >
-              <FolderOpen aria-hidden="true" />
+              <FolderOpen aria-hidden='true' />
             </button>
           </div>
-          {file.kind === "video" ? (
-            <video src={resolveMediaUrl(file.url)} controls preload="metadata" />
-          ) : file.kind === "audio" ? (
-            <audio src={resolveMediaUrl(file.url)} controls preload="metadata" />
+          {file.kind === 'video' ? (
+            <video src={resolveMediaUrl(file.url)} controls preload='metadata' />
+          ) : file.kind === 'audio' ? (
+            <audio src={resolveMediaUrl(file.url)} controls preload='metadata' />
           ) : (
             <img src={resolveMediaUrl(file.url)} alt={file.name} />
           )}
@@ -166,10 +166,10 @@ function TextPart({ text, streaming, widgets }: { text: string; streaming: boole
   );
   const body = splitReplyChoices(text).body;
   return (
-    <div className="openkino-agent-text" data-part-type="text" data-streaming={streaming}>
+    <div className='openkino-agent-text' data-part-type='text' data-streaming={streaming}>
       {widgets
         ? splitReplyWidgets(body).map((segment, index) =>
-            segment.type === "text" ? (
+            segment.type === 'text' ? (
               markdown(segment.text, index)
             ) : (
               <AgentWidget
@@ -191,20 +191,20 @@ function TextPart({ text, streaming, widgets }: { text: string; streaming: boole
 /** A settled request stays in the transcript as one line; a pending one lives by the composer. */
 function ApprovalRecord({ part }: { part: ApprovalPart }) {
   const t = useDesktopMessage();
-  const locale = useDesktopLanguage()?.locale ?? "en";
-  if (part.state === "pending") return null;
+  const locale = useDesktopLanguage()?.locale ?? 'en';
+  if (part.state === 'pending') return null;
   const heading = approvalHeading(part, locale);
   return (
     <div
-      className="openkino-agent-approval-record"
-      data-part-type="approval"
+      className='openkino-agent-approval-record'
+      data-part-type='approval'
       data-approval-id={part.id}
       data-kind={part.kind}
       data-state={part.state}
       title={heading}
     >
       {part.feedback
-        ? t("agentApproval.record.adjusted", { heading, feedback: part.feedback })
+        ? t('agentApproval.record.adjusted', { heading, feedback: part.feedback })
         : t(`agentApproval.record.${part.state}`, { heading })}
     </div>
   );
@@ -230,16 +230,16 @@ function ReferenceButton({
   useEffect(() => {
     if (!preview) return;
     const close = () => setPreview(undefined);
-    window.addEventListener("scroll", close, { capture: true, once: true });
-    return () => window.removeEventListener("scroll", close, { capture: true });
+    window.addEventListener('scroll', close, { capture: true, once: true });
+    return () => window.removeEventListener('scroll', close, { capture: true });
   }, [preview]);
   return (
     <>
       <button
-        type="button"
+        type='button'
         {...button}
         onPointerEnter={event => {
-          if (media && !event.buttons && event.pointerType !== "touch")
+          if (media && !event.buttons && event.pointerType !== 'touch')
             setPreview({ media, ...hoverPreviewPosition(media, event.currentTarget.getBoundingClientRect()) });
         }}
         onPointerLeave={() => setPreview(undefined)}
@@ -250,8 +250,8 @@ function ReferenceButton({
       {preview &&
         createPortal(
           <div
-            role="tooltip"
-            className="reference-strip-preview"
+            role='tooltip'
+            className='reference-strip-preview'
             style={{ left: preview.left, top: preview.top, width: preview.width, height: preview.height }}
           >
             <HoverPreviewBody media={preview.media} onError={() => setPreview(undefined)} />
@@ -276,12 +276,12 @@ function ReferenceChip({
   if (!node)
     return (
       <span
-        className="openkino-agent-reference-chip"
-        data-testid="agent-message-reference"
+        className='openkino-agent-reference-chip'
+        data-testid='agent-message-reference'
         data-node-id={reference.nodeId}
-        data-deleted="true"
+        data-deleted='true'
       >
-        {t("reference.deleted")}
+        {t('reference.deleted')}
       </span>
     );
   const asset = node.assetId ? project.assets[node.assetId] : undefined;
@@ -289,13 +289,13 @@ function ReferenceChip({
     <ReferenceButton
       node={node}
       asset={asset}
-      className="openkino-agent-reference-chip"
-      data-testid="agent-message-reference"
+      className='openkino-agent-reference-chip'
+      data-testid='agent-message-reference'
       data-node-id={reference.nodeId}
-      data-deleted="false"
+      data-deleted='false'
       onClick={() => onLocate?.(reference.nodeId)}
     >
-      {asset?.kind === "image" && <img src={resolveMediaUrl(asset.url)} alt="" draggable={false} />}
+      {asset?.kind === 'image' && <img src={resolveMediaUrl(asset.url)} alt='' draggable={false} />}
       <span>{node.title.trim() || t(promptNodeKindMessages[node.kind])}</span>
     </ReferenceButton>
   );
@@ -311,7 +311,7 @@ export function UserReferences({
   onLocate?: (nodeId: string) => void;
 }) {
   return (
-    <div className="openkino-agent-references">
+    <div className='openkino-agent-references'>
       {references.map(reference => (
         <ReferenceChip key={reference.nodeId} reference={reference} project={project} onLocate={onLocate} />
       ))}
@@ -320,8 +320,8 @@ export function UserReferences({
 }
 
 const timeFormat = {
-  en: new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit" }),
-  "zh-CN": new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit" }),
+  en: new Intl.DateTimeFormat('en', { hour: '2-digit', minute: '2-digit' }),
+  'zh-CN': new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' }),
 };
 
 /** `project` is only needed, and only passed, when the message references canvas nodes. */
@@ -335,8 +335,8 @@ export const UserMessage = memo(function UserMessage({
   onLocate?: (nodeId: string) => void;
 }) {
   const t = useDesktopMessage();
-  const locale = useDesktopLanguage()?.locale ?? "en";
-  const text = message.parts.flatMap(part => (part.type === "text" ? [part.text] : [])).join("\n");
+  const locale = useDesktopLanguage()?.locale ?? 'en';
+  const text = message.parts.flatMap(part => (part.type === 'text' ? [part.text] : [])).join('\n');
   const [expanded, setExpanded] = useState(false);
   const findQuery = useContext(AgentFindQueryContext);
   // A match clipped by the fold could never be scrolled into view.
@@ -354,10 +354,10 @@ export const UserMessage = memo(function UserMessage({
           <ReferenceButton
             node={node}
             asset={asset}
-            className="openkino-agent-inline-reference"
+            className='openkino-agent-inline-reference'
             onClick={() => onLocate?.(reference.nodeId)}
           >
-            {asset?.kind === "image" && <img src={resolveMediaUrl(asset.url)} alt="" />}
+            {asset?.kind === 'image' && <img src={resolveMediaUrl(asset.url)} alt='' />}
             <span>{highlightFindText(node.title, findQuery)}</span>
           </ReferenceButton>
           {highlightFindText(text.slice(index + node.title.length), findQuery)}
@@ -367,29 +367,29 @@ export const UserMessage = memo(function UserMessage({
     .find(Boolean);
   const inlineText = mention ?? highlightFindText(text, findQuery);
   return (
-    <div className="openkino-agent-msg-user" data-testid="agent-message" data-role="user">
-      <time className="openkino-agent-user-meta" dateTime={new Date(message.createdAt).toISOString()}>
+    <div className='openkino-agent-msg-user' data-testid='agent-message' data-role='user'>
+      <time className='openkino-agent-user-meta' dateTime={new Date(message.createdAt).toISOString()}>
         {timeFormat[locale].format(message.createdAt)}
       </time>
       {message.attachments?.length ? (
-        <div className="openkino-agent-references">
+        <div className='openkino-agent-references'>
           {message.attachments.map(file => (
-            <span key={file.path} className="openkino-agent-reference-chip" data-testid="agent-message-attachment">
+            <span key={file.path} className='openkino-agent-reference-chip' data-testid='agent-message-attachment'>
               <span>{file.name}</span>
             </span>
           ))}
         </div>
       ) : null}
-      <div className="openkino-agent-user-bubble" data-part-type="text" data-streaming={false} data-folded={folded}>
+      <div className='openkino-agent-user-bubble' data-part-type='text' data-streaming={false} data-folded={folded}>
         {inlineText}
       </div>
       {message.references?.length ? (
         <UserReferences references={message.references} project={project!} onLocate={onLocate} />
       ) : null}
-      <div className="openkino-agent-user-actions">
+      <div className='openkino-agent-user-actions'>
         {text.length > 420 && (
-          <button type="button" className="openkino-agent-user-fold" onClick={() => setExpanded(value => !value)}>
-            {t(expanded ? "agentMessage.collapsePrompt" : "agentMessage.expandPrompt")}
+          <button type='button' className='openkino-agent-user-fold' onClick={() => setExpanded(value => !value)}>
+            {t(expanded ? 'agentMessage.collapsePrompt' : 'agentMessage.expandPrompt')}
           </button>
         )}
         <CopyAction text={text} />
@@ -398,37 +398,37 @@ export const UserMessage = memo(function UserMessage({
   );
 });
 
-type ThinkingPart = Extract<AgentPart, { type: "thinking" }>;
+type ThinkingPart = Extract<AgentPart, { type: 'thinking' }>;
 export type ActivityItem = ToolPart | ThinkingPart;
 
 type Block =
-  | { kind: "tools"; items: ActivityItem[] }
-  | { kind: "agents"; calls: ToolPart[] }
-  | { kind: "part"; part: Exclude<AgentPart, ToolPart> };
+  | { kind: 'tools'; items: ActivityItem[] }
+  | { kind: 'agents'; calls: ToolPart[] }
+  | { kind: 'part'; part: Exclude<AgentPart, ToolPart> };
 
 /** Like the reference chat: a run of tools and thoughts between replies is one activity group; a run of thoughts alone stays thoughts. */
 function toBlocks(parts: readonly AgentPart[], isSubagent: (part: ToolPart) => boolean) {
   const blocks: Block[] = [];
   let run: ActivityItem[] = [];
   const flush = () => {
-    if (run.some(item => item.type === "tool")) blocks.push({ kind: "tools", items: run });
-    else for (const part of run as ThinkingPart[]) blocks.push({ kind: "part", part });
+    if (run.some(item => item.type === 'tool')) blocks.push({ kind: 'tools', items: run });
+    else for (const part of run as ThinkingPart[]) blocks.push({ kind: 'part', part });
     run = [];
   };
   for (const part of parts) {
-    if (part.type === "tool" && isSubagent(part)) {
+    if (part.type === 'tool' && isSubagent(part)) {
       flush();
       const last = blocks.at(-1);
-      if (last?.kind === "agents") last.calls.push(part);
-      else blocks.push({ kind: "agents", calls: [part] });
+      if (last?.kind === 'agents') last.calls.push(part);
+      else blocks.push({ kind: 'agents', calls: [part] });
       continue;
     }
-    if (part.type === "tool" || part.type === "thinking") {
+    if (part.type === 'tool' || part.type === 'thinking') {
       run.push(part);
       continue;
     }
     flush();
-    blocks.push({ kind: "part", part });
+    blocks.push({ kind: 'part', part });
   }
   flush();
   return blocks;
@@ -436,11 +436,11 @@ function toBlocks(parts: readonly AgentPart[], isSubagent: (part: ToolPart) => b
 
 // A settled approval is part of the work it allowed, so a finished turn folds it with the tool calls.
 const isActivity = (block: Block) =>
-  block.kind !== "part" || block.part.type === "thinking" || block.part.type === "approval";
+  block.kind !== 'part' || block.part.type === 'thinking' || block.part.type === 'approval';
 
 // A stopped turn ends when Stop was pressed, including while an approval card was still open.
 const turnEnd = (message: AgentMessage) => {
-  const ended = message.parts.flatMap(part => ("endedAt" in part && part.endedAt !== undefined ? [part.endedAt] : []));
+  const ended = message.parts.flatMap(part => ('endedAt' in part && part.endedAt !== undefined ? [part.endedAt] : []));
   if (message.stoppedAt !== undefined) ended.push(message.stoppedAt);
   return ended.length ? Math.max(...ended) : undefined;
 };
@@ -454,7 +454,7 @@ export function turnWaitedMs(message: AgentMessage, turn: readonly AgentMessage[
       total +
       other.parts.reduce(
         (sum, part) =>
-          part.type === "approval" &&
+          part.type === 'approval' &&
           part.decidedAt !== undefined &&
           other.createdAt >= message.createdAt &&
           part.decidedAt <= end
@@ -484,23 +484,23 @@ function WorkedFor({
   const t = useDesktopMessage();
   const copy = useDesktopCopy();
   const worked = durationMs !== undefined ? durationMs - waitedMs : undefined;
-  let label = t(stopped ? "agentMessage.stopped" : "agentMessage.completed");
+  let label = t(stopped ? 'agentMessage.stopped' : 'agentMessage.completed');
   if (worked !== undefined && worked >= 1000) {
-    label = t(stopped ? "agentMessage.stoppedAfter" : "agentMessage.workedFor", {
+    label = t(stopped ? 'agentMessage.stoppedAfter' : 'agentMessage.workedFor', {
       duration: formatWorkDuration(worked, copy),
     });
   }
   if (worked !== undefined && waitedMs >= 5000 && waitedMs / (worked + waitedMs) >= 0.2) {
-    label = t("agentMessage.workedAndWaited", { label, duration: formatWorkDuration(waitedMs, copy) });
+    label = t('agentMessage.workedAndWaited', { label, duration: formatWorkDuration(waitedMs, copy) });
   }
   return (
-    <div className="openkino-agent-worked">
-      <button type="button" className="openkino-agent-worked-header" aria-expanded={open} onClick={toggle}>
+    <div className='openkino-agent-worked'>
+      <button type='button' className='openkino-agent-worked-header' aria-expanded={open} onClick={toggle}>
         <span>{label}</span>
-        <ChevronRight className="openkino-agent-chevron" data-open={open} aria-hidden="true" />
+        <ChevronRight className='openkino-agent-chevron' data-open={open} aria-hidden='true' />
       </button>
       {/* Stays mounted while folded so the finished tool rows keep their state. */}
-      <div className="openkino-agent-worked-body" hidden={!open}>
+      <div className='openkino-agent-worked-body' hidden={!open}>
         {children}
       </div>
     </div>
@@ -516,9 +516,9 @@ function CopyAction({ text }: { text: string }) {
       setTimeout(() => setCopied(false), 1500);
     });
   return (
-    <div className="openkino-agent-reply-actions">
-      <button type="button" aria-label={t("agentMessage.copy")} title={t("agentMessage.copy")} onClick={copy}>
-        {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+    <div className='openkino-agent-reply-actions'>
+      <button type='button' aria-label={t('agentMessage.copy')} title={t('agentMessage.copy')} onClick={copy}>
+        {copied ? <Check aria-hidden='true' /> : <Copy aria-hidden='true' />}
       </button>
     </div>
   );
@@ -527,12 +527,12 @@ function CopyAction({ text }: { text: string }) {
 /** The reply's choices as buttons under it; only the newest settled reply offers them, and a click is the user's answer. */
 function ReplyChoices({ options, actions }: { options: string[]; actions: AgentChatActions }) {
   return (
-    <div className="openkino-agent-choices" data-testid="agent-reply-choices">
+    <div className='openkino-agent-choices' data-testid='agent-reply-choices'>
       {options.map(option => (
         <button
           key={option}
-          type="button"
-          className="openkino-agent-choice"
+          type='button'
+          className='openkino-agent-choice'
           onClick={() => void Promise.resolve(actions.send(option, [], [])).catch(() => undefined)}
         >
           {option}
@@ -561,31 +561,31 @@ export const AssistantMessage = memo(function AssistantMessage({
   project?: Project;
 }) {
   const visible = message.parts.filter(
-    part => (part.type !== "text" && part.type !== "thinking") || part.text.trim().length > 0,
+    part => (part.type !== 'text' && part.type !== 'thinking') || part.text.trim().length > 0,
   );
   // A subagent's own steps and words belong under its Agent call, not in the main conversation.
-  const calls = new Set(visible.flatMap(part => (part.type === "tool" ? [part.id] : [])));
+  const calls = new Set(visible.flatMap(part => (part.type === 'tool' ? [part.id] : [])));
   const childrenOf = new Map<string, AgentPart[]>();
   for (const part of visible)
-    if ("parentId" in part && part.parentId && calls.has(part.parentId))
+    if ('parentId' in part && part.parentId && calls.has(part.parentId))
       childrenOf.set(part.parentId, [...(childrenOf.get(part.parentId) ?? []), part]);
-  const parts = visible.filter(part => !("parentId" in part && part.parentId && calls.has(part.parentId)));
+  const parts = visible.filter(part => !('parentId' in part && part.parentId && calls.has(part.parentId)));
   const blocks = toBlocks(parts, part => SUBAGENT_TOOLS.has(part.name) || childrenOf.has(part.id));
   const renderBlock = (block: Block, index: number) => {
-    if (block.kind === "agents")
+    if (block.kind === 'agents')
       return (
         <SubagentGroup
-          key={block.calls[0]!.id}
+          key={block.calls[0].id}
           calls={block.calls}
           childrenOf={childrenOf}
           messageId={message.id}
           running={running}
         />
       );
-    if (block.kind === "tools")
+    if (block.kind === 'tools')
       return (
         <ToolGroup
-          key={block.items.find(item => item.type === "tool")!.id}
+          key={block.items.find(item => item.type === 'tool')!.id}
           items={block.items}
           messageId={message.id}
           running={running}
@@ -593,7 +593,7 @@ export const AssistantMessage = memo(function AssistantMessage({
       );
     const part = block.part;
     const key = part.id ?? `${part.type}-${index}`;
-    if (part.type === "text")
+    if (part.type === 'text')
       return (
         <TextPart
           key={key}
@@ -602,7 +602,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           widgets={project ? { project, interactive: offersChoices && !running, actions } : undefined}
         />
       );
-    if (part.type === "thinking")
+    if (part.type === 'thinking')
       return (
         <ThinkingBlock
           key={key}
@@ -615,24 +615,24 @@ export const AssistantMessage = memo(function AssistantMessage({
   };
   const lastActivity = blocks.map(isActivity).lastIndexOf(true);
   const folds = !running && lastActivity >= 0;
-  const texts = parts.flatMap(part => (part.type === "text" ? [part.text] : []));
+  const texts = parts.flatMap(part => (part.type === 'text' ? [part.text] : []));
   const reply = texts
     .map(text =>
       splitReplyWidgets(splitReplyChoices(text).body)
-        .flatMap(segment => (segment.type === "text" ? [segment.text.trim()] : []))
-        .join("\n\n"),
+        .flatMap(segment => (segment.type === 'text' ? [segment.text.trim()] : []))
+        .join('\n\n'),
     )
-    .join("\n\n");
-  const choices = offersChoices && !running && texts.length ? splitReplyChoices(texts[texts.length - 1]!).options : [];
+    .join('\n\n');
+  const choices = offersChoices && !running && texts.length ? splitReplyChoices(texts[texts.length - 1]).options : [];
   const filePaths = running
     ? []
     : collectTurnFileReferences(
-        parts.flatMap(part => (part.type === "text" ? [part.text] : [])),
-        parts.filter((part): part is ToolPart => part.type === "tool"),
+        parts.flatMap(part => (part.type === 'text' ? [part.text] : [])),
+        parts.filter((part): part is ToolPart => part.type === 'tool'),
       );
   return (
     <ProjectIdContext.Provider value={projectId}>
-      <div className="openkino-agent-msg-assistant" data-testid="agent-message" data-role="assistant">
+      <div className='openkino-agent-msg-assistant' data-testid='agent-message' data-role='assistant'>
         {folds ? (
           <>
             <WorkedFor

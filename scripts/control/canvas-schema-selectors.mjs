@@ -2,15 +2,15 @@
 export function discriminatorValues(schema, key) {
   const field = schema?.properties?.[key];
   const direct =
-    typeof field?.const === "string"
+    typeof field?.const === 'string'
       ? [field.const]
       : Array.isArray(field?.enum)
-        ? field.enum.filter(value => typeof value === "string")
+        ? field.enum.filter(value => typeof value === 'string')
         : [];
   return [
     ...new Set([
       ...direct,
-      ...["oneOf", "anyOf"].flatMap(union =>
+      ...['oneOf', 'anyOf'].flatMap(union =>
         (schema?.[union] ?? []).flatMap(branch => discriminatorValues(branch, key)),
       ),
     ]),
@@ -18,13 +18,13 @@ export function discriminatorValues(schema, key) {
 }
 export function schemaSelectors(schema) {
   const result = {};
-  for (const key of ["action", "operation", "kind"]) {
+  for (const key of ['action', 'operation', 'kind']) {
     const values = discriminatorValues(schema, key);
     if (values.length) result[key] = values;
   }
-  const edit = discriminatorValues(schema?.properties?.edit, "operation");
-  if (edit.length) result["edit.operation"] = edit;
-  const steps = discriminatorValues(schema?.properties?.steps?.items, "operation");
+  const edit = discriminatorValues(schema?.properties?.edit, 'operation');
+  if (edit.length) result['edit.operation'] = edit;
+  const steps = discriminatorValues(schema?.properties?.steps?.items, 'operation');
   if (steps.length) result.stepOperations = steps;
   return result;
 }
@@ -36,7 +36,7 @@ export function narrowDiscriminator(schema, key, value) {
     result.properties = { ...schema.properties, [key]: { ...direct, ...(direct.enum ? { enum: [value] } : {}) } };
     projected = true;
   }
-  for (const union of ["oneOf", "anyOf"]) {
+  for (const union of ['oneOf', 'anyOf']) {
     if (!Array.isArray(schema?.[union])) continue;
     // Unknown branches may carry rules or another representation. Retain the
     // full schema rather than deleting a branch we cannot safely classify.

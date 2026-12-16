@@ -139,7 +139,7 @@
   color: #ffffff;
 }
 
-.credits-modal-tab[data-active="true"] {
+.credits-modal-tab[data-active='true'] {
   background: #ffffff;
   color: #111215;
   font-weight: 600;
@@ -238,13 +238,13 @@
   color: rgba(244, 244, 246, 0.88);
 }
 
-.credits-notice[data-tone="error"] {
+.credits-notice[data-tone='error'] {
   border-color: rgba(239, 68, 68, 0.3);
   background: rgba(239, 68, 68, 0.08);
   color: #fca5a5;
 }
 
-.credits-notice[data-tone="success"] {
+.credits-notice[data-tone='success'] {
   border-color: rgba(52, 211, 153, 0.28);
   background: rgba(16, 185, 129, 0.08);
   color: #a7f3d0;
@@ -695,7 +695,7 @@
   height: auto;
 }
 
-.credits-pm-badge[data-square="true"] {
+.credits-pm-badge[data-square='true'] {
   padding: 2px 4px;
 }
 
@@ -780,7 +780,7 @@
   color: #ffffff;
 }
 
-.credits-filter-pill[data-active="true"] {
+.credits-filter-pill[data-active='true'] {
   background: #ffffff;
   border-color: transparent;
   color: #111215;
@@ -1121,12 +1121,12 @@
   color: rgba(244, 244, 246, 0.8);
 }
 
-.credits-status-pill[data-status="paid"] {
+.credits-status-pill[data-status='paid'] {
   background: rgba(16, 185, 129, 0.14);
   color: #6ee7b7;
 }
 
-.credits-status-pill[data-status="pending"] {
+.credits-status-pill[data-status='pending'] {
   background: rgba(245, 158, 11, 0.14);
   color: #fcd34d;
 }
@@ -1136,11 +1136,11 @@
   font-size: 12.5px;
 }
 
-.credits-delta[data-sign="pos"] {
+.credits-delta[data-sign='pos'] {
   color: #6ee7b7;
 }
 
-.credits-delta[data-sign="neg"] {
+.credits-delta[data-sign='neg'] {
   color: rgba(244, 244, 246, 0.68);
 }
 

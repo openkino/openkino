@@ -1,7 +1,7 @@
-import type { CanvasNode, Viewport } from "../../../../packages/shared/ipc/types";
-import { worldToScreen } from "../../../../packages/shared/domain/geometry";
-import type { Bounds } from "../../../../packages/shared/domain/geometry";
-import { inlineStackFootprint, INLINE_STACK_GAP } from "../../../../packages/shared/domain/stack-footprint";
+import type { CanvasNode, Viewport } from '../../../../packages/shared/ipc/types';
+import { worldToScreen } from '../../../../packages/shared/domain/geometry';
+import type { Bounds } from '../../../../packages/shared/domain/geometry';
+import { inlineStackFootprint, INLINE_STACK_GAP } from '../../../../packages/shared/domain/stack-footprint';
 
 type Point = { x: number; y: number };
 /** Keep recognizable covers at overview zoom; only tiny screen-space cards
@@ -9,7 +9,7 @@ type Point = { x: number; y: number };
 export function isNodePlaceholder(node: CanvasNode, zoom: number, active: boolean, previous?: boolean): boolean {
   return (
     !active &&
-    node.kind !== "group" &&
+    node.kind !== 'group' &&
     // Already decoded covers survive small reversals around 8px. Once hidden,
     // they reappear at the existing 8px boundary, never at a larger threshold.
     Math.max(node.width, node.height) * zoom < (previous === false ? 6 : 8)
@@ -158,12 +158,12 @@ export function canvasPaintOrder(visible: CanvasNode[], allNodes: CanvasNode[] =
   const byId = new globalThis.Map(allNodes.map(node => [node.id, node]));
   const depths = new globalThis.Map<string, number>();
   for (const node of visible) {
-    if (node.kind !== "group" || depths.has(node.id)) continue;
+    if (node.kind !== 'group' || depths.has(node.id)) continue;
     const chain: CanvasNode[] = [];
     const seen = new Set<string>();
     let current: CanvasNode | undefined = node;
     while (current && !depths.has(current.id)) {
-      if (seen.has(current.id)) throw new Error("分组层级存在循环");
+      if (seen.has(current.id)) throw new Error('分组层级存在循环');
       seen.add(current.id);
       chain.push(current);
       current = current.parentId ? byId.get(current.parentId) : undefined;
@@ -172,9 +172,9 @@ export function canvasPaintOrder(visible: CanvasNode[], allNodes: CanvasNode[] =
     for (const ancestor of chain.reverse()) depths.set(ancestor.id, ++depth);
   }
   return [...visible].sort((a, b) =>
-    a.kind === "group" && b.kind === "group"
+    a.kind === 'group' && b.kind === 'group'
       ? depths.get(a.id)! - depths.get(b.id)!
-      : (a.kind === "group" ? -1 : 0) - (b.kind === "group" ? -1 : 0),
+      : (a.kind === 'group' ? -1 : 0) - (b.kind === 'group' ? -1 : 0),
   );
 }
 /** The inline stack's visible cards can extend beyond its stored slot size. */
@@ -184,12 +184,12 @@ export function visibleSelectionBounds(
   expandedStackId?: string | ReadonlySet<string>,
   membersByStack?: ReadonlyMap<string, readonly CanvasNode[]>,
 ): { width: number; height: number } {
-  if (node.kind !== "stack" || !node.stackInline) return node;
+  if (node.kind !== 'stack' || !node.stackInline) return node;
   const members = membersByStack
     ? (membersByStack.get(node.id) ?? [])
     : nodes.filter(member => member.stackId === node.id);
   const expanded =
-    typeof expandedStackId === "string" ? expandedStackId === node.id : (expandedStackId?.has(node.id) ?? false);
+    typeof expandedStackId === 'string' ? expandedStackId === node.id : (expandedStackId?.has(node.id) ?? false);
   return inlineStackFootprint(node, members, expanded);
 }
 /** Fit the painted media cards, not just the stored size of their slot. */
@@ -206,7 +206,7 @@ export function canvasFitBounds(
     membersByStack.set(member.stackId, members);
   }
   return nodes
-    .filter(node => !node.stackId && (includeGroups || node.kind !== "group"))
+    .filter(node => !node.stackId && (includeGroups || node.kind !== 'group'))
     .map(node => {
       const visible = visibleSelectionBounds(node, nodes, expandedStackIds, membersByStack);
       return {

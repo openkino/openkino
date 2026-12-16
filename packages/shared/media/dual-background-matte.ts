@@ -1,6 +1,6 @@
 /** Recover straight RGBA from matching opaque RGB captures on black and white. */
 export function dualBackgroundMatte(black: Uint8Array, white: Uint8Array): Uint8Array {
-  if (black.length !== white.length || black.length % 3) throw new Error("黑白截图的 RGB 尺寸不一致");
+  if (black.length !== white.length || black.length % 3) throw new Error('黑白截图的 RGB 尺寸不一致');
   const rgba = new Uint8Array((black.length / 3) * 4);
   const clamp = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
   for (let source = 0, target = 0; source < black.length; source += 3, target += 4) {

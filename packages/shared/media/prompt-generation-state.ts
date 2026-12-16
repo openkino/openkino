@@ -1,14 +1,14 @@
-import type { CanvasNode, GenerationTask, Project, PromptSnapshot } from "../ipc/types";
-import { normalizePromptDocument, remapPromptDocument } from "./prompt-document";
+import type { CanvasNode, GenerationTask, Project, PromptSnapshot } from '../ipc/types';
+import { normalizePromptDocument, remapPromptDocument } from './prompt-document';
 
-export type PromptGenerationState = "clean" | "pending" | "modified-running" | "running" | "unknown";
+export type PromptGenerationState = 'clean' | 'pending' | 'modified-running' | 'running' | 'unknown';
 export type PromptSources = Map<string, PromptSnapshot | null> & { localEditAssetIds?: ReadonlySet<string> };
 
 /** Same result ownership and newest-active-task rule for UI and public reads. */
 export function indexActivePromptTasks(tasks: readonly GenerationTask[]): Map<string, GenerationTask> {
   const active = new Map<string, GenerationTask>();
   for (const task of tasks) {
-    if (!["queued", "running"].includes(task.status)) continue;
+    if (!['queued', 'running'].includes(task.status)) continue;
     for (const id of new Set([task.resultNodeId ?? task.nodeId, ...(task.resultNodeIds ?? [])])) {
       if (id && (!active.has(id) || active.get(id)!.createdAt < task.createdAt)) active.set(id, task);
     }
@@ -24,17 +24,17 @@ export function readPromptGenerationStatus(
   active?: GenerationTask,
   displayedAssetId = node.assetId,
 ) {
-  const applicable = ["image", "video"].includes(node.kind);
+  const applicable = ['image', 'video'].includes(node.kind);
   const source = nodePromptSource(node, sources, displayedAssetId);
   const localEdit = Boolean(displayedAssetId && sources.localEditAssetIds?.has(displayedAssetId));
   return {
     state: promptGenerationState(node, sources, undefined, active, displayedAssetId),
-    scope: "persisted" as const,
+    scope: 'persisted' as const,
     includesUnsavedDraft: false,
     applicable: Boolean(applicable),
     displayedAssetId: displayedAssetId ?? null,
     activeTaskId: applicable ? (active?.id ?? null) : null,
-    generationEvidence: source === null ? ("conflicting" as const) : source ? ("known" as const) : ("unknown" as const),
+    generationEvidence: source === null ? ('conflicting' as const) : source ? ('known' as const) : ('unknown' as const),
     localEdit,
     hasLocalPromptBaseline: localEdit && node.promptEditOrigin?.assetId === displayedAssetId,
   };
@@ -43,28 +43,28 @@ export function readPromptGenerationStatus(
 /** Authored meaning only: do not reuse the payment/approval fingerprint. */
 export function promptComparisonKey(value: {
   prompt?: string | null;
-  promptDocument?: PromptSnapshot["promptDocument"] | null;
+  promptDocument?: PromptSnapshot['promptDocument'] | null;
 }): string {
-  const lf = (s: string) => s.replace(/\r\n/g, "\n");
+  const lf = (s: string) => s.replace(/\r\n/g, '\n');
   const parts = value.promptDocument ? normalizePromptDocument(value.promptDocument).parts : [];
-  if (!parts.some(part => part.type !== "text")) return JSON.stringify([lf(value.prompt ?? "")]);
+  if (!parts.some(part => part.type !== 'text')) return JSON.stringify([lf(value.prompt ?? '')]);
   return JSON.stringify(
     parts.map(part =>
-      part.type === "text"
-        ? ["text", lf(part.text)]
-        : part.type === "reference"
-          ? ["reference", part.edgeId, part.sourceNodeId, lf(part.label)]
-          : ["unresolved-reference", lf(part.label)],
+      part.type === 'text'
+        ? ['text', lf(part.text)]
+        : part.type === 'reference'
+          ? ['reference', part.edgeId, part.sourceNodeId, lf(part.label)]
+          : ['unresolved-reference', lf(part.label)],
     ),
   );
 }
 
 export function promptSnapshot(node: {
   prompt?: string;
-  promptDocument?: PromptSnapshot["promptDocument"];
+  promptDocument?: PromptSnapshot['promptDocument'];
 }): PromptSnapshot {
   return {
-    prompt: node.prompt ?? "",
+    prompt: node.prompt ?? '',
     ...(node.promptDocument ? { promptDocument: structuredClone(node.promptDocument) } : {}),
   };
 }
@@ -72,14 +72,14 @@ export function promptSnapshot(node: {
 /** Index once per project update, including legacy results whose task belongs to
  * a different node after copying/restoring. Conflicting receipts stay unknown. */
 export function indexPromptSources(
-  project: Pick<Project, "assets" | "tasks"> & Partial<Pick<Project, "nodes" | "edges">>,
+  project: Pick<Project, 'assets' | 'tasks'> & Partial<Pick<Project, 'nodes' | 'edges'>>,
 ): PromptSources {
   const sources: PromptSources = new Map();
   // Local edit ancestry is evidence of an edit, never an invented generation
   // prompt. Keep it separate so conflicting/unknown generation receipts survive.
   sources.localEditAssetIds = new Set(
     Object.values(project.assets)
-      .filter(asset => asset.source === "edit" && asset.sourceAssetId && project.assets[asset.sourceAssetId])
+      .filter(asset => asset.source === 'edit' && asset.sourceAssetId && project.assets[asset.sourceAssetId])
       .map(asset => asset.id),
   );
   const nodes = new Map(project.nodes?.map(node => [node.id, node]));
@@ -98,7 +98,7 @@ export function indexPromptSources(
     if (asset.generationPrompt) add(asset.id, asset.generationPrompt);
   }
   for (const task of project.tasks) {
-    if (task.status !== "succeeded" || !["image", "video"].includes(task.kind)) continue;
+    if (task.status !== 'succeeded' || !['image', 'video'].includes(task.kind)) continue;
     for (const id of task.resultAssetIds) if (project.assets[id]) add(id, task);
     // Legacy result nodes were given new input edge IDs. Project the frozen
     // input only where a result receipt proves this node belongs to the task.
@@ -122,7 +122,7 @@ export function indexPromptSources(
             nodeMap.set(ref.sourceNodeId, ref.sourceNodeId);
           }
         }
-        if (task.promptDocument.parts.every(part => part.type !== "reference" || edgeMap.has(part.edgeId)))
+        if (task.promptDocument.parts.every(part => part.type !== 'reference' || edgeMap.has(part.edgeId)))
           add(`${node.assetId}\0${nodeId}`, {
             prompt: task.prompt,
             promptDocument: remapPromptDocument(task.promptDocument, nodeMap, edgeMap),
@@ -155,31 +155,31 @@ export function promptGenerationState(
   editOrigin = node.promptEditOrigin,
 ): PromptGenerationState {
   // Edit outputs come from a known edit node render, not a prompt receipt.
-  if (!["image", "video"].includes(node.kind) || node.editOutput) return "clean";
+  if (!['image', 'video'].includes(node.kind) || node.editOutput) return 'clean';
   const source = nodePromptSource(node, sources, displayedAssetId);
   // Upload origin describes how the node was created, not all future media.
-  if (node.mediaOrigin === "upload" && source === undefined && !active) return "clean";
+  if (node.mediaOrigin === 'upload' && source === undefined && !active) return 'clean';
   const current = promptComparisonKey(draft);
-  if (active && ["queued", "running"].includes(active.status))
-    return current === promptComparisonKey(active) ? "running" : "modified-running";
-  if (!displayedAssetId) return draft.prompt.trim() ? "pending" : "clean";
+  if (active && ['queued', 'running'].includes(active.status))
+    return current === promptComparisonKey(active) ? 'running' : 'modified-running';
+  if (!displayedAssetId) return draft.prompt.trim() ? 'pending' : 'clean';
   if (source === undefined && sources.localEditAssetIds?.has(displayedAssetId)) {
     // A local edit may inherit a nonempty prompt as an editable starting point.
     // Its creation baseline is not a receipt claiming AI generated this image.
-    const baseline = editOrigin?.assetId === displayedAssetId ? editOrigin : { prompt: "" };
-    return current === promptComparisonKey(baseline) ? "clean" : "pending";
+    const baseline = editOrigin?.assetId === displayedAssetId ? editOrigin : { prompt: '' };
+    return current === promptComparisonKey(baseline) ? 'clean' : 'pending';
   }
-  if (source) return current === promptComparisonKey(source) ? "clean" : "pending";
-  if (editOrigin?.assetId === displayedAssetId && current !== promptComparisonKey(editOrigin)) return "pending";
-  return "unknown";
+  if (source) return current === promptComparisonKey(source) ? 'clean' : 'pending';
+  if (editOrigin?.assetId === displayedAssetId && current !== promptComparisonKey(editOrigin)) return 'pending';
+  return 'unknown';
 }
 
 /** Shared create command only: record authored state when attaching a saved
  * local edit. Never infer this baseline from an already persisted legacy node. */
 export function retainLocalEditPromptOrigin(project: Project, node: CanvasNode): void {
-  if (!["image", "video"].includes(node.kind) || !node.assetId || node.promptEditOrigin) return;
+  if (!['image', 'video'].includes(node.kind) || !node.assetId || node.promptEditOrigin) return;
   const asset = project.assets[node.assetId];
-  if (asset?.source !== "edit" || !asset.sourceAssetId || !project.assets[asset.sourceAssetId]) return;
+  if (asset?.source !== 'edit' || !asset.sourceAssetId || !project.assets[asset.sourceAssetId]) return;
   node.promptEditOrigin = { assetId: node.assetId, ...promptSnapshot(node) };
 }
 
@@ -187,8 +187,8 @@ export function retainLocalEditPromptOrigin(project: Project, node: CanvasNode):
  * baseline from an already edited legacy node on initial project load. */
 export function retainPromptEditOrigin(project: Project, before: CanvasNode, after: CanvasNode): void {
   if (
-    !["image", "video"].includes(before.kind) ||
-    before.mediaOrigin === "upload" ||
+    !['image', 'video'].includes(before.kind) ||
+    before.mediaOrigin === 'upload' ||
     !before.assetId ||
     promptComparisonKey(before) === promptComparisonKey(after)
   )

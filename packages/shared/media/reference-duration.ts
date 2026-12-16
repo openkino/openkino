@@ -6,14 +6,14 @@ export function referenceDuration(buffer: ArrayBuffer, mime: string): number | u
     ascii = (at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n));
   const positive = (n: number) => (Number.isFinite(n) && n > 0 && n <= 86400 ? n : undefined);
   try {
-    if (/audio\/(?:x-)?wav/.test(mime) && ascii(0, 4) === "RIFF" && ascii(8, 4) === "WAVE") {
+    if (/audio\/(?:x-)?wav/.test(mime) && ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WAVE') {
       let rate = 0,
         size = 0,
         align = 0;
       for (let i = 12; i + 8 <= b.length;) {
         const n = v.getUint32(i + 4, true);
         if (i + 8 + n > b.length) return;
-        if (ascii(i, 4) === "fmt " && n >= 16) {
+        if (ascii(i, 4) === 'fmt ' && n >= 16) {
           const format = v.getUint16(i + 8, true),
             channels = v.getUint16(i + 10, true),
             sampleRate = v.getUint32(i + 12, true),
@@ -32,7 +32,7 @@ export function referenceDuration(buffer: ArrayBuffer, mime: string): number | u
           )
             return;
         }
-        if (ascii(i, 4) === "data") size += n;
+        if (ascii(i, 4) === 'data') size += n;
         i += 8 + n + (n % 2);
       }
       return align && size % align === 0 ? positive(size / rate) : undefined;
@@ -51,11 +51,11 @@ export function referenceDuration(buffer: ArrayBuffer, mime: string): number | u
           if (!Number.isSafeInteger(n) || n < head || i + n > end) return;
           const type = ascii(i + 4, 4),
             p = i + head;
-          if (type === "moov") {
+          if (type === 'moov') {
             const seconds = scan(p, i + n, depth + 1);
             if (seconds) return seconds;
           }
-          if (type === "mvhd") {
+          if (type === 'mvhd') {
             const version = v.getUint8(p),
               scale = v.getUint32(p + (version === 1 ? 20 : 12));
             const duration = version === 1 ? Number(v.getBigUint64(p + 24)) : v.getUint32(p + 16);
@@ -63,19 +63,20 @@ export function referenceDuration(buffer: ArrayBuffer, mime: string): number | u
           }
           i += n;
         }
+        return undefined;
       };
       return scan(0, b.length);
     }
-    if (mime === "audio/mpeg") {
+    if (mime === 'audio/mpeg') {
       let i = 0,
         seconds = 0,
         frames = 0;
-      if (ascii(0, 3) === "ID3") {
+      if (ascii(0, 3) === 'ID3') {
         if (b.length < 10 || [...b.subarray(6, 10)].some(n => n > 127)) return;
         i = 10 + ((b[6] << 21) | (b[7] << 14) | (b[8] << 7) | b[9]) + (b[5] & 16 ? 10 : 0);
       }
       while (i + 4 <= b.length) {
-        if (ascii(i, 3) === "TAG" && b.length - i === 128) break;
+        if (ascii(i, 3) === 'TAG' && b.length - i === 128) break;
         if (b[i] !== 255 || (b[i + 1] & 224) !== 224) return;
         const version = (b[i + 1] >> 3) & 3,
           layer = (b[i + 1] >> 1) & 3,
@@ -97,6 +98,7 @@ export function referenceDuration(buffer: ArrayBuffer, mime: string): number | u
       return frames ? positive(seconds) : undefined;
     }
   } catch {
-    return;
+    return undefined;
   }
+  return undefined;
 }

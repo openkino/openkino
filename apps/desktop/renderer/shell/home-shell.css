@@ -85,7 +85,7 @@
 .home-sidebar .home-language:hover label {
   background: var(--ok-shell-panel);
 }
-.home-sidebar nav button[aria-current="page"] {
+.home-sidebar nav button[aria-current='page'] {
   background: var(--ok-shell-raised);
   color: var(--ok-fg);
 }
@@ -147,7 +147,7 @@
   box-shadow: 0 14px 36px rgb(0 0 0 / 50%);
 }
 .home-community-popover::before {
-  content: "";
+  content: '';
   position: absolute;
   top: 0;
   bottom: 0;
@@ -298,10 +298,10 @@
   color: var(--ok-fg);
   transition: border-color 260ms ease;
 }
-.home-notice-banner[data-accent="cyan"] {
+.home-notice-banner[data-accent='cyan'] {
   --banner-accent: #7ab8e8;
 }
-.home-notice-banner[data-accent="olive"] {
+.home-notice-banner[data-accent='olive'] {
   --banner-accent: #b5d47a;
 }
 .home-notice-backdrop {
@@ -311,7 +311,7 @@
   overflow: hidden;
 }
 .home-notice-backdrop::after {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0;
   background: linear-gradient(
@@ -500,7 +500,7 @@
   background: rgba(255, 255, 255, 0.24);
 }
 .home-notice-dot.is-active::after {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0 auto 0 0;
   width: 100%;
@@ -509,7 +509,7 @@
   transform-origin: left center;
   animation: home-notice-progress 4.5s linear forwards;
 }
-.home-notice-banner[data-paused="true"] .home-notice-dot.is-active::after {
+.home-notice-banner[data-paused='true'] .home-notice-dot.is-active::after {
   animation-play-state: paused;
 }
 @keyframes home-notice-progress {
@@ -569,7 +569,7 @@
   grid-template-columns: 3fr 1fr;
   gap: 12px;
 }
-.home-hero-cards[data-has-edit="true"] {
+.home-hero-cards[data-has-edit='true'] {
   grid-template-columns: 2fr 1fr 1fr;
 }
 .home-hero-card {
@@ -978,7 +978,7 @@
 .home-filter button:hover {
   color: var(--ok-fg);
 }
-.home-filter button[aria-pressed="true"] {
+.home-filter button[aria-pressed='true'] {
   background: var(--ok-shell-field);
   color: var(--ok-fg);
 }
@@ -1138,7 +1138,7 @@
   border-radius: 6px;
   display: block;
 }
-.home-plugin-card small[data-state="connected"] {
+.home-plugin-card small[data-state='connected'] {
   color: var(--ok-accent);
 }
 .home-plugin-card-upcoming {

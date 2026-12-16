@@ -60,6 +60,8 @@ pnpm lint:staged   # lint and format the currently staged files
 pnpm check         # lint + format check + typecheck
 ```
 
+Style rules include single quotes (including JSX attributes), `import type` for type-only imports (inline `type` specifiers in mixed imports), a blank line around function declarations, no trailing whitespace, and a final newline at end of file.
+
 `pnpm test` also lints the `tests/` directory with ESLint and runs `prettier --check tests` before Vitest starts, so unit tests follow the same lint and formatting rules as application code.
 
 `pnpm install` runs the `simple-git-hooks` `prepare` script and installs a `pre-commit` hook. The hook runs `lint-staged`: staged JavaScript/TypeScript is fixed with ESLint, then staged code, JSON, CSS, and HTML is formatted with Prettier. Autofixes are re-staged automatically; ESLint errors that remain stop the commit. ESLint warnings (for example `no-explicit-any` and `react-hooks/exhaustive-deps`) are reported but do not block the commit.

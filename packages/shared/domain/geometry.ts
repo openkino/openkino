@@ -1,4 +1,4 @@
-import type { Viewport } from "../ipc/types";
+import type { Viewport } from '../ipc/types';
 
 export interface Point {
   x: number;
@@ -12,11 +12,12 @@ export const MIN_ZOOM = 0.05;
 export const MAX_ZOOM = 8;
 
 function valid(...values: number[]) {
-  if (!values.every(Number.isFinite)) throw new Error("Geometry requires finite numbers");
+  if (!values.every(Number.isFinite)) throw new Error('Geometry requires finite numbers');
 }
+
 function viewportValid(viewport: Viewport) {
   valid(viewport.x, viewport.y, viewport.zoom);
-  if (viewport.zoom <= 0) throw new Error("Zoom must be positive");
+  if (viewport.zoom <= 0) throw new Error('Zoom must be positive');
 }
 
 export function screenToWorld(point: Point, viewport: Viewport): Point {
@@ -53,7 +54,7 @@ export function selectionBounds(nodes: readonly Bounds[]): Bounds | null {
   let bottom = -Infinity;
   for (const node of nodes) {
     valid(node.x, node.y, node.width, node.height);
-    if (node.width < 0 || node.height < 0) throw new Error("Bounds cannot have negative dimensions");
+    if (node.width < 0 || node.height < 0) throw new Error('Bounds cannot have negative dimensions');
     left = Math.min(left, node.x);
     top = Math.min(top, node.y);
     right = Math.max(right, node.x + node.width);
@@ -69,8 +70,8 @@ export function fitViewport(
 ): Viewport {
   valid(viewportSize.width, viewportSize.height, padding, maxZoom);
   if (viewportSize.width <= 0 || viewportSize.height <= 0 || padding < 0)
-    throw new Error("Invalid viewport size or padding");
-  if (maxZoom < MIN_ZOOM) throw new Error("Invalid maximum zoom");
+    throw new Error('Invalid viewport size or padding');
+  if (maxZoom < MIN_ZOOM) throw new Error('Invalid maximum zoom');
   const bounds = selectionBounds(nodes);
   if (!bounds) return { x: 0, y: 0, zoom: 1 };
   const availableWidth = Math.max(1, viewportSize.width - padding * 2);
@@ -93,7 +94,7 @@ export function fitViewport(
 export function intersects(a: Bounds, b: Bounds): boolean {
   for (const bounds of [a, b]) {
     valid(bounds.x, bounds.y, bounds.width, bounds.height);
-    if (bounds.width < 0 || bounds.height < 0) throw new Error("Bounds cannot have negative dimensions");
+    if (bounds.width < 0 || bounds.height < 0) throw new Error('Bounds cannot have negative dimensions');
   }
   return a.x <= b.x + b.width && a.x + a.width >= b.x && a.y <= b.y + b.height && a.y + a.height >= b.y;
 }

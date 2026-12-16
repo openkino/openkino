@@ -1,13 +1,13 @@
-import { accessSync, constants, promises as fs, realpathSync, statSync } from "node:fs";
-import path from "node:path";
-import { desktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
-import type { DesktopLocale } from "../../../../packages/shared/ipc/desktop-language";
-import { isDeepStrictEqual } from "node:util";
-import { applyCommand, createNode, createProject, duplicateNodes } from "../../../../packages/shared/domain/domain";
-import { generationFingerprint, generationModel } from "../../../../packages/shared/models/generation-ui";
-import { openkinoModelSpec } from "../../../../packages/shared/models/openkino-models";
-import { elementReferences, projectLibraryEntries } from "../../../../packages/shared/domain/catalog-records";
-import { selectionBounds } from "../../../../packages/shared/domain/geometry";
+import { accessSync, constants, promises as fs, realpathSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { desktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
+import type { DesktopLocale } from '../../../../packages/shared/ipc/desktop-language';
+import { isDeepStrictEqual } from 'node:util';
+import { applyCommand, createNode, createProject, duplicateNodes } from '../../../../packages/shared/domain/domain';
+import { generationFingerprint, generationModel } from '../../../../packages/shared/models/generation-ui';
+import { openkinoModelSpec } from '../../../../packages/shared/models/openkino-models';
+import { elementReferences, projectLibraryEntries } from '../../../../packages/shared/domain/catalog-records';
+import { selectionBounds } from '../../../../packages/shared/domain/geometry';
 import type {
   CanvasNode,
   Command,
@@ -15,7 +15,7 @@ import type {
   MediaAsset,
   Project,
   TemplateRecord,
-} from "../../../../packages/shared/ipc/types";
+} from '../../../../packages/shared/ipc/types';
 import type {
   LibraryElementAttachment,
   LibraryPlacement,
@@ -24,21 +24,21 @@ import type {
   CatalogMutation,
   SavedPlacementInput,
   SavedPlacementPlan,
-} from "../../../../packages/shared/domain/library";
-import { remapPromptDocument } from "../../../../packages/shared/media/prompt-document";
-import { primaryMedia } from "../../../../packages/shared/media/media-slot";
-import { orderedReferences } from "../../../../packages/shared/domain/references";
-import { mediaURL } from "../media/media";
-import { ProjectStore } from "./storage";
-import { snapshotCanvasClipboard, type CanvasClipboard } from "../../../../packages/shared/domain/canvas-clipboard";
-import { avoidMediaOverlap } from "../../../../packages/shared/media/media-placement";
-import type { Bounds } from "../../../../packages/shared/domain/geometry";
-import { compositionAssetIds } from "../../../../packages/shared/media/composition/document";
+} from '../../../../packages/shared/domain/library';
+import { remapPromptDocument } from '../../../../packages/shared/media/prompt-document';
+import { primaryMedia } from '../../../../packages/shared/media/media-slot';
+import { orderedReferences } from '../../../../packages/shared/domain/references';
+import { mediaURL } from '../media/media';
+import type { ProjectStore } from './storage';
+import { snapshotCanvasClipboard, type CanvasClipboard } from '../../../../packages/shared/domain/canvas-clipboard';
+import { avoidMediaOverlap } from '../../../../packages/shared/media/media-placement';
+import type { Bounds } from '../../../../packages/shared/domain/geometry';
+import { compositionAssetIds } from '../../../../packages/shared/media/composition/document';
 
 const validId = (value: unknown): value is string =>
-  typeof value === "string" &&
+  typeof value === 'string' &&
   /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,159}$/.test(value) &&
-  !["constructor", "prototype", "__proto__"].includes(value);
+  !['constructor', 'prototype', '__proto__'].includes(value);
 
 function ids(value: unknown): asserts value is string[] {
   if (
@@ -48,15 +48,17 @@ function ids(value: unknown): asserts value is string[] {
     !value.every(validId) ||
     new Set(value).size !== value.length
   )
-    throw new Error("请选择 1–1000 个不重复的有效素材");
+    throw new Error('请选择 1–1000 个不重复的有效素材');
 }
+
 function point(value: LibraryPoint): void {
   if (
     !value ||
-    ![value.x, value.y].every(n => typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= 10_000_000)
+    ![value.x, value.y].every(n => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 10_000_000)
   )
-    throw new Error("无效的画布放置坐标");
+    throw new Error('无效的画布放置坐标');
 }
+
 function nodeAssetIds(nodes: CanvasNode[]): string[] {
   return [
     ...new Set(
@@ -77,7 +79,7 @@ function nodeAssetIds(nodes: CanvasNode[]): string[] {
 function strictObject(value: unknown, allowed: string[], label: string): asserts value is Record<string, unknown> {
   if (
     !value ||
-    typeof value !== "object" ||
+    typeof value !== 'object' ||
     Array.isArray(value) ||
     Object.keys(value).some(key => !allowed.includes(key))
   )
@@ -85,59 +87,59 @@ function strictObject(value: unknown, allowed: string[], label: string): asserts
 }
 
 function mutation(input: CatalogMutation): CatalogMutation {
-  strictObject(input, ["sourceProjectId", "change"], "素材库编辑");
-  if (!validId(input.sourceProjectId)) throw new Error("无效的素材来源项目");
-  strictObject(input.change, ["kind", "previous", "next"], "素材库变更");
+  strictObject(input, ['sourceProjectId', 'change'], '素材库编辑');
+  if (!validId(input.sourceProjectId)) throw new Error('无效的素材来源项目');
+  strictObject(input.change, ['kind', 'previous', 'next'], '素材库变更');
   const fields = {
-    entry: ["id", "name", "assetId", "folderId", "description"],
-    folder: ["id", "name", "parentId"],
-    element: ["id", "name", "description", "assetIds", "references"],
-    template: ["id", "name", "description", "nodes", "edges"],
+    entry: ['id', 'name', 'assetId', 'folderId', 'description'],
+    folder: ['id', 'name', 'parentId'],
+    element: ['id', 'name', 'description', 'assetIds', 'references'],
+    template: ['id', 'name', 'description', 'nodes', 'edges'],
   };
-  if (!Object.hasOwn(fields, input.change.kind)) throw new Error("未知素材库记录类型");
+  if (!Object.hasOwn(fields, input.change.kind)) throw new Error('未知素材库记录类型');
   const { previous, next } = input.change;
-  if (previous === null && next === null) throw new Error("素材库变更不能为空");
+  if (previous === null && next === null) throw new Error('素材库变更不能为空');
   for (const value of [previous, next]) {
     if (value === null) continue;
-    strictObject(value, fields[input.change.kind], "素材库记录");
-    if (!validId(value.id)) throw new Error("无效的素材库记录标识");
+    strictObject(value, fields[input.change.kind], '素材库记录');
+    if (!validId(value.id)) throw new Error('无效的素材库记录标识');
   }
-  if (previous && next && previous.id !== next.id) throw new Error("编辑不能更换记录标识；复制请创建新记录");
+  if (previous && next && previous.id !== next.id) throw new Error('编辑不能更换记录标识；复制请创建新记录');
   return structuredClone(input);
 }
 
-function recordFor(project: Project, change: CatalogMutation["change"]) {
+function recordFor(project: Project, change: CatalogMutation['change']) {
   const id = (change.previous ?? change.next)!.id;
   switch (change.kind) {
-    case "entry":
+    case 'entry':
       return projectLibraryEntries(project).find(entry => entry.id === id) ?? null;
-    case "folder":
+    case 'folder':
       return project.libraryFolders?.find(folder => folder.id === id) ?? null;
-    case "element":
+    case 'element':
       return project.elements.find(element => element.id === id) ?? null;
-    case "template":
+    case 'template':
       return project.templates.find(template => template.id === id) ?? null;
   }
 }
 
-function editCommand(change: CatalogMutation["change"]): Command {
+function editCommand(change: CatalogMutation['change']): Command {
   switch (change.kind) {
-    case "entry":
+    case 'entry':
       return change.next
-        ? { type: "save_library_entry", entry: change.next }
-        : { type: "delete_library_entry", id: change.previous!.id };
-    case "folder":
+        ? { type: 'save_library_entry', entry: change.next }
+        : { type: 'delete_library_entry', id: change.previous!.id };
+    case 'folder':
       return change.next
-        ? { type: "save_library_folder", folder: change.next }
-        : { type: "delete_library_folder", id: change.previous!.id };
-    case "element":
+        ? { type: 'save_library_folder', folder: change.next }
+        : { type: 'delete_library_folder', id: change.previous!.id };
+    case 'element':
       return change.next
-        ? { type: "save_element", element: change.next }
-        : { type: "delete_element", id: change.previous!.id };
-    case "template":
+        ? { type: 'save_element', element: change.next }
+        : { type: 'delete_element', id: change.previous!.id };
+    case 'template':
       return change.next
-        ? { type: "save_template", template: change.next }
-        : { type: "delete_template", id: change.previous!.id };
+        ? { type: 'save_template', template: change.next }
+        : { type: 'delete_template', id: change.previous!.id };
   }
 }
 
@@ -157,12 +159,12 @@ function assetClosure(requested: string[], lookup: Record<string, MediaAsset>, l
         collected.set(id, structuredClone(lookup[id]));
         continue;
       }
-      if (visiting.has(id)) throw new Error("素材来源记录存在循环，不能安全复用");
-      if (!Object.hasOwn(lookup, id)) throw new Error("素材记录不完整，请重新导入缺失的原始素材");
+      if (visiting.has(id)) throw new Error('素材来源记录存在循环，不能安全复用');
+      if (!Object.hasOwn(lookup, id)) throw new Error('素材记录不完整，请重新导入缺失的原始素材');
       const asset: MediaAsset = lookup[id];
-      if (asset.id !== id) throw new Error("素材标识与来源记录不一致");
+      if (asset.id !== id) throw new Error('素材标识与来源记录不一致');
       visiting.add(id);
-      if (visiting.size + collected.size > limit) throw new Error("素材依赖数量超过安全限制");
+      if (visiting.size + collected.size > limit) throw new Error('素材依赖数量超过安全限制');
       pending.push({ id, exit: true });
       const dependencies = [
         ...(asset.sourceAssetId ? [asset.sourceAssetId] : []),
@@ -202,7 +204,7 @@ function assertTemplatePlacementInputs(
       primaryMedia(savedGraph, node)?.assetId !== primaryMedia(projected, copiedNodes.get(copiedId))?.assetId ||
       !isDeepStrictEqual(expected, orderedReferences(projected, copiedId))
     )
-      throw new Error("模板依赖结果批次或引用输入，当前无法原样复用；请先调整模板");
+      throw new Error('模板依赖结果批次或引用输入，当前无法原样复用；请先调整模板');
   }
 }
 
@@ -213,13 +215,14 @@ export class LibraryService {
   constructor(private readonly store: ProjectStore) {}
 
   private canvasClipboard?: { sequence: number; graph: CanvasClipboard; assets: MediaAsset[] };
+
   private copySequence = 0;
 
-  copyCanvasNodes(sourceProjectId: string, nodeIds: string[], locale: DesktopLocale = "zh-CN") {
+  copyCanvasNodes(sourceProjectId: string, nodeIds: string[], locale: DesktopLocale = 'zh-CN') {
     ids(nodeIds);
     const source = this.requireDestination(sourceProjectId);
     if (nodeIds.some(id => !source.nodes.some(node => node.id === id)))
-      throw new Error(desktopMessage(locale, "clipboard.sourceNodesMissing"));
+      throw new Error(desktopMessage(locale, 'clipboard.sourceNodesMissing'));
     const graph = snapshotCanvasClipboard(source, nodeIds);
     const assets = assetClosure(nodeAssetIds(graph.nodes), source.assets);
     this.canvasClipboard = { sequence: ++this.copySequence, graph, assets };
@@ -229,17 +232,17 @@ export class LibraryService {
       .filter(node => !node.stackId)
       .flatMap(node => {
         const media = primaryMedia(source, node);
-        if (!media?.assetId || !(media.kind === "image" || media.kind === "video" || media.kind === "audio")) return [];
+        if (!media?.assetId || !(media.kind === 'image' || media.kind === 'video' || media.kind === 'audio')) return [];
         return [{ path: source.assets[media.assetId].path, name: node.title }];
       });
-    Object.defineProperty(info, "files", {
+    Object.defineProperty(info, 'files', {
       value: files.filter((file, index) => files.findIndex(other => other.path === file.path) === index),
     });
-    Object.defineProperty(info, "text", {
+    Object.defineProperty(info, 'text', {
       value: graph.nodes
-        .filter(node => node.kind === "text")
-        .map(node => node.text ?? "")
-        .join("\n"),
+        .filter(node => node.kind === 'text')
+        .map(node => node.text ?? '')
+        .join('\n'),
     });
     return info;
   }
@@ -252,7 +255,7 @@ export class LibraryService {
   async pasteCanvasNodes(
     input: { projectId: string; sequence: number; point: LibraryPoint; occupied: Bounds[] },
     validate: () => void = () => {},
-    locale: DesktopLocale = "zh-CN",
+    locale: DesktopLocale = 'zh-CN',
   ): Promise<LibraryPlacement> {
     point(input.point);
     if (
@@ -266,55 +269,55 @@ export class LibraryService {
           rect.height < 0,
       )
     )
-      throw new Error(desktopMessage(locale, "clipboard.invalidPlacement"));
+      throw new Error(desktopMessage(locale, 'clipboard.invalidPlacement'));
     const saved = this.canvasClipboard;
-    if (!saved || saved.sequence !== input.sequence) throw new Error(desktopMessage(locale, "clipboard.nodesChanged"));
+    if (!saved || saved.sequence !== input.sequence) throw new Error(desktopMessage(locale, 'clipboard.nodesChanged'));
     const navigation = this.store.navigationToken;
     const check = () => {
       validate();
       this.requireDestination(input.projectId);
       if (navigation !== this.store.navigationToken)
-        throw new Error(desktopMessage(locale, "clipboard.destinationChanged"));
+        throw new Error(desktopMessage(locale, 'clipboard.destinationChanged'));
       try {
         this.sourceProject(saved.graph.projectId);
       } catch {
-        throw new Error(desktopMessage(locale, "clipboard.sourceProjectMissing"));
+        throw new Error(desktopMessage(locale, 'clipboard.sourceProjectMissing'));
       }
     };
     check();
     if (saved.assets.length) await this.validateFiles(saved.assets);
     check();
     const source = {
-      ...createProject("剪贴板"),
+      ...createProject('剪贴板'),
       nodes: saved.graph.nodes,
       edges: saved.graph.edges,
       assets: Object.fromEntries(saved.assets.map(asset => [asset.id, asset])),
     };
     const bounds = selectionBounds(source.nodes.filter(node => !node.stackId));
-    if (!bounds) throw new Error(desktopMessage(locale, "clipboard.noNodes"));
+    if (!bounds) throw new Error(desktopMessage(locale, 'clipboard.noNodes'));
     const placement = avoidMediaOverlap([{ ...bounds, ...input.point }], input.occupied)[0];
     const copy = duplicateNodes(
       source,
       source.nodes.map(node => node.id),
       { x: 0, y: 0 },
     );
-    if (copy.command.type !== "batch") throw new Error(desktopMessage(locale, "clipboard.invalidCopy"));
+    if (copy.command.type !== 'batch') throw new Error(desktopMessage(locale, 'clipboard.invalidCopy'));
     for (const command of copy.command.commands) {
-      if (command.type !== "create_node") continue;
+      if (command.type !== 'create_node') continue;
       command.node.x += placement.x - bounds.x;
       command.node.y += placement.y - bounds.y;
     }
     const command: Command = {
-      type: "batch",
-      commands: [...saved.assets.map((asset): Command => ({ type: "add_asset", asset })), ...copy.command.commands],
+      type: 'batch',
+      commands: [...saved.assets.map((asset): Command => ({ type: 'add_asset', asset })), ...copy.command.commands],
     };
-    const edgeIds = copy.command.commands.flatMap(row => (row.type === "connect" ? [row.edge.id] : []));
-    const template = { id: "clipboard", name: "剪贴板", nodes: source.nodes, edges: source.edges };
+    const edgeIds = copy.command.commands.flatMap(row => (row.type === 'connect' ? [row.edge.id] : []));
+    const template = { id: 'clipboard', name: '剪贴板', nodes: source.nodes, edges: source.edges };
     const project = await this.store.updateDocument(input.projectId, current => {
       check();
       for (const asset of saved.assets)
         if (current.assets[asset.id] && !isDeepStrictEqual(current.assets[asset.id], asset))
-          throw new Error(desktopMessage(locale, "clipboard.assetConflict"));
+          throw new Error(desktopMessage(locale, 'clipboard.assetConflict'));
       const projected = applyCommand(current, command);
       assertTemplatePlacementInputs(source, template, projected, copy.nodeIds, edgeIds);
       return projected;
@@ -324,12 +327,12 @@ export class LibraryService {
 
   private readonly savedPlacementFiles = new WeakMap<
     SavedPlacementPlan,
-    ReturnType<LibraryService["savedFileIdentities"]>
+    ReturnType<LibraryService['savedFileIdentities']>
   >();
 
   private savedFileIdentities(plan: SavedPlacementPlan) {
     try {
-      if (!plan.source.assets.length) return { root: "", files: [] };
+      if (!plan.source.assets.length) return { root: '', files: [] };
       const root = realpathSync(this.store.assetDirectory);
       const files = plan.source.assets.map(asset => {
         const file = realpathSync(asset.path);
@@ -341,13 +344,13 @@ export class LibraryService {
           stat.size === 0 ||
           stat.size > 4 * 1024 ** 3
         )
-          throw new Error("Invalid saved asset file");
+          throw new Error('Invalid saved asset file');
         accessSync(file, constants.R_OK);
         return { file, dev: stat.dev, ino: stat.ino, size: stat.size, mtimeMs: stat.mtimeMs, ctimeMs: stat.ctimeMs };
       });
       return { root, files };
     } catch {
-      throw new Error("素材文件不可读取、不在应用资源目录或无效，请重新导入后再试");
+      throw new Error('素材文件不可读取、不在应用资源目录或无效，请重新导入后再试');
     }
   }
 
@@ -360,7 +363,7 @@ export class LibraryService {
       templates: [],
       assetMap: {},
     };
-    const rows = new Map<string, LibrarySnapshot["assets"][number]>();
+    const rows = new Map<string, LibrarySnapshot['assets'][number]>();
     for (const project of this.store.all()) {
       const entries = projectLibraryEntries(project);
       const referenced = new Set(entries.map(entry => entry.assetId));
@@ -393,7 +396,7 @@ export class LibraryService {
           element,
         });
         for (const reference of elementReferences(element))
-          if (reference.kind === "media") referenced.add(reference.assetId);
+          if (reference.kind === 'media') referenced.add(reference.assetId);
       }
       for (const template of project.templates) {
         snapshot.templates.push({
@@ -439,12 +442,12 @@ export class LibraryService {
 
   private requireDestination(projectId: string): Project {
     if (!validId(projectId) || this.store.currentId !== projectId)
-      throw new Error("画布已切换；请在当前项目重新选择素材。");
+      throw new Error('画布已切换；请在当前项目重新选择素材。');
     return this.store.get(projectId);
   }
 
   private sourceProject(projectId: string): Project {
-    if (!validId(projectId)) throw new Error("无效的素材来源项目");
+    if (!validId(projectId)) throw new Error('无效的素材来源项目');
     return this.store.get(projectId);
   }
 
@@ -453,7 +456,7 @@ export class LibraryService {
     for (const project of this.store.all())
       for (const [id, asset] of Object.entries(project.assets)) {
         if (Object.hasOwn(lookup, id) && !isDeepStrictEqual(lookup[id], asset))
-          throw new Error("本地素材标识冲突，不能安全复用");
+          throw new Error('本地素材标识冲突，不能安全复用');
         lookup[id] = asset;
       }
     return lookup;
@@ -462,42 +465,42 @@ export class LibraryService {
   private checkAssets(assets: MediaAsset[], lookup: Record<string, MediaAsset>): void {
     for (const asset of assets)
       if (!Object.hasOwn(lookup, asset.id) || !isDeepStrictEqual(lookup[asset.id], asset))
-        throw new Error("素材来源在文件检查期间已变更，请重新选择");
+        throw new Error('素材来源在文件检查期间已变更，请重新选择');
   }
 
   /** Plan the existing saved-content placement without writing a project or starting a job. */
   planSavedPlacement(destination: Project, input: SavedPlacementInput, idSeed: string): SavedPlacementPlan {
     point(input.point);
-    if (!validId(idSeed) || idSeed.length > 100) throw new Error("无效的宿主放置标识");
-    if (!validId(input.recordId) || !["use_element", "use_template"].includes(input.action))
-      throw new Error("无效的已保存内容选择");
+    if (!validId(idSeed) || idSeed.length > 100) throw new Error('无效的宿主放置标识');
+    if (!validId(input.recordId) || !['use_element', 'use_template'].includes(input.action))
+      throw new Error('无效的已保存内容选择');
     if (
       ![input.expectedRevision, input.expectedSourceRevision].every(
         revision => Number.isSafeInteger(revision) && revision >= 0,
       )
     )
-      throw new Error("无效的项目版本");
+      throw new Error('无效的项目版本');
     this.requireDestination(destination.id);
-    if (destination.revision !== input.expectedRevision) throw new Error("目标项目版本已变更，请刷新后重试");
+    if (destination.revision !== input.expectedRevision) throw new Error('目标项目版本已变更，请刷新后重试');
     const source = this.sourceProject(input.sourceProjectId);
-    if (source.revision !== input.expectedSourceRevision) throw new Error("来源项目版本已变更，请刷新后重试");
+    if (source.revision !== input.expectedSourceRevision) throw new Error('来源项目版本已变更，请刷新后重试');
     const record =
-      input.action === "use_element"
+      input.action === 'use_element'
         ? source.elements.find(entry => entry.id === input.recordId)
         : source.templates.find(entry => entry.id === input.recordId);
-    if (!record) throw new Error("已保存内容不存在或已被移除");
+    if (!record) throw new Error('已保存内容不存在或已被移除');
     if (
-      input.action === "use_template" &&
+      input.action === 'use_template' &&
       ((record as TemplateRecord).nodes.length > 1000 || (record as TemplateRecord).edges.length > 10_000)
     )
-      throw new Error("模板放置最多支持 1000 个节点和 10000 条连线");
+      throw new Error('模板放置最多支持 1000 个节点和 10000 条连线');
     // Validate the saved record itself before deriving a graph. In particular a
     // template's parent/stack/edge references must stay inside that template.
     applyCommand(
       source,
-      input.action === "use_element"
-        ? { type: "save_element", element: record as ElementRecord }
-        : { type: "save_template", template: record as TemplateRecord },
+      input.action === 'use_element'
+        ? { type: 'save_element', element: record as ElementRecord }
+        : { type: 'save_template', template: record as TemplateRecord },
     );
     const stableId = (suffix: string) => `${idSeed}-${suffix}`;
     const commands: Command[] = [];
@@ -505,25 +508,25 @@ export class LibraryService {
     let assets: MediaAsset[];
     let edgeIds: string[] = [];
     let groupId: string | undefined;
-    if (input.action === "use_element") {
+    if (input.action === 'use_element') {
       const element = record as ElementRecord;
       const references = elementReferences(element);
-      if (!references.length || references.length > 1000) throw new Error("主体没有可复用内容或引用数量超过安全限制");
+      if (!references.length || references.length > 1000) throw new Error('主体没有可复用内容或引用数量超过安全限制');
       assets = assetClosure(
-        references.flatMap(reference => (reference.kind === "media" ? [reference.assetId] : [])),
+        references.flatMap(reference => (reference.kind === 'media' ? [reference.assetId] : [])),
         source.assets,
         1000,
       );
       nodes = references.map((reference, index) => {
-        const asset = reference.kind === "media" ? source.assets[reference.assetId] : undefined;
-        if (asset?.kind === "font" || asset?.kind === "model") throw Error("字体或模型不能作为主体媒体引用");
+        const asset = reference.kind === 'media' ? source.assets[reference.assetId] : undefined;
+        if (asset?.kind === 'font' || asset?.kind === 'model') throw Error('字体或模型不能作为主体媒体引用');
         const node = createNode(
-          asset?.kind ?? "text",
+          asset?.kind ?? 'text',
           input.point.x + (index % 3) * 300,
           input.point.y + Math.floor(index / 3) * 560,
         );
         node.id = stableId(`node-${index}`);
-        if (reference.kind === "text") {
+        if (reference.kind === 'text') {
           node.title = reference.title;
           node.text = reference.text;
         } else {
@@ -534,19 +537,19 @@ export class LibraryService {
         }
         return node;
       });
-      commands.push(...nodes.map((node): Command => ({ type: "create_node", node })));
+      commands.push(...nodes.map((node): Command => ({ type: 'create_node', node })));
     } else {
       const template = record as TemplateRecord;
-      if (!template.nodes.length) throw new Error("模板中没有可复用的节点");
+      if (!template.nodes.length) throw new Error('模板中没有可复用的节点');
       // A rich mention must not silently become unresolved when copying a
       // corrupt/external binding. Already-unresolved mentions remain editable.
       const templateEdges = new Map(template.edges.map(edge => [edge.id, edge]));
       for (const node of template.nodes)
         for (const part of node.promptDocument?.parts ?? []) {
-          if (part.type !== "reference") continue;
+          if (part.type !== 'reference') continue;
           const edge = templateEdges.get(part.edgeId);
           if (!edge || edge.source !== part.sourceNodeId || edge.target !== node.id)
-            throw new Error("模板包含失效或外部提示词引用");
+            throw new Error('模板包含失效或外部提示词引用');
         }
       assets = assetClosure(nodeAssetIds(template.nodes), source.assets, 1000);
       const copy = duplicateNodes(
@@ -554,14 +557,14 @@ export class LibraryService {
         template.nodes.map(node => node.id),
         { x: 0, y: 0 },
       );
-      if (copy.command.type !== "batch") throw new Error("模板复制操作无效");
-      nodes = copy.command.commands.flatMap(command => (command.type === "create_node" ? [command.node] : []));
-      const edges = copy.command.commands.flatMap(command => (command.type === "connect" ? [command.edge] : []));
+      if (copy.command.type !== 'batch') throw new Error('模板复制操作无效');
+      nodes = copy.command.commands.flatMap(command => (command.type === 'create_node' ? [command.node] : []));
+      const edges = copy.command.commands.flatMap(command => (command.type === 'connect' ? [command.edge] : []));
       const nodeMap = new Map(nodes.map((node, index) => [node.id, stableId(`node-${index}`)]));
       const edgeMap = new Map(edges.map((edge, index) => [edge.id, stableId(`edge-${index}`)]));
       const x = Math.min(...template.nodes.map(node => node.x));
       const y = Math.min(...template.nodes.map(node => node.y));
-      for (const [index, node] of nodes.entries()) {
+      for (const node of nodes) {
         node.id = nodeMap.get(node.id)!;
         node.x = node.x - x + input.point.x;
         node.y = node.y - y + input.point.y;
@@ -582,9 +585,9 @@ export class LibraryService {
         if (edge.sourceMemberId) edge.sourceMemberId = nodeMap.get(edge.sourceMemberId)!;
       }
       const bounds = selectionBounds(nodes);
-      if (!bounds) throw new Error("模板中没有可复用的节点");
-      const group = createNode("group", bounds.x - 24, bounds.y - 45);
-      group.id = stableId("group");
+      if (!bounds) throw new Error('模板中没有可复用的节点');
+      const group = createNode('group', bounds.x - 24, bounds.y - 45);
+      group.id = stableId('group');
       group.title = template.name;
       group.width = bounds.width + 48;
       group.height = bounds.height + 70;
@@ -592,15 +595,15 @@ export class LibraryService {
       for (const node of nodes) if (!node.parentId) node.parentId = group.id;
       nodes = [group, ...nodes];
       edgeIds = edges.map(edge => edge.id);
-      commands.push({ type: "create_node", node: group }, ...copy.command.commands);
+      commands.push({ type: 'create_node', node: group }, ...copy.command.commands);
     }
     const plan: SavedPlacementPlan = {
       input: structuredClone(input),
       destinationProjectId: destination.id,
       command: {
-        type: "batch",
+        type: 'batch',
         commands: [
-          ...assets.map((asset): Command => ({ type: "add_asset", asset: structuredClone(asset) })),
+          ...assets.map((asset): Command => ({ type: 'add_asset', asset: structuredClone(asset) })),
           ...commands,
         ],
       },
@@ -630,30 +633,30 @@ export class LibraryService {
       current.revision !== plan.input.expectedRevision ||
       active.revision !== plan.input.expectedRevision
     )
-      throw new Error("目标项目版本已变更，请刷新后重试");
+      throw new Error('目标项目版本已变更，请刷新后重试');
     const source = this.sourceProject(plan.source.projectId);
     const record =
-      plan.input.action === "use_element"
+      plan.input.action === 'use_element'
         ? source.elements.find(entry => entry.id === plan.input.recordId)
         : source.templates.find(entry => entry.id === plan.input.recordId);
     if (source.revision !== plan.source.revision || !isDeepStrictEqual(record, plan.source.record))
-      throw new Error("已保存内容来源已变更，请重新选择");
+      throw new Error('已保存内容来源已变更，请重新选择');
     this.checkAssets(plan.source.assets, source.assets);
     for (const asset of plan.source.assets)
       if (Object.hasOwn(current.assets, asset.id) && !isDeepStrictEqual(current.assets[asset.id], asset))
-        throw new Error("目标项目存在冲突素材，不能安全复用");
+        throw new Error('目标项目存在冲突素材，不能安全复用');
     const existingNodes = [...current.nodes, ...(current.trash ?? []).flatMap(entry => entry.nodes)];
     const existingEdges = [...current.edges, ...(current.trash ?? []).flatMap(entry => entry.edges)];
     if (
       existingNodes.some(node => plan.nodeIds.includes(node.id)) ||
       existingEdges.some(edge => plan.edgeIds.includes(edge.id))
     )
-      throw new Error("放置标识已存在，请刷新后检查原操作结果");
+      throw new Error('放置标识已存在，请刷新后检查原操作结果');
     const checkedFiles = this.savedPlacementFiles.get(plan);
     if (checkedFiles && !isDeepStrictEqual(checkedFiles, this.savedFileIdentities(plan)))
-      throw new Error("素材文件在检查后已变更，请重新选择");
+      throw new Error('素材文件在检查后已变更，请重新选择');
     const projected = applyCommand(current, plan.command);
-    if (plan.input.action === "use_template")
+    if (plan.input.action === 'use_template')
       assertTemplatePlacementInputs(
         source,
         plan.source.record as TemplateRecord,
@@ -670,11 +673,11 @@ export class LibraryService {
       if (plan.source.assets.length) await this.validateFiles(plan.source.assets);
     } catch {
       // Native fs errors (and even user-controlled asset names) may contain host paths.
-      throw new Error("素材文件不可读取、不在应用资源目录或无效，请重新导入后再试");
+      throw new Error('素材文件不可读取、不在应用资源目录或无效，请重新导入后再试');
     }
     const identities = this.savedFileIdentities(plan);
     const previous = this.savedPlacementFiles.get(plan);
-    if (previous && !isDeepStrictEqual(previous, identities)) throw new Error("素材文件在检查后已变更，请重新选择");
+    if (previous && !isDeepStrictEqual(previous, identities)) throw new Error('素材文件在检查后已变更，请重新选择');
     this.savedPlacementFiles.set(plan, identities);
     this.revalidateSavedPlacement(plan);
   }
@@ -684,30 +687,32 @@ export class LibraryService {
     const request = mutation(input);
     const source = this.sourceProject(request.sourceProjectId);
     if (expectedRevision !== undefined && source.revision !== expectedRevision)
-      throw new Error("素材库来源版本已变化，请刷新后再编辑");
+      throw new Error('素材库来源版本已变化，请刷新后再编辑');
     const { change } = request;
     if (!isDeepStrictEqual(recordFor(source, change), change.previous))
-      throw new Error("素材库记录已变更，请刷新后再编辑");
+      throw new Error('素材库记录已变更，请刷新后再编辑');
     let requested: string[] = [];
     if (change.next) {
       switch (change.kind) {
-        case "entry":
+        case 'entry':
           requested = [change.next.assetId];
           break;
-        case "element":
+        case 'element':
           requested = elementReferences(change.next).flatMap(reference =>
-            reference.kind === "media" ? [reference.assetId] : [],
+            reference.kind === 'media' ? [reference.assetId] : [],
           );
           break;
-        case "template":
+        case 'template':
           requested = nodeAssetIds(change.next.nodes);
+          break;
+        case 'folder':
           break;
       }
     }
     const assets = assetClosure(requested, this.allAssets());
     const command: Command = {
-      type: "batch",
-      commands: [...assets.map((asset): Command => ({ type: "add_asset", asset })), editCommand(change)],
+      type: 'batch',
+      commands: [...assets.map((asset): Command => ({ type: 'add_asset', asset })), editCommand(change)],
     };
     // Validate all schema fields and dependencies before touching media files.
     const preview = applyCommand(source, command);
@@ -727,9 +732,9 @@ export class LibraryService {
     await this.store.updateDocument(request.sourceProjectId, project => {
       options.validate?.();
       if (options.expectedRevision !== undefined && project.revision !== options.expectedRevision)
-        throw new Error("素材库来源版本已变化，请刷新后再编辑");
+        throw new Error('素材库来源版本已变化，请刷新后再编辑');
       if (!isDeepStrictEqual(recordFor(project, change), change.previous))
-        throw new Error("素材库记录已变更，请刷新后再编辑");
+        throw new Error('素材库记录已变更，请刷新后再编辑');
       this.checkAssets(assets, this.allAssets());
       if (isDeepStrictEqual(change.previous, change.next)) return project;
       return applyCommand(project, command);
@@ -740,11 +745,11 @@ export class LibraryService {
   private async validateFiles(assets: MediaAsset[]): Promise<void> {
     const root = await fs.realpath(this.store.assetDirectory);
     for (const asset of assets) {
-      if (asset.url !== mediaURL(asset.id)) throw new Error("素材不是应用管理的本地资源");
+      if (asset.url !== mediaURL(asset.id)) throw new Error('素材不是应用管理的本地资源');
       const file = await fs.realpath(asset.path).catch(() => {
         throw new Error(`素材文件不可读取：${asset.name}`);
       });
-      if (!file.startsWith(`${root}${path.sep}`)) throw new Error("素材文件不在应用管理的资源目录中");
+      if (!file.startsWith(`${root}${path.sep}`)) throw new Error('素材文件不在应用管理的资源目录中');
       const stat = await fs.stat(file);
       if (!stat.isFile() || stat.size === 0 || stat.size > 4 * 1024 ** 3)
         throw new Error(`素材文件无效或超过大小限制：${asset.name}`);
@@ -757,7 +762,7 @@ export class LibraryService {
     this.requireDestination(destinationProjectId);
     const catalog = this.snapshot();
     const explicit = new Set(catalog.assets.map(entry => entry.asset.id));
-    if (assetIds.some(id => !explicit.has(id))) throw new Error("只能导入已明确保存到素材库的素材");
+    if (assetIds.some(id => !explicit.has(id))) throw new Error('只能导入已明确保存到素材库的素材');
     const assets = assetClosure(assetIds, catalog.assetMap);
     await this.validateFiles(assets);
     // The queue checks the active project again, after any intervening asynchronous file validation.
@@ -765,11 +770,11 @@ export class LibraryService {
       this.requireDestination(destinationProjectId);
       const latest = this.snapshot();
       if (assetIds.some(id => !latest.assets.some(entry => entry.asset.id === id)))
-        throw new Error("素材已从素材库移除，请重新选择");
+        throw new Error('素材已从素材库移除，请重新选择');
       this.checkAssets(assets, latest.assetMap);
       return applyCommand(project, {
-        type: "batch",
-        commands: assets.map(asset => ({ type: "add_asset", asset })),
+        type: 'batch',
+        commands: assets.map(asset => ({ type: 'add_asset', asset })),
       });
     });
     return assetIds.map(id => structuredClone(catalog.assetMap[id]));
@@ -785,24 +790,24 @@ export class LibraryService {
     this.requireDestination(destinationProjectId);
     const source = this.sourceProject(sourceProjectId);
     const element = source.elements.find(record => record.id === elementId);
-    if (!validId(elementId) || !element) throw new Error("元素不存在或已被移除");
+    if (!validId(elementId) || !element) throw new Error('元素不存在或已被移除');
     const references = elementReferences(element);
-    if (!references.length) throw new Error("空元素可以保存，但没有可添加到画布的内容");
-    if (references.length > 1000) throw new Error("元素引用数量超过安全限制");
+    if (!references.length) throw new Error('空元素可以保存，但没有可添加到画布的内容');
+    if (references.length > 1000) throw new Error('元素引用数量超过安全限制');
     const assets = assetClosure(
-      references.flatMap(reference => (reference.kind === "media" ? [reference.assetId] : [])),
+      references.flatMap(reference => (reference.kind === 'media' ? [reference.assetId] : [])),
       source.assets,
     );
     if (assets.length) await this.validateFiles(assets);
     const nodes = references.map((reference, index) => {
-      const asset = reference.kind === "media" ? source.assets[reference.assetId] : undefined;
-      if (asset?.kind === "font" || asset?.kind === "model") throw Error("字体或模型不能作为主体媒体引用");
+      const asset = reference.kind === 'media' ? source.assets[reference.assetId] : undefined;
+      if (asset?.kind === 'font' || asset?.kind === 'model') throw Error('字体或模型不能作为主体媒体引用');
       const node = createNode(
-        asset?.kind ?? "text",
+        asset?.kind ?? 'text',
         location.x + (index % 3) * 300,
         location.y + Math.floor(index / 3) * 560,
       );
-      if (reference.kind === "text") {
+      if (reference.kind === 'text') {
         node.title = reference.title;
         node.text = reference.text;
         return node;
@@ -814,8 +819,8 @@ export class LibraryService {
       return node;
     });
     const commands: Command[] = [
-      ...assets.map((asset): Command => ({ type: "add_asset", asset })),
-      ...nodes.map((node): Command => ({ type: "create_node", node })),
+      ...assets.map((asset): Command => ({ type: 'add_asset', asset })),
+      ...nodes.map((node): Command => ({ type: 'create_node', node })),
     ];
     const project = await this.store.updateDocument(destinationProjectId, current => {
       this.requireDestination(destinationProjectId);
@@ -826,9 +831,9 @@ export class LibraryService {
           element,
         )
       )
-        throw new Error("元素来源在文件检查期间已变更，请重新选择");
+        throw new Error('元素来源在文件检查期间已变更，请重新选择');
       this.checkAssets(assets, latest.assets);
-      return applyCommand(current, { type: "batch", commands });
+      return applyCommand(current, { type: 'batch', commands });
     });
     return { project, nodeIds: nodes.map(node => node.id) };
   }
@@ -838,18 +843,18 @@ export class LibraryService {
    * so a slow cross-project read cannot bind stale media to a changed composer.
    */
   async attachElements(input: LibraryElementAttachment): Promise<LibraryPlacement> {
-    strictObject(input, ["projectId", "targetNodeId", "point", "expectedTargetFingerprint", "elements"], "主体引用");
+    strictObject(input, ['projectId', 'targetNodeId', 'point', 'expectedTargetFingerprint', 'elements'], '主体引用');
     point(input.point);
-    if (!validId(input.projectId) || !validId(input.targetNodeId)) throw new Error("无效的画布或生成节点");
-    if (typeof input.expectedTargetFingerprint !== "string" || !input.expectedTargetFingerprint)
-      throw new Error("生成节点状态已过期，请重新选择主体");
+    if (!validId(input.projectId) || !validId(input.targetNodeId)) throw new Error('无效的画布或生成节点');
+    if (typeof input.expectedTargetFingerprint !== 'string' || !input.expectedTargetFingerprint)
+      throw new Error('生成节点状态已过期，请重新选择主体');
     if (!Array.isArray(input.elements) || !input.elements.length || input.elements.length > 20)
-      throw new Error("请选择 1–20 个主体");
+      throw new Error('请选择 1–20 个主体');
     const selected = input.elements.map(entry => {
-      strictObject(entry, ["sourceProjectId", "elementId", "expectedElement"], "主体选择");
-      if (!validId(entry.sourceProjectId) || !validId(entry.elementId)) throw new Error("无效的主体来源");
-      strictObject(entry.expectedElement, ["id", "name", "description", "assetIds", "references"], "主体快照");
-      if (entry.expectedElement.id !== entry.elementId) throw new Error("主体快照与选择不匹配");
+      strictObject(entry, ['sourceProjectId', 'elementId', 'expectedElement'], '主体选择');
+      if (!validId(entry.sourceProjectId) || !validId(entry.elementId)) throw new Error('无效的主体来源');
+      strictObject(entry.expectedElement, ['id', 'name', 'description', 'assetIds', 'references'], '主体快照');
+      if (entry.expectedElement.id !== entry.elementId) throw new Error('主体快照与选择不匹配');
       return {
         sourceProjectId: entry.sourceProjectId,
         elementId: entry.elementId,
@@ -859,35 +864,35 @@ export class LibraryService {
     if (
       new Set(selected.map(entry => JSON.stringify([entry.sourceProjectId, entry.elementId]))).size !== selected.length
     )
-      throw new Error("请勿重复选择同一个主体");
+      throw new Error('请勿重复选择同一个主体');
 
     const requireTarget = (project: Project): CanvasNode => {
       const target = project.nodes.find(node => node.id === input.targetNodeId);
-      if (!target || !["image", "video"].includes(target.kind) || !target.config)
-        throw new Error("目标必须是画布上的图片或视频生成节点");
+      if (!target || !['image', 'video'].includes(target.kind) || !target.config)
+        throw new Error('目标必须是画布上的图片或视频生成节点');
       const byId = new Map(project.nodes.map(node => [node.id, node]));
       let ancestor: CanvasNode | undefined = target;
       const seen = new Set<string>();
       while (ancestor) {
-        if (ancestor.locked) throw new Error("生成节点或所属分组已锁定");
-        if (seen.has(ancestor.id)) throw new Error("生成节点分组关系无效");
+        if (ancestor.locked) throw new Error('生成节点或所属分组已锁定');
+        if (seen.has(ancestor.id)) throw new Error('生成节点分组关系无效');
         seen.add(ancestor.id);
         ancestor = ancestor.parentId ? byId.get(ancestor.parentId) : undefined;
       }
       if (
-        project.tasks.some(task => task.nodeId === target.id && (task.status === "queued" || task.status === "running"))
+        project.tasks.some(task => task.nodeId === target.id && (task.status === 'queued' || task.status === 'running'))
       )
-        throw new Error("生成任务进行中，请等待完成后再添加主体引用");
+        throw new Error('生成任务进行中，请等待完成后再添加主体引用');
       if (generationFingerprint(project, target.id) !== input.expectedTargetFingerprint)
-        throw new Error("生成节点已变化，请重新选择主体");
-      if (target.kind === "video" && target.config.mode !== "全能参考")
-        throw new Error("主体引用仅支持视频的全能参考模式，请先切换生成方式");
+        throw new Error('生成节点已变化，请重新选择主体');
+      if (target.kind === 'video' && target.config.mode !== '全能参考')
+        throw new Error('主体引用仅支持视频的全能参考模式，请先切换生成方式');
       const model = generationModel(target.kind, target.config.model);
       if (
-        target.config.provider !== "mock" &&
+        target.config.provider !== 'mock' &&
         (!model || model.provider !== target.config.provider || !model.modes.some(mode => mode === target.config!.mode))
       )
-        throw new Error("当前模型不支持主体引用，请切换模型或生成方式");
+        throw new Error('当前模型不支持主体引用，请切换模型或生成方式');
       return target;
     };
 
@@ -897,7 +902,7 @@ export class LibraryService {
       const source = this.sourceProject(choice.sourceProjectId);
       const element = source.elements.find(record => record.id === choice.elementId);
       if (!element || !isDeepStrictEqual(element, choice.expectedElement))
-        throw new Error("主体已变更，请刷新主体库后重新选择");
+        throw new Error('主体已变更，请刷新主体库后重新选择');
       const references = elementReferences(element);
       return references.map((reference, referenceIndex) => ({
         element,
@@ -907,38 +912,38 @@ export class LibraryService {
         source,
       }));
     });
-    if (!contents.length) throw new Error("所选主体没有可添加的图片、视频、音频或文本");
-    if (contents.length > 1000) throw new Error("主体引用数量超过安全限制");
+    if (!contents.length) throw new Error('所选主体没有可添加的图片、视频、音频或文本');
+    if (contents.length > 1000) throw new Error('主体引用数量超过安全限制');
     if (
-      target.config!.provider !== "mock" &&
-      generationModel(target.kind, target.config!.model)?.references === "none" &&
-      contents.some(item => item.reference.kind === "media")
+      target.config!.provider !== 'mock' &&
+      generationModel(target.kind, target.config!.model)?.references === 'none' &&
+      contents.some(item => item.reference.kind === 'media')
     )
-      throw new Error("当前模型不支持媒体主体引用，请切换模型");
+      throw new Error('当前模型不支持媒体主体引用，请切换模型');
     for (const item of contents) {
-      if (item.reference.kind !== "media") continue;
+      if (item.reference.kind !== 'media') continue;
       const asset = item.source.assets[item.reference.assetId];
-      if (!asset) throw new Error("主体素材记录不完整，请重新选择");
-      if (target.kind === "image" && asset.kind !== "image") throw new Error("图片生成只接受图片主体参考");
+      if (!asset) throw new Error('主体素材记录不完整，请重新选择');
+      if (target.kind === 'image' && asset.kind !== 'image') throw new Error('图片生成只接受图片主体参考');
       if (
-        target.kind === "video" &&
-        target.config!.provider !== "mock" &&
-        openkinoModelSpec(target.config!.model)?.references !== "multimodal" &&
-        asset.kind !== "image"
+        target.kind === 'video' &&
+        target.config!.provider !== 'mock' &&
+        openkinoModelSpec(target.config!.model)?.references !== 'multimodal' &&
+        asset.kind !== 'image'
       )
-        throw new Error("当前视频模型只接受图片参考，请切换全能参考模型");
+        throw new Error('当前视频模型只接受图片参考，请切换全能参考模型');
     }
     const assets = assetClosure(
-      contents.flatMap(item => (item.reference.kind === "media" ? [item.reference.assetId] : [])),
+      contents.flatMap(item => (item.reference.kind === 'media' ? [item.reference.assetId] : [])),
       this.allAssets(),
     );
     if (assets.length) await this.validateFiles(assets);
     let placementY = input.point.y;
     const nodes = contents.map(({ element, reference, source, referenceIndex, referenceCount }) => {
-      const asset = reference.kind === "media" ? source.assets[reference.assetId] : undefined;
-      if (asset?.kind === "font" || asset?.kind === "model") throw Error("字体或模型不能作为主体媒体引用");
-      const node = createNode(asset?.kind ?? "text", input.point.x, placementY);
-      if (reference.kind === "text") {
+      const asset = reference.kind === 'media' ? source.assets[reference.assetId] : undefined;
+      if (asset?.kind === 'font' || asset?.kind === 'model') throw Error('字体或模型不能作为主体媒体引用');
+      const node = createNode(asset?.kind ?? 'text', input.point.x, placementY);
+      if (reference.kind === 'text') {
         node.title = reference.title;
         node.text = reference.text;
       } else {
@@ -954,12 +959,12 @@ export class LibraryService {
       id: crypto.randomUUID(),
       source: node.id,
       target: input.targetNodeId,
-      role: "reference" as const,
+      role: 'reference' as const,
     }));
     const commands: Command[] = [
-      ...assets.map((asset): Command => ({ type: "add_asset", asset })),
-      ...nodes.map((node): Command => ({ type: "create_node", node })),
-      ...edges.map((edge): Command => ({ type: "connect", edge })),
+      ...assets.map((asset): Command => ({ type: 'add_asset', asset })),
+      ...nodes.map((node): Command => ({ type: 'create_node', node })),
+      ...edges.map((edge): Command => ({ type: 'connect', edge })),
     ];
     const project = await this.store.updateDocument(input.projectId, current => {
       this.requireDestination(input.projectId);
@@ -972,10 +977,10 @@ export class LibraryService {
             choice.expectedElement,
           )
         )
-          throw new Error("主体来源在文件检查期间已变更，请重新选择");
+          throw new Error('主体来源在文件检查期间已变更，请重新选择');
       }
       this.checkAssets(assets, this.allAssets());
-      return applyCommand(current, { type: "batch", commands });
+      return applyCommand(current, { type: 'batch', commands });
     });
     return { project, nodeIds: nodes.map(node => node.id), edgeIds: edges.map(edge => edge.id) };
   }
@@ -990,8 +995,8 @@ export class LibraryService {
     this.requireDestination(destinationProjectId);
     const source = this.sourceProject(sourceProjectId);
     const template = source.templates.find(record => record.id === templateId);
-    if (!validId(templateId) || !template) throw new Error("模板不存在或已被移除");
-    if (!template.nodes.length) throw new Error("模板中没有可复用的节点");
+    if (!validId(templateId) || !template) throw new Error('模板不存在或已被移除');
+    if (!template.nodes.length) throw new Error('模板中没有可复用的节点');
     const assets = assetClosure(nodeAssetIds(template.nodes), source.assets);
     await this.validateFiles(assets);
     let x = Infinity;
@@ -1005,38 +1010,37 @@ export class LibraryService {
       template.nodes.map(node => node.id),
       { x: 0, y: 0 },
     );
-    if (copy.command.type !== "batch") throw new Error("模板复制操作无效");
-    const newNodeIds = new Set(copy.nodeIds);
+    if (copy.command.type !== 'batch') throw new Error('模板复制操作无效');
     for (const command of copy.command.commands) {
-      if (command.type !== "create_node") continue;
+      if (command.type !== 'create_node') continue;
       // A valid placement can cross the world origin by more than the domain's
       // per-offset limit. Validate the final coordinates in the atomic command.
       command.node.x = command.node.x - x + location.x;
       command.node.y = command.node.y - y + location.y;
     }
     const copiedNodes = copy.command.commands.flatMap(command =>
-      command.type === "create_node" ? [command.node] : [],
+      command.type === 'create_node' ? [command.node] : [],
     );
     const bounds = selectionBounds(copiedNodes);
-    if (!bounds) throw new Error("模板中没有可复用的节点");
+    if (!bounds) throw new Error('模板中没有可复用的节点');
     // Templates apply as a new group. Node positions remain absolute:
     // parentId adds ownership, not an extra coordinate transform. Match the
     // existing Canvas grouping margins: left/right 24, top 45, bottom 25.
     // Grouped nodes keep their relative layout.
-    const group = createNode("group", bounds.x - 24, bounds.y - 45);
+    const group = createNode('group', bounds.x - 24, bounds.y - 45);
     group.title = template.name;
     group.width = bounds.width + 48;
     group.height = bounds.height + 70;
     for (const node of copiedNodes) if (!node.parentId) node.parentId = group.id;
     const placement: Command = {
-      type: "batch",
+      type: 'batch',
       commands: [
-        ...assets.map((asset): Command => ({ type: "add_asset", asset })),
-        { type: "create_node", node: group },
+        ...assets.map((asset): Command => ({ type: 'add_asset', asset })),
+        { type: 'create_node', node: group },
         ...copy.command.commands,
       ],
     };
-    const edgeIds = copy.command.commands.flatMap(command => (command.type === "connect" ? [command.edge.id] : []));
+    const edgeIds = copy.command.commands.flatMap(command => (command.type === 'connect' ? [command.edge.id] : []));
     assertTemplatePlacementInputs(
       source,
       template,
@@ -1053,7 +1057,7 @@ export class LibraryService {
           template,
         )
       )
-        throw new Error("模板来源在文件检查期间已变更，请重新选择");
+        throw new Error('模板来源在文件检查期间已变更，请重新选择');
       this.checkAssets(assets, latest.assets);
       const projected = applyCommand(current, placement);
       assertTemplatePlacementInputs(latest, template, projected, copy.nodeIds, edgeIds);

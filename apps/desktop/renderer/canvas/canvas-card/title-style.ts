@@ -7,12 +7,12 @@ export function cardTitleStyle(zoom: number, width: number, liveViewportZoom = f
   const titleInset = Math.min(8, 4 / zoom);
   const titleGap = Math.min(16, 8 / zoom);
   return {
-    transform: liveViewportZoom ? "scale(var(--canvas-title-scale))" : `scale(${titleScale})`,
-    transformOrigin: "bottom left",
+    transform: liveViewportZoom ? 'scale(var(--canvas-title-scale))' : `scale(${titleScale})`,
+    transformOrigin: 'bottom left',
     bottom: liveViewportZoom ? `calc(100% + var(--canvas-title-gap) + ${tab}px)` : `calc(100% + ${titleGap + tab}px)`,
-    left: liveViewportZoom ? "var(--canvas-title-inset)" : titleInset,
+    left: liveViewportZoom ? 'var(--canvas-title-inset)' : titleInset,
     maxWidth: liveViewportZoom
-      ? "max(0px, calc((var(--canvas-card-width) - var(--canvas-title-inset) * 2) / var(--canvas-title-scale)))"
+      ? 'max(0px, calc((var(--canvas-card-width) - var(--canvas-title-inset) * 2) / var(--canvas-title-scale)))'
       : Math.max(0, (width - titleInset * 2) / titleScale),
   };
 }

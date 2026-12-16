@@ -1,6 +1,6 @@
-@import url("./design-tokens.css");
-@import url("./select.css");
-@import url("../editor/image-editor.css");
+@import url('./design-tokens.css');
+@import url('./select.css');
+@import url('../editor/image-editor.css');
 
 :root {
   color-scheme: dark;
@@ -68,12 +68,12 @@ select:focus-visible {
   outline: 1px solid var(--ok-n350);
   outline-offset: -1px;
 }
-input[type="range"],
-input[type="checkbox"],
-input[type="radio"] {
+input[type='range'],
+input[type='checkbox'],
+input[type='radio'] {
   accent-color: var(--ok-n200);
 }
-[tabindex="-1"]:focus-visible {
+[tabindex='-1']:focus-visible {
   outline: 0;
 }
 textarea:focus {
@@ -188,13 +188,13 @@ p {
   user-select: none;
   touch-action: none;
 }
-.native-drag-strip[data-dragging="true"] {
+.native-drag-strip[data-dragging='true'] {
   cursor: grabbing;
 }
 /* This background-only value changes on every pinch frame. Inheriting it
    invalidates styles across the entire node tree, even while layout zoom is held. */
 @property --canvas-dot-radius {
-  syntax: "<length>";
+  syntax: '<length>';
   inherits: false;
   initial-value: 0.7px;
 }
@@ -447,7 +447,7 @@ p {
   gap: 12px;
 }
 .canvas-layer-group::before {
-  content: "";
+  content: '';
   width: 24px;
   height: 1px;
   margin: 0;
@@ -519,7 +519,7 @@ p {
   fill: var(--ok-n750);
 }
 /* Pinned nodes stand out by lightness only, keeping the minimap monochrome. */
-.minimap rect[data-minimap-node-id]:not([fill="#45454c"]) {
+.minimap rect[data-minimap-node-id]:not([fill='#45454c']) {
   fill: var(--ok-n350);
 }
 .minimap-right {
@@ -579,7 +579,7 @@ p {
   font-variant-numeric: tabular-nums;
 }
 .zoom-value:hover,
-.zoom-value[aria-expanded="true"] {
+.zoom-value[aria-expanded='true'] {
   color: var(--ok-fg);
   background: var(--ok-hover);
 }
@@ -676,13 +676,13 @@ p {
   z-index: 181;
 }
 /* Keep the corner controls above the zoom/help row on a narrow canvas. */
-.workspace:has([data-compact-controls="true"]) .corner-tools {
+.workspace:has([data-compact-controls='true']) .corner-tools {
   bottom: 52px;
 }
-.workspace:has([data-compact-controls="true"]) .minimap-right {
+.workspace:has([data-compact-controls='true']) .minimap-right {
   bottom: 100px;
 }
-[data-compact-controls="true"] .agent-fab {
+[data-compact-controls='true'] .agent-fab {
   bottom: 58px;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1207,7 +1207,7 @@ p {
     var(--prompt-status-radius, 14px);
 }
 .node-group.node-folder .node-body::before {
-  content: "";
+  content: '';
   position: absolute;
   bottom: 100%;
   left: -1px;
@@ -1263,15 +1263,15 @@ p {
   z-index: 1;
   transform: translate(36%, -8%) rotate(7deg);
 }
-.folder-card-covers[data-count="1"] img:nth-child(1) {
+.folder-card-covers[data-count='1'] img:nth-child(1) {
   width: 62%;
   transform: none;
 }
 /* Two covers fan out around the centre, not one centred card with a single one off to the left. */
-.folder-card-covers[data-count="2"] img:nth-child(1) {
+.folder-card-covers[data-count='2'] img:nth-child(1) {
   transform: translate(16%, 6%) rotate(4deg);
 }
-.folder-card-covers[data-count="2"] img:nth-child(2) {
+.folder-card-covers[data-count='2'] img:nth-child(2) {
   transform: translate(-16%, -6%) rotate(-5deg);
 }
 /* The member count reads even at overview zoom: a large badge on the covers. */
@@ -1491,7 +1491,7 @@ p {
 }
 .video-player:hover .video-top,
 .video-player:focus-within .video-top,
-.video-player[data-selected="true"] .video-top {
+.video-player[data-selected='true'] .video-top {
   opacity: 1;
   pointer-events: auto;
 }
@@ -1632,7 +1632,7 @@ p {
 .media-node-toolbar .video-download-button {
   position: relative;
 }
-.media-node-toolbar .icon-button:not([aria-expanded="true"]):is(:hover, :focus-visible)::after,
+.media-node-toolbar .icon-button:not([aria-expanded='true']):is(:hover, :focus-visible)::after,
 .media-node-toolbar .pin-control-trigger:is(:hover, :focus-visible)::after,
 .media-node-toolbar .video-download-button:is(:hover, :focus-visible)::after {
   content: attr(aria-label);
@@ -1967,11 +1967,11 @@ p {
   margin-bottom: 8px;
   flex-shrink: 0;
 }
-.node-composer:not([data-kind="text"]) .references {
+.node-composer:not([data-kind='text']) .references {
   min-height: 32px;
   margin-bottom: 0;
 }
-.node-composer:not([data-kind="text"]) .reference-strip {
+.node-composer:not([data-kind='text']) .reference-strip {
   padding: 3px 4px 3px 1px;
   margin-block: -3px;
 }
@@ -2014,17 +2014,17 @@ p {
 }
 /* Video reference strip ends with a small expansion glyph. Keep the
  * desktop long-prompt editor and its accessible name without a text pill. */
-.node-composer[data-kind="video"] .composer-enlarge {
+.node-composer[data-kind='video'] .composer-enlarge {
   width: 22px;
   height: 22px;
   padding: 0;
   gap: 0;
   background: transparent;
 }
-.node-composer[data-kind="video"] .composer-enlarge span {
+.node-composer[data-kind='video'] .composer-enlarge span {
   display: none;
 }
-.node-composer[data-kind][data-large-editor="true"] .composer-content > .prompt-editor {
+.node-composer[data-kind][data-large-editor='true'] .composer-content > .prompt-editor {
   flex: 1 1 0;
   min-height: 0;
   max-height: none;
@@ -2062,7 +2062,7 @@ p {
   border-color: var(--ok-n600);
   color: var(--ok-n100);
 }
-.video-mode-options button[aria-pressed="true"] {
+.video-mode-options button[aria-pressed='true'] {
   border-color: var(--ok-n200);
   background: var(--ok-n800);
   color: var(--ok-n050);
@@ -2171,21 +2171,21 @@ p {
   color: var(--ok-n250);
   user-select: text;
 }
-.node-composer[data-expanded="false"] {
+.node-composer[data-expanded='false'] {
   height: 156px;
   min-height: 156px;
 }
-.node-composer[data-kind="text"] {
+.node-composer[data-kind='text'] {
   padding: 10px;
   height: auto;
   min-height: 160px;
   max-height: 412px;
 }
-.node-composer[data-kind="text"][data-expanded="false"] {
+.node-composer[data-kind='text'][data-expanded='false'] {
   height: 156px;
   min-height: 156px;
 }
-.node-composer[data-kind="text"] .composer-content > .prompt-editor {
+.node-composer[data-kind='text'] .composer-content > .prompt-editor {
   height: auto;
   min-height: 0;
   flex: 1 1 auto;
@@ -2232,7 +2232,7 @@ p {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.node-composer:not([data-kind="text"])[data-expanded="true"] .composer-footer {
+.node-composer:not([data-kind='text'])[data-expanded='true'] .composer-footer {
   padding-top: 12px;
   min-height: 43px;
 }
@@ -2306,33 +2306,33 @@ p {
   white-space: nowrap;
 }
 /* Measured media composers; Text retains its existing dimensions. */
-.node-composer:is([data-kind="image"], [data-kind="video"]) {
+.node-composer:is([data-kind='image'], [data-kind='video']) {
   border-radius: 16px;
   padding: 0;
   min-height: 200px;
 }
-.node-composer[data-kind="image"][data-expanded="false"],
-.node-composer[data-kind="video"][data-expanded="false"][data-stack-compact="true"] {
+.node-composer[data-kind='image'][data-expanded='false'],
+.node-composer[data-kind='video'][data-expanded='false'][data-stack-compact='true'] {
   height: 200px;
   min-height: 200px;
 }
-.node-composer[data-kind="video"][data-expanded="false"]:not([data-stack-compact="true"]) {
+.node-composer[data-kind='video'][data-expanded='false']:not([data-stack-compact='true']) {
   height: 156px;
   min-height: 156px;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"]) .references {
+.node-composer:is([data-kind='image'], [data-kind='video']) .references {
   padding: 12px 12px 8px;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"]) .reference-strip {
+.node-composer:is([data-kind='image'], [data-kind='video']) .reference-strip {
   padding: 0;
   margin: 0;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"]) .reference-strip:not([data-frame-slots]) {
+.node-composer:is([data-kind='image'], [data-kind='video']) .reference-strip:not([data-frame-slots]) {
   padding: 4px 4px 0 0;
   margin-top: -4px;
   margin-right: -4px;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"])
+.node-composer:is([data-kind='image'], [data-kind='video'])
   .reference-strip:not([data-frame-slots])
   .reference-strip-remove {
   width: 16px;
@@ -2340,104 +2340,104 @@ p {
   top: -4px;
   right: -4px;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"])
+.node-composer:is([data-kind='image'], [data-kind='video'])
   .reference-strip:not([data-frame-slots])
   .reference-strip-item,
-.node-composer:is([data-kind="image"], [data-kind="video"])
+.node-composer:is([data-kind='image'], [data-kind='video'])
   .reference-strip:not([data-frame-slots])
   .reference-strip-handle {
   flex-basis: 38px;
   width: 38px;
   height: 38px;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"])
+.node-composer:is([data-kind='image'], [data-kind='video'])
   .reference-strip:not([data-frame-slots])
   .reference-strip-handle,
-.node-composer:is([data-kind="image"], [data-kind="video"]) .references > .reference-add {
+.node-composer:is([data-kind='image'], [data-kind='video']) .references > .reference-add {
   border-radius: var(--ok-radius-content);
 }
-.node-composer:is([data-kind="image"], [data-kind="video"]) .references > .reference-add {
+.node-composer:is([data-kind='image'], [data-kind='video']) .references > .reference-add {
   width: 38px;
   height: 38px;
   flex: 0 0 38px;
   background: var(--ok-n850);
 }
-.node-composer:is([data-kind="image"], [data-kind="video"]) .composer-content > .prompt-editor {
+.node-composer:is([data-kind='image'], [data-kind='video']) .composer-content > .prompt-editor {
   min-height: 0;
   padding: 0 12px 8px;
   font-size: 14px;
   line-height: 24px;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"])[data-height-constrained="true"]
+.node-composer:is([data-kind='image'], [data-kind='video'])[data-height-constrained='true']
   .composer-content
   > .prompt-editor {
   min-height: 0;
   padding-bottom: 0;
 }
-.node-composer[data-kind="video"][data-expanded="false"]:not([data-stack-compact="true"])
+.node-composer[data-kind='video'][data-expanded='false']:not([data-stack-compact='true'])
   .composer-content
   > .prompt-editor {
   min-height: 0;
 }
-.node-composer[data-kind="video"][data-expanded] .composer-footer {
+.node-composer[data-kind='video'][data-expanded] .composer-footer {
   height: 60px;
   min-height: 60px;
   padding: 12px;
 }
 /* 1152px video composer scale. The image composer
  * remains roomier for editing; full-screen video editing stays available. */
-.node-composer[data-kind="video"] .reference-strip:not([data-frame-slots]) .reference-strip-item,
-.node-composer[data-kind="video"] .reference-strip:not([data-frame-slots]) .reference-strip-handle {
+.node-composer[data-kind='video'] .reference-strip:not([data-frame-slots]) .reference-strip-item,
+.node-composer[data-kind='video'] .reference-strip:not([data-frame-slots]) .reference-strip-handle {
   flex-basis: 30px;
   width: 30px;
   height: 30px;
 }
-.node-composer[data-kind="video"] .reference-strip:not([data-frame-slots]) .reference-strip-handle,
-.node-composer[data-kind="video"] .references > .reference-add {
+.node-composer[data-kind='video'] .reference-strip:not([data-frame-slots]) .reference-strip-handle,
+.node-composer[data-kind='video'] .references > .reference-add {
   border-radius: 6px;
 }
-.node-composer[data-kind="video"] .references > .reference-add {
+.node-composer[data-kind='video'] .references > .reference-add {
   width: 30px;
   height: 30px;
   flex: 0 0 30px;
 }
-.node-composer[data-kind="video"] .composer-content > .prompt-editor {
+.node-composer[data-kind='video'] .composer-content > .prompt-editor {
   font-size: 11px;
   line-height: 22px;
 }
-.node-composer[data-kind="video"][data-expanded] .composer-footer {
+.node-composer[data-kind='video'][data-expanded] .composer-footer {
   height: 36px;
   min-height: 36px;
   padding: 4px 12px;
 }
-.node-composer[data-stack-compact="true"] .composer-content > .prompt-editor {
+.node-composer[data-stack-compact='true'] .composer-content > .prompt-editor {
   min-height: 42px;
 }
-.node-composer[data-stack-compact="true"] .references {
+.node-composer[data-stack-compact='true'] .references {
   padding-block: 8px 4px;
 }
-.node-composer[data-stack-compact="true"] .composer-footer {
+.node-composer[data-stack-compact='true'] .composer-footer {
   height: 52px;
   min-height: 52px;
   padding-block: 8px;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"]) .model-trigger,
-.node-composer:is([data-kind="image"], [data-kind="video"]) .spec-trigger,
-.node-composer:is([data-kind="image"], [data-kind="video"]) .variation-count,
-.node-composer:is([data-kind="image"], [data-kind="video"]) .generation-cost {
+.node-composer:is([data-kind='image'], [data-kind='video']) .model-trigger,
+.node-composer:is([data-kind='image'], [data-kind='video']) .spec-trigger,
+.node-composer:is([data-kind='image'], [data-kind='video']) .variation-count,
+.node-composer:is([data-kind='image'], [data-kind='video']) .generation-cost {
   font-size: 14px;
   line-height: 20px;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"]) .model-trigger {
+.node-composer:is([data-kind='image'], [data-kind='video']) .model-trigger {
   height: 32px;
   max-width: none;
   padding: 0 8px;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"]) .spec-trigger {
+.node-composer:is([data-kind='image'], [data-kind='video']) .spec-trigger {
   height: 36px;
   padding: 4px 8px;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"]) .generate-button {
+.node-composer:is([data-kind='image'], [data-kind='video']) .generate-button {
   width: 26px;
   height: 26px;
   min-width: 26px;
@@ -2445,37 +2445,37 @@ p {
   justify-content: center;
   border-radius: 50%;
 }
-.node-composer[data-kind="video"] .model-trigger,
-.node-composer[data-kind="video"] .spec-trigger,
-.node-composer[data-kind="video"] .variation-count,
-.node-composer[data-kind="video"] .generation-cost {
+.node-composer[data-kind='video'] .model-trigger,
+.node-composer[data-kind='video'] .spec-trigger,
+.node-composer[data-kind='video'] .variation-count,
+.node-composer[data-kind='video'] .generation-cost {
   font-size: 11px;
   line-height: 16px;
 }
-.node-composer[data-kind="video"] .model-trigger,
-.node-composer[data-kind="video"] .spec-trigger {
+.node-composer[data-kind='video'] .model-trigger,
+.node-composer[data-kind='video'] .spec-trigger {
   height: 28px;
   padding: 0 4px;
 }
-.node-composer[data-kind="image"] .references {
+.node-composer[data-kind='image'] .references {
   gap: 8px;
 }
-.node-composer[data-kind="image"][data-expanded] .composer-footer {
+.node-composer[data-kind='image'][data-expanded] .composer-footer {
   height: 56px;
   min-height: 56px;
   padding: 8px;
 }
 /* Expanded generated stacks need the taller action row even though ordinary
  * video composers use a 36px compact footer. */
-.node-composer:is([data-kind="image"], [data-kind="video"])[data-stack-compact="true"] .composer-footer {
+.node-composer:is([data-kind='image'], [data-kind='video'])[data-stack-compact='true'] .composer-footer {
   height: 52px;
   min-height: 52px;
   padding: 8px 12px;
 }
-.node-composer[data-kind="image"] .model-trigger {
+.node-composer[data-kind='image'] .model-trigger {
   gap: 6px;
 }
-.node-composer[data-kind="image"] .variation-count {
+.node-composer[data-kind='image'] .variation-count {
   width: auto;
   min-width: 42px;
   height: 32px;
@@ -2678,7 +2678,7 @@ p {
   color: var(--ok-n300);
 }
 .spec-menu select,
-.spec-menu input[type="number"] {
+.spec-menu input[type='number'] {
   font-size: 12px;
 }
 .spec-menu .generation-resolution-field {
@@ -3249,7 +3249,7 @@ p {
   position: relative;
 }
 .template-diagram span:not(:last-child)::after {
-  content: "";
+  content: '';
   position: absolute;
   height: 1px;
   background: var(--ok-n700);
@@ -3336,7 +3336,7 @@ p {
   margin: 0;
   color: var(--ok-n500);
 }
-.video-upscale-form p[role="status"] {
+.video-upscale-form p[role='status'] {
   color: var(--ok-n200);
 }
 .video-upscale-form label {
@@ -3406,7 +3406,7 @@ p {
 }
 .top-actions-capsule > button:hover,
 .platform-credits-anchor > button:hover,
-.platform-credits-anchor > button[aria-expanded="true"] {
+.platform-credits-anchor > button[aria-expanded='true'] {
   background: var(--ok-hover);
 }
 .platform-account-dropdown {
@@ -3465,7 +3465,7 @@ p {
 .platform-subscription-row strong {
   font-weight: 500;
 }
-.platform-subscription [role="alert"] {
+.platform-subscription [role='alert'] {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3598,14 +3598,14 @@ p {
   outline: 1px solid var(--ok-n350);
   outline-offset: -1px;
 }
-.platform-panel button[type="submit"] {
+.platform-panel button[type='submit'] {
   min-height: 42px;
   background: var(--ok-n100);
   color: var(--ok-n900);
   font-weight: 500;
   border-color: transparent;
 }
-.platform-panel button[type="submit"]:hover:not(:disabled) {
+.platform-panel button[type='submit']:hover:not(:disabled) {
   background: var(--ok-n050);
 }
 .platform-panel textarea {
@@ -4094,7 +4094,7 @@ p {
 }
 /* Keep the alternate generation action accessible without pushing the real
  * Seedance 2.5 model and duration controls outside a 512px video composer. */
-.node-composer[data-kind="video"] .generate-new-node {
+.node-composer[data-kind='video'] .generate-new-node {
   width: 26px;
   height: 26px;
   min-width: 26px;
@@ -4243,8 +4243,8 @@ p {
 .node-title .node-name {
   min-width: 0;
 }
-.canvas-node-shell[data-unread-result="true"] .node > .node-body,
-.inline-stack-image[data-unread-result="true"] {
+.canvas-node-shell[data-unread-result='true'] .node > .node-body,
+.inline-stack-image[data-unread-result='true'] {
   outline: 3px solid var(--ok-primary);
   outline-offset: 3px;
   box-shadow: 0 0 12px color-mix(in srgb, var(--ok-primary) 45%, transparent);
@@ -4403,7 +4403,7 @@ p {
 }
 
 /* Keep the media editor's utility rows quiet and aligned with its text inset. */
-.node-composer:is([data-kind="image"], [data-kind="video"]) .references {
+.node-composer:is([data-kind='image'], [data-kind='video']) .references {
   gap: 6px;
   padding: 10px 12px 8px;
 }
@@ -4429,7 +4429,7 @@ p {
   font-size: 10px;
 }
 .node-composer .media-versions-heading > button:hover,
-.node-composer .media-versions-heading > button[aria-expanded="true"] {
+.node-composer .media-versions-heading > button[aria-expanded='true'] {
   background: var(--ok-n850);
   color: var(--ok-n200);
 }
@@ -4444,18 +4444,18 @@ p {
   overflow-wrap: anywhere;
   flex-shrink: 0;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"])[data-expanded] .composer-footer {
+.node-composer:is([data-kind='image'], [data-kind='video'])[data-expanded] .composer-footer {
   height: auto;
   min-height: 44px;
   padding: 6px 12px 10px;
   gap: 6px;
   flex-wrap: wrap;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"]) .composer-footer > .relative:first-child {
+.node-composer:is([data-kind='image'], [data-kind='video']) .composer-footer > .relative:first-child {
   flex: 1 1 120px;
   min-width: 0;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"]) .model-trigger {
+.node-composer:is([data-kind='image'], [data-kind='video']) .model-trigger {
   width: 100%;
   min-width: 0;
   max-width: 100%;
@@ -4475,27 +4475,27 @@ p {
 .node-composer .model-trigger > svg {
   flex: none;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"]) .spec-trigger {
+.node-composer:is([data-kind='image'], [data-kind='video']) .spec-trigger {
   padding: 0 4px;
   font-size: 12px;
   white-space: nowrap;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"]) .composer-spacer {
+.node-composer:is([data-kind='image'], [data-kind='video']) .composer-spacer {
   display: none;
 }
-.node-composer[data-kind="image"] .variation-count {
+.node-composer[data-kind='image'] .variation-count {
   width: auto;
   min-width: 42px;
   padding: 0 6px;
   gap: 4px;
   font-size: 12px;
 }
-.node-composer[data-kind="image"] .generate-new-node {
+.node-composer[data-kind='image'] .generate-new-node {
   padding: 6px 9px;
   font-size: 11px;
 }
-.node-composer[data-kind="video"] .model-trigger,
-.node-composer[data-kind="video"] .spec-trigger {
+.node-composer[data-kind='video'] .model-trigger,
+.node-composer[data-kind='video'] .spec-trigger {
   font-size: 11px;
 }
 .composer-actions {
@@ -4503,7 +4503,7 @@ p {
   min-width: 0;
   margin-top: auto;
 }
-.node-composer:is([data-kind="image"], [data-kind="video"]) .composer-actions {
+.node-composer:is([data-kind='image'], [data-kind='video']) .composer-actions {
   padding-top: 4px;
   border-top: 1px solid var(--ok-border-subtle);
   border-radius: 0 0 15px 15px;
@@ -4523,12 +4523,12 @@ p {
 /* Only the prompt text scrolls; status/count, billing and submission stay put.
  * Edges fade only while there is more text in that direction. */
 @property --composer-fade-top {
-  syntax: "<length>";
+  syntax: '<length>';
   inherits: false;
   initial-value: 0px;
 }
 @property --composer-fade-bottom {
-  syntax: "<length>";
+  syntax: '<length>';
   inherits: false;
   initial-value: 0px;
 }

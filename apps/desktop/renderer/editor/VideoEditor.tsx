@@ -1,22 +1,22 @@
-import { useDesktopMessage } from "../shared-ui/desktop-language";
-import type { DesktopMessage } from "../../../../packages/shared/i18n/desktop-i18n";
-import { resolveMediaUrl } from "../../../../packages/shared/media/media-url";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { ImagePlus, LoaderCircle, Pause, Play, Scissors, ScanLine, Volume2, VolumeX } from "lucide-react";
+import { useDesktopMessage } from '../shared-ui/desktop-language';
+import type { DesktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
+import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { ImagePlus, LoaderCircle, Pause, Play, Scissors, ScanLine, Volume2, VolumeX } from 'lucide-react';
 import {
   derivedMediaCommand,
   moveTrimBoundary,
   MIN_VIDEO_CLIP_SECONDS,
   validTrim,
   type TrimRange,
-} from "../../../../packages/shared/media/media-edits";
-import type { CanvasNode, Project } from "../../../../packages/shared/ipc/types";
-import type { ShotAnalysis } from "../../../../packages/shared/media/video-shots";
-import type { Dispatch } from "../App";
-import { registerProjectDraft } from "../canvas/draft-registry";
-import { IconButton, Modal, seconds, uid } from "../canvas/ui";
-import { captureDisplayedFrame } from "./video-frame";
-import "./video-editor.css";
+} from '../../../../packages/shared/media/media-edits';
+import type { CanvasNode, Project } from '../../../../packages/shared/ipc/types';
+import type { ShotAnalysis } from '../../../../packages/shared/media/video-shots';
+import type { Dispatch } from '../App';
+import { registerProjectDraft } from '../canvas/draft-registry';
+import { IconButton, Modal, seconds, uid } from '../canvas/ui';
+import { captureDisplayedFrame } from './video-frame';
+import './video-editor.css';
 
 /** Decode preview thumbnails locally; these are not saved as project assets. */
 function useFilmstrip(url: string, duration: number) {
@@ -24,14 +24,14 @@ function useFilmstrip(url: string, duration: number) {
   useEffect(() => {
     if (!Number.isFinite(duration) || duration <= 0) return;
     let disposed = false;
-    const video = document.createElement("video");
-    video.crossOrigin = "anonymous";
+    const video = document.createElement('video');
+    video.crossOrigin = 'anonymous';
     video.muted = true;
-    video.preload = "auto";
-    const canvas = document.createElement("canvas");
+    video.preload = 'auto';
+    const canvas = document.createElement('canvas');
     canvas.width = 128;
     canvas.height = 72;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext('2d');
     const seek = (index: number) => {
       if (!disposed) video.currentTime = Math.min(duration - 0.05, Math.max(0.001, (duration * (index + 0.5)) / 10));
     };
@@ -44,7 +44,7 @@ function useFilmstrip(url: string, duration: number) {
         const w = video.videoWidth * scale,
           h = video.videoHeight * scale;
         ctx.drawImage(video, (128 - w) / 2, (72 - h) / 2, w, h);
-        pictures.push(canvas.toDataURL("image/jpeg", 0.65));
+        pictures.push(canvas.toDataURL('image/jpeg', 0.65));
         setFrames([...pictures]);
         if (pictures.length < 10) seek(pictures.length);
         else release();
@@ -58,7 +58,7 @@ function useFilmstrip(url: string, duration: number) {
       video.onseeked = null;
       video.onerror = null;
       video.pause();
-      video.removeAttribute("src");
+      video.removeAttribute('src');
       video.load();
     };
     video.onerror = release;
@@ -100,7 +100,7 @@ export function VideoEditor({
     [playing, setPlaying] = useState(false),
     [muted, setMuted] = useState(false);
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState('');
   const [shots, setShots] = useState<ShotAnalysis>();
   const [showShots, setShowShots] = useState(false);
   const [threshold, setThreshold] = useState(0.3);
@@ -111,8 +111,8 @@ export function VideoEditor({
   const videoRef = useRef<HTMLVideoElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
-  const frames = useFilmstrip(asset?.url ?? "", duration);
-  const drag = useRef<{ id: number; boundary: "in" | "out" } | null>(null);
+  const frames = useFilmstrip(asset?.url ?? '', duration);
+  const drag = useRef<{ id: number; boundary: 'in' | 'out' } | null>(null);
   useEffect(() => {
     alive.current = true;
     const previous = document.activeElement;
@@ -123,7 +123,7 @@ export function VideoEditor({
       alive.current = false;
       if (video) {
         video.pause();
-        video.removeAttribute("src");
+        video.removeAttribute('src');
         video.load();
       }
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
@@ -146,10 +146,10 @@ export function VideoEditor({
     try {
       await video.play();
     } catch {
-      setError(t("mediaTrim.videoPlayback"));
+      setError(t('mediaTrim.videoPlayback'));
     }
   };
-  const updateBoundary = (boundary: "in" | "out", time: number) => {
+  const updateBoundary = (boundary: 'in' | 'out', time: number) => {
     if (pending.current) return;
     setRange(old => moveTrimBoundary(old, boundary, time, duration));
   };
@@ -159,16 +159,16 @@ export function VideoEditor({
     if (rect.width <= 0) return;
     updateBoundary(drag.current.boundary, ((e.clientX - rect.left) / rect.width) * duration);
   };
-  const finish = async (mode: "trim" | "frame") => {
-    if (pending.current || !asset || (mode === "trim" && !validTrim(range, duration))) return;
+  const finish = async (mode: 'trim' | 'frame') => {
+    if (pending.current || !asset || (mode === 'trim' && !validTrim(range, duration))) return;
     pending.current = true;
-    const releaseOperation = registerProjectDraft(source.projectId, "video-editor-apply:" + uid(), async () => false);
+    const releaseOperation = registerProjectDraft(source.projectId, 'video-editor-apply:' + uid(), async () => false);
     setBusy(true);
-    setError("");
+    setError('');
     videoRef.current?.pause();
     try {
       const result =
-        mode === "trim"
+        mode === 'trim'
           ? await window.studio.trimVideo({
               assetId: source.assetId,
               projectId: source.projectId,
@@ -181,25 +181,25 @@ export function VideoEditor({
             });
       const fresh = await window.studio.loadProject();
       if (!alive.current) {
-        notify({ id: "mediaTrim.resultUnattached" });
+        notify({ id: 'mediaTrim.resultUnattached' });
         return;
       }
       const command = derivedMediaCommand(
         fresh,
         source,
         result,
-        mode === "trim" ? t("mediaTrim.trimSuffix") : t("mediaTrim.frameName", { time: seconds(current) }),
+        mode === 'trim' ? t('mediaTrim.trimSuffix') : t('mediaTrim.frameName', { time: seconds(current) }),
       );
       const saved = await dispatch(command, {
         projectId: fresh.id,
         revision: fresh.revision,
       });
       if (!alive.current) return;
-      if (!saved) throw new Error(t("mediaTrim.videoSourceChanged"));
-      notify({ id: mode === "trim" ? "mediaTrim.videoSaved" : "mediaTrim.frameSaved" });
-      if (mode === "trim") onClose();
+      if (!saved) throw new Error(t('mediaTrim.videoSourceChanged'));
+      notify({ id: mode === 'trim' ? 'mediaTrim.videoSaved' : 'mediaTrim.frameSaved' });
+      if (mode === 'trim') onClose();
     } catch (e) {
-      if (alive.current) setError(String(e).replace(/^Error: /, ""));
+      if (alive.current) setError(String(e).replace(/^Error: /, ''));
     } finally {
       releaseOperation();
       pending.current = false;
@@ -210,11 +210,11 @@ export function VideoEditor({
     if (pending.current || !asset || (render && !shots?.segments.length)) return;
     pending.current = true;
     const releaseOperation = render
-      ? registerProjectDraft(source.projectId, "video-editor-render:" + uid(), async () => false)
+      ? registerProjectDraft(source.projectId, 'video-editor-render:' + uid(), async () => false)
       : () => {};
     setBusy(true);
     setShowShots(true);
-    setError("");
+    setError('');
     videoRef.current?.pause();
     const binding = {
       projectId: source.projectId,
@@ -237,35 +237,35 @@ export function VideoEditor({
         if (!alive.current) return;
         notify(
           result.nodeIds.length
-            ? { id: "mediaTrim.shotsSaved", values: { count: result.nodeIds.length } }
-            : { id: "mediaTrim.shotsSourceChanged" },
+            ? { id: 'mediaTrim.shotsSaved', values: { count: result.nodeIds.length } }
+            : { id: 'mediaTrim.shotsSourceChanged' },
         );
         onClose();
       }
     } catch (error) {
-      if (alive.current) setError(String(error).replace(/^Error: /, ""));
+      if (alive.current) setError(String(error).replace(/^Error: /, ''));
     } finally {
       releaseOperation();
       pending.current = false;
       if (alive.current) setBusy(false);
     }
   };
-  if (!asset || asset.kind !== "video") return null;
+  if (!asset || asset.kind !== 'video') return null;
   return (
     <Modal
-      title={t("mediaTrim.videoTitle")}
+      title={t('mediaTrim.videoTitle')}
       wide
       onClose={() => {
         if (!busy) onClose();
       }}
     >
       <section
-        className="video-editor"
+        className='video-editor'
         ref={dialogRef}
         tabIndex={-1}
         onKeyDown={e => {
           e.stopPropagation();
-          if (e.key === "Tab") {
+          if (e.key === 'Tab') {
             const focusable = [
               ...e.currentTarget.querySelectorAll<HTMLElement>(
                 'button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]',
@@ -286,31 +286,31 @@ export function VideoEditor({
             }
             return;
           }
-          if (e.key === "Escape" && !busy) {
+          if (e.key === 'Escape' && !busy) {
             e.preventDefault();
             onClose();
           }
-          if ((e.target as HTMLElement).closest("input,button,select")) return;
-          if (e.code === "Space") {
+          if ((e.target as HTMLElement).closest('input,button,select')) return;
+          if (e.code === 'Space') {
             e.preventDefault();
             void play();
           }
-          if (e.key.toLowerCase() === "i") updateBoundary("in", current);
-          if (e.key.toLowerCase() === "o") updateBoundary("out", current);
+          if (e.key.toLowerCase() === 'i') updateBoundary('in', current);
+          if (e.key.toLowerCase() === 'o') updateBoundary('out', current);
         }}
       >
-        <p className="video-editor-source" title={node.title}>
+        <p className='video-editor-source' title={node.title}>
           {node.title}
         </p>
-        <div className="video-editor-stage">
+        <div className='video-editor-stage'>
           <video
-            crossOrigin="anonymous"
+            crossOrigin='anonymous'
             ref={videoRef}
             src={resolveMediaUrl(asset.url)}
             muted={muted}
             playsInline
-            preload="auto"
-            onError={() => setError(t("mediaTrim.videoLoad"))}
+            preload='auto'
+            onError={() => setError(t('mediaTrim.videoLoad'))}
             onPlay={() => setPlaying(true)}
             onPause={() => setPlaying(false)}
             onEnded={() => setPlaying(false)}
@@ -325,10 +325,10 @@ export function VideoEditor({
             }}
           />
         </div>
-        <div className="video-editor-panel">
-          <div className="video-editor-controls">
+        <div className='video-editor-panel'>
+          <div className='video-editor-controls'>
             <IconButton
-              label={playing ? t("desktop.media.preview.pause") : t("mediaTrim.previewRange")}
+              label={playing ? t('desktop.media.preview.pause') : t('mediaTrim.previewRange')}
               disabled={busy}
               onClick={() => void play()}
             >
@@ -338,53 +338,53 @@ export function VideoEditor({
               {seconds(current)} <em>/ {seconds(duration)}</em>
             </span>
             <input
-              aria-label={t("mediaTrim.playhead")}
-              type="range"
+              aria-label={t('mediaTrim.playhead')}
+              type='range'
               min={0}
               max={duration || 1}
-              step="0.01"
+              step='0.01'
               value={current}
               disabled={busy}
               onChange={e => seek(+e.target.value)}
             />
-            <IconButton label={muted ? t("mediaTrim.unmute") : t("mediaTrim.mute")} onClick={() => setMuted(!muted)}>
+            <IconButton label={muted ? t('mediaTrim.unmute') : t('mediaTrim.mute')} onClick={() => setMuted(!muted)}>
               {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
             </IconButton>
-            <button className="secondary" disabled={busy} onClick={() => void finish("frame")}>
-              <ImagePlus size={14} /> {t("mediaTrim.extract")}
+            <button className='secondary' disabled={busy} onClick={() => void finish('frame')}>
+              <ImagePlus size={14} /> {t('mediaTrim.extract')}
             </button>
-            <button className="secondary" disabled={busy || duration < 2} onClick={() => void smartClip(false)}>
-              <ScanLine size={14} /> {t("mediaTrim.splitShots")}
+            <button className='secondary' disabled={busy || duration < 2} onClick={() => void smartClip(false)}>
+              <ScanLine size={14} /> {t('mediaTrim.splitShots')}
             </button>
           </div>
-          <div className="video-trim-ruler">
+          <div className='video-trim-ruler'>
             {Array.from({ length: 6 }, (_, i) => (
               <span key={i}>{seconds((duration * i) / 5)}</span>
             ))}
           </div>
-          <div className="video-trim-track" ref={trackRef}>
-            <div className="video-filmstrip">
+          <div className='video-trim-track' ref={trackRef}>
+            <div className='video-filmstrip'>
               {frames.map((frame, i) => (
-                <img key={i} src={frame} alt="" />
+                <img key={i} src={frame} alt='' />
               ))}
             </div>
-            <div className="video-trim-shade" style={{ left: 0, width: `${percentage(range.in)}%` }} />
-            <div className="video-trim-shade" style={{ left: `${percentage(range.out)}%`, right: 0 }} />
+            <div className='video-trim-shade' style={{ left: 0, width: `${percentage(range.in)}%` }} />
+            <div className='video-trim-shade' style={{ left: `${percentage(range.out)}%`, right: 0 }} />
             <div
-              className="video-trim-selection"
+              className='video-trim-selection'
               style={{
                 left: `${percentage(range.in)}%`,
                 width: `${percentage(range.out - range.in)}%`,
               }}
             />
-            {(["in", "out"] as const).map(boundary => (
+            {(['in', 'out'] as const).map(boundary => (
               <button
                 key={boundary}
-                className="video-trim-handle"
-                role="slider"
-                aria-label={boundary === "in" ? t("mediaTrim.inHandle") : t("mediaTrim.outHandle")}
-                aria-valuemin={boundary === "in" ? 0 : range.in + MIN_VIDEO_CLIP_SECONDS}
-                aria-valuemax={boundary === "in" ? range.out - MIN_VIDEO_CLIP_SECONDS : duration}
+                className='video-trim-handle'
+                role='slider'
+                aria-label={boundary === 'in' ? t('mediaTrim.inHandle') : t('mediaTrim.outHandle')}
+                aria-valuemin={boundary === 'in' ? 0 : range.in + MIN_VIDEO_CLIP_SECONDS}
+                aria-valuemax={boundary === 'in' ? range.out - MIN_VIDEO_CLIP_SECONDS : duration}
                 aria-valuenow={range[boundary]}
                 aria-valuetext={seconds(range[boundary])}
                 disabled={busy || duration < MIN_VIDEO_CLIP_SECONDS}
@@ -410,71 +410,71 @@ export function VideoEditor({
                   if (drag.current?.id === e.pointerId) drag.current = null;
                 }}
                 onKeyDown={e => {
-                  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+                  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
                   e.preventDefault();
                   const time =
-                    e.key === "Home"
+                    e.key === 'Home'
                       ? 0
-                      : e.key === "End"
+                      : e.key === 'End'
                         ? duration
-                        : range[boundary] + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1 : 0.1);
+                        : range[boundary] + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1 : 0.1);
                   updateBoundary(boundary, time);
                 }}
               >
                 <i />
               </button>
             ))}
-            <div className="video-trim-playhead" style={{ left: `${percentage(current)}%` }} />
+            <div className='video-trim-playhead' style={{ left: `${percentage(current)}%` }} />
           </div>
-          <div className="video-editor-footer">
+          <div className='video-editor-footer'>
             <label>
-              {t("mediaTrim.in")}
+              {t('mediaTrim.in')}
               <input
-                type="number"
+                type='number'
                 min={0}
                 max={range.out - MIN_VIDEO_CLIP_SECONDS}
-                step="0.01"
+                step='0.01'
                 value={+range.in.toFixed(3)}
                 disabled={busy}
-                onChange={e => updateBoundary("in", e.target.valueAsNumber)}
+                onChange={e => updateBoundary('in', e.target.valueAsNumber)}
               />
             </label>
             <label>
-              {t("mediaTrim.out")}
+              {t('mediaTrim.out')}
               <input
-                type="number"
+                type='number'
                 min={range.in + MIN_VIDEO_CLIP_SECONDS}
                 max={duration}
-                step="0.01"
+                step='0.01'
                 value={+range.out.toFixed(3)}
                 disabled={busy}
-                onChange={e => updateBoundary("out", e.target.valueAsNumber)}
+                onChange={e => updateBoundary('out', e.target.valueAsNumber)}
               />
             </label>
-            <span className="video-editor-selected" title={t("mediaTrim.trimTip")}>
-              {t("mediaTrim.selected", { duration: seconds(range.out - range.in) })}
+            <span className='video-editor-selected' title={t('mediaTrim.trimTip')}>
+              {t('mediaTrim.selected', { duration: seconds(range.out - range.in) })}
             </span>
             <button
-              className="primary"
+              className='primary'
               disabled={busy || !validTrim(range, duration)}
-              onClick={() => void finish("trim")}
+              onClick={() => void finish('trim')}
             >
-              {busy ? <LoaderCircle className="spin" size={15} /> : <Scissors size={15} />}
-              {busy ? t("mediaTrim.working") : t("mediaTrim.saveVideo")}
+              {busy ? <LoaderCircle className='spin' size={15} /> : <Scissors size={15} />}
+              {busy ? t('mediaTrim.working') : t('mediaTrim.saveVideo')}
             </button>
           </div>
           {showShots && (
-            <div className="video-shots-panel">
-              <div className="video-shots-heading">
-                <strong title={t("mediaTrim.shotsHelp")}>{t("mediaTrim.splitShots")}</strong>
-                <span className="video-shots-spacer" />
+            <div className='video-shots-panel'>
+              <div className='video-shots-heading'>
+                <strong title={t('mediaTrim.shotsHelp')}>{t('mediaTrim.splitShots')}</strong>
+                <span className='video-shots-spacer' />
                 <label>
-                  {t("mediaTrim.threshold")}
+                  {t('mediaTrim.threshold')}
                   <input
-                    type="number"
-                    min="0.05"
-                    max="1"
-                    step="0.05"
+                    type='number'
+                    min='0.05'
+                    max='1'
+                    step='0.05'
                     value={threshold}
                     disabled={busy}
                     onChange={event => {
@@ -486,22 +486,22 @@ export function VideoEditor({
                     }}
                   />
                 </label>
-                <button className="secondary" disabled={busy} onClick={() => void smartClip(false)}>
-                  {t("mediaTrim.reanalyze")}
+                <button className='secondary' disabled={busy} onClick={() => void smartClip(false)}>
+                  {t('mediaTrim.reanalyze')}
                 </button>
               </div>
               {busy && (
-                <p role="status">
-                  <LoaderCircle className="spin" size={13} /> {t("mediaTrim.localWorking")}
+                <p role='status'>
+                  <LoaderCircle className='spin' size={13} /> {t('mediaTrim.localWorking')}
                 </p>
               )}
-              {!busy && shots && !shots.cuts.length && <p role="status">{t("mediaTrim.noCuts")}</p>}
+              {!busy && shots && !shots.cuts.length && <p role='status'>{t('mediaTrim.noCuts')}</p>}
               {shots && shots.segments.length > 0 && (
                 <>
-                  <div className="video-shots-list" aria-label={t("mediaTrim.listShots")}>
+                  <div className='video-shots-list' aria-label={t('mediaTrim.listShots')}>
                     {shots.segments.map((segment, index) => (
                       <button
-                        className={range.in === segment.in && range.out === segment.out ? "selected" : ""}
+                        className={range.in === segment.in && range.out === segment.out ? 'selected' : ''}
                         disabled={busy}
                         key={segment.in}
                         onClick={() => {
@@ -510,26 +510,26 @@ export function VideoEditor({
                           seek(segment.in);
                         }}
                       >
-                        <strong>{t("mediaTrim.shot", { number: index + 1 })}</strong>
+                        <strong>{t('mediaTrim.shot', { number: index + 1 })}</strong>
                         <span>
                           {seconds(segment.in)} – {seconds(segment.out)}
                         </span>
                       </button>
                     ))}
                   </div>
-                  <div className="video-shots-heading">
-                    <span className="video-shots-spacer" />
-                    <button className="primary" disabled={busy} onClick={() => void smartClip(true)}>
-                      {t("mediaTrim.confirmSplit", { count: shots.segments.length })}
+                  <div className='video-shots-heading'>
+                    <span className='video-shots-spacer' />
+                    <button className='primary' disabled={busy} onClick={() => void smartClip(true)}>
+                      {t('mediaTrim.confirmSplit', { count: shots.segments.length })}
                     </button>
                   </div>
                 </>
               )}
             </div>
           )}
-          {duration < MIN_VIDEO_CLIP_SECONDS && <p className="error-text">{t("mediaTrim.tooShort")}</p>}
+          {duration < MIN_VIDEO_CLIP_SECONDS && <p className='error-text'>{t('mediaTrim.tooShort')}</p>}
           {error && (
-            <p role="alert" className="error-text">
+            <p role='alert' className='error-text'>
               {error}
             </p>
           )}

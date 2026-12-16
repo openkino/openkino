@@ -1,9 +1,9 @@
-import type { SettingsStore } from "./providers";
+import type { SettingsStore } from './providers';
 
 /** Agent-initiated non-video AI: the Settings switch skips the question; "ask every time" asks on every call and never grants. */
 export class NonVideoAuthorization {
   constructor(
-    private settings: Pick<SettingsStore, "generationApprovals">,
+    private settings: Pick<SettingsStore, 'generationApprovals'>,
     private confirmInHost: () => Promise<boolean>,
   ) {}
 

@@ -1,6 +1,6 @@
-import type { CanvasAgentContext } from "./canvas-agent";
-import type { CanvasVideoPlan } from "./canvas-generation-plan";
-import type { PaymentApproval } from "../ipc/payment-approval";
+import type { CanvasAgentContext } from './canvas-agent';
+import type { CanvasVideoPlan } from './canvas-generation-plan';
+import type { PaymentApproval } from '../ipc/payment-approval';
 
 /** Native MCP binding identity and authorization, independent of a chat engine. */
 export interface CanvasToolSession {
@@ -21,8 +21,8 @@ export interface CanvasToolApproval {
 }
 export interface CanvasToolSink {
   requestForm?(
-    request: import("../ipc/agent-reply-form").AgentReplyFormRequest,
+    request: import('../ipc/agent-reply-form').AgentReplyFormRequest,
     signal: AbortSignal,
-  ): Promise<import("../ipc/agent-reply-form").AgentReplyFormResult>;
+  ): Promise<import('../ipc/agent-reply-form').AgentReplyFormResult>;
   approve(request: CanvasToolApproval): Promise<{ allow: boolean }>;
 }

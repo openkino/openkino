@@ -1,20 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { CanvasNode, Project } from "../../../../packages/shared/ipc/types";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { CanvasNode, Project } from '../../../../packages/shared/ipc/types';
 
 const LIMIT = 500;
 const key = (id: string) => `openkino:recent-nodes:v1:${id}`;
 type Entry = { id: string; at: number };
+
 function read(project: Project): Entry[] {
   try {
     const raw = localStorage.getItem(key(project.id));
-    const saved: unknown = JSON.parse(raw || "[]");
+    const saved: unknown = JSON.parse(raw || '[]');
     if (Array.isArray(saved))
-      return saved.filter((e): e is Entry => e && typeof e.id === "string" && Number.isFinite(e.at)).slice(0, LIMIT);
+      return saved.filter((e): e is Entry => e && typeof e.id === 'string' && Number.isFinite(e.at)).slice(0, LIMIT);
   } catch {
     /* Local UI history is optional when storage is unavailable. */
   }
   return [];
 }
+
 function content(node: CanvasNode) {
   const { x, y, width, height, ...rest } = node;
   return JSON.stringify(rest);

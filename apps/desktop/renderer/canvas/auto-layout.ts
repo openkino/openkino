@@ -1,7 +1,7 @@
-import ELK from "elkjs/lib/elk-api.js";
-import ElkWorker from "elkjs/lib/elk-worker.min.js?worker";
-import { createAutoLayout } from "../../../../packages/shared/domain/auto-layout";
-import type { Project } from "../../../../packages/shared/ipc/types";
+import ELK from 'elkjs/lib/elk-api.js';
+import ElkWorker from 'elkjs/lib/elk-worker.min.js?worker';
+import { createAutoLayout } from '../../../../packages/shared/domain/auto-layout';
+import type { Project } from '../../../../packages/shared/ipc/types';
 
 /** ELK runs off the renderer thread and only receives local project data. */
 export function calculateAutoLayout(
@@ -19,11 +19,11 @@ export function calculateAutoLayout(
     };
     const timer = setTimeout(() => {
       finish();
-      reject(new Error("画布布局计算超时，未修改画布"));
+      reject(new Error('画布布局计算超时，未修改画布'));
     }, 30000);
     worker.onerror = () => {
       finish();
-      reject(new Error("画布布局计算失败，未修改画布"));
+      reject(new Error('画布布局计算失败，未修改画布'));
     };
     createAutoLayout(project, elk, expandedStackIds, expandedResultBatchId, aspectRatio).then(
       plan => {

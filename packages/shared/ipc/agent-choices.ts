@@ -15,11 +15,11 @@ function parseActionOptions(jsonSource: string): string[] {
   }
   const list = Array.isArray(parsed)
     ? parsed
-    : parsed && typeof parsed === "object" && Array.isArray((parsed as { options?: unknown }).options)
+    : parsed && typeof parsed === 'object' && Array.isArray((parsed as { options?: unknown }).options)
       ? (parsed as { options: unknown[] }).options
       : [];
   return list
-    .filter((entry): entry is string => typeof entry === "string")
+    .filter((entry): entry is string => typeof entry === 'string')
     .map(entry => entry.trim())
     .filter(Boolean);
 }
@@ -35,7 +35,7 @@ export function splitReplyChoices(text: string): { body: string; options: string
     }
     return { body: text, options: [] };
   }
-  const options = parseActionOptions(match[3]!);
+  const options = parseActionOptions(match[3]);
   if (!options.length) return { body: text, options: [] };
   const cut = match.index + (match[1]?.length ?? 0);
   return { body: text.slice(0, cut).trimEnd(), options };

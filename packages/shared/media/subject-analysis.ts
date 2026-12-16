@@ -1,8 +1,8 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 const finite = z.number().finite(),
   unit = finite.min(0).max(1);
-export const subjectKindSchema = z.enum(["face", "body", "hand", "salient"]);
+export const subjectKindSchema = z.enum(['face', 'body', 'hand', 'salient']);
 export const subjectOptionsSchema = z
   .object({
     start: finite.nonnegative().optional(),
@@ -10,10 +10,10 @@ export const subjectOptionsSchema = z
     sampleFps: finite.positive().max(30).optional(),
     matte: z.boolean().optional(),
     matteMaxSize: finite.int().min(64).max(512).optional(),
-    compute: z.enum(["automatic", "cpu"]).optional(),
+    compute: z.enum(['automatic', 'cpu']).optional(),
   })
   .strict()
-  .refine(o => o.end === undefined || o.end > (o.start ?? 0), "Invalid subject range");
+  .refine(o => o.end === undefined || o.end > (o.start ?? 0), 'Invalid subject range');
 export const subjectTargetSchema = z
   .object({
     targets: z.array(subjectKindSchema).min(1).max(4),
@@ -24,7 +24,7 @@ export const subjectTargetSchema = z
 export const subjectObservationSchema = z
   .object({
     version: z.literal(1),
-    method: z.literal("apple-vision-subjects-v1"),
+    method: z.literal('apple-vision-subjects-v1'),
     width: finite.int().positive(),
     height: finite.int().positive(),
     start: finite.nonnegative(),
@@ -66,7 +66,7 @@ export const subjectObservationSchema = z
         (s, i) => s.seconds < o.start - 1e-5 || s.seconds >= o.end || (i > 0 && s.seconds <= o.samples[i - 1].seconds),
       )
     )
-      ctx.addIssue({ code: "custom", message: "Subject timestamps must be ordered within the source range" });
+      ctx.addIssue({ code: 'custom', message: 'Subject timestamps must be ordered within the source range' });
   });
 export const subjectAnalysisSchema = subjectObservationSchema.safeExtend({
   schemaVersion: z.literal(1),
@@ -85,7 +85,7 @@ export const subjectAnalysisSchema = subjectObservationSchema.safeExtend({
 export type SubjectObservation = z.infer<typeof subjectObservationSchema>;
 export type SubjectAnalysis = z.infer<typeof subjectAnalysisSchema>;
 export type SubjectTarget = z.infer<typeof subjectTargetSchema>;
-export type SubjectBox = SubjectObservation["samples"][number]["boxes"][number];
+export type SubjectBox = SubjectObservation['samples'][number]['boxes'][number];
 
 /** Never interpolate over a missing detection or a long gap. Largest subject
  * per kind is explicit; identity tracking is not claimed. */
@@ -101,7 +101,7 @@ export function subjectBoxesAt(o: SubjectObservation, time: number, maxGap = 2 /
   const a = o.samples[lo - 1],
     b = o.samples[lo];
   if (!a || time - a.seconds > maxGap + 1e-6) return [];
-  const primary = (boxes: SubjectBox[], kind: SubjectBox["kind"]) =>
+  const primary = (boxes: SubjectBox[], kind: SubjectBox['kind']) =>
     boxes.filter(x => x.kind === kind).sort((a, b) => b.box[2] * b.box[3] - a.box[2] * a.box[3])[0];
   return subjectKindSchema.options.flatMap(kind => {
     const x = primary(a.boxes, kind);
@@ -121,6 +121,7 @@ export function subjectAt(o: SubjectObservation, time: number, target: SubjectTa
     const box = boxes.find(b => b.kind === kind && b.confidence >= (target.minConfidence ?? 0));
     if (box) return box;
   }
+  return undefined;
 }
 /** Match the footage reader's source-frame floor and physical EOF hold. */
 export function subjectSourceTime(o: SubjectObservation, time: number) {
