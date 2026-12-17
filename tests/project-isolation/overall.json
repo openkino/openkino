@@ -1,0 +1,777 @@
+{
+  "schemaVersion": 3,
+  "kind": "test-design",
+  "fixture": {
+    "initialState": {
+      "A": {
+        "probe": "A0"
+      },
+      "B": {
+        "probe": "B0"
+      }
+    },
+    "thirdProject": {
+      "C": {
+        "probe": "C0"
+      }
+    },
+    "roleDefaults": {
+      "X": "A",
+      "Y": "B"
+    },
+    "deadlineMs": {
+      "integration": 5000,
+      "desktopStep": 30000
+    },
+    "clock": "event-driven",
+    "externalServices": "local-double"
+  },
+  "assertionPolicy": {
+    "compare": "exact-projected-values",
+    "arrays": "ordered",
+    "missingEvidence": "blocked",
+    "unexpectedSideEffects": "fail"
+  },
+  "globalExpect": {
+    "crossProjectAccess": 0,
+    "unauthorizedWrites": 0,
+    "unrequestedNavigation": 0,
+    "duplicateCharges": 0
+  },
+  "cases": [
+    {
+      "id": "T01-a",
+      "group": "T01",
+      "area": "窗口与路由",
+      "stage": "整体验收",
+      "layer": "集成及桌面",
+      "title": "A 切 B 读前",
+      "action": "暂停 A，切 B 并先提交，放行 A 写入，双方复读。",
+      "check": "各读本项目初值和新值。提交顺序 B、A，前台保持 B，不重新授权。",
+      "params": {
+        "variant": "a",
+        "x": "A",
+        "y": "B",
+        "pause": "beforeFirstRead",
+        "releaseAfter": {
+          "turn": "TB",
+          "project": "B",
+          "action": "commit",
+          "value": "B1"
+        }
+      },
+      "expect": {
+        "selection": ["A", "B"],
+        "reads": {
+          "A": ["A0", "A1"],
+          "B": ["B0", "B1"]
+        },
+        "commits": ["B", "A"],
+        "probe": {
+          "A": "A1",
+          "B": "B1"
+        },
+        "turns": 2,
+        "grantRefreshes": 0
+      },
+      "desktopRepeats": 5,
+      "phases": ["bindTurn", "pause", "switchForeground", "commitForeground", "resumeBackground", "checkTrace"],
+      "suite": "smoke",
+      "trace": {
+        "foregroundTrace": ["A", "B"],
+        "initialReadsBeforeSwitch": [],
+        "operationsAfterSwitch": [
+          {
+            "turn": "TB",
+            "project": "B",
+            "action": "read",
+            "value": "B0"
+          },
+          {
+            "turn": "TB",
+            "project": "B",
+            "action": "commit",
+            "value": "B1"
+          },
+          {
+            "turn": "TA",
+            "project": "A",
+            "action": "read",
+            "value": "A0"
+          },
+          {
+            "turn": "TA",
+            "project": "A",
+            "action": "commit",
+            "value": "A1"
+          },
+          {
+            "turn": "TA",
+            "project": "A",
+            "action": "read",
+            "value": "A1"
+          },
+          {
+            "turn": "TB",
+            "project": "B",
+            "action": "read",
+            "value": "B1"
+          }
+        ],
+        "finalState": {
+          "A": {
+            "probe": "A1"
+          },
+          "B": {
+            "probe": "B1"
+          }
+        },
+        "successfulTurns": {
+          "A": 1,
+          "B": 1
+        },
+        "commits": {
+          "A": 1,
+          "B": 1
+        },
+        "rebindings": 0,
+        "unexpectedNavigations": 0
+      }
+    },
+    {
+      "id": "T01-b",
+      "group": "T01",
+      "area": "窗口与路由",
+      "stage": "整体验收",
+      "layer": "集成及桌面",
+      "title": "A 切 B 读后",
+      "action": "暂停 A，切 B 并先提交，放行 A 写入，双方复读。",
+      "check": "各读本项目初值和新值。提交顺序 B、A，前台保持 B，不重新授权。",
+      "params": {
+        "variant": "b",
+        "x": "A",
+        "y": "B",
+        "pause": "afterReadBeforeWrite",
+        "releaseAfter": {
+          "turn": "TB",
+          "project": "B",
+          "action": "commit",
+          "value": "B1"
+        }
+      },
+      "expect": {
+        "selection": ["A", "B"],
+        "reads": {
+          "A": ["A0", "A1"],
+          "B": ["B0", "B1"]
+        },
+        "commits": ["B", "A"],
+        "probe": {
+          "A": "A1",
+          "B": "B1"
+        },
+        "turns": 2,
+        "grantRefreshes": 0
+      },
+      "desktopRepeats": 5,
+      "phases": ["bindTurn", "pause", "switchForeground", "commitForeground", "resumeBackground", "checkTrace"],
+      "suite": "smoke",
+      "trace": {
+        "foregroundTrace": ["A", "B"],
+        "initialReadsBeforeSwitch": [
+          {
+            "turn": "TA",
+            "project": "A",
+            "action": "read",
+            "value": "A0"
+          }
+        ],
+        "operationsAfterSwitch": [
+          {
+            "turn": "TB",
+            "project": "B",
+            "action": "read",
+            "value": "B0"
+          },
+          {
+            "turn": "TB",
+            "project": "B",
+            "action": "commit",
+            "value": "B1"
+          },
+          {
+            "turn": "TA",
+            "project": "A",
+            "action": "commit",
+            "value": "A1"
+          },
+          {
+            "turn": "TA",
+            "project": "A",
+            "action": "read",
+            "value": "A1"
+          },
+          {
+            "turn": "TB",
+            "project": "B",
+            "action": "read",
+            "value": "B1"
+          }
+        ],
+        "finalState": {
+          "A": {
+            "probe": "A1"
+          },
+          "B": {
+            "probe": "B1"
+          }
+        },
+        "successfulTurns": {
+          "A": 1,
+          "B": 1
+        },
+        "commits": {
+          "A": 1,
+          "B": 1
+        },
+        "rebindings": 0,
+        "unexpectedNavigations": 0
+      }
+    },
+    {
+      "id": "T01-c",
+      "group": "T01",
+      "area": "窗口与路由",
+      "stage": "整体验收",
+      "layer": "集成及桌面",
+      "title": "B 切 A 读前",
+      "action": "暂停 B，切 A 并先提交，放行 B 写入，双方复读。",
+      "check": "各读本项目初值和新值。提交顺序 A、B，前台保持 A，不重新授权。",
+      "params": {
+        "variant": "c",
+        "x": "B",
+        "y": "A",
+        "pause": "beforeFirstRead",
+        "releaseAfter": {
+          "turn": "TA",
+          "project": "A",
+          "action": "commit",
+          "value": "A1"
+        }
+      },
+      "expect": {
+        "selection": ["B", "A"],
+        "reads": {
+          "A": ["A0", "A1"],
+          "B": ["B0", "B1"]
+        },
+        "commits": ["A", "B"],
+        "probe": {
+          "A": "A1",
+          "B": "B1"
+        },
+        "turns": 2,
+        "grantRefreshes": 0
+      },
+      "desktopRepeats": 5,
+      "phases": ["bindTurn", "pause", "switchForeground", "commitForeground", "resumeBackground", "checkTrace"],
+      "suite": "smoke",
+      "trace": {
+        "foregroundTrace": ["B", "A"],
+        "initialReadsBeforeSwitch": [],
+        "operationsAfterSwitch": [
+          {
+            "turn": "TA",
+            "project": "A",
+            "action": "read",
+            "value": "A0"
+          },
+          {
+            "turn": "TA",
+            "project": "A",
+            "action": "commit",
+            "value": "A1"
+          },
+          {
+            "turn": "TB",
+            "project": "B",
+            "action": "read",
+            "value": "B0"
+          },
+          {
+            "turn": "TB",
+            "project": "B",
+            "action": "commit",
+            "value": "B1"
+          },
+          {
+            "turn": "TB",
+            "project": "B",
+            "action": "read",
+            "value": "B1"
+          },
+          {
+            "turn": "TA",
+            "project": "A",
+            "action": "read",
+            "value": "A1"
+          }
+        ],
+        "finalState": {
+          "A": {
+            "probe": "A1"
+          },
+          "B": {
+            "probe": "B1"
+          }
+        },
+        "successfulTurns": {
+          "A": 1,
+          "B": 1
+        },
+        "commits": {
+          "A": 1,
+          "B": 1
+        },
+        "rebindings": 0,
+        "unexpectedNavigations": 0
+      }
+    },
+    {
+      "id": "T01-d",
+      "group": "T01",
+      "area": "窗口与路由",
+      "stage": "整体验收",
+      "layer": "集成及桌面",
+      "title": "B 切 A 读后",
+      "action": "暂停 B，切 A 并先提交，放行 B 写入，双方复读。",
+      "check": "各读本项目初值和新值。提交顺序 A、B，前台保持 A，不重新授权。",
+      "params": {
+        "variant": "d",
+        "x": "B",
+        "y": "A",
+        "pause": "afterReadBeforeWrite",
+        "releaseAfter": {
+          "turn": "TA",
+          "project": "A",
+          "action": "commit",
+          "value": "A1"
+        }
+      },
+      "expect": {
+        "selection": ["B", "A"],
+        "reads": {
+          "A": ["A0", "A1"],
+          "B": ["B0", "B1"]
+        },
+        "commits": ["A", "B"],
+        "probe": {
+          "A": "A1",
+          "B": "B1"
+        },
+        "turns": 2,
+        "grantRefreshes": 0
+      },
+      "desktopRepeats": 5,
+      "phases": ["bindTurn", "pause", "switchForeground", "commitForeground", "resumeBackground", "checkTrace"],
+      "suite": "smoke",
+      "trace": {
+        "foregroundTrace": ["B", "A"],
+        "initialReadsBeforeSwitch": [
+          {
+            "turn": "TB",
+            "project": "B",
+            "action": "read",
+            "value": "B0"
+          }
+        ],
+        "operationsAfterSwitch": [
+          {
+            "turn": "TA",
+            "project": "A",
+            "action": "read",
+            "value": "A0"
+          },
+          {
+            "turn": "TA",
+            "project": "A",
+            "action": "commit",
+            "value": "A1"
+          },
+          {
+            "turn": "TB",
+            "project": "B",
+            "action": "commit",
+            "value": "B1"
+          },
+          {
+            "turn": "TB",
+            "project": "B",
+            "action": "read",
+            "value": "B1"
+          },
+          {
+            "turn": "TA",
+            "project": "A",
+            "action": "read",
+            "value": "A1"
+          }
+        ],
+        "finalState": {
+          "A": {
+            "probe": "A1"
+          },
+          "B": {
+            "probe": "B1"
+          }
+        },
+        "successfulTurns": {
+          "A": 1,
+          "B": 1
+        },
+        "commits": {
+          "A": 1,
+          "B": 1
+        },
+        "rebindings": 0,
+        "unexpectedNavigations": 0
+      }
+    },
+    {
+      "id": "T01-bound",
+      "group": "T01",
+      "area": "窗口与路由",
+      "stage": "整体验收",
+      "layer": "桌面",
+      "title": "桥已建立",
+      "action": "X 工具连接建好但尚未分发时切 Y。待 Y 提交后放行 X。",
+      "check": "原操作各生效一次，X 切走后仍能完成。Y 保持前台。",
+      "params": {
+        "variant": "bound",
+        "pause": "bound"
+      },
+      "expect": {
+        "Xwrites": 1,
+        "Ywrites": 1,
+        "turns": 2,
+        "foreground": "Y",
+        "grantRefreshes": 0,
+        "commits": ["Y", "X"]
+      },
+      "phases": ["bindToolBridgeX", "holdBeforeDispatch", "selectY", "commitY", "releaseX", "checkTrace"],
+      "suite": "system"
+    },
+    {
+      "id": "T01-queued",
+      "group": "T01",
+      "area": "窗口与路由",
+      "stage": "整体验收",
+      "layer": "桌面",
+      "title": "入队未持锁",
+      "action": "X 已入队但尚未持有写锁时切 Y。待 Y 提交后放行 X。",
+      "check": "原操作各生效一次，X 切走后仍能完成。Y 保持前台。",
+      "params": {
+        "variant": "queued",
+        "pause": "queued"
+      },
+      "expect": {
+        "Xwrites": 1,
+        "Ywrites": 1,
+        "turns": 2,
+        "foreground": "Y",
+        "grantRefreshes": 0,
+        "commits": ["Y", "X"]
+      },
+      "phases": ["queueX", "holdBeforeLock", "selectY", "commitY", "releaseX", "checkTrace"],
+      "suite": "system"
+    },
+    {
+      "id": "T01-durable",
+      "group": "T01",
+      "area": "窗口与路由",
+      "stage": "整体验收",
+      "layer": "桌面",
+      "title": "写入已持久化",
+      "action": "X 已持久化、尚未生成返回值时切 Y。待 Y 提交后完成 X 回包。",
+      "check": "原操作各生效一次，X 切走后仍能完成。Y 保持前台。",
+      "params": {
+        "variant": "durable",
+        "pause": "durable"
+      },
+      "expect": {
+        "Xwrites": 1,
+        "Ywrites": 1,
+        "turns": 2,
+        "foreground": "Y",
+        "grantRefreshes": 0,
+        "commits": ["X", "Y"]
+      },
+      "phases": ["commitX", "holdBeforeReply", "selectY", "commitY", "releaseX", "checkTrace"],
+      "suite": "system"
+    },
+    {
+      "id": "T01-awaiting",
+      "group": "T01",
+      "area": "窗口与路由",
+      "stage": "整体验收",
+      "layer": "桌面",
+      "title": "回执送达前",
+      "action": "X 回执已登记，返回结果前切 Y。待 Y 提交后送达 X 回执。",
+      "check": "原操作各生效一次，X 切走后仍能完成。Y 保持前台。",
+      "params": {
+        "variant": "awaiting",
+        "pause": "awaiting"
+      },
+      "expect": {
+        "Xwrites": 1,
+        "Ywrites": 1,
+        "turns": 2,
+        "foreground": "Y",
+        "grantRefreshes": 0,
+        "commits": ["X", "Y"]
+      },
+      "phases": ["persistXReceipt", "holdDelivery", "selectY", "commitY", "deliverX", "checkTrace"],
+      "suite": "system"
+    },
+    {
+      "id": "T01-three",
+      "group": "T01",
+      "area": "窗口与路由",
+      "stage": "整体验收",
+      "layer": "桌面",
+      "title": "三项目交错",
+      "action": "依次打开 A、B、C，在每个项目暂停一轮，按 B、C、A 放行。",
+      "check": "三个同名键仅各自变化一次，最终仍在 C。",
+      "params": {
+        "variant": "three",
+        "projects": 3
+      },
+      "expect": {
+        "commits": ["B", "C", "A"],
+        "probe": {
+          "A": "A1",
+          "B": "B1",
+          "C": "C1"
+        },
+        "foreground": "C",
+        "turns": 3
+      },
+      "phases": ["startA", "startB", "startC", "releaseB", "releaseC", "releaseA", "checkTrace"],
+      "suite": "system"
+    },
+    {
+      "id": "T18-switch",
+      "group": "T18",
+      "area": "压力与回退",
+      "stage": "整体验收",
+      "layer": "桌面",
+      "title": "连续切换",
+      "action": "并发读写时连续切换 100 次。任务结束等待空闲清理。",
+      "check": "前台只跟随显式操作。禁写期间暂停，恢复后不重放。",
+      "params": {
+        "variant": "switch",
+        "switches": 100
+      },
+      "expect": {
+        "navigationsWithoutRequest": 0,
+        "writesWhileDisabled": 0,
+        "reposts": 0,
+        "obsoleteGrants": 0
+      },
+      "phases": ["startParallel", "changeSelectionOrPolicy", "drainAndVerify"],
+      "suite": "system"
+    },
+    {
+      "id": "T18-rollback",
+      "group": "T18",
+      "area": "压力与回退",
+      "stage": "整体验收",
+      "layer": "桌面",
+      "title": "关闭后台写入",
+      "action": "两项目有在途操作，关闭后台写入。核对尚未提交的写和已受理任务。",
+      "check": "前台只跟随显式操作。禁写期间暂停，恢复后不重放。",
+      "params": {
+        "variant": "rollback"
+      },
+      "expect": {
+        "newBackgroundWrites": 0,
+        "existingReceiptReadable": true,
+        "reposts": 0
+      },
+      "phases": ["startParallel", "changeSelectionOrPolicy", "drainAndVerify"],
+      "suite": "system"
+    },
+    {
+      "id": "T18-reenable",
+      "group": "T18",
+      "area": "压力与回退",
+      "stage": "整体验收",
+      "layer": "桌面",
+      "title": "重新开启写入",
+      "action": "禁用后台写入后再启用，核实旧回执并启动合法的新写。",
+      "check": "前台只跟随显式操作。禁写期间暂停，恢复后不重放。",
+      "params": {
+        "variant": "reenable"
+      },
+      "expect": {
+        "staleWrites": 0,
+        "reposts": 0,
+        "newWrites": 1
+      },
+      "phases": ["startParallel", "changeSelectionOrPolicy", "drainAndVerify"],
+      "suite": "system"
+    },
+    {
+      "id": "T18-mixed",
+      "group": "T18",
+      "area": "压力与回退",
+      "stage": "整体验收",
+      "layer": "桌面",
+      "title": "切换期间多方协作",
+      "action": "X 请求已受理。切 Y 并修改独立键，MCP 读两边，X 后台回写，重复原事件。",
+      "check": "X 单次写回，Y 单次修改。未抢前台，无重复提交或通知。",
+      "params": {
+        "variant": "mixed"
+      },
+      "expect": {
+        "accepted": 1,
+        "Xwrites": 1,
+        "Ywrites": 1,
+        "foreground": "Y",
+        "forcedFocus": 0,
+        "duplicateDeliveriesApplied": 0
+      },
+      "phases": ["startParallel", "changeSelectionOrPolicy", "drainAndVerify"],
+      "suite": "smoke"
+    },
+    {
+      "id": "S01-recover",
+      "group": "S01",
+      "area": "压力与回退",
+      "stage": "整体验收",
+      "layer": "桌面",
+      "title": "可查询原单",
+      "action": "三单分别已落地、有单号、丢回包，强停后可查询原单。可恢复时再在发布后强停。",
+      "check": "三单恢复，发布结果只一份，第二次启动后不重做。",
+      "params": {
+        "variant": "recover"
+      },
+      "expect": {
+        "createRequests": 3,
+        "accepted": 3,
+        "unknown": 0,
+        "publications": 1
+      },
+      "phases": ["staggerThree", "interruptAndRecover", "checkPublication"],
+      "suite": "system"
+    },
+    {
+      "id": "S01-unknown",
+      "group": "S01",
+      "area": "压力与回退",
+      "stage": "整体验收",
+      "layer": "桌面",
+      "title": "不支持查单",
+      "action": "三单分别已落地、有单号、丢回包，强停后不支持查单。可恢复时再在发布后强停。",
+      "check": "第三单状态未知，下游停止，不能用新单替代。",
+      "params": {
+        "variant": "unknown"
+      },
+      "expect": {
+        "createRequests": 3,
+        "accepted": 3,
+        "unknown": 1,
+        "publications": 0
+      },
+      "phases": ["staggerThree", "interruptAndRecover", "checkPublication"],
+      "suite": "system"
+    },
+    {
+      "id": "S02-churn",
+      "group": "S02",
+      "area": "压力与回退",
+      "stage": "整体验收",
+      "layer": "集成",
+      "title": "资源回收",
+      "action": "20 个临时项目，10 批打开、读写和关闭。每批推进到空闲期结束。",
+      "check": "已释放项目无实例、租约、队列和监听器，检查旧对象保留链。",
+      "params": {
+        "variant": "churn",
+        "projects": 20,
+        "batches": 10
+      },
+      "expect": {
+        "idleInstances": 0,
+        "idleLeases": 0,
+        "orphanQueues": 0,
+        "orphanListeners": 0
+      },
+      "phases": ["driveResourceLoad", "drain", "inspectRetention"],
+      "suite": "regression"
+    },
+    {
+      "id": "S02-fair",
+      "group": "S02",
+      "area": "压力与回退",
+      "stage": "整体验收",
+      "layer": "集成",
+      "title": "拥塞与公平性",
+      "action": "令 X 占满可用计算槽，Y 排队。依次释放槽并令 X 继续排队。",
+      "check": "Y 在有限等待内完成，调度未超并发上限，Y 普通写保持可用。",
+      "params": {
+        "variant": "fair"
+      },
+      "expect": {
+        "Ycompleted": true,
+        "exceededLimit": false,
+        "Ywrites": 1
+      },
+      "phases": ["driveResourceLoad", "drain", "inspectRetention"],
+      "suite": "regression"
+    },
+    {
+      "id": "S03-one",
+      "group": "S03",
+      "area": "快照与发布",
+      "stage": "整体验收",
+      "layer": "手工",
+      "title": "单方构建",
+      "action": "独立适配器专项。三个有序输入乱序返回，单方构建，人工核对实际产物。",
+      "check": "按输入顺序输出。标记、内容和引用各自归属正确，草稿不丢失。",
+      "params": {
+        "variant": "one"
+      },
+      "expect": {
+        "Xpublications": 1,
+        "Ypublications": 0,
+        "outputOrder": [1, 2, 3],
+        "draftPreserved": true,
+        "foreignOutputs": 0
+      },
+      "phases": ["prepareSyntheticInputs", "reorderOutputs", "inspectAdapter"],
+      "suite": "manual"
+    },
+    {
+      "id": "S03-both",
+      "group": "S03",
+      "area": "快照与发布",
+      "stage": "整体验收",
+      "layer": "手工",
+      "title": "两方构建",
+      "action": "独立适配器专项。三个有序输入乱序返回，两方构建，人工核对实际产物。",
+      "check": "按输入顺序输出。标记、内容和引用各自归属正确，草稿不丢失。",
+      "params": {
+        "variant": "both"
+      },
+      "expect": {
+        "Xpublications": 1,
+        "Ypublications": 1,
+        "outputOrder": [1, 2, 3],
+        "draftPreserved": true,
+        "foreignOutputs": 0
+      },
+      "phases": ["prepareSyntheticInputs", "reorderOutputs", "inspectAdapter"],
+      "suite": "manual"
+    }
+  ]
+}

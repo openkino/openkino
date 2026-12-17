@@ -134,3 +134,77 @@ it('tracks active drafts in every attached window and rejects a stale recovery c
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
+it('orders target writes and rapid selections while another writer waits, including failed and stale switches', async () => {
+  const root = await fs.mkdtemp(path.join(tmpdir(), 'selection-order-'));
+  const store = new ProjectStore(root);
+  const { rename } = fs;
+  const blocked = gate(),
+    release = gate();
+  const state = path.join(root, 'state.json');
+  const primary = id => path.join(root, 'projects', id + '.json');
+  const disk = async file => JSON.parse(await fs.readFile(file, 'utf8'));
+  const changes = [];
+  let timer;
+  try {
+    const a = (await store.initialize('A')).id;
+    const b = (await store.create('B')).id;
+    const c = (await store.create('C')).id;
+    await store.select(a);
+    const write = (id, name) => store.dispatch({ type: 'rename_project', name }, id);
+    let fail = false;
+    fs.rename = async (from, to) => {
+      if (to === primary(a)) {
+        blocked.release();
+        await release.wait;
+      }
+      if (to === state && fail) throw Object.assign(Error('selection write error'), { code: 'EIO' });
+      await rename(from, to);
+      if (to === state) changes.push((await disk(state)).currentId);
+    };
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error('unrelated writer blocked navigation')), 5000);
+    });
+    const pending = write(a, 'A1');
+    await Promise.race([blocked.wait, timeout]);
+    const save = write(b, 'B1'),
+      first = store.select(b),
+      second = write(b, 'B2'),
+      next = store.select(c),
+      last = store.select(b);
+    const results = await Promise.race([Promise.all([save, first, second, next, last]), timeout]);
+    expect(results.map(p => p.name)).toEqual(['B1', 'B1', 'B2', 'C', 'B2']);
+    expect(changes).toEqual([b, c, b]);
+    expect((await disk(state)).currentId).toBe(b);
+    expect((await disk(primary(a))).name).toBe('A');
+    release.release();
+    await pending;
+    const token = store.navigationToken;
+    fail = true;
+    await expect(store.select(c)).rejects.toThrow(/selection write error/);
+    expect(store.navigationToken).toBe(token);
+    expect(store.currentId).toBe(b);
+    expect((await disk(state)).currentId).toBe(b);
+    fail = false;
+    const deleted = store.trashProject(a, () => {});
+    const restored = store.restoreProject(a);
+    const stale = store.select(a);
+    await expect(stale).rejects.toThrow(/instance/i);
+    await Promise.all([deleted, restored]);
+    expect(store.currentId).toBe(b);
+    expect(changes).toEqual([b, c, b]);
+    expect((await store.select(a)).name).toBe('A1');
+    expect((await disk(state)).currentId).toBe(a);
+    await store.flush();
+    expect(store.writers.size).toBe(0);
+    if (process.env.OPENKINO_TEST_EVIDENCE === '1')
+      console.log(JSON.stringify({ id: 'selection-order', a, b, c, changes, observed: results.map(p => p.name) }));
+  } finally {
+    clearTimeout(timer);
+    release.release();
+    await store.flush();
+    fs.rename = rename;
+    await store.runtimes.close();
+    await fs.rm(root, { recursive: true, force: true });
+  }
+}, 10000);

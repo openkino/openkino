@@ -488,6 +488,15 @@ globalThis.installRoutingObserver = ({
     }
     const context = trace.getStore();
     if (
+      ledger.probes &&
+      context?.tool === 'canvas_update_node' &&
+      path.dirname(to) === path.join(root, 'canvas-agent-operations') &&
+      to.endsWith('.json')
+    ) {
+      const row = JSON.parse(fs.readFileSync(to, 'utf8'));
+      log('probeReceipt', { operationId: context.operationId, turnId: context.turnId, state: row.state });
+    }
+    if (
       rendering &&
       context?.tool === 'resume_export' &&
       to === path.join(root, 'projects', context.target + '.json.bak')
@@ -506,7 +515,25 @@ globalThis.installRoutingObserver = ({
   };
   const enqueue = ProjectStore.prototype.enqueue;
   ProjectStore.prototype.enqueue = function (operation, ...args) {
-    const result = enqueue.call(this, operation, ...args);
+    const [projectId] = args;
+    const queued =
+      projectId &&
+      projectId === ledger.probeGate &&
+      trace.getStore()?.tool === 'canvas_update_node' &&
+      holds.has('probeQueued');
+    const result = enqueue.call(
+      this,
+      queued
+        ? async () => {
+            const holders = this.runtimes.inspect(projectId).holders;
+            log('queuedHolders', { projectId, holders });
+            assert.ok(!holders.includes('writer') && this.writers.has(projectId));
+            await barrier('probeQueued');
+            return operation();
+          }
+        : operation,
+      ...args,
+    );
     if (trace.getStore()?.tool === 'canvas_update_node' && trace.getStore().internal) {
       log('queued');
       result.then(
@@ -531,7 +558,13 @@ globalThis.installRoutingObserver = ({
   const dispatch = ProjectStore.prototype.dispatch;
   ProjectStore.prototype.dispatch = async function (...args) {
     if (trace.getStore()?.internal) await barrier('beforeDispatch');
+    const stop =
+      ledger.probeGate &&
+      trace.getStore()?.target === ledger.probeGate &&
+      trace.getStore()?.tool === 'canvas_update_node';
+    if (stop) await barrier('probeBound');
     const result = await dispatch.apply(this, args);
+    if (stop) await barrier('probeDurable');
     if (trace.getStore()?.internal) await barrier('beforeReply');
     return result;
   };
@@ -605,6 +638,9 @@ globalThis.installRoutingObserver = ({
           tool,
           target: options.implicit?.projectId ?? args.projectId ?? targets.get(args.bindingId),
           internal: !!options.implicit,
+          ...(ledger.probes && options.implicit
+            ? { turnId: options.implicit.clientId, operationId: args.operationId }
+            : {}),
         },
         () => call(tool, args, ...rest),
       );
@@ -624,6 +660,27 @@ globalThis.installRoutingObserver = ({
           committed: answer.committed,
           exportId: answer.exportId,
         });
+      }
+      if (ledger.probes && options.implicit) {
+        if (tool === 'canvas_read_nodes' && !reply.isError) {
+          const payload = reply.structuredContent ?? JSON.parse(reply.content[0].text);
+          const last = events.findLast(
+            e => e.type === 'access' && e.tool === tool && e.turnId === options.implicit.clientId,
+          );
+          log('probeRead', {
+            turnId: options.implicit.clientId,
+            projectId: last?.projectId,
+            value: payload.nodes[0].text,
+          });
+        }
+        if (tool === 'canvas_update_node') {
+          log('probeReply', {
+            turnId: options.implicit.clientId,
+            operationId: args.operationId,
+            error: !!reply.isError,
+          });
+          if (options.implicit.projectId === ledger.probeGate) await barrier('probeAwaiting');
+        }
       }
       if (tool === 'target_project' && !reply.isError)
         targets.set(reply.structuredContent.bindingId, reply.structuredContent.projectId);
@@ -709,6 +766,7 @@ globalThis.installRoutingObserver = ({
     const result = await initialize.apply(this, args);
     this.subscribeCommitted(p =>
       log('commit', {
+        ...(ledger.probes ? trace.getStore() : {}),
         projectId: p.id,
         revision: p.revision,
         ...(rendering ? { outputs: p.nodes.flatMap(n => n.editOutput?.exports ?? []) } : {}),
@@ -736,6 +794,7 @@ globalThis.installRoutingObserver = ({
   };
   globalThis.routing = {
     events,
+    foreground: () => windows.values().next().value.currentId,
     exportClock,
     async startStudio() {
       assert.equal(process.env.OPENFILM_LIBRARY_URL, '');

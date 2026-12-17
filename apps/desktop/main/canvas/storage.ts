@@ -396,6 +396,8 @@ export class ProjectStore {
 
   private queue: Promise<unknown> = Promise.resolve();
 
+  private selecting?: Promise<unknown>;
+
   private readonly writers = new Map<string, Promise<unknown>>();
 
   private readonly publishingAssets = new Map<string, Map<symbol, MediaAsset>>();
@@ -643,7 +645,7 @@ export class ProjectStore {
   }
 
   // Independent projects need not wait for a slow disk write in a peer.
-  // Lifecycle changes (install, trash, restore and navigation) still fence the
+  // Lifecycle changes (install, trash and restore) still fence the
   // writers admitted before them and cannot be overtaken by later edits.
   private enqueue<T>(operation: () => Promise<T>, projectId?: string): Promise<T> {
     this.runtimes.assertOutsideCleanup();
@@ -933,7 +935,15 @@ export class ProjectStore {
   }
 
   async select(id: string): Promise<Project> {
-    return this.enqueue(async () => {
+    // Selection publishes state.json in request order, but only fences the
+    // destination document. A queued edit in the old tab may be waiting for
+    // the user to finish something in the new one. Lifecycle fences still
+    // include all selections via the destination's writer chain.
+    const instance = this.runtimes.instanceId(id);
+    const prior = this.selecting;
+    const next = this.enqueue(async () => {
+      await prior;
+      if (this.runtimes.instanceId(id) !== instance) throw Error('Project instance changed before selection');
       const project = this.get(id);
       if (id === this.currentId) return project;
       await this.persist(
@@ -945,7 +955,14 @@ export class ProjectStore {
       // project is the caller's copy; notify with the stored one.
       this.notifyProject(this.onChange, this.projects.get(id)!);
       return project;
-    });
+    }, id);
+    const settled = next.catch(() => undefined);
+    this.selecting = settled;
+    try {
+      return await next;
+    } finally {
+      if (this.selecting === settled) this.selecting = undefined;
+    }
   }
 
   /** Global, monotonic onboarding state shares the native write queue. A failed
