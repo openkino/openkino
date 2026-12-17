@@ -55,6 +55,13 @@ export async function desktop(root, { app, page, call, events, until, pid }, lab
   }
   await select(labels[0]);
   const initial = await front();
+  // A renderer effect from the previous project can reach the main process
+  // after selection has moved. Both projects deliberately use the same node ID.
+  const stale = await page.evaluate(
+    projectId => window.studio.textDraft({ action: 'read', projectId, nodeId: 'probe' }),
+    ids[labels.at(-1)],
+  );
+  assert.equal(stale, undefined);
   await main('flush');
   const before = await disk();
   for (const label of labels) assert.equal(before[label].probe, label + '0');

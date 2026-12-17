@@ -4506,8 +4506,14 @@ async function initialize(): Promise<void> {
     const win = getWindow(),
       selection = windows.get(win);
     const { projectId, nodeId } = request;
-    if (!selection || selection.currentId !== projectId || typeof nodeId !== 'string' || webShadows.has(win))
+    if (!selection || webShadows.has(win) || typeof projectId !== 'string' || typeof nodeId !== 'string')
       throw Error('Invalid draft target');
+    if (selection.currentId !== projectId) {
+      // A queued restore can arrive after navigation. Match the result of a
+      // read invalidated in flight, without touching either project's drafts.
+      if (request.action === 'read') return undefined;
+      throw Error('Invalid draft target');
+    }
     const token = store.navigationToken;
     let owner = draftOwners.get(win);
     if (owner?.token !== token) {

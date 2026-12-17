@@ -85,6 +85,31 @@ try {
     );
   }
   console.log(JSON.stringify({ extra: 'renderer-recovery', first, next }));
+
+  const switched = await run(root, false, async ({ page, pid }) => {
+    const target = { projectId: first.X, nodeId: 'probe' };
+    const request = args => page.evaluate(input => window.studio.textDraft(input), { ...target, ...args });
+    const base = { text: 'chosen' };
+    const saved = await request({ action: 'save', expectedId: null, draft: { base, value: { text: 'private' } } });
+    const other = await page.evaluate(() => window.studio.newProject('Other'));
+    assert.notEqual(other.id, first.X);
+    assert.equal(await request({ action: 'read' }), undefined);
+    const expectedId = saved.id;
+    await assert.rejects(
+      request({ action: 'save', expectedId, draft: { base, value: { text: 'stale' } } }),
+      /Invalid draft target/,
+    );
+    await assert.rejects(request({ action: 'discard', expectedId }), /Invalid draft target/);
+    assert.equal((await page.evaluate(() => window.studio.loadProject())).id, other.id);
+    await page.evaluate(id => window.studio.selectProject(id), first.X);
+    assert.deepEqual(await request({ action: 'read' }), saved);
+    assert.equal(await formal(first.X), 'chosen');
+    return {
+      pid,
+      dispatchConflicts: Array(2).fill("Error occurred in handler for 'studio:textDraft': Error: Invalid draft target"),
+    };
+  });
+  console.log(JSON.stringify({ extra: 'inactive-draft', ...switched }));
 } finally {
   await rm(root, { recursive: true, force: true });
 }
