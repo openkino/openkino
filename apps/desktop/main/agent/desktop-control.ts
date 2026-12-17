@@ -322,6 +322,7 @@ export function createDesktopControl(options: {
   /** The built-in Agent's chats, for outside Agents only: the built-in Agent itself never gets these tools. */
   agentChats?: ReturnType<typeof createAgentChatService>['external'];
   headless?: boolean;
+  captureWrites?(): { check(): void; run<T>(projectId: string, action: () => T): T };
   /** The built-in Agent: one fixed project, bound on first use, so tools take no bindingId and there is no target_project step. */
   implicit?: {
     projectId: string;
@@ -393,6 +394,8 @@ export function createDesktopControl(options: {
   // next call resumes it on any window showing that project. Legacy shared
   // bindings (no clientId) keep the old revoke-on-change behaviour.
   const dormant = new Map<string, ExternalAgentBinding>();
+  // Neither reopening a project nor re-enabling writes renews an old binding.
+  const writeScopes = new WeakMap<ExternalAgentBinding, ReturnType<NonNullable<typeof options.captureWrites>>>();
   // Release and downgrade terminate reads already waiting on disk, a task
   // event or a chat. Never return a payload under a replacement binding.
   const observers = new Map<string, AbortController>();
@@ -469,6 +472,7 @@ export function createDesktopControl(options: {
     navigation: 'none' | 'show' | 'focus' = 'none',
   ) => {
     signal?.throwIfAborted();
+    const scope = options.captureWrites?.();
     // A supplied window is a constraint, never a hint or a fallback destination.
     if (args.windowId !== undefined && !matches(args.windowId, args.projectId)) throw notOpen();
     if (!args.windowId) args.windowId = options.windows().find(window => window.projectId === args.projectId)?.windowId;
@@ -547,6 +551,7 @@ export function createDesktopControl(options: {
             ?.name ?? targetArgs.projectId,
         connectedAt: new Date().toISOString(),
       });
+      if (scope) writeScopes.set(metadata.get(bindingId)!, scope);
       options.changed?.();
       return { bindingId, ...targetArgs, instructions };
     })();
@@ -588,6 +593,8 @@ export function createDesktopControl(options: {
       forgetDormant(id);
       bindings.set(id, next);
       metadata.set(id, { ...info, windowId: window.windowId, projectName: window.name });
+      const scope = writeScopes.get(info);
+      if (scope) writeScopes.set(metadata.get(id)!, scope);
       options.changed?.();
       return next;
     })();
@@ -661,6 +668,7 @@ export function createDesktopControl(options: {
       if (!previous || !info || closed) throw new Error('连接已失效，请刷新连接状态');
       if (changing.has(id)) throw new Error('正在修改此连接权限');
       if (info.access === access) return;
+      const scope = options.captureWrites?.();
       changing.add(id);
       const controller = new AbortController();
       changingControllers.set(id, controller);
@@ -686,6 +694,7 @@ export function createDesktopControl(options: {
         options.revokeView?.(id);
         bindings.set(id, next);
         metadata.set(id, { ...info, access });
+        if (scope) writeScopes.set(metadata.get(id)!, scope);
         options.changed?.();
       } finally {
         changing.delete(id);
@@ -794,6 +803,7 @@ export function createDesktopControl(options: {
           if (!info.clientId) throw notCommitted(new Error('Responding to a card requires a stable clientId.'));
           if (sleeping && !turnId) throw notOpen();
           const validate = () => {
+            writeScopes.get(info)?.check();
             const active = metadata.get(id);
             if (
               closed ||
@@ -904,7 +914,16 @@ export function createDesktopControl(options: {
         }
         if (name === 'desktop_open_view') {
           openViewInput.parse(input);
-          const valid = () => bindings.get(id) === entry && entry.valid();
+          const valid = () => {
+            if (info?.access === 'edit') {
+              try {
+                writeScopes.get(info)?.check();
+              } catch {
+                return false;
+              }
+            }
+            return bindings.get(id) === entry && entry.valid();
+          };
           if (!valid()) throw new ToolRecoveryError('BINDING_REVOKED', '绑定已失效，请重新连接');
           return json({
             guidance: browserViewGuidance,
@@ -939,7 +958,10 @@ export function createDesktopControl(options: {
                   clientId: info!.clientId ?? id,
                   ...(info!.clientName ? { clientName: info!.clientName } : {}),
                 },
-                checkRead,
+                () => {
+                  checkRead();
+                  writeScopes.get(info!)?.check();
+                },
               ),
             );
           }
@@ -1005,7 +1027,9 @@ export function createDesktopControl(options: {
           code: string | undefined;
         emit('start');
         try {
-          const result = await entry.run(() => callPublicCanvasTool(entry.bound, name, args, signal));
+          const invoke = () => callPublicCanvasTool(entry.bound, name, args, signal);
+          const scope = info && writeScopes.get(info);
+          const result = await entry.run(() => (scope ? scope.run(info.projectId, invoke) : invoke()));
           if (observing || info?.access === 'read') checkRead();
           ok = !result.isError;
           if (!ok) {

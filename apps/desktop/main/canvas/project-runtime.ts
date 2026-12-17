@@ -121,6 +121,14 @@ export class ProjectRuntimeRegistry {
     }
   }
 
+  get backgroundWrites() {
+    return this.store.backgroundWrites;
+  }
+
+  permitsBackgroundWrite(revision: string) {
+    return this.store.permitsBackgroundWrite(revision);
+  }
+
   instanceId(id: string): symbol {
     if (this.closed) throw expired();
     this.store.queryMetadata(id);

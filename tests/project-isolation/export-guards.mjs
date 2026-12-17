@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { editProjectFilm } from '../../packages/film/studio/server/film.mjs';
+import { open, set } from './pause-desktop.mjs';
 import { profile, run, body } from './offline-desktop.mjs';
 import { movie, ops, proofFiles, rows, versions, setupBrowser } from './export-fixture.mjs';
 import { create, active, alternate, bind, disk, dir, film } from './export-project.mjs';
@@ -107,7 +108,12 @@ async function interrupt(root, env, saved, id) {
       );
       assert.equal(during.filter(e => e.type === 'publicationRequested').length, 1);
       assert.deepEqual(await disk(root, X), before);
-      if (id === 'logout') {
+      if (id === 'policy') {
+        await open(page);
+        const paused = await set(page, root, true);
+        const resumed = await set(page, root, false);
+        changed = { paused, resumed };
+      } else if (id === 'logout') {
         const logout = await page.evaluate(() => window.studio.platformAuth({ action: 'logout' }));
         assert.equal(logout.authenticated, false);
         assert.ok((await events()).some(e => e.type === 'signedOut'));
@@ -129,18 +135,20 @@ async function interrupt(root, env, saved, id) {
   );
   assert.match(
     result.error,
-    id === 'logout'
-      ? /local account changed/
-      : id === 'replace'
-        ? /instance has changed/
-        : /timeline or its media changed/,
+    id === 'policy'
+      ? /Background writes paused/
+      : id === 'logout'
+        ? /local account changed/
+        : id === 'replace'
+          ? /instance has changed/
+          : /timeline or its media changed/,
   );
   const after = await disk(root, X);
   assert.deepEqual(rows(after), []);
   if (id !== 'replace') assert.deepEqual(after, before);
   if (id === 'revision') assert.equal((await film(root, X)).rev, changed);
   const query = await invoke('inspect_export');
-  assert.equal(query.status, id === 'revision' ? 'conflict' : 'unknown');
+  assert.equal(query.status, ['revision', 'policy'].includes(id) ? 'conflict' : 'unknown');
   assert.equal(query.assetId, undefined);
   assert.equal(await active(page), Y.projectId);
   assert.deepEqual(await selected(), [Y.nodeId]);
@@ -179,7 +187,7 @@ async function interrupt(root, env, saved, id) {
 }
 
 await mkdir('.local-data', { recursive: true });
-for (const id of ['logout', 'replace', 'revision']) {
+for (const id of ['logout', 'replace', 'revision', 'policy']) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) continue;
   const root = await profile();
   const host = test =>

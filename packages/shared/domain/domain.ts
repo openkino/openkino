@@ -624,6 +624,7 @@ function assertTask(value: unknown): asserts value is GenerationTask {
       'inputReferences',
       'targetFingerprint',
       'jobInstance',
+      'jobWriteRevision',
       'jobPrincipal',
       'jobPhase',
       'agentDeliveryPending',
@@ -647,6 +648,7 @@ function assertTask(value: unknown): asserts value is GenerationTask {
     'task',
   );
   id(value.id, 'task.id');
+  if (value.jobWriteRevision !== undefined) id(value.jobWriteRevision, 'task.jobWriteRevision');
   if (value.jobInstance !== undefined) id(value.jobInstance, 'task.jobInstance');
   if (
     value.jobPrincipal !== undefined &&
@@ -671,7 +673,7 @@ function assertTask(value: unknown): asserts value is GenerationTask {
   if (value.agentDeliveryPending !== undefined && (value.agentDeliveryPending !== true || value.status !== 'succeeded'))
     fail('Only a completed generation can await an Agent');
   if (value.writeConflict !== undefined) {
-    enumValue(value.writeConflict, ['VERSION_CONFLICT', 'DRAFT_CONFLICT'], 'task.writeConflict');
+    enumValue(value.writeConflict, ['VERSION_CONFLICT', 'DRAFT_CONFLICT', 'BACKGROUND_PAUSED'], 'task.writeConflict');
     if (value.status !== 'succeeded') fail('A detached result requires a successful task');
   }
   if (value.falDraft !== undefined) assertFalDraft(value.falDraft);
@@ -1875,6 +1877,7 @@ function execute(project: Project, command: unknown, depth = 0, budget = { count
           JSON.stringify(previous.inputReferences) !== JSON.stringify(task.inputReferences) ||
           previous.retryOfTaskId !== task.retryOfTaskId ||
           previous.jobInstance !== task.jobInstance ||
+          previous.jobWriteRevision !== task.jobWriteRevision ||
           previous.jobPrincipal !== task.jobPrincipal ||
           previous.targetFingerprint !== task.targetFingerprint
         )

@@ -356,7 +356,10 @@ async function run() {
     const task = p.tasks[0];
     if ((group === 'J01' || extra === 'prod-claim-account') && task?.status === 'queued')
       stop('intent', { queued: view(p) });
-    if ((id === 'T12-restart' || extra === 'account' || extra === 'prod-known') && task?.providerRequestId)
+    if (
+      (id === 'T12-restart' || extra === 'account' || extra === 'prod-known' || extra === 'prod-sent-restart') &&
+      task?.providerRequestId
+    )
       stop('accepted', { handle: task.providerRequestId });
   });
   const rename = fs.rename;
@@ -423,6 +426,10 @@ async function run() {
   let replacement;
   try {
     if (!initial && group !== 'J01' && id !== 'J02-lease') {
+      if (production && ['pause', 'resume', 'restart'].includes(extra.split('-')[2])) {
+        assert.deepEqual(store.backgroundWrites, await read('background-writes.json'));
+        log('policyRestart', store.backgroundWrites);
+      }
       if (extra === 'reopen') log('reloaded', { writable: writeAllowed });
       if (extra === 'account') log('changedAccount');
       if (production && account === 'second') {
@@ -500,6 +507,16 @@ async function run() {
       if (production) {
         const action = extra.split('-')[2];
         if (action === 'kill') stop(point, { task: task.id });
+        if (['pause', 'resume', 'restart'].includes(action)) {
+          const set = async paused => {
+            await store.setBackgroundWrites({ paused, revision: store.backgroundWrites.revision }, () => {});
+            const saved = await read('background-writes.json');
+            assert.deepEqual(saved, store.backgroundWrites);
+            log('policy', saved);
+          };
+          await set(true);
+          if (action === 'resume') await set(false);
+        }
         if (action === 'revoke') {
           invalidate();
           owner.turn.restrictToRead();

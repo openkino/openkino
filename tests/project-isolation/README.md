@@ -143,3 +143,22 @@ HOME="$PWD/.local-data/test-home" TMPDIR="$PWD/.local-data/test-temp" node_modul
 Task center shows the latest turn for each chat in this desktop session and jobs bound to the current account and project instance. A renderer restart reconnects to the main process and reads current state. A new desktop process can recover persisted jobs. It does not restore a turn, approval authority or an external connection. A waiting form must be filled out in the original chat. Changing a delegate's access invalidates that delegate's reply. Removing the requesting turn's edit access cancels its outstanding edit approvals and records the reason in chat history. Read access and accepted jobs have their own lifetimes.
 
 The offline host buffers actual invalidations, reorders or drops deliveries and records reads and actions separately. An event contains only a scope, an event ID and a local sequence. Opening the panel, reconnecting, manual refresh and periodic reconciliation while open obtain a fresh snapshot. External webhook delivery is independently optional. The scripted receiver, model and generation service transport stay offline. The desktop driver inspects the real renderer, native IPC, transcript and project files. It checks DOM focus, draft recovery files and requests to focus or switch windows. The host suppresses OS activation and all external notifications. Compare the approval decision, generation request, acceptance, terminal status and downloaded bytes separately. A remote acceptance can still lead to failure or an unconfirmed submission.
+
+## Background write controls
+
+Pause background writes in the desktop task center. This applies to all projects, including operations waiting for approval or publication. The switch keeps manual editing, authorized reads, receipt lookups and tracking of accepted requests available. A task may succeed with `writeConflict: BACKGROUND_PAUSED`. Its output stays in History and does not update a canvas node. Check the original receipt or task ID before making another request. A failed primary setting write leaves a separate pause marker. If both writes fail, the task center warns that the pause lasts only for the current session.
+
+Resuming permits new authorizations. It never promotes existing turns or connections. Release an old external binding with `desktop_release` and request a fresh edit binding before starting new work. A dormant `track_progress` query with the original task ID returns the status, progress and any write conflict. The query does not activate a window.
+
+After the isolated desktop build, run the following in the same offline test environment.
+
+```sh
+HOME="$PWD/.local-data/test-home" TMPDIR="$PWD/.local-data/test-temp" OPENKINO_TEST_EVIDENCE=1 node_modules/.bin/vitest run tests/project-isolation/{background-policy,jobs}.test.js --reporter=verbose
+export OPENKINO_TEST_EVIDENCE=1 OPENKINO_ACTIVITY_SCREENSHOTS=tmp/policy/screens
+node tests/project-isolation/pause-desktop.mjs
+node tests/project-isolation/policy-boundaries.mjs
+node tests/project-isolation/activity-guards.mjs writePolicy
+node tests/project-isolation/export-guards.mjs policy
+```
+
+The job harness returns a single response to the production media client. Its loopback server sends two separately logged chunks for that response to make interruption deterministic. Compare the offsets, byte counts and hashes with the received response and the independently read asset.

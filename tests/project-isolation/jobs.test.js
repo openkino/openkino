@@ -87,7 +87,7 @@ async function cold(root, server) {
     for (const asset of Object.values(p.assets).filter(a => a.source === 'openkino')) {
       const bytes = await fs.readFile(asset.path);
       const meta = await sharp(bytes).metadata();
-      media.push({ id: asset.id, sha: digest(bytes), width: meta.width, height: meta.height });
+      media.push({ id: asset.id, size: bytes.length, sha: digest(bytes), width: meta.width, height: meta.height });
     }
     projects.push({
       id: p.id,
@@ -514,6 +514,10 @@ for (const [id, extra, point] of [
 // Use the actual production client (including POST hooks and parsing), with
 // fetch and DNS isolated. Its capability set differs from the test adapter.
 for (const scenario of [
+  'sealed-pause',
+  'sent-pause',
+  'sent-resume',
+  'sent-restart',
   'sealed-revoke',
   'sealed-price',
   'sealed-account',
@@ -545,6 +549,7 @@ for (const scenario of [
         const reason = {
           'sealed-kill': 'sealed',
           'sent-kill': 'sent',
+          'sent-restart': 'accepted',
           known: 'accepted',
           'claim-account': 'intent',
           tamper: 'registered',
@@ -660,6 +665,42 @@ for (const scenario of [
             expect(task.remote).toBeUndefined();
           }
           if (scenario === 'claim-account') expect(task.phase).toBe('awaiting_authorization');
+          if (['sealed-pause', 'sent-pause', 'sent-resume', 'sent-restart'].includes(scenario)) {
+            const changed = by('policy');
+            expect(changed.map(e => e.paused)).toEqual(scenario === 'sent-resume' ? [true, false] : [true]);
+            expect(by('policyRestart')).toEqual([{ ...changed.at(-1), type: 'policyRestart' }]);
+            expect(last.events.filter(e => e.type === 'turnLease')).toHaveLength(0);
+            if (noPost) {
+              expect(task.status).toBe('failed');
+              expect(task.remote).toBeUndefined();
+              expect(remote('poll')).toHaveLength(0);
+            } else {
+              expect(task.status).toBe('succeeded');
+              expect(task.conflict).toBe('BACKGROUND_PAUSED');
+              expect(task.assets).toHaveLength(1);
+              expect(task.assets).toEqual(X.media.map(m => m.id));
+              expect(task.remote).toBe(remote('accepted')[0].requestId);
+              expect(remote('poll').map(e => e.requestId)).toEqual([task.remote]);
+              expect(remote('settled')).toHaveLength(1);
+              const source = server.blobs.get(task.remote);
+              const middle = Math.floor(source.length / 2);
+              const sha = digest(source);
+              expect(remote('download')).toEqual(
+                [0, middle].map(offset => {
+                  const chunk = source.subarray(offset, offset === 0 ? middle : source.length);
+                  return { event: 'download', requestId: task.remote, offset, size: chunk.length, sha: digest(chunk) };
+                }),
+              );
+              expect(by('wire').filter(e => e.pathname === '/' + task.remote + '.png')).toEqual([
+                { type: 'wire', pathname: '/' + task.remote + '.png', method: 'GET' },
+              ]);
+              expect(by('received')).toEqual([{ type: 'received', requestId: task.remote, size: source.length, sha }]);
+              expect(trace.cold.saved.map(f => f.sha)).toEqual([sha]);
+              expect(X.media).toMatchObject([{ size: source.length, sha }]);
+              expect(task.stage).toBeUndefined();
+              if (scenario === 'sent-restart') expect(first.handle).toBe(task.remote);
+            }
+          }
           if (scenario === 'sent-revoke') {
             expect(task.assets).toHaveLength(1);
             expect(task.phase).toBe('completed');

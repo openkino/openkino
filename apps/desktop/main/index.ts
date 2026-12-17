@@ -1112,7 +1112,10 @@ function register(name: string, handler: (...args: any[]) => unknown): void {
     return windowContext.run(target, () =>
       store.withSelection(selection, () =>
         nativeOperations.run(name, () => {
-          const result = handler(...args);
+          const generation = name === 'generate' || name === 'generateVariant' || name === 'retryTask';
+          const result = generation
+            ? store.withBackgroundWrites(selection.currentId, store.backgroundWrites.revision, () => handler(...args))
+            : handler(...args);
           // Only these handlers change the window's selected project. Preserve
           // other handlers' synchronous errors/results and recovery's shared Promise.
           if (webShadows.has(target) || !['selectProject', 'newProject', 'openProject'].includes(name)) return result;
@@ -2425,6 +2428,32 @@ async function initialize(): Promise<void> {
     subscribers.set(win, { epoch: accountEpoch, frame });
     return { generation: activityGeneration, projects: activity.list() };
   });
+  register('activity:policy', () => {
+    const win = getWindow();
+    if (!trusted(win, win.webContents.mainFrame)) throw Error('Desktop required');
+    return store.backgroundWrites;
+  });
+  register(
+    'activity:setPolicy',
+    async (request: import('../../../packages/shared/ipc/project-activity').BackgroundWrites) => {
+      const win = getWindow();
+      const frame = win.webContents.mainFrame;
+      const epoch = accountEpoch;
+      const before = store.backgroundWrites.revision;
+      try {
+        await store.setBackgroundWrites(request, () => {
+          const sub = subscribers.get(win);
+          if (epoch !== accountEpoch || sub?.epoch !== epoch || sub.frame !== frame || !trusted(win, frame))
+            throw Error('Desktop session changed');
+        });
+      } finally {
+        if (store.backgroundWrites.revision !== before) {
+          if (store.backgroundWrites.paused) agentChatService.pauseBackgroundWrites();
+          activity.policyChanged();
+        }
+      }
+    },
+  );
   register('activity:act', (input: unknown) => {
     const win = getWindow();
     const frame = win.webContents.mainFrame;
@@ -3643,8 +3672,17 @@ async function initialize(): Promise<void> {
                 ? projectSummary(store.snapshot(windows.get(primaryWindow)!.currentId))
                 : { projectId: null },
             projectSnapshot: projectId => projectSummary(store.snapshot(projectId)),
+            captureWrites: () => {
+              const revision = store.backgroundWrites.revision;
+              return {
+                check: () => store.assertBackgroundWrite(revision),
+                run: <T>(projectId: string, action: () => T) => store.withBackgroundWrites(projectId, revision, action),
+              };
+            },
             createProject: async name => {
-              const created = await store.create(name);
+              const revision = store.backgroundWrites.revision;
+              store.assertBackgroundWrite(revision);
+              const created = await store.create(name, () => store.assertBackgroundWrite(revision));
               telemetry?.capture('project_created', { source: 'agent' });
               return created;
             },

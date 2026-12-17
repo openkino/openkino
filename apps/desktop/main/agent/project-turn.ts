@@ -21,6 +21,8 @@ export class ProjectTurn {
 
   private readOnly = false;
 
+  private readonly writeRevision: string;
+
   private readonly originalWindow?: symbol;
 
   private readonly instance: symbol;
@@ -32,6 +34,8 @@ export class ProjectTurn {
     lifetimeMs = 24 * 60 * 60 * 1000,
   ) {
     Object.freeze(identity);
+    this.writeRevision = registry.backgroundWrites.revision;
+    this.readOnly = !registry.permitsBackgroundWrite(this.writeRevision);
     this.originalWindow = windowToken();
     this.instance = registry.instanceId(identity.projectId);
     this.expiresAt = Date.now() + lifetimeMs;
@@ -65,7 +69,7 @@ export class ProjectTurn {
 
   access() {
     this.assert();
-    return this.readOnly ? 'read' : 'edit';
+    return this.readOnly || !this.registry.permitsBackgroundWrite(this.writeRevision) ? 'read' : 'edit';
   }
 
   restrictToRead() {
@@ -75,7 +79,8 @@ export class ProjectTurn {
   assert(write = false) {
     if (!this.signal.aborted && Date.now() >= this.expiresAt) this.revoke();
     if (this.signal.aborted || this.registry.instanceId(this.identity.projectId) !== this.instance) throw revoked();
-    if (write && this.readOnly) throw new ToolRecoveryError('PERMISSION_CHANGED', 'Project access is now read-only.');
+    if (write && (this.readOnly || !this.registry.permitsBackgroundWrite(this.writeRevision)))
+      throw new ToolRecoveryError('PERMISSION_CHANGED', 'Project access is now read-only.');
   }
 
   windowAvailable() {

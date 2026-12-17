@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bot, CircleCheck, ListChecks, RefreshCw, X, Film, Files } from 'lucide-react';
 import type {
   ActivityAction,
+  BackgroundWrites,
   ActivityJob,
   ActivitySignal,
   ProjectActivity,
@@ -10,6 +11,7 @@ import { useDesktopMessage } from '../shared-ui/desktop-language';
 import './task-center.css';
 
 function useActivity() {
+  const [policy, setPolicy] = useState<BackgroundWrites>();
   const [projects, setProjects] = useState<ProjectActivity[]>();
   const [offline, setOffline] = useState(false);
   const reload = useRef<() => void>(() => {});
@@ -25,17 +27,18 @@ function useActivity() {
       if (!active || reading) return;
       const request = version;
       reading = true;
-      void window.studio
-        .listProjectActivity()
+      void Promise.all([window.studio.listProjectActivity(), window.studio.getBackgroundWrites()])
         .then(
-          snapshot => {
+          ([snapshot, policy]) => {
             if (!active || request !== version) return;
+            setPolicy(policy);
             setProjects(snapshot);
             setOffline(false);
           },
           () => {
             if (!active || request !== version) return;
             setProjects(undefined);
+            setPolicy(undefined);
             setOffline(true);
           },
         )
@@ -47,6 +50,7 @@ function useActivity() {
     const reset = () => {
       seen.clear();
       setProjects(undefined);
+      setPolicy(undefined);
       refresh();
     };
     const notify = (event: ActivitySignal | null) => {
@@ -77,22 +81,24 @@ function useActivity() {
       window.removeEventListener('focus', refresh);
     };
   }, []);
-  return { projects, offline, refresh: useCallback(() => reload.current(), []) };
+  return { projects, policy, offline, refresh: useCallback(() => reload.current(), []) };
 }
 
 const jobStatus = (job: ActivityJob) => {
   if (job.jobPhase === 'cancel_pending') return 'cancelPending';
   if (job.jobPhase === 'submit_unknown') return 'confirm';
   if (job.jobPhase === 'awaiting_authorization') return 'authorize';
+  if (job.writeConflict === 'BACKGROUND_PAUSED') return 'held';
   if (job.writeConflict) return 'detached';
   return job.status;
 };
 
 export function TaskCenter() {
   const message = useDesktopMessage();
-  const { projects, offline, refresh } = useActivity();
+  const { projects, policy, offline, refresh } = useActivity();
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const [busy, setBusy] = useState(false);
   const surface = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -113,19 +119,22 @@ export function TaskCenter() {
       document.removeEventListener('keydown', escape);
     };
   }, [open, refresh]);
-  const act = async (request: ActivityAction) => {
-    if (busy) return;
-    setBusy(true);
+  // The emergency switch remains usable while an approval is in flight.
+  const perform = async (action: () => Promise<void>, setting = false) => {
+    if (setting ? switching : busy) return;
+    const pending = setting ? setSwitching : setBusy;
+    pending(true);
     setFailed(false);
     try {
-      await window.studio.actOnProjectActivity(request);
+      await action();
     } catch {
       setFailed(true);
     } finally {
-      setBusy(false);
+      pending(false);
       refresh();
     }
   };
+  const act = (request: ActivityAction) => perform(() => window.studio.actOnProjectActivity(request));
   const count = projects?.reduce(
     (sum, p) =>
       sum +
@@ -179,6 +188,33 @@ export function TaskCenter() {
               <X size={16} />
             </button>
           </div>
+          {policy && (
+            <div className='task-policy'>
+              <button
+                type='button'
+                role='switch'
+                aria-checked={policy.paused}
+                aria-label={message('desktop.activity.pause')}
+                aria-describedby='task-policy-note'
+                disabled={switching}
+                onClick={() =>
+                  void perform(() => window.studio.setBackgroundWrites({ ...policy, paused: !policy.paused }), true)
+                }
+              >
+                <i aria-hidden='true' />
+                {message('desktop.activity.pause')}
+              </button>
+              <small id='task-policy-note'>
+                {message(
+                  policy.sessionOnly
+                    ? 'desktop.activity.temporary'
+                    : policy.paused
+                      ? 'desktop.activity.paused'
+                      : 'desktop.activity.policy',
+                )}
+              </small>
+            </div>
+          )}
           {failed && <p role='alert'>{message('desktop.activity.recheck')}</p>}
           {!projects?.length && (
             <p role='status'>

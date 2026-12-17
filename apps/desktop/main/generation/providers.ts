@@ -1020,8 +1020,11 @@ export class GenerationService {
     preparedVideo?: PreparedCanvasVideo,
   ): Promise<GenerationTask> {
     if (this.shuttingDown) throw new Error('应用正在关闭，不能启动新任务');
+    const revision = this.store.backgroundWrites.revision;
+    this.store.assertBackgroundWrite(revision);
     request?.signal.throwIfAborted();
     const project = request ? this.store.get(request.projectId) : this.store.current;
+    this.store.hasTurnWriter(project.id);
     const instance = this.store.jobInstance(project.id);
     let claim: GenerationTask | undefined;
     if (request) {
@@ -1037,6 +1040,7 @@ export class GenerationService {
         previous.status === 'interrupted' &&
         previous.jobPhase === 'awaiting_authorization' &&
         previous.jobInstance === instance &&
+        (previous.jobWriteRevision ?? 'initial') === revision &&
         previous.nodeId === nodeId &&
         previous.targetFingerprint === targetFingerprint(project, nodeId) &&
         !previous.providerRequestId &&
@@ -1168,6 +1172,7 @@ export class GenerationService {
     const task: GenerationTask = {
       id: request?.taskId ?? randomUUID(),
       jobInstance: instance,
+      ...(revision !== 'initial' ? { jobWriteRevision: revision } : {}),
       ...(jobPrincipal ? { jobPrincipal } : {}),
       ...(config.provider === 'openkino' ? { jobPhase: 'registered' as const } : {}),
       nodeId,
@@ -1275,7 +1280,7 @@ export class GenerationService {
       createsTextResult || fanoutCount > 1
         ? this.store.updateDocument.bind(this.store)
         : this.store.update.bind(this.store);
-    await admit(project.id, p => {
+    const prepare = (p: Project) => {
       assertCredentialUnchanged();
       if (this.store.jobInstance(project.id) !== instance) throw Error('Project instance changed before admission');
       if (this.shuttingDown) throw new Error('应用正在关闭，不能启动新任务');
@@ -1440,9 +1445,12 @@ export class GenerationService {
       });
       referenceSignature = JSON.stringify(orderedReferences(next, created.id));
       return next;
-    });
+    };
+    await this.store.withBackgroundWrites(project.id, revision, () => admit(project.id, prepare));
     const admittedSignature = snapshot ? undefined : generationSignature(this.store.get(project.id), node.id);
     const validateBeforeSubmit = () => {
+      this.store.assertBackgroundWrite(revision);
+      this.store.hasTurnWriter(project.id);
       assertCredentialUnchanged();
       if (
         this.store.jobInstance(project.id) !== instance ||
@@ -1844,7 +1852,10 @@ export class GenerationService {
           this.checkOwner(task);
           if (this.store.jobInstance(projectId) !== job.instance)
             throw Error('Project changed before result publication');
-          if (!job.historyOnly && !this.canApplyAgentResult(job)) {
+          if (
+            !job.historyOnly &&
+            (!this.store.permitsBackgroundWrite(task.jobWriteRevision ?? 'initial') || !this.canApplyAgentResult(job))
+          ) {
             lost = true;
             throw Error('Generation result write grant expired');
           }
@@ -2367,6 +2378,8 @@ export class GenerationService {
             progress: 100,
             updatedAt: new Date().toISOString(),
           };
+          // The live provider phase is no longer current once the result is durable.
+          delete finishedTask.stage;
           for (const frame of lastFrames) next = this.placeLastFrame(next, finishedTask, frame, job);
           if (!missingLastFrameError) {
             delete finishedTask.missingLastFrame;
@@ -2378,7 +2391,12 @@ export class GenerationService {
           });
         };
         const live = next.nodes.find(n => n.id === (task.resultNodeId ?? task.nodeId));
-        if (job.historyOnly) return finishTask('VERSION_CONFLICT');
+        if (job.historyOnly)
+          return finishTask(
+            this.store.permitsBackgroundWrite(task.jobWriteRevision ?? 'initial')
+              ? 'VERSION_CONFLICT'
+              : 'BACKGROUND_PAUSED',
+          );
         if (
           job.agentOrigin !== undefined &&
           live &&

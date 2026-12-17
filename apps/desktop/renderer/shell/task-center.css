@@ -132,3 +132,38 @@
 .task-record [data-action='approve']:hover {
   filter: brightness(0.9);
 }
+
+.task-policy {
+  padding: 8px 14px 12px;
+  border-bottom: 1px solid var(--ok-border);
+}
+.task-policy button {
+  gap: 8px;
+  margin-left: -8px;
+  font-weight: 600;
+}
+.task-policy small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.task-policy i {
+  width: 28px;
+  border-radius: 12px;
+  background: var(--ok-shell-text-secondary);
+  padding: 3px;
+}
+.task-policy i::after {
+  content: '';
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ok-shell-panel);
+}
+.task-policy [aria-checked='true'] i {
+  background: var(--ok-primary);
+}
+.task-policy [aria-checked='true'] i::after {
+  margin-left: auto;
+}

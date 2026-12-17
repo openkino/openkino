@@ -22,7 +22,8 @@ import type {
   TextDraftInput,
 } from '../../../../packages/shared/ipc/types';
 import { assertCanvasHistoryTransition, type CanvasHistoryProtection } from './canvas-edit-history-guard';
-import { notCommitted } from '../../../../packages/shared/ipc/agent-tool-errors';
+import type { BackgroundWrites } from '../../../../packages/shared/ipc/project-activity';
+import { notCommitted, ToolRecoveryError } from '../../../../packages/shared/ipc/agent-tool-errors';
 import { ProjectRuntimeRegistry } from './project-runtime';
 
 type WriteOptions = { backupValue?: unknown; beforePublish?: () => void };
@@ -432,18 +433,121 @@ export class ProjectStore {
 
   private selections = new AsyncLocalStorage<{ currentId: string }>();
 
-  private readonly turnWrites = new AsyncLocalStorage<{ id: string; instance: symbol; validate: () => void }>();
+  // Independent of project queues: a pause must be able to invalidate an
+  // admitted writer that has not yet reached the primary rename.
+  private policy: BackgroundWrites = { paused: false, revision: 'initial' };
+
+  private changingPolicy = false;
+
+  get backgroundWrites(): BackgroundWrites {
+    return { ...this.policy };
+  }
+
+  private get pauseMarker() {
+    return path.join(this.root, 'background-writes.paused');
+  }
+
+  private async loadBackgroundWrites() {
+    const file = path.join(this.root, 'background-writes.json');
+    const files = await fs.readdir(this.root);
+    try {
+      if (files.includes(path.basename(this.pauseMarker))) throw Error('Incomplete pause');
+      const value = JSON.parse(await fs.readFile(file, 'utf8'));
+      if (
+        typeof value?.paused !== 'boolean' ||
+        typeof value.revision !== 'string' ||
+        !/^[a-f0-9-]{36}$/.test(value.revision)
+      )
+        throw Error('Invalid background write policy');
+      this.policy = { paused: value.paused, revision: value.revision };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT' && !files.includes('background-writes.json.bak')) return;
+      // An older enabled backup must never silently reactivate writes.
+      this.policy = { paused: true, revision: randomUUID() };
+      this.recoveryWarnings.push('Background writes paused. Check the task center before resuming.');
+    }
+  }
+
+  async setBackgroundWrites(request: BackgroundWrites, validate: () => void) {
+    validate();
+    if (
+      this.changingPolicy ||
+      typeof request?.paused !== 'boolean' ||
+      request.revision !== this.policy.revision ||
+      this.policy.paused === request.paused
+    )
+      throw Error('Background write setting changed. Refresh before continuing.');
+    const next = { paused: request.paused, revision: randomUUID() };
+    this.changingPolicy = true;
+    try {
+      await this.persist(path.join(this.root, 'background-writes.json'), next, { beforePublish: validate });
+      // A stale marker is safe after a crash. Only an explicit, durable
+      // resume may remove the interlock after a failed primary write.
+      if (!next.paused) await fs.rm(this.pauseMarker, { force: true });
+      this.policy = next;
+    } catch (error) {
+      if (next.paused) {
+        validate();
+        this.policy = next;
+        try {
+          await this.persist(this.pauseMarker, next);
+        } catch {
+          // Even a completely unwritable volume cannot let in-flight writes
+          // through. Do not promise that this pause will survive a restart.
+          this.policy = { ...next, sessionOnly: true };
+        }
+      }
+      throw error;
+    } finally {
+      this.changingPolicy = false;
+    }
+  }
+
+  permitsBackgroundWrite(revision: string) {
+    return !this.changingPolicy && !this.policy.paused && this.policy.revision === revision;
+  }
+
+  assertBackgroundWrite(revision: string) {
+    if (!this.permitsBackgroundWrite(revision))
+      throw new ToolRecoveryError(
+        'PERMISSION_CHANGED',
+        'Background writes paused or authorization expired. Check the receipt and request new authorization.',
+      );
+  }
+
+  private readonly turnWrites = new AsyncLocalStorage<{
+    id: string;
+    instance: symbol;
+    validate: () => void;
+    scoped: boolean;
+  }>();
+
+  /** Narrow an existing turn or a window binding. This guard cannot turn
+   * a foreground-only client into a background-authorized writer. */
+  withBackgroundWrites<T>(id: string, revision: string, action: () => T) {
+    const prior = this.turnWrites.getStore();
+    if (prior && prior.id !== id) throw Error('Project outside authorized turn');
+    const validate = () => {
+      prior?.validate();
+      this.assertBackgroundWrite(revision);
+    };
+    return this.turnWrites.run(
+      { id, instance: prior?.instance ?? this.runtimes.instanceId(id), validate, scoped: prior?.scoped ?? false },
+      action,
+    );
+  }
 
   withTurnWrites<T>(id: string, validate: () => void, action: () => T) {
-    return this.turnWrites.run({ id, instance: this.runtimes.instanceId(id), validate }, action);
+    return this.turnWrites.run({ id, instance: this.runtimes.instanceId(id), validate, scoped: true }, action);
   }
 
   hasTurnWriter(id: string) {
     const turn = this.turnWrites.getStore();
     if (!turn) return false;
     if (turn.id !== id) throw new Error('Project outside authorized turn');
+    if (turn.instance !== this.runtimes.instanceId(id)) throw Error('Project instance changed before writing');
     turn.validate();
-    return true;
+    return turn.scoped;
   }
 
   /** A worker can record the outcome of an admitted task after its turn
@@ -731,6 +835,7 @@ export class ProjectStore {
 
   async initialize(firstProjectName = '我的第一个项目'): Promise<Project> {
     await fs.mkdir(this.assetDirectory, { recursive: true });
+    await this.loadBackgroundWrites();
     await fs.mkdir(path.join(this.root, 'projects'), { recursive: true });
     const files = (await fs.readdir(path.join(this.root, 'projects'))).filter(f => f.endsWith('.json'));
     for (const file of files) {
@@ -1099,8 +1204,9 @@ export class ProjectStore {
     });
   }
 
-  async create(name: string): Promise<Project> {
+  async create(name: string, validate?: () => void): Promise<Project> {
     return this.enqueue(async () => {
+      validate?.();
       const baseName = name.trim() || '未命名项目';
       const existingNames = new Set([...this.projects.values()].map(project => project.name));
       let uniqueName = baseName;
@@ -1108,7 +1214,7 @@ export class ProjectStore {
         uniqueName = `${baseName} ${suffix}`;
       }
       const p = createProject(uniqueName);
-      await this.persistProject(p);
+      await this.persistProject(p, { beforePublish: validate });
       this.projects.set(p.id, p);
       await this.persist(path.join(this.root, 'state.json'), {
         ...this.appState,
@@ -1164,7 +1270,13 @@ export class ProjectStore {
   ): Promise<Project> {
     // Capture identity before queuing. An old request behind trash + restore
     // must never apply to the replacement, even if it has the same project ID.
-    this.hasTurnWriter(id);
+    try {
+      this.hasTurnWriter(id);
+    } catch (error) {
+      // This request never entered the queue. A later failure after the
+      // primary rename must still be reconciled from its commit proof.
+      throw notCommitted(error);
+    }
     const instanceId = this.runtimes.instanceId(id);
     return this.withWriter(id, instanceId, () => this.commitUpdate(id, operation, onCommit, mode));
   }

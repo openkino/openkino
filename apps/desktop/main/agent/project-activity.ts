@@ -67,6 +67,10 @@ export class ProjectActivityCenter {
     });
   }
 
+  policyChanged() {
+    this.publish(null);
+  }
+
   reset() {
     for (const scope of this.scopes.values()) scope.detach();
     this.scopes.clear();
@@ -177,7 +181,13 @@ export class ProjectActivityCenter {
       for (const turn of scope.turns.values()) {
         const state = this.agent.activityState({ projectId: project.id, chatId: turn.chatId, turnId: turn.turnId });
         if (!state && (turn.status === 'running' || turn.status === 'waiting_user')) continue;
-        turns.push({ ...turn, waitIds: [...turn.waitIds], cards: state?.cards ?? [], canStop: !!state?.write });
+        turns.push({
+          ...turn,
+          readOnly: turn.readOnly || state?.write === false,
+          waitIds: [...turn.waitIds],
+          cards: state?.cards ?? [],
+          canStop: !!state?.write,
+        });
       }
       if (!turns.length && !jobs.length) continue;
       result.push({

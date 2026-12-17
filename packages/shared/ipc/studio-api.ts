@@ -256,6 +256,8 @@ export function createStudioApi(
     getLoginItem: () => invoke('getLoginItem'),
     setLoginItem: (openAtLogin: boolean) => invoke('setLoginItem', openAtLogin),
     projectActivity,
+    getBackgroundWrites: () => invoke('activity:policy'),
+    setBackgroundWrites: input => invoke('activity:setPolicy', input),
     listProjectActivity: async () => {
       const { generation: current, projects }: { generation: number; projects: ProjectActivity[] } =
         await invoke('activity:list');

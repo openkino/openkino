@@ -2679,6 +2679,7 @@ export class CanvasAgentTools {
     args: any,
     approvedRevision?: number,
   ) {
+    this.options.store.hasTurnWriter(context.projectId);
     const grant = this.grant(session, context);
     const local =
       name === 'canvas_media_operation' ||
@@ -3547,7 +3548,14 @@ export class CanvasAgentTools {
       ids.map(id => {
         const task = this.options.store.snapshot(projectId).tasks.find(t => t.id === id);
         if (!task || !this.canReadTask(task)) throw new Error('Task not found in bound project');
-        return { id: task.id, status: task.status, progress: task.progress };
+        // Completion alone does not mean the result was applied to the canvas.
+        // Do not disclose prompts, media paths, or results to a sleeping client.
+        return {
+          id: task.id,
+          status: task.status,
+          progress: task.progress,
+          ...(task.writeConflict ? { writeConflict: task.writeConflict } : {}),
+        };
       });
     const initial = read();
     if (query.waitMs && initial.some(t => ['queued', 'running', 'uploading'].includes(t.status))) {

@@ -5,10 +5,11 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
+import { set } from './pause-desktop.mjs';
 import { fixture } from './activity-fixture.mjs';
 import { profile, run, timeout, read, ok, body } from './offline-desktop.mjs';
 
-const writes = ['writeOK', 'writeFailure', 'writeRevoke'];
+const writes = ['writeOK', 'writeFailure', 'writeRevoke', 'writePolicy'];
 const checks = [
   'account',
   'revoke',
@@ -277,6 +278,11 @@ async function exercise({ spec, env, root, X, Y, record, main, draw, payment, fi
           .slice(record.start)
           .some(e => ['decision', 'activityActed', 'createRequest', 'accepted'].includes(e.type)),
       );
+      if (v === 'writePolicy') {
+        record.paused = await set(page, root, true);
+        await draw('paused');
+        record.resumed = await set(page, root, false);
+      }
       if (v === 'writeRevoke') await main('restrict', { identity, access: 'read' });
     } finally {
       await main('resume', 'savingAnswer');
@@ -292,7 +298,7 @@ async function exercise({ spec, env, root, X, Y, record, main, draw, payment, fi
       await until('cancelSaved', chatId);
       assert.equal(record.operation.error, true);
       assert.equal((await disk(X)).cards[0].state, 'cancelled');
-      if (v === 'writeRevoke') assert.equal(record.operation.data.code, 'PERMISSION_CHANGED');
+      if (v === 'writeRevoke' || v === 'writePolicy') assert.equal(record.operation.data.code, 'PERMISSION_CHANGED');
     }
     await reject(request);
     record.finalHolders = await holders();
@@ -431,7 +437,15 @@ function check(r) {
   const accepted = rows('accepted');
   const approvals = rows('decision').filter(e => e.state === 'approved');
   const requests = rows('createRequest');
-  if (variant === 'writeRevoke') {
+  if (variant === 'writePolicy') {
+    assert.deepEqual(
+      rows('writePolicy').map(e => e.paused),
+      [true, false],
+    );
+    assert.equal(r.latest.find(p => p.projectId === r.X.projectId).turns[0].readOnly, true);
+    assert.deepEqual(r.latest.find(p => p.projectId === r.X.projectId).turns[0].cards, []);
+  }
+  if (variant === 'writeRevoke' || variant === 'writePolicy') {
     // The append was already in flight at revocation. Its cancellation
     // follows it in the transcript. No success acknowledgment or order.
     assert.deepEqual(
@@ -444,7 +458,8 @@ function check(r) {
   assert.equal(accepted.length, Number(passed));
   assert.equal(
     rows('activityRefused').length,
-    r.rejections.length + Number(reset || ['params', 'price', 'writeFailure', 'writeRevoke'].includes(variant)),
+    r.rejections.length +
+      Number(reset || ['params', 'price', 'writeFailure', 'writeRevoke', 'writePolicy'].includes(variant)),
   );
   assert.equal(rows('activityActed').length, Number(passed || ['expired', 'decline'].includes(variant)));
   assert.ok(r.rejections.length);

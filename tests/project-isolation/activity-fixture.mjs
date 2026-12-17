@@ -233,7 +233,7 @@ export async function fixture(spec, root, env, exercise) {
     if (!enabled) await page.evaluate(() => window.studio.saveTurnWebhook({ enabled: false }));
     record.webhook = await page.evaluate(() => window.studio.getTurnWebhook());
     assert.deepEqual(record.webhook, { enabled, configured: true });
-    const X = (record.X = await probe('A', ui || ['later', 'off'].includes(variant), ui));
+    const X = (record.X = await probe('A', ui || spec.group === 'T18' || ['later', 'off'].includes(variant), ui));
     if (ui) {
       const tx = await model(app, X.chatId);
       endpoints.push(tx);

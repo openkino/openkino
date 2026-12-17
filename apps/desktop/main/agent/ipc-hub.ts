@@ -1360,6 +1360,21 @@ export function createAgentChatService({
         turn => turn.projectId === projectId && !turn.grant?.signal.aborted,
       );
     },
+    pauseBackgroundWrites() {
+      for (const turn of [...admitting.values(), ...activeTurns.values()]) {
+        turn.grant?.restrictToRead();
+        approvals.cancelForAccess(turn.chatId, turn.turnId);
+        const record = turns.get(turn.chatId);
+        if (record?.turnId === turn.turnId && activeTurns.has(turn.chatId))
+          emitActivity({
+            projectId: turn.projectId,
+            chatId: turn.chatId,
+            turnId: turn.turnId,
+            status: 'restricted',
+            startedAt: record.startedAt,
+          });
+      }
+    },
     revokeAccountTurns() {
       for (const turn of [...admitting.values(), ...activeTurns.values()]) {
         approvals.cancelForAccess(turn.chatId, turn.turnId);

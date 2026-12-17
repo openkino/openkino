@@ -82,6 +82,9 @@ export function gatewayFetch(port, mode, at, record) {
       await at('receive', signal, { written: head.length, size: body.size });
       const response = Buffer.concat([head, await download(head.length)]);
       assert.equal(response.byteLength, body.size);
+      const sha = createHash('sha256').update(response).digest('hex');
+      assert.equal(sha, body.sha);
+      record('received', { requestId, size: response.length, sha });
       return new Response(response, { headers: { 'Content-Type': 'image/png' } });
     }
     assert.equal(hostname, 'desktop.openkino.app');

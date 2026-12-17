@@ -167,6 +167,8 @@ export class TimelineExport {
 
   private readonly subject: string;
 
+  private readonly writeRevision: string;
+
   constructor(
     private readonly store: ProjectStore,
     private readonly film: Renderer,
@@ -176,6 +178,7 @@ export class TimelineExport {
     private readonly drafting: (id: string) => boolean,
     private readonly currentAccount: () => { id?: string; epoch: number } = () => ({ epoch: 0 }),
   ) {
+    this.writeRevision = store.backgroundWrites.revision;
     access?.validate();
     this.filmId = timelineInputs(store.get(projectId), nodeId).filmId;
     this.pin = store.pinFilm(projectId, this.filmId);
@@ -190,6 +193,7 @@ export class TimelineExport {
   private check(write = false) {
     this.access?.validate();
     this.pin.validate(write);
+    if (write) this.store.assertBackgroundWrite(this.writeRevision);
     const account = this.currentAccount();
     if (this.epoch !== account.epoch || this.account !== hash([this.instance, account.id]))
       throw new ToolRecoveryError('PERMISSION_CHANGED', 'The local account changed during export.');

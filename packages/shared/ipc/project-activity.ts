@@ -1,5 +1,7 @@
 import type { GenerationTask } from './types';
 
+export type BackgroundWrites = { paused: boolean; revision: string; sessionOnly?: true };
+
 /** Invalidations have no task data or authorization. A scope lasts only for
  * the current desktop account and project instance. */
 export type ActivitySignal = { instanceId: string; eventId: string; sequence: number };

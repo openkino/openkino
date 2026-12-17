@@ -34,7 +34,18 @@ export const shellMessages = {
   'desktop.activity.form': ['Open the original chat to reply'],
   'desktop.activity.loading': ['Checking tasks…'],
   'desktop.activity.close': ['Close task center'],
-  'desktop.activity.waits': ['Requests'],
+  'desktop.activity.waits': ['Requests so far'],
+  'desktop.activity.held': ['Completed · Saved in History · background writes were paused'],
+  'desktop.activity.pause': ['Pause background writes'],
+  'desktop.activity.policy': [
+    'Applies to all projects. Pauses Agent edits, new generation requests and export publishing. You can keep editing.',
+  ],
+  'desktop.activity.temporary': [
+    'Paused for this session only. The setting could not be saved. Check storage before restarting.',
+  ],
+  'desktop.activity.paused': [
+    'Paused across all projects. Accepted jobs stay in History. You can edit and check receipts. Resuming requires fresh authorization for new work.',
+  ],
   'desktop.activity.authorize': ['Authorization required'],
   'desktop.shell.home': ['Home'],
   'desktop.shell.openProjects': ['Open projects'],

@@ -241,6 +241,12 @@ globalThis.installRoutingObserver = ({
     if (!name.startsWith('studio:activity:')) return register(name, handler);
     return register(name, async (event, ...args) => {
       if (!ledger.activity) return handler(event, ...args);
+      if (name === 'studio:activity:policy') return handler(event, ...args);
+      if (name === 'studio:activity:setPolicy') {
+        const result = await handler(event, ...args);
+        log('writePolicy', store().backgroundWrites);
+        return result;
+      }
       const [input] = args;
       if (input) log('activityAction', input);
       try {
@@ -480,6 +486,10 @@ globalThis.installRoutingObserver = ({
   }
   const rename = fs.promises.rename;
   fs.promises.rename = async function (from, to) {
+    if (ledger.failPolicy && to === path.join(root, 'background-writes.json')) {
+      log('policyIO');
+      throw Object.assign(Error('Synthetic policy I/O failure'), { code: 'EIO' });
+    }
     await rename.call(this, from, to);
     if (typeof to !== 'string') return;
     if (rendering && path.dirname(to) === path.join(root, 'export-receipts') && to.endsWith('.json')) {

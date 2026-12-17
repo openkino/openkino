@@ -107,9 +107,11 @@ export async function platform(id) {
       return send({ requestId, size: bytes.length, sha: digest(bytes) });
     }
     assert.equal(req.url, '/download');
-    log('download', { requestId, offset: body.offset });
     const half = Math.floor(bytes.length / 2);
-    res.end(body.offset === 0 ? bytes.subarray(0, half) : bytes.subarray(half));
+    assert.ok(body.offset === 0 || body.offset === half);
+    const chunk = bytes.subarray(body.offset, body.offset === 0 ? half : bytes.length);
+    log('download', { requestId, offset: body.offset, size: chunk.length, sha: digest(chunk) });
+    res.end(chunk);
   }
 
   const server = createServer((req, res) => {

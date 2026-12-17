@@ -248,6 +248,8 @@ export interface GenerationTask {
   targetFingerprint?: string;
   /** Local admission identity. Never use a copied task to authorize a different installation or restore. */
   jobInstance?: string;
+  /** Scope of the admitted result. Old jobs cannot publish after a pause. */
+  jobWriteRevision?: string;
   /** Opaque, instance-specific account binding established before any job can be claimed. */
   jobPrincipal?: string;
   /** Independent from presentation status: interrupted can be safe to claim or unsafe to resend. */
@@ -275,7 +277,7 @@ export interface GenerationTask {
   /** Text results live in the task document; they are not media files. */
   resultText?: string;
   /** Generated result retained in history without changing its target. */
-  writeConflict?: 'VERSION_CONFLICT' | 'DRAFT_CONFLICT';
+  writeConflict?: 'VERSION_CONFLICT' | 'DRAFT_CONFLICT' | 'BACKGROUND_PAUSED';
   providerRequestId?: string;
   /** Video primary output was saved, but its requested last-frame image failed to fetch and can be recovered separately. */
   missingLastFrame?: boolean;
@@ -642,6 +644,8 @@ export interface NativeAPI {
   setLoginItem(openAtLogin: boolean): Promise<import('./desktop-diagnostics').LoginItemStatus>;
   /** Advertised only by task-center capable desktop windows. Authorization stays in the main process. */
   readonly projectActivity: boolean;
+  getBackgroundWrites(): Promise<import('./project-activity').BackgroundWrites>;
+  setBackgroundWrites(input: import('./project-activity').BackgroundWrites): Promise<void>;
   listProjectActivity(): Promise<import('./project-activity').ProjectActivity[]>;
   onProjectActivity(callback: (signal: import('./project-activity').ActivitySignal | null) => void): () => void;
   actOnProjectActivity(input: import('./project-activity').ActivityAction): Promise<void>;
