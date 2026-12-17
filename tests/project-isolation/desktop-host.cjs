@@ -366,6 +366,10 @@ globalThis.installRoutingObserver = ({
   const fakeGateway = net.fetch;
   net.fetch = globalThis.fetch = async (url, init) => {
     const { pathname } = new URL(url);
+    if (ledger.syntheticPort) {
+      const response = require('./synthetic-fetch.cjs')(ledger.syntheticPort, url, init);
+      if (response) return response;
+    }
     if (new URL(url).origin === 'https://activity.invalid') {
       assert.equal(ledger.activity, true);
       const message = JSON.parse(init.body);
@@ -436,7 +440,7 @@ globalThis.installRoutingObserver = ({
       return await worker.apply(this, args);
     } finally {
       log('workerFinished', { projectId: args[0] });
-      if (orders) log('completed-' + args[1].id);
+      if (orders || ledger.syntheticPort) log('completed-' + args[1].id);
     }
   };
   const card = ApprovalBridge.prototype.request;
@@ -498,6 +502,14 @@ globalThis.installRoutingObserver = ({
   }
   const originalDialog = electron.dialog.showMessageBox;
   electron.dialog.showMessageBox = async (win, options) => {
+    if (ledger.syntheticPort && options.type === 'warning') {
+      assert.equal(options.defaultId, 0);
+      assert.equal(options.cancelId, 0);
+      assert.match(options.detail, /9 credits/);
+      assert.equal(win.isFocused(), false);
+      log('syntheticConfirmation');
+      return { response: 1 };
+    }
     if (rendering && options.buttons?.[1] === 'Publish this export') {
       assert.ok(ledger.recovery);
       const { projectId, nodeId, exportId, base, digest, choices } = ledger.recovery;
@@ -887,11 +899,11 @@ globalThis.installRoutingObserver = ({
           log('render', {
             jobId: job.id,
             rev: digest(path.join(dir, 'film.html')).slice(0, 16),
-            ...(orders
+            ...(orders || ledger.syntheticPort
               ? {
                   sources: fs
                     .readdirSync(path.join(dir, 'assets'))
-                    .filter(name => name.endsWith('.png'))
+                    .filter(name => name.endsWith(orders ? '.png' : '.mp4'))
                     .map(name => digest(path.join(dir, 'assets', name))),
                 }
               : { probe: digest(path.join(dir, 'assets', 'probe.png')) }),

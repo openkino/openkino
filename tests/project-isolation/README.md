@@ -189,3 +189,18 @@ node tests/project-isolation/ci.mjs desktop win32 x64
 Use `darwin x64`, `darwin arm64` or `linux x64` on the matching native host. Omit the last two commands on Linux. The desktop check uses fresh private profiles and verifies the Electron binary, PID, architecture and clean exit on every launch. It runs T01 a–d five times each, T01-queued once and both pause cases, including a restart. Window activation is intercepted. The model and provider are offline.
 
 These checks do not exercise installers, packaged startup, real providers, OS focus, notifications or the full rendering and manual suites. The separate Apple Silicon packaging job remains in place. The Windows ZIP script uses macOS tools for cross-packaging. The Intel app needs media and agent-browser resources whose preparation scripts currently require arm64. Linux has no new distribution target.
+
+## End-to-end recovery, load and output review
+
+Use a disposable account with the offline desktop build and the same local media tools as the export cases. Keep the development server disabled. Each desktop checks its private profile before taking the single-instance lock. Services bind dynamically to loopback, and headless Chrome can reach only the launching Studio or render process's own listeners.
+
+```sh
+mkdir -p tmp
+OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/orders-desktop.mjs
+node tests/project-isolation/resources.mjs
+OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/synthesis-desktop.mjs tmp/media-review
+```
+
+- S01 keeps a synthetic provider alive while its desktop exits at recorded checkpoints. The three source IDs are required in the same assembly request in both scenarios. With no third asset the editor must reject that input and leave the project unchanged.
+- S02 exercises the production runtime and local text queue in disposable Node processes. The idle interval changes from 60 seconds to 50 milliseconds only in the test. After each batch, the test checks both the live store's registrations and weak references to retired objects. A scripted adapter holds the single compute slot until the competing project's manual edit reaches disk.
+- S03 requires an unused output directory below `tmp/`. For each case, compare the six synthetic clips in `sources/` with `mapping.tsv`, `evidence.json` and the published MP4 files. Verify A1, A2, A3 at 360, 480, 600 Hz. The two-project case also publishes B1, B2, B3 at 720, 840, 960 Hz. Every segment lasts two seconds. The provider returns clips in order 3, 1, 2 while the canvas places them in reverse spatial order. Check the foreground project's selection and draft before, during and after publication. Automated decoding leaves manual review pending.
