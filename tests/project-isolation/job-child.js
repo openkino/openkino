@@ -1,4 +1,5 @@
 // A real application service host without Electron, credentials or live providers.
+import { stopAtCheckpoint } from './fixture-process';
 import assert from 'node:assert/strict';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { promises as fs, writeFileSync } from 'node:fs';
@@ -41,7 +42,7 @@ const report = extra =>
   writeFileSync(join(root, mode + '.json'), JSON.stringify({ id, mode, pid: process.pid, events, ...extra }));
 const stop = (point, data = {}) => {
   report({ point, ...data });
-  process.kill(process.pid, 'SIGKILL');
+  stopAtCheckpoint();
 };
 const store = new ProjectStore(root);
 const runFor = (project, action) => turnContext.run(project, action);

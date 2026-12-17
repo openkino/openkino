@@ -1,8 +1,8 @@
 import { beforeAll, afterAll, it, expect } from 'vitest';
-import { execFile } from 'node:child_process';
+import { disposeProfile, fixtureProcess, stoppedExit } from './fixture-process';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import sharp from 'sharp';
 import { build } from 'esbuild';
 import design from './pr5.json';
@@ -25,7 +25,7 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => {
-  if (directory) await fs.rm(directory, { recursive: true, force: true });
+  if (directory) await disposeProfile(directory);
 });
 const phases = {
   T10: ['startJob', 'injectAtBoundary', 'settle', 'inspectLedger'],
@@ -53,26 +53,15 @@ const termination = {
 const read = async (root, name) => JSON.parse(await fs.readFile(join(root, name + '.json'), 'utf8'));
 
 async function run(root, server, id, mode, extra = '') {
-  const exit = await new Promise((done, reject) =>
-    execFile(
-      process.execPath,
-      [join(directory, 'child.cjs'), root, String(server.port), id, mode, extra],
-      {
-        env: {
-          PATH: process.env.PATH,
-          HOME: root,
-          TMPDIR: root,
-          USERPROFILE: root,
-          NODE_PATH: resolve('node_modules'),
-        },
-        timeout: deadline * 2,
-      },
-      (err, stdout, stderr) =>
-        err && !err.signal && !err.code ? reject(Error(stderr)) : done(err?.signal ?? err?.code ?? 0),
-    ),
+  const processResult = await fixtureProcess(
+    join(directory, 'child.cjs'),
+    root,
+    [String(server.port), id, mode, extra],
+    deadline * 2,
   );
   const detail = await read(root, mode);
-  return { ...detail, exit, ledgerLength: server.ledger.length };
+  expect(detail.pid).toBe(processResult.pid);
+  return { ...detail, ...processResult, ledgerLength: server.ledger.length };
 }
 
 async function cold(root, server) {
@@ -427,7 +416,7 @@ for (const row of design.cases)
           trace.runs.push(result);
           expect(result.id).toBe(id);
           const stop = mode === 'start' && termination[id];
-          expect(result.exit, result.error).toBe(stop ? 'SIGKILL' : 0);
+          expect(result.exit, result.error).toBe(stop ? stoppedExit : 0);
           if (stop) expect(result.point).toBe(stop);
         }
         expect(new Set(trace.runs.map(r => r.pid)).size).toBe(modes.length);
@@ -436,7 +425,7 @@ for (const row of design.cases)
       } finally {
         if (process.env.OPENKINO_TEST_EVIDENCE === '1') console.log(JSON.stringify(trace));
         await server.close();
-        await fs.rm(root, { recursive: true, force: true });
+        await disposeProfile(root);
       }
     },
     deadline * 6,
@@ -460,7 +449,7 @@ for (const [id, extra, point] of [
         for (const mode of ['start', 'restart']) {
           const runResult = await run(root, server, id, mode, extra);
           trace.runs.push(runResult);
-          expect(runResult.exit, runResult.error).toBe(mode === 'start' && point ? 'SIGKILL' : 0);
+          expect(runResult.exit, runResult.error).toBe(mode === 'start' && point ? stoppedExit : 0);
           if (mode === 'start' && point) expect(runResult.point).toBe(point);
         }
         const [first, last] = trace.runs;
@@ -504,7 +493,7 @@ for (const [id, extra, point] of [
       } finally {
         if (process.env.OPENKINO_TEST_EVIDENCE === '1') console.log(JSON.stringify(trace));
         await server.close();
-        await fs.rm(root, { recursive: true, force: true });
+        await disposeProfile(root);
       }
     },
     deadline * 5,
@@ -558,7 +547,7 @@ for (const scenario of [
         for (const mode of ['start', 'restart']) {
           const processResult = await run(root, server, id, mode, 'prod-' + scenario);
           trace.runs.push(processResult);
-          expect(processResult.exit, processResult.error).toBe(mode === 'start' && reason ? 'SIGKILL' : 0);
+          expect(processResult.exit, processResult.error).toBe(mode === 'start' && reason ? stoppedExit : 0);
           if (mode === 'start' && reason) {
             expect(processResult.point).toBe(reason);
             if (scenario === 'tamper') {
@@ -729,7 +718,7 @@ for (const scenario of [
       } finally {
         if (process.env.OPENKINO_TEST_EVIDENCE === '1') console.log(JSON.stringify(trace));
         await server.close();
-        await fs.rm(root, { recursive: true, force: true });
+        await disposeProfile(root);
       }
     },
     deadline * 5,

@@ -1,6 +1,7 @@
+import { disposeProfile } from './fixture-process.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { model, profile, read, run, ok } from './offline-desktop.mjs';
 import { exercise, probes } from './probe-trace.mjs';
@@ -120,7 +121,7 @@ async function launch(spec, round) {
     });
     console.log(JSON.stringify(record));
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await disposeProfile(root);
   }
 }
 

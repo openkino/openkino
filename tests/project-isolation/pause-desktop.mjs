@@ -1,6 +1,7 @@
+import { disposeProfile } from './fixture-process.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { body, ok, profile, run, model, read, timeout } from './offline-desktop.mjs';
 import { fixture } from './activity-fixture.mjs';
@@ -303,7 +304,7 @@ if (import.meta.main) {
       if (record) console.error('failed checks', JSON.stringify(record));
       throw error;
     } finally {
-      await rm(root, { force: true, recursive: true });
+      await disposeProfile(root);
     }
   }
 }

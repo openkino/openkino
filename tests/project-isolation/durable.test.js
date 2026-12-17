@@ -1,5 +1,5 @@
 import { beforeAll, afterAll, it, expect } from 'vitest';
-import { execFile } from 'node:child_process';
+import { disposeProfile, fixtureProcess, stoppedExit } from './fixture-process';
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -30,7 +30,7 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => {
-  if (directory) await fs.rm(directory, { recursive: true, force: true });
+  if (directory) await disposeProfile(directory);
 });
 const phases = {
   D01: ['stageBeforeCommit', 'terminate', 'restartTwice'],
@@ -40,31 +40,14 @@ const phases = {
 };
 
 async function child(root, id, mode, terminate = false) {
-  const exit = await new Promise((resolve, reject) => {
-    execFile(
-      process.execPath,
-      [path.join(directory, 'child.cjs'), root, id, mode],
-      {
-        env: {
-          PATH: process.env.PATH,
-          HOME: root,
-          TMPDIR: root,
-          USERPROFILE: root,
-          NODE_PATH: path.resolve('node_modules'),
-        },
-        timeout: deadline,
-      },
-      (error, stdout, stderr) => {
-        if (error && error.signal !== 'SIGKILL') return reject(Error(stderr || error.message));
-        resolve(error?.signal ?? 0);
-      },
-    );
-  });
-  expect(exit).toBe(terminate ? 'SIGKILL' : 0);
+  const outcome = await fixtureProcess(path.join(directory, 'child.cjs'), root, [id, mode], deadline);
+  expect(outcome.exit).toBe(terminate ? stoppedExit : 0);
+  expect(outcome.stopped).toBe(terminate);
   const event = JSON.parse(await fs.readFile(path.join(root, mode + '.json'), 'utf8'));
   expect(event.id).toBe(id);
   if (terminate) expect(event.point).toBe(mode);
-  return { ...event, exit };
+  expect(event.pid).toBe(outcome.pid);
+  return { ...event, ...outcome };
 }
 
 async function inject(root, id, probe, store, variant) {
@@ -279,7 +262,7 @@ it.each(design.cases.filter(c => c.group.startsWith('D')))(
       expect(global).toEqual(design.globalExpect);
       expect(facts).toEqual(spec.expect);
     } finally {
-      await fs.rm(root, { recursive: true, force: true });
+      await disposeProfile(root);
     }
   },
   deadline * 4,

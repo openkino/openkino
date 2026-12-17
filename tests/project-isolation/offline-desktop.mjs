@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { watch } from 'node:fs';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { profileEnv } from './fixture-process.js';
 import design from './pr1.json' with { type: 'json' };
 
 const timeout = design.fixture.deadlineMs.desktopStep;
@@ -101,9 +102,7 @@ async function run(root, headless, test, legacy = false) {
     env: {
       PATH: '/usr/bin:/bin',
       OPENFILM_LIBRARY_URL: '',
-      HOME: root,
-      TMPDIR: root,
-      USERPROFILE: root,
+      ...profileEnv(root),
       STUDIO_EXTERNAL_CONTROL: '1',
       STUDIO_DATA_DIR: root,
       OPENKINO_E2E_SESSION_FILE: path.join(root, 'session.json'),
@@ -153,6 +152,21 @@ async function run(root, headless, test, legacy = false) {
   let result;
   try {
     assert.equal(await app.evaluate(() => globalThis.routing.ready()), path.join(root, 'electron'));
+    const runtime = await app.evaluate(({ app }) => ({
+      pid: process.pid,
+      platform: process.platform,
+      arch: process.arch,
+      version: process.versions.electron,
+      packaged: app.isPackaged,
+    }));
+    assert.deepEqual(runtime, {
+      pid,
+      platform: process.platform,
+      arch: process.arch,
+      version: (await read('package.json')).devDependencies.electron,
+      packaged: false,
+    });
+    if (process.env.OPENKINO_TEST_EVIDENCE === '1') console.log(JSON.stringify({ runtime }));
     const { url, token } = await descriptor(root, pid);
     await client.connect(
       new StreamableHTTPClientTransport(new URL(url), {

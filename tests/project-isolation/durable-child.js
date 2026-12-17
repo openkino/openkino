@@ -1,5 +1,6 @@
 // This process owns just one synthetic data directory. Stop in the real
 // filesystem operation, before returning to the service under test.
+import { stopAtCheckpoint } from './fixture-process';
 import assert from 'node:assert/strict';
 import { promises as fs, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -38,7 +39,7 @@ async function run() {
   const save = () => store.saveTextDraft(id, probe.id, { base: { text: probe.text }, value: { text: 'D' } });
   const report = (detail, stop = false) => {
     writeFileSync(path.join(root, mode + '.json'), JSON.stringify({ pid: process.pid, id, mode, events, ...detail }));
-    if (stop) process.kill(process.pid, 'SIGKILL');
+    if (stop) stopAtCheckpoint();
   };
   const stop = async (point, file) => {
     const staged = await read(file);

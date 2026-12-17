@@ -1,4 +1,5 @@
 import { beforeAll, afterAll, it, vi, expect } from 'vitest';
+import { profileEnv, disposeProfile } from './fixture-process';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual, promisify } from 'node:util';
@@ -46,16 +47,14 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => {
-  if (directory) await fs.rm(directory, { recursive: true, force: true });
+  if (directory) await disposeProfile(directory);
 });
 
 async function subprocess(root, id, mode) {
   return promisify(execFile)(process.execPath, [path.join(directory, 'reader.cjs'), root, id, mode], {
     env: {
       PATH: process.env.PATH,
-      HOME: root,
-      TMPDIR: root,
-      USERPROFILE: root,
+      ...profileEnv(root),
       NODE_PATH: path.resolve('node_modules'),
     },
     timeout: deadline,
@@ -540,7 +539,7 @@ it('invalidates old in-flight writers before same-ID restore and rejects already
     await store.runtimes.close();
   } finally {
     vi.restoreAllMocks();
-    await fs.rm(root, { recursive: true, force: true });
+    await disposeProfile(root);
   }
 });
 
@@ -586,7 +585,7 @@ it('keeps a real queued write pinned until durable rename and retires it once', 
   } finally {
     finish.resolve();
     vi.restoreAllMocks();
-    await fs.rm(root, { recursive: true, force: true });
+    await disposeProfile(root);
   }
 });
 
@@ -626,7 +625,7 @@ it.each(['io', 'mismatch'])('leaves the original intact if the upgrade backup fa
     await reopen.runtimes.close();
   } finally {
     vi.restoreAllMocks();
-    await fs.rm(root, { recursive: true, force: true });
+    await disposeProfile(root);
   }
 });
 
@@ -661,7 +660,7 @@ it('releases only the registered window reference across a round trip and close'
     report({ extra: 'window', atY, returned, after, final: registry.inspect(x) });
   } finally {
     vi.restoreAllMocks();
-    await fs.rm(root, { recursive: true, force: true });
+    await disposeProfile(root);
   }
 });
 
@@ -699,6 +698,6 @@ it('fails closed on async validation and avoids recursive teardown deadlocks', a
     report({ extra: 'cleanup', outcomes, writes });
   } finally {
     vi.restoreAllMocks();
-    await fs.rm(root, { recursive: true, force: true });
+    await disposeProfile(root);
   }
 });
