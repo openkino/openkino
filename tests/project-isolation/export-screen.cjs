@@ -1,6 +1,7 @@
 // Full Chrome in headless mode has a nonzero window frame. Playwright assumes
 // the bundled headless shell has no insets. Give the offscreen content area the
 // requested viewport size too, so CDP captures all rows on macOS.
+require('./fixture-network.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const root = process.env.STUDIO_DATA_DIR;
@@ -16,6 +17,32 @@ const record = (stage, fields = {}) =>
     path.join(root, 'browser-timing.jsonl'),
     JSON.stringify({ at: Date.now(), stage, role, pid: process.pid, ...fields }) + '\n',
   );
+const { Server } = require('node:net');
+const owned = new Map();
+const start = Server.prototype.listen;
+Server.prototype.listen = function (...args) {
+  this.once('listening', () => {
+    const info = this.address();
+    if (info && typeof info !== 'string') {
+      assert.equal(info.address, '127.0.0.1');
+      assert.ok(info.port > 1024 && info.port !== 5178);
+      owned.set(info.port, this);
+      this.once('close', () => {
+        if (owned.get(info.port) === this) owned.delete(info.port);
+      });
+      record('listening', { port: info.port, host: info.address });
+    }
+  });
+  return start.apply(this, args);
+};
+const ports = () => [...owned].filter(([, server]) => server.listening).map(([port]) => port);
+const request = globalThis.fetch;
+globalThis.fetch = async (input, ...rest) => {
+  const target = new URL(input.url ?? input);
+  if (target.protocol === 'http:' && target.hostname === '127.0.0.1' && ports().includes(Number(target.port)))
+    return request(input, { ...rest[0], redirect: 'error' });
+  throw Error('Only the local fixture is available');
+};
 const processes = require('node:child_process');
 const spawn = processes.spawn;
 processes.spawn = function (file, args, options) {
@@ -95,7 +122,14 @@ const launch = chromium.launch.bind(chromium);
 chromium.launch = async options => {
   assert.equal(options.headless, true);
   record('launch');
-  const browser = await launch(options);
+  // The render worker starts its loopback HTTP server before launching
+  // Chrome. Never allow all of localhost, even for the startup probe.
+  const allowed = ports();
+  record('browserPorts', { allowed });
+  const browser = await launch({
+    ...options,
+    env: { ...(options.env ?? process.env), OPENKINO_TEST_PORTS: allowed.join(' ') },
+  });
   record('ready');
   const close = browser.close.bind(browser);
   browser.close = async (...args) => {

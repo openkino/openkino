@@ -19,7 +19,13 @@ for flag in --headless --use-mock-keychain --remote-debugging-pipe --disable-bac
   [[ " $* " = *" $flag "* ]] || exit 76
 done
 echo "headless temporary-profile loopback" >>"$HOME/browser.log"
-exec /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network-outbound (remote ip "*:*"))(allow network-outbound (remote ip "localhost:*"))' \
+profile='(version 1)(allow default)(deny network-outbound (remote ip "*:*"))'
+for port in $OPENKINO_TEST_PORTS; do
+  [[ "$port" =~ ^[1-9][0-9]{3,4}$ ]] || exit 77
+  (( port > 1024 && port <= 65535 && port != 5178 )) || exit 78
+  profile+='(allow network-outbound (remote tcp "localhost:'"$port"'"))'
+done
+exec /usr/bin/sandbox-exec -p "$profile" \
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "$@" \
   --host-resolver-rules='MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost' \
   --proxy-server=http://127.0.0.1:1 --proxy-bypass-list='127.0.0.1;localhost'

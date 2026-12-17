@@ -1,4 +1,5 @@
 // Launch the production bundle in a disposable profile without contacting providers or local CLIs.
+require('../project-isolation/fixture-network.cjs');
 const { app, BrowserWindow, ipcMain, net, safeStorage } = require('electron');
 const path = require('node:path');
 const { readFileSync, writeFileSync } = require('node:fs');
@@ -11,6 +12,10 @@ assert.equal(
   JSON.parse(readFileSync(process.env.OPENKINO_E2E_SESSION_FILE, 'utf8')).access_token,
   'offline-test-token',
 );
+assert.equal(root, process.env.HOME);
+assert.equal(root, process.env.TMPDIR);
+assert.equal(require('node:fs').realpathSync(root), root);
+if (process.env.OPENKINO_TEST_NAVIGATION !== '1') app.setActivationPolicy?.('prohibited');
 app.setPath('appData', root);
 const lock = app.requestSingleInstanceLock.bind(app);
 app.requestSingleInstanceLock = (...args) => {

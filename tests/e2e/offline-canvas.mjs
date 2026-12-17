@@ -1,17 +1,26 @@
 import { _electron, expect } from '@playwright/test';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, realpath, writeFile } from 'node:fs/promises';
+import { profileEnv } from '../project-isolation/fixture-process.js';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 export async function withOfflineCanvas(agentOpen, run) {
-  const root = await mkdtemp(path.join(tmpdir(), 'openkino-e2e-'));
+  const root = await mkdtemp(path.join(await realpath(tmpdir()), 'openkino-e2e-'));
   const session = path.join(root, 'session.json');
   await writeFile(session, JSON.stringify({ access_token: 'offline-test-token' }));
   console.log('Isolated test profile:', root);
   const app = await _electron.launch({
-    args: ['tests/e2e/offline-main.cjs', '--no-external-control'],
+    args: [
+      'tests/e2e/offline-main.cjs',
+      '--no-external-control',
+      '--use-mock-keychain',
+      '--disable-background-networking',
+    ],
     env: {
-      ...process.env,
+      PATH: process.env.PATH,
+      ...profileEnv(root),
+      OPENFILM_LIBRARY_URL: '',
+      OPENKINO_DESKTOP_DISABLE_AUTO_REGISTER: '1',
       STUDIO_HIDDEN_ACCEPTANCE: '1',
       STUDIO_EXTERNAL_CONTROL: '0',
       STUDIO_DATA_DIR: root,
