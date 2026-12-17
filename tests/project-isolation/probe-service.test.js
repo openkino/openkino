@@ -14,6 +14,18 @@ import { createDesktopControl } from '../../apps/desktop/main/agent/desktop-cont
 import { ChatStore } from '../../apps/desktop/main/agent/chat-store';
 import { ProjectTurn, routeTurnTools } from '../../apps/desktop/main/agent/project-turn';
 import { exercise, probes } from './probe-trace.mjs';
+import { electronPid } from './fixture-process';
+
+it('accepts only the launched Electron process or the Windows shell’s direct child', () => {
+  const launcher = { pid: 9188, spawnfile: 'C:\\Windows\\System32\\cmd.exe', exitCode: null, signalCode: null };
+  const runtime = { pid: 3648, ppid: launcher.pid };
+  expect(electronPid(launcher, runtime, 'win32')).toBe(runtime.pid);
+  expect(electronPid(launcher, { pid: launcher.pid, ppid: 1 }, 'darwin')).toBe(launcher.pid);
+  expect(() => electronPid(launcher, runtime, 'darwin')).toThrow();
+  expect(() => electronPid(launcher, { ...runtime, ppid: 1 }, 'win32')).toThrow();
+  expect(() => electronPid({ ...launcher, spawnfile: 'other.exe' }, runtime, 'win32')).toThrow();
+  expect(() => electronPid({ ...launcher, exitCode: 0 }, runtime, 'win32')).toThrow();
+});
 
 async function run(spec, round, fault) {
   const root = await mkdtemp(path.join(tmpdir(), 't01-'));

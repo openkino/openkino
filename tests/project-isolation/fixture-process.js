@@ -7,6 +7,21 @@ import path from 'node:path';
 
 const windows = process.platform === 'win32';
 
+// Playwright launches Electron through cmd.exe on Windows. Its ChildProcess
+// handle belongs to the shell, while the app and its MCP descriptor use the
+// Electron PID. Never infer ownership from the descriptor alone.
+export function electronPid(launcher, { pid, ppid }, platform = process.platform) {
+  assert.equal(launcher.exitCode, null);
+  assert.equal(launcher.signalCode, null);
+  assert.ok(Number.isInteger(pid) && pid > 0);
+  if (pid !== launcher.pid) {
+    assert.equal(platform, 'win32');
+    assert.equal(path.win32.basename(launcher.spawnfile).toLowerCase(), 'cmd.exe');
+    assert.equal(ppid, launcher.pid);
+  }
+  return pid;
+}
+
 export function profileEnv(root) {
   const env = { HOME: root, USERPROFILE: root, TMPDIR: root, TEMP: root, TMP: root };
   if (windows) {

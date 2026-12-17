@@ -8,7 +8,7 @@ import { watch } from 'node:fs';
 import { once } from 'node:events';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { profileEnv } from './fixture-process.js';
+import { electronPid, profileEnv } from './fixture-process.js';
 import guard from './fixture-network.cjs';
 import design from './pr1.json' with { type: 'json' };
 
@@ -152,7 +152,7 @@ async function run(root, headless, test, legacy = false) {
     }
   };
   const call = async (name, args) => ok(await raw(name, args));
-  const { pid } = child;
+  let pid = child.pid;
   let result, interrupted;
   // Only an S01 fixture may terminate the child returned by this launch.
   // A timed-out test never counts as a controlled interruption.
@@ -207,13 +207,15 @@ async function run(root, headless, test, legacy = false) {
   };
   try {
     assert.equal(await app.evaluate(() => globalThis.routing.ready()), path.join(root, 'electron'));
-    const runtime = await app.evaluate(({ app }) => ({
+    const { ppid, ...runtime } = await app.evaluate(({ app }) => ({
       pid: process.pid,
+      ppid: process.ppid,
       platform: process.platform,
       arch: process.arch,
       version: process.versions.electron,
       packaged: app.isPackaged,
     }));
+    pid = electronPid(child, { pid: runtime.pid, ppid });
     assert.deepEqual(runtime, {
       pid,
       platform: process.platform,
@@ -221,7 +223,8 @@ async function run(root, headless, test, legacy = false) {
       version: (await read('package.json')).devDependencies.electron,
       packaged: false,
     });
-    if (process.env.OPENKINO_TEST_EVIDENCE === '1') console.log(JSON.stringify({ runtime }));
+    if (process.env.OPENKINO_TEST_EVIDENCE === '1')
+      console.log(JSON.stringify({ runtime, launcherPid: child.pid, ppid }));
     const { url, token } = await descriptor(root, pid);
     const port = Number(new URL(url).port);
     assert.equal(await app.evaluate((_, port) => globalThis.routing.listens(port), port), true);
@@ -295,6 +298,9 @@ async function run(root, headless, test, legacy = false) {
           : undefined;
       if (!interrupted) await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
       if (child.exitCode === null && !child.signalCode) await new Promise(resolve => child.once('exit', resolve));
+      // cmd.exe waits for the app. Check that Electron has also exited
+      // before reporting a clean shutdown or removing the profile.
+      if (pid !== child.pid) assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
       if (process.env.OPENKINO_TEST_EVIDENCE === '1') {
         const exited = Date.now();
         console.log(JSON.stringify({ cleanup: { pid, code: child.exitCode, signal: child.signalCode, forced } }));

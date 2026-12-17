@@ -22,7 +22,7 @@ const inventory = {
   connection: 11,
   durable: 13,
   jobs: 65,
-  'probe-service': 25,
+  'probe-service': 26,
   runtime: 21,
   'turn-security': 15,
   'write-queue': 4,

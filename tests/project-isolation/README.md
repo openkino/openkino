@@ -186,7 +186,7 @@ node --use-env-proxy node_modules/electron/install.js
 node tests/project-isolation/ci.mjs desktop win32 x64
 ```
 
-Use `darwin x64`, `darwin arm64` or `linux x64` on the matching native host. Omit the last two commands on Linux. The desktop check uses fresh private profiles and verifies the Electron binary, PID, architecture and clean exit on every launch. It runs T01 a–d five times each, T01-queued once and both pause cases, including a restart. Window activation is intercepted. The model and provider are offline.
+Use `darwin x64`, `darwin arm64` or `linux x64` on the matching native host. Omit the last two commands on Linux. The desktop check uses fresh private profiles and verifies the Electron binary, PID, architecture and clean exit on every launch. When Playwright launches through `cmd.exe` on Windows, Electron must be its direct child. The check matches the Electron PID to the MCP descriptor and verifies that both processes exit. It runs T01 a–d five times each, T01-queued once and both pause cases, including a restart. Window activation is intercepted. The model and provider are offline.
 
 These checks do not exercise installers, packaged startup, real providers, OS focus, notifications or the full rendering and manual suites. The separate Apple Silicon packaging job remains in place. The Windows ZIP script uses macOS tools for cross-packaging. The Intel app needs media and agent-browser resources whose preparation scripts currently require arm64. Linux has no new distribution target.
 
