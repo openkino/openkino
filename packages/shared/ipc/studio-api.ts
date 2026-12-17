@@ -14,7 +14,11 @@ export interface StudioTransport {
 
 export function createStudioApi(
   transport: StudioTransport,
-  { desktopId, platform }: { desktopId: NativeAPI['desktopId']; platform: string },
+  {
+    desktopId,
+    platform,
+    projectActivity = false,
+  }: { desktopId: NativeAPI['desktopId']; platform: string; projectActivity?: boolean },
 ): NativeAPI {
   const invoke = (name: string, ...args: unknown[]) => transport.invoke(`studio:${name}`, ...args);
   // Keep obsolete snapshots inside the isolated preload, even if an IPC
@@ -251,6 +255,7 @@ export function createStudioApi(
     runDiagnostics: () => invoke('runDiagnostics'),
     getLoginItem: () => invoke('getLoginItem'),
     setLoginItem: (openAtLogin: boolean) => invoke('setLoginItem', openAtLogin),
+    projectActivity,
     listProjectActivity: async () => {
       const { generation: current, projects }: { generation: number; projects: ProjectActivity[] } =
         await invoke('activity:list');

@@ -45,6 +45,11 @@ export async function verifyLegacy(root, run, spec) {
     false,
     async ({ page, events, pid, port, call }) => {
       const inventory = await call('list_projects', {});
+      const surface = await page.evaluate(() => ({
+        supported: window.studio.projectActivity,
+        visible: !!document.querySelector('[data-testid="task-center-toggle"]'),
+      }));
+      assert.deepEqual(surface, { supported: !oldServer, visible: !oldServer });
       assert.equal(inventory.capabilities?.targetProjectNavigation === true, !oldServer);
       const [{ projectId, windowId }] = inventory.windows;
       const cli = oldServer ? 'dist-electron/canvas-control.cjs' : outfile;
@@ -73,7 +78,7 @@ export async function verifyLegacy(root, run, spec) {
       const facts = { implicitOpens: selection.length - 3, matchedRead: result.projectId === projectId };
       assert.deepEqual(facts, spec.expect);
       assert.ok(!all.some(e => ['commit', 'createRequest', 'nativeFocus', 'show', 'showInactive'].includes(e.type)));
-      console.log(JSON.stringify({ id: spec.id, baseline, pid, port, facts, all }));
+      console.log(JSON.stringify({ id: spec.id, baseline, pid, port, surface, facts, all }));
     },
     oldServer,
   );

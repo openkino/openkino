@@ -1408,7 +1408,7 @@ async function createStudioWindowForProject(
       // false setting on the host can also leave the macOS Agent surface stale.
       // Agent execution and file persistence remain owned by the main process.
       backgroundThrottling: true,
-      additionalArguments: [`--studio-desktop-id=${desktop.id}`],
+      additionalArguments: [`--studio-desktop-id=${desktop.id}`, '--studio-project-activity'],
     },
   });
   (webpageCards ??= createCanvasHtmlCards(dataRoot)).attachOwner(target.webContents, (guest, { projectId, nodeId }) => {

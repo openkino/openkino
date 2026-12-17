@@ -176,7 +176,7 @@ export function TabStrip({
           </div>
         )}
       </div>
-      <TaskCenter />
+      {window.studio.projectActivity && <TaskCenter />}
       {account}
       <button type='button' className='shell-tab-feedback' onClick={() => setFeedbackOpen(true)}>
         {copy.feedback}

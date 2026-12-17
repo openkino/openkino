@@ -640,6 +640,8 @@ export interface NativeAPI {
   runDiagnostics(): Promise<import('./desktop-diagnostics').DiagnosticsReport>;
   getLoginItem(): Promise<import('./desktop-diagnostics').LoginItemStatus>;
   setLoginItem(openAtLogin: boolean): Promise<import('./desktop-diagnostics').LoginItemStatus>;
+  /** Advertised only by task-center capable desktop windows. Authorization stays in the main process. */
+  readonly projectActivity: boolean;
   listProjectActivity(): Promise<import('./project-activity').ProjectActivity[]>;
   onProjectActivity(callback: (signal: import('./project-activity').ActivitySignal | null) => void): () => void;
   actOnProjectActivity(input: import('./project-activity').ActivityAction): Promise<void>;
