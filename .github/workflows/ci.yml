@@ -36,7 +36,11 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm run build
-      - run: pnpm test
+      - run: pnpm test "--exclude=tests/project-isolation/**"
+      - name: Verify host and native dependencies
+        run: node tests/project-isolation/ci.mjs native linux x64
+      - name: Project isolation services and recovery
+        run: node tests/project-isolation/ci.mjs services linux x64
 
   macos:
     name: macOS ${{ matrix.arch }}
@@ -71,8 +75,16 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check
-      - run: pnpm test
+      - run: pnpm test "--exclude=tests/project-isolation/**"
       - run: pnpm run build
+      - name: Verify host and native dependencies
+        run: node tests/project-isolation/ci.mjs native darwin ${{ matrix.arch }}
+      - name: Project isolation services and recovery
+        run: node tests/project-isolation/ci.mjs services darwin ${{ matrix.arch }}
+      - name: Install the pinned Electron binary
+        run: node --use-env-proxy node_modules/electron/install.js
+      - name: Offline Electron project switching and pause
+        run: node tests/project-isolation/ci.mjs desktop darwin ${{ matrix.arch }}
 
   # Deliberately starts with no caches or prebuilt release assets: this job
   # exercises the documented from-source setup on an Apple Silicon runner,
@@ -127,5 +139,13 @@ jobs:
       - run: pnpm prepare:film
       - run: pnpm lint
       - run: pnpm format:check
-      - run: pnpm test
+      - run: pnpm test "--exclude=tests/project-isolation/**"
       - run: pnpm run build
+      - name: Verify host and native dependencies
+        run: node tests/project-isolation/ci.mjs native win32 x64
+      - name: Project isolation services and recovery
+        run: node tests/project-isolation/ci.mjs services win32 x64
+      - name: Install the pinned Electron binary
+        run: node --use-env-proxy node_modules/electron/install.js
+      - name: Offline Electron project switching and pause
+        run: node tests/project-isolation/ci.mjs desktop win32 x64

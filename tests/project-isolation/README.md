@@ -162,3 +162,30 @@ node tests/project-isolation/export-guards.mjs policy
 ```
 
 The job harness returns a single response to the production media client. Its loopback server sends two separately logged chunks for that response to make interruption deterministic. Compare the offsets, byte counts and hashes with the received response and the independently read asset.
+
+## Native CI partitions
+
+Pull requests and pushes to main run the existing full build, then check the host and run project isolation explicitly. The ordinary CI test step passes `"--exclude=tests/project-isolation/**"` to Vitest. Local `pnpm test` still includes these files. The separate service step requires all files in the inventory, the expected test counts, the named v3 cases and all five rounds of each T01 service probe. A skipped test, a failed check or a missing record fails the job. Update the inventory in `ci.mjs` with any new service tests.
+
+| Host                                  | Service checks  | Native checks                                                             | Unpackaged Electron                           |
+| ------------------------------------- | --------------- | ------------------------------------------------------------------------- | --------------------------------------------- |
+| Ubuntu Linux x64                      | All eight files | Bundle syntax, native canvas and sharp, test FFmpeg and FFprobe           | Outside this job                              |
+| Windows x64                           | All eight files | Same as Ubuntu                                                            | T01 a–d and queued, T18 rollback and reenable |
+| Intel Mac x64 and Apple Silicon arm64 | All eight files | Same checks plus six Swift executables and the composition addon via lipo | Same as Windows                               |
+
+The service partition covers T08, R01–R06, D01–D04, T10–T13, J01–J07, T01 a–d, write queues, turn revocation, approval persistence, pause and resume. The interruption tests bind the checkpoint to the child PID and record its actual exit. Windows can report code 1 on forced termination. An ordinary error with that code fails the test.
+
+For example, use a clean Windows x64 checkout with the locked dependencies and Film prepared. The ordinary test step prepares the pinned test media. The desktop check stages a copy of the current Node executable in the ignored runtime directory. It refuses to overwrite a different runtime.
+
+```sh
+pnpm test "--exclude=tests/project-isolation/**"
+pnpm run build
+node tests/project-isolation/ci.mjs native win32 x64
+node tests/project-isolation/ci.mjs services win32 x64
+node --use-env-proxy node_modules/electron/install.js
+node tests/project-isolation/ci.mjs desktop win32 x64
+```
+
+Use `darwin x64`, `darwin arm64` or `linux x64` on the matching native host. Omit the last two commands on Linux. The desktop check uses fresh private profiles and verifies the Electron binary, PID, architecture and clean exit on every launch. It runs T01 a–d five times each, T01-queued once and both pause cases, including a restart. Window activation is intercepted. The model and provider are offline.
+
+These checks do not exercise installers, packaged startup, real providers, OS focus, notifications or the full rendering and manual suites. The separate Apple Silicon packaging job remains in place. The Windows ZIP script uses macOS tools for cross-packaging. The Intel app needs media and agent-browser resources whose preparation scripts currently require arm64. Linux has no new distribution target.
