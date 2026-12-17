@@ -5,9 +5,11 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { ElicitRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import assert from 'node:assert/strict';
 import { watch } from 'node:fs';
+import { once } from 'node:events';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { profileEnv } from './fixture-process.js';
+import guard from './fixture-network.cjs';
 import design from './pr1.json' with { type: 'json' };
 
 const timeout = design.fixture.deadlineMs.desktopStep;
@@ -32,6 +34,7 @@ async function descriptor(root, pid) {
       try {
         const info = await read(path.join(directory, 'connection.json'));
         if (info.pid !== pid) return;
+        guard.endpoint(new URL(info.url));
         assert.equal(new URL(info.url).hostname, '127.0.0.1');
         clearTimeout(timer);
         watcher.close();
@@ -119,7 +122,8 @@ async function run(root, headless, test, legacy = false) {
     return { action: 'decline' };
   });
   const ipcErrors = [];
-  app.process().stderr.on('data', chunk => {
+  const child = app.process();
+  child.stderr.on('data', chunk => {
     // Concurrent rejections can share one stderr chunk.
     ipcErrors.push(...(String(chunk).match(/^Error occurred in handler[^\n]*/gm) ?? []));
     if (/Error|failed to start|initialization failed/.test(String(chunk)))
@@ -148,8 +152,59 @@ async function run(root, headless, test, legacy = false) {
     }
   };
   const call = async (name, args) => ok(await raw(name, args));
-  const pid = app.process().pid;
-  let result;
+  const { pid } = child;
+  let result, interrupted;
+  // Only an S01 fixture may terminate the child returned by this launch.
+  // A timed-out test never counts as a controlled interruption.
+  const interrupt = async point => {
+    assert.equal(interrupted, undefined);
+    assert.equal(path.dirname(root), path.resolve('.local-data'));
+    assert.match(path.basename(root), /^routing-/);
+    const test = await read(path.join(root, 'offline-orders.json'));
+    assert.match(test.id, /^S01-(recover|unknown)$/);
+    assert.ok(
+      (test.mode === 'start' && point === 'threeOrders') ||
+        (test.id === 'S01-recover' && test.mode === 'restart' && point === 'published'),
+    );
+    assert.equal(app.process(), child);
+    assert.equal(child.pid, pid);
+    assert.equal(child.exitCode, null);
+    const { pid: owner } = await descriptor(root, pid);
+    const check = await app.evaluate(({ app }) => ({
+      pid: process.pid,
+      root: app.getPath('userData'),
+      stages: globalThis.routing.exportClock,
+      events: globalThis.routing.events,
+    }));
+    assert.equal(owner, pid);
+    assert.equal(check.pid, pid);
+    assert.equal(check.root, path.join(root, 'electron'));
+    if (point === 'threeOrders') {
+      assert.equal(check.events.filter(e => e.type === 'worker').length, 3);
+      assert.equal(check.events.filter(e => e.type === 'workerFinished').length, 2);
+    } else {
+      assert.equal(check.events.filter(e => e.type === 'exportPublished').length, 1);
+      assert.equal(check.events.filter(e => e.type === 'publicationReturned').length, 1);
+      assert.equal(check.events.filter(e => e.type === 'exportPublishedReleased').length, 0);
+    }
+    for (const launch of check.stages.filter(s => s.stage === 'studioChild')) {
+      for (const stage of ['studioChildExit', 'studioChildClose']) {
+        assert.ok(
+          check.stages.some(s => s.stage === stage && s.child === launch.child && s.code === 0 && s.signal === null),
+        );
+      }
+    }
+    const stopped = once(child, 'exit', { signal: AbortSignal.timeout(timeout) });
+    assert.ok(child.kill('SIGKILL'));
+    interrupted = { point, pid, owner, stages: check.stages, events: check.events };
+    assert.deepEqual(await stopped, [null, 'SIGKILL']);
+    interrupted.stoppedAt = Date.now();
+    // The MCP transport can keep the interrupted SSE request open even
+    // after its server has exited. Close this dead connection explicitly
+    // after the OS reports the exit, before opening a new desktop.
+    await client.close();
+    return interrupted;
+  };
   try {
     assert.equal(await app.evaluate(() => globalThis.routing.ready()), path.join(root, 'electron'));
     const runtime = await app.evaluate(({ app }) => ({
@@ -168,6 +223,10 @@ async function run(root, headless, test, legacy = false) {
     });
     if (process.env.OPENKINO_TEST_EVIDENCE === '1') console.log(JSON.stringify({ runtime }));
     const { url, token } = await descriptor(root, pid);
+    const port = Number(new URL(url).port);
+    assert.equal(await app.evaluate((_, port) => globalThis.routing.listens(port), port), true);
+    if (process.env.OPENKINO_TEST_EVIDENCE === '1')
+      console.log(JSON.stringify({ loopback: { pid, port, profile: path.basename(root) } }));
     await client.connect(
       new StreamableHTTPClientTransport(new URL(url), {
         requestInit: { headers: { authorization: 'Bearer ' + token, 'x-openkino-elicitation': 'form' } },
@@ -191,9 +250,15 @@ async function run(root, headless, test, legacy = false) {
       events,
       until,
       pid,
+      interrupt,
       mainErrors: ipcErrors,
       port: new URL(url).port,
     });
+    if (interrupted) {
+      assert.deepEqual(ipcErrors, []);
+      assert.equal(result.interrupted, interrupted);
+      return result;
+    }
     // Turn admission can rename the project. Drain the resulting desktop and
     // tab-list messages before destroying the frame that sent their IPC.
     await app.evaluate(() => globalThis.routing.flush());
@@ -208,28 +273,28 @@ async function run(root, headless, test, legacy = false) {
   } finally {
     // The child belongs to this launch. A timed-out teardown must fail
     // the case and must never leave an orphaned host or affect another PID.
-    const child = app.process();
     let forced = false;
     const deadline = setTimeout(() => {
       forced = true;
       console.error('Offline host teardown timed out', { pid: child.pid });
-      child.kill('SIGKILL');
+      if (child.exitCode === null && !child.signalCode) child.kill('SIGKILL');
     }, timeout);
     try {
       await client.close().catch(() => {});
-      await app.evaluate(() => globalThis.routing.flush()).catch(() => {});
+      if (!interrupted) await app.evaluate(() => globalThis.routing.flush()).catch(() => {});
       const track =
         process.env.OPENKINO_TEST_EVIDENCE === '1' &&
         (await readFile(path.join(root, 'browser.log')).then(
           () => true,
           () => false,
         ));
-      const stages = track
-        ? await app.evaluate(() => globalThis.routing.exportClock).catch(() => undefined)
-        : undefined;
-      await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
-      if (app.process().exitCode === null && !app.process().signalCode)
-        await new Promise(resolve => app.process().once('exit', resolve));
+      const stages = interrupted
+        ? interrupted.stages
+        : track
+          ? await app.evaluate(() => globalThis.routing.exportClock).catch(() => undefined)
+          : undefined;
+      if (!interrupted) await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
+      if (child.exitCode === null && !child.signalCode) await new Promise(resolve => child.once('exit', resolve));
       if (process.env.OPENKINO_TEST_EVIDENCE === '1') {
         const exited = Date.now();
         console.log(JSON.stringify({ cleanup: { pid, code: child.exitCode, signal: child.signalCode, forced } }));
@@ -249,7 +314,11 @@ async function run(root, headless, test, legacy = false) {
         }
       }
       assert.equal(forced, false, 'Watchdog terminated the isolated host');
-      assert.equal(child.exitCode, 0, 'Offline host failed to exit cleanly');
+      if (interrupted) {
+        assert.equal(child.exitCode, null);
+        assert.equal(child.signalCode, 'SIGKILL');
+        interrupted.exit = { code: child.exitCode, signal: child.signalCode, forced };
+      } else assert.equal(child.exitCode, 0, 'Offline host failed to exit cleanly');
     } finally {
       clearTimeout(deadline);
     }
@@ -266,6 +335,7 @@ export { timeout, read, profile, body, ok, run, descriptor };
 // is added to any call, including after navigation.
 export async function model(app, chatId, transportFetch) {
   const { url, token } = await app.evaluate((_, id) => globalThis.routing.connection(id), chatId);
+  guard.endpoint(new URL(url));
   assert.equal(new URL(url).hostname, '127.0.0.1');
   const client = new Client({ name: 'ScriptedModel', version: '1' });
   await client.connect(

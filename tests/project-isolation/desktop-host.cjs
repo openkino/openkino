@@ -176,7 +176,7 @@ EventEmitter.prototype.on = function (name, ...args) {
 const entry = path.resolve('dist-electron', randomUUID() + '.cjs');
 const observer = `
 globalThis.installRoutingObserver({OpenkinoMediaClient,PlatformService:typeof PlatformService==="undefined"?undefined:PlatformService,ProjectTurn:typeof ProjectTurn==="undefined"?undefined:ProjectTurn,GenerationService,ApprovalBridge,AcpRuntime, ProjectStore, ChatStore, CanvasAgentTools,
-  edits:()=>editNodes,studio:()=>filmHost,editor:()=>videoEditor, jobs:()=>jobs,store:()=>store, chats:()=>agentChatService, windows, externalGrants,
+  fingerprint:(pid,id)=>generationFingerprint(store.get(pid),id),edits:()=>editNodes,studio:()=>filmHost,editor:()=>videoEditor, jobs:()=>jobs,store:()=>store, chats:()=>agentChatService, windows, externalGrants,
   observeControl: wrap => { createDesktopControl=wrap(createDesktopControl) }});
 `;
 globalThis.installRoutingObserver = ({
@@ -191,6 +191,7 @@ globalThis.installRoutingObserver = ({
   CanvasAgentTools,
   store,
   jobs,
+  fingerprint,
   edits,
   studio,
   editor,
@@ -309,6 +310,48 @@ globalThis.installRoutingObserver = ({
   });
   GenerationService.prototype.localCliTextAdapter = fakeTextAdapter;
 
+  // An independently running loopback provider, configured before the
+  // production startup scan. No tokens or cookies leave the desktop.
+  const ordersFile = path.join(root, 'offline-orders.json');
+  const orders = fs.existsSync(ordersFile) ? JSON.parse(fs.readFileSync(ordersFile, 'utf8')) : undefined;
+  if (orders) {
+    assert.ok(['start', 'restart', 'audit'].includes(orders.mode));
+    assert.match(orders.id, /^S01-(unknown|recover)$/);
+    assert.ok(Number.isInteger(orders.port) && orders.port > 1024 && orders.port !== 5178 && orders.port < 65536);
+    const { offlineTransport } = require('./job-client.js');
+    const http = require('node:http');
+    const local = (url, init) =>
+      new Promise((resolve, reject) => {
+        const target = new URL(url);
+        assert.equal(target.origin, 'http://127.0.0.1:' + orders.port);
+        assert.match(target.pathname, /^\/(upload|create|lookup|status|result|download)$/);
+        assert.equal(init.method, 'POST');
+        assert.equal(init.headers, undefined);
+        const req = http.request(target, { method: 'POST', signal: init.signal, agent: false }, res => {
+          const chunks = [];
+          res.on('data', data => chunks.push(data));
+          res.on('end', () => resolve(new Response(Buffer.concat(chunks), { status: res.statusCode })));
+          res.on('error', reject);
+        });
+        req.on('error', reject);
+        req.end(init.body);
+      });
+    net.isOnline = () => true;
+    GenerationService.prototype.createOpenkinoClient = function (token) {
+      assert.equal(token, 'offline-test-token');
+      const adapter = offlineTransport(String(orders.port), orders.mode, async () => false, local);
+      if (orders.id === 'S01-unknown') delete adapter.lookup;
+      log('offlineTransport', { lookup: Boolean(adapter.lookup), mode: orders.mode });
+      return adapter;
+    };
+    const scan = GenerationService.prototype.checkCloudRecovery;
+    GenerationService.prototype.checkCloudRecovery = async function (...args) {
+      log('startupScan', { online: args[0] });
+      const result = await scan.apply(this, args);
+      log('scanDone');
+      return result;
+    };
+  }
   const resolveFetch = OpenkinoMediaClient.prototype.resolveFetch;
   OpenkinoMediaClient.prototype.resolveFetch = async function (...args) {
     const fetch = await resolveFetch.apply(this, args);
@@ -393,6 +436,7 @@ globalThis.installRoutingObserver = ({
       return await worker.apply(this, args);
     } finally {
       log('workerFinished', { projectId: args[0] });
+      if (orders) log('completed-' + args[1].id);
     }
   };
   const card = ApprovalBridge.prototype.request;
@@ -783,7 +827,7 @@ globalThis.installRoutingObserver = ({
         ...(ledger.probes ? trace.getStore() : {}),
         projectId: p.id,
         revision: p.revision,
-        ...(rendering ? { outputs: p.nodes.flatMap(n => n.editOutput?.exports ?? []) } : {}),
+        ...(rendering || orders ? { outputs: p.nodes.flatMap(n => n.editOutput?.exports ?? []) } : {}),
         ...(ledger.watch
           ? {
               probes: p.nodes.map(n => [n.id, n.text, n.textFormat]),
@@ -808,6 +852,8 @@ globalThis.installRoutingObserver = ({
   };
   globalThis.routing = {
     events,
+    listens: port => endpoints.get(port)?.listening === true,
+    fingerprint: ({ projectId, id }) => fingerprint(projectId, id),
     foreground: () => windows.values().next().value.currentId,
     exportClock,
     async startStudio() {
@@ -841,7 +887,14 @@ globalThis.installRoutingObserver = ({
           log('render', {
             jobId: job.id,
             rev: digest(path.join(dir, 'film.html')).slice(0, 16),
-            probe: digest(path.join(dir, 'assets', 'probe.png')),
+            ...(orders
+              ? {
+                  sources: fs
+                    .readdirSync(path.join(dir, 'assets'))
+                    .filter(name => name.endsWith('.png'))
+                    .map(name => digest(path.join(dir, 'assets', name))),
+                }
+              : { probe: digest(path.join(dir, 'assets', 'probe.png')) }),
             snapshot: !dir.startsWith(path.join(root, 'films') + path.sep),
           });
           await barrier('exportStarted');

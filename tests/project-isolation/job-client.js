@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 
 // Only the CloudTransport port is replaced. Request admission, permissions,
 // polling, import, publication, recovery and receipts are production code.
-export function offlineTransport(port, mode, at) {
+export function offlineTransport(port, mode, at, transport = fetch) {
   assert.match(port, /^[0-9]+$/);
   const send = (url, body, signal) =>
-    fetch('http://127.0.0.1:' + port + '/' + url, {
+    transport('http://127.0.0.1:' + port + '/' + url, {
       method: 'POST',
       body: JSON.stringify({ ...body, mode }),
       signal,

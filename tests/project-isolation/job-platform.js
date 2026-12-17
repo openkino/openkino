@@ -10,6 +10,7 @@ export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
 export async function platform(id) {
   const ledger = [];
+  const holding = Promise.withResolvers();
   const orders = new Map();
   const blobs = new Map();
   const replies = new Map();
@@ -55,7 +56,7 @@ export async function platform(id) {
         blobs.set(order.requestId, bytes);
       }
       const order = orders.get(key);
-      if (id.startsWith('T11-')) {
+      if (id.startsWith('T11-') || (id.startsWith('S01-') && order.requestId === 'remote-3')) {
         log('lostAck', { key });
         return res.destroy();
       }
@@ -88,6 +89,12 @@ export async function platform(id) {
     }
     if (req.url === '/status') {
       log('poll', { requestId, state: order.state });
+      if (id.startsWith('S01-') && body.mode === 'start' && requestId === 'remote-2') {
+        // This client dies with the original ID already saved, before a result.
+        log('holding', { requestId });
+        holding.resolve(requestId);
+        return;
+      }
       if (id === 'T12-offline' && body.mode === 'start') return res.destroy();
       // No cancel response can be inferred from a silent network. A client
       // which never requested cancellation also cannot get a fabricated ACK.
@@ -124,6 +131,7 @@ export async function platform(id) {
   await once(server, 'listening');
   return {
     port: server.address().port,
+    holding: holding.promise,
     ledger,
     blobs,
     close: async () => {
