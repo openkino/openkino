@@ -173,7 +173,7 @@ Pull requests and pushes to main run the existing full build, then check the hos
 | Windows x64                           | All eight files | Same as Ubuntu                                                            | T01 a–d and queued, T18 rollback and reenable |
 | Intel Mac x64 and Apple Silicon arm64 | All eight files | Same checks plus six Swift executables and the composition addon via lipo | Same as Windows                               |
 
-The service partition covers T08, R01–R06, D01–D04, T10–T13, J01–J07, T01 a–d, write queues, turn revocation, approval persistence, pause and resume. The interruption tests bind the checkpoint to the child PID and record its actual exit. Windows can report code 1 on forced termination. An ordinary error with that code fails the test.
+The service partition covers T08, R01–R06, D01–D04, T10–T13, J01–J07, T01 a–d, write queues, turn revocation, approval persistence, pause and resume. The interruption tests require a matching child PID, a successful kill by the parent and a reported `SIGKILL` with no numeric exit code on all three platforms. A separate test rejects an unrelated checkpoint followed by an ordinary exit code of 1.
 
 For example, use a clean Windows x64 checkout with the locked dependencies and Film prepared. The ordinary test step prepares the pinned test media. The desktop check stages a copy of the current Node executable in the ignored runtime directory. It refuses to overwrite a different runtime.
 

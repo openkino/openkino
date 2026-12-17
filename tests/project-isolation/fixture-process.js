@@ -25,12 +25,10 @@ export function profileEnv(root) {
 
 export const disposeProfile = root => fs.rm(root, { recursive: true, force: true, maxRetries: windows ? 5 : 0 });
 
-export const stoppedExit = windows ? 1 : 'SIGKILL';
-
 // Child stdout is a private pipe. Freeze the exact synchronous filesystem
-// boundary until the parent terminates this child. A normal error exit on
-// Windows can have the same code as TerminateProcess, so require both the
-// matching PID marker and a successful kill by the owning parent.
+// boundary until the parent terminates this child. Node reports the signal
+// sent through ChildProcess.kill even on Windows. Exit code 1 alone could
+// also be an ordinary error and must never satisfy the checkpoint.
 const marker = pid => '\nopenkino-checkpoint-' + pid + '\n';
 export function stopAtCheckpoint() {
   const message = marker(process.pid);
@@ -51,11 +49,14 @@ export function fixtureProcess(script, root, args, timeout) {
         timeout,
         windowsHide: true,
       },
-      (error, stdout, stderr) => {
-        const exit = error?.signal ?? error?.code ?? 0;
-        if (stopped ? exit !== stoppedExit : error)
-          return reject(Error(stderr || error?.message || 'Checkpoint missed'));
-        resolve({ exit, stopped, pid: child.pid, signal: child.signalCode, code: child.exitCode });
+      (error, _stdout, stderr) => {
+        const { pid, signalCode: signal, exitCode: code } = child;
+        const killedAtCheckpoint = stopped && signal === 'SIGKILL' && code === null;
+        if (stopped ? !killedAtCheckpoint : error) {
+          const status = `Fixture pid=${pid}, code=${code}, signal=${signal}, stopped=${stopped}`;
+          return reject(Error([status, error?.message, stderr].filter(Boolean).join('\n')));
+        }
+        resolve({ exit: signal ?? code, stopped, pid, signal, code });
       },
     );
     child.stdout.on('data', chunk => {

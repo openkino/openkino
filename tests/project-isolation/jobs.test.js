@@ -1,5 +1,5 @@
 import { beforeAll, afterAll, it, expect } from 'vitest';
-import { disposeProfile, fixtureProcess, stoppedExit } from './fixture-process';
+import { disposeProfile, fixtureProcess } from './fixture-process';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -416,7 +416,7 @@ for (const row of design.cases)
           trace.runs.push(result);
           expect(result.id).toBe(id);
           const stop = mode === 'start' && termination[id];
-          expect(result.exit, result.error).toBe(stop ? stoppedExit : 0);
+          expect(result.exit, result.error).toBe(stop ? 'SIGKILL' : 0);
           if (stop) expect(result.point).toBe(stop);
         }
         expect(new Set(trace.runs.map(r => r.pid)).size).toBe(modes.length);
@@ -449,7 +449,7 @@ for (const [id, extra, point] of [
         for (const mode of ['start', 'restart']) {
           const runResult = await run(root, server, id, mode, extra);
           trace.runs.push(runResult);
-          expect(runResult.exit, runResult.error).toBe(mode === 'start' && point ? stoppedExit : 0);
+          expect(runResult.exit, runResult.error).toBe(mode === 'start' && point ? 'SIGKILL' : 0);
           if (mode === 'start' && point) expect(runResult.point).toBe(point);
         }
         const [first, last] = trace.runs;
@@ -547,7 +547,7 @@ for (const scenario of [
         for (const mode of ['start', 'restart']) {
           const processResult = await run(root, server, id, mode, 'prod-' + scenario);
           trace.runs.push(processResult);
-          expect(processResult.exit, processResult.error).toBe(mode === 'start' && reason ? stoppedExit : 0);
+          expect(processResult.exit, processResult.error).toBe(mode === 'start' && reason ? 'SIGKILL' : 0);
           if (mode === 'start' && reason) {
             expect(processResult.point).toBe(reason);
             if (scenario === 'tamper') {

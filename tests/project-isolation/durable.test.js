@@ -1,5 +1,5 @@
 import { beforeAll, afterAll, it, expect } from 'vitest';
-import { disposeProfile, fixtureProcess, stoppedExit } from './fixture-process';
+import { disposeProfile, fixtureProcess } from './fixture-process';
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -39,9 +39,15 @@ const phases = {
   D04: ['saveBase', 'stageDraft', 'terminate', 'reopen'],
 };
 
+it('rejects a normal exit 1 even with a checkpoint for another PID', async () => {
+  const script = path.join(directory, 'wrong-pid.cjs');
+  await fs.writeFile(script, "console.log('\\nopenkino-checkpoint-0'); process.exitCode = 1;");
+  await expect(fixtureProcess(script, directory, [], deadline)).rejects.toThrow('code=1, signal=null, stopped=false');
+});
+
 async function child(root, id, mode, terminate = false) {
   const outcome = await fixtureProcess(path.join(directory, 'child.cjs'), root, [id, mode], deadline);
-  expect(outcome.exit).toBe(terminate ? stoppedExit : 0);
+  expect(outcome.exit).toBe(terminate ? 'SIGKILL' : 0);
   expect(outcome.stopped).toBe(terminate);
   const event = JSON.parse(await fs.readFile(path.join(root, mode + '.json'), 'utf8'));
   expect(event.id).toBe(id);

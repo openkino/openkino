@@ -20,7 +20,7 @@ const rounds = probes.flatMap(id => Array.from({ length: 5 }, (_, i) => [id, i +
 const inventory = {
   'background-policy': 6,
   connection: 11,
-  durable: 12,
+  durable: 13,
   jobs: 65,
   'probe-service': 25,
   runtime: 21,
