@@ -1161,12 +1161,15 @@ export class GenerationService {
     if (node.kind === 'audio' && config.count !== 1) throw new Error('音频每次只能生成一条。');
     const inputIssue = generationPreflightIssue(node.kind, config, prompt, references, project.assets, promptDocument);
     if (inputIssue) throw new Error(inputIssue);
-    const jobPrincipal = config.provider === 'openkino' ? this.principal(instance) : undefined;
+    // Keep account-owned local jobs out of the next signed-in user's activity.
+    const jobPrincipal =
+      config.provider === 'openkino' || this.options.accountId?.() ? this.principal(instance) : undefined;
     if (config.provider === 'openkino' && !jobPrincipal) throw Error('Account required for this request');
     const task: GenerationTask = {
       id: request?.taskId ?? randomUUID(),
       jobInstance: instance,
-      ...(jobPrincipal ? { jobPhase: 'registered' as const, jobPrincipal } : {}),
+      ...(jobPrincipal ? { jobPrincipal } : {}),
+      ...(config.provider === 'openkino' ? { jobPhase: 'registered' as const } : {}),
       nodeId,
       kind: node.kind as 'image' | 'video' | 'audio' | 'text',
       prompt,
@@ -2788,6 +2791,19 @@ export class GenerationService {
   /** Tasks with an in-flight native job right now; persisted status may lag after a failed write. */
   liveTaskIds(): ReadonlySet<string> {
     return new Set(this.jobs.keys());
+  }
+
+  canCancelTask(projectId: string, task: GenerationTask) {
+    const job = this.jobs.get(task.id);
+    return (
+      !!job &&
+      job.projectId === projectId &&
+      job.instance === this.store.jobInstance(projectId) &&
+      !job.cancelRequested &&
+      !job.controller.signal.aborted &&
+      (task.status === 'running' || task.status === 'queued') &&
+      this.canReadTask(task)
+    );
   }
 
   async cancel(taskId: string, projectId?: string): Promise<void> {

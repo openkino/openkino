@@ -15,6 +15,7 @@ app.setActivationPolicy?.('prohibited');
 const events = [];
 const browserRoot = path.join(root, 'browsers');
 const rendering = fs.existsSync(browserRoot);
+if (fs.existsSync(path.join(root, 'fixture.mp4'))) process.env.OPENKINO_MEDIA_BIN = '/opt/homebrew/bin';
 if (rendering) {
   // Keep the product's Studio fork. Override only the path of its headless
   // browser, isolated by the test wrapper, and use the local media binaries.
@@ -155,12 +156,13 @@ EventEmitter.prototype.on = function (name, ...args) {
 // copy so neither test facilities nor model substitutions ship in the app.
 const entry = path.resolve('dist-electron', randomUUID() + '.cjs');
 const observer = `
-globalThis.installRoutingObserver({OpenkinoMediaClient,ProjectTurn:typeof ProjectTurn==="undefined"?undefined:ProjectTurn,GenerationService,ApprovalBridge,AcpRuntime, ProjectStore, ChatStore, CanvasAgentTools,
+globalThis.installRoutingObserver({OpenkinoMediaClient,PlatformService:typeof PlatformService==="undefined"?undefined:PlatformService,ProjectTurn:typeof ProjectTurn==="undefined"?undefined:ProjectTurn,GenerationService,ApprovalBridge,AcpRuntime, ProjectStore, ChatStore, CanvasAgentTools,
   edits:()=>editNodes,studio:()=>filmHost,editor:()=>videoEditor, jobs:()=>jobs,store:()=>store, chats:()=>agentChatService, windows, externalGrants,
   observeControl: wrap => { createDesktopControl=wrap(createDesktopControl) }});
 `;
 globalThis.installRoutingObserver = ({
   OpenkinoMediaClient,
+  PlatformService,
   ProjectTurn,
   GenerationService,
   ApprovalBridge,
@@ -204,15 +206,74 @@ globalThis.installRoutingObserver = ({
   }
 
   const ledger = {};
+  // Switch between fixture identities through the normal offline session
+  // loader, persistence and onAccountChanged hook. No desktop sign-in.
+  let currentPlatform;
+  if (PlatformService) {
+    const load = PlatformService.prototype.load;
+    PlatformService.prototype.load = function (...args) {
+      currentPlatform = () => this;
+      return load.apply(this, args);
+    };
+  }
+  const buffered = new Map();
+  const register = electron.ipcMain.handle.bind(electron.ipcMain);
+  electron.ipcMain.handle = (name, handler) => {
+    if (!name.startsWith('studio:activity:')) return register(name, handler);
+    return register(name, async (event, ...args) => {
+      if (!ledger.activity) return handler(event, ...args);
+      const [input] = args;
+      if (input) log('activityAction', input);
+      try {
+        const result = await handler(event, ...args);
+        if (input) log('activityActed', input);
+        else {
+          log('activityRead', { snapshot: result.projects, generation: result.generation });
+          await barrier('reading');
+        }
+        return result;
+      } catch (e) {
+        log('activityRefused', {
+          message: e.message,
+          kind: e instanceof DOMException ? 'DOMException [' + e.name + ']' : e.constructor.name,
+          action: input?.action,
+        });
+        throw e;
+      }
+    });
+  };
+  const permission = new Map();
+  const decisions = new Map();
+  // Isolate even the dock badge in this hidden test application.
+  if (app.dock) {
+    app.dock.setBadge = text => log('badge', { text });
+    app.dock.bounce = () => {
+      log('bounce');
+      return -1;
+    };
+  }
   // Substitute only the model adapter. Native admission, job ownership,
   // persistence, input and result checks are exercised on the real service.
-  const fakeTextAdapter = () => ({
-    cli: 'codex',
+  const fakeTextAdapter = model => ({
+    cli: model === 'local/claude/text' ? 'claude' : 'codex',
     async run(request) {
       assert.equal(request.prompt, 'offline probe');
       request.beforeSubmit();
       log('computeStarted', { taskId: request.taskId });
-      await barrier('compute');
+      if (ledger.activity && !ledger.draining) {
+        const name = 'task-' + request.taskId;
+        hold(name);
+        const stop = () => {
+          if (holds.has(name)) resume(name);
+        };
+        request.signal?.addEventListener('abort', stop, { once: true });
+        try {
+          await barrier(name);
+          request.signal?.throwIfAborted();
+        } finally {
+          request.signal?.removeEventListener('abort', stop);
+        }
+      } else await barrier('compute');
       return { text: 'job', requestId: 'synthetic-result' };
     },
   });
@@ -232,6 +293,24 @@ globalThis.installRoutingObserver = ({
   const fakeGateway = net.fetch;
   net.fetch = globalThis.fetch = async (url, init) => {
     const { pathname } = new URL(url);
+    if (new URL(url).origin === 'https://activity.invalid') {
+      assert.equal(ledger.activity, true);
+      const message = JSON.parse(init.body);
+      const { event, status, projectId, chatId, turnId, instanceId, eventId, sequence, cards } = message;
+      const ids = cards?.map(c => c.id) ?? [];
+      log('webhook', { event, status, projectId, chatId, turnId, instanceId, eventId, sequence, ids });
+      log('delivered-' + (ids[0] ?? turnId));
+      return Response.json({ ok: true });
+    }
+    if (ledger.activity && ledger.otherAccount && pathname === '/api/auth/get-session') {
+      log('otherAccount');
+      return Response.json({ user: { id: 'local-other', email: 'other@example.invalid' } });
+    }
+    if (ledger.activity && ledger.success && String(url) === 'https://cdn.example.com/fixture.mp4') {
+      const bytes = fs.readFileSync(path.join(root, 'fixture.mp4'));
+      log('activityDownload', { bytes: bytes.length, digest: createHash('sha256').update(bytes).digest('hex') });
+      return new Response(bytes, { headers: { 'content-type': 'video/mp4' } });
+    }
     if (ledger.credits !== undefined) {
       if (pathname === '/v1/quotes') {
         const body = JSON.parse(init.body);
@@ -266,6 +345,10 @@ globalThis.installRoutingObserver = ({
       }
       if (pathname.includes('synthetic-job')) {
         log('polled');
+        if (ledger.activity && ledger.success) {
+          log('completedRemote', { requestId: 'synthetic-job' });
+          return Response.json({ status: 'completed', data: [{ url: 'https://cdn.example.com/fixture.mp4' }] });
+        }
         return Response.json({ status: 'failed', error: 'Synthetic terminal status after acceptance' });
       }
     }
@@ -433,6 +516,7 @@ globalThis.installRoutingObserver = ({
       release = resolve;
     });
     gates.set(chatId, release);
+    if (ledger.activity) permission.set(chatId, context.requestPermission);
     modelConnections.set(chatId, { url: context.mcpUrl, token: context.mcpToken });
     const approval =
       text === 'T09-form'
@@ -448,6 +532,7 @@ globalThis.installRoutingObserver = ({
     if (approval) await approval;
     modelConnections.delete(chatId);
     gates.delete(chatId);
+    permission.delete(chatId);
     log('released', { projectId, chatId });
   };
   const set = externalGrants.set;
@@ -527,6 +612,19 @@ globalThis.installRoutingObserver = ({
   windows.set = function (win, selection) {
     const send = win.webContents.send.bind(win.webContents);
     win.webContents.send = (channel, ...args) => {
+      if (channel === 'studio:activity' && ledger.activity) {
+        const [notice] = args;
+        log('activitySignal', { notice });
+        if (notice && ledger.pauseSignals) {
+          log('activityBuffered', { notice });
+          buffered.set(notice.eventId, () => {
+            log('activityReplay', { notice });
+            return send(channel, ...args);
+          });
+          return;
+        }
+        log('activityDelivery', { notice });
+      }
       if (channel === 'agent:show-chat' && failPresentation) {
         failPresentation = false;
         log('presentationFailed', {
@@ -575,6 +673,11 @@ globalThis.installRoutingObserver = ({
           ? {
               probes: p.nodes.map(n => [n.id, n.text, n.textFormat]),
               tasks: p.tasks.map(t => [t.id, t.status, t.resultText, t.writeConflict]),
+              ...(ledger.activity
+                ? {
+                    taskDigests: p.tasks.map(t => [t.id, createHash('sha256').update(JSON.stringify(t)).digest('hex')]),
+                  }
+                : {}),
             }
           : {}),
         holders: this.runtimes?.inspect(p.id).holders,
@@ -696,7 +799,9 @@ globalThis.installRoutingObserver = ({
       assert.equal(jobs().localCliTextAdapter, fakeTextAdapter);
       const baseline = store().get(projectId);
       const node = baseline.nodes.find(n => n.id === nodeId);
-      assert.equal(node.config.model, 'local/codex/text');
+      assert.ok(
+        node.config.model === 'local/codex/text' || (ledger.activity && node.config.model === 'local/claude/text'),
+      );
       assert.equal(node.config.provider, 'local_cli');
       assert.equal(node.text, '');
       const [win] = windows.keys();
@@ -838,6 +943,52 @@ globalThis.installRoutingObserver = ({
       win.webContents.send('agent:show-chat', projectId, chat);
     },
     turnStatus: ({ projectId, chatId }) => chats().external.wait(projectId, chatId, 0),
+    changeActivityAccount: async other => {
+      const platform = currentPlatform?.();
+      assert.ok(ledger.activity && platform);
+      assert.equal(typeof other, 'boolean');
+      ledger.otherAccount = other;
+      const sessionFile = path.join(root, 'session.json');
+      assert.equal(JSON.parse(fs.readFileSync(sessionFile, 'utf8')).access_token, 'offline-test-token');
+      await platform.load(sessionFile);
+      assert.equal(platform.userId, other ? 'local-other' : 'local-test');
+      log('accountLoaded', { other });
+    },
+    deliver: ids => {
+      for (const id of ids) {
+        assert.ok(buffered.has(id));
+        buffered.get(id)();
+      }
+    },
+    requestProbe: ({ chatId, label }) => {
+      const ask = permission.get(chatId);
+      assert.ok(ask && !decisions.has(label));
+      decisions.set(
+        label,
+        ask({ title: label, toolName: 'probe' }).then(
+          value => ({ value }),
+          error => ({ error: error.name }),
+        ),
+      );
+    },
+    probeAnswer: label => decisions.get(label),
+    async settleActivity({ jobs: running, turns }) {
+      ledger.draining = true;
+      for (const name of ['reading', 'quoting', 'sent']) if (holds.has(name)) resume(name);
+      if (ledger.otherAccount) await this.changeActivityAccount(false);
+      for (const task of running) {
+        const key = 'task-' + task.taskId;
+        if (holds.has(key)) resume(key);
+      }
+      for (const task of running) await jobs().waitForTask(task.taskId, task.projectId);
+      for (const chatId of turns) {
+        if (!gates.has(chatId)) continue;
+        await chats().handlers.cancel(chatId);
+        gates.get(chatId)?.();
+        await until('released', chatId);
+      }
+      await store().flush();
+    },
     failPresentation: () => {
       failPresentation = true;
     },

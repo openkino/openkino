@@ -640,6 +640,9 @@ export interface NativeAPI {
   runDiagnostics(): Promise<import('./desktop-diagnostics').DiagnosticsReport>;
   getLoginItem(): Promise<import('./desktop-diagnostics').LoginItemStatus>;
   setLoginItem(openAtLogin: boolean): Promise<import('./desktop-diagnostics').LoginItemStatus>;
+  listProjectActivity(): Promise<import('./project-activity').ProjectActivity[]>;
+  onProjectActivity(callback: (signal: import('./project-activity').ActivitySignal | null) => void): () => void;
+  actOnProjectActivity(input: import('./project-activity').ActivityAction): Promise<void>;
   getTurnWebhook(): Promise<import('./turn-webhook').TurnWebhookStatus>;
   getExternalApprovals(): Promise<import('./external-approvals').ExternalApprovalPolicy>;
   saveExternalApprovals(

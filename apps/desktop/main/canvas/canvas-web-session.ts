@@ -80,6 +80,7 @@ export function desktopBrowserChannel(channel: string) {
   return (
     channel === 'studio:appBrowser' ||
     channel.startsWith('studio:browserAccounts:') ||
+    channel.startsWith('studio:activity:') ||
     channel.startsWith('studio:turnWebhook:') ||
     channel.startsWith('studio:externalApprovals:')
   );
@@ -150,7 +151,12 @@ export async function attachWebSession(socket: WebSocket, shadow: BrowserWindow,
     if (socket.readyState === socket.OPEN) socket.send(encodeWire(message));
   };
   contents.send = (channel: string, ...args: unknown[]) => {
-    if (channel.startsWith('studio:app-browser') || channel === 'studio:browser-accounts-changed') return;
+    if (
+      channel === 'studio:activity' ||
+      channel.startsWith('studio:app-browser') ||
+      channel === 'studio:browser-accounts-changed'
+    )
+      return;
     deliver({ t: 'event', channel, args });
   };
   const answers = new Map<number, (value: unknown) => void>();

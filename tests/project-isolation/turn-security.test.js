@@ -176,3 +176,78 @@ it('limits status recording to the admitted task and its original instance', asy
   expect(saved.providerRequestId).toBeUndefined();
   expect(saved.status).toBe('interrupted');
 });
+
+it('keeps cancelled cards inert when the next turn in the same chat receives edit access', async () => {
+  const saved = Promise.withResolvers();
+  const bridge = new ApprovalBridge({
+    appendPart: (id, part) =>
+      chats.appendMessage(projectId, id, { id: part.id, role: 'assistant', createdAt: Date.now(), parts: [part] }),
+    async updatePart(id, partId, update) {
+      await chats.updatePart(projectId, id, partId, partId, update);
+      if (update.state === 'cancelled') saved.resolve();
+    },
+  });
+  const payment = {
+    projectId,
+    anchorNodeId: 'probe',
+    heading: 'probe',
+    items: [],
+    totalCredits: 9,
+    unpricedCount: 0,
+    note: '',
+  };
+  const ask = (turn, check) =>
+    bridge.request(chatId, 'payment', payment, {
+      turnId: turn.identity.turnId,
+      validate: () => turn.assert(true),
+      payment: check,
+    });
+  const original = admit();
+  await original.ready();
+  const checking = Promise.withResolvers(),
+    release = Promise.withResolvers();
+  const bindDecision = vi.fn();
+  const pending = ask(original, {
+    refresh: () => {
+      checking.resolve();
+      return release.promise;
+    },
+    bindDecision,
+  });
+  const [{ id }] = bridge.pendingIn(chatId);
+  const answer = bridge.decide(chatId, id, true, { turnId: original.identity.turnId });
+  await checking.promise;
+  original.restrictToRead();
+  bridge.cancelForAccess(chatId, original.identity.turnId);
+  await expect(pending).rejects.toMatchObject({ code: 'PERMISSION_CHANGED' });
+  await saved.promise;
+  expect(bridge.waitingFor(chatId)).toBe(0);
+  original.revoke();
+  const fresh = admit();
+  await fresh.ready();
+  const refresh = vi.fn().mockRejectedValueOnce(Error('Price changed')).mockResolvedValueOnce(undefined);
+  const requested = ask(fresh, { refresh, bindDecision });
+  const [next] = bridge.pendingIn(chatId);
+  expect(next.id).not.toBe(id);
+  const turnId = fresh.identity.turnId;
+  release.resolve();
+  await expect(answer).rejects.toThrow(/cancelled/);
+  await expect(bridge.decide(chatId, id, true, { turnId })).rejects.toThrow(/No pending/);
+  await expect(bridge.decide(chatId, next.id, true, { turnId: original.identity.turnId })).rejects.toThrow(
+    /No pending/,
+  );
+  expect(refresh).not.toHaveBeenCalled();
+  await expect(bridge.decide(chatId, next.id, true, { turnId })).rejects.toThrow(/Price changed/);
+  expect(bindDecision).not.toHaveBeenCalled();
+  expect(bridge.waitingFor(chatId)).toBe(1);
+  await bridge.decide(chatId, next.id, true, { turnId });
+  expect(await requested).toBe(true);
+  expect(bindDecision).toHaveBeenCalledTimes(1);
+  expect(refresh).toHaveBeenCalledTimes(2);
+  expect(bridge.waitingFor(chatId)).toBe(0);
+  const history = await new ChatStore(root).state(projectId, chatId);
+  expect(history.messages.flatMap(m => m.parts)).toMatchObject([
+    { id, state: 'cancelled', cancellationReason: 'access_changed' },
+    { id: next.id, state: 'approved' },
+  ]);
+});

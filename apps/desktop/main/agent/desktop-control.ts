@@ -644,6 +644,18 @@ export function createDesktopControl(options: {
       binding.parse({ bindingId: id });
       const access = z.enum(['read', 'edit']).parse(requestedAccess);
       prune();
+      const sleeping = dormant.get(id);
+      if (!closed && sleeping && access === 'read') {
+        if (sleeping.access === access) return;
+        // A downgrade needs no window. Replace the binding identity so a
+        // pending decision or resume cannot reuse the former edit grant.
+        dormant.set(id, { ...sleeping, access });
+        stopObserving(id);
+        options.released?.(sleeping);
+        options.revokeView?.(id);
+        options.changed?.();
+        return;
+      }
       const previous = bindings.get(id),
         info = metadata.get(id);
       if (!previous || !info || closed) throw new Error('连接已失效，请刷新连接状态');
@@ -947,7 +959,9 @@ export function createDesktopControl(options: {
             const pending = agentChatInputs.agent_chat_pending_approvals.parse(input);
             const result = await chatsApi.pendingApprovals(projectId, pending.chatId);
             checkRead();
-            return json({ projectId, ...result });
+            const cards =
+              info!.access === 'edit' ? result.cards : result.cards.map(card => ({ ...card, approvable: false }));
+            return json({ projectId, ...result, cards });
           }
           if (name === 'agent_chat_respond_approval') return await answerApproval(info!);
           const cancel = agentChatInputs.agent_chat_cancel.parse(input);

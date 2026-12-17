@@ -1,3 +1,4 @@
+import { ToolRecoveryError } from '../../../../packages/shared/ipc/agent-tool-errors';
 import type { PaymentCheck } from '../../../../packages/shared/domain/canvas-tool-runtime';
 import { randomUUID } from 'node:crypto';
 import type { AgentApprovalDecider, AgentPart } from '../../../../packages/shared/ipc/agent-chat-contract';
@@ -11,7 +12,13 @@ export interface ApprovalBridgeOptions {
   updatePart(
     chatId: string,
     partId: string,
-    update: { state: ApprovalState; feedback?: string; decidedAt: number; decidedBy?: AgentApprovalDecider },
+    update: {
+      cancellationReason?: ApprovalPart['cancellationReason'];
+      state: ApprovalState;
+      feedback?: string;
+      decidedAt: number;
+      decidedBy?: AgentApprovalDecider;
+    },
   ): void | Promise<unknown>;
   /** Called whenever the number of cards awaiting the user changes, with the chat whose card changed it; a turn blocked on one makes no progress until someone answers. */
   onWaiting?(count: number, chatId: string): void;
@@ -196,16 +203,38 @@ export class ApprovalBridge {
   }
 
   cancelChat(chatId: string, reason: unknown = new ApprovalCancelled('Agent chat cancelled')): void {
-    const cancelled = [...this.pending.entries()].filter(([, pending]) => pending.chatId === chatId);
+    this.cancelPending(chatId, reason);
+  }
+
+  // Only a change to the requesting turn can invalidate its cards. Losing a
+  // delegated approver invalidates that actor's answer, never the request.
+  cancelForAccess(chatId: string, turnId: string) {
+    this.cancelPending(chatId, new ApprovalCancelled('Operation cancelled because project access changed'), turnId);
+  }
+
+  private cancelPending(chatId: string, reason: unknown, restrictedTurn?: string) {
+    const cancelled = [...this.pending.entries()].filter(
+      ([, pending]) =>
+        pending.chatId === chatId && (restrictedTurn === undefined || pending.owner?.turnId === restrictedTurn),
+    );
     for (const [id, pending] of cancelled) {
       this.pending.delete(id);
-      pending.reject(reason);
+      pending.reject(
+        restrictedTurn !== undefined && pending.kind === 'payment'
+          ? new ToolRecoveryError('PERMISSION_CHANGED', 'Payment cancelled because project access changed.')
+          : reason,
+      );
     }
     if (cancelled.length) this.options.onWaiting?.(this.pending.size, chatId);
     for (const [id, pending] of cancelled)
       void pending.written
         .then(written => {
-          if (written) return this.options.updatePart(chatId, id, { state: 'cancelled', decidedAt: Date.now() });
+          if (written)
+            return this.options.updatePart(chatId, id, {
+              state: 'cancelled',
+              decidedAt: Date.now(),
+              ...(restrictedTurn === undefined ? {} : { cancellationReason: 'access_changed' as const }),
+            });
         })
         .catch(() => console.warn('Could not persist approval cancellation'));
   }

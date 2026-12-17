@@ -1,5 +1,6 @@
 import type { PaymentCheck } from '../../../../packages/shared/domain/canvas-tool-runtime';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import type { ActivityTurn, ActivityAction } from '../../../../packages/shared/ipc/project-activity';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { EventEmitter } from 'node:events';
 import { AGENT_SOURCE_OPTIONS } from '../../../../packages/shared/ipc/agent-source-options';
@@ -346,10 +347,17 @@ export interface AgentChatServiceOptions {
    * running turn starts a new stretch of cards/forms waiting on the user. Errors are swallowed; it never delays a turn.
    */
   onTurnEvent?(event: AgentTurnEvent): void;
+  onActivity?(event: TurnActivity): Pick<AgentTurnEvent, 'activity' | 'current'> | undefined;
   /** What outside Agents may answer for the user (Settings → Agent); everything is refused when absent. */
   externalApprovalPolicy?(): ExternalApprovalPolicy;
 }
 
+export type TurnActivity = TurnIdentity & {
+  status: ActivityTurn['status'] | 'revoked' | 'restricted';
+  startedAt: number;
+  first?: boolean;
+  newWait?: boolean;
+};
 export type AgentTurnStatus = 'running' | 'done' | 'failed' | 'stopped';
 type TurnRecord = {
   turnId: string;
@@ -399,6 +407,7 @@ export function createAgentChatService({
   onTurnStarted,
   onTurnEnded,
   onTurnEvent,
+  onActivity,
   onTurnAccessRevoked,
   externalApprovalPolicy = () => DEFAULT_EXTERNAL_APPROVAL_POLICY,
   defaultAgent,
@@ -417,8 +426,23 @@ export function createAgentChatService({
   const runtimes = new Map<string, AgentRuntime>();
   const chatProjects = new Map<string, string>();
   // Reads the reply after the event and hands it on; nothing here may throw into or wait inside a turn.
+  const emitActivity = (event: TurnActivity) => {
+    try {
+      return onActivity?.(event);
+    } catch {
+      return undefined;
+    }
+  };
   const reportTurnEvent = (record: TurnRecord, chatId: string, projectId: string, status: AgentTurnEvent['status']) => {
-    if (!onTurnEvent) return;
+    const notice = emitActivity({
+      projectId,
+      chatId,
+      turnId: record.turnId,
+      status,
+      startedAt: record.startedAt,
+      newWait: status === 'waiting_user',
+    });
+    if (!onTurnEvent || (onActivity && !notice)) return;
     // Read synchronously: by the time the transcript loads, a card may already be answered.
     const cards = status === 'waiting_user' ? pendingCards(chatId) : [];
     void (async () => {
@@ -431,7 +455,9 @@ export function createAgentChatService({
           .map(textOf)
           .filter(Boolean)
           .at(-1) ?? '';
+      if (notice?.current && !notice.current()) return;
       onTurnEvent({
+        ...notice,
         event: status === 'waiting_user' ? 'waiting_user' : 'turn_finished',
         status,
         projectId,
@@ -474,11 +500,22 @@ export function createAgentChatService({
   const waitingIn = (chatId: string) =>
     approvals.waitingFor(chatId) + [...elicitations.values()].filter(pending => pending.chatId === chatId).length;
   const notifyWaiting = (chatId: string) => {
-    if (!waitingIn(chatId)) waitingEpisodes.delete(chatId);
-    else if (!waitingEpisodes.has(chatId)) {
-      waitingEpisodes.set(chatId, ++episodeSeq);
-      const record = turns.get(chatId);
-      if (record?.status === 'running') reportTurnEvent(record, chatId, chatProjects.get(chatId)!, 'waiting_user');
+    const waiting = waitingIn(chatId) > 0;
+    const first = waiting && !waitingEpisodes.has(chatId);
+    if (!waiting) waitingEpisodes.delete(chatId);
+    else if (first) waitingEpisodes.set(chatId, ++episodeSeq);
+    const record = turns.get(chatId);
+    const turn = activeTurns.get(chatId);
+    if (record?.status === 'running' && turn && !turn.grant?.signal.aborted) {
+      if (first) reportTurnEvent(record, chatId, turn.projectId, 'waiting_user');
+      else
+        emitActivity({
+          projectId: turn.projectId,
+          chatId,
+          turnId: record.turnId,
+          status: waiting ? 'waiting_user' : 'running',
+          startedAt: record.startedAt,
+        });
     }
     onUserWaiting?.(approvalsWaiting + elicitations.size, chatId, chatProjects.get(chatId)!);
     changed(chatId);
@@ -766,6 +803,7 @@ export function createAgentChatService({
       settled: Promise.resolve(),
     };
     turns.set(chatId, record);
+    emitActivity({ ...identity, status: 'running', first: true, startedAt: record.startedAt });
     record.settled = runTurn(record, chatId, projectId, text, references, attachments)
       .then(outcome => {
         record.status = outcome;
@@ -802,7 +840,18 @@ export function createAgentChatService({
     },
     cancel: async chatId => {
       admitting.get(chatId)?.grant?.revoke();
-      if (running.has(chatId)) stopRequested.add(chatId);
+      if (running.has(chatId)) {
+        stopRequested.add(chatId);
+        const turn = activeTurns.get(chatId);
+        if (turn)
+          emitActivity({
+            projectId: turn.projectId,
+            chatId,
+            turnId: turn.turnId,
+            status: 'stopping',
+            startedAt: turns.get(chatId)!.startedAt,
+          });
+      }
       activeTurns.get(chatId)?.grant?.revoke();
       approvals.cancelChat(chatId);
       settleElicitations(chatId, { action: 'cancel' });
@@ -1252,6 +1301,51 @@ export function createAgentChatService({
         return decision !== false;
       });
     },
+    // The native task center uses the same one-shot approval claim as the
+    // chat panel. Only the active turn can authorize a card or a stop.
+    activityState(identity: TurnIdentity) {
+      const turn = activeTurns.get(identity.chatId);
+      if (
+        !turn?.grant ||
+        turn.turnId !== identity.turnId ||
+        turn.projectId !== identity.projectId ||
+        turn.grant.signal.aborted
+      )
+        return;
+      const write = turn.grant.access() === 'edit';
+      const cards = write
+        ? pendingCards(turn.chatId).map(card => {
+            const original = approvals.pendingIn(turn.chatId).find(c => c.id === card.id);
+            if (!original) return card;
+            const fingerprint = createHash('sha256')
+              .update(JSON.stringify([turn.turnId, original]))
+              .digest('hex');
+            return { ...card, fingerprint };
+          })
+        : [];
+      return { write, cards };
+    },
+    async actOnTurn(request: Exclude<ActivityAction, { action: 'cancel' }>, validate: () => void) {
+      const { chatId, turnId, projectId } = request;
+      const turn = activeTurns.get(chatId);
+      if (!turn?.grant || turn.turnId !== turnId || turn.projectId !== projectId) throw Error('Turn unavailable');
+      const check = () => {
+        validate();
+        if (activeTurns.get(chatId) !== turn) throw Error('Turn expired');
+        turn.grant!.assert(true);
+      };
+      check();
+      if (request.action === 'stop') return handlers.cancel(chatId);
+      const card = approvals.pendingIn(chatId).find(c => c.id === request.approvalId);
+      if (
+        !card ||
+        createHash('sha256')
+          .update(JSON.stringify([turnId, card]))
+          .digest('hex') !== request.fingerprint
+      )
+        throw Error('Approval unavailable');
+      await approvals.decide(chatId, card.id, request.action === 'approve', { turnId, validate: check });
+    },
     external: createExternalChats(),
     isRunning: (chatId: string) => running.has(chatId),
     get hasRunningTurns() {
@@ -1266,6 +1360,12 @@ export function createAgentChatService({
         turn => turn.projectId === projectId && !turn.grant?.signal.aborted,
       );
     },
+    revokeAccountTurns() {
+      for (const turn of [...admitting.values(), ...activeTurns.values()]) {
+        approvals.cancelForAccess(turn.chatId, turn.turnId);
+        turn.grant?.revoke();
+      }
+    },
     revokeProject(projectId: string) {
       for (const turn of [...admitting.values(), ...activeTurns.values()])
         if (turn.projectId === projectId) turn.grant?.revoke();
@@ -1275,8 +1375,17 @@ export function createAgentChatService({
       if (!turn?.grant || turn.projectId !== identity.projectId || turn.turnId !== identity.turnId)
         throw new Error('Turn not active');
       onTurnAccessRevoked?.(identity, access);
+      if (activeTurns.has(identity.chatId))
+        emitActivity({
+          ...identity,
+          status: access === 'none' ? 'revoked' : 'restricted',
+          startedAt: turns.get(identity.chatId)!.startedAt,
+        });
+      // All turn-owned cards require edit access. Invalidate them before a
+      // quote refresh can claim a decision or the generic abort handler runs.
+      if (access === 'read') turn.grant.restrictToRead();
+      approvals.cancelForAccess(identity.chatId, identity.turnId);
       if (access === 'none') turn.grant.revoke();
-      else turn.grant.restrictToRead();
     },
     disposeAll: () => {
       for (const turn of [...admitting.values(), ...activeTurns.values()]) turn.grant?.revoke();

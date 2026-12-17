@@ -3204,6 +3204,7 @@ const productionMessages = {
   'agentApproval.reason': ['Reason: ', ['reason']],
   'agentApproval.record.approved': ['Allowed: ', ['heading']],
   'agentApproval.record.denied': ['Denied: ', ['heading']],
+  'agentApproval.record.accessChanged': ['Cancelled after project access changed · ', ['heading']],
   'agentApproval.record.cancelled': ['Cancelled: ', ['heading']],
   'agentApproval.record.adjusted': ['Changes requested: ', ['heading'], ' (', ['feedback'], ')'],
   'agentApproval.record.decidedBy': [' · answered by ', ['client']],

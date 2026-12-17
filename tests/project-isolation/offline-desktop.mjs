@@ -91,7 +91,8 @@ async function run(root, headless, test, legacy = false) {
   });
   const ipcErrors = [];
   app.process().stderr.on('data', chunk => {
-    if (String(chunk).includes('Error occurred in handler')) ipcErrors.push(String(chunk).split('\n')[0]);
+    // Concurrent rejections can share one stderr chunk.
+    ipcErrors.push(...(String(chunk).match(/^Error occurred in handler[^\n]*/gm) ?? []));
     if (/Error|failed to start|initialization failed/.test(String(chunk)))
       console.error(
         String(chunk)

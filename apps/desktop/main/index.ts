@@ -92,6 +92,7 @@ import { CanvasAgentTools } from './agent/canvas-agent-tools';
 import { ChatStore as PersistentAgentChatStore } from './agent/chat-store';
 import { ChatWindows } from './agent/chat-windows';
 import { ProjectTurn, routeTurnTools } from './agent/project-turn';
+import { ProjectActivityCenter } from './agent/project-activity';
 import { AgentIpcHub, createAgentChatService } from './agent/ipc-hub';
 import { TurnWebhookSettings, createTurnWebhookNotifier } from './agent/turn-webhook';
 import { ExternalApprovalSettings } from './agent/external-approvals';
@@ -1678,7 +1679,11 @@ async function initialize(): Promise<void> {
   await externalApprovals.load();
   register('externalApprovals:get', () => externalApprovals.get());
   register('externalApprovals:save', (input: unknown) => externalApprovals.save(input));
+  // Session callbacks can run during platform.load(), before the job
+  // service and the activity center have been constructed.
+  let activity: ProjectActivityCenter | undefined = undefined;
   agentChatService = createAgentChatService({
+    onActivity: event => activity?.change(event),
     chats: agentChatStore,
     receiptDirectory: path.join(root, 'agent', 'turn-receipts'),
     externalApprovalPolicy: () => externalApprovals.get(),
@@ -1985,7 +1990,11 @@ async function initialize(): Promise<void> {
   let accountEpoch = 0;
   const publishPlatformAccount = () => {
     const accountChanged = platform.userId !== visibleAccount;
-    if (accountChanged) accountEpoch++;
+    if (accountChanged) {
+      accountEpoch++;
+      activity?.reset();
+      agentChatService.revokeAccountTurns();
+    }
     visibleAccount = platform.userId;
     telemetry?.identifyUser(platform.userId, platform.analyticsDistinctId);
     cloudConnectors?.invalidateCache();
@@ -2363,6 +2372,68 @@ async function initialize(): Promise<void> {
         return grant?.access === 'edit' && Boolean([...(externalBindings.get(sessionId) ?? [])].some(valid => valid()));
       return grant?.access === 'edit';
     },
+  });
+  // A main-frame read enrolls only the trusted desktop that made it. An
+  // account transition or navigation invalidates the old subscription.
+  let activityGeneration = 0;
+  const subscribers = new WeakMap<BrowserWindow, { epoch: number; frame: Electron.WebFrameMain }>();
+  const trusted = (win: BrowserWindow, frame: Electron.WebFrameMain) => {
+    if (
+      win.isDestroyed() ||
+      win.webContents.isDestroyed() ||
+      webShadows.has(win) ||
+      !windows.has(win) ||
+      win.webContents.mainFrame !== frame ||
+      quitting ||
+      nativeOperations.finishing
+    )
+      return false;
+    const url = new URL(frame.url);
+    const dev = process.env.VITE_DEV_SERVER_URL;
+    return dev
+      ? url.origin === new URL(dev).origin && url.pathname === new URL(dev).pathname
+      : url.protocol === 'file:' && fileURLToPath(url) === path.join(app.getAppPath(), 'dist', 'index.html');
+  };
+  activity = new ProjectActivityCenter(
+    store,
+    agentChatService,
+    jobs,
+    () => platform.userId,
+    signal => {
+      if (signal === null) activityGeneration++;
+      for (const [win] of desktopWindows()) {
+        const sub = subscribers.get(win);
+        if (!sub) continue;
+        try {
+          if (!trusted(win, sub.frame)) {
+            subscribers.delete(win);
+            continue;
+          }
+          if (signal === null || sub.epoch === accountEpoch)
+            win.webContents.send('studio:activity', signal, activityGeneration);
+          if (sub.epoch !== accountEpoch) subscribers.delete(win);
+        } catch {
+          subscribers.delete(win);
+        }
+      }
+    },
+  );
+  register('activity:list', () => {
+    const win = getWindow();
+    const frame = win.webContents.mainFrame;
+    if (!trusted(win, frame)) throw Error('Desktop required');
+    subscribers.set(win, { epoch: accountEpoch, frame });
+    return { generation: activityGeneration, projects: activity.list() };
+  });
+  register('activity:act', (input: unknown) => {
+    const win = getWindow();
+    const frame = win.webContents.mainFrame;
+    const epoch = accountEpoch;
+    return activity.act(input, () => {
+      const sub = subscribers.get(win);
+      if (epoch !== accountEpoch || sub?.epoch !== epoch || sub.frame !== frame || !trusted(win, frame))
+        throw Error('Desktop session changed');
+    });
   });
   const claudeConnection = new ClaudeConnectionStore(path.join(root, 'claude-connection.json'));
   await claudeConnection.load();

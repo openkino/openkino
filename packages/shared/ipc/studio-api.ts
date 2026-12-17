@@ -1,3 +1,4 @@
+import type { ActivitySignal, ProjectActivity } from './project-activity';
 import type { NativeAPI, Project } from './types';
 import { DESKTOP_LANGUAGE_CHANGED, type DesktopLanguage } from './desktop-language';
 import { APP_UPDATE_EVENT } from './app-update';
@@ -16,6 +17,21 @@ export function createStudioApi(
   { desktopId, platform }: { desktopId: NativeAPI['desktopId']; platform: string },
 ): NativeAPI {
   const invoke = (name: string, ...args: unknown[]) => transport.invoke(`studio:${name}`, ...args);
+  // Keep obsolete snapshots inside the isolated preload, even if an IPC
+  // reply was already in transit when the user or project access changed.
+  let generation: number | undefined;
+  const listeners = new Set<(signal: ActivitySignal | null) => void>();
+  transport.on('studio:activity', (_event, signal: ActivitySignal | null, current: number) => {
+    if (signal === null) {
+      if (generation !== undefined && current <= generation) return;
+      generation = current;
+      const previous = [...listeners];
+      listeners.clear();
+      for (const listener of previous) listener(null);
+    } else if (current === generation) {
+      for (const listener of [...listeners]) listener(signal);
+    }
+  });
   return {
     desktopLanguage: input => invoke('desktopLanguage', input),
     onDesktopLanguage: callback => {
@@ -235,6 +251,20 @@ export function createStudioApi(
     runDiagnostics: () => invoke('runDiagnostics'),
     getLoginItem: () => invoke('getLoginItem'),
     setLoginItem: (openAtLogin: boolean) => invoke('setLoginItem', openAtLogin),
+    listProjectActivity: async () => {
+      const { generation: current, projects }: { generation: number; projects: ProjectActivity[] } =
+        await invoke('activity:list');
+      if (generation !== undefined && current < generation) throw Error('Activity access changed');
+      generation = current;
+      return projects;
+    },
+    actOnProjectActivity: input => invoke('activity:act', input),
+    onProjectActivity: callback => {
+      listeners.add(callback);
+      return () => {
+        listeners.delete(callback);
+      };
+    },
     getTurnWebhook: () => invoke('turnWebhook:get'),
     getExternalApprovals: () => invoke('externalApprovals:get'),
     saveExternalApprovals: input => invoke('externalApprovals:save', input),

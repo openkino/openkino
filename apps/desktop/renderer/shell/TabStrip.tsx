@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, House, LoaderCircle, Plus, Share2, X } from 'lucide-react';
 import { useDesktopCopy } from '../shared-ui/desktop-language';
 import { WindowDragStrip } from './WindowDragStrip';
+import { TaskCenter } from './TaskCenter';
 import { FeedbackDialog } from './FeedbackDialog';
 import './shell.css';
 
@@ -175,6 +176,7 @@ export function TabStrip({
           </div>
         )}
       </div>
+      <TaskCenter />
       {account}
       <button type='button' className='shell-tab-feedback' onClick={() => setFeedbackOpen(true)}>
         {copy.feedback}

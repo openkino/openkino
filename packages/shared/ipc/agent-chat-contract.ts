@@ -55,6 +55,7 @@ export type AgentPart =
       kind: 'payment';
       payload: PaymentApproval;
       state: 'pending' | 'approved' | 'denied' | 'cancelled';
+      cancellationReason?: 'access_changed';
       /** Set when the user refused with an adjustment for the agent. */ feedback?: string;
       /** When the card was answered or cancelled; the turn did not work while it waited. */ decidedAt?: number;
       /** Set when an outside Agent answered instead of the user. */ decidedBy?: AgentApprovalDecider;
@@ -65,6 +66,7 @@ export type AgentPart =
       kind: 'permission';
       payload: PermissionApprovalPayload;
       state: 'pending' | 'approved' | 'denied' | 'cancelled';
+      cancellationReason?: 'access_changed';
       /** Set when the user refused with an adjustment for the agent. */ feedback?: string;
       /** When the card was answered or cancelled; the turn did not work while it waited. */ decidedAt?: number;
       /** Set when an outside Agent answered instead of the user. */ decidedBy?: AgentApprovalDecider;

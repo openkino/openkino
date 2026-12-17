@@ -2907,6 +2907,7 @@ const productionMessages = {
   'agentApproval.reason': ['原因：', ['reason']],
   'agentApproval.record.approved': ['已允许：', ['heading']],
   'agentApproval.record.denied': ['已拒绝：', ['heading']],
+  'agentApproval.record.accessChanged': ['项目权限已变更，操作已取消 · ', ['heading']],
   'agentApproval.record.cancelled': ['已取消：', ['heading']],
   'agentApproval.record.adjusted': ['已要求调整：', ['heading'], '（', ['feedback'], '）'],
   'agentApproval.record.decidedBy': [' · 由 ', ['client'], ' 代为答复'],
