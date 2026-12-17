@@ -186,7 +186,7 @@ export async function readProject(
   file: string,
   onRecovery?: () => void,
   onLegacy?: (bytes: Buffer) => void,
-  onEdits?: (edits: Map<string, PublishedEdit>) => void,
+  onEdits?: (edits: Map<string, PublishedEdit>, instance?: string) => void,
 ): Promise<Project> {
   for (const candidate of [file, `${file}.bak`]) {
     try {
@@ -196,8 +196,10 @@ export async function readProject(
       const raw = JSON.parse(bytes.toString('utf8'));
       const legacy = onLegacy && needsEditorUpgrade(raw);
       const edits = raw?.pendingEdits;
+      const instance =
+        typeof raw?.jobInstance === 'string' && /^[a-f0-9-]{36}$/.test(raw.jobInstance) ? raw.jobInstance : undefined;
       const value = parseProject(raw);
-      onEdits?.(pendingEdits(edits, value.revision));
+      onEdits?.(pendingEdits(edits, value.revision), instance);
       if (candidate !== file) onRecovery?.();
       else if (legacy) onLegacy(bytes);
       return value;
@@ -352,6 +354,20 @@ export class ProjectStore {
 
   private recycling = new Set<string>();
 
+  // Stored alongside the primary, outside the portable Project. A restore
+  // or install never imports the source generation's publication authority.
+  private readonly jobInstances = new Map<string, string>();
+
+  jobInstance(id: string) {
+    this.queryMetadata(id);
+    let key = this.jobInstances.get(id);
+    if (!key) {
+      key = randomUUID();
+      this.jobInstances.set(id, key);
+    }
+    return key;
+  }
+
   private histories = new Map<string, { past: HistoryEntry[]; future: HistoryEntry[] }>();
 
   private queue: Promise<unknown> = Promise.resolve();
@@ -411,7 +427,7 @@ export class ProjectStore {
     const turn = this.turnWrites.getStore();
     if (turn && (turn.id !== projectId || turn.instance !== this.runtimes.instanceId(projectId)))
       throw new Error('Task belongs to an earlier project instance');
-    const fields = ['progress', 'stage', 'status', 'providerRequestId', 'error', 'autoRecoveryDisabled'];
+    const fields = ['progress', 'stage', 'status', 'providerRequestId', 'error', 'autoRecoveryDisabled', 'jobPhase'];
     if (Object.keys(patch).some(key => !fields.includes(key))) throw new Error('Invalid task status update');
     const update = { ...patch };
     await this.turnWrites.exit(() =>
@@ -521,7 +537,14 @@ export class ProjectStore {
         throw new Error('Invalid or duplicate project edit');
       snapshot.set(intent.key, { key: intent.key, signature: intent.signature, revision: p.revision });
     }
-    const document = snapshot.size ? { ...p, pendingEdits: [...snapshot.values()] } : p;
+    const instance = this.jobInstances.get(p.id);
+    const document = {
+      ...p,
+      ...(instance ? { jobInstance: instance } : {}),
+      ...(snapshot.size ? { pendingEdits: [...snapshot.values()] } : {}),
+    };
+    if (options?.backupValue && instance)
+      options = { ...options, backupValue: { ...options.backupValue, jobInstance: instance } };
     const beforePublish = () => {
       try {
         intent?.validate();
@@ -696,7 +719,8 @@ export class ProjectStore {
           bytes => {
             original = bytes;
           },
-          edits => {
+          (edits, instance) => {
+            if (instance) this.jobInstances.set(file.slice(0, -5), instance);
             if (edits.size) this.published.set(file.slice(0, -5), edits);
           },
         );
@@ -717,7 +741,11 @@ export class ProjectStore {
                 ? {
                     ...t,
                     status: 'interrupted',
-                    error: '应用关闭中断了任务。不会自动重试或再次扣费。',
+                    ...(t.jobPhase === 'registered' ? { jobPhase: 'awaiting_authorization' as const } : {}),
+                    error:
+                      t.jobPhase === 'submit_unknown'
+                        ? '提交结果未知，远端可能已受理并计费。请核对原请求，不会自动重发。'
+                        : '应用关闭中断了任务。不会自动重试或再次扣费。',
                     updatedAt: new Date().toISOString(),
                   }
                 : t,
@@ -975,6 +1003,7 @@ export class ProjectStore {
         await this.persistProject(project, { backupValue: project });
         await fs.rename(this.file(id), destination); // Deletion commit point.
         this.projects.delete(id);
+        this.jobInstances.delete(id);
         this.published.delete(id);
         this.runtimes.invalidate(id);
         this.histories.delete(id);

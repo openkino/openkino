@@ -623,6 +623,10 @@ function assertTask(value: unknown): asserts value is GenerationTask {
       'referenceAssetIds',
       'inputReferences',
       'targetFingerprint',
+      'jobInstance',
+      'jobPrincipal',
+      'jobPhase',
+      'agentDeliveryPending',
       'status',
       'progress',
       'stage',
@@ -643,6 +647,29 @@ function assertTask(value: unknown): asserts value is GenerationTask {
     'task',
   );
   id(value.id, 'task.id');
+  if (value.jobInstance !== undefined) id(value.jobInstance, 'task.jobInstance');
+  if (
+    value.jobPrincipal !== undefined &&
+    (!value.jobInstance || typeof value.jobPrincipal !== 'string' || !/^[a-f0-9]{64}$/.test(value.jobPrincipal))
+  )
+    fail('Invalid task principal');
+  if (value.jobPhase !== undefined)
+    enumValue(
+      value.jobPhase,
+      [
+        'registered',
+        'awaiting_authorization',
+        'submit_unknown',
+        'accepted',
+        'cancel_pending',
+        'completed',
+        'cancelled',
+        'failed',
+      ],
+      'task.jobPhase',
+    );
+  if (value.agentDeliveryPending !== undefined && (value.agentDeliveryPending !== true || value.status !== 'succeeded'))
+    fail('Only a completed generation can await an Agent');
   if (value.writeConflict !== undefined) {
     enumValue(value.writeConflict, ['VERSION_CONFLICT', 'DRAFT_CONFLICT'], 'task.writeConflict');
     if (value.status !== 'succeeded') fail('A detached result requires a successful task');
@@ -1847,6 +1874,8 @@ function execute(project: Project, command: unknown, depth = 0, budget = { count
           JSON.stringify(previous.referenceAssetIds) !== JSON.stringify(task.referenceAssetIds) ||
           JSON.stringify(previous.inputReferences) !== JSON.stringify(task.inputReferences) ||
           previous.retryOfTaskId !== task.retryOfTaskId ||
+          previous.jobInstance !== task.jobInstance ||
+          previous.jobPrincipal !== task.jobPrincipal ||
           previous.targetFingerprint !== task.targetFingerprint
         )
           fail('A task request is immutable; create a new task for a retry');

@@ -1321,7 +1321,8 @@ async function switchMainProject(win: BrowserWindow, open: (validate: () => void
           validate();
           const project = await open(validate);
           await syncDesktopProject(selection);
-          if (selection.currentId === project.id) win.webContents.send('studio:project', project, { showCanvas: true });
+          if (selection.currentId === project.id)
+            win.webContents.send('studio:project', jobs.projectForAccount(project), { showCanvas: true });
         } finally {
           if (!win.isDestroyed() && !closeInProgress) win.webContents.send('studio:close-cancelled');
         }
@@ -1759,6 +1760,8 @@ async function initialize(): Promise<void> {
         shown = count;
       };
     })(),
+    onTurnAccessRevoked: ({ turnId, projectId }) =>
+      jobs.revokeAgentResults(`internal-edit-${projectId}-${turnId}`, projectId),
     openProjectTurn: identity => {
       const owner = windowContext.getStore() ?? primaryWindow;
       return new ProjectTurn(store.runtimes, identity, () => {
@@ -1908,7 +1911,11 @@ async function initialize(): Promise<void> {
   const imagePreviews = new CanvasImagePreviews(store.assetDirectory);
   const videoPlayback = new VideoPlaybackRenditions(path.join(dataRoot, 'cache', 'video-playback'));
   const library = new LibraryService(store);
-  const history = new HistoryService(store, () => language.read().locale);
+  const history = new HistoryService(
+    store,
+    () => language.read().locale,
+    task => jobs.canReadTask(task),
+  );
   const downloads = new DesktopDownloads(store, {
     choosePath: async suggestedName => {
       const result = await showSaveDialog(getWindow(), {
@@ -1972,11 +1979,18 @@ async function initialize(): Promise<void> {
     if (!(await nonVideoAuthorization.ensure(confirm))) throw generationNotSubmittedError('已取消非视频 AI 授权');
   };
   let platformLoginWindow: BrowserWindow | undefined;
+  let visibleAccount: string | undefined;
   const publishPlatformAccount = () => {
+    const accountChanged = platform.userId !== visibleAccount;
+    visibleAccount = platform.userId;
     telemetry?.identifyUser(platform.userId, platform.analyticsDistinctId);
     cloudConnectors?.invalidateCache();
-    for (const [target] of windows)
-      if (!target.isDestroyed()) target.webContents.send('studio:platform-account-changed');
+    for (const [target, selection] of windows) {
+      if (target.isDestroyed()) continue;
+      if (accountChanged && jobs)
+        target.webContents.send('studio:project', jobs.projectForAccount(store.get(selection.currentId)));
+      target.webContents.send('studio:platform-account-changed');
+    }
   };
   const focusPlatformLogin = () => {
     publishPlatformAccount();
@@ -2034,6 +2048,7 @@ async function initialize(): Promise<void> {
         : undefined,
   );
   await platform.load(e2eSessionFile);
+  visibleAccount = platform.userId;
   cloudConnectors = createCloudConnectorService({
     root: path.join(root, 'connectors'),
     origin: () => platform.platformOrigin,
@@ -2261,7 +2276,8 @@ async function initialize(): Promise<void> {
     if (input?.action === 'google-start') platformLoginWindow = getWindow();
     const result = await platform.authenticate(input);
     telemetry?.identifyUser(platform.userId, platform.analyticsDistinctId);
-    if (input?.action === 'logout' || input?.action === 'google-cancel') publishPlatformAccount();
+    if (input?.action === 'logout' || input?.action === 'google-cancel' || visibleAccount !== platform.userId)
+      publishPlatformAccount();
     if (result.authenticated && input?.action !== 'google-poll') {
       const win = getWindow();
       if (win && !win.isDestroyed()) {
@@ -2318,6 +2334,7 @@ async function initialize(): Promise<void> {
   });
   jobs = new GenerationService(store, path.join(app.getAppPath(), 'public', 'fixtures'), {
     openkinoSessionToken: () => platform.sessionToken(),
+    accountId: () => platform.userId,
     onSuccess: (projectId, taskId) => completionNotifications.completed(projectId, taskId),
     onWalletChanged: publishPlatformAccount,
     onTelemetry: (event, properties) => telemetry?.capture(event, properties),
@@ -2331,9 +2348,11 @@ async function initialize(): Promise<void> {
           error: error instanceof Error ? error.message : String(error),
         }),
       ),
-    canApplyAgentResult: ({ sessionId, projectId }) => {
+    canApplyAgentResult: ({ sessionId, projectId }, limitedGrant) => {
       const grant = externalGrants.get(sessionId);
       if (grant && grant.projectId !== projectId) return false;
+      if (limitedGrant && (sessionId.startsWith('external-') || sessionId.startsWith(`internal-edit-${projectId}-`)))
+        return !grant || grant.access === 'edit';
       if (sessionId.startsWith('external-'))
         return agentResultAuthority.canApply(sessionId, externalBindings.get(sessionId));
       if (sessionId.startsWith(`internal-edit-${projectId}-`))
@@ -2852,6 +2871,7 @@ async function initialize(): Promise<void> {
     cancelTask: (taskId, projectId) => jobs.cancel(taskId, projectId),
     recoverTask: (taskId, projectId, validate) => jobs.resume(taskId, projectId, validate),
     isTaskActive: taskId => jobs.isTaskActive(taskId),
+    canReadTask: task => jobs.canReadTask(task),
     onAgentTouched: (projectId, nodeIds, surface) => {
       for (const [win, selection] of windows)
         if (!win.isDestroyed() && selection.currentId === projectId)
@@ -3344,7 +3364,7 @@ async function initialize(): Promise<void> {
     signal.throwIfAborted();
     const valid = () =>
       !win.isDestroyed() && !win.webContents.isDestroyed() && windows.get(win)?.currentId === link.projectId;
-    win.webContents.send('studio:project', store.get(link.projectId), { showCanvas: true });
+    win.webContents.send('studio:project', jobs.projectForAccount(store.get(link.projectId)), { showCanvas: true });
     const deadline = Date.now() + 10000;
     while (!signal.aborted && valid() && mountedCanvas.get(win) !== link.projectId && Date.now() < deadline)
       await new Promise(resolve => setTimeout(resolve, 50));
@@ -3571,6 +3591,11 @@ async function initialize(): Promise<void> {
             videoEditor?.agentActivity(win, event);
           },
       released: binding => {
+        if (!internalScope && binding.access === 'edit')
+          jobs.revokeAgentResults(
+            externalSessionId(binding.projectId, binding.access, binding.clientId),
+            binding.projectId,
+          );
         if (binding.clientId && binding.access === 'edit')
           approvedEdits.delete(`${binding.clientId}:${binding.projectId}`);
       },
@@ -4087,7 +4112,7 @@ async function initialize(): Promise<void> {
       annotationAnalysis.cancel();
     for (const [target, selection] of windows)
       if (!target.isDestroyed() && selection.currentId === p.id) {
-        target.webContents.send('studio:project', p);
+        target.webContents.send('studio:project', jobs.projectForAccount(p));
       }
     publishDesktops();
   };
@@ -4178,7 +4203,9 @@ async function initialize(): Promise<void> {
     pendingAssets = pendingAssets.filter(pending => pending !== file);
     installAppMenu();
     if (recoveredNodeId && !target.isDestroyed() && windows.get(target)?.currentId === projectId)
-      target.webContents.send('studio:project', store.get(projectId), { focusNodeId: recoveredNodeId });
+      target.webContents.send('studio:project', jobs.projectForAccount(store.get(projectId)), {
+        focusNodeId: recoveredNodeId,
+      });
   }
 
   function installAppMenu(): void {
@@ -4302,7 +4329,7 @@ async function initialize(): Promise<void> {
     const selection = windows.get(getWindow());
     if (!selection) throw new Error('画布窗口已关闭');
     await store.flush(selection.currentId);
-    return store.runtimes.readWindow(selection);
+    return jobs.projectForAccount(await store.runtimes.readWindow(selection));
   });
   const draftOwners = new WeakMap<BrowserWindow, { token: symbol; active: () => boolean }>();
   register('textDraft', async (request: TextDraftRequest) => {
@@ -4599,6 +4626,7 @@ async function initialize(): Promise<void> {
       noLink: true,
     });
     if (answer.response !== 1 || win.isDestroyed() || instance !== store.runtimes.instanceId(id)) return false;
+    jobs.revokeAgentResults(undefined, id);
     agentChatService.revokeProject(id);
     return true;
   });
@@ -4606,7 +4634,7 @@ async function initialize(): Promise<void> {
     if (typeof id !== 'string' || id.length > 160) throw new Error('项目 ID 无效');
     const selected = await store.select(id);
     telemetry?.capture('project_opened', { source: 'select' });
-    return selected;
+    return jobs.projectForAccount(selected);
   });
   register(
     'dispatch',
@@ -4686,7 +4714,7 @@ async function initialize(): Promise<void> {
               : undefined,
       );
       captureCanvasCommand(command);
-      return dispatched;
+      return jobs.projectForAccount(dispatched);
     },
   );
   register('newProject', async (name: unknown) => {
@@ -4703,11 +4731,11 @@ async function initialize(): Promise<void> {
       },
     });
     if (opened) telemetry?.capture('project_opened', { source: 'import' });
-    return opened;
+    return opened ? jobs.projectForAccount(opened) : null;
   });
   register('exportProject', async () => {
     const p = store.current;
-    const result = await projectTransfer.save(p, {
+    const result = await projectTransfer.save(jobs.projectForAccount(p), {
       validate: () => {
         if (store.currentId !== p.id) throw new Error('画布已切换，导出已取消');
       },
@@ -5199,6 +5227,7 @@ async function initialize(): Promise<void> {
       // An explicit Generate action is the user's approval; keep the service
       // gate so background/agent callers cannot silently submit paid jobs.
       const task = await jobs.generate(id, true);
+      if (!jobs.canReadTask(task)) throw Error('Task unavailable in this account');
       const candidate = node.prompt ? deriveProjectNameFromPrompt(node.prompt) : undefined;
       if (candidate) void store.autoRenameIfUntitled(projectId ?? store.currentId, candidate);
       return task;
@@ -5269,6 +5298,7 @@ async function initialize(): Promise<void> {
         });
         copyId = copy.nodeIds[0];
         const task = await jobs.generate(copyId, allowPaid);
+        if (!jobs.canReadTask(task)) throw Error('Task unavailable in this account');
         const candidate = source.prompt ? deriveProjectNameFromPrompt(source.prompt) : undefined;
         if (candidate) void store.autoRenameIfUntitled(projectId, candidate);
         return task;
@@ -5753,9 +5783,13 @@ async function initialize(): Promise<void> {
   if (firstWindow && !firstWindow.isDestroyed()) {
     await loadRenderer(firstWindow);
     if (restoreCanvas)
-      firstWindow.webContents.send('studio:project', store.get(windows.get(firstWindow)!.currentId), {
-        showCanvas: true,
-      });
+      firstWindow.webContents.send(
+        'studio:project',
+        jobs.projectForAccount(store.get(windows.get(firstWindow)!.currentId)),
+        {
+          showCanvas: true,
+        },
+      );
   }
   if (firstWindow && !firstWindow.isDestroyed() && !hiddenAcceptance) firstWindow.focus();
   // Custom data roots/QA builds must never claim the user's daily URL handler.

@@ -1894,6 +1894,7 @@ interface Options {
   cancelTask?: (taskId: string, projectId: string) => Promise<void>;
   recoverTask?: (taskId: string, projectId: string, validate: () => void) => Promise<unknown>;
   isTaskActive?: (taskId: string) => boolean;
+  canReadTask?: (task: GenerationTask) => boolean;
   onStepRunsChanged?: (projectId: string) => void;
   queryService?: CanvasQueryService;
   store: ProjectStore;
@@ -3528,7 +3529,13 @@ export class CanvasAgentTools {
       const query = canvasWaitEventsSchema.parse(args);
       if (!query.taskIds) throw new Error('Background events require task IDs');
       const batch = await this.taskEvents.wait(projectId, query, signal, validate);
-      return { ...batch, events: batch.events.map(({ taskId, status, seq, type }) => ({ taskId, status, seq, type })) };
+      const visible = this.visibleTaskIds(projectId);
+      return {
+        ...batch,
+        events: batch.events
+          .filter(e => visible.has(e.taskId))
+          .map(({ taskId, status, seq, type }) => ({ taskId, status, seq, type })),
+      };
     }
     const query = canvasTasksSchema.parse(args);
     if (query.action !== 'get') throw new Error('Background tracking only accepts get with task IDs');
@@ -3536,7 +3543,7 @@ export class CanvasAgentTools {
     const read = () =>
       ids.map(id => {
         const task = this.options.store.snapshot(projectId).tasks.find(t => t.id === id);
-        if (!task) throw new Error('Task not found in bound project');
+        if (!task || !this.canReadTask(task)) throw new Error('Task not found in bound project');
         return { id: task.id, status: task.status, progress: task.progress };
       });
     const initial = read();
@@ -3585,6 +3592,20 @@ export class CanvasAgentTools {
   private async receipt(file: string, projectId?: string, operationId?: string): Promise<Receipt | undefined> {
     try {
       const stored = receiptSchema.parse(JSON.parse(await readFile(file, 'utf8')));
+      // A generation receipt acknowledges admission, never acceptance or
+      // completion. Project the durable task instead of its old queued copy.
+      const snapshot = stored.result?.task as { id?: string } | undefined;
+      if (projectId && operationId && (stored.taskId || snapshot?.id)) {
+        const task = this.options.store.get(projectId).tasks.find(t => t.id === (stored.taskId ?? snapshot?.id));
+        if (!task && snapshot?.id && this.options.canReadTask) throw Error('Task is unavailable');
+        if (
+          task &&
+          (!this.canReadTask(task) ||
+            (task.jobInstance && task.jobInstance !== this.options.store.jobInstance(projectId)))
+        )
+          throw Error('Task is unavailable');
+        if (stored.taskId && task?.jobInstance) return { ...stored, result: { operationId, task: this.task(task) } };
+      }
       if (projectId && operationId && !stored.taskId && (stored.state === 'pending' || stored.state === 'uncertain')) {
         const revision = this.options.store.committedRevision(projectId, basename(file, '.json'), stored.signature);
         if (revision !== undefined) {
@@ -3602,7 +3623,21 @@ export class CanvasAgentTools {
     }
   }
 
+  private canReadTask(task: GenerationTask) {
+    return this.options.canReadTask?.(task) ?? true;
+  }
+
+  private visibleTaskIds(projectId: string) {
+    return new Set(
+      this.options.store
+        .get(projectId)
+        .tasks.filter(t => this.canReadTask(t))
+        .map(t => t.id),
+    );
+  }
+
   private task(task: GenerationTask) {
+    if (!this.canReadTask(task)) throw Error('Task unavailable');
     const active = Boolean(this.options.isTaskActive?.(task.id));
     return {
       id: task.id,
@@ -3610,6 +3645,8 @@ export class CanvasAgentTools {
       nodeId: task.nodeId,
       status: task.status,
       progress: task.progress,
+      ...(task.jobPhase ? { jobPhase: task.jobPhase } : {}),
+      ...(task.agentDeliveryPending ? { agentDeliveryPending: true } : {}),
       kind: task.kind,
       provider: task.config?.provider,
       model: task.config?.model,
@@ -3704,9 +3741,11 @@ export class CanvasAgentTools {
           ('waitMs' in args && !('action' in args) && !args.taskId && !args.taskIds))
       ) {
         this.assertBound(context, signal);
-        return json(
-          await this.taskEvents.wait(context.projectId, args, signal, () => this.assertBound(context, signal)),
+        const batch = await this.taskEvents.wait(context.projectId, args, signal, () =>
+          this.assertBound(context, signal),
         );
+        const visible = this.visibleTaskIds(context.projectId);
+        return json({ ...batch, events: batch.events.filter(e => visible.has(e.taskId)) });
       }
       if (name === 'canvas_query') {
         this.checkBinding(context, signal);
@@ -4247,7 +4286,9 @@ export class CanvasAgentTools {
           throw Error('compositionPage 需要 fields 包含 composition');
         const wantsPromptStatus = !readFields || readFields.includes('promptStatus');
         const promptSources = wantsPromptStatus ? indexPromptSources(p) : undefined;
-        const activePromptTasks = wantsPromptStatus ? indexActivePromptTasks(p.tasks) : undefined;
+        const activePromptTasks = wantsPromptStatus
+          ? indexActivePromptTasks(p.tasks.filter(t => this.canReadTask(t)))
+          : undefined;
         const nodes = await Promise.all(
           args.nodeIds.map(async (nodeId: string) => {
             const n = this.node(p, nodeId);
@@ -5023,7 +5064,7 @@ export class CanvasAgentTools {
       if (name === 'track_progress' && 'action' in args && ['get', 'list'].includes(args.action)) {
         if (args.action === 'list') {
           const tasks = p.tasks
-            .filter(t => !args.status || t.status === args.status)
+            .filter(t => this.canReadTask(t) && (!args.status || t.status === args.status))
             .sort((a, b) => a.id.localeCompare(b.id));
           const offset = args.offset ?? 0,
             limit = args.limit ?? 20;
@@ -5039,7 +5080,7 @@ export class CanvasAgentTools {
         const read = () =>
           ids.map(id => {
             const t = this.project(context, signal).tasks.find(t => t.id === id);
-            if (!t)
+            if (!t || !this.canReadTask(t))
               throw new Error(
                 `任务 ${id} 不在当前绑定项目「${p.name}」（${p.id}）中，或已移除。若它来自 canvas_run_steps，请用 canvas_run_steps action=get 和原 runId 查询；若来自 track_progress 回执，请核对 taskId 原文。查不到任务不代表付费确认被拒或未批准，不要据此重发或下结论。`,
               );
@@ -5398,7 +5439,20 @@ export class CanvasAgentTools {
             args.operation === 'render_composition' &&
             existing.state === 'pending' &&
             existing.localPhase === 'preparing';
+          const interruptedTask =
+            name === 'canvas_generate_media' && existing.taskId
+              ? this.project(context, signal).tasks.find(task => task.id === existing.taskId)
+              : undefined;
+          // An explicitly repeated, positively unsent single operation
+          // requires the full current grant and a fresh payment decision.
+          const canReauthorize =
+            interruptedTask?.jobPhase === 'awaiting_authorization' &&
+            interruptedTask.jobInstance === this.options.store.jobInstance(context.projectId) &&
+            !interruptedTask.providerRequestId &&
+            !interruptedTask.batchId &&
+            !this.options.isTaskActive?.(interruptedTask.id);
           if (
+            !canReauthorize &&
             !existing.awaitingConfirmation &&
             !(
               resumeSafeFailure &&

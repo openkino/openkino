@@ -133,6 +133,7 @@ async function publishAsset<T>(
   directory: string,
   filename: string,
   write: (temporary: string) => Promise<T>,
+  beforePublish?: (temporary: string, value: T, destination: string) => Promise<void>,
 ): Promise<{ path: string; value: T }> {
   await fs.mkdir(directory, { recursive: true });
   const destination = path.join(directory, filename);
@@ -148,6 +149,7 @@ async function publishAsset<T>(
     // A published but unrecorded paid result must be preserved on restart.
     await prepareAssetPublication(directory, destination);
     markerPrepared = true;
+    await beforePublish?.(temporary, value, destination);
     await fs.rename(temporary, destination);
     renamed = true;
     // Commit the directory entry before a project or job can reference it.
@@ -639,6 +641,7 @@ export async function importAsset(
   directory: string,
   source: MediaAsset['source'] = 'import',
   sourceAssetId?: string,
+  checkpoint?: (temporary: string, asset: MediaAsset) => Promise<void>,
 ): Promise<MediaAsset> {
   const ext = path.extname(file).toLowerCase();
   if (ext === '.glb' || ext === '.gltf') return importModelAsset(file, directory, source);
@@ -649,44 +652,51 @@ export async function importAsset(
     throw new Error('媒体文件为空、不是文件，或超过 4GB 限制');
   if (type.kind === 'font' && stat.size > FONT_MAX_BYTES) throw Error('字体超过 32 MiB');
   const id = randomUUID();
-  const { path: destination, value: metadata } = await publishAsset(directory, `${id}${ext}`, async temporary => {
-    await assetCopier.copy(file, temporary);
-    // External media can change between the initial stat and copy. The
-    // metadata must describe the exact app-owned bytes we will publish.
-    const copied = await fs.stat(temporary);
-    if (!copied.isFile() || copied.size > 4 * 1024 ** 3 || copied.size === 0)
-      throw new Error('媒体文件为空、不是文件，或超过 4GB 限制');
-    if (type.kind === 'lut') {
-      parseCube(await fs.readFile(temporary, 'utf8'));
-      return {};
-    }
-    if (type.kind === 'image') {
-      const value = await sharp(temporary, {
-        limitInputPixels: 100_000_000,
-      }).metadata();
-      return { width: value.width, height: value.height };
-    }
-    if (type.kind === 'font') {
-      if (copied.size > FONT_MAX_BYTES) throw Error('字体超过 32 MiB');
-      validateFont(await fs.readFile(temporary), ext);
-      return {};
-    }
-    const value = await probe(temporary);
-    if (!value.duration) throw new Error('媒体文件没有可读取的时长');
-    if (type.kind === 'audio' && !value.audio) throw new Error('音频文件没有可读取的音轨');
-    return { width: value.width, height: value.height, duration: value.duration, hasAudio: value.audio };
-  });
-  return {
+  const createdAt = new Date().toISOString();
+  const describe = (destination: string, metadata: Partial<MediaAsset>): MediaAsset => ({
     id,
     name: path.basename(file),
     kind: type.kind,
     path: destination,
     url: mediaURL(id),
     ...metadata,
-    createdAt: new Date().toISOString(),
+    createdAt,
     source,
     ...(sourceAssetId ? { sourceAssetId } : {}),
-  };
+  });
+  const { path: destination, value: metadata } = await publishAsset(
+    directory,
+    `${id}${ext}`,
+    async temporary => {
+      await assetCopier.copy(file, temporary);
+      // External media can change between the initial stat and copy. The
+      // metadata must describe the exact app-owned bytes we will publish.
+      const copied = await fs.stat(temporary);
+      if (!copied.isFile() || copied.size > 4 * 1024 ** 3 || copied.size === 0)
+        throw new Error('媒体文件为空、不是文件，或超过 4GB 限制');
+      if (type.kind === 'lut') {
+        parseCube(await fs.readFile(temporary, 'utf8'));
+        return {};
+      }
+      if (type.kind === 'image') {
+        const value = await sharp(temporary, {
+          limitInputPixels: 100_000_000,
+        }).metadata();
+        return { width: value.width, height: value.height };
+      }
+      if (type.kind === 'font') {
+        if (copied.size > FONT_MAX_BYTES) throw Error('字体超过 32 MiB');
+        validateFont(await fs.readFile(temporary), ext);
+        return {};
+      }
+      const value = await probe(temporary);
+      if (!value.duration) throw new Error('媒体文件没有可读取的时长');
+      if (type.kind === 'audio' && !value.audio) throw new Error('音频文件没有可读取的音轨');
+      return { width: value.width, height: value.height, duration: value.duration, hasAudio: value.audio };
+    },
+    checkpoint ? (temporary, data, target) => checkpoint(temporary, describe(target, data)) : undefined,
+  );
+  return describe(destination, metadata);
 }
 
 /** GLB, or a .gltf with sibling files, normalized into one self-contained GLB. */

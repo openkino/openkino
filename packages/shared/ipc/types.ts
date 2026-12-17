@@ -246,6 +246,22 @@ export interface GenerationTask {
   inputReferences?: GenerationReference[];
   /** Frozen target identity; legacy tasks without it recover into History only. */
   targetFingerprint?: string;
+  /** Local admission identity. Never use a copied task to authorize a different installation or restore. */
+  jobInstance?: string;
+  /** Opaque, instance-specific account binding established before any job can be claimed. */
+  jobPrincipal?: string;
+  /** Independent from presentation status: interrupted can be safe to claim or unsafe to resend. */
+  jobPhase?:
+    | 'registered'
+    | 'awaiting_authorization'
+    | 'submit_unknown'
+    | 'accepted'
+    | 'cancel_pending'
+    | 'completed'
+    | 'cancelled'
+    | 'failed';
+  /** The result is available, but the Agent must explicitly continue its own workflow. */
+  agentDeliveryPending?: true;
   status: TaskStatus;
   progress: number;
   /** Native lifecycle description; never a fabricated model percentage. */

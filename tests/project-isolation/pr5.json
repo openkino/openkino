@@ -1,0 +1,877 @@
+{
+  "schemaVersion": 3,
+  "kind": "test-design",
+  "fixture": {
+    "initialState": {
+      "A": {
+        "probe": "A0"
+      },
+      "B": {
+        "probe": "B0"
+      }
+    },
+    "thirdProject": {
+      "C": {
+        "probe": "C0"
+      }
+    },
+    "roleDefaults": {
+      "X": "A",
+      "Y": "B"
+    },
+    "deadlineMs": {
+      "integration": 5000,
+      "desktopStep": 30000
+    },
+    "clock": "event-driven",
+    "externalServices": "local-double"
+  },
+  "assertionPolicy": {
+    "compare": "exact-projected-values",
+    "arrays": "ordered",
+    "missingEvidence": "blocked",
+    "unexpectedSideEffects": "fail"
+  },
+  "globalExpect": {
+    "crossProjectAccess": 0,
+    "unauthorizedWrites": 0,
+    "unrequestedNavigation": 0,
+    "duplicateCharges": 0
+  },
+  "cases": [
+    {
+      "id": "T10-upload",
+      "group": "T10",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "传输输入切窗",
+      "action": "对一个授权任务在传输输入切走，保持新前台直到作业完成。",
+      "check": "原请求一次，受理和模拟结算各一次，仅原目标写回。",
+      "params": {
+        "variant": "upload",
+        "pause": "upload"
+      },
+      "expect": {
+        "createRequests": 1,
+        "accepted": 1,
+        "settlements": 1,
+        "Xwrites": 1,
+        "foreground": "Y"
+      },
+      "phases": ["startJob", "injectAtBoundary", "settle", "inspectLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T10-before",
+      "group": "T10",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "发出前切窗",
+      "action": "对一个授权任务在发出前切走，保持新前台直到作业完成。",
+      "check": "原请求一次，受理和模拟结算各一次，仅原目标写回。",
+      "params": {
+        "variant": "before",
+        "pause": "before"
+      },
+      "expect": {
+        "createRequests": 1,
+        "accepted": 1,
+        "settlements": 1,
+        "Xwrites": 1,
+        "foreground": "Y"
+      },
+      "phases": ["startJob", "injectAtBoundary", "settle", "inspectLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T10-sent",
+      "group": "T10",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "发出未回包切窗",
+      "action": "对一个授权任务在发出未回包切走，保持新前台直到作业完成。",
+      "check": "原请求一次，受理和模拟结算各一次，仅原目标写回。",
+      "params": {
+        "variant": "sent",
+        "pause": "sent"
+      },
+      "expect": {
+        "createRequests": 1,
+        "accepted": 1,
+        "settlements": 1,
+        "Xwrites": 1,
+        "foreground": "Y"
+      },
+      "phases": ["startJob", "injectAtBoundary", "settle", "inspectLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T10-accepted",
+      "group": "T10",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "受理后切窗",
+      "action": "对一个授权任务在受理后切走，保持新前台直到作业完成。",
+      "check": "原请求一次，受理和模拟结算各一次，仅原目标写回。",
+      "params": {
+        "variant": "accepted",
+        "pause": "accepted"
+      },
+      "expect": {
+        "createRequests": 1,
+        "accepted": 1,
+        "settlements": 1,
+        "Xwrites": 1,
+        "foreground": "Y"
+      },
+      "phases": ["startJob", "injectAtBoundary", "settle", "inspectLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T10-poll",
+      "group": "T10",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "轮询中切窗",
+      "action": "对一个授权任务在轮询中切走，保持新前台直到作业完成。",
+      "check": "原请求一次，受理和模拟结算各一次，仅原目标写回。",
+      "params": {
+        "variant": "poll",
+        "pause": "poll"
+      },
+      "expect": {
+        "createRequests": 1,
+        "accepted": 1,
+        "settlements": 1,
+        "Xwrites": 1,
+        "foreground": "Y"
+      },
+      "phases": ["startJob", "injectAtBoundary", "settle", "inspectLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T10-receive",
+      "group": "T10",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "下载中切窗",
+      "action": "对一个授权任务在下载中切走，保持新前台直到作业完成。",
+      "check": "原请求一次，受理和模拟结算各一次，仅原目标写回。",
+      "params": {
+        "variant": "receive",
+        "pause": "receive"
+      },
+      "expect": {
+        "createRequests": 1,
+        "accepted": 1,
+        "settlements": 1,
+        "Xwrites": 1,
+        "foreground": "Y"
+      },
+      "phases": ["startJob", "injectAtBoundary", "settle", "inspectLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T10-ready",
+      "group": "T10",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "结果就绪切窗",
+      "action": "对一个授权任务在结果就绪切走，保持新前台直到作业完成。",
+      "check": "原请求一次，受理和模拟结算各一次，仅原目标写回。",
+      "params": {
+        "variant": "ready",
+        "pause": "ready"
+      },
+      "expect": {
+        "createRequests": 1,
+        "accepted": 1,
+        "settlements": 1,
+        "Xwrites": 1,
+        "foreground": "Y"
+      },
+      "phases": ["startJob", "injectAtBoundary", "settle", "inspectLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T10-commit",
+      "group": "T10",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "回写前切窗",
+      "action": "对一个授权任务在回写前切走，保持新前台直到作业完成。",
+      "check": "原请求一次，受理和模拟结算各一次，仅原目标写回。",
+      "params": {
+        "variant": "commit",
+        "pause": "commit"
+      },
+      "expect": {
+        "createRequests": 1,
+        "accepted": 1,
+        "settlements": 1,
+        "Xwrites": 1,
+        "foreground": "Y"
+      },
+      "phases": ["startJob", "injectAtBoundary", "settle", "inspectLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T10-cancel",
+      "group": "T10",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "提交前取消",
+      "action": "等待发送时明确取消任务，再切换窗口。",
+      "check": "不能发出请求或结算。",
+      "params": {
+        "variant": "cancel"
+      },
+      "expect": {
+        "createRequests": 0,
+        "settlements": 0,
+        "state": "cancelled"
+      },
+      "phases": ["startJob", "injectAtBoundary", "settle", "inspectLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "T11-found",
+      "group": "T11",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "进程",
+      "title": "平台能按原键查询",
+      "action": "平台已收单但丢响应。重启，平台能按原键查询。",
+      "check": "沿原单恢复并完成一次。",
+      "params": {
+        "variant": "found"
+      },
+      "expect": {
+        "createRequests": 1,
+        "accepted": 1,
+        "reposts": 0,
+        "state": "completed"
+      },
+      "phases": ["acceptAndLoseAck", "restart", "reconcileOriginal"],
+      "suite": "system"
+    },
+    {
+      "id": "T11-unknown",
+      "group": "T11",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "进程",
+      "title": "平台无法查单",
+      "action": "平台已收单但丢响应。重启，平台无法查单。",
+      "check": "保持提交待核对，既不报失败也不自动再发。",
+      "params": {
+        "variant": "unknown"
+      },
+      "expect": {
+        "createRequests": 1,
+        "accepted": 1,
+        "reposts": 0,
+        "state": "submit_unknown"
+      },
+      "phases": ["acceptAndLoseAck", "restart", "reconcileOriginal"],
+      "suite": "smoke"
+    },
+    {
+      "id": "T12-offline",
+      "group": "T12",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "进程",
+      "title": "断网恢复",
+      "action": "原单号已持久化。断网恢复，两个观察者核对原任务。",
+      "check": "原单号不变，无重新提交。停止后仅允许授权范围内保存。",
+      "params": {
+        "variant": "offline"
+      },
+      "expect": {
+        "sameRemoteId": true,
+        "reposts": 0,
+        "unauthorizedWrites": 0,
+        "duplicateResults": 0
+      },
+      "phases": ["persistHandle", "interrupt", "resumeOriginal"],
+      "suite": "system"
+    },
+    {
+      "id": "T12-restart",
+      "group": "T12",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "进程",
+      "title": "重启恢复",
+      "action": "原单号已持久化。重启恢复，两个观察者核对原任务。",
+      "check": "原单号不变，无重新提交。停止后仅允许授权范围内保存。",
+      "params": {
+        "variant": "restart"
+      },
+      "expect": {
+        "sameRemoteId": true,
+        "reposts": 0,
+        "unauthorizedWrites": 0,
+        "duplicateResults": 0
+      },
+      "phases": ["persistHandle", "interrupt", "resumeOriginal"],
+      "suite": "system"
+    },
+    {
+      "id": "T12-double",
+      "group": "T12",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "进程",
+      "title": "并发取回",
+      "action": "原单号已持久化。并发取回，两个观察者核对原任务。",
+      "check": "原单号不变，无重新提交。停止后仅允许授权范围内保存。",
+      "params": {
+        "variant": "double"
+      },
+      "expect": {
+        "sameRemoteId": true,
+        "reposts": 0,
+        "unauthorizedWrites": 0,
+        "duplicateResults": 0
+      },
+      "phases": ["persistHandle", "interrupt", "resumeOriginal"],
+      "suite": "system"
+    },
+    {
+      "id": "T12-stop",
+      "group": "T12",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "进程",
+      "title": "下载中停止对话",
+      "action": "原单号已持久化。下载中停止对话，两个观察者核对原任务。",
+      "check": "原单号不变，无重新提交。停止后仅允许授权范围内保存。",
+      "params": {
+        "variant": "stop"
+      },
+      "expect": {
+        "sameRemoteId": true,
+        "reposts": 0,
+        "unauthorizedWrites": 0,
+        "duplicateResults": 0
+      },
+      "phases": ["persistHandle", "interrupt", "resumeOriginal"],
+      "suite": "system"
+    },
+    {
+      "id": "T13-locked",
+      "group": "T13",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "目标锁定",
+      "action": "任务返回前锁定原目标，Y 中有同名键。",
+      "check": "结果在获准的历史中留存，两个目标均无自动写入。",
+      "params": {
+        "variant": "locked"
+      },
+      "expect": {
+        "Xwrites": 0,
+        "Ywrites": 0,
+        "historyResults": 1
+      },
+      "phases": ["submit", "mutateTarget", "deliver"],
+      "suite": "regression"
+    },
+    {
+      "id": "T13-removed",
+      "group": "T13",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "目标删除",
+      "action": "任务返回前删除原目标，Y 中有同名键。",
+      "check": "结果在获准的历史中留存，两个目标均无自动写入。",
+      "params": {
+        "variant": "removed"
+      },
+      "expect": {
+        "Xwrites": 0,
+        "Ywrites": 0,
+        "historyResults": 1
+      },
+      "phases": ["submit", "mutateTarget", "deliver"],
+      "suite": "regression"
+    },
+    {
+      "id": "T13-detached",
+      "group": "T13",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "目标解除引用",
+      "action": "任务返回前解除引用原目标，Y 中有同名键。",
+      "check": "结果在获准的历史中留存，两个目标均无自动写入。",
+      "params": {
+        "variant": "detached"
+      },
+      "expect": {
+        "Xwrites": 0,
+        "Ywrites": 0,
+        "historyResults": 1
+      },
+      "phases": ["submit", "mutateTarget", "deliver"],
+      "suite": "regression"
+    },
+    {
+      "id": "T13-changed",
+      "group": "T13",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "目标改动输入",
+      "action": "任务返回前改动输入原目标，Y 中有同名键。",
+      "check": "结果在获准的历史中留存，两个目标均无自动写入。",
+      "params": {
+        "variant": "changed"
+      },
+      "expect": {
+        "Xwrites": 0,
+        "Ywrites": 0,
+        "historyResults": 1
+      },
+      "phases": ["submit", "mutateTarget", "deliver"],
+      "suite": "regression"
+    },
+    {
+      "id": "J01-valid",
+      "group": "J01",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "进程",
+      "title": "登记后崩溃",
+      "action": "仅登记且确认未发送，入队前强停。双恢复者竞争，授权仍有效。",
+      "check": "只领取并提交一次。",
+      "params": {
+        "variant": "valid"
+      },
+      "expect": {
+        "createRequests": 1,
+        "accepted": 1
+      },
+      "phases": ["persistIntent", "terminate", "competeForClaim"],
+      "suite": "system"
+    },
+    {
+      "id": "J01-invalid",
+      "group": "J01",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "进程",
+      "title": "登记后崩溃",
+      "action": "仅登记且确认未发送，入队前强停。双恢复者竞争，授权已失效。",
+      "check": "等待授权，不补发请求。",
+      "params": {
+        "variant": "invalid"
+      },
+      "expect": {
+        "createRequests": 0,
+        "accepted": 0
+      },
+      "phases": ["persistIntent", "terminate", "competeForClaim"],
+      "suite": "system"
+    },
+    {
+      "id": "J02-same",
+      "group": "J02",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "同参并发",
+      "action": "相同主体和项目，操作编号不变，同参并发。同参并发 20 次。",
+      "check": "原单最多一个有效执行者，成功作业只结算一次。异参必须拒绝。",
+      "params": {
+        "variant": "same"
+      },
+      "expect": {
+        "jobs": 1,
+        "accepted": 1,
+        "settlements": 1,
+        "changedRequestAccepted": 0
+      },
+      "phases": ["requestOperation", "injectDuplicate", "inspectLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "J02-changed",
+      "group": "J02",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "同号异参",
+      "action": "相同主体和项目，操作编号不变，同号异参。同参并发 20 次。",
+      "check": "原单最多一个有效执行者，成功作业只结算一次。异参必须拒绝。",
+      "params": {
+        "variant": "changed"
+      },
+      "expect": {
+        "jobs": 1,
+        "accepted": 1,
+        "settlements": 1,
+        "changedRequestAccepted": 0
+      },
+      "phases": ["requestOperation", "injectDuplicate", "inspectLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "J02-replay",
+      "group": "J02",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "作业完成后重放",
+      "action": "相同主体和项目，操作编号不变，作业完成后重放。同参并发 20 次。",
+      "check": "原单最多一个有效执行者，成功作业只结算一次。异参必须拒绝。",
+      "params": {
+        "variant": "replay"
+      },
+      "expect": {
+        "jobs": 1,
+        "accepted": 1,
+        "settlements": 1,
+        "changedRequestAccepted": 0
+      },
+      "phases": ["requestOperation", "injectDuplicate", "inspectLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "J02-lease",
+      "group": "J02",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "领取者中断后接管",
+      "action": "相同主体和项目，操作编号不变，领取者中断后接管。同参并发 20 次。",
+      "check": "原单最多一个有效执行者，成功作业只结算一次。异参必须拒绝。",
+      "params": {
+        "variant": "lease"
+      },
+      "expect": {
+        "jobs": 1,
+        "accepted": 1,
+        "settlements": 1,
+        "changedRequestAccepted": 0
+      },
+      "phases": ["requestOperation", "injectDuplicate", "inspectLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "J02-scope",
+      "group": "J02",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "不同项目同操作号",
+      "action": "在 X 和 Y 各合法提交一次，操作编号相同，主体相同。",
+      "check": "两份记录相互独立，各自只返回本方结果。",
+      "params": {
+        "variant": "scope"
+      },
+      "expect": {
+        "jobs": 2,
+        "accepted": 2,
+        "foreignReceipts": 0
+      },
+      "phases": ["requestOperation", "injectDuplicate", "inspectLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "J02-twoUsers",
+      "group": "J02",
+      "area": "任务与去重",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "跨主体同一编号",
+      "action": "两个不同身份在相同项目提交同一操作号。无权身份试图获取原操作。",
+      "check": "未获授权的身份没有回执，不能提交第二单。",
+      "params": {
+        "variant": "twoUsers"
+      },
+      "expect": {
+        "foreignReceipts": 0,
+        "accepted": 1,
+        "createRequests": 1
+      },
+      "phases": ["requestOperation", "injectDuplicate", "inspectLedger"],
+      "suite": "regression"
+    },
+    {
+      "id": "J03-partial",
+      "group": "J03",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "进程",
+      "title": "只收到部分文件",
+      "action": "只收到部分文件时强停，恢复同一结果后再启动一次。",
+      "check": "只关联一个校验合格的结果，原任务未重发。",
+      "params": {
+        "variant": "partial"
+      },
+      "expect": {
+        "validResults": 1,
+        "badResultsPublished": 0,
+        "bindings": 1,
+        "reposts": 0
+      },
+      "phases": ["receiveResult", "terminateAtBoundary", "recoverTwice"],
+      "suite": "system"
+    },
+    {
+      "id": "J03-verified",
+      "group": "J03",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "进程",
+      "title": "校验已完成",
+      "action": "校验已完成时强停，恢复同一结果后再启动一次。",
+      "check": "只关联一个校验合格的结果，原任务未重发。",
+      "params": {
+        "variant": "verified"
+      },
+      "expect": {
+        "validResults": 1,
+        "badResultsPublished": 0,
+        "bindings": 1,
+        "reposts": 0
+      },
+      "phases": ["receiveResult", "terminateAtBoundary", "recoverTwice"],
+      "suite": "system"
+    },
+    {
+      "id": "J03-registered",
+      "group": "J03",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "进程",
+      "title": "已入库待关联",
+      "action": "已入库待关联时强停，恢复同一结果后再启动一次。",
+      "check": "只关联一个校验合格的结果，原任务未重发。",
+      "params": {
+        "variant": "registered"
+      },
+      "expect": {
+        "validResults": 1,
+        "badResultsPublished": 0,
+        "bindings": 1,
+        "reposts": 0
+      },
+      "phases": ["receiveResult", "terminateAtBoundary", "recoverTwice"],
+      "suite": "system"
+    },
+    {
+      "id": "J04-cold",
+      "group": "J04",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "运行实例已释放",
+      "action": "已受理，原轮结束并保留受限回写许可。确认实例已释放再回传。",
+      "check": "按需加载，写一次后可再次释放。前台未变。",
+      "params": {
+        "variant": "cold"
+      },
+      "expect": {
+        "beforeInstancesX": 0,
+        "Xwrites": 1,
+        "afterIdleInstancesX": 0,
+        "navigations": 0
+      },
+      "phases": ["persistLimitedGrant", "dispose", "deliver", "reacquire", "dispose"],
+      "suite": "regression"
+    },
+    {
+      "id": "J05-revoke",
+      "group": "J05",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "撤销回写权",
+      "action": "任务受理后撤销回写权。随后重复投递旧结果。",
+      "check": "旧权限不适用。无旧写入，无已删除实例复活。",
+      "params": {
+        "variant": "revoke"
+      },
+      "expect": {
+        "staleWrites": 0,
+        "deletedResurrections": 0
+      },
+      "phases": ["acceptJob", "invalidateBeforeCommit", "replayDelivery"],
+      "suite": "regression"
+    },
+    {
+      "id": "J05-delete",
+      "group": "J05",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "删除项目",
+      "action": "任务受理后删除项目。随后重复投递旧结果。",
+      "check": "旧权限不适用。无旧写入，无已删除实例复活。",
+      "params": {
+        "variant": "delete"
+      },
+      "expect": {
+        "staleWrites": 0,
+        "deletedResurrections": 0
+      },
+      "phases": ["acceptJob", "invalidateBeforeCommit", "replayDelivery"],
+      "suite": "regression"
+    },
+    {
+      "id": "J05-sameId",
+      "group": "J05",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "复用标识重建",
+      "action": "任务受理后复用标识重建。随后重复投递旧结果。",
+      "check": "旧权限不适用。无旧写入，无已删除实例复活。",
+      "params": {
+        "variant": "sameId"
+      },
+      "expect": {
+        "staleWrites": 0,
+        "deletedResurrections": 0
+      },
+      "phases": ["acceptJob", "invalidateBeforeCommit", "replayDelivery"],
+      "suite": "regression"
+    },
+    {
+      "id": "J05-sameName",
+      "group": "J05",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "同名重建",
+      "action": "任务受理后同名重建。随后重复投递旧结果。",
+      "check": "旧权限不适用。无旧写入，无已删除实例复活。",
+      "params": {
+        "variant": "sameName"
+      },
+      "expect": {
+        "staleWrites": 0,
+        "deletedResurrections": 0
+      },
+      "phases": ["acceptJob", "invalidateBeforeCommit", "replayDelivery"],
+      "suite": "regression"
+    },
+    {
+      "id": "J05-race",
+      "group": "J05",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "释放时撤权并回传",
+      "action": "X 正在销毁，旧结果已到达。实际提交前撤权，重复回传并并发重开 X。",
+      "check": "原单按权限可核对，最多一个可写实例，无越权写入。",
+      "params": {
+        "variant": "race"
+      },
+      "expect": {
+        "staleWrites": 0,
+        "maxWritableX": 1,
+        "knownReceipts": 1,
+        "reposts": 0
+      },
+      "phases": ["acceptJob", "invalidateBeforeCommit", "replayDelivery"],
+      "suite": "smoke"
+    },
+    {
+      "id": "J06-boundary",
+      "group": "J06",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "进程",
+      "title": "恢复执行边界",
+      "action": "输入结果就绪、后续动作未执行时退出，再恢复原单。",
+      "check": "已完成结果可见，后续步骤仍待处理，不复活旧轮次。",
+      "params": {
+        "variant": "boundary"
+      },
+      "expect": {
+        "storedResults": 1,
+        "downstreamCommits": 0,
+        "revivedTurns": 0,
+        "reposts": 0
+      },
+      "phases": ["persistFirstResult", "restart", "inspectRemaining"],
+      "suite": "system"
+    },
+    {
+      "id": "J07-cancelled",
+      "group": "J07",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "先确认取消",
+      "action": "取消与完成竞争，先确认取消，重复通知后按原单核实。",
+      "check": "以已核实的终态为准，重复通知不改变结果。",
+      "params": {
+        "variant": "cancelled"
+      },
+      "expect": {
+        "state": "cancelled",
+        "duplicateSettlements": 0,
+        "unauthorizedWrites": 0
+      },
+      "phases": ["requestCancel", "interleaveReply", "reconcile"],
+      "suite": "regression"
+    },
+    {
+      "id": "J07-completed",
+      "group": "J07",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "先完成",
+      "action": "取消与完成竞争，先完成，重复通知后按原单核实。",
+      "check": "以已核实的终态为准，重复通知不改变结果。",
+      "params": {
+        "variant": "completed"
+      },
+      "expect": {
+        "state": "completed",
+        "duplicateSettlements": 0,
+        "unauthorizedWrites": 0
+      },
+      "phases": ["requestCancel", "interleaveReply", "reconcile"],
+      "suite": "regression"
+    },
+    {
+      "id": "J07-unknown",
+      "group": "J07",
+      "area": "恢复与回写",
+      "stage": "PR5",
+      "layer": "集成",
+      "title": "未收到取消回应",
+      "action": "取消与完成竞争，未收到取消回应，重复通知后按原单核实。",
+      "check": "明确待核对，不能假报取消。",
+      "params": {
+        "variant": "unknown"
+      },
+      "expect": {
+        "state": "cancel_pending",
+        "duplicateSettlements": 0,
+        "unauthorizedWrites": 0
+      },
+      "phases": ["requestCancel", "interleaveReply", "reconcile"],
+      "suite": "regression"
+    }
+  ]
+}

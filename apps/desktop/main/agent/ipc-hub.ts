@@ -314,6 +314,7 @@ export class AgentIpcHub {
 type ApprovalPart = Extract<AgentPart, { type: 'approval' }>;
 
 export interface AgentChatServiceOptions {
+  onTurnAccessRevoked?(identity: TurnIdentity): void;
   chats: ChatStore;
   currentProjectId(): string;
   createRuntime(projectId: string, source: AgentSource, model: string): AgentRuntime;
@@ -398,6 +399,7 @@ export function createAgentChatService({
   onTurnStarted,
   onTurnEnded,
   onTurnEvent,
+  onTurnAccessRevoked,
   externalApprovalPolicy = () => DEFAULT_EXTERNAL_APPROVAL_POLICY,
   defaultAgent,
 }: AgentChatServiceOptions) {
@@ -1272,6 +1274,7 @@ export function createAgentChatService({
       const turn = activeTurns.get(identity.chatId) ?? admitting.get(identity.chatId);
       if (!turn?.grant || turn.projectId !== identity.projectId || turn.turnId !== identity.turnId)
         throw new Error('Turn not active');
+      onTurnAccessRevoked?.(identity);
       if (access === 'none') turn.grant.revoke();
       else turn.grant.restrictToRead();
     },
