@@ -1,3 +1,4 @@
+import type { PaymentCheck } from '../../../../packages/shared/domain/canvas-tool-runtime';
 import { randomUUID } from 'node:crypto';
 import type { AgentApprovalDecider, AgentPart } from '../../../../packages/shared/ipc/agent-chat-contract';
 import type { PaymentApproval } from '../../../../packages/shared/ipc/payment-approval';
@@ -19,7 +20,16 @@ export interface ApprovalBridgeOptions {
 /** `adjust` is a refusal that carries the user's instructions for the agent. */
 export type ApprovalDecision = boolean | 'always' | { adjust: string };
 
+interface ApprovalOwner {
+  turnId: string;
+  validate(): void;
+  payment?: PaymentCheck;
+}
+
 type PendingApproval = {
+  owner?: ApprovalOwner;
+  fingerprint: string;
+  deciding?: boolean;
   chatId: string;
   kind: ApprovalPart['kind'];
   payload: ApprovalPart['payload'];
@@ -37,8 +47,14 @@ export class ApprovalBridge {
 
   constructor(private readonly options: ApprovalBridgeOptions) {}
 
-  request(chatId: string, kind: ApprovalPart['kind'], payload: ApprovalPart['payload']): Promise<ApprovalDecision> {
+  request(
+    chatId: string,
+    kind: ApprovalPart['kind'],
+    payload: ApprovalPart['payload'],
+    owner?: ApprovalOwner,
+  ): Promise<ApprovalDecision> {
     const id = randomUUID();
+    const fingerprint = JSON.stringify(payload);
     let settle!: Pick<PendingApproval, 'resolve' | 'reject'>;
     const promise = new Promise<ApprovalDecision>((resolve, reject) => {
       settle = { resolve, reject };
@@ -68,6 +84,8 @@ export class ApprovalBridge {
       },
     );
     this.pending.set(id, {
+      owner,
+      fingerprint,
       chatId,
       kind,
       payload,
@@ -93,8 +111,57 @@ export class ApprovalBridge {
     return [...this.pending.values()].filter(pending => pending.chatId === chatId).length;
   }
 
+  /** A quote check can yield to revocation or a concurrent decision. The
+   * final identity check, policy check and claim must be synchronous. */
+  async decide(
+    chatId: string,
+    id: string,
+    approved: boolean,
+    options: {
+      turnId?: string;
+      always?: boolean;
+      feedback?: string;
+      decidedBy?: AgentApprovalDecider;
+      validate?: () => void;
+    } = {},
+  ) {
+    const pending = this.pending.get(id);
+    if (
+      !pending ||
+      pending.chatId !== chatId ||
+      (options.turnId !== undefined && pending.owner?.turnId !== options.turnId)
+    )
+      throw new Error('No pending approval for this chat and turn');
+    const validate = () => {
+      pending.owner?.validate();
+      options.validate?.();
+      if (JSON.stringify(pending.payload) !== pending.fingerprint) throw new Error('Approval parameters changed');
+    };
+    if (pending.owner && !(await pending.written)) throw new Error('Approval could not be saved');
+    if (this.pending.get(id) !== pending) throw new Error('Approval already consumed or cancelled');
+    validate();
+    if (approved && pending.owner?.payment) {
+      if (pending.deciding) throw new Error('This approval is being checked.');
+      pending.deciding = true;
+      try {
+        await pending.owner.payment.refresh();
+      } finally {
+        pending.deciding = false;
+      }
+    }
+    if (this.pending.get(id) !== pending) throw new Error('Approval already consumed or cancelled');
+    validate();
+    if (approved) pending.owner?.payment?.bindDecision(validate);
+    await this.finish(id, approved, options.always, options.feedback, options.decidedBy);
+  }
+
   /** `decidedBy`: an outside Agent answered for the user; it is kept on the card. */
   resolve(id: string, approved: boolean, always = false, feedback?: string, decidedBy?: AgentApprovalDecider): void {
+    if (this.pending.get(id)?.owner) throw new Error('Use a turn-bound decision');
+    void this.finish(id, approved, always, feedback, decidedBy);
+  }
+
+  private finish(id: string, approved: boolean, always = false, feedback?: string, decidedBy?: AgentApprovalDecider) {
     const pending = this.pending.get(id);
     if (!pending) throw new Error(`Approval ${id} is not pending`);
     if (feedback !== undefined && (approved || !pending.allowAdjust))
@@ -108,10 +175,24 @@ export class ApprovalBridge {
       ...(decidedBy ? { decidedBy } : {}),
     };
     // An outside Agent can answer before the card reaches the transcript; record the answer once it has.
-    void pending.written.then(written => {
+    const recorded = pending.written.then(written => {
       if (written) return this.options.updatePart(pending.chatId, id, update);
     });
-    pending.resolve(feedback !== undefined ? { adjust: feedback } : approved && always ? 'always' : approved);
+    const decision = feedback !== undefined ? { adjust: feedback } : approved && always ? 'always' : approved;
+    // A bound operation can only proceed after its answer is in history.
+    if (pending.owner)
+      return recorded.then(
+        () => pending.resolve(decision),
+        error => {
+          pending.reject(error);
+          throw error;
+        },
+      );
+    else {
+      void recorded.catch(() => console.warn('Could not persist approval decision'));
+      pending.resolve(decision);
+      return Promise.resolve();
+    }
   }
 
   cancelChat(chatId: string, reason: unknown = new ApprovalCancelled('Agent chat cancelled')): void {
@@ -122,8 +203,10 @@ export class ApprovalBridge {
     }
     if (cancelled.length) this.options.onWaiting?.(this.pending.size, chatId);
     for (const [id, pending] of cancelled)
-      void pending.written.then(written => {
-        if (written) return this.options.updatePart(chatId, id, { state: 'cancelled', decidedAt: Date.now() });
-      });
+      void pending.written
+        .then(written => {
+          if (written) return this.options.updatePart(chatId, id, { state: 'cancelled', decidedAt: Date.now() });
+        })
+        .catch(() => console.warn('Could not persist approval cancellation'));
   }
 }

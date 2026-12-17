@@ -368,6 +368,7 @@ export function createStudioApi(
     deleteProject: (id, source) => (source ? invoke('deleteProject', id, source) : invoke('deleteProject', id)),
     listDeletedProjects: () => invoke('listDeletedProjects'),
     restoreProject: id => invoke('restoreProject', id),
+    confirmProjectClose: id => invoke('confirmProjectClose', id),
     selectProject: id => invoke('selectProject', id),
     importMedia: kind => invoke('importMedia', kind),
     measureCanvasHtmlCard: request => invoke('measureCanvasHtmlCard', request),

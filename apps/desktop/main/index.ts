@@ -91,6 +91,7 @@ import { attachWindowBounds, initialWindowBounds } from './app/window-bounds';
 import { CanvasAgentTools } from './agent/canvas-agent-tools';
 import { ChatStore as PersistentAgentChatStore } from './agent/chat-store';
 import { ChatWindows } from './agent/chat-windows';
+import { ProjectTurn, routeTurnTools } from './agent/project-turn';
 import { AgentIpcHub, createAgentChatService } from './agent/ipc-hub';
 import { TurnWebhookSettings, createTurnWebhookNotifier } from './agent/turn-webhook';
 import { ExternalApprovalSettings } from './agent/external-approvals';
@@ -1673,6 +1674,7 @@ async function initialize(): Promise<void> {
   register('externalApprovals:save', (input: unknown) => externalApprovals.save(input));
   agentChatService = createAgentChatService({
     chats: agentChatStore,
+    receiptDirectory: path.join(root, 'agent', 'turn-receipts'),
     externalApprovalPolicy: () => externalApprovals.get(),
     currentProjectId: () => store.currentId,
     defaultAgent: () => resolveDefaultAgentSelection(settings.get()),
@@ -1754,14 +1756,30 @@ async function initialize(): Promise<void> {
         shown = count;
       };
     })(),
-    turnContext: async (projectId, references, chatId) => {
-      const connection = await prepareInternalCanvasConnection(projectId, chatId);
+    openProjectTurn: identity => {
+      const owner = windowContext.getStore() ?? primaryWindow;
+      return new ProjectTurn(store.runtimes, identity, () => {
+        const selection = owner && !owner.isDestroyed() && windows.get(owner);
+        return selection && selection.currentId === identity.projectId
+          ? store.withSelection(selection, () => store.navigationToken)
+          : undefined;
+      });
+    },
+    turnContext: async (projectId, references, chatId, grant) => {
+      // Panel warmups are not turns. They may discover adapter options,
+      // but never install a project endpoint or a connector capability.
+      const connection = grant ? await prepareInternalCanvasConnection(grant) : undefined;
       // References come only from explicit @ mentions; the canvas selection is never attached.
       // The edit node open in this window travels with each turn, read from the host at send time.
-      const owner = windowContext.getStore();
-      const editorState = owner ? await currentEditorState(owner) : undefined;
+      const owner = grant?.windowAvailable() ? windowContext.getStore() : undefined;
+      const editor = owner ? await currentEditorState(owner) : undefined;
+      grant?.assert();
       // So is the node the user has open over the canvas: "this one" in the message most likely means it.
-      const viewingNodeId = owner ? await viewedCanvasNode!(owner, projectId) : undefined;
+      const viewed = owner && grant?.windowAvailable() ? await viewedCanvasNode!(owner, projectId) : undefined;
+      grant?.assert();
+      const currentWindow = grant?.windowAvailable();
+      const editorState = currentWindow ? editor : undefined;
+      const viewingNodeId = currentWindow ? viewed : undefined;
       const canvas = buildTurnContext({
         selection: { nodeIds: [] },
         viewingNodeId,
@@ -1769,7 +1787,7 @@ async function initialize(): Promise<void> {
         project: store.get(projectId),
       });
       const cwd = path.join(root, 'agent', 'projects', projectId);
-      const mcpServers = await connectors.sessionServers(chatId);
+      const mcpServers = grant ? await connectors.sessionServers(grant) : [];
       const services = mcpServers
         .map(server => `${CONNECTORS.find(item => item.id === server.name)!.name} as mcp__${server.name}__*`)
         .join(', ');
@@ -1785,8 +1803,7 @@ async function initialize(): Promise<void> {
         binDirectories: bundledMediaBinDirectories(),
         node: await localNodeRuntime(cwd),
         readDirectories: ['assets', 'pop', 'source-frames'].map(name => path.join(root, name)),
-        mcpUrl: connection.url,
-        mcpToken: connection.token,
+        ...(connection ? { mcpUrl: connection.url, mcpToken: connection.token } : {}),
         appRoot: app.getAppPath().replace(/\.asar$/, '.asar.unpacked'),
         codexHome: path.join(root, 'agent', 'codex-home'),
       };
@@ -1822,6 +1839,8 @@ async function initialize(): Promise<void> {
     const selection = target && windows.get(target);
     if (!target || !selection || event.senderFrame !== target.webContents.mainFrame)
       throw new Error('不受信任的 Agent IPC 来源');
+    if (request?.method === 'resolveApproval' && !agentChatService.ownsActiveTurn(selection.currentId, request.chatId))
+      throw new Error('This approval belongs to another project or an expired turn.');
     if (request?.method === 'pickElicitationFiles' && request.uploadedPaths !== undefined) {
       const ownsUpload = webUploadOwners.get(target);
       const files: unknown = request.uploadedPaths;
@@ -2314,7 +2333,8 @@ async function initialize(): Promise<void> {
       if (grant && grant.projectId !== projectId) return false;
       if (sessionId.startsWith('external-'))
         return agentResultAuthority.canApply(sessionId, externalBindings.get(sessionId));
-      if (sessionId.startsWith(`internal-edit-${projectId}-`)) return grant ? grant.access === 'edit' : true;
+      if (sessionId.startsWith(`internal-edit-${projectId}-`))
+        return grant?.access === 'edit' && Boolean([...(externalBindings.get(sessionId) ?? [])].some(valid => valid()));
       return grant?.access === 'edit';
     },
   });
@@ -2859,7 +2879,11 @@ async function initialize(): Promise<void> {
       const targets = [...windows].filter(
         ([win, selection]) => !win.isDestroyed() && selection.currentId === projectId,
       );
-      if (quitting || nativeOperations.finishing || (!targets.length && !headlessStartup))
+      if (
+        quitting ||
+        nativeOperations.finishing ||
+        (!targets.length && !headlessStartup && !store.hasTurnWriter(projectId))
+      )
         throw new CanvasEditPreparationError('unavailable');
       const results = await Promise.all(
         targets.map(([win]) =>
@@ -2870,7 +2894,7 @@ async function initialize(): Promise<void> {
       );
       assertCanvasEditPrepared(results);
     },
-    generate: async ({ project, nodeId, taskId, signal, validate, paidCredentialVersion, origin }) =>
+    generate: async ({ project, nodeId, taskId, signal, validate, paidCredentialVersion, origin, paymentCheck }) =>
       jobs.generateForRun({
         projectId: project.id,
         nodeId,
@@ -2882,6 +2906,7 @@ async function initialize(): Promise<void> {
         paidCredentialVersion,
         signal,
         validateProject: validate,
+        paymentCheck,
       }),
     headlessCanvasView: async (projectId, request, signal) => {
       await rendererReady;
@@ -3431,19 +3456,20 @@ async function initialize(): Promise<void> {
       if (clientId) approvedEdits.add(`${clientId}:${projectId}`);
     }
   };
-  const internalBridgeToken = Symbol('headless');
   const internalBridgeLifetime = new AbortController();
-  const createControl = (internalScope?: { projectId: string; chatId: string }) => {
+  const createControl = (grantTurn?: ProjectTurn, projectScope = false) => {
+    const internalScope = grantTurn?.identity;
     const bridgeLifetime = internalScope ? internalBridgeLifetime : externalControlLifetime;
     return createDesktopControl({
-      headless: headlessStartup,
+      headless: headlessStartup || projectScope,
       ...(internalScope
         ? {
             implicit: {
               projectId: internalScope.projectId,
-              clientId: randomUUID(),
+              clientId: internalScope.turnId,
+              ...(projectScope ? { projectGuard: () => grantTurn.assert() } : {}),
               navigationToken: () => {
-                if (headlessStartup) return internalBridgeToken;
+                if (projectScope || !grantTurn.windowAvailable()) return undefined;
                 const selection = primaryWindow && windows.get(primaryWindow);
                 if (selection?.currentId !== internalScope.projectId) return undefined;
                 return store.withSelection(selection, () => store.navigationToken);
@@ -3542,7 +3568,9 @@ async function initialize(): Promise<void> {
       },
       windows: () =>
         desktopWindows()
-          .filter(([, selection]) => !internalScope || selection.currentId === internalScope.projectId)
+          .filter(
+            ([, selection]) => !projectScope && (!internalScope || selection.currentId === internalScope.projectId),
+          )
           .map(([win, selection]) => ({
             windowId: win.id,
             projectId: selection.currentId,
@@ -3561,16 +3589,18 @@ async function initialize(): Promise<void> {
       connect: async ({ windowId, projectId, access, clientId, clientName }, requestSignal, navigationApproved) => {
         if (internalScope && projectId !== internalScope.projectId) throw new Error('内置 Agent 不能连接其他画布');
         if (windowId === 0) {
-          if (internalScope && !headlessStartup)
+          if (internalScope && !projectScope)
             throw new ToolRecoveryError('BINDING_REVOKED', '当前桌面未打开此项目，本次未执行');
           store.snapshot(projectId);
           const selection = { currentId: projectId };
-          const run = <T>(action: () => T) => store.withSelection(selection, action);
+          const run = <T>(action: () => T) =>
+            grantTurn ? grantTurn.run(store, true, action) : store.withSelection(selection, action);
           const lifetime = new AbortController();
           const signal = AbortSignal.any([lifetime.signal, bridgeLifetime.signal]);
-          const valid = () => !signal.aborted && !quitting && !nativeOperations.finishing;
+          const valid = () => !signal.aborted && !grantTurn?.signal.aborted && !quitting && !nativeOperations.finishing;
           const approvalKey = `${clientId}:${projectId}`;
           if (
+            !internalScope &&
             access === 'edit' &&
             !store.remoteEditAllowed(projectId) &&
             !(clientId && (approvedEdits.has(approvalKey) || clientId === process.env.STUDIO_TEST_APPROVE_CLIENT_ID)) &&
@@ -3588,7 +3618,9 @@ async function initialize(): Promise<void> {
               throw new Error('用户未批准编辑项目');
             if (clientId) approvedEdits.add(approvalKey);
           }
-          const sessionId = externalSessionId(projectId, access, clientId);
+          const sessionId = internalScope
+            ? `internal-${access}-${projectId}-${clientId}`
+            : externalSessionId(projectId, access, clientId);
           const grant = defaultCanvasGrant(projectId, access);
           grant.generation.image = access === 'edit';
           grant.generation.video = access === 'edit';
@@ -3609,8 +3641,9 @@ async function initialize(): Promise<void> {
             canvasTools.bind(
               session,
               {
-                requestForm: (request, signal) => agentChatService.requestReplyForm(projectId, request, signal, false),
-                approve: async request => ({
+                requestForm: (request, signal) =>
+                  agentChatService.requestReplyForm(projectId, request, signal, !!internalScope),
+                approve: async (request, paymentCheck) => ({
                   allow:
                     (await (request.payment || request.videoPlan
                       ? internalScope
@@ -3618,14 +3651,22 @@ async function initialize(): Promise<void> {
                             projectId,
                             'payment',
                             (request.payment ?? request.videoPlan) as never,
+                            paymentCheck,
                           )
                         : confirmPaymentInClient(request.payment ?? request.videoPlan!, signal)
                       : internalScope
-                        ? agentChatService.requestApproval(projectId, 'permission', panelPermission(request))
+                        ? agentChatService.requestApproval(
+                            projectId,
+                            'permission',
+                            panelPermission(request),
+                            paymentCheck,
+                          )
                         : confirmInClient(request.title, request.detail ?? '', '批准本次操作', signal))) && valid(),
                 }),
               },
               signal,
+              undefined,
+              grantTurn ? write => grantTurn.assert(write) : undefined,
             ),
           );
           return {
@@ -3635,7 +3676,9 @@ async function initialize(): Promise<void> {
             run: action =>
               run(() =>
                 nativeOperations.run('dispatch', () =>
-                  internalScope ? agentChatService.runWithChatTurn(projectId, internalScope.chatId, action) : action(),
+                  internalScope
+                    ? agentChatService.runWithChatTurn(projectId, internalScope.chatId, action, grantTurn)
+                    : action(),
                 ),
               ),
             dispose: () => {
@@ -3749,7 +3792,7 @@ async function initialize(): Promise<void> {
                     },
                   }
                 : {}),
-              approve: async request => {
+              approve: async (request, paymentCheck) => {
                 if (!valid()) return { allow: false };
                 // Every paid Agent request (single or batch) uses the one in-canvas payment card.
                 if (request.payment || request.videoPlan) {
@@ -3759,6 +3802,7 @@ async function initialize(): Promise<void> {
                         projectId,
                         'payment',
                         (request.payment ?? request.videoPlan) as never,
+                        paymentCheck,
                       ),
                     };
                   if (!win.isVisible() && process.env.STUDIO_MOCK_PAYMENT_APPROVAL !== '1') {
@@ -3777,8 +3821,12 @@ async function initialize(): Promise<void> {
                 if (internalScope)
                   return {
                     allow:
-                      (await agentChatService.requestApproval(projectId, 'permission', panelPermission(request))) &&
-                      valid(),
+                      (await agentChatService.requestApproval(
+                        projectId,
+                        'permission',
+                        panelPermission(request),
+                        paymentCheck,
+                      )) && valid(),
                   };
                 if (!win.isVisible())
                   return {
@@ -3817,7 +3865,12 @@ async function initialize(): Promise<void> {
               nativeOperations.run('dispatch', () => {
                 if (!valid()) throw new ToolRecoveryError('BINDING_REVOKED', invalidReason() ?? '画布绑定已失效');
                 return internalScope
-                  ? agentChatService.runWithChatTurn(projectId, internalScope.chatId, action)
+                  ? agentChatService.runWithChatTurn(
+                      projectId,
+                      internalScope.chatId,
+                      () => grantTurn.run(store, false, action),
+                      grantTurn,
+                    )
                   : action();
               }),
             ),
@@ -3840,35 +3893,21 @@ async function initialize(): Promise<void> {
       },
     });
   };
-  // A distinct host-owned loopback capability, never inferred from a client name.
-  // One bridge per chat keeps the MCP URL stable across turns; switching away revokes
-  // its active binding immediately, and a new user turn on the currently open project reauthorizes it.
-  const internalConnections = new Map<
-    string,
-    {
-      projectId: string;
-      control: ReturnType<typeof createDesktopControl>;
-      bridge: Promise<Awaited<ReturnType<typeof startLocalMcpBridge>>>;
-    }
-  >();
+  // A turn has one private bearer endpoint. The window half is tied to
+  // its initial selection generation. Pruning it cannot touch project work.
+  const windowControls = new Set<ReturnType<typeof createControl>>();
   pruneInternalControls = () => {
-    for (const entry of internalConnections.values()) entry.control.prune();
+    for (const control of windowControls) control.prune();
   };
-  const prepareInternalCanvasConnection = async (projectId: string, chatId: string) => {
-    let entry = internalConnections.get(chatId);
-    if (!entry) {
-      const control = createControl({ projectId, chatId });
-      const bridge = startLocalMcpBridge(control, internalBridgeLifetime.signal);
-      entry = { projectId, control, bridge };
-      internalConnections.set(chatId, entry);
-      bridge.catch(() => {
-        if (internalConnections.get(chatId) === entry) internalConnections.delete(chatId);
-      });
-    }
-    if (entry.projectId !== projectId) throw new ToolRecoveryError('BINDING_REVOKED', '会话不属于此项目');
-    entry.control.reauthorizeImplicit();
-    const { url, token } = await entry.bridge;
-    return { url, token };
+  const prepareInternalCanvasConnection = async (grant: ProjectTurn) => {
+    grant.assert();
+    const project = createControl(grant, true);
+    const view = createControl(grant);
+    const service = routeTurnTools(grant, project, view);
+    const signal = AbortSignal.any([internalBridgeLifetime.signal, grant.signal]);
+    windowControls.add(view);
+    signal.addEventListener('abort', () => windowControls.delete(view), { once: true });
+    return startLocalMcpBridge(service, signal);
   };
   app.once('will-quit', () => {
     internalBridgeLifetime.abort();
@@ -4496,6 +4535,28 @@ async function initialize(): Promise<void> {
   });
   register('importAnnotations', (request: unknown) => annotationImports.execute(request));
   register('annotationImportReceipt', (request: unknown) => annotationImports.get(request));
+  // Changing selection or hiding a panel never invokes this explicit close.
+  register('confirmProjectClose', async (id: unknown) => {
+    const win = getWindow();
+    if (webShadows.has(win) || typeof id !== 'string') throw Error('Invalid project close request');
+    if (!agentChatService.activeIn(id)) return true;
+    const instance = store.runtimes.instanceId(id);
+    const zh = locale() === 'zh-CN';
+    const answer = await dialog.showMessageBox(win, {
+      type: 'question',
+      message: zh
+        ? '关闭此项目并撤销正在运行的 Agent 权限？'
+        : 'Close this project and revoke access for its running Agent turns?',
+      detail: store.get(id).name,
+      buttons: zh ? ['取消', '关闭项目'] : ['Cancel', 'Close project'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    });
+    if (answer.response !== 1 || win.isDestroyed() || instance !== store.runtimes.instanceId(id)) return false;
+    agentChatService.revokeProject(id);
+    return true;
+  });
   register('selectProject', async (id: unknown) => {
     if (typeof id !== 'string' || id.length > 160) throw new Error('项目 ID 无效');
     const selected = await store.select(id);

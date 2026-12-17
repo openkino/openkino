@@ -113,6 +113,11 @@ const agentChatInputs = {
   agent_chat_respond_approval: agentChat
     .extend({
       approvalId: z.string().min(1).max(200).describe('id from agent_chat_pending_approvals'),
+      turnId: z
+        .string()
+        .uuid()
+        .optional()
+        .describe('Original turn ID. Required to answer a pending card on a dormant edit connection.'),
       approved: z.boolean().describe('true approves the card, false refuses it'),
       feedback: z
         .string()
@@ -318,7 +323,7 @@ export function createDesktopControl(options: {
   agentChats?: ReturnType<typeof createAgentChatService>['external'];
   headless?: boolean;
   /** The built-in Agent: one fixed project, bound on first use, so tools take no bindingId and there is no target_project step. */
-  implicit?: { projectId: string; clientId: string; navigationToken(): symbol | undefined };
+  implicit?: { projectId: string; clientId: string; projectGuard?(): void; navigationToken(): symbol | undefined };
   connect(
     destination: z.infer<typeof namedTarget> & { windowId: number },
     signal?: AbortSignal,
@@ -680,7 +685,8 @@ export function createDesktopControl(options: {
           throw notCommitted(new Error(`未知工具 ${name}，请改用 tools/list 返回的工具`));
         if (options.implicit) {
           if (name === 'canvas_platform') scopedPlatform.parse(input);
-          if (!turnToken || options.implicit.navigationToken() !== turnToken)
+          if (options.implicit.projectGuard) options.implicit.projectGuard();
+          else if (!turnToken || options.implicit.navigationToken() !== turnToken)
             throw new ToolRecoveryError('BINDING_REVOKED', '画布已切换，请在当前项目发起新一轮');
           let bindingId = implicitBindingId;
           if (!bindingId) {
@@ -760,6 +766,33 @@ export function createDesktopControl(options: {
           revoke(id, undefined, true);
           return json({ disconnected: true });
         }
+        const answerApproval = async (info: ExternalAgentBinding) => {
+          const { chatId, approvalId, turnId, approved, feedback } =
+            agentChatInputs.agent_chat_respond_approval.parse(input);
+          if (!info.clientId) throw notCommitted(new Error('Responding to a card requires a stable clientId.'));
+          if (sleeping && !turnId) throw notOpen();
+          const validate = () => {
+            const active = metadata.get(id);
+            if (
+              closed ||
+              info.access !== 'edit' ||
+              !((active === info && bindings.get(id)?.valid()) || dormant.get(id) === info)
+            )
+              throw new ToolRecoveryError('BINDING_REVOKED', 'Approval authority changed.');
+          };
+          validate();
+          return json(
+            await options.agentChats!.respondApproval(
+              info.projectId,
+              chatId,
+              { approvalId, turnId, approved, feedback },
+              { clientId: info.clientId, ...(info.clientName ? { clientName: info.clientName } : {}) },
+              validate,
+            ),
+          );
+        };
+        if (sleeping && name === 'agent_chat_respond_approval' && sleeping.access === 'edit')
+          return await answerApproval(sleeping);
         const observing =
           ['agent_chat_list', 'agent_chat_wait', 'agent_chat_pending_approvals'].includes(name) ||
           (name === 'track_progress' && args.action !== 'cancel' && args.action !== 'recover');
@@ -793,11 +826,18 @@ export function createDesktopControl(options: {
           }
           if (name === 'agent_chat_pending_approvals') {
             const { chatId } = agentChatInputs.agent_chat_pending_approvals.parse(input);
-            const { cards } = await options.agentChats!.pendingApprovals(projectId, chatId);
+            const { cards, turnId } = await options.agentChats!.pendingApprovals(projectId, chatId);
             return checked({
               projectId,
               chatId,
-              cards: cards.map(({ id, kind, paid, credits }) => ({ id, kind, paid, credits, approvable: false })),
+              ...(sleeping.access === 'edit' && turnId ? { turnId } : {}),
+              cards: cards.map(({ id, kind, paid, credits, approvable }) => ({
+                id,
+                kind,
+                paid,
+                credits,
+                approvable: sleeping.access === 'edit' && approvable,
+              })),
             });
           }
           if (name === 'track_progress' && options.backgroundProgress)
@@ -870,10 +910,15 @@ export function createDesktopControl(options: {
           if (name === 'agent_chat_send') {
             const { bindingId: _, ...send } = agentChatInputs.agent_chat_send.parse(input);
             return json(
-              await chatsApi.send(projectId, {
-                ...send,
-                ...(info!.clientName ? { clientName: info!.clientName } : {}),
-              }),
+              await chatsApi.send(
+                projectId,
+                {
+                  ...send,
+                  clientId: info!.clientId ?? id,
+                  ...(info!.clientName ? { clientName: info!.clientName } : {}),
+                },
+                checkRead,
+              ),
             );
           }
           if (name === 'agent_chat_wait') {
@@ -894,21 +939,7 @@ export function createDesktopControl(options: {
             checkRead();
             return json({ projectId, ...result });
           }
-          if (name === 'agent_chat_respond_approval') {
-            const { chatId, approvalId, approved, feedback } = agentChatInputs.agent_chat_respond_approval.parse(input);
-            if (!info!.clientId)
-              throw notCommitted(
-                new Error('答复审批卡需要可记录的身份：target_project 时传入稳定的 clientId（UUID）后重试；未答复'),
-              );
-            return json(
-              await chatsApi.respondApproval(
-                projectId,
-                chatId,
-                { approvalId, approved, ...(feedback ? { feedback } : {}) },
-                { clientId: info!.clientId, ...(info!.clientName ? { clientName: info!.clientName } : {}) },
-              ),
-            );
-          }
+          if (name === 'agent_chat_respond_approval') return await answerApproval(info!);
           const cancel = agentChatInputs.agent_chat_cancel.parse(input);
           return json(await chatsApi.cancel(projectId, cancel.chatId));
         }

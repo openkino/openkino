@@ -51,6 +51,8 @@ const sandboxed = Object.defineProperty(Object.create(electron), 'BrowserWindow'
     },
   }),
 });
+const nativeRestore = BrowserWindow.prototype.restore;
+const nativeInactive = BrowserWindow.prototype.showInactive;
 for (const method of ['focus', 'moveTop', 'show', 'showInactive', 'restore'])
   BrowserWindow.prototype[method] = function () {
     log(method, { windowId: this.id });
@@ -66,6 +68,7 @@ net.fetch = globalThis.fetch = (url, init) => {
   return fetchOffline(url, init);
 };
 const gates = new Map();
+const modelConnections = new Map();
 const trace = new AsyncLocalStorage();
 const mark = (method, projectId) => {
   const call = trace.getStore();
@@ -81,11 +84,15 @@ EventEmitter.prototype.on = function (name, ...args) {
 // copy so neither test facilities nor model substitutions ship in the app.
 const entry = path.resolve('dist-electron', randomUUID() + '.cjs');
 const observer = `
-globalThis.installRoutingObserver({AcpRuntime, ProjectStore, ChatStore, CanvasAgentTools,
+globalThis.installRoutingObserver({OpenkinoMediaClient,ProjectTurn:typeof ProjectTurn==="undefined"?undefined:ProjectTurn,GenerationService,ApprovalBridge,AcpRuntime, ProjectStore, ChatStore, CanvasAgentTools,
   store:()=>store, chats:()=>agentChatService, windows, externalGrants,
   observeControl: wrap => { createDesktopControl=wrap(createDesktopControl) }});
 `;
 globalThis.installRoutingObserver = ({
+  OpenkinoMediaClient,
+  ProjectTurn,
+  GenerationService,
+  ApprovalBridge,
   AcpRuntime,
   ProjectStore,
   ChatStore,
@@ -96,8 +103,198 @@ globalThis.installRoutingObserver = ({
   externalGrants,
   observeControl,
 }) => {
-  AcpRuntime.prototype.prepare = async function (chatId) {
-    log('prepare', { chatId });
+  const holds = new Map();
+  const hold = name => {
+    assert.ok(!holds.has(name));
+    let release;
+    const wait = new Promise(resolve => {
+      release = resolve;
+    });
+    holds.set(name, { wait, release });
+  };
+  const resume = name => {
+    const gate = holds.get(name);
+    assert.ok(gate, name);
+    holds.delete(name);
+    gate.release();
+  };
+
+  async function barrier(name) {
+    const gate = holds.get(name);
+    if (gate) {
+      log(name);
+      await gate.wait;
+      log(name + 'Released');
+    }
+  }
+
+  const ledger = {};
+  const resolveFetch = OpenkinoMediaClient.prototype.resolveFetch;
+  OpenkinoMediaClient.prototype.resolveFetch = async function (...args) {
+    const fetch = await resolveFetch.apply(this, args);
+    await barrier('beforeFetch');
+    return fetch;
+  };
+  const save = ChatStore.prototype.saveAttachments;
+  ChatStore.prototype.saveAttachments = async function (...args) {
+    await barrier('attachments');
+    return save.apply(this, args);
+  };
+  const fakeGateway = net.fetch;
+  net.fetch = globalThis.fetch = async (url, init) => {
+    const { pathname } = new URL(url);
+    if (ledger.credits !== undefined) {
+      if (pathname === '/v1/quotes') {
+        const body = JSON.parse(init.body);
+        assert.equal(body.model, 'happywan');
+        const { credits } = ledger;
+        log('quote', { credits, model: body.model, prompt: body.prompt });
+        await barrier('quoting');
+        return Response.json({
+          credits,
+          breakdown: {
+            unit_credits: credits / 5,
+            quantity: 5,
+            input_seconds: 0,
+            input_billing: 'input',
+            reference_count: 0,
+            reference_credits: 0,
+            markup_bps: 10000,
+            internal_units: credits * 10,
+          },
+        });
+      }
+      if (pathname.endsWith('/generations')) {
+        const body = JSON.parse(init.body);
+        const operation = new Headers(init.headers).get('Idempotency-Key');
+        log('createRequest', { operation, model: body.model, prompt: body.prompt });
+        assert.equal(body.prompt, 'probe video');
+        assert.ok(operation);
+        log('accepted', { operation, credits: ledger.credits });
+        await barrier('sent');
+        if (ledger.loseResponse) throw new TypeError('Synthetic lost response');
+        return Response.json({ id: 'synthetic-job', status: 'queued' });
+      }
+      if (pathname.includes('synthetic-job')) {
+        log('polled');
+        return Response.json({ status: 'failed', error: 'Synthetic terminal status after acceptance' });
+      }
+    }
+    return fakeGateway(url, init);
+  };
+  electron.dialog.showErrorBox = () => log('backgroundError');
+  const worker = GenerationService.prototype.run;
+  GenerationService.prototype.run = async function (...args) {
+    log('worker', { projectId: args[0], taskId: args[1].id });
+    await barrier('beforeWorker');
+    try {
+      return await worker.apply(this, args);
+    } finally {
+      log('workerFinished', { projectId: args[0] });
+    }
+  };
+  const card = ApprovalBridge.prototype.request;
+  ApprovalBridge.prototype.request = function (chatId, kind, payload, ...rest) {
+    if (ledger.missing && kind === 'payment') payload = { ...payload, totalCredits: undefined, unpricedCount: 1 };
+    const result = card.call(this, chatId, kind, payload, ...rest);
+    log('card', { chatId, kind });
+    return result;
+  };
+  const append = ChatStore.prototype.appendMessage;
+  ChatStore.prototype.appendMessage = async function (projectId, chatId, message) {
+    const result = await append.apply(this, arguments);
+    if (message.parts.some(p => p.type === 'approval')) log('cardSaved', { projectId, chatId });
+    return result;
+  };
+  const updatePart = ChatStore.prototype.updatePart;
+  ChatStore.prototype.updatePart = async function (projectId, chatId, messageId, partId, patch) {
+    const result = await updatePart.apply(this, arguments);
+    if (['approved', 'denied', 'cancelled'].includes(patch.state))
+      log('decision', { projectId, chatId, partId, state: patch.state });
+    return result;
+  };
+  const bind = CanvasAgentTools.prototype.bind;
+  CanvasAgentTools.prototype.bind = function (session, sink, signal, view, ...rest) {
+    const wrapped =
+      view &&
+      (async (...args) => {
+        if (args[1].action === 'focus' && trace.getStore()?.internal) await barrier('beforeView');
+        return view(...args);
+      });
+    return bind.call(this, session, sink, signal, wrapped, ...rest);
+  };
+  const activeTurns = new Map();
+  if (ProjectTurn) {
+    const ready = ProjectTurn.prototype.ready;
+    ProjectTurn.prototype.ready = async function () {
+      await ready.call(this);
+      const { projectId, chatId, turnId } = this.identity;
+      activeTurns.set(chatId, this);
+      log('issued', { projectId, chatId, turnId });
+      this.signal.addEventListener(
+        'abort',
+        () => {
+          log('revoked', { projectId, chatId, turnId });
+          activeTurns.delete(chatId);
+        },
+        { once: true },
+      );
+    };
+  }
+  const originalDialog = electron.dialog.showMessageBox;
+  electron.dialog.showMessageBox = async (win, options) => {
+    if (ledger.close && options.buttons?.[1] === 'Close project') {
+      log('confirmed');
+      return { response: 1 };
+    }
+    return originalDialog(win, options);
+  };
+  const enqueue = ProjectStore.prototype.enqueue;
+  ProjectStore.prototype.enqueue = function (operation) {
+    const result = enqueue.call(this, operation);
+    if (trace.getStore()?.tool === 'canvas_update_node' && trace.getStore().internal) {
+      log('queued');
+      result.then(
+        () => log('persisted'),
+        () => log('rejected'),
+      );
+    }
+    return result;
+  };
+  let recycling;
+  const recreate = id => {
+    const original = store().runtimes.instanceId(id);
+    const deletion = store().trashProject(id, () => log('trashGuard'));
+    const restoration = store().restoreProject(id);
+    recycling = Promise.all([deletion, restoration]).then(() => {
+      const changed = original !== store().runtimes.instanceId(id);
+      log('recreated', { projectId: id, changed });
+      return changed;
+    });
+    recycling.catch(() => {});
+  };
+  const dispatch = ProjectStore.prototype.dispatch;
+  ProjectStore.prototype.dispatch = async function (...args) {
+    if (trace.getStore()?.internal) await barrier('beforeDispatch');
+    const result = await dispatch.apply(this, args);
+    if (trace.getStore()?.internal) await barrier('beforeReply');
+    return result;
+  };
+  let failPresentation = false;
+  const createChat = ChatStore.prototype.createChat;
+  ChatStore.prototype.createChat = async function (projectId, ...args) {
+    if (trace.getStore()?.tool === 'agent_chat_send') await barrier('beforeStart');
+    const chat = await createChat.call(this, projectId, ...args);
+    log('created', { projectId, chatId: chat.sessionId });
+    return chat;
+  };
+  AcpRuntime.prototype.steer = async function (text) {
+    log('steer', { projectId: this.projectId, text });
+    return true;
+  };
+  AcpRuntime.prototype.prepare = async function (chatId, context) {
+    log('prepare', { chatId, endpoint: Boolean(context.mcpToken || context.mcpUrl) });
+    await barrier('warming');
   };
   AcpRuntime.prototype.startTurn = async function (chatId, text, context) {
     const projectId = this.projectId;
@@ -107,17 +304,26 @@ globalThis.installRoutingObserver = ({
       release = resolve;
     });
     gates.set(chatId, release);
+    modelConnections.set(chatId, { url: context.mcpUrl, token: context.mcpToken });
     const approval =
-      text === 'pending' ? context.requestPermission({ title: projectId, toolName: 'probe' }) : undefined;
-    log('paused', { projectId, chatId });
+      text === 'T09-form'
+        ? context.requestElicitation({
+            message: 'probe',
+            requestedSchema: { type: 'object', properties: { probe: { type: 'string' } } },
+          })
+        : text === 'pending'
+          ? context.requestPermission({ title: projectId, toolName: 'probe' })
+          : undefined;
+    log('paused', { projectId, chatId, holders: store().runtimes?.inspect(projectId).holders });
     await paused;
     if (approval) await approval;
+    modelConnections.delete(chatId);
     gates.delete(chatId);
     log('released', { projectId, chatId });
   };
   const set = externalGrants.set;
   externalGrants.set = function (key, value) {
-    log('grant', { projectId: value.projectId, access: value.access });
+    log('grant', { projectId: value.projectId, access: value.access, internal: key.startsWith('internal-') });
     return set.call(this, key, value);
   };
   observeControl(create => options => {
@@ -130,8 +336,13 @@ globalThis.installRoutingObserver = ({
     const call = control.call;
     const targets = new Map();
     control.call = async (tool, args, ...rest) => {
-      const reply = await trace.run({ tool, target: args.projectId ?? targets.get(args.bindingId) }, () =>
-        call(tool, args, ...rest),
+      const reply = await trace.run(
+        {
+          tool,
+          target: options.implicit?.projectId ?? args.projectId ?? targets.get(args.bindingId),
+          internal: !!options.implicit,
+        },
+        () => call(tool, args, ...rest),
       );
       if (tool === 'target_project' && !reply.isError)
         targets.set(reply.structuredContent.bindingId, reply.structuredContent.projectId);
@@ -146,6 +357,8 @@ globalThis.installRoutingObserver = ({
     for (const method of methods) {
       const original = cls.prototype[method];
       cls.prototype[method] = function (projectId, ...args) {
+        if (method === 'state' && trace.getStore()?.tool === 'admission' && holds.has('admission'))
+          return barrier('admission').then(() => original.call(this, projectId, ...args));
         const result = original.call(this, projectId, ...args);
         mark(method, projectId);
         return result;
@@ -159,6 +372,21 @@ globalThis.installRoutingObserver = ({
   };
   const add = windows.set;
   windows.set = function (win, selection) {
+    const send = win.webContents.send.bind(win.webContents);
+    win.webContents.send = (channel, ...args) => {
+      if (channel === 'agent:show-chat' && failPresentation) {
+        failPresentation = false;
+        log('presentationFailed', {
+          projectId: args[0],
+          chatId: args[1].sessionId,
+          running: chats().isRunning(args[1].sessionId),
+        });
+        throw new Error('Synthetic chat presentation failure');
+      }
+      if (channel === 'studio:window-inactive') log('inactive');
+      if (channel === 'studio:canvas-view') log('view', { projectId: args[1], action: args[2].action });
+      return send(channel, ...args);
+    };
     let current = selection.currentId;
     log('selection', { windowId: win.id, projectId: current });
     Object.defineProperty(selection, 'currentId', {
@@ -182,6 +410,142 @@ globalThis.installRoutingObserver = ({
   };
   globalThis.routing = {
     events,
+    cancel: chatId => chats().handlers.cancel(chatId),
+    startEarly: chatId => {
+      const [win] = windows.keys();
+      return store().withSelection(windows.get(win), () =>
+        trace.run({ tool: 'admission' }, () =>
+          chats()
+            .handlers.send(chatId, 'early')
+            .then(
+              () => log('endedEarly'),
+              () => log('deniedEarly'),
+            ),
+        ),
+      );
+    },
+    nativeWindow: async restore => {
+      const [win] = windows.keys();
+      assert.equal(win.isVisible(), false);
+      assert.equal(win.isFocused(), false);
+      win.setOpacity(0);
+      win.setFocusable(false);
+      assert.equal(win.getOpacity(), 0);
+      assert.equal(win.isFocusable(), false);
+      const token = () => store().withSelection(windows.get(win), () => store().navigationToken);
+      const original = token();
+      const record = step => {
+        const state = {
+          step,
+          minimized: win.isMinimized(),
+          visible: win.isVisible(),
+          focused: win.isFocused(),
+          focusable: win.isFocusable(),
+          opacity: win.getOpacity(),
+          sameGeneration: token() === original,
+        };
+        log('nativeWindow', state);
+        assert.ok(!state.focused && !state.focusable && state.opacity === 0 && state.sameGeneration);
+      };
+      // AppKit needs an ordered window to restore. Keep this test window
+      // transparent, non-focusable and click-through even while ordered.
+      if (restore) {
+        win.setIgnoreMouseEvents(true);
+        nativeInactive.call(win);
+        await win.webContents.executeJavaScript('document.visibilityState');
+      }
+      record('before');
+      win.once('minimize', () => log('minimized'));
+      win.minimize();
+      record('minimizeCalled');
+      if (!win.isMinimized()) await until('minimized');
+      record('minimized');
+      assert.equal(win.isMinimized(), true);
+      if (restore) {
+        // Wait for Cocoa to finish handling the minimize notification
+        // before asking it to deminiaturize the same NSWindow.
+        await win.webContents.executeJavaScript('document.visibilityState');
+        win.once('restore', () => log('restored'));
+        nativeRestore.call(win);
+        record('restoreCalled');
+        await win.webContents.executeJavaScript('document.visibilityState');
+        record('afterRequest');
+        if (win.isMinimized()) await until('restored');
+        record('restored');
+        assert.equal(win.isMinimized(), false);
+      }
+    },
+    seedTask: async projectId => {
+      const node = store().get(projectId).nodes[0];
+      const now = new Date().toISOString();
+      const task = {
+        id: 'probe-task',
+        nodeId: node.id,
+        kind: 'text',
+        config: node.config,
+        prompt: 'private-Y',
+        createdAt: now,
+        updatedAt: now,
+        status: 'running',
+        progress: 20,
+        referenceAssetIds: [],
+        resultAssetIds: [],
+      };
+      await store().dispatch({ type: 'set_task', task }, projectId);
+      await store().dispatch(
+        { type: 'set_task', task: { ...task, status: 'succeeded', progress: 100, resultText: 'secret-Y' } },
+        projectId,
+      );
+      return task.id;
+    },
+    stageQueue: id => {
+      hold('queueBlocked');
+      void store().enqueue(() => barrier('queueBlocked'));
+      if (id) recreate(id);
+    },
+    recreate,
+    restored: () => recycling,
+    restrict: ({ identity, access }) => chats().setTurnAccess(identity, access),
+    expire: chatId => {
+      const grant = activeTurns.get(chatId);
+      const now = Date.now;
+      try {
+        assert.ok(grant);
+        Date.now = () => grant.expiresAt;
+        assert.throws(() => grant.assert(), /ended or lost access/);
+      } finally {
+        Date.now = now;
+      }
+    },
+    configure: options => {
+      Object.assign(ledger, options);
+    },
+    changePrompt: projectId =>
+      store().dispatch(
+        {
+          type: 'set_node_prompt',
+          nodeId: 'probe-video',
+          prompt: 'changed',
+          promptDocument: null,
+          expected: { prompt: 'probe video', promptDocument: null },
+        },
+        projectId,
+      ),
+    hold,
+    resume,
+    present: async ({ projectId, chatId }) => {
+      const [win] = windows.keys();
+      const chat = (await store().withSelection(windows.get(win), () => chats().handlers.listChats())).find(
+        c => c.sessionId === chatId,
+      );
+      assert.ok(chat);
+      win.webContents.send('agent:show-chat', projectId, chat);
+    },
+    turnStatus: ({ projectId, chatId }) => chats().external.wait(projectId, chatId, 0),
+    failPresentation: () => {
+      failPresentation = true;
+    },
+    connection: id => modelConnections.get(id),
     holders: ids => ids.map(id => store().runtimes.inspect(id).holders),
     until,
     running: id => chats().isRunning(id),

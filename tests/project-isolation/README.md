@@ -42,3 +42,22 @@ The two smoke cases can be selected with `-t 'R01-20|R04-during'`. For the windo
 Each store owns its registry. The runtime object identifies a particular loaded context. Its instance ID is stable across idle eviction and changes on delete/restore or restart. A lease holds resources until release. A writer must validate the target synchronously inside the existing transaction. The registry provides no approval or turn authority. The main process tracks real window and writer lifetimes. R03 exercises turn and approval holds directly at the registry boundary.
 
 R05 compares a fixed manifest across the live runtime, a new runtime on the same store and an independent process. History means persisted task history via HistoryService. The undo stack remains process-local. R06 uses the existing editor path migration from fluxProjectPath to popProjectPath, plus an interrupted historical task without a provider ID or operation receipt. A byte-verified, independent .pre-pop file is retained outside the rotating .bak. The interruption child exits with code 86 immediately before primary rename. The parent must verify the checkpoint and original bytes, reopen the old project and separately restore a project from just the backup. A successful outer test exits 0.
+
+## Turn authorization and approvals
+
+The 61 PR3 rows in `pr3.json` exercise the installed production bundle through isolated Electron, the loopback MCP transports, project files and chat store. Run the build command above first. The model is scripted, and synthetic gateway requests stop inside the test process. Use a macOS desktop session. For the two native window tests the host forbids activation, disables focus and checks opacity before minimizing. The restore test also makes the window click-through and orders it with `showInactive` so AppKit can restore it. Recorded states include actual minimization, focus events and comparison to the original selection generation. Other show and focus requests remain intercepted at the OS boundary.
+
+```sh
+OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/turn-desktop.mjs T06-revoke-queued T09-post-price
+OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/turn-desktop.mjs
+OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/turn-desktop.mjs guards
+HOME="$PWD/.local-data/test-home" TMPDIR="$PWD/.local-data/test-temp" node_modules/.bin/vitest run tests/project-isolation/turn-security.test.js --reporter=verbose
+```
+
+A group or case ID selects a subset, for example `T04 T16-reopen`. Evidence mode adds a cleanup record for each host PID. A forced exit fails the command. A resumed case starts a separate host on the same disposable profile. The old turn bearer is tested only against a verified new loopback endpoint. The eight additional desktop checks pause admission, adapter preparation, the final transport setup or an already accepted request. The six service checks use a scripted ACP session, an offline connector and the real chat and project stores.
+
+The host fixes project instance, chat, turn and original window epoch. A 24-hour maximum lifetime is independent of panel activity. New turns receive fresh endpoints. Project tools can continue after navigation. An unclassified tool or a window operation waits for foreground review when the original epoch ends. A dormant edit client can answer an authorized pending card with its original binding, chat, card and turn IDs. Policy, actor, parameters and a fresh quote are checked before consumption and before the generation POST. After revocation only the existing task's status fields can be recorded by its worker. An ambiguous submission stays interrupted for reconciliation.
+
+Turn start receipts are scoped to the project, client and request parameters. Reusing a request ID returns the original admission result even if the current turn status has changed. Query the chat for its current state. An interrupted claim without a confirmed result cannot launch a replacement. The restart test interrupts a real claim after sync and before chat creation.
+
+The PR2 legacy migration uses a hard link for exclusive publication of the verified backup copy. A filesystem that cannot publish that backup must leave the primary unchanged.

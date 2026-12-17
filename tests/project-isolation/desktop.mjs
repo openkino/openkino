@@ -1,136 +1,9 @@
-// Build with OPENKINO_FAST_BUILD=1 pnpm build. Use only the offline entrypoint.
-import { _electron } from '@playwright/test';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { ElicitRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { watch } from 'node:fs';
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import design from './pr1.json' with { type: 'json' };
-
-const timeout = design.fixture.deadlineMs.desktopStep;
-const read = async file => JSON.parse(await readFile(file, 'utf8'));
-const profile = async () => {
-  const root = await mkdtemp(path.resolve('.local-data/routing-'));
-  await writeFile(path.join(root, 'session.json'), JSON.stringify({ access_token: 'offline-test-token' }));
-  return root;
-};
-
-async function descriptor(root, pid) {
-  const directory = path.join(root, 'desktop-control');
-  await mkdir(directory, { recursive: true });
-  return new Promise((resolve, reject) => {
-    const watcher = watch(directory, () => void inspect());
-    const timer = setTimeout(() => {
-      watcher.close();
-      reject(Error('No isolated MCP descriptor'));
-    }, timeout);
-
-    async function inspect() {
-      try {
-        const info = await read(path.join(directory, 'connection.json'));
-        if (info.pid !== pid) return;
-        assert.equal(new URL(info.url).hostname, '127.0.0.1');
-        clearTimeout(timer);
-        watcher.close();
-        resolve(info);
-      } catch (error) {
-        if (error.code !== 'ENOENT') {
-          clearTimeout(timer);
-          watcher.close();
-          reject(error);
-        }
-      }
-    }
-
-    void inspect();
-  });
-}
-
-function body(response) {
-  return response.structuredContent ?? JSON.parse(response.content[0].text);
-}
-
-function ok(response) {
-  const data = body(response);
-  assert.ok(!response.isError, data.message ?? data.code);
-  return data;
-}
-
-async function run(root, headless, test, legacy = false) {
-  const args = [
-    'tests/e2e/offline-main.cjs',
-    '--use-mock-keychain',
-    '--disable-background-networking',
-    ...(headless ? ['--headless'] : []),
-  ];
-  const app = await _electron.launch({
-    args,
-    timeout,
-    env: {
-      PATH: '/usr/bin:/bin',
-      HOME: root,
-      TMPDIR: root,
-      USERPROFILE: root,
-      STUDIO_EXTERNAL_CONTROL: '1',
-      STUDIO_DATA_DIR: root,
-      OPENKINO_E2E_SESSION_FILE: path.join(root, 'session.json'),
-      OPENKINO_TEST_NAVIGATION: '1',
-      OPENKINO_TEST_LEGACY: legacy ? '1' : '0',
-      OPENKINO_DESKTOP_DISABLE_AUTO_REGISTER: '1',
-      VITE_DEV_SERVER_URL: '',
-    },
-  });
-  const client = new Client({ name: 'Isolation', version: '1' }, { capabilities: { elicitation: { form: {} } } });
-  const prompts = [];
-  client.setRequestHandler(ElicitRequestSchema, async request => {
-    prompts.push(request.params.message);
-    return { action: 'decline' };
-  });
-  const ipcErrors = [];
-  app.process().stderr.on('data', chunk => {
-    if (String(chunk).includes('Error occurred in handler')) ipcErrors.push(String(chunk).split('\n')[0]);
-    if (/Error|failed to start|initialization failed/.test(String(chunk))) console.error(String(chunk).slice(0, 600));
-  });
-  const events = () => app.evaluate(() => globalThis.routing.events);
-  const until = (type, key) => app.evaluate((_, { type, key }) => globalThis.routing.until(type, key), { type, key });
-  const raw = (name, args) => client.callTool({ name, arguments: args }, undefined, { timeout });
-  const call = async (name, args) => ok(await raw(name, args));
-  const pid = app.process().pid;
-  let result;
-  try {
-    assert.equal(await app.evaluate(() => globalThis.routing.ready()), path.join(root, 'electron'));
-    const { url, token } = await descriptor(root, pid);
-    await client.connect(
-      new StreamableHTTPClientTransport(new URL(url), {
-        requestInit: { headers: { authorization: 'Bearer ' + token, 'x-openkino-elicitation': 'form' } },
-      }),
-    );
-    const page = headless ? undefined : await app.firstWindow({ timeout });
-    if (page) {
-      await page.getByTestId('canvas').waitFor({ state: 'attached', timeout });
-      // The canvas mounts before the panel's initial view query resolves.
-      // Do not destroy or switch that window mid-query in the short host tests.
-      // The initial focus request in initialize() runs after loadRenderer,
-      // independently of the panel. Both must precede the test request.
-      await Promise.all([until('prepare'), until('focus')]);
-    }
-    result = await test({ app, page, raw, call, prompts, events, until, pid, port: new URL(url).port });
-  } catch (e) {
-    console.error('Failed profile', root, JSON.stringify(await events().catch(() => [])));
-    throw e;
-  } finally {
-    await client.close().catch(() => {});
-    await app.evaluate(() => globalThis.routing.flush()).catch(() => {});
-    await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
-    if (app.process().exitCode === null && !app.process().signalCode)
-      await new Promise(resolve => app.process().once('exit', resolve));
-  }
-  assert.deepEqual(ipcErrors, []);
-  return result;
-}
+import { read, profile, body, run } from './offline-desktop.mjs';
 
 async function checkDesktop(spec, root, { app, page, raw, call, prompts, events, until, pid, port }) {
   assert.deepEqual(spec.phases, ['selectY', 'connectOrQuery', 'inspectNavigation']);
@@ -430,6 +303,14 @@ async function checkDesktop(spec, root, { app, page, raw, call, prompts, events,
   if (variant === 'focus') assert.equal(during.filter(e => e.type === 'show').length, 1);
   assert.equal(all.filter(e => e.type === 'window').length, 1);
   assert.equal(all.filter(e => e.type === 'nativeFocus').length, 0);
+  assert.ok(
+    !during.some(
+      e =>
+        ['reauthorize', 'issued'].includes(e.type) ||
+        (e.type === 'prepare' && e.endpoint) ||
+        (e.type === 'grant' && e.internal),
+    ),
+  );
   const explicit = ['show', 'focus'].includes(variant);
   const atEnd = await holders();
   assert.deepEqual(windows(atEnd), explicit ? [1, 0] : [0, 1]);

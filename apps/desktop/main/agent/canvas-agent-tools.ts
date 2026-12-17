@@ -215,6 +215,7 @@ import type {
 } from '../../../../packages/shared/ipc/types';
 import type {
   CanvasToolApproval,
+  PaymentCheck,
   CanvasToolSession,
   CanvasToolSink,
 } from '../../../../packages/shared/domain/canvas-tool-runtime';
@@ -1867,6 +1868,7 @@ function canvasGrantCoversWrite(name: CanvasToolName, args: any): boolean {
 }
 
 export interface CanvasGenerationRequest {
+  paymentCheck?: PaymentCheck;
   project: Project;
   nodeId: string;
   taskId: string;
@@ -1918,6 +1920,7 @@ interface Options {
   quoteGeneration?: (projectId: string, nodeId: string, signal: AbortSignal) => Promise<OpenkinoQuote | undefined>;
   quoteNonVideo?: (projectId: string, nodeId: string, signal: AbortSignal) => Promise<OpenkinoQuote>;
   generateVideo?: (request: {
+    paymentCheck?: PaymentCheck;
     planId: string;
     taskId: string;
     origin: { sessionId: string; projectId: string };
@@ -1957,6 +1960,8 @@ export class CanvasAgentTools {
 
   private operations = new Map<string, { signature: string; promise: Promise<Result> }>();
 
+  private readonly projectGuards = new WeakMap<CanvasAgentContext, (write?: boolean) => void>();
+
   private readonly navigationTokens = new WeakMap<CanvasAgentContext, symbol>();
 
   private readonly desktopCutoutGrants = new WeakMap<CanvasToolSession, CanvasAgentGrant>();
@@ -1965,9 +1970,14 @@ export class CanvasAgentTools {
   private readonly operationConsents = new Map<string, Promise<{ allow: boolean }>>();
 
   /** Agent-initiated non-video AI asks in that Agent's own approval card on every call unless Settings auto-allows it; a desktop button press is the user's own consent. */
-  private async authorizeNonVideo(session: CanvasToolSession, sink: CanvasToolSink, request: CanvasToolApproval) {
+  private async authorizeNonVideo(
+    session: CanvasToolSession,
+    sink: CanvasToolSink,
+    request: CanvasToolApproval,
+    check?: PaymentCheck,
+  ) {
     if (this.desktopCutoutGrants.has(session)) return;
-    await this.options.authorizeNonVideoGeneration?.(async () => (await sink.approve(request)).allow);
+    await this.options.authorizeNonVideoGeneration?.(async () => (await sink.approve(request, check)).allow);
   }
 
   private readonly library: LibraryService;
@@ -2516,11 +2526,18 @@ export class CanvasAgentTools {
     return this.desktopStepRuns({ action: 'list', projectId });
   }
 
-  bind(session: CanvasToolSession, sink: CanvasToolSink, signal: AbortSignal, view?: CanvasViewHandler) {
+  bind(
+    session: CanvasToolSession,
+    sink: CanvasToolSink,
+    signal: AbortSignal,
+    view?: CanvasViewHandler,
+    projectGuard?: (write?: boolean) => void,
+  ) {
     validateCanvasAgentContext(session.canvasContext);
     if (!session.canvasContext) throw new Error('本轮未关联画布');
     const context = structuredClone(session.canvasContext);
-    this.navigationTokens.set(context, this.options.store.navigationToken);
+    if (projectGuard) this.projectGuards.set(context, projectGuard);
+    else this.navigationTokens.set(context, this.options.store.navigationToken);
     const viewed: ViewedImages = new Map();
     const lifetime = new AbortController();
     const boundSignal = AbortSignal.any([signal, lifetime.signal]);
@@ -2599,6 +2616,8 @@ export class CanvasAgentTools {
 
   private checkBinding(context: CanvasAgentContext, signal: AbortSignal) {
     if (signal.aborted) throw new ToolRecoveryError('BINDING_REVOKED', '本轮画布绑定已撤销或终止');
+    const guard = this.projectGuards.get(context);
+    if (guard) return guard();
     if (
       this.options.store.currentId !== context.projectId ||
       this.options.store.navigationToken !== this.navigationTokens.get(context)
@@ -5382,6 +5401,43 @@ export class CanvasAgentTools {
         }
         const paid = generating && args.kind !== 'text' && this.node(current, args.nodeId).config?.provider !== 'mock';
         const credentialVersion = this.options.credentialVersion?.();
+        let paymentCheck: PaymentCheck | undefined;
+        const bindPayment = (quoted?: { credits: number }) => {
+          if (!paid) return;
+          const node = this.node(current, args.nodeId);
+          const cloud = node.config?.provider === 'openkino';
+          const quoteSignature = hash(quoted ?? null);
+          let decision: (() => void) | undefined;
+          const check = () => {
+            decision?.();
+            this.projectGuards.get(context)?.(true);
+            const fresh = this.project(context, signal);
+            this.authorize(session, context, name, args, grantRevision);
+            if (
+              hash([name, args]) !== signature ||
+              this.options.credentialVersion?.() !== credentialVersion ||
+              canvasGenerationFingerprint(fresh, args.nodeId) !== args.expectedFingerprint
+            )
+              throw generationNotSubmittedError('Generation parameters changed. Review the new request.');
+          };
+          paymentCheck = {
+            check,
+            async refresh() {
+              check();
+              if (cloud) {
+                const updated = await refreshQuote();
+                if (!updated || !quoted || quoteSignature !== hash(updated))
+                  throw generationNotSubmittedError('The quote changed or is unavailable. Request a new approval.');
+              }
+              check();
+            },
+            bindDecision(validate) {
+              if (decision) throw new Error('This approval was already consumed.');
+              decision = validate;
+            },
+          };
+        };
+        const refreshQuote = () => this.options.quoteGeneration?.(context.projectId, args.nodeId, signal);
         let videoPlan: CanvasVideoPlan | undefined;
         let videoApproval: VideoApproval | undefined;
         const approvalId = randomUUID();
@@ -5409,21 +5465,27 @@ export class CanvasAgentTools {
             this.authorize(session, context, name, args, grantRevision);
             if (canvasGenerationFingerprint(this.project(context, signal), args.nodeId) !== args.expectedFingerprint)
               throw generationNotSubmittedError('报价期间生成输入已变化，请重新读取；未提交生成。');
-            await this.authorizeNonVideo(session, sink, {
-              id: approvalId,
-              title: `批准${args.kind === 'audio' ? '音频' : '图片'}生成（可能产生费用）`,
-              description: `${config.model} · ${config.count ?? 1} 个结果${quote ? ` · 网关报价 ${quote.credits} 积分` : ''}${node.prompt ? ` · ${node.prompt.slice(0, 200)}` : ''}\n只授权这一次；拒绝不会提交，也不扣费。`,
-              paid: quote ? { credits: quote.credits } : {},
-              detail: JSON.stringify({
-                project: current.name,
-                tool: name,
-                model: config.model,
-                provider: config.provider,
-                count: config.count,
-                prompt: node.prompt,
-                ...(quote ? { quote, cost: { credits: quote.credits, breakdown: quote.breakdown } } : {}),
-              }),
-            });
+            bindPayment(quote);
+            await this.authorizeNonVideo(
+              session,
+              sink,
+              {
+                id: approvalId,
+                title: `批准${args.kind === 'audio' ? '音频' : '图片'}生成（可能产生费用）`,
+                description: `${config.model} · ${config.count ?? 1} 个结果${quote ? ` · 网关报价 ${quote.credits} 积分` : ''}${node.prompt ? ` · ${node.prompt.slice(0, 200)}` : ''}\n只授权这一次；拒绝不会提交，也不扣费。`,
+                paid: quote ? { credits: quote.credits } : {},
+                detail: JSON.stringify({
+                  project: current.name,
+                  tool: name,
+                  model: config.model,
+                  provider: config.provider,
+                  count: config.count,
+                  prompt: node.prompt,
+                  ...(quote ? { quote, cost: { credits: quote.credits, breakdown: quote.breakdown } } : {}),
+                }),
+              },
+              paymentCheck,
+            );
           }
           if (name === 'canvas_generate_media' && args.kind === 'video') {
             if (!this.options.prepareVideo || !this.options.generateVideo) throw new Error('视频生成服务尚未接入');
@@ -5452,6 +5514,7 @@ export class CanvasAgentTools {
               paid && !videoPlan && node?.config?.provider === 'openkino'
                 ? await this.options.quoteGeneration!(context.projectId, node.id, signal)
                 : undefined;
+            bindPayment(videoPlan?.quote ?? quote);
             const proposedVideoApproval = videoPlan ? videoApprovalSnapshot(videoPlan) : undefined;
             if (paid && proposedVideoApproval) {
               await atomicWrite(file, { signature, state: 'pending', approvalId, grantRevision });
@@ -5489,64 +5552,67 @@ export class CanvasAgentTools {
             const approval =
               paid && !strict && this.options.videoAutoApproved?.()
                 ? { allow: true }
-                : await sink.approve({
-                    id: approvalId,
-                    title: paid
-                      ? `批准${name === 'canvas_generate_media' ? '音乐' : videoPlan ? '视频' : '图片'}生成（可能产生费用）`
-                      : '允许修改画布',
-                    ...(paid ? { description: '视频生成需本人确认；拒绝不会提交本次生成。' } : {}),
-                    ...(paid ? { paid: quote ? { credits: quote.credits } : {} } : {}),
-                    ...(videoPlan ? { videoPlan, payment: videoPaymentApproval(videoPlan) } : {}),
-                    detail: JSON.stringify(
-                      videoPlan
-                        ? {
-                            ...videoPlan,
-                            ...(videoPlan.quote
-                              ? { cost: { credits: videoPlan.quote.credits, breakdown: videoPlan.quote.breakdown } }
-                              : {}),
-                          }
-                        : {
-                            project: current.name,
-                            tool: name,
-                            ...(paid
-                              ? {
-                                  mode: node?.config?.mode,
-                                  model: node?.config?.model,
-                                  provider: node?.config?.provider,
-                                  count: node?.config?.count,
-                                  cost: quote
-                                    ? { credits: quote.credits, breakdown: quote.breakdown }
-                                    : node?.kind === 'audio' && node.config
-                                      ? generationBillingSummary(node.kind, node.config, 0)
-                                      : '金额未知；仅授权本次任务，不自动重试',
-                                  lyricsSummary:
-                                    typeof node?.config?.parameters?.lyrics === 'string'
-                                      ? node.config.parameters.lyrics.slice(0, 256)
-                                      : undefined,
-                                  parameters: node?.kind === 'audio' ? node.config?.parameters : undefined,
-                                  prompt: node?.prompt,
-                                  references: orderedReferences(current, node!.id),
-                                }
-                              : {
-                                  arguments: args,
-                                  ...(batchPlan
-                                    ? {
-                                        batch: {
-                                          affectedNodeIds: batchPlan.affected.map(item => item.nodeId),
-                                          changes: batchPlan.preview,
-                                        },
-                                      }
-                                    : {}),
-                                  ...(lifecycle ? { lifecycle } : {}),
-                                  ...(library ? { library } : {}),
-                                  ...(favorite ? { favorite } : {}),
-                                  ...(referenceInputs ? { referenceInputs } : {}),
-                                }),
-                          },
-                      null,
-                      2,
-                    ),
-                  });
+                : await sink.approve(
+                    {
+                      id: approvalId,
+                      title: paid
+                        ? `批准${name === 'canvas_generate_media' ? '音乐' : videoPlan ? '视频' : '图片'}生成（可能产生费用）`
+                        : '允许修改画布',
+                      ...(paid ? { description: '视频生成需本人确认；拒绝不会提交本次生成。' } : {}),
+                      ...(paid ? { paid: quote ? { credits: quote.credits } : {} } : {}),
+                      ...(videoPlan ? { videoPlan, payment: videoPaymentApproval(videoPlan) } : {}),
+                      detail: JSON.stringify(
+                        videoPlan
+                          ? {
+                              ...videoPlan,
+                              ...(videoPlan.quote
+                                ? { cost: { credits: videoPlan.quote.credits, breakdown: videoPlan.quote.breakdown } }
+                                : {}),
+                            }
+                          : {
+                              project: current.name,
+                              tool: name,
+                              ...(paid
+                                ? {
+                                    mode: node?.config?.mode,
+                                    model: node?.config?.model,
+                                    provider: node?.config?.provider,
+                                    count: node?.config?.count,
+                                    cost: quote
+                                      ? { credits: quote.credits, breakdown: quote.breakdown }
+                                      : node?.kind === 'audio' && node.config
+                                        ? generationBillingSummary(node.kind, node.config, 0)
+                                        : '金额未知；仅授权本次任务，不自动重试',
+                                    lyricsSummary:
+                                      typeof node?.config?.parameters?.lyrics === 'string'
+                                        ? node.config.parameters.lyrics.slice(0, 256)
+                                        : undefined,
+                                    parameters: node?.kind === 'audio' ? node.config?.parameters : undefined,
+                                    prompt: node?.prompt,
+                                    references: orderedReferences(current, node!.id),
+                                  }
+                                : {
+                                    arguments: args,
+                                    ...(batchPlan
+                                      ? {
+                                          batch: {
+                                            affectedNodeIds: batchPlan.affected.map(item => item.nodeId),
+                                            changes: batchPlan.preview,
+                                          },
+                                        }
+                                      : {}),
+                                    ...(lifecycle ? { lifecycle } : {}),
+                                    ...(library ? { library } : {}),
+                                    ...(favorite ? { favorite } : {}),
+                                    ...(referenceInputs ? { referenceInputs } : {}),
+                                  }),
+                            },
+                        null,
+                        2,
+                      ),
+                    },
+                    paymentCheck,
+                  );
             if (!approval.allow)
               throw new ToolRecoveryError('APPROVAL_DENIED', '用户拒绝了本次画布操作；未提交、未扣费');
             videoApproval = proposedVideoApproval;
@@ -5621,6 +5687,7 @@ export class CanvasAgentTools {
                 batchPlan,
                 queryOwner,
                 beforeLocalCommit,
+                paymentCheck,
               ),
             );
             errorPhase = 'acknowledging';
@@ -5916,6 +5983,7 @@ export class CanvasAgentTools {
     batchPlan?: BatchEditPlan,
     exportOwner = '',
     beforeLocalCommit?: () => Promise<void>,
+    paymentCheck?: PaymentCheck,
   ): Promise<unknown> {
     const p = this.project(context, signal);
     const stableId = 'agent-' + hash([session.id, context.projectId, args.operationId]).slice(0, 40);
@@ -6228,6 +6296,7 @@ export class CanvasAgentTools {
         kind === 'video'
           ? await this.options.generateVideo!({
               planId: videoPlan!.planId,
+              paymentCheck,
               taskId: taskId!,
               origin: { sessionId: session.id, projectId: context.projectId },
               allowPaid: true,
@@ -6236,6 +6305,7 @@ export class CanvasAgentTools {
               validateProject: check,
             })
           : await this.options.generate({
+              paymentCheck,
               project: p,
               nodeId: args.nodeId,
               taskId: taskId!,

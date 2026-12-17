@@ -32,6 +32,10 @@ export interface CloudStatus {
   status: 'IN_QUEUE' | 'IN_PROGRESS' | 'COMPLETED';
 }
 export interface CloudSubmitOptions {
+  /** Called after preparing the actual request. No await is allowed between
+   * the synchronous final check and the network send. */
+  authorize?: () => Promise<void>;
+  beforeSend?: () => void;
   /** Stable per-task intent key sent as Idempotency-Key so the gateway deduplicates retries. */
   idempotencyKey?: string;
   /** True when prepare() already staged reference media for this payload. */

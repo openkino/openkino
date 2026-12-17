@@ -681,6 +681,7 @@ export interface NativeAPI {
   listProjects(): Promise<
     { id: string; name: string; updatedAt: string; nodeCount: number; thumbnailAssetId?: string }[]
   >;
+  confirmProjectClose?(id: string): Promise<boolean>;
   selectProject(id: string): Promise<Project>;
   /** UI-only project lifecycle; deliberately not available to Agent tools. */
   deleteProject(id: string, source?: 'home'): Promise<boolean>;

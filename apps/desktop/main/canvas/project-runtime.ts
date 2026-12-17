@@ -272,7 +272,22 @@ export class ProjectRuntimeRegistry {
     if (entry && !entry.holders.size) await this.retire(entry);
   }
 
+  private readonly invalidations = new Map<string, Set<() => void>>();
+
+  onInvalidation(id: string, dispose: () => void) {
+    const listeners = this.invalidations.get(id) ?? new Set();
+    listeners.add(dispose);
+    this.invalidations.set(id, listeners);
+    return () => {
+      listeners.delete(dispose);
+      if (!listeners.size && this.invalidations.get(id) === listeners) this.invalidations.delete(id);
+    };
+  }
+
   invalidate(id: string) {
+    const listeners = this.invalidations.get(id);
+    this.invalidations.delete(id);
+    for (const notify of listeners ?? []) notify();
     this.instances.delete(id);
     const entry = this.entries.get(id);
     if (entry) void this.retire(entry);
@@ -281,6 +296,7 @@ export class ProjectRuntimeRegistry {
   async close() {
     this.assertOutsideCleanup();
     this.closed = true;
+    for (const id of [...this.invalidations.keys()]) this.invalidate(id);
     this.instances.clear();
     await Promise.all([...this.entries.values()].map(entry => this.retire(entry)));
   }

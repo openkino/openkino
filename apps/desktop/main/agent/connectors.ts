@@ -11,6 +11,7 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { CONNECTORS, type ConnectorId, type ConnectorStatus } from '../../../../packages/shared/ipc/connectors';
 import type { PermissionApprovalPayload } from '../../../../packages/shared/ipc/agent-chat-contract';
 import type { ApprovalDecision } from './approval-bridge';
+import type { ProjectTurn } from './project-turn';
 import type { RuntimeMcpServer } from './runtime';
 import { ownLoopback } from '../app/own-loopback';
 
@@ -58,7 +59,8 @@ export function createConnectorService(options: ConnectorServiceOptions) {
   const transient = new Map<ConnectorId, { connecting?: boolean; expired?: boolean; error?: string }>();
   const catalogs = new Map<ConnectorId, Map<string, Tool>>();
   const refreshing = new Map<ConnectorId, Promise<string>>();
-  const chatTokens = new Map<string, string>();
+  type Session = { chatId: string; turn: ProjectTurn };
+  const chatTokens = new Map<string, Session>();
   const alwaysAllowed = new Set<string>();
   /** Ends a browser authorization that is still waiting for its callback. */
   const cancels = new Map<ConnectorId, () => void>();
@@ -212,10 +214,12 @@ export function createConnectorService(options: ConnectorServiceOptions) {
     (catalogs.get(id) ?? (await listTools(id))).get(name) ?? (await listTools(id)).get(name);
 
   /** Undefined lets the call through; a string is the refusal the Agent reads as the tool's result. */
-  const gate = async (chatId: string, item: Connector, params: { name: string; arguments?: unknown }) => {
+  const gate = async ({ chatId, turn }: Session, item: Connector, params: { name: string; arguments?: unknown }) => {
+    turn.assert(true);
     const tool = await toolNamed(item.id, params.name);
+    turn.assert(true);
     if (tool?.annotations?.readOnlyHint === true) return undefined;
-    const key = JSON.stringify([chatId, item.id, params.name]);
+    const key = JSON.stringify([turn.identity.turnId, item.id, params.name]);
     if (alwaysAllowed.has(key)) return undefined;
     const decision = await options.approve(chatId, {
       toolName: `${item.name} · ${params.name}`,
@@ -225,6 +229,7 @@ export function createConnectorService(options: ConnectorServiceOptions) {
       allowAlways: true,
       allowAdjust: true,
     });
+    turn.assert(true);
     if (decision === 'always') {
       alwaysAllowed.add(key);
       return undefined;
@@ -247,7 +252,7 @@ export function createConnectorService(options: ConnectorServiceOptions) {
    * once as an SSE stream and keeps alive, so the Agent's request deadline never fires while the card is open. */
   const streamCall = async (
     res: ServerResponse,
-    chatId: string,
+    session: Session,
     item: Connector,
     message: { id: unknown; params: { name: string; arguments?: unknown } },
     forward: () => Promise<Response | string>,
@@ -257,7 +262,7 @@ export function createConnectorService(options: ConnectorServiceOptions) {
     const event = (data: string) => res.end(`event: message\ndata: ${data}\n\n`);
     let upstream: Response | string;
     try {
-      const refusal = await gate(chatId, item, message.params);
+      const refusal = await gate(session, item, message.params);
       if (refusal) {
         event(refusalResult(message.id, refusal));
         return;
@@ -282,11 +287,11 @@ export function createConnectorService(options: ConnectorServiceOptions) {
 
   const handle = async (req: IncomingMessage, res: ServerResponse, host: string) => {
     const supplied = req.headers.authorization?.replace(/^Bearer /, '');
-    const chatId = supplied ? chatTokens.get(supplied) : undefined;
+    const session = supplied ? chatTokens.get(supplied) : undefined;
     const match = /^\/([a-z0-9-]+)\/mcp$/.exec(req.url ?? '');
     const item = match ? connectors.find(candidate => candidate.id === match[1]) : undefined;
     // 403 rather than 401: a 401 would send the Agent's own MCP client looking for OAuth on this loopback address.
-    if (!chatId || req.headers.host !== host || req.headers.origin) {
+    if (!session || req.headers.host !== host || req.headers.origin) {
       res.writeHead(403).end();
       return;
     }
@@ -310,13 +315,15 @@ export function createConnectorService(options: ConnectorServiceOptions) {
       const value = req.headers[name];
       if (typeof value === 'string') headers[name] = value;
     }
-    const send = (token: string) =>
-      fetchFn(item.url, {
+    const send = (token: string) => {
+      session.turn.assert(true);
+      return fetchFn(item.url, {
         method: req.method,
         headers: { ...headers, Authorization: `Bearer ${token}` },
         ...(body ? { body } : {}),
-        signal: abort.signal,
+        signal: AbortSignal.any([abort.signal, session.turn.signal]),
       });
+    };
     /** The service's response, or the text the Agent reads when the grant is gone. */
     const forward = async (): Promise<Response | string> => {
       try {
@@ -330,7 +337,7 @@ export function createConnectorService(options: ConnectorServiceOptions) {
       }
     };
     if (message?.method === 'tools/call') {
-      await streamCall(res, chatId, item, message, forward);
+      await streamCall(res, session, item, message, forward);
       return;
     }
     const upstream = await forward();
@@ -495,16 +502,23 @@ export function createConnectorService(options: ConnectorServiceOptions) {
       for (const key of alwaysAllowed) if (JSON.parse(key)[1] === id) alwaysAllowed.delete(key);
       changed();
     },
-    /** The connected services as this chat's MCP servers; a service connected later joins the chat's next session. */
-    async sessionServers(chatId: string): Promise<RuntimeMcpServer[]> {
+    /** A proxy token is usable only for the turn that requested it. */
+    async sessionServers(turn: ProjectTurn): Promise<RuntimeMcpServer[]> {
       const connected = (await this.list()).filter(item => item.state === 'connected');
       if (!connected.length) return [];
       const { host } = await listen();
-      let token = [...chatTokens].find(([, chat]) => chat === chatId)?.[0];
-      if (!token) {
-        token = randomBytes(32).toString('hex');
-        chatTokens.set(token, chatId);
-      }
+      turn.assert();
+      const { chatId, turnId } = turn.identity;
+      const token = randomBytes(32).toString('hex');
+      chatTokens.set(token, { chatId, turn });
+      turn.signal.addEventListener(
+        'abort',
+        () => {
+          chatTokens.delete(token);
+          for (const key of alwaysAllowed) if (JSON.parse(key)[0] === turnId) alwaysAllowed.delete(key);
+        },
+        { once: true },
+      );
       return connected.map(item => ({
         name: item.id,
         url: `http://${host}/${item.id}/mcp`,

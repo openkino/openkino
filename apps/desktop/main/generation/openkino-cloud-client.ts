@@ -470,7 +470,7 @@ export class OpenkinoMediaClient implements CloudTransport {
     url: string,
     body?: Record<string, unknown>,
     signal?: AbortSignal,
-    options: { idempotencyKey?: string } = {},
+    options: CloudSubmitOptions = {},
   ): Promise<{ parsed: Record<string, unknown>; requestIdHeader: string | null }> {
     const fetchImpl = await this.resolveFetch();
     const activeSignal = signal
@@ -480,6 +480,8 @@ export class OpenkinoMediaClient implements CloudTransport {
     if (body && options.idempotencyKey?.trim()) {
       headers['Idempotency-Key'] = options.idempotencyKey.trim().slice(0, 256);
     }
+    if (options.authorize) await options.authorize();
+    options.beforeSend?.();
     const response = await openkinoFetch({
       url,
       sessionToken: this.sessionToken,
@@ -786,7 +788,7 @@ export class OpenkinoMediaClient implements CloudTransport {
       `${this.baseUrl}${request.path}`,
       body,
       signal,
-      { idempotencyKey: options?.idempotencyKey },
+      options,
     );
     const realTaskId = extractResponseTaskId(response, requestIdHeader);
     const directSources = extractMediaSources(response, request.kind);

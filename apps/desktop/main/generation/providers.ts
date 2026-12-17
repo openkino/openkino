@@ -1,3 +1,4 @@
+import type { PaymentCheck } from '../../../../packages/shared/domain/canvas-tool-runtime';
 import { hostMessage } from '../app/host-message';
 import { PromptIssue } from '../../../../packages/shared/media/prompt-issue';
 import { hostedReferenceMetadata } from './hosted-reference-metadata';
@@ -263,6 +264,7 @@ export interface NativeGenerationRequest {
   };
   allowPaid: boolean;
   paidCredentialVersion?: number;
+  paymentCheck?: PaymentCheck;
   signal: AbortSignal;
   validateProject: (project: Project) => void;
 }
@@ -297,6 +299,7 @@ interface GenerationJob {
   forceVariant?: boolean;
   referenceSignature?: string;
   validateRequest?: () => void;
+  paymentCheck?: PaymentCheck;
   agentOrigin?: CanvasAgentTaskOrigin | null;
   preparedVideo?: PreparedCanvasVideo;
 }
@@ -307,6 +310,7 @@ export interface PreparedCanvasVideoRequest {
   origin: CanvasAgentTaskOrigin;
   allowPaid: boolean;
   paidCredentialVersion?: number;
+  paymentCheck?: PaymentCheck;
   signal: AbortSignal;
   validateProject: (project: Project) => void;
 }
@@ -612,6 +616,7 @@ export class GenerationService {
           signal: request.signal,
           allowPaid: request.allowPaid,
           paidCredentialVersion: request.paidCredentialVersion,
+          paymentCheck: request.paymentCheck,
           validateProject,
         },
         () => {
@@ -1342,6 +1347,8 @@ export class GenerationService {
             request === undefined,
             agentOrigin,
             childPrepared,
+            false,
+            request?.paymentCheck,
           );
       }
       return videoBatch[0].task;
@@ -1368,6 +1375,8 @@ export class GenerationService {
       request === undefined,
       agentOrigin,
       preparedVideo,
+      false,
+      request?.paymentCheck,
     );
     return task;
   }
@@ -1537,6 +1546,7 @@ export class GenerationService {
     agentOrigin?: CanvasAgentTaskOrigin | null,
     preparedVideo?: PreparedCanvasVideo,
     recoverLastFrameOnly = false,
+    paymentCheck?: PaymentCheck,
   ) {
     const job: GenerationJob = {
       projectId,
@@ -1552,6 +1562,7 @@ export class GenerationService {
       forceVariant,
       referenceSignature,
       validateRequest,
+      paymentCheck,
       agentOrigin,
       preparedVideo,
     };
@@ -1585,27 +1596,7 @@ export class GenerationService {
   }
 
   private async updateTask(projectId: string, id: string, patch: Partial<GenerationTask>): Promise<void> {
-    await this.store.update(projectId, p => {
-      const old = p.tasks.find(t => t.id === id);
-      if (!old) throw new Error('任务记录丢失');
-      if (['succeeded', 'failed', 'cancelled'].includes(old.status)) return p;
-      // Skip no-op polling writes: avoids 100x SSD write amplification when status/progress/stage are unchanged.
-      const entries = Object.entries(patch) as [keyof GenerationTask, unknown][];
-      const changed = entries.some(([key, val]) => {
-        if (key === 'updatedAt') return false;
-        const prev = old[key];
-        if (Object.is(prev, val)) return false;
-        if (typeof prev === 'object' && typeof val === 'object' && prev !== null && val !== null) {
-          return JSON.stringify(prev) !== JSON.stringify(val);
-        }
-        return true;
-      });
-      if (!changed) return p;
-      return applyCommand(p, {
-        type: 'set_task',
-        task: { ...old, ...patch, updatedAt: new Date().toISOString() },
-      });
-    });
+    await this.store.recordTaskProgress(projectId, id, patch);
   }
 
   private async recordTerminalTask(projectId: string, id: string, patch: Partial<GenerationTask>): Promise<void> {
@@ -1754,6 +1745,7 @@ export class GenerationService {
                   beforeSubmit: () => {
                     signal.throwIfAborted();
                     job.validateRequest?.();
+                    job.paymentCheck?.check();
                   },
                 });
           if (task.providerRequestId && saved.requestId !== task.providerRequestId)
@@ -1796,6 +1788,7 @@ export class GenerationService {
                   beforeSubmit: () => {
                     signal.throwIfAborted();
                     job.validateRequest?.();
+                    job.paymentCheck?.check();
                     if (
                       task.targetFingerprint !==
                       targetFingerprint(this.store.get(projectId), task.resultNodeId ?? task.nodeId)
@@ -1830,11 +1823,27 @@ export class GenerationService {
           await this.updateTask(projectId, task.id, { stage: generationStages.submitting });
           signal.throwIfAborted();
           job.validateRequest?.();
-          job.submitting = true;
+          // Transport setup can yield even after the upload. Refresh the quote
+          // after that last wait and validate again in the actual POST call.
+          const authorize = async () => {
+            if (job.paymentCheck) await job.paymentCheck.refresh();
+          };
+          const beforeSend = () => {
+            signal.throwIfAborted();
+            job.validateRequest?.();
+            job.paymentCheck?.check();
+            job.submitting = true;
+          };
+          const transportChecks = job.client instanceof OpenkinoMediaClient;
+          if (!transportChecks) {
+            await authorize();
+            beforeSend();
+          }
           // Exactly one POST, carrying task.id as Idempotency-Key. Do not auto-resubmit.
           job.handle = await job.client.submit(task.config.model, submitInput, signal, {
             idempotencyKey: task.id,
             alreadyPrepared: Boolean(job.client.prepare),
+            ...(transportChecks ? { authorize, beforeSend } : {}),
           });
           job.submitting = false;
           if (job.handle.remoteCompleted) {

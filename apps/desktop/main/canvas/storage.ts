@@ -13,7 +13,7 @@ import {
   stripRetiredDirectorData,
 } from '../../../../packages/shared/domain/domain';
 import { isDefaultProjectName } from '../../../../packages/shared/domain/project-auto-name';
-import type { Command, MediaAsset, Project } from '../../../../packages/shared/ipc/types';
+import type { Command, GenerationTask, MediaAsset, Project } from '../../../../packages/shared/ipc/types';
 import { assertCanvasHistoryTransition, type CanvasHistoryProtection } from './canvas-edit-history-guard';
 import { notCommitted } from '../../../../packages/shared/ipc/agent-tool-errors';
 import { ProjectRuntimeRegistry } from './project-runtime';
@@ -248,6 +248,42 @@ export class ProjectStore {
   private defaultNavigationToken = Symbol('canvas-navigation');
 
   private selections = new AsyncLocalStorage<{ currentId: string }>();
+
+  private readonly turnWrites = new AsyncLocalStorage<{ id: string; instance: symbol; validate: () => void }>();
+
+  withTurnWrites<T>(id: string, validate: () => void, action: () => T) {
+    return this.turnWrites.run({ id, instance: this.runtimes.instanceId(id), validate }, action);
+  }
+
+  hasTurnWriter(id: string) {
+    const turn = this.turnWrites.getStore();
+    if (!turn) return false;
+    if (turn.id !== id) throw new Error('Project outside authorized turn');
+    turn.validate();
+    return true;
+  }
+
+  /** A worker can record the outcome of an admitted task after its turn
+   * expires. This narrowly scoped write cannot create a task, publish media,
+   * change inputs or cross a delete/restore boundary. */
+  async recordTaskProgress(projectId: string, taskId: string, patch: Partial<GenerationTask>) {
+    const turn = this.turnWrites.getStore();
+    if (turn && (turn.id !== projectId || turn.instance !== this.runtimes.instanceId(projectId)))
+      throw new Error('Task belongs to an earlier project instance');
+    const fields = ['progress', 'stage', 'status', 'providerRequestId', 'error', 'autoRecoveryDisabled'];
+    if (Object.keys(patch).some(key => !fields.includes(key))) throw new Error('Invalid task status update');
+    const update = { ...patch };
+    await this.turnWrites.exit(() =>
+      this.update(projectId, p => {
+        const old = p.tasks.find(t => t.id === taskId);
+        if (!old) throw new Error('任务记录丢失');
+        if (['succeeded', 'failed', 'cancelled'].includes(old.status)) return p;
+        if (!Object.entries(update).some(([key, value]) => !Object.is(old[key as keyof GenerationTask], value)))
+          return p;
+        return applyCommand(p, { type: 'set_task', task: { ...old, ...update, updatedAt: new Date().toISOString() } });
+      }),
+    );
+  }
 
   private commitCounters = new AsyncLocalStorage<{ commits: number }>();
 
@@ -859,6 +895,7 @@ export class ProjectStore {
   ): Promise<Project> {
     // Capture identity before queuing. An old request behind trash + restore
     // must never apply to the replacement, even if it has the same project ID.
+    this.hasTurnWriter(id);
     const instanceId = this.runtimes.instanceId(id);
     return this.enqueue(async () => {
       const writer = await this.runtimes.acquire(id, 'writer', instanceId);
@@ -883,6 +920,7 @@ export class ProjectStore {
     const current = mode === 'viewport' ? stored! : this.get(id);
     let next: Project;
     try {
+      this.hasTurnWriter(id);
       next = operation(current);
       if (mode === 'viewport') assertViewportOnly(current, next);
       else assertProject(next);
@@ -970,8 +1008,9 @@ export class ProjectStore {
     return this.update(
       id,
       p => {
-        if (requireActiveProject && this.currentId !== id) throw new Error('画布已切换；旧编辑不能应用到其他项目。');
-        if (expectedRevision !== undefined && (p.revision !== expectedRevision || this.currentId !== id))
+        const active = this.currentId === id || this.hasTurnWriter(id);
+        if (requireActiveProject && !active) throw new Error('画布已切换；旧编辑不能应用到其他项目。');
+        if (expectedRevision !== undefined && (p.revision !== expectedRevision || !active))
           throw new Error('项目已变更；请重新检查 Agent 提案，不能将旧操作应用到新状态。');
         const history = this.histories.get(id) ?? { past: [], future: [] };
         validate?.(p);
