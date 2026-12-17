@@ -234,6 +234,8 @@ export interface GenerationServiceOptions {
   /** Shared staged reference URL cache (defaults to an instance-scoped cache). */
   stagedMediaCache?: StagedMediaCache;
   openkinoSessionToken?: () => string | undefined;
+  /** Stable across token refreshes. Desktop supplies this even while signed
+   * out. A standalone transport without an account API owns a single profile. */
   accountId?: () => string | undefined;
   pollIntervalMs?: number;
   maxPollMs?: number;
@@ -293,6 +295,7 @@ interface GenerationJob {
   historyOnly?: boolean;
   cancelRequested?: boolean;
   cancellation?: Promise<void>;
+  stopRetrieval?: boolean;
   projectId: string;
   startedAt: number;
   controller: AbortController;
@@ -390,8 +393,24 @@ export class GenerationService {
 
   private readonly ledger: JobLedger;
 
-  revokeAgentResults(sessionId: string | undefined, projectId: string) {
+  revokeAgentResults(sessionId: string | undefined, projectId: string, access: 'read' | 'none' = 'read') {
     this.authority.revoke(projectId, sessionId);
+    // Losing the right to read is stronger than losing the right to bind.
+    // Preserve an in-flight acknowledgement first. Do not request remote
+    // cancellation or treat the end of an ordinary turn as revocation.
+    if (access === 'none') {
+      for (const job of this.jobs.values()) {
+        if (
+          !job.client ||
+          !job.agentOrigin ||
+          job.projectId !== projectId ||
+          (sessionId !== undefined && job.agentOrigin.sessionId !== sessionId)
+        )
+          continue;
+        job.stopRetrieval = true;
+        if (!job.submitting) job.controller.abort();
+      }
+    }
   }
 
   private sameInstance(projectId: string, task: GenerationTask) {
@@ -449,8 +468,11 @@ export class GenerationService {
 
   private principal(instance: string) {
     const account = this.options.accountId?.();
-    const identity = account ? ['account', account] : ['session', this.options.openkinoSessionToken?.()];
-    if (!identity[1]) throw Error('Account required for this request');
+    // A session token authenticates a request, not a durable account.
+    // Only single-profile injected transports may omit the account API.
+    const standalone = !this.options.accountId && this.options.openkinoClientFactory;
+    if (!account && !standalone) return;
+    const identity = account ? ['account', account] : ['standalone'];
     return createHash('sha256')
       .update(JSON.stringify([instance, ...identity]))
       .digest('hex');
@@ -1139,12 +1161,12 @@ export class GenerationService {
     if (node.kind === 'audio' && config.count !== 1) throw new Error('音频每次只能生成一条。');
     const inputIssue = generationPreflightIssue(node.kind, config, prompt, references, project.assets, promptDocument);
     if (inputIssue) throw new Error(inputIssue);
+    const jobPrincipal = config.provider === 'openkino' ? this.principal(instance) : undefined;
+    if (config.provider === 'openkino' && !jobPrincipal) throw Error('Account required for this request');
     const task: GenerationTask = {
       id: request?.taskId ?? randomUUID(),
       jobInstance: instance,
-      ...(config.provider === 'openkino'
-        ? { jobPhase: 'registered' as const, jobPrincipal: this.principal(instance) }
-        : {}),
+      ...(jobPrincipal ? { jobPhase: 'registered' as const, jobPrincipal } : {}),
       nodeId,
       kind: node.kind as 'image' | 'video' | 'audio' | 'text',
       prompt,
@@ -2089,7 +2111,8 @@ export class GenerationService {
             jobPhase: 'accepted',
           });
           if (!job.remoteCompleted) this.notifyWalletChanged();
-          if (job.cancelRequested) job.controller.abort();
+          if (job.cancelRequested || job.stopRetrieval) job.controller.abort();
+          signal.throwIfAborted();
         }
         if (!job.remoteCompleted) {
           const deadline = Date.now() + (this.options.maxPollMs ?? 30 * 60_000);

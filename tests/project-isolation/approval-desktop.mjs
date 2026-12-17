@@ -195,6 +195,7 @@ export async function checkApproval(spec, root, model, project) {
         if (sent) {
           assert.equal(log.find(e => e.type === 'createRequest').operation, task.id);
           assert.equal(task.status, 'interrupted', JSON.stringify(task));
+          assert.equal(log.filter(e => e.type === 'polled').length, 0, 'No retrieval after full turn revocation');
           assert.doesNotMatch(task.error, /未发起|未提交/);
           if (variant === 'post-lost') assert.match(task.error, /未知/);
           else assert.equal(task.requestId, 'synthetic-job');

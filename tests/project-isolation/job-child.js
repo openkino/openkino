@@ -150,9 +150,10 @@ async function run() {
     return true;
   };
   const service = new GenerationService(store, root, {
-    openkinoSessionToken: () => 'offline-session-' + account,
+    openkinoSessionToken: () => 'offline-session-' + account + (extra === 'prod-known' && !initial ? '-renewed' : ''),
     accountId: () => account,
     openkinoClientFactory: token => {
+      if (extra === 'prod-known') log('credential', { renewed: token.endsWith('-renewed'), account });
       const transport = production
         ? new OpenkinoMediaClient(token, {
             dnsLookup: async () => ['93.184.216.34'],

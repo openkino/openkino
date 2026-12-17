@@ -631,7 +631,13 @@ for (const scenario of [
           ]);
         }
         if (scenario === 'known' || scenario === 'reuse' || scenario === 'broken') {
-          if (scenario === 'known') expect(first.handle).toBe(task.remote);
+          if (scenario === 'known') {
+            expect(first.handle).toBe(task.remote);
+            expect(by('credential').map(e => [e.account, e.renewed])).toEqual([
+              ['first', false],
+              ['first', true],
+            ]);
+          }
           if (scenario === 'broken') {
             expect(by('disconnect')).toHaveLength(1);
             expect(first.projects.find(p => p.project === X.id).tasks[0].status).toBe('interrupted');

@@ -1760,8 +1760,8 @@ async function initialize(): Promise<void> {
         shown = count;
       };
     })(),
-    onTurnAccessRevoked: ({ turnId, projectId }) =>
-      jobs.revokeAgentResults(`internal-edit-${projectId}-${turnId}`, projectId),
+    onTurnAccessRevoked: ({ turnId, projectId }, access) =>
+      jobs.revokeAgentResults(`internal-edit-${projectId}-${turnId}`, projectId, access),
     openProjectTurn: identity => {
       const owner = windowContext.getStore() ?? primaryWindow;
       return new ProjectTurn(store.runtimes, identity, () => {
