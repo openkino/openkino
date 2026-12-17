@@ -8,13 +8,50 @@ assert.equal(path.dirname(root), path.resolve('.local-data'));
 assert.equal(process.env.HOME, root);
 assert.equal(process.env.PLAYWRIGHT_BROWSERS_PATH, path.join(root, 'browsers'));
 const { chromium } = require(path.resolve('packages/film/node_modules/playwright-core'));
+const fs = require('node:fs');
+const hold = path.join(root, 'hold-render');
+const record = stage =>
+  fs.appendFileSync(path.join(root, 'browser-timing.jsonl'), JSON.stringify({ at: Date.now(), stage }) + '\n');
+
+async function pauseDrawing() {
+  if (!fs.existsSync(hold)) return;
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      stop();
+      reject(Error('Drawing gate timeout'));
+    }, 30000);
+    const watcher = fs.watch(root, check);
+
+    function stop() {
+      clearTimeout(timer);
+      watcher.close();
+    }
+
+    function check() {
+      if (!fs.existsSync(hold)) {
+        stop();
+        resolve();
+      }
+    }
+
+    fs.writeFileSync(path.join(root, 'paused-render'), '1');
+    check();
+  });
+}
+
 const launch = chromium.launch.bind(chromium);
 chromium.launch = async options => {
   assert.equal(options.headless, true);
+  record('launch');
   const browser = await launch(options);
+  record('ready');
+  browser.once('disconnected', () => record('disconnected'));
   const create = browser.newContext.bind(browser);
   browser.newContext = async options => {
     const context = await create(options);
+    record('context');
+    await pauseDrawing();
+    record('drawing');
     context.on('page', page => {
       const resize = page.setViewportSize.bind(page);
       page.setViewportSize = async size => {

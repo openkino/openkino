@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { build } from 'esbuild';
-import { read } from './offline-desktop.mjs';
-import { exercise } from './export-fixture.mjs';
+import { rm, mkdir } from 'node:fs/promises';
+import { profile, read } from './offline-desktop.mjs';
+import { exercise, setupBrowser } from './export-fixture.mjs';
 
 async function stage(root, out, mode) {
   const child = spawn(path.resolve('release/node-runtime/node'), [out, root, mode], {
@@ -32,7 +33,7 @@ async function stage(root, out, mode) {
   return { ...data, exit };
 }
 
-await exercise(false, async (root, test, trace) => {
+async function bundle(root) {
   const out = path.join(root, 'export.cjs');
   await build({
     entryPoints: ['tests/project-isolation/export-child.js'],
@@ -44,6 +45,24 @@ await exercise(false, async (root, test, trace) => {
     format: 'cjs',
     define: { 'import.meta.env.DEV': 'false', __OPENKINO_DISTRIBUTION__: 'false', __STUDIO_NATIVE_BUILD__: '{}' },
   });
+  return out;
+}
+
+if (process.argv[2] === 'settings') {
+  await mkdir('.local-data', { recursive: true });
+  const root = await profile();
+  try {
+    await setupBrowser(root);
+    const data = await stage(root, await bundle(root), 'settings');
+    assert.equal(data.requests.filter(r => r.method === 'POST' && r.path.endsWith('/exports')).length, 1);
+    console.log(JSON.stringify({ id: 'legacy-settings', data, passed: true }));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+} else await exercise(false, checkExport);
+
+async function checkExport(root, test, trace) {
+  const out = await bundle(root);
   const first = (trace.first = await stage(root, out, test.params.variant));
   const crash = test.group === 'E01';
   const last = crash ? (trace.restart = await stage(root, out, 'restart')) : first;
@@ -126,4 +145,4 @@ await exercise(false, async (root, test, trace) => {
     assert.equal(last.end, last.start);
   }
   return { facts, global };
-});
+}

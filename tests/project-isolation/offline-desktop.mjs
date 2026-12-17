@@ -101,7 +101,22 @@ async function run(root, headless, test, legacy = false) {
   });
   const events = () => app.evaluate(() => globalThis.routing.events);
   const until = (type, key) => app.evaluate((_, { type, key }) => globalThis.routing.until(type, key), { type, key });
-  const raw = (name, args) => client.callTool({ name, arguments: args }, undefined, { timeout });
+  const clientClock = [];
+  const raw = async (name, args) => {
+    if (name !== 'export_edit') return client.callTool({ name, arguments: args }, undefined, { timeout });
+    const request = { sent: Date.now(), timeout };
+    clientClock.push(request);
+    try {
+      const result = await client.callTool({ name, arguments: args }, undefined, { timeout });
+      request.received = Date.now();
+      request.error = !!result.isError;
+      return result;
+    } catch (e) {
+      request.rejected = Date.now();
+      request.code = e.code;
+      throw e;
+    }
+  };
   const call = async (name, args) => ok(await raw(name, args));
   const pid = app.process().pid;
   let result;
@@ -158,11 +173,35 @@ async function run(root, headless, test, legacy = false) {
     try {
       await client.close().catch(() => {});
       await app.evaluate(() => globalThis.routing.flush()).catch(() => {});
+      const track =
+        process.env.OPENKINO_TEST_EVIDENCE === '1' &&
+        (await readFile(path.join(root, 'browser.log')).then(
+          () => true,
+          () => false,
+        ));
+      const stages = track
+        ? await app.evaluate(() => globalThis.routing.exportClock).catch(() => undefined)
+        : undefined;
       await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
       if (app.process().exitCode === null && !app.process().signalCode)
         await new Promise(resolve => app.process().once('exit', resolve));
-      if (process.env.OPENKINO_TEST_EVIDENCE === '1')
+      if (process.env.OPENKINO_TEST_EVIDENCE === '1') {
+        const exited = Date.now();
         console.log(JSON.stringify({ cleanup: { pid, code: child.exitCode, signal: child.signalCode, forced } }));
+        if (track) {
+          const browser = await readFile(path.join(root, 'browser-timing.jsonl'), 'utf8').catch(e => {
+            if (e.code !== 'ENOENT') throw e;
+            return '';
+          });
+          const drawing = browser
+            .trim()
+            .split('\n')
+            .filter(Boolean)
+            .map(l => JSON.parse(l));
+          console.log(JSON.stringify({ exportTiming: { pid, clientClock, stages, drawing, exited } }));
+          assert.ok(stages?.length);
+        }
+      }
       assert.equal(forced, false, 'Watchdog terminated the isolated host');
       assert.equal(child.exitCode, 0, 'Offline host failed to exit cleanly');
     } finally {
@@ -175,7 +214,7 @@ async function run(root, headless, test, legacy = false) {
   return result;
 }
 
-export { timeout, read, profile, body, ok, run };
+export { timeout, read, profile, body, ok, run, descriptor };
 
 // Use the exact original model endpoint. No project, binding, or window argument
 // is added to any call, including after navigation.

@@ -1961,6 +1961,8 @@ export class CanvasAgentTools {
 
   private operations = new Map<string, { signature: string; promise: Promise<Result> }>();
 
+  private readonly bindingSignals = new WeakMap<CanvasAgentContext, AbortSignal>();
+
   private readonly timelineReads = new WeakMap<CanvasAgentContext, Map<string, string>>();
 
   private readonly projectGuards = new WeakMap<CanvasAgentContext, (write?: boolean) => void>();
@@ -2544,6 +2546,7 @@ export class CanvasAgentTools {
     const viewed: ViewedImages = new Map();
     const lifetime = new AbortController();
     const boundSignal = AbortSignal.any([signal, lifetime.signal]);
+    this.bindingSignals.set(context, boundSignal);
     const queryOwner = randomUUID();
     boundSignal.addEventListener(
       'abort',
@@ -3898,18 +3901,19 @@ export class CanvasAgentTools {
           ? this.authorize(session, context, name, args).revision
           : undefined;
         this.assertBound(context, signal);
-        const validateEditorWrite = [
+        const checkEditorWrite = [
           'capture_webpage_still',
           'render_webpage_video',
           'apply_edit',
           'export_edit',
         ].includes(args.tool)
-          ? () => {
-              this.assertBound(context, signal);
+          ? (active: AbortSignal) => {
+              this.assertBound(context, active);
               this.projectGuards.get(context)?.(true);
               this.authorize(session, context, name, args, grantRevision);
             }
           : undefined;
+        const validateEditorWrite = checkEditorWrite ? () => checkEditorWrite(signal) : undefined;
         const reads = this.timelineReads.get(context) ?? new Map<string, string>();
         this.timelineReads.set(context, reads);
         const result = await runEditorTool(
@@ -3923,6 +3927,18 @@ export class CanvasAgentTools {
             scoped: this.projectGuards.has(context),
             // A local per-binding nonce, independent of any client-provided ID.
             subject: queryOwner,
+            disconnected: () => {
+              // Transport cancellation must not mask a revoked grant. Check
+              // the original binding without the ended request's signal.
+              const binding = this.bindingSignals.get(context);
+              if (!signal.aborted || !binding || binding.aborted || !checkEditorWrite) return false;
+              try {
+                checkEditorWrite(binding);
+                return true;
+              } catch {
+                return false;
+              }
+            },
             reads,
             validate: validateEditorWrite ?? (() => this.assertBound(context, signal)),
           },

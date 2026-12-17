@@ -1068,7 +1068,11 @@ export class EditNodes {
     });
     timeline?.remember(rev);
     const receipt = access?.operationId && (await timeline?.query(access.operationId));
-    const exportReceipt = access?.exportId && (await this.exporter(projectId, nodeId, access).query(access.exportId));
+    const exportReceipt = access?.exportId
+      ? await this.exporter(projectId, nodeId, access).query(access.exportId)
+      : access?.subject && this.store instanceof ProjectStore
+        ? await this.exporter(projectId, nodeId, access).lookupLegacy(rev)
+        : undefined;
     return {
       rev,
       ...(receipt ? { receipt } : {}),

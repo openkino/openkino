@@ -17,6 +17,7 @@ export type TimelineAccess = {
   operationId?: string;
   // Set by the native tool binding. Never parsed from the model request.
   subject?: string;
+  disconnected?: () => boolean;
   exportId?: string;
   base?: string;
 };

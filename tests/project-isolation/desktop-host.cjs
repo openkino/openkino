@@ -32,8 +32,38 @@ if (rendering) {
     return launch.call(this, file, args, options);
   };
 }
+const { performance: clock } = require('node:perf_hooks');
+const { loadavg } = require('node:os');
+const exportClock = [];
+const stamp = (stage, fields = {}) => {
+  if (!rendering) return;
+  exportClock.push({
+    stage,
+    at: Date.now(),
+    elapsed: clock.now(),
+    cpu: process.cpuUsage(),
+    load: loadavg()[0],
+    ...fields,
+  });
+};
 const signal = new EventEmitter();
 const log = (type, data = {}) => {
+  if (rendering) {
+    if (
+      [
+        'render',
+        'publicationRequested',
+        'validatedForImport',
+        'publicationReturned',
+        'studioExit',
+        'requestDisconnected',
+        'requestFinished',
+      ].includes(type)
+    )
+      stamp(type, data);
+    if (type === 'commit' && data.outputs?.length)
+      stamp('projectCommit', { revision: data.revision, outputs: data.outputs });
+  }
   events.push({ type, ...data });
   signal.emit('change');
 };
@@ -326,6 +356,10 @@ globalThis.installRoutingObserver = ({
   fs.promises.rename = async function (from, to) {
     await rename.call(this, from, to);
     if (typeof to !== 'string') return;
+    if (rendering && path.dirname(to) === path.join(root, 'export-receipts') && to.endsWith('.json')) {
+      const row = JSON.parse(fs.readFileSync(to, 'utf8'));
+      stamp('receipt', { key: row.key, status: row.status, jobId: row.jobId, digest: row.artifact?.sha256 });
+    }
     const context = trace.getStore();
     if (
       rendering &&
@@ -431,6 +465,13 @@ globalThis.installRoutingObserver = ({
     const call = control.call;
     const targets = new Map();
     control.call = async (tool, args, ...rest) => {
+      const exportRequest = rendering && tool === 'export_edit';
+      const stop = () => log('requestDisconnected');
+      if (exportRequest) {
+        stamp('request', { named: !!args.editNodeId, numbered: !!args.operationId });
+        if (exportClock.filter(e => e.stage === 'request').length === 2) log('secondExport');
+        rest[0]?.addEventListener('abort', stop, { once: true });
+      }
       const reply = await trace.run(
         {
           tool,
@@ -439,6 +480,23 @@ globalThis.installRoutingObserver = ({
         },
         () => call(tool, args, ...rest),
       );
+      if (exportRequest) {
+        rest[0]?.removeEventListener('abort', stop);
+        let answer = reply.structuredContent;
+        if (!answer) {
+          try {
+            answer = JSON.parse(reply.content[0].text);
+          } catch {
+            answer = { code: 'UNSTRUCTURED_RESPONSE' };
+          }
+        }
+        log('requestFinished', {
+          error: !!reply.isError,
+          code: answer.code,
+          committed: answer.committed,
+          exportId: answer.exportId,
+        });
+      }
       if (tool === 'target_project' && !reply.isError)
         targets.set(reply.structuredContent.bindingId, reply.structuredContent.projectId);
       return reply;
@@ -532,13 +590,31 @@ globalThis.installRoutingObserver = ({
   };
   globalThis.routing = {
     events,
+    exportClock,
     async startStudio() {
       assert.equal(process.env.OPENFILM_LIBRARY_URL, '');
       assert.ok(!fs.existsSync(path.resolve('release/film-browsers')));
       if (rendering) {
         const host = studio();
+        const finish = host.finishExport.bind(host);
+        const list = host.exports.bind(host);
+        host.exports = async (...args) => {
+          const jobs = await list(...args);
+          for (const job of jobs) {
+            stamp('queue', { jobId: job.id, status: job.status, phase: job.phase, progress: job.progress });
+            if (job.status === 'running' && fs.existsSync(path.join(root, 'paused-render')))
+              log('renderActive', { jobId: job.id });
+          }
+          return jobs;
+        };
+        host.finishExport = async (dir, jobId, ...args) => {
+          const files = await finish(dir, jobId, ...args);
+          stamp('renderCompleted', { jobId });
+          return files;
+        };
         const start = host.startExport.bind(host);
         host.startExport = async (dir, ...rest) => {
+          stamp('submit');
           const job = await start(dir, ...rest);
           const digest = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
           log('render', {
@@ -611,6 +687,7 @@ globalThis.installRoutingObserver = ({
       return { ...field, draft: editor().hasDraft(entry.editorId) };
     },
     async stopStudio() {
+      stamp('stoppingStudio');
       await studio().stop();
       this.studioOrigin = undefined;
       log('studioExit');

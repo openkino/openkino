@@ -21,6 +21,19 @@ import type { FilmHost } from './film-host';
 import { timelineInputs, type TimelineAccess } from './timeline-commit';
 
 const hash = (value: unknown) => sha(JSON.stringify(value));
+
+// Studio receives JSON settings. Property order is not an export option.
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object')
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map(k => [k, canonical((value as Record<string, unknown>)[k])]),
+    );
+  return value;
+}
+
 const hex = z.string().regex(/^[a-f0-9]{64}$/);
 const published = z
   .object({
@@ -171,7 +184,7 @@ export class TimelineExport {
     const account = this.currentAccount();
     this.epoch = account.epoch;
     this.account = hash([this.instance, account.id]);
-    this.subject = hash([this.account, access?.subject ?? null]);
+    this.subject = access?.subject ? hash([this.account, this.epoch, access.subject]) : hash([this.account, null]);
   }
 
   private check(write = false) {
@@ -199,6 +212,19 @@ export class TimelineExport {
       row.filmId === this.filmId &&
       row.nodeId === this.nodeId
     );
+  }
+
+  // Scope the old protocol's one implicit slot per revision to the native
+  // binding nonce. The receipt path is deterministic before render admission,
+  // even if no caller ever sees the first reply. Do not persist the nonce.
+  private legacyId(rev: string) {
+    return hash(['legacy-export', this.subject, this.projectId, this.instance, this.nodeId, this.filmId, rev]);
+  }
+
+  async lookupLegacy(rev: string) {
+    if (!this.access?.subject) return;
+    const result = await this.query(this.legacyId(rev));
+    return result.status === 'unknown' ? undefined : result;
   }
 
   async query(exportId: string) {
@@ -248,22 +274,53 @@ export class TimelineExport {
   }
 
   async run(ask: Record<string, unknown>, publish: Publish, studio?: { id: string; rev: string }) {
-    const exportId = studio?.id ?? this.access?.operationId ?? randomUUID();
-    const key = operation(this.projectId, exportId);
+    const settings = structuredClone(ask);
     const base = studio?.rev ?? this.access?.base;
-    const signature = hash([this.nodeId, ask, base, !!studio]);
+    const implicit = !studio && !this.access?.operationId && !!this.access?.subject;
+    let original = base;
+    let id = studio?.id ?? this.access?.operationId;
+    if (implicit) {
+      original ??= (await this.film.read(this.dir)).rev;
+      id = this.legacyId(original);
+    }
+    const exportId = id ?? randomUUID();
+    const key = operation(this.projectId, exportId);
+    // An explicit retry carrying the recovered implicit ID may also include
+    // the exact revision. Never let a caller substitute another revision.
+    const options = canonical(settings);
+    const signatureFor = (revision?: string) => hash([this.nodeId, options, revision, !!studio]);
+    const signature = signatureFor(implicit ? undefined : base);
     return this.serialize(key, async () => {
       this.check(true);
       let row = await load(this.store.root, key);
       this.check(true);
       if (row) {
-        if (!this.owns(row) || row.subject !== this.subject || row.signature !== signature)
+        const sameImplicitId = !!this.access?.subject && !studio && exportId === this.legacyId(row.base);
+        const matches =
+          signature === row.signature || (sameImplicitId && base === row.base && row.signature === signatureFor());
+        if (!this.owns(row) || row.subject !== this.subject || !matches || (implicit && row.base !== original))
           throw stale('Export ID belongs to another request.');
         const saved = committed(this.store, row);
-        if (saved) return { ...saved, duplicate: true, exportId, revision: revision(row), committed: true };
+        if (saved) {
+          if (implicit) {
+            // A file can be replaced in place without changing film.html.
+            // Do not present an earlier export as a new render of those bytes.
+            const current = await this.film.read(this.dir);
+            const inputs = await filmSnapshot(this.dir, current);
+            this.check(true);
+            if (
+              inputs.digest !== row.snapshot ||
+              timelineInputs(this.store.get(this.projectId), this.nodeId).version !== row.target
+            )
+              throw stale(
+                'The earlier export was published from different inputs. Check its receipt and choose a new operationId for a new export.',
+              );
+          }
+          return { ...saved, duplicate: true, exportId, revision: revision(row), committed: true };
+        }
         if (row.status !== 'built')
           throw stale('Export ' + row.status + '. Inspect the original operation before proceeding.');
-      } else row = await this.build(key, signature, base, ask, studio?.id);
+      } else row = await this.build(key, signature, original, settings, studio?.id);
       return this.publish(row, exportId, publish);
     });
   }
@@ -389,6 +446,10 @@ export class TimelineExport {
       const saved = committed(store, row);
       if (saved) result = { ...saved, duplicate: true };
       else {
+        // Losing only the request leaves an already registered artifact
+        // unpublished. A subsequent request must pass every guard again.
+        if (error instanceof ToolRecoveryError && error.code === 'BINDING_REVOKED' && this.access?.disconnected?.())
+          throw error;
         if (error instanceof InvalidArtifact || error instanceof ToolRecoveryError)
           await save(store.root, { ...row, status: error instanceof InvalidArtifact ? 'invalid' : 'conflict' });
         throw error;

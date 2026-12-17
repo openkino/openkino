@@ -99,7 +99,11 @@ async function main() {
     const start = host.startExport.bind(host);
     host.startExport = async (...args) => {
       const job = await start(...args);
-      data.renders.push({ id: job.id, rev: (await readProjectFilm(args[0])).rev });
+      data.renders.push({
+        id: job.id,
+        rev: (await readProjectFilm(args[0])).rev,
+        ...(mode === 'settings' ? { settings: args[1] } : {}),
+      });
       return job;
     };
     let stopped = false;
@@ -118,7 +122,7 @@ async function main() {
       };
       data.boundaries.push(checkpoint);
       if (mode !== 'restart') data.phases.push(mode === 'resume' ? 'persistArtifact' : 'buildArtifact');
-      if (!stopped && mode !== 'restart') {
+      if (!stopped && mode !== 'restart' && mode !== 'settings') {
         stopped = true;
         if (mode === 'resume') {
           await host.stop();
@@ -168,6 +172,34 @@ async function main() {
       await turn.ready();
     }
     const access = { reads: new Map(), subject: randomUUID(), scoped: true, validate: () => turn.assert(true) };
+    if (mode === 'settings') {
+      const submit = options => turn.run(store, true, () => service.exportFilm(projectId, nodeId, options, access));
+      // The Studio options object is captured before the first await.
+      const settings = { kind: 'video', fps: 30 };
+      const initial = submit(settings);
+      settings.fps = 24;
+      const first = await initial;
+      const reordered = await submit({ fps: 30, kind: 'video' });
+      assert.equal(reordered.exportId, first.exportId);
+      assert.equal(reordered.duplicate, true);
+      data.receipt = (await service.readFilm(projectId, nodeId, access)).exportReceipt;
+      assert.equal(data.receipt.exportId, first.exportId);
+      assert.equal(data.receipt.status, 'published');
+      await assert.rejects(submit({ kind: 'video', fps: 24 }), e => {
+        data.mismatch = e.code;
+        return e.code === 'VERSION_CONFLICT';
+      });
+      assert.deepEqual(data.renders[0].settings, { kind: 'video', fps: 30 });
+      data.results = [first, reordered];
+      data.outputs = rows(await fromDisk());
+      data.versions = versions(await fromDisk());
+      assert.equal(data.outputs.length, 1);
+      assert.deepEqual(data.versions, [first.assetId]);
+      assert.equal(data.boundaries.length, 1);
+      assert.equal(data.renders.length, 1);
+      await fs.writeFile(path.join(root, 'result.json'), JSON.stringify(data));
+      return;
+    }
     const read = async () =>
       onRestart
         ? service.recoverExport(request, validateDesktop)
