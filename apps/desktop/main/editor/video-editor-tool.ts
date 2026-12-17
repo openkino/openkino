@@ -53,7 +53,7 @@ export interface VideoEditorToolHost {
     ops: FilmOp[],
     access?: TimelineAccess,
   ): Promise<{ rev: string; rebased: boolean; note?: string }>;
-  exportFilm(projectId: string, editNodeId: string): Promise<unknown>;
+  exportFilm(projectId: string, editNodeId: string, access?: TimelineAccess): Promise<unknown>;
   captureWebpageStill?(
     projectId: string,
     editNodeId: string,
@@ -169,7 +169,13 @@ export const editNodeToolSchemas = {
     })
     .strict(),
   add_canvas_media: z.object({ nodeIds: z.array(nodeId).min(1).max(500), editNodeId }).strict(),
-  read_edit: z.object({ editNodeId, operationId }).strict(),
+  read_edit: z
+    .object({
+      editNodeId,
+      operationId,
+      exportId: nodeId.optional().describe('Original export operationId to look up in this project.'),
+    })
+    .strict(),
   apply_edit: z
     .object({
       editNodeId,
@@ -185,7 +191,17 @@ export const editNodeToolSchemas = {
         .describe('Studio ops, applied in order as one edit.'),
     })
     .strict(),
-  export_edit: z.object({ editNodeId }).strict(),
+  export_edit: z
+    .object({
+      editNodeId,
+      operationId: nodeId.optional().describe('Stable export ID for this project. Reuse on retry.'),
+      base: z
+        .string()
+        .regex(/^[0-9a-f]{16}$/)
+        .optional()
+        .describe('Timeline rev from read_edit or apply_edit.'),
+    })
+    .strict(),
   capture_webpage_still: webpageTargetSchema
     .extend({
       viewport: z
@@ -219,10 +235,10 @@ const editNodeToolDescriptions: Record<EditNodeToolName, string> = {
   add_canvas_media:
     "Add canvas video/image/audio nodes (or a group's media) to an edit node's assets/ without placing them; the same action as the user's 加入剪辑. Place them afterwards with apply_edit insert. editNodeId omitted: the open edit, or the only one.",
   read_edit:
-    "Read an edit node's film: stage size, tracks and their clips (id, src, at, time [in,out], speed, volume, …), media (local path, probed width/height/duration, and hasTranscript for each internal clip), sources (linked canvas source nodeIds), captionTracks (each caption track's index, src, label, hidden, exported, autoTranscript, cueCount; only visible caption tracks are burned into export_edit, and caption tracks Studio makes from speech transcripts start hidden), rev (the revision apply_edit plans against), and editorSelection for a live window. Name editNodeId for saved project data in the background. Include operationId to inspect a previous apply_edit receipt.",
+    "Read an edit node's film: stage size, tracks and their clips (id, src, at, time [in,out], speed, volume, …), media (local path, probed width/height/duration, and hasTranscript for each internal clip), sources (linked canvas source nodeIds), captionTracks (each caption track's index, src, label, hidden, exported, autoTranscript, cueCount; only visible caption tracks are burned into export_edit, and caption tracks Studio makes from speech transcripts start hidden), rev (the revision apply_edit plans against), and editorSelection for a live window. Name editNodeId for saved project data in the background. Include operationId for an apply_edit receipt or exportId for an export receipt.",
   apply_edit: `Apply ops to an edit node's film as one edit, against base (rev from read_edit). Studio checks every op; pass editNodeId and a stable operationId. Stale timelines, changed sources, locks and open drafts block publication. Read again before revising the plan. Returns the new rev; the canvas card updates. Keep video footage, editable title/text cards (from add_edit_library_item), captions ({op:"captions", at:0, text:"<SRT>", name:"Captions", captions:{label:"Captions"}}), and audio on separate timeline tracks so the user can see and adjust every layer in the editor.\n${OPS}`,
   export_edit:
-    "Render an edit node's film to MP4 and put it on the canvas as the next version of its output node. Takes about the film's length for plain cuts; effects take longer.",
+    'Render a snapshot to MP4 and publish once to the original project. Name editNodeId, base and a stable operationId for background work. After a lost reply, use read_edit with exportId equal to that operationId. A built result can be published by repeating the exact request. A conflict needs review. Never issue a fresh ID for uncertain work.',
   capture_webpage_still:
     "Render a saved canvas webpage at its initial viewport and add one PNG to the named edit node's assets/. Read the webpage version first. Place it with apply_edit insert when requested.",
   render_webpage_video:
@@ -334,13 +350,13 @@ export async function runEditorTool(
   }
   const args = editNodeToolSchemas[tool].parse(input ?? {}) as { editNodeId?: string } & Record<string, any>;
   if (access?.scoped) {
-    if (!args.editNodeId || !['read_edit', 'apply_edit'].includes(tool))
+    if (!args.editNodeId || !['read_edit', 'apply_edit', 'export_edit'].includes(tool))
       throw Error('A named project edit is required.');
   }
   const target = resolveEditNode(host, projectId, args.editNodeId, access?.scoped);
   const title = host.listEdits(projectId, access?.scoped).find(row => row.nodeId === target)?.title ?? target;
   if (editorToolWrites(tool) && !access?.scoped && tool !== 'apply_edit') host.agentFocus?.(projectId, target);
-  const timeline = access && { ...access, operationId: args.operationId };
+  const timeline = access && { ...access, operationId: args.operationId, exportId: args.exportId, base: args.base };
   if (tool === 'add_canvas_media')
     return withEditNodeContext(
       host,
@@ -377,7 +393,13 @@ export async function runEditorTool(
       title,
     );
   if (tool === 'export_edit')
-    return withEditNodeContext(host, projectId, target, text(await host.exportFilm(projectId, target)));
+    return withEditNodeContext(
+      host,
+      projectId,
+      target,
+      text(await host.exportFilm(projectId, target, timeline)),
+      title,
+    );
   await host.open(projectId, target);
   return withEditNodeContext(host, projectId, target, text({ opened: target }));
 }

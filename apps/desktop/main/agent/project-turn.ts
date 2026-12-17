@@ -144,7 +144,11 @@ export function routeTurnTools(turn: ProjectTurn, project: LocalMcpService, wind
         const read =
           (namedEdit && name === 'read_edit') ||
           (reads.has(name) && !(name === 'track_progress' && ['recover', 'cancel'].includes(String(args.action))));
-        const scoped = read || (namedEdit && name === 'apply_edit') || writes.has(name) || name === 'track_progress';
+        const scoped =
+          read ||
+          (namedEdit && (name === 'apply_edit' || name === 'export_edit')) ||
+          writes.has(name) ||
+          name === 'track_progress';
         if (!scoped && !turn.windowAvailable()) {
           const reason = {
             state: 'waiting',

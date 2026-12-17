@@ -13,6 +13,25 @@ assert.match(path.basename(root), /^(routing|single-window)-/);
 assert.equal(process.env.HOME, root);
 app.setActivationPolicy?.('prohibited');
 const events = [];
+const browserRoot = path.join(root, 'browsers');
+const rendering = fs.existsSync(browserRoot);
+if (rendering) {
+  // Keep the product's Studio fork. Override only the path of its headless
+  // browser, isolated by the test wrapper, and use the local media binaries.
+  process.env.OPENKINO_MEDIA_BIN = '/opt/homebrew/bin';
+  const processes = require('node:child_process');
+  const launch = processes.spawn;
+  processes.spawn = function (file, args, options) {
+    if (args?.[0] === path.resolve('dist-electron/film-studio-process.mjs')) {
+      assert.equal(options.env.HOME, root);
+      assert.equal(options.env.OPENFILM_LIBRARY_URL, '');
+      options.env.PLAYWRIGHT_BROWSERS_PATH = browserRoot;
+      options.env.NODE_OPTIONS =
+        '--require=' + JSON.stringify(path.resolve('tests/project-isolation/export-screen.cjs'));
+    }
+    return launch.call(this, file, args, options);
+  };
+}
 const signal = new EventEmitter();
 const log = (type, data = {}) => {
   events.push({ type, ...data });
@@ -64,6 +83,14 @@ app.on('browser-window-created', (_, win) => log('window', { windowId: win.id })
 const fetchOffline = globalThis.fetch;
 net.fetch = globalThis.fetch = (url, init) => {
   const { pathname } = new URL(url);
+  if (rendering && pathname === '/api/auth/get-session' && fs.existsSync(path.join(root, 'alternate'))) {
+    log('alternateAccount');
+    return Promise.resolve(Response.json({ user: { id: 'local-other', email: 'other@example.invalid' } }));
+  }
+  if (rendering && pathname === '/api/auth/sign-out') {
+    log('signedOut');
+    return Promise.resolve(Response.json({}));
+  }
   if (/\/generations$/.test(pathname)) log('createRequest');
   return fetchOffline(url, init);
 };
@@ -99,7 +126,7 @@ EventEmitter.prototype.on = function (name, ...args) {
 const entry = path.resolve('dist-electron', randomUUID() + '.cjs');
 const observer = `
 globalThis.installRoutingObserver({OpenkinoMediaClient,ProjectTurn:typeof ProjectTurn==="undefined"?undefined:ProjectTurn,GenerationService,ApprovalBridge,AcpRuntime, ProjectStore, ChatStore, CanvasAgentTools,
-  studio:()=>filmHost,editor:()=>videoEditor, jobs:()=>jobs,store:()=>store, chats:()=>agentChatService, windows, externalGrants,
+  edits:()=>editNodes,studio:()=>filmHost,editor:()=>videoEditor, jobs:()=>jobs,store:()=>store, chats:()=>agentChatService, windows, externalGrants,
   observeControl: wrap => { createDesktopControl=wrap(createDesktopControl) }});
 `;
 globalThis.installRoutingObserver = ({
@@ -113,6 +140,7 @@ globalThis.installRoutingObserver = ({
   CanvasAgentTools,
   store,
   jobs,
+  edits,
   studio,
   editor,
   chats,
@@ -274,6 +302,20 @@ globalThis.installRoutingObserver = ({
   }
   const originalDialog = electron.dialog.showMessageBox;
   electron.dialog.showMessageBox = async (win, options) => {
+    if (rendering && options.buttons?.[1] === 'Publish this export') {
+      assert.ok(ledger.recovery);
+      const { projectId, nodeId, exportId, base, digest, choices } = ledger.recovery;
+      assert.equal(win.isFocused(), false);
+      assert.equal(win.isVisible(), false);
+      assert.equal(options.defaultId, 0);
+      assert.equal(options.cancelId, 0);
+      assert.deepEqual(options.detail.split('\n').slice(-5), [projectId, nodeId, exportId, base, 'SHA-256 ' + digest]);
+      const choice = choices.shift();
+      assert.ok(['close', 'decline', 'publish'].includes(choice));
+      log('exportDecision', { projectId, nodeId, exportId, base, digest, choice });
+      await barrier('confirmExport');
+      return { response: choice === 'close' ? options.cancelId : choice === 'publish' ? 1 : 0 };
+    }
     if (ledger.close && options.buttons?.[1] === 'Close project') {
       log('confirmed');
       return { response: 1 };
@@ -284,6 +326,13 @@ globalThis.installRoutingObserver = ({
   fs.promises.rename = async function (from, to) {
     await rename.call(this, from, to);
     if (typeof to !== 'string') return;
+    const context = trace.getStore();
+    if (
+      rendering &&
+      context?.tool === 'resume_export' &&
+      to === path.join(root, 'projects', context.target + '.json.bak')
+    )
+      await barrier('beforeExportCommit');
     if (
       [path.join(root, 'timeline-pending'), path.join(root, 'timeline-receipts')].includes(path.dirname(to)) &&
       to.endsWith('.json')
@@ -463,6 +512,7 @@ globalThis.installRoutingObserver = ({
       log('commit', {
         projectId: p.id,
         revision: p.revision,
+        ...(rendering ? { outputs: p.nodes.flatMap(n => n.editOutput?.exports ?? []) } : {}),
         ...(ledger.watch
           ? {
               probes: p.nodes.map(n => [n.id, n.text, n.textFormat]),
@@ -485,6 +535,44 @@ globalThis.installRoutingObserver = ({
     async startStudio() {
       assert.equal(process.env.OPENFILM_LIBRARY_URL, '');
       assert.ok(!fs.existsSync(path.resolve('release/film-browsers')));
+      if (rendering) {
+        const host = studio();
+        const start = host.startExport.bind(host);
+        host.startExport = async (dir, ...rest) => {
+          const job = await start(dir, ...rest);
+          const digest = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+          log('render', {
+            jobId: job.id,
+            rev: digest(path.join(dir, 'film.html')).slice(0, 16),
+            probe: digest(path.join(dir, 'assets', 'probe.png')),
+            snapshot: !dir.startsWith(path.join(root, 'films') + path.sep),
+          });
+          await barrier('exportStarted');
+          return job;
+        };
+        const service = edits();
+        const recover = service.recoverExport.bind(service);
+        service.recoverExport = (args, ...rest) =>
+          trace.run({ tool: args.action, target: args.projectId, internal: false }, () => recover(args, ...rest));
+        const publish = service.addExport.bind(service);
+        service.addExport = async (projectId, nodeId, input, ...rest) => {
+          log('publicationRequested', {
+            projectId,
+            nodeId,
+            revision: input.revision,
+            sha256: createHash('sha256').update(fs.readFileSync(input.file)).digest('hex'),
+          });
+          if (holds.has('exportBuilt')) {
+            await barrier('exportBuilt');
+            throw Error('Offline publication interrupted after the render');
+          }
+          await barrier('afterExportConfirmation');
+          const receipt = await publish(projectId, nodeId, input, ...rest);
+          log('publicationReturned', { projectId, nodeId, ...receipt });
+          await barrier('exportPublished');
+          return receipt;
+        };
+      }
       const { origin } = await studio().ensure();
       assert.equal(new URL(origin).hostname, '127.0.0.1');
       this.studioOrigin = origin;
@@ -623,6 +711,7 @@ globalThis.installRoutingObserver = ({
     },
     recreate,
     restored: () => recycling,
+    instance: id => store().jobInstance(id),
     restrict: ({ identity, access }) => chats().setTurnAccess(identity, access),
     expire: chatId => {
       const grant = activeTurns.get(chatId);

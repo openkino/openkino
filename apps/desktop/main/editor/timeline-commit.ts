@@ -15,6 +15,10 @@ export type TimelineAccess = {
   // Private to this binding. Never take a dependency fingerprint from a model.
   reads: Map<string, string>;
   operationId?: string;
+  // Set by the native tool binding. Never parsed from the model request.
+  subject?: string;
+  exportId?: string;
+  base?: string;
 };
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -133,7 +137,7 @@ export async function recoverTimelineCommits(store: ProjectStore) {
   }
 }
 
-function inputs(project: Project, nodeId: string) {
+export function timelineInputs(project: Project, nodeId: string) {
   const node = project.nodes.find(n => n.id === nodeId);
   if (!node?.edit) throw conflict('The edit no longer exists.');
   const byId = new Map(project.nodes.map(n => [n.id, n]));
@@ -155,7 +159,7 @@ function inputs(project: Project, nodeId: string) {
 export class TimelineCommit {
   private readonly pin: ReturnType<ProjectStore['pinFilm']>;
 
-  private readonly initial: ReturnType<typeof inputs>;
+  private readonly initial: ReturnType<typeof timelineInputs>;
 
   private readonly file: string;
 
@@ -167,7 +171,7 @@ export class TimelineCommit {
     private readonly drafting: (filmId: string) => boolean,
   ) {
     access.validate();
-    this.initial = inputs(store.get(projectId), nodeId);
+    this.initial = timelineInputs(store.get(projectId), nodeId);
     this.pin = store.pinFilm(projectId, this.initial.filmId);
     this.file = path.join(store.root, 'films', this.initial.filmId, 'film.html');
   }
@@ -175,7 +179,7 @@ export class TimelineCommit {
   private validate(write = false) {
     this.access.validate();
     this.pin.validate(write);
-    const current = inputs(this.store.get(this.projectId), this.nodeId);
+    const current = timelineInputs(this.store.get(this.projectId), this.nodeId);
     if (current.version !== this.initial.version) throw conflict('The edit or one of its sources changed.');
     if (write && current.locked) throw conflict('The edit or its parent is locked.');
     if (write && this.drafting(current.filmId))

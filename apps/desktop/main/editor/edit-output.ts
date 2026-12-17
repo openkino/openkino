@@ -33,6 +33,7 @@ export async function persistEditOutput(
     loadAsset(): Promise<MediaAsset>;
     sourcePatch?: Partial<CanvasNode> | ((asset: MediaAsset, source: CanvasNode) => Partial<CanvasNode>);
     validate?(project: Project): void;
+    publish?(prepare: (project: Project) => Command): Promise<Project>;
   },
 ): Promise<EditOutputReceipt> {
   const key = `${input.projectId}:${input.sourceEditNodeId}`;
@@ -156,7 +157,9 @@ export async function persistEditOutput(
         ],
       };
     };
-    if (store.dispatchPrepared) await store.dispatchPrepared(prepare, input.projectId, input.validate ?? (() => {}));
+    if (input.publish) await input.publish(prepare);
+    else if (store.dispatchPrepared)
+      await store.dispatchPrepared(prepare, input.projectId, input.validate ?? (() => {}));
     else await store.dispatch(prepare(store.get(input.projectId)), input.projectId);
     const saved = store.get(input.projectId);
     if (!saved.assets[asset.id] || saved.nodes.find(item => item.id === result.outputNodeId)?.assetId !== asset.id)

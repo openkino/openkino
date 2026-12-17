@@ -254,6 +254,7 @@ import {
   normalizeCookieImportTargetUrl,
 } from './agent/browser-cookie-import';
 import type { EmbeddedBrowserCredentials } from './agent/agent-browser';
+import { recoverPublishedExports } from './editor/timeline-export';
 import { recoverTimelineCommits } from './editor/timeline-commit';
 import { EditNodes } from './editor/edit-nodes';
 import type { VideoEditorToolHost } from './editor/video-editor-tool';
@@ -1608,6 +1609,7 @@ async function initialize(): Promise<void> {
     }),
   );
   await recoverTimelineCommits(store);
+  await recoverPublishedExports(store);
   await canvasTranscriptions.recoverInterrupted();
   const editMediaChanged = ({ projectId, nodeId }: { projectId: string; nodeId: string }) => {
     for (const [target, selection] of windows)
@@ -1980,8 +1982,10 @@ async function initialize(): Promise<void> {
   };
   let platformLoginWindow: BrowserWindow | undefined;
   let visibleAccount: string | undefined;
+  let accountEpoch = 0;
   const publishPlatformAccount = () => {
     const accountChanged = platform.userId !== visibleAccount;
+    if (accountChanged) accountEpoch++;
     visibleAccount = platform.userId;
     telemetry?.identifyUser(platform.userId, platform.analyticsDistinctId);
     cloudConnectors?.invalidateCache();
@@ -2399,6 +2403,7 @@ async function initialize(): Promise<void> {
     },
   });
   editNodes = new EditNodes(store, filmHost, importAsset, {
+    account: () => ({ id: platform.userId, epoch: accountEpoch }),
     drafting: id => !!videoEditor?.hasDraft(id),
     locale,
     mediaChanged: (projectId, nodeId) => editMediaChanged({ projectId, nodeId }),
@@ -2670,6 +2675,62 @@ async function initialize(): Promise<void> {
     if (request.action === 'agent_panel') return;
     if (request.action === 'agent_running') return videoEditor!.agentRunning(owner, request.running);
     if (request.action === 'hide') return hideWindowEditor(owner);
+    if (request.action === 'inspect_export' || request.action === 'resume_export') {
+      // register() also checks the sender's main frame. No web shadow,
+      // editor iframe, external binding or former turn can grant this write.
+      const frame = owner.webContents.mainFrame;
+      const selection = store.navigationToken;
+      const validate = () => {
+        if (
+          owner.isDestroyed() ||
+          owner.webContents.isDestroyed() ||
+          webShadows.has(owner) ||
+          windowContext.getStore() !== owner ||
+          !windows.has(owner) ||
+          owner.webContents.mainFrame !== frame ||
+          store.navigationToken !== selection ||
+          quitting ||
+          nativeOperations.finishing
+        )
+          throw new ToolRecoveryError('PERMISSION_CHANGED', 'This desktop request is no longer current.');
+        const url = new URL(frame.url);
+        const dev = process.env.VITE_DEV_SERVER_URL;
+        if (
+          dev
+            ? url.origin !== new URL(dev).origin || url.pathname !== new URL(dev).pathname
+            : url.protocol !== 'file:' || fileURLToPath(url) !== path.join(app.getAppPath(), 'dist', 'index.html')
+        )
+          throw new ToolRecoveryError('PERMISSION_DENIED', 'Trusted desktop required.');
+      };
+      validate();
+      const confirm = async (digest: string) => {
+        validate();
+        const project = store.get(request.projectId);
+        const node = editNodes!.node(request.projectId, request.nodeId);
+        const clean = (text: string) =>
+          text.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').slice(0, 200);
+        const zh = locale() === 'zh-CN';
+        const choice = await dialog.showMessageBox(owner, {
+          type: 'question',
+          message: zh ? '将已校验的导出添加到原项目？' : 'Publish this verified export to its original project?',
+          detail: [
+            clean(project.name),
+            clean(node.title),
+            request.projectId,
+            request.nodeId,
+            clean(request.exportId),
+            request.base,
+            'SHA-256 ' + digest,
+          ].join('\n'),
+          buttons: zh ? ['取消', '发布本次导出'] : ['Cancel', 'Publish this export'],
+          defaultId: 0,
+          cancelId: 0,
+        });
+        validate();
+        return choice.response === 1;
+      };
+      return editNodes!.recoverExport(request, validate, request.action === 'resume_export' ? confirm : undefined);
+    }
     requireProject(request.projectId);
     if (request.action === 'media_previews') return [];
     if (request.action === 'open') {
@@ -2709,7 +2770,7 @@ async function initialize(): Promise<void> {
     readFilm: (projectId, nodeId, access) => editNodes!.readFilm(projectId, nodeId, access),
     editorSelection: (projectId, nodeId) => videoEditor?.selectionOf(projectId, nodeId) ?? null,
     applyOps: (projectId, nodeId, base, ops, access) => editNodes!.applyOps(projectId, nodeId, base, ops, access),
-    exportFilm: (projectId, nodeId) => editNodes!.exportFilm(projectId, nodeId),
+    exportFilm: (projectId, nodeId, access) => editNodes!.exportFilm(projectId, nodeId, undefined, access),
     agentFocus: (projectId, nodeId) => {
       for (const [win, selection] of windows)
         if (!win.isDestroyed() && selection.currentId === projectId)

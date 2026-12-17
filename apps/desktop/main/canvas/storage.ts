@@ -358,6 +358,30 @@ export class ProjectStore {
   // or install never imports the source generation's publication authority.
   private readonly jobInstances = new Map<string, string>();
 
+  private readonly durableInstances = new Set<string>();
+
+  /** Rendering has no task document to save before starting. Persist the
+   * same local instance token without creating a canvas revision or history. */
+  async ensureJobInstance(id: string, validate: () => void) {
+    const instance = this.runtimes.instanceId(id);
+    const key = this.jobInstance(id);
+    const check = () => {
+      validate();
+      this.hasTurnWriter(id);
+      if (this.runtimes.instanceId(id) !== instance || this.jobInstances.get(id) !== key)
+        throw Error('Project instance has changed');
+    };
+    check();
+    if (!this.durableInstances.has(key))
+      await this.withWriter(id, instance, async () => {
+        check();
+        if (this.durableInstances.has(key)) return;
+        const current = this.get(id);
+        await this.persistProject(current, { backupValue: current, beforePublish: check });
+      });
+    return key;
+  }
+
   jobInstance(id: string) {
     this.queryMetadata(id);
     let key = this.jobInstances.get(id);
@@ -554,6 +578,7 @@ export class ProjectStore {
       }
     };
     await this.persist(this.file(p.id), document, { ...options, beforePublish });
+    if (instance) this.durableInstances.add(instance);
     if (intent) {
       outstanding.set(intent.key, snapshot.get(intent.key)!);
       this.published.set(p.id, outstanding);
@@ -720,7 +745,10 @@ export class ProjectStore {
             original = bytes;
           },
           (edits, instance) => {
-            if (instance) this.jobInstances.set(file.slice(0, -5), instance);
+            if (instance) {
+              this.jobInstances.set(file.slice(0, -5), instance);
+              this.durableInstances.add(instance);
+            }
             if (edits.size) this.published.set(file.slice(0, -5), edits);
           },
         );
@@ -1003,6 +1031,7 @@ export class ProjectStore {
         await this.persistProject(project, { backupValue: project });
         await fs.rename(this.file(id), destination); // Deletion commit point.
         this.projects.delete(id);
+        this.durableInstances.delete(this.jobInstances.get(id) ?? '');
         this.jobInstances.delete(id);
         this.published.delete(id);
         this.runtimes.invalidate(id);

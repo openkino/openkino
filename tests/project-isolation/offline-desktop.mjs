@@ -122,7 +122,18 @@ async function run(root, headless, test, legacy = false) {
       // independently of the panel. Both must precede the test request.
       await Promise.all([until('prepare'), until('focus')]);
     }
-    result = await test({ app, page, raw, call, prompts, events, until, pid, port: new URL(url).port });
+    result = await test({
+      app,
+      page,
+      raw,
+      call,
+      prompts,
+      events,
+      until,
+      pid,
+      mainErrors: ipcErrors,
+      port: new URL(url).port,
+    });
     // Turn admission can rename the project. Drain the resulting desktop and
     // tab-list messages before destroying the frame that sent their IPC.
     await app.evaluate(() => globalThis.routing.flush());
@@ -168,12 +179,13 @@ export { timeout, read, profile, body, ok, run };
 
 // Use the exact original model endpoint. No project, binding, or window argument
 // is added to any call, including after navigation.
-export async function model(app, chatId) {
+export async function model(app, chatId, transportFetch) {
   const { url, token } = await app.evaluate((_, id) => globalThis.routing.connection(id), chatId);
   assert.equal(new URL(url).hostname, '127.0.0.1');
   const client = new Client({ name: 'ScriptedModel', version: '1' });
   await client.connect(
     new StreamableHTTPClientTransport(new URL(url), {
+      fetch: transportFetch,
       requestInit: { headers: { authorization: 'Bearer ' + token } },
     }),
   );

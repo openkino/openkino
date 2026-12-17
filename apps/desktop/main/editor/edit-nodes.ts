@@ -28,7 +28,8 @@ import { editRatios, type EditRatio } from '../../../../packages/shared/ipc/vide
 import { executable, probe } from '../media/media';
 import { persistEditOutput } from './edit-output';
 import { getGifMetadataFromBytes } from '../../../../packages/shared/media/gif-metadata';
-import type { ProjectStore } from '../canvas/storage';
+import { TimelineExport, type ExportPublication } from './timeline-export';
+import { ProjectStore } from '../canvas/storage';
 import { TimelineCommit, type TimelineAccess } from './timeline-commit';
 import type { FilmHost, FilmOp } from './film-host';
 
@@ -50,6 +51,7 @@ type Store = Partial<Pick<ProjectStore, 'pinFilm'>> & {
 export type Film = Pick<FilmHost, 'read' | 'edit' | 'createCaptionTrack' | 'startExport' | 'finishExport'> &
   Partial<Pick<FilmHost, 'listLibrary' | 'takeSaved' | 'editPinned'>>;
 type Preparation = {
+  account?: () => { id?: string; epoch: number };
   drafting?(filmId: string): boolean;
   locale?(): DesktopLocale;
   mediaChanged?(projectId: string, nodeId: string): void;
@@ -1066,9 +1068,11 @@ export class EditNodes {
     });
     timeline?.remember(rev);
     const receipt = access?.operationId && (await timeline?.query(access.operationId));
+    const exportReceipt = access?.exportId && (await this.exporter(projectId, nodeId, access).query(access.exportId));
     return {
       rev,
       ...(receipt ? { receipt } : {}),
+      ...(exportReceipt ? { exportReceipt } : {}),
       doc,
       media,
       captionTracks,
@@ -1218,36 +1222,57 @@ export class EditNodes {
     return timelineExportRevision((await this.film.read(this.filmDirectory(projectId, nodeId))).rev);
   }
 
-  /** Render the film as it is now and add it to the canvas as the edit's newest version. */
-  async exportFilm(projectId: string, nodeId: string, ask: Record<string, unknown> = { kind: 'video' }) {
+  private exporter(projectId: string, nodeId: string, access?: TimelineAccess) {
+    if (!(this.store instanceof ProjectStore)) throw Error('Persistent project storage is required for exports.');
+    return new TimelineExport(
+      this.store,
+      this.film,
+      projectId,
+      nodeId,
+      access,
+      id => !!this.preparation.drafting?.(id),
+      this.preparation.account,
+    );
+  }
+
+  recoverExport(
+    { projectId, nodeId, exportId, base }: { projectId: string; nodeId: string; exportId: string; base: string },
+    validate: () => void,
+    confirm?: (digest: string) => Promise<boolean>,
+  ) {
+    return this.exporter(projectId, nodeId, { scoped: true, reads: new Map(), validate }).recover(
+      exportId,
+      base,
+      input => this.addExport(projectId, nodeId, input),
+      confirm,
+    );
+  }
+
+  async exportFilm(
+    projectId: string,
+    nodeId: string,
+    ask: Record<string, unknown> = { kind: 'video' },
+    access?: TimelineAccess,
+    studio?: { id: string; rev: string },
+  ) {
     const startedAt = Date.now();
+    let ok = false;
     try {
-      const dir = this.filmDirectory(projectId, nodeId);
-      const revision = await this.exportVersion(projectId, nodeId);
-      const job = await this.film.startExport(dir, ask, path.join(dir, 'exports'));
-      const [file] = await this.film.finishExport(dir, job.id);
-      const receipt = await this.addExport(projectId, nodeId, { file, exportId: job.id, revision });
-      await this.refreshCard(projectId, nodeId);
-      this.preparation.onExportCompleted?.({ ok: true, durationMs: Math.max(0, Date.now() - startedAt) });
-      return receipt;
-    } catch (error) {
-      this.preparation.onExportCompleted?.({ ok: false, durationMs: Math.max(0, Date.now() - startedAt) });
-      throw error;
+      const result = await this.exporter(projectId, nodeId, access).run(
+        ask,
+        input => this.addExport(projectId, nodeId, input),
+        studio,
+      );
+      ok = true;
+      return result;
+    } finally {
+      this.preparation.onExportCompleted?.({ ok, durationMs: Math.max(0, Date.now() - startedAt) });
     }
   }
 
-  /** A video Studio's own export dialog queued for this edit's film (at film revision `rev`): on the canvas when done. */
+  /** Studio has already queued the render. Adopt that job, never render it again. */
   async takeStudioExport(projectId: string, nodeId: string, jobId: string, rev: string) {
-    const startedAt = Date.now();
-    try {
-      const [file] = await this.film.finishExport(this.filmDirectory(projectId, nodeId), jobId);
-      await this.addExport(projectId, nodeId, { file, exportId: jobId, revision: timelineExportRevision(rev) });
-      await this.refreshCard(projectId, nodeId);
-      this.preparation.onExportCompleted?.({ ok: true, durationMs: Math.max(0, Date.now() - startedAt) });
-    } catch (error) {
-      this.preparation.onExportCompleted?.({ ok: false, durationMs: Math.max(0, Date.now() - startedAt) });
-      throw error;
-    }
+    return this.exportFilm(projectId, nodeId, undefined, undefined, { id: jobId, rev });
   }
 
   async rename(projectId: string, nodeId: string, title: string) {
@@ -1256,11 +1281,9 @@ export class EditNodes {
   }
 
   /** Persist the finished film against the version it was rendered from. */
-  async addExport(
-    projectId: string,
-    nodeId: string,
-    { file, exportId, revision }: { file: string; exportId: string; revision: string },
-  ) {
+  async addExport(projectId: string, nodeId: string, publication: ExportPublication) {
+    const { file, exportId, revision } = publication;
+    await publication.beforeImport();
     // Studio names the file after the film folder (an id); the canvas names it after the edit node.
     const name = `${this.node(projectId, nodeId).title}${path.extname(file)}`;
     return persistEditOutput(this.store, {
@@ -1269,7 +1292,13 @@ export class EditNodes {
       revision,
       exportId,
       name,
-      loadAsset: async () => ({ ...(await this.importAsset(file, this.store.assetDirectory, 'edit')), name }),
+      validate: publication.validate,
+      publish: publication.dispatch,
+      loadAsset: async () => {
+        const asset = await this.importAsset(file, this.store.assetDirectory, 'edit');
+        await publication.afterImport(this.assetFile(asset));
+        return { ...asset, name };
+      },
     });
   }
 }
