@@ -292,7 +292,18 @@ async function verify(root, test, trace) {
   trace.counts = counts(events, project);
   assert.equal(trace.counts.writes, publications.length);
   assert.equal(trace.counts.versions, publications.length);
-  assert.equal(trace.counts.requests, test.params.pause === 'built' ? 2 : final.status === 'published' ? 1 : 0);
+  // A revoked turn fails admission. A changed on-disk timeline rejects
+  // the original request inside addExport, before import or publication.
+  assert.equal(trace.counts.requests, test.params.pause === 'built' ? 2 : test.params.variant === 'revoked' ? 0 : 1);
+  const validated = events.filter(e => e.type === 'validatedForImport');
+  assert.equal(validated.length, publications.length);
+  const requested = events.filter(e => e.type === 'publicationRequested');
+  for (const event of [...requested, ...validated]) {
+    assert.equal(event.projectId, X.projectId);
+    assert.equal(event.nodeId, X.nodeId);
+    assert.equal(event.revision, final.revision);
+  }
+  assert.ok(requested.every(e => e.sha256 === artifact.sha256));
   if (final.status === 'published') {
     const [record] = trace.outputs;
     assert.equal(trace.outputs.length, 1);

@@ -567,7 +567,19 @@ globalThis.installRoutingObserver = ({
             throw Error('Offline publication interrupted after the render');
           }
           await barrier('afterExportConfirmation');
-          const receipt = await publish(projectId, nodeId, input, ...rest);
+          // A request can fail the live film check before importing any bytes.
+          const receipt = await publish(
+            projectId,
+            nodeId,
+            {
+              ...input,
+              beforeImport: async () => {
+                await input.beforeImport();
+                log('validatedForImport', { projectId, nodeId, revision: input.revision });
+              },
+            },
+            ...rest,
+          );
           log('publicationReturned', { projectId, nodeId, ...receipt });
           await barrier('exportPublished');
           return receipt;
