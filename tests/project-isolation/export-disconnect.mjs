@@ -11,9 +11,10 @@ import { create, bind, disk } from './export-project.mjs';
 
 async function exercise(root, { page, app, events, call, raw, pid, until }, variant) {
   await app.evaluate(() => globalThis.routing.startStudio());
-  const gate = variant === 'exportPublished' ? variant : 'renderActive';
-  const duringRender = gate === 'renderActive';
-  const hold = path.join(root, 'hold-render');
+  const closing = variant === 'cleanupHeld';
+  const gate = closing || variant === 'exportPublished' ? variant : 'renderActive';
+  const duringRender = gate !== 'exportPublished';
+  const hold = path.join(root, closing ? 'hold-close' : 'hold-render');
   const trace = { id: 'disconnected-' + variant, pid, gate };
   let armed = false;
 
@@ -122,6 +123,24 @@ async function exercise(root, { page, app, events, call, raw, pid, until }, vari
     await until('requestDisconnected');
     trace.active = await app.evaluate(({ app }) => app.isReady());
     assert.equal(trace.active, true);
+    if (closing) {
+      trace.whileHeld = { receipt: await lookup(), disk: counts((await events()).slice(from), await disk(root, X)) };
+      assert.deepEqual(trace.whileHeld.receipt, trace.inFlight);
+      assert.deepEqual(trace.whileHeld.disk, { requests: 0, writes: 0, versions: 0 });
+      const clock = await app.evaluate(() => globalThis.routing.exportClock);
+      assert.ok(clock.some(e => e.stage === 'queue' && e.phase === 'finishing'));
+      assert.ok(
+        !clock.some(e =>
+          [
+            'renderCompleted',
+            'registeringArtifact',
+            'publicationRequested',
+            'requestFinished',
+            'stoppingStudio',
+          ].includes(e.stage),
+        ),
+      );
+    }
     await release();
     await until('requestFinished');
     trace.first = (await lookup()) ?? null;
@@ -175,7 +194,10 @@ async function exercise(root, { page, app, events, call, raw, pid, until }, vari
       assert.deepEqual(trace.counts, { requests: variant === 'revoked' ? 0 : 1, writes: 0, versions: 0 });
       return trace;
     }
-    trace.replays = await Promise.all([call('export_edit', { bindingId }), call('export_edit', { bindingId })]);
+    trace.replays = await Promise.all([
+      call('export_edit', { bindingId }),
+      call('export_edit', closing ? { bindingId, operationId: trace.first.exportId, base: edit.rev } : { bindingId }),
+    ]);
     trace.final = (await lookup()) ?? null;
     const saved = await disk(root, X);
     const observed = (await events()).slice(from);
@@ -223,7 +245,11 @@ async function exercise(root, { page, app, events, call, raw, pid, until }, vari
 
 await mkdir('.local-data', { recursive: true });
 const failures = [];
-for (const gate of ['renderActive', 'exportPublished', 'corrupt', 'changed', 'revoked']) {
+const checks = ['renderActive', 'exportPublished', 'corrupt', 'changed', 'revoked'];
+if (process.argv.slice(2).includes('cleanupHeld')) checks.push('cleanupHeld');
+assert.ok(process.argv.slice(2).every(key => checks.includes(key)));
+
+for (const gate of checks) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(gate)) continue;
   const root = await profile();
   try {

@@ -108,6 +108,8 @@ OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/export-process.mjs
 OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/export-extra.mjs
 OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/export-guards.mjs
 OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/export-disconnect.mjs
+OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/export-disconnect.mjs cleanupHeld
+OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/studio-stop.mjs
 OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/export-compat.mjs
 OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/export-process.mjs settings
 ```
@@ -123,6 +125,8 @@ An older client can omit the operation ID. Each active binding has one implicit 
 If the response disappears, call `read_edit` on the same binding before submitting anything else. For the current revision, `exportReceipt` gives the original `exportId` and status. Keep that ID to query an earlier revision explicitly. A `rendering` response means the task has been registered. Check back on the original operation. A disconnected caller can leave a validated video in `built` without publishing it. Repeat the same request on the active binding to publish after fresh permission, version and file checks. A `published` receipt identifies the existing result. Reconnecting cannot restore an expired binding.
 
 The disconnect runner closes only the selected HTTP socket, once during rendering and once after the canvas write. It verifies the server observed the disconnect, reads the in-flight operation and retries concurrently. Additional cases corrupt the staged file, change the timeline or revoke the binding. With evidence enabled, the client, main process and isolated browser record request deadlines, render and receipt transitions, publication, socket closure and shutdown. The host must exit cleanly. A deadline failure fails the run.
+
+The `cleanupHeld` case delays the signal from the render worker after the browser has closed. It disconnects a real client and checks the original receipt before concurrent numbered and unnumbered retries. The shutdown runner traces both standard pipes, process exit and close. It stops a warm Studio normally, then stops a separate Studio twice during a browser launch and checks that a new launch is denied.
 
 ## Task center, approvals and event delivery
 

@@ -30,7 +30,26 @@ if (rendering) {
       options.env.NODE_OPTIONS =
         '--require=' + JSON.stringify(path.resolve('tests/project-isolation/export-screen.cjs'));
     }
-    return launch.call(this, file, args, options);
+    const proc = launch.call(this, file, args, options);
+    if (args?.[0] === path.resolve('dist-electron/film-studio-process.mjs')) {
+      stamp('studioChild', { child: proc.pid });
+      proc.once('exit', (code, signal) => stamp('studioChildExit', { child: proc.pid, code, signal }));
+      proc.once('close', (code, signal) => stamp('studioChildClose', { child: proc.pid, code, signal }));
+    }
+    if (
+      ['ffmpeg', 'ffprobe'].includes(path.basename(file)) &&
+      args?.some(
+        value =>
+          typeof value === 'string' &&
+          value.startsWith(path.join(root, 'export-builds') + path.sep) &&
+          path.basename(value).startsWith('artifact.'),
+      )
+    ) {
+      const details = { binary: path.basename(file), child: proc.pid };
+      stamp('validationStarted', details);
+      proc.once('close', (code, signal) => stamp('validationClosed', { ...details, code, signal }));
+    }
+    return proc;
   };
 }
 const { performance: clock } = require('node:perf_hooks');
@@ -445,6 +464,20 @@ globalThis.installRoutingObserver = ({
     }
     return originalDialog(win, options);
   };
+  if (rendering) {
+    const copy = fs.promises.copyFile;
+    fs.promises.copyFile = async function (from, to, ...rest) {
+      if (
+        typeof to !== 'string' ||
+        !to.startsWith(path.join(root, 'export-builds') + path.sep) ||
+        !path.basename(to).startsWith('artifact.')
+      )
+        return copy.call(this, from, to, ...rest);
+      stamp('registeringArtifact');
+      await copy.call(this, from, to, ...rest);
+      stamp('artifactCopied', { bytes: fs.statSync(to).size });
+    };
+  }
   const rename = fs.promises.rename;
   fs.promises.rename = async function (from, to) {
     await rename.call(this, from, to);
@@ -717,6 +750,8 @@ globalThis.installRoutingObserver = ({
             stamp('queue', { jobId: job.id, status: job.status, phase: job.phase, progress: job.progress });
             if (job.status === 'running' && fs.existsSync(path.join(root, 'paused-render')))
               log('renderActive', { jobId: job.id });
+            if (job.status === 'running' && job.phase === 'finishing' && fs.existsSync(path.join(root, 'paused-close')))
+              log('cleanupHeld', { jobId: job.id });
           }
           return jobs;
         };
@@ -799,9 +834,23 @@ globalThis.installRoutingObserver = ({
       })()`);
       return { ...field, draft: editor().hasDraft(entry.editorId) };
     },
-    async stopStudio() {
+    async studioProbe() {
+      await (
+        await studio().ensure()
+      ).browser;
+    },
+    async stopStudio(concurrent = false) {
       stamp('stoppingStudio');
-      await studio().stop();
+      const stop = studio().stop();
+      if (concurrent) {
+        const again = studio().stop();
+        assert.equal(again, stop);
+        await assert.rejects(studio().ensure(), /Studio is stopping/);
+        await again;
+        await studio().stop();
+        stamp('repeatStopped');
+      }
+      await stop;
       this.studioOrigin = undefined;
       log('studioExit');
     },

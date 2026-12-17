@@ -58,6 +58,36 @@ function ok(response) {
   return data;
 }
 
+// For the first export in a fresh profile, account for all launches including
+// Studio's asynchronous browser probe, posters and the dedicated render worker.
+function checkRetirement(stages, drawing) {
+  const completed = (rows, stage, child) => {
+    const list = rows.filter(e => e.stage === stage && e.child === child);
+    assert.equal(list.length, 1, stage + ' ' + child);
+    return list[0];
+  };
+  const clean = (rows, stage, child) => {
+    const event = completed(rows, stage, child);
+    assert.equal(event.code, 0);
+    assert.equal(event.signal, null);
+    return event.at;
+  };
+  const studio = stages.filter(e => e.stage === 'studioChild');
+  assert.equal(studio.length, 1);
+  const exit = clean(stages, 'studioChildExit', studio[0].child);
+  assert.ok(clean(stages, 'studioChildClose', studio[0].child) >= exit);
+  const started = drawing.filter(e => e.stage === 'spawn');
+  assert.equal(started.filter(e => e.kind === 'render-worker').length, 1);
+  assert.ok(started.some(e => e.kind === 'chrome' && e.role === 'render'));
+  for (const { kind, child } of started) {
+    assert.ok(clean(drawing, 'exit', child) <= clean(drawing, 'close', child));
+    assert.ok(completed(drawing, 'close', child).at <= exit);
+    if (kind === 'chrome') {
+      for (const pipe of ['stdoutClosed', 'stderrClosed']) assert.ok(completed(drawing, pipe, child).at <= exit);
+    }
+  }
+}
+
 async function run(root, headless, test, legacy = false) {
   const args = [
     'tests/e2e/offline-main.cjs',
@@ -201,6 +231,7 @@ async function run(root, headless, test, legacy = false) {
             .map(l => JSON.parse(l));
           console.log(JSON.stringify({ exportTiming: { pid, clientClock, stages, drawing, exited } }));
           assert.ok(stages?.length);
+          if (['legacy', 'disconnected-cleanupHeld'].includes(result?.id)) checkRetirement(stages, drawing);
         }
       }
       assert.equal(forced, false, 'Watchdog terminated the isolated host');

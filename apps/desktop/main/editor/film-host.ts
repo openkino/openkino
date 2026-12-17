@@ -79,12 +79,15 @@ export class FilmHost {
 
   #projects = new Map<string, FilmProject>();
 
+  #stopping?: Promise<void>;
+
   constructor(options: FilmHostOptions) {
     this.#options = options;
   }
 
   /** Studio, started on first use. A Studio that exits is started again by the next call. */
   ensure(): Promise<Running> {
+    if (this.#stopping) return Promise.reject(new Error('Studio is stopping'));
     this.#running ??= this.#start();
     return this.#running;
   }
@@ -151,7 +154,9 @@ export class FilmHost {
         for (const edit of edits.values()) edit.finish(new Error('Studio exited before publication'));
         this.#running = null;
         this.#projects.clear();
-        reject(new Error(`剪辑服务已退出（code ${code}）`));
+        const error = new Error(`剪辑服务已退出（code ${code}）`);
+        browserFailed(error);
+        reject(error);
       });
       child.send({ type: 'start', key });
     });
@@ -282,12 +287,21 @@ export class FilmHost {
     return `${origin}/open?key=${key}&to=${encodeURIComponent('/')}`;
   }
 
-  async stop(): Promise<void> {
-    if (!this.#running) return;
-    const { child } = await this.#running;
-    const exited = new Promise<void>(done => child.onExit(() => done()));
-    child.send({ type: 'quit' });
-    await exited;
+  stop(): Promise<void> {
+    if (this.#stopping) return this.#stopping;
+    const running = this.#running;
+    if (!running) return Promise.resolve();
+    this.#stopping = running
+      .then(async ({ child }) => {
+        if (this.#running !== running) return;
+        const exited = new Promise<void>(done => child.onExit(() => done()));
+        child.send({ type: 'quit' });
+        await exited;
+      })
+      .finally(() => {
+        this.#stopping = undefined;
+      });
+    return this.#stopping;
   }
 }
 

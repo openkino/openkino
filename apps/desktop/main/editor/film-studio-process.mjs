@@ -44,26 +44,34 @@ const filmDir = process.env.OPENKINO_FILM_DIR;
 if (!filmDir) throw new Error('OPENKINO_FILM_DIR is not set');
 const { startStudio } = await import(pathToFileURL(join(filmDir, 'studio', 'server', 'server.mjs')).href);
 const { editProjectFilm } = await import(pathToFileURL(join(filmDir, 'studio', 'server', 'film.mjs')).href);
-const { launch } = await import(pathToFileURL(join(filmDir, 'src', 'host.mjs')).href);
+const { launch, stopLaunching, closeBrowsers } = await import(pathToFileURL(join(filmDir, 'src', 'host.mjs')).href);
 
 /* Pages draw in Playwright's headless shell, shipped in PLAYWRIGHT_BROWSERS_PATH (Resources/film-browsers) */
 async function browser() {
   try {
     await (await launch()).close();
-    channel.send({ type: 'browser', state: 'ready' });
+    if (!exiting) channel.send({ type: 'browser', state: 'ready' });
   } catch (e) {
-    channel.send({ type: 'browser', state: 'failed', message: e?.message ?? String(e) });
+    if (!exiting) channel.send({ type: 'browser', state: 'failed', message: e?.message ?? String(e) });
   }
 }
 
-let studio = null;
+let starting;
+let warming;
 let exiting = false;
 
 async function quit() {
   if (exiting) return;
   exiting = true;
-  await studio?.close().catch(() => {});
-  process.exit(0);
+  // Fence the private process before Studio drains pending poster work.
+  // A browser probe can already be disconnected while its pipes are still open.
+  const pending = stopLaunching();
+  const studio = await starting?.catch(() => undefined);
+  await Promise.allSettled([pending, warming, studio?.close()]);
+  await closeBrowsers();
+  // Let Node drain the remaining owned pipes instead of truncating exit events.
+  if (process.connected) process.disconnect();
+  process.parentPort?.close?.();
 }
 
 process.on('disconnect', () => {
@@ -96,22 +104,26 @@ async function pinnedEdit({ id, dir, base, ops }) {
 }
 
 channel.listen(async message => {
-  if (message?.type === 'filmEdit') return pinnedEdit(message);
   if (message?.type === 'filmPublished') return publications.get(message.id)?.(message.ok);
+  if (exiting) return;
+  if (message?.type === 'filmEdit') return pinnedEdit(message);
   if (message?.type === 'quit') return quit();
-  if (message?.type !== 'start') return;
+  if (message?.type !== 'start' || starting) return;
   try {
-    studio = await startStudio({
+    starting = startStudio({
       key: message.key,
       port: 0,
       advertise: false,
       stays: true,
       openBrowser: url => channel.send({ type: 'open', url }),
     });
+    const studio = await starting;
+    if (exiting) return;
     channel.send({ type: 'ready', origin: studio.origin, filmOrigin: studio.filmOrigin });
   } catch (e) {
+    if (exiting) return;
     channel.send({ type: 'failed', code: e?.code ?? null, message: e?.message ?? String(e) });
     process.exit(1);
   }
-  await browser();
+  warming = browser();
 });
