@@ -23,6 +23,9 @@ async function setup(root) {
   await store.initialize('A');
   const x = store.current,
     y = await store.create('B');
+  const probe = { ...createNode('text'), title: 'probe', text: 'A0' };
+  await store.dispatch({ type: 'create_node', node: probe }, x.id);
+  await store.dispatch({ type: 'create_node', node: { ...createNode('text'), title: 'probe', text: 'B0' } }, y.id);
   const windows = [{ currentId: x.id }, { currentId: x.id }];
   const generate = vi.fn(() => {
     throw Error('unexpected generation');
@@ -103,6 +106,7 @@ async function setup(root) {
   return {
     x,
     y,
+    probe,
     host,
     store,
     select,
@@ -129,9 +133,20 @@ it.each(design.cases.filter(c => c.group === 'T08'))(
     const { x, y, host, select, writes, opens, bindings, accesses, generate } = f;
     let server = host();
     const clientId = randomUUID();
-    const read = (control, bindingId) => control.call('canvas_get_context', { bindingId, overview: true });
+    const reads = [];
+    const read = async (control, bindingId) => {
+      const result = await control.call('canvas_get_context', { bindingId, overview: true });
+      if (!result.isError) {
+        const data = success(
+          await control.call('canvas_read_nodes', { bindingId, nodeIds: [f.probe.id], fields: ['text'] }),
+        );
+        expect(data.nodes).toMatchObject([{ id: f.probe.id, text: 'A0' }]);
+        reads.push(data.nodes[0].text);
+      }
+      return result;
+    };
     const { variant } = spec.params;
-    let facts;
+    let facts, eviction;
     try {
       if (variant === 'oldServer' || variant === 'oldClient') {
         expect(spec.phases).toEqual(['prepareClient', 'changeBindingState', 'reuseOrRetarget']);
@@ -224,6 +239,11 @@ it.each(design.cases.filter(c => c.group === 'T08'))(
             }
             expect(new Set([bindingId, ...retained]).size).toBe(201);
             expect(server.snapshot().bindings.map(b => b.bindingId)).toEqual(retained);
+            eviction = {
+              distinct: new Set([bindingId, ...retained]).size,
+              retained: server.snapshot().bindings.length,
+              boundaryReads: [],
+            };
             break;
           case 'twoViews':
             f.showSecond();
@@ -241,17 +261,12 @@ it.each(design.cases.filter(c => c.group === 'T08'))(
             implicit: { projectId: x.id, clientId: randomUUID(), navigationToken: () => Symbol.for('turn') },
           });
           success(
-            await implicit.call('canvas_create_node', {
+            await implicit.call('canvas_update_node', {
               operationId: randomUUID(),
-              kind: 'text',
-              title: 'probe',
-              text: 'A1',
+              nodeId: f.probe.id,
+              patch: { text: 'A1' },
             }),
           );
-          const cold = new ProjectStore(root);
-          await cold.initialize();
-          expect(cold.get(x.id).nodes.map(n => n.text)).toEqual(['A1']);
-          expect(cold.get(y.id).nodes).toHaveLength(0);
           facts = {
             externalWindow: resumed.windowId,
             Xwrites: writes.filter(id => id === x.id).length,
@@ -271,20 +286,28 @@ it.each(design.cases.filter(c => c.group === 'T08'))(
             implicitOpens: opens.length,
           };
           if (variant === 'evict') {
-            for (const id of [retained[0], retained.at(-1)])
-              expect(success(await read(server, id)).projectId).toBe(x.id);
+            for (const index of [0, retained.length - 1]) {
+              const target = success(await read(server, retained[index])).projectId;
+              expect(target).toBe(x.id);
+              eviction.boundaryReads.push({ index, target });
+            }
             expect(bindings.length - before).toBe(2);
-            expect(payload(await read(server, bindingId)).code).toBe('BINDING_REVOKED');
+            eviction.oldest = payload(await read(server, bindingId)).code;
+            expect(eviction.oldest).toBe('BINDING_REVOKED');
           }
         }
       }
+      const cold = new ProjectStore(root);
+      await cold.initialize();
+      const probes = [x, y].map(p => cold.get(p.id).nodes.map(n => [n.title, n.text]));
+      expect(probes).toEqual([[['probe', variant === 'twoViews' ? 'A1' : 'A0']], [['probe', 'B0']]]);
       expect(facts).toStrictEqual(spec.expect);
       if (process.env.OPENKINO_TEST_EVIDENCE === '1')
         console.log(
           JSON.stringify({
             id: spec.id,
             facts,
-            observed: { connections: bindings.length, opens: opens.length, accesses, writes },
+            observed: { connections: bindings.length, opens: opens.length, accesses, reads, writes, probes, eviction },
           }),
         );
       expect({

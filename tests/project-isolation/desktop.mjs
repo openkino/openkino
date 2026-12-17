@@ -89,7 +89,9 @@ async function run(root, headless, test, legacy = false) {
     prompts.push(request.params.message);
     return { action: 'decline' };
   });
+  const ipcErrors = [];
   app.process().stderr.on('data', chunk => {
+    if (String(chunk).includes('Error occurred in handler')) ipcErrors.push(String(chunk).split('\n')[0]);
     if (/Error|failed to start|initialization failed/.test(String(chunk))) console.error(String(chunk).slice(0, 600));
   });
   const events = () => app.evaluate(() => globalThis.routing.events);
@@ -97,6 +99,7 @@ async function run(root, headless, test, legacy = false) {
   const raw = (name, args) => client.callTool({ name, arguments: args }, undefined, { timeout });
   const call = async (name, args) => ok(await raw(name, args));
   const pid = app.process().pid;
+  let result;
   try {
     assert.equal(await app.evaluate(() => globalThis.routing.ready()), path.join(root, 'electron'));
     const { url, token } = await descriptor(root, pid);
@@ -106,8 +109,15 @@ async function run(root, headless, test, legacy = false) {
       }),
     );
     const page = headless ? undefined : await app.firstWindow({ timeout });
-    if (page) await page.getByTestId('canvas').waitFor({ state: 'attached', timeout });
-    return await test({ app, page, raw, call, prompts, events, until, pid, port: new URL(url).port });
+    if (page) {
+      await page.getByTestId('canvas').waitFor({ state: 'attached', timeout });
+      // The canvas mounts before the panel's initial view query resolves.
+      // Do not destroy or switch that window mid-query in the short host tests.
+      // The initial focus request in initialize() runs after loadRenderer,
+      // independently of the panel. Both must precede the test request.
+      await Promise.all([until('prepare'), until('focus')]);
+    }
+    result = await test({ app, page, raw, call, prompts, events, until, pid, port: new URL(url).port });
   } catch (e) {
     console.error('Failed profile', root, JSON.stringify(await events().catch(() => [])));
     throw e;
@@ -118,6 +128,8 @@ async function run(root, headless, test, legacy = false) {
     if (app.process().exitCode === null && !app.process().signalCode)
       await new Promise(resolve => app.process().once('exit', resolve));
   }
+  assert.deepEqual(ipcErrors, []);
+  return result;
 }
 
 async function checkDesktop(spec, root, { app, page, raw, call, prompts, events, until, pid, port }) {
@@ -429,7 +441,10 @@ async function checkDesktop(spec, root, { app, page, raw, call, prompts, events,
     design.globalExpect,
   );
   assert.deepEqual(facts, spec.expect);
-  console.log(JSON.stringify({ id: spec.id, pid, port, observations, facts, setupEnd: initial.length, all }));
+  const probes = [before, saved, after].map(stage =>
+    stage.map(p => ({ projectId: p.id, revision: p.revision, text: p.nodes[0].text })),
+  );
+  console.log(JSON.stringify({ id: spec.id, pid, port, observations, facts, probes, setupEnd: initial.length, all }));
 }
 
 await mkdir('.local-data', { recursive: true });
@@ -456,10 +471,15 @@ if (!selected.length || selected.includes('T08-headless')) {
     const {
       windows: [{ projectId }],
     } = await call('list_projects', {});
+    const start = (await events()).length;
     const result = await raw('target_project', { projectId, windowId: 0, access: 'edit', navigation: 'focus' });
     assert.equal(body(result).code, 'INVALID_INPUT');
-    assert.ok(!(await events()).some(e => e.type === 'grant' && e.access === 'edit'));
-    return { projectId, pid, port, windowZeroBypass: !result.isError };
+    const all = await events();
+    assert.ok(!all.some(e => e.type === 'grant' && e.access === 'edit'));
+    assert.ok(
+      !all.slice(start).some(e => ['window', 'selection', 'show', 'focus', 'access', 'commit'].includes(e.type)),
+    );
+    return { projectId, pid, port, windowZeroBypass: !result.isError, code: body(result).code, start, all };
   });
   await run(root, true, async ({ call, events, pid, port }) => {
     assert.notEqual(desktop.pid, pid);
