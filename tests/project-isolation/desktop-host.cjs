@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
 const path = require('node:path');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 const { AsyncLocalStorage } = require('node:async_hooks');
 const root = process.env.STUDIO_DATA_DIR;
 assert.equal(path.dirname(root), path.resolve('.local-data'));
@@ -404,7 +404,17 @@ globalThis.installRoutingObserver = ({
   ProjectStore.prototype.initialize = async function (...args) {
     const result = await initialize.apply(this, args);
     this.subscribeCommitted(p =>
-      log('commit', { projectId: p.id, revision: p.revision, holders: this.runtimes?.inspect(p.id).holders }),
+      log('commit', {
+        projectId: p.id,
+        revision: p.revision,
+        holders: this.runtimes?.inspect(p.id).holders,
+        content: createHash('sha256')
+          .update(JSON.stringify([p.nodes, p.edges, p.assets, p.trash]))
+          .digest('hex'),
+        taskId: p.tasks[0]?.id,
+        prompt: p.nodes.find(n => n.id === 'probe-video')?.prompt,
+        empty: !p.nodes.length && !p.edges.length && !p.tasks.length && !Object.keys(p.assets).length,
+      }),
     );
     return result;
   };

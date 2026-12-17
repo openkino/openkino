@@ -1,3 +1,4 @@
+import { report, checkPhases } from './turn-evidence.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { mkdir, rm } from 'node:fs/promises';
@@ -253,21 +254,19 @@ async function check(spec, root, { app, page, call, events, until, pid }) {
               selection,
             };
       assert.deepEqual(facts, spec.expect);
-      console.log(
-        JSON.stringify({
-          id: spec.id,
-          pid,
-          turn,
-          before,
-          initial,
-          write,
-          view,
-          holders,
-          diskX: diskX.nodes[0].text,
-          facts,
-          all,
-        }),
-      );
+      report(spec, {
+        id: spec.id,
+        pid,
+        turn,
+        before,
+        initial,
+        write,
+        view,
+        holders,
+        diskX: diskX.nodes[0].text,
+        facts,
+        all,
+      });
       return;
     }
     await page.evaluate(() => window.studio.newProject('Y'));
@@ -294,7 +293,7 @@ async function check(spec, root, { app, page, call, events, until, pid }) {
       };
       assert.deepEqual(facts, spec.expect);
       assert.equal(await current(), Y.projectId);
-      console.log(JSON.stringify({ id: spec.id, pid, turn, facts, all }));
+      report(spec, { id: spec.id, pid, turn, offset, facts, all });
       return;
     }
     const request = {
@@ -370,7 +369,7 @@ async function check(spec, root, { app, page, call, events, until, pid }) {
         .length,
     };
     assert.deepEqual(facts, spec.expect);
-    console.log(JSON.stringify({ ...observed, facts, all }));
+    report(spec, { ...observed, facts, all });
   } finally {
     await tx.close().catch(() => {});
   }
@@ -426,13 +425,14 @@ async function checkStart(spec, root) {
         }),
       ]);
     }
-    const all = (await events()).slice(offset);
+    const all = await events();
     const result = {
       id: spec.id,
       projectId,
       pid,
       chatId,
       turnId: previous.turnId,
+      offset,
       first: body(res),
       responses: responses.map(body),
       added: added.map(c => c.chatId),
@@ -479,7 +479,6 @@ async function checkStart(spec, root) {
       const { projectId } = initial;
       await page.evaluate(id => window.studio.setRemoteEditAllowed(id, true), projectId);
       const { bindingId } = await call('target_project', { projectId, clientId, access: 'edit' });
-      const offset = (await events()).length;
       const reply = ok(await raw('agent_chat_send', { ...send, bindingId }));
       assert.equal(reply.turnId, initial.turnId);
       assert.equal(reply.chatId, initial.chatId);
@@ -491,14 +490,14 @@ async function checkStart(spec, root) {
       assert.match(body(changed).message, /already in use/);
       const history = await call('agent_chat_list', { bindingId });
       assert.ok(history.chats.some(c => c.chatId === reply.chatId && !c.running));
-      return { pid, reply, unknown: body(unknown), changed: body(changed), all: (await events()).slice(offset) };
+      return { pid, reply, unknown: body(unknown), changed: body(changed), all: await events() };
     });
     initial.responses.push(next.reply);
     initial.restarted = next.pid;
     initial.denied = [next.unknown, next.changed];
     initial.all.push(...next.all);
   }
-  const observed = initial.all;
+  const observed = initial.all.slice(initial.offset);
   const turns = observed.filter(e => e.type === 'paused').length;
   const facts =
     variant === 'steer'
@@ -509,7 +508,7 @@ async function checkStart(spec, root) {
           retry: initial.responses.every(r => r.turnId === initial.turnId) ? 'reused' : 'rejected',
         };
   assert.deepEqual(facts, spec.expect);
-  console.log(JSON.stringify({ ...initial, facts }));
+  report(spec, { ...initial, facts });
 }
 
 await mkdir('.local-data', { recursive: true });
@@ -529,6 +528,7 @@ for (const { id } of design.cases.filter(
 )) {
   const spec = design.cases.find(c => c.id === id);
   assert.ok(spec, id);
+  checkPhases(spec);
   const root = await profile();
   try {
     if (spec.group === 'R08') await checkRestart(spec, root, project, model);

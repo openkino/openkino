@@ -1,3 +1,4 @@
+import { report } from './turn-evidence.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
@@ -131,22 +132,20 @@ export async function crossProject(
     Ywrites: during.filter(e => e.type === 'commit' && e.projectId === projectId).length,
   };
   assert.deepEqual(facts, spec.expect);
-  console.log(
-    JSON.stringify({
-      id: spec.id,
-      pid,
-      turn,
-      marker,
-      end,
-      tool,
-      control,
-      direct: body(direct),
-      indirect: data,
-      revisions: [saved, after].map(pair => pair.map(p => p.revision)),
-      facts,
-      all,
-    }),
-  );
+  report(spec, {
+    id: spec.id,
+    pid,
+    turn,
+    marker,
+    end,
+    tool,
+    control,
+    direct: body(direct),
+    indirect: data,
+    revisions: [saved, after].map(pair => pair.map(p => p.revision)),
+    facts,
+    all,
+  });
 }
 
 export async function checkRestart(spec, root, project, model) {
@@ -248,17 +247,16 @@ export async function checkRestart(spec, root, project, model) {
     assert.deepEqual(facts, spec.expect);
     return { pid, history, reply, holders, marker, all, facts };
   });
-  console.log(
-    JSON.stringify({
-      id: spec.id,
-      pid: capture.pid,
-      restarted: replay.pid,
-      card: capture.card,
-      reply: replay.reply,
-      holders: replay.holders,
-      history: [capture.history, replay.history],
-      facts: replay.facts,
-      all: [...capture.all, ...replay.all],
-    }),
-  );
+  report(spec, {
+    id: spec.id,
+    pid: capture.pid,
+    marker: capture.all.length,
+    restarted: replay.pid,
+    card: capture.card,
+    reply: replay.reply,
+    holders: replay.holders,
+    history: [capture.history, replay.history],
+    facts: replay.facts,
+    all: [...capture.all, ...replay.all],
+  });
 }

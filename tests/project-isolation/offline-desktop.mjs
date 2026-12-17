@@ -117,6 +117,14 @@ async function run(root, headless, test, legacy = false) {
       await Promise.all([until('prepare'), until('focus')]);
     }
     result = await test({ app, page, raw, call, prompts, events, until, pid, port: new URL(url).port });
+    // Turn admission can rename the project. Drain the resulting desktop and
+    // tab-list messages before destroying the frame that sent their IPC.
+    await app.evaluate(() => globalThis.routing.flush());
+    if (page)
+      await page.evaluate(async () => {
+        await window.studio.loadProject();
+        await window.studio.listProjects();
+      });
   } catch (e) {
     console.error('Failed profile', root, JSON.stringify(await events().catch(() => [])));
     throw e;

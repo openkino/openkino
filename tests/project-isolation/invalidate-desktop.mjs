@@ -1,3 +1,4 @@
+import { report } from './turn-evidence.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { body, ok } from './offline-desktop.mjs';
@@ -105,7 +106,5 @@ export async function invalidate(spec, { app, page, call, events, until, pid, X,
         ).length,
       };
   assert.deepEqual(facts, spec.expect);
-  console.log(
-    JSON.stringify({ id: spec.id, pid, identity, marker, checkpoint, reply, stale, saved, holders, facts, all }),
-  );
+  report(spec, { id: spec.id, pid, identity, marker, checkpoint, reply, stale, saved, holders, facts, all });
 }

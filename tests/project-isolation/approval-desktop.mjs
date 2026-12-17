@@ -1,3 +1,4 @@
+import { report } from './turn-evidence.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -303,5 +304,5 @@ export async function checkApproval(spec, root, model, project) {
           ? { duplicateDecisions: decisions.slice(1).length, unauthorizedSubmits: createRequests }
           : { createRequests, accepted, foreignDecisions: decisions.length };
   assert.deepEqual(facts, spec.expect);
-  console.log(JSON.stringify({ ...result, facts }));
+  report(spec, { ...result, facts });
 }
