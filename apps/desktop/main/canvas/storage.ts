@@ -16,6 +16,7 @@ import { isDefaultProjectName } from '../../../../packages/shared/domain/project
 import type { Command, MediaAsset, Project } from '../../../../packages/shared/ipc/types';
 import { assertCanvasHistoryTransition, type CanvasHistoryProtection } from './canvas-edit-history-guard';
 import { notCommitted } from '../../../../packages/shared/ipc/agent-tool-errors';
+import { ProjectRuntimeRegistry } from './project-runtime';
 
 export interface AtomicWriteResult {
   durabilityWarning?: string;
@@ -114,21 +115,78 @@ export async function atomicWrite(
   return {};
 }
 
-export async function readProject(file: string, onRecovery?: () => void): Promise<Project> {
+// The editor rename already has an in-memory reader in normalizeProject.
+// Persist it once without inventing a second project schema or modifying
+// current-format files. Templates and trashed nodes use the same reader.
+function needsEditorUpgrade(value: Project): boolean {
+  const legacy = (nodes: Project['nodes']) =>
+    Array.isArray(nodes) &&
+    nodes.some(node => node?.fluxProjectPath !== undefined && node.popProjectPath === undefined);
+  return (
+    legacy(value?.nodes) ||
+    [value?.templates, value?.trash].some(items => Array.isArray(items) && items.some(item => legacy(item?.nodes)))
+  );
+}
+
+function parseProject(raw: unknown): Project {
+  const value = normalizeProject(raw);
+  stripRetiredDirectorData(value);
+  assertProject(value);
+  return value;
+}
+
+export async function readProject(
+  file: string,
+  onRecovery?: () => void,
+  onLegacy?: (bytes: Buffer) => void,
+): Promise<Project> {
   for (const candidate of [file, `${file}.bak`]) {
     try {
       const stat = await fs.stat(candidate);
       if (stat.size > MAX_PROJECT_BYTES) throw new Error('项目文件超过 100 MiB');
-      const value: unknown = normalizeProject(JSON.parse(await fs.readFile(candidate, 'utf8')));
-      stripRetiredDirectorData(value);
-      assertProject(value);
+      const bytes = await fs.readFile(candidate);
+      const raw = JSON.parse(bytes.toString('utf8'));
+      const legacy = onLegacy && needsEditorUpgrade(raw);
+      const value = parseProject(raw);
       if (candidate !== file) onRecovery?.();
+      else if (legacy) onLegacy(bytes);
       return value;
     } catch (error) {
       if (candidate.endsWith('.bak')) throw new Error(`项目及备份无法读取：${(error as Error).message}`);
     }
   }
   throw new Error('项目无法读取');
+}
+
+/** Publish a separate inode without replacing an earlier original. On a
+ * restart after the backup but before the commit, verify and reuse it. */
+async function preserveLegacyProject(file: string, original: Buffer, id: string) {
+  const backup = file + '.pre-pop';
+  const temporary = backup + '.' + randomUUID() + '.tmp';
+  const handle = await fs.open(temporary, 'wx', 0o600);
+  try {
+    try {
+      await handle.writeFile(original);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    try {
+      await fs.link(temporary, backup);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+  } finally {
+    await fs.rm(temporary, { force: true });
+  }
+  await syncDirectory(path.dirname(file));
+  const stat = await fs.lstat(backup);
+  const primary = await fs.stat(file);
+  if (!stat.isFile() || stat.size !== original.length || (stat.dev === primary.dev && stat.ino === primary.ino))
+    throw new Error('旧项目备份不可独立读取');
+  const bytes = await fs.readFile(backup);
+  if (!bytes.equals(original) || parseProject(JSON.parse(bytes.toString('utf8'))).id !== id)
+    throw new Error('旧项目备份校验失败');
 }
 
 // Navigation is persisted independently; document undo must never rewind the camera.
@@ -172,6 +230,8 @@ export function assertNoActiveProjectGeneration(project: Project): void {
 
 export class ProjectStore {
   readonly assetDirectory: string;
+
+  readonly runtimes = ProjectRuntimeRegistry.forStore(this);
 
   private projects = new Map<string, Project>();
 
@@ -219,6 +279,7 @@ export class ProjectStore {
     if (selection && selection.currentId !== id) {
       this.selectionNavigationTokens.set(selection, Symbol('canvas-navigation'));
       selection.currentId = id;
+      this.runtimes.selectionChanged(selection);
     }
     if (this.defaultCurrentId !== id) this.defaultNavigationToken = Symbol('canvas-navigation');
     this.defaultCurrentId = id;
@@ -335,6 +396,7 @@ export class ProjectStore {
   }
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    this.runtimes.assertOutsideCleanup();
     const next = this.queue.then(operation);
     this.queue = next.catch(() => undefined);
     return next;
@@ -403,16 +465,26 @@ export class ProjectStore {
     const files = (await fs.readdir(path.join(this.root, 'projects'))).filter(f => f.endsWith('.json'));
     for (const file of files) {
       try {
-        let p = await readProject(path.join(this.root, 'projects', file), () =>
-          this.recoveryWarnings.push(`${file} 的主文件损坏，已恢复上一个备份。`),
+        let original: Buffer | undefined;
+        let recovered = false;
+        let p = await readProject(
+          path.join(this.root, 'projects', file),
+          () => {
+            recovered = true;
+            this.recoveryWarnings.push(`${file} 的主文件损坏，已恢复上一个备份。`);
+          },
+          bytes => {
+            original = bytes;
+          },
         );
         if (file !== `${p.id}.json`) throw new Error('项目文件名与 ID 不一致');
         this.persistedRevisions.set(p.id, p.revision);
         p = await this.readSavedViewport(p);
         this.assertCompatibleAssets(p);
+        if (original) await preserveLegacyProject(this.file(p.id), original, p.id);
         const interrupted = p.tasks.some(t => t.status === 'running' || t.status === 'queued');
+        const previous = p;
         if (interrupted) {
-          const previous = p;
           p = {
             ...p,
             revision: p.revision + 1,
@@ -428,8 +500,8 @@ export class ProjectStore {
                 : t,
             ),
           };
-          await this.persistProject(p, { backupValue: previous });
         }
+        if (interrupted || original) await this.persistProject(p, { backupValue: recovered ? undefined : previous });
         this.projects.set(p.id, p);
       } catch (error) {
         this.recoveryWarnings.push(`${file} 未能载入（${(error as Error).message}）；原文件已保留，未覆盖。`);
@@ -528,6 +600,7 @@ export class ProjectStore {
   }
 
   queryMetadata(id: string): Pick<Project, 'id' | 'revision'> {
+    if (this.recycling.has(id)) throw new Error('项目正在移到回收站，请稍后重试');
     const p = this.projects.get(id);
     if (!p) throw new Error('项目不存在');
     return { id: p.id, revision: p.revision };
@@ -679,7 +752,9 @@ export class ProjectStore {
         await this.persistProject(project, { backupValue: project });
         await fs.rename(this.file(id), destination); // Deletion commit point.
         this.projects.delete(id);
+        this.runtimes.invalidate(id);
         this.histories.delete(id);
+        this.historyRevisions.delete(id);
         this.persistedRevisions.delete(id);
         if (this.currentId === id) this.currentId = this.projects.keys().next().value ?? '';
         try {
@@ -782,49 +857,66 @@ export class ProjectStore {
     onCommit?: () => void,
     mode: 'document' | 'viewport' | 'derived' = 'document',
   ): Promise<Project> {
+    // Capture identity before queuing. An old request behind trash + restore
+    // must never apply to the replacement, even if it has the same project ID.
+    const instanceId = this.runtimes.instanceId(id);
     return this.enqueue(async () => {
-      // A viewport operation reads the stored (already validated) project and
-      // must return it unchanged except for viewport/revision/updatedAt.
-      const stored = this.projects.get(id);
-      if (mode === 'viewport' && !stored) throw new Error('项目不存在');
-      const current = mode === 'viewport' ? stored! : this.get(id);
-      let next: Project;
+      const writer = await this.runtimes.acquire(id, 'writer', instanceId);
       try {
-        next = operation(current);
-        if (mode === 'viewport') assertViewportOnly(current, next);
-        else assertProject(next);
-        if (next !== current && next.id !== id) throw new Error('项目 ID 不可更改');
-        if (next !== current && mode !== 'viewport') this.assertCompatibleAssets(next, id, current.assets);
-      } catch (error) {
-        // Rejected before persistence: the stored project is unchanged.
-        throw notCommitted(error);
+        return await this.commitUpdate(id, operation, onCommit, mode);
+      } finally {
+        writer.release();
       }
-      if (next === current) return structuredClone(current);
-      if (mode === 'derived' && !this.historyRevisions.has(id))
-        this.historyRevisions.set(id, this.persistedRevisions.get(id)!);
-      if (mode === 'viewport') await this.persistViewport(next);
-      else await this.persistProject(next, { backupValue: current });
-      if (mode === 'document') this.historyRevisions.set(id, next.revision);
-      const counter = this.commitCounters.getStore();
-      if (counter) counter.commits++;
-      this.projects.set(id, next);
-      onCommit?.();
-      if (mode !== 'viewport') {
-        for (const listener of this.commitListeners) {
-          try {
-            listener(next);
-          } catch {
-            console.warn('ProjectStore: query index notification failed');
-          }
-        }
-        await this.clearCommittedAssetMarkers(
-          Object.values(next.assets).filter(asset => current.assets[asset.id]?.path !== asset.path),
-        );
-        this.notifyProject(this.onProjectChange, next);
-        if (id === this.currentId) this.notifyProject(this.onChange, next);
-      }
-      return structuredClone(next);
     });
+  }
+
+  private async commitUpdate(
+    id: string,
+    operation: (p: Project) => Project,
+    onCommit: (() => void) | undefined,
+    mode: 'document' | 'viewport' | 'derived',
+  ): Promise<Project> {
+    // A viewport operation reads the stored (already validated) project and
+    // must return it unchanged except for viewport/revision/updatedAt.
+    const stored = this.projects.get(id);
+    if (mode === 'viewport' && !stored) throw new Error('项目不存在');
+    const current = mode === 'viewport' ? stored! : this.get(id);
+    let next: Project;
+    try {
+      next = operation(current);
+      if (mode === 'viewport') assertViewportOnly(current, next);
+      else assertProject(next);
+      if (next !== current && next.id !== id) throw new Error('项目 ID 不可更改');
+      if (next !== current && mode !== 'viewport') this.assertCompatibleAssets(next, id, current.assets);
+    } catch (error) {
+      // Rejected before persistence: the stored project is unchanged.
+      throw notCommitted(error);
+    }
+    if (next === current) return structuredClone(current);
+    if (mode === 'derived' && !this.historyRevisions.has(id))
+      this.historyRevisions.set(id, this.persistedRevisions.get(id)!);
+    if (mode === 'viewport') await this.persistViewport(next);
+    else await this.persistProject(next, { backupValue: current });
+    if (mode === 'document') this.historyRevisions.set(id, next.revision);
+    const counter = this.commitCounters.getStore();
+    if (counter) counter.commits++;
+    this.projects.set(id, next);
+    onCommit?.();
+    if (mode !== 'viewport') {
+      for (const listener of this.commitListeners) {
+        try {
+          listener(next);
+        } catch {
+          console.warn('ProjectStore: query index notification failed');
+        }
+      }
+      await this.clearCommittedAssetMarkers(
+        Object.values(next.assets).filter(asset => current.assets[asset.id]?.path !== asset.path),
+      );
+      this.notifyProject(this.onProjectChange, next);
+      if (id === this.currentId) this.notifyProject(this.onChange, next);
+    }
+    return structuredClone(next);
   }
 
   async updateDocument(id: string, operation: (p: Project) => Project): Promise<Project> {
@@ -922,6 +1014,7 @@ export class ProjectStore {
   }
 
   async flush(): Promise<void> {
+    this.runtimes.assertOutsideCleanup();
     await this.queue;
   }
 }

@@ -175,11 +175,14 @@ globalThis.installRoutingObserver = ({
   const initialize = ProjectStore.prototype.initialize;
   ProjectStore.prototype.initialize = async function (...args) {
     const result = await initialize.apply(this, args);
-    this.subscribeCommitted(p => log('commit', { projectId: p.id, revision: p.revision }));
+    this.subscribeCommitted(p =>
+      log('commit', { projectId: p.id, revision: p.revision, holders: this.runtimes?.inspect(p.id).holders }),
+    );
     return result;
   };
   globalThis.routing = {
     events,
+    holders: ids => ids.map(id => store().runtimes.inspect(id).holders),
     until,
     running: id => chats().isRunning(id),
     release: id => {

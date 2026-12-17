@@ -159,6 +159,11 @@ async function checkDesktop(spec, root, { app, page, raw, call, prompts, events,
   await page.evaluate(() => window.studio.newProject('B'));
   const Y = await setup('B');
   const pair = [X, Y];
+  const holders = () =>
+    app.evaluate(
+      (_, ids) => globalThis.routing.holders(ids),
+      pair.map(p => p.projectId),
+    );
   const role = id => (id === X.projectId ? 'X' : id === Y.projectId ? 'Y' : id);
   const snapshot = async p => read(path.join(root, 'projects', p.projectId + '.json'));
   const before = await Promise.all(pair.map(snapshot));
@@ -178,6 +183,10 @@ async function checkDesktop(spec, root, { app, page, raw, call, prompts, events,
   assert.equal(saved[1].nodes[0].text, 'B1');
   assert.equal(await current(), Y.projectId);
   const initial = await events();
+  const atGate = await holders();
+  const windows = usage => usage.map(owners => owners.filter(owner => owner === 'window').length);
+  assert.deepEqual(windows(atGate), [0, 1]);
+  for (const e of initial.filter(e => e.type === 'commit')) assert.ok(e.holders.includes('writer'));
   assert.deepEqual(
     initial.filter(e => e.type === 'selection').map(e => role(e.projectId)),
     ['X', 'Y'],
@@ -422,6 +431,8 @@ async function checkDesktop(spec, root, { app, page, raw, call, prompts, events,
   assert.equal(all.filter(e => e.type === 'window').length, 1);
   assert.equal(all.filter(e => e.type === 'nativeFocus').length, 0);
   const explicit = ['show', 'focus'].includes(variant);
+  const atEnd = await holders();
+  assert.deepEqual(windows(atEnd), explicit ? [1, 0] : [0, 1]);
   if (!explicit) assert.equal(grantRefreshes, 0);
   else
     assert.deepEqual(
@@ -444,7 +455,20 @@ async function checkDesktop(spec, root, { app, page, raw, call, prompts, events,
   const probes = [before, saved, after].map(stage =>
     stage.map(p => ({ projectId: p.id, revision: p.revision, text: p.nodes[0].text })),
   );
-  console.log(JSON.stringify({ id: spec.id, pid, port, observations, facts, probes, setupEnd: initial.length, all }));
+  console.log(
+    JSON.stringify({
+      id: spec.id,
+      pid,
+      port,
+      observations,
+      facts,
+      probes,
+      atGate,
+      atEnd,
+      setupEnd: initial.length,
+      all,
+    }),
+  );
 }
 
 await mkdir('.local-data', { recursive: true });

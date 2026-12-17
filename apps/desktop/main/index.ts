@@ -474,6 +474,13 @@ const directorContexts = new Map<
 >();
 installIpcMirror();
 const windows = new Map<BrowserWindow, { currentId: string; desktopId: string }>();
+
+function registerProjectWindow(win: BrowserWindow, currentId: string, desktopId: string) {
+  const selection = { currentId, desktopId };
+  windows.set(win, selection);
+  win.once('closed', store.runtimes.attachWindow(selection));
+}
+
 /** Hidden stand-ins for browser tabs of the canvas (see canvas-web-session.ts); never shown, never the "last window". */
 const webShadows = new Set<BrowserWindow>();
 /** Edit node a desktop window has open or was asked to open, by desktop and project; a browser tab of that canvas reads it on load. */
@@ -1285,7 +1292,7 @@ async function createWebShadowWindow(projectId: string): Promise<BrowserWindow> 
   });
   await shadow.loadURL('about:blank');
   webShadows.add(shadow);
-  windows.set(shadow, { currentId: projectId, desktopId });
+  registerProjectWindow(shadow, projectId, desktopId);
   shadow.once('closed', () => {
     webShadows.delete(shadow);
     windows.delete(shadow);
@@ -1469,7 +1476,7 @@ async function createStudioWindowForProject(
   target.webContents.on('did-finish-load', publishDesktops);
   target.webContents.on('will-navigate', event => event.preventDefault());
 
-  windows.set(target, { currentId: projectId, desktopId: desktop.id });
+  registerProjectWindow(target, projectId, desktop.id);
   publishDesktops();
   primaryWindow ??= target;
   const coordinator = new CloseCoordinator({
@@ -2901,7 +2908,7 @@ async function initialize(): Promise<void> {
       });
       (webpageCards ??= createCanvasHtmlCards(dataRoot)).attachOwner(target.webContents, () => {});
       webShadows.add(target);
-      windows.set(target, { currentId: projectId, desktopId });
+      registerProjectWindow(target, projectId, desktopId);
       if (process.platform === 'win32') {
         target.webContents.setFrameRate(60);
         target.webContents.on('paint', () => {});
@@ -4245,8 +4252,10 @@ async function initialize(): Promise<void> {
       });
   };
   register('loadProject', async () => {
+    const selection = windows.get(getWindow());
+    if (!selection) throw new Error('画布窗口已关闭');
     await store.flush();
-    return store.current;
+    return store.runtimes.readWindow(selection);
   });
   register('claimEmptyCanvasSuggestion', () => store.claimEmptyCanvasSuggestion());
   register('getRemoteEditAllowed', (projectId: string) => store.remoteEditAllowed(projectId));
@@ -5546,6 +5555,7 @@ async function initialize(): Promise<void> {
         await canvasTools.closeBrowser();
         await Promise.allSettled([jobs.dispose(), nativeOperations.waitForPending()]);
         await store.flush();
+        await store.runtimes.close();
         videoEditor?.stop();
         await filmHost.stop().catch(() => undefined);
         for (const request of closeRequests.values()) request.resolve(false);
