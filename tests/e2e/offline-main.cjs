@@ -5,7 +5,22 @@ const { readFileSync, writeFileSync } = require('node:fs');
 const assert = require('node:assert/strict');
 const root = process.env.STUDIO_DATA_DIR;
 app.setAppPath(process.cwd());
+assert.ok(path.isAbsolute(root) && !app.isPackaged);
+assert.equal(process.env.OPENKINO_E2E_SESSION_FILE, path.join(root, 'session.json'));
+assert.equal(
+  JSON.parse(readFileSync(process.env.OPENKINO_E2E_SESSION_FILE, 'utf8')).access_token,
+  'offline-test-token',
+);
 app.setPath('appData', root);
+const lock = app.requestSingleInstanceLock.bind(app);
+app.requestSingleInstanceLock = (...args) => {
+  // Fail before Chromium can forward a launch to any other profile.
+  assert.equal(app.getPath('userData'), path.join(root, 'electron'));
+  return lock(...args);
+};
+process.env.OPENKINO_DESKTOP_DISABLE_AUTO_REGISTER = '1';
+require('electron').Notification.isSupported = () => false;
+
 app.focus = app.show = BrowserWindow.prototype.focus = BrowserWindow.prototype.moveTop = () => {};
 BrowserWindow.prototype.show = BrowserWindow.prototype.showInactive;
 safeStorage.isEncryptionAvailable = () => false;
@@ -79,4 +94,11 @@ ipcMain.handle = (channel, handler) =>
     if (channel === 'agent:invoke' && request.method === 'agentDefaults' && request.source !== 'cloud') return {};
     return handler(event, ...args);
   });
-require(path.resolve('dist-electron/main.cjs'));
+if (process.env.OPENKINO_TEST_NAVIGATION === '1') {
+  try {
+    require('../project-isolation/desktop-host.cjs');
+  } catch (error) {
+    console.error(error);
+    app.exit(1);
+  }
+} else require(path.resolve('dist-electron/main.cjs'));

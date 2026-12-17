@@ -502,8 +502,10 @@ function desktopSnapshot(target: BrowserWindow, projects = store.desktopSummarie
           projectId,
           projectName: project?.name ?? '项目不可用',
           windowId: live?.[0].id,
-          agentCount: bindings.filter(binding => binding.windowId === live?.[0].id && !isEventWaiterBinding(binding))
-            .length,
+          agentCount: bindings.filter(
+            binding =>
+              binding.windowId === live?.[0].id && binding.projectId === projectId && !isEventWaiterBinding(binding),
+          ).length,
           taskCount: project?.taskCount ?? 0,
         };
       })
@@ -1322,14 +1324,19 @@ let creatingMainWindow: Promise<BrowserWindow> | undefined;
 
 async function ensureMainWindow(
   projectId = store.currentId,
-  options: { deferRenderer?: boolean; background?: boolean } = {},
+  options: { deferRenderer?: boolean; background?: boolean; signal?: AbortSignal } = {},
 ): Promise<BrowserWindow> {
   store.snapshot(projectId);
   if (creatingMainWindow) await creatingMainWindow;
+  options.signal?.throwIfAborted();
   const existing = primaryWindow;
   if (existing) {
     if (windows.get(existing)!.currentId !== projectId)
-      await switchMainProject(existing, () => store.select(projectId));
+      await switchMainProject(existing, validate => {
+        validate();
+        options.signal?.throwIfAborted();
+        return store.select(projectId);
+      });
     if (!options.background && !hiddenAcceptance) {
       if (existing.isMinimized()) existing.restore();
       existing.show();
@@ -3339,7 +3346,84 @@ async function initialize(): Promise<void> {
   // binding resuming on another window of the same project is not re-asked.
   // Explicit user revocation or desktop_release ends this authorization.
   const approvedEdits = new Set<string>();
+  const externalSessionId = (projectId: string, access: 'read' | 'edit', clientId?: string) =>
+    `external-${access}-${projectId}${clientId ? `-${clientId}` : ''}`;
   const pairedClient = (clientName?: string) => isPairedClient(root, clientName);
+  const authorizeWindowEdit = async (
+    win: BrowserWindow,
+    {
+      projectId,
+      clientId,
+      clientName,
+      access,
+    }: { projectId: string; clientId?: string; clientName?: string; access: 'read' | 'edit' },
+    valid: () => boolean,
+    requestSignal?: AbortSignal,
+  ) => {
+    const selection = windows.get(win)!;
+    const windowId = win.id;
+    if (!valid()) throw new ToolRecoveryError('BINDING_REVOKED', '画布窗口已变化');
+    if (
+      access === 'edit' &&
+      !store.remoteEditAllowed(projectId) &&
+      !(
+        clientId &&
+        (approvedEdits.has(`${clientId}:${projectId}`) || clientId === process.env.STUDIO_TEST_APPROVE_CLIENT_ID)
+      ) &&
+      !(await pairedClient(clientName))
+    ) {
+      const lifetime = new AbortController();
+      const signal = AbortSignal.any([lifetime.signal, externalControlLifetime.signal]);
+      const closed = () => lifetime.abort();
+      win.once('closed', closed);
+      try {
+        await externalEditApprovals.request(
+          {
+            windowId,
+            projectId,
+            clientId,
+            clientName,
+            projectName: store.get(projectId).name,
+            desktopName: desktopLabel(desktops.get(selection.desktopId), locale()),
+          },
+          async approvalSignal => {
+            approvalSignal.throwIfAborted();
+            const projectName = store.get(projectId).name;
+            const desktop = desktops.get(selection.desktopId);
+            const currentLocale = locale();
+            const options = externalEditApprovalOptions(clientName, projectName, desktopLabel(desktop, currentLocale));
+            if (win.isVisible()) {
+              return nativeOperations.confirm(() =>
+                dialog.showMessageBox(win, {
+                  ...options,
+                  signal: approvalSignal,
+                  message: desktopMessage(currentLocale, 'native.externalEdit.message', {
+                    clientName: clientName || desktopMessage(currentLocale, 'native.externalEdit.anonymousClient'),
+                    projectName,
+                  }),
+                  detail: desktopMessage(currentLocale, 'native.externalEdit.detail', {
+                    desktopName: desktopLabel(desktop, currentLocale),
+                  }),
+                  buttons: [
+                    desktopMessage(currentLocale, 'desktop.cancel'),
+                    desktopMessage(currentLocale, 'native.externalEdit.confirm'),
+                  ],
+                }),
+              );
+            }
+            return {
+              response: (await confirmInClient(options.message, options.detail, '允许编辑', approvalSignal)) ? 1 : 0,
+            };
+          },
+          valid,
+          requestSignal ? AbortSignal.any([signal, requestSignal]) : signal,
+        );
+      } finally {
+        win.removeListener('closed', closed);
+      }
+      if (clientId) approvedEdits.add(`${clientId}:${projectId}`);
+    }
+  };
   const internalBridgeToken = Symbol('headless');
   const internalBridgeLifetime = new AbortController();
   const createControl = (internalScope?: { projectId: string; chatId: string }) => {
@@ -3384,7 +3468,57 @@ async function initialize(): Promise<void> {
                     : await canvasLocalView.webUrl(projectId, bindingId, valid),
               };
             },
-            openProject: async projectId => (await ensureMainWindow(projectId)).id,
+            authorizeNavigation: async (target, signal) => {
+              if (!store.list().some(p => p.id === target.projectId))
+                throw new ToolRecoveryError('PROJECT_NOT_OPEN', 'Project unavailable.');
+              store.snapshot(target.projectId);
+              const win = target.windowId
+                ? desktopWindows().find(([w]) => w.id === target.windowId)?.[0]
+                : primaryWindow;
+              if (!win) {
+                // Never create a window as a way to solicit edit authorization.
+                if (target.access === 'edit' && !store.remoteEditAllowed(target.projectId))
+                  throw new ToolRecoveryError(
+                    'PERMISSION_DENIED',
+                    'Open the project in OpenKino before requesting edit access.',
+                  );
+                return;
+              }
+              const selection = windows.get(win)!;
+              const token = store.withSelection(selection, () => store.navigationToken);
+              const valid = () =>
+                !quitting &&
+                !nativeOperations.finishing &&
+                !signal?.aborted &&
+                !win.isDestroyed() &&
+                !externalControlLifetime.signal.aborted &&
+                store.withSelection(selection, () => store.navigationToken) === token;
+              await authorizeWindowEdit(win, target, valid, signal);
+              if (!valid()) throw new ToolRecoveryError('BINDING_REVOKED', '画布窗口已变化');
+            },
+            openProject: async (projectId, navigation, windowId, signal) => {
+              const win = windowId
+                ? desktopWindows().find(([w]) => w.id === windowId)?.[0]
+                : await ensureMainWindow(projectId, { background: true, signal });
+              signal?.throwIfAborted();
+              if (!win || win.isDestroyed() || windows.get(win)?.currentId !== projectId)
+                throw new ToolRecoveryError('PROJECT_NOT_OPEN', 'The requested window changed.');
+              if (!hiddenAcceptance) {
+                if (navigation === 'focus') {
+                  if (win.isMinimized()) win.restore();
+                  win.show();
+                  win.focus();
+                } else win.showInactive();
+              }
+              return win.id;
+            },
+            backgroundProgress: (info, args, signal) =>
+              canvasTools.backgroundProgress(
+                externalSessionId(info.projectId, info.access, info.clientId),
+                info.projectId,
+                args,
+                signal,
+              ),
           }),
       changed: () => queueMicrotask(publishDesktops),
       activity: internalScope
@@ -3396,7 +3530,8 @@ async function initialize(): Promise<void> {
             videoEditor?.agentActivity(win, event);
           },
       released: binding => {
-        if (binding.clientId) approvedEdits.delete(`${binding.clientId}:${binding.projectId}`);
+        if (binding.clientId && binding.access === 'edit')
+          approvedEdits.delete(`${binding.clientId}:${binding.projectId}`);
       },
       windows: () =>
         desktopWindows()
@@ -3416,7 +3551,7 @@ async function initialize(): Promise<void> {
             fullScreen: win.isFullScreen(),
             bounds: win.getBounds(),
           })),
-      connect: async ({ windowId, projectId, access, clientId, clientName }, requestSignal) => {
+      connect: async ({ windowId, projectId, access, clientId, clientName }, requestSignal, navigationApproved) => {
         if (internalScope && projectId !== internalScope.projectId) throw new Error('内置 Agent 不能连接其他画布');
         if (windowId === 0) {
           if (internalScope && !headlessStartup)
@@ -3446,7 +3581,7 @@ async function initialize(): Promise<void> {
               throw new Error('用户未批准编辑项目');
             if (clientId) approvedEdits.add(approvalKey);
           }
-          const sessionId = `external-${access}-${projectId}${clientId ? `-${clientId}` : ''}`;
+          const sessionId = externalSessionId(projectId, access, clientId);
           const grant = defaultCanvasGrant(projectId, access);
           grant.generation.image = access === 'edit';
           grant.generation.video = access === 'edit';
@@ -3547,74 +3682,15 @@ async function initialize(): Promise<void> {
                   : run(() => store.navigationToken) !== navigation
                     ? '原窗口切换过项目后又打开了此项目，旧绑定按设计失效'
                     : undefined;
-        if (
-          access === 'edit' &&
-          !internalScope &&
-          !store.remoteEditAllowed(projectId) &&
-          !(
-            clientId &&
-            (approvedEdits.has(`${clientId}:${projectId}`) || clientId === process.env.STUDIO_TEST_APPROVE_CLIENT_ID)
-          ) &&
-          !(await pairedClient(clientName))
-        ) {
-          const closed = () => lifetime.abort();
-          win.once('closed', closed);
-          try {
-            await externalEditApprovals.request(
-              {
-                windowId,
-                projectId,
-                clientId,
-                clientName,
-                projectName: store.get(projectId).name,
-                desktopName: desktopLabel(desktops.get(selection.desktopId), locale()),
-              },
-              async approvalSignal => {
-                approvalSignal.throwIfAborted();
-                const projectName = store.get(projectId).name;
-                const desktop = desktops.get(selection.desktopId);
-                const currentLocale = locale();
-                const options = externalEditApprovalOptions(
-                  clientName,
-                  projectName,
-                  desktopLabel(desktop, currentLocale),
-                );
-                if (win.isVisible()) {
-                  return nativeOperations.confirm(() =>
-                    dialog.showMessageBox(win, {
-                      ...options,
-                      signal: approvalSignal,
-                      message: desktopMessage(currentLocale, 'native.externalEdit.message', {
-                        clientName: clientName || desktopMessage(currentLocale, 'native.externalEdit.anonymousClient'),
-                        projectName,
-                      }),
-                      detail: desktopMessage(currentLocale, 'native.externalEdit.detail', {
-                        desktopName: desktopLabel(desktop, currentLocale),
-                      }),
-                      buttons: [
-                        desktopMessage(currentLocale, 'desktop.cancel'),
-                        desktopMessage(currentLocale, 'native.externalEdit.confirm'),
-                      ],
-                    }),
-                  );
-                }
-                return {
-                  response: (await confirmInClient(options.message, options.detail, '允许编辑', approvalSignal))
-                    ? 1
-                    : 0,
-                };
-              },
-              valid,
-              requestSignal ? AbortSignal.any([signal, requestSignal]) : signal,
-            );
-          } finally {
-            win.removeListener('closed', closed);
-          }
-          if (clientId) approvedEdits.add(`${clientId}:${projectId}`);
-        }
+        if (!internalScope && !navigationApproved)
+          await authorizeWindowEdit(win, { projectId, clientId, clientName, access }, valid, requestSignal);
+        requestSignal?.throwIfAborted();
+        if (!valid()) throw new ToolRecoveryError('BINDING_REVOKED', '画布窗口已变化');
         // Keep the existing receipt identity: reconnecting must still find past
         // operations, especially submissions whose provider result is uncertain.
-        const sessionId = `${internalScope ? 'internal' : 'external'}-${access}-${projectId}${clientId ? `-${clientId}` : ''}`;
+        const sessionId = internalScope
+          ? `internal-${access}-${projectId}-${clientId}`
+          : externalSessionId(projectId, access, clientId);
         const grant = defaultCanvasGrant(projectId, access);
         grant.generation.image = access === 'edit';
         grant.generation.video = access === 'edit';
@@ -4397,7 +4473,12 @@ async function initialize(): Promise<void> {
           }
         : undefined,
     );
-    if (deleted && typeof id === 'string') appBrowser?.closeProject(id);
+    if (deleted && typeof id === 'string') {
+      for (const binding of externalControl?.snapshot().bindings ?? [])
+        if (binding.projectId === id) externalControl?.revoke(binding.bindingId);
+      for (const key of approvedEdits) if (key.endsWith(':' + id)) approvedEdits.delete(key);
+      appBrowser?.closeProject(id);
+    }
     return deleted;
   });
   register('restoreProject', (id: unknown) => {

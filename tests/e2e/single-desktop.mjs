@@ -13,7 +13,12 @@ const root = await mkdtemp(path.resolve('.local-data/single-window-'));
 const session = path.join(root, 'session.json');
 await writeFile(session, JSON.stringify({ access_token: 'offline-test-token' }));
 const env = {
-  ...process.env,
+  PATH: process.env.PATH,
+  HOME: root,
+  USERPROFILE: root,
+  TMPDIR: root,
+  OPENKINO_TEST_NAVIGATION: '1',
+  OPENKINO_DESKTOP_DISABLE_AUTO_REGISTER: '1',
   STUDIO_HIDDEN_ACCEPTANCE: '1',
   STUDIO_EXTERNAL_CONTROL: '1',
   STUDIO_DATA_DIR: root,
@@ -88,7 +93,12 @@ await run(async (page, checkWindow, app) => {
     expect(await current()).toBe(b.id);
   }
   console.log('PASS migration and ten second launches');
-  const { bindingId } = await call('target_project', { projectId: a.id, access: 'edit', clientId: randomUUID() });
+  const { bindingId } = await call('target_project', {
+    projectId: a.id,
+    navigation: 'show',
+    access: 'edit',
+    clientId: randomUUID(),
+  });
   expect(await current()).toBe(a.id);
   expect((await call('canvas_get_context', { bindingId, overview: true })).projectId).toBe(a.id);
   await call('canvas_create_node', { bindingId, operationId: randomUUID(), kind: 'text', title: 'QA', text: 'Local' });

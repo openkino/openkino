@@ -935,13 +935,16 @@ export function createAgentChatService({
         return result;
       },
       /** Returns once the turn ends, starts waiting on the user, or the timeout passes. */
-      async wait(projectId: string, chatId: string, timeoutMs: number, signal?: AbortSignal) {
+      async wait(projectId: string, chatId: string, timeoutMs: number, signal?: AbortSignal, observeOnly = false) {
+        signal?.throwIfAborted();
         await chatIn(projectId, chatId);
+        signal?.throwIfAborted();
         const until = Date.now() + timeoutMs;
         let seen = versions.get(chatId) ?? 0;
         let state = await stateOf(projectId, chatId);
         while (true) {
           if (state.status === 'waiting_user') {
+            if (observeOnly) break;
             // Each waiting stretch is reported once; a later wait blocks until the user answers.
             const episode = waitingEpisodes.get(chatId)!;
             if (reportedEpisodes.get(chatId) !== episode) {
@@ -951,6 +954,7 @@ export function createAgentChatService({
           } else if (state.status !== 'running') break;
           if (Date.now() >= until || signal?.aborted) break;
           await nextChange(chatId, seen, until, signal);
+          signal?.throwIfAborted();
           seen = versions.get(chatId) ?? 0;
           state = await stateOf(projectId, chatId);
         }

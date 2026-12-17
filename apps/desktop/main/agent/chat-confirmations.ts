@@ -37,7 +37,9 @@ export function createChatConfirmations(ttlMs = 300_000, now = Date.now) {
             },
             signal,
           );
-          if (result.action === 'accept' && result.content?.allow === true) return true;
+          // An explicit decision must not turn into a second confirmation path.
+          if (result.action === 'decline' || result.action === 'cancel') return false;
+          if (result.action === 'accept') return result.content?.allow === true;
         } catch {
           // Elicitation is an external-client boundary; failed forms use explicit chat consent.
           signal.throwIfAborted();

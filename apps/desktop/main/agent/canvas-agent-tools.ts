@@ -2039,11 +2039,7 @@ export class CanvasAgentTools {
     const args = z.object({ projectId: id, operationId: id }).strict().parse(input);
     if (this.options.store.currentId !== args.projectId) throw Error('画布已切换，请返回原项目核对保存结果');
     const receipt = await this.receipt(
-      this.path(
-        { id: `native-cutout-${owner}` },
-        { projectId: args.projectId } as CanvasAgentContext,
-        args.operationId,
-      ),
+      this.path({ id: `native-cutout-${owner}` }, { projectId: args.projectId }, args.operationId),
     );
     return receipt
       ? {
@@ -2221,7 +2217,7 @@ export class CanvasAgentTools {
     const receipt = await this.receipt(
       this.path(
         { id: `native-annotation-${hash([args.projectId, args.nodeId])}` },
-        { projectId: args.projectId } as CanvasAgentContext,
+        { projectId: args.projectId },
         args.operationId,
       ),
     );
@@ -2307,11 +2303,7 @@ export class CanvasAgentTools {
     const args = desktopLocalMediaSchema.pick({ projectId: true, operationId: true }).parse(input);
     if (this.options.store.currentId !== args.projectId) throw Error('请返回原画布核对结果');
     const receipt = await this.receipt(
-      this.path(
-        { id: `native-local-media-${owner}` },
-        { projectId: args.projectId } as CanvasAgentContext,
-        args.operationId,
-      ),
+      this.path({ id: `native-local-media-${owner}` }, { projectId: args.projectId }, args.operationId),
     );
     const result = receipt?.result as { nodeIds?: string[]; localProcessing?: unknown } | undefined;
     return receipt
@@ -2382,11 +2374,7 @@ export class CanvasAgentTools {
     const args = z.object({ projectId: id, operationId: id }).strict().parse(input);
     if (this.options.store.currentId !== args.projectId) throw Error('请返回原画布核对增强结果');
     const receipt = await this.receipt(
-      this.path(
-        { id: `native-enhance-${owner}` },
-        { projectId: args.projectId } as CanvasAgentContext,
-        args.operationId,
-      ),
+      this.path({ id: `native-enhance-${owner}` }, { projectId: args.projectId }, args.operationId),
     );
     return receipt
       ? {
@@ -3465,8 +3453,64 @@ export class CanvasAgentTools {
     return args;
   }
 
-  private path(session: CanvasToolSession, context: CanvasAgentContext, operationId: string) {
+  private path(
+    session: Pick<CanvasToolSession, 'id'>,
+    context: Pick<CanvasAgentContext, 'projectId'>,
+    operationId: string,
+  ) {
     return join(this.options.receiptRoot, hash([session.id, context.projectId, operationId]) + '.json');
+  }
+
+  /** Restricted observer for a dormant external binding. Never opens a tool
+   * session or returns the receipt's input, authorization or result payload. */
+  async backgroundProgress(sessionId: string, projectId: string, args: Record<string, unknown>, signal: AbortSignal) {
+    const validate = () => {
+      signal?.throwIfAborted();
+      this.options.store.snapshot(projectId);
+    };
+    validate();
+    if ('operationId' in args) {
+      const { operationId } = z.object({ operationId: id }).strict().parse(args);
+      const receipt = await this.receipt(this.path({ id: sessionId }, { projectId }, operationId));
+      validate();
+      return { projectId, operationId, state: receipt?.state ?? 'not_found', taskId: receipt?.taskId };
+    }
+    if ('types' in args || 'afterSeq' in args) {
+      const query = canvasWaitEventsSchema.parse(args);
+      if (!query.taskIds) throw new Error('Background events require task IDs');
+      const batch = await this.taskEvents.wait(projectId, query, signal, validate);
+      return { ...batch, events: batch.events.map(({ taskId, status, seq, type }) => ({ taskId, status, seq, type })) };
+    }
+    const query = canvasTasksSchema.parse(args);
+    if (query.action !== 'get') throw new Error('Background tracking only accepts get with task IDs');
+    const ids = query.taskIds ?? [query.taskId!];
+    const read = () =>
+      ids.map(id => {
+        const task = this.options.store.snapshot(projectId).tasks.find(t => t.id === id);
+        if (!task) throw new Error('Task not found in bound project');
+        return { id: task.id, status: task.status, progress: task.progress };
+      });
+    const initial = read();
+    if (query.waitMs && initial.some(t => ['queued', 'running', 'uploading'].includes(t.status))) {
+      await new Promise<void>(resolve => {
+        const done = () => {
+          clearTimeout(timer);
+          unsubscribe();
+          signal?.removeEventListener('abort', done);
+          resolve();
+        };
+        const timer = setTimeout(done, query.waitMs);
+        const unsubscribe = this.options.store.subscribeCommitted(p => {
+          if (p.id === projectId) done();
+        });
+        signal?.addEventListener('abort', done, { once: true });
+      });
+    }
+    validate();
+    const tasks = read();
+    return query.taskId
+      ? { projectId, ...tasks[0] }
+      : { projectId, tasks, changed: JSON.stringify(initial) !== JSON.stringify(tasks) };
   }
 
   private checkOutputPlacement(project: Project, output: z.infer<typeof outputPlacementSchema>) {
@@ -4950,12 +4994,15 @@ export class CanvasAgentTools {
         );
       }
       if (name === 'track_progress' && 'operationId' in args && !('action' in args)) {
+        const receipt = await this.receipt(this.path(session, context, args.operationId));
         return json(
-          (await this.receipt(this.path(session, context, args.operationId))) ?? {
-            state: 'not_found',
-            nextAction:
-              "For canvas_run_steps step operationIds, call canvas_run_steps with action='get' and the ORIGINAL runId (plus bindingId externally), then inspect items[].steps[]. For standalone operations, reconnect with the original clientId/project/access. not_found does not prove non-commit; do not resubmit.",
-          },
+          receipt
+            ? { ...receipt, projectId: context.projectId, operationId: args.operationId }
+            : {
+                state: 'not_found',
+                nextAction:
+                  "For canvas_run_steps step operationIds, call canvas_run_steps with action='get' and the ORIGINAL runId (plus bindingId externally), then inspect items[].steps[]. For standalone operations, reconnect with the original clientId/project/access. not_found does not prove non-commit; do not resubmit.",
+              },
         );
       }
       if (name === 'canvas_stage_assets') {

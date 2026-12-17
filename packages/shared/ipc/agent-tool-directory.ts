@@ -234,7 +234,7 @@ const entries: Record<string, [string, string, string[]]> = {
   ],
   target_project: [
     'connect',
-    'Bind one project (use list_projects first) and return a bindingId for later calls; access=edit asks the user once in OpenKino.',
+    'Bind a matching open project. Navigation defaults to none. Explicit show or focus requires authorization. Reuse bindingId for background status.',
     ['连接项目', '绑定项目', '编辑授权', 'connect', 'bind', 'project', 'access'],
   ],
   canvas_production_plan: [

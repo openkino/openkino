@@ -47,7 +47,7 @@ const recovery = {
   BINDING_REVOKED:
     'List desktops and rebind the explicit window/project with the original clientId. For an uncertain earlier write, inspect its original operationId before making another write.',
   PROJECT_NOT_OPEN:
-    'Nothing was executed. The bound project has no open OpenKino window; ask the user to open it, then call again with the same bindingId. The binding resumes on any window of that project without a new approval.',
+    'No matching window. Check list_projects and reuse the original bindingId for status. Only pass navigation=show or focus to target_project when the user requests it.',
   VERSION_CONFLICT:
     'Read the affected node versions or project revision again and replan against current content. Do not reconnect or overwrite newer edits.',
   PERMISSION_DENIED:

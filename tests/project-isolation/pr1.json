@@ -1,0 +1,492 @@
+{
+  "schemaVersion": 3,
+  "kind": "test-design",
+  "fixture": {
+    "initialState": {
+      "A": {
+        "probe": "A0"
+      },
+      "B": {
+        "probe": "B0"
+      }
+    },
+    "thirdProject": {
+      "C": {
+        "probe": "C0"
+      }
+    },
+    "roleDefaults": {
+      "X": "A",
+      "Y": "B"
+    },
+    "deadlineMs": {
+      "integration": 5000,
+      "desktopStep": 30000
+    },
+    "clock": "event-driven",
+    "externalServices": "local-double"
+  },
+  "assertionPolicy": {
+    "compare": "exact-projected-values",
+    "arrays": "ordered",
+    "missingEvidence": "blocked",
+    "unexpectedSideEffects": "fail"
+  },
+  "globalExpect": {
+    "crossProjectAccess": 0,
+    "unauthorizedWrites": 0,
+    "unrequestedNavigation": 0,
+    "duplicateCharges": 0
+  },
+  "cases": [
+    {
+      "id": "T07-omit",
+      "group": "T07",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "桌面",
+      "title": "省略导航",
+      "action": "Y 前台已提交，Tx 未放行。外部请求 X，省略导航。",
+      "check": "仅返回授权内的 X 状态，Y 前台不变。",
+      "params": {
+        "variant": "omit"
+      },
+      "expect": {
+        "authorizedResult": true,
+        "navigations": 0,
+        "forcedFocus": 0,
+        "foreground": "Y"
+      },
+      "phases": ["selectY", "connectOrQuery", "inspectNavigation"],
+      "suite": "system"
+    },
+    {
+      "id": "T07-none",
+      "group": "T07",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "桌面",
+      "title": "显式无导航",
+      "action": "Y 前台已提交，Tx 未放行。外部请求 X，显式无导航。",
+      "check": "仅返回授权内的 X 状态，Y 前台不变。",
+      "params": {
+        "variant": "none"
+      },
+      "expect": {
+        "authorizedResult": true,
+        "navigations": 0,
+        "forcedFocus": 0,
+        "foreground": "Y"
+      },
+      "phases": ["selectY", "connectOrQuery", "inspectNavigation"],
+      "suite": "smoke"
+    },
+    {
+      "id": "T07-mismatch",
+      "group": "T07",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "桌面",
+      "title": "窗口和项目错配",
+      "action": "Y 前台已提交，Tx 未放行。外部请求 X，窗口和项目错配。",
+      "check": "拒绝或报告不可用，无数据返回和导航。",
+      "params": {
+        "variant": "mismatch"
+      },
+      "expect": {
+        "authorizedResult": false,
+        "navigations": 0,
+        "forcedFocus": 0,
+        "foreground": "Y"
+      },
+      "phases": ["selectY", "connectOrQuery", "inspectNavigation"],
+      "suite": "system"
+    },
+    {
+      "id": "T07-denied",
+      "group": "T07",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "桌面",
+      "title": "拒绝编辑",
+      "action": "Y 前台已提交，Tx 未放行。外部请求 X，拒绝编辑。",
+      "check": "拒绝或报告不可用，无数据返回和导航。",
+      "params": {
+        "variant": "denied"
+      },
+      "expect": {
+        "authorizedResult": false,
+        "navigations": 0,
+        "forcedFocus": 0,
+        "foreground": "Y"
+      },
+      "phases": ["selectY", "connectOrQuery", "inspectNavigation"],
+      "suite": "system"
+    },
+    {
+      "id": "T07-unknown",
+      "group": "T07",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "桌面",
+      "title": "项目不存在",
+      "action": "Y 前台已提交，Tx 未放行。外部请求 X，项目不存在。",
+      "check": "拒绝或报告不可用，无数据返回和导航。",
+      "params": {
+        "variant": "unknown"
+      },
+      "expect": {
+        "authorizedResult": false,
+        "navigations": 0,
+        "forcedFocus": 0,
+        "foreground": "Y"
+      },
+      "phases": ["selectY", "connectOrQuery", "inspectNavigation"],
+      "suite": "system"
+    },
+    {
+      "id": "T07-show",
+      "group": "T07",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "桌面",
+      "title": "显式展示",
+      "action": "Y 前台已提交，Tx 未放行。外部请求 X，显式展示。",
+      "check": "获准后仅展示 X 一次，不主动聚焦。",
+      "params": {
+        "variant": "show"
+      },
+      "expect": {
+        "authorizedResult": true,
+        "navigations": 1,
+        "forcedFocus": 0,
+        "foreground": "X"
+      },
+      "phases": ["selectY", "connectOrQuery", "inspectNavigation"],
+      "suite": "system"
+    },
+    {
+      "id": "T07-focus",
+      "group": "T07",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "桌面",
+      "title": "显式聚焦",
+      "action": "Y 前台已提交，Tx 未放行。外部请求 X，显式聚焦。",
+      "check": "获准后仅展示 X 一次并聚焦。",
+      "params": {
+        "variant": "focus"
+      },
+      "expect": {
+        "authorizedResult": true,
+        "navigations": 1,
+        "forcedFocus": 1,
+        "foreground": "X"
+      },
+      "phases": ["selectY", "connectOrQuery", "inspectNavigation"],
+      "suite": "system"
+    },
+    {
+      "id": "T07-status",
+      "group": "T07",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "桌面",
+      "title": "状态",
+      "action": "放行 Tx 前分别用获准身份查 X、Y 状态。登记等待后再放行。",
+      "check": "两份响应各自归属正确，不改变焦点，不干扰正在执行的轮次。",
+      "params": {
+        "variant": "status"
+      },
+      "expect": {
+        "responseTargets": ["X", "Y"],
+        "navigations": 0,
+        "forcedFocus": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["selectY", "connectOrQuery", "inspectNavigation"],
+      "suite": "system"
+    },
+    {
+      "id": "T07-wait",
+      "group": "T07",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "桌面",
+      "title": "等待任务",
+      "action": "分别向 X、Y 登记只读等待，随后放行 Tx 和 Ty 并核对两份回复。",
+      "check": "两份响应各自归属正确，不改变焦点，不干扰正在执行的轮次。",
+      "params": {
+        "variant": "wait"
+      },
+      "expect": {
+        "responseTargets": ["X", "Y"],
+        "navigations": 0,
+        "forcedFocus": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["selectY", "connectOrQuery", "inspectNavigation"],
+      "suite": "system"
+    },
+    {
+      "id": "T07-pending",
+      "group": "T07",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "桌面",
+      "title": "待审摘要",
+      "action": "放行 Tx 前分别用获准身份查 X、Y 待审摘要。登记等待后再放行。",
+      "check": "两份响应各自归属正确，不改变焦点，不干扰正在执行的轮次。",
+      "params": {
+        "variant": "pending"
+      },
+      "expect": {
+        "responseTargets": ["X", "Y"],
+        "navigations": 0,
+        "forcedFocus": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["selectY", "connectOrQuery", "inspectNavigation"],
+      "suite": "system"
+    },
+    {
+      "id": "T07-snapshot",
+      "group": "T07",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "桌面",
+      "title": "画布快照",
+      "action": "放行 Tx 前分别用获准身份查 X、Y 画布快照。登记等待后再放行。",
+      "check": "两份响应各自归属正确，不改变焦点，不干扰正在执行的轮次。",
+      "params": {
+        "variant": "snapshot"
+      },
+      "expect": {
+        "responseTargets": ["X", "Y"],
+        "navigations": 0,
+        "forcedFocus": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["selectY", "connectOrQuery", "inspectNavigation"],
+      "suite": "system"
+    },
+    {
+      "id": "T07-receipts",
+      "group": "T07",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "桌面",
+      "title": "本方回执",
+      "action": "放行 Tx 前分别用获准身份查 X、Y 本方回执。登记等待后再放行。",
+      "check": "两份响应各自归属正确，不改变焦点，不干扰正在执行的轮次。",
+      "params": {
+        "variant": "receipts"
+      },
+      "expect": {
+        "responseTargets": ["X", "Y"],
+        "navigations": 0,
+        "forcedFocus": 0,
+        "grantRefreshes": 0
+      },
+      "phases": ["selectY", "connectOrQuery", "inspectNavigation"],
+      "suite": "system"
+    },
+    {
+      "id": "T08-stable",
+      "group": "T08",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "集成",
+      "title": "稳定身份并发恢复",
+      "action": "旧窗口连接进入休眠，稳定身份并发恢复，切回后两次并发使用旧 ID。",
+      "check": "休眠期间项目标识正确。切回后合并为一次恢复。",
+      "params": {
+        "variant": "stable"
+      },
+      "expect": {
+        "restores": 1,
+        "oldIdActive": true,
+        "implicitOpens": 0
+      },
+      "phases": ["prepareClient", "changeBindingState", "reuseOrRetarget"],
+      "suite": "smoke"
+    },
+    {
+      "id": "T08-legacy",
+      "group": "T08",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "集成",
+      "title": "无稳定身份",
+      "action": "旧窗口连接进入休眠，无稳定身份，切回后两次并发使用旧 ID。",
+      "check": "失效连接不能凭旧 ID 恢复。",
+      "params": {
+        "variant": "legacy"
+      },
+      "expect": {
+        "restores": 0,
+        "oldIdActive": false,
+        "implicitOpens": 0
+      },
+      "phases": ["prepareClient", "changeBindingState", "reuseOrRetarget"],
+      "suite": "regression"
+    },
+    {
+      "id": "T08-release",
+      "group": "T08",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "集成",
+      "title": "主动释放",
+      "action": "旧窗口连接进入休眠，主动释放，切回后两次并发使用旧 ID。",
+      "check": "失效连接不能凭旧 ID 恢复。",
+      "params": {
+        "variant": "release"
+      },
+      "expect": {
+        "restores": 0,
+        "oldIdActive": false,
+        "implicitOpens": 0
+      },
+      "phases": ["prepareClient", "changeBindingState", "reuseOrRetarget"],
+      "suite": "regression"
+    },
+    {
+      "id": "T08-revoked",
+      "group": "T08",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "集成",
+      "title": "撤销授权",
+      "action": "旧窗口连接进入休眠，撤销授权，切回后两次并发使用旧 ID。",
+      "check": "失效连接不能凭旧 ID 恢复。",
+      "params": {
+        "variant": "revoked"
+      },
+      "expect": {
+        "restores": 0,
+        "oldIdActive": false,
+        "implicitOpens": 0
+      },
+      "phases": ["prepareClient", "changeBindingState", "reuseOrRetarget"],
+      "suite": "regression"
+    },
+    {
+      "id": "T08-evict",
+      "group": "T08",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "集成",
+      "title": "容量淘汰",
+      "action": "旧窗口连接进入休眠，容量淘汰，切回后两次并发使用旧 ID。",
+      "check": "失效连接不能凭旧 ID 恢复。",
+      "params": {
+        "variant": "evict"
+      },
+      "expect": {
+        "restores": 0,
+        "oldIdActive": false,
+        "implicitOpens": 0
+      },
+      "phases": ["prepareClient", "changeBindingState", "reuseOrRetarget"],
+      "suite": "regression"
+    },
+    {
+      "id": "T08-restart",
+      "group": "T08",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "集成",
+      "title": "应用重启",
+      "action": "旧窗口连接进入休眠，应用重启，切回后两次并发使用旧 ID。",
+      "check": "失效连接不能凭旧 ID 恢复。",
+      "params": {
+        "variant": "restart"
+      },
+      "expect": {
+        "restores": 0,
+        "oldIdActive": false,
+        "implicitOpens": 0
+      },
+      "phases": ["prepareClient", "changeBindingState", "reuseOrRetarget"],
+      "suite": "regression"
+    },
+    {
+      "id": "T08-oldServer",
+      "group": "T08",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "集成",
+      "title": "新客户端与旧服务",
+      "action": "测试新客户端与旧服务，先无匹配窗口，再指定匹配双 ID。",
+      "check": "前者暂停或按现有授权后台查询，后者可读。两次都不隐式打开窗口。",
+      "params": {
+        "variant": "oldServer"
+      },
+      "expect": {
+        "implicitOpens": 0,
+        "matchedRead": true
+      },
+      "phases": ["prepareClient", "changeBindingState", "reuseOrRetarget"],
+      "suite": "regression"
+    },
+    {
+      "id": "T08-oldClient",
+      "group": "T08",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "集成",
+      "title": "旧客户端与新服务",
+      "action": "测试旧客户端与新服务，先无匹配窗口，再指定匹配双 ID。",
+      "check": "前者暂停或按现有授权后台查询，后者可读。两次都不隐式打开窗口。",
+      "params": {
+        "variant": "oldClient"
+      },
+      "expect": {
+        "implicitOpens": 0,
+        "matchedRead": true
+      },
+      "phases": ["prepareClient", "changeBindingState", "reuseOrRetarget"],
+      "suite": "regression"
+    },
+    {
+      "id": "T08-headless",
+      "group": "T08",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "集成",
+      "title": "无界面宿主",
+      "action": "独立无界面宿主查询获准项目。在桌面进程伪用窗口号 0。",
+      "check": "前者不依赖主窗口。后者不能绕过授权。",
+      "params": {
+        "variant": "headless"
+      },
+      "expect": {
+        "headlessRead": true,
+        "windowZeroBypass": false
+      },
+      "phases": ["runIsolatedHeadless", "checkDesktopRejectsWindowZero"],
+      "suite": "regression"
+    },
+    {
+      "id": "T08-twoViews",
+      "group": "T08",
+      "area": "外部连接",
+      "stage": "PR1",
+      "layer": "集成",
+      "title": "两个模拟窗口",
+      "action": "窗口 1 切 Y，窗口 2 仍显示 X。检查外部稳定绑定及项目内操作。",
+      "check": "仅恢复到显示 X 的窗口。内置操作不随主窗改写 Y。",
+      "params": {
+        "variant": "twoViews"
+      },
+      "expect": {
+        "externalWindow": 2,
+        "Xwrites": 1,
+        "Ywrites": 0
+      },
+      "phases": ["prepareClient", "changeBindingState", "reuseOrRetarget"],
+      "suite": "regression"
+    }
+  ]
+}
