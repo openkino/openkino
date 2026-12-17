@@ -106,6 +106,8 @@ globalThis.__OPENKINO_TOKEN__ = token;
 // The browser canvas mirrors the desktop that serves it, so it offers that platform's features.
 const platform = document.querySelector<HTMLMetaElement>('meta[name="openkino-platform"]')!.content;
 const studio = createStudioApi(transport, { desktopId, platform });
+// Recovery copies stay on the desktop that owns the editor.
+delete studio.textDraft;
 studio.pickImportFiles = () => pickWebFilePaths(transport.getPathForFile, { multiple: true });
 studio.importMedia = async kind => {
   const selected = studio.loadProject();

@@ -28,9 +28,11 @@ import { editRatios, type EditRatio } from '../../../../packages/shared/ipc/vide
 import { executable, probe } from '../media/media';
 import { persistEditOutput } from './edit-output';
 import { getGifMetadataFromBytes } from '../../../../packages/shared/media/gif-metadata';
+import type { ProjectStore } from '../canvas/storage';
+import { TimelineCommit, type TimelineAccess } from './timeline-commit';
 import type { FilmHost, FilmOp } from './film-host';
 
-type Store = {
+type Store = Partial<Pick<ProjectStore, 'pinFilm'>> & {
   get(id: string): Project;
   snapshot(id: string): Project;
   dispatch(
@@ -46,8 +48,9 @@ type Store = {
   readonly root: string;
 };
 export type Film = Pick<FilmHost, 'read' | 'edit' | 'createCaptionTrack' | 'startExport' | 'finishExport'> &
-  Partial<Pick<FilmHost, 'listLibrary' | 'takeSaved'>>;
+  Partial<Pick<FilmHost, 'listLibrary' | 'takeSaved' | 'editPinned'>>;
 type Preparation = {
+  drafting?(filmId: string): boolean;
   locale?(): DesktopLocale;
   mediaChanged?(projectId: string, nodeId: string): void;
   onExportCompleted?(event: { ok: boolean; durationMs: number }): void;
@@ -1004,7 +1007,19 @@ export class EditNodes {
   }
 
   /** The film as Studio reads it: its tracks and clips (doc), revision, and probed internal media metadata. */
-  async readFilm(projectId: string, nodeId: string) {
+  private timeline(projectId: string, nodeId: string, access: TimelineAccess) {
+    if (!this.store.pinFilm) throw Error('Timeline publication is unavailable.');
+    return new TimelineCommit(
+      { root: this.store.root, get: id => this.store.get(id), pinFilm: this.store.pinFilm.bind(this.store) },
+      projectId,
+      nodeId,
+      access,
+      id => !!this.preparation.drafting?.(id),
+    );
+  }
+
+  async readFilm(projectId: string, nodeId: string, access?: TimelineAccess) {
+    const timeline = access && this.timeline(projectId, nodeId, access);
     const node = this.node(projectId, nodeId);
     const dir = this.filmDirectory(projectId, nodeId);
     const { doc, rev, problems } = (await this.film.read(dir)) as { doc: FilmDoc; rev: string; problems?: string[] };
@@ -1049,8 +1064,11 @@ export class EditNodes {
       if (!abs.startsWith(path.resolve(dir) + path.sep)) return null;
       return readFile(abs, 'utf8').catch(() => null);
     });
+    timeline?.remember(rev);
+    const receipt = access?.operationId && (await timeline?.query(access.operationId));
     return {
       rev,
+      ...(receipt ? { receipt } : {}),
       doc,
       media,
       captionTracks,
@@ -1147,22 +1165,36 @@ export class EditNodes {
     };
   }
 
-  /** Studio's ops against revision `base`; Studio checks them and rebases onto a newer film by clip id. */
-  async applyOps(projectId: string, nodeId: string, base: string, ops: FilmOp[]) {
+  /** Agent changes use a pinned revision. Native Studio edits retain clip-based rebase. */
+  async applyOps(projectId: string, nodeId: string, base: string, ops: FilmOp[], access?: TimelineAccess) {
     const dir = this.filmDirectory(projectId, nodeId);
-    const resolved = await Promise.all(
-      ops.map(async op => {
-        if (op.op !== 'captions' || typeof op.text !== 'string') return op;
-        const {
-          text,
-          name = 'Captions',
-          captions = {},
-        } = op as FilmOp & { text: string; name?: string; captions?: Record<string, unknown> };
-        const made = await this.film.createCaptionTrack(dir, String(name), text);
-        return { ...op, captions: { ...captions, src: made.src }, text: undefined, name: undefined };
-      }),
-    );
-    const { rev, rebased } = await this.film.edit(dir, base, resolved);
+    const resolveCaptions = () =>
+      Promise.all(
+        ops.map(async op => {
+          if (op.op !== 'captions' || typeof op.text !== 'string') return op;
+          const {
+            text,
+            name = 'Captions',
+            captions = {},
+          } = op as FilmOp & { text: string; name?: string; captions?: Record<string, unknown> };
+          const made = await this.film.createCaptionTrack(dir, String(name), text);
+          return { ...op, captions: { ...captions, src: made.src }, text: undefined, name: undefined };
+        }),
+      );
+    if (access) {
+      const timeline = this.timeline(projectId, nodeId, access);
+      const result = await timeline.apply(base, ops, async publish => {
+        if (!this.film.editPinned) throw Error('Studio does not support versioned publication.');
+        const resolved = await resolveCaptions();
+        access.validate();
+        await this.film.editPinned(dir, base, resolved, publish);
+      });
+      if (result.replayed) return result;
+      const note = await this.refreshCard(projectId, nodeId);
+      if (!result.note) await timeline.projected(result.operationId, result.rev).catch(() => undefined);
+      return { ...result, note: [result.note, note].filter(Boolean).join(' ') || undefined };
+    }
+    const { rev, rebased } = await this.film.edit(dir, base, await resolveCaptions());
     const note = await this.refreshCard(projectId, nodeId);
     return { rev, rebased, ...(note ? { note } : {}) };
   }

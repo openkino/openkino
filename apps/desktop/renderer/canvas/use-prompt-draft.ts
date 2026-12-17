@@ -9,6 +9,7 @@ import {
 } from '../../../../packages/shared/media/prompt-document';
 import type { Dispatch } from '../App';
 import {
+  draftTarget,
   getProjectTextDraft,
   registerProjectDraft,
   retainProjectTextDraft,
@@ -72,7 +73,7 @@ export function usePromptDraft(projectId: string, node: CanvasNode, dispatch: Di
           promptDocument: next.promptDocument,
           expected: decode(base),
         },
-        { projectId, revision: current.revision },
+        await draftTarget(current, live),
       );
       const result = saved?.id === projectId && saved.nodes.find(item => item.id === node.id);
       return Boolean(result && encode(snapshot(result)) === writing);

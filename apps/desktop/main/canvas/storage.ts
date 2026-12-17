@@ -2,6 +2,7 @@ import { syncDirectory } from '../app/durable-fs';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { TextDraftFiles } from './text-drafts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { completeAssetPublications } from '../media/media';
 import {
@@ -13,10 +14,55 @@ import {
   stripRetiredDirectorData,
 } from '../../../../packages/shared/domain/domain';
 import { isDefaultProjectName } from '../../../../packages/shared/domain/project-auto-name';
-import type { Command, GenerationTask, MediaAsset, Project } from '../../../../packages/shared/ipc/types';
+import type {
+  Command,
+  GenerationTask,
+  MediaAsset,
+  Project,
+  TextDraftInput,
+} from '../../../../packages/shared/ipc/types';
 import { assertCanvasHistoryTransition, type CanvasHistoryProtection } from './canvas-edit-history-guard';
 import { notCommitted } from '../../../../packages/shared/ipc/agent-tool-errors';
 import { ProjectRuntimeRegistry } from './project-runtime';
+
+type WriteOptions = { backupValue?: unknown; beforePublish?: () => void };
+interface EditIntent {
+  projectId: string;
+  key: string;
+  signature: string;
+  validate: () => void;
+}
+interface CommitCount {
+  commits: number;
+  intent?: EditIntent;
+}
+interface PublishedEdit {
+  key: string;
+  signature: string;
+  revision: number;
+}
+
+// Only hashes and the committed revision survive a lost acknowledgement.
+// These are local transaction metadata, stripped by normalizeProject before
+// validation, export, renderer access, undo or use as model input.
+function pendingEdits(value: unknown, revision: number) {
+  const receipts = new Map<string, PublishedEdit>();
+  if (Array.isArray(value))
+    for (const row of value) {
+      if (
+        typeof row?.key !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(row.key) ||
+        typeof row.signature !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(row.signature) ||
+        !Number.isSafeInteger(row.revision) ||
+        row.revision < 0 ||
+        row.revision > revision
+      )
+        continue;
+      receipts.set(row.key, { key: row.key, signature: row.signature, revision: row.revision });
+    }
+  return receipts;
+}
 
 export interface AtomicWriteResult {
   durabilityWarning?: string;
@@ -48,7 +94,7 @@ function containsProductionPlans(value: unknown): boolean {
 export async function atomicWrite(
   file: string,
   value: unknown,
-  options: { backupValue?: unknown } = {},
+  options: WriteOptions = {},
 ): Promise<AtomicWriteResult> {
   await fs.mkdir(path.dirname(file), { recursive: true });
   const temporary = `${file}.${randomUUID()}.tmp`;
@@ -97,6 +143,7 @@ export async function atomicWrite(
       await writeSynced(backupTemporary, previous);
       await fs.rename(backupTemporary, `${file}.bak`);
     }
+    options.beforePublish?.();
     await fs.rename(temporary, file);
   } catch (error) {
     await Promise.all([fs.rm(temporary, { force: true }), fs.rm(backupTemporary, { force: true })]);
@@ -139,6 +186,7 @@ export async function readProject(
   file: string,
   onRecovery?: () => void,
   onLegacy?: (bytes: Buffer) => void,
+  onEdits?: (edits: Map<string, PublishedEdit>) => void,
 ): Promise<Project> {
   for (const candidate of [file, `${file}.bak`]) {
     try {
@@ -147,7 +195,9 @@ export async function readProject(
       const bytes = await fs.readFile(candidate);
       const raw = JSON.parse(bytes.toString('utf8'));
       const legacy = onLegacy && needsEditorUpgrade(raw);
+      const edits = raw?.pendingEdits;
       const value = parseProject(raw);
+      onEdits?.(pendingEdits(edits, value.revision));
       if (candidate !== file) onRecovery?.();
       else if (legacy) onLegacy(bytes);
       return value;
@@ -222,7 +272,7 @@ function assertViewportOnly(current: Project, next: Project): void {
     if (!viewportFields.has(key) && before[key] !== after[key]) throw new Error('视口提交不能修改项目内容');
 }
 
-/** One native write queue; jobs address project IDs, never the foreground project. */
+/** Jobs address project IDs, never the foreground project. */
 export function assertNoActiveProjectGeneration(project: Project): void {
   if (project.tasks.some(task => ['queued', 'running', 'uploading'].includes(task.status)))
     throw new Error('项目有运行中或排队中的生成任务，请等待任务结束后再删除。');
@@ -230,6 +280,71 @@ export function assertNoActiveProjectGeneration(project: Project): void {
 
 export class ProjectStore {
   readonly assetDirectory: string;
+
+  private readonly textDrafts: TextDraftFiles;
+
+  hasActiveTextDraft(projectId: string, nodeId: string) {
+    return this.textDrafts.active(projectId, nodeId);
+  }
+
+  // Film IDs are stored in a flat directory. Reject ambiguous legacy
+  // aliases instead of letting another project's turn mutate that film.
+  pinFilm(id: string, filmId: string) {
+    const instance = this.runtimes.instanceId(id);
+    const validate = (write = false) => {
+      if (write) this.hasTurnWriter(id);
+      if (this.runtimes.instanceId(id) !== instance) throw Error('Project instance has changed');
+      for (const project of this.projects.values()) {
+        if (project.id !== id && project.nodes.some(n => n.edit?.projectId === filmId))
+          throw Error('This timeline belongs to more than one project. Resolve the shared copy before editing.');
+      }
+    };
+    validate();
+    return {
+      validate,
+      publish: (operation: () => Promise<void>) =>
+        this.withWriter(id, instance, async () => {
+          validate(true);
+          await operation();
+        }),
+    };
+  }
+
+  private withWriter<T>(id: string, instance: symbol, operation: () => Promise<T>) {
+    return this.enqueue(async () => {
+      const writer = await this.runtimes.acquire(id, 'writer', instance);
+      try {
+        return await operation();
+      } finally {
+        writer.release();
+      }
+    }, id);
+  }
+
+  private draftAction<T>(id: string, nodeId: string, action: () => Promise<T>) {
+    return this.withWriter(id, this.runtimes.instanceId(id), async () => {
+      if (!this.snapshot(id).nodes.some(n => n.id === nodeId && n.kind === 'text')) throw Error('Missing draft target');
+      return action();
+    });
+  }
+
+  readTextDraft(id: string, nodeId: string, owner?: () => boolean) {
+    return this.draftAction(id, nodeId, () => this.textDrafts.read(id, nodeId, owner));
+  }
+
+  saveTextDraft(
+    id: string,
+    nodeId: string,
+    value: TextDraftInput,
+    expectedId: string | null = null,
+    owner: () => boolean = () => true,
+  ) {
+    return this.draftAction(id, nodeId, () => this.textDrafts.save(id, nodeId, value, expectedId, owner));
+  }
+
+  discardTextDraft(id: string, nodeId: string, expectedId: string, owner: () => boolean) {
+    return this.draftAction(id, nodeId, () => this.textDrafts.discard(id, nodeId, expectedId, owner));
+  }
 
   readonly runtimes = ProjectRuntimeRegistry.forStore(this);
 
@@ -240,6 +355,32 @@ export class ProjectStore {
   private histories = new Map<string, { past: HistoryEntry[]; future: HistoryEntry[] }>();
 
   private queue: Promise<unknown> = Promise.resolve();
+
+  private readonly writers = new Map<string, Promise<unknown>>();
+
+  private readonly publishingAssets = new Map<string, Map<symbol, MediaAsset>>();
+
+  private readonly published = new Map<string, Map<string, PublishedEdit>>();
+
+  /** Drop evidence only when the independent receipt has been confirmed.
+   * Pending proofs must survive every later document edit and restart. */
+  async pruneAcknowledgedEdits(confirmed: (key: string, signature: string) => Promise<boolean>) {
+    for (const [id, edits] of this.published) {
+      for (const { key, signature } of edits.values()) {
+        if (await confirmed(key, signature)) this.acknowledgeEdit(id, key, signature);
+      }
+    }
+  }
+
+  committedRevision(id: string, key: string, signature: string) {
+    const proof = this.published.get(id)?.get(key);
+    return proof?.signature === signature ? proof.revision : undefined;
+  }
+
+  acknowledgeEdit(id: string, key: string, signature: string) {
+    const pending = this.published.get(id);
+    if (pending?.get(key)?.signature === signature) pending.delete(key);
+  }
 
   private defaultCurrentId = '';
 
@@ -285,10 +426,10 @@ export class ProjectStore {
     );
   }
 
-  private commitCounters = new AsyncLocalStorage<{ commits: number }>();
+  private commitCounters = new AsyncLocalStorage<CommitCount>();
 
   /** Counts project writes persisted by `operation`, including its queued writes. */
-  trackCommits<T>(counter: { commits: number }, operation: () => Promise<T>): Promise<T> {
+  trackCommits<T>(counter: CommitCount, operation: () => Promise<T>): Promise<T> {
     return this.commitCounters.run(counter, operation);
   }
 
@@ -347,6 +488,7 @@ export class ProjectStore {
     private readonly historyProtection: CanvasHistoryProtection = {},
   ) {
     this.assetDirectory = path.join(root, 'assets');
+    this.textDrafts = new TextDraftFiles(root, atomicWrite);
   }
 
   private file(id: string): string {
@@ -370,8 +512,29 @@ export class ProjectStore {
 
   private viewportFiles = new Set<string>();
 
-  private async persistProject(p: Project, options?: { backupValue?: unknown }): Promise<void> {
-    await this.persist(this.file(p.id), p, options);
+  private async persistProject(p: Project, options?: WriteOptions, counter?: CommitCount): Promise<void> {
+    const outstanding = this.published.get(p.id) ?? new Map<string, PublishedEdit>();
+    const intent = counter?.intent;
+    const snapshot = new Map(outstanding);
+    if (intent) {
+      if (intent.projectId !== p.id || counter?.commits !== 0 || outstanding.has(intent.key))
+        throw new Error('Invalid or duplicate project edit');
+      snapshot.set(intent.key, { key: intent.key, signature: intent.signature, revision: p.revision });
+    }
+    const document = snapshot.size ? { ...p, pendingEdits: [...snapshot.values()] } : p;
+    const beforePublish = () => {
+      try {
+        intent?.validate();
+        options?.beforePublish?.();
+      } catch (error) {
+        throw notCommitted(error);
+      }
+    };
+    await this.persist(this.file(p.id), document, { ...options, beforePublish });
+    if (intent) {
+      outstanding.set(intent.key, snapshot.get(intent.key)!);
+      this.published.set(p.id, outstanding);
+    }
     this.persistedRevisions.set(p.id, p.revision);
     if (!this.viewportFiles.has(p.id)) return;
     try {
@@ -382,14 +545,14 @@ export class ProjectStore {
     }
   }
 
-  private async persistViewport(p: Project): Promise<void> {
+  private async persistViewport(p: Project, beforePublish: () => void): Promise<void> {
     const baseRevision = this.persistedRevisions.get(p.id);
-    if (baseRevision === undefined) return this.persistProject(p);
+    if (baseRevision === undefined) return this.persistProject(p, { beforePublish });
     this.viewportFiles.add(p.id);
     await this.persist(
       this.viewportFile(p.id),
       { projectId: p.id, baseRevision, revision: p.revision, updatedAt: p.updatedAt, viewport: p.viewport },
-      { backupValue: undefined },
+      { backupValue: undefined, beforePublish },
     );
   }
 
@@ -431,10 +594,25 @@ export class ProjectStore {
     }
   }
 
-  private enqueue<T>(operation: () => Promise<T>): Promise<T> {
+  // Independent projects need not wait for a slow disk write in a peer.
+  // Lifecycle changes (install, trash, restore and navigation) still fence the
+  // writers admitted before them and cannot be overtaken by later edits.
+  private enqueue<T>(operation: () => Promise<T>, projectId?: string): Promise<T> {
     this.runtimes.assertOutsideCleanup();
-    const next = this.queue.then(operation);
-    this.queue = next.catch(() => undefined);
+    const prior = projectId
+      ? (this.writers.get(projectId) ?? this.queue)
+      : Promise.all([this.queue, ...this.writers.values()]);
+    const next = prior.then(operation);
+    const settled = next.catch(() => undefined);
+    if (projectId) {
+      this.writers.set(projectId, settled);
+      void settled.then(() => {
+        if (this.writers.get(projectId) === settled) this.writers.delete(projectId);
+      });
+    } else {
+      this.queue = settled;
+      this.writers.clear();
+    }
     return next;
   }
 
@@ -468,7 +646,7 @@ export class ProjectStore {
     }
   }
 
-  private async persist(file: string, value: unknown, options?: { backupValue?: unknown }): Promise<void> {
+  private async persist(file: string, value: unknown, options?: WriteOptions): Promise<void> {
     const result = await atomicWrite(file, value, options);
     if (result.durabilityWarning && !this.recoveryWarnings.includes(result.durabilityWarning)) {
       this.recoveryWarnings.push(result.durabilityWarning);
@@ -486,6 +664,12 @@ export class ProjectStore {
       ? Object.entries(project.assets).filter(([id, a]) => previousAssets[id] !== a)
       : Object.entries(project.assets);
     if (!changedEntries.length) return;
+    for (const [id, asset] of changedEntries) {
+      for (const pending of this.publishingAssets.get(id)?.values() ?? []) {
+        if (JSON.stringify(pending) !== JSON.stringify(asset))
+          throw new Error(`资源 ID 冲突：${id}。不会覆盖其他项目的资源。`);
+      }
+    }
     for (const known of this.projects.values()) {
       if (known.id === replacingId) continue;
       for (const [id, a] of changedEntries) {
@@ -511,6 +695,9 @@ export class ProjectStore {
           },
           bytes => {
             original = bytes;
+          },
+          edits => {
+            if (edits.size) this.published.set(file.slice(0, -5), edits);
           },
         );
         if (file !== `${p.id}.json`) throw new Error('项目文件名与 ID 不一致');
@@ -788,6 +975,7 @@ export class ProjectStore {
         await this.persistProject(project, { backupValue: project });
         await fs.rename(this.file(id), destination); // Deletion commit point.
         this.projects.delete(id);
+        this.published.delete(id);
         this.runtimes.invalidate(id);
         this.histories.delete(id);
         this.historyRevisions.delete(id);
@@ -808,19 +996,25 @@ export class ProjectStore {
     const source = this.deletedFile(id);
     return this.enqueue(async () => {
       if (this.projects.has(id)) throw new Error('同 ID 项目已存在，无法覆盖恢复。');
-      const project = await readProject(source);
+      let pending: Map<string, PublishedEdit> | undefined;
+      const project = await readProject(source, undefined, undefined, edits => {
+        pending = edits;
+      });
       if (project.id !== id) throw new Error('回收站项目 ID 不一致');
       this.assertCompatibleAssets(project);
       // Publish the validated document (possibly recovered from .bak), using
       // an exclusive link to refuse on-disk collisions, even unloaded files.
       const temporary = `${source}.restore-${randomUUID()}`;
       try {
-        await atomicWrite(temporary, project, { backupValue: undefined });
+        await atomicWrite(temporary, pending?.size ? { ...project, pendingEdits: [...pending.values()] } : project, {
+          backupValue: undefined,
+        });
         await fs.link(temporary, this.file(id));
       } finally {
         await fs.rm(temporary, { force: true }).catch(() => {});
       }
       this.projects.set(id, project);
+      if (pending?.size) this.published.set(id, pending);
       this.persistedRevisions.set(id, project.revision);
       try {
         await fs.unlink(source);
@@ -897,14 +1091,7 @@ export class ProjectStore {
     // must never apply to the replacement, even if it has the same project ID.
     this.hasTurnWriter(id);
     const instanceId = this.runtimes.instanceId(id);
-    return this.enqueue(async () => {
-      const writer = await this.runtimes.acquire(id, 'writer', instanceId);
-      try {
-        return await this.commitUpdate(id, operation, onCommit, mode);
-      } finally {
-        writer.release();
-      }
-    });
+    return this.withWriter(id, instanceId, () => this.commitUpdate(id, operation, onCommit, mode));
   }
 
   private async commitUpdate(
@@ -933,8 +1120,31 @@ export class ProjectStore {
     if (next === current) return structuredClone(current);
     if (mode === 'derived' && !this.historyRevisions.has(id))
       this.historyRevisions.set(id, this.persistedRevisions.get(id)!);
-    if (mode === 'viewport') await this.persistViewport(next);
-    else await this.persistProject(next, { backupValue: current });
+    // Recheck the admitted writer immediately before rename, after the
+    // asynchronous temp/backup steps. Lifecycle saves have their own guards.
+    const beforePublish = () => {
+      this.hasTurnWriter(id);
+    };
+    if (mode === 'viewport') await this.persistViewport(next, beforePublish);
+    else {
+      // Reserve IDs until the new document is visible to the other queues.
+      const reservation = Symbol();
+      const added = Object.values(next.assets).filter(a => current.assets[a.id] !== a);
+      for (const asset of added) {
+        const group = this.publishingAssets.get(asset.id) ?? new Map<symbol, MediaAsset>();
+        group.set(reservation, asset);
+        this.publishingAssets.set(asset.id, group);
+      }
+      try {
+        await this.persistProject(next, { backupValue: current, beforePublish }, this.commitCounters.getStore());
+      } finally {
+        for (const asset of added) {
+          const group = this.publishingAssets.get(asset.id)!;
+          group.delete(reservation);
+          if (!group.size) this.publishingAssets.delete(asset.id);
+        }
+      }
+    }
     if (mode === 'document') this.historyRevisions.set(id, next.revision);
     const counter = this.commitCounters.getStore();
     if (counter) counter.commits++;
@@ -1052,8 +1262,9 @@ export class ProjectStore {
     );
   }
 
-  async flush(): Promise<void> {
+  async flush(projectId?: string): Promise<void> {
     this.runtimes.assertOutsideCleanup();
-    await this.queue;
+    if (projectId) await (this.writers.get(projectId) ?? this.queue);
+    else await Promise.all([this.queue, ...this.writers.values()]);
   }
 }

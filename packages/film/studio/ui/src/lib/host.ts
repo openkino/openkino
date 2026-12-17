@@ -88,6 +88,8 @@ export interface StudioHost {
    * a second while playing): what a chat's "@current selection" and "@current time" point at.
    */
   onSelection?: (selection: StudioSelection) => void;
+  /** Optimistic edits are still being saved. */
+  onEditing?: (pending: boolean) => void;
   /**
    * What the pointer is over in Studio, each time that changes (null: nothing it points at): a clip's block on the
    * timeline, a layer on the picture. A chat lights its pills that point at the same thing.

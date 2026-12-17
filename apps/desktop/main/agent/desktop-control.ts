@@ -323,7 +323,13 @@ export function createDesktopControl(options: {
   agentChats?: ReturnType<typeof createAgentChatService>['external'];
   headless?: boolean;
   /** The built-in Agent: one fixed project, bound on first use, so tools take no bindingId and there is no target_project step. */
-  implicit?: { projectId: string; clientId: string; projectGuard?(): void; navigationToken(): symbol | undefined };
+  implicit?: {
+    projectId: string;
+    clientId: string;
+    access?(): 'read' | 'edit';
+    projectGuard?(): void;
+    navigationToken(): symbol | undefined;
+  };
   connect(
     destination: z.infer<typeof namedTarget> & { windowId: number },
     signal?: AbortSignal,
@@ -691,7 +697,11 @@ export function createDesktopControl(options: {
           let bindingId = implicitBindingId;
           if (!bindingId) {
             const bound = await bindTarget(
-              { projectId: options.implicit.projectId, clientId: options.implicit.clientId, access: 'edit' },
+              {
+                projectId: options.implicit.projectId,
+                clientId: options.implicit.clientId,
+                access: options.implicit.access?.() ?? 'edit',
+              },
               signal,
             );
             implicitBindingId = bound.bindingId;

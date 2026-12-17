@@ -188,7 +188,7 @@ import { codexVersion, resolveCodexExecutable } from './agent/codex-executable';
 import { resolveClaudeExecutable } from './agent/claude-launch';
 import { configureAntigravityResource, resolveAntigravityExecutable } from './agent/antigravity-executable';
 import { ExportDirectories } from './app/export-directories';
-import { canvasNodeVersion } from './canvas/canvas-node-version';
+import { canvasNodeVersion, canvasNodeAncestors } from './canvas/canvas-node-version';
 import { localAsrModels } from './media/local-asr-model';
 import { RuntimeResources } from './app/runtime-resources';
 import { configureImageUpscaleResources } from './media/image-upscale';
@@ -254,6 +254,7 @@ import {
   normalizeCookieImportTargetUrl,
 } from './agent/browser-cookie-import';
 import type { EmbeddedBrowserCredentials } from './agent/agent-browser';
+import { recoverTimelineCommits } from './editor/timeline-commit';
 import { EditNodes } from './editor/edit-nodes';
 import type { VideoEditorToolHost } from './editor/video-editor-tool';
 import { isEditNode } from '../../../packages/shared/domain/edit-node';
@@ -299,6 +300,7 @@ import { CloudAutoSync } from './platform/cloud-auto-sync';
 import { ShareService } from './canvas/canvas-share';
 import { CloudCommands } from './platform/cloud-commands';
 import type {
+  TextDraftRequest,
   BrowserBatchImportInput,
   BrowserImportInput,
   BrowserImportScanInput,
@@ -1604,6 +1606,7 @@ async function initialize(): Promise<void> {
       runtimeRoot: asrRuntimeRoot,
     }),
   );
+  await recoverTimelineCommits(store);
   await canvasTranscriptions.recoverInterrupted();
   const editMediaChanged = ({ projectId, nodeId }: { projectId: string; nodeId: string }) => {
     for (const [target, selection] of windows)
@@ -2377,6 +2380,7 @@ async function initialize(): Promise<void> {
     },
   });
   editNodes = new EditNodes(store, filmHost, importAsset, {
+    drafting: id => !!videoEditor?.hasDraft(id),
     locale,
     mediaChanged: (projectId, nodeId) => editMediaChanged({ projectId, nodeId }),
     onExportCompleted: ({ ok, durationMs }) =>
@@ -2683,9 +2687,9 @@ async function initialize(): Promise<void> {
     return editNodes!.exportFilm(request.projectId, request.nodeId);
   });
   const editorToolHost: VideoEditorToolHost = {
-    readFilm: (projectId, nodeId) => editNodes!.readFilm(projectId, nodeId),
+    readFilm: (projectId, nodeId, access) => editNodes!.readFilm(projectId, nodeId, access),
     editorSelection: (projectId, nodeId) => videoEditor?.selectionOf(projectId, nodeId) ?? null,
-    applyOps: (projectId, nodeId, base, ops) => editNodes!.applyOps(projectId, nodeId, base, ops),
+    applyOps: (projectId, nodeId, base, ops, access) => editNodes!.applyOps(projectId, nodeId, base, ops, access),
     exportFilm: (projectId, nodeId) => editNodes!.exportFilm(projectId, nodeId),
     agentFocus: (projectId, nodeId) => {
       for (const [win, selection] of windows)
@@ -2701,12 +2705,14 @@ async function initialize(): Promise<void> {
       }
       return undefined;
     },
-    listEdits: projectId => {
+    listEdits: (projectId, scoped) => {
       const project = store.get(projectId);
       const open = new Set(
-        [...windows.keys()]
-          .map(target => (target.isDestroyed() ? undefined : videoEditor!.visibleProject(target)))
-          .filter(Boolean),
+        scoped
+          ? []
+          : [...windows.keys()]
+              .map(target => (target.isDestroyed() ? undefined : videoEditor!.visibleProject(target)))
+              .filter(Boolean),
       );
       return project.nodes.filter(isEditNode).map(node => ({
         nodeId: node.id,
@@ -2979,6 +2985,7 @@ async function initialize(): Promise<void> {
     },
   });
   const canvasViews = new CanvasViewBridge();
+  await canvasTools.pruneAcknowledgedEdits();
   register('browserAccounts:list', () => canvasTools.browser.accounts.list());
   register('browserAccounts:importSources', () => canvasTools.browser.accounts.importSources());
   register('browserAccounts:scanImportSources', (input: BrowserImportScanInput) =>
@@ -3467,6 +3474,7 @@ async function initialize(): Promise<void> {
             implicit: {
               projectId: internalScope.projectId,
               clientId: internalScope.turnId,
+              access: () => grantTurn.access(),
               ...(projectScope ? { projectGuard: () => grantTurn.assert() } : {}),
               navigationToken: () => {
                 if (projectScope || !grantTurn.windowAvailable()) return undefined;
@@ -4293,8 +4301,45 @@ async function initialize(): Promise<void> {
   register('loadProject', async () => {
     const selection = windows.get(getWindow());
     if (!selection) throw new Error('画布窗口已关闭');
-    await store.flush();
+    await store.flush(selection.currentId);
     return store.runtimes.readWindow(selection);
+  });
+  const draftOwners = new WeakMap<BrowserWindow, { token: symbol; active: () => boolean }>();
+  register('textDraft', async (request: TextDraftRequest) => {
+    const win = getWindow(),
+      selection = windows.get(win);
+    const { projectId, nodeId } = request;
+    if (!selection || selection.currentId !== projectId || typeof nodeId !== 'string' || webShadows.has(win))
+      throw Error('Invalid draft target');
+    const token = store.navigationToken;
+    let owner = draftOwners.get(win);
+    if (owner?.token !== token) {
+      const ref = new WeakRef(win);
+      owner = {
+        token,
+        active: () => {
+          const target = ref.deref();
+          return (
+            !!target &&
+            !target.isDestroyed() &&
+            windows.get(target) === selection &&
+            selection.currentId === projectId &&
+            store.withSelection(selection, () => store.navigationToken) === token
+          );
+        },
+      };
+      draftOwners.set(win, owner);
+    }
+    const { active } = owner;
+    if (request.action === 'discard') {
+      await store.discardTextDraft(projectId, nodeId, request.expectedId, active);
+      return;
+    }
+    if (request.action === 'save')
+      return store.saveTextDraft(projectId, nodeId, request.draft, request.expectedId, active);
+    if (request.action !== 'read') throw Error('Invalid draft action');
+    const result = await store.readTextDraft(projectId, nodeId, active);
+    return active() ? result : undefined;
   });
   register('claimEmptyCanvasSuggestion', () => store.claimEmptyCanvasSuggestion());
   register('getRemoteEditAllowed', (projectId: string) => store.remoteEditAllowed(projectId));
@@ -4570,6 +4615,7 @@ async function initialize(): Promise<void> {
       expected?: {
         projectId: string;
         revision?: number;
+        nodeVersion?: { nodeId: string; version: string };
         unstackId?: string;
         addToGroup?: { nodeIds: string[]; targetGroupId: string };
       },
@@ -4590,22 +4636,54 @@ async function initialize(): Promise<void> {
         throw new Error('拆开堆叠需要明确的容器 ID 和项目版本');
       if (expected?.addToGroup !== undefined && (expected.revision === undefined || expected.unstackId !== undefined))
         throw new Error('加入分组需要项目版本，不能同时拆开堆叠');
+      // Only single-node draft commands may replace a whole-document
+      // precondition. Old clients and structural edits retain strict CAS.
+      const target = expected?.nodeVersion;
+      if (
+        target !== undefined &&
+        (!target ||
+          expected?.revision === undefined ||
+          expected.unstackId !== undefined ||
+          expected.addToGroup !== undefined ||
+          typeof target.version !== 'string' ||
+          !/^[a-f0-9]{64}$/.test(target.version) ||
+          !(
+            (command.type === 'patch_node' &&
+              command.id === target.nodeId &&
+              Object.keys(command.patch).every(k => ['title', 'text', 'textFormat', 'prompt'].includes(k))) ||
+            (command.type === 'set_node_prompt' && command.nodeId === target.nodeId)
+          ))
+      )
+        throw Error('Invalid node edit precondition');
+      const navigation = store.navigationToken;
       const dispatched = await store.dispatch(
         command,
         expected?.projectId ?? store.currentId,
-        expected?.revision,
+        target ? undefined : expected?.revision,
         true,
-        expected?.addToGroup !== undefined
-          ? project =>
-              assertCanvasAddToGroupCommand(
-                project,
-                command,
-                expected.addToGroup!.nodeIds,
-                expected.addToGroup!.targetGroupId,
+        target
+          ? project => {
+              const node = project.nodes.find(n => n.id === target.nodeId);
+              if (
+                navigation !== store.navigationToken ||
+                !node ||
+                expected.revision! > project.revision ||
+                canvasNodeVersion(project, node) !== target.version ||
+                canvasNodeAncestors(project, node).some(n => n.locked)
               )
-          : expected?.unstackId !== undefined
-            ? project => assertCanvasUnstackCommand(project, command, expected.unstackId!)
-            : undefined,
+                throw Error('VERSION_CONFLICT: The node or its inputs changed. Your draft was kept.');
+            }
+          : expected?.addToGroup !== undefined
+            ? project =>
+                assertCanvasAddToGroupCommand(
+                  project,
+                  command,
+                  expected.addToGroup!.nodeIds,
+                  expected.addToGroup!.targetGroupId,
+                )
+            : expected?.unstackId !== undefined
+              ? project => assertCanvasUnstackCommand(project, command, expected.unstackId!)
+              : undefined,
       );
       captureCanvasCommand(command);
       return dispatched;

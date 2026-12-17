@@ -69,6 +69,20 @@ net.fetch = globalThis.fetch = (url, init) => {
 };
 const gates = new Map();
 const modelConnections = new Map();
+// Observe the native server itself. A failed fetch alone cannot distinguish
+// a revoked bearer from a transient transport error.
+const endpoints = new Map();
+const { Server } = require('node:http');
+const listenHttp = Server.prototype.listen;
+Server.prototype.listen = function (...args) {
+  this.once('listening', () => {
+    const address = this.address();
+    if (address?.address !== '127.0.0.1') return;
+    endpoints.set(address.port, this);
+    this.once('close', () => endpoints.delete(address.port));
+  });
+  return listenHttp.apply(this, args);
+};
 const trace = new AsyncLocalStorage();
 const mark = (method, projectId) => {
   const call = trace.getStore();
@@ -85,7 +99,7 @@ EventEmitter.prototype.on = function (name, ...args) {
 const entry = path.resolve('dist-electron', randomUUID() + '.cjs');
 const observer = `
 globalThis.installRoutingObserver({OpenkinoMediaClient,ProjectTurn:typeof ProjectTurn==="undefined"?undefined:ProjectTurn,GenerationService,ApprovalBridge,AcpRuntime, ProjectStore, ChatStore, CanvasAgentTools,
-  store:()=>store, chats:()=>agentChatService, windows, externalGrants,
+  studio:()=>filmHost,editor:()=>videoEditor, jobs:()=>jobs,store:()=>store, chats:()=>agentChatService, windows, externalGrants,
   observeControl: wrap => { createDesktopControl=wrap(createDesktopControl) }});
 `;
 globalThis.installRoutingObserver = ({
@@ -98,6 +112,9 @@ globalThis.installRoutingObserver = ({
   ChatStore,
   CanvasAgentTools,
   store,
+  jobs,
+  studio,
+  editor,
   chats,
   windows,
   externalGrants,
@@ -129,6 +146,20 @@ globalThis.installRoutingObserver = ({
   }
 
   const ledger = {};
+  // Substitute only the model adapter. Native admission, job ownership,
+  // persistence, input and result checks are exercised on the real service.
+  const fakeTextAdapter = () => ({
+    cli: 'codex',
+    async run(request) {
+      assert.equal(request.prompt, 'offline probe');
+      request.beforeSubmit();
+      log('computeStarted', { taskId: request.taskId });
+      await barrier('compute');
+      return { text: 'job', requestId: 'synthetic-result' };
+    },
+  });
+  GenerationService.prototype.localCliTextAdapter = fakeTextAdapter;
+
   const resolveFetch = OpenkinoMediaClient.prototype.resolveFetch;
   OpenkinoMediaClient.prototype.resolveFetch = async function (...args) {
     const fetch = await resolveFetch.apply(this, args);
@@ -249,9 +280,24 @@ globalThis.installRoutingObserver = ({
     }
     return originalDialog(win, options);
   };
+  const rename = fs.promises.rename;
+  fs.promises.rename = async function (from, to) {
+    await rename.call(this, from, to);
+    if (typeof to !== 'string') return;
+    if (
+      [path.join(root, 'timeline-pending'), path.join(root, 'timeline-receipts')].includes(path.dirname(to)) &&
+      to.endsWith('.json')
+    ) {
+      const proof = JSON.parse(fs.readFileSync(to, 'utf8'));
+      log('timelineReceipt', { rev: proof.rev, committed: proof.committed === true });
+      if (!proof.committed) await barrier('timelineStaged');
+    }
+    if (to.endsWith('/film.html') && to.startsWith(root + '/films/'))
+      log('timelineRename', { film: path.basename(path.dirname(to)) });
+  };
   const enqueue = ProjectStore.prototype.enqueue;
-  ProjectStore.prototype.enqueue = function (operation) {
-    const result = enqueue.call(this, operation);
+  ProjectStore.prototype.enqueue = function (operation, ...args) {
+    const result = enqueue.call(this, operation, ...args);
     if (trace.getStore()?.tool === 'canvas_update_node' && trace.getStore().internal) {
       log('queued');
       result.then(
@@ -400,6 +446,16 @@ globalThis.installRoutingObserver = ({
     });
     return add.call(this, win, selection);
   };
+  for (const method of ['saveTextDraft', 'readTextDraft', 'discardTextDraft']) {
+    const original = ProjectStore.prototype[method];
+    if (!original) continue;
+    ProjectStore.prototype[method] = async function (projectId, nodeId, ...args) {
+      const result = await original.call(this, projectId, nodeId, ...args);
+      if (ledger.watch && nodeId === 'probe')
+        log(method, { projectId, nodeId, base: result?.base.text, text: result?.value.text });
+      return result;
+    };
+  }
   const initialize = ProjectStore.prototype.initialize;
   ProjectStore.prototype.initialize = async function (...args) {
     const result = await initialize.apply(this, args);
@@ -407,6 +463,12 @@ globalThis.installRoutingObserver = ({
       log('commit', {
         projectId: p.id,
         revision: p.revision,
+        ...(ledger.watch
+          ? {
+              probes: p.nodes.map(n => [n.id, n.text, n.textFormat]),
+              tasks: p.tasks.map(t => [t.id, t.status, t.resultText, t.writeConflict]),
+            }
+          : {}),
         holders: this.runtimes?.inspect(p.id).holders,
         content: createHash('sha256')
           .update(JSON.stringify([p.nodes, p.edges, p.assets, p.trash]))
@@ -420,6 +482,52 @@ globalThis.installRoutingObserver = ({
   };
   globalThis.routing = {
     events,
+    async startStudio() {
+      assert.equal(process.env.OPENFILM_LIBRARY_URL, '');
+      assert.ok(!fs.existsSync(path.resolve('release/film-browsers')));
+      const { origin } = await studio().ensure();
+      assert.equal(new URL(origin).hostname, '127.0.0.1');
+      this.studioOrigin = origin;
+      log('studioStart', { port: new URL(origin).port });
+    },
+    async studioField(action) {
+      const [win] = windows.keys();
+      const entry = editor().views.get(win);
+      assert.ok(entry && entry.attached);
+      assert.equal(win.isVisible(), false);
+      assert.equal(win.isFocused(), false);
+      const field = await entry.view.webContents.executeJavaScript(`(async()=>{
+        const field=[...document.querySelectorAll('input[data-insp-field]')].find(el=>el.value==='1920'||el.value==='1440');
+        if(!field)throw Error('No stage width field '+JSON.stringify([...document.querySelectorAll('input')].map(el=>[el.getAttribute('aria-label'),el.value])));
+        if(${JSON.stringify(action)}==='type'){
+          field.focus();
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,'1440');
+          field.dispatchEvent(new InputEvent('input',{bubbles:true,data:'1440',inputType:'insertText'}));
+        }
+        if(${JSON.stringify(action)}==='cancel')field.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+        return {width:field.value,focused:document.activeElement===field};
+      })()`);
+      return { ...field, draft: editor().hasDraft(entry.editorId) };
+    },
+    async stopStudio() {
+      await studio().stop();
+      this.studioOrigin = undefined;
+      log('studioExit');
+    },
+    async startText({ projectId, nodeId }) {
+      assert.equal(jobs().localCliTextAdapter, fakeTextAdapter);
+      const baseline = store().get(projectId);
+      const node = baseline.nodes.find(n => n.id === nodeId);
+      assert.equal(node.config.model, 'local/codex/text');
+      assert.equal(node.config.provider, 'local_cli');
+      assert.equal(node.text, '');
+      const [win] = windows.keys();
+      assert.equal(windows.get(win).currentId, projectId);
+      return store().withSelection(windows.get(win), () => jobs().generate(nodeId, true));
+    },
+    finishText: ({ taskId, projectId }) => jobs().waitForTask(taskId, projectId),
+    quote: projectId => jobs().quoteCanvasGeneration(projectId, 'probe-video', new AbortController().signal),
     cancel: chatId => chats().handlers.cancel(chatId),
     startEarly: chatId => {
       const [win] = windows.keys();
@@ -554,6 +662,13 @@ globalThis.installRoutingObserver = ({
     turnStatus: ({ projectId, chatId }) => chats().external.wait(projectId, chatId, 0),
     failPresentation: () => {
       failPresentation = true;
+    },
+    observeEndpoint(chatId) {
+      const port = Number(new URL(modelConnections.get(chatId).url).port);
+      const server = endpoints.get(port);
+      assert.ok(server?.listening);
+      server.once('close', () => log('endpointClosed', { chatId, port, listening: server.listening }));
+      return port;
     },
     connection: id => modelConnections.get(id),
     holders: ids => ids.map(id => store().runtimes.inspect(id).holders),

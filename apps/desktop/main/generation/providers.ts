@@ -1,3 +1,5 @@
+import { referenceFormats } from '../../../../packages/shared/domain/canvas-node-snapshot';
+import { canvasNodeVersion } from '../canvas/canvas-node-version';
 import type { PaymentCheck } from '../../../../packages/shared/domain/canvas-tool-runtime';
 import { hostMessage } from '../app/host-message';
 import { PromptIssue } from '../../../../packages/shared/media/prompt-issue';
@@ -298,6 +300,7 @@ interface GenerationJob {
   inheritInputEdges: boolean;
   forceVariant?: boolean;
   referenceSignature?: string;
+  textVersion?: string;
   validateRequest?: () => void;
   paymentCheck?: PaymentCheck;
   agentOrigin?: CanvasAgentTaskOrigin | null;
@@ -327,6 +330,7 @@ const generationSignature = (project: Project, nodeId: string) => {
     parentId: node?.parentId,
     locked: node?.locked,
     references: orderedReferences(project, nodeId),
+    ...referenceFormats(project, nodeId),
   });
 };
 const targetFingerprint = (project: Project, nodeId: string) =>
@@ -1561,6 +1565,8 @@ export class GenerationService {
       inheritInputEdges,
       forceVariant,
       referenceSignature,
+      textVersion:
+        task.kind === 'text' && baseline ? canvasNodeVersion(this.store.get(projectId), baseline) : undefined,
       validateRequest,
       paymentCheck,
       agentOrigin,
@@ -2045,7 +2051,7 @@ export class GenerationService {
           });
         const resultNodeIds: string[] = [];
         let detachedBatchResultId: string | undefined;
-        const finishTask = () => {
+        const finishTask = (writeConflict?: GenerationTask['writeConflict']) => {
           const finishedTask: GenerationTask = {
             ...current,
             ...(job.handle && !current.providerRequestId ? { providerRequestId: job.handle.requestId } : {}),
@@ -2057,6 +2063,7 @@ export class GenerationService {
               ? { resultNodeIds }
               : {}),
             ...(resultText === undefined ? {} : { resultText }),
+            ...(writeConflict ? { writeConflict } : {}),
             ...(missingLastFrameError ? { missingLastFrame: true, error: missingLastFrameError } : {}),
             status: 'succeeded',
             progress: 100,
@@ -2073,6 +2080,11 @@ export class GenerationService {
           });
         };
         const live = next.nodes.find(n => n.id === (task.resultNodeId ?? task.nodeId));
+        if (task.kind === 'text') {
+          if (live && this.store.hasActiveTextDraft(projectId, live.id)) return finishTask('DRAFT_CONFLICT');
+          if (!live || !job.textVersion || canvasNodeVersion(next, live) !== job.textVersion)
+            return finishTask('VERSION_CONFLICT');
+        }
         const fillMediaSlot = (node: CanvasNode, asset: MediaAsset) => {
           const patch = { assetId: asset.id, ...imageNodeFit(node, asset) };
           return applyCommand(next, {
@@ -2280,7 +2292,7 @@ export class GenerationService {
             }
           }
         }
-        return finishTask();
+        return finishTask(task.kind === 'text' ? 'VERSION_CONFLICT' : undefined);
       });
       if (missingLastFrameError) this.checkedTasks.delete(task.id);
       try {

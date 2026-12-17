@@ -3,6 +3,8 @@ import type { CanvasNode } from '../../../../packages/shared/ipc/types';
 import { assertNoteWritable } from '../../../../packages/shared/domain/sticky-notes';
 import type { Dispatch } from '../App';
 import {
+  type TextDraft,
+  draftTarget,
   getProjectTextDraft,
   registerProjectDraft,
   releaseProjectTextDraft,
@@ -17,6 +19,95 @@ const snapshot = (node: CanvasNode): Snapshot => ({
 });
 const encode = (value: Snapshot) => JSON.stringify(value);
 const decode = (value: string) => JSON.parse(value) as Snapshot;
+
+// Acknowledged recovery copies are separate from document edits. Keep the
+// CAS token and write order with the retained draft across React remounts.
+class Recovery {
+  private id: string | null = null;
+
+  private queue: Promise<void> = Promise.resolve();
+
+  private failed = false;
+
+  constructor(
+    private projectId: string,
+    private nodeId: string,
+    private state: TextDraft,
+  ) {}
+
+  private send(action: () => Promise<void>, fail: () => void) {
+    this.queue = this.queue.then(action).then(
+      () => {
+        this.failed = false;
+      },
+      () => {
+        this.failed = true;
+        fail();
+      },
+    );
+    return this.queue;
+  }
+
+  private async discard() {
+    if (!this.id) return;
+    await window.studio.textDraft?.({
+      projectId: this.projectId,
+      nodeId: this.nodeId,
+      action: 'discard',
+      expectedId: this.id,
+    });
+    this.id = null;
+  }
+
+  restore(fail: () => void) {
+    return this.send(async () => {
+      const saved = await window.studio.textDraft?.({ action: 'read', projectId: this.projectId, nodeId: this.nodeId });
+      if (!saved) return;
+      if (saved.id !== this.id && this.state.dirty && encode(saved.value) !== this.state.value) {
+        this.state.markConflict();
+        throw Error('Another window has a different draft.');
+      }
+      this.id = saved.id;
+      if (!this.state.dirty && encode(saved.value) === this.state.remote) {
+        await this.discard();
+        return;
+      }
+      this.state.restore(encode(saved.base), encode(saved.value));
+    }, fail);
+  }
+
+  checkpoint(fail: () => void) {
+    const { base, value, dirty } = this.state;
+    return this.send(async () => {
+      if (!dirty) return this.discard();
+      const saved = await window.studio.textDraft?.({
+        projectId: this.projectId,
+        nodeId: this.nodeId,
+        action: 'save',
+        expectedId: this.id,
+        draft: { base: decode(base), value: decode(value) },
+      });
+      if (!saved) throw Error('Draft save was not confirmed');
+      this.id = saved.id;
+    }, fail);
+  }
+
+  async ready() {
+    await this.queue;
+    return !this.failed;
+  }
+}
+const recoveries = new WeakMap<TextDraft, Recovery>();
+
+function recoveryFor(projectId: string, node: CanvasNode, state: TextDraft) {
+  if (node.kind !== 'text' || !window.studio.textDraft) return;
+  let recovery = recoveries.get(state);
+  if (!recovery) {
+    recovery = new Recovery(projectId, node.id, state);
+    recoveries.set(state, recovery);
+  }
+  return recovery;
+}
 
 /** Body and interpretation are one retained draft and one revision-checked command.
  * Appearance is deliberately separate, so a theme change cannot overwrite typing. */
@@ -37,8 +128,13 @@ export function useTextDocumentDraft(projectId: string, node: CanvasNode, dispat
     if (composing.current) queuedRemote.current = remote;
     else state.receive(remote);
   };
+  const recovery = recoveryFor(projectId, node, state);
+  const fail = () => {
+    if (alive.current) setFailed(true);
+  };
   state.setWriter((writing, base) =>
     serializeProjectDraftWrite(projectId, async () => {
+      if (recovery && !(await recovery.ready())) return false;
       const current = await window.studio.loadProject();
       if (current.id !== projectId) return false;
       const live = current.nodes.find(item => item.id === node.id);
@@ -55,7 +151,7 @@ export function useTextDocumentDraft(projectId: string, node: CanvasNode, dispat
       const next = decode(writing);
       const saved = await latest.current.dispatch(
         { type: 'patch_node', id: node.id, patch: next },
-        { projectId, revision: current.revision },
+        await draftTarget(current, live),
       );
       const result = saved?.id === projectId && saved.nodes.find(item => item.id === node.id);
       return Boolean(result && encode(snapshot(result)) === writing);
@@ -64,7 +160,10 @@ export function useTextDocumentDraft(projectId: string, node: CanvasNode, dispat
   const flush = async () => {
     clearTimeout(timer.current);
     if (composing.current) return false;
+    if (recovery && state.dirty && !(await recovery.ready())) await recovery.checkpoint(fail);
+    const dirty = state.dirty;
     const saved = await state.flush();
+    if (dirty && saved && recovery && !state.dirty) await recovery.checkpoint(fail);
     if (alive.current) setFailed(!saved);
     return saved;
   };
@@ -75,6 +174,7 @@ export function useTextDocumentDraft(projectId: string, node: CanvasNode, dispat
   useEffect(() => {
     alive.current = true;
     const unsubscribe = state.subscribe(() => update(value => value + 1));
+    void recovery?.restore(fail);
     const unregister = registerProjectDraft(projectId, key, () => flushRef.current());
     return () => {
       alive.current = false;
@@ -92,7 +192,7 @@ export function useTextDocumentDraft(projectId: string, node: CanvasNode, dispat
         }
       });
     };
-  }, [projectId, key, state]);
+  }, [projectId, key, state, recovery]);
   const schedule = () => {
     clearTimeout(timer.current);
     if (!composing.current)
@@ -106,6 +206,7 @@ export function useTextDocumentDraft(projectId: string, node: CanvasNode, dispat
       setReloadFailed(false);
     }
     state.change(encode({ ...decode(state.value), ...patch }));
+    void recovery?.checkpoint(fail);
     schedule();
   };
   const value = useMemo(() => decode(state.value), [state, state.value, version]);
@@ -137,6 +238,7 @@ export function useTextDocumentDraft(projectId: string, node: CanvasNode, dispat
           if (!live) throw Error('节点已移除');
           return encode(snapshot(live));
         });
+        if (!state.dirty) await recovery?.checkpoint(fail);
         if (alive.current) {
           setFailed(false);
           setReloadFailed(false);

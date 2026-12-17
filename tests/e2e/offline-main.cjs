@@ -42,8 +42,17 @@ require('electron').dialog.showMessageBox = async (_, options) => {
   writeFileSync(path.join(root, 'mock-confirmation.json'), JSON.stringify({ options, mockResponse: 1 }));
   return { response: 1 };
 };
+const request = globalThis.fetch;
 net.fetch = globalThis.fetch = async (url, init) => {
-  switch (new URL(url).pathname) {
+  const target = new URL(url);
+  if (
+    target.hostname === '127.0.0.1' &&
+    target.origin === globalThis.routing?.studioOrigin &&
+    target.pathname.startsWith('/api/projects')
+  ) {
+    return request(url, { ...init, redirect: 'error' });
+  }
+  switch (target.pathname) {
     case '/api/auth/get-session':
       return Response.json({ user: { id: 'local-test', email: 'test@example.invalid' } });
     case '/api/account/wallet':

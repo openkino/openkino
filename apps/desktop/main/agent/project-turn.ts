@@ -63,6 +63,11 @@ export class ProjectTurn {
     this.controller.abort(revoked());
   }
 
+  access() {
+    this.assert();
+    return this.readOnly ? 'read' : 'edit';
+  }
+
   restrictToRead() {
     this.readOnly = true;
   }
@@ -135,9 +140,11 @@ export function routeTurnTools(turn: ProjectTurn, project: LocalMcpService, wind
           (args.sourceProjectId !== undefined && args.sourceProjectId !== turn.identity.projectId)
         )
           throw new ToolRecoveryError('PERMISSION_DENIED', 'This request requires access outside the current project.');
+        const namedEdit = typeof args.editNodeId === 'string' && args.editNodeId.length > 0;
         const read =
-          reads.has(name) && !(name === 'track_progress' && ['recover', 'cancel'].includes(String(args.action)));
-        const scoped = read || writes.has(name) || name === 'track_progress';
+          (namedEdit && name === 'read_edit') ||
+          (reads.has(name) && !(name === 'track_progress' && ['recover', 'cancel'].includes(String(args.action))));
+        const scoped = read || (namedEdit && name === 'apply_edit') || writes.has(name) || name === 'track_progress';
         if (!scoped && !turn.windowAvailable()) {
           const reason = {
             state: 'waiting',

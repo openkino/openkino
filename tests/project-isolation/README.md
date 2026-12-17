@@ -61,3 +61,23 @@ The host fixes project instance, chat, turn and original window epoch. A 24-hour
 Turn start receipts are scoped to the project, client and request parameters. Reusing a request ID returns the original admission result even if the current turn status has changed. Query the chat for its current state. An interrupted claim without a confirmed result cannot launch a replacement. The restart test interrupts a real claim after sync and before chat creation.
 
 The PR2 legacy migration uses a hard link for exclusive publication of the verified backup copy. A filesystem that cannot publish that backup must leave the primary unchanged.
+
+## Concurrent edits and crash recovery
+
+PR4 includes 22 desktop cases (T05 and W01–W04) and 12 persistence cases (D01–D04). Use the clean build and isolated directories above. The first two commands run the two smoke cases. The desktop runner also accepts group names or individual IDs.
+
+```sh
+OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/writes-desktop.mjs T05-agent12
+HOME="$PWD/.local-data/test-home" TMPDIR="$PWD/.local-data/test-temp" OPENKINO_TEST_EVIDENCE=1 node_modules/.bin/vitest run tests/project-isolation/durable.test.js --reporter=verbose -t D02-response
+OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/writes-desktop.mjs
+HOME="$PWD/.local-data/test-home" TMPDIR="$PWD/.local-data/test-temp" OPENKINO_TEST_EVIDENCE=1 node_modules/.bin/vitest run tests/project-isolation/durable.test.js tests/project-isolation/write-queue.test.js --reporter=verbose
+OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/draft-desktop.mjs
+OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/timeline-desktop.mjs
+OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/timeline-crash.mjs
+```
+
+T05-multi uses four fresh profiles to give each writer the first commit. The offline adapter returns a synthetic text result through the real generation service. Conflict records preserve the task's result. The draft test types into a sticky note, reopens it in a fresh Electron process and checks the published document and recovery copy separately. Project queues, multiple owners, late revocation and disk stalls have dedicated service checks.
+
+The timeline runners require the isolated development build without a staged export browser. They disable the remote library and allow the main process to reach only its own Studio project API. The four desktop scenarios are `bound`, `first`, `read` and `none`. The last observes the original HTTP server closing and verifies refusal on the original loopback port. The crash runner stops its own Node writer with SIGKILL at three observed filesystem boundaries. It uses Studio's checked edit implementation in that writer, then launches two independent Electron and Studio hosts per boundary. The second restart checks a subsequent human edit. A missed boundary, teardown timeout or unexpected child exit fails the runner.
+
+Name an explicit `editNodeId` to use the original project's saved timeline after switching tabs. Call `read_edit` first. Send its `rev` as `base` and a stable `operationId` to `apply_edit`. Use the same ID with `read_edit` to inspect the receipt. If the outcome is unknown, inspect the project before any further edits. Startup reconciles the staged file identity and content digest against the authoritative film. Ambiguous evidence remains pending. An interrupted card refresh can invalidate the old summary and cover until the next refresh. A shared film ID across projects blocks background editing until the alias is resolved.

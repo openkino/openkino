@@ -101,7 +101,7 @@ import { downloadUrlMedia, type DownloadUrlInput } from '../media/yt-dlp-downloa
 import { createAgentBrowserRunner, type EmbeddedBrowserCredentials } from './agent-browser';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, realpath, stat, rm, writeFile } from 'node:fs/promises';
-import { join, relative, isAbsolute, dirname, sep } from 'node:path';
+import { join, relative, isAbsolute, dirname, sep, basename } from 'node:path';
 import sharp from 'sharp';
 import { inspectLocalMedia } from '../media/local-media-inspection';
 import { z } from 'zod';
@@ -1960,6 +1960,8 @@ export class CanvasAgentTools {
 
   private operations = new Map<string, { signature: string; promise: Promise<Result> }>();
 
+  private readonly timelineReads = new WeakMap<CanvasAgentContext, Map<string, string>>();
+
   private readonly projectGuards = new WeakMap<CanvasAgentContext, (write?: boolean) => void>();
 
   private readonly navigationTokens = new WeakMap<CanvasAgentContext, symbol>();
@@ -2780,7 +2782,13 @@ export class CanvasAgentTools {
     return canvasNodeVersion(project, node);
   }
 
-  private updateCommands(project: Project, node: CanvasNode, patch: CanvasNodePatch, validate = true): Command[] {
+  private updateCommands(
+    project: Project,
+    node: CanvasNode,
+    patch: CanvasNodePatch,
+    validate = true,
+    version?: string,
+  ): Command[] {
     if (node.edit && (patch.composition !== undefined || patch.compositionPatch !== undefined)) {
       throw new Error('剪辑节点的时间线在剪辑台里，请用 read_edit 和 apply_edit 修改');
     }
@@ -2789,7 +2797,8 @@ export class CanvasAgentTools {
       node,
       patch,
       {
-        writable: member => this.writable(project, member),
+        writable: member =>
+          this.writable(project, member, undefined, member === node && Boolean(version) && this.onlyBody(patch)),
         asset: (assetId, kind) => this.asset(project, assetId, kind),
       },
       validate,
@@ -2800,10 +2809,12 @@ export class CanvasAgentTools {
   private nodeUpdateCommands(
     project: Project,
     node: CanvasNode,
-    args: { patch: CanvasNodePatch; status?: string | null; statusNeedsUser?: boolean },
+    args: { patch: CanvasNodePatch; status?: string | null; statusNeedsUser?: boolean; expectedVersion?: string },
   ): Command[] {
     const commands =
-      Object.keys(args.patch).length || args.status === undefined ? this.updateCommands(project, node, args.patch) : [];
+      Object.keys(args.patch).length || args.status === undefined
+        ? this.updateCommands(project, node, args.patch, true, args.expectedVersion)
+        : [];
     if (args.status === undefined) return commands;
     this.writable(project, node);
     const agentStatus =
@@ -2996,13 +3007,28 @@ export class CanvasAgentTools {
     return canvasNodeAncestors(project, node);
   }
 
-  private writable(project: Project, node: CanvasNode, ownTaskId?: string) {
+  private onlyBody(patch?: CanvasNodePatch) {
+    return Boolean(
+      patch && typeof patch.text === 'string' && Object.keys(patch).every(k => k === 'text' || k === 'textFormat'),
+    );
+  }
+
+  private writable(project: Project, node: CanvasNode, ownTaskId?: string, bodyCas = false) {
+    if (this.options.store.hasActiveTextDraft(project.id, node.id))
+      throw new ToolRecoveryError(
+        'VERSION_CONFLICT',
+        'A draft is still open on this node. Wait for the user to resolve it.',
+      );
+
     if (this.ancestors(project, node).some(n => n.locked)) throw new Error('节点、所属分组或堆叠已锁定');
     // Fanout children share the source node and carry the initiating task ID as
     // batchId. Only that submission may ignore them; ordinary edits still block.
     if (
       project.tasks.some(
         t =>
+          // A pinned text result and a versioned body edit race on that
+          // same body. Whichever loses keeps its result outside the node.
+          !(bodyCas && node.kind === 'text' && t.kind === 'text' && (t.resultNodeId ?? t.nodeId) === node.id) &&
           t.id !== ownTaskId &&
           !(ownTaskId && t.batchId === ownTaskId) &&
           (t.nodeId === node.id || t.resultNodeId === node.id || t.resultNodeIds?.includes(node.id)) &&
@@ -3156,9 +3182,9 @@ export class CanvasAgentTools {
     };
   }
 
-  private checked(project: Project, args: { nodeId: string; expectedVersion?: string }) {
+  private checked(project: Project, args: { nodeId: string; expectedVersion?: string; patch?: CanvasNodePatch }) {
     const node = this.node(project, args.nodeId);
-    this.writable(project, node);
+    this.writable(project, node, undefined, Boolean(args.expectedVersion) && this.onlyBody(args.patch));
     if (args.expectedVersion !== undefined && this.version(project, node) !== args.expectedVersion)
       throw new ToolRecoveryError('VERSION_CONFLICT', '节点或引用已变化，请重新读取；未覆盖用户修改');
     return node;
@@ -3422,7 +3448,7 @@ export class CanvasAgentTools {
       if (args.patch.html !== undefined && args.expectedVersion === undefined)
         throw new Error('Updating HTML requires expectedVersion from canvas_read_nodes');
       if (Object.keys(args.patch).length || args.status === undefined)
-        this.updateCommands(project, this.node(project, args.nodeId), args.patch);
+        this.updateCommands(project, this.node(project, args.nodeId), args.patch, true, args.expectedVersion);
     } else if (name === 'canvas_set_references') {
       planCanvasNodeReferences(project, this.node(project, args.nodeId), args);
     } else if (name === 'canvas_record_review') {
@@ -3490,7 +3516,11 @@ export class CanvasAgentTools {
     validate();
     if ('operationId' in args) {
       const { operationId } = z.object({ operationId: id }).strict().parse(args);
-      const receipt = await this.receipt(this.path({ id: sessionId }, { projectId }, operationId));
+      const receipt = await this.receipt(
+        this.path({ id: sessionId }, { projectId }, operationId),
+        projectId,
+        operationId,
+      );
       validate();
       return { projectId, operationId, state: receipt?.state ?? 'not_found', taskId: receipt?.taskId };
     }
@@ -3545,9 +3575,27 @@ export class CanvasAgentTools {
     }
   }
 
-  private async receipt(file: string): Promise<Receipt | undefined> {
+  async pruneAcknowledgedEdits() {
+    await this.options.store.pruneAcknowledgedEdits(async (key, signature) => {
+      const saved = await this.receipt(join(this.options.receiptRoot, key + '.json')).catch(() => undefined);
+      return saved?.state === 'completed' && saved.signature === signature;
+    });
+  }
+
+  private async receipt(file: string, projectId?: string, operationId?: string): Promise<Receipt | undefined> {
     try {
-      return receiptSchema.parse(JSON.parse(await readFile(file, 'utf8')));
+      const stored = receiptSchema.parse(JSON.parse(await readFile(file, 'utf8')));
+      if (projectId && operationId && !stored.taskId && (stored.state === 'pending' || stored.state === 'uncertain')) {
+        const revision = this.options.store.committedRevision(projectId, basename(file, '.json'), stored.signature);
+        if (revision !== undefined) {
+          return {
+            signature: stored.signature,
+            state: 'completed',
+            result: { projectId, operationId, revision, committed: true, status: 'completed', recovered: true },
+          };
+        }
+      }
+      return stored;
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') return;
       throw new Error('操作记录无法读取，已阻止重复执行');
@@ -3566,6 +3614,7 @@ export class CanvasAgentTools {
       provider: task.config?.provider,
       model: task.config?.model,
       ...(task.kind === 'text' && task.resultNodeId ? { resultNodeId: task.resultNodeId } : {}),
+      ...(task.writeConflict ? { writeConflict: task.writeConflict } : {}),
       ...(task.providerRequestId ? { providerRequestId: task.providerRequestId } : {}),
       ...(task.missingLastFrame ? { missingLastFrame: true } : {}),
       ...(active && !['queued', 'running'].includes(task.status) ? { recovering: true } : {}),
@@ -3809,21 +3858,30 @@ export class CanvasAgentTools {
         const grantRevision = editorToolWrites(args.tool)
           ? this.authorize(session, context, name, args).revision
           : undefined;
-        const validateWebpageWrite = ['capture_webpage_still', 'render_webpage_video'].includes(args.tool)
+        this.assertBound(context, signal);
+        const validateEditorWrite = ['capture_webpage_still', 'render_webpage_video', 'apply_edit'].includes(args.tool)
           ? () => {
               this.assertBound(context, signal);
+              this.projectGuards.get(context)?.(true);
               this.authorize(session, context, name, args, grantRevision);
             }
           : undefined;
+        const reads = this.timelineReads.get(context) ?? new Map<string, string>();
+        this.timelineReads.set(context, reads);
         const result = await runEditorTool(
           host,
           context.projectId,
           args.tool,
           args.arguments,
           signal,
-          validateWebpageWrite,
+          validateEditorWrite,
+          {
+            scoped: this.projectGuards.has(context),
+            reads,
+            validate: validateEditorWrite ?? (() => this.assertBound(context, signal)),
+          },
         );
-        if (!validateWebpageWrite) this.assertBound(context, signal);
+        if (!validateEditorWrite) this.assertBound(context, signal);
         return result;
       }
       if (name === 'canvas_fonts') {
@@ -5013,7 +5071,11 @@ export class CanvasAgentTools {
         );
       }
       if (name === 'track_progress' && 'operationId' in args && !('action' in args)) {
-        const receipt = await this.receipt(this.path(session, context, args.operationId));
+        const receipt = await this.receipt(
+          this.path(session, context, args.operationId),
+          context.projectId,
+          args.operationId,
+        );
         return json(
           receipt
             ? { ...receipt, projectId: context.projectId, operationId: args.operationId }
@@ -5320,10 +5382,10 @@ export class CanvasAgentTools {
         // This caller did not observe the other execution's commit boundary.
         uncertainCommit = true;
         await inFlight.promise;
-        return json({ ...(await this.receipt(file)), replayed: true });
+        return json({ ...(await this.receipt(file, context.projectId, args.operationId)), replayed: true });
       }
       const execute = async () => {
-        const existing = await this.receipt(file);
+        const existing = await this.receipt(file, context.projectId, args.operationId);
         if (existing) {
           if (existing.signature !== signature) throw new Error('operationId 已被其他参数使用');
           // A completed draft write may still await directory fsync. Reconfirm
@@ -5348,6 +5410,12 @@ export class CanvasAgentTools {
             )
           )
             return json({ ...existing, replayed: true });
+        }
+        // Older clients can omit the pin. Capture the admitted version
+        // before a draft flush, approval or any other asynchronous step.
+        if (name === 'canvas_update_node' && args.expectedVersion === undefined) {
+          const admitted = this.project(context, signal);
+          args = { ...args, expectedVersion: this.version(admitted, this.node(admitted, args.nodeId)) };
         }
         await this.options.beforeWrite?.(context.projectId, this.nativeAnnotationOperations.get(session));
         let current = this.project(context, signal);
@@ -5657,7 +5725,28 @@ export class CanvasAgentTools {
               : {}),
           };
           await atomicWrite(file, receipt);
-          const writeCommits = { commits: 0 };
+          // Only single-transaction document commands can seal their
+          // admission together with the primary rename. A task's admission
+          // never implies its provider accepted, or that its work finished.
+          const intent = [
+            'canvas_create_node',
+            'canvas_update_node',
+            'canvas_batch_edit',
+            'canvas_connect_nodes',
+            'canvas_set_references',
+            'canvas_manage_nodes',
+          ].includes(name)
+            ? {
+                key: basename(file, '.json'),
+                signature,
+                projectId: context.projectId,
+                validate: () => {
+                  this.assertBound(context, signal);
+                  this.authorize(session, context, name, args, grantRevision);
+                },
+              }
+            : undefined;
+          const writeCommits = { commits: 0, intent };
           let errorPhase: Receipt['errorPhase'] = 'executing';
           try {
             if (beforeGeneration) beforeGeneration(this.project(context, signal));
@@ -5691,7 +5780,9 @@ export class CanvasAgentTools {
               ),
             );
             errorPhase = 'acknowledging';
-            await atomicWrite(file, { ...receipt, state: 'completed', result });
+            const savedReceipt = await atomicWrite(file, { ...receipt, state: 'completed', result });
+            if (intent && !savedReceipt.durabilityWarning)
+              this.options.store.acknowledgeEdit(intent.projectId, intent.key, intent.signature);
             if (this.options.onAgentTouched) {
               const saved = this.options.store.get(context.projectId);
               const visible = touchedNodeIds(result).filter(id =>

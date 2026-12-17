@@ -5,6 +5,7 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { canvasNodeLink } from '../../../../packages/shared/domain/canvas-link';
 import type { CreateFromNodesOptions } from './edit-nodes';
 import type { EditorSelection } from './film-editor-view';
+import type { TimelineAccess } from './timeline-commit';
 import type { FilmOp } from './film-host';
 
 export type ToolResult = {
@@ -27,7 +28,7 @@ export interface VideoEditorToolHost {
   openEditNode(projectId: string): string | undefined;
   /** Live selection and playhead in the editor view when this edit node is open. */
   editorSelection?(projectId: string, editNodeId: string): EditorSelection | null | undefined;
-  listEdits(projectId: string): EditNodeListing[];
+  listEdits(projectId: string, scoped?: boolean): EditNodeListing[];
   listLibrary?(options?: { category?: string; query?: string; limit?: number }): Promise<unknown>;
   addLibraryItem?(projectId: string, editNodeId: string, itemPath: string): Promise<unknown>;
   createFromNodes(
@@ -40,12 +41,17 @@ export interface VideoEditorToolHost {
     editNodeId: string,
     nodeIds: string[],
   ): Promise<{ added: string[]; alreadyPresent: string[]; skipped: string[] }>;
-  readFilm(projectId: string, editNodeId: string): Promise<{ rev: string; doc: unknown; problems?: string[] }>;
+  readFilm(
+    projectId: string,
+    editNodeId: string,
+    access?: TimelineAccess,
+  ): Promise<{ rev: string; doc: unknown; problems?: string[] }>;
   applyOps(
     projectId: string,
     editNodeId: string,
     base: string,
     ops: FilmOp[],
+    access?: TimelineAccess,
   ): Promise<{ rev: string; rebased: boolean; note?: string }>;
   exportFilm(projectId: string, editNodeId: string): Promise<unknown>;
   captureWebpageStill?(
@@ -66,6 +72,12 @@ export interface VideoEditorToolHost {
 }
 
 const nodeId = z.string().min(1).max(200);
+const operationId = z
+  .string()
+  .min(1)
+  .max(200)
+  .optional()
+  .describe('Stable edit ID. Send it to read_edit to check the receipt after a lost reply.');
 const editNodeId = nodeId
   .optional()
   .describe('Edit node to work on. Omit to use the one the user has open, or the only edit node in the project.');
@@ -157,10 +169,11 @@ export const editNodeToolSchemas = {
     })
     .strict(),
   add_canvas_media: z.object({ nodeIds: z.array(nodeId).min(1).max(500), editNodeId }).strict(),
-  read_edit: z.object({ editNodeId }).strict(),
+  read_edit: z.object({ editNodeId, operationId }).strict(),
   apply_edit: z
     .object({
       editNodeId,
+      operationId,
       base: z
         .string()
         .regex(/^[0-9a-f]{16}$/)
@@ -206,8 +219,8 @@ const editNodeToolDescriptions: Record<EditNodeToolName, string> = {
   add_canvas_media:
     "Add canvas video/image/audio nodes (or a group's media) to an edit node's assets/ without placing them; the same action as the user's 加入剪辑. Place them afterwards with apply_edit insert. editNodeId omitted: the open edit, or the only one.",
   read_edit:
-    "Read an edit node's film: stage size, tracks and their clips (id, src, at, time [in,out], speed, volume, …), media (local path, probed width/height/duration, and hasTranscript for each internal clip), sources (linked canvas source nodeIds), captionTracks (each caption track's index, src, label, hidden, exported, autoTranscript, cueCount; only visible caption tracks are burned into export_edit, and caption tracks Studio makes from speech transcripts start hidden), rev (the revision apply_edit plans against), and editorSelection (selected clips and playhead) when the editor is open.",
-  apply_edit: `Apply ops to an edit node's film as one edit, against base (rev from read_edit). Studio checks every op; when the user changed the film since base, Studio rebases by clip id (rebased:true). Returns the new rev; the canvas card updates. Keep video footage, editable title/text cards (from add_edit_library_item), captions ({op:"captions", at:0, text:"<SRT>", name:"Captions", captions:{label:"Captions"}}), and audio on separate timeline tracks so the user can see and adjust every layer in the editor.\n${OPS}`,
+    "Read an edit node's film: stage size, tracks and their clips (id, src, at, time [in,out], speed, volume, …), media (local path, probed width/height/duration, and hasTranscript for each internal clip), sources (linked canvas source nodeIds), captionTracks (each caption track's index, src, label, hidden, exported, autoTranscript, cueCount; only visible caption tracks are burned into export_edit, and caption tracks Studio makes from speech transcripts start hidden), rev (the revision apply_edit plans against), and editorSelection for a live window. Name editNodeId for saved project data in the background. Include operationId to inspect a previous apply_edit receipt.",
+  apply_edit: `Apply ops to an edit node's film as one edit, against base (rev from read_edit). Studio checks every op; pass editNodeId and a stable operationId. Stale timelines, changed sources, locks and open drafts block publication. Read again before revising the plan. Returns the new rev; the canvas card updates. Keep video footage, editable title/text cards (from add_edit_library_item), captions ({op:"captions", at:0, text:"<SRT>", name:"Captions", captions:{label:"Captions"}}), and audio on separate timeline tracks so the user can see and adjust every layer in the editor.\n${OPS}`,
   export_edit:
     "Render an edit node's film to MP4 and put it on the canvas as the next version of its output node. Takes about the film's length for plain cuts; effects take longer.",
   capture_webpage_still:
@@ -238,8 +251,13 @@ const text = (value: unknown): ToolResult => ({
 });
 
 /** Which edit node a call means: the named one, the open one, or the only one. */
-export function resolveEditNode(host: VideoEditorToolHost, projectId: string, requested: string | undefined): string {
-  const edits = host.listEdits(projectId);
+export function resolveEditNode(
+  host: VideoEditorToolHost,
+  projectId: string,
+  requested: string | undefined,
+  scoped = false,
+): string {
+  const edits = host.listEdits(projectId, scoped);
   if (requested) {
     if (!edits.some(edit => edit.nodeId === requested))
       throw new Error(
@@ -265,8 +283,10 @@ function withEditNodeContext(
   projectId: string,
   editNodeId: string,
   result: ToolResult,
+  capturedTitle?: string,
 ): ToolResult {
-  const title = host.listEdits(projectId).find(entry => entry.nodeId === editNodeId)?.title ?? editNodeId;
+  const title =
+    capturedTitle ?? host.listEdits(projectId).find(entry => entry.nodeId === editNodeId)?.title ?? editNodeId;
   const deepLink = canvasNodeLink(projectId, editNodeId);
   return {
     ...result,
@@ -284,6 +304,7 @@ export async function runEditorTool(
   input: unknown,
   signal: AbortSignal,
   validateWebpageWrite?: () => void,
+  access?: TimelineAccess,
 ): Promise<ToolResult> {
   signal.throwIfAborted();
   if (!(name in editNodeToolSchemas)) throw new Error(`没有这个剪辑工具：${name}`);
@@ -312,8 +333,14 @@ export async function runEditorTool(
     return withEditNodeContext(host, projectId, target, text(made));
   }
   const args = editNodeToolSchemas[tool].parse(input ?? {}) as { editNodeId?: string } & Record<string, any>;
-  const target = resolveEditNode(host, projectId, args.editNodeId);
-  if (editorToolWrites(tool)) host.agentFocus?.(projectId, target);
+  if (access?.scoped) {
+    if (!args.editNodeId || !['read_edit', 'apply_edit'].includes(tool))
+      throw Error('A named project edit is required.');
+  }
+  const target = resolveEditNode(host, projectId, args.editNodeId, access?.scoped);
+  const title = host.listEdits(projectId, access?.scoped).find(row => row.nodeId === target)?.title ?? target;
+  if (editorToolWrites(tool) && !access?.scoped && tool !== 'apply_edit') host.agentFocus?.(projectId, target);
+  const timeline = access && { ...access, operationId: args.operationId };
   if (tool === 'add_canvas_media')
     return withEditNodeContext(
       host,
@@ -331,16 +358,23 @@ export async function runEditorTool(
     );
   }
   if (tool === 'read_edit') {
-    const film = await host.readFilm(projectId, target);
-    const editorSelection = host.editorSelection?.(projectId, target);
-    return withEditNodeContext(host, projectId, target, text(editorSelection ? { ...film, editorSelection } : film));
+    const film = await host.readFilm(projectId, target, timeline);
+    const editorSelection = access?.scoped ? null : host.editorSelection?.(projectId, target);
+    return withEditNodeContext(
+      host,
+      projectId,
+      target,
+      text(editorSelection ? { ...film, editorSelection } : film),
+      title,
+    );
   }
   if (tool === 'apply_edit')
     return withEditNodeContext(
       host,
       projectId,
       target,
-      text(await host.applyOps(projectId, target, args.base, args.ops as FilmOp[])),
+      text(await host.applyOps(projectId, target, args.base, args.ops as FilmOp[], timeline)),
+      title,
     );
   if (tool === 'export_edit')
     return withEditNodeContext(host, projectId, target, text(await host.exportFilm(projectId, target)));

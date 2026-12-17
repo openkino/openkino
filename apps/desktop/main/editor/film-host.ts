@@ -3,7 +3,9 @@
 // Host-agnostic: the desktop app forks it with Electron's utilityProcess, the headless npm runtime with child_process.
 // Every change to a film goes through Studio's edit route (its ops.mjs), the same path its editor page writes by.
 import { spawn as spawnChild } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { ToolRecoveryError } from '../../../../packages/shared/ipc/agent-tool-errors';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { delimiter } from 'node:path';
 import { ownLoopback } from '../app/own-loopback';
 
@@ -56,7 +58,19 @@ export type FilmHostOptions = {
   fontDirs?: string[];
 };
 
-type Running = { child: FilmStudioChild; origin: string; filmOrigin: string; key: string; browser: Promise<void> };
+type PendingEdit = {
+  publish?: (text: string) => Promise<void>;
+  publication?: Promise<void>;
+  finish: (error?: Error) => void;
+};
+type Running = {
+  edits: Map<string, PendingEdit>;
+  child: FilmStudioChild;
+  origin: string;
+  filmOrigin: string;
+  key: string;
+  browser: Promise<void>;
+};
 
 export class FilmHost {
   #options: FilmHostOptions;
@@ -99,18 +113,42 @@ export class FilmHost {
     // Its failure reaches whoever exports (startExport awaits it); until then nobody is waiting on it.
     browser.catch(() => undefined);
     return new Promise<Running>((resolve, reject) => {
+      const edits = new Map<string, PendingEdit>();
       child.onMessage(message => {
+        const pending = edits.get(message?.id);
+        if (pending && message.type === 'filmPublish' && pending.publish) {
+          const publish = pending.publish;
+          delete pending.publish;
+          pending.publication = publish(message.text);
+          const reply = (ok: boolean) => {
+            if (edits.has(message.id)) child.send({ type: 'filmPublished', id: message.id, ok });
+          };
+          void pending.publication.then(
+            () => reply(true),
+            () => reply(false),
+          );
+        }
+        if (pending && message.type === 'filmEdited') {
+          pending.finish(
+            message.error
+              ? message.conflict
+                ? new ToolRecoveryError('VERSION_CONFLICT', message.error)
+                : new Error(message.error)
+              : undefined,
+          );
+        }
         if (message?.type === 'browser' && message.state === 'ready') browserReady();
         if (message?.type === 'browser' && message.state === 'failed')
           browserFailed(new Error(`剪辑导出所需的浏览器内核不可用：${message.message}`));
         if (message?.type === 'ready') {
           ownLoopback(message.origin);
           ownLoopback(message.filmOrigin);
-          resolve({ child, origin: message.origin, filmOrigin: message.filmOrigin, key, browser });
+          resolve({ edits, child, origin: message.origin, filmOrigin: message.filmOrigin, key, browser });
         }
         if (message?.type === 'failed') reject(new Error(`剪辑服务启动失败：${message.message}`));
       });
       child.onExit(code => {
+        for (const edit of edits.values()) edit.finish(new Error('Studio exited before publication'));
         this.#running = null;
         this.#projects.clear();
         reject(new Error(`剪辑服务已退出（code ${code}）`));
@@ -150,6 +188,33 @@ export class FilmHost {
   async edit(dir: string, base: string | null, ops: FilmOp[]): Promise<FilmEdited> {
     const { id } = await this.open(dir);
     return this.#api<FilmEdited>(`projects/${id}/edit`, { method: 'POST', body: { base, ops } });
+  }
+
+  /** The parent owns the target path and capability. A child exit cannot
+   * turn an already published operation into a reported failure. */
+  async editPinned(dir: string, base: string, ops: FilmOp[], publish: (text: string) => Promise<void>) {
+    await this.open(dir);
+    const { child, edits } = await this.ensure();
+    const id = randomUUID();
+    return new Promise<void>((resolve, reject) => {
+      const pending: PendingEdit = {
+        // Restore the submitting turn's async context, not the turn that
+        // happened to start this shared Studio child.
+        publish: AsyncLocalStorage.bind(publish),
+        finish(error) {
+          edits.delete(id);
+          if (pending.publication) void pending.publication.then(resolve, reject);
+          else reject(error ?? new Error('Missing film publication'));
+        },
+      };
+      edits.set(id, pending);
+      try {
+        child.send({ type: 'filmEdit', id, dir, base, ops });
+      } catch (error) {
+        edits.delete(id);
+        reject(error);
+      }
+    });
   }
 
   async createCaptionTrack(dir: string, name: string, text: string): Promise<{ src: string }> {

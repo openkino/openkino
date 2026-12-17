@@ -327,6 +327,7 @@ export function createStudioApi(
       return () => transport.removeListener('studio:window-inactive', listener);
     },
     loadProject: () => invoke('loadProject'),
+    textDraft: request => invoke('textDraft', request),
     editHistory: projectId => invoke('editHistory', projectId),
     copyText: text => invoke('copyText', text),
     copyCanvasNodes: input => invoke('copyCanvasNodes', input),

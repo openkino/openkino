@@ -43,6 +43,7 @@ const channel = process.parentPort
 const filmDir = process.env.OPENKINO_FILM_DIR;
 if (!filmDir) throw new Error('OPENKINO_FILM_DIR is not set');
 const { startStudio } = await import(pathToFileURL(join(filmDir, 'studio', 'server', 'server.mjs')).href);
+const { editProjectFilm } = await import(pathToFileURL(join(filmDir, 'studio', 'server', 'film.mjs')).href);
 const { launch } = await import(pathToFileURL(join(filmDir, 'src', 'host.mjs')).href);
 
 /* Pages draw in Playwright's headless shell, shipped in PLAYWRIGHT_BROWSERS_PATH (Resources/film-browsers) */
@@ -73,7 +74,30 @@ if (process.parentPort)
     void quit();
   });
 
+// Only the private parent channel can request native publication. Studio
+// serializes it with UI writes, validates the ops and updates its edit history.
+const publications = new Map();
+
+async function pinnedEdit({ id, dir, base, ops }) {
+  try {
+    await editProjectFilm(dir, base, ops, {
+      publish: text =>
+        new Promise((resolve, reject) => {
+          publications.set(id, ok => (ok ? resolve() : reject(new Error('Publication rejected'))));
+          channel.send({ type: 'filmPublish', id, text });
+        }),
+    });
+    channel.send({ type: 'filmEdited', id });
+  } catch (error) {
+    channel.send({ type: 'filmEdited', id, error: error.message, conflict: error.kind === 'conflict' });
+  } finally {
+    publications.delete(id);
+  }
+}
+
 channel.listen(async message => {
+  if (message?.type === 'filmEdit') return pinnedEdit(message);
+  if (message?.type === 'filmPublished') return publications.get(message.id)?.(message.ok);
   if (message?.type === 'quit') return quit();
   if (message?.type !== 'start') return;
   try {

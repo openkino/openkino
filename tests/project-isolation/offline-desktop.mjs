@@ -70,6 +70,7 @@ async function run(root, headless, test, legacy = false) {
     timeout,
     env: {
       PATH: '/usr/bin:/bin',
+      OPENFILM_LIBRARY_URL: '',
       HOME: root,
       TMPDIR: root,
       USERPROFILE: root,
@@ -91,7 +92,12 @@ async function run(root, headless, test, legacy = false) {
   const ipcErrors = [];
   app.process().stderr.on('data', chunk => {
     if (String(chunk).includes('Error occurred in handler')) ipcErrors.push(String(chunk).split('\n')[0]);
-    if (/Error|failed to start|initialization failed/.test(String(chunk))) console.error(String(chunk).slice(0, 600));
+    if (/Error|failed to start|initialization failed/.test(String(chunk)))
+      console.error(
+        String(chunk)
+          .replace(/([?&]key=)[^&\s]+/gi, '$1[redacted]')
+          .slice(0, 600),
+      );
   });
   const events = () => app.evaluate(() => globalThis.routing.events);
   const until = (type, key) => app.evaluate((_, { type, key }) => globalThis.routing.until(type, key), { type, key });
@@ -152,8 +158,27 @@ async function run(root, headless, test, legacy = false) {
       clearTimeout(deadline);
     }
   }
-  assert.deepEqual(ipcErrors, []);
+  // A stale UI CAS is returned by ipcMain.handle as a rejected invocation.
+  // Require the exact errors observed by that renderer, with no extras.
+  assert.deepEqual(ipcErrors, result?.dispatchConflicts ?? []);
   return result;
 }
 
 export { timeout, read, profile, body, ok, run };
+
+// Use the exact original model endpoint. No project, binding, or window argument
+// is added to any call, including after navigation.
+export async function model(app, chatId) {
+  const { url, token } = await app.evaluate((_, id) => globalThis.routing.connection(id), chatId);
+  assert.equal(new URL(url).hostname, '127.0.0.1');
+  const client = new Client({ name: 'ScriptedModel', version: '1' });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(url), {
+      requestInit: { headers: { authorization: 'Bearer ' + token } },
+    }),
+  );
+  return {
+    close: () => client.close(),
+    raw: (name, args) => client.callTool({ name, arguments: args }, undefined, { timeout }),
+  };
+}

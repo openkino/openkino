@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { applyOps, EditError } from '../../../server/ops.mjs';
 import { filmHead } from '../../../../src/film-doc.mjs';
 import { api, ApiError, projectEvents, type Film, type Op, type ProjectFilm } from '../api';
+import { studioHost } from '../lib/host';
 import { inverse } from './undo';
 import { dropStep, inTurn, moveStep, nextStep, pushStep, type Steps } from './steps';
 
@@ -204,6 +205,7 @@ export function useFilm(projectId: string, initial: FilmState | null, onChange: 
     setError(null);
     changed.current(after, 'edit');
     pending.current += 1;
+    if (pending.current === 1) studioHost?.onEditing?.(true);
     const step: Step = { undo: inverse(before, after, ops), redo: ops, label, at: Date.now(), ...(outside ? { outside } : {}) };
     setSteps((s) => (record === 'do' ? pushStep(s, step) : one ? moveStep(s, one, record) : s));
     const written = queue.current.then(async (): Promise<string | null> => {
@@ -213,6 +215,7 @@ export function useFilm(projectId: string, initial: FilmState | null, onChange: 
         if (typeof done?.rev !== 'string' || !done.value) throw new Error('Studio did not return the saved film.');
       } catch (e) {
         pending.current -= 1;
+        if (!pending.current) studioHost?.onEditing?.(false);
         const why = e instanceof ApiError ? e.message : String(e);
         /* what was not written is not a step to undo */
         if (record === 'do') setSteps((s) => ({ ...s, done: s.done.filter((x) => x !== step) }));
@@ -235,6 +238,7 @@ export function useFilm(projectId: string, initial: FilmState | null, onChange: 
         return why;
       }
       pending.current -= 1;
+      if (!pending.current) studioHost?.onEditing?.(false);
       const here = ref.current;
       if (!here) return null;
       /* Every edit here written: the folder's film is the truth (another write came in under this one). */

@@ -258,6 +258,8 @@ export interface GenerationTask {
   resultNodeIds?: string[];
   /** Text results live in the task document; they are not media files. */
   resultText?: string;
+  /** Generated result retained in history without changing its target. */
+  writeConflict?: 'VERSION_CONFLICT' | 'DRAFT_CONFLICT';
   providerRequestId?: string;
   /** Video primary output was saved, but its requested last-frame image failed to fetch and can be recovered separately. */
   missingLastFrame?: boolean;
@@ -294,6 +296,15 @@ export interface TemplateRecord {
   nodes: CanvasNode[];
   edges: CanvasEdge[];
 }
+export type DraftDocument = { text: string; textFormat?: CanvasNode['textFormat'] };
+export type TextDraftInput = { base: DraftDocument; value: DraftDocument };
+export type SavedTextDraft = TextDraftInput & { id: string; projectId: string; nodeId: string };
+export type TextDraftRequest = { projectId: string; nodeId: string } & (
+  | { action: 'read' }
+  | { action: 'save'; draft: TextDraftInput; expectedId: string | null }
+  | { action: 'discard'; expectedId: string }
+);
+
 export interface Project {
   trash?: { id: string; deletedAt: string; nodes: CanvasNode[]; edges: CanvasEdge[] }[];
   schemaVersion: 1;
@@ -652,6 +663,7 @@ export interface NativeAPI {
   onCloseCancelled(callback: () => void): () => void;
   onWindowInactive(callback: () => void): () => void;
   loadProject(): Promise<Project>;
+  textDraft?(request: TextDraftRequest): Promise<SavedTextDraft | undefined>;
   editHistory(projectId: string): Promise<{ canUndo: boolean; canRedo: boolean }>;
   copyText(text: string): Promise<void>;
   copyCanvasNodes(input: {
@@ -670,6 +682,7 @@ export interface NativeAPI {
     expected?: {
       projectId: string;
       revision?: number;
+      nodeVersion?: { nodeId: string; version: string };
       unstackId?: string;
       addToGroup?: { nodeIds: string[]; targetGroupId: string };
     },

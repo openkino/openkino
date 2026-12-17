@@ -632,6 +632,7 @@ function assertTask(value: unknown): asserts value is GenerationTask {
       'resultAssetIds',
       'resultNodeIds',
       'resultText',
+      'writeConflict',
       'providerRequestId',
       'missingLastFrame',
       'falDraft',
@@ -642,6 +643,10 @@ function assertTask(value: unknown): asserts value is GenerationTask {
     'task',
   );
   id(value.id, 'task.id');
+  if (value.writeConflict !== undefined) {
+    enumValue(value.writeConflict, ['VERSION_CONFLICT', 'DRAFT_CONFLICT'], 'task.writeConflict');
+    if (value.status !== 'succeeded') fail('A detached result requires a successful task');
+  }
   if (value.falDraft !== undefined) assertFalDraft(value.falDraft);
   if (
     value.targetFingerprint !== undefined &&

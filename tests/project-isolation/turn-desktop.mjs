@@ -3,31 +3,12 @@ import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { guards, checkGuard } from './turn-guards.mjs';
 import { crossProject, checkRestart } from './scope-desktop.mjs';
 import { invalidate } from './invalidate-desktop.mjs';
 import { checkApproval } from './approval-desktop.mjs';
 import design from './pr3.json' with { type: 'json' };
-import { body, ok, profile, read, run, timeout } from './offline-desktop.mjs';
-
-// Use the exact original model endpoint. No project, binding, or window argument
-// is added to any call, including after navigation.
-async function model(app, chatId) {
-  const { url, token } = await app.evaluate((_, id) => globalThis.routing.connection(id), chatId);
-  assert.equal(new URL(url).hostname, '127.0.0.1');
-  const client = new Client({ name: 'ScriptedModel', version: '1' });
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL(url), {
-      requestInit: { headers: { authorization: 'Bearer ' + token } },
-    }),
-  );
-  return {
-    close: () => client.close(),
-    raw: (name, args) => client.callTool({ name, arguments: args }, undefined, { timeout }),
-  };
-}
+import { body, ok, profile, read, run, model } from './offline-desktop.mjs';
 
 async function project(page, call, label) {
   const projectId = await page.evaluate(async () => (await window.studio.loadProject()).id);
