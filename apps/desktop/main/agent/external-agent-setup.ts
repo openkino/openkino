@@ -2,7 +2,7 @@ import { batchQuote, executeLauncher, windowsScriptHeader } from '../app/script-
 import { readEnvPath, withCanonicalPath } from '../app/discover-executable';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { writeControlFile } from './control-file';
 import { publishCreativeSkillPlugins } from './creative-skills';
 import { canvasLinkScheme } from '../../../../packages/shared/domain/canvas-link';
 import { homedir } from 'node:os';
@@ -183,32 +183,16 @@ export async function installExternalAgentLauncher(
   await fs.access(nodeExecutable);
   await fs.mkdir(directory, { recursive: true, mode: 0o700 });
   await fs.chmod(directory, 0o700);
-  const launchMetadata = path.join(directory, 'launch.json');
-  const launchTemporary = `${launchMetadata}.${randomUUID()}.tmp`;
-  try {
-    await fs.writeFile(
-      launchTemporary,
-      JSON.stringify({ executable, appPath: isPackaged ? null : path.dirname(path.dirname(bundle)) }),
-      { mode: 0o600, flag: 'wx' },
-    );
-    await fs.rename(launchTemporary, launchMetadata);
-  } finally {
-    await fs.rm(launchTemporary, { force: true });
-  }
+  await writeControlFile(
+    path.join(directory, 'launch.json'),
+    JSON.stringify({ executable, appPath: isPackaged ? null : path.dirname(path.dirname(bundle)) }),
+  );
   const windows = process.platform === 'win32';
   const launcher = path.join(directory, windows ? 'openkino-mcp.cmd' : 'openkino-mcp');
   const script = windows
     ? `${windowsScriptHeader}rem Managed by OpenKino. No system Node is required.\r\nset NODE_OPTIONS=\r\nset ELECTRON_NO_ASAR=\r\n${batchQuote(nodeExecutable)} ${batchQuote(bundle)} --data-dir ${batchQuote(root)} %*\r\n`
     : `#!/bin/sh\n# Managed by OpenKino. No system Node is required.\nunset NODE_OPTIONS ELECTRON_NO_ASAR\nexec ${shellQuote(nodeExecutable)} ${shellQuote(bundle)} --data-dir ${shellQuote(root)} "$@"\n`;
-  for (const entry of [launcher]) {
-    const temporary = `${entry}.${randomUUID()}.tmp`;
-    try {
-      await fs.writeFile(temporary, script, { mode: 0o700, flag: 'wx' });
-      await fs.rename(temporary, entry);
-    } finally {
-      await fs.rm(temporary, { force: true });
-    }
-  }
+  await writeControlFile(launcher, script, 0o700);
   const toolsSource = path.join(path.dirname(bundle), 'tools.json');
   let toolsSnapshot: string | undefined;
   try {
@@ -216,16 +200,7 @@ export async function installExternalAgentLauncher(
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
-  if (toolsSnapshot !== undefined) {
-    const toolsFile = path.join(directory, 'tools.json');
-    const toolsTemporary = `${toolsFile}.${randomUUID()}.tmp`;
-    try {
-      await fs.writeFile(toolsTemporary, toolsSnapshot, { mode: 0o600, flag: 'wx' });
-      await fs.rename(toolsTemporary, toolsFile);
-    } finally {
-      await fs.rm(toolsTemporary, { force: true });
-    }
-  }
+  if (toolsSnapshot !== undefined) await writeControlFile(path.join(directory, 'tools.json'), toolsSnapshot);
   // Publish the bundled guide inside this profile, not in another client's
   // global skill/config directory. Legacy launchers may have no bundled guide.
   const guideSource = path.join(path.dirname(bundle), 'skills/openkino-canvas/SKILL.md');
@@ -238,13 +213,7 @@ export async function installExternalAgentLauncher(
   if (guide !== undefined) {
     const folder = path.join(directory, 'skills/openkino-canvas');
     await fs.mkdir(folder, { recursive: true, mode: 0o700 });
-    const next = path.join(folder, `SKILL.${randomUUID()}.tmp`);
-    try {
-      await fs.writeFile(next, guide, { mode: 0o600, flag: 'wx' });
-      await fs.rename(next, path.join(folder, 'SKILL.md'));
-    } finally {
-      await fs.rm(next, { force: true });
-    }
+    await writeControlFile(path.join(folder, 'SKILL.md'), guide);
   }
   const skillsRoot = path.join(path.dirname(bundle), 'skills');
   let hasRegistry = false;

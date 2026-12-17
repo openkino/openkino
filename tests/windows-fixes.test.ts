@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { isChromiumPlayableStream } from '../apps/desktop/main/media/video-playback';
 import { launcherInvocation, windowsScriptHeader } from '../apps/desktop/main/app/script-launcher';
 import { ChatStore } from '../apps/desktop/main/agent/chat-store';
+import { writeControlFile } from '../apps/desktop/main/agent/control-file';
 import { createAgentChatService } from '../apps/desktop/main/agent/ipc-hub';
 import { RuntimeResources } from '../apps/desktop/main/app/runtime-resources';
 import { executableCandidates, readEnvPath, withCanonicalPath } from '../apps/desktop/main/app/discover-executable';
@@ -36,6 +37,46 @@ afterEach(async () => {
   while (tempDirs.length > 0) {
     await fs.rm(tempDirs.pop()!, { recursive: true, force: true });
   }
+});
+
+describe('desktop control files', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('retries only the atomic Windows replacement and preserves the old descriptor until publication', async () => {
+    const dir = await makeTempDir('control-');
+    const target = path.join(dir, 'connection.json');
+    await fs.writeFile(target, 'previous');
+    const rename = vi.spyOn(fs, 'rename');
+    for (const code of ['EPERM', 'EACCES', 'EBUSY']) {
+      rename.mockImplementationOnce(async (from, to) => {
+        expect(to).toBe(target);
+        expect(await fs.readFile(target, 'utf8')).toBe('previous');
+        expect(await fs.readFile(from, 'utf8')).toBe('next');
+        throw Object.assign(new Error(code), { code });
+      });
+    }
+    await writeControlFile(target, 'next', 0o600, 'win32');
+    expect(rename).toHaveBeenCalledTimes(4);
+    expect(new Set(rename.mock.calls.map(([from]) => from)).size).toBe(1);
+    expect(await fs.readFile(target, 'utf8')).toBe('next');
+    expect(await fs.readdir(dir)).toEqual(['connection.json']);
+  });
+
+  it.each([
+    ['win32', 'EPERM', 7],
+    ['win32', 'EIO', 1],
+    ['darwin', 'EPERM', 1],
+  ] as const)('preserves the old descriptor on %s after %s', async (platform, code, attempts) => {
+    const dir = await makeTempDir('control-');
+    const target = path.join(dir, 'connection.json');
+    await fs.writeFile(target, 'previous');
+    const failure = Object.assign(new Error(code), { code });
+    const rename = vi.spyOn(fs, 'rename').mockRejectedValue(failure);
+    await expect(writeControlFile(target, 'next', 0o600, platform)).rejects.toBe(failure);
+    expect(rename).toHaveBeenCalledTimes(attempts);
+    expect(await fs.readFile(target, 'utf8')).toBe('previous');
+    expect(await fs.readdir(dir)).toEqual(['connection.json']);
+  });
 });
 
 describe('Windows playback, launcher, encoder, and chat-store fixes', () => {

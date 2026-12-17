@@ -45,6 +45,7 @@ import {
 } from 'electron';
 import path from 'node:path';
 import { bundledSkillFiles, syncSkills, userSkillRoots } from './agent/skill-install';
+import { writeControlFile } from './agent/control-file';
 import {
   installExternalAgentLauncher,
   externalAgentInstructions,
@@ -4126,13 +4127,10 @@ async function initialize(): Promise<void> {
       await fs.mkdir(controlDirectory, { recursive: true, mode: 0o700 });
       await fs.chmod(controlDirectory, 0o700);
       const descriptor = path.join(controlDirectory, 'connection.json');
-      const temporary = `${descriptor}.${randomUUID()}.tmp`;
-      await fs.writeFile(
-        temporary,
+      await writeControlFile(
+        descriptor,
         JSON.stringify({ version: 1, pid: process.pid, url: bridge.url, token: bridge.token }),
-        { mode: 0o600, flag: 'wx' },
       );
-      await fs.rename(temporary, descriptor);
       const launcherPath = await installExternalAgentLauncher(
         root,
         process.execPath,
