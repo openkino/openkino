@@ -226,7 +226,7 @@ export async function fixture(spec, root, env, exercise) {
   let payment;
   try {
     assert.equal(timeout, 30000);
-    await main('configure', { activity: true, watch: true, credits: 9 });
+    await main('configure', { activity: true, watch: true, credits: 9, receivedText: variant === 'mixed' });
     await page.evaluate(() => window.studio.saveExternalApprovals({ nonPaid: true, paid: false }));
     const enabled = variant !== 'off';
     await page.evaluate(() => window.studio.saveTurnWebhook({ enabled: true, url: 'https://activity.invalid/turn' }));

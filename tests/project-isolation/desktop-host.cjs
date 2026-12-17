@@ -286,6 +286,10 @@ globalThis.installRoutingObserver = ({
       assert.equal(request.prompt, 'offline probe');
       request.beforeSubmit();
       log('computeStarted', { taskId: request.taskId });
+      if (ledger.receivedText) {
+        log('textAccepted', { taskId: request.taskId, requestId: 'synthetic-result' });
+        await request.onIdentity('synthetic-result');
+      }
       if (ledger.activity && !ledger.draining) {
         const name = 'task-' + request.taskId;
         hold(name);
@@ -1128,6 +1132,29 @@ globalThis.installRoutingObserver = ({
       return port;
     },
     connection: id => modelConnections.get(id),
+    // Scale only the runtime idle clock. The normal release schedules the
+    // production timer and the observer fires after the real teardown.
+    watchIdle: id => {
+      const registry = store().runtimes;
+      assert.ok(registry.inspect(id).holders.includes('turn'));
+      const clock = { configured: registry.idleMs, scaled: 50 };
+      const dispose = registry.disposeIdle;
+      registry.idleMs = clock.scaled;
+      registry.disposeIdle = async function (project) {
+        await dispose.call(this, project);
+        if (project === id) {
+          registry.idleMs = clock.configured;
+          registry.disposeIdle = dispose;
+          log('idleReclaimed', { projectId: id, ...registry.inspect(project) });
+        }
+      };
+      return clock;
+    },
+    scopes: ids => ({
+      active: [...activeTurns.values()].map(t => ({ ...t.identity, window: t.windowAvailable(), access: t.access() })),
+      writes: store().backgroundWrites,
+      instances: ids.map(id => ({ projectId: id, ...store().runtimes.inspect(id), queued: store().writers.has(id) })),
+    }),
     holders: ids => ids.map(id => store().runtimes.inspect(id).holders),
     until,
     running: id => chats().isRunning(id),
