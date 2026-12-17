@@ -8,6 +8,7 @@ export type AgentViewFocus = {
 export const initialAgentViewFocus: AgentViewFocus = { agentOpened: false, dismissed: false };
 
 type FocusEvent =
+  | { type: 'projectChanged' }
   | { type: 'touch'; surface: 'canvas' | 'editor'; nodeId: string }
   | { type: 'open'; nodeId: string }
   | { type: 'reveal'; nodeId: string }
@@ -16,6 +17,8 @@ type FocusEvent =
 
 export function agentViewFocus(state: AgentViewFocus, event: FocusEvent): AgentViewFocus {
   switch (event.type) {
+    case 'projectChanged':
+      return initialAgentViewFocus;
     case 'reveal':
       if (state.dismissed || state.openEdit === event.nodeId) return state;
       return { ...state, openEdit: event.nodeId, agentOpened: false };

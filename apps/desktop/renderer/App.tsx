@@ -553,8 +553,13 @@ export function App() {
       setViewport(p.viewport);
       setSubjectPicker(undefined);
       setLocatedNode(undefined);
+      // Editor IDs and pending actions belong to the old project. A
+      // leftover openEdit would also suspend the new project's canvas.
+      updateAgentView({ type: 'projectChanged' });
+      setEditIntent(undefined);
       setEdit(undefined);
       setVideoEditId(undefined);
+      setAudioEditId(undefined);
       setPreviewId(undefined);
       setDocumentNodeId(undefined);
     }
