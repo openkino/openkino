@@ -126,12 +126,13 @@ The disconnect runner closes only the selected HTTP socket, once during renderin
 
 ## Task center, approvals and event delivery
 
-PR7 exercises eight notification scenarios and four Task center actions in the production desktop bundle. Use the same isolated desktop prerequisites as PR6, including FFmpeg. The first command covers the cross-project sequence collision smoke case. The last desktop command adds 13 authorization, subscription and job outcome checks. Screenshots are optional and restricted to a directory under the local ignored `tmp/` tree.
+PR7 exercises eight notification scenarios and four Task center actions in the production desktop bundle. Use the same isolated desktop prerequisites as PR6, including FFmpeg. The first command covers the cross-project sequence collision smoke case. The guard suite covers 13 authorization, subscription and job outcome checks. Three additional cases block a real approval transcript append, then let it complete, fail it or revoke access. The signal that releases the tool must follow persistence and a final authority check. Screenshots are optional and restricted to a directory under the local ignored `tmp/` tree.
 
 ```sh
 OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/activity-desktop.mjs T17-collision
 OPENKINO_TEST_EVIDENCE=1 OPENKINO_ACTIVITY_SCREENSHOTS=tmp/activity/screens node tests/project-isolation/activity-desktop.mjs
 OPENKINO_TEST_EVIDENCE=1 OPENKINO_ACTIVITY_SCREENSHOTS=tmp/guards/screens node tests/project-isolation/activity-guards.mjs
+OPENKINO_TEST_EVIDENCE=1 OPENKINO_ACTIVITY_SCREENSHOTS=tmp/answers/screens node tests/project-isolation/activity-guards.mjs writeOK writeFailure writeRevoke
 HOME="$PWD/.local-data/test-home" TMPDIR="$PWD/.local-data/test-temp" node_modules/.bin/vitest run tests/project-isolation/turn-security.test.js tests/turn-webhook.test.ts tests/external-approvals.test.ts tests/canvas-web-browser.test.ts
 ```
 

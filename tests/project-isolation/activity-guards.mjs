@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fixture } from './activity-fixture.mjs';
 import { profile, run, timeout, read, ok, body } from './offline-desktop.mjs';
 
+const writes = ['writeOK', 'writeFailure', 'writeRevoke'];
 const checks = [
   'account',
   'revoke',
@@ -261,6 +262,41 @@ async function exercise({ spec, env, root, X, Y, record, main, draw, payment, fi
     await reject(request);
     record.finalHolders = await holders();
     assert.ok(!record.finalHolders.includes('approval'));
+  } else if (writes.includes(v)) {
+    await main('configure', { failAnswer: v === 'writeFailure' });
+    await main('hold', 'savingAnswer');
+    await approve.click({ timeout });
+    await until('savingAnswer');
+    try {
+      await reject(request);
+      record.duringWrite = { holders: await holders(), cards: (await disk(X)).cards };
+      assert.deepEqual(record.duringWrite.cards, [{ id: original.id, kind: 'payment', state: 'pending' }]);
+      assert.equal(record.duringWrite.holders.filter(h => h === 'approval').length, 1);
+      assert.ok(
+        !(await events())
+          .slice(record.start)
+          .some(e => ['decision', 'activityActed', 'createRequest', 'accepted'].includes(e.type)),
+      );
+      if (v === 'writeRevoke') await main('restrict', { identity, access: 'read' });
+    } finally {
+      await main('resume', 'savingAnswer');
+    }
+    record.operation = await payment;
+    if (v === 'writeOK') {
+      await until('accepted');
+      assert.equal(record.operation.error, false);
+      const task = await main('finishText', { projectId, taskId: record.operation.data.task.id });
+      record.result = { taskId: task.id, status: task.status, phase: task.jobPhase };
+      assert.equal(task.status, 'failed');
+    } else {
+      await until('cancelSaved', chatId);
+      assert.equal(record.operation.error, true);
+      assert.equal((await disk(X)).cards[0].state, 'cancelled');
+      if (v === 'writeRevoke') assert.equal(record.operation.data.code, 'PERMISSION_CHANGED');
+    }
+    await reject(request);
+    record.finalHolders = await holders();
+    assert.ok(!record.finalHolders.includes('approval'));
   } else if (v === 'accepted') {
     await main('hold', 'sent');
     await approve.click({ timeout });
@@ -364,7 +400,7 @@ async function exercise({ spec, env, root, X, Y, record, main, draw, payment, fi
       assert.equal(record.proof.sha256, sha(await readFile(path.join(root, 'fixture.mp4'))));
     }
   }
-  if (v === 'accepted' || v === 'delegate') {
+  if (v === 'accepted' || v === 'delegate' || v === 'writeOK') {
     const row = region.locator('[data-job="' + record.result.taskId + '"][data-status="failed"]');
     await row.waitFor({ state: 'visible', timeout });
     record.rendered = await row.evaluate(el => ({
@@ -389,18 +425,26 @@ async function exercise({ spec, env, root, X, Y, record, main, draw, payment, fi
 function check(r) {
   const events = r.all.slice(r.start);
   const variant = r.variant;
-  const passed = ['concurrent', 'success', 'unknown', 'delegate', 'accepted'].includes(variant);
+  const passed = ['concurrent', 'success', 'unknown', 'delegate', 'accepted', 'writeOK'].includes(variant);
   const reset = ['account', 'revoke', 'downgrade'].includes(variant);
   const rows = name => named(events, name);
   const accepted = rows('accepted');
   const approvals = rows('decision').filter(e => e.state === 'approved');
   const requests = rows('createRequest');
-  assert.equal(approvals.length, Number(passed));
+  if (variant === 'writeRevoke') {
+    // The append was already in flight at revocation. Its cancellation
+    // follows it in the transcript. No success acknowledgment or order.
+    assert.deepEqual(
+      rows('decision').map(e => e.state),
+      ['approved', 'cancelled'],
+    );
+    assert.equal(r.after[0].cards[0].cancellationReason, 'access_changed');
+  } else assert.equal(approvals.length, Number(passed));
   assert.equal(requests.length, Number(passed));
   assert.equal(accepted.length, Number(passed));
   assert.equal(
     rows('activityRefused').length,
-    r.rejections.length + Number(reset || ['params', 'price'].includes(variant)),
+    r.rejections.length + Number(reset || ['params', 'price', 'writeFailure', 'writeRevoke'].includes(variant)),
   );
   assert.equal(rows('activityActed').length, Number(passed || ['expired', 'decline'].includes(variant)));
   assert.ok(r.rejections.length);
@@ -466,7 +510,7 @@ function check(r) {
 }
 
 const selected = process.argv.slice(2);
-assert.ok(selected.every(name => checks.includes(name)));
+assert.ok(selected.every(name => checks.includes(name) || writes.includes(name)));
 const failed = [];
 for (const variant of selected.length ? selected : checks) {
   const spec = { group: 'U01', id: 'guard-' + variant, params: { variant } };

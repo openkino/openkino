@@ -251,3 +251,115 @@ it('keeps cancelled cards inert when the next turn in the same chat receives edi
     { id: next.id, state: 'approved' },
   ]);
 });
+
+// Hold the real transcript append, not the caller. An answer may reach any
+// of the three IPC routes while the first decision is still being written.
+for (const binding of ['legacy', 'turn']) {
+  it.each(['saved', 'failed', 'actor', 'cancel'])(
+    'gates ' + binding + ' approval on its transcript (%s)',
+    async variant => {
+      const grant = admit();
+      await grant.ready();
+      const entered = Promise.withResolvers();
+      const release = Promise.withResolvers();
+      const cancelled = Promise.withResolvers();
+      const record = chats.appendRecord.bind(chats);
+      let writes = 0;
+      vi.spyOn(chats, 'appendRecord').mockImplementation(async (...args) => {
+        const part = args[2].part;
+        if (part?.state === 'approved' && ++writes === 1) {
+          entered.resolve();
+          await release.promise;
+          if (variant === 'failed') throw Error('Transcript unavailable');
+        }
+        await record(...args);
+        if (part?.state === 'cancelled') cancelled.resolve();
+      });
+      const bridge = new ApprovalBridge({
+        appendPart: (chat, part) =>
+          chats.appendMessage(projectId, chat, {
+            id: part.id,
+            role: 'assistant',
+            createdAt: Date.now(),
+            parts: [part],
+          }),
+        updatePart: (chat, id, update) => chats.updatePart(projectId, chat, id, id, update),
+      });
+      const bound = binding === 'turn';
+      const bindDecision = vi.fn();
+      const owner = bound
+        ? {
+            turnId: grant.identity.turnId,
+            validate: () => grant.assert(true),
+            payment: { refresh: async () => {}, bindDecision },
+          }
+        : undefined;
+      const trace = [];
+      const request = bridge
+        .request(chatId, 'payment', { projectId, heading: 'probe', totalCredits: 2, items: [] }, owner)
+        .then(
+          ok => trace.push(ok ? 'submit' : 'deny'),
+          e => trace.push('abort:' + e.message),
+        );
+      const [{ id }] = bridge.pendingIn(chatId);
+      let allowed = true;
+      const actor = {
+        decidedBy: { clientId: 'delegate' },
+        validate: () => {
+          if (!allowed) throw Error('Delegate revoked');
+        },
+      };
+      const answer = bridge.decide(chatId, id, true, actor).then(
+        () => trace.push('reply'),
+        e => trace.push('error:' + e.message),
+      );
+      await entered.promise;
+      await expect(bridge.decide(chatId, id, true, actor)).rejects.toThrow();
+      const state = async store => (await store.state(projectId, chatId)).messages.flatMap(m => m.parts)[0];
+      const paused = { events: [...trace], binds: bindDecision.mock.calls.length, card: (await state(chats)).state };
+      if (variant === 'actor') allowed = false;
+      if (variant === 'cancel') {
+        grant.restrictToRead();
+        if (bound) bridge.cancelForAccess(chatId, grant.identity.turnId);
+        else bridge.cancelChat(chatId);
+      }
+      release.resolve();
+      await answer;
+      const beforeRetry = [...trace];
+      const binds = bindDecision.mock.calls.length;
+      if (variant === 'actor' && bridge.waitingFor(chatId)) {
+        expect(await state(new ChatStore(root))).toMatchObject({ id, state: 'pending' });
+        await bridge.decide(chatId, id, true, { decidedBy: { clientId: 'original' } });
+      }
+      await request;
+      if (variant === 'cancel' && trace.some(s => s.startsWith('abort:'))) await cancelled.promise;
+      const cold = await state(new ChatStore(root));
+      if (process.env.OPENKINO_TEST_EVIDENCE === '1')
+        console.log(
+          JSON.stringify({ approvalSave: binding, variant, paused, beforeRetry, trace, binds, writes, cold }),
+        );
+      expect(paused).toEqual({ events: [], binds: 0, card: 'pending' });
+      expect(bridge.waitingFor(chatId)).toBe(0);
+      expect(writes).toBe(variant === 'actor' ? 2 : 1);
+      expect(bindDecision).toHaveBeenCalledTimes(bound && ['saved', 'actor'].includes(variant) ? 1 : 0);
+      if (variant === 'saved') {
+        expect(trace.sort()).toEqual(['reply', 'submit']);
+        expect(cold).toMatchObject({ state: 'approved', decidedBy: { clientId: 'delegate' } });
+      } else {
+        expect(binds).toBe(0);
+        expect(beforeRetry).not.toContain('reply');
+        expect(beforeRetry).not.toContain('submit');
+        expect(beforeRetry.some(s => s.startsWith('error:'))).toBe(true);
+        if (variant === 'actor') {
+          expect(trace.filter(s => s === 'submit')).toHaveLength(1);
+          expect(cold).toMatchObject({ state: 'approved', decidedBy: { clientId: 'original' } });
+        } else {
+          expect(trace.some(s => s.startsWith('abort:'))).toBe(true);
+          expect(cold.state).not.toBe('approved');
+          if (variant === 'cancel') expect(cold.state).toBe('cancelled');
+        }
+      }
+      await expect(bridge.decide(chatId, id, true)).rejects.toThrow(/No pending/);
+    },
+  );
+}

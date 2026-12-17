@@ -16,7 +16,7 @@ export interface ApprovalBridgeOptions {
       cancellationReason?: ApprovalPart['cancellationReason'];
       state: ApprovalState;
       feedback?: string;
-      decidedAt: number;
+      decidedAt?: number;
       decidedBy?: AgentApprovalDecider;
     },
   ): void | Promise<unknown>;
@@ -37,6 +37,7 @@ type PendingApproval = {
   owner?: ApprovalOwner;
   fingerprint: string;
   deciding?: boolean;
+  saving?: Promise<unknown>;
   chatId: string;
   kind: ApprovalPart['kind'];
   payload: ApprovalPart['payload'];
@@ -144,33 +145,78 @@ export class ApprovalBridge {
       options.validate?.();
       if (JSON.stringify(pending.payload) !== pending.fingerprint) throw new Error('Approval parameters changed');
     };
-    if (pending.owner && !(await pending.written)) throw new Error('Approval could not be saved');
+    if (!(await pending.written)) throw new Error('Approval could not be saved');
     if (this.pending.get(id) !== pending) throw new Error('Approval already consumed or cancelled');
-    validate();
-    if (approved && pending.owner?.payment) {
-      if (pending.deciding) throw new Error('This approval is being checked.');
-      pending.deciding = true;
+    if (pending.deciding) throw new Error('This approval is being checked.');
+    if (options.feedback !== undefined && (approved || !pending.allowAdjust))
+      throw new Error(`Approval ${id} cannot be adjusted`);
+    pending.deciding = true;
+    try {
+      validate();
+      if (approved && pending.owner?.payment) await pending.owner.payment.refresh();
+      if (this.pending.get(id) !== pending) throw new Error('Approval already consumed or cancelled');
+      validate();
+      // Keep the card claimed but cancellable through the transcript write.
+      // A cancellation must be appended after this write, never before it.
+      const save = async (update: Parameters<ApprovalBridgeOptions['updatePart']>[2]) => {
+        pending.saving = Promise.resolve(this.options.updatePart(chatId, id, update));
+        await pending.saving;
+      };
+      let restore = false;
       try {
-        await pending.owner.payment.refresh();
-      } finally {
-        pending.deciding = false;
+        await save({
+          state: approved ? 'approved' : 'denied',
+          decidedAt: Date.now(),
+          feedback: options.feedback,
+          decidedBy: options.decidedBy,
+        });
+        if (this.pending.get(id) !== pending) throw new ApprovalCancelled('Approval cancelled during write');
+        pending.owner?.validate();
+        if (JSON.stringify(pending.payload) !== pending.fingerprint) throw new Error('Approval parameters changed');
+        try {
+          options.validate?.();
+        } catch (error) {
+          // The delegate lost access while the decision was being recorded.
+          // The requesting turn still owns this card and may answer it itself.
+          await save({ state: 'pending', feedback: undefined, decidedAt: undefined, decidedBy: undefined });
+          restore = true;
+          throw error;
+        }
+        if (approved) pending.owner?.payment?.bindDecision(validate);
+      } catch (error) {
+        if (!restore && this.pending.delete(id)) {
+          pending.reject(error);
+          this.options.onWaiting?.(this.pending.size, chatId);
+          await Promise.resolve(
+            this.options.updatePart(chatId, id, {
+              state: 'cancelled',
+              decidedAt: Date.now(),
+              feedback: undefined,
+              decidedBy: undefined,
+            }),
+          ).catch(() => console.warn('Could not persist approval cancellation'));
+        }
+        throw error;
       }
+      this.pending.delete(id);
+      this.options.onWaiting?.(this.pending.size, chatId);
+      pending.resolve(
+        options.feedback !== undefined
+          ? { adjust: options.feedback }
+          : approved && options.always
+            ? 'always'
+            : approved,
+      );
+    } finally {
+      pending.deciding = false;
     }
-    if (this.pending.get(id) !== pending) throw new Error('Approval already consumed or cancelled');
-    validate();
-    if (approved) pending.owner?.payment?.bindDecision(validate);
-    await this.finish(id, approved, options.always, options.feedback, options.decidedBy);
   }
 
-  /** `decidedBy`: an outside Agent answered for the user; it is kept on the card. */
+  /** Synchronous compatibility API only. All IPC answers use decide(). */
   resolve(id: string, approved: boolean, always = false, feedback?: string, decidedBy?: AgentApprovalDecider): void {
-    if (this.pending.get(id)?.owner) throw new Error('Use a turn-bound decision');
-    void this.finish(id, approved, always, feedback, decidedBy);
-  }
-
-  private finish(id: string, approved: boolean, always = false, feedback?: string, decidedBy?: AgentApprovalDecider) {
     const pending = this.pending.get(id);
-    if (!pending) throw new Error(`Approval ${id} is not pending`);
+    if (!pending || pending.deciding) throw new Error(`Approval ${id} is not pending`);
+    if (pending.owner) throw new Error('Use a turn-bound decision');
     if (feedback !== undefined && (approved || !pending.allowAdjust))
       throw new Error(`Approval ${id} cannot be adjusted`);
     this.pending.delete(id);
@@ -181,25 +227,12 @@ export class ApprovalBridge {
       ...(feedback === undefined ? {} : { feedback }),
       ...(decidedBy ? { decidedBy } : {}),
     };
-    // An outside Agent can answer before the card reaches the transcript; record the answer once it has.
-    const recorded = pending.written.then(written => {
-      if (written) return this.options.updatePart(pending.chatId, id, update);
-    });
-    const decision = feedback !== undefined ? { adjust: feedback } : approved && always ? 'always' : approved;
-    // A bound operation can only proceed after its answer is in history.
-    if (pending.owner)
-      return recorded.then(
-        () => pending.resolve(decision),
-        error => {
-          pending.reject(error);
-          throw error;
-        },
-      );
-    else {
-      void recorded.catch(() => console.warn('Could not persist approval decision'));
-      pending.resolve(decision);
-      return Promise.resolve();
-    }
+    void pending.written
+      .then(written => {
+        if (written) return this.options.updatePart(pending.chatId, id, update);
+      })
+      .catch(() => console.warn('Could not persist approval decision'));
+    pending.resolve(feedback !== undefined ? { adjust: feedback } : approved && always ? 'always' : approved);
   }
 
   cancelChat(chatId: string, reason: unknown = new ApprovalCancelled('Agent chat cancelled')): void {
@@ -228,10 +261,13 @@ export class ApprovalBridge {
     if (cancelled.length) this.options.onWaiting?.(this.pending.size, chatId);
     for (const [id, pending] of cancelled)
       void pending.written
-        .then(written => {
+        .then(async written => {
+          await pending.saving?.catch(() => undefined);
           if (written)
-            return this.options.updatePart(chatId, id, {
+            await this.options.updatePart(chatId, id, {
               state: 'cancelled',
+              feedback: undefined,
+              decidedBy: undefined,
               decidedAt: Date.now(),
               ...(restrictedTurn === undefined ? {} : { cancellationReason: 'access_changed' as const }),
             });

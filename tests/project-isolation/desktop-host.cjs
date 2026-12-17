@@ -235,7 +235,8 @@ globalThis.installRoutingObserver = ({
       } catch (e) {
         log('activityRefused', {
           message: e.message,
-          kind: e instanceof DOMException ? 'DOMException [' + e.name + ']' : e.constructor.name,
+          // Capture the same Node error heading Electron sends to stderr.
+          kind: require('node:util').inspect(e).split(': ', 1)[0],
           action: input?.action,
         });
         throw e;
@@ -378,11 +379,20 @@ globalThis.installRoutingObserver = ({
     if (message.parts.some(p => p.type === 'approval')) log('cardSaved', { projectId, chatId });
     return result;
   };
+  const appendRecord = ChatStore.prototype.appendRecord;
+  ChatStore.prototype.appendRecord = async function (projectId, chatId, record) {
+    if (ledger.activity && record.part?.state === 'approved') {
+      await barrier('savingAnswer');
+      if (ledger.failAnswer) throw Error('Offline transcript failure');
+    }
+    return appendRecord.apply(this, arguments);
+  };
   const updatePart = ChatStore.prototype.updatePart;
   ChatStore.prototype.updatePart = async function (projectId, chatId, messageId, partId, patch) {
     const result = await updatePart.apply(this, arguments);
     if (['approved', 'denied', 'cancelled'].includes(patch.state))
       log('decision', { projectId, chatId, partId, state: patch.state });
+    if (patch.state === 'cancelled') log('cancelSaved', { chatId });
     return result;
   };
   const bind = CanvasAgentTools.prototype.bind;
