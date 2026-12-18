@@ -1946,6 +1946,9 @@ interface Options {
   ) => Promise<{ state: import('../../../../packages/shared/domain/canvas-view').CanvasViewState; png: Buffer }>;
 }
 
+/** Only geometry and the last automatic placement. Never stores a view handler or grant. */
+export type CanvasInsertionHint = { area?: InsertArea; last?: string };
+
 /** Native capability service: bound destination and saved local sources; no arbitrary commands or paths. */
 
 export class CanvasAgentTools {
@@ -1963,8 +1966,8 @@ export class CanvasAgentTools {
 
   private operations = new Map<string, { signature: string; promise: Promise<Result> }>();
 
-  // A hint belongs to this binding only. Never ask another window for a viewport.
-  private readonly insertionHints = new WeakMap<CanvasAgentContext, { area?: InsertArea; last?: string }>();
+  // Hints are private to one external binding or one internal turn.
+  private readonly insertionHints = new WeakMap<CanvasAgentContext, CanvasInsertionHint>();
 
   private readonly bindingSignals = new WeakMap<CanvasAgentContext, AbortSignal>();
 
@@ -2542,6 +2545,7 @@ export class CanvasAgentTools {
     signal: AbortSignal,
     view?: CanvasViewHandler,
     projectGuard?: (write?: boolean) => void,
+    insertionHint: CanvasInsertionHint = {},
   ) {
     validateCanvasAgentContext(session.canvasContext);
     if (!session.canvasContext) throw new Error('本轮未关联画布');
@@ -2552,7 +2556,7 @@ export class CanvasAgentTools {
     const lifetime = new AbortController();
     const boundSignal = AbortSignal.any([signal, lifetime.signal]);
     this.bindingSignals.set(context, boundSignal);
-    this.insertionHints.set(context, {});
+    this.insertionHints.set(context, insertionHint);
     const queryOwner = randomUUID();
     boundSignal.addEventListener(
       'abort',

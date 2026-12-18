@@ -1,4 +1,4 @@
-import { profile, run } from './offline-desktop.mjs';
+import { model, ok, profile, run } from './offline-desktop.mjs';
 import { disposeProfile } from './fixture-process.js';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -26,7 +26,7 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
   assert(cases.includes(mode));
   const root = await profile();
   try {
-    await run(root, false, async ({ page, call, mainErrors }) => {
+    await run(root, false, async ({ app, page, call, mainErrors, until }) => {
       page.setDefaultTimeout(6000);
       const sticky = mode === 'sticky' || mode === 'reduced' || mode === 'keyboard';
       if (mode === 'reduced') {
@@ -352,6 +352,40 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
         const returned = await get();
         assert.deepEqual(returned.v, before.v);
         assert(!returned.nodes.some(n => n.selected));
+      }
+      if (mode === 'agent') {
+        // A turn reads the window and writes via a separate project binding.
+        // The topmost node is offscreen, so the project-only fallback would miss.
+        const { chatId, turnId } = await call('agent_chat_send', {
+          bindingId,
+          clientRequestId: randomUUID(),
+          source: 'cloud',
+          text: 'Check insertion in the current view',
+        });
+        await until('paused', chatId);
+        const agent = await model(app, chatId);
+        try {
+          const state = ok(await agent.raw('canvas_view', { action: 'get_state' }));
+          assert.deepEqual(state.viewport, before.v);
+          assert(!('insertionArea' in state));
+          const args = { operationId: randomUUID(), kind: 'image', title: 'Third' };
+          const created = ok(await agent.raw('canvas_create_node', args));
+          const replay = ok(await agent.raw('canvas_create_node', args));
+          assert(replay.replayed && replay.result.operationId === args.operationId);
+          const saved = await read();
+          assert.equal(saved.length, 3);
+          assert.equal(saved[2].id, created.nodeId);
+          const current = await get();
+          assert.deepEqual(current.v, before.v);
+          assert(current.nodes[2].visible && !current.nodes[2].selected);
+        } finally {
+          await agent.close();
+          await app.evaluate((_, id) => globalThis.routing.release(id), chatId);
+          await until('released', chatId);
+          const reply = await call('agent_chat_wait', { bindingId, chatId, timeoutSeconds: 30 });
+          assert.equal(reply.turnId, turnId);
+          assert.equal(reply.status, 'done');
+        }
       }
       if (mode === 'duplicate') {
         await canvas.focus();

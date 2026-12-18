@@ -89,7 +89,7 @@ import { deleteProjectFromUI, projectDeletionBlocker } from './canvas/project-de
 import { showProjectDeletionConfirmation } from './canvas/project-deletion-dialog';
 import { WindowDragController } from './app/window-drag';
 import { attachWindowBounds, initialWindowBounds } from './app/window-bounds';
-import { CanvasAgentTools } from './agent/canvas-agent-tools';
+import { CanvasAgentTools, type CanvasInsertionHint } from './agent/canvas-agent-tools';
 import { ChatStore as PersistentAgentChatStore } from './agent/chat-store';
 import { ChatWindows } from './agent/chat-windows';
 import { ProjectTurn, routeTurnTools } from './agent/project-turn';
@@ -3656,7 +3656,7 @@ async function initialize(): Promise<void> {
     }
   };
   const internalBridgeLifetime = new AbortController();
-  const createControl = (grantTurn?: ProjectTurn, projectScope = false) => {
+  const createControl = (grantTurn?: ProjectTurn, projectScope = false, insertionHint?: CanvasInsertionHint) => {
     const internalScope = grantTurn?.identity;
     const bridgeLifetime = internalScope ? internalBridgeLifetime : externalControlLifetime;
     return createDesktopControl({
@@ -3881,6 +3881,7 @@ async function initialize(): Promise<void> {
               signal,
               undefined,
               grantTurn ? write => grantTurn.assert(write) : undefined,
+              insertionHint,
             ),
           );
           return {
@@ -4067,6 +4068,8 @@ async function initialize(): Promise<void> {
             },
             signal,
             view,
+            undefined,
+            insertionHint,
           ),
         );
         let disposed = false;
@@ -4115,8 +4118,11 @@ async function initialize(): Promise<void> {
   };
   const prepareInternalCanvasConnection = async (grant: ProjectTurn) => {
     grant.assert();
-    const project = createControl(grant, true);
-    const view = createControl(grant);
+    // Share only the observed placement snapshot within this turn. Background
+    // writes must not query the window or follow the user to another project.
+    const insertionHint: CanvasInsertionHint = {};
+    const project = createControl(grant, true, insertionHint);
+    const view = createControl(grant, false, insertionHint);
     const service = routeTurnTools(grant, project, view);
     const signal = AbortSignal.any([internalBridgeLifetime.signal, grant.signal]);
     windowControls.add(view);
