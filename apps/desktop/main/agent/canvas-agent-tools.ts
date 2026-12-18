@@ -1,3 +1,5 @@
+import type { InsertArea, InsertIntent } from '../../../../packages/shared/domain/node-placement';
+import { insertionObstacles } from '../../../../packages/shared/domain/insert-nodes';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { explainGenerationQuote } from '../../../../packages/shared/models/quote-explanation';
 import {
@@ -1961,6 +1963,9 @@ export class CanvasAgentTools {
 
   private operations = new Map<string, { signature: string; promise: Promise<Result> }>();
 
+  // A hint belongs to this binding only. Never ask another window for a viewport.
+  private readonly insertionHints = new WeakMap<CanvasAgentContext, { area?: InsertArea; last?: string }>();
+
   private readonly bindingSignals = new WeakMap<CanvasAgentContext, AbortSignal>();
 
   private readonly timelineReads = new WeakMap<CanvasAgentContext, Map<string, string>>();
@@ -2547,6 +2552,7 @@ export class CanvasAgentTools {
     const lifetime = new AbortController();
     const boundSignal = AbortSignal.any([signal, lifetime.signal]);
     this.bindingSignals.set(context, boundSignal);
+    this.insertionHints.set(context, {});
     const queryOwner = randomUUID();
     boundSignal.addEventListener(
       'abort',
@@ -3437,6 +3443,8 @@ export class CanvasAgentTools {
         throw new Error('生成配置字段无效');
     }
     if (name === 'canvas_create_node') {
+      if ((args.x === undefined) !== (args.y === undefined) || (args.output && args.x !== undefined))
+        throw new Error('Supply x and y together, or use an output destination');
       if (args.html !== undefined && args.kind !== 'html') throw new Error('HTML source requires kind=html');
       if (
         args.kind === 'html' &&
@@ -4041,7 +4049,12 @@ export class CanvasAgentTools {
         }
         const state = await view(p.id, request, signal);
         this.assertBound(context, signal);
-        return json(state);
+        const { insertionArea, ...visible } = state;
+        if (state.projectId === context.projectId && !state.openFolder && insertionArea) {
+          const hint = this.insertionHints.get(context);
+          if (hint) hint.area = insertionArea;
+        }
+        return json(visible);
       }
       if (name === 'canvas_get_context') {
         // Internal and external sessions can outlive the user's selection.
@@ -4050,6 +4063,10 @@ export class CanvasAgentTools {
         const currentView = needsSelection && view ? await view(p.id, { action: 'get_state' }, signal) : undefined;
         p = this.snapshot(context, signal);
         if (currentView && currentView.projectId !== p.id) throw new Error('画布选择不属于绑定项目');
+        if (currentView?.insertionArea && !currentView.openFolder) {
+          const hint = this.insertionHints.get(context);
+          if (hint) hint.area = currentView.insertionArea;
+        }
         const selection = needsSelection
           ? {
               selectionSnapshot: context.selectedNodeIds,
@@ -6254,13 +6271,15 @@ export class CanvasAgentTools {
     }
     let commands: Command[] = [],
       resultNodeId = args.nodeId as string | undefined;
+    let insert: InsertIntent | undefined;
     let reviewPlacement: CanvasNode | undefined;
     const validate = (project: Project) => {
       this.assertBound(context, signal);
       this.authorize(session, context, name, args, grantRevision);
       if (args.output?.destination) this.checkOutputPlacement(project, args.output);
       if (args.expectedVersion) this.checked(project, args);
-      if (name === 'canvas_update_node') this.validateWriteInput(name, args, project, viewed);
+      if (name === 'canvas_update_node' || name === 'canvas_create_node')
+        this.validateWriteInput(name, args, project, viewed);
       if (['canvas_adopt_media_version', 'canvas_edit_media'].includes(name))
         this.validateWriteInput(name, args, project, viewed);
       if (name === 'canvas_manage_nodes') {
@@ -6530,13 +6549,22 @@ export class CanvasAgentTools {
           updatedAt: new Date().toISOString(),
           ...(args.statusNeedsUser ? { needsUser: true as const } : {}),
         };
-      commands =
-        args.output || (args.x === undefined && args.y === undefined)
-          ? placeCanvasOutputs(p, [{ type: 'create_node', node }], args.output, stableId)
-          : [{ type: 'create_node', node }];
+      commands = args.output
+        ? placeCanvasOutputs(p, [{ type: 'create_node', node }], args.output, stableId)
+        : [{ type: 'create_node', node }];
       resultNodeId = node.id;
-      if (!args.output && args.x === undefined && args.y === undefined)
-        commands = commands.map(c => (c.type === 'create_node' ? { ...c, autoPlace: true } : c));
+      if (!args.output && args.x === undefined && !args.workFile) {
+        const hint = this.insertionHints.get(context);
+        const visible = insertionObstacles(p);
+        const anchor =
+          (args.derivedFrom ?? []).find((target: { nodeId: string }) => visible.has(target.nodeId))?.nodeId ??
+          (hint?.last && visible.has(hint.last) ? hint.last : undefined);
+        insert = anchor
+          ? { kind: 'beside', sourceId: anchor }
+          : hint?.area
+            ? { kind: 'center', area: hint.area }
+            : { kind: 'nearby' };
+      }
       for (const [index, source] of [
         ...new Set<string>((args.derivedFrom ?? []).map((target: { nodeId: string }) => target.nodeId)),
       ].entries())
@@ -6578,12 +6606,16 @@ export class CanvasAgentTools {
             validate,
           )
         : await this.options.store.dispatch(
-            { type: 'batch', commands },
+            { type: 'batch', commands, ...(insert ? { insert } : {}) },
             context.projectId,
             name === 'canvas_create_node' && args.output ? p.revision : undefined,
             true,
             validate,
           );
+    if (name === 'canvas_create_node' && !args.workFile && resultNodeId && insert) {
+      const hint = this.insertionHints.get(context);
+      if (hint) hint.last = resultNodeId;
+    }
     if (name === 'canvas_batch_edit' && batchPlan)
       return {
         operationId: args.operationId,

@@ -5,6 +5,8 @@ import { assertMockProviderAvailable } from '../../../../packages/shared/models/
 export function safeUserCommand(command: Command): void {
   if (!command || typeof command !== 'object') throw new Error('无效命令');
   if (['add_asset', 'set_task'].includes(command.type)) throw new Error('资源和任务记录只能由原生服务写入');
+  if (command.type === 'create_node' && command.node.dismissedSlotTaskId !== undefined)
+    throw new Error('Cannot create a dismissed result');
   if (command.type === 'create_node') assertMockProviderAvailable(command.node.config?.provider);
   if (command.type === 'patch_node') assertMockProviderAvailable(command.patch.config?.provider);
   if (command.type === 'batch') {

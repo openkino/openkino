@@ -1,3 +1,4 @@
+import { intentSchema } from './insert-intent';
 import { z } from 'zod';
 
 const bounds = z
@@ -43,6 +44,7 @@ export const videoEditorRequestSchema = z.discriminatedUnion('action', [
   z
     .object({
       action: z.literal('create_empty'),
+      insert: intentSchema.optional(),
       projectId: z.string().min(1),
       x: z.number().finite(),
       y: z.number().finite(),

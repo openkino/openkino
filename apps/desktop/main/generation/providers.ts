@@ -1331,10 +1331,11 @@ export class GenerationService {
       if (fanoutCount > 1) {
         let next = p;
         for (let index = 0; index < fanoutCount; index++) {
+          const batchSlot = { batchId: task.id, ordinal: index + 1, count: fanoutCount };
           // An empty source is already the first result placeholder.
           // Keep its prompt, reference bindings and batch settings untouched.
-          if (index === 0 && !live.assetId) {
-            const child = structuredClone(task);
+          if (index === 0 && !live.assetId && !snapshot) {
+            const child = { ...structuredClone(task), batchSlot };
             next = applyCommand(next, { type: 'set_task', task: child });
             videoBatch.push({
               task: child,
@@ -1369,7 +1370,7 @@ export class GenerationService {
             height: live.height,
             ...(live.parentId ? { parentId: live.parentId } : {}),
           });
-          const { node: placed, commands } = placeGeneratedOutput(next, live, output);
+          const { node: placed, commands } = placeGeneratedOutput(next, videoBatch.at(-1)?.node ?? live, output);
           next = applyCommand(next, {
             type: 'batch',
             commands: [
@@ -1388,6 +1389,7 @@ export class GenerationService {
           });
           const child: GenerationTask = {
             ...structuredClone(task),
+            batchSlot,
             id: index === 0 ? task.id : randomUUID(),
             resultNodeId: output.id,
             ...(document ? { promptDocument: document } : {}),
@@ -1503,7 +1505,9 @@ export class GenerationService {
             child.signature,
             request?.signal,
             validateBeforeSubmit,
-            Boolean(snapshot || (request && node.assetId)),
+            // This child already owns an empty output card. The original
+            // media, if any, stays on the source and must not force another copy.
+            !child.task.resultNodeId && Boolean(snapshot || (request && node.assetId)),
             request === undefined,
             agentOrigin,
             childPrepared,
@@ -2410,7 +2414,7 @@ export class GenerationService {
             return finishTask('VERSION_CONFLICT');
         }
         const fillMediaSlot = (node: CanvasNode, asset: MediaAsset) => {
-          const patch = { assetId: asset.id, ...imageNodeFit(node, asset) };
+          const patch = { assetId: asset.id, ...(task.batchSlot ? {} : imageNodeFit(node, asset)) };
           return applyCommand(next, {
             type: 'batch',
             commands: [
@@ -2753,7 +2757,9 @@ export class GenerationService {
     } finally {
       releaseLocalCliSlot?.();
       if (task.config.provider === 'openkino') this.notifyWalletChanged();
-      if (task.batchId)
+      // A submitted slot stays where the user left it. Legacy requests retain
+      // their historical stacking behavior.
+      if (task.batchId && !task.batchSlot)
         await this.finishImageBatch(job, task).catch(error => console.warn('Image batch stacking failed', error));
       if (temporary) await fs.rm(temporary, { recursive: true, force: true }).catch(() => undefined);
       // Failed or cancelled partial downloads are not project assets. Remove only these owned files.

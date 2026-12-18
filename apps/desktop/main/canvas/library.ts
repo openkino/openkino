@@ -253,7 +253,14 @@ export class LibraryService {
   }
 
   async pasteCanvasNodes(
-    input: { projectId: string; sequence: number; point: LibraryPoint; occupied: Bounds[] },
+    input: {
+      projectId: string;
+      sequence: number;
+      point: LibraryPoint;
+      occupied: Bounds[];
+      parentId?: string;
+      insert?: import('../../../../packages/shared/domain/node-placement').InsertIntent;
+    },
     validate: () => void = () => {},
     locale: DesktopLocale = 'zh-CN',
   ): Promise<LibraryPlacement> {
@@ -295,7 +302,9 @@ export class LibraryService {
     };
     const bounds = selectionBounds(source.nodes.filter(node => !node.stackId));
     if (!bounds) throw new Error(desktopMessage(locale, 'clipboard.noNodes'));
-    const placement = avoidMediaOverlap([{ ...bounds, ...input.point }], input.occupied)[0];
+    const placement = input.insert
+      ? input.point
+      : avoidMediaOverlap([{ ...bounds, ...input.point }], input.occupied)[0];
     const copy = duplicateNodes(
       source,
       source.nodes.map(node => node.id),
@@ -304,11 +313,13 @@ export class LibraryService {
     if (copy.command.type !== 'batch') throw new Error(desktopMessage(locale, 'clipboard.invalidCopy'));
     for (const command of copy.command.commands) {
       if (command.type !== 'create_node') continue;
+      if (input.parentId && !command.node.parentId && !command.node.stackId) command.node.parentId = input.parentId;
       command.node.x += placement.x - bounds.x;
       command.node.y += placement.y - bounds.y;
     }
     const command: Command = {
       type: 'batch',
+      ...(input.insert ? { insert: input.insert } : {}),
       commands: [...saved.assets.map((asset): Command => ({ type: 'add_asset', asset })), ...copy.command.commands],
     };
     const edgeIds = copy.command.commands.flatMap(row => (row.type === 'connect' ? [row.edge.id] : []));

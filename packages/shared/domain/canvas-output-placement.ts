@@ -1,3 +1,5 @@
+import { insertionObstacles, titled } from './insert-nodes';
+import { pad, placeInArea } from './node-placement';
 import { z } from 'zod';
 import { applyCommand, createNode } from './domain';
 import { canvasNodeAncestors } from './canvas-node-snapshot';
@@ -72,6 +74,14 @@ export function placeGeneratedOutput(project: Project, source: CanvasNode, outpu
     y: parent ? Math.max(source.y, parent.y + LAYOUT.groupY) : source.y,
   };
   const occupied = ancestors ? project.nodes.filter(n => !ancestors.has(n.id)) : project.nodes;
+  if (!parent || parent.folded) {
+    const occupied = Array.from(insertionObstacles(project, output.parentId).values(), r => pad(r, LAYOUT.compactGap));
+    const preferred = { ...beside, x, y: source.y };
+    const point = placeInArea(titled(preferred), occupied);
+    const node = { ...preferred, x: point.x, y: point.y + LAYOUT.title };
+    const commands: Command[] = [{ type: 'create_node', node }];
+    return { node, commands };
+  }
   const node = placeMediaGroup([beside], occupied, right, {
     anchor: source,
     preserveOffsets: parent !== undefined,

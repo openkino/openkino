@@ -371,7 +371,13 @@ export class EditNodes {
     };
   }
 
-  async createEmpty(projectId: string, position?: { x: number; y: number }, title?: string, parentId?: string) {
+  async createEmpty(
+    projectId: string,
+    position?: { x: number; y: number },
+    title?: string,
+    parentId?: string,
+    insert?: import('../../../../packages/shared/domain/node-placement').InsertIntent,
+  ) {
     const node = await this.createNode(
       projectId,
       availableEditTitle(this.store.get(projectId), this.preparation.locale?.() ?? 'zh-CN', title),
@@ -379,6 +385,7 @@ export class EditNodes {
       position,
       async () => [],
       parentId,
+      insert,
     );
     return { nodeId: node.id, title: node.title };
   }
@@ -643,6 +650,7 @@ export class EditNodes {
     position: { x: number; y: number } | undefined,
     ops: (dir: string) => Promise<FilmOp[]>,
     parentId?: string,
+    insert?: import('../../../../packages/shared/domain/node-placement').InsertIntent,
   ) {
     const project = this.store.get(projectId);
     let node: CanvasNode = { ...createNode('video', position?.x ?? 0, position?.y ?? 0), ...FOLDER_CARD };
@@ -735,7 +743,8 @@ export class EditNodes {
       );
       return this.node(projectId, edit.id);
     }
-    await this.store.dispatch({ type: 'create_node', node: parentId ? { ...placed, parentId } : placed }, projectId);
+    const create = { type: 'create_node' as const, node: parentId ? { ...placed, parentId } : placed };
+    await this.store.dispatch(insert ? { type: 'batch', commands: [create], insert } : create, projectId);
     return this.node(projectId, placed.id);
   }
 

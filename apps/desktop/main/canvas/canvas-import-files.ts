@@ -274,6 +274,7 @@ export async function importCanvasFiles(
   textContents?: ReadonlyMap<string, string>,
   /** The folder the user pasted into; the new nodes belong to it. */
   parentId?: string,
+  insert?: import('../../../../packages/shared/domain/node-placement').InsertIntent,
 ) {
   const validate = (project: Project) => {
     validateInput(project);
@@ -405,7 +406,7 @@ export async function importCanvasFiles(
               left += node.width + 48;
               return node;
             }),
-            current.nodes,
+            insert ? [] : current.nodes,
           );
           const commands: Command[] = [
             ...sourceCommands,
@@ -424,6 +425,7 @@ export async function importCanvasFiles(
                 type: 'connect',
                 edge: { id: `${node.id}-derived-${index}`, source: source.nodeId, target: node.id, role: 'derived' },
               });
+          if (insert) return { type: 'batch', commands, insert };
           const placedCommands = placeCanvasOutputs(current, commands, input.output, stableId);
           return { type: 'batch', commands: placedCommands };
         },
