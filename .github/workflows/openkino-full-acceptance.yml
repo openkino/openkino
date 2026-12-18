@@ -40,11 +40,25 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Preserve failed fixture diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-inputs-${{ env.ACCEPTANCE_BATCH }}
+          retention-days: 30
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/fixtures/prepare/clean/electron.log
+            ${{ runner.temp }}/fixtures/prepare/clean/env.json
+            ${{ runner.temp }}/fixtures/prepare/clean/start.json
+            ${{ runner.temp }}/fixtures/prepare/clean/start.png
+
   # No privileged credentials, persistent hosts or result caches. These
   # artifacts are diagnostic input, never authority to issue a pass.
   execute:
+    # Every shard consumes this batch's fixtures. The aggregate still runs
+    # and rejects missing inputs instead of treating skipped jobs as passes.
     needs: inputs
-    if: always()
     strategy:
       fail-fast: false
       matrix:
