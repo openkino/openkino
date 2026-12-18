@@ -204,3 +204,20 @@ OPENKINO_TEST_EVIDENCE=1 node tests/project-isolation/synthesis-desktop.mjs tmp/
 - S01 keeps a synthetic provider alive while its desktop exits at recorded checkpoints. The three source IDs are required in the same assembly request in both scenarios. With no third asset the editor must reject that input and leave the project unchanged.
 - S02 exercises the production runtime and local text queue in disposable Node processes. The idle interval changes from 60 seconds to 50 milliseconds only in the test. After each batch, the test checks both the live store's registrations and weak references to retired objects. A scripted adapter holds the single compute slot until the competing project's manual edit reaches disk.
 - S03 requires an unused output directory below `tmp/`. For each case, compare the six synthetic clips in `sources/` with `mapping.tsv`, `evidence.json` and the published MP4 files. Verify A1, A2, A3 at 360, 480, 600 Hz. The two-project case also publishes B1, B2, B3 at 720, 840, 960 Hz. Every segment lasts two seconds. The provider returns clips in order 3, 1, 2 while the canvas places them in reverse spatial order. Check the foreground project's selection and draft before, during and after publication. Automated decoding leaves manual review pending.
+
+## Canvas insertion and result slots
+
+Use the built desktop and the offline profiles described above. Each run owns its project directory, opens hidden windows and uses dynamically assigned loopback ports. No development server, logged-in session or model is needed.
+
+```sh
+node tests/project-isolation/canvas-placement.mjs
+node tests/project-isolation/canvas-slots.mjs
+```
+
+The placement script checks saved positions against rendered card bounds. It covers double-click and context menu anchoring after a long pan, reversed creation order, toolbar and sticky notes, undo/redo, duplicate, transformed overlays, a narrow editing area, a modal, interrupted input, and explicit and implicit Agent placement. The idle case checks that navigation occurs only on request and that jumping back restores the previous view. Pass individual case names to run a subset.
+
+The slots script seeds a synthetic terminal batch between desktop launches. It checks the failure ordinal, clears it through the real UI, reopens the project and reuses the space without losing either successful asset or the task history. It does not submit a generation request. The domain tests in `tests/canvas-slots.test.ts` cover the out-of-order transitions separately. `tests/node-placement.test.js` compares indexed and exhaustive placement on deterministic randomized boards.
+
+On a prepared Mac or Windows runner, use `node tests/project-isolation/ci.mjs canvas darwin arm64` (substitute `darwin x64` or `win32 x64` as appropriate). This entry point checks the native architecture, the Electron version, all 17 placement cases and the four failure patterns (first, middle, last and all), including normal cleanup for all 29 launches. Set `OPENKINO_CANVAS_SCREENSHOTS=1` to save the synthetic canvas in `tmp/canvas-screens/`. Linux runs the shared placement and storage tests without launching Electron.
+
+A hidden desktop cannot verify OS input methods or spoken feedback. In a disposable interactive session check keyboard insertion and undo, Chinese composition, screen reader announcements, reduced motion, and keyboard clear and jump back. Check the slot number, failure reason and restored focus with synthetic data. Keep these results separate from CI.

@@ -1,0 +1,269 @@
+import { profile, run } from './offline-desktop.mjs';
+import { disposeProfile } from './fixture-process.js';
+import { randomUUID } from 'node:crypto';
+import assert from 'node:assert/strict';
+const cases = [
+  'double',
+  'right',
+  'sticky',
+  'reduced',
+  'keyboard',
+  'toolbar',
+  'upperFirst',
+  'lowerFirst',
+  'overlay',
+  'agent',
+  'explicit',
+  'late',
+  'bottom',
+  'narrow',
+  'interrupted',
+  'modal',
+  'duplicate',
+];
+for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
+  assert(cases.includes(mode));
+  const root = await profile();
+  try {
+    await run(root, false, async ({ page, call }) => {
+      page.setDefaultTimeout(6000);
+      const sticky = mode === 'sticky' || mode === 'reduced' || mode === 'keyboard';
+      if (mode === 'reduced') {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        assert(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches));
+      }
+      const projectId = await page.evaluate(async () => {
+        const p = await window.studio.loadProject();
+        await window.studio.setRemoteEditAllowed(p.id, true);
+        return p.id;
+      });
+      const { bindingId } = await call('target_project', { projectId, clientId: randomUUID(), access: 'edit' });
+      const view = (action = 'get_state', args = {}) => call('canvas_view', { bindingId, action, ...args });
+      const add = (title, extra = {}) =>
+        call('canvas_create_node', { bindingId, operationId: randomUUID(), kind: 'image', title, ...extra });
+      const read = () =>
+        page.evaluate(async () =>
+          (await window.studio.loadProject()).nodes.map(({ id, x, y, width, height, kind, title }) => ({
+            id,
+            x,
+            y,
+            width,
+            height,
+            kind,
+            title,
+          })),
+        );
+      const canvas = page.getByTestId('canvas');
+      const get = async () => {
+        const { viewport: v, selectedNodeIds } = await view();
+        const b = await canvas.boundingBox();
+        const nodes = await read();
+        const dom = await page.evaluate(() =>
+          Object.fromEntries(
+            [...document.querySelectorAll('.node[data-node-id]')].map(e => {
+              const a = e.getBoundingClientRect(),
+                r = document.querySelector('[data-testid=canvas]').getBoundingClientRect();
+              return [e.dataset.nodeId, [a.left - r.left, a.top - r.top, a.width, a.height]];
+            }),
+          ),
+        );
+        return {
+          v,
+          b,
+          nodes: nodes.map(({ id, ...n }) => {
+            const x = n.x * v.zoom + v.x,
+              y = n.y * v.zoom + v.y,
+              right = x + n.width * v.zoom,
+              bottom = y + n.height * v.zoom;
+            return {
+              ...n,
+              rect: [x, y, right, bottom],
+              selected: selectedNodeIds.includes(id),
+              dom: dom[id] ?? null,
+              visible: x < b.width && y < b.height && right > 0 && bottom > 0,
+            };
+          }),
+        };
+      };
+      await view('set_options', { agentOpen: false });
+      assert.equal((await read()).length, 0);
+      const order = mode === 'upperFirst' || mode === 'lowerFirst';
+      if (order) {
+        const p = [
+          { x: 120, y: 150 },
+          { x: 120, y: 1630 },
+        ];
+        if (mode === 'lowerFirst') p.reverse();
+        await add('First', p[0]);
+        await add('Other', p[1]);
+      } else await add('First', { x: 120, y: 150 });
+      await page.waitForTimeout(310);
+      const original = await get();
+      const b = original.b;
+      const cx = mode === 'narrow' ? 140 : Math.round(b.width * 0.46),
+        cy = mode === 'bottom' ? b.height - 150 : Math.round(b.height * 0.48);
+      const x = cx + b.x,
+        y = cy + b.y;
+      await page.mouse.move(x, y);
+      await page.mouse.wheel(0, 1450);
+      await page.waitForTimeout(350);
+      const before = await get();
+      assert.equal(before.nodes.filter(n => n.visible).length, order ? 1 : 0);
+      const requested = {
+        x: Math.round((cx - before.v.x) / before.v.zoom),
+        y: Math.round((cy - before.v.y) / before.v.zoom - 100),
+      };
+      if (mode === 'agent') await add('Second');
+      else if (mode === 'late') {
+        await page.waitForTimeout(3250);
+        await add('Second', { x: 100, y: 3800 });
+      } else if (mode === 'explicit') await add('Second', requested);
+      else {
+        if (['double', 'overlay', 'bottom', 'narrow', 'interrupted', 'modal'].includes(mode) || order)
+          await page.mouse.dblclick(x, y);
+        if (mode === 'right') await page.mouse.click(x, y, { button: 'right' });
+        const toolbar = sticky || ['toolbar', 'duplicate'].includes(mode);
+        if (mode === 'keyboard') {
+          await page.locator('.create-button').first().focus();
+          await page.keyboard.press('Enter');
+        } else if (toolbar) await page.locator('.create-button').first().click();
+        const choices = page.locator(toolbar ? '.add-node-item' : '.create-menu button:has(strong)');
+        await choices.first().waitFor();
+        const labels = await choices.locator('strong').allTextContents();
+        const choice = sticky || mode === 'duplicate' ? 0 : labels.findIndex(s => /^(Image|图片|图像)$/i.test(s));
+        assert.ok(choice >= 0);
+        if (mode === 'overlay')
+          await canvas.evaluate(
+            (el, { cx, cy }) => {
+              const panel = document.createElement('div');
+              panel.dataset.canvasOverlay = 'block';
+              panel.style.cssText =
+                'position:absolute;inset:0 auto auto 0;width:230px;height:270px;pointer-events:none';
+              el.appendChild(panel);
+              panel.style.transform = 'translate(' + cx + 'px,' + (cy - 150) + 'px)';
+            },
+            { cx, cy },
+          );
+        if (mode === 'narrow' || mode === 'modal')
+          await canvas.evaluate((el, modal) => {
+            const panel = document.createElement('div');
+            panel.dataset.canvasOverlay = modal ? 'modal' : 'block';
+            panel.style.cssText = 'position:absolute;inset:0 0 0 440px;pointer-events:none';
+            el.appendChild(panel);
+          }, mode === 'modal');
+        if (mode === 'interrupted') {
+          await choices.nth(choice).evaluate(button => {
+            button.click();
+            // User input arrives before native dispatch can answer.
+            window.dispatchEvent(new PointerEvent('pointerdown'));
+          });
+        } else if (mode === 'keyboard') {
+          await choices.nth(choice).focus();
+          await page.keyboard.press('Enter');
+        } else await choices.nth(choice).click();
+        if (mode === 'modal') {
+          await page.getByText('Collapse a panel to make room for editing.').waitFor();
+          assert.deepEqual(await get(), before);
+          return { id: mode };
+        }
+      }
+      await page.waitForFunction(
+        async count => (await window.studio.loadProject()).nodes.length === count,
+        order ? 3 : 2,
+      );
+      await page.waitForTimeout(560);
+      const after = await get();
+      const added = after.nodes.at(-1);
+      assert.deepEqual(after.v, before.v);
+      assert.deepEqual(
+        after.nodes.slice(0, -1).map(({ x, y, width, height }) => [x, y, width, height]),
+        before.nodes.map(({ x, y, width, height }) => [x, y, width, height]),
+      );
+      assert.equal(added.selected, !['agent', 'explicit', 'late', 'interrupted'].includes(mode));
+      if (mode !== 'late') {
+        assert(added.visible && added.dom);
+        const [left, top, w, h] = added.dom;
+        assert(left >= 0 && top >= 0 && left + w <= b.width && top + h <= b.height);
+        if (sticky || ['duplicate', 'toolbar', 'agent'].includes(mode)) {
+          assert(Math.abs(left + w / 2 - b.width / 2) <= 1);
+          assert(Math.abs(top + h / 2 - b.height / 2) <= 1);
+        } else if (mode === 'overlay') {
+          assert(left + w <= cx || left >= cx + 230 || top + h <= cy - 150 || top >= cy + 120);
+        } else {
+          assert(Math.abs(left - cx) <= 1);
+          if (mode === 'bottom') {
+            // This point is 18px inside the toolbar clearance on the reference
+            // desktop. Derive the nearest legal y from the live toolbar.
+            const bar = await page.locator('.viewport-tools').boundingBox();
+            assert(bar && left + b.x < bar.x + bar.width && left + w + b.x > bar.x);
+            assert(Math.abs(top - Math.min(cy - h / 2, bar.y - b.y - h - 12)) <= 1);
+          } else assert(Math.abs(top - cy + 100) <= 1);
+        }
+      }
+      if (['bottom', 'narrow'].includes(mode)) {
+        const editor = await page.locator('.node-composer').boundingBox();
+        assert(editor);
+        const [left, top, w, h] = added.dom;
+        assert(editor.x >= b.x && editor.y >= b.y && editor.y + editor.height <= b.y + b.height);
+        assert(editor.x + editor.width <= b.x + (mode === 'narrow' ? 440 : b.width));
+        assert(
+          editor.x + editor.width <= left + b.x ||
+            editor.x >= left + w + b.x ||
+            editor.y + editor.height <= top + b.y ||
+            editor.y >= top + h + b.y,
+        );
+      }
+      if (process.env.OPENKINO_CANVAS_SCREENSHOTS === '1') {
+        await page.getByTestId('canvas').screenshot({ path: 'tmp/canvas-screens/' + mode + '.png' });
+      }
+      if (mode === 'late') {
+        assert.equal(added.visible, false);
+        await page.getByRole('button', { name: 'View batch', exact: true }).click();
+        const located = await get();
+        assert(located.nodes.at(-1).visible && located.nodes.at(-1).selected);
+        await page.locator('[aria-label^="Jump back"]').click();
+        const returned = await get();
+        assert.deepEqual(returned.v, before.v);
+        assert(!returned.nodes.some(n => n.selected));
+      }
+      if (mode === 'duplicate') {
+        await canvas.focus();
+        await page.keyboard.press('ControlOrMeta+d');
+        await page.waitForFunction(async () => (await window.studio.loadProject()).nodes.length === 3);
+        const result = await get();
+        const sibling = result.nodes[2];
+        assert.deepEqual(result.v, after.v);
+        assert.equal(result.nodes[1].x, added.x);
+        assert.equal(result.nodes[1].y, added.y);
+        assert(sibling.visible && sibling.x >= added.x + added.width && sibling.y === added.y);
+      }
+      if (sticky) {
+        await page.keyboard.press('Escape');
+        assert.equal((await read()).length, 2);
+        await canvas.focus();
+        await page.keyboard.press('ControlOrMeta+z');
+        await page.waitForFunction(async () => (await window.studio.loadProject()).nodes.length === 1);
+        await page.keyboard.press('ControlOrMeta+Shift+z');
+        await page.waitForFunction(async () => (await window.studio.loadProject()).nodes.length === 2);
+        assert.deepEqual(
+          (await read()).map(n => [n.x, n.y]),
+          after.nodes.map(n => [n.x, n.y]),
+        );
+      }
+      await page.locator('[aria-label="Fit canvas 1"]').click();
+      await page.waitForTimeout(350);
+      const fit = await get();
+      assert(fit.nodes.every(n => n.visible));
+      const emptyPrompt =
+        "Error occurred in handler for 'studio:quoteGeneration': GenerationNotSubmittedError: 请填写提示词";
+      return {
+        id: mode,
+        dispatchConflicts:
+          order || ['right', 'double', 'toolbar', 'overlay', 'bottom', 'narrow'].includes(mode) ? [emptyPrompt] : [],
+      };
+    });
+  } finally {
+    await disposeProfile(root);
+  }
+  console.log(JSON.stringify({ passed: mode }));
+}
