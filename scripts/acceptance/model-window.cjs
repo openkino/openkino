@@ -29,8 +29,8 @@ module.exports = async ({ test, bench, press, keyboard, run, wait, key, take, re
       return;
     }
     if (p.scenario === 'STALE') {
-      bench.setReady(false);
       await key('Escape', 27);
+      await wait(100);
     } else {
       await press(opt);
       await take('choice');
@@ -69,6 +69,7 @@ module.exports = async ({ test, bench, press, keyboard, run, wait, key, take, re
     await wait(220);
   }
   await take('preflight');
+  if (p.scenario === 'STALE') bench.setReady(false);
   await keyboard('.generate-button');
   await wait(360);
   await take('activate');

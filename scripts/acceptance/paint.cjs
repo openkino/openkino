@@ -85,11 +85,12 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
   const fd = fs.openSync(path.join(dir, 'frames.bin'), 'w');
 
   function record(im, kind) {
+    const encodeStart = Date.now();
     const a = im.toBitmap(),
       b = Buffer.allocUnsafe(a.length / 4);
     for (let i = 0; i < b.length; i++) b[i] = a[i * 4 + 1];
     const zip = deflateRawSync(b, { level: 1 });
-    frames.push({ kind, t: Date.now(), size: b.length, len: zip.length });
+    frames.push({ kind, encodeStart, t: Date.now(), size: b.length, len: zip.length });
     fs.writeSync(fd, zip);
   }
 
@@ -144,7 +145,7 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
   const text = text => c('Input.insertText', { text });
   const compose = text =>
     c('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
-  const snap = async (phase, i) => {
+  const snap = async (phase, i, inputStart) => {
     const inputDone = Date.now();
     await wait(20);
     const readStart = Date.now();
@@ -155,7 +156,7 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
       phase,
       i,
       frame: frames.length,
-      timing: { inputDone, readStart, captureStart, captureEnd: Date.now() },
+      timing: { inputStart, inputDone, readStart, captureStart, captureEnd: Date.now() },
       ...state,
     });
     record(im, 'point');
@@ -233,6 +234,7 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
     } else {
       for (const [phase, n] of Object.entries(f.phaseSamples)) {
         for (let i = 0; i < n; i++) {
+          const inputStart = Date.now();
           if (phase === 'focus' && !i) {
             await trace();
             await run('root.focus()');
@@ -255,7 +257,7 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
           if (['canvas', 'combined'].includes(phase)) await run(i => mock.tick(i), i);
           if (['stream', 'combined'].includes(phase)) await run('mock.stream()');
           if (phase === 'combined') await text('同时'[i % 2]);
-          await snap(phase, i);
+          await snap(phase, i, inputStart);
           if (phase === 'focus' && i === 2) stop();
         }
       }

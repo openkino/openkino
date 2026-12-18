@@ -1,3 +1,5 @@
+import { sharedInputs, treeDigest } from './manifest.mjs';
+import { bundleTextService } from './cli-bundle.mjs';
 import { materialize, previous } from './phase-b.mjs';
 import { randomUUID } from 'node:crypto';
 import { beforeSubtitleFix } from './desktop.mjs';
@@ -13,6 +15,8 @@ const out = resolve(process.argv[2]);
 mkdirSync(out, { recursive: true });
 symlinkSync(resolve('node_modules'), join(out, 'node_modules'));
 const buildId = randomUUID();
+const suite = treeDigest(resolve('scripts/acceptance'));
+const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 await materialize(out, spec.fixtures.附件);
 const tool = resolve('.local-data/test-media/bin/ffmpeg');
 const { durationSec } = spec.fixtures.视频;
@@ -120,6 +124,7 @@ for (const name of process.argv.slice(3)) {
     define: { 'import.meta.env': JSON.stringify({ DEV: name.endsWith('-dev') }), __OPENKINO_DISTRIBUTION__: 'true' },
     outfile: join(out, name, 'agent.cjs'),
   });
+  if (name === 'head' || name === 'previous') await bundleTextService(root, join(out, name, 'text-service.cjs'), false);
   writeFileSync(
     join(out, name, 'revision.json'),
     JSON.stringify({
@@ -129,3 +134,22 @@ for (const name of process.argv.slice(3)) {
     }),
   );
 }
+
+if (
+  suite !== treeDigest(resolve('scripts/acceptance')) ||
+  commit !== execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+)
+  throw Error('Source changed during build');
+writeFileSync(
+  join(out, 'build.json'),
+  JSON.stringify(
+    {
+      id: buildId,
+      suite,
+      inputs: sharedInputs(out),
+      bundles: Object.fromEntries(process.argv.slice(3).map(name => [name, treeDigest(join(out, name))])),
+    },
+    null,
+    2,
+  ),
+);

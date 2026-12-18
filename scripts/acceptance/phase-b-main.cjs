@@ -33,6 +33,7 @@ module.exports = async ({ root, name, test, dump }) => {
     faults: [],
     writes: [],
     jobs: [],
+    admission: [],
     guards: [],
     status: [],
     views: [],
@@ -54,7 +55,8 @@ module.exports = async ({ root, name, test, dump }) => {
     project.nodes = [node(a, model ? -1000 : 125), node(b, model ? -1600 : 650)];
     if (model) {
       const target = node('target', 310);
-      target.config = { ...defaultConfig('text'), provider: 'local_cli', model: chosen.id };
+      const initial = p.cli && !p.media.includes('图片') ? LOCAL_TEXT_MODELS.find(m => m.id !== chosen.id) : chosen;
+      target.config = { ...defaultConfig('text'), provider: 'local_cli', model: initial.id };
       if (id.startsWith('R03-') && !/VALID|UNK|EMPTY/.test(id)) target.config = mock;
       if (id.includes('UNK')) target.config.model = 'local/retired/text';
       if (id.includes('EMPTY')) delete target.config;
@@ -232,7 +234,7 @@ module.exports = async ({ root, name, test, dump }) => {
       id: randomUUID(),
       draft,
       text: draft.parts
-        .map(x => (x.type === 'text' ? x.text : '@' + x.label))
+        .map(x => (x.type === 'text' ? x.text : x.label))
         .join('')
         .trim(),
       attachments: images,
@@ -296,12 +298,13 @@ module.exports = async ({ root, name, test, dump }) => {
     await legacy(0, id === 'R09-OLD' ? files.slice(0, 2) : [], id === 'R08-TEXT' ? [] : [a, a, b]);
   } else if (id.startsWith('R08-') || id.startsWith('R09-') || p.status || p.kind) {
     const names = refsFor();
-    await submit(
-      make(
-        names,
-        id.startsWith('R08-') || !names.length || ['approvedSteer', 'steer'].includes(v) ? [] : files.slice(0, 2),
-      ),
-    );
+    if (v !== 'compose')
+      await submit(
+        make(
+          names,
+          id.startsWith('R08-') || !names.length || ['approvedSteer', 'steer'].includes(v) ? [] : files.slice(0, 2),
+        ),
+      );
   }
   await snap('seed');
   if (p.status || ['link', 'directory'].includes(v) || ['MISS', 'REPAIR', 'REPLACE'].includes(p.scenario))
@@ -350,11 +353,28 @@ module.exports = async ({ root, name, test, dump }) => {
     if (kind === 'status') return status(args[0]);
     if (kind === 'generate') {
       const node = project().nodes.find(n => n.id === args[0]);
-      api.assertMockProviderAvailable(node?.config?.provider);
-      if (api.verifyTextGeneration) await api.verifyTextGeneration(project(), node, status);
-      o.jobs.push({ at: Date.now(), args, config: node.config, edges: project().edges });
-      save();
-      return {};
+      const call = { at: Date.now(), model: node?.config?.model, ready };
+      o.admission.push(call);
+      try {
+        api.assertMockProviderAvailable(node?.config?.provider);
+        if (api.verifyTextGeneration) await api.verifyTextGeneration(project(), node, status);
+        else if (name === 'head') throw Error('Missing admission');
+        return await require('./record-text.cjs')({
+          bundle: path.join(root, name, 'text-service.cjs'),
+          store,
+          dir,
+          api,
+          o,
+          status,
+          node,
+          args,
+        });
+      } catch (e) {
+        call.error = e.message;
+        throw e;
+      } finally {
+        save();
+      }
     }
     throw Error('Unknown offline command');
   };

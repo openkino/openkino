@@ -1,25 +1,17 @@
 import { createRequire } from 'node:module';
 import { previous, variants, inB } from './phase-b.mjs';
 import { checkB, injectB } from './phase-b-check.mjs';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
-import { mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { checkSubtitles } from './subtitle.mjs';
 import { spec, desktop, beforeSubtitleFix } from './desktop.mjs';
 import { checkComposer, checkSend, checkPaint, checkVideo, read } from './check.mjs';
 import { controls } from './pixels.mjs';
 import { driveSend } from './send.mjs';
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
-const digest = data => createHash('sha256').update(data).digest('hex');
-const hashFiles = d =>
-  Object.fromEntries(
-    readdirSync(d, { recursive: true, withFileTypes: true })
-      .filter(e => e.isFile())
-      .map(e => join(e.parentPath, e.name).slice(d.length + 1))
-      .sort()
-      .map(f => [f, digest(readFileSync(join(d, f)))]),
-  );
+import { digest, hashFiles, sharedInputs, treeDigest } from './manifest.mjs';
 const save = (file, data) => writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
 const [out, name, ...filter] = process.argv.slice(2);
 const root = resolve(out),
@@ -28,6 +20,13 @@ const root = resolve(out),
   candidateSha =
     name === 'previous' ? previous : name === 'base' ? baseSha : name === 'prior' ? beforeSubtitleFix : headSha;
 const buildId = read(join(root, name), 'revision').buildId;
+const build = read(root, 'build');
+if (
+  build.id !== buildId ||
+  build.suite !== treeDigest(resolve('scripts/acceptance')) ||
+  JSON.stringify(build.inputs) !== JSON.stringify(sharedInputs(root))
+)
+  throw Error('Build manifest or inputs changed');
 const useB = name === 'previous' || (name === 'head' && (!filter.length || filter.some(inB)));
 for (const [bundle, expected] of [
   ['base', baseSha],
@@ -37,6 +36,7 @@ for (const [bundle, expected] of [
   const source = read(join(root, bundle), 'revision');
   if (
     !buildId ||
+    build.bundles[bundle] !== treeDigest(join(root, bundle)) ||
     source.buildId !== buildId ||
     source.ref !== expected ||
     source.suite !== git('rev-parse', 'HEAD:scripts/acceptance') ||
@@ -75,6 +75,7 @@ const artifacts = {
 const common = {
   baseSha,
   buildId,
+  manifestDigest: digest(readFileSync(join(root, 'build.json'))),
   headSha,
   candidateSha,
   batchId,
@@ -287,4 +288,14 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
   save(join(dir, 'index.json'), results);
   console.log(id, row.status, errors, row.durationMs);
 }
+if (
+  treeDigest(resolve('scripts/acceptance')) !== build.suite ||
+  git('rev-parse', 'HEAD') !== headSha ||
+  digest(readFileSync(join(root, 'build.json'))) !== common.manifestDigest ||
+  [name, 'base', ...(useB ? [name + '-dev'] : [])].some(
+    bundle => build.bundles[bundle] !== treeDigest(join(root, bundle)),
+  ) ||
+  JSON.stringify(build.inputs) !== JSON.stringify(sharedInputs(root))
+)
+  throw Error('Build changed during replay');
 if (results.some(r => r.errors.length) || (!filter.length && results.length !== 127)) process.exitCode = 1;

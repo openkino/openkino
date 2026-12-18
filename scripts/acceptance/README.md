@@ -1,4 +1,4 @@
-# Desktop acceptance · A
+# Desktop acceptance · A + B
 
 Run on macOS arm64 from a clean checkout with the pinned desktop dependencies,
 Electron and the repo's test FFmpeg already installed. No dev server is needed.
@@ -12,7 +12,7 @@ node scripts/acceptance/run.mjs "$out" head
 ```
 
 The historical control command should exit nonzero. Omitting case IDs runs all
-53 cases in A. A filtered run is diagnostic only. Each invocation creates a
+127 registered cases in A and B. A filtered run is diagnostic only. Each invocation creates a
 fresh batch and reports its directory. Inspect index.json, each case's
 result.json, files.json and observed.json. Verify the SHA-256 of files.json and
 each file it lists before review. Builds use git archive, never a running desktop
@@ -64,9 +64,9 @@ gaps. Intervals without delivered pixels are not evidence of a good frame.
 
 For A+B, use a fresh empty output directory on macOS and build all three
 required artifacts together (include previous and previous-dev for a historical
-B control). The dev bundles only enable the development model menu. All cases
+B control). The dev bundles set the development flag for mock-provider checks in renderer and main. All cases
 including desktop IPC variants run serially, using isolated local data and an
-in-process ACP session. No system clipboard contents or original files are used.
+in-process ACP session. Text generation runs the archived GenerationService with a build-time offline replacement for the terminal CLI. The recorded prompt, task and terminal status must match the selected model. A blocked browser request or fetch fails the case. No system clipboard contents or original files are used.
 
 ```sh
 out=$(mktemp -d)

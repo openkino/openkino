@@ -101,6 +101,7 @@ module.exports = async ctx => {
         near,
         active: mock.active.size,
         focus: document.activeElement.dataset.testid,
+        previewText: q('.agent-review-text')?.innerText,
         review: visible(review) ? review.innerText : null,
         send: btn('[data-testid=agent-send]'),
         queue: list('[data-testid=agent-queued-message]', e => e.innerText),
@@ -222,6 +223,20 @@ module.exports = async ctx => {
   if (/^R(03|11)-/.test(id)) return require('./model-window.cjs')(tools);
   if (id.startsWith('R09-')) return require('./history-window.cjs')(tools);
   if (id.startsWith('R08-')) {
+    if (v === 'compose') {
+      await press('[data-testid=agent-input]');
+      await c('Input.insertText', { text: test.refs.sameLabel + ' original ' });
+      for (const [n, nodeId] of bench.refsFor().entries()) {
+        await press('[data-testid=agent-mention]');
+        const selector = '[data-testid=agent-mention-menu] [role=option]';
+        await take('mention' + n);
+        await press(selector + ':nth-of-type(' + (test.refs.nodeIds.indexOf(nodeId) + 1) + ')');
+        await c('Input.insertText', { text: ' end' + n + ' ' });
+      }
+      await take('draft');
+      await press('[data-testid=agent-send]');
+      await wait(420);
+    }
     if (p.scenario === 'LEGACY') await reopen();
     await take('references');
     if (p.scenario === 'UNDO') {

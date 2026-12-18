@@ -72,6 +72,11 @@ export function checkB(item, v, o, ui) {
               same(preview.color, colors[i]),
             tag + i + ' pixels',
           );
+          check(
+            at(tag + i).hitEvents?.some(x => x.type === 'click' && x.trusted && x.target === 'attachment-open') &&
+              (!i || at(tag + i).hitEvents.some(x => x.type === 'keydown' && x.key === ' ' && x.trusted)),
+            tag + i + ' trusted preview',
+          );
           check(!back.preview && (tag === 'input' ? back.attachments : back.history)?.[i]?.focus, tag + i + ' focus');
         }
       }
@@ -151,6 +156,15 @@ export function checkB(item, v, o, ui) {
           ),
         'context ids',
       );
+    if (v === 'compose')
+      check(
+        at('draft').mentions?.length === expected.length &&
+          at('draft').text?.startsWith(spec.fixtures.引用.sameLabel + ' original') &&
+          o.wire.length === 1 &&
+          o.wire[0].text.endsWith(last.parts[0].text) &&
+          at('references').hitEvents.some(e => e.trusted && e.target === 'agent-send'),
+        'input via editor',
+      );
     if (['DEL', 'UNDO'].includes(s))
       check(refs[0]?.disabled && refs[0]?.text.includes(spec.fixtures.引用.sameLabel), 'deleted label');
     if (s === 'RENAME')
@@ -205,8 +219,8 @@ export function checkB(item, v, o, ui) {
         check(!review.review && !o.ipc.some(x => x.intent === 'confirm'), 'invalid disabled');
       else
         check(
-          (!!review.review && review.focus === 'agent-back' && review.review.includes('original')) ||
-            (s === 'OLD' && review.review?.includes('old') && review.focus === 'agent-back'),
+          (!!review.review && review.focus === 'agent-back' && review.previewText?.includes('original')) ||
+            (s === 'OLD' && review.previewText?.includes('old') && review.focus === 'agent-back'),
           'explicit review',
         );
       if (s === 'ENTER')
@@ -296,6 +310,8 @@ export function checkB(item, v, o, ui) {
         check(
           sent?.text.endsWith(original) &&
             ticket?.text === original &&
+            old.parts[0].text === original &&
+            review.previewText === original &&
             last?.parts[0]?.text === original &&
             same(ticket.files?.map(x => x[2]) ?? [], hashes) &&
             sent?.images.every(x => x[0] === 'image/png') &&
@@ -387,15 +403,44 @@ export function checkB(item, v, o, ui) {
         check(
           o.jobs[0]?.config.model === 'local/' + (p.cli ? v : 'codex') + '/text' &&
             same(
-              o.jobs[0].edges.map(e => e.source),
+              o.jobs[0].references.map(e => e.sourceNodeId),
               [a],
             ),
           'job inputs',
         );
-      if (s !== 'FIX') check(same(seed.edges, end.edges), 'preserve');
+      if (enabled)
+        check(
+          o.jobs[0]?.cli === (p.cli ? v : 'codex') &&
+            o.jobs[0]?.prompt === '[参考文本 1]\nbody-' + a &&
+            o.terminal === 'succeeded' &&
+            o.jobs[0].references.every(r => !r.assetId) &&
+            o.admission.length === 1,
+          'offline text adapter',
+        );
+      if (s !== 'FIX')
+        check(
+          same(
+            seed.edges,
+            end.edges.filter(e => e.target === 'target'),
+          ),
+          'preserve',
+        );
+      if (p.cli && !p.media.includes('图片'))
+        check(
+          end.target.config.model === 'local/' + v + '/text' && seed.target.config.model !== end.target.config.model,
+          'model selected',
+        );
       if (p.cli && !p.media.includes('图片'))
         check(at('choice').panel?.text && at('choice').writes === 0, 'selection before save');
-      if (s === 'STALE') check(o.status.some(x => !x.ready) && /不可用|刷新/.test(at('result').body), 'CLI recheck');
+      if (s === 'STALE')
+        check(
+          at('preflight').enabled &&
+            o.admission.length === 1 &&
+            o.admission[0].error === 'TEXT_ADMISSION_offline' &&
+            o.status.some(x => !x.ready) &&
+            /不可用|刷新/.test(at('result').body),
+          'CLI recheck',
+        );
     }
   }
   return [...new Set(errors)];
