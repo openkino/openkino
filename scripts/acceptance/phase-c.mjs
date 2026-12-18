@@ -2,32 +2,8 @@ import { join } from 'node:path';
 import { board, checkBox } from './marquee-check.mjs';
 import { checkTurns } from './turns-check.mjs';
 import { checkReading } from './reading-check.mjs';
-export const inC = id => /^R0[467]-/.test(id);
-const faults = {
-  'R04-R14A': ['no pan', 'target missed'],
-  'R06-D1650C': ['old exposed'],
-  'R07-NLU': ['reader displaced'],
-};
-export function phaseCVariants(item) {
-  const { id } = item;
-  const variants =
-    id === 'R04-R14A'
-      ? ['clock', 'real']
-      : id === 'R04-RATE'
-        ? ['60', '120', 'background']
-        : id === 'R04-POS'
-          ? ['32', '16', '5', 'corner']
-          : id === 'R04-PAN'
-            ? ['space', 'move', 'pick', 'click']
-            : id === 'R07-IMGU'
-              ? ['normal', 'above']
-              : item.requirement === 'R07' && item.params.action === 'W'
-                ? ['normal', 'wider']
-                : id === 'R07-SU'
-                  ? ['normal', 'delete']
-                  : ['normal'];
-  return faults[id] ? [...variants, 'fault'] : variants;
-}
+import { faults, phaseCVariants } from './variants.mjs';
+export { inC, phaseCVariants } from './variants.mjs';
 export function inputC(item, variant, spec) {
   const phaseB = item.requirement !== 'R04';
   return {
