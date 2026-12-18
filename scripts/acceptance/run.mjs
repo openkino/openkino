@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { spec, desktop } from './desktop.mjs';
-import { checkSend, checkPaint, checkVideo, read } from './check.mjs';
+import { checkComposer, checkSend, checkPaint, checkVideo, read } from './check.mjs';
 import { controls } from './pixels.mjs';
 import { driveSend } from './send.mjs';
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -22,6 +22,18 @@ const root = resolve(out),
   baseSha = spec.diagnosticBaseline,
   headSha = git('rev-parse', 'HEAD'),
   candidateSha = name === 'base' ? baseSha : headSha;
+for (const [bundle, expected] of [
+  ['base', baseSha],
+  [name, candidateSha],
+]) {
+  const source = read(join(root, bundle), 'revision');
+  if (
+    source.ref !== expected ||
+    source.suite !== git('rev-parse', 'HEAD:scripts/acceptance') ||
+    git('status', '--porcelain', '--', 'scripts/acceptance')
+  )
+    throw Error('Rebuild from a committed test and product tree');
+}
 const suite = hashFiles(resolve('scripts/acceptance'));
 if (
   !['base', 'head'].includes(name) ||
@@ -48,6 +60,10 @@ const common = {
     ...spec.environment,
     os: execFileSync('sw_vers', ['-productVersion'], { encoding: 'utf8' }).trim(),
     arch: process.arch,
+    power: execFileSync('pmset', ['-g', 'custom'], { encoding: 'utf8' })
+      .split('\n')
+      .filter(x => x.includes('powermode') || x.includes('Power')),
+    cpu: execFileSync('sysctl', ['-n', 'machdep.cpu.brand_string'], { encoding: 'utf8' }).trim(),
   },
   artifactDigest: digest(JSON.stringify(artifacts)),
   suiteDigest: digest(JSON.stringify(suite)),
@@ -132,6 +148,13 @@ for (const item of cases.filter(c => !filter.length || filter.includes(c.id))) {
       const normal = await driveSend(root, name, item);
       observed.push(normal);
       errors.push(...checkSend(item, normal));
+      if (['R10-DRAFTDEL', 'R10-QUEUEDEL', 'R10-CHANGE', 'R10-PLAIN', 'R10-STEER', 'R10-MEDIA'].includes(id)) {
+        const ui = read(
+          windowRun('renderer', name, { refs: spec.fixtures.引用, files: spec.fixtures.附件 }),
+          'composer',
+        );
+        errors.push(...checkComposer(item, ui));
+      }
       if (control) {
         const fault = structuredClone(normal);
         fault.wire[1].prompt = fault.wire[1].prompt.replace(/<user_references>[^]*?<\/user_references>/, '');
@@ -172,4 +195,4 @@ for (const item of cases.filter(c => !filter.length || filter.includes(c.id))) {
   save(join(dir, 'index.json'), results);
   console.log(id, row.status, errors, row.durationMs);
 }
-if (results.some(r => r.errors.length)) process.exitCode = 1;
+if (results.some(r => r.errors.length) || (!filter.length && results.length !== 53)) process.exitCode = 1;

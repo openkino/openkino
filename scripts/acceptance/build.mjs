@@ -42,7 +42,8 @@ const asset = f => readFileSync(f).toString('base64');
 for (const name of process.argv.slice(3)) {
   const root = join(out, name + '-src');
   mkdirSync(root);
-  const ref = name === 'base' ? spec.diagnosticBaseline : 'HEAD';
+  const ref =
+    name === 'base' ? spec.diagnosticBaseline : execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   const tree = execFileSync(
     'git',
     [
@@ -100,4 +101,11 @@ for (const name of process.argv.slice(3)) {
     define: { 'import.meta.env': '{"DEV":false}', __OPENKINO_DISTRIBUTION__: 'true' },
     outfile: join(out, name, 'agent.cjs'),
   });
+  writeFileSync(
+    join(out, name, 'revision.json'),
+    JSON.stringify({
+      ref,
+      suite: execFileSync('git', ['rev-parse', 'HEAD:scripts/acceptance'], { encoding: 'utf8' }).trim(),
+    }),
+  );
 }

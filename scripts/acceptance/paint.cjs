@@ -46,6 +46,7 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
     };
     window.root = root;
   });
+  const zoomEvents = [];
   const wheel = async (z, n) => {
     for (let i = 0; i < n; i++) {
       await run(
@@ -66,6 +67,7 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
         -Math.log(z) / n / 0.002,
       );
       await wait(17);
+      zoomEvents.push(await run('({at:performance.now(),camera:q(".canvas-camera").style.transform})'));
     }
   };
   if (p.route !== '直开') {
@@ -172,6 +174,7 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
     w.endFrameSubscription();
     await trace();
     await wheel(10, 25);
+    await wait(850);
     await wheel(0.1, 25);
     await wait(350);
     await snap('after', 0);
@@ -180,6 +183,7 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
     subscribe();
     if (p.blurTimes) {
       await trace();
+      await run('root.focus()');
       for (let i = 0; i < p.blurTimes; i++) {
         await run('root.blur()');
         await snap('blur', i);
@@ -225,6 +229,7 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
     }
     w.endFrameSubscription();
   }
+  dump('zoom.json', zoomEvents);
   fs.closeSync(fd);
   dump('frames.json', frames);
   dump('points.json', shots);

@@ -77,6 +77,7 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
         events: events.splice(0),
         errors: qa('[role=alert]').map(e => e.innerText),
         preview: !!q('.media-preview'),
+        fullscreen: !!q('.media-preview.is-fullscreen'),
         captures: mock.captures,
       };
     });
@@ -170,7 +171,7 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
   await take('overPause');
   await click(btn);
   await take('pause');
-  await wait(f.pauseWaitMs);
+  await wait(f.pauseWaitMs + 25);
   await take('paused');
   const [sx, sy, sw, sh] = await run(s => rect(s), seek);
   const start = sx + 0.19 * sw,

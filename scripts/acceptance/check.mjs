@@ -38,6 +38,18 @@ export function checkSend(item, o) {
       'history text',
     );
   }
+  for (const [index, id] of o.chatIds.entries())
+    check(
+      wire
+        .filter(w => w.chatId === id)
+        .every((w, i) =>
+          same(
+            o.history[index][i]?.images ?? [],
+            w.images.map(([, h]) => h),
+          ),
+        ),
+      'stored images',
+    );
   if (fault) {
     check(wire.length === item.assertions.requests && o.status === 'blocked', 'invalid request');
     check(
@@ -169,7 +181,10 @@ export function checkVideo(item, log) {
     check(log.flatMap(s => s.events).filter(e => e.trusted && e.e === 'click' && e.play).length === 2, 'clicks');
     if (id === 'R05-VID') {
       check(get('mute')?.media?.muted !== pause?.media?.muted && get('rate')?.media?.rate === 2, 'mute/rate');
-      check(get('shot')?.captures?.[0]?.size > 0 && get('preview')?.preview, 'capture/preview');
+      check(
+        get('shot')?.captures?.[0]?.size > 0 && get('preview')?.preview && get('preview').fullscreen,
+        'capture/preview',
+      );
       check(get('subtitle')?.subtitle > 0.7, 'subtitle');
     }
   } else if (id === 'R05-DEL')
@@ -231,6 +246,11 @@ export function checkPaint(item, dir) {
     'gpu',
   );
   const target = p.zoom ?? 0.1;
+  const zoom = read(dir, 'zoom');
+  check(
+    zoom.length === (p.route === '直开' ? 0 : fixture.stepsTo10 + (p.pairs ? 50 : target === 0.05 ? 8 : 0)),
+    'zoom steps',
+  );
   const camera = s =>
     s
       .match(/translate3d\((.*?)px, (.*?)px, .*?\) scale\((.*?)\)/)
@@ -311,4 +331,37 @@ export function checkPaint(item, dir) {
     commits: commits.length,
     ...seen,
   };
+}
+export function checkComposer(item, log) {
+  const s = item.params.scenario,
+    first = log[0],
+    last = log.at(-1),
+    during = log.find(o => o.tag === 'during');
+  const intents = last.calls.map(c => c.intent ?? c.method);
+  if (!first.text.includes('Check') || intents.includes('cancel') || intents[0] !== 'stage')
+    return ['composer admission'];
+  if (['PLAIN', 'STEER', 'MEDIA'].includes(s)) {
+    const queued = s !== 'STEER';
+    const expected =
+      s === 'MEDIA' ? ['stage', 'send'] : s === 'PLAIN' ? ['stage', 'steer', 'send'] : ['stage', 'steer'];
+    if (
+      !same(intents, expected) ||
+      last.queue.length ||
+      during.queue.length !== Number(queued) ||
+      during.calls.some(c => c.intent === 'send') ||
+      new Set(last.calls.map(c => c.id)).size !== 1
+    )
+      return ['queue order'];
+    if (queued && !during.queue[0].includes('等待当前轮结束')) return ['waiting indication'];
+  } else {
+    if (
+      !last.error ||
+      !last.text.includes('Check') ||
+      !same(last.refs, spec.fixtures.引用.nodeIds) ||
+      last.images !== 2
+    )
+      return ['draft repair'];
+    if (during && (during.queue.length !== 1 || log.at(-2).paused !== 'true')) return ['queue repair'];
+  }
+  return [];
 }

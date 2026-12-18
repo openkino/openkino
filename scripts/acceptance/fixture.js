@@ -8,9 +8,10 @@ let seq = 0;
 const args = new URLSearchParams(location.search);
 
 const { params, fixture: f, locale, id } = JSON.parse(args.get('test'));
+const composerCase = id.startsWith('R10');
 const videoCase = id.startsWith('R05');
-const n = videoCase ? 0 : 22;
-if (!videoCase) {
+const n = videoCase || composerCase ? 0 : 22;
+if (!videoCase && !composerCase) {
   const [x, y] = f.cameraAt100,
     [u, v] = f.pivotCssPx;
   const z = params.route === '直开' ? params.zoom : 1;
@@ -48,7 +49,7 @@ const chat = {
   title: '离线测试 | 右侧面板的显示和输入',
   running: true,
   messages: [
-    ...Array.from({ length: videoCase ? 12 : f.messageCount - 2 }, (_, i) => build(i)),
+    ...Array.from({ length: videoCase || composerCase ? 12 : f.messageCount - 2 }, (_, i) => build(i)),
     build(12, '继续处理画布。'),
     {
       id: 'live',
@@ -75,7 +76,7 @@ if (n > 0) {
     node.width = 740;
     node.height = kind === 'image' ? 416 : 570;
     if (kind === 'text') node.text = response.repeat(5);
-    if (kind === 'html') node.html = { source: '<p>offline</p>' };
+    if (kind === 'html') Object.assign(node, { x: 4000, y: 2800, html: { source: '<p>offline</p>' } });
     if (kind === 'image') {
       let id = 'asset' + i;
       node.assetId = id;
@@ -88,7 +89,7 @@ if (n > 0) {
 chat.messages[8].parts[0].text = '请继续';
 chat.messages[7].parts[1].text = '第一行示例\n' + response.split('\n\n').at(-1);
 chat.messages[11].parts[1].text = response + '\n画面内的下一行文字。';
-if (!videoCase) {
+if (!videoCase && !composerCase) {
   for (let i = 0; i < 4; i++) {
     let extra = createNode('text', -15400 + i * 3500, -3200 + i * 3500);
     p.nodes.push(extra);
@@ -100,7 +101,7 @@ if (params.size === '单大组') {
   p.edges = [];
   p.assets = {};
 }
-if (!videoCase) {
+if (!videoCase && !composerCase) {
   const [x, y, width, height] = f.groupWorldRect;
   Object.assign(p.nodes[0], { x, y, width, height });
 }
@@ -237,3 +238,58 @@ window.studio.captureVisibleFrame = async ({ assetId, time, png }) => {
   mock.captures.push({ assetId, time, size: png.length ?? png.byteLength });
   return { id: 'shot', url: picture(9), kind: 'image', name: 'shot', width: 640, height: 360 };
 };
+if (composerCase) {
+  const { refs } = JSON.parse(args.get('test'));
+  const ids = ['MEDIA', 'STEER', 'PLAIN'].includes(params.scenario) ? refs.nodeIds.slice(1) : refs.nodeIds;
+  p.nodes = refs.nodeIds.map((id, i) => ({
+    ...createNode('text', i * 640, 100),
+    id,
+    title: refs.sameLabel,
+    text: 'content-' + id,
+  }));
+  chat.running = false;
+  localStorage.setItem(
+    'openkino-agent-draft:sample:demo',
+    JSON.stringify({
+      document: {
+        version: 1,
+        parts: [
+          { type: 'text', text: 'Check ' },
+          ...ids.map(sourceNodeId => ({
+            type: 'reference',
+            id: sourceNodeId,
+            sourceNodeId,
+            edgeId: sourceNodeId,
+            label: refs.sameLabel,
+          })),
+        ],
+      },
+    }),
+  );
+  mock.calls = [];
+  mock.dropFirst = () => {
+    p.nodes.shift();
+    p.revision++;
+    for (const notify of listeners) notify(structuredClone(p));
+  };
+  const invoke = window.studio.agentInvoke;
+  window.studio.agentInvoke = async req => {
+    if (!['send', 'steer', 'cancel', 'submission'].includes(req.method)) return invoke(req);
+    mock.calls.push({
+      at: performance.now(),
+      method: req.method,
+      intent: req.intent,
+      id: req.handle?.id ?? req.draft?.id,
+      refs: req.draft?.references?.map(r => r.nodeId),
+      files: req.draft?.attachments?.length,
+    });
+    if (req.intent === 'stage') {
+      if (id === 'R10-DRAFTDEL') throw Error('Unavailable reference A');
+      return { id: req.draft.id, digest: 'isolated' };
+    }
+    if (req.intent === 'steer' && params.scenario === 'PLAIN') return 'queued';
+    if (req.intent === 'send' && ['R10-QUEUEDEL', 'R10-CHANGE'].includes(id)) throw Error('Unavailable or changed: A');
+    if (req.intent === 'status') return 'absent';
+    return 'accepted';
+  };
+}

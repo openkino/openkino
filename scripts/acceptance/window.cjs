@@ -112,7 +112,9 @@ async function runTest() {
       await c('Input.dispatchKeyEvent', { type, key, windowsVirtualKeyCode: code, modifiers });
     await wait(45);
   };
-  const drive = require(test.id.startsWith('R05') ? './video.cjs' : './paint.cjs');
+  const drive = require(
+    test.id.startsWith('R10') ? './composer.cjs' : test.id.startsWith('R05') ? './video.cjs' : './paint.cjs',
+  );
   try {
     await drive({
       test,
