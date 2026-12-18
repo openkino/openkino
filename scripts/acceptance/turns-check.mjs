@@ -65,6 +65,10 @@ export function checkTurns({ item, variant, frames, log, check, host, f }) {
     'delivered once',
   );
   const reqs = host.ipc.filter(q => q.intent === 'send').map(q => q.request);
+  check(
+    own.some(r => r.tag === 'frame'),
+    'missing animation frames',
+  );
   const seen = own.filter(r => r.starting);
   check(
     seen.every(r => reqs.includes(r.starting) && !r.rows.some(q => q.request === r.starting)),

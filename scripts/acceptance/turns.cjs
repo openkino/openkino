@@ -63,6 +63,25 @@ module.exports = async ({ run, c, bench, test, w, png, dump, click, wait }) => {
           error: q('[data-testid=agent-error-card]')?.innerText,
         });
       };
+      // Keep every animation frame, and record transitions that fall between
+      // frames on a busy software compositor. Do not synthesize frame IDs.
+      const pending = () =>
+        JSON.stringify([
+          q('[data-testid=agent-starting]')?.dataset.requestId,
+          qa('[data-testid=agent-queued-message]').map(e => e.dataset.queueId),
+        ]);
+      let previous = pending();
+      new MutationObserver(() => {
+        const current = pending();
+        if (current !== previous) {
+          previous = current;
+          observeTurn('transition');
+        }
+      }).observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributeFilter: ['data-request-id', 'data-queue-id'],
+      });
       const observe = () => {
         trace.seq++;
         const body = q('.openkino-agent-worked-body');

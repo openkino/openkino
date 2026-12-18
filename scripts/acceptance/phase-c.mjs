@@ -13,6 +13,29 @@ export function inputC(item, variant, spec) {
     ...(phaseB ? {} : { board: board(item, variant, spec.fixtures.选区, spec.environment.viewportCssPx) }),
   };
 }
+// The reference Mac remains hardware-only. A secondary VM can prove
+// interaction semantics, never a GPU case or the reference performance.
+export function interactionRenderer(item, spec, env, platform = process.platform + '-' + process.arch) {
+  const { viewportCssPx, dpr } = spec.environment;
+  if (
+    env.dpr !== dpr ||
+    JSON.stringify(env.viewport) !== JSON.stringify(viewportCssPx) ||
+    !Array.isArray(env.errors) ||
+    env.errors.length ||
+    !Array.isArray(env.blocked) ||
+    env.blocked.length
+  )
+    return null;
+  const modes = [env.gpu?.gpu_compositing, env.gpu?.rasterization];
+  if (modes.every(m => m === 'enabled')) return 'accelerated';
+  if (
+    ['darwin-x64', 'linux-x64', 'win32-x64'].includes(platform) &&
+    ['单元', '集成', '桌面'].includes(item.layer) &&
+    modes.every(m => m === 'disabled_software')
+  )
+    return 'software';
+  return null;
+}
 export function inspectC(item, variant, spec, target, read) {
   const frames = read(target, 'frames');
   const env = read(target, 'env');
@@ -24,17 +47,12 @@ export function inspectC(item, variant, spec, target, read) {
   const check = (ok, key) => {
     if (!ok) errors.add(key);
   };
-  check(
-    env.gpu.gpu_compositing === 'enabled' &&
-      env.gpu.rasterization === 'enabled' &&
-      !env.blocked.length &&
-      !env.errors.length,
-    'environment',
-  );
+  const renderer = interactionRenderer(item, spec, env);
+  check(renderer, 'environment');
   check(frames.length > 0 && frames.every((r, i) => !i || r.t >= frames[i - 1].t), 'timestamps');
   const ctx = { item, variant, frames, log, check, inputs, host, f };
   const result = { R04: checkBox, R06: checkTurns, R07: checkReading }[item.requirement](ctx);
-  return { variant, frames: frames.length, ...result, failures: [...errors] };
+  return { variant, renderer, frames: frames.length, ...result, failures: [...errors] };
 }
 export function runC({ item, control, spec, windowRun, observed, errors, read, save, name }) {
   for (const v of phaseCVariants(item)) {

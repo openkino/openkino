@@ -295,3 +295,12 @@ Apply only the body and header predicates in masks.mjs at 2x to that frame
 9 and encode as base64. Review the source, compare the earlier calibration,
 and replay half-line, missing-band, empty composer and caret controls before
 approving any changes. Keep the reference policy pinned independently.
+
+The arm64 reference Mac must use accelerated compositing and rasterization.
+For interaction tests on secondary x64 hosts, phase C also recognizes the
+explicit software compositor and software rasterizer pair and records the
+mode. It checks the scheduled viewport, pixel ratio and renderer and network
+errors in either mode. This cannot satisfy a GPU registration or attest
+hardware. The original frame stream remains mandatory. Turn transitions are
+sampled at DOM changes as well so a short queue state between two compositor
+frames can be distinguished from a missing transition.
