@@ -530,9 +530,10 @@ export function AgentComposer({
         route: ticket.route,
       });
       reset();
-      try {
-        await task;
-      } catch (e) {
+      // The ticket has been consumed. Delivery can last the entire turn.
+      // Release the confirmation lock for the new draft while the outbox
+      // still owns this request and serializes later sends and steering.
+      void Promise.resolve(task).catch((e: unknown) => {
         if (alive.current) {
           setDocument(current => appendDocument(current, document));
           setRecovery(recovery);
@@ -542,7 +543,7 @@ export function AgentComposer({
           recoveredDrafts.set(draftKey, { draft: document, recovery: recovery! });
           draftAttachments.set(draftKey, attachments);
         }
-      }
+      });
     } catch (e) {
       ticketRef.current = undefined;
       discard(ticket);
