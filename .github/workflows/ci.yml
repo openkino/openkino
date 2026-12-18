@@ -39,7 +39,7 @@ jobs:
             packages/film/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Install the pinned Electron binary
-        run: node --use-env-proxy node_modules/electron/install.js
+        run: node scripts/acceptance/prepare-electron.mjs
       - run: pnpm prepare:film
       - run: pnpm lint
       - run: pnpm format:check
@@ -82,7 +82,7 @@ jobs:
             packages/film/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Install the pinned Electron binary
-        run: node --use-env-proxy node_modules/electron/install.js
+        run: node scripts/acceptance/prepare-electron.mjs
       - run: pnpm prepare:film
       - run: pnpm typecheck
       - run: pnpm lint
@@ -162,7 +162,7 @@ jobs:
             packages/film/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Install the pinned Electron binary
-        run: node --use-env-proxy node_modules/electron/install.js
+        run: node scripts/acceptance/prepare-electron.mjs
       - run: pnpm prepare:film
       - run: pnpm lint
       - run: pnpm format:check

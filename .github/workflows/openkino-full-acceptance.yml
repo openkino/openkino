@@ -31,7 +31,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm prepare:film
       - run: pnpm prepare:test-media
-      - run: node --use-env-proxy node_modules/electron/install.js
+      - run: node scripts/acceptance/prepare-electron.mjs
       - run: node scripts/acceptance/share-inputs.mjs "${{ runner.temp }}/fixtures"
       - uses: actions/upload-artifact@v4
         with:
@@ -87,7 +87,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm prepare:film
       - run: pnpm prepare:test-media
-      - run: node --use-env-proxy node_modules/electron/install.js
+      - run: node scripts/acceptance/prepare-electron.mjs
       - if: matrix.platform == 'darwin-arm64'
         run: |
           pnpm prepare:media
