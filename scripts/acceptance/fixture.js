@@ -152,7 +152,7 @@ if (videoCase) {
 }
 
 let onAgent,
-  onProject,
+  listeners = new Set(),
   chunk = '',
   orig = structuredClone(p);
 window.mock = {
@@ -161,7 +161,7 @@ window.mock = {
   toggle(used) {
     p.revision++;
     p.nodes[1].edit.sources = used ? ['source'] : [];
-    onProject(structuredClone(p));
+    for (const notify of listeners) notify(structuredClone(p));
   },
   stream: () => {
     chunk += 'i';
@@ -176,7 +176,7 @@ window.mock = {
       p.nodes[2].text = response.repeat(4) + i;
       p.edges = orig.edges.filter((e, j) => j !== i % 15);
     }
-    onProject(structuredClone(p));
+    for (const notify of listeners) notify(structuredClone(p));
   },
 };
 localStorage.clear();
@@ -195,8 +195,8 @@ window.studio = new Proxy(
     listProjects: async () => [{ id: p.id, name: p.name }],
     getSettings: async () => undefined,
     onProject: cb => {
-      onProject = cb;
-      return nop;
+      listeners.add(cb);
+      return () => listeners.delete(cb);
     },
     agentInvoke: async ({ method }) => (method === 'listChats' ? [structuredClone(chat)] : undefined),
     showAgentChat: () => nop,
