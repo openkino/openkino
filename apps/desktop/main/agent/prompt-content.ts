@@ -29,11 +29,11 @@ export function promptText(text: string, context: RuntimeContext, handoff?: stri
 export function messageAttachments(context: RuntimeContext): { attachments?: AgentMessageAttachment[] } {
   return context.attachments?.length
     ? {
-        attachments: context.attachments.map(({ name, mimeType, path, digest, attachmentId }) => ({
+        attachments: context.attachments.map(({ name, mimeType, path, digest, attachmentId, data }, order) => ({
           name,
           mimeType,
           path,
-          ...(digest ? { digest, attachmentId } : {}),
+          ...(digest ? { digest, attachmentId, order, size: Buffer.byteLength(data, 'base64') } : {}),
         })),
       }
     : {};

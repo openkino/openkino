@@ -377,6 +377,7 @@ const textOf = (message: AgentChatState['messages'][number]) =>
 export function createAgentChatService({
   project,
   account,
+  accountId,
   canRead,
   chats,
   currentProjectId,
@@ -824,7 +825,7 @@ export function createAgentChatService({
     signingIn.set(source, attempt);
     return attempt;
   };
-  const submissions = new AgentSubmissions(chats, { project, account, canRead }, receiptDirectory);
+  const submissions = new AgentSubmissions(chats, { project, account, accountId, canRead }, receiptDirectory);
   const handlers: AgentIpcHandlers = {
     submission: async request => {
       const { projectId, chatId, intent } = request;
@@ -913,7 +914,7 @@ export function createAgentChatService({
       // A chat that never sent a message has no runtime to dispose.
       await disposeWhenIdle(chatId);
       approvals.cancelChat(chatId, new ApprovalCancelled('Agent chat source changed'));
-      return chats.selectSource(currentProjectId(), chatId, source, model);
+      return chats.publicState(currentProjectId(), await chats.selectSource(currentProjectId(), chatId, source, model));
     },
     // Only the open chat warms up, and modes/config reach the panel as events, so nothing waits on the adapter.
     prepareChat: async chatId => {
@@ -948,7 +949,7 @@ export function createAgentChatService({
     renameChat: async (chatId, title) => {
       const chat = await chats.rename(currentProjectId(), chatId, title);
       return {
-        ...chat,
+        ...chats.publicState(currentProjectId(), chat),
         running: running.has(chatId),
         modes: runtimes.get(chatId)?.modes,
         config: runtimes.get(chatId)?.config,
@@ -977,7 +978,7 @@ export function createAgentChatService({
     listChats: async () => {
       const chatsList = await chats.listChats(currentProjectId());
       return chatsList.map(chat => ({
-        ...chat,
+        ...chats.publicState(currentProjectId(), chat),
         running: running.has(chat.sessionId),
         modes: runtimes.get(chat.sessionId)?.modes,
         config: runtimes.get(chat.sessionId)?.config,

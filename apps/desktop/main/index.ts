@@ -1698,6 +1698,7 @@ async function initialize(): Promise<void> {
   agentChatService = createAgentChatService({
     project: id => store.get(id),
     account: () => JSON.stringify([platform.userId, accountEpoch]),
+    accountId: () => platform.userId ?? 'local',
     onActivity: event => activity?.change(event),
     chats: agentChatStore,
     receiptDirectory: path.join(root, 'agent', 'turn-receipts'),
@@ -1726,7 +1727,7 @@ async function initialize(): Promise<void> {
     onShowChat: (projectId, chat) => {
       const target = [...windows.keys()].find(win => !win.isDestroyed() && windows.get(win)!.currentId === projectId);
       if (!target) throw new Error('Open the requested project in OpenKino to answer this form');
-      target.webContents.send('agent:show-chat', projectId, chat);
+      target.webContents.send('agent:show-chat', projectId, agentChatStore.publicState(projectId, chat));
     },
     // Settings → Agent → Turn webhook: wakes an external supervisor the moment a turn ends or waits on the user.
     onTurnEvent: createTurnWebhookNotifier({

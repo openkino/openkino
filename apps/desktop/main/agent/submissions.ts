@@ -1,7 +1,7 @@
 import { assertPromptDocument } from '../../../../packages/shared/media/prompt-document';
-import { createHash } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { lstatSync, realpathSync } from 'node:fs';
-import { readFile, rm } from 'node:fs/promises';
+import { readFile, rm, rmdir } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import type { Project } from '../../../../packages/shared/ipc/types';
 import type { AgentDraft, SubmissionRequest, SubmissionResult } from '../../../../packages/shared/ipc/agent-submission';
@@ -11,9 +11,11 @@ import type { ChatStore } from './chat-store';
 import { TurnReceipts } from './turn-receipts';
 import type { ExternalSendResult } from './ipc-hub';
 
-const sha = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
-const digest = (value: unknown) => sha(JSON.stringify(value));
+import { ChatMaterial, sha, digest, inspectImage, stamp as sourceStamp } from './chat-material';
+import type { DraftRoute, RestoredDraft, ReviewTicket } from '../../../../packages/shared/ipc/agent-submission';
+import { promptDocumentFromText } from '../../../../packages/shared/media/prompt-document';
 type FileSnapshot = {
+  original?: { path: string; stamp: string };
   index: number;
   name: string;
   mimeType: string;
@@ -22,6 +24,9 @@ type FileSnapshot = {
   attachmentId: string;
 };
 type Staged = Omit<AgentDraft, 'attachments' | 'references'> & {
+  review?: ReviewTicket;
+  confirmed?: boolean;
+  route?: DraftRoute;
   scope: string;
   digest: string;
   files: FileSnapshot[];
@@ -34,6 +39,7 @@ export type Delivery = Staged & {
 };
 export interface SubmissionAccess {
   account?(): string;
+  accountId?(): string;
   project?(id: string): Project;
   canRead?(projectId: string, nodeId: string): boolean;
 }
@@ -41,6 +47,7 @@ const unavailable = (name: string) => new Error(`Unavailable or changed: ${name}
 
 function stamp(file: FileSnapshot) {
   try {
+    if (file.original && sourceStamp(file.original.path) !== file.original.stamp) throw unavailable(file.name);
     const stat = lstatSync(file.path, { bigint: true });
     if (!stat.isFile() || !(stat.mode & 0o400n) || stat.nlink !== 1n || realpathSync(file.path) !== resolve(file.path))
       throw unavailable(`#${file.index + 1} ${file.name}`);
@@ -55,6 +62,8 @@ const queueInstead = new Error('Wait for the running turn');
 export class AgentSubmissions {
   private readonly pending = new Map<string, Staged>();
 
+  readonly material: ChatMaterial;
+
   private readonly receipts: TurnReceipts;
 
   constructor(
@@ -63,10 +72,12 @@ export class AgentSubmissions {
     directory?: string,
   ) {
     this.receipts = new TurnReceipts(directory);
+    const account = access.account ?? (() => 'local');
+    this.material = chats.material = new ChatMaterial(chats, account, access.accountId ?? account);
   }
 
   private scope(projectId: string, chatId: string) {
-    return digest([this.access.account?.(), projectId, chatId]);
+    return this.material.scope(projectId, chatId);
   }
 
   private versions(projectId: string, refs: AgentUserReference[]) {
@@ -86,10 +97,78 @@ export class AgentSubmissions {
       if (now[i].revision !== ref.revision) throw unavailable(ref.nodeId);
   }
 
-  private async stage(projectId: string, chatId: string, draft: AgentDraft) {
+  private async restore(pid: string, cid: string): Promise<RestoredDraft | null> {
+    const scope = this.scope(pid, cid);
+    const message = await this.material.history(pid, cid);
+    if (!message) return null;
+    const origin = { messageId: message.id, scope };
+    const draft =
+      message.document ??
+      promptDocumentFromText(message.parts.flatMap(p => (p.type === 'text' ? [p.text] : [])).join(''));
+    const ids = new Set(draft.parts.flatMap(p => (p.type === 'reference' ? [p.sourceNodeId] : [])));
+    const separate = (message.references ?? []).filter(ref => {
+      if (ids.has(ref.nodeId)) return false;
+      ids.add(ref.nodeId);
+      return true;
+    });
+    const missing = [...ids].filter(nodeId => {
+      try {
+        this.versions(pid, [{ nodeId }]);
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    const files: RestoredDraft['files'] = [];
+    for (const file of message.attachments ?? []) {
+      const attachmentId = file.attachmentId ?? basename(dirname(file.path ?? ''));
+      const source = { ...origin, attachmentId };
+      const result = await this.material.read(pid, cid, source);
+      files.push({
+        name: file.name,
+        mimeType: file.mimeType,
+        attachmentId,
+        source,
+        status: result.status,
+        data: result.data ?? '',
+      });
+    }
+    if (this.scope(pid, cid) !== scope) throw unavailable('chat');
+    return { origin, draft, separate, missing, files };
+  }
+
+  // Only files created by this stage are eligible for removal. Never follow
+  // replaced parents, or delete the history source of a restored attachment.
+  private async release(files: FileSnapshot[]) {
+    await Promise.all(
+      files.map(async file => {
+        try {
+          if (realpathSync(dirname(file.path)) !== dirname(file.path)) return;
+          await rm(file.path, { force: true });
+          await rmdir(dirname(file.path));
+        } catch {
+          /* A missing or nonempty folder is deliberately left alone. */
+        }
+      }),
+    );
+  }
+
+  private async stage(projectId: string, chatId: string, draft: AgentDraft, route?: DraftRoute) {
     const { id, text, references = [], attachments = [], draft: document } = draft;
     if (!/^[0-9a-f-]{36}$/i.test(id) || this.pending.has(id)) throw unavailable('request');
     const scope = this.scope(projectId, chatId);
+    if (route) {
+      if (
+        !['send', 'queue', 'steer'].includes(route) ||
+        !draft.origin ||
+        draft.origin.scope !== scope ||
+        !Number.isSafeInteger(draft.revision) ||
+        !document ||
+        !(await this.material.history(projectId, chatId, draft.origin.messageId))
+      )
+        throw unavailable('review');
+      if (route === 'steer' && attachments.length) throw unavailable('route');
+    } else if (draft.origin || attachments.some(f => f.source)) throw unavailable('review');
     const seen = new Set<string>();
     const unique = references.filter(ref => {
       if (seen.has(ref.nodeId)) return false;
@@ -102,8 +181,15 @@ export class AgentSubmissions {
       const missing = parts.find(p => p.type === 'unresolved-reference');
       if (missing) throw unavailable(missing.label);
       const ids = [...new Set(parts.flatMap(p => (p.type === 'reference' ? [p.sourceNodeId] : [])))];
+      if (route && draft.origin) {
+        const previous = await this.material.history(projectId, chatId, draft.origin.messageId);
+        for (const ref of unique)
+          if (!ids.includes(ref.nodeId) && previous?.references?.some(r => r.nodeId === ref.nodeId))
+            ids.push(ref.nodeId);
+      }
       if (JSON.stringify(ids) !== JSON.stringify(unique.map(r => r.nodeId))) throw unavailable('references');
     }
+    const sources: FileSnapshot['original'][] = [];
     for (const attachment of attachments) {
       const { name, data } = attachment;
       if (
@@ -114,25 +200,49 @@ export class AgentSubmissions {
         Buffer.from(data, 'base64').toString('base64') !== data
       )
         throw unavailable(name);
+      const bytes = Buffer.from(data, 'base64');
+      const status = await inspectImage(bytes, attachment.mimeType);
+      if (status === 'corrupt' || status === 'mismatch') throw unavailable(name);
+      let source: FileSnapshot['original'];
+      if (attachment.source) {
+        if (attachment.source.messageId !== draft.origin?.messageId) throw unavailable(name);
+        const original = await this.material.read(projectId, chatId, attachment.source);
+        if (!original.source || original.source.digest !== sha(bytes) || original.mimeType !== attachment.mimeType)
+          throw unavailable(name);
+        source = { path: original.source.path, stamp: original.source.stamp };
+      }
+      sources.push(source);
     }
     const refs = this.versions(projectId, unique);
     if ((await this.chats.state(projectId, chatId)).sessionId !== chatId) throw unavailable('chat');
     const saved = await this.chats.saveAttachments(projectId, chatId, attachments);
     const files = saved.map(({ name, mimeType, path, data }, index) => ({
       index,
+      original: sources[index],
       name,
       mimeType,
       path,
       attachmentId: basename(dirname(path)),
       digest: sha(Buffer.from(data, 'base64')),
     }));
-    const value = { id, scope, text, references: refs, draft: document, files };
+    const value = {
+      id,
+      scope,
+      text,
+      references: refs,
+      draft: document,
+      files,
+      route,
+      revision: draft.revision,
+      origin: draft.origin,
+      removed: draft.removed,
+    };
     const item = { ...value, digest: digest(value) };
     try {
       this.validate(item, projectId, chatId);
       if (this.pending.has(id)) throw unavailable('request');
     } catch (error) {
-      await Promise.all(files.map(file => rm(file.path, { force: true })));
+      await this.release(files);
       throw error;
     }
     this.pending.set(id, item);
@@ -145,9 +255,42 @@ export class AgentSubmissions {
   ): Promise<SubmissionResult> {
     const { projectId, chatId, intent } = req;
     if (intent === 'stage') return this.stage(projectId, chatId, req.draft);
+    if (intent === 'restore') return this.restore(projectId, chatId);
+    if (intent === 'preview') {
+      const { status, data, mimeType } = await this.material.read(projectId, chatId, req, req.thumbnail);
+      if (status === 'file') return { status };
+      return { status, data, mimeType };
+    }
+    if (intent === 'review') {
+      if (!req.route || !req.draft.origin) throw unavailable('review');
+      const handle = await this.stage(projectId, chatId, req.draft, req.route);
+      const item = this.pending.get(handle.id)!;
+      const ticket = { handle, route: req.route, revision: req.draft.revision!, token: randomUUID() };
+      item.review = ticket;
+      return ticket;
+    }
     const { id, digest: signature } = req.handle;
     const scope = this.scope(projectId, chatId);
     const request = { clientRequestId: 'panel-' + id, clientId: scope, chatId, text: signature };
+    if (intent === 'confirm') {
+      const item = this.pending.get(id),
+        ticket = item?.review;
+      if (
+        !item ||
+        !ticket ||
+        item.confirmed ||
+        ticket.token !== req.token ||
+        item.digest !== signature ||
+        ticket.route !== req.route ||
+        ticket.revision !== req.revision
+      )
+        throw unavailable('review');
+      this.validate(item, projectId, chatId);
+      item.files.forEach(stamp);
+      item.confirmed = true;
+      delete item.review;
+      return ticket.handle;
+    }
     if (intent === 'status') return this.receipts.status(projectId, request);
     if (intent === 'discard') {
       const item = this.pending.get(id);
@@ -158,7 +301,7 @@ export class AgentSubmissions {
         (await this.receipts.status(projectId, request)) === 'absent'
       ) {
         this.pending.delete(id);
-        await Promise.all(item.files.map(f => rm(f.path, { force: true })));
+        await this.release(item.files);
       }
       return 'discarded';
     }
@@ -173,6 +316,8 @@ export class AgentSubmissions {
             const item = this.pending.get(id);
             if (!item || item.digest !== signature || item.scope !== scope) throw unavailable('draft');
             this.validate(item, projectId, chatId);
+            if (item.route && (!item.confirmed || (item.route === 'steer') !== (intent === 'steer')))
+              throw unavailable('review');
             const stamps = item.files.map(stamp);
             const attachments = await Promise.all(
               item.files.map(async (file, i) => {

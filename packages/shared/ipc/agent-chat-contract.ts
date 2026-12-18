@@ -79,19 +79,24 @@ export interface AgentUserReference {
 }
 /** A file sent with a message; `data` is base64 and is not kept in the transcript. */
 export interface AgentAttachment {
+  source?: import('./agent-submission').AttachmentKey;
   name: string;
   mimeType: string;
   data: string;
 }
 /** What the transcript keeps of an attachment. */
 export interface AgentMessageAttachment {
+  scope?: string;
+  order?: number;
+  size?: number;
   digest?: string;
   attachmentId?: string;
   name: string;
   mimeType: string;
-  path: string;
+  path?: string;
 }
 export interface AgentMessage {
+  owner?: string;
   clientRequestId?: string;
   document?: import('../media/prompt-document').PromptDocument;
   id: string;
@@ -212,6 +217,7 @@ export interface AgentChatActions {
     attachments?: AgentAttachment[],
     references?: AgentUserReference[],
     draft?: import('../media/prompt-document').PromptDocument,
+    approved?: import('./agent-submission').ApprovedDraft,
   ): void | Promise<void>;
   cancel(): void | Promise<void>;
   resolveApproval(id: string, approved: boolean, always?: boolean, feedback?: string): void | Promise<void>;

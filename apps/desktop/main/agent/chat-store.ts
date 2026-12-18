@@ -170,6 +170,20 @@ export class ChatStore {
     );
   }
 
+  material?: import('./chat-material').ChatMaterial;
+
+  async attachmentRoot(pid: string, cid: string) {
+    this.dir(pid, cid);
+    return join(await realpath(this.dataRoot), 'agent', 'projects', pid, 'chats', cid, 'attachments');
+  }
+
+  publicState(pid: string, state: AgentChatState) {
+    const material = this.material;
+    return material
+      ? { ...state, messages: state.messages.map(m => material.publicMessage(pid, state.sessionId, m)) }
+      : state;
+  }
+
   /** Keeps each file beside the chat, where the agent can read it by path. */
   async saveAttachments(projectId: string, chatId: string, attachments: AgentAttachment[]) {
     if (!attachments.length) return [];
@@ -278,12 +292,17 @@ export class ChatStore {
   }
 
   async appendMessage(projectId: string, chatId: string, message: AgentMessage) {
+    if (this.material && message.role === 'user' && message.clientRequestId)
+      message = { ...message, owner: this.material.owner() };
     const messages = await this.messages(projectId, chatId);
     return this.serial(chatId, async () => {
       await this.appendRecord(projectId, chatId, message);
       messages.push(message);
       this.changed(chatId, message.id, message.parts);
-      this.notify?.(projectId, chatId, { type: 'message', message });
+      this.notify?.(projectId, chatId, {
+        type: 'message',
+        message: this.material?.publicMessage(projectId, chatId, message) ?? message,
+      });
       return message;
     });
   }
@@ -296,7 +315,10 @@ export class ChatStore {
       messages[index] = message;
       await this.appendRecord(projectId, chatId, message);
       this.changed(chatId, message.id, message.parts);
-      this.notify?.(projectId, chatId, { type: 'message', message });
+      this.notify?.(projectId, chatId, {
+        type: 'message',
+        message: this.material?.publicMessage(projectId, chatId, message) ?? message,
+      });
       return message;
     });
   }
@@ -323,7 +345,10 @@ export class ChatStore {
       if (!message) return;
       message.stoppedAt = stoppedAt;
       await this.appendRecord(projectId, chatId, message);
-      this.notify?.(projectId, chatId, { type: 'message', message });
+      this.notify?.(projectId, chatId, {
+        type: 'message',
+        message: this.material?.publicMessage(projectId, chatId, message) ?? message,
+      });
     });
   }
 
