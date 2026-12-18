@@ -145,10 +145,19 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
   const compose = text =>
     c('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
   const snap = async (phase, i) => {
+    const inputDone = Date.now();
     await wait(20);
+    const readStart = Date.now();
     const state = await run('read()');
+    const captureStart = Date.now();
     const im = await w.capturePage(panel, { stayHidden: true, stayAwake: true });
-    shots.push({ phase, i, frame: frames.length, ...state });
+    shots.push({
+      phase,
+      i,
+      frame: frames.length,
+      timing: { inputDone, readStart, captureStart, captureEnd: Date.now() },
+      ...state,
+    });
     record(im, 'point');
     if (i === 0) dump(phase + '.png', im.toPNG());
   };
@@ -194,6 +203,16 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
     await snap('after', 0);
     stop();
   } else {
+    await run(() => {
+      const times = (window.paintClock = []);
+
+      function tick(t) {
+        times.push([performance.timeOrigin + t, Date.now()]);
+        if (window.paintClock) requestAnimationFrame(tick);
+      }
+
+      requestAnimationFrame(tick);
+    });
     subscribe();
     if (p.blurTimes) {
       await trace();
@@ -242,6 +261,14 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
       }
     }
     w.endFrameSubscription();
+    dump(
+      'renderer-clock.json',
+      await run(() => {
+        const times = window.paintClock;
+        delete window.paintClock;
+        return times;
+      }),
+    );
   }
   await saveTiles();
   dump('zoom.json', zoomEvents);

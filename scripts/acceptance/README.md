@@ -54,3 +54,10 @@ rectangle into the actual capture, probes the thumb above and below the
 range element, and tests expected text and background pixels separately.
 Each paused frame has a negative control with just one letter masked. The
 preview and export checks reuse the same generated media.
+
+A filtered R01-MASK replay automatically executes R01-D10S first in the same
+new batch. Check batch.json (filter and resolved). Never copy a reference
+or results across builds. A filtered run cannot sign off an entire stage.
+Cold runs record input completion, state read and capture boundaries on each
+point and a separate renderer-clock.json. Compare with frames.json to locate
+gaps. Intervals without delivered pixels are not evidence of a good frame.

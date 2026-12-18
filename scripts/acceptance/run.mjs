@@ -44,6 +44,9 @@ if (
 const cases = spec.cases.filter(c => ['R01', 'R05', 'R10'].includes(c.requirement));
 if (cases.length !== 53 || new Set(cases.map(c => c.id)).size !== 53 || filter.some(f => !cases.find(c => c.id === f)))
   throw Error('case registration');
+// A shard that asks for the pixel fault also owns a fresh clean reference.
+const selected = new Set(filter);
+if (selected.has('R01-MASK')) selected.add('R01-D10S');
 const batchId = randomUUID(),
   dir = join(root, name + '-' + batchId);
 mkdirSync(dir);
@@ -70,11 +73,17 @@ const common = {
   artifactDigest: digest(JSON.stringify(artifacts)),
   suiteDigest: digest(JSON.stringify(suite)),
 };
-save(join(dir, 'batch.json'), { ...common, artifacts, suite, filter });
+save(join(dir, 'batch.json'), {
+  ...common,
+  artifacts,
+  suite,
+  filter,
+  resolved: cases.filter(c => !filter.length || selected.has(c.id)).map(c => c.id),
+});
 const results = [];
 console.log(dir);
 const median = a => [...a].sort((a, b) => a - b)[Math.floor(a.length / 2)];
-for (const item of cases.filter(c => !filter.length || filter.includes(c.id))) {
+for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
   const { id, params: p, requirement: r } = item;
   const folder = join(dir, id),
     start = Date.now(),
