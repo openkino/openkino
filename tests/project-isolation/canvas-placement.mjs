@@ -219,9 +219,16 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
       if (mode === 'late') {
         assert.equal(added.visible, false);
         await page.getByRole('button', { name: 'View batch', exact: true }).click();
+        // The click starts a draft flush and a native project read. Wait for
+        // the renderer to commit the locate before querying the MCP snapshot.
+        await page.locator('.canvas-new-results').waitFor({ state: 'detached' });
+        const selectedCard = canvas.locator('.node.selected[data-node-id]');
+        await selectedCard.waitFor();
+        assert.equal(await selectedCard.getAttribute('data-node-id'), (await read()).at(-1).id);
         const located = await get();
         assert(located.nodes.at(-1).visible && located.nodes.at(-1).selected);
         await page.locator('[aria-label^="Jump back"]').click();
+        await selectedCard.waitFor({ state: 'detached' });
         const returned = await get();
         assert.deepEqual(returned.v, before.v);
         assert(!returned.nodes.some(n => n.selected));
