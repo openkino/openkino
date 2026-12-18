@@ -1,3 +1,4 @@
+import { checkBlockedCorners, checkTallSelection } from './canvas-overlays.mjs';
 import { model, ok, profile, run } from './offline-desktop.mjs';
 import { disposeProfile } from './fixture-process.js';
 import { randomUUID } from 'node:crypto';
@@ -21,6 +22,8 @@ const cases = [
   'interrupted',
   'modal',
   'duplicate',
+  'blockedCorners',
+  'tallSelection',
 ];
 for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
   assert(cases.includes(mode));
@@ -96,13 +99,27 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
       await view('set_options', { agentOpen: false });
       assert.equal((await read()).length, 0);
       const narrow = mode === 'narrow' || mode === 'narrowShort';
-      if (narrow) {
+      const emptyPrompt =
+        "Error occurred in handler for 'studio:quoteGeneration': GenerationNotSubmittedError: 请填写提示词";
+      const overlayCase = mode === 'blockedCorners' || mode === 'tallSelection';
+      if (narrow || overlayCase) {
         // Hosted desktops have different work areas and native window chrome.
         // Force both the no-pan and minimum-pan geometry on every host.
         const chrome = await canvas.evaluate(el => innerHeight - el.clientHeight);
         const height = mode === 'narrowShort' ? 629 : 722;
         await page.setViewportSize({ width: 1152, height: height + chrome });
         await page.waitForFunction(h => document.querySelector('[data-testid=canvas]').clientHeight === h, height);
+      }
+      if (overlayCase) {
+        if (mode === 'blockedCorners') {
+          await checkBlockedCorners({ page, canvas, add, view, waitForCount, mainErrors, emptyPrompt });
+        } else {
+          await checkTallSelection({ page, canvas, read, view, waitForCount });
+        }
+        if (process.env.OPENKINO_CANVAS_SCREENSHOTS === '1') {
+          await canvas.screenshot({ path: 'tmp/canvas-screens/' + mode + '.png' });
+        }
+        return { id: mode, dispatchConflicts: mode === 'blockedCorners' ? [emptyPrompt] : [] };
       }
       const order = mode === 'upperFirst' || mode === 'lowerFirst';
       if (order) {
@@ -261,8 +278,6 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
       if (process.env.OPENKINO_CANVAS_SCREENSHOTS === '1') {
         await page.getByTestId('canvas').screenshot({ path: 'tmp/canvas-screens/' + mode + '.png' });
       }
-      const emptyPrompt =
-        "Error occurred in handler for 'studio:quoteGeneration': GenerationNotSubmittedError: 请填写提示词";
       if (narrow) {
         // A visible composer can still have a zero-height textbox when controls wrap.
         // Let the initial empty quote finish so the test also covers its feedback.

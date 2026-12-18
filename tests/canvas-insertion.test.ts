@@ -1,4 +1,5 @@
 import { test, expect, vi } from 'vitest';
+import { minimapSideForComposer } from '../apps/desktop/renderer/canvas/composer-layout';
 import { readWindowNavigation } from '../apps/desktop/renderer/canvas/window-navigation';
 import { applyCommand, createNode, createProject, duplicateNodes } from '../packages/shared/domain/domain';
 import type { CanvasNode, Command } from '../packages/shared/ipc/types';
@@ -289,4 +290,21 @@ test.each(
       editor.top + editor.maxHeight <= y - 12 ||
       editor.top >= y + 212,
   ).toBe(true);
+});
+
+test('the minimap uses measured bounds and keeps the editor reachable even if all corners are taken', () => {
+  const left = { x: 74, y: 460, width: 108, height: 84 };
+  const right = { ...left, x: 502 };
+  const top = { ...right, y: 20 };
+  const corners = [
+    { side: 'left', rect: left },
+    { side: 'right', rect: right },
+    { side: 'top-right', rect: top },
+  ] as const;
+  const editor = { x: 181, y: 459, width: 316, height: 100 };
+  expect(minimapSideForComposer(editor, corners)).toBe('right');
+  expect(minimapSideForComposer(editor, corners, [right])).toBe('top-right');
+  expect(minimapSideForComposer(editor, corners, [left, right, top])).toBe('right');
+  expect(minimapSideForComposer({ ...editor, x: 182 }, corners)).toBe('left');
+  expect(minimapSideForComposer({ x: 0, y: 0, width: 666, height: 560 }, corners)).toBeUndefined();
 });

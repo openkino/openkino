@@ -174,7 +174,14 @@ import { QUICK_OPEN_EDIT_EVENT } from './EditsDrawer';
 import { AddNodeDrawer, type AddNodeDrawerKind } from './AddNodeDrawer';
 import { NodeCard, NodeComposer, VideoPlayer, type FolderSummary, type NodeTextActions } from './Node';
 import { PromptGenerationProvider } from '../generation/PromptGenerationStatus';
-import { minimapSideForComposer, slotComposerPosition, stackComposerPosition } from './composer-layout';
+import type { Rect as PlacementRect } from '../../../../packages/shared/domain/node-placement';
+import {
+  minimapCorners,
+  type MinimapCorner,
+  minimapSideForComposer,
+  slotComposerPosition,
+  stackComposerPosition,
+} from './composer-layout';
 import { NODE_TOOLBAR_GAP, NODE_TOOLBAR_MIN_TOP, nodeToolbarLeft, nodeToolbarTop } from './node-toolbar-layout';
 import { latestTaskForMediaNode } from '../../../../packages/shared/domain/slot-tasks';
 import { flushProjectDrafts, hasProjectDrafts } from './draft-registry';
@@ -1023,15 +1030,16 @@ export function Canvas(props: Props) {
       epoch: pickerScope.current.epoch + 1,
       pending: Boolean(referencePicker?.pending),
     };
+  const selectionIdKey = selectionKey(selection);
   const templateScope = useRef({
     projectId: project.id,
-    selection: selectionKey(selection),
+    selection: selectionIdKey,
     epoch: 0,
   });
-  if (templateScope.current.projectId !== project.id || templateScope.current.selection !== selectionKey(selection))
+  if (templateScope.current.projectId !== project.id || templateScope.current.selection !== selectionIdKey)
     templateScope.current = {
       projectId: project.id,
-      selection: selectionKey(selection),
+      selection: selectionIdKey,
       epoch: templateScope.current.epoch + 1,
     };
   const viewportInput = useCanvasViewport(project.id, viewport, onViewport);
@@ -3567,9 +3575,79 @@ export function Canvas(props: Props) {
       width: activeBounds.width * viewport.zoom,
       height: activeBounds.height * viewport.zoom,
     };
-  const mediaToolbarHeight = active?.kind === 'video' ? 38 : 48;
-  const mediaToolbarAboveTop =
-    active && activePosition ? activePosition.y - 24 * viewport.zoom - mediaToolbarHeight : 0;
+  const measuredToolbarRef = useRef<HTMLDivElement>(null);
+  const [measuredToolbarSize, setMeasuredToolbarSize] = useState({ width: 0, height: 0, titleRise: 0 });
+  const selectionToolbarBounds =
+    !referencePicker && bounds && (selected.length > 1 || (selected.length === 1 && selected[0].kind === 'group'))
+      ? bounds
+      : undefined;
+  const hasTextToolbar =
+    !props.imageEditing &&
+    !pickingReference &&
+    (active?.kind === 'text' || active?.kind === 'html') &&
+    Boolean(activePosition);
+  const hasMediaControls =
+    !props.imageEditing &&
+    !referencePicker &&
+    activeControlsVisible &&
+    (active.kind === 'image' || active.kind === 'video');
+  const hasUpload =
+    hasMediaControls &&
+    !pickingReference &&
+    !active.assetId &&
+    !project.tasks.some(task => task.nodeId === active.id && ['running', 'queued'].includes(task.status));
+  const mediaControls = active?.assetId ? 'media' : hasUpload ? 'upload' : 'pin';
+  const measuredToolbar = selectionToolbarBounds
+    ? 'selection'
+    : hasTextToolbar
+      ? 'text'
+      : hasMediaControls && mediaControls;
+  const measuredSelection = measuredToolbar ? selectionIdKey : '';
+  const titleZoom = measuredSelection ? viewport.zoom : 0;
+  useLayoutEffect(() => {
+    if (!measuredToolbar) return;
+    const canvas = ref.current;
+    if (!canvas) return;
+    const controls = measuredToolbarRef.current
+      ? [measuredToolbarRef.current]
+      : Array.from(
+          canvas.querySelectorAll<HTMLElement>(
+            '.selection-ui > :is(.empty-node-upload, .node-pin-only, .media-node-toolbar)',
+          ),
+        );
+    if (!controls.length) return;
+    const titles = Array.from(canvas.querySelectorAll<HTMLElement>('.node.selected > .node-title'));
+    const measure = () => {
+      const width = controls[0].offsetWidth;
+      const height = Math.max(...controls.map(el => el.offsetHeight));
+      // Selection bounds use card bodies. Their titles sit outside those
+      // bounds, with a scale cap and an extra offset on folded folders.
+      let titleRise = 0;
+      if (titles.length) {
+        const sy = canvas.clientHeight / (canvas.getBoundingClientRect().height || canvas.clientHeight || 1);
+        for (const title of titles) {
+          const box = title.getBoundingClientRect();
+          if (box.height && title.parentElement)
+            titleRise = Math.max(titleRise, (title.parentElement.getBoundingClientRect().top - box.top) * sy);
+        }
+      }
+      setMeasuredToolbarSize(previous =>
+        previous.width === width && previous.height === height && previous.titleRise === titleRise
+          ? previous
+          : { width, height, titleRise },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const el of controls) observer.observe(el);
+    for (const title of titles) observer.observe(title);
+    return () => observer.disconnect();
+  }, [measuredToolbar, measuredSelection, titleZoom]);
+  const mediaToolbarHeight = measuredToolbarSize.height || (active?.kind === 'video' ? 38 : 48);
+  const mediaToolbarAboveTop = activePosition
+    ? activePosition.y - measuredToolbarSize.titleRise - NODE_TOOLBAR_GAP - mediaToolbarHeight
+    : 0;
+  const emptyControlsTop = Math.max(55, mediaToolbarAboveTop);
   // Leave room for the scaled title/badge, then an 8px gap above it. The
   // toolbar itself stays 38px in screen space.
   const textToolbarAboveTop = activePosition
@@ -3641,7 +3719,7 @@ export function Canvas(props: Props) {
                   activePosition &&
                   !active.assetId &&
                   (active.kind === 'image' || active.kind === 'video')
-                ? Math.max(55, activePosition.y - 51)
+                ? emptyControlsTop
                 : undefined,
           )
       : undefined;
@@ -3666,6 +3744,9 @@ export function Canvas(props: Props) {
     activeScreenRect
       ? nodeToolbarTop({ aboveTop, node: activeScreenRect, height, canvasHeight: size.height, avoid: composerRect })
       : Math.max(NODE_TOOLBAR_MIN_TOP, aboveTop);
+  // The pin and upload controls have different heights. Align their centers
+  // using the taller control and leave the title clear of both.
+  const emptyControlsCenter = emptyControlsTop + mediaToolbarHeight / 2;
   const creationMenuWidth = menu?.toolbar ? 192 : 230;
   const menuSource =
     menu?.sources.length === 1 && !menu.context && !menu.toolbar
@@ -3801,39 +3882,13 @@ export function Canvas(props: Props) {
     menuVisibleLeft,
     document.querySelector('.left-toolbar')?.getBoundingClientRect().right ?? 0,
   );
-  const measuredToolbarRef = useRef<HTMLDivElement>(null);
-  const [measuredToolbarSize, setMeasuredToolbarSize] = useState({ width: 0, height: 0 });
-  const selectionToolbarBounds =
-    !referencePicker && bounds && (selected.length > 1 || (selected.length === 1 && selected[0].kind === 'group'))
-      ? bounds
-      : undefined;
-  const hasTextToolbar =
-    !props.imageEditing &&
-    !pickingReference &&
-    (active?.kind === 'text' || active?.kind === 'html') &&
-    Boolean(activePosition);
-  const measuredToolbar = selectionToolbarBounds ? 'selection' : hasTextToolbar ? 'text' : undefined;
   const toolbarAvailableWidth = menuVisibleRight - toolbarVisibleLeft - 2 * NODE_TOOLBAR_GAP;
-  useLayoutEffect(() => {
-    if (!measuredToolbar) return;
-    const toolbar = measuredToolbarRef.current!;
-    const measure = () => {
-      const { offsetWidth: width, offsetHeight: height } = toolbar;
-      setMeasuredToolbarSize(previous =>
-        previous.width === width && previous.height === height ? previous : { width, height },
-      );
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(toolbar);
-    return () => observer.disconnect();
-  }, [measuredToolbar]);
   let selectionToolbarStyle: { left: number; top: number; maxWidth: number } | undefined;
   if (selectionToolbarBounds) {
     const { x, y } = worldToScreen(selectionToolbarBounds, viewport);
-    const { width, height } = measuredToolbarSize;
+    const { width, height, titleRise } = measuredToolbarSize;
     const nodeWidth = selectionToolbarBounds.width * viewport.zoom;
-    const aboveTop = showMultiSelection ? y - height - 5 : y - 60;
+    const aboveTop = y - titleRise - height - NODE_TOOLBAR_GAP;
     const top = nodeToolbarTop({
       aboveTop,
       node: { left: x, top: y, width: nodeWidth, height: selectionToolbarBounds.height * viewport.zoom },
@@ -3847,7 +3902,15 @@ export function Canvas(props: Props) {
         minLeft: toolbarVisibleLeft,
         maxRight: menuVisibleRight,
       }),
-      top: Math.max(NODE_TOOLBAR_MIN_TOP, Math.min(top, size.height - height - NODE_TOOLBAR_GAP)),
+      // A selection taller than the viewport may have no room above or
+      // below. In that case keep the toolbar below the title band.
+      top: Math.max(
+        NODE_TOOLBAR_MIN_TOP,
+        Math.min(
+          top < y && top + height > y - titleRise ? y + NODE_TOOLBAR_GAP : top,
+          size.height - height - NODE_TOOLBAR_GAP,
+        ),
+      ),
       maxWidth: toolbarAvailableWidth,
     };
   }
@@ -5075,28 +5138,22 @@ export function Canvas(props: Props) {
             className='selection-ui'
             style={{ display: activeControlsVisible ? undefined : 'none' }}
           >
-            {!pickingReference &&
-              !active.assetId &&
-              ['image', 'video'].includes(active.kind) &&
-              !project.tasks.some(task => task.nodeId === active.id && ['running', 'queued'].includes(task.status)) && (
-                <button
-                  className='empty-node-upload canvas-overlay'
-                  style={{
-                    left: Math.max(
-                      64,
-                      Math.min(size.width - 64, activePosition.x + (active.width * viewport.zoom) / 2),
-                    ),
-                    top: Math.max(55, activePosition.y - 51),
-                  }}
-                  disabled={active.locked}
-                  onPointerDown={event => event.stopPropagation()}
-                  onKeyDown={event => event.stopPropagation()}
-                  onClick={() => onAction(active, 'upload')}
-                >
-                  <Upload size={12} />
-                  {menuCopy.upload}
-                </button>
-              )}
+            {hasUpload && (
+              <button
+                className='empty-node-upload canvas-overlay'
+                style={{
+                  left: Math.max(64, Math.min(size.width - 64, activePosition.x + (active.width * viewport.zoom) / 2)),
+                  top: emptyControlsCenter,
+                }}
+                disabled={active.locked}
+                onPointerDown={event => event.stopPropagation()}
+                onKeyDown={event => event.stopPropagation()}
+                onClick={() => onAction(active, 'upload')}
+              >
+                <Upload size={12} />
+                {menuCopy.upload}
+              </button>
+            )}
             {active.assetId && active.kind !== 'text' && !active.stackId && (
               <NodeToolbar
                 key={'toolbar:' + project.id + ':' + active.id}
@@ -5234,7 +5291,7 @@ export function Canvas(props: Props) {
                             64,
                             Math.min(size.width - 64, activePosition.x + (active.width * viewport.zoom) / 2),
                           ),
-                          top: Math.max(55, activePosition.y - 51) + 15,
+                          top: emptyControlsCenter,
                         }
                       : {
                           left: Math.max(64, activePosition.x),
@@ -5774,7 +5831,9 @@ export function Canvas(props: Props) {
             nodes={minimapNodes}
             viewport={viewport}
             size={size}
-            side={minimapSideForComposer(composerLayout, size)}
+            editor={composerRect}
+            pending={!!insertion.pendingEditor && composerActive?.id === insertion.pendingEditor}
+            blocked={justCreated?.blocked}
             onViewport={onViewport}
           />
         )}
@@ -6699,21 +6758,47 @@ function NodeToolbar(props: ComponentProps<typeof NodeToolbarContent>) {
   return <MemoNodeToolbar {...useCommittedCallbacks(props)} />;
 }
 
+const minimapSize = { width: 160, height: 116 };
+
 function Minimap({
   nodes,
   viewport,
   size,
-  side,
+  editor,
+  pending,
+  blocked,
   onViewport,
 }: {
   nodes: CanvasNode[];
   viewport: Viewport;
   size: { width: number; height: number };
-  side: 'left' | 'right' | 'top-right';
+  editor?: { left: number; top: number; width: number; height: number };
+  pending: boolean;
+  blocked?: readonly PlacementRect[];
   onViewport: (v: Viewport) => void;
 }) {
   const t = useDesktopMessage();
   const navigatingPointer = useRef<number | null>(null);
+  const anchors = useRef<Partial<Record<MinimapCorner, HTMLSpanElement | null>>>({});
+  const [side, setSide] = useState<MinimapCorner | undefined>('left');
+  const { left: x, top: y, width: w, height: h } = editor ?? {};
+  useLayoutEffect(() => {
+    if (pending) return;
+    if (x === undefined || y === undefined || w === undefined || h === undefined) {
+      setSide('left');
+      return;
+    }
+    // These three empty siblings share the SVG's positioning rules. Measuring
+    // them doesn't move the live map or depend on its previous corner.
+    const corners = minimapCorners.map(side => {
+      const slot = anchors.current[side]!;
+      return {
+        side,
+        rect: { x: slot.offsetLeft, y: slot.offsetTop, width: slot.offsetWidth, height: slot.offsetHeight },
+      };
+    });
+    setSide(minimapSideForComposer({ x, y, width: w, height: h }, corners, blocked));
+  }, [pending, x, y, w, h, blocked, size.width, size.height]);
   const bounds = useMemo(
     () =>
       selectionBounds(nodes) ?? {
@@ -6788,31 +6873,46 @@ function Minimap({
     navigate(event);
   };
   return (
-    <svg
-      role='img'
-      aria-label={t('canvasUi.minimapNavigate')}
-      data-canvas-overlay='prefer'
-      className={
-        'minimap canvas-overlay' +
-        (side === 'right' ? ' minimap-right' : side === 'top-right' ? ' minimap-top-right' : '')
-      }
-      width='160'
-      height='116'
-      onPointerDown={start}
-      onPointerMove={move}
-      onPointerUp={stop}
-      onPointerCancel={stop}
-      onLostPointerCapture={stop}
-    >
-      <g transform={`translate(4 4) scale(${scale}) translate(${-left} ${-top})`}>{footprints}</g>
-      <rect
-        x={(view.x - left) * scale + 4}
-        y={(view.y - top) * scale + 4}
-        width={view.width * scale}
-        height={view.height * scale}
-        fill='#ffffff03'
-        stroke='#a7a7b233'
-      />
-    </svg>
+    <>
+      {minimapCorners.map(corner => (
+        <span
+          key={corner}
+          ref={el => {
+            anchors.current[corner] = el;
+          }}
+          aria-hidden='true'
+          data-minimap-slot={corner}
+          data-canvas-overlay='ignore'
+          style={minimapSize}
+        />
+      ))}
+      <svg
+        role='img'
+        style={side ? undefined : { visibility: 'hidden' }}
+        aria-label={t('canvasUi.minimapNavigate')}
+        data-canvas-overlay='prefer'
+        className={
+          'minimap canvas-overlay' +
+          (side === 'right' ? ' minimap-right' : side === 'top-right' ? ' minimap-top-right' : '')
+        }
+        width={minimapSize.width}
+        height={minimapSize.height}
+        onPointerDown={start}
+        onPointerMove={move}
+        onPointerUp={stop}
+        onPointerCancel={stop}
+        onLostPointerCapture={stop}
+      >
+        <g transform={`translate(4 4) scale(${scale}) translate(${-left} ${-top})`}>{footprints}</g>
+        <rect
+          x={(view.x - left) * scale + 4}
+          y={(view.y - top) * scale + 4}
+          width={view.width * scale}
+          height={view.height * scale}
+          fill='#ffffff03'
+          stroke='#a7a7b233'
+        />
+      </svg>
+    </>
   );
 }

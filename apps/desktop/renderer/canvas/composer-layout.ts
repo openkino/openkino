@@ -1,3 +1,5 @@
+import type { Rect } from '../../../../packages/shared/domain/node-placement';
+
 /** Screen-space overlay dimensions for the canvas composer. The canvas
  * node scales independently; editing controls stay readable at a fixed width. */
 export const COMPOSER_WIDTH = 512;
@@ -136,17 +138,18 @@ export function stackComposerPosition(
   return slotComposerPosition(node, canvas, width, minimumHeight, leftInset);
 }
 
-/** Keep the overview reachable when the selected node's editor occupies its corner. */
+export const minimapCorners = ['left', 'right', 'top-right'] as const;
+export type MinimapCorner = (typeof minimapCorners)[number];
+
+// Use CSS-measured candidates, in canvas pixels. Even when every corner is
+// occupied, never trade access to the prompt for access to the overview.
 export function minimapSideForComposer(
-  composer: { left: number; top: number; width: number; maxHeight?: number } | undefined,
-  canvas: { width: number; height: number },
-): 'left' | 'right' | 'top-right' {
-  if (!composer) return 'left';
-  const intersects = (left: number, bottom: number) =>
-    composer.left < left + 160 &&
-    composer.left + composer.width > left &&
-    composer.top < canvas.height - bottom &&
-    composer.top + (composer.maxHeight ?? 412) > canvas.height - bottom - 116;
-  if (intersects(12, 46)) return intersects(canvas.width - 172, canvas.width < 440 ? 100 : 58) ? 'top-right' : 'right';
-  return 'left';
+  composer: Rect,
+  corners: readonly { side: MinimapCorner; rect: Rect }[],
+  blocked: readonly Rect[] = [],
+): MinimapCorner | undefined {
+  const overlaps = (a: Rect, b: Rect) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  const clear = corners.filter(c => !overlaps(c.rect, composer));
+  return (clear.find(c => !blocked.some(b => overlaps(c.rect, b))) ?? clear[0])?.side;
 }

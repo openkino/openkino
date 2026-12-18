@@ -1,7 +1,7 @@
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { selectionBounds, worldToScreen } from '../../../../packages/shared/domain/geometry';
 import { LAYOUT } from '../../../../packages/shared/domain/layout-rules';
-import type { InsertIntent } from '../../../../packages/shared/domain/node-placement';
+import type { InsertArea, InsertIntent } from '../../../../packages/shared/domain/node-placement';
 import { insertAreaSchema } from '../../../../packages/shared/ipc/insert-intent';
 import type { CanvasNode, Viewport } from '../../../../packages/shared/ipc/types';
 import { canEdit, CanvasOverlayRegistry, insertionLayout, worldArea } from './insertion-layout';
@@ -29,8 +29,12 @@ export function useCanvasInsertion(
     canvasWidth: number;
     canvasHeight: number;
     layout: ReturnType<typeof insertionLayout>;
+    blocked: InsertArea['block'];
     view: Viewport;
   }>();
+  // Selection mounts a provisional composer. Don't move the map for it before
+  // the post-commit frame has measured the final editor and overlays.
+  const [pendingEditor, setPendingEditor] = useState<{ id: string; token: number }>();
   const [highlight, setHighlight] = useState<string>();
   useLayoutEffect(() => {
     const interrupt = () => {
@@ -82,7 +86,9 @@ export function useCanvasInsertion(
         if (!nodes.length || !valid()) return;
         const primary = nodes[0];
         setHighlight(primary.id);
+        if (editing) setPendingEditor({ id: primary.id, token });
         requestAnimationFrame(() => {
+          if (editing) setPendingEditor(p => (p?.token === token ? undefined : p));
           if (!valid()) return;
           const current = registry.snapshot(canvas);
           if (!current) {
@@ -123,6 +129,7 @@ export function useCanvasInsertion(
             canvasWidth: canvas.clientWidth,
             canvasHeight: canvas.clientHeight,
             layout,
+            blocked: current.block,
             view,
           });
           if (layout?.dx || layout?.dy) publish(view);
@@ -137,6 +144,7 @@ export function useCanvasInsertion(
     begin,
     recent,
     highlight,
+    pendingEditor: pendingEditor?.id,
     snapshot: () => {
       const area = root.current && registry.snapshot(root.current);
       if (!area) return undefined;

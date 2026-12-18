@@ -227,6 +227,8 @@ async function desktop(canvas = false) {
           'interrupted',
           'modal',
           'duplicate',
+          'blockedCorners',
+          'tallSelection',
         ],
         1,
       ],

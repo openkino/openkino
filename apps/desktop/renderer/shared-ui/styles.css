@@ -503,10 +503,17 @@ p {
 .left-toolbar .icon-button:is(:hover, .active) .canvas-rail-label {
   opacity: 1;
 }
-.minimap {
+[data-minimap-slot] {
+  visibility: hidden;
+  pointer-events: none;
+}
+.minimap,
+[data-minimap-slot] {
   position: absolute;
   left: calc(var(--canvas-toolbar-width) + 12px);
   bottom: 46px;
+}
+.minimap {
   background: var(--ok-card);
   /* Keep the SVG origin aligned with the pointer coordinates at every zoom. */
   outline: 1px solid var(--ok-border-subtle);
@@ -524,12 +531,14 @@ p {
 .minimap rect[data-minimap-node-id]:not([fill='#45454c']) {
   fill: var(--ok-n350);
 }
-.minimap-right {
+.minimap-right,
+[data-minimap-slot='right'] {
   left: auto;
   right: 12px;
   bottom: 58px;
 }
-.minimap-top-right {
+.minimap-top-right,
+[data-minimap-slot='top-right'] {
   left: auto;
   right: 12px;
   top: 56px;
@@ -681,7 +690,7 @@ p {
 .workspace:has([data-compact-controls='true']) .corner-tools {
   bottom: 52px;
 }
-.workspace:has([data-compact-controls='true']) .minimap-right {
+.workspace:has([data-compact-controls='true']) :is(.minimap-right, [data-minimap-slot='right']) {
   bottom: 100px;
 }
 [data-compact-controls='true'] .agent-fab {
@@ -1574,7 +1583,7 @@ p {
 }
 .empty-node-upload {
   position: absolute;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
   gap: 6px;
