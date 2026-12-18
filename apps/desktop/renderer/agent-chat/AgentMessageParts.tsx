@@ -404,6 +404,7 @@ export const UserMessage = memo(function UserMessage({
       data-message-id={message.id}
       data-turn-id={message.turnId}
       data-request-id={message.clientRequestId}
+      data-has-attachments={message.attachments?.length ? true : undefined}
       data-role='user'
     >
       <time className='openkino-agent-user-meta' dateTime={new Date(message.createdAt).toISOString()}>

@@ -134,6 +134,18 @@ export function checkB(item, v, o, ui) {
         at('first').active > 0 && at('first').active < n / 2 && at('first').active <= at('first').near,
         'lazy start',
       );
+      const first = at('first');
+      const allowed = new Set(first.nearIds);
+      const loaded = first.history.filter(x => x.img);
+      const initialReads = o.ipc.slice(0, first.calls).filter(x => x.intent === 'preview');
+      check(
+        allowed.size === first.near && loaded.length === first.active && loaded.every(x => allowed.has(x.id)),
+        'initial thumbnail identities',
+      );
+      check(
+        initialReads.length >= loaded.length && initialReads.every(x => allowed.has(x.file)),
+        'initial preview requests',
+      );
       check(
         ui.every(x => x.active * 64 * 64 * 4 <= p.cacheMiB * 1024 * 1024 && x.active <= x.near + 2),
         'cache',

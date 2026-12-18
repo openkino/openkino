@@ -117,7 +117,9 @@
 /* Long chats: turns away from the tail skip style and layout until scrolled near, so toggling,
    resizing or showing the panel only lays out what is on screen. The tail stays fully laid out so
    the bottom and the reader's chosen row can be aligned after reflow. */
-.openkino-agent-transcript > :nth-last-child(n + 9) {
+/* Attachment rows already defer their previews. Their real bounds must be
+   available to IntersectionObserver even when scrolled off screen. */
+.openkino-agent-transcript > :nth-last-child(n + 9):not([data-has-attachments]) {
   content-visibility: auto;
   contain-intrinsic-size: auto 120px;
 }
@@ -2839,6 +2841,7 @@ textarea.openkino-widget-input {
   color: inherit;
   font: inherit;
 }
+.agent-file-open .agent-file-placeholder,
 .agent-file-open img {
   flex-shrink: 0;
   width: 34px;

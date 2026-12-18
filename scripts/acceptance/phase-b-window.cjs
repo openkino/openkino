@@ -51,12 +51,12 @@ module.exports = async ctx => {
         ctx.drawImage(e, 0, 0, 1, 1);
         return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
       };
-      const near = qa('[data-testid=agent-message-attachment]').filter(e => {
+      const nearCards = qa('[data-testid=agent-message-attachment]').filter(e => {
         const sc = e.closest('.openkino-agent-viewport') ?? document.body;
         const r = e.getBoundingClientRect(),
           v = sc.getBoundingClientRect();
         return r.bottom >= v.top - v.height && r.top <= v.bottom + v.height;
-      }).length;
+      });
       const details = e => ({
         id: e.dataset.attachmentId,
         hash: e.dataset.digest,
@@ -98,7 +98,8 @@ module.exports = async ctx => {
               width: preview.querySelector('img')?.getBoundingClientRect().width,
             }
           : null,
-        near,
+        near: nearCards.length,
+        nearIds: nearCards.map(el => el.dataset.attachmentId),
         active: mock.active.size,
         focus: document.activeElement.dataset.testid,
         previewText: q('.agent-review-text')?.innerText,

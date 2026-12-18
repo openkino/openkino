@@ -134,8 +134,9 @@ export function AttachmentCard({
       }
     };
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) {
+      entries => {
+        // A single target can cross the margin several times in one delivery.
+        if (!entries[entries.length - 1].isIntersecting) {
           release();
           setLoaded(undefined);
           return;
@@ -205,7 +206,7 @@ export function AttachmentCard({
           onClick={() => void open()}
           aria-label={(zh ? '预览 ' : 'Preview ') + label}
         >
-          {url && <img src={url} alt='' />}
+          {url ? <img src={url} alt='' /> : address && <span className='agent-file-placeholder' aria-hidden='true' />}
           {summary}
         </button>
       ) : (
@@ -267,7 +268,8 @@ export function HistoryAttachments({
               id: address.attachmentId,
               name,
               digest,
-              status: /^image\/(png|jpeg|gif|webp)$/.test(mimeType) ? undefined : 'file',
+              // A legacy file has no digest even before its thumbnail arrives.
+              status: /^image\/(png|jpeg|gif|webp)$/.test(mimeType) ? (digest ? undefined : 'unverified') : 'file',
             }}
           />
         );
