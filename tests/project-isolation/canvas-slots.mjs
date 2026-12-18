@@ -116,6 +116,35 @@ for (const failed of [[2], [1], [3], [1, 2, 3]]) {
       assert.equal(await notice.count(), 0);
       await page.locator('.shell-tab-activate').click();
       await notice.getByText(summary).waitFor();
+      // The browser tabs covered the first digit of the longest summary on
+      // compact desktops. Check both ends of the text and both actions.
+      if (failed.length === 3) {
+        await page.setViewportSize({ width: 800, height: 700 });
+        await page.waitForFunction(() => {
+          const summary = document.querySelector('.canvas-new-results')?.getBoundingClientRect();
+          const actions = document.querySelector('.top-actions')?.getBoundingClientRect();
+          return summary && actions && summary.top > actions.bottom;
+        });
+        await page.setViewportSize({ width: 1024, height: 700 });
+        await page.waitForFunction(() => {
+          const summary = document.querySelector('.canvas-new-results')?.getBoundingClientRect();
+          const actions = document.querySelector('.top-actions')?.getBoundingClientRect();
+          return summary && actions && summary.top === actions.top;
+        });
+      }
+      const status = notice.getByRole('status');
+      assert.equal(await status.textContent(), summary);
+      assert.equal(await notice.getByRole('button').count(), 2);
+      const covered = await notice.evaluate(el =>
+        Array.from(el.querySelectorAll('span, button')).flatMap(control => {
+          const r = control.getBoundingClientRect();
+          const visible = [r.left + 2, r.right - 2].every(x =>
+            control.contains(document.elementFromPoint(x, r.top + r.height / 2)),
+          );
+          return visible && control.scrollWidth <= control.clientWidth ? [] : [control.textContent];
+        }),
+      );
+      assert.deepEqual(covered, []);
       const slot = page.locator(card);
       for (const [i, node] of p.nodes.entries()) {
         const entry = page.locator('[data-node-id="' + node.id + '"].node');

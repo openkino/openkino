@@ -5814,6 +5814,7 @@ export function Canvas(props: Props) {
         {!pickingReference && !suspended && props.onLocate && resultIds.length > 0 && (
           <CanvasOverlay
             owner={insertion.registry}
+            alignWithHeader
             className='canvas-new-results'
             onPointerDown={e => e.stopPropagation()}
             onDoubleClick={e => e.stopPropagation()}

@@ -69,20 +69,29 @@
 }
 .canvas-new-results {
   position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
+  /* Share the live header dimensions with the project and browser controls. */
+  top: calc(var(--canvas-header-top) + var(--canvas-header-height) + 4px);
+  left: var(--canvas-toolbar-width);
+  right: 0;
+  margin-inline: auto;
+  width: max-content;
   display: flex;
   gap: 10px;
   align-items: center;
-  max-width: min(90%, 540px);
-  padding: 6px 12px;
+  max-width: min(calc(100% - var(--canvas-toolbar-width) - 16px), 540px);
+  padding: 0 12px;
   border-radius: var(--ok-radius-panel);
   background: var(--ok-n900);
   border: 1px solid var(--ok-n800);
   color: var(--ok-n100);
   font-size: 13px;
+  line-height: 16px;
   z-index: 10;
+}
+.canvas-new-results[data-inline] {
+  top: var(--canvas-header-top);
+  left: var(--notice-start);
+  right: var(--notice-end);
 }
 .canvas-new-results span {
   overflow: hidden;
