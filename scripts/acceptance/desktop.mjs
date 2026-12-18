@@ -35,6 +35,7 @@ export function desktop(root, name, dir, item, extras = {}) {
         timeout: 100000,
       },
     );
+    if (r.error) throw r.error;
     if (r.status !== 0) throw Error('Electron failed ' + dir);
   } finally {
     closeSync(log);

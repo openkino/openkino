@@ -105,9 +105,21 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
       recording_mode: 'record-until-full',
     });
   };
-  const stop = async file => {
-    const tracePath = path.join(dir, file + '.trace');
-    await contentTracing.stopRecording(tracePath);
+  // Stop at the same checkpoint, but never block the next input on Chromium
+  // draining the trace while continuous frames are still arriving.
+  const tracePath = path.join(dir, 'tiles.trace');
+  let flush, layerSnapshot;
+  const stop = () => {
+    layerSnapshot = layers().map(l => [l.layerId, l.width, l.height, l.paintCount]);
+    flush = contentTracing.stopRecording(tracePath).then(
+      () => null,
+      error => error,
+    );
+  };
+  const saveTiles = async () => {
+    if (!flush) throw Error('Missing tile trace');
+    const error = await flush;
+    if (error) throw error;
     const { traceEvents } = JSON.parse(fs.readFileSync(tracePath));
     const assigns = traceEvents
       .filter(e => e.name === 'TileManager::AssignGpuMemoryToTiles')
@@ -126,7 +138,7 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
             .map(t => [t.layer_id, t.contents_scale, t.has_resource, t.content_rect]),
         };
       });
-    dump(file + '.json', { assigns, tiles, layers: layers().map(l => [l.layerId, l.width, l.height, l.paintCount]) });
+    dump('tiles.json', { assigns, tiles, layers: layerSnapshot });
     fs.unlinkSync(tracePath);
   };
   const text = text => c('Input.insertText', { text });
@@ -180,7 +192,7 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
     await wheel(0.1, 25);
     await wait(350);
     await snap('after', 0);
-    await stop('tiles');
+    stop();
   } else {
     subscribe();
     if (p.blurTimes) {
@@ -198,7 +210,7 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
       await snap('stream', 0);
       await text('中');
       await snap('commit', 0);
-      await stop('tiles');
+      stop();
     } else {
       for (const [phase, n] of Object.entries(f.phaseSamples)) {
         for (let i = 0; i < n; i++) {
@@ -225,12 +237,13 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
           if (['stream', 'combined'].includes(phase)) await run('mock.stream()');
           if (phase === 'combined') await text('同时'[i % 2]);
           await snap(phase, i);
-          if (phase === 'focus' && i === 2) await stop('tiles');
+          if (phase === 'focus' && i === 2) stop();
         }
       }
     }
     w.endFrameSubscription();
   }
+  await saveTiles();
   dump('zoom.json', zoomEvents);
   fs.closeSync(fd);
   dump('frames.json', frames);
