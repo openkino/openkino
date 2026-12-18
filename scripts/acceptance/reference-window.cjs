@@ -19,8 +19,11 @@ function inspect() {
       .filter(Boolean),
     sources: [...el.querySelectorAll('img,video,source')].map(e => e.getAttribute('src')?.slice(0, 80)),
   });
+  const draft = q('[data-testid=agent-input]')?.cloneNode(true);
+  for (const icon of draft?.querySelectorAll('.prompt-reference-icon,[aria-hidden=true]') ?? []) icon.remove();
   const history = q('[data-role=user] [data-testid=agent-message-reference]');
   return {
+    authored: draft?.textContent,
     session: q('[data-testid=agent-session]')?.dataset.sessionId,
     areas: areas.map(s => qa(s).map(inspectRoot)),
     thumbnail: !!history?.querySelector('img'),
@@ -95,9 +98,10 @@ exports.interact = async (ctx, allow = false) => {
     q(s)?.focus();
   }, chip);
   await take(allow ? 'authorizedFocus' : 'restrictedFocus', false);
-  await key('Enter', 13);
+  await key(' ', 32);
   await wait(260);
   await take(allow ? 'authorizedKey' : 'restrictedKey');
+  await move(2, 2);
 };
 exports.after = async ctx => {
   const { test, bench, run, take, press, wait, key } = ctx;

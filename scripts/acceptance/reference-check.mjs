@@ -51,7 +51,8 @@ export function checkRestricted(at, check, v, o, a, b, init) {
   check(at('revoked').review === at('review').review, 'frozen review');
   check(at('after').issues?.some(x => x.includes('无权读取')) && at('after').send?.disabled, 'explicit denial');
   check(
-    at('after').text === at('restored').text &&
+    at('after').agentView?.authored === at('restored').agentView?.authored &&
+      at('after').agentView?.authored?.includes('original') &&
       at('after').attachments?.length === 2 &&
       at('after').attachments.every((x, i) => x.id === at('restored').attachments[i].id),
     'retain draft',
@@ -59,7 +60,7 @@ export function checkRestricted(at, check, v, o, a, b, init) {
   check(at('repairMenu').agentView?.choices.includes(b), 'allowed repair');
   check(
     at('restrictedClick').hitEvents?.some(e => e.type === 'click' && e.trusted) &&
-      at('restrictedKey').hitEvents?.some(e => e.key === 'Enter' && e.trusted),
+      at('restrictedKey').hitEvents?.some(e => e.key === ' ' && e.trusted),
     'trusted blocked gestures',
   );
   const confirmations = o.ipc.filter(q => q.intent === 'confirm');
