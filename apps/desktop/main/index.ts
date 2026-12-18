@@ -89,7 +89,7 @@ import { deleteProjectFromUI, projectDeletionBlocker } from './canvas/project-de
 import { showProjectDeletionConfirmation } from './canvas/project-deletion-dialog';
 import { WindowDragController } from './app/window-drag';
 import { attachWindowBounds, initialWindowBounds } from './app/window-bounds';
-import { CanvasAgentTools } from './agent/canvas-agent-tools';
+import { CanvasAgentTools, type CanvasInsertionHint } from './agent/canvas-agent-tools';
 import { ChatStore as PersistentAgentChatStore } from './agent/chat-store';
 import { ChatWindows } from './agent/chat-windows';
 import { ProjectTurn, routeTurnTools } from './agent/project-turn';
@@ -1341,7 +1341,7 @@ let creatingMainWindow: Promise<BrowserWindow> | undefined;
 
 async function ensureMainWindow(
   projectId = store.currentId,
-  options: { deferRenderer?: boolean; background?: boolean; signal?: AbortSignal } = {},
+  options: { deferRenderer?: boolean; background?: boolean; restoreCanvas?: boolean; signal?: AbortSignal } = {},
 ): Promise<BrowserWindow> {
   store.snapshot(projectId);
   if (creatingMainWindow) await creatingMainWindow;
@@ -1370,6 +1370,7 @@ async function ensureMainWindow(
       Boolean(options.deferRenderer),
       desktop.id,
       Boolean(options.background),
+      Boolean(options.restoreCanvas),
     );
   })();
   creatingMainWindow = pending;
@@ -1388,6 +1389,7 @@ async function createStudioWindowForProject(
   deferRenderer: boolean,
   desktopId: string,
   background: boolean,
+  restoreCanvas: boolean,
 ): Promise<BrowserWindow> {
   const desktop = desktops.get(desktopId);
   const target = new BrowserWindow({
@@ -1412,7 +1414,14 @@ async function createStudioWindowForProject(
       // false setting on the host can also leave the macOS Agent surface stale.
       // Agent execution and file persistence remain owned by the main process.
       backgroundThrottling: true,
-      additionalArguments: [`--studio-desktop-id=${desktop.id}`, '--studio-project-activity'],
+      additionalArguments: [
+        `--studio-desktop-id=${desktop.id}`,
+        '--studio-project-activity',
+        '--studio-canvas-insertion',
+        // Startup navigation must be known before the first React render.
+        // loadRenderer can finish before onProject has subscribed.
+        ...(restoreCanvas ? ['--studio-restore-canvas'] : []),
+      ],
     },
   });
   (webpageCards ??= createCanvasHtmlCards(dataRoot)).attachOwner(target.webContents, (guest, { projectId, nodeId }) => {
@@ -2860,6 +2869,7 @@ async function initialize(): Promise<void> {
         { x: request.x, y: request.y },
         desktopText().edit,
         request.parentId,
+        request.insert,
       );
     if (request.action === 'add_media')
       return editNodes!.addCanvasMedia(request.projectId, request.editNodeId, request.nodeIds);
@@ -3559,7 +3569,7 @@ async function initialize(): Promise<void> {
   const primaryDesktop = await desktops.reconcileSingle(recentIds, store.currentId);
   const firstWindow = headlessStartup
     ? undefined
-    : await ensureMainWindow(primaryDesktop.projectId, { deferRenderer: true });
+    : await ensureMainWindow(primaryDesktop.projectId, { deferRenderer: true, restoreCanvas });
   // Local MCP is available by default; explicit opt-out wins over legacy opt-in.
   const externalControlEnabled =
     process.env.STUDIO_EXTERNAL_CONTROL !== '0' && !process.argv.includes('--no-external-control');
@@ -3646,7 +3656,7 @@ async function initialize(): Promise<void> {
     }
   };
   const internalBridgeLifetime = new AbortController();
-  const createControl = (grantTurn?: ProjectTurn, projectScope = false) => {
+  const createControl = (grantTurn?: ProjectTurn, projectScope = false, insertionHint?: CanvasInsertionHint) => {
     const internalScope = grantTurn?.identity;
     const bridgeLifetime = internalScope ? internalBridgeLifetime : externalControlLifetime;
     return createDesktopControl({
@@ -3871,6 +3881,7 @@ async function initialize(): Promise<void> {
               signal,
               undefined,
               grantTurn ? write => grantTurn.assert(write) : undefined,
+              insertionHint,
             ),
           );
           return {
@@ -4057,6 +4068,8 @@ async function initialize(): Promise<void> {
             },
             signal,
             view,
+            undefined,
+            insertionHint,
           ),
         );
         let disposed = false;
@@ -4105,8 +4118,11 @@ async function initialize(): Promise<void> {
   };
   const prepareInternalCanvasConnection = async (grant: ProjectTurn) => {
     grant.assert();
-    const project = createControl(grant, true);
-    const view = createControl(grant);
+    // Share only the observed placement snapshot within this turn. Background
+    // writes must not query the window or follow the user to another project.
+    const insertionHint: CanvasInsertionHint = {};
+    const project = createControl(grant, true, insertionHint);
+    const view = createControl(grant, false, insertionHint);
     const service = routeTurnTools(grant, project, view);
     const signal = AbortSignal.any([internalBridgeLifetime.signal, grant.signal]);
     windowControls.add(view);
@@ -4966,6 +4982,7 @@ async function initialize(): Promise<void> {
   register(
     'importCanvasFiles',
     async (request: {
+      insert?: import('../../../packages/shared/domain/node-placement').InsertIntent;
       projectId: string;
       operationId: string;
       paths: string[];
@@ -4994,6 +5011,7 @@ async function initialize(): Promise<void> {
               undefined,
               undefined,
               request.parentId,
+              request.insert,
             )
           : {
               operationId: request.operationId,
@@ -5278,7 +5296,14 @@ async function initialize(): Promise<void> {
   // parentId: the folder the canvas is inside; pasted nodes belong to it.
   register(
     'pasteClipboardResource',
-    async (request: { projectId: string; operationId: string; x: number; y: number; parentId?: string }) => {
+    async (request: {
+      insert?: import('../../../packages/shared/domain/node-placement').InsertIntent;
+      projectId: string;
+      operationId: string;
+      x: number;
+      y: number;
+      parentId?: string;
+    }) => {
       const receiptKey = `${request.projectId}:${request.operationId}`;
       const prior = importReceipts.get(receiptKey);
       if (prior) return prior;
@@ -5295,7 +5320,9 @@ async function initialize(): Promise<void> {
           node.text = resource.text;
           node.parentId = request.parentId;
           const saved = await store.dispatch(
-            { type: 'create_node', node },
+            request.insert
+              ? { type: 'batch', insert: request.insert, commands: [{ type: 'create_node', node }] }
+              : { type: 'create_node', node },
             request.projectId,
             undefined,
             true,
@@ -5328,6 +5355,7 @@ async function initialize(): Promise<void> {
                 undefined,
                 undefined,
                 request.parentId,
+                request.insert,
               )
             : {
                 operationId: request.operationId,
@@ -5954,17 +5982,7 @@ async function initialize(): Promise<void> {
     );
     app.once('will-quit', () => clearInterval(timer));
   }
-  if (firstWindow && !firstWindow.isDestroyed()) {
-    await loadRenderer(firstWindow);
-    if (restoreCanvas)
-      firstWindow.webContents.send(
-        'studio:project',
-        jobs.projectForAccount(store.get(windows.get(firstWindow)!.currentId)),
-        {
-          showCanvas: true,
-        },
-      );
-  }
+  if (firstWindow && !firstWindow.isDestroyed()) await loadRenderer(firstWindow);
   if (firstWindow && !firstWindow.isDestroyed() && !hiddenAcceptance) firstWindow.focus();
   // Custom data roots/QA builds must never claim the user's daily URL handler.
   if (app.isPackaged && !distribution.staging && !process.env.STUDIO_DATA_DIR && distribution.registerProtocolClient)

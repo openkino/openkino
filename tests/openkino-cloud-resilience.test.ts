@@ -530,6 +530,70 @@ describe('OpenKino 0.1.5 cloud generation resilience', () => {
     expect(doneB.error).toContain('未提交付费请求');
   });
 
+  it('archives each reserved result with a conflict when the parent is locked during generation', async () => {
+    const { root, store } = await makeStore('locked-video-batch-');
+    const group = createNode('group');
+    const node = createNode('video');
+    node.parentId = group.id;
+    node.prompt = 'Moving clouds';
+    node.config = {
+      provider: 'openkino',
+      model: 'openkino/happywan',
+      mode: '全能参考',
+      ratio: '16:9',
+      resolution: '720P',
+      duration: 5,
+      count: 2,
+    };
+    const projectId = store.current.id;
+    await store.dispatch({ type: 'create_node', node: group }, projectId);
+    await store.dispatch({ type: 'create_node', node }, projectId);
+    let submissions = 0;
+    let lock: Promise<unknown> | undefined;
+    const client = new OpenkinoMediaClient('mock-session-token', {
+      dnsLookup: async () => ['93.184.216.34'],
+      fetchImpl: async (url, init) => {
+        if (String(url).endsWith('/videos/generations') && init?.method === 'POST') {
+          const id = ++submissions;
+          // Lock on the first submission, before any result is delivered.
+          lock ??= store.dispatch({ type: 'patch_node', id: group.id, patch: { locked: true } }, projectId);
+          await lock;
+          return Response.json({
+            id: 'locked_batch_' + id,
+            status: 'completed',
+            data: [{ url: 'https://cdn.example.com/clip.mp4' }],
+          });
+        }
+        if (String(url) === 'https://cdn.example.com/clip.mp4')
+          return new Response(Uint8Array.from(sampleVideo), { headers: { 'Content-Type': 'video/mp4' } });
+        throw new Error('Unexpected request');
+      },
+    });
+    const service = new GenerationService(store, root, {
+      openkinoSessionToken: () => 'mock-session-token',
+      openkinoClientFactory: () => client,
+    });
+    services.push(service);
+    await service.generate(node.id, true);
+    await expect.poll(() => service.liveTaskIds().size, { timeout: 10_000 }).toBe(0);
+    expect(submissions).toBe(2);
+    await store.flush();
+    const reopened = new ProjectStore(root);
+    await reopened.initialize();
+    const saved = reopened.get(projectId);
+    expect(saved.nodes).toHaveLength(3);
+    expect(saved.nodes.find(n => n.id === group.id)?.locked).toBe(true);
+    expect(saved.tasks.map(task => task.batchSlot?.ordinal)).toEqual([1, 2]);
+    for (const task of saved.tasks) {
+      const slot = saved.nodes.find(n => n.id === (task.resultNodeId ?? task.nodeId));
+      expect(slot?.parentId).toBe(group.id);
+      expect(slot?.assetId).toBeUndefined();
+      expect(task.resultAssetIds).toHaveLength(1);
+      expect(saved.assets[task.resultAssetIds[0]].kind).toBe('video');
+      expect(task).toMatchObject({ status: 'succeeded', writeConflict: 'VERSION_CONFLICT' });
+    }
+  });
+
   it('#11: shares staged reference uploads across quote and multi-clip batch generation (1 upload total instead of 1+N)', async () => {
     const { root, store } = await makeStore('ok-cache-');
     const ref = await addImageRefNode(root, store, sampleImage, 'char.png');

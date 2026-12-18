@@ -49,3 +49,61 @@
   background: var(--ok-n900);
   transform: translate(-50%, -100%);
 }
+.generation-slot {
+  position: absolute;
+  inset: 8px 6px auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  z-index: 5;
+}
+.generation-slot button {
+  padding: 4px 8px;
+  border-radius: var(--ok-radius-content);
+  background: var(--panel);
+  color: inherit;
+  text-decoration: underline;
+}
+.canvas-new-results {
+  position: absolute;
+  /* Share the live header dimensions with the project and browser controls. */
+  top: calc(var(--canvas-header-top) + var(--canvas-header-height) + 4px);
+  left: var(--canvas-toolbar-width);
+  right: 0;
+  margin-inline: auto;
+  width: max-content;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  max-width: min(calc(100% - var(--canvas-toolbar-width) - 16px), 540px);
+  padding: 0 12px;
+  border-radius: var(--ok-radius-panel);
+  background: var(--ok-n900);
+  border: 1px solid var(--ok-n800);
+  color: var(--ok-n100);
+  font-size: 13px;
+  line-height: 16px;
+  z-index: 10;
+}
+.canvas-new-results[data-inline] {
+  top: var(--canvas-header-top);
+  left: var(--notice-start);
+  right: var(--notice-end);
+}
+.canvas-new-results span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.canvas-new-results button {
+  flex-shrink: 0;
+  padding: 4px;
+  text-decoration: underline;
+}
+.node-composer[data-height-constrained='true'] {
+  overflow: auto;
+  overscroll-behavior: contain;
+}

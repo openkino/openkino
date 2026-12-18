@@ -53,6 +53,10 @@ export function fitImageNodesCommand(
   // Runs on every received revision: index once instead of scanning per node.
   const byId = new Map<string, CanvasNode>();
   for (const node of project.nodes) if (!byId.has(node.id)) byId.set(node.id, node);
+  const reserved = new Map<string, string>();
+  for (const t of project.tasks)
+    if (t.batchSlot && t.status === 'succeeded' && t.resultAssetIds[0])
+      reserved.set(t.resultNodeId ?? t.nodeId, t.resultAssetIds[0]);
   const busy = new Set(
     project.tasks.filter(task => ['running', 'queued'].includes(task.status)).map(task => task.nodeId),
   );
@@ -72,7 +76,7 @@ export function fitImageNodesCommand(
     if (locked || busy.has(node.id)) continue;
     const media = effectiveMediaNode(project, node);
     const asset = media.assetId && project.assets[media.assetId];
-    if (!asset) continue;
+    if (!asset || reserved.get(node.id) === asset.id) continue;
     if (normalized.has(imageFitKey(project.id, node.id, asset.id))) continue;
     const patch = imageNodeFit(node, asset);
     if (Object.keys(patch).length) commands.push({ type: 'patch_node', id: node.id, patch });

@@ -25,9 +25,55 @@ export function unreadResultTasks(project: Project, node: CanvasNode, seen: Set<
       !seen.has(task.id) && members.some(member => currentResult(task, member) && !seen.has(resultKey(task, member))),
   );
 }
+// Read receipts for a notification and for inspecting individual assets are
+// independent. A completed fan-out emits one summary, regardless of reply order.
+export function pendingResultBatch(project: Pick<Project, 'nodes' | 'tasks'>, seen: Set<string>) {
+  const latest = new Map<string, GenerationTask>();
+  for (const task of project.tasks) latest.set(task.resultNodeId ?? task.nodeId, task);
+  const groups = new Map<string, GenerationTask[]>();
+  const nodes = new Map(project.nodes.map(n => [n.id, n]));
+  for (const task of project.tasks) {
+    const batch = task.batchSlot?.batchId ?? task.id;
+    if (seen.has(task.id) || seen.has('notice:' + batch)) continue;
+    if (!groups.has(batch)) groups.set(batch, []);
+    groups.get(batch)!.push(task);
+  }
+  for (const [id, group] of groups) {
+    const count = group[0].batchSlot?.count ?? 1;
+    if (
+      group.length !== count ||
+      group.some(t => t.jobPhase !== 'submit_unknown' && ['queued', 'running'].includes(t.status))
+    )
+      continue;
+    const ids: string[] = [],
+      failed: number[] = [];
+    let success = 0,
+      unknown = 0;
+    group.sort((a, b) => (a.batchSlot?.ordinal ?? 1) - (b.batchSlot?.ordinal ?? 1));
+    for (const task of group) {
+      const target = task.resultNodeId ?? task.nodeId;
+      const node = nodes.get(target);
+      if (task.status === 'succeeded') {
+        success++;
+        for (const key of task.resultNodeIds ?? [target]) {
+          const card = nodes.get(key);
+          if (card && currentResult(task, card)) ids.push(key);
+        }
+      } else if (task.batchSlot && node && latest.get(target) === task && node.dismissedSlotTaskId !== task.id) {
+        if (task.jobPhase === 'submit_unknown') unknown++;
+        else if (task.status === 'failed') failed.push(task.batchSlot.ordinal);
+        else continue;
+        ids.push(target);
+      }
+    }
+    if (ids.length) return { key: 'notice:' + id, ids, count, success, failed, unknown };
+  }
+  return undefined;
+}
+
 export function useUnreadResults(project: Project) {
   const [viewedRevision, refresh] = useReducer(n => n + 1, 0);
-  const key = `canvas-studio.viewed-results.v1:${project.id}`;
+  const key = `canvas-studio.viewed-results.v1:${project.id}:${project.createdAt}`;
   const seen = useMemo(() => {
     try {
       const raw = localStorage.getItem(key);
@@ -37,7 +83,7 @@ export function useUnreadResults(project: Project) {
       }
     } catch {}
     // First use establishes a baseline; existing completed work is not new.
-    const initial = new Set(project.tasks.filter(t => t.status === 'succeeded').map(t => t.id));
+    const initial = new Set(project.tasks.filter(t => t.status === 'succeeded' && !t.batchSlot).map(t => t.id));
     try {
       localStorage.setItem(key, JSON.stringify([...initial]));
     } catch {}
@@ -62,6 +108,16 @@ export function useUnreadResults(project: Project) {
     return ids;
   }, [byNode, project.nodes]);
   const unread = useCallback((node: CanvasNode) => unreadIds.has(node.id), [unreadIds]);
+  const { nodes, tasks } = project;
+  const pending = useMemo(() => pendingResultBatch({ nodes, tasks }, seen), [nodes, tasks, seen, viewedRevision]);
+  const persist = useCallback(() => {
+    try {
+      const stored: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+      if (Array.isArray(stored)) stored.filter(id => typeof id === 'string').forEach(id => seen.add(id));
+      localStorage.setItem(key, JSON.stringify([...seen]));
+    } catch {}
+    refresh();
+  }, [key, seen]);
   const view = useCallback(
     (node: CanvasNode) => {
       const members = node.kind === 'stack' ? project.nodes.filter(n => n.stackId === node.id) : [node];
@@ -75,17 +131,17 @@ export function useUnreadResults(project: Project) {
           }
         }
       if (!changed) return;
-      try {
-        const stored: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
-        if (Array.isArray(stored)) stored.filter(id => typeof id === 'string').forEach(id => seen.add(id));
-        localStorage.setItem(key, JSON.stringify([...seen]));
-      } catch {}
-      refresh();
+      persist();
     },
-    [project.nodes, byNode, key, seen],
+    [project.nodes, byNode, persist, seen],
   );
   return {
     unread,
+    pending,
+    acknowledge: (batch: NonNullable<typeof pending>) => {
+      seen.add(batch.key);
+      persist();
+    },
     view,
   };
 }

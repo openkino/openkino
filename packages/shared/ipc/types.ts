@@ -114,6 +114,8 @@ export interface ExternalAgentActivityEvent {
   code?: string;
 }
 export interface CanvasNode {
+  /** Hide only the failed empty reservation belonging to this exact request. */
+  dismissedSlotTaskId?: string;
   /** Agent placeholder status; needsUser marks a handoff that stays valid after the Agent leaves. */
   agentStatus?: { text: string; updatedAt: string; needsUser?: true };
   /** Evidence of editing an output whose original generation input is unknown. */
@@ -283,6 +285,8 @@ export interface GenerationTask {
   missingLastFrame?: boolean;
   autoRecoveryDisabled?: boolean;
   batchId?: string;
+  /** Assigned at fan-out admission, never inferred from arrival time. */
+  batchSlot?: { batchId: string; ordinal: number; count: number };
   /** The failed/interrupted historical request explicitly retried by this new task. */
   retryOfTaskId?: string;
 }
@@ -365,7 +369,7 @@ export type Command =
       actor: 'human' | 'agent';
       expected: ReturnType<typeof import('../domain/node-annotation').annotationIdentity>;
     }
-  | { type: 'batch'; commands: Command[] }
+  | { type: 'batch'; commands: Command[]; insert?: import('../domain/node-placement').InsertIntent }
   | { type: 'create_node'; node: CanvasNode; autoPlace?: boolean }
   | {
       type: 'patch_node';
@@ -405,6 +409,7 @@ export type Command =
       expectedReferences: GenerationReference[];
     }
   | { type: 'add_asset'; asset: MediaAsset }
+  | { type: 'dismiss_failed_slot'; nodeId: string; taskId: string }
   | { type: 'set_task'; task: GenerationTask }
   | { type: 'rename_project'; name: string }
   | { type: 'set_viewport'; viewport: Viewport }
@@ -644,6 +649,8 @@ export interface NativeAPI {
   setLoginItem(openAtLogin: boolean): Promise<import('./desktop-diagnostics').LoginItemStatus>;
   /** Advertised only by task-center capable desktop windows. Authorization stays in the main process. */
   readonly projectActivity: boolean;
+  readonly canvasInsertion?: boolean;
+  readonly restoreCanvas?: boolean;
   getBackgroundWrites(): Promise<import('./project-activity').BackgroundWrites>;
   setBackgroundWrites(input: import('./project-activity').BackgroundWrites): Promise<void>;
   listProjectActivity(): Promise<import('./project-activity').ProjectActivity[]>;
@@ -697,6 +704,8 @@ export interface NativeAPI {
   }): Promise<{ sequence: number; sourceProjectId: string }>;
   canvasClipboardInfo(): Promise<{ sequence: number; sourceProjectId: string } | null>;
   pasteCanvasNodes(input: {
+    parentId?: string;
+    insert?: import('../domain/node-placement').InsertIntent;
     projectId: string;
     sequence: number;
     point: LibraryPoint;
@@ -791,6 +800,7 @@ export interface NativeAPI {
     includeLogs: boolean;
   }): Promise<{ ticketId: string }>;
   importCanvasFiles(request: {
+    insert?: import('../domain/node-placement').InsertIntent;
     projectId: string;
     operationId: string;
     paths: string[];
@@ -810,6 +820,7 @@ export interface NativeAPI {
     Awaited<ReturnType<typeof import('../../../apps/desktop/main/canvas/canvas-import-files').importCanvasFiles>>
   >;
   pasteClipboardResource(request: {
+    insert?: import('../domain/node-placement').InsertIntent;
     projectId: string;
     operationId: string;
     x: number;

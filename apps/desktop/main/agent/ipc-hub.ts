@@ -893,6 +893,10 @@ export function createAgentChatService({
     // Only the open chat warms up, and modes/config reach the panel as events, so nothing waits on the adapter.
     prepareChat: async chatId => {
       const projectId = currentProjectId();
+      // The renderer can issue a warm-up for the old panel while a project
+      // switch is in flight. A known mismatch can only veto the warm-up.
+      const owner = chats.loadedProject(chatId);
+      if (owner !== undefined && owner !== projectId) return;
       if ((await chats.state(projectId, chatId)).model === 'external-form') return;
       // Opening a chat releases the adapters of the project's other idle chats; a running turn keeps its own.
       await Promise.all(

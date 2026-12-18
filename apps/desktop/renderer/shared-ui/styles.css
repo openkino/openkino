@@ -503,12 +503,21 @@ p {
 .left-toolbar .icon-button:is(:hover, .active) .canvas-rail-label {
   opacity: 1;
 }
-.minimap {
+[data-minimap-slot] {
+  visibility: hidden;
+  pointer-events: none;
+}
+.minimap,
+[data-minimap-slot] {
   position: absolute;
   left: calc(var(--canvas-toolbar-width) + 12px);
   bottom: 46px;
+}
+.minimap {
   background: var(--ok-card);
-  border: 1px solid var(--ok-border-subtle);
+  /* Keep the SVG origin aligned with the pointer coordinates at every zoom. */
+  outline: 1px solid var(--ok-border-subtle);
+  outline-offset: -1px;
   border-radius: 12px;
   z-index: 20;
   cursor: crosshair;
@@ -522,12 +531,14 @@ p {
 .minimap rect[data-minimap-node-id]:not([fill='#45454c']) {
   fill: var(--ok-n350);
 }
-.minimap-right {
+.minimap-right,
+[data-minimap-slot='right'] {
   left: auto;
   right: 12px;
   bottom: 58px;
 }
-.minimap-top-right {
+.minimap-top-right,
+[data-minimap-slot='top-right'] {
   left: auto;
   right: 12px;
   top: 56px;
@@ -679,7 +690,7 @@ p {
 .workspace:has([data-compact-controls='true']) .corner-tools {
   bottom: 52px;
 }
-.workspace:has([data-compact-controls='true']) .minimap-right {
+.workspace:has([data-compact-controls='true']) :is(.minimap-right, [data-minimap-slot='right']) {
   bottom: 100px;
 }
 [data-compact-controls='true'] .agent-fab {
@@ -1572,7 +1583,7 @@ p {
 }
 .empty-node-upload {
   position: absolute;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2012,16 +2023,16 @@ p {
   font-size: 12px;
   background: var(--ok-n850);
 }
-/* Video reference strip ends with a small expansion glyph. Keep the
- * desktop long-prompt editor and its accessible name without a text pill. */
-.node-composer[data-kind='video'] .composer-enlarge {
+/* Leave the full-screen action reachable beside the reference controls
+ * on compact cards. The button keeps its accessible name and tooltip. */
+.node-composer:is([data-kind='video'], [data-height-constrained='true']) .composer-enlarge {
   width: 22px;
   height: 22px;
   padding: 0;
   gap: 0;
   background: transparent;
 }
-.node-composer[data-kind='video'] .composer-enlarge span {
+.node-composer:is([data-kind='video'], [data-height-constrained='true']) .composer-enlarge span {
   display: none;
 }
 .node-composer[data-kind][data-large-editor='true'] .composer-content > .prompt-editor {
@@ -2371,8 +2382,16 @@ p {
 .node-composer:is([data-kind='image'], [data-kind='video'])[data-height-constrained='true']
   .composer-content
   > .prompt-editor {
-  min-height: 0;
+  /* Keep the caret in place when status and count appear or wrap below it. */
+  order: -1;
+  flex: 1 0 2lh;
+  min-height: 1lh;
   padding-bottom: 0;
+}
+/* Wrapped actions can take the entire compact panel. Keep room for the
+ * counter and a line of input, and let the outer panel scroll to the actions. */
+.node-composer[data-height-constrained='true'] .composer-content {
+  flex-shrink: 0;
 }
 .node-composer[data-kind='video'][data-expanded='false']:not([data-stack-compact='true'])
   .composer-content

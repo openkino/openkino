@@ -56,6 +56,7 @@ export function TopBar({
       {canvas ? (
         <div
           className='project-chip'
+          data-canvas-overlay='block'
           ref={canvas.menuRef}
           inert={canvas.inactive}
           style={{ visibility: canvas.hidden ? 'hidden' : undefined }}

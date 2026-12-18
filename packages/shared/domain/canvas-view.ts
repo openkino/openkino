@@ -1,3 +1,4 @@
+import { insertAreaSchema } from '../ipc/insert-intent';
 import { z } from 'zod';
 import { videoComparisonRequestSchema, videoComparisonStateSchema } from '../media/video-comparison';
 
@@ -68,6 +69,7 @@ export const canvasViewStateSchema = z
     comparison: videoComparisonStateSchema.optional(),
     projectId: nodeId,
     selectedNodeIds: z.array(nodeId),
+    insertionArea: insertAreaSchema.optional(),
     locatedNodeId: nodeId.optional(),
     viewingNodeId: nodeId
       .optional()

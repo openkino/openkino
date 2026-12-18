@@ -61,7 +61,7 @@ const isStreamDelta = (patch: Partial<AgentPart>) => {
  * only the deltas after the last completed batch, plus a torn final line, which loading drops.
  */
 export class ChatStore {
-  private readonly loaded = new Map<string, Promise<AgentMessage[]>>();
+  private readonly loaded = new Map<string, { projectId: string; messages: Promise<AgentMessage[]> }>();
 
   private readonly listeners = new Set<(event: { chatId: string; messageId: string; part: AgentPart }) => void>();
 
@@ -202,14 +202,18 @@ export class ChatStore {
     return JSON.parse(await readFile(this.metaPath(projectId, chatId), 'utf8'));
   }
 
+  loadedProject(chatId: string) {
+    return this.loaded.get(chatId)?.projectId;
+  }
+
   // Every writer loads through here first, and concurrent loads share one promise, so all of them mutate one array.
   private messages(projectId: string, chatId: string): Promise<AgentMessage[]> {
     let loading = this.loaded.get(chatId);
     if (!loading) {
-      loading = this.load(projectId, chatId);
+      loading = { projectId, messages: this.load(projectId, chatId) };
       this.loaded.set(chatId, loading);
     }
-    return loading;
+    return loading.messages;
   }
 
   private async load(projectId: string, chatId: string) {

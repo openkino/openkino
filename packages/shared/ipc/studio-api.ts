@@ -18,7 +18,15 @@ export function createStudioApi(
     desktopId,
     platform,
     projectActivity = false,
-  }: { desktopId: NativeAPI['desktopId']; platform: string; projectActivity?: boolean },
+    canvasInsertion = false,
+    restoreCanvas = false,
+  }: {
+    desktopId: NativeAPI['desktopId'];
+    platform: string;
+    projectActivity?: boolean;
+    canvasInsertion?: boolean;
+    restoreCanvas?: boolean;
+  },
 ): NativeAPI {
   const invoke = (name: string, ...args: unknown[]) => transport.invoke(`studio:${name}`, ...args);
   // Keep obsolete snapshots inside the isolated preload, even if an IPC
@@ -256,6 +264,8 @@ export function createStudioApi(
     getLoginItem: () => invoke('getLoginItem'),
     setLoginItem: (openAtLogin: boolean) => invoke('setLoginItem', openAtLogin),
     projectActivity,
+    canvasInsertion,
+    restoreCanvas,
     getBackgroundWrites: () => invoke('activity:policy'),
     setBackgroundWrites: input => invoke('activity:setPolicy', input),
     listProjectActivity: async () => {

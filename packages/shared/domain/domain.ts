@@ -43,6 +43,8 @@ import { doodleLayerSchema } from '../media/image-doodle';
 import { cutoutLayerSchema } from '../media/image-cutout';
 import { imageEnhancementSchema } from '../media/image-upscale';
 import { obsoleteReferenceEdges } from './obsolete-references';
+import { dismissSlot } from './generation-slots';
+import { prepareInsertion } from './insert-nodes';
 import { DOCUMENT_TEXT_WIDTH, textNodeHeight } from '../media/text-layout';
 import {
   assertPromptDocument,
@@ -81,6 +83,7 @@ export function stripRetiredDirectorData(value: unknown): void {
 
 const NODE_KINDS = ['image', 'video', 'audio', 'text', 'html', 'playlist', 'group', 'stack'] as const;
 const NODE_KEYS = [
+  'dismissedSlotTaskId',
   'annotation',
   'id',
   'createdAt',
@@ -141,6 +144,7 @@ const PATCH_KEYS = NODE_KEYS.filter(
       'pin',
       'pins',
       'promptDocument',
+      'dismissedSlotTaskId',
       'promptEditOrigin',
       'promptResultOrigin',
       'annotation',
@@ -272,6 +276,7 @@ function assertNode(value: unknown): asserts value is CanvasNode {
   // The legacy timeline is gone; drop its field so older files and templates still load.
   delete (value as { clips?: unknown }).clips;
   keys(value, NODE_KEYS, 'node');
+  if (value.dismissedSlotTaskId !== undefined) id(value.dismissedSlotTaskId, 'dismissedSlotTaskId');
   if (
     value.agentStatus !== undefined &&
     (!value.agentStatus ||
@@ -643,6 +648,7 @@ function assertTask(value: unknown): asserts value is GenerationTask {
       'falDraft',
       'autoRecoveryDisabled',
       'batchId',
+      'batchSlot',
       'retryOfTaskId',
     ],
     'task',
@@ -683,6 +689,15 @@ function assertTask(value: unknown): asserts value is GenerationTask {
   )
     fail('Invalid task target fingerprint');
   if (value.batchId !== undefined) id(value.batchId, 'batchId');
+  if (value.batchSlot !== undefined) {
+    const slot = value.batchSlot;
+    record(slot, 'batchSlot');
+    keys(slot, ['batchId', 'ordinal', 'count'], 'batchSlot');
+    id(slot.batchId);
+    integer(slot.count, 'count', 2, 1000);
+    integer(slot.ordinal, 'ordinal', 1, slot.count as number);
+    if (value.batchId !== undefined && slot.batchId !== value.batchId) fail('Inconsistent batch identity');
+  }
   if (value.retryOfTaskId !== undefined) {
     id(value.retryOfTaskId, 'task.retryOfTaskId');
     if (value.retryOfTaskId === value.id) fail('A task cannot retry itself');
@@ -1331,7 +1346,7 @@ function execute(project: Project, command: unknown, depth = 0, budget = { count
   const shape: Record<string, string[]> = {
     set_production_plan: ['nodeId', 'expectedPlanRevision', 'plan'],
     record_production_review: ['nodeId', 'expectedPlanRevision', 'eventId', 'createdAt', 'author', 'review'],
-    batch: ['commands'],
+    batch: ['commands', 'insert'],
     create_node: ['node', 'autoPlace'],
     patch_node: ['id', 'patch', 'expectedConfig'],
     set_node_annotation: ['nodeId', 'annotation', 'actor', 'expected'],
@@ -1345,6 +1360,7 @@ function execute(project: Project, command: unknown, depth = 0, budget = { count
     reorder_references: ['nodeId', 'edgeIds', 'expectedEdgeIds', 'expectedReferences'],
     add_asset: ['asset'],
     set_task: ['task'],
+    dismiss_failed_slot: ['nodeId', 'taskId'],
     set_node_prompt: ['nodeId', 'prompt', 'promptDocument', 'expected'],
     rename_project: ['name'],
     set_viewport: ['viewport'],
@@ -1477,9 +1493,15 @@ function execute(project: Project, command: unknown, depth = 0, budget = { count
       };
       checkEntryLocks(command.commands as Command[]);
       let changed = false;
+      if (depth && command.insert !== undefined) fail('Cannot nest insertion batches');
+      const inserted =
+        command.insert === undefined
+          ? undefined
+          : prepareInsertion(project, command.commands as Command[], command.insert, assertNode);
       let automatic: Map<string, CanvasNode> | undefined;
       for (const nested of command.commands as Command[]) {
-        let prepared = nested;
+        let prepared =
+          inserted && nested.type === 'create_node' ? { ...nested, node: inserted.get(nested.node.id)! } : nested;
         if (nested.type === 'create_node' && nested.autoPlace === true) {
           // Resolve a whole creation batch together, at the first create's
           // commit boundary. Earlier queued writes are already fixed obstacles.
@@ -1858,6 +1880,12 @@ function execute(project: Project, command: unknown, depth = 0, budget = { count
       project.assets[command.asset.id] = structuredClone(command.asset);
       return true;
     }
+    case 'dismiss_failed_slot': {
+      if (depth) fail('Dismiss failed slots individually');
+      id(command.nodeId);
+      id(command.taskId);
+      return dismissSlot(project, command.nodeId, command.taskId);
+    }
     case 'set_task': {
       assertTask(command.task);
       const task = command.task;
@@ -1865,6 +1893,8 @@ function execute(project: Project, command: unknown, depth = 0, budget = { count
       if (index >= 0) {
         const previous = project.tasks[index];
         if (
+          previous.batchId !== task.batchId ||
+          JSON.stringify(previous.batchSlot) !== JSON.stringify(task.batchSlot) ||
           previous.nodeId !== task.nodeId ||
           previous.resultNodeId !== task.resultNodeId ||
           previous.kind !== task.kind ||
@@ -2154,6 +2184,7 @@ export function duplicateNodes(
         origin.promptDocument = remapPromptDocument(origin.promptDocument, promptNodeRemap, edgeRemap);
     }
     node.id = remap.get(source.id)!;
+    delete node.dismissedSlotTaskId;
     node.createdAt = new Date().toISOString();
     if (node.promptDocument) node.promptDocument = remapPromptDocument(node.promptDocument, promptNodeRemap, edgeRemap);
     node.x += offset.x;

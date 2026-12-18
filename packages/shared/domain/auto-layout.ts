@@ -2,6 +2,7 @@ import type { ELK, ElkNode } from 'elkjs/lib/elk-api.js';
 import { applyCommand, assertProject } from './domain';
 import { selectionBounds } from './geometry';
 import type { CanvasNode, Command, Project } from '../ipc/types';
+import { dismissedSlots } from './generation-slots';
 import { resultBatchProjection } from './result-batch';
 import { inlineStackFootprint } from './stack-footprint';
 import { layoutNameFamilies } from './layout-names';
@@ -39,7 +40,8 @@ export async function layoutFootprints(
 
 /** Hidden Agent work files keep their positions; arrange only what the user sees. */
 export function withoutWorkFiles(project: Project): Project {
-  const hidden = new Set(project.nodes.filter(node => node.workFile).map(node => node.id));
+  const hidden = dismissedSlots(project);
+  for (const node of project.nodes) if (node.workFile) hidden.add(node.id);
   if (!hidden.size) return project;
   // Project order is unrelated to ownership; include nested internal material
   // even when a child is stored before its parent.
