@@ -229,10 +229,6 @@ p {
   transform-origin: 0 0;
   pointer-events: none;
 }
-.canvas-camera {
-  /* Translation uses screen pixels, independent of the child's layout zoom. */
-  will-change: transform;
-}
 .edges {
   position: absolute;
   overflow: visible;
