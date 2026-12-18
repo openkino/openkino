@@ -1,4 +1,4 @@
-import { requireIsolatedJob } from './desktop-session.mjs';
+import { desktopEnvironment, requireIsolatedJob } from './desktop-session.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, openSync, closeSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -28,9 +28,7 @@ export function desktop(root, name, dir, item, extras = {}) {
       ],
       {
         env: {
-          PATH: process.env.PATH,
-          HOME: profile,
-          TMPDIR: profile,
+          ...desktopEnvironment(profile),
           CASE: JSON.stringify({ root, name, dir, test }),
         },
         stdio: ['ignore', log, log],

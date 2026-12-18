@@ -1,5 +1,5 @@
 import { it, expect, vi, afterEach } from 'vitest';
-import { isolatedJob, requireIsolatedJob } from '../scripts/acceptance/desktop-session.mjs';
+import { desktopEnvironment, isolatedJob, requireIsolatedJob } from '../scripts/acceptance/desktop-session.mjs';
 import { desktop } from '../scripts/acceptance/desktop.mjs';
 import { journey } from '../scripts/acceptance/journey.mjs';
 import { withOfflineCanvas } from './e2e/offline-canvas.mjs';
@@ -60,4 +60,47 @@ it('blocks direct, packaged, Playwright and follow-on launches before touching a
   await expect(import('./e2e/single-desktop.mjs')).rejects.toMatchObject(denied);
   await expect(import('./e2e/live-quote.mjs')).rejects.toMatchObject(denied);
   expect(launch).not.toHaveBeenCalled();
+});
+
+it('passes only local Xvfb connection details to the isolated Linux renderer', () => {
+  const profile = 'scratch',
+    env = {
+      PATH: '/bin',
+      DISPLAY: ':123.0',
+      XAUTHORITY: process.cwd() + '/Xauthority',
+      HOME: 'runner',
+      DBUS_SESSION_BUS_ADDRESS: 'private',
+      NODE_OPTIONS: '--inspect',
+      GITHUB_TOKEN: 'private',
+    };
+  expect(desktopEnvironment(profile, 'linux', env)).toEqual({
+    PATH: env.PATH,
+    HOME: profile,
+    TMPDIR: profile,
+    DISPLAY: env.DISPLAY,
+    XAUTHORITY: env.XAUTHORITY,
+  });
+  for (const change of [
+    { DISPLAY: undefined },
+    { DISPLAY: 'other:0' },
+    { XAUTHORITY: undefined },
+    { XAUTHORITY: '../x' },
+  ])
+    expect(() => desktopEnvironment(profile, 'linux', { ...env, ...change })).toThrow(/Xvfb/);
+  expect(desktopEnvironment(profile, 'darwin', env)).toEqual({ PATH: env.PATH, HOME: profile, TMPDIR: profile });
+});
+
+it('keeps Windows application data and temporary files in the test profile', () => {
+  const env = { SystemRoot: 'Windows', PATH: 'bin', USERPROFILE: 'other', APPDATA: 'other', TEMP: 'other' };
+  expect(desktopEnvironment('scratch', 'win32', env)).toEqual({
+    PATH: 'bin',
+    SystemRoot: 'Windows',
+    HOME: 'scratch',
+    USERPROFILE: 'scratch',
+    APPDATA: 'scratch',
+    LOCALAPPDATA: 'scratch',
+    TEMP: 'scratch',
+    TMP: 'scratch',
+    TMPDIR: 'scratch',
+  });
 });

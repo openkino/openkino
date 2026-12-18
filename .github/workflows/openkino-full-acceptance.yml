@@ -89,7 +89,7 @@ jobs:
         env:
           ACCEPTANCE_MEDIA: ${{ runner.temp }}/shared
           ACCEPTANCE_MASK_REFERENCE: ${{ runner.temp }}/shared
-        run: xvfb-run -a node scripts/acceptance/full.mjs "${{ runner.temp }}/batch"
+        run: xvfb-run -a -s "-screen 0 3200x2000x24 -nolisten tcp" node scripts/acceptance/full.mjs "${{ runner.temp }}/batch"
       - if: runner.os != 'Linux'
         env:
           ACCEPTANCE_MEDIA: ${{ runner.temp }}/shared
