@@ -9,8 +9,7 @@ import type {
 } from '../../../../packages/shared/ipc/agent-chat-contract';
 import { LOCAL_AGENT_NAMES } from '../../../../packages/shared/ipc/agent-chat-contract';
 
-import { AgentOutbox, type PendingAgentSend } from './outbox';
-import { promptDocumentFromText } from '../../../../packages/shared/media/prompt-document';
+import { AgentOutbox, handoffDocument, type PendingAgentSend } from './outbox';
 export interface AgentPromptQueue {
   items: readonly PendingAgentSend[];
   steerable: boolean;
@@ -261,7 +260,7 @@ export function useAgentChatIpcRuntime(
           text,
           attachments,
           references,
-          draft: draft ?? promptDocumentFromText(text),
+          draft: draft ?? handoffDocument({ text, references }),
         };
         // Serialize admission only. A slow file must not let a later send overtake it.
         const prepared = staging.current.then(() => outbox.stage(data));

@@ -16,13 +16,13 @@ import {
   promptDocumentFromText,
   promptDocumentText,
   type PromptDocument,
-  type PromptPart,
 } from '../../../../packages/shared/media/prompt-document';
 import type { GenerationReference, Project } from '../../../../packages/shared/ipc/types';
 import { creativeSkillRegistry } from '../../../../packages/shared/domain/creative-skills';
 import { ComposerPicker, displayTitle } from './ComposerPickers';
 import { PromptEditor, type PromptEditorHandle } from '../generation/PromptEditor';
 import { AgentApprovalSlot, AgentElicitationSlot, AgentPlanCard, AgentQueueStrip } from './AgentComposerSlots';
+import { handoffDocument } from './outbox';
 import type { AgentPromptQueue } from './runtime';
 
 /** A task handed over from the canvas or home: sent directly, or left in the input when not submitted. */
@@ -70,28 +70,6 @@ function mentionReferences(project: Project, selection: readonly string[]): Gene
     role: 'reference',
     assetId: node.assetId,
   }));
-}
-
-/** A prefilled task carries its nodes as visible, removable @ tokens. */
-function handoffDocument(request: AgentComposerRequest, project: Project): PromptDocument {
-  const tokens = (request.references ?? []).flatMap((reference): PromptPart[] => {
-    const node = project.nodes.find(item => item.id === reference.nodeId);
-    if (!node) return [];
-    return [
-      {
-        type: 'reference',
-        id: crypto.randomUUID(),
-        edgeId: reference.nodeId,
-        sourceNodeId: reference.nodeId,
-        label: node.title,
-      },
-      { type: 'text', text: ' ' },
-    ];
-  });
-  return normalizePromptDocument({
-    version: 1,
-    parts: [...tokens, ...(request.text ? [{ type: 'text' as const, text: request.text }] : [])],
-  });
 }
 
 /** Appends canvas node @ tokens to whatever the user has already drafted without discarding text. */

@@ -1,3 +1,4 @@
+import { assertPromptDocument } from '../../../../packages/shared/media/prompt-document';
 import { createHash } from 'node:crypto';
 import { lstatSync, realpathSync } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
@@ -96,6 +97,7 @@ export class AgentSubmissions {
       return true;
     });
     if (document) {
+      assertPromptDocument(document);
       const parts = document.parts;
       const missing = parts.find(p => p.type === 'unresolved-reference');
       if (missing) throw unavailable(missing.label);

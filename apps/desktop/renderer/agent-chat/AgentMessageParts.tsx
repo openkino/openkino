@@ -1,3 +1,4 @@
+import { handoffDocument } from './outbox';
 import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
 import { createContext, memo, useContext, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -178,7 +179,12 @@ function TextPart({ text, streaming, widgets }: { text: string; streaming: boole
                 project={widgets.project}
                 interactive={widgets.interactive && !streaming}
                 onSubmit={(answer, attachments, references) =>
-                  void Promise.resolve(widgets.actions.send(answer, attachments, references)).catch(() => undefined)
+                  widgets.actions.send(
+                    answer,
+                    attachments,
+                    references,
+                    handoffDocument({ text: answer, references }, widgets.project),
+                  )
                 }
               />
             ),

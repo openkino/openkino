@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ChatStore } from '../apps/desktop/main/agent/chat-store';
+import { handoffDocument } from '../apps/desktop/renderer/agent-chat/outbox';
 import { AgentSubmissions, type Delivery } from '../apps/desktop/main/agent/submissions';
 import { createNode, createProject } from '../packages/shared/domain/domain';
 import type { SubmissionHandle } from '../packages/shared/ipc/agent-submission';
@@ -77,5 +78,38 @@ it('rejects same-size file replacement both before assembly and during session s
     }),
   ).rejects.toThrow('note.txt');
   await expect(requests.invoke(req, send)).rejects.toThrow('note.txt');
+  expect(send).not.toHaveBeenCalled();
+});
+
+it('keeps separate widget references editable and rejects missing handoff targets without dropping them', async () => {
+  const { requests, req, send, node } = await fixture();
+  const project = createProject('example');
+  project.nodes.push(node);
+  const draft = { id: randomUUID(), text: 'answer', references: [{ nodeId: node.id }] };
+  const stage = () =>
+    requests.invoke(
+      {
+        method: 'submission',
+        intent: 'stage',
+        projectId: req.projectId,
+        chatId: req.chatId,
+        draft: { ...draft, draft: handoffDocument(draft, project) },
+      },
+      send,
+    );
+  expect(handoffDocument(draft, project).parts[0]).toMatchObject({
+    type: 'reference',
+    sourceNodeId: node.id,
+    label: node.title,
+  });
+  await expect(stage()).resolves.toMatchObject({ id: draft.id });
+  draft.id = randomUUID();
+  draft.references.push({ nodeId: 'deleted' });
+  expect(handoffDocument(draft, project).parts[2]).toMatchObject({
+    type: 'reference',
+    sourceNodeId: 'deleted',
+    label: 'deleted',
+  });
+  await expect(stage()).rejects.toThrow('deleted');
   expect(send).not.toHaveBeenCalled();
 });

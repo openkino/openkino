@@ -5,6 +5,34 @@ import type {
   SubmissionResult,
 } from '../../../../packages/shared/ipc/agent-submission';
 
+import type { Project } from '../../../../packages/shared/ipc/types';
+import {
+  normalizePromptDocument,
+  type PromptDocument,
+  type PromptPart,
+} from '../../../../packages/shared/media/prompt-document';
+
+/** A prefilled task carries its nodes as visible, removable @ tokens. */
+export function handoffDocument(request: Pick<AgentDraft, 'text' | 'references'>, project?: Project): PromptDocument {
+  const tokens = (request.references ?? []).flatMap((reference): PromptPart[] => {
+    const node = project?.nodes.find(item => item.id === reference.nodeId);
+    return [
+      {
+        type: 'reference',
+        id: crypto.randomUUID(),
+        edgeId: reference.nodeId,
+        sourceNodeId: reference.nodeId,
+        label: node?.title ?? reference.nodeId,
+      },
+      { type: 'text', text: ' ' },
+    ];
+  });
+  return normalizePromptDocument({
+    version: 1,
+    parts: [...tokens, ...(request.text ? [{ type: 'text' as const, text: request.text }] : [])],
+  });
+}
+
 /** A queue entry always carries the original editor document. Edits stage a new request. */
 export type PendingAgentSend = AgentDraft & { handle: SubmissionHandle; queued?: boolean };
 export class AgentOutbox {
