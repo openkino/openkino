@@ -43,6 +43,18 @@ async function runTest() {
       webSecurity: true,
     },
   });
+  // Windows may clamp the initial bounds to a small CI display. Size the
+  // actual client area before loading the app, without rescaling its pixels.
+  if (process.platform === 'win32') win.setMenu(null);
+  const fits = () => {
+    const [w, h] = win.getContentSize();
+    return w === width && h === height;
+  };
+  if (!fits()) {
+    win.setMinimumSize(width, height);
+    win.setContentSize(width, height);
+    if (!fits()) throw Error('Unexpected client area: ' + win.getContentSize().join('x'));
+  }
   const w = win.webContents,
     dbg = w.debugger;
   bench?.attach(w);
