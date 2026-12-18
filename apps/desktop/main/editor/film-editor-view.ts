@@ -158,7 +158,14 @@ export class FilmEditorView {
       return { action: 'deny' };
     });
     view.webContents.on('zoom-changed', event => event.preventDefault());
+    view.webContents.on('dom-ready', () => view.webContents.send('film:visible', view.getVisible()));
     return view;
+  }
+
+  // The document's visibility can stay unchanged when a WebContentsView is detached.
+  private showView(entry: Shown, visible: boolean): void {
+    entry.view.setVisible(visible);
+    if (entry.spaLoaded) entry.view.webContents.send('film:visible', visible);
   }
 
   status(owner: BrowserWindow): { attached: boolean; projectId?: string } {
@@ -270,7 +277,7 @@ export class FilmEditorView {
         if (entry.editorId !== target.editorId) this.clearSelection(entry.editorId);
         entry.editorId = target.editorId;
         entry.ready = false;
-        entry.view.setVisible(false);
+        this.showView(entry, false);
         entry.view.webContents.setBackgroundThrottling(false);
         if (!entry.attached) {
           owner.contentView.addChildView(entry.view);
@@ -296,7 +303,7 @@ export class FilmEditorView {
         );
 
         if (canSpaSwitch && currentUrl!.pathname === targetPath) {
-          // The warmed SPA is already mounted on this exact project; let Chromium paint at final bounds before reveal.
+          // An interrupted open can already have navigated to the requested project.
           entry.ready = true;
         } else {
           const ready = this.waitForReady(entry.view.webContents);
@@ -339,7 +346,7 @@ export class FilmEditorView {
       } else {
         this.place(owner);
       }
-      entry.view.setVisible(true);
+      this.showView(entry, true);
       const status: VideoEditorStatus = { state: 'ready', projectId: target.editorId };
       this.options.onStatus(owner, status);
       return status;
@@ -401,7 +408,7 @@ export class FilmEditorView {
   /** A OpenKino dialog over the canvas: the native view would cover it, so it steps aside. */
   cover(owner: BrowserWindow, covered: boolean): void {
     const entry = this.views.get(owner);
-    if (entry?.attached && entry.ready) entry.view.setVisible(!covered);
+    if (entry?.attached && entry.ready) this.showView(entry, !covered);
   }
 
   hide(owner: BrowserWindow): void {
@@ -410,7 +417,7 @@ export class FilmEditorView {
     if (!entry?.attached) return;
     this.clearReadyWaiter(entry.view.webContents);
     this.clearSelection(entry.editorId);
-    entry.view.setVisible(false);
+    this.showView(entry, false);
     entry.view.webContents.setBackgroundThrottling(true);
     owner.contentView.removeChildView(entry.view);
     entry.attached = false;

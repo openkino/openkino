@@ -902,6 +902,8 @@ export const zhCN: Words = {
   project: {
     projects: '项目',
     previewStageMount: '正在绘制第一帧',
+    previewTimeout: '等待预览响应超时。',
+    previewRetry: '重试预览',
     dropOnPicture: '松开即可放入影片中播放头所在的位置',
     editsUndone: 'Studio 之外的一次修改（智能体保存了 film.html）撤销了你的 {n} 处编辑。',
     editsUndoneShort: '已撤销的编辑：{n}',

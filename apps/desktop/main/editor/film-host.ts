@@ -284,7 +284,7 @@ export class FilmHost {
   /** Starts Studio and returns a signed shell address so a hidden view can warm Chromium and Studio assets on Home. */
   async warmUrl(): Promise<string> {
     const { origin, key } = await this.ensure();
-    return `${origin}/open?key=${key}&to=${encodeURIComponent('/')}`;
+    return `${origin}/open?key=${key}&to=${encodeURIComponent('/warm')}`;
   }
 
   stop(): Promise<void> {

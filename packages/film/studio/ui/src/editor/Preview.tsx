@@ -18,6 +18,7 @@ import type { ClipSpan } from '@/lib/film-shape';
 import type { Anchor, Sound } from './player';
 import { heldNext, left, reloaded, shownAfter, shownOf, updateKeys, zoomedPageScale, type Frame } from './preview-frames';
 import { usePreviewPrefs } from '@/lib/preview-prefs';
+import { studioHost } from '@/lib/host';
 import { chromiumBased } from '@/lib/browser';
 import { PictureZoom } from '@/lib/viewer-zoom';
 import { useSettledProblem } from './use-settled-problem';
@@ -115,6 +116,8 @@ type Props = {
   revision?: Revision | null;
   /** An in-place edit requires the workbench to load the newly written revision. */
   onRevisionNeeded?: () => void;
+  /** Try the current revision again, without reopening the workbench. */
+  onRetry?: () => void;
   /** How playing went, about once a second while it plays. */
   onPlayed?(report: PlayedReport): void;
   /** The clips as placed, again: a page opened for the first time said its own length and size (the rest is as it was). */
@@ -134,12 +137,22 @@ const RESCALE_MS = 600;
 const HOLD_POLL_MS = 100;
 /** A cold page can need several seconds to load its own images, fonts and videos. */
 const PLAY_CUE_MS = 12_000;
+/** Also covers a missing bridge or lost response. The bridge allows 20 s for the draw alone. */
+const FIRST_PICTURE_MS = 30_000;
 type StillSeek = { key: number; t: number; seq: number; scrub: boolean; drawn?: boolean; finish?: (ready?: boolean | null) => void };
 
-export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folder, stage, time, fps, onInfo, onKey, onError, onPlayed, onSpans, onUndecoded, onShown, waiting = false, filmUnavailable = false, managed = false, revision, onRevisionNeeded, children }, ref) {
+export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folder, stage, time, fps, onInfo, onKey, onError, onPlayed, onSpans, onUndecoded, onShown, waiting = false, filmUnavailable = false, managed = false, revision, onRevisionNeeded, onRetry, children }, ref) {
   const t = useT();
   const origin = new URL(folder).origin;
   const [frames, setFrames] = useState<PreviewFrame[]>(managed ? [] : [{ key: 1, ready: false }]);
+  const [visible, setVisible] = useState(() => !studioHost?.onPreviewVisibility && document.visibilityState !== 'hidden');
+  useEffect(() => {
+    if (!managed) return;
+    if (studioHost?.onPreviewVisibility) return studioHost.onPreviewVisibility(setVisible);
+    const changed = () => setVisible(document.visibilityState !== 'hidden');
+    document.addEventListener('visibilitychange', changed);
+    return () => document.removeEventListener('visibilitychange', changed);
+  }, [managed]);
   const frameInfo = useRef(new Map<number, FilmInfo>());
   const elements = useRef(new Map<number, HTMLIFrameElement>());
   const seq = useRef(0);
@@ -237,6 +250,9 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
   /* the frames whose film said it is ready: each is told every edit from then on, the one loading behind too (it is
      shown next, and must not come up without the edits made while it drew its first picture) */
   const up = useRef(new Set<number>());
+  const firstSeek = useRef<{ key: number; seq: number } | null>(null);
+  const stale = useRef<number | null>(null);
+  const pings = useRef(new Map<number, ReturnType<typeof setTimeout>[]>());
   /* one ref callback a frame keeps for its life: a new one each render would be called with null on every render,
      and drop the clock, scale and readiness measured for a frame still on screen */
   const refs = useRef(new Map<number, (el: HTMLIFrameElement | null) => void>());
@@ -245,6 +261,10 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
     if (!ref) {
       ref = (el) => {
         if (el) { elements.current.set(key, el); return; }
+        pings.current.get(key)?.forEach(clearTimeout);
+        pings.current.delete(key);
+        born.current.delete(key);
+        if (firstSeek.current?.key === key) firstSeek.current = null;
         elements.current.delete(key); up.current.delete(key); clocks.current.delete(key); scaleOf.current.delete(key); refs.current.delete(key); updateSeq.current.delete(key); frameInfo.current.delete(key);
       };
       refs.current.set(key, ref);
@@ -375,9 +395,9 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
    */
   const show = (key: number, t: number, swap: boolean, drawn = true) => {
     const frame = framesRef.current.find((f) => f.key === key);
-    if (!frame) return;
-    if (swap && frame.revision && frame.error) return;
+    if (!frame || (managed && swap && frame.error)) return;
     if (swap && frame.revision) {
+      stale.current = null;
       if (!frame.revision.present()) {
         setFrames((list) => list.filter((f) => f.key !== key));
         return;
@@ -434,7 +454,7 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
       const zoomPending = zoomRef.current.z !== zoomRef.current.drawn;
       if (busy || zoomPending) free = performance.now();
       const next = !h ? 'drop' : heldNext({
-        there: framesRef.current.some((f) => f.key === h.key), busy, zoomPending,
+        there: framesRef.current.some((f) => f.key === h.key && (!managed || !f.error)), busy, zoomPending,
         sent: updateSeq.current.get(h.key) ?? 0, drawn: h.seq, waited: performance.now() - free,
         scale: scaleOf.current.get(h.key), needed: pageScaleRef.current,
       });
@@ -455,6 +475,7 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
     latest.current = null;
     born.current.clear();
     up.current.clear();
+    stale.current = null;
     requestedFirstRevision.current = false;
     setFrames(managed ? [] : [{ key: 1, ready: false }]);
     return () => { stillSeek.current?.finish?.(); stillSeek.current = null; };
@@ -462,6 +483,16 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
 
   useEffect(() => {
     if (!managed) return;
+    /* A detached native view cannot paint. Drop only the unfinished iframe. On reveal the
+       same candidate gets a fresh window and deadline, without disturbing a good picture. */
+    if (!visible) {
+      held.current = null;
+      setHolding(false);
+      stale.current = null;
+      if (!shownRef.current && failedRef.current) requestedFirstRevision.current = false;
+      setFrames((list) => list.filter((f) => f.ready || f.error));
+      return;
+    }
     if (revision) {
       requestedFirstRevision.current = true;
       load(revision);
@@ -473,7 +504,24 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
       setFrames((list) => list.some((f) => f.revision) ? list.filter((f) => !f.revision) : list);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [folder, managed, revision, onRevisionNeeded]);
+  }, [folder, managed, revision, onRevisionNeeded, visible]);
+
+  /* The workbench commits the timeline even on first-picture failure. Retire the candidate
+     but keep its error until another load starts, independently of the failed window. */
+  const fail = (key: number, error: string) => {
+    stale.current = null;
+    setFrames((list) => list.map((f) => f.key === key ? { ...f, revision: undefined, error } : f));
+  };
+  const loadingKey = frames.find((f) => f.revision)?.key;
+  useEffect(() => {
+    if (!visible || !measured || loadingKey == null || held.current?.key === loadingKey) return;
+    const timer = setTimeout(() => {
+      if (framesRef.current.some((f) => f.key === loadingKey && f.revision) && held.current?.key !== loadingKey) {
+        fail(loadingKey, t('project.previewTimeout'));
+      }
+    }, FIRST_PICTURE_MS);
+    return () => clearTimeout(timer);
+  }, [visible, measured, loadingKey, t]);
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -489,10 +537,15 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
         return;
       }
       if (m.type === 'revision-stale') {
-        if (frame.revision) onRevisionNeeded?.();
+        /* Re-read once when the file changed between the snapshot and the iframe request. */
+        if (!frame.revision || stale.current === key) return;
+        if (stale.current != null) { fail(key, t('project.previewFailed')); return; }
+        stale.current = key;
+        onRevisionNeeded?.();
         return;
       }
       if (m.type === 'ready') {
+        if (managed && up.current.has(key)) return;
         frameInfo.current.set(key, m as FilmInfo);
         if (!managed) onInfo(m as FilmInfo);
         up.current.add(key);
@@ -500,7 +553,8 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
         if (rendered.current.length) post(key, { type: 'renders', list: rendered.current });
         /* where its clock is: first by where each clock started, then by pings */
         if (Number(m.origin) > 0) clocks.current.set(key, { offset: performance.timeOrigin - Number(m.origin), rtt: Infinity });
-        for (let i = 0; i < CLOCK_PINGS; i++) setTimeout(() => post(key, { type: 'clock', ping: performance.now() }), 40 * i);
+        pings.current.set(key, Array.from({ length: CLOCK_PINGS }, (_, i) =>
+          setTimeout(() => post(key, { type: 'clock', ping: performance.now() }), 40 * i)));
         /* the film changed here while this frame was loading: it gets the latest before its first picture */
         if (!frame.revision && (born.current.get(key) ?? 0) < updates.current && latest.current) {
           updateSeq.current.set(key, ++seq.current);
@@ -508,7 +562,9 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
         }
         /* behind the picture shown: its first picture is waited for whole (its videos loaded), as it replaces that one */
         const behind = Boolean(frame.revision) || (shownRef.current != null && shownRef.current.key !== key);
-        post(key, { type: 'seek', t: time(), seq: ++seq.current, behind, publish: Boolean(frame.revision) });
+        const seek = ++seq.current;
+        if (frame.revision) firstSeek.current = { key, seq: seek };
+        post(key, { type: 'seek', t: time(), seq: seek, behind, publish: Boolean(frame.revision) });
       } else if (m.type === 'played') {
         if (key === shownRef.current?.key) {
           onPlayedRef.current?.({ frames: Number(m.frames), drawn: Number(m.drawn) || 0, late: Number(m.late), rendered: Boolean(m.rendered), ms: Number(m.ms), spans: Array.isArray(m.spans) ? m.spans : [] });
@@ -522,6 +578,11 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
         /* playing on it: told the line again, on its clock as now read */
         if (line.current && key === shownRef.current?.key) tellPlay(key);
       } else if (m.type === 'seeked' || m.type === 'seek-ready') {
+        if (frame.revision) {
+          const first = firstSeek.current;
+          if (first?.key !== key || first.seq !== (m.seekSeq ?? m.seq) || m.type !== 'seeked') return;
+          if (m.terminal || m.drawn !== true) { fail(key, t('project.previewFailed')); return; }
+        }
         const request = stillSeek.current;
         if (request?.key === key && request.seq === Number(m.seekSeq ?? m.seq)) {
           request.drawn = m.drawn !== false;
@@ -595,7 +656,7 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
           });
         }
       } else if (m.type === 'error') {
-        setFrames((list) => list.map((f) => (f.key === key ? { ...f, error: String(m.message) } : f)));
+        fail(key, String(m.message || t('project.previewFailed')));
       }
     };
     window.addEventListener('message', onMessage);
@@ -620,7 +681,8 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
   }, [stage.w, stage.h]);
 
   /* a load keeps the scale it was made with */
-  if (measured) for (const f of frames) if (!scaleOf.current.has(f.key)) scaleOf.current.set(f.key, pageScale);
+  const mounted = measured ? frames.filter((f) => !managed || f.ready || !f.error) : [];
+  for (const f of mounted) if (!scaleOf.current.has(f.key)) scaleOf.current.set(f.key, pageScale);
   /* the viewer kept another size (fullscreen, a pane resized), or the switch changed: the film loads again behind; at
      once for a zoom that has settled (it waited already) */
   const shownScale = shown ? scaleOf.current.get(shown.key) : undefined;
@@ -634,7 +696,11 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageScale, shownScale, shown?.key, frames.length]);
 
-  const showError = useSettledProblem(failed, waiting || filmUnavailable);
+  const showError = useSettledProblem(failed, (!managed && waiting) || filmUnavailable);
+  const retry = managed && showError ? (
+    <button type="button" className="mt-2 rounded bg-white/15 px-2.5 py-1 text-white hover:bg-white/25"
+      onClick={(e) => { e.stopPropagation(); (onRetry ?? reload)(); }}>{t('project.previewRetry')}</button>
+  ) : null;
   return (
     <div className="stage-box" ref={box}>
       <div className="stage" style={{ width: fit.w, height: fit.h }}>
@@ -642,7 +708,7 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
             of a frame (a part of a device px a browser rounds its own way, a backdrop it paints under the film) is
             never on screen as a line along the picture */}
         <div className="stage-frames">
-        {(measured ? frames : []).map((f) => (
+        {mounted.map((f) => (
           <iframe
             key={f.key}
             ref={refOf(f.key)}
@@ -670,14 +736,18 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ folde
         {shown && !failed && !filmUnavailable ? children : null}
         {!shown && !failed && !filmUnavailable ? <div className="cover"><span role="status" className="text-sweep">{t('project.previewStageMount')}</span></div> : null}
         {showError && managed && shown && !shown.error ? (
-          <details className="absolute left-2 top-2 z-[3] max-w-[min(24rem,90%)] rounded-md bg-black/75 px-2.5 py-1.5 text-[11.5px] text-white/85">
-            <summary className="cursor-pointer">{t('project.previewPrevious')}</summary>
-            <p className="mt-1 max-h-32 overflow-auto break-words text-white/65">{failed}</p>
-          </details>
+          <div role="alert" className="absolute left-2 top-2 z-[3] max-w-[min(24rem,90%)] rounded-md bg-black/75 px-2.5 py-1.5 text-[11.5px] text-white/85">
+            <details>
+              <summary className="cursor-pointer">{t('project.previewPrevious')}</summary>
+              <p className="mt-1 max-h-32 overflow-auto break-words text-white/65">{failed}</p>
+            </details>
+            {retry}
+          </div>
         ) : showError ? (
           <div className="cover" role="alert">
             <div className="max-w-[420px] text-[13px] leading-relaxed text-white/70">
               <p>{t('project.previewFailed')}</p>
+              {retry}
               {/* in Safari or Firefox the likely reason is the browser: films are drawn and exported in Chromium */}
               {!chromiumBased() ? <p className="mt-1.5">{t('project.previewBrowser')}</p> : null}
               {/* what went wrong as the film said it, for whoever wants it */}

@@ -70,6 +70,13 @@ export function useFilm(projectId: string, initial: FilmState | null, onChange: 
     candidateRef.current = next;
     setCandidate(next);
   }, []);
+  /* Retry the exact snapshot already in the editor, including an unpublished replacement.
+     The iframe checks its revision against disk. Never race a write with an old snapshot. */
+  const retryPreview = useCallback(() => {
+    const current = ref.current;
+    if (!current || pending.current || brokenRev.current) { refresh(); return; }
+    prepare({ ...(candidateRef.current ?? current), before: current });
+  }, [prepare, refresh]);
   useEffect(() => {
     if (!initial || ref.current || candidateRef.current || brokenRev.current) return;
     if (presentOnDraw) prepare({ ...initial, before: null });
@@ -324,7 +331,7 @@ export function useFilm(projectId: string, initial: FilmState | null, onChange: 
   const forget = useCallback(() => setSteps(() => ({ done: [], undone: [] })), [setSteps]);
 
   return {
-    film: state?.value ?? null, rev: state?.rev ?? null, candidate, present, refresh, savedRevision, error, broken, edit, record, undo, redo, rollbackTo, forget, steps,
+    film: state?.value ?? null, rev: state?.rev ?? null, candidate, present, refresh, retryPreview, savedRevision, error, broken, edit, record, undo, redo, rollbackTo, forget, steps,
     canUndo: steps.done.length > 0, canRedo: steps.undone.length > 0, settled: () => queue.current,
   };
 }

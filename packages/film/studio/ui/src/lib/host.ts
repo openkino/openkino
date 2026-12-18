@@ -34,8 +34,10 @@ export interface StudioHost {
   settings?: { onOpen: (listener: () => void) => () => void };
   /** The app shows Studio over its own page (a canvas): the top bar's back button returns there. */
   back?: () => void;
-  /** The project's first frame has painted: the host can reveal the editor view without a blank flash. */
+  /** The project is mounted and the host can reveal the editor view. */
   ready?: () => void;
+  /** Reports native visibility immediately and when the host hides or shows the editor. */
+  onPreviewVisibility?: (listener: (visible: boolean) => void) => () => void;
   /** the app's name, for the person */
   name?: string;
   /** The app's interface language: Studio's "system" language choice follows it instead of the browser's. */
