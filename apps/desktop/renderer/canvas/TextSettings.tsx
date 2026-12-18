@@ -125,10 +125,14 @@ export function useTextSettings(
       }
       if (!commands.length) return;
       // A single revision check covers both model and incoming references, including concurrent renames.
-      const saved = await dispatch(commands.length === 1 ? commands[0] : { type: 'batch', commands }, {
-        projectId: project.id,
-        revision: edit.revision,
-      });
+      const saved = await dispatch(
+        commands.length === 1 ? commands[0] : { type: 'batch', commands },
+        {
+          projectId: project.id,
+          revision: edit.revision,
+        },
+        'propagate',
+      );
       if (!saved) throw Error('TEXT_ADMISSION_changed');
       setIssue(undefined);
       close();

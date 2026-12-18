@@ -381,7 +381,11 @@ export function checkB(item, v, o, ui) {
             'unchanged',
           );
         if (id === 'R03-ERR' || id === 'R03-CON')
-          check(/不可用|已变化|已更改/.test(at('decided').body), 'repair reason');
+          check(
+            (v === 'en' ? /unavailable|have changed/i : /不可用|已变化|已更改/).test(at('decided').body) &&
+              !/Error invoking|TEXT_ADMISSION_|studio:dispatch/.test(at('decided').body),
+            'repair reason',
+          );
       }
     } else {
       if (p.cli) {
@@ -393,7 +397,9 @@ export function checkB(item, v, o, ui) {
       }
       if (['CHECK', 'CANCEL', 'FIX'].includes(s))
         check(
-          at('problems').panel?.focus && at('problems').panel?.first && at('problems').panel?.text?.includes('图片'),
+          at('problems').panel?.focus &&
+            at('problems').panel?.first &&
+            at('problems').panel?.text?.includes(v === 'en' ? 'images' : '图片'),
           'panel focus',
         );
       if (s === 'CANCEL') check(at('cancel').check?.focus && same(seed.edges, end.edges), 'cancel');
@@ -438,7 +444,8 @@ export function checkB(item, v, o, ui) {
             o.admission.length === 1 &&
             o.admission[0].error === 'TEXT_ADMISSION_offline' &&
             o.status.some(x => !x.ready) &&
-            /不可用|刷新/.test(at('result').body),
+            (v === 'en' ? /unavailable|refresh/i : /不可用|刷新/).test(at('result').body) &&
+            !/Error invoking|TEXT_ADMISSION_|studio:dispatch/.test(at('result').body),
           'CLI recheck',
         );
     }

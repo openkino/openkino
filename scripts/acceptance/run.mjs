@@ -128,7 +128,7 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
     if (inB(id)) {
       const models = createRequire(import.meta.url)(join(root, name, 'agent.cjs')).LOCAL_TEXT_MODELS;
       for (const v of variants(item, models)) {
-        const locale = p.lang === 'en' || (v === 'deny' && id === 'R09-RACE') ? 'en' : 'zh-CN';
+        const locale = v === 'en' || p.lang === 'en' || (v === 'deny' && id === 'R09-RACE') ? 'en' : 'zh-CN';
         const target = windowRun(v, id.includes('DEV') ? name + '-dev' : name, {
           phaseB: true,
           refs: spec.fixtures.引用,

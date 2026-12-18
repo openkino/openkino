@@ -108,6 +108,7 @@ import { IconButton, Loading, Modal, Popover, uid } from './canvas/ui';
 export type Dispatch = (
   command: Command,
   expected?: Parameters<NativeAPI['dispatch']>[1],
+  errorMode?: 'propagate',
 ) => Promise<Project | undefined>;
 export type DrawerName = 'search' | 'assets' | 'templates' | 'elements' | 'trash' | 'favorites' | 'edits';
 
@@ -621,7 +622,7 @@ export function App() {
     return () => clearTimeout(timer);
   }, [notice]);
   const dispatch: Dispatch = useCallback(
-    async (command, expected) => {
+    async (command, expected, errorMode) => {
       try {
         const boundProjectId = project?.id;
         if (
@@ -657,6 +658,7 @@ export function App() {
         }
         return p;
       } catch (e) {
+        if (errorMode === 'propagate') throw e;
         notify(projectSaveError(e));
       }
       return undefined;

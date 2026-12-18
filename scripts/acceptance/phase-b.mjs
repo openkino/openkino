@@ -23,6 +23,7 @@ export async function materialize(root, { colors, sizePx: [width, height], sameN
 }
 export function variants(item, models) {
   const p = item.params;
+  if (['R03-CON', 'R03-ERR', 'R11-STALE', 'R11-CHECK'].includes(item.id)) return ['normal', 'en'];
   if (/^R08-(ONE|MANY|SAME|REPEAT)$/.test(item.id)) return ['normal', 'compose'];
   if (item.id === 'R09-RACE') return ['delete', 'deny', 'node', 'afterStage', 'beforeAdapter'];
   if (item.id === 'R09-EDIT')
