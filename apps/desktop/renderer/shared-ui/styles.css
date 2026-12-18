@@ -4799,3 +4799,27 @@ body:has(.node-composer, .image-editor) .toast {
     right: 56px;
   }
 }
+
+/* Only the canvas source card owns a fixed-size viewport. Keep the original
+   overlay on large cards, edit covers and other embedded players. */
+.node-video > .node-body > .video-player {
+  container-type: size;
+}
+@container source-player (height < 180px) {
+  .video-player:has(> .video-controls) > .node-media {
+    /* Reserve the transport (24px) and scrubber (16px + 1px inset).
+       On the shortest cards keep room for the picture and let the buttons
+       float over it, but always keep a full button height for the scrubber. */
+    height: clamp(100% - 41px, 60px, 100% - 24px);
+  }
+  .video-controls {
+    padding-block: 0 1px;
+    row-gap: 0;
+    background: none;
+  }
+  .video-controls input {
+    /* Center the native 16px thumb on its 3px track in the last row. */
+    margin: 6.5px 0;
+    order: 1;
+  }
+}
