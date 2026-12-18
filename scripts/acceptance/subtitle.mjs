@@ -116,7 +116,24 @@ export async function checkSubtitles(root, dir, log) {
     if (name === 'letter') {
       if (!pixels.errors.includes('glyph')) errors.push('undetected letter');
     } else {
-      if (![...s.tools, ...s.clocks, s.seek].every(hits)) errors.push(name + ' hits');
+      const targets = [...s.tools, ...s.clocks, s.seek];
+      if (!targets.every(hits)) errors.push(name + ' hits');
+      if (targets.some((a, i) => targets.slice(i + 1).some(b => intersects(a.rect, b.rect))))
+        errors.push(name + ' overlapping targets');
+      // Compare against the original, unzoomed transport dimensions.
+      const z = s.view.zoom,
+        width = Math.round(s.player[2] / z);
+      if (
+        s.btn.rect[2] / z < 21.99 ||
+        s.btn.rect[3] / z < 23.99 ||
+        track[2] / z < width - (width < 220 ? 12 : 20) - 0.01 ||
+        track[3] / z < 2.99
+      )
+        errors.push(name + ' smaller targets');
+      if (width === 500 && frame.some((v, i) => Math.abs(v - s.player[i]) > 0.01))
+        errors.push(name + ' changed full frame');
+      if (width < 500 && (intersects(thumb, frame) || intersects(track, frame)))
+        errors.push(name + ' scrubber on image');
       if (
         !s.ports.every(p => p.hits[0] === true && p.label) ||
         s.ports.length !== 2 ||
