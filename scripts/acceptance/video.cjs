@@ -314,11 +314,11 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
     await click('.playback-speed');
     await click('.ok-select-item:nth-child(6)');
     await take('rate');
-    await click('.video-controls button:nth-last-child(2)');
+    await click('.video-controls [data-video-action=capture]');
     await wait(350);
     await take('shot');
     const toggle = '[data-preview-playback]';
-    const started = await begin('.video-controls button:last-child', '.media-preview', toggle);
+    const started = await begin('.video-controls [data-video-action=preview]', '.media-preview', toggle);
     await take('preview');
     await png('preview');
     if (started) {

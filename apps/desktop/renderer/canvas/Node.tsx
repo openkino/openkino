@@ -1796,6 +1796,7 @@ function VideoPlayerContent({
               <>
                 <PlaybackSpeed player={ref} />
                 <IconButton
+                  data-video-action='capture'
                   label={desktopMessage(locale, 'canvas.video.capture')}
                   disabled={capturing || !hasFrame}
                   onClick={async () => {
@@ -1812,7 +1813,11 @@ function VideoPlayerContent({
                 >
                   <ImagePlus size={14} />
                 </IconButton>
-                <IconButton label={desktopMessage(locale, 'canvas.video.preview')} onClick={onPreview}>
+                <IconButton
+                  data-video-action='preview'
+                  label={desktopMessage(locale, 'canvas.video.preview')}
+                  onClick={onPreview}
+                >
                   <Maximize size={14} />
                 </IconButton>
               </>

@@ -4785,14 +4785,15 @@ body:has(.node-composer, .image-editor) .toast {
     pointer-events: auto;
   }
   .video-controls .playback-speed,
-  .video-controls button:nth-last-child(-n + 2) {
+  .video-controls [data-video-action='capture'],
+  .video-controls [data-video-action='preview'] {
     position: absolute;
     top: 5px;
     right: 6px;
     height: 24px;
     background: #2229;
   }
-  .video-controls button:nth-last-child(2) {
+  .video-controls [data-video-action='capture'] {
     right: 31px;
   }
   .video-controls .playback-speed {

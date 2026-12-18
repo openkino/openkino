@@ -118,6 +118,8 @@ type Props = {
   onPasteFiles?(files: File[]): void;
   serializeClipboard?(document: PromptDocument): string;
   parseClipboard?(text: string): PromptDocument | undefined;
+  /** Invoked only when the editor has no text and no active menu owns the key. */
+  onEmptyArrowUp?(): void;
   onSubmit(): void;
   submitOnEnter?: boolean;
   onCompositionChange?(active: boolean): void;
@@ -1124,6 +1126,17 @@ export const PromptEditor = forwardRef<PromptEditorHandle, Props>(function Promp
                   (activeMenu.selectedIndex + (event.key === 'ArrowUp' ? -1 : 1) + activeMenu.count) % activeMenu.count,
                 );
             } else if (!event.repeat && activeMenu.count > 0) activeMenu.onSelect(activeMenu.selectedIndex);
+          } else if (
+            event.key === 'ArrowUp' &&
+            props.onEmptyArrowUp &&
+            !mod &&
+            !event.altKey &&
+            !event.shiftKey &&
+            !event.repeat &&
+            !promptDocumentText(readDocument())
+          ) {
+            event.preventDefault();
+            props.onEmptyArrowUp();
           } else if (mod && event.key.toLowerCase() === 'z') {
             event.preventDefault();
             undo(event.shiftKey);

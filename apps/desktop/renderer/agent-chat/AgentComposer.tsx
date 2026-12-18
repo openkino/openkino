@@ -323,26 +323,6 @@ export function AgentComposer({
     const root = editor.current!.getElement()!;
     const keydown = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229 || composing.current) return;
-      const current = promptDocumentText(editor.current!.getDocument());
-      if (
-        event.key === 'ArrowUp' &&
-        !event.repeat &&
-        !event.metaKey &&
-        !event.shiftKey &&
-        !event.ctrlKey &&
-        !event.altKey &&
-        !current &&
-        !recovery &&
-        !attachments.length &&
-        !slashOpen &&
-        !openTool &&
-        !root.ownerDocument.querySelector('[data-testid=agent-mention-menu],[role=menu],[role=listbox]')
-      ) {
-        event.preventDefault();
-        event.stopPropagation();
-        void restore();
-        return;
-      }
       // Only a leading slash is a command; a slash inside a sentence is just text.
       if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !root.textContent.trim()) {
         setSlashIndex(0);
@@ -351,7 +331,7 @@ export function AgentComposer({
     };
     root.addEventListener('keydown', keydown, true);
     return () => root.removeEventListener('keydown', keydown, true);
-  }, [draftKey, recovery, attachments, openTool, slashOpen]);
+  }, []);
 
   useEffect(() => {
     if (prefill === undefined) return;
@@ -711,6 +691,7 @@ export function AgentComposer({
             if (value) loading.current++;
           }}
           onChange={setDocument}
+          onEmptyArrowUp={recovery || attachments.length || slashOpen || openTool ? undefined : restore}
           onSubmit={submit}
           onPasteFiles={addFiles}
         />
