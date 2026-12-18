@@ -229,8 +229,16 @@ a different tree. Require fresh PR and merge queue runs even for documentation.
 Require module-owner and independent test review of policy.mjs inputs,
 including changes to workflow, assertions, thresholds, reference pixels and
 coverage. Retain the previous images, diff and defect replays for any change.
-Until bootstrapped, missing base verifier, service, review or protection blocks
-promotion. The hosted diagnostic jobs use disposable runners with read-only
+The aggregate job normally uses the target base commit. Before the first
+merge and for policy changes, prepare a separately reviewed commit on a
+protected ref in the same repository. It must contain the verifier and the
+exact approved policy inputs hashed by policy.mjs. Set the protected
+OPENKINO_VERIFIER_SHA variable to its full commit ID and use that revision
+for the independent collector too. Keep the actual base, head and candidate
+in the signed run context. Never point the pin at a PR head or merge result.
+Once the target base contains the approved policy, clear the pin.
+Missing verifier, service, review or protection blocks promotion.
+The hosted diagnostic jobs use disposable runners with read-only
 checkout and no signing keys. Never run candidate code in a privileged job.
 
 The protected scheduler runs the reviewed harness against the candidate in
