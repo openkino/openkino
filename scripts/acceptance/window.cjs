@@ -67,7 +67,24 @@ async function runTest() {
   await c('LayerTree.enable');
   await c('Emulation.setFocusEmulationEnabled', { enabled: true });
   await wait(850);
-  const png = async (file, rect) => {
+  const png = async (file, rect, { afterPaint = false } = {}) => {
+    // Static UI evidence must include the latest DOM update, even when a
+    // software compositor takes longer than the initial input delay. Never
+    // wait for a particular pixel result or delay the continuous paint trace.
+    if (afterPaint) {
+      await run(
+        () =>
+          new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(Error('No animation frame for screenshot')), 2000);
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => {
+                clearTimeout(timeout);
+                resolve(true);
+              }),
+            );
+          }),
+      );
+    }
     const im = await w.capturePage(rect, { stayHidden: true, stayAwake: true });
     dump(file + '.png', im.toPNG({ scaleFactor: im.getScaleFactors().at(-1) }));
     return im;

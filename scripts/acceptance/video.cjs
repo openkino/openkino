@@ -303,8 +303,7 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
       });
       document.body.append(mark);
     });
-    await wait(80);
-    await png('letter');
+    await png('letter', undefined, { afterPaint: true });
     await run('q("#cover-letter").remove()');
   }
   if (id === 'R05-VID' || (p.selected && p.width < 500)) {

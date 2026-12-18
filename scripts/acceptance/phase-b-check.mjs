@@ -35,6 +35,9 @@ export function checkB(item, v, o, ui) {
   check(ui.length && end.tag === 'final', 'observations');
   check(o.blocked?.length === 0 && !o.ipc.some(x => /upload|billing|charge/i.test(x.method)), 'external request');
   check(pathFree, 'paths exposed');
+  for (const row of ui) {
+    if (row.readiness) check(row.readiness.status === 'ready', row.tag + ' preview ' + row.readiness.status);
+  }
   checkVisible({ item, v, at, check, init, colors, refs: fixtureReferences(spec.fixtures.引用, v) });
   if (id.startsWith('R02-')) {
     check(pathFree, 'paths exposed');
@@ -89,7 +92,15 @@ export function checkB(item, v, o, ui) {
     } else if (p.status) {
       const status = { 删除: 'missing', 截坏: 'corrupt', 同路径替换: 'changed', 撤权: 'denied' }[p.status];
       check(at('broken').history[0]?.status === status && !at('bad').preview, 'broken status');
-      check(same(at('good').preview?.color, colors[1]), 'unaffected image');
+      const good = at('good');
+      check(
+        good.readiness?.status === 'ready' &&
+          good.preview?.id === at('broken').history[1]?.id &&
+          same(good.preview?.color, colors[1]) &&
+          !at('goodBack').preview &&
+          at('goodBack').history[1]?.focus,
+        'unaffected image',
+      );
       check(
         draft.attachments?.[0]?.status === status && same(draft.attachments[1]?.img, colors[1]) && draft.send?.disabled,
         'restore failure',

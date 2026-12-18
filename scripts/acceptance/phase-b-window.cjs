@@ -1,4 +1,5 @@
 /* global q,qa,mock,center */
+const previewReady = require('./preview-ready.cjs');
 const { createHash } = require('node:crypto');
 module.exports = async ctx => {
   const { test, run, wait, dump, png, click, bench, key, c } = ctx;
@@ -18,7 +19,7 @@ module.exports = async ctx => {
     await key(k, code);
     return true;
   };
-  const take = async (tag, shot = true) => {
+  const take = async (tag, shot = true, readiness) => {
     await wait(95);
     const row = await run(tag => {
       const list = (s, f) => qa(s).map(f);
@@ -138,11 +139,12 @@ module.exports = async ctx => {
       row.agentView = await require('./reference-window.cjs').observe(ctx, tag);
     }
     if (shot) {
-      const frame = await png(tag);
+      const frame = await png(tag, undefined, { afterPaint: true });
       row.detail = await require('./visibility.cjs').inspect(ctx, tag, frame);
     }
     ui.push({
       ...row,
+      readiness,
       wire: bench.o.wire.length,
       calls: bench.o.ipc.length,
       jobs: bench.o.jobs.length,
@@ -218,9 +220,10 @@ module.exports = async ctx => {
   };
   const open = async (which, i, tag) => {
     const sel = '[data-testid=' + which + ']:nth-child(' + (i + 1) + ') [data-testid=attachment-open]';
-    if (i % 2 === 0) await press(sel);
-    else await keyboard(sel);
-    await take(tag);
+    const attachmentId = await run(s => q(s)?.closest('[data-attachment-id]')?.dataset.attachmentId, sel);
+    const activated = i % 2 === 0 ? await press(sel) : await keyboard(sel);
+    const readiness = activated ? await run(previewReady, attachmentId) : undefined;
+    await take(tag, true, readiness);
     await key('Escape', 27);
     await take(tag + 'Back', false);
   };
