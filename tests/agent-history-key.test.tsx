@@ -53,6 +53,31 @@ it('routes ArrowUp to the focused composer and ignores a restore that arrives af
     await up({ isComposing: true });
     await up({ shiftKey: true });
     await up({ repeat: true });
+    await up({ altKey: true });
+    await up({ ctrlKey: true });
+    await up({ metaKey: true });
+    const write = (text: string) =>
+      act(async () => {
+        input().textContent = text;
+        input().dispatchEvent(new InputEvent('input', { bubbles: true, data: text, inputType: 'insertText' }));
+      });
+    await up({ key: '/' });
+    await write('/');
+    expect(host.querySelector('[data-testid=agent-slash-menu]')).toBeTruthy();
+    await up();
+    expect(invoke).not.toHaveBeenCalled();
+    await up({ key: 'Escape' });
+    expect(host.querySelector('[data-testid=agent-slash-menu]')).toBeNull();
+    await write('unsent');
+    await up();
+    await write('');
+    await act(async () => {
+      input().dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    });
+    await up();
+    await act(async () => {
+      input().dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+    });
     expect(invoke).not.toHaveBeenCalled();
     await up();
     expect(invoke).toHaveBeenCalledExactlyOnceWith({
