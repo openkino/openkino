@@ -101,6 +101,7 @@ module.exports = async ({ test, run, bench, click, wait, png, dump, c, down, mov
         queue: qa('[data-testid=agent-queued-message]').length,
         pics: qa('[data-testid=agent-turn-files] img').filter(n => n.naturalWidth).length,
         running: q('[data-testid=agent-panel]')?.dataset.running,
+        approval: !!q('.openkino-agent-approval-choices'),
         fold: !!q('.openkino-agent-worked-header'),
         rects,
       };
@@ -148,8 +149,9 @@ module.exports = async ({ test, run, bench, click, wait, png, dump, c, down, mov
     const x = await run(() => q('.agent-panel-resizer').getBoundingClientRect().left + 3);
     await move(x, 420);
     await down(x, 420);
-    await move(x + 60, 420, 1);
-    await up(x + 60, 420);
+    const end = x + (variant === 'wider' ? -100 : 60);
+    await move(end, 420, 1);
+    await up(end, 420);
   } else if (act === 'S' || act === 'BTN') {
     if (act === 'BTN') {
       bench.running(true);
@@ -161,6 +163,22 @@ module.exports = async ({ test, run, bench, click, wait, png, dump, c, down, mov
     if (act === 'BTN') {
       await mark('queued', true);
       bench.running(false);
+    }
+    if (act === 'S') {
+      const deadline = Date.now() + 2500;
+      while (Date.now() < deadline && !(await run(() => !!q('.openkino-agent-approval-choice')))) await wait(25);
+      await wait(80);
+      await mark('approval', true);
+      if (p.following) await click('.openkino-agent-approval-choice');
+      else {
+        // Resolve through the normal bridge without dragging a detached reader down.
+        const { id } = bench.o.transport.find(e => e.part?.type === 'approval').part;
+        await run(
+          (id, chatId) => window.studio.agentInvoke({ method: 'resolveApproval', chatId, id, approved: true }),
+          id,
+          bench.chatId,
+        );
+      }
     }
     await wait(1000);
     if (variant === 'delete') {

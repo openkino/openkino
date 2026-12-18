@@ -194,6 +194,11 @@ module.exports = async ({ root, name, test, dump }) => {
         rt.childFailure = new Promise(() => {});
         rt.steerable = true;
         if (stream) {
+          const start = rt.startTurn.bind(rt);
+          rt.startTurn = (cid, text, ctx) => {
+            stream.invocation(cid, text, ctx);
+            return start(cid, text, ctx);
+          };
           rt.ensureSession = (cid, ctx) => stream.session(rt, cid, ctx);
           return rt;
         }

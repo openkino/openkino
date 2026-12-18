@@ -61,7 +61,7 @@ export function checkBox({ item, frames, log, inputs, check, f, variant }) {
   const pressed = events.filter(e => e.kind === 'pointerdown' && e.trusted);
   check(pressed.length && !!events.find(e => e.trusted && e.kind === 'pointerup'), 'trusted pointer');
   if (s === 'PAN') {
-    check(!frames.some(r => r.box) && dist(last, end) === 0, 'no marquee scroll');
+    check(!frames.some(r => r.box || r.autopan) && dist(last, end) === 0, 'no marquee scroll');
     if (variant === 'space') check(dist(first, last) > 100 && last.cam[0] > 0, 'hand');
     if (variant === 'move')
       check(log.commands.some(x => JSON.stringify(x).includes('move_')) && dist(first, last) === 0, 'node drag');
@@ -71,7 +71,11 @@ export function checkBox({ item, frames, log, inputs, check, f, variant }) {
   }
   check(close(first.canvas, [0, 46, b.agent ? 1127 : 1512, 903]), 'interactive bounds');
   check(
-    pressed.at(-1)?.target === 'canvas' && edge.captured && !at('down').box && dist(first, at('down')) === 0,
+    !at('down').autopan &&
+      pressed.at(-1)?.target === 'canvas' &&
+      edge.captured &&
+      !at('down').box &&
+      dist(first, at('down')) === 0,
     'capture threshold',
   );
   check(
@@ -170,6 +174,7 @@ export function checkBox({ item, frames, log, inputs, check, f, variant }) {
       'speed cap',
     );
   const after = frames.slice(stop);
+  const committed = variant === 'real' ? at('release') : last;
   check(
     stop > 0 && after.length >= 4 && after.every(r => !r.box && !r.captured && !r.autopan && dist(r, end) === 0),
     'stop',
@@ -182,7 +187,7 @@ export function checkBox({ item, frames, log, inputs, check, f, variant }) {
     check(!log.commands.some(q => q.projectId === 'second'), 'cross write');
   } else
     check(
-      after.every(r => equal(r.ids, last.ids) && dist(last, r) === 0),
+      after.every(r => equal(r.ids, committed.ids) && dist(committed, r) === 0 && equal(r.ids, last.ids)),
       'release',
     );
   return {

@@ -1,4 +1,4 @@
-/* global q,qa,trace,observeTurn */
+/* global q,trace,observeTurn */
 module.exports = async ({ run, c, bench, test, w, png, dump, click, wait }) => {
   const { params: p, variant: v } = test,
     s = p.scenario;
@@ -20,6 +20,8 @@ module.exports = async ({ run, c, bench, test, w, png, dump, click, wait }) => {
   };
   const start = async () =>
     run(inject => {
+      const q = selector => document.querySelector(selector);
+      const qa = selector => [...document.querySelectorAll(selector)];
       const visible = e => !!(e?.offsetWidth && e?.offsetHeight && e.getClientRects().length);
       window.trace = { frames: [], seq: 0 };
       window.observeTurn = tag => {
@@ -47,6 +49,9 @@ module.exports = async ({ run, c, bench, test, w, png, dump, click, wait }) => {
           files: old?.querySelectorAll('[data-testid=agent-turn-files] img').length,
           copy: old?.querySelectorAll('.openkino-agent-reply-actions button').length,
           old: old?.innerText,
+          answer: [...(old?.children ?? [])]
+            .filter(el => !el.matches('[data-testid=agent-turn-files]'))
+            .map(e => e.innerText),
           starting: visible(status) ? status.dataset.requestId : null,
           rows,
           userCount: users.length,

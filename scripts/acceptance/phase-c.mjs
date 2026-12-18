@@ -19,9 +19,13 @@ export function phaseCVariants(item) {
           ? ['32', '16', '5', 'corner']
           : id === 'R04-PAN'
             ? ['space', 'move', 'pick', 'click']
-            : id === 'R07-SU'
-              ? ['normal', 'delete']
-              : ['normal'];
+            : id === 'R07-IMGU'
+              ? ['normal', 'above']
+              : item.requirement === 'R07' && item.params.action === 'W'
+                ? ['normal', 'wider']
+                : id === 'R07-SU'
+                  ? ['normal', 'delete']
+                  : ['normal'];
   return faults[id] ? [...variants, 'fault'] : variants;
 }
 export function inputC(item, variant, spec) {

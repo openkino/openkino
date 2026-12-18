@@ -30,6 +30,10 @@ module.exports = async ({ test, run, c, wait, dump, png, click, key }) => {
         e => {
           trace.pointer = [e.clientX, e.clientY];
           trace.id = e.pointerId;
+          if (kind === 'pointerup' && trace.done) {
+            clock.now = performance.now();
+            measure('release', clock.now);
+          }
           trace.events.push({
             kind,
             wall: performance.now(),

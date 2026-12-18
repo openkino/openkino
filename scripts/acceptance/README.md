@@ -1,4 +1,4 @@
-# Desktop acceptance · A + B
+# Desktop acceptance · A + B + C
 
 Run on macOS arm64 from a clean checkout with the pinned desktop dependencies,
 Electron and the repo's test FFmpeg already installed. No dev server is needed.
@@ -12,7 +12,7 @@ node scripts/acceptance/run.mjs "$out" head
 ```
 
 The historical control command should exit nonzero. Omitting case IDs runs all
-127 registered cases in A and B. A filtered run is diagnostic only. Each invocation creates a
+215 registered cases in A, B and C. A filtered run is diagnostic only. Each invocation creates a
 fresh batch and reports its directory. Inspect index.json, each case's
 result.json, files.json and observed.json. Verify the SHA-256 of files.json and
 each file it lists before review. Builds use git archive, never a running desktop
@@ -75,16 +75,16 @@ node scripts/acceptance/run.mjs "$out" previous R08-SAME R08-RENAME R09-REF R09-
 node scripts/acceptance/run.mjs "$out" head
 ```
 
-The final line runs all 127 cases. Compare buildId and the exact artifact and
+The final line runs all 215 cases. Compare buildId and the exact artifact and
 suite digests for every result with batch.json. Each B variant has its own
 ui.json, host.json and captures. Refer to fault.json for negative copies.
 
-The previous bundle pins bd4dc26. Expect R09-RACE to fail on that build.
+The previous bundle pins 7070f4f, the last reviewed A and B build.
 Use a new output directory for each build. Each run below creates separate
 profiles and evidence, including a fresh recheck on the candidate.
 
 ```sh
-set -- R08-SAME R08-RENAME R09-REF R09-REPAIR R09-RACE
+set -- R04-R14A R04-PAN R06-D1650C R06-ORDER R06-SWITCH R07-NLF R07-NLU R07-RACE
 node scripts/acceptance/run.mjs "$out" previous "$@"
 node scripts/acceptance/run.mjs "$out" head "$@"
 ```
@@ -104,3 +104,34 @@ Visibility probes stay inside the specific message, editor, review dialog
 or node composer. Long duplicate filenames, restricted nodes, generated
 and user-provided labels, cancel/re-review and text-only controls use
 independent variants. host.json includes actual delivery bytes as digests.
+
+## Stage C replay
+
+Use the five-bundle build above. The 88 new cases and their controls can
+also be compared in isolation. The previous command should exit nonzero.
+Only an unfiltered head run counts toward stage acceptance.
+
+```sh
+set -- $(node -p "require('./scripts/acceptance/cases-v1.json').cases.filter(x=>/^R0[467]-/.test(x.id)).map(x=>x.id).join(' ')")
+node scripts/acceptance/run.mjs "$out" previous "$@"
+node scripts/acceptance/run.mjs "$out" head "$@"
+```
+
+Each variant saves frames.json, actions.json, env.json and captures.
+R04 maps an independent synthetic grid into world space. The clock driver
+dispatches native input and advances queued animation callbacks. The real
+variant samples native animation frames while the pointer is still. A test
+build hook reads the committed selection, including virtualized nodes.
+The fault suppresses animation after the box appears. Inspect the camera,
+projected corners and selection on the held and release frames.
+
+R06 and R07 share the actual local stores, preload event bridge and ACP
+runtime with an offline session. host.json separates startTurn arguments
+from the ACP payload, transport order and stored transcript. A file preview
+is synthetic. Chat switches perform a fresh lookup on remount. The one-frame
+fault unhides the old worked section, then restores its hidden state.
+R07 calibrates the initial panel height, editor line height and history
+spacing before input. The reader variant resolves the local approval through
+the bridge to avoid scrolling to it. The following variant clicks the card.
+The race driver repeats resize notifications during a trusted wheel gesture.
+The negative reader control writes the bottom position during detached reading.

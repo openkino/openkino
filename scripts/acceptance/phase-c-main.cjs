@@ -46,20 +46,29 @@ module.exports = ({ test, o }) => {
               'Row' +
                 i +
                 ' ' +
-                (i === 3 && p.action === 'IMG'
+                (i === (test.variant === 'above' ? 1 : 3) && p.action === 'IMG'
                   ? '[photo](report.png)'
                   : i % 2
-                    ? 'Local layout measurement. '.repeat(5)
+                    ? 'Local layout measurement. '.repeat(test.variant === 'wider' ? 8 : 5)
                     : 'Input sample'),
             ),
           ]);
       }
     },
+    // A native session can serve several prompts. Observe each actual call
+    // at the runtime boundary, independently of the ACP wire payload.
+    invocation(cid, text, ctx) {
+      record('invocation', { cid, text, turnId: ctx.turnId, request: ctx.clientRequestId });
+    },
     session: async (rt, cid, ctx) => {
       source = rt;
       const latency = p.delayMs ?? { SWITCH: 1100, STOP: 750, QUEUE: 610, ORDER: 120, AUTH: 110 }[s] ?? 100;
-      record('start', { cid, latency });
+      record('start', { cid, latency, turnId: ctx.turnId, request: ctx.clientRequestId });
       await delay(latency);
+      if (s === 'QUEUE' && !o.wire.length) {
+        const deadline = now() + 2000;
+        while (now() < deadline && o.ipc.filter(e => e.intent === 'stage').length < 2) await delay(10);
+      }
       record('resume', { cid });
       if (s === 'AUTH' && !loggedIn) throw Error('Authentication required');
       if (rt.startupCancelled) return;
@@ -92,7 +101,7 @@ module.exports = ({ test, o }) => {
               rawOutput: 'ok',
             });
             await delay(100);
-            if (s === 'APP') {
+            if (s === 'APP' || p.action === 'S') {
               const decision = await ctx.requestPermission({
                 tool: 'read',
                 target: 'new.txt',

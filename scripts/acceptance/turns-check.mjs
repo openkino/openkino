@@ -20,14 +20,38 @@ export function checkTurns({ item, variant, frames, log, check, host, f }) {
     'legacy sample',
   );
   check(
-    own.every(r => r.header === base.header && r.expanded === base.expanded && r.old === base.old),
+    own.every(
+      r =>
+        r.header === base.header &&
+        r.expanded === base.expanded &&
+        JSON.stringify(r.answer) === JSON.stringify(base.answer),
+    ),
     'old toggle',
   );
   check(!visible.length, 'old exposed');
-  check(
-    own.every(r => r.copy === 1 && r.files === 1),
-    'history controls',
-  );
+  // A different chat unmounts the original file card. On reopening it
+  // waits for a fresh file lookup. It may never disappear once loaded.
+  let mounted = false,
+    loaded = false,
+    lookups = 0;
+  for (const frame of frames) {
+    if (frame.session !== init.chatId) {
+      mounted = false;
+      continue;
+    }
+    if (!mounted) {
+      loaded = s !== 'SWITCH' || !lookups;
+      mounted = true;
+      lookups++;
+    }
+    if (frame.files === 1) loaded = true;
+    check(
+      frame.copy === 1 &&
+        (loaded ? frame.files === 1 && frame.old === base.old : frame.files === 0 && frame.tag === 'frame'),
+      'history controls',
+    );
+  }
+  if (s === 'SWITCH') check(lookups === 2 && loaded && end.files === 1, 'file remount');
   check(JSON.stringify(last.transcript.slice(0, 2)) === JSON.stringify(old), 'old persisted');
   check(
     host.adapter.every(r => r.kind !== 'tool' || r.name === 'new-read') &&
@@ -63,7 +87,20 @@ export function checkTurns({ item, variant, frames, log, check, host, f }) {
     check(
       tx.length > 3 &&
         tx.every(e => e.turnId === u?.turnId && e.eventId && e.cid === init.chatId) &&
-        tx.some(e => e.type === 'running' && !e.running),
+        tx.some(e => e.type === 'running' && !e.running) &&
+        tx.every(e => e.chatId === init.chatId) &&
+        tx.some(e => e.message?.id === u?.id) &&
+        tx.some(e => e.message?.id === a?.id) &&
+        tx.some(e => e.type === 'part' && e.messageId === a?.id) &&
+        host.adapter.filter(
+          e =>
+            e.kind === 'invocation' &&
+            e.request === request &&
+            e.turnId === u?.turnId &&
+            e.cid === init.chatId &&
+            e.text === u?.parts[0]?.text &&
+            e.at <= host.wire[i]?.at,
+        ).length === 1,
       'event identity',
     );
     check(
@@ -72,7 +109,13 @@ export function checkTurns({ item, variant, frames, log, check, host, f }) {
     );
     const row = end.rows[2 + i * 2];
     check(
-      row?.id === u?.id && row?.request === request && end.rows[3 + i * 2]?.text.includes('Reply ' + (i + 1)),
+      row?.id === u?.id &&
+        row?.request === request &&
+        row?.turn === u?.turnId &&
+        end.rows[3 + i * 2]?.id === a?.id &&
+        end.rows[3 + i * 2]?.turn === u?.turnId &&
+        end.rows[3 + i * 2]?.request === request &&
+        end.rows[3 + i * 2]?.text.includes('Reply ' + (i + 1)),
       'render order',
     );
   }
@@ -100,7 +143,16 @@ export function checkTurns({ item, variant, frames, log, check, host, f }) {
   }
   if (s === 'STOP')
     check(
-      incoming.some(e => e.action === 'late-start') &&
+      incoming.some(
+        e =>
+          e.action === 'late-start' &&
+          e.eventId &&
+          e.eventId === incoming.find(x => x.type === 'running' && x.running)?.eventId &&
+          e.clientRequestId === reqs[0],
+      ) &&
+        own
+          .filter(r => r.t > incoming.find(x => x.action === 'late-start')?.at)
+          .every(r => r.running === 'false' && !r.starting) &&
         host.ipc.some(q => q.method === 'cancel') &&
         !seen.at(-1)?.rows.some(q => q.text.includes('fresh one')),
       'late cancellation',
@@ -123,7 +175,10 @@ export function checkTurns({ item, variant, frames, log, check, host, f }) {
     check(
       own.some(
         r => r.queue.some(q => q.includes('fresh two')) && r.queuedRequests[0] === reqs[1] && r.starting === reqs[0],
-      ) && new Set(reqs).size === 2,
+      ) &&
+        new Set(reqs).size === 2 &&
+        host.ipc.find(x => x.request === reqs[1] && x.intent === 'stage')?.at <
+          incoming.find(e => e.message?.role === 'user')?.at,
       'queue ownership',
     );
   if (s === 'APP')
@@ -132,6 +187,7 @@ export function checkTurns({ item, variant, frames, log, check, host, f }) {
         host.ipc.filter(q => q.method === 'resolveApproval').length === 1 &&
         host.adapter.filter(x => x.kind === 'tool').length === 1 &&
         frames.some(r => r.approval) &&
+        added[1]?.parts.some(p => p.type === 'approval' && p.state === 'approved') &&
         !end.approval,
       'approval',
     );

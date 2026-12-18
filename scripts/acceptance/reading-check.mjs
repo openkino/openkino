@@ -1,4 +1,4 @@
-export function checkReading({ frames, log, item, variant, check, f }) {
+export function checkReading({ host, frames, log, item, variant, check, f }) {
   const p = item.params;
   const at = t => frames.find(r => r.tag === t);
   const base = at('baseline'),
@@ -9,6 +9,16 @@ export function checkReading({ frames, log, item, variant, check, f }) {
   const first = r => r.rects.find(x => x.y + x.h > 0 && x.y < r.height);
   const close = (l, r) => Math.abs(l - r) <= f.epsilonCssPx;
   const actions = log.events;
+  const visible = start.rects.filter(q => q.y + q.h > 0 && q.y < start.height);
+  const reference = r => visible.find(q => r.rects.some(x => x.id === q.id));
+  const retained = r => r.rects.find(x => x.id === reference(r)?.id);
+  check(!host.blocked.length, 'offline');
+  check(onStage('start', 'changed') > 2, 'frame coverage');
+
+  function onStage(a, b) {
+    return at(b).frame - at(a).frame;
+  }
+
   check(
     base.height === f.baseViewportHeight && base.total === f.baseScrollHeight && close(gap(base), 0),
     'fixed baseline',
@@ -33,7 +43,6 @@ export function checkReading({ frames, log, item, variant, check, f }) {
     );
   } else {
     const jump = actions.find(e => e.type === 'click' && e.target?.includes('to-bottom'));
-    const visible = start.rects.filter(q => q.y + q.h > 0 && q.y < start.height);
     if (!p.following)
       check(
         close(base.top - start.top, 300) && actions.some(e => e.type === 'wheel' && e.trusted) && !!jump,
@@ -52,12 +61,23 @@ export function checkReading({ frames, log, item, variant, check, f }) {
         'composition',
       );
     if (p.action === 'IMG') check(changed.pics > start.pics && changed.total > start.total, 'image loaded');
-    if (p.action === 'W') check(changed.width !== start.width && changed.total !== start.total, 'reflow');
+    if (p.action === 'W')
+      check(
+        (variant === 'wider' ? changed.width > start.width : changed.width < start.width) &&
+          changed.total !== start.total,
+        'reflow',
+      );
+    if (variant === 'above') check(changed.top > start.top + 100, 'image above reader');
     if (p.action === 'BTN')
       check(at('queued')?.queue === 1 && changed.queue === 0 && !changed.running?.includes('true'), 'queued');
     if (p.action === 'S')
       check(
-        changed.fold && on.some(r => r.running === 'true') && new Set(on.map(r => r.total)).size > 3,
+        at('approval')?.approval &&
+          !changed.approval &&
+          host.adapter.filter(x => x.kind === 'approval').length === 1 &&
+          changed.fold &&
+          on.some(r => r.running === 'true') &&
+          new Set(on.map(r => r.total)).size > 3,
         'stream fold',
       );
     if (variant === 'delete') check(!changed.rects.some(q => q.id === visible[0].id), 'anchor deleted');
@@ -69,8 +89,10 @@ export function checkReading({ frames, log, item, variant, check, f }) {
       if (jump && r.frame <= jump.frame + 1 && r.frame >= jump.frame) continue;
       if (p.following || (jump && r.frame > jump.frame)) check(close(gap(r), 0), 'lost tail');
       else {
-        const anchor = visible.find(q => r.rects.some(x => x.id === q.id)),
-          actual = first(r);
+        const anchor = reference(r);
+        // Only after deletion may a formerly offscreen predecessor fill
+        // the gap above the surviving anchor. Its original y must not move.
+        const actual = variant === 'delete' && anchor === visible[1] ? retained(r) : first(r);
         check(anchor && actual?.id === anchor.id && close(actual.y, anchor.y), 'reader displaced');
       }
     }
@@ -83,6 +105,7 @@ export function checkReading({ frames, log, item, variant, check, f }) {
     peak,
     anchor: first(start),
     newAnchor: first(changed),
+    retained: retained(changed),
     injected: log.injected,
   };
 }
