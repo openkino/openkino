@@ -85,24 +85,33 @@ jobs:
         with:
           name: synthetic-${{ env.ACCEPTANCE_BATCH }}
           path: ${{ runner.temp }}/shared
-      - name: Use the hosted Chrome sandbox for Electron
+      - name: Run Linux acceptance with the Electron namespace sandbox
         if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          set -eu
-          # Use the runner-installed helper. Never elevate a binary from the checkout.
-          helper=/opt/google/chrome/chrome-sandbox
-          test -f "$helper"
-          test "$(stat -Lc '%u:%a' "$helper")" = '0:4755'
-          dist="$(dirname "$(node -p 'require("electron")')")"
-          [[ "$(realpath "$dist")" == "$GITHUB_WORKSPACE/node_modules/"* ]]
-          ln -sfnT "$helper" "$dist/chrome-sandbox"
-          test "$dist/chrome-sandbox" -ef "$helper"
-      - if: runner.os == 'Linux'
         env:
           ACCEPTANCE_MEDIA: ${{ runner.temp }}/shared
           ACCEPTANCE_MASK_REFERENCE: ${{ runner.temp }}/shared
-        run: xvfb-run -a -s "-screen 0 3200x2000x24 -nolisten tcp" node scripts/acceptance/full.mjs "${{ runner.temp }}/batch"
+          ACCEPTANCE_OUTPUT: ${{ runner.temp }}/batch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          electron="$(realpath "$(node -p 'require("electron")')")"
+          test -x "$electron"
+          [[ "$electron" == "$GITHUB_WORKSPACE"/node_modules/*/electron/dist/electron ]] || exit 1
+          [[ "$electron" =~ ^/home/runner/work/[A-Za-z0-9_./@+-]+$ ]] || exit 1
+
+          # Ubuntu restricts creation of user namespaces. Use the application
+          # profile documented at https://documentation.ubuntu.com/release-notes/24.04/
+          # only for this exact executable on the ephemeral VM. Do not change
+          # global sysctls, install setuid files, or disable Chromium's sandbox.
+          if ! unshare --user --map-root-user /bin/true; then
+            profile() {
+              printf 'abi <abi/4.0>,\nprofile openkino-ci "%s" flags=(unconfined) {\n  userns,\n}\n' "$electron"
+            }
+            profile | sudo -n /usr/sbin/apparmor_parser -a -T
+            trap 'profile | sudo -n /usr/sbin/apparmor_parser -R' EXIT
+          fi
+          xvfb-run -a -s "-screen 0 3200x2000x24 -nolisten tcp" node scripts/acceptance/full.mjs "$ACCEPTANCE_OUTPUT"
       - if: runner.os != 'Linux'
         env:
           ACCEPTANCE_MEDIA: ${{ runner.temp }}/shared
