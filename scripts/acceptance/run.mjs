@@ -1,3 +1,4 @@
+import { inspectPlayback } from './playback.mjs';
 import { inC, runC } from './phase-c.mjs';
 import { createRequire } from 'node:module';
 import { previous, variants, inB, fixtureReferences } from './phase-b.mjs';
@@ -200,6 +201,7 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
           check(observed.reduce((a, v) => a + v.samples, 0) === item.assertions.completeSamples, 'incomplete');
       }
     } else if (r === 'R05') {
+      const f = spec.fixtures.视频;
       const clean = windowRun('clean');
       const normal = read(clean, 'video');
       if (p.width || id === 'R05-VID') {
@@ -210,31 +212,74 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
       errors.push(...checkVideo(item, normal));
       if (id === 'R05-VID' || (p.selected && p.width < 500)) {
         const preview = read(clean, 'preview');
+        const failure = inspectPlayback(read(clean, 'preview-playback'), f);
+        if (failure) errors.push('preview ' + failure);
         check(
           preview.source &&
             preview.rect[2] > normal[0].player[2] &&
             preview.size.join(',') === '640,360' &&
             preview.controls &&
             preview.buttons[0].hits[0] === true &&
-            preview.time > 0 &&
+            preview.time >= f.minimumTimeIncreaseSec &&
             preview.paused,
           'preview playback',
         );
       }
       if (id === 'R05-VID') {
-        const card = read(windowRun('export', name, { exportCard: true }), 'export');
+        const target = windowRun('export', name, { exportCard: true });
+        const card = read(target, 'export');
+        const failure = inspectPlayback(read(target, 'playback'), f);
+        if (failure) errors.push('export ' + failure);
         check(
           card.size.join(',') === '640,360' &&
             card.fit === 'contain' &&
             card.duration === 15 &&
             card.paused &&
-            card.time >= 0.3 &&
+            card.time >= f.minimumTimeIncreaseSec &&
             card.events.length === 2 &&
             JSON.stringify(card.rect) === JSON.stringify(card.box),
           'edit playback',
         );
       }
       observed.push(normal);
+      if (id === 'R05-TAB') {
+        for (const [variant, playbackFault] of [
+          ['delayed', 650],
+          ['zero', 'zero'],
+          ['short', 'short'],
+          ['timeout', 2400],
+        ]) {
+          const target = windowRun(variant, name, { playbackFault });
+          const video = read(target, 'video');
+          const caught = checkVideo(item, video);
+          const trace = video.find(s => s.playback).playback;
+          const first = trace[0];
+          const injection = trace.find(x => x.kind === 'injected');
+          const peak = Math.max(...trace.map(x => x.time)) - first.baseline;
+          observed.push({ variant, playbackFault, caught, peak });
+          check(injection?.fault === playbackFault && trace.some(x => x.kind === 'frame'), variant + ' injection');
+          if (variant === 'delayed') {
+            check(
+              !caught.length && trace.find(x => x.kind === 'play')?.t - first.t >= playbackFault,
+              'delayed playback',
+            );
+          } else {
+            const expected = variant === 'short' ? ['clock', 'premature pause'] : ['clock'];
+            check(
+              JSON.stringify(caught) === JSON.stringify(expected) &&
+                video.at(-1).tag === 'spacePlay' &&
+                trace.at(-1).t - first.t >= f.playWaitMs &&
+                (variant === 'short'
+                  ? peak > 0 && peak < f.minimumTimeIncreaseSec && trace.some(x => x.kind === 'playing')
+                  : peak === 0 &&
+                    (variant === 'zero'
+                      ? trace.some(x => x.kind === 'playing' && x.rate === 0)
+                      : !trace.some(x => x.kind === 'play' && x.t - first.t <= f.playWaitMs))),
+              variant + ' playback',
+            );
+          }
+        }
+      }
       if (control) {
         const fault = read(windowRun('fault', name, { inject: true }), 'video'),
           caught = checkVideo(item, fault);

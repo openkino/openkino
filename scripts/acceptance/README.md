@@ -55,6 +55,23 @@ range element, and tests expected text and background pixels separately.
 Each paused frame has a negative control with just one letter masked. The
 preview and export checks reuse the same generated media.
 
+Run `pnpm exec vitest run tests/video-playback.test.js` for deterministic clock
+boundaries. Replay `node scripts/acceptance/run.mjs "$out" head R05-TAB R05-VID R05-500R1H R05-150R1S`
+for the keyboard, preview, export, mouse and overlay controls. Playback traces
+are in video.json (the paused row or the unsuccessful play attempt),
+preview-playback.json and export/playback.json. The first trusted click records
+the pre-action position and renderer clock. Each sample is timed at observation,
+even when a timer or animation frame is late. Only an advancing frame on the
+same player and source within the fixture deadline counts. The next trusted
+activation must pause playback before seeking or navigating to the edit.
+
+R05-TAB uses five separate windows. Clean and delayed (650 ms) must play,
+pause and locate. Zero runs at rate 0, short pauses 95 ms after playing,
+and timeout defers play by 2400 ms. These three must fail the same playback
+check without navigating. The timeout window ends at the 2000 ms deadline
+without waiting for the deferred play call. These nested controls change no
+product code or registered case IDs.
+
 A filtered R01-MASK replay automatically executes R01-D10S first in the same
 new batch. Check batch.json (filter and resolved). Never copy a reference
 or results across builds. A filtered run cannot sign off an entire stage.

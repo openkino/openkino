@@ -1,4 +1,5 @@
 /* global q, qa, rect, center, mock, events, probe, viewVideo */
+const armPlayback = require('./playback.cjs');
 module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key }) => {
   const { params: p, fixture: f, id } = test;
   const chip = '.node-used-in',
@@ -6,16 +7,36 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
     seek = '.video-controls input',
     player = '.video-player';
   const log = [];
+  const begin = async (start, scope = player, stop = start) => {
+    await run(armPlayback, start, scope, stop, f, test.playbackFault);
+    if (id === 'R05-TAB') await key(' ', 32);
+    else await click(start);
+    return run('window.playback.progress()');
+  };
+  const finish = () => run('window.playback.finish()');
   await run(() => {
     window.events = [];
-    for (const e of ['click', 'pointerdown', 'play', 'pause', 'seeking', 'keydown', 'focus'])
+    for (const e of [
+      'click',
+      'pointerdown',
+      'play',
+      'playing',
+      'waiting',
+      'stalled',
+      'error',
+      'pause',
+      'seeking',
+      'keydown',
+      'focus',
+    ])
       document.addEventListener(
         e,
         event => {
+          const time = performance.now();
           const t = event.target,
             b = t.closest?.('button,input');
           events.push({
-            time: performance.now(),
+            time,
             e,
             key: event.key,
             target: b?.className || t.localName,
@@ -87,9 +108,12 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
     const [x, y] = await run(s => center(s), selector);
     await move(x, y);
     await wait(140);
-    await click(selector + ' [data-video-playback]');
-    await wait(660);
-    await click(selector + ' [data-video-playback]');
+    const button = selector + ' ' + btn;
+    if (await begin(button, selector)) {
+      await click(button);
+      await wait(f.pauseWaitMs + 25);
+    }
+    dump('playback.json', await finish());
     await png('export');
     dump(
       'export.json',
@@ -109,7 +133,7 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
     );
     return;
   }
-  const take = async tag => {
+  const take = async (tag, playback) => {
     const data = await run(() => {
       const v = q('.video-player video'),
         button = q('[data-video-playback]'),
@@ -156,7 +180,7 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
         history: mock.history,
       };
     });
-    log.push({ tag, ...data });
+    log.push({ tag, ...data, playback });
     dump('video.json', log);
     return data;
   };
@@ -211,14 +235,20 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
     }
     await tabTo(btn);
     await take('tabPlay');
+    const advanced = await begin(btn);
+    await take('spacePlay', advanced ? undefined : await finish());
+    await png('spacePlay');
+    if (!advanced) return;
     await key(' ', 32);
-    await wait(520);
-    await take('spacePlay');
+    await take('pause');
+    await wait(f.pauseWaitMs + 25);
+    await take('paused', await finish());
     await run('q(".node-title input")?.focus()');
     await tabTo(chip);
     await key(' ', 32);
     await wait(350);
     await take('located');
+    await png('located');
     return;
   }
   if (id === 'R05-DEL') {
@@ -230,22 +260,18 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
     }
     return;
   }
-  await click(btn);
-  let sample = await take('play');
-  while (sample.media && !sample.media.paused && sample.media.time < 0.5 && sample.t - log[0].t < f.playWaitMs - 100) {
-    await wait(80);
-    sample = await take('playing');
-  }
-  if (sample.media) await take('playFrame');
+  const advanced = await begin(btn);
+  await take('play', advanced ? undefined : await finish());
+  if (advanced) await take('playFrame');
   await png('play');
-  if (!sample.media) return;
+  if (!advanced) return;
   await move(x + w * 0.5, y + h * 0.45);
   await move(...(await run(s => center(s), btn)));
   await take('overPause');
   await click(btn);
   await take('pause');
   await wait(f.pauseWaitMs + 25);
-  await take('paused');
+  await take('paused', await finish());
   const [sx, sy, sw, sh] = await run(s => rect(s), seek);
   const start = sx + 0.19 * sw,
     end = sx + 0.5 * sw,
@@ -291,11 +317,15 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
     await click('.video-controls button:nth-last-child(2)');
     await wait(350);
     await take('shot');
-    await click('.video-controls button:last-child');
-    await wait(350);
+    const toggle = '[data-preview-playback]';
+    const started = await begin('.video-controls button:last-child', '.media-preview', toggle);
     await take('preview');
     await png('preview');
-    await click('[data-preview-playback]');
+    if (started) {
+      await click(toggle);
+      await wait(f.pauseWaitMs + 25);
+    }
+    dump('preview-playback.json', await finish());
     const preview = await run(() => {
       const video = q('.media-preview video');
       return {

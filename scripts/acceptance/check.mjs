@@ -1,3 +1,4 @@
+import { inspectPlayback } from './playback.mjs';
 import { spec } from './desktop.mjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -151,6 +152,56 @@ export function checkVideo(item, log) {
     log.every(s => !s.errors.length),
     'unexpected alert',
   );
+  const keyboard = id === 'R05-TAB';
+  const trace = get('paused')?.playback ?? get(keyboard ? 'spacePlay' : 'play')?.playback;
+  if (p.width || id === 'R05-VID' || keyboard) {
+    const failure = inspectPlayback(trace, f, keyboard);
+    check(!failure, 'clock');
+    if (failure && failure !== 'clock') errors.push(failure);
+    if (keyboard) {
+      const play = get('spacePlay');
+      check(
+        get('tabChip')?.focusChip &&
+          get('tabChip').visible &&
+          get('tabPlay')?.focusPlay &&
+          get('tabPlay').visible &&
+          r.btn?.label &&
+          r.chip?.label &&
+          r.chip.label !== r.btn.label &&
+          play?.events.some(e => e.trusted && e.e === 'click' && e.play),
+        'keyboard',
+      );
+      check(
+        log
+          .filter(x => x.tag !== 'located')
+          .every(
+            x =>
+              !x.chooser.length &&
+              !x.preview &&
+              x.camera === r.camera &&
+              same(x.selected, r.selected) &&
+              !x.events.some(e => e.e === 'click' && e.target === 'node-used-in'),
+          ),
+        'misdirected',
+      );
+      // A negative playback control must finish without navigating away.
+      if (failure && end === play) return errors;
+      const located = get('located');
+      check(
+        play?.media?.paused === false &&
+          get('paused')?.media?.paused &&
+          get('pause')?.events.some(e => e.trusted && e.e === 'click' && e.play),
+        'keyboard pause',
+      );
+      check(
+        located?.events.some(e => e.trusted && e.e === 'keydown' && e.key === ' ' && e.target === 'node-used-in') &&
+          located.events.some(
+            e => e.trusted && e.e === 'click' && e.target === 'node-used-in' && e.time >= trace?.at(-1).t,
+          ),
+        'keyboard locate',
+      );
+    }
+  }
   if (p.width || id === 'R05-VID') {
     check(
       log.every(s => area(s.chip?.rect, s.player) === f.overlapCssPx2 && area(s.chip?.rect, s.edit) === 0),
@@ -162,10 +213,6 @@ export function checkVideo(item, log) {
     check(
       !log.some(x => x.chooser.length || x.selected.some(n => n.startsWith('edit')) || x.camera !== r.camera),
       'misdirected',
-    );
-    check(
-      log.some(x => x.media?.time >= f.minimumTimeIncreaseSec && x.t - r.t <= f.playWaitMs),
-      'clock',
     );
     check(get('overPause')?.media?.paused === false && hits(get('overPause').btn), 'pause target');
     const pause = get('pause'),
@@ -209,16 +256,6 @@ export function checkVideo(item, log) {
       'target edit',
     );
     if (id === 'R05-TWO') check(new Set(get('locate')?.chooser).size === 2, 'choices');
-    if (id === 'R05-TAB')
-      check(
-        get('tabChip')?.focusChip &&
-          get('tabChip').visible &&
-          get('tabPlay')?.focusPlay &&
-          get('tabPlay').visible &&
-          r.chip.label !== r.btn.label &&
-          get('spacePlay')?.media?.time > 0,
-        'keyboard',
-      );
   }
   return errors;
 }
