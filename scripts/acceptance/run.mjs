@@ -1,3 +1,4 @@
+import { inC, runC } from './phase-c.mjs';
 import { createRequire } from 'node:module';
 import { previous, variants, inB, fixtureReferences } from './phase-b.mjs';
 import { checkB, injectB } from './phase-b-check.mjs';
@@ -50,10 +51,10 @@ if (
   suite['cases-v1.json'] !== '642c0abf9404839e66c108edee3d8030ca440fd6b964f260315a942e4b61bbe6'
 )
   throw Error('Unreviewed suite or version');
-const cases = spec.cases.filter(c => ['R01', 'R05', 'R10'].includes(c.requirement) || inB(c.id));
+const cases = spec.cases.filter(c => ['R01', 'R05', 'R10'].includes(c.requirement) || inB(c.id) || inC(c.id));
 if (
-  cases.length !== 127 ||
-  new Set(cases.map(c => c.id)).size !== 127 ||
+  cases.length !== 215 ||
+  new Set(cases.map(c => c.id)).size !== 215 ||
   filter.some(f => !cases.find(c => c.id === f))
 )
   throw Error('case registration');
@@ -125,7 +126,9 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
     return target;
   };
   try {
-    if (inB(id)) {
+    if (inC(id)) {
+      runC({ item, control, spec, windowRun, observed, errors, read, save, name });
+    } else if (inB(id)) {
       const models = createRequire(import.meta.url)(join(root, name, 'agent.cjs')).LOCAL_TEXT_MODELS;
       for (const v of variants(item, models)) {
         const locale =
@@ -299,4 +302,4 @@ if (
   JSON.stringify(build.inputs) !== JSON.stringify(sharedInputs(root))
 )
   throw Error('Build changed during replay');
-if (results.some(r => r.errors.length) || (!filter.length && results.length !== 127)) process.exitCode = 1;
+if (results.some(r => r.errors.length) || (!filter.length && results.length !== 215)) process.exitCode = 1;

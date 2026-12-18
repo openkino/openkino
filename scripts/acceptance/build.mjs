@@ -93,7 +93,21 @@ for (const name of process.argv.slice(3)) {
         name: 'offline',
         enforce: 'pre',
         transform(code, id) {
-          if (id.endsWith('/renderer/main.tsx')) return "import '../../../fixture.js';\n" + code;
+          // The real selection includes virtualized, offscreen cards. Observe
+          // committed props after layout without changing any state or inputs.
+          if (id.endsWith('/renderer/canvas/Canvas.tsx'))
+            return code.replace(
+              'const latestSelection = useRef(selection);',
+              'useLayoutEffect(() => { window.mock?.observeCanvas?.(project.id, selection, viewport); }); $&',
+            );
+          if (id.endsWith('/renderer/main.tsx'))
+            return (
+              "import '../../../fixture.js';\n" +
+              code.replace(
+                "createRoot(document.getElementById('root')!).render(",
+                "(window.mock.root = createRoot(document.getElementById('root')!)).render(",
+              )
+            );
         },
       },
     ],

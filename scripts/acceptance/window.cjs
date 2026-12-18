@@ -127,13 +127,19 @@ async function runTest() {
     await wait(45);
   };
   const drive = require(
-    bench
-      ? './phase-b-window.cjs'
-      : test.id.startsWith('R10')
-        ? './composer.cjs'
-        : test.id.startsWith('R05')
-          ? './video.cjs'
-          : './paint.cjs',
+    test.id.startsWith('R04')
+      ? './marquee.cjs'
+      : test.id.startsWith('R06')
+        ? './turns.cjs'
+        : test.id.startsWith('R07')
+          ? './reading.cjs'
+          : bench
+            ? './phase-b-window.cjs'
+            : test.id.startsWith('R10')
+              ? './composer.cjs'
+              : test.id.startsWith('R05')
+                ? './video.cjs'
+                : './paint.cjs',
   );
   try {
     await drive({
@@ -155,6 +161,7 @@ async function runTest() {
       layers: () => layers,
     });
   } finally {
+    env.blocked = blocked;
     dump('env.json', env);
     await bench?.close();
   }

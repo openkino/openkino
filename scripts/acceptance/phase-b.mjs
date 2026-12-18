@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
-export const previous = 'bd4dc26efd79261aa2b670b0ed8a8c00fb543d3d';
+export const previous = '7070f4fbca8559da93f7a3a4d8654b6eb0c11420';
 export const inB = id => /^R(02|03|08|09|11)-/.test(id);
 export const modelCase = id => /^R(03|11)-/.test(id);
 export async function materialize(root, { colors, sizePx: [width, height], sameNames }) {

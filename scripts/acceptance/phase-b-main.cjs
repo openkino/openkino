@@ -45,6 +45,7 @@ module.exports = async ({ root, name, test, dump }) => {
     models: LOCAL_TEXT_MODELS,
     dev: api.MOCK_PROVIDER_ENABLED,
   };
+  const stream = /^R0[67]-/.test(id) ? require('./phase-c-main.cjs')({ test, o }) : null;
   const save = () => dump('host.json', o);
   let store = new ProjectStore(dir),
     projectId = (await store.initialize('demo')).id;
@@ -158,6 +159,7 @@ module.exports = async ({ root, name, test, dump }) => {
       target,
       edges: pr.edges,
       messages,
+      ...(stream ? { transcript: structuredClone(chat.messages) } : {}),
       requests: o.wire.length,
       actions: o.ipc.length,
       writes: o.writes.length,
@@ -169,12 +171,17 @@ module.exports = async ({ root, name, test, dump }) => {
   const start = () => {
     chats = new ChatStore(dir, (pid, cid, e) => {
       o.events.push({ at: Date.now(), pid, cid, type: e.type, role: e.message?.role, running: e.running });
-      if (emit && pid === projectId && web && !web.isDestroyed()) web.send('agent:event', cid, hub.emit(cid, e));
+      if (emit && pid === projectId && web && !web.isDestroyed()) {
+        const event = hub.emit(cid, e);
+        if (stream) stream.transmit(web, cid, event);
+        else web.send('agent:event', cid, event);
+      }
     });
     service = createAgentChatService({
       chats,
       project: key => store.get(key),
       account: () => account,
+      signIn: stream?.signIn,
       accountId: () => account,
       canRead: (_, key) => !denied || key !== a,
       receiptDirectory: path.join(dir, 'receipts'),
@@ -186,6 +193,10 @@ module.exports = async ({ root, name, test, dump }) => {
         const rt = new AcpRuntime(chats, pid, model, 'codex');
         rt.childFailure = new Promise(() => {});
         rt.steerable = true;
+        if (stream) {
+          rt.ensureSession = (cid, ctx) => stream.session(rt, cid, ctx);
+          return rt;
+        }
         rt.ensureSession = async cid => {
           if (emit && v === 'beforeAdapter') denied = true;
           let stop;
@@ -320,6 +331,7 @@ module.exports = async ({ root, name, test, dump }) => {
     await legacy(0, [], [a]);
     selected = chatId;
   }
+  if (stream) await stream.seed(chats, projectId, chatId, other);
   if (id === 'R02-LAZY') {
     for (let i = 0; i < p.count; i++) await legacy(i, [files[i % 2]], []);
   } else if (id === 'R08-LEGACY' || id === 'R08-TEXT' || id === 'R09-OLD') {
@@ -447,7 +459,7 @@ module.exports = async ({ root, name, test, dump }) => {
       if (req.method === 'listChats') {
         const chat = result.find(c => c.sessionId === selected);
         rec.paths = chat.messages.some(m => m.attachments?.some(f => f.path));
-        return v === 'nodeLate' ? [chat, result.find(c => c.sessionId === other)] : [chat];
+        return stream || v === 'nodeLate' ? [chat, result.find(c => c.sessionId === other)] : [chat];
       }
       if (req.intent === 'review') {
         lastReview = { req, result };
@@ -478,6 +490,8 @@ module.exports = async ({ root, name, test, dump }) => {
   };
   return {
     o,
+    running: flag => chats.publishRunning(projectId, chatId, flag),
+    remove: id => chats.retractTurn(projectId, chatId, [id]),
     files,
     scoped,
     project,

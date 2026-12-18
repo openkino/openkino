@@ -9,7 +9,8 @@ const args = new URLSearchParams(location.search);
 
 const { params, fixture: f, locale, id, exportCard } = JSON.parse(args.get('test'));
 const batchB = !!window.bench;
-const composerCase = id.startsWith('R10');
+const box = JSON.parse(args.get('test')).board;
+const composerCase = id.startsWith('R10') || !!box;
 const videoCase = id.startsWith('R05');
 const n = batchB || videoCase || composerCase ? 0 : 22;
 if (!batchB && !videoCase && !composerCase) {
@@ -260,7 +261,34 @@ window.studio.captureVisibleFrame = async ({ assetId, time, png }) => {
   mock.captures.push({ assetId, time, size: png.length ?? png.byteLength });
   return { id: 'shot', url: picture(9), kind: 'image', name: 'shot', width: 640, height: 360 };
 };
-if (composerCase) {
+if (box) {
+  chat.running = false;
+  p.viewport = { x: 0, y: 0, zoom: box.zoom };
+  p.nodes = box.nodes.map(node => ({
+    ...createNode('text', node.x, node.y),
+    ...node,
+    title: node.id,
+    text: 'sample-' + node.id,
+  }));
+  mock.observeCanvas = (projectId, ids, viewport) => {
+    mock.committed = { projectId, ids, viewport };
+  };
+  mock.switchBoard = () => {
+    p.id = 'second';
+    p.nodes = [];
+    p.viewport = { x: 0, y: 0, zoom: 1 };
+    for (const cb of listeners) cb(structuredClone(p));
+  };
+  mock.commands = [];
+  window.studio.dispatch = async command => {
+    mock.commands.push({ projectId: p.id, command });
+    return structuredClone(p);
+  };
+  if (!box.agent) {
+    const key = 'openkino.window-navigation.v2';
+    sessionStorage.setItem(key, JSON.stringify({ ...JSON.parse(sessionStorage.getItem(key)), agentOpen: false }));
+  }
+} else if (composerCase) {
   const { refs } = JSON.parse(args.get('test'));
   const ids = ['MEDIA', 'STEER', 'PLAIN'].includes(params.scenario) ? refs.nodeIds.slice(1) : refs.nodeIds;
   p.nodes = refs.nodeIds.map((id, i) => ({
@@ -318,6 +346,32 @@ if (composerCase) {
 
 if (batchB) {
   const bridge = window.bench;
+  if (/^R0[67]-/.test(id)) {
+    if (id === 'R07-RACE') {
+      const Actual = window.ResizeObserver;
+      mock.observers = new Map();
+      window.ResizeObserver = class extends Actual {
+        constructor(fn) {
+          super((rows, self) => {
+            mock.observers.set(self, { rows, fn });
+            fn(rows, self);
+          });
+        }
+
+        disconnect() {
+          mock.observers.delete(this);
+          super.disconnect();
+        }
+      };
+    }
+    window.studio.agentFiles = async (_pid, paths) => {
+      if (params.action === 'IMG' && !mock.ready)
+        await new Promise(res => {
+          mock.releaseImage = res;
+        });
+      return paths.map((path, i) => ({ name: 'report.png', path, url: picture(i), kind: 'image', size: 128 }));
+    };
+  }
   p.id = JSON.parse(args.get('test')).projectId;
   let current;
   mock.sync = data => {
