@@ -249,6 +249,14 @@ export function checkB(item, v, o, ui) {
           'trusted confirmation and replay',
         );
       if (s === 'RACE' && v.startsWith('node')) checkRestricted(at, check, v, o, a, b, init);
+      if (s === 'RACE' && (v === 'afterStage' || v === 'beforeAdapter')) {
+        const chip = at('after').refs.find(r => r.id === a);
+        check(chip?.disabled && !chip.title && chip.text.includes('无权读取'), 'denied without a version change');
+        check(
+          o.ipc.some(q => q.intent === 'send' && q.error?.includes('Reference access denied')),
+          'host send refusal',
+        );
+      }
       if (s === 'RACE' && v !== 'nodeCancel')
         check(
           at('after').issues?.some(q =>

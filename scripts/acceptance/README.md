@@ -71,7 +71,7 @@ in-process ACP session. Text generation runs the archived GenerationService with
 ```sh
 out=$(mktemp -d)
 node scripts/acceptance/build.mjs "$out" base previous previous-dev head head-dev
-node scripts/acceptance/run.mjs "$out" previous R02-F11 R08-SAME R09-ALL R03-OLDEN R11-CHECK
+node scripts/acceptance/run.mjs "$out" previous R08-SAME R08-RENAME R09-REF R09-REPAIR R09-RACE
 node scripts/acceptance/run.mjs "$out" head
 ```
 
@@ -79,15 +79,24 @@ The final line runs all 127 cases. Compare buildId and the exact artifact and
 suite digests for every result with batch.json. Each B variant has its own
 ui.json, host.json and captures. Refer to fault.json for negative copies.
 
-The previous bundle pins the first B candidate (fa4132f). A short comparison
-of native 381 CSS px chat frames and model settings can run against both
-archived products independently. The previous run is expected to fail.
+The previous bundle pins bd4dc26. Expect R09-RACE to fail on that build.
+Use a new output directory for each build. Each run below creates separate
+profiles and evidence, including a fresh recheck on the candidate.
 
 ```sh
-set -- R02-F11 R02-MISS R02-BAD R02-SWAP R02-DENY R03-OLDZH R03-OLDEN R03-OK R08-ONE R09-MISS R09-REF R09-REPAIR R09-REPLACE R09-OLD R09-RACE R11-CHECK
+set -- R08-SAME R08-RENAME R09-REF R09-REPAIR R09-RACE
 node scripts/acceptance/run.mjs "$out" previous "$@"
 node scripts/acceptance/run.mjs "$out" head "$@"
 ```
+
+R09-RACE uses the service's optional canRead callback to revoke a node that
+remains on the synthetic canvas. The desktop host normally grants access at
+project scope. Check both revoked and after in node/ui.json, including refs,
+agentView, the hover and trusted activation attempts. Compare nodeImage,
+nodeCancel and nodeLate for thumbnails, replacement after cancellation and a
+stale access reply followed by switching chats. Check host.json for the IPC
+order and the delivery count relative to the seeded history. R08-RENAME covers
+authorized mouse and keyboard activation.
 
 Inspect *-detail.png against the full frame,
 then ui.json for per-item glyph misses, contrast and control hit tests.

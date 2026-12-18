@@ -4,7 +4,11 @@ export function checkAllowed(at, check, id) {
     const row = at(tag);
     const ref = row.refs?.find(r => r.id === id);
     check(ref && !ref.disabled && ref.title === 'renamed', tag + ' authorized title');
-    check(row.agentView?.ax?.role === 'button' && !!row.agentView.ax.name, tag + ' accessible history');
+    const ax = row.agentView?.ax;
+    check(
+      ax?.role === 'button' && ax.name === ref?.text && (ax.description === 'renamed' || ax.name === 'renamed'),
+      tag + ' accessible history',
+    );
     if (tag === 'authorizedHover') check(row.hover?.includes('body-' + id), 'authorized preview');
     if (tag === 'authorizedFocus') check(row.agentView?.focus, 'keyboard focus');
     if (['authorizedClick', 'authorizedKey'].includes(tag)) {
@@ -44,7 +48,7 @@ export function checkRestricted(at, check, v, o, a, b, init) {
     );
     check(view && !view.restrictedFrames.length, tag + ' no transient disclosure');
     check(view && !view.thumbnail && !view.draftImages && !view.focus, tag + ' no restricted thumbnail or focus');
-    check(view && view.ax?.role !== 'button' && !view.choices.includes(a), tag + ' inactive reference');
+    check(view?.ax && view.ax.role !== 'button' && !view.choices.includes(a), tag + ' inactive reference');
     check(!row.hover && !row.selected?.includes(a), tag + ' no hover or locate');
     check(row.wire === init.requests && !row.queue.length, tag + ' no delivery');
   }
@@ -66,7 +70,9 @@ export function checkRestricted(at, check, v, o, a, b, init) {
   const confirmations = o.ipc.filter(q => q.intent === 'confirm');
   if (v === 'nodeCancel') {
     check(
-      !confirmations.length && o.ipc.filter(q => q.intent === 'review').length === 2,
+      !confirmations.length &&
+        new Set(o.ipc.filter(q => q.intent === 'review').map(q => q.request)).size === 2 &&
+        o.ipc.some(q => q.intent === 'discard' && q.request === o.ipc.find(x => x.intent === 'review')?.request),
       'cancel requires fresh review',
     );
     check(
