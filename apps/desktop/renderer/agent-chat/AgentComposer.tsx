@@ -22,7 +22,6 @@ import type { GenerationReference, Project } from '../../../../packages/shared/i
 import { creativeSkillRegistry } from '../../../../packages/shared/domain/creative-skills';
 import { ComposerPicker, displayTitle } from './ComposerPickers';
 import { PromptEditor, type PromptEditorHandle } from '../generation/PromptEditor';
-import { canRetryAgentError } from './AgentMessageList';
 import { AgentApprovalSlot, AgentElicitationSlot, AgentPlanCard, AgentQueueStrip } from './AgentComposerSlots';
 import type { AgentPromptQueue } from './runtime';
 
@@ -279,10 +278,9 @@ export function AgentComposer({
     messageReferences?: AgentUserReference[],
     files: ComposerAttachment[] = [],
   ) => {
-    // A failed send the error card can retry stays with the card; one it cannot (sign-in, quota) goes back into the composer.
+    // Only a confirmed rejection comes back here. Keep all editable parts together.
     const payload = files.length ? files.map(({ name, mimeType, data }) => ({ name, mimeType, data })) : undefined;
-    void Promise.resolve(actions.send(message, payload, messageReferences, sent)).catch((error: unknown) => {
-      if (canRetryAgentError(error instanceof Error ? error.message : String(error))) return;
+    void Promise.resolve(actions.send(message, payload, messageReferences, sent)).catch(() => {
       setDocument(current => appendDocument(current, sent));
       setAttachments(current => [...current, ...files]);
     });

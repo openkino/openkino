@@ -109,10 +109,11 @@ export function AgentQueueStrip({ queue, onEdit }: { queue: AgentPromptQueue; on
             type='button'
             className='openkino-agent-queue-steer'
             data-testid='agent-queue-steer'
+            disabled={item.queued}
             onClick={() => queue.steer(item.id)}
           >
             <CornerDownRight aria-hidden='true' />
-            {t(queue.steerable ? 'agentQueue.steer' : 'agentQueue.sendNow')}
+            {t(item.queued ? 'agentQueue.waiting' : 'agentQueue.steer')}
           </button>
           <button
             type='button'

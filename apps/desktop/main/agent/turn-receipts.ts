@@ -28,6 +28,30 @@ export class TurnReceipts {
 
   constructor(private readonly directory?: string) {}
 
+  private signature(projectId: string, input: ExternalSendInput) {
+    return hash([projectId, input.clientId, input.chatId, input.source, input.model, input.text, input.clientName]);
+  }
+
+  async status(projectId: string, input: ExternalSendInput) {
+    const key = hash(input.clientRequestId);
+    const signature = this.signature(projectId, input);
+    const pending = this.requests.get(key);
+    if (pending) {
+      if (pending.signature !== signature) throw mismatch();
+      return 'unknown' as const;
+    }
+    if (!this.directory) return 'absent' as const;
+    const contents = await readFile(join(this.directory, key + '.json'), 'utf8').catch((e: NodeJS.ErrnoException) => {
+      if (e.code === 'ENOENT') return undefined;
+      throw e;
+    });
+    if (contents === undefined) return 'absent' as const;
+    const saved = receipt.safeParse(JSON.parse(contents));
+    if (!saved.success) return 'unknown' as const;
+    if (saved.data.signature !== signature) throw mismatch();
+    return 'accepted' as const;
+  }
+
   async send(
     projectId: string,
     input: ExternalSendInput,
@@ -35,15 +59,7 @@ export class TurnReceipts {
     present: (chatId: string) => Promise<void>,
   ): Promise<ExternalSendResult> {
     const key = hash(input.clientRequestId);
-    const signature = hash([
-      projectId,
-      input.clientId,
-      input.chatId,
-      input.source,
-      input.model,
-      input.text,
-      input.clientName,
-    ]);
+    const signature = this.signature(projectId, input);
     const prior = this.requests.get(key);
     if (prior) {
       if (prior.signature !== signature) throw mismatch();

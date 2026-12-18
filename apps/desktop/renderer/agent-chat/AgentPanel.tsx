@@ -285,7 +285,7 @@ function ConnectedAgentChat({
   onPlatformSignIn?: () => void;
   onRunningChange?: (running: boolean) => void;
 }) {
-  const { state, actions, queue } = useAgentChatIpcRuntime(initialState, onSelectSource);
+  const { state, actions, queue } = useAgentChatIpcRuntime(project.id, initialState, onSelectSource);
   useEffect(() => {
     onRunningChange?.(state.running);
   }, [state.running]);

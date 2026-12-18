@@ -3261,6 +3261,7 @@ const productionMessages = {
   'agentQueue.pauseQueue': ['Pause queue'],
   'agentQueue.resume': ['Resume'],
   'agentQueue.pause': ['Pause'],
+  'agentQueue.waiting': ['Queued for next turn'],
   'agentQueue.steer': ['Steer'],
   'agentQueue.sendNow': ['Send now'],
   'agentQueue.edit': ['Edit queued message'],

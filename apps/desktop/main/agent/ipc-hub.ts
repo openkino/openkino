@@ -1,3 +1,6 @@
+import { AgentSubmissions, type Delivery, type SubmissionAccess } from './submissions';
+import type { SubmissionRequest, SubmissionResult } from '../../../../packages/shared/ipc/agent-submission';
+import { buildTurnContext } from './turn-context';
 import type { PaymentCheck } from '../../../../packages/shared/domain/canvas-tool-runtime';
 import { createHash, randomUUID } from 'node:crypto';
 import type { ActivityTurn, ActivityAction } from '../../../../packages/shared/ipc/project-activity';
@@ -44,6 +47,7 @@ export type SequencedAgentIpcEvent<Event extends AgentIpcEvent = AgentIpcEvent> 
 };
 
 export interface AgentIpcHandlers {
+  submission?(request: SubmissionRequest): Promise<SubmissionResult>;
   send(
     chatId: string,
     text: string,
@@ -83,32 +87,7 @@ export interface AgentIpcHandlers {
   setDefaultConfig?(source: AgentSource, id: string, value: string): void | Promise<void>;
 }
 
-export type AgentIpcRequest =
-  | { chatId: string; method: 'send'; text: string; attachments?: AgentAttachment[]; references?: AgentUserReference[] }
-  | { chatId: string; method: 'cancel' }
-  | { chatId: string; method: 'steer'; text: string; references?: AgentUserReference[] }
-  | { chatId: string; method: 'resolveApproval'; id: string; approved: boolean; always?: boolean; feedback?: string }
-  | { chatId: string; method: 'respondToElicitation'; id: string; answer: AgentElicitationAnswer }
-  | { chatId: string; method: 'pickElicitationFiles'; id: string; field: string; uploadedPaths?: string[] }
-  | {
-      chatId: string;
-      method: 'selectSource';
-      source: AgentSource;
-      model: string;
-    }
-  | { chatId: string; method: 'setMode'; modeId: string }
-  | { chatId: string; method: 'setConfigOption'; id: string; value: string }
-  | { chatId: string; method: 'renameChat'; title: string }
-  | { chatId: string; method: 'deleteChat' }
-  | { chatId: string; method: 'prepareChat' }
-  | { chatId: string; method: 'signIn'; switchAccount?: boolean }
-  | { method: 'createChat'; source: AgentSource; model: string }
-  | { method: 'listChats' }
-  | { method: 'listChatSummaries' }
-  | { method: 'agentDefaults'; source: AgentSource; cachedOnly?: boolean }
-  | { method: 'setDefaultMode'; source: AgentSource; modeId: string }
-  | { method: 'setDefaultConfig'; source: AgentSource; id: string; value: string };
-
+export type AgentIpcRequest = import('../../../../packages/shared/ipc/agent-ipc').AgentIpcRequest;
 export type AgentIpcMethod = AgentIpcRequest['method'];
 
 type Stream = {
@@ -201,6 +180,8 @@ export class AgentIpcHub {
       if (method === 'listChats') return this.handlers.listChats();
       const chatId = requestOrChatId;
       switch (method) {
+        case 'submission':
+          throw Error('A scoped submission request is required');
         case 'pickElicitationFiles':
           return this.handlers.pickElicitationFiles!(chatId, args[0] as string, args[1] as string);
         case 'send':
@@ -252,6 +233,8 @@ export class AgentIpcHub {
     }
 
     switch (requestOrChatId.method) {
+      case 'submission':
+        return this.handlers.submission!(requestOrChatId);
       case 'pickElicitationFiles':
         return this.handlers.pickElicitationFiles!(
           requestOrChatId.chatId,
@@ -314,7 +297,7 @@ export class AgentIpcHub {
 
 type ApprovalPart = Extract<AgentPart, { type: 'approval' }>;
 
-export interface AgentChatServiceOptions {
+export interface AgentChatServiceOptions extends SubmissionAccess {
   onTurnAccessRevoked?(identity: TurnIdentity, access: 'read' | 'none'): void;
   chats: ChatStore;
   currentProjectId(): string;
@@ -392,6 +375,9 @@ const textOf = (message: AgentChatState['messages'][number]) =>
   message.parts.flatMap(part => (part.type === 'text' ? [part.text] : [])).join('\n');
 
 export function createAgentChatService({
+  project,
+  account,
+  canRead,
   chats,
   currentProjectId,
   createRuntime,
@@ -709,6 +695,7 @@ export function createAgentChatService({
     text: string,
     references: AgentUserReference[],
     attachments: AgentAttachment[],
+    delivery?: Delivery,
   ) => {
     const turn = activeTurns.get(chatId)!;
     const grant = turn.grant;
@@ -732,13 +719,17 @@ export function createAgentChatService({
           ? await turnContext(projectId, references, chatId, grant)
           : await turnContext(projectId, references, chatId);
         grant?.assert();
-        const saved = await chats.saveAttachments(projectId, chatId, attachments);
+        const saved = delivery?.attachments ?? (await chats.saveAttachments(projectId, chatId, attachments));
+        delivery?.assertSnapshot();
         grant?.assert();
         if (stopRequested.has(chatId)) throw new ApprovalCancelled('Turn stopped during startup');
         return runtime.startTurn(chatId, text, {
           ...context,
           references,
           attachments: saved,
+          ...(delivery
+            ? { clientRequestId: delivery.id, document: delivery.draft, beforePrompt: delivery.beforePrompt }
+            : {}),
           ...(grant ? { assertTurn: () => grant.assert() } : {}),
           requestPermission: payload => requestCard(chatId, 'permission', payload, turn),
           requestElicitation: request => {
@@ -772,6 +763,7 @@ export function createAgentChatService({
     attachments: AgentAttachment[],
     references: AgentUserReference[],
     validate?: () => void,
+    delivery?: Delivery,
   ) => {
     if (running.has(chatId) || admitting.has(chatId))
       throw new Error(`Agent chat ${chatId} already has a running turn`);
@@ -804,7 +796,7 @@ export function createAgentChatService({
     };
     turns.set(chatId, record);
     emitActivity({ ...identity, status: 'running', first: true, startedAt: record.startedAt });
-    record.settled = runTurn(record, chatId, projectId, text, references, attachments)
+    record.settled = runTurn(record, chatId, projectId, text, references, attachments, delivery)
       .then(outcome => {
         record.status = outcome;
         record.endedAt = Date.now();
@@ -830,7 +822,38 @@ export function createAgentChatService({
     signingIn.set(source, attempt);
     return attempt;
   };
+  const submissions = new AgentSubmissions(chats, { project, account, canRead }, receiptDirectory);
   const handlers: AgentIpcHandlers = {
+    submission: async request => {
+      const { projectId, chatId, intent } = request;
+      if (currentProjectId() !== projectId) throw Error('This draft belongs to another project.');
+      return submissions.invoke(request, async delivery => {
+        const { references, text, draft, id } = delivery;
+        if (intent === 'steer') {
+          const active = activeTurns.get(chatId);
+          if (!active || active.projectId !== projectId || delivery.attachments.length) return false;
+          active.grant?.assert(true);
+          const turnContext = references.length
+            ? buildTurnContext({ project: project!(projectId), selection: { nodeIds: [] }, references })
+            : undefined;
+          const accepted = await runtimes.get(chatId)?.steer?.(text, references, {
+            turnContext,
+            clientRequestId: id,
+            document: draft,
+            beforePrompt: () => {
+              if (activeTurns.get(chatId) !== active) throw Error('This turn has ended.');
+              active.grant?.assert(true);
+              delivery.beforePrompt();
+            },
+          });
+          return accepted ? { chatId, turnId: active.turnId, status: 'steered' } : false;
+        }
+        const record = await beginTurn(projectId, chatId, text, [], references, delivery.assertSnapshot, delivery);
+        await record.settled;
+        if ('failure' in record) throw record.failure;
+        return { chatId, turnId: record.turnId, status: 'running' };
+      });
+    },
     // The queue lives in the renderer, which only sends once the previous turn has settled.
     send: async (chatId, text, attachments = [], references = []) => {
       const record = await beginTurn(currentProjectId(), chatId, text, attachments, references);

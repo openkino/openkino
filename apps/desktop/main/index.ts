@@ -1696,6 +1696,8 @@ async function initialize(): Promise<void> {
   // service and the activity center have been constructed.
   let activity: ProjectActivityCenter | undefined = undefined;
   agentChatService = createAgentChatService({
+    project: id => store.get(id),
+    account: () => JSON.stringify([platform.userId, accountEpoch]),
     onActivity: event => activity?.change(event),
     chats: agentChatStore,
     receiptDirectory: path.join(root, 'agent', 'turn-receipts'),
@@ -1865,6 +1867,8 @@ async function initialize(): Promise<void> {
     const selection = target && windows.get(target);
     if (!target || !selection || event.senderFrame !== target.webContents.mainFrame)
       throw new Error('不受信任的 Agent IPC 来源');
+    if (request?.method === 'send' || request?.method === 'steer')
+      throw new Error('Stage this message before submitting.');
     if (request?.method === 'resolveApproval' && !agentChatService.ownsActiveTurn(selection.currentId, request.chatId))
       throw new Error('This approval belongs to another project or an expired turn.');
     if (request?.method === 'pickElicitationFiles' && request.uploadedPaths !== undefined) {

@@ -73,6 +73,7 @@ export type AgentPart =
     };
 /** A canvas node the user attached with an explicit @ mention. */
 export interface AgentUserReference {
+  revision?: string;
   nodeId: string;
   role?: 'reference' | 'first-frame' | 'last-frame';
 }
@@ -84,11 +85,15 @@ export interface AgentAttachment {
 }
 /** What the transcript keeps of an attachment. */
 export interface AgentMessageAttachment {
+  digest?: string;
+  attachmentId?: string;
   name: string;
   mimeType: string;
   path: string;
 }
 export interface AgentMessage {
+  clientRequestId?: string;
+  document?: import('../media/prompt-document').PromptDocument;
   id: string;
   role: 'user' | 'assistant';
   parts: AgentPart[];
@@ -206,7 +211,7 @@ export interface AgentChatActions {
     text: string,
     attachments?: AgentAttachment[],
     references?: AgentUserReference[],
-    draft?: unknown,
+    draft?: import('../media/prompt-document').PromptDocument,
   ): void | Promise<void>;
   cancel(): void | Promise<void>;
   resolveApproval(id: string, approved: boolean, always?: boolean, feedback?: string): void | Promise<void>;

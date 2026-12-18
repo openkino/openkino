@@ -2964,6 +2964,7 @@ const productionMessages = {
   'agentQueue.pauseQueue': ['暂停排队'],
   'agentQueue.resume': ['恢复'],
   'agentQueue.pause': ['暂停'],
+  'agentQueue.waiting': ['已排队，等待当前轮结束'],
   'agentQueue.steer': ['引导'],
   'agentQueue.sendNow': ['立即发送'],
   'agentQueue.edit': ['编辑'],

@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { appendFile, realpath, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import type {
@@ -172,13 +172,26 @@ export class ChatStore {
 
   /** Keeps each file beside the chat, where the agent can read it by path. */
   async saveAttachments(projectId: string, chatId: string, attachments: AgentAttachment[]) {
-    const dir = join(this.dir(projectId, chatId), 'attachments');
+    if (!attachments.length) return [];
+    const chat = this.dir(projectId, chatId);
+    const dir = join(chat, 'attachments');
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    const canonical = join(
+      await realpath(this.dataRoot),
+      'agent',
+      'projects',
+      projectId,
+      'chats',
+      chatId,
+      'attachments',
+    );
+    if ((await realpath(dir)) !== canonical) throw Error('Unavailable chat attachments');
     return await Promise.all(
       attachments.map(async attachment => {
-        const fileDir = join(dir, randomUUID());
-        await mkdir(fileDir, { recursive: true, mode: 0o700 });
+        const fileDir = join(canonical, randomUUID());
+        await mkdir(fileDir, { mode: 0o700 });
         const path = join(fileDir, basename(attachment.name));
-        await writeFile(path, Buffer.from(attachment.data, 'base64'), { mode: 0o600 });
+        await writeFile(path, Buffer.from(attachment.data, 'base64'), { mode: 0o600, flag: 'wx' });
         return { ...attachment, path };
       }),
     );
