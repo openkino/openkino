@@ -8,10 +8,11 @@ let seq = 0;
 const args = new URLSearchParams(location.search);
 
 const { params, fixture: f, locale, id, exportCard } = JSON.parse(args.get('test'));
+const batchB = !!window.bench;
 const composerCase = id.startsWith('R10');
 const videoCase = id.startsWith('R05');
-const n = videoCase || composerCase ? 0 : 22;
-if (!videoCase && !composerCase) {
+const n = batchB || videoCase || composerCase ? 0 : 22;
+if (!batchB && !videoCase && !composerCase) {
   const [x, y] = f.cameraAt100,
     [u, v] = f.pivotCssPx;
   const z = params.route === '直开' ? params.zoom : 1;
@@ -49,7 +50,7 @@ const chat = {
   title: '离线测试 | 右侧面板的显示和输入',
   running: true,
   messages: [
-    ...Array.from({ length: videoCase || composerCase ? 12 : f.messageCount - 2 }, (_, i) => build(i)),
+    ...Array.from({ length: batchB || videoCase || composerCase ? 12 : f.messageCount - 2 }, (_, i) => build(i)),
     build(12, '继续处理画布。'),
     {
       id: 'live',
@@ -89,7 +90,7 @@ if (n > 0) {
 chat.messages[8].parts[0].text = '请继续';
 chat.messages[7].parts[1].text = '第一行示例\n' + response.split('\n\n').at(-1);
 chat.messages[11].parts[1].text = response + '\n画面内的下一行文字。';
-if (!videoCase && !composerCase) {
+if (!batchB && !videoCase && !composerCase) {
   for (let i = 0; i < 4; i++) {
     let extra = createNode('text', -15400 + i * 3500, -3200 + i * 3500);
     p.nodes.push(extra);
@@ -101,7 +102,7 @@ if (params.size === '单大组') {
   p.edges = [];
   p.assets = {};
 }
-if (!videoCase && !composerCase) {
+if (!batchB && !videoCase && !composerCase) {
   const [x, y, width, height] = f.groupWorldRect;
   Object.assign(p.nodes[0], { x, y, width, height });
 }
@@ -313,4 +314,44 @@ if (composerCase) {
     if (req.intent === 'status') return 'absent';
     return 'accepted';
   };
+}
+
+if (batchB) {
+  const bridge = window.bench;
+  p.id = JSON.parse(args.get('test')).projectId;
+  let current;
+  mock.sync = data => {
+    current = data;
+    Object.assign(p, data);
+    for (const cb of listeners) cb(structuredClone(data));
+    return data;
+  };
+  mock.refresh = async () => mock.sync(await bridge.command('load'));
+  Object.assign(window.studio, {
+    agentInvoke: bridge.agent,
+    onAgentEvent: bridge.onEvent,
+    loadProject: async () => {
+      current = await bridge.command('load');
+      Object.assign(p, current);
+      return current;
+    },
+    dispatch: async (...args) => mock.sync(await bridge.command('dispatch', ...args)),
+    localCliMediaStatus: cli => bridge.command('status', cli),
+    generate: (...args) => bridge.command('generate', ...args),
+    getSettings: async () => ({}),
+    confirm: async () => true,
+  });
+  const active = new Map();
+  const create = URL.createObjectURL.bind(URL),
+    revoke = URL.revokeObjectURL.bind(URL);
+  URL.createObjectURL = b => {
+    const u = create(b);
+    if (b.type?.startsWith('image/')) active.set(u, b.size);
+    return u;
+  };
+  URL.revokeObjectURL = u => {
+    active.delete(u);
+    revoke(u);
+  };
+  mock.active = active;
 }

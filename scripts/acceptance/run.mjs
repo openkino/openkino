@@ -1,3 +1,6 @@
+import { createRequire } from 'node:module';
+import { previous, variants, inB } from './phase-b.mjs';
+import { checkB, injectB } from './phase-b-check.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
@@ -22,13 +25,19 @@ const [out, name, ...filter] = process.argv.slice(2);
 const root = resolve(out),
   baseSha = spec.diagnosticBaseline,
   headSha = git('rev-parse', 'HEAD'),
-  candidateSha = name === 'base' ? baseSha : name === 'prior' ? beforeSubtitleFix : headSha;
+  candidateSha =
+    name === 'previous' ? previous : name === 'base' ? baseSha : name === 'prior' ? beforeSubtitleFix : headSha;
+const buildId = read(join(root, name), 'revision').buildId;
+const useB = name === 'previous' || (name === 'head' && (!filter.length || filter.some(inB)));
 for (const [bundle, expected] of [
   ['base', baseSha],
   [name, candidateSha],
+  ...(useB ? [[name + '-dev', candidateSha]] : []),
 ]) {
   const source = read(join(root, bundle), 'revision');
   if (
+    !buildId ||
+    source.buildId !== buildId ||
     source.ref !== expected ||
     source.suite !== git('rev-parse', 'HEAD:scripts/acceptance') ||
     git('status', '--porcelain', '--', 'scripts/acceptance')
@@ -37,12 +46,16 @@ for (const [bundle, expected] of [
 }
 const suite = hashFiles(resolve('scripts/acceptance'));
 if (
-  !['base', 'prior', 'head'].includes(name) ||
+  !['base', 'previous', 'prior', 'head'].includes(name) ||
   suite['cases-v1.json'] !== '642c0abf9404839e66c108edee3d8030ca440fd6b964f260315a942e4b61bbe6'
 )
   throw Error('Unreviewed suite or version');
-const cases = spec.cases.filter(c => ['R01', 'R05', 'R10'].includes(c.requirement));
-if (cases.length !== 53 || new Set(cases.map(c => c.id)).size !== 53 || filter.some(f => !cases.find(c => c.id === f)))
+const cases = spec.cases.filter(c => ['R01', 'R05', 'R10'].includes(c.requirement) || inB(c.id));
+if (
+  cases.length !== 127 ||
+  new Set(cases.map(c => c.id)).size !== 127 ||
+  filter.some(f => !cases.find(c => c.id === f))
+)
   throw Error('case registration');
 // A shard that asks for the pixel fault also owns a fresh clean reference.
 const selected = new Set(filter);
@@ -52,12 +65,16 @@ const batchId = randomUUID(),
 mkdirSync(dir);
 const artifacts = {
   ...hashFiles(join(root, name)),
+  ...(useB
+    ? { dev: hashFiles(join(root, name + '-dev')), samples: digest(readFileSync(join(root, 'samples.json'))) }
+    : {}),
   video: digest(readFileSync(join(root, 'clock.mp4'))),
   band: digest(readFileSync(join(root, 'band.png'))),
   base: hashFiles(join(root, 'base')),
 };
 const common = {
   baseSha,
+  buildId,
   headSha,
   candidateSha,
   batchId,
@@ -100,14 +117,46 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
     const env = read(target, 'env');
     check(
       !env.errors.length &&
-        env.locale === spec.environment.locale &&
+        env.locale === (extras?.locale ?? spec.environment.locale) &&
         JSON.stringify(env.viewport) === JSON.stringify(spec.environment.viewportCssPx),
       'window',
     );
     return target;
   };
   try {
-    if (r === 'R01') {
+    if (inB(id)) {
+      const models = createRequire(import.meta.url)(join(root, name, 'agent.cjs')).LOCAL_TEXT_MODELS;
+      for (const v of variants(item, models)) {
+        const locale = p.lang === 'en' || (v === 'deny' && id === 'R09-RACE') ? 'en' : 'zh-CN';
+        const target = windowRun(v, id.includes('DEV') ? name + '-dev' : name, {
+          phaseB: true,
+          refs: spec.fixtures.引用,
+          variant: v,
+          locale,
+        });
+        const host = read(target, 'host'),
+          ui = read(target, 'ui');
+        const failures = checkB(item, v, host, ui);
+        const row = {
+          variant: v,
+          locale,
+          failures,
+          requests: host.wire.length,
+          before: host.snapshots.find(q => q.tag === 'initial').requests,
+          writes: host.writes.length,
+          jobs: host.jobs.length,
+          tags: ui.map(q => q.tag),
+        };
+        observed.push(row);
+        errors.push(...failures.map(e => v + ' ' + e));
+        if (control) {
+          const injected = injectB(item, v, host, ui);
+          save(join(target, 'fault.json'), injected);
+          row.caught = injected.caught;
+          check(injected.caught.includes(injected.reason), 'fault ' + id);
+        }
+      }
+    } else if (r === 'R01') {
       if (p.faults) {
         const source = join(dir, 'R01-D10S', 'cold1');
         const o = controls(source, spec.fixtures[item.fixture], p.faults);
@@ -238,4 +287,4 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
   save(join(dir, 'index.json'), results);
   console.log(id, row.status, errors, row.durationMs);
 }
-if (results.some(r => r.errors.length) || (!filter.length && results.length !== 53)) process.exitCode = 1;
+if (results.some(r => r.errors.length) || (!filter.length && results.length !== 127)) process.exitCode = 1;

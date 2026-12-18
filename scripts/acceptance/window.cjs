@@ -13,6 +13,7 @@ const dump = (file, v) => fs.writeFileSync(path.join(dir, file), Buffer.isBuffer
 const errors = [];
 
 async function runTest() {
+  const bench = test.phaseB ? await require('./phase-b-main.cjs')({ root, name, dir, test, dump }) : null;
   const [width, height] = test.viewport;
   const win = new BrowserWindow({
     show: false,
@@ -22,6 +23,7 @@ async function runTest() {
     titleBarStyle: 'hiddenInset',
     backgroundColor: '#080808',
     webPreferences: {
+      ...(bench ? { preload: path.join(__dirname, 'phase-b-preload.cjs') } : {}),
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
@@ -32,6 +34,7 @@ async function runTest() {
   });
   const w = win.webContents,
     dbg = w.debugger;
+  bench?.attach(w);
   dbg.attach('1.3');
   const c = (m, p) => dbg.sendCommand(m, p);
   const run = (fn, ...a) =>
@@ -113,11 +116,18 @@ async function runTest() {
     await wait(45);
   };
   const drive = require(
-    test.id.startsWith('R10') ? './composer.cjs' : test.id.startsWith('R05') ? './video.cjs' : './paint.cjs',
+    bench
+      ? './phase-b-window.cjs'
+      : test.id.startsWith('R10')
+        ? './composer.cjs'
+        : test.id.startsWith('R05')
+          ? './video.cjs'
+          : './paint.cjs',
   );
   try {
     await drive({
       test,
+      bench,
       run,
       c,
       w,
@@ -135,6 +145,7 @@ async function runTest() {
     });
   } finally {
     dump('env.json', env);
+    await bench?.close();
   }
 }
 

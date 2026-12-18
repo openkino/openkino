@@ -1,0 +1,39 @@
+import sharp from 'sharp';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { writeFileSync } from 'node:fs';
+export const previous = 'ba3b63b0a9598fe75fab69befda1d7a7118fdc2a';
+export const inB = id => /^R(02|03|08|09|11)-/.test(id);
+export const modelCase = id => /^R(03|11)-/.test(id);
+export async function materialize(root, { colors, sizePx: [width, height], sameNames }) {
+  const files = [];
+  for (const [i, format] of ['png', 'png', 'jpeg', 'gif', 'webp', 'png'].entries()) {
+    const background = colors[i] ?? ['#8844dd', '#227722', '#fba322', '#9911ba'][i - 2];
+    const bytes = await sharp({ create: { width, height, channels: 3, background } })
+      .toFormat(format)
+      .toBuffer();
+    files.push({
+      name: sameNames[i] ?? 'image.' + format,
+      mimeType: 'image/' + format,
+      data: bytes.toString('base64'),
+      hash: createHash('sha256').update(bytes).digest('hex'),
+    });
+  }
+  writeFileSync(join(root, 'samples.json'), JSON.stringify(files));
+}
+export function variants(item, models) {
+  const p = item.params;
+  if (item.id === 'R09-RACE') return ['delete', 'deny', 'node', 'afterStage', 'beforeAdapter'];
+  if (item.id === 'R09-EDIT') return ['text', 'reference', 'cancel', 'chat', 'scope', 'revision', 'intent', 'request'];
+  if (item.id === 'R09-IME') return ['ime', 'text', 'menu', 'file', 'late'];
+  if (item.id === 'R09-QUEUE') return ['queue', 'steer', 'approvedQueue', 'approvedSteer', 'changedQueue'];
+  if (item.id === 'R09-SCOPE') return ['chat', 'account', 'project'];
+  if (item.id === 'R09-ENTER') return ['normal', 'plain', 'edited'];
+  if (item.id === 'R02-FILE') return ['link', 'outside', 'directory', 'message'];
+  if (p.cli === 'remainingTextCLIs') {
+    const rest = models.filter(m => !['codex', 'claude'].includes(m.cli)).map(m => m.cli);
+    if (!rest.length) throw Error('Missing remaining text CLI');
+    return rest;
+  }
+  return [p.cli?.toLowerCase() ?? 'normal'];
+}

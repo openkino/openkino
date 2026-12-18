@@ -1,0 +1,466 @@
+// Runs in a hidden Electron main process in a new profile for each variant.
+// Only the CLI session and the OS shell are replaced. Store, IPC hub, model
+// guards, document commands, message assembly and receipts are the real ones.
+const { app, ipcMain } = require('electron');
+const fs = require('node:fs'),
+  path = require('node:path'),
+  { createHash, randomUUID } = require('node:crypto');
+const hash = b => createHash('sha256').update(b).digest('hex');
+const bytes = f => Buffer.from(f.data, 'base64');
+module.exports = async ({ root, name, test, dump }) => {
+  const api = require(path.join(root, name, 'agent.cjs'));
+  const {
+    ChatStore,
+    AcpRuntime,
+    createAgentChatService,
+    AgentIpcHub,
+    buildTurnContext,
+    ProjectStore,
+    createNode,
+    defaultConfig,
+    LOCAL_TEXT_MODELS,
+  } = api;
+  const dir = app.getPath('userData'),
+    files = JSON.parse(fs.readFileSync(path.join(root, 'samples.json')));
+  const { id, params: p, variant: v, refs } = test;
+  const model = /^R(11|03)-/.test(id);
+  const ids = refs.nodeIds,
+    [a, b] = ids;
+  const o = {
+    events: [],
+    wire: [],
+    ipc: [],
+    faults: [],
+    writes: [],
+    jobs: [],
+    guards: [],
+    status: [],
+    views: [],
+    snapshots: [],
+    hashes: files.map(f => f.hash),
+    models: LOCAL_TEXT_MODELS,
+    dev: api.MOCK_PROVIDER_ENABLED,
+  };
+  const save = () => dump('host.json', o);
+  let store = new ProjectStore(dir),
+    projectId = (await store.initialize('demo')).id;
+  const primary = projectId;
+  const node = (nid, x) => ({ ...createNode('text', x, 105), id: nid, title: refs.sameLabel, text: 'body-' + nid });
+  const chosen = LOCAL_TEXT_MODELS.find(x => x.cli === v) ?? LOCAL_TEXT_MODELS.find(x => x.cli === 'codex');
+  const mock = { ...defaultConfig('text'), provider: 'mock', model: 'Mock Text' };
+  const fixture = await store.update(projectId, base => {
+    const project = structuredClone(base);
+    project.viewport = { x: 0, y: 0, zoom: 1 };
+    project.nodes = [node(a, model ? -1000 : 125), node(b, model ? -1600 : 650)];
+    if (model) {
+      const target = node('target', 310);
+      target.config = { ...defaultConfig('text'), provider: 'local_cli', model: chosen.id };
+      if (id.startsWith('R03-') && !/VALID|UNK|EMPTY/.test(id)) target.config = mock;
+      if (id.includes('UNK')) target.config.model = 'local/retired/text';
+      if (id.includes('EMPTY')) delete target.config;
+      project.nodes.push(target);
+      const text = p.media?.includes('文本') || p.media === '文字和图片' || !p.media;
+      const image = p.media?.includes('图片') || (p.scenario && p.scenario !== 'STALE');
+      if (text) project.edges.push({ id: 'ea', source: a, target: target.id, role: 'reference' });
+      if (image) {
+        const asset = {
+          id: 'picture',
+          url: 'data:image/png;base64,' + files[0].data,
+          path: 'picture.png',
+          kind: 'image',
+          source: 'import',
+          width: 64,
+          height: 64,
+          name: 'image.png',
+          createdAt: new Date().toISOString(),
+        };
+        project.assets.picture = asset;
+        project.nodes.push({ ...createNode('image', -2100, 100), id: 'pic', assetId: 'picture' });
+        project.edges.push({ id: 'ep', source: 'pic', target: target.id, role: 'reference' });
+      }
+    }
+    project.revision++;
+    return project;
+  });
+  const original = structuredClone(fixture);
+  const project = () => store.get(projectId);
+  const second = (await store.create('demo')).id;
+  let account = 'sample',
+    denied = false,
+    ready = id !== 'R03-ERR',
+    hub,
+    chats,
+    service,
+    web,
+    emit = false,
+    release,
+    hold = false,
+    selected;
+  const scoped = () => ({ projectId, chatId: selected });
+  const snap = async tag => {
+    await store.flush();
+    const pr = project(),
+      chat = await chats.state(projectId, selected);
+    const target = pr.nodes.find(n => n.id === 'target');
+    const messages = chat.messages
+      .filter(m => m.role === 'user')
+      .map(m => ({
+        ...m,
+        attachments: m.attachments?.map(({ path: local, ...f }) => ({
+          ...f,
+          actual:
+            local && fs.existsSync(local) && !fs.lstatSync(local).isSymbolicLink()
+              ? hash(fs.readFileSync(local))
+              : null,
+        })),
+      }));
+    const record = {
+      tag,
+      at: Date.now(),
+      projectId,
+      chatId: selected,
+      model: chat.model,
+      revision: pr.revision,
+      target,
+      edges: pr.edges,
+      messages,
+      requests: o.wire.length,
+      actions: o.ipc.length,
+      writes: o.writes.length,
+    };
+    o.snapshots.push(record);
+    save();
+    return record;
+  };
+  const start = () => {
+    chats = new ChatStore(dir, (pid, cid, e) => {
+      o.events.push({ at: Date.now(), pid, cid, type: e.type, role: e.message?.role, running: e.running });
+      if (emit && pid === projectId && web && !web.isDestroyed()) web.send('agent:event', cid, hub.emit(cid, e));
+    });
+    service = createAgentChatService({
+      chats,
+      project: key => store.get(key),
+      account: () => account,
+      accountId: () => account,
+      canRead: (_, key) => !denied || key !== a,
+      receiptDirectory: path.join(dir, 'receipts'),
+      currentProjectId: () => projectId,
+      turnContext: async (pid, references) => ({
+        turnContext: buildTurnContext({ project: store.get(pid), selection: { nodeIds: [] }, references }),
+      }),
+      createRuntime: (pid, source, model) => {
+        const rt = new AcpRuntime(chats, pid, model, 'codex');
+        rt.childFailure = new Promise(() => {});
+        rt.steerable = true;
+        rt.ensureSession = async cid => {
+          if (emit && v === 'beforeAdapter') denied = true;
+          let stop;
+          const record = (kind, blocks) => {
+            const text = blocks[0].text;
+            o.wire.push({
+              at: Date.now(),
+              pid,
+              cid,
+              kind,
+              text,
+              ids: [...text.matchAll(/canonical: (.*)/g)].map(m => JSON.parse(m[1]).metadata.nodeId),
+              images: blocks.slice(1).map(x => [x.mimeType, hash(bytes(x))]),
+            });
+            save();
+          };
+          rt.session = {
+            sessionId: 'offline',
+            prompt: async blocks => {
+              record('full', blocks);
+              setImmediate(async () => {
+                if (hold) await new Promise(r => (release = r));
+                stop({ kind: 'stop' });
+              });
+            },
+            nextUpdate: () => new Promise(r => (stop = r)),
+          };
+          rt.connection = {
+            agent: {
+              request: async (kind, q) => {
+                record(kind, q.prompt);
+                return { outcome: 'accepted' };
+              },
+            },
+          };
+        };
+        rt.cancel = async () => {
+          release?.();
+          o.events.push({ type: 'cancel' });
+        };
+        return rt;
+      },
+    });
+    hub = new AgentIpcHub(service.handlers);
+  };
+  start();
+  const create = async pid => {
+    const cid = (await chats.createChat(pid, 'codex-local', 'offline')).sessionId;
+    await chats.setNativeSession(pid, cid, 'codex-local', 'offline');
+    return cid;
+  };
+  const foreign = await create(second),
+    other = await create(projectId),
+    chatId = await create(projectId);
+  selected = chatId;
+  const doc = names => ({
+    version: 1,
+    parts: [
+      { type: 'text', text: refs.sameLabel + ' original ' },
+      ...names.flatMap((sourceNodeId, i) => [
+        { type: 'reference', id: 't' + i, sourceNodeId, edgeId: sourceNodeId, label: refs.sameLabel },
+        { type: 'text', text: ' end' + i + ' ' },
+      ]),
+    ],
+  });
+  const make = (names, images = []) => {
+    const draft = doc(names);
+    return {
+      id: randomUUID(),
+      draft,
+      text: draft.parts
+        .map(x => (x.type === 'text' ? x.text : '@' + x.label))
+        .join('')
+        .trim(),
+      attachments: images,
+      references: names.map(nodeId => ({ nodeId })),
+    };
+  };
+  const request = (intent, extra = {}) => hub.invoke({ method: 'submission', ...scoped(), intent, ...extra });
+  const submit = async draft => {
+    const handle = await request('stage', { draft });
+    return request('send', { handle });
+  };
+  const refsFor = () => {
+    if (['MANY', 'DOUBLE'].includes(p.scenario)) return [a, b];
+    if (p.scenario === 'REPEAT') return [a, a];
+    if (p.scenario === 'SAME') return [b];
+    if (['plain', 'edited'].includes(v)) return [];
+    return [a];
+  };
+  const cfg = async (command, record = true) => {
+    api.safeUserCommand(command);
+    const out = await store.dispatch(command, projectId);
+    if (record && command.type !== 'set_viewport') o.writes.push({ command, at: Date.now() });
+    return out;
+  };
+  let savedFile;
+  const corrupt = async status => {
+    const msg = (await chats.state(primary, chatId)).messages.find(m => m.role === 'user' && m.attachments?.length);
+    const file = msg.attachments[0].path;
+    savedFile = file;
+    o.faults.push({ status, at: Date.now() });
+    if (status === '截坏') fs.truncateSync(file, 12);
+    if (status === '同路径替换') fs.writeFileSync(file, bytes(files[1]));
+    if (status === '删除' || status === 'delete') fs.renameSync(file, file + '.missing');
+    if (status === '撤权' || status === 'deny') fs.chmodSync(file, 0);
+    if (status === 'link') {
+      fs.renameSync(file, file + '.original');
+      fs.symlinkSync(file + '.original', file);
+    }
+    if (status === 'directory') {
+      const source = path.dirname(file);
+      fs.renameSync(source, source + '.original');
+      fs.symlinkSync(source + '.original', source);
+    }
+  };
+  const legacy = async (n, imgs, refsList) => {
+    const saved = await chats.saveAttachments(projectId, selected, imgs);
+    await chats.appendMessage(projectId, selected, {
+      id: 'old-' + n,
+      createdAt: Date.now() + n,
+      role: 'user',
+      parts: [{ id: 'p' + n, type: 'text', text: 'old ' + refs.sameLabel }],
+      references: refsList.map(nodeId => ({ nodeId })),
+      attachments: saved.map(({ path, mimeType, name }) => ({ path, name, mimeType })),
+    });
+  };
+  if (id === 'R02-LAZY') {
+    for (let i = 0; i < p.count; i++) await legacy(i, [files[i % 2]], []);
+  } else if (id === 'R08-LEGACY' || id === 'R08-TEXT' || id === 'R09-OLD') {
+    await legacy(0, id === 'R09-OLD' ? files.slice(0, 2) : [], id === 'R08-TEXT' ? [] : [a, a, b]);
+  } else if (id.startsWith('R08-') || id.startsWith('R09-') || p.status || p.kind) {
+    const names = refsFor();
+    await submit(
+      make(
+        names,
+        id.startsWith('R08-') || !names.length || ['approvedSteer', 'steer'].includes(v) ? [] : files.slice(0, 2),
+      ),
+    );
+  }
+  await snap('seed');
+  if (p.status || ['link', 'directory'].includes(v) || ['MISS', 'REPAIR', 'REPLACE'].includes(p.scenario))
+    await corrupt(p.status ?? (p.kind ? v : '删除'));
+  if (['REF', 'REPAIR'].includes(p.scenario)) await cfg({ type: 'delete_nodes', ids: [a] }, false);
+  if (p.scenario === 'RENAME') await cfg({ type: 'patch_node', id: a, patch: { title: 'renamed' } }, false);
+  if (p.scenario === 'DEL' || p.scenario === 'UNDO') {
+    await cfg({ type: 'delete_nodes', ids: [a] }, false);
+    if (p.scenario === 'DEL') await cfg({ type: 'create_node', node: node(refs.replacementId, 125) }, false);
+  }
+  if (p.scenario === 'SCOPE') {
+    if (v === 'project') {
+      projectId = second;
+      selected = foreign;
+    } else if (v === 'chat') selected = other;
+    else account = 'another';
+  }
+  test.projectId = projectId;
+  const reload = async () => {
+    await store.flush();
+    store = new ProjectStore(dir);
+    await store.initialize('demo');
+    start();
+    return snap('reopened');
+  };
+  await reload();
+  if (id === 'R09-QUEUE') {
+    hold = true;
+    const handle = await request('stage', { draft: make([a]) });
+    void request('send', { handle }).catch(e => o.events.push({ error: e.message }));
+    for (let i = 0; i < 120 && !release; i++) await new Promise(r => setTimeout(r, 20));
+    if (!release) throw Error('No running session');
+  }
+  await snap('initial');
+  const status = async cli => {
+    o.status.push({ at: Date.now(), cli, ready });
+    return { available: ready, detail: 'offline' };
+  };
+  const command = async (kind, ...args) => {
+    if (kind === 'load') return project();
+    if (kind === 'dispatch') return cfg(args[0]);
+    if (kind === 'status') return status(args[0]);
+    if (kind === 'generate') {
+      const node = project().nodes.find(n => n.id === args[0]);
+      api.assertMockProviderAvailable(node?.config?.provider);
+      if (api.verifyTextGeneration) await api.verifyTextGeneration(project(), node, status);
+      o.jobs.push({ at: Date.now(), args, config: node.config, edges: project().edges });
+      save();
+      return {};
+    }
+    throw Error('Unknown offline command');
+  };
+  let lastReview, lastSend;
+  const invoke = async req => {
+    const rec = {
+      at: Date.now(),
+      method: req.method,
+      intent: req.intent,
+      request: req.draft?.id ?? req.handle?.id,
+      chat: req.chatId,
+      file: req.attachmentId,
+    };
+    o.ipc.push(rec);
+    try {
+      if (req.method === 'prepareChat') return;
+      if (req.intent === 'restore' && v === 'late') await new Promise(r => setTimeout(r, 260));
+      if (req.intent === 'review') lastReview = req;
+      if (req.intent === 'send' || req.intent === 'confirm') lastSend = req;
+      const result = await hub.invoke(req);
+      if (req.intent === 'confirm' && v === 'afterStage') denied = true;
+      if (req.method === 'listChats') {
+        const chat = result.find(c => c.sessionId === selected);
+        rec.paths = chat.messages.some(m => m.attachments?.some(f => f.path));
+        return [chat];
+      }
+      if (req.intent === 'review') lastReview = { req, result };
+      rec.receipt = result?.digest ?? (typeof result === 'string' ? result : result?.status);
+      if (result?.data) rec.hash = hash(bytes(result));
+      return result;
+    } catch (e) {
+      rec.error = e.message;
+      throw e;
+    }
+  };
+  const attempt = async fn => {
+    try {
+      return { ok: true, result: await fn() };
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  };
+  const guards = async () => {
+    const target = project().nodes.find(n => n.id === 'target');
+    o.guards.push(
+      await attempt(() => api.safeUserCommand({ type: 'create_node', node: { ...target, config: mock } })),
+      await attempt(() => api.safeUserCommand({ type: 'patch_node', id: target.id, patch: { config: mock } })),
+      await attempt(() => command('generate', target.id)),
+    );
+  };
+  return {
+    o,
+    files,
+    scoped,
+    project,
+    refsFor,
+    make,
+    doc,
+    original,
+    snap,
+    corrupt,
+    reload,
+    guards,
+    attempt,
+    other,
+    foreign,
+    primary,
+    chatId,
+    second,
+    setAccount: x => (account = x),
+    setChat: x => (selected = x),
+    setReady: b => (ready = b),
+    deny: () => (denied = true),
+    release: () => {
+      hold = false;
+      release?.();
+    },
+    change: cmd => cfg(cmd, false),
+    replay: () => invoke(lastSend),
+    stale: async mode => {
+      if (!lastReview?.result) return;
+      const { req, result } = lastReview;
+      const payload = {
+        method: 'submission',
+        intent: 'confirm',
+        ...scoped(),
+        handle: result.handle,
+        token: result.token,
+        revision: req.draft.revision,
+        route: req.route,
+      };
+      if (mode === 'scope') payload.projectId = second;
+      if (mode === 'revision') payload.revision++;
+      if (mode === 'intent') payload.route = 'steer';
+      if (mode === 'request') payload.handle = { ...result.handle, id: randomUUID() };
+      o.stale = await attempt(() => invoke(payload));
+    },
+    filePath: i => {
+      const f = files[i],
+        d = fs.mkdtempSync(path.join(dir, 'input-'));
+      const file = path.join(d, f.name);
+      fs.writeFileSync(file, bytes(f));
+      return file;
+    },
+    attach: w => {
+      web = w;
+      emit = true;
+      const listen =
+        fn =>
+        (e, ...args) => {
+          if (e.sender !== web || e.senderFrame !== web.mainFrame) throw Error('Untrusted test window');
+          return fn(...args);
+        };
+      ipcMain.handle('agent:invoke', listen(invoke));
+      ipcMain.handle('sample:command', listen(command));
+    },
+    async close() {
+      if (savedFile && fs.existsSync(savedFile) && !fs.lstatSync(savedFile).isSymbolicLink())
+        fs.chmodSync(savedFile, 0o600);
+      await snap('final');
+      save();
+    },
+  };
+};

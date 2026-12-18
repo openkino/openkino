@@ -1,3 +1,5 @@
+import { materialize, previous } from './phase-b.mjs';
+import { randomUUID } from 'node:crypto';
 import { beforeSubtitleFix } from './desktop.mjs';
 import { build } from 'vite';
 import { buildSync } from 'esbuild';
@@ -10,6 +12,8 @@ const spec = JSON.parse(readFileSync(join(here, 'cases-v1.json')));
 const out = resolve(process.argv[2]);
 mkdirSync(out, { recursive: true });
 symlinkSync(resolve('node_modules'), join(out, 'node_modules'));
+const buildId = randomUUID();
+await materialize(out, spec.fixtures.附件);
 const tool = resolve('.local-data/test-media/bin/ffmpeg');
 const { durationSec } = spec.fixtures.视频;
 const mp4 = join(out, 'clock.mp4'),
@@ -45,8 +49,9 @@ const asset = f => readFileSync(f).toString('base64');
 for (const name of process.argv.slice(3)) {
   const root = join(out, name + '-src');
   mkdirSync(root);
-  const ref =
-    name === 'base'
+  const ref = name.startsWith('previous')
+    ? previous
+    : name === 'base'
       ? spec.diagnosticBaseline
       : name === 'prior'
         ? beforeSubtitleFix
@@ -78,7 +83,7 @@ for (const name of process.argv.slice(3)) {
     configFile: join(root, 'vite.config.ts'),
     cacheDir: join(out, 'cache'),
     logLevel: 'error',
-    define: { __OPENKINO_DISTRIBUTION__: 'true' },
+    define: { __OPENKINO_DISTRIBUTION__: 'true', ...(name.endsWith('-dev') ? { 'import.meta.env.DEV': 'true' } : {}) },
     plugins: [
       {
         name: 'offline',
@@ -97,7 +102,14 @@ for (const name of process.argv.slice(3)) {
     'apps/desktop/main/agent/ipc-hub',
     'packages/shared/domain/domain',
   ];
-  if (name !== 'base') entries.push('apps/desktop/renderer/agent-chat/outbox');
+  if (name !== 'base')
+    entries.push(
+      'apps/desktop/renderer/agent-chat/outbox',
+      'apps/desktop/main/app/renderer-commands',
+      'apps/desktop/main/canvas/storage',
+      'packages/shared/models/text-models',
+      'packages/shared/models/mock-provider',
+    );
   buildSync({
     stdin: { contents: entries.map(f => "export * from './" + f + "'").join('\n'), resolveDir: root, loader: 'ts' },
     platform: 'node',
@@ -105,13 +117,14 @@ for (const name of process.argv.slice(3)) {
     format: 'cjs',
     external: ['electron', 'sharp', 'draco3dgltf', '@anthropic-ai/claude-agent-sdk', 'pdfjs-dist', '@napi-rs/canvas'],
     logLevel: 'error',
-    define: { 'import.meta.env': '{"DEV":false}', __OPENKINO_DISTRIBUTION__: 'true' },
+    define: { 'import.meta.env': JSON.stringify({ DEV: name.endsWith('-dev') }), __OPENKINO_DISTRIBUTION__: 'true' },
     outfile: join(out, name, 'agent.cjs'),
   });
   writeFileSync(
     join(out, name, 'revision.json'),
     JSON.stringify({
       ref,
+      buildId,
       suite: execFileSync('git', ['rev-parse', 'HEAD:scripts/acceptance'], { encoding: 'utf8' }).trim(),
     }),
   );

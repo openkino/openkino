@@ -6,7 +6,7 @@ Use an otherwise idle machine for the paired p95 tests.
 
 ```sh
 out=$(mktemp -d)
-node scripts/acceptance/build.mjs "$out" base head
+node scripts/acceptance/build.mjs "$out" base head head-dev
 node scripts/acceptance/run.mjs "$out" base R01-Z10S R01-D10S R01-MASK R05-500R0H R05-500R1H R10-DRAFTDEL R10-STEER R10-FULL
 node scripts/acceptance/run.mjs "$out" head
 ```
@@ -42,7 +42,7 @@ should reject the short players while accepting the 500px control.
 
 ```sh
 out=$(mktemp -d)
-node scripts/acceptance/build.mjs "$out" base prior head
+node scripts/acceptance/build.mjs "$out" base prior head head-dev
 node scripts/acceptance/run.mjs "$out" prior R05-150R1H R05-150R1S R05-220R1S R05-500R1H
 node scripts/acceptance/run.mjs "$out" head R01-Z10S R05-150R1S R05-220R1S R10-STEER
 ```
@@ -61,3 +61,20 @@ or results across builds. A filtered run cannot sign off an entire stage.
 Cold runs record input completion, state read and capture boundaries on each
 point and a separate renderer-clock.json. Compare with frames.json to locate
 gaps. Intervals without delivered pixels are not evidence of a good frame.
+
+For A+B, use a fresh empty output directory on macOS and build all three
+required artifacts together (include previous and previous-dev for a historical
+B control). The dev bundles only enable the development model menu. All cases
+including desktop IPC variants run serially, using isolated local data and an
+in-process ACP session. No system clipboard contents or original files are used.
+
+```sh
+out=$(mktemp -d)
+node scripts/acceptance/build.mjs "$out" base previous previous-dev head head-dev
+node scripts/acceptance/run.mjs "$out" previous R02-F11 R08-SAME R09-ALL R03-OLDEN R11-CHECK
+node scripts/acceptance/run.mjs "$out" head
+```
+
+The final line runs all 127 cases. Compare buildId and the exact artifact and
+suite digests for every result with batch.json. Each B variant has its own
+ui.json, host.json and captures. Refer to fault.json for negative copies.
