@@ -4,6 +4,12 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 const listeners = new Set<(inset: number) => void>();
+let visible = false;
+const visibilityListeners = new Set<(visible: boolean) => void>();
+ipcRenderer.on('film:visible', (_event, next: boolean) => {
+  visible = next;
+  for (const listener of visibilityListeners) listener(next);
+});
 ipcRenderer.on('film:titlebar-inset', (_event, inset: number) => {
   for (const listener of listeners) listener(inset);
 });
@@ -43,8 +49,13 @@ contextBridge.exposeInMainWorld('openfilmHost', {
   },
   // The top bar's back button: the canvas this edit node sits on shows again (OpenKino 0.1's back-to-canvas).
   back: () => ipcRenderer.send('film:back'),
-  // The project's first frame has painted: the host can now reveal the native view.
+  // The project is mounted. Its first picture needs a visible compositor.
   ready: () => ipcRenderer.send('film:ready'),
+  onPreviewVisibility: (listener: (visible: boolean) => void) => {
+    visibilityListeners.add(listener);
+    listener(visible);
+    return () => visibilityListeners.delete(listener);
+  },
   // The edit node's title names the film (its folder is named by an id); a rename in Studio renames the node.
   title: {
     get: () => ipcRenderer.sendSync('film:title') as string,

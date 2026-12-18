@@ -32,30 +32,32 @@ export function App() {
   /* the address is told by `popstate`, the browser's own and lib/navigate's `go` */
   const [path, setPath] = useState(location.pathname);
 
-  /* the examples and skills, read as Studio opens: a gallery opened later shows them at once */
-  useEffect(() => { sourcesApi.preload(); }, []);
+  /* The desktop preloads just this shell. Only an actual Studio page opens projects. */
+  const warming = path === '/warm';
+  useEffect(() => { if (!warming) sourcesApi.preload(); }, [warming]);
   const id = projectIn(path);
   /* The launcher is usable first. Without a project, warm the board's code for the examples' canvas previews; a
      project's page warms its canvas itself (shell/workbenches), after the edit has loaded. */
-  const home = id == null;
+  const home = id == null && !warming;
   useEffect(() => (home ? afterPaintIdle(() => { void loadCanvas().catch(() => {}); }) : undefined), [home]);
 
   useEffect(() => {
     const onPop = () => setPath(location.pathname);
     window.addEventListener('popstate', onPop);
+    if (warming) return () => window.removeEventListener('popstate', onPop);
     /* `openfilm open` while this page is open: show the project it opened (with tabs, the app says which tab does) */
     const stop = listen('events', (event) => {
       if (event.type !== 'open') return;
       if (tabs) tabs.openRequest(event.to); else go(event.to);
     }, { watch: true });
     return () => { window.removeEventListener('popstate', onPop); stop(); };
-  }, []);
+  }, [warming, tabs]);
 
   /* no project in the address: the one opened last that is still there, else the Projects window (`none`); with
      tabs, the projects (no tab is open) */
   const [none, setNone] = useState(false);
   useEffect(() => {
-    if (id || tabs) return;
+    if (!home || tabs) return;
     let alive = true;
     /* the list not read (refused, or no answer in time): the Projects window, which says so and tries again */
     void within(api.projects(), LIST_WAIT_MS).then((projects) => {
@@ -65,8 +67,9 @@ export function App() {
       else setNone(true);
     }, () => { if (alive) setNone(true); });
     return () => { alive = false; setNone(false); };
-  }, [id]);
+  }, [home, tabs]);
 
+  if (warming) return null;
   const page = id ? <ProjectPage key={id} projectId={id} />
     : tabs ? <Launcher onOpen={openProject} />
     : !none ? <BrandLoadingScreen labelKey="projects.opening" />

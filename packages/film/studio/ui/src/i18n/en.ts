@@ -903,6 +903,8 @@ export const en = {
   project: {
     projects: 'Projects',
     previewStageMount: 'Drawing the first frame',
+    previewTimeout: 'The preview did not respond in time.',
+    previewRetry: 'Retry preview',
     dropOnPicture: 'Drop to put it in the film at the playhead',
     editsUndone: 'A change from outside Studio (your agent saving film.html) undid {n} of your edits.',
     editsUndoneShort: 'Edits undone: {n}',
