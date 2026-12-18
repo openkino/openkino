@@ -1,8 +1,9 @@
 /* global center */
 const { app, BrowserWindow, contentTracing } = require('electron');
+const { assertViewport, viewportOverride, staticFrame } = require('./presentation.cjs');
 const fs = require('node:fs'),
   path = require('node:path');
-const { root, name, dir, test } = JSON.parse(process.env.CASE);
+const { root, name, dir, test, scale, xvfb } = JSON.parse(process.env.CASE);
 app.setActivationPolicy?.('prohibited');
 app.setPath('sessionData', app.getPath('userData'));
 const blocked = [];
@@ -31,7 +32,7 @@ async function runTest() {
     width,
     height,
     useContentSize: true,
-    titleBarStyle: 'hiddenInset',
+    ...(process.platform === 'win32' ? { frame: false } : { titleBarStyle: 'hiddenInset' }),
     backgroundColor: '#080808',
     webPreferences: {
       ...(bench ? { preload: path.join(__dirname, 'phase-b-preload.cjs') } : {}),
@@ -53,8 +54,12 @@ async function runTest() {
   if (!fits()) {
     win.setMinimumSize(width, height);
     win.setContentSize(width, height);
-    if (!fits()) throw Error('Unexpected client area: ' + win.getContentSize().join('x'));
   }
+  const client = win.getContentSize();
+  const override = viewportOverride(process.platform, client, test.viewport, scale);
+  // A hidden X11 window may only present one frame per second even with
+  // backgroundThrottling off. Map on the job's own Xvfb before loading.
+  if (xvfb === true && process.platform === 'linux') win.showInactive();
   const w = win.webContents,
     dbg = w.debugger;
   bench?.attach(w);
@@ -75,6 +80,7 @@ async function runTest() {
   console.log('loading');
   await win.loadFile(path.join(root, name, 'index.html'), { query: { test: JSON.stringify(test) } });
   console.log('loaded');
+  if (override) await c('Emulation.setDeviceMetricsOverride', override);
   await c('Runtime.enable');
   await c('LayerTree.enable');
   await c('Emulation.setFocusEmulationEnabled', { enabled: true });
@@ -83,21 +89,9 @@ async function runTest() {
     // Static UI evidence must include the latest DOM update, even when a
     // software compositor takes longer than the initial input delay. Never
     // wait for a particular pixel result or delay the continuous paint trace.
-    if (afterPaint) {
-      await run(
-        () =>
-          new Promise((resolve, reject) => {
-            const timeout = setTimeout(() => reject(Error('No animation frame for screenshot')), 2000);
-            requestAnimationFrame(() =>
-              requestAnimationFrame(() => {
-                clearTimeout(timeout);
-                resolve(true);
-              }),
-            );
-          }),
-      );
-    }
-    const im = await w.capturePage(rect, { stayHidden: true, stayAwake: true });
+    if (afterPaint) await staticFrame(w, run);
+    const area = rect ?? (override ? { x: 0, y: 0, width, height } : undefined);
+    const im = await w.capturePage(area, { stayHidden: true, stayAwake: true });
     dump(file + '.png', im.toPNG({ scaleFactor: im.getScaleFactors().at(-1) }));
     return im;
   };
@@ -116,19 +110,23 @@ async function runTest() {
     };
     Object.assign(window, { q, qa, rect, center });
     return {
+      visibility: document.visibilityState,
       viewport: [innerWidth, innerHeight],
       dpr: devicePixelRatio,
       locale: document.documentElement.lang,
       canvas: rect('.canvas'),
     };
   });
+  if (xvfb && env.visibility !== 'visible') throw Error('Xvfb window was not mapped');
   Object.assign(env, {
+    client,
     electron: process.versions.electron,
     chrome: process.versions.chrome,
     gpu: app.getGPUFeatureStatus(),
     errors,
   });
   dump('env.json', env);
+  assertViewport(env, test.viewport, scale);
   const mouse = async (type, x, y, buttons = 0) => {
     await c('Input.dispatchMouseEvent', {
       type,

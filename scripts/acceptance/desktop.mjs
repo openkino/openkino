@@ -13,6 +13,7 @@ export function desktop(root, name, dir, item, extras = {}) {
   const { locale, viewportCssPx: viewport, dpr } = spec.environment;
   const { id, params, fixture } = item;
   const test = { id, params, fixture: spec.fixtures[fixture], locale, viewport, ...extras };
+  const scale = params.dpr ?? dpr;
   mkdirSync(dir, { recursive: true });
   const profile = mkdtempSync(join(tmpdir(), 'kino-window-'));
   const log = openSync(join(dir, 'electron.log'), 'w');
@@ -23,20 +24,21 @@ export function desktop(root, name, dir, item, extras = {}) {
         '--user-data-dir=' + profile,
         '--disable-background-networking',
         '--no-first-run',
-        '--force-device-scale-factor=' + (params.dpr ?? dpr),
+        '--force-device-scale-factor=' + scale,
         fileURLToPath(new URL('window.cjs', import.meta.url)),
       ],
       {
         env: {
           ...desktopEnvironment(profile),
-          CASE: JSON.stringify({ root, name, dir, test }),
+          // Only the hosted Linux job has a private, mapped Xvfb display.
+          CASE: JSON.stringify({ root, name, dir, test, scale, xvfb: process.platform === 'linux' }),
         },
         stdio: ['ignore', log, log],
         timeout: 100000,
       },
     );
     if (r.error) throw r.error;
-    if (r.status !== 0) throw Error('Electron failed ' + dir);
+    if (r.status !== 0) throw Error('Electron failed ' + dir + ' (exit ' + (r.signal || r.status) + ')');
   } finally {
     closeSync(log);
     rmSync(profile, { recursive: true, force: true, maxRetries: 4 });
