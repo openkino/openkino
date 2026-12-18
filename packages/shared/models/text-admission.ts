@@ -41,13 +41,16 @@ export function textAdmission(
             : !prompt.trim() && !references.some(r => r.text?.trim())
               ? 'empty'
               : 'ready';
-  const action = code === 'media' ? 'manage' : code === 'empty' ? 'edit' : code === 'ready' ? 'none' : 'choose';
+  // A retired configuration and incompatible media can coexist. Every
+  // replacement text model is blocked until the user resolves the media.
+  const manage = code === 'media' || ((code === 'legacy' || code === 'unknown') && conflicts.length > 0);
+  const action = manage ? 'manage' : code === 'empty' ? 'edit' : code === 'ready' ? 'none' : 'choose';
   return {
     cli,
     code,
     conflicts,
     action,
-    message: textReason(code, locale),
+    message: textReason(manage ? 'media' : code, locale),
     selectable: code === 'ready' || code === 'empty',
     canSubmit: code === 'ready',
   };
