@@ -79,6 +79,7 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
         preview: !!q('.media-preview'),
         fullscreen: !!q('.media-preview.is-fullscreen'),
         captures: mock.captures,
+        history: mock.history,
       };
     });
     log.push({ tag, ...data });
@@ -147,12 +148,9 @@ module.exports = async ({ test, run, wait, png, dump, click, move, down, up, key
     return;
   }
   if (id === 'R05-DEL') {
-    for (const [tag, used] of [
-      ['remove', false],
-      ['undo', true],
-      ['redo', false],
-    ]) {
-      await run(used => mock.toggle(used), used);
+    for (const tag of ['remove', 'undo', 'redo']) {
+      if (tag === 'remove') await run(() => mock.removeSource());
+      else await key('z', 90, tag === 'undo' ? 4 : 12);
       await wait(180);
       await take(tag);
     }

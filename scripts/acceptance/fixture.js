@@ -159,9 +159,14 @@ let onAgent,
 window.mock = {
   p,
   chat,
-  toggle(used) {
+  history: [],
+  past: [],
+  future: [],
+  removeSource() {
+    mock.history.push('remove');
+    mock.past.push(p.nodes[1].edit.sources);
     p.revision++;
-    p.nodes[1].edit.sources = used ? ['source'] : [];
+    p.nodes[1].edit.sources = [];
     for (const notify of listeners) notify(structuredClone(p));
   },
   stream: () => {
@@ -217,7 +222,18 @@ window.studio = new Proxy(
       snapshotUrl: picture(33),
     }),
     snapshotCanvasHtmlCard: async () => ({ url: picture(33) }),
-    dispatch: async () => structuredClone(p),
+    dispatch: async ({ type }) => {
+      if (id === 'R05-DEL' && (type === 'undo' || type === 'redo')) {
+        const [source, target] = type === 'undo' ? [mock.past, mock.future] : [mock.future, mock.past];
+        const previous = source.pop();
+        if (!previous) throw Error('No prior edit');
+        target.push(p.nodes[1].edit.sources);
+        p.nodes[1].edit.sources = previous;
+        mock.history.push(type);
+        p.revision++;
+      }
+      return structuredClone(p);
+    },
   },
   {
     get(t, k) {

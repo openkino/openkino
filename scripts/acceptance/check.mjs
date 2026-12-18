@@ -192,7 +192,11 @@ export function checkVideo(item, log) {
       same(
         log.map(x => !!x.chip),
         [true, false, true, false],
-      ),
+      ) &&
+        same(end.history, ['remove', 'undo', 'redo']) &&
+        ['undo', 'redo'].every(tag =>
+          get(tag).events.some(e => e.trusted && e.e === 'keydown' && e.key.toLowerCase() === 'z'),
+        ),
       'relation history',
     );
   else if (id === 'R05-CLOSE')
@@ -279,6 +283,7 @@ export function checkPaint(item, dir) {
       .map((t, i) => t - times[i])
       .sort((a, b) => a - b);
     check(times.at(-1) - times[0] > 9900 && new Set(camera).size > 100, 'pan path');
+    check(dt.length > 0 && dt.every(t => t > 0) && times.length === camera.length, 'pan timestamps');
     p95 = dt[Math.ceil(dt.length * 0.95) - 1];
   } else {
     const verify = (m, raw) => {

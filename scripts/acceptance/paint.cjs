@@ -146,7 +146,9 @@ module.exports = async ({ test, run, c, w, wait, png, dump, dir, contentTracing,
         c('Input.dispatchMouseEvent', { type, button: 'middle', buttons: type === 'mouseReleased' ? 0 : 4, x, y });
       await dispatch('mousePressed', 450, 400);
       await run(() => {
-        window.pan = { times: [], camera: [] };
+        // A queued warm-up callback must never append to the next measurement.
+        const pan = { times: [], camera: [] };
+        window.pan = pan;
 
         function step(t) {
           if (!pan.stop) {
