@@ -300,6 +300,33 @@ for (const mode of process.argv.length > 2 ? process.argv.slice(2) : cases) {
         assert(await lineFits(), 'the character counter must leave the input usable');
         assert.deepEqual((await get()).v, after.v);
         assert.deepEqual(await page.evaluate(async () => (await window.studio.loadProject()).tasks), []);
+        // After changing sides, the minimap must use the same origin for painting
+        // and pointer input. A single CSS pixel here can span many world units.
+        const pin = page.locator('svg.minimap [data-minimap-node-id]').first();
+        const target = await pin.evaluate(rect => {
+          const box = rect.getBoundingClientRect();
+          const x = Math.round(box.left + box.width / 2);
+          const y = Math.round(box.top + box.height / 2);
+          const world = new DOMPoint(x, y).matrixTransform(rect.getScreenCTM().inverse());
+          return { x, y, worldX: world.x, worldY: world.y };
+        });
+        await page.mouse.click(target.x, target.y);
+        await page.waitForFunction(
+          ({ worldX, worldY }) => {
+            const camera = document.querySelector('[data-canvas-world]');
+            const canvas = camera.closest('[data-testid=canvas]');
+            const point = new DOMPoint(worldX, worldY).matrixTransform(
+              new DOMMatrix(getComputedStyle(camera).transform),
+            );
+            return Math.abs(point.x - canvas.clientWidth / 2) <= 1 && Math.abs(point.y - canvas.clientHeight / 2) <= 1;
+          },
+          target,
+          { timeout: 5000 },
+        );
+        const navigated = await get();
+        assert.equal(navigated.v.zoom, after.v.zoom);
+        assert(Math.abs(target.worldX * navigated.v.zoom + navigated.v.x - navigated.b.width / 2) <= 1);
+        assert(Math.abs(target.worldY * navigated.v.zoom + navigated.v.y - navigated.b.height / 2) <= 1);
       }
       if (mode === 'late') {
         assert.equal(added.visible, false);

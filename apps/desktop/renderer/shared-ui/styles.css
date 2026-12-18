@@ -508,7 +508,9 @@ p {
   left: calc(var(--canvas-toolbar-width) + 12px);
   bottom: 46px;
   background: var(--ok-card);
-  border: 1px solid var(--ok-border-subtle);
+  /* Keep the SVG origin aligned with the pointer coordinates at every zoom. */
+  outline: 1px solid var(--ok-border-subtle);
+  outline-offset: -1px;
   border-radius: 12px;
   z-index: 20;
   cursor: crosshair;
