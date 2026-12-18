@@ -85,6 +85,19 @@ jobs:
         with:
           name: synthetic-${{ env.ACCEPTANCE_BATCH }}
           path: ${{ runner.temp }}/shared
+      - name: Use the hosted Chrome sandbox for Electron
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -eu
+          # Use the runner-installed helper. Never elevate a binary from the checkout.
+          helper=/opt/google/chrome/chrome-sandbox
+          test -f "$helper"
+          test "$(stat -Lc '%u:%a' "$helper")" = '0:4755'
+          dist="$(dirname "$(node -p 'require("electron")')")"
+          [[ "$(realpath "$dist")" == "$GITHUB_WORKSPACE/node_modules/"* ]]
+          ln -sfnT "$helper" "$dist/chrome-sandbox"
+          test "$dist/chrome-sandbox" -ef "$helper"
       - if: runner.os == 'Linux'
         env:
           ACCEPTANCE_MEDIA: ${{ runner.temp }}/shared
