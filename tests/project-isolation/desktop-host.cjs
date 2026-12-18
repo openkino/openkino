@@ -177,6 +177,7 @@ const entry = path.resolve('dist-electron', randomUUID() + '.cjs');
 const observer = `
 globalThis.installRoutingObserver({OpenkinoMediaClient,PlatformService:typeof PlatformService==="undefined"?undefined:PlatformService,ProjectTurn:typeof ProjectTurn==="undefined"?undefined:ProjectTurn,GenerationService,ApprovalBridge,AcpRuntime, ProjectStore, ChatStore, CanvasAgentTools,
   fingerprint:(pid,id)=>generationFingerprint(store.get(pid),id),edits:()=>editNodes,studio:()=>filmHost,editor:()=>videoEditor, jobs:()=>jobs,store:()=>store, chats:()=>agentChatService, windows, externalGrants,
+  setTextProbe: fn => { localTextStatus=fn },
   observeControl: wrap => { createDesktopControl=wrap(createDesktopControl) }});
 `;
 globalThis.installRoutingObserver = ({
@@ -198,6 +199,7 @@ globalThis.installRoutingObserver = ({
   chats,
   windows,
   externalGrants,
+  setTextProbe,
   observeControl,
 }) => {
   const holds = new Map();
@@ -279,8 +281,15 @@ globalThis.installRoutingObserver = ({
       return -1;
     };
   }
-  // Substitute only the model adapter. Native admission, job ownership,
-  // persistence, input and result checks are exercised on the real service.
+  // The offline adapters live in this process, not on the host's PATH.
+  // Model their availability at discovery so admission, job ownership,
+  // persistence, input and result checks still run on the real service.
+  if (process.env.OPENKINO_TEST_LEGACY !== '1') {
+    setTextProbe(async cli => ({
+      available: cli === 'codex' || cli === 'claude',
+      detail: 'Offline project isolation fixture',
+    }));
+  }
   const fakeTextAdapter = model => ({
     cli: model === 'local/claude/text' ? 'claude' : 'codex',
     async run(request) {
