@@ -85,6 +85,17 @@ jobs:
         run: node --use-env-proxy node_modules/electron/install.js
       - name: Offline Electron project switching and pause
         run: node tests/project-isolation/ci.mjs desktop darwin ${{ matrix.arch }}
+      - name: Canvas insertion, keyboard and batch recovery
+        env:
+          OPENKINO_CANVAS_SCREENSHOTS: "1"
+        run: node tests/project-isolation/ci.mjs canvas darwin ${{ matrix.arch }}
+      - name: Keep synthetic canvas screenshots for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: canvas-macos-${{ matrix.arch }}
+          path: tmp/canvas-screens/*.png
+          if-no-files-found: error
+          retention-days: 7
 
   # Deliberately starts with no caches or prebuilt release assets: this job
   # exercises the documented from-source setup on an Apple Silicon runner,
@@ -149,3 +160,5 @@ jobs:
         run: node --use-env-proxy node_modules/electron/install.js
       - name: Offline Electron project switching and pause
         run: node tests/project-isolation/ci.mjs desktop win32 x64
+      - name: Canvas insertion, keyboard and batch recovery
+        run: node tests/project-isolation/ci.mjs canvas win32 x64

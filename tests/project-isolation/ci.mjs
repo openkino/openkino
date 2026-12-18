@@ -149,6 +149,17 @@ async function native(target) {
   }
 }
 
+function checkExits(runtime, cleanup, version) {
+  assert.deepEqual(
+    cleanup.map(r => r.pid),
+    runtime.map(r => r.pid),
+  );
+  for (const { pid } of runtime) assert.ok(Number.isInteger(pid) && pid > 0);
+  for (const r of runtime)
+    assert.deepEqual(r, { pid: r.pid, platform: process.platform, arch: process.arch, version, packaged: false });
+  for (const r of cleanup) assert.deepEqual(r, { pid: r.pid, code: 0, signal: null, forced: false });
+}
+
 export function checkDesktop(lines, expected, version) {
   const runtime = lines.filter(e => e.runtime).map(e => e.runtime);
   const cleanup = lines.filter(e => e.cleanup).map(e => e.cleanup);
@@ -162,14 +173,7 @@ export function checkDesktop(lines, expected, version) {
     runtime.map(e => e.pid),
     pids,
   );
-  assert.deepEqual(
-    cleanup.map(e => e.pid),
-    pids,
-  );
-  for (const { pid } of runtime) assert.ok(Number.isInteger(pid) && pid > 0);
-  for (const r of runtime)
-    assert.deepEqual(r, { pid: r.pid, platform: process.platform, arch: process.arch, version, packaged: false });
-  for (const r of cleanup) assert.deepEqual(r, { pid: r.pid, code: 0, signal: null, forced: false });
+  checkExits(runtime, cleanup, version);
   for (const e of records) {
     assert.deepEqual(e.global, overall.globalExpect);
     console.log(
@@ -186,9 +190,8 @@ export function checkDesktop(lines, expected, version) {
   console.log('Electron', version, process.arch, 'clean exits', pids.length);
 }
 
-async function desktop() {
+async function desktop(canvas = false) {
   assert.ok(['darwin', 'win32'].includes(process.platform));
-  const version = (await read('package.json')).devDependencies.electron;
   const dest = path.resolve('release/node-runtime', path.basename(node));
   await fs.mkdir(path.dirname(dest), { recursive: true });
   try {
@@ -199,6 +202,67 @@ async function desktop() {
       (await fs.readFile(node)).equals(await fs.readFile(dest)),
       'Use a clean checkout for the test Node runtime',
     );
+  }
+  const version = (await read('package.json')).devDependencies.electron;
+  if (canvas) {
+    const suites = [
+      [
+        'canvas-placement',
+        [
+          'double',
+          'right',
+          'sticky',
+          'reduced',
+          'keyboard',
+          'toolbar',
+          'upperFirst',
+          'lowerFirst',
+          'overlay',
+          'agent',
+          'explicit',
+          'late',
+          'bottom',
+          'narrow',
+          'interrupted',
+          'modal',
+          'duplicate',
+        ],
+        1,
+      ],
+      ['canvas-slots', ['slots-2', 'slots-1', 'slots-3', 'slots-123'], 3],
+    ];
+    for (const [name, expected, launches] of suites) {
+      const data = execFileSync(node, [directory + '/' + name + '.mjs'], {
+        encoding: 'utf8',
+        maxBuffer: 16 * 1024 * 1024,
+        stdio: ['ignore', 'pipe', 'inherit'],
+        env: { ...process.env, OPENKINO_TEST_EVIDENCE: '1' },
+      });
+      const lines = data
+        .trim()
+        .split(/\r?\n/)
+        .map(row => JSON.parse(row));
+      const passed = lines.filter(row => row.passed).map(row => row.passed);
+      assert.deepEqual(passed, expected);
+      const runtimes = lines.filter(row => row.runtime).map(row => row.runtime);
+      assert.equal(runtimes.length, launches * expected.length);
+      checkExits(
+        runtimes,
+        lines.filter(row => row.cleanup).map(row => row.cleanup),
+        version,
+      );
+      console.log(
+        JSON.stringify({
+          name,
+          passed,
+          launches: runtimes.length,
+          version,
+          platform: process.platform,
+          arch: process.arch,
+        }),
+      );
+    }
+    return;
   }
   const execute = (name, ids, expected) => {
     const data = execFileSync(node, [directory + '/' + name + '-desktop.mjs', ...ids], {
@@ -232,5 +296,6 @@ if (import.meta.main) {
   if (mode === 'services') await services();
   else if (mode === 'native') await native(target);
   else if (mode === 'desktop') await desktop();
-  else assert.fail('Expected services, native or desktop');
+  else if (mode === 'canvas') await desktop(true);
+  else assert.fail('Expected services, native, desktop or canvas');
 }
