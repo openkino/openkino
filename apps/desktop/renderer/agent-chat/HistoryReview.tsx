@@ -47,19 +47,18 @@ export type Recovery = {
   removedAttachmentIds: string[];
 };
 export interface Review {
+  nodeNames: ReadonlyMap<string, string>;
   ticket: ReviewTicket;
   draft: AgentDraft;
 }
 export function HistoryReview({
   review,
   title,
-  nodes,
   cancel,
   confirm,
 }: {
   review: Review;
   title: string;
-  nodes: readonly { id: string; title: string }[];
   cancel: () => void;
   confirm: () => void;
 }) {
@@ -108,8 +107,7 @@ export function HistoryReview({
       <p className='agent-review-text'>{draft.text}</p>
       {draft.references?.map(ref => (
         <div key={ref.nodeId} data-review-ref>
-          {zh ? '节点' : 'Node'} ·{' '}
-          {referenceLabel(draft.draft, ref.nodeId, nodes.find(n => n.id === ref.nodeId)?.title, zh)}
+          {zh ? '节点' : 'Node'} · {referenceLabel(draft.draft, ref.nodeId, review.nodeNames.get(ref.nodeId), zh)}
         </div>
       ))}
       {draft.attachments?.map((file, i) => {

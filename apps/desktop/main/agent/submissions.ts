@@ -88,8 +88,9 @@ export class AgentSubmissions {
     const project = this.access.project?.(projectId);
     return refs.map(({ nodeId, role }) => {
       const node = project?.nodes.find(n => n.id === nodeId);
-      if (!node || project?.id !== projectId || this.access.canRead?.(projectId, nodeId) === false)
-        throw unavailable(nodeId);
+      if (!node || project?.id !== projectId) throw unavailable(nodeId);
+      if (this.access.canRead?.(projectId, nodeId) === false)
+        throw new Error('Reference access denied: ' + nodeId + '.');
       return { nodeId, role, revision: digest(node) };
     });
   }

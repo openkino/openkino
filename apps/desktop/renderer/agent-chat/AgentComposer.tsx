@@ -452,7 +452,13 @@ export function AgentComposer({
       }
     }
     const failed = refs.filter(r => String(error).includes(': ' + r.nodeId + '.'));
-    if (failed.length) setRecovery(r => r && { ...r, missing: [...r.missing, ...failed.map(x => x.nodeId)] });
+    if (failed.length) {
+      const ids = failed.map(x => x.nodeId);
+      const denied = String(error).includes('Reference access denied:');
+      setRecovery(
+        r => r && { ...r, missing: [...r.missing, ...ids], denied: denied ? [...r.denied, ...ids] : r.denied },
+      );
+    }
   };
   const beginReview = async (message: string) => {
     if (!recovery || pending.current || review) return;
@@ -482,7 +488,12 @@ export function AgentComposer({
         return;
       }
       ticketRef.current = ticket;
-      setReview({ ticket, draft });
+      // Keep the labels shown for this ticket fixed even if the live
+      // project changes. The host revalidates access and versions at confirm.
+      const nodeNames = new Map(
+        accessible.nodes.filter(n => refs.some(r => r.nodeId === n.id)).map(n => [n.id, n.title]),
+      );
+      setReview({ ticket, draft, nodeNames });
     } catch (e) {
       if (alive.current) failReview(e);
     } finally {
@@ -724,7 +735,6 @@ export function AgentComposer({
               ' · ' +
               state.sessionId.slice(-8)
             }
-            nodes={accessible.nodes}
             review={review}
             cancel={cancelReview}
             confirm={() => void confirm()}

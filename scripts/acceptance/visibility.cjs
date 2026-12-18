@@ -87,6 +87,7 @@ exports.inspect = async ({ test: { id, params: p, viewport }, dump, run }, tag, 
   ) {
     if (tag !== 'after' || id === 'R09-RACE') area = '.openkino-agent-composer';
   }
+  if (tag === 'revoked') area = '[data-testid=agent-review]';
   if (/^R09-(REPAIR|REPLACE|OLD)$/.test(id) && ['review', 'firstReview'].includes(tag))
     area = '[data-testid=agent-review]';
   if (/^R03-|^R11-CHECK/.test(id) && ['opened', 'return', 'undo', 'problems'].includes(tag)) area = '.node-composer';

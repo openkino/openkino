@@ -120,6 +120,17 @@ export function checkVisible({ item: { id, params: p }, v, at, check, init, refs
   };
   if (p.status) files('broken', [0, 1], reason, false);
   if (s === 'RACE') {
+    if (v === 'node') {
+      const changed = at('revoked').detail,
+        panel = at('after').detail;
+      check(changed && !changed.secret && at('revoked').review === at('review').review, 'immutable confirmation');
+      const ref = panel?.lines[1];
+      visible(ref, 'denied after review');
+      check(
+        ref?.text.includes(refs.sameLabel) && ref.text.includes('无权读取') && !panel.secret,
+        'private label after review',
+      );
+    }
     if (v === 'delete' || v === 'deny') files('after', [0, 1], v === 'delete' ? '删除' : '撤权', true);
     return;
   }

@@ -88,7 +88,12 @@ module.exports = async ({ test, bench, c, press, keyboard, run, wait, key, take,
     await take('unconfirmed');
   } else {
     if (v === 'deny' || v === 'delete') await bench.corrupt(v);
-    if (v === 'node') bench.deny();
+    if (v === 'node') {
+      bench.deny();
+      await bench.change({ type: 'patch_node', id: test.refs.nodeIds[0], patch: { title: 'Restricted live title' } });
+      await run('mock.refresh()');
+      await take('revoked');
+    }
     if (s === 'DOUBLE') {
       if (await exists(ok)) {
         const [x, y] = await run(s => center(q(s)), ok);
