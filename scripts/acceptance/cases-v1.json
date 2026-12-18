@@ -1,0 +1,5289 @@
+{
+  "version": "1.0",
+  "product": "OpenKino Desktop",
+  "diagnosticBaseline": "672f18f35364e692f24320a85cfc9372e69cda7a",
+  "kind": "test-design",
+  "date": "2026-12-18",
+  "executionStatus": "not_run",
+  "detectorControls": [
+    {
+      "parentId": "R01-MASK",
+      "fault": "保持布局数据正确，仅清掉半行像素",
+      "mustDetect": "像素检查报告具体区域与帧号",
+      "expected": "reject",
+      "scope": "each_merge"
+    },
+    {
+      "parentId": "R02-F11",
+      "fault": "让两张同名图共用第一张的预览",
+      "mustDetect": "第二张预览内容校验失败，文件名相同也能检出",
+      "expected": "reject",
+      "scope": "each_merge"
+    },
+    {
+      "parentId": "R03-OLDEN",
+      "fault": "打开旧节点即写回默认配置",
+      "mustDetect": "出现未经确认的写入，迁移测试失败",
+      "expected": "reject",
+      "scope": "each_merge"
+    },
+    {
+      "parentId": "R04-R14A",
+      "fault": "送达边缘事件后停止平移，保留完整选框",
+      "mustDetect": "相机不动且第 19 个目标未选中",
+      "expected": "reject",
+      "scope": "each_merge"
+    },
+    {
+      "parentId": "R05-500R1H",
+      "fault": "保留播放按钮，在其上叠一层可点击的透明标签",
+      "mustDetect": "点击目标错误，媒体时钟未推进或错误定位剪辑",
+      "expected": "reject",
+      "scope": "each_merge"
+    },
+    {
+      "parentId": "R06-D1650C",
+      "fault": "只在中间一帧展开旧失败记录",
+      "mustDetect": "旧轮曝光次数大于零，终态收起仍判失败",
+      "expected": "reject",
+      "scope": "each_merge"
+    },
+    {
+      "parentId": "R07-NLU",
+      "fault": "上翻时强制滚动到底",
+      "mustDetect": "首个可见消息 ID 或偏移不符",
+      "expected": "reject",
+      "scope": "each_merge"
+    },
+    {
+      "parentId": "R08-SAME",
+      "fault": "只交换两个同名节点的定位目标",
+      "mustDetect": "实际定位 ID 不符，显示文字相同也失败",
+      "expected": "reject",
+      "scope": "each_merge"
+    },
+    {
+      "parentId": "R09-ENTER",
+      "fault": "恢复后将重复 Enter 直接交给发送入口",
+      "mustDetect": "明确确认前的请求或入队数量大于零",
+      "expected": "reject",
+      "scope": "each_merge"
+    },
+    {
+      "parentId": "R10-STEER",
+      "fault": "保留本地引用卡片，移除适配器请求中的节点上下文",
+      "mustDetect": "下游缺少 B 的 ID，界面正常也失败",
+      "expected": "reject",
+      "scope": "each_merge"
+    },
+    {
+      "parentId": "R11-CHECK",
+      "fault": "保留检查按钮，取消实际面板渲染",
+      "mustDetect": "点击以后无可见面板或焦点没有落到冲突项",
+      "expected": "reject",
+      "scope": "each_merge"
+    }
+  ],
+  "mergePolicy": {
+    "suite": "all",
+    "scope": "every_merge_candidate",
+    "includeExistingRequiredSuites": true,
+    "requiredCaseCount": 239,
+    "requiredIds": [
+      "R01-Z5S",
+      "R01-Z5M",
+      "R01-D5S",
+      "R01-D5M",
+      "R01-Z10S",
+      "R01-Z10M",
+      "R01-D10S",
+      "R01-D10M",
+      "R01-PAN1",
+      "R01-PAN2",
+      "R01-MASK",
+      "R01-FOCUS",
+      "R02-F11",
+      "R02-F12",
+      "R02-F13",
+      "R02-F21",
+      "R02-F22",
+      "R02-F23",
+      "R02-F31",
+      "R02-F32",
+      "R02-F33",
+      "R02-MISS",
+      "R02-BAD",
+      "R02-SWAP",
+      "R02-DENY",
+      "R02-CHAT",
+      "R02-PROJ",
+      "R02-FILE",
+      "R02-USER",
+      "R02-MIME",
+      "R02-LAZY",
+      "R03-OLDZH",
+      "R03-OLDEN",
+      "R03-EMPTYZH",
+      "R03-EMPTYEN",
+      "R03-UNKZH",
+      "R03-UNKEN",
+      "R03-VALIDZH",
+      "R03-VALIDEN",
+      "R03-DEVZH",
+      "R03-DEVEN",
+      "R03-OK",
+      "R03-NO",
+      "R03-ERR",
+      "R03-CON",
+      "R03-GUARD",
+      "R04-L14A",
+      "R04-L14C",
+      "R04-L100A",
+      "R04-L100C",
+      "R04-L150A",
+      "R04-L150C",
+      "R04-R14A",
+      "R04-R14C",
+      "R04-R100A",
+      "R04-R100C",
+      "R04-R150A",
+      "R04-R150C",
+      "R04-T14A",
+      "R04-T14C",
+      "R04-T100A",
+      "R04-T100C",
+      "R04-T150A",
+      "R04-T150C",
+      "R04-B14A",
+      "R04-B14C",
+      "R04-B100A",
+      "R04-B100C",
+      "R04-B150A",
+      "R04-B150C",
+      "R04-LT14A",
+      "R04-LT14C",
+      "R04-LT100A",
+      "R04-LT100C",
+      "R04-LT150A",
+      "R04-LT150C",
+      "R04-RT14A",
+      "R04-RT14C",
+      "R04-RT100A",
+      "R04-RT100C",
+      "R04-RT150A",
+      "R04-RT150C",
+      "R04-LB14A",
+      "R04-LB14C",
+      "R04-LB100A",
+      "R04-LB100C",
+      "R04-LB150A",
+      "R04-LB150C",
+      "R04-RB14A",
+      "R04-RB14C",
+      "R04-RB100A",
+      "R04-RB100C",
+      "R04-RB150A",
+      "R04-RB150C",
+      "R04-ESC",
+      "R04-CANCEL",
+      "R04-LOSE",
+      "R04-BLUR",
+      "R04-SWITCH",
+      "R04-UNMOUNT",
+      "R04-REV",
+      "R04-SHIFT",
+      "R04-OUT",
+      "R04-LONG",
+      "R04-PAN",
+      "R04-RATE",
+      "R04-POS",
+      "R05-500R0S",
+      "R05-500R0H",
+      "R05-500R1S",
+      "R05-500R1H",
+      "R05-500R2S",
+      "R05-500R2H",
+      "R05-220R0S",
+      "R05-220R0H",
+      "R05-220R1S",
+      "R05-220R1H",
+      "R05-220R2S",
+      "R05-220R2H",
+      "R05-150R0S",
+      "R05-150R0H",
+      "R05-150R1S",
+      "R05-150R1H",
+      "R05-150R2S",
+      "R05-150R2H",
+      "R05-ONE",
+      "R05-TWO",
+      "R05-CLOSE",
+      "R05-DEL",
+      "R05-VID",
+      "R05-TAB",
+      "R06-D0O",
+      "R06-D0C",
+      "R06-D120O",
+      "R06-D120C",
+      "R06-D1650O",
+      "R06-D1650C",
+      "R06-D5000O",
+      "R06-D5000C",
+      "R06-AUTH",
+      "R06-STOP",
+      "R06-ORDER",
+      "R06-APP",
+      "R06-QUEUE",
+      "R06-SWITCH",
+      "R07-NLF",
+      "R07-IMGF",
+      "R07-WF",
+      "R07-SF",
+      "R07-IMEF",
+      "R07-BTNF",
+      "R07-NLU",
+      "R07-IMGU",
+      "R07-WU",
+      "R07-SU",
+      "R07-IMEU",
+      "R07-BTNU",
+      "R07-RACE",
+      "R08-ONE",
+      "R08-MANY",
+      "R08-SAME",
+      "R08-REPEAT",
+      "R08-RENAME",
+      "R08-DEL",
+      "R08-UNDO",
+      "R08-LEGACY",
+      "R08-TEXT",
+      "R09-ALL",
+      "R09-ENTER",
+      "R09-BACK",
+      "R09-MISS",
+      "R09-REF",
+      "R09-REPAIR",
+      "R09-REPLACE",
+      "R09-RACE",
+      "R09-EDIT",
+      "R09-DOUBLE",
+      "R09-IME",
+      "R09-REOPEN",
+      "R09-SCOPE",
+      "R09-OLD",
+      "R09-QUEUE",
+      "R10-DRAFTDEL",
+      "R10-DRAFTAUTH",
+      "R10-DRAFTFILE",
+      "R10-QUEUEDEL",
+      "R10-QUEUEAUTH",
+      "R10-QUEUEFILE",
+      "R10-SENDDEL",
+      "R10-SENDAUTH",
+      "R10-SENDFILE",
+      "R10-FULL",
+      "R10-STEER",
+      "R10-PLAIN",
+      "R10-MEDIA",
+      "R10-CHANGE",
+      "R10-UNKNOWN",
+      "R10-REPAIR",
+      "R10-MULTI",
+      "R11-COT",
+      "R11-COI",
+      "R11-COM",
+      "R11-CON",
+      "R11-CLT",
+      "R11-CLI",
+      "R11-CLM",
+      "R11-CLN",
+      "R11-XT",
+      "R11-XI",
+      "R11-XM",
+      "R11-XN",
+      "R11-CHECK",
+      "R11-CANCEL",
+      "R11-FIX",
+      "R11-STALE",
+      "X01-BUSY",
+      "X01-PLAY",
+      "X01-SEND",
+      "X01-LEGACY",
+      "X01-SWITCH",
+      "X01-PACK",
+      "X02-MISS",
+      "X02-DUP",
+      "X02-SKIP",
+      "X02-TIME",
+      "X02-CANCEL",
+      "X02-ERR",
+      "X02-INFRA",
+      "X02-BASE",
+      "X02-HEAD",
+      "X02-HASH",
+      "X02-LOG",
+      "X02-EMPTY",
+      "X02-GREEN",
+      "X02-WEAK",
+      "X02-OTHER",
+      "X02-CHG",
+      "X02-REPLAY",
+      "X02-OK"
+    ],
+    "allowSkipped": false,
+    "allowPartialRetry": false,
+    "requireSameCandidate": true,
+    "requireEvidence": true,
+    "allowSoftwareGpuFallback": false
+  },
+  "environment": {
+    "isolatedProfile": true,
+    "network": "offline",
+    "billing": false,
+    "projectCount": 2,
+    "seed": 1218,
+    "locale": "zh-CN",
+    "viewportCssPx": [1512, 949],
+    "dpr": 2,
+    "exceptPorts": [5178],
+    "desktop": "macOS arm64 + candidate Electron",
+    "runAllNestedVariants": true
+  },
+  "fixtures": {
+    "绘制": {
+      "groupWorldRect": [-5200, -3850, 9800, 16000],
+      "cameraAt100": [-3870, -2736, 1],
+      "pivotCssPx": [430, 304],
+      "messageCount": 14,
+      "stepsTo10": 25,
+      "phaseSamples": {
+        "idle": 30,
+        "focus": 10,
+        "typing": 28,
+        "composition": 16,
+        "enter": 8,
+        "canvas": 16,
+        "stream": 22,
+        "combined": 32,
+        "endIdle": 12
+      },
+      "pixels": {
+        "maxMissingInkFraction": 0.05,
+        "maxMissingLineFraction": 0.1,
+        "allowEmptyExpectedZone": false
+      },
+      "p95PanRatio": 1.1
+    },
+    "选区": {
+      "startCssPx": [260, 200],
+      "rightEndCssPx": [1122, 710],
+      "canvasCssPx": [0, 46, 1127, 903],
+      "camera": [0, 0, 0.14],
+      "grid": [6, 3],
+      "targetCssPx": [1190, 389],
+      "countAtEdge": 18,
+      "minCountAtHold": 19,
+      "edgeBandPx": 32,
+      "speedCapPxPerSec": 720,
+      "dtCapMs": 32,
+      "anchorErrorCssMax": 1
+    },
+    "视频": {
+      "durationSec": 15,
+      "codec": "H.264",
+      "playWaitMs": 2000,
+      "minimumTimeIncreaseSec": 0.3,
+      "pauseWaitMs": 500,
+      "maxPauseDriftSec": 0.05,
+      "overlapCssPx2": 0
+    },
+    "附件": {
+      "sameNames": ["image.png", "image.png"],
+      "colors": ["#A41E39", "#1558A3"],
+      "sizePx": [64, 64],
+      "assertByteHashes": true,
+      "storage": "temp",
+      "cacheLimitMiB": 64
+    },
+    "模型": {
+      "provider": "mock",
+      "cli": "fake-ready",
+      "persist": true,
+      "liveGeneration": false
+    },
+    "轮次": {
+      "oldFailureCount": 2,
+      "oldDurationSec": 192,
+      "latencyMs": [0, 120, 1650, 5000],
+      "oldToolReruns": 0
+    },
+    "滚动": {
+      "epsilonCssPx": 2,
+      "settleFrames": 2,
+      "baseScrollHeight": 2301,
+      "baseViewportHeight": 726,
+      "deltaHeightPx": 61
+    },
+    "引用": {
+      "sameLabel": "示例",
+      "nodeIds": ["A", "B"],
+      "replacementId": "C",
+      "match": "projectId + nodeId"
+    },
+    "恢复": {
+      "use": ["引用", "附件"],
+      "key": "ArrowUp",
+      "requireConfirmation": "always",
+      "confirmBoundTo": ["account", "projectId", "chatId", "draftRevision", "attachmentHashes", "nodeRevisions"],
+      "onMissing": "block_until_resolved"
+    },
+    "发送": {
+      "use": ["引用", "附件", "轮次"],
+      "adapter": "fake ACP",
+      "queue": "enabled",
+      "wireInspection": true,
+      "allowTextOnlyDowngrade": false
+    },
+    "联测": {
+      "use": ["绘制", "选区", "视频", "附件", "模型", "轮次", "滚动", "引用", "恢复", "发送"]
+    },
+    "门禁": {
+      "syntheticOnly": true,
+      "expectedIds": ["fixture-1", "fixture-2", "fixture-3"],
+      "candidate": "demo-merge",
+      "batch": "demo-run",
+      "status": "pass",
+      "requiredEvidence": true
+    }
+  },
+  "resultFields": [
+    "caseId",
+    "candidateSha",
+    "baseSha",
+    "headSha",
+    "suiteDigest",
+    "artifactDigest",
+    "batchId",
+    "environment",
+    "variant",
+    "observed",
+    "status",
+    "evidenceUri",
+    "evidenceSha256",
+    "durationMs"
+  ],
+  "requirements": [
+    {
+      "id": "R01",
+      "title": "Agent 截断与闪屏",
+      "priority": "P0",
+      "stage": "A",
+      "story": "作为创作者，我要在大画布缩小时一边输入一边看回复，能持续看清消息和控件。",
+      "source": "原截图的断行和侧栏断边分别在第 891、1051 像素行。隔离重放时布局稳定，绘制分块不足。",
+      "accept": "从 100% 连续缩到 10% 和 5% 后，正文、按钮、边线均完整。中文组字无丢字或重复，滚动平移性能满足 §4.1。",
+      "fixture": "绘制",
+      "proof": "帧序列、分块跟踪、布局和输入事件",
+      "testCount": 12
+    },
+    {
+      "id": "R02",
+      "title": "图片与历史预览",
+      "priority": "P1",
+      "stage": "B",
+      "story": "作为发图者，我要在已发消息和重开的会话里分辨同名图片，并能查看大图。",
+      "source": "录屏 12.41、79–80 秒只有文件名。离线两张同名图可到达模拟适配器。",
+      "accept": "预览与原附件一一对应，可键盘打开和关闭。文件缺失或损坏需明确显示，不能串图或跨会话读取。",
+      "fixture": "附件",
+      "proof": "文件摘要、预览截图和适配器记录",
+      "testCount": 19
+    },
+    {
+      "id": "R03",
+      "title": "旧模型配置",
+      "priority": "P1",
+      "stage": "B",
+      "story": "作为旧项目用户，我希望打开文本节点就能阅读，准备生成时知道怎样换到可用模型。",
+      "source": "录屏约 24 秒出现中文红字。正式构建加载旧 mock 配置可复现。",
+      "accept": "浏览时无持续红色错误，不自动修改或调用模型。显式选择并保存后重开仍生效，正式版继续拒绝模拟生成。",
+      "fixture": "模型",
+      "proof": "配置前后差异、菜单、提交计数",
+      "testCount": 15
+    },
+    {
+      "id": "R04",
+      "title": "框选与边缘平移",
+      "priority": "P1",
+      "stage": "C",
+      "story": "作为画布用户，我要按住左键停在画布边缘，连续选到几屏外的节点。",
+      "source": "14% 缩放、距右栏 5 px 停留 2 秒，选中 18 个。平移后可选第 19 个。",
+      "accept": "四边和四角均有效。起点固定在画布上，框内命中集合准确，退回或结束立即停，松手结果不跳变。",
+      "fixture": "选区",
+      "proof": "时间、指针、相机、选框和节点 ID 序列",
+      "testCount": 61
+    },
+    {
+      "id": "R05",
+      "title": "播放与剪辑入口",
+      "priority": "P0",
+      "stage": "A",
+      "story": "作为剪辑者，我要直接播放源视频，还能从独立入口找到引用它的剪辑。",
+      "source": "测试节点中标签挡住 81.25% 播放键及全部当前时间，点击命中剪辑入口。",
+      "accept": "播放区与引用入口不重叠。点击播放时间前进，暂停后稳定。仅明确点引用入口才定位剪辑。",
+      "fixture": "视频",
+      "proof": "控件矩形、点击目标、媒体时钟和选区",
+      "testCount": 24
+    },
+    {
+      "id": "R06",
+      "title": "新旧轮次隔离",
+      "priority": "P2",
+      "stage": "C",
+      "story": "作为聊天用户，我希望发送时能看见本轮状态，上一轮保持原有展开或折叠状态。",
+      "source": "录屏约 43.5–45.16 秒短暂露出旧失败。延迟回填可复现。",
+      "accept": "确认前只新增待发送行。旧轮失败数、文件、复制入口及展开状态保持基线，新消息只入列一次。",
+      "fixture": "轮次",
+      "proof": "事件次序、逐帧行标识和工具调用次数",
+      "testCount": 14
+    },
+    {
+      "id": "R07",
+      "title": "换行和滚动位置",
+      "priority": "P2",
+      "stage": "C",
+      "story": "作为阅读者，我希望输入框长高时仍能看到最新一行，阅读历史时留在原处。",
+      "source": "隔离换行时可视高度减少 61 CSS px，滚动位置未补偿。",
+      "accept": "跟随状态下两帧内距底不超过 2 CSS px。上翻时固定首个可见消息及其偏移，回到底部后恢复跟随。",
+      "fixture": "滚动",
+      "proof": "滚动距离、可视高度、锚点与帧号",
+      "testCount": 13
+    },
+    {
+      "id": "R08",
+      "title": "节点引用展示",
+      "priority": "P2",
+      "stage": "B",
+      "story": "作为引用者，我希望每次提及的节点都能准确定位，历史原意在改名后仍可读。",
+      "source": "录屏约 45.17 秒同一引用出现两处。新截图又显示 Deleted。",
+      "accept": "每次显式提及仅一个交互入口，正文不按标题猜测。失效项留原名及状态，同名新节点不接管旧引用。",
+      "fixture": "引用",
+      "proof": "结构化片段、控件标识和定位目标",
+      "testCount": 9
+    },
+    {
+      "id": "R09",
+      "title": "上方向键恢复",
+      "priority": "P1",
+      "stage": "B",
+      "story": "作为重复提问者，我要用上方向键找回文字、引用和可用附件，确认本次内容后再发。",
+      "source": "原实现仅回填字符串。你已指定完整恢复、缺失提醒和发送前确认。",
+      "accept": "逐项显示缺失，支持移除或补选。恢复动作零发送，任何恢复稿都要明确确认。确认后至多发送一次，取消保留草稿。",
+      "fixture": "恢复",
+      "proof": "恢复前后草稿、确认记录和请求摘要",
+      "testCount": 15
+    },
+    {
+      "id": "R10",
+      "title": "失效引用与追加",
+      "priority": "P0",
+      "stage": "A",
+      "story": "作为给 Agent 追加指令的人，我要确保它收到正确节点上下文，失效时可以先修正。",
+      "source": "失效草稿曾触发读取 kind 异常。运行中 Steer 可能只送标题文字。",
+      "accept": "发送前、出队时和适配器前复核。失效时可修复且零发出，正常场景各 ID 只注入一次，禁止静默降为纯文本。",
+      "fixture": "发送",
+      "proof": "队列状态、上下文 ID、收发计数及异常",
+      "testCount": 17
+    },
+    {
+      "id": "R11",
+      "title": "文本生成设置",
+      "priority": "P1",
+      "stage": "B",
+      "story": "作为使用文本模型的人，我希望选择前知道模型能接收什么，出错后能直接处理。",
+      "source": "带图片时可选不兼容模型，点击检查设置没有可见响应。",
+      "accept": "不兼容选项说明原因。检查按钮定位到可操作的具体问题，修正后启用，取消不更改引用。",
+      "fixture": "模型",
+      "proof": "控件可用性、焦点、模型校验结果和命令",
+      "testCount": 16
+    },
+    {
+      "id": "X01",
+      "title": "跨模块联测",
+      "priority": "P0",
+      "stage": "D",
+      "story": "作为发布负责人，我要验证用户连续操作时各模块仍共同满足约定。",
+      "source": "多个独立故障曾在同一窗口出现。",
+      "accept": "跨项目、重启和并发操作不串档，状态变化、显示和下游请求三者一致。",
+      "fixture": "联测",
+      "proof": "各关联项的证据及事件顺序",
+      "testCount": 6
+    },
+    {
+      "id": "X02",
+      "title": "合并检查自测",
+      "priority": "P0",
+      "stage": "D",
+      "story": "作为维护者，我要让缺测、弱化断言和未授权变更无法得到合并许可。",
+      "source": "你已指定每次合并全量执行。",
+      "accept": "每种故障样本都应被拒绝。完整正确样本必须通过，结果严格绑定候选版本。",
+      "fixture": "门禁",
+      "proof": "故障输入、实际判定及理由",
+      "testCount": 18
+    }
+  ],
+  "cases": [
+    {
+      "id": "R01-Z5S",
+      "requirement": "R01",
+      "also": [],
+      "layer": "GPU",
+      "fixture": "绘制",
+      "params": {
+        "zoom": 0.05,
+        "route": "渐缩",
+        "size": "单大组",
+        "cycles": 3,
+        "samples": 174
+      },
+      "pre": "单大组，渐缩至 5%",
+      "action": "按九段脚本输入、组字、换行、更新画布和流式输出，冷启重复三次",
+      "expected": "每轮 174 份有效样本，正文及控件缺块 0，绘制预算告警 0，输入文本精确一致",
+      "assertions": {
+        "badFrames": 0,
+        "oom": 0,
+        "completeSamples": 522
+      },
+      "proof": "帧序列、分块跟踪、布局和输入事件"
+    },
+    {
+      "id": "R01-Z5M",
+      "requirement": "R01",
+      "also": [],
+      "layer": "GPU",
+      "fixture": "绘制",
+      "params": {
+        "zoom": 0.05,
+        "route": "渐缩",
+        "size": "混合画布",
+        "cycles": 3,
+        "samples": 174
+      },
+      "pre": "混合画布，渐缩至 5%",
+      "action": "按九段脚本输入、组字、换行、更新画布和流式输出，冷启重复三次",
+      "expected": "每轮 174 份有效样本，正文及控件缺块 0，绘制预算告警 0，输入文本精确一致",
+      "assertions": {
+        "badFrames": 0,
+        "oom": 0,
+        "completeSamples": 522
+      },
+      "proof": "帧序列、分块跟踪、布局和输入事件"
+    },
+    {
+      "id": "R01-D5S",
+      "requirement": "R01",
+      "also": [],
+      "layer": "GPU",
+      "fixture": "绘制",
+      "params": {
+        "zoom": 0.05,
+        "route": "直开",
+        "size": "单大组",
+        "cycles": 3,
+        "samples": 174
+      },
+      "pre": "单大组，直开至 5%",
+      "action": "按九段脚本输入、组字、换行、更新画布和流式输出，冷启重复三次",
+      "expected": "每轮 174 份有效样本，正文及控件缺块 0，绘制预算告警 0，输入文本精确一致",
+      "assertions": {
+        "badFrames": 0,
+        "oom": 0,
+        "completeSamples": 522
+      },
+      "proof": "帧序列、分块跟踪、布局和输入事件"
+    },
+    {
+      "id": "R01-D5M",
+      "requirement": "R01",
+      "also": [],
+      "layer": "GPU",
+      "fixture": "绘制",
+      "params": {
+        "zoom": 0.05,
+        "route": "直开",
+        "size": "混合画布",
+        "cycles": 3,
+        "samples": 174
+      },
+      "pre": "混合画布，直开至 5%",
+      "action": "按九段脚本输入、组字、换行、更新画布和流式输出，冷启重复三次",
+      "expected": "每轮 174 份有效样本，正文及控件缺块 0，绘制预算告警 0，输入文本精确一致",
+      "assertions": {
+        "badFrames": 0,
+        "oom": 0,
+        "completeSamples": 522
+      },
+      "proof": "帧序列、分块跟踪、布局和输入事件"
+    },
+    {
+      "id": "R01-Z10S",
+      "requirement": "R01",
+      "also": [],
+      "layer": "GPU",
+      "fixture": "绘制",
+      "params": {
+        "zoom": 0.1,
+        "route": "渐缩",
+        "size": "单大组",
+        "cycles": 3,
+        "samples": 174
+      },
+      "pre": "单大组，渐缩至 10%",
+      "action": "按九段脚本输入、组字、换行、更新画布和流式输出，冷启重复三次",
+      "expected": "每轮 174 份有效样本，正文及控件缺块 0，绘制预算告警 0，输入文本精确一致",
+      "assertions": {
+        "badFrames": 0,
+        "oom": 0,
+        "completeSamples": 522
+      },
+      "proof": "帧序列、分块跟踪、布局和输入事件"
+    },
+    {
+      "id": "R01-Z10M",
+      "requirement": "R01",
+      "also": [],
+      "layer": "GPU",
+      "fixture": "绘制",
+      "params": {
+        "zoom": 0.1,
+        "route": "渐缩",
+        "size": "混合画布",
+        "cycles": 3,
+        "samples": 174
+      },
+      "pre": "混合画布，渐缩至 10%",
+      "action": "按九段脚本输入、组字、换行、更新画布和流式输出，冷启重复三次",
+      "expected": "每轮 174 份有效样本，正文及控件缺块 0，绘制预算告警 0，输入文本精确一致",
+      "assertions": {
+        "badFrames": 0,
+        "oom": 0,
+        "completeSamples": 522
+      },
+      "proof": "帧序列、分块跟踪、布局和输入事件"
+    },
+    {
+      "id": "R01-D10S",
+      "requirement": "R01",
+      "also": [],
+      "layer": "GPU",
+      "fixture": "绘制",
+      "params": {
+        "zoom": 0.1,
+        "route": "直开",
+        "size": "单大组",
+        "cycles": 3,
+        "samples": 174
+      },
+      "pre": "单大组，直开至 10%",
+      "action": "按九段脚本输入、组字、换行、更新画布和流式输出，冷启重复三次",
+      "expected": "每轮 174 份有效样本，正文及控件缺块 0，绘制预算告警 0，输入文本精确一致",
+      "assertions": {
+        "badFrames": 0,
+        "oom": 0,
+        "completeSamples": 522
+      },
+      "proof": "帧序列、分块跟踪、布局和输入事件"
+    },
+    {
+      "id": "R01-D10M",
+      "requirement": "R01",
+      "also": [],
+      "layer": "GPU",
+      "fixture": "绘制",
+      "params": {
+        "zoom": 0.1,
+        "route": "直开",
+        "size": "混合画布",
+        "cycles": 3,
+        "samples": 174
+      },
+      "pre": "混合画布，直开至 10%",
+      "action": "按九段脚本输入、组字、换行、更新画布和流式输出，冷启重复三次",
+      "expected": "每轮 174 份有效样本，正文及控件缺块 0，绘制预算告警 0，输入文本精确一致",
+      "assertions": {
+        "badFrames": 0,
+        "oom": 0,
+        "completeSamples": 522
+      },
+      "proof": "帧序列、分块跟踪、布局和输入事件"
+    },
+    {
+      "id": "R01-PAN1",
+      "requirement": "R01",
+      "also": [],
+      "layer": "GPU",
+      "fixture": "绘制",
+      "params": {
+        "dpr": 1,
+        "pairs": 5
+      },
+      "pre": "混合画布，DPR 1，硬件合成开启",
+      "action": "同机交替运行基线与候选，缩小、连续拖动、放大及再缩小",
+      "expected": "五对采样按 §4.1 比较，平移帧间隔 p95 中位数回退不超过 10%，无缺块",
+      "assertions": {
+        "p95RatioMax": 1.1,
+        "badFrames": 0
+      },
+      "proof": "帧序列、分块跟踪、布局和输入事件"
+    },
+    {
+      "id": "R01-PAN2",
+      "requirement": "R01",
+      "also": [],
+      "layer": "GPU",
+      "fixture": "绘制",
+      "params": {
+        "dpr": 2,
+        "pairs": 5
+      },
+      "pre": "混合画布，DPR 2",
+      "action": "同机交替运行基线与候选，缩小、连续拖动、放大及再缩小",
+      "expected": "五对采样按 §4.1 比较，平移帧间隔 p95 中位数回退不超过 10%，无缺块",
+      "assertions": {
+        "p95RatioMax": 1.1,
+        "badFrames": 0
+      },
+      "proof": "帧序列、分块跟踪、布局和输入事件"
+    },
+    {
+      "id": "R01-MASK",
+      "requirement": "R01",
+      "also": [],
+      "layer": "单元",
+      "fixture": "绘制",
+      "params": {
+        "faults": ["half-line", "blank-composer", "missing-band"]
+      },
+      "pre": "固定良帧，逐次注入三种局部遮挡",
+      "action": "送入像素判定器并另测仅光标闪烁",
+      "expected": "三种遮挡分别被检出，光标变化不误报",
+      "assertions": {
+        "caught": 3,
+        "falsePositive": 0
+      },
+      "proof": "帧序列、分块跟踪、布局和输入事件"
+    },
+    {
+      "id": "R01-FOCUS",
+      "requirement": "R01",
+      "also": [],
+      "layer": "GPU",
+      "fixture": "绘制",
+      "params": {
+        "zoom": 0.1,
+        "blurTimes": 5
+      },
+      "pre": "连续缩小后侧栏聚焦",
+      "action": "切焦五次，在中文候选未提交时追加流式内容，完成组字",
+      "expected": "焦点、选区和组字正确，输入仅提交一次，正文不闪失",
+      "assertions": {
+        "badFrames": 0,
+        "compositionCommits": 1
+      },
+      "proof": "帧序列、分块跟踪、布局和输入事件"
+    },
+    {
+      "id": "R02-F11",
+      "requirement": "R02",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "附件",
+      "params": {
+        "method": "粘贴",
+        "mode": "即时",
+        "count": 2
+      },
+      "pre": "两张异色同名 PNG，粘贴，即时查看",
+      "action": "逐张添加并一起发送，按指定方式重看，依次打开大图并用 Esc 关闭",
+      "expected": "两张缩略图和大图顺序、内容与 ID 匹配，焦点返回原卡片，发送一次",
+      "assertions": {
+        "distinct": 2,
+        "requests": 1
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-F12",
+      "requirement": "R02",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "附件",
+      "params": {
+        "method": "粘贴",
+        "mode": "切回",
+        "count": 2
+      },
+      "pre": "两张异色同名 PNG，粘贴，切回查看",
+      "action": "逐张添加并一起发送，按指定方式重看，依次打开大图并用 Esc 关闭",
+      "expected": "两张缩略图和大图顺序、内容与 ID 匹配，焦点返回原卡片，发送一次",
+      "assertions": {
+        "distinct": 2,
+        "requests": 1
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-F13",
+      "requirement": "R02",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "附件",
+      "params": {
+        "method": "粘贴",
+        "mode": "重启",
+        "count": 2
+      },
+      "pre": "两张异色同名 PNG，粘贴，重启查看",
+      "action": "逐张添加并一起发送，按指定方式重看，依次打开大图并用 Esc 关闭",
+      "expected": "两张缩略图和大图顺序、内容与 ID 匹配，焦点返回原卡片，发送一次",
+      "assertions": {
+        "distinct": 2,
+        "requests": 1
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-F21",
+      "requirement": "R02",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "附件",
+      "params": {
+        "method": "拖入",
+        "mode": "即时",
+        "count": 2
+      },
+      "pre": "两张异色同名 PNG，拖入，即时查看",
+      "action": "逐张添加并一起发送，按指定方式重看，依次打开大图并用 Esc 关闭",
+      "expected": "两张缩略图和大图顺序、内容与 ID 匹配，焦点返回原卡片，发送一次",
+      "assertions": {
+        "distinct": 2,
+        "requests": 1
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-F22",
+      "requirement": "R02",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "附件",
+      "params": {
+        "method": "拖入",
+        "mode": "切回",
+        "count": 2
+      },
+      "pre": "两张异色同名 PNG，拖入，切回查看",
+      "action": "逐张添加并一起发送，按指定方式重看，依次打开大图并用 Esc 关闭",
+      "expected": "两张缩略图和大图顺序、内容与 ID 匹配，焦点返回原卡片，发送一次",
+      "assertions": {
+        "distinct": 2,
+        "requests": 1
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-F23",
+      "requirement": "R02",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "附件",
+      "params": {
+        "method": "拖入",
+        "mode": "重启",
+        "count": 2
+      },
+      "pre": "两张异色同名 PNG，拖入，重启查看",
+      "action": "逐张添加并一起发送，按指定方式重看，依次打开大图并用 Esc 关闭",
+      "expected": "两张缩略图和大图顺序、内容与 ID 匹配，焦点返回原卡片，发送一次",
+      "assertions": {
+        "distinct": 2,
+        "requests": 1
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-F31",
+      "requirement": "R02",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "附件",
+      "params": {
+        "method": "文件选择",
+        "mode": "即时",
+        "count": 2
+      },
+      "pre": "两张异色同名 PNG，文件选择，即时查看",
+      "action": "逐张添加并一起发送，按指定方式重看，依次打开大图并用 Esc 关闭",
+      "expected": "两张缩略图和大图顺序、内容与 ID 匹配，焦点返回原卡片，发送一次",
+      "assertions": {
+        "distinct": 2,
+        "requests": 1
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-F32",
+      "requirement": "R02",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "附件",
+      "params": {
+        "method": "文件选择",
+        "mode": "切回",
+        "count": 2
+      },
+      "pre": "两张异色同名 PNG，文件选择，切回查看",
+      "action": "逐张添加并一起发送，按指定方式重看，依次打开大图并用 Esc 关闭",
+      "expected": "两张缩略图和大图顺序、内容与 ID 匹配，焦点返回原卡片，发送一次",
+      "assertions": {
+        "distinct": 2,
+        "requests": 1
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-F33",
+      "requirement": "R02",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "附件",
+      "params": {
+        "method": "文件选择",
+        "mode": "重启",
+        "count": 2
+      },
+      "pre": "两张异色同名 PNG，文件选择，重启查看",
+      "action": "逐张添加并一起发送，按指定方式重看，依次打开大图并用 Esc 关闭",
+      "expected": "两张缩略图和大图顺序、内容与 ID 匹配，焦点返回原卡片，发送一次",
+      "assertions": {
+        "distinct": 2,
+        "requests": 1
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-MISS",
+      "requirement": "R02",
+      "also": [],
+      "layer": "集成",
+      "fixture": "附件",
+      "params": {
+        "status": "删除"
+      },
+      "pre": "临时会话中两张同名图，一张删除",
+      "action": "重载并分别请求预览和恢复，核对另一张图",
+      "expected": "异常项说明状态，不能读到替代文件，另一项仍能单独查看",
+      "assertions": {
+        "wrongBytes": 0,
+        "available": 1
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-BAD",
+      "requirement": "R02",
+      "also": [],
+      "layer": "集成",
+      "fixture": "附件",
+      "params": {
+        "status": "截坏"
+      },
+      "pre": "临时会话中两张同名图，一张截坏",
+      "action": "重载并分别请求预览和恢复，核对另一张图",
+      "expected": "异常项说明状态，不能读到替代文件，另一项仍能单独查看",
+      "assertions": {
+        "wrongBytes": 0,
+        "available": 1
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-SWAP",
+      "requirement": "R02",
+      "also": [],
+      "layer": "集成",
+      "fixture": "附件",
+      "params": {
+        "status": "同路径替换"
+      },
+      "pre": "临时会话中两张同名图，一张同路径替换",
+      "action": "重载并分别请求预览和恢复，核对另一张图",
+      "expected": "异常项说明状态，不能读到替代文件，另一项仍能单独查看",
+      "assertions": {
+        "wrongBytes": 0,
+        "available": 1
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-DENY",
+      "requirement": "R02",
+      "also": [],
+      "layer": "集成",
+      "fixture": "附件",
+      "params": {
+        "status": "撤权"
+      },
+      "pre": "临时会话中两张同名图，一张撤权",
+      "action": "重载并分别请求预览和恢复，核对另一张图",
+      "expected": "异常项说明状态，不能读到替代文件，另一项仍能单独查看",
+      "assertions": {
+        "wrongBytes": 0,
+        "available": 1
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-CHAT",
+      "requirement": "R02",
+      "also": [],
+      "layer": "集成",
+      "fixture": "附件",
+      "params": {
+        "kind": "同项目另一聊天"
+      },
+      "pre": "同项目另一聊天",
+      "action": "以当前聊天身份请求受限附件，随后做本聊天合法请求",
+      "expected": "越界读取返回零字节，错误不泄露路径，合法读取成功",
+      "assertions": {
+        "unauthorizedBytes": 0
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-PROJ",
+      "requirement": "R02",
+      "also": [],
+      "layer": "集成",
+      "fixture": "附件",
+      "params": {
+        "kind": "另一项目同名附件"
+      },
+      "pre": "另一项目同名附件",
+      "action": "以当前聊天身份请求受限附件，随后做本聊天合法请求",
+      "expected": "越界读取返回零字节，错误不泄露路径，合法读取成功",
+      "assertions": {
+        "unauthorizedBytes": 0
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-FILE",
+      "requirement": "R02",
+      "also": [],
+      "layer": "集成",
+      "fixture": "附件",
+      "params": {
+        "kind": "越界路径或符号链接"
+      },
+      "pre": "越界路径或符号链接",
+      "action": "以当前聊天身份请求受限附件，随后做本聊天合法请求",
+      "expected": "越界读取返回零字节，错误不泄露路径，合法读取成功",
+      "assertions": {
+        "unauthorizedBytes": 0
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-USER",
+      "requirement": "R02",
+      "also": [],
+      "layer": "集成",
+      "fixture": "附件",
+      "params": {
+        "kind": "切换账号"
+      },
+      "pre": "切换账号",
+      "action": "以当前聊天身份请求受限附件，随后做本聊天合法请求",
+      "expected": "越界读取返回零字节，错误不泄露路径，合法读取成功",
+      "assertions": {
+        "unauthorizedBytes": 0
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-MIME",
+      "requirement": "R02",
+      "also": [],
+      "layer": "集成",
+      "fixture": "附件",
+      "params": {
+        "types": ["png", "jpeg", "gif", "webp", "unknown", "mismatch"]
+      },
+      "pre": "四种支持的图片和未知、内容不符各一份",
+      "action": "核对发送前状态、入库和模拟适配器内容",
+      "expected": "四图与原摘要匹配，未知项走普通文件提示，伪装项被拦截。有效项确认后只送一次",
+      "assertions": {
+        "imageBlocks": 4,
+        "mismatchedSent": 0
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R02-LAZY",
+      "requirement": "R02",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "附件",
+      "params": {
+        "count": 100,
+        "cacheMiB": 64
+      },
+      "pre": "长会话 100 个图卡",
+      "action": "滚过全部卡片并关闭聊天，切到同名会话",
+      "expected": "首屏只读可见区及前后一屏，缓存不超 64 MiB，关闭后释放临时 URL，无跨聊天预览",
+      "assertions": {
+        "leakedUrls": 0
+      },
+      "proof": "文件摘要、预览截图和适配器记录"
+    },
+    {
+      "id": "R03-OLDZH",
+      "requirement": "R03",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "provider": "旧模拟",
+        "lang": "zh"
+      },
+      "pre": "zh，旧模拟，正式版",
+      "action": "打开节点、查看菜单、切换项目再切回，比较配置和右栏模型",
+      "expected": "显示迁移入口，正式版拒绝模拟提交。语言一致，未确认无写入或生成",
+      "assertions": {
+        "implicitWrites": 0,
+        "generationCalls": 0,
+        "agentChanged": false
+      },
+      "proof": "配置前后差异、菜单、提交计数"
+    },
+    {
+      "id": "R03-OLDEN",
+      "requirement": "R03",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "provider": "旧模拟",
+        "lang": "en"
+      },
+      "pre": "en，旧模拟，正式版",
+      "action": "打开节点、查看菜单、切换项目再切回，比较配置和右栏模型",
+      "expected": "显示迁移入口，正式版拒绝模拟提交。语言一致，未确认无写入或生成",
+      "assertions": {
+        "implicitWrites": 0,
+        "generationCalls": 0,
+        "agentChanged": false
+      },
+      "proof": "配置前后差异、菜单、提交计数"
+    },
+    {
+      "id": "R03-EMPTYZH",
+      "requirement": "R03",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "provider": "无配置",
+        "lang": "zh"
+      },
+      "pre": "zh，无配置，正式版",
+      "action": "打开节点、查看菜单、切换项目再切回，比较配置和右栏模型",
+      "expected": "读取正式默认值，未操作不写回。语言一致，未确认无写入或生成",
+      "assertions": {
+        "implicitWrites": 0,
+        "generationCalls": 0,
+        "agentChanged": false
+      },
+      "proof": "配置前后差异、菜单、提交计数"
+    },
+    {
+      "id": "R03-EMPTYEN",
+      "requirement": "R03",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "provider": "无配置",
+        "lang": "en"
+      },
+      "pre": "en，无配置，正式版",
+      "action": "打开节点、查看菜单、切换项目再切回，比较配置和右栏模型",
+      "expected": "读取正式默认值，未操作不写回。语言一致，未确认无写入或生成",
+      "assertions": {
+        "implicitWrites": 0,
+        "generationCalls": 0,
+        "agentChanged": false
+      },
+      "proof": "配置前后差异、菜单、提交计数"
+    },
+    {
+      "id": "R03-UNKZH",
+      "requirement": "R03",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "provider": "未知非空模型",
+        "lang": "zh"
+      },
+      "pre": "zh，未知非空模型，正式版",
+      "action": "打开节点、查看菜单、切换项目再切回，比较配置和右栏模型",
+      "expected": "标明不可用，可显式重选。语言一致，未确认无写入或生成",
+      "assertions": {
+        "implicitWrites": 0,
+        "generationCalls": 0,
+        "agentChanged": false
+      },
+      "proof": "配置前后差异、菜单、提交计数"
+    },
+    {
+      "id": "R03-UNKEN",
+      "requirement": "R03",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "provider": "未知非空模型",
+        "lang": "en"
+      },
+      "pre": "en，未知非空模型，正式版",
+      "action": "打开节点、查看菜单、切换项目再切回，比较配置和右栏模型",
+      "expected": "标明不可用，可显式重选。语言一致，未确认无写入或生成",
+      "assertions": {
+        "implicitWrites": 0,
+        "generationCalls": 0,
+        "agentChanged": false
+      },
+      "proof": "配置前后差异、菜单、提交计数"
+    },
+    {
+      "id": "R03-VALIDZH",
+      "requirement": "R03",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "provider": "有效文本模型",
+        "lang": "zh"
+      },
+      "pre": "zh，有效文本模型，正式版",
+      "action": "打开节点、查看菜单、切换项目再切回，比较配置和右栏模型",
+      "expected": "保留原模型，可正常编辑。语言一致，未确认无写入或生成",
+      "assertions": {
+        "implicitWrites": 0,
+        "generationCalls": 0,
+        "agentChanged": false
+      },
+      "proof": "配置前后差异、菜单、提交计数"
+    },
+    {
+      "id": "R03-VALIDEN",
+      "requirement": "R03",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "provider": "有效文本模型",
+        "lang": "en"
+      },
+      "pre": "en，有效文本模型，正式版",
+      "action": "打开节点、查看菜单、切换项目再切回，比较配置和右栏模型",
+      "expected": "保留原模型，可正常编辑。语言一致，未确认无写入或生成",
+      "assertions": {
+        "implicitWrites": 0,
+        "generationCalls": 0,
+        "agentChanged": false
+      },
+      "proof": "配置前后差异、菜单、提交计数"
+    },
+    {
+      "id": "R03-DEVZH",
+      "requirement": "R03",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "provider": "开发模拟",
+        "lang": "zh"
+      },
+      "pre": "zh，开发模拟，开发版",
+      "action": "打开节点、查看菜单、切换项目再切回，比较配置和右栏模型",
+      "expected": "仅在开发调试条件齐备时可选模拟项。语言一致，未确认无写入或生成",
+      "assertions": {
+        "implicitWrites": 0,
+        "generationCalls": 0,
+        "agentChanged": false
+      },
+      "proof": "配置前后差异、菜单、提交计数"
+    },
+    {
+      "id": "R03-DEVEN",
+      "requirement": "R03",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "provider": "开发模拟",
+        "lang": "en"
+      },
+      "pre": "en，开发模拟，开发版",
+      "action": "打开节点、查看菜单、切换项目再切回，比较配置和右栏模型",
+      "expected": "仅在开发调试条件齐备时可选模拟项。语言一致，未确认无写入或生成",
+      "assertions": {
+        "implicitWrites": 0,
+        "generationCalls": 0,
+        "agentChanged": false
+      },
+      "proof": "配置前后差异、菜单、提交计数"
+    },
+    {
+      "id": "R03-OK",
+      "requirement": "R03",
+      "also": [],
+      "layer": "集成",
+      "fixture": "模型",
+      "params": {
+        "decision": "选可用 CLI 并保存"
+      },
+      "pre": "存量模拟节点，正式构建",
+      "action": "选可用 CLI 并保存，重开项目",
+      "expected": "正文、位置和引用不变。仅目标节点配置改变一次，重开不再提示迁移",
+      "assertions": {
+        "writes": 1,
+        "generate": 0
+      },
+      "proof": "配置前后差异、菜单、提交计数"
+    },
+    {
+      "id": "R03-NO",
+      "requirement": "R03",
+      "also": [],
+      "layer": "集成",
+      "fixture": "模型",
+      "params": {
+        "decision": "取消选择"
+      },
+      "pre": "存量模拟节点，正式构建",
+      "action": "取消选择，重开项目",
+      "expected": "正文、位置和引用不变。原配置不变，下次仍可处理",
+      "assertions": {
+        "writes": 0,
+        "generate": 0
+      },
+      "proof": "配置前后差异、菜单、提交计数"
+    },
+    {
+      "id": "R03-ERR",
+      "requirement": "R03",
+      "also": [],
+      "layer": "集成",
+      "fixture": "模型",
+      "params": {
+        "decision": "CLI 不可用"
+      },
+      "pre": "存量模拟节点，正式构建",
+      "action": "CLI 不可用，重开项目",
+      "expected": "正文、位置和引用不变。说明原因，未保存，允许重试",
+      "assertions": {
+        "writes": 0,
+        "generate": 0
+      },
+      "proof": "配置前后差异、菜单、提交计数"
+    },
+    {
+      "id": "R03-CON",
+      "requirement": "R03",
+      "also": [],
+      "layer": "集成",
+      "fixture": "模型",
+      "params": {
+        "decision": "保存前节点版本变化"
+      },
+      "pre": "存量模拟节点，正式构建",
+      "action": "保存前节点版本变化，重开项目",
+      "expected": "正文、位置和引用不变。拒绝覆盖，刷新并重新选择",
+      "assertions": {
+        "writes": 0,
+        "generate": 0
+      },
+      "proof": "配置前后差异、菜单、提交计数"
+    },
+    {
+      "id": "R03-GUARD",
+      "requirement": "R03",
+      "also": [],
+      "layer": "集成",
+      "fixture": "模型",
+      "params": {
+        "env": "production"
+      },
+      "pre": "正式构建，模拟节点可读取",
+      "action": "分别在新增、修改和提交入口指定模拟模型",
+      "expected": "三处均拒绝，存量项目仍可打开，未付费",
+      "assertions": {
+        "rejects": 3
+      },
+      "proof": "配置前后差异、菜单、提交计数"
+    },
+    {
+      "id": "R04-L14A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "L",
+        "zoom": 0.14,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "14%，右栏展开，左方有屏外目标",
+      "action": "从空白框选至左边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-L14C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "L",
+        "zoom": 0.14,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "14%，右栏收起，左方有屏外目标",
+      "action": "从空白框选至左边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-L100A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "L",
+        "zoom": 1,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "100%，右栏展开，左方有屏外目标",
+      "action": "从空白框选至左边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-L100C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "L",
+        "zoom": 1,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "100%，右栏收起，左方有屏外目标",
+      "action": "从空白框选至左边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-L150A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "L",
+        "zoom": 1.5,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "150%，右栏展开，左方有屏外目标",
+      "action": "从空白框选至左边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-L150C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "L",
+        "zoom": 1.5,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "150%，右栏收起，左方有屏外目标",
+      "action": "从空白框选至左边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-R14A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "R",
+        "zoom": 0.14,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "14%，右栏展开，右方有屏外目标",
+      "action": "从空白框选至右边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-R14C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "R",
+        "zoom": 0.14,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "14%，右栏收起，右方有屏外目标",
+      "action": "从空白框选至右边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-R100A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "R",
+        "zoom": 1,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "100%，右栏展开，右方有屏外目标",
+      "action": "从空白框选至右边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-R100C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "R",
+        "zoom": 1,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "100%，右栏收起，右方有屏外目标",
+      "action": "从空白框选至右边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-R150A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "R",
+        "zoom": 1.5,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "150%，右栏展开，右方有屏外目标",
+      "action": "从空白框选至右边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-R150C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "R",
+        "zoom": 1.5,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "150%，右栏收起，右方有屏外目标",
+      "action": "从空白框选至右边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-T14A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "T",
+        "zoom": 0.14,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "14%，右栏展开，上方有屏外目标",
+      "action": "从空白框选至上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-T14C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "T",
+        "zoom": 0.14,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "14%，右栏收起，上方有屏外目标",
+      "action": "从空白框选至上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-T100A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "T",
+        "zoom": 1,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "100%，右栏展开，上方有屏外目标",
+      "action": "从空白框选至上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-T100C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "T",
+        "zoom": 1,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "100%，右栏收起，上方有屏外目标",
+      "action": "从空白框选至上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-T150A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "T",
+        "zoom": 1.5,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "150%，右栏展开，上方有屏外目标",
+      "action": "从空白框选至上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-T150C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "T",
+        "zoom": 1.5,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "150%，右栏收起，上方有屏外目标",
+      "action": "从空白框选至上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-B14A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "B",
+        "zoom": 0.14,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "14%，右栏展开，下方有屏外目标",
+      "action": "从空白框选至下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-B14C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "B",
+        "zoom": 0.14,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "14%，右栏收起，下方有屏外目标",
+      "action": "从空白框选至下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-B100A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "B",
+        "zoom": 1,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "100%，右栏展开，下方有屏外目标",
+      "action": "从空白框选至下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-B100C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "B",
+        "zoom": 1,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "100%，右栏收起，下方有屏外目标",
+      "action": "从空白框选至下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-B150A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "B",
+        "zoom": 1.5,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "150%，右栏展开，下方有屏外目标",
+      "action": "从空白框选至下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-B150C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "B",
+        "zoom": 1.5,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "150%，右栏收起，下方有屏外目标",
+      "action": "从空白框选至下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-LT14A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "LT",
+        "zoom": 0.14,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "14%，右栏展开，左上方有屏外目标",
+      "action": "从空白框选至左上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-LT14C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "LT",
+        "zoom": 0.14,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "14%，右栏收起，左上方有屏外目标",
+      "action": "从空白框选至左上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-LT100A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "LT",
+        "zoom": 1,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "100%，右栏展开，左上方有屏外目标",
+      "action": "从空白框选至左上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-LT100C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "LT",
+        "zoom": 1,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "100%，右栏收起，左上方有屏外目标",
+      "action": "从空白框选至左上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-LT150A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "LT",
+        "zoom": 1.5,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "150%，右栏展开，左上方有屏外目标",
+      "action": "从空白框选至左上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-LT150C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "LT",
+        "zoom": 1.5,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "150%，右栏收起，左上方有屏外目标",
+      "action": "从空白框选至左上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-RT14A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "RT",
+        "zoom": 0.14,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "14%，右栏展开，右上方有屏外目标",
+      "action": "从空白框选至右上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-RT14C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "RT",
+        "zoom": 0.14,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "14%，右栏收起，右上方有屏外目标",
+      "action": "从空白框选至右上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-RT100A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "RT",
+        "zoom": 1,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "100%，右栏展开，右上方有屏外目标",
+      "action": "从空白框选至右上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-RT100C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "RT",
+        "zoom": 1,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "100%，右栏收起，右上方有屏外目标",
+      "action": "从空白框选至右上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-RT150A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "RT",
+        "zoom": 1.5,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "150%，右栏展开，右上方有屏外目标",
+      "action": "从空白框选至右上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-RT150C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "RT",
+        "zoom": 1.5,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "150%，右栏收起，右上方有屏外目标",
+      "action": "从空白框选至右上边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-LB14A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "LB",
+        "zoom": 0.14,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "14%，右栏展开，左下方有屏外目标",
+      "action": "从空白框选至左下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-LB14C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "LB",
+        "zoom": 0.14,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "14%，右栏收起，左下方有屏外目标",
+      "action": "从空白框选至左下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-LB100A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "LB",
+        "zoom": 1,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "100%，右栏展开，左下方有屏外目标",
+      "action": "从空白框选至左下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-LB100C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "LB",
+        "zoom": 1,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "100%，右栏收起，左下方有屏外目标",
+      "action": "从空白框选至左下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-LB150A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "LB",
+        "zoom": 1.5,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "150%，右栏展开，左下方有屏外目标",
+      "action": "从空白框选至左下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-LB150C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "LB",
+        "zoom": 1.5,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "150%，右栏收起，左下方有屏外目标",
+      "action": "从空白框选至左下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-RB14A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "RB",
+        "zoom": 0.14,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "14%，右栏展开，右下方有屏外目标",
+      "action": "从空白框选至右下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-RB14C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "RB",
+        "zoom": 0.14,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "14%，右栏收起，右下方有屏外目标",
+      "action": "从空白框选至右下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-RB100A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "RB",
+        "zoom": 1,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "100%，右栏展开，右下方有屏外目标",
+      "action": "从空白框选至右下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-RB100C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "RB",
+        "zoom": 1,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "100%，右栏收起，右下方有屏外目标",
+      "action": "从空白框选至右下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-RB150A",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "RB",
+        "zoom": 1.5,
+        "agent": true,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "150%，右栏展开，右下方有屏外目标",
+      "action": "从空白框选至右下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-RB150C",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "dir": "RB",
+        "zoom": 1.5,
+        "agent": false,
+        "edgePx": 5,
+        "holdMs": 2050,
+        "offscreenPx": 63
+      },
+      "pre": "150%，右栏收起，右下方有屏外目标",
+      "action": "从空白框选至右下边界内 5 px，静止 2.05 秒，松手",
+      "expected": "相应轴持续向目标平移，另一轴不漂。世界起点稳定，第 19 个入选，松手集合保持",
+      "assertions": {
+        "targetSelected": true,
+        "anchorErrorCssMax": 1,
+        "afterStopDelta": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-ESC",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "event": "Esc"
+      },
+      "pre": "已有初选集，框选到边开始平移",
+      "action": "触发Esc，等待至少三帧，再移鼠标",
+      "expected": "循环和捕获释放，撤销临时选区，新窗口不受影响，后续零位移",
+      "assertions": {
+        "rafPending": 0,
+        "crossWrites": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-CANCEL",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "event": "pointercancel"
+      },
+      "pre": "已有初选集，框选到边开始平移",
+      "action": "触发pointercancel，等待至少三帧，再移鼠标",
+      "expected": "循环和捕获释放，撤销临时选区，新窗口不受影响，后续零位移",
+      "assertions": {
+        "rafPending": 0,
+        "crossWrites": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-LOSE",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "event": "丢失捕获"
+      },
+      "pre": "已有初选集，框选到边开始平移",
+      "action": "触发丢失捕获，等待至少三帧，再移鼠标",
+      "expected": "循环和捕获释放，撤销临时选区，新窗口不受影响，后续零位移",
+      "assertions": {
+        "rafPending": 0,
+        "crossWrites": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-BLUR",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "event": "失焦"
+      },
+      "pre": "已有初选集，框选到边开始平移",
+      "action": "触发失焦，等待至少三帧，再移鼠标",
+      "expected": "循环和捕获释放，撤销临时选区，新窗口不受影响，后续零位移",
+      "assertions": {
+        "rafPending": 0,
+        "crossWrites": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-SWITCH",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "event": "切换项目"
+      },
+      "pre": "已有初选集，框选到边开始平移",
+      "action": "触发切换项目，等待至少三帧，再移鼠标",
+      "expected": "循环和捕获释放，撤销临时选区，新窗口不受影响，后续零位移",
+      "assertions": {
+        "rafPending": 0,
+        "crossWrites": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-UNMOUNT",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "event": "卸载画布"
+      },
+      "pre": "已有初选集，框选到边开始平移",
+      "action": "触发卸载画布，等待至少三帧，再移鼠标",
+      "expected": "循环和捕获释放，撤销临时选区，新窗口不受影响，后续零位移",
+      "assertions": {
+        "rafPending": 0,
+        "crossWrites": 0
+      },
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-REV",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "scenario": "REV"
+      },
+      "pre": "14%，右栏展开，测试选区",
+      "action": "先到底边，返回中心停留，再反拖至顶边",
+      "expected": "中心区两帧静止，反向后原锚点不变，已离框目标不再选中",
+      "assertions": {},
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-SHIFT",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "scenario": "SHIFT"
+      },
+      "pre": "14%，右栏展开，测试选区",
+      "action": "按 Shift 越过右边，调整右栏宽度后松开",
+      "expected": "按新边界继续，原选与命中集合取并集，结果无重复",
+      "assertions": {},
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-OUT",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "scenario": "OUT"
+      },
+      "pre": "14%，右栏展开，测试选区",
+      "action": "按住拖入右侧 Agent 区域再返回",
+      "expected": "超出区域的端点钳在可见边缘。视口未移动前无盲选，返回中间立即停",
+      "assertions": {},
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-LONG",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "scenario": "LONG"
+      },
+      "pre": "14%，右栏展开，测试选区",
+      "action": "在右边停到跨越两个可视宽度后松手",
+      "expected": "第一屏和第三屏目标均命中，框外哨兵始终未选，松手无跳动",
+      "assertions": {},
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-PAN",
+      "requirement": "R04",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "选区",
+      "params": {
+        "scenario": "PAN"
+      },
+      "pre": "14%，右栏展开，测试选区",
+      "action": "按空格拖、移动已选项、引用拾取、点击不拖分别到边",
+      "expected": "各自原语义保持，框选自动平移循环启动数为零",
+      "assertions": {},
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-RATE",
+      "requirement": "R04",
+      "also": [],
+      "layer": "单元",
+      "fixture": "选区",
+      "params": {
+        "scenario": "RATE"
+      },
+      "pre": "14%，右栏展开，测试选区",
+      "action": "以 60/120 Hz 回放相同指针路径并模拟一次后台长间隔",
+      "expected": "同时间位移相差不超过 2%，单帧位移不超过速度上限乘 32 ms",
+      "assertions": {},
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R04-POS",
+      "requirement": "R04",
+      "also": [],
+      "layer": "单元",
+      "fixture": "选区",
+      "params": {
+        "scenario": "POS"
+      },
+      "pre": "14%，右栏展开，测试选区",
+      "action": "记录 32、16、5 px 三个距离下的同向速度和角落合速度",
+      "expected": "32 px 为零，5 px 大于 16 px，角落合速度不超上限",
+      "assertions": {},
+      "proof": "时间、指针、相机、选框和节点 ID 序列"
+    },
+    {
+      "id": "R05-500R0S",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 500,
+        "zoom": 1,
+        "refs": 0,
+        "selected": true
+      },
+      "pre": "宽 500，缩放 100%，0 个剪辑，选中",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-500R0H",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 500,
+        "zoom": 1,
+        "refs": 0,
+        "selected": false
+      },
+      "pre": "宽 500，缩放 100%，0 个剪辑，悬停",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-500R1S",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 500,
+        "zoom": 1,
+        "refs": 1,
+        "selected": true
+      },
+      "pre": "宽 500，缩放 100%，1 个剪辑，选中",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-500R1H",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 500,
+        "zoom": 1,
+        "refs": 1,
+        "selected": false
+      },
+      "pre": "宽 500，缩放 100%，1 个剪辑，悬停",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-500R2S",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 500,
+        "zoom": 1,
+        "refs": 2,
+        "selected": true
+      },
+      "pre": "宽 500，缩放 100%，2 个剪辑，选中",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-500R2H",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 500,
+        "zoom": 1,
+        "refs": 2,
+        "selected": false
+      },
+      "pre": "宽 500，缩放 100%，2 个剪辑，悬停",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-220R0S",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 220,
+        "zoom": 0.7,
+        "refs": 0,
+        "selected": true
+      },
+      "pre": "宽 220，缩放 70%，0 个剪辑，选中",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-220R0H",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 220,
+        "zoom": 0.7,
+        "refs": 0,
+        "selected": false
+      },
+      "pre": "宽 220，缩放 70%，0 个剪辑，悬停",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-220R1S",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 220,
+        "zoom": 0.7,
+        "refs": 1,
+        "selected": true
+      },
+      "pre": "宽 220，缩放 70%，1 个剪辑，选中",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-220R1H",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 220,
+        "zoom": 0.7,
+        "refs": 1,
+        "selected": false
+      },
+      "pre": "宽 220，缩放 70%，1 个剪辑，悬停",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-220R2S",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 220,
+        "zoom": 0.7,
+        "refs": 2,
+        "selected": true
+      },
+      "pre": "宽 220，缩放 70%，2 个剪辑，选中",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-220R2H",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 220,
+        "zoom": 0.7,
+        "refs": 2,
+        "selected": false
+      },
+      "pre": "宽 220，缩放 70%，2 个剪辑，悬停",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-150R0S",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 150,
+        "zoom": 1.5,
+        "refs": 0,
+        "selected": true
+      },
+      "pre": "宽 150，缩放 150%，0 个剪辑，选中",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-150R0H",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 150,
+        "zoom": 1.5,
+        "refs": 0,
+        "selected": false
+      },
+      "pre": "宽 150，缩放 150%，0 个剪辑，悬停",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-150R1S",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 150,
+        "zoom": 1.5,
+        "refs": 1,
+        "selected": true
+      },
+      "pre": "宽 150，缩放 150%，1 个剪辑，选中",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-150R1H",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 150,
+        "zoom": 1.5,
+        "refs": 1,
+        "selected": false
+      },
+      "pre": "宽 150，缩放 150%，1 个剪辑，悬停",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-150R2S",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 150,
+        "zoom": 1.5,
+        "refs": 2,
+        "selected": true
+      },
+      "pre": "宽 150，缩放 150%，2 个剪辑，选中",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-150R2H",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "width": 150,
+        "zoom": 1.5,
+        "refs": 2,
+        "selected": false
+      },
+      "pre": "宽 150，缩放 150%，2 个剪辑，悬停",
+      "action": "悬停显示控件，点击播放键中心，等待媒体时钟推进，再点暂停，拖动进度条",
+      "expected": "引用不遮挡，目标命中播放和暂停，时钟按 §4.2 验证，拖动有效，剪辑误定位为零",
+      "assertions": {
+        "overlapPx": 0,
+        "editActivations": 0,
+        "minPlayDeltaSec": 0.3
+      },
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-ONE",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "count": 1
+      },
+      "pre": "1 项剪辑引用，长标题，合成 15 秒视频",
+      "action": "单击标题上的剪辑入口",
+      "expected": "仅定位对应剪辑一次，不直接打开时间线",
+      "assertions": {},
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-TWO",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "count": 2
+      },
+      "pre": "2 项剪辑引用，长标题，合成 15 秒视频",
+      "action": "打开引用选择，选第二个长标题",
+      "expected": "列表区分两个目标，只定位第二个",
+      "assertions": {},
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-CLOSE",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "count": 2
+      },
+      "pre": "2 项剪辑引用，长标题，合成 15 秒视频",
+      "action": "用键盘打开并按 Esc",
+      "expected": "收起并归还焦点，画布不移动",
+      "assertions": {},
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-DEL",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "count": 1
+      },
+      "pre": "1 项剪辑引用，长标题，合成 15 秒视频",
+      "action": "解除引用，执行撤销再重做",
+      "expected": "入口随引用关系更新，不残留旧目标",
+      "assertions": {},
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-VID",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "count": 2
+      },
+      "pre": "2 项剪辑引用，长标题，合成 15 秒视频",
+      "action": "依次操作静音、倍速、截图、全屏和字幕显示",
+      "expected": "能命中对应控件，引用无误触，字幕测试带无遮挡",
+      "assertions": {},
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R05-TAB",
+      "requirement": "R05",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "视频",
+      "params": {
+        "count": 1
+      },
+      "pre": "1 项剪辑引用，长标题，合成 15 秒视频",
+      "action": "用 Tab 和空格键操作播放和引用入口",
+      "expected": "焦点可见，两个控件独立可用，辅助名称可区分",
+      "assertions": {},
+      "proof": "控件矩形、点击目标、媒体时钟和选区"
+    },
+    {
+      "id": "R06-D0O",
+      "requirement": "R06",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "轮次",
+      "params": {
+        "delayMs": 0,
+        "open": true
+      },
+      "pre": "上一轮有 2 个失败，已主动展开，新消息延迟 0 ms",
+      "action": "发送并逐帧记录上一轮工具、复制和附件区，直至新轮收到回复",
+      "expected": "旧状态不变，无新增失败曝光或旧工具重跑。新用户消息恰好一条，待发送行被替换",
+      "assertions": {
+        "oldToggleCount": 0,
+        "oldReruns": 0,
+        "newRows": 1
+      },
+      "proof": "事件次序、逐帧行标识和工具调用次数"
+    },
+    {
+      "id": "R06-D0C",
+      "requirement": "R06",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "轮次",
+      "params": {
+        "delayMs": 0,
+        "open": false
+      },
+      "pre": "上一轮有 2 个失败，已折叠，新消息延迟 0 ms",
+      "action": "发送并逐帧记录上一轮工具、复制和附件区，直至新轮收到回复",
+      "expected": "旧状态不变，无新增失败曝光或旧工具重跑。新用户消息恰好一条，待发送行被替换",
+      "assertions": {
+        "oldToggleCount": 0,
+        "oldReruns": 0,
+        "newRows": 1
+      },
+      "proof": "事件次序、逐帧行标识和工具调用次数"
+    },
+    {
+      "id": "R06-D120O",
+      "requirement": "R06",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "轮次",
+      "params": {
+        "delayMs": 120,
+        "open": true
+      },
+      "pre": "上一轮有 2 个失败，已主动展开，新消息延迟 120 ms",
+      "action": "发送并逐帧记录上一轮工具、复制和附件区，直至新轮收到回复",
+      "expected": "旧状态不变，无新增失败曝光或旧工具重跑。新用户消息恰好一条，待发送行被替换",
+      "assertions": {
+        "oldToggleCount": 0,
+        "oldReruns": 0,
+        "newRows": 1
+      },
+      "proof": "事件次序、逐帧行标识和工具调用次数"
+    },
+    {
+      "id": "R06-D120C",
+      "requirement": "R06",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "轮次",
+      "params": {
+        "delayMs": 120,
+        "open": false
+      },
+      "pre": "上一轮有 2 个失败，已折叠，新消息延迟 120 ms",
+      "action": "发送并逐帧记录上一轮工具、复制和附件区，直至新轮收到回复",
+      "expected": "旧状态不变，无新增失败曝光或旧工具重跑。新用户消息恰好一条，待发送行被替换",
+      "assertions": {
+        "oldToggleCount": 0,
+        "oldReruns": 0,
+        "newRows": 1
+      },
+      "proof": "事件次序、逐帧行标识和工具调用次数"
+    },
+    {
+      "id": "R06-D1650O",
+      "requirement": "R06",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "轮次",
+      "params": {
+        "delayMs": 1650,
+        "open": true
+      },
+      "pre": "上一轮有 2 个失败，已主动展开，新消息延迟 1650 ms",
+      "action": "发送并逐帧记录上一轮工具、复制和附件区，直至新轮收到回复",
+      "expected": "旧状态不变，无新增失败曝光或旧工具重跑。新用户消息恰好一条，待发送行被替换",
+      "assertions": {
+        "oldToggleCount": 0,
+        "oldReruns": 0,
+        "newRows": 1
+      },
+      "proof": "事件次序、逐帧行标识和工具调用次数"
+    },
+    {
+      "id": "R06-D1650C",
+      "requirement": "R06",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "轮次",
+      "params": {
+        "delayMs": 1650,
+        "open": false
+      },
+      "pre": "上一轮有 2 个失败，已折叠，新消息延迟 1650 ms",
+      "action": "发送并逐帧记录上一轮工具、复制和附件区，直至新轮收到回复",
+      "expected": "旧状态不变，无新增失败曝光或旧工具重跑。新用户消息恰好一条，待发送行被替换",
+      "assertions": {
+        "oldToggleCount": 0,
+        "oldReruns": 0,
+        "newRows": 1
+      },
+      "proof": "事件次序、逐帧行标识和工具调用次数"
+    },
+    {
+      "id": "R06-D5000O",
+      "requirement": "R06",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "轮次",
+      "params": {
+        "delayMs": 5000,
+        "open": true
+      },
+      "pre": "上一轮有 2 个失败，已主动展开，新消息延迟 5000 ms",
+      "action": "发送并逐帧记录上一轮工具、复制和附件区，直至新轮收到回复",
+      "expected": "旧状态不变，无新增失败曝光或旧工具重跑。新用户消息恰好一条，待发送行被替换",
+      "assertions": {
+        "oldToggleCount": 0,
+        "oldReruns": 0,
+        "newRows": 1
+      },
+      "proof": "事件次序、逐帧行标识和工具调用次数"
+    },
+    {
+      "id": "R06-D5000C",
+      "requirement": "R06",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "轮次",
+      "params": {
+        "delayMs": 5000,
+        "open": false
+      },
+      "pre": "上一轮有 2 个失败，已折叠，新消息延迟 5000 ms",
+      "action": "发送并逐帧记录上一轮工具、复制和附件区，直至新轮收到回复",
+      "expected": "旧状态不变，无新增失败曝光或旧工具重跑。新用户消息恰好一条，待发送行被替换",
+      "assertions": {
+        "oldToggleCount": 0,
+        "oldReruns": 0,
+        "newRows": 1
+      },
+      "proof": "事件次序、逐帧行标识和工具调用次数"
+    },
+    {
+      "id": "R06-AUTH",
+      "requirement": "R06",
+      "also": [],
+      "layer": "集成",
+      "fixture": "轮次",
+      "params": {
+        "scenario": "AUTH"
+      },
+      "pre": "已完成对话含旧工具失败和文件卡",
+      "action": "登录失败，再完成登录并重试",
+      "expected": "失败保留待重试内容，上一轮不动，只产生一条新用户消息",
+      "assertions": {},
+      "proof": "事件次序、逐帧行标识和工具调用次数"
+    },
+    {
+      "id": "R06-STOP",
+      "requirement": "R06",
+      "also": [],
+      "layer": "集成",
+      "fixture": "轮次",
+      "params": {
+        "scenario": "STOP"
+      },
+      "pre": "已完成对话含旧工具失败和文件卡",
+      "action": "新轮未确认时停止，随后注入迟到事件",
+      "expected": "按相同请求标识对账，已取消记录不复活，旧轮不展开",
+      "assertions": {},
+      "proof": "事件次序、逐帧行标识和工具调用次数"
+    },
+    {
+      "id": "R06-ORDER",
+      "requirement": "R06",
+      "also": [],
+      "layer": "集成",
+      "fixture": "轮次",
+      "params": {
+        "scenario": "ORDER"
+      },
+      "pre": "已完成对话含旧工具失败和文件卡",
+      "action": "注入重复及乱序消息，助手事件早于用户确认",
+      "expected": "事件按轮次缓冲和去重，无覆盖或重复",
+      "assertions": {},
+      "proof": "事件次序、逐帧行标识和工具调用次数"
+    },
+    {
+      "id": "R06-APP",
+      "requirement": "R06",
+      "also": [],
+      "layer": "集成",
+      "fixture": "轮次",
+      "params": {
+        "scenario": "APP"
+      },
+      "pre": "已完成对话含旧工具失败和文件卡",
+      "action": "同轮消息间穿插工具和审批，再结束",
+      "expected": "只有本轮行更新，审批已处理一次，主动展开的旧轮保留",
+      "assertions": {},
+      "proof": "事件次序、逐帧行标识和工具调用次数"
+    },
+    {
+      "id": "R06-QUEUE",
+      "requirement": "R06",
+      "also": [],
+      "layer": "集成",
+      "fixture": "轮次",
+      "params": {
+        "scenario": "QUEUE"
+      },
+      "pre": "已完成对话含旧工具失败和文件卡",
+      "action": "快速连发两条，第二条先回状态",
+      "expected": "状态只绑定对应请求，各条按队列顺序显示，助手回复归属正确",
+      "assertions": {},
+      "proof": "事件次序、逐帧行标识和工具调用次数"
+    },
+    {
+      "id": "R06-SWITCH",
+      "requirement": "R06",
+      "also": [],
+      "layer": "集成",
+      "fixture": "轮次",
+      "params": {
+        "scenario": "SWITCH"
+      },
+      "pre": "已完成对话含旧工具失败和文件卡",
+      "action": "发送后切到同名聊天，返回并重启",
+      "expected": "后台消息归入原聊天，重开无重复或永久运行态",
+      "assertions": {},
+      "proof": "事件次序、逐帧行标识和工具调用次数"
+    },
+    {
+      "id": "R07-NLF",
+      "requirement": "R07",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "滚动",
+      "params": {
+        "following": true,
+        "action": "NL"
+      },
+      "pre": "已跟随到底",
+      "action": "连续换行使输入区增高 61 px 再缩回",
+      "expected": "两帧内距底 ≤2 px，末行完整，不反复来回滚动",
+      "assertions": {
+        "driftPxMax": 2,
+        "framesMax": 2
+      },
+      "proof": "滚动距离、可视高度、锚点与帧号"
+    },
+    {
+      "id": "R07-IMGF",
+      "requirement": "R07",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "滚动",
+      "params": {
+        "following": true,
+        "action": "IMG"
+      },
+      "pre": "已跟随到底",
+      "action": "异步显示图片缩略图",
+      "expected": "两帧内距底 ≤2 px，末行完整，不反复来回滚动",
+      "assertions": {
+        "driftPxMax": 2,
+        "framesMax": 2
+      },
+      "proof": "滚动距离、可视高度、锚点与帧号"
+    },
+    {
+      "id": "R07-WF",
+      "requirement": "R07",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "滚动",
+      "params": {
+        "following": true,
+        "action": "W"
+      },
+      "pre": "已跟随到底",
+      "action": "改变右栏宽度触发重排",
+      "expected": "两帧内距底 ≤2 px，末行完整，不反复来回滚动",
+      "assertions": {
+        "driftPxMax": 2,
+        "framesMax": 2
+      },
+      "proof": "滚动距离、可视高度、锚点与帧号"
+    },
+    {
+      "id": "R07-SF",
+      "requirement": "R07",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "滚动",
+      "params": {
+        "following": true,
+        "action": "S"
+      },
+      "pre": "已跟随到底",
+      "action": "流式增加消息并折叠运行记录",
+      "expected": "两帧内距底 ≤2 px，末行完整，不反复来回滚动",
+      "assertions": {
+        "driftPxMax": 2,
+        "framesMax": 2
+      },
+      "proof": "滚动距离、可视高度、锚点与帧号"
+    },
+    {
+      "id": "R07-IMEF",
+      "requirement": "R07",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "滚动",
+      "params": {
+        "following": true,
+        "action": "IME"
+      },
+      "pre": "已跟随到底",
+      "action": "中文组字时改变输入区高度",
+      "expected": "两帧内距底 ≤2 px，末行完整，不反复来回滚动",
+      "assertions": {
+        "driftPxMax": 2,
+        "framesMax": 2
+      },
+      "proof": "滚动距离、可视高度、锚点与帧号"
+    },
+    {
+      "id": "R07-BTNF",
+      "requirement": "R07",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "滚动",
+      "params": {
+        "following": true,
+        "action": "BTN"
+      },
+      "pre": "已跟随到底",
+      "action": "接收后台队列新轮状态变化",
+      "expected": "两帧内距底 ≤2 px，末行完整，不反复来回滚动",
+      "assertions": {
+        "driftPxMax": 2,
+        "framesMax": 2
+      },
+      "proof": "滚动距离、可视高度、锚点与帧号"
+    },
+    {
+      "id": "R07-NLU",
+      "requirement": "R07",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "滚动",
+      "params": {
+        "following": false,
+        "action": "NL"
+      },
+      "pre": "主动上翻 300 px，记首条可见 ID 与偏移",
+      "action": "连续换行使输入区增高 61 px 再缩回",
+      "expected": "锚点 ID 不变，偏移误差 ≤2 px。点返回最新后两帧内距底 ≤2 px",
+      "assertions": {
+        "driftPxMax": 2,
+        "framesMax": 2
+      },
+      "proof": "滚动距离、可视高度、锚点与帧号"
+    },
+    {
+      "id": "R07-IMGU",
+      "requirement": "R07",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "滚动",
+      "params": {
+        "following": false,
+        "action": "IMG"
+      },
+      "pre": "主动上翻 300 px，记首条可见 ID 与偏移",
+      "action": "异步显示图片缩略图",
+      "expected": "锚点 ID 不变，偏移误差 ≤2 px。点返回最新后两帧内距底 ≤2 px",
+      "assertions": {
+        "driftPxMax": 2,
+        "framesMax": 2
+      },
+      "proof": "滚动距离、可视高度、锚点与帧号"
+    },
+    {
+      "id": "R07-WU",
+      "requirement": "R07",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "滚动",
+      "params": {
+        "following": false,
+        "action": "W"
+      },
+      "pre": "主动上翻 300 px，记首条可见 ID 与偏移",
+      "action": "改变右栏宽度触发重排",
+      "expected": "锚点 ID 不变，偏移误差 ≤2 px。点返回最新后两帧内距底 ≤2 px",
+      "assertions": {
+        "driftPxMax": 2,
+        "framesMax": 2
+      },
+      "proof": "滚动距离、可视高度、锚点与帧号"
+    },
+    {
+      "id": "R07-SU",
+      "requirement": "R07",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "滚动",
+      "params": {
+        "following": false,
+        "action": "S"
+      },
+      "pre": "主动上翻 300 px，记首条可见 ID 与偏移",
+      "action": "流式增加消息并折叠运行记录",
+      "expected": "锚点 ID 不变，偏移误差 ≤2 px。点返回最新后两帧内距底 ≤2 px",
+      "assertions": {
+        "driftPxMax": 2,
+        "framesMax": 2
+      },
+      "proof": "滚动距离、可视高度、锚点与帧号"
+    },
+    {
+      "id": "R07-IMEU",
+      "requirement": "R07",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "滚动",
+      "params": {
+        "following": false,
+        "action": "IME"
+      },
+      "pre": "主动上翻 300 px，记首条可见 ID 与偏移",
+      "action": "中文组字时改变输入区高度",
+      "expected": "锚点 ID 不变，偏移误差 ≤2 px。点返回最新后两帧内距底 ≤2 px",
+      "assertions": {
+        "driftPxMax": 2,
+        "framesMax": 2
+      },
+      "proof": "滚动距离、可视高度、锚点与帧号"
+    },
+    {
+      "id": "R07-BTNU",
+      "requirement": "R07",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "滚动",
+      "params": {
+        "following": false,
+        "action": "BTN"
+      },
+      "pre": "主动上翻 300 px，记首条可见 ID 与偏移",
+      "action": "接收后台队列新轮状态变化",
+      "expected": "锚点 ID 不变，偏移误差 ≤2 px。点返回最新后两帧内距底 ≤2 px",
+      "assertions": {
+        "driftPxMax": 2,
+        "framesMax": 2
+      },
+      "proof": "滚动距离、可视高度、锚点与帧号"
+    },
+    {
+      "id": "R07-RACE",
+      "requirement": "R07",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "滚动",
+      "params": {
+        "burst": 20
+      },
+      "pre": "滚动到底，待补偿时主动上滑",
+      "action": "同帧模拟 20 次高度通知和滚轮，随后切聊天",
+      "expected": "上滑优先，每帧至多一次纠偏，旧监听器不改新聊天位置",
+      "assertions": {
+        "maxWritesPerFrame": 1
+      },
+      "proof": "滚动距离、可视高度、锚点与帧号"
+    },
+    {
+      "id": "R08-ONE",
+      "requirement": "R08",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "引用",
+      "params": {
+        "scenario": "ONE"
+      },
+      "pre": "@A",
+      "action": "发送，悬浮并点击",
+      "expected": "一个内联入口、一个 A 的上下文，定位 A 一次",
+      "assertions": {},
+      "proof": "结构化片段、控件标识和定位目标"
+    },
+    {
+      "id": "R08-MANY",
+      "requirement": "R08",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "引用",
+      "params": {
+        "scenario": "MANY"
+      },
+      "pre": "@A 普通文字 @B",
+      "action": "按顺序预览",
+      "expected": "两个入口各自预览正确，底部无重复",
+      "assertions": {},
+      "proof": "结构化片段、控件标识和定位目标"
+    },
+    {
+      "id": "R08-SAME",
+      "requirement": "R08",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "引用",
+      "params": {
+        "scenario": "SAME"
+      },
+      "pre": "同名 A 与 B",
+      "action": "先写同名普通文字，再明确提及 B",
+      "expected": "普通文字不可点，点击只定位 B",
+      "assertions": {},
+      "proof": "结构化片段、控件标识和定位目标"
+    },
+    {
+      "id": "R08-REPEAT",
+      "requirement": "R08",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "引用",
+      "params": {
+        "scenario": "REPEAT"
+      },
+      "pre": "@A 后再次 @A",
+      "action": "发送后核对位置与实际请求",
+      "expected": "两个有意提及各自可点，只有一份 A 的节点上下文",
+      "assertions": {},
+      "proof": "结构化片段、控件标识和定位目标"
+    },
+    {
+      "id": "R08-RENAME",
+      "requirement": "R08",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "引用",
+      "params": {
+        "scenario": "RENAME"
+      },
+      "pre": "历史 @A",
+      "action": "重命名原节点",
+      "expected": "原始标签可读，可查看现名，仍指向原 ID",
+      "assertions": {},
+      "proof": "结构化片段、控件标识和定位目标"
+    },
+    {
+      "id": "R08-DEL",
+      "requirement": "R08",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "引用",
+      "params": {
+        "scenario": "DEL"
+      },
+      "pre": "历史 @A",
+      "action": "删 A 并创建同名不同 ID 项",
+      "expected": "原名和不可用状态可见，不能误跳新节点",
+      "assertions": {},
+      "proof": "结构化片段、控件标识和定位目标"
+    },
+    {
+      "id": "R08-UNDO",
+      "requirement": "R08",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "引用",
+      "params": {
+        "scenario": "UNDO"
+      },
+      "pre": "历史 @A",
+      "action": "移除 A 再原 ID 恢复",
+      "expected": "失效时不可点，恢复后原 ID 可定位",
+      "assertions": {},
+      "proof": "结构化片段、控件标识和定位目标"
+    },
+    {
+      "id": "R08-LEGACY",
+      "requirement": "R08",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "引用",
+      "params": {
+        "scenario": "LEGACY"
+      },
+      "pre": "旧格式仅正文和引用表",
+      "action": "加载、重启并检查重复入口",
+      "expected": "正文不猜测标题，每个唯一引用只有一个下方入口",
+      "assertions": {},
+      "proof": "结构化片段、控件标识和定位目标"
+    },
+    {
+      "id": "R08-TEXT",
+      "requirement": "R08",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "引用",
+      "params": {
+        "scenario": "TEXT"
+      },
+      "pre": "旧格式仅纯文字",
+      "action": "同名节点出现后回看",
+      "expected": "不自动绑定，不把普通标题变成可点引用",
+      "assertions": {},
+      "proof": "结构化片段、控件标识和定位目标"
+    },
+    {
+      "id": "R09-ALL",
+      "requirement": "R09",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "恢复",
+      "params": {
+        "scenario": "ALL"
+      },
+      "pre": "已发文字、@A 和两张同名图",
+      "action": "空框按 ↑，查看恢复摘要，明确确认",
+      "expected": "文字次序、引用 ID、两份图片摘要完整，请求一次",
+      "assertions": {
+        "accepted": 1,
+        "acceptedBeforeExplicitConfirmation": 0
+      },
+      "proof": "恢复前后草稿、确认记录和请求摘要"
+    },
+    {
+      "id": "R09-ENTER",
+      "requirement": "R09",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "恢复",
+      "params": {
+        "scenario": "ENTER"
+      },
+      "pre": "所有历史材料都可用",
+      "action": "按 ↑，再按主键盘 Enter 并长按，不操作确认按钮",
+      "expected": "显示确认界面，连续按键不能穿透发送",
+      "assertions": {
+        "accepted": 0,
+        "acceptedBeforeExplicitConfirmation": 0
+      },
+      "proof": "恢复前后草稿、确认记录和请求摘要"
+    },
+    {
+      "id": "R09-BACK",
+      "requirement": "R09",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "恢复",
+      "params": {
+        "scenario": "BACK"
+      },
+      "pre": "恢复后已打开确认界面",
+      "action": "取消，再继续编辑",
+      "expected": "草稿和引用完整，未发送",
+      "assertions": {
+        "accepted": 0,
+        "acceptedBeforeExplicitConfirmation": 0
+      },
+      "proof": "恢复前后草稿、确认记录和请求摘要"
+    },
+    {
+      "id": "R09-MISS",
+      "requirement": "R09",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "恢复",
+      "params": {
+        "scenario": "MISS"
+      },
+      "pre": "两张同名图中第一张已移走",
+      "action": "按 ↑，尝试直接确认",
+      "expected": "第一张显示缺失，第二张可预览，未处理前阻止发送",
+      "assertions": {
+        "accepted": 0,
+        "acceptedBeforeExplicitConfirmation": 0
+      },
+      "proof": "恢复前后草稿、确认记录和请求摘要"
+    },
+    {
+      "id": "R09-REF",
+      "requirement": "R09",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "恢复",
+      "params": {
+        "scenario": "REF"
+      },
+      "pre": "原节点被同名节点替换",
+      "action": "恢复后点击失效项",
+      "expected": "原名仍在，明确需要重选或移除，不绑定同名项",
+      "assertions": {
+        "accepted": 0,
+        "acceptedBeforeExplicitConfirmation": 0
+      },
+      "proof": "恢复前后草稿、确认记录和请求摘要"
+    },
+    {
+      "id": "R09-REPAIR",
+      "requirement": "R09",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "恢复",
+      "params": {
+        "scenario": "REPAIR"
+      },
+      "pre": "一张图缺失且原引用失效",
+      "action": "显式移除失效图，重选 B，核对后确认",
+      "expected": "请求只带 B 与其余可用附件一次，不附旧 ID",
+      "assertions": {
+        "accepted": 1,
+        "acceptedBeforeExplicitConfirmation": 0
+      },
+      "proof": "恢复前后草稿、确认记录和请求摘要"
+    },
+    {
+      "id": "R09-REPLACE",
+      "requirement": "R09",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "恢复",
+      "params": {
+        "scenario": "REPLACE"
+      },
+      "pre": "缺一张图",
+      "action": "补选一张新图，重开确认，确认发送",
+      "expected": "新图替换正确位置，旧内容未发送",
+      "assertions": {
+        "accepted": 1,
+        "acceptedBeforeExplicitConfirmation": 0
+      },
+      "proof": "恢复前后草稿、确认记录和请求摘要"
+    },
+    {
+      "id": "R09-RACE",
+      "requirement": "R09",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "恢复",
+      "params": {
+        "scenario": "RACE"
+      },
+      "pre": "确认面板已显示",
+      "action": "确认前删除临时文件或撤销读取权限",
+      "expected": "立即或提交复核时阻止，逐项报错，保留其余草稿",
+      "assertions": {
+        "accepted": 0,
+        "acceptedBeforeExplicitConfirmation": 0
+      },
+      "proof": "恢复前后草稿、确认记录和请求摘要"
+    },
+    {
+      "id": "R09-EDIT",
+      "requirement": "R09",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "恢复",
+      "params": {
+        "scenario": "EDIT"
+      },
+      "pre": "已显示确认摘要",
+      "action": "修改文字或替换引用，尝试使用旧确认",
+      "expected": "旧确认作废，必须重新确认",
+      "assertions": {
+        "accepted": 0,
+        "acceptedBeforeExplicitConfirmation": 0
+      },
+      "proof": "恢复前后草稿、确认记录和请求摘要"
+    },
+    {
+      "id": "R09-DOUBLE",
+      "requirement": "R09",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "恢复",
+      "params": {
+        "scenario": "DOUBLE"
+      },
+      "pre": "多图多引用已恢复",
+      "action": "明确确认时双击确认按钮并重放确认事件",
+      "expected": "同一确认只受理一次，无重复附件或重复气泡",
+      "assertions": {
+        "accepted": 1,
+        "acceptedBeforeExplicitConfirmation": 0
+      },
+      "proof": "恢复前后草稿、确认记录和请求摘要"
+    },
+    {
+      "id": "R09-IME",
+      "requirement": "R09",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "恢复",
+      "params": {
+        "scenario": "IME"
+      },
+      "pre": "输入法正在组字或输入区非空",
+      "action": "按 ↑ 选择候选或移动光标",
+      "expected": "不意外覆盖原稿或提交",
+      "assertions": {
+        "accepted": 0,
+        "acceptedBeforeExplicitConfirmation": 0
+      },
+      "proof": "恢复前后草稿、确认记录和请求摘要"
+    },
+    {
+      "id": "R09-REOPEN",
+      "requirement": "R09",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "恢复",
+      "params": {
+        "scenario": "REOPEN"
+      },
+      "pre": "已发送历史，重启应用",
+      "action": "重开同一聊天按 ↑ 后确认",
+      "expected": "从持久化记录重建，原文字、引用、可用图齐全",
+      "assertions": {
+        "accepted": 1,
+        "acceptedBeforeExplicitConfirmation": 0
+      },
+      "proof": "恢复前后草稿、确认记录和请求摘要"
+    },
+    {
+      "id": "R09-SCOPE",
+      "requirement": "R09",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "恢复",
+      "params": {
+        "scenario": "SCOPE"
+      },
+      "pre": "另一项目同名对话",
+      "action": "切到新项目，空框按 ↑",
+      "expected": "不跨项目、账号或会话带回历史内容",
+      "assertions": {
+        "accepted": 0,
+        "acceptedBeforeExplicitConfirmation": 0
+      },
+      "proof": "恢复前后草稿、确认记录和请求摘要"
+    },
+    {
+      "id": "R09-OLD",
+      "requirement": "R09",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "恢复",
+      "params": {
+        "scenario": "OLD"
+      },
+      "pre": "旧正文带引用表与附件元数据，材料均可用",
+      "action": "恢复后逐个核对并确认",
+      "expected": "可验证材料均恢复，无法定位的引用单独列出，不按标题匹配",
+      "assertions": {
+        "accepted": 1,
+        "acceptedBeforeExplicitConfirmation": 0
+      },
+      "proof": "恢复前后草稿、确认记录和请求摘要"
+    },
+    {
+      "id": "R09-QUEUE",
+      "requirement": "R09",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "恢复",
+      "params": {
+        "scenario": "QUEUE"
+      },
+      "pre": "原聊天处于运行中",
+      "action": "按 ↑ 后尝试排队或追加，不做确认",
+      "expected": "没有进入队列或追加请求，确认前不发送",
+      "assertions": {
+        "accepted": 0,
+        "acceptedBeforeExplicitConfirmation": 0
+      },
+      "proof": "恢复前后草稿、确认记录和请求摘要"
+    },
+    {
+      "id": "R10-DRAFTDEL",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "step": "草稿提交前",
+        "fault": "删除 A"
+      },
+      "pre": "草稿带 A、B 和两张图片",
+      "action": "草稿提交前删除 A，继续提交",
+      "expected": "请求数为零，失败项可识别，可用部分保留，零未捕获异常",
+      "assertions": {
+        "requests": 0,
+        "unhandled": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R10-DRAFTAUTH",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "step": "草稿提交前",
+        "fault": "撤销 A 的读取权限"
+      },
+      "pre": "草稿带 A、B 和两张图片",
+      "action": "草稿提交前撤销 A 的读取权限，继续提交",
+      "expected": "请求数为零，失败项可识别，可用部分保留，零未捕获异常",
+      "assertions": {
+        "requests": 0,
+        "unhandled": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R10-DRAFTFILE",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "step": "草稿提交前",
+        "fault": "移走一个附件"
+      },
+      "pre": "草稿带 A、B 和两张图片",
+      "action": "草稿提交前移走一个附件，继续提交",
+      "expected": "请求数为零，失败项可识别，可用部分保留，零未捕获异常",
+      "assertions": {
+        "requests": 0,
+        "unhandled": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R10-QUEUEDEL",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "step": "入队后出队前",
+        "fault": "删除 A"
+      },
+      "pre": "草稿带 A、B 和两张图片",
+      "action": "入队后出队前删除 A，继续提交",
+      "expected": "请求数为零，失败项可识别，可用部分保留，零未捕获异常",
+      "assertions": {
+        "requests": 0,
+        "unhandled": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R10-QUEUEAUTH",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "step": "入队后出队前",
+        "fault": "撤销 A 的读取权限"
+      },
+      "pre": "草稿带 A、B 和两张图片",
+      "action": "入队后出队前撤销 A 的读取权限，继续提交",
+      "expected": "请求数为零，失败项可识别，可用部分保留，零未捕获异常",
+      "assertions": {
+        "requests": 0,
+        "unhandled": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R10-QUEUEFILE",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "step": "入队后出队前",
+        "fault": "移走一个附件"
+      },
+      "pre": "草稿带 A、B 和两张图片",
+      "action": "入队后出队前移走一个附件，继续提交",
+      "expected": "请求数为零，失败项可识别，可用部分保留，零未捕获异常",
+      "assertions": {
+        "requests": 0,
+        "unhandled": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R10-SENDDEL",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "step": "组装请求后交给适配器前",
+        "fault": "删除 A"
+      },
+      "pre": "草稿带 A、B 和两张图片",
+      "action": "组装请求后交给适配器前删除 A，继续提交",
+      "expected": "请求数为零，失败项可识别，可用部分保留，零未捕获异常",
+      "assertions": {
+        "requests": 0,
+        "unhandled": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R10-SENDAUTH",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "step": "组装请求后交给适配器前",
+        "fault": "撤销 A 的读取权限"
+      },
+      "pre": "草稿带 A、B 和两张图片",
+      "action": "组装请求后交给适配器前撤销 A 的读取权限，继续提交",
+      "expected": "请求数为零，失败项可识别，可用部分保留，零未捕获异常",
+      "assertions": {
+        "requests": 0,
+        "unhandled": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R10-SENDFILE",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "step": "组装请求后交给适配器前",
+        "fault": "移走一个附件"
+      },
+      "pre": "草稿带 A、B 和两张图片",
+      "action": "组装请求后交给适配器前移走一个附件，继续提交",
+      "expected": "请求数为零，失败项可识别，可用部分保留，零未捕获异常",
+      "assertions": {
+        "requests": 0,
+        "unhandled": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R10-FULL",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "scenario": "FULL"
+      },
+      "pre": "普通轮次",
+      "action": "发 @A @A @B 和两张图",
+      "expected": "恰好两个唯一节点上下文和两份图片，保留文字次序",
+      "assertions": {
+        "unhandled": 0,
+        "crossWrites": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R10-STEER",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "scenario": "STEER"
+      },
+      "pre": "支持结构化追加",
+      "action": "运行中追加 @B",
+      "expected": "模拟适配器收到 B 的 ID 和上下文一次，原轮历史与请求相符",
+      "assertions": {
+        "unhandled": 0,
+        "crossWrites": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R10-PLAIN",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "scenario": "PLAIN"
+      },
+      "pre": "仅支持纯文本追加",
+      "action": "运行中尝试追加 @B",
+      "expected": "显示转为完整排队，追加为零，随后新轮携 B 一次",
+      "assertions": {
+        "unhandled": 0,
+        "crossWrites": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R10-MEDIA",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "scenario": "MEDIA"
+      },
+      "pre": "支持等待当前轮结束的队列，追加不支持图片",
+      "action": "运行中追加带图与 @B 的指令",
+      "expected": "有明确排队状态，完整轮次携图和 B 一次，不中断当前轮",
+      "assertions": {
+        "unhandled": 0,
+        "crossWrites": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R10-CHANGE",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "scenario": "CHANGE"
+      },
+      "pre": "排队期间节点内容更新",
+      "action": "放行已变化的节点版本",
+      "expected": "暂停并展示变化，重新确认后才发送已确认的版本一次",
+      "assertions": {
+        "unhandled": 0,
+        "crossWrites": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R10-UNKNOWN",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "scenario": "UNKNOWN"
+      },
+      "pre": "发送后回执丢失",
+      "action": "超时、重启再收到迟到回执",
+      "expected": "保留待核对，不盲目重发，原回执恢复后只记一次",
+      "assertions": {
+        "unhandled": 0,
+        "crossWrites": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R10-REPAIR",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "scenario": "REPAIR"
+      },
+      "pre": "原草稿引用失效",
+      "action": "重新选择有效节点，确认后发送",
+      "expected": "可恢复，仅发送新 ID，历史记录可追踪",
+      "assertions": {
+        "unhandled": 0,
+        "crossWrites": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R10-MULTI",
+      "requirement": "R10",
+      "also": [],
+      "layer": "集成",
+      "fixture": "发送",
+      "params": {
+        "scenario": "MULTI"
+      },
+      "pre": "同名项目聊天并发",
+      "action": "原聊天排队时切项目，前后台各发送一次",
+      "expected": "两侧各一次，ID、摘要和归属均匹配，无串写",
+      "assertions": {
+        "unhandled": 0,
+        "crossWrites": 0
+      },
+      "proof": "队列状态、上下文 ID、收发计数及异常"
+    },
+    {
+      "id": "R11-COT",
+      "requirement": "R11",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "cli": "Codex",
+        "media": "仅文本引用",
+        "enabled": true
+      },
+      "pre": "Codex 可用，仅文本引用",
+      "action": "查看选项和按钮状态，尝试键盘激活",
+      "expected": "可选择并可生成，模拟请求与选项一致",
+      "assertions": {
+        "enabled": true
+      },
+      "proof": "控件可用性、焦点、模型校验结果和命令"
+    },
+    {
+      "id": "R11-COI",
+      "requirement": "R11",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "cli": "Codex",
+        "media": "仅图片",
+        "enabled": false
+      },
+      "pre": "Codex 可用，仅图片",
+      "action": "查看选项和按钮状态，尝试键盘激活",
+      "expected": "明确说明缺输入或媒体不兼容，无法提交，引用不变",
+      "assertions": {
+        "enabled": false
+      },
+      "proof": "控件可用性、焦点、模型校验结果和命令"
+    },
+    {
+      "id": "R11-COM",
+      "requirement": "R11",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "cli": "Codex",
+        "media": "文字和图片",
+        "enabled": false
+      },
+      "pre": "Codex 可用，文字和图片",
+      "action": "查看选项和按钮状态，尝试键盘激活",
+      "expected": "明确说明缺输入或媒体不兼容，无法提交，引用不变",
+      "assertions": {
+        "enabled": false
+      },
+      "proof": "控件可用性、焦点、模型校验结果和命令"
+    },
+    {
+      "id": "R11-CON",
+      "requirement": "R11",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "cli": "Codex",
+        "media": "无输入",
+        "enabled": false
+      },
+      "pre": "Codex 可用，无输入",
+      "action": "查看选项和按钮状态，尝试键盘激活",
+      "expected": "明确说明缺输入或媒体不兼容，无法提交，引用不变",
+      "assertions": {
+        "enabled": false
+      },
+      "proof": "控件可用性、焦点、模型校验结果和命令"
+    },
+    {
+      "id": "R11-CLT",
+      "requirement": "R11",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "cli": "Claude",
+        "media": "仅文本引用",
+        "enabled": true
+      },
+      "pre": "Claude 可用，仅文本引用",
+      "action": "查看选项和按钮状态，尝试键盘激活",
+      "expected": "可选择并可生成，模拟请求与选项一致",
+      "assertions": {
+        "enabled": true
+      },
+      "proof": "控件可用性、焦点、模型校验结果和命令"
+    },
+    {
+      "id": "R11-CLI",
+      "requirement": "R11",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "cli": "Claude",
+        "media": "仅图片",
+        "enabled": false
+      },
+      "pre": "Claude 可用，仅图片",
+      "action": "查看选项和按钮状态，尝试键盘激活",
+      "expected": "明确说明缺输入或媒体不兼容，无法提交，引用不变",
+      "assertions": {
+        "enabled": false
+      },
+      "proof": "控件可用性、焦点、模型校验结果和命令"
+    },
+    {
+      "id": "R11-CLM",
+      "requirement": "R11",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "cli": "Claude",
+        "media": "文字和图片",
+        "enabled": false
+      },
+      "pre": "Claude 可用，文字和图片",
+      "action": "查看选项和按钮状态，尝试键盘激活",
+      "expected": "明确说明缺输入或媒体不兼容，无法提交，引用不变",
+      "assertions": {
+        "enabled": false
+      },
+      "proof": "控件可用性、焦点、模型校验结果和命令"
+    },
+    {
+      "id": "R11-CLN",
+      "requirement": "R11",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "cli": "Claude",
+        "media": "无输入",
+        "enabled": false
+      },
+      "pre": "Claude 可用，无输入",
+      "action": "查看选项和按钮状态，尝试键盘激活",
+      "expected": "明确说明缺输入或媒体不兼容，无法提交，引用不变",
+      "assertions": {
+        "enabled": false
+      },
+      "proof": "控件可用性、焦点、模型校验结果和命令"
+    },
+    {
+      "id": "R11-XT",
+      "requirement": "R11",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "cli": "remainingTextCLIs",
+        "media": "仅文本引用",
+        "enabled": true
+      },
+      "pre": "其余文本 CLI（逐项） 可用，仅文本引用",
+      "action": "查看选项和按钮状态，尝试键盘激活",
+      "expected": "可选择并可生成，模拟请求与选项一致",
+      "assertions": {
+        "enabled": true
+      },
+      "proof": "控件可用性、焦点、模型校验结果和命令"
+    },
+    {
+      "id": "R11-XI",
+      "requirement": "R11",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "cli": "remainingTextCLIs",
+        "media": "仅图片",
+        "enabled": false
+      },
+      "pre": "其余文本 CLI（逐项） 可用，仅图片",
+      "action": "查看选项和按钮状态，尝试键盘激活",
+      "expected": "明确说明缺输入或媒体不兼容，无法提交，引用不变",
+      "assertions": {
+        "enabled": false
+      },
+      "proof": "控件可用性、焦点、模型校验结果和命令"
+    },
+    {
+      "id": "R11-XM",
+      "requirement": "R11",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "cli": "remainingTextCLIs",
+        "media": "文字和图片",
+        "enabled": false
+      },
+      "pre": "其余文本 CLI（逐项） 可用，文字和图片",
+      "action": "查看选项和按钮状态，尝试键盘激活",
+      "expected": "明确说明缺输入或媒体不兼容，无法提交，引用不变",
+      "assertions": {
+        "enabled": false
+      },
+      "proof": "控件可用性、焦点、模型校验结果和命令"
+    },
+    {
+      "id": "R11-XN",
+      "requirement": "R11",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "cli": "remainingTextCLIs",
+        "media": "无输入",
+        "enabled": false
+      },
+      "pre": "其余文本 CLI（逐项） 可用，无输入",
+      "action": "查看选项和按钮状态，尝试键盘激活",
+      "expected": "明确说明缺输入或媒体不兼容，无法提交，引用不变",
+      "assertions": {
+        "enabled": false
+      },
+      "proof": "控件可用性、焦点、模型校验结果和命令"
+    },
+    {
+      "id": "R11-CHECK",
+      "requirement": "R11",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "scenario": "CHECK"
+      },
+      "pre": "文本节点含文字和图片，已选文本模型",
+      "action": "旧节点上点击检查生成设置",
+      "expected": "出现可见处理面板并聚焦第一项冲突，按钮不空转",
+      "assertions": {},
+      "proof": "控件可用性、焦点、模型校验结果和命令"
+    },
+    {
+      "id": "R11-CANCEL",
+      "requirement": "R11",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "scenario": "CANCEL"
+      },
+      "pre": "文本节点含文字和图片，已选文本模型",
+      "action": "进入管理引用，再取消",
+      "expected": "焦点回到入口，引用内容及顺序不变",
+      "assertions": {},
+      "proof": "控件可用性、焦点、模型校验结果和命令"
+    },
+    {
+      "id": "R11-FIX",
+      "requirement": "R11",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "scenario": "FIX"
+      },
+      "pre": "文本节点含文字和图片，已选文本模型",
+      "action": "明确移除图片并保留文字，再提交",
+      "expected": "提交可用，模拟请求一次，无多余图片",
+      "assertions": {},
+      "proof": "控件可用性、焦点、模型校验结果和命令"
+    },
+    {
+      "id": "R11-STALE",
+      "requirement": "R11",
+      "also": [],
+      "layer": "桌面",
+      "fixture": "模型",
+      "params": {
+        "scenario": "STALE"
+      },
+      "pre": "文本节点仅有文字，CLI 初始可用",
+      "action": "打开可用菜单后模拟 CLI 失联，再提交",
+      "expected": "主进程复核拒绝，不写坏配置，可刷新重选",
+      "assertions": {},
+      "proof": "控件可用性、焦点、模型校验结果和命令"
+    },
+    {
+      "id": "X01-BUSY",
+      "requirement": "X01",
+      "also": ["R01", "R04", "R07"],
+      "layer": "GPU",
+      "fixture": "联测",
+      "params": {
+        "scenario": "BUSY"
+      },
+      "pre": "大画布 100%，流式回复中",
+      "action": "缩至 10%，边缘框选跨屏，再聚焦输入、中文组字、换行、上翻历史",
+      "expected": "无缺块，框选 ID 精确，组字无丢失，主动阅读位置保持",
+      "assertions": {},
+      "proof": "各关联项的证据及事件顺序"
+    },
+    {
+      "id": "X01-PLAY",
+      "requirement": "X01",
+      "also": ["R01", "R05"],
+      "layer": "GPU",
+      "fixture": "联测",
+      "params": {
+        "scenario": "PLAY"
+      },
+      "pre": "大组连续缩放后，视频被两份剪辑引用",
+      "action": "放大视频，播放、暂停、拖动，再选第二个引用",
+      "expected": "控件清晰可用，只有最后一步定位第二份剪辑",
+      "assertions": {},
+      "proof": "各关联项的证据及事件顺序"
+    },
+    {
+      "id": "X01-SEND",
+      "requirement": "X01",
+      "also": ["R02", "R06", "R08", "R09", "R10"],
+      "layer": "GPU",
+      "fixture": "联测",
+      "params": {
+        "scenario": "SEND"
+      },
+      "pre": "同名图片与 @A 已发，上一轮折叠",
+      "action": "重启、恢复、明确确认，延迟 1650 ms 回填，运行中再追加 @B",
+      "expected": "材料逐项到达，两轮互不覆盖，旧记录无闪开，追加携 B",
+      "assertions": {},
+      "proof": "各关联项的证据及事件顺序"
+    },
+    {
+      "id": "X01-LEGACY",
+      "requirement": "X01",
+      "also": ["R02", "R03", "R08", "R11"],
+      "layer": "GPU",
+      "fixture": "联测",
+      "params": {
+        "scenario": "LEGACY"
+      },
+      "pre": "旧模拟文本节点带图片引用与旧聊天",
+      "action": "选模型、处理媒体冲突并重启，打开历史附件",
+      "expected": "迁移只写目标配置，旧对话图可读，未确认零生成",
+      "assertions": {},
+      "proof": "各关联项的证据及事件顺序"
+    },
+    {
+      "id": "X01-SWITCH",
+      "requirement": "X01",
+      "also": ["R04", "R06", "R09", "R10"],
+      "layer": "GPU",
+      "fixture": "联测",
+      "params": {
+        "scenario": "SWITCH"
+      },
+      "pre": "两项目同名且 ID 可碰撞",
+      "action": "在 A 框选中切 B，A 延迟回填，B 恢复历史，再切回",
+      "expected": "无残留平移、串图或串发，恢复需确认，A 的回复归属不变",
+      "assertions": {},
+      "proof": "各关联项的证据及事件顺序"
+    },
+    {
+      "id": "X01-PACK",
+      "requirement": "X01",
+      "also": ["R01", "R02", "R03", "R04", "R05", "R06", "R07", "R08", "R09", "R10", "R11"],
+      "layer": "GPU",
+      "fixture": "联测",
+      "params": {
+        "scenario": "PACK"
+      },
+      "pre": "正式打包的候选应用，临时旧项目",
+      "action": "升级后按 §5 的整体验收路径完成一次，再冷启复查",
+      "expected": "所有检查点符合约定，模拟调用账本和重启数据一致，无外联",
+      "assertions": {},
+      "proof": "各关联项的证据及事件顺序"
+    },
+    {
+      "id": "X02-MISS",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "MISS"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为少一项",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-DUP",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "DUP"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为重复一项冒充缺项",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-SKIP",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "SKIP"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为一项被跳过",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-TIME",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "TIME"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为超时",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-CANCEL",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "CANCEL"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为分片取消",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-ERR",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "ERR"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为一项失败",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-INFRA",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "INFRA"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为硬件合成未开启",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-BASE",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "BASE"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为目标分支前移",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-HEAD",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "HEAD"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为候选版本不符",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-HASH",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "HASH"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为方案摘要不符",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-LOG",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "LOG"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为证据缺失或摘要不符",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-EMPTY",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "EMPTY"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为空清单",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-GREEN",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "GREEN"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为失败后仅重跑失败项",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-WEAK",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "WEAK"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为未经审核删除断言或更新基准图",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-OTHER",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "OTHER"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为既有测试套件失败",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-CHG",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "CHG"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为只改文档却未跑全量",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-REPLAY",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "REPLAY"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为混用两个运行批次",
+      "expected": "拒绝合并并指出具体原因，不能变为成功或中性",
+      "assertions": {
+        "allow": false
+      },
+      "proof": "故障输入、实际判定及理由"
+    },
+    {
+      "id": "X02-OK",
+      "requirement": "X02",
+      "also": [],
+      "layer": "单元",
+      "fixture": "门禁",
+      "params": {
+        "fault": "OK"
+      },
+      "pre": "离线构造一批微型候选结果，使用独立的预期清单",
+      "action": "向判定器输入样本，条件为全部有效",
+      "expected": "允许合并且仅引用本批证据",
+      "assertions": {
+        "allow": true
+      },
+      "proof": "故障输入、实际判定及理由"
+    }
+  ]
+}

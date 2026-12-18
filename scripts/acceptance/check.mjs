@@ -1,0 +1,314 @@
+import { spec } from './desktop.mjs';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pixels } from './pixels.mjs';
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+export const read = (dir, file) => JSON.parse(readFileSync(join(dir, file + '.json')));
+export function checkSend(item, o) {
+  const {
+    引用: {
+      nodeIds: [a, b],
+      replacementId: c,
+    },
+  } = spec.fixtures;
+  const { scenario: s, fault } = item.params;
+  const failures = [],
+    check = (ok, k) => {
+      if (!ok) failures.push(k);
+    };
+  const wire = o.wire,
+    history = o.history.flat();
+  check(o.unhandled.length === 0 && !o.errors.some(e => e.includes('TypeError')), 'exception');
+  check(history.length === wire.length, 'history count');
+  for (const [index, id] of o.chatIds.entries()) {
+    const own = wire.filter(w => w.chatId === id);
+    check(
+      own.every(w => w.project === ['first', 'second'][index]),
+      'cross write',
+    );
+    check(
+      same(
+        own.map(w => w.ids),
+        o.history[index].map(m => m.ids),
+      ),
+      'history ids',
+    );
+    check(
+      own.every((w, i) => w.prompt.includes(o.history[index][i]?.text)),
+      'history text',
+    );
+  }
+  if (fault) {
+    check(wire.length === item.assertions.requests && o.status === 'blocked', 'invalid request');
+    check(
+      o.errors.some(e => e.includes(fault.includes('附件') ? 'image.png' : a)),
+      'missing item identity',
+    );
+    check(
+      same(o.retained.hashes, o.hashes) && same(o.retained.refs, [a, b]) && o.retained.text.includes('@A @B'),
+      'retained draft',
+    );
+  } else {
+    const expected = {
+      FULL: [[a, b]],
+      STEER: [[], [b]],
+      PLAIN: [[], [b]],
+      MEDIA: [[], [b]],
+      CHANGE: [[a, b]],
+      REPAIR: [[c]],
+      UNKNOWN: [[b]],
+      MULTI: [[a], [b]],
+    }[s];
+    const ordered = s === 'MULTI' ? [...wire].sort((x, y) => x.project.localeCompare(y.project)) : wire;
+    check(
+      same(
+        ordered.map(x => x.ids),
+        expected,
+      ),
+      'adapter ids',
+    );
+    check(
+      same(
+        ordered.map(x => x.images),
+        expected.map((_, i) =>
+          (s === 'MULTI' ? [o.hashes[i]] : ['STEER', 'PLAIN'].includes(s) || (s === 'MEDIA' && !i) ? [] : o.hashes).map(
+            h => ['image/png', h],
+          ),
+        ),
+      ),
+      'adapter images',
+    );
+    check(
+      history.every(m => m.request && m.documents) && new Set(history.map(m => m.request)).size === history.length,
+      'request identities',
+    );
+    if (s === 'FULL')
+      check(
+        wire[0]?.prompt.endsWith('test @A @A @B') &&
+          history[0]?.documents?.parts.filter(x => x.type === 'reference').length === 3,
+        'mention order',
+      );
+    if (['STEER', 'PLAIN', 'MEDIA'].includes(s)) {
+      check(o.running && !o.timeline.some(t => t.event === 'cancel'), 'interrupted');
+      check(
+        s === 'STEER'
+          ? o.during === 2 && wire[1]?.kind === '_session/steering'
+          : o.status === 'queued' && o.during === 1 && wire[1]?.kind === 'full',
+        'routing',
+      );
+    }
+    if (['CHANGE', 'REPAIR'].includes(s))
+      check(
+        !o.before &&
+          o.status === 'blocked' &&
+          o.timeline.some(x => x.event === 'confirm') &&
+          o.errors.some(e => e.includes(a)),
+        'repair confirmation',
+      );
+    if (s === 'CHANGE')
+      check(
+        history[0]?.documents && history[0].ids[0] === a && wire[0]?.prompt.includes('revised'),
+        'revised snapshot',
+      );
+    if (s === 'UNKNOWN')
+      check(o.pending === 'unknown' && o.replay === 'blocked' && o.recovered === 'accepted', 'reconciliation');
+    if (s === 'MULTI') check(o.cross === 'blocked' && o.history.every(h => h.length === 1), 'isolation');
+  }
+  return failures;
+}
+
+function area(a, b) {
+  if (!a || !b) return 0;
+  return [0, 1].reduce((v, i) => v * Math.max(0, Math.min(a[i] + a[i + 2], b[i] + b[i + 2]) - Math.max(a[i], b[i])), 1);
+}
+
+export function checkVideo(item, log) {
+  const { params: p, id } = item,
+    f = spec.fixtures.视频,
+    errors = [];
+  const check = (ok, k) => {
+    if (!ok) errors.push(k);
+  };
+  const get = tag => log.find(x => x.tag === tag),
+    r = get('ready'),
+    end = log.at(-1);
+  const refs = p.refs ?? p.count;
+  check(r.selected.includes('source') === (p.selected ?? true), 'selection');
+  check(!!r.chip === !!refs && (!refs || (r.header && r.chip.label && r.chip.title)), 'title action');
+  check(
+    log.every(s => !s.errors.length),
+    'unexpected alert',
+  );
+  if (p.width || id === 'R05-VID') {
+    check(
+      log.every(s => area(s.chip?.rect, s.player) === f.overlapCssPx2 && area(s.chip?.rect, s.edit) === 0),
+      'overlap',
+    );
+    const hits = x => x?.hits.length === 5 && x.hits.every(v => v === true);
+    check([r.btn, r.time, r.seek, ...r.tools, ...(r.chip ? [r.chip] : [])].every(hits), 'target');
+    check(r.tools.length === ((p.selected ?? true) ? 5 : 2), 'controls');
+    check(
+      !log.some(x => x.chooser.length || x.selected.some(n => n.startsWith('edit')) || x.camera !== r.camera),
+      'misdirected',
+    );
+    check(
+      log.some(x => x.media?.time >= f.minimumTimeIncreaseSec && x.t - r.t <= f.playWaitMs),
+      'clock',
+    );
+    check(get('overPause')?.media?.paused === false && hits(get('overPause').btn), 'pause target');
+    const pause = get('pause'),
+      paused = get('paused');
+    check(
+      pause?.media?.paused &&
+        paused?.media?.paused &&
+        paused.t - pause.t >= f.pauseWaitMs &&
+        Math.abs(paused.media.time - pause.media.time) <= f.maxPauseDriftSec,
+      'pause',
+    );
+    check(Math.abs(get('seek')?.media?.time - f.durationSec / 2) <= 0.25, 'scrub');
+    check(log.flatMap(s => s.events).filter(e => e.trusted && e.e === 'click' && e.play).length === 2, 'clicks');
+    if (id === 'R05-VID') {
+      check(get('mute')?.media?.muted !== pause?.media?.muted && get('rate')?.media?.rate === 2, 'mute/rate');
+      check(get('shot')?.captures?.[0]?.size > 0 && get('preview')?.preview, 'capture/preview');
+      check(get('subtitle')?.subtitle > 0.7, 'subtitle');
+    }
+  } else if (id === 'R05-DEL')
+    check(
+      same(
+        log.map(x => !!x.chip),
+        [true, false, true, false],
+      ),
+      'relation history',
+    );
+  else if (id === 'R05-CLOSE')
+    check(
+      get('open')?.chooser.length === 2 && !end.chooser.length && r.camera === end.camera && end.focusChip,
+      'escape focus',
+    );
+  else {
+    check(
+      same(end.selected, [id === 'R05-TWO' ? 'edit1' : 'edit0']) && !end.chooser.length && !end.preview,
+      'target edit',
+    );
+    if (id === 'R05-TWO') check(new Set(get('locate')?.chooser).size === 2, 'choices');
+    if (id === 'R05-TAB')
+      check(
+        get('tabChip')?.focusChip &&
+          get('tabChip').visible &&
+          get('tabPlay')?.focusPlay &&
+          get('tabPlay').visible &&
+          r.chip.label !== r.btn.label &&
+          get('spacePlay')?.media?.time > 0,
+        'keyboard',
+      );
+  }
+  return errors;
+}
+export function checkPaint(item, dir) {
+  const { params: p } = item,
+    fixture = spec.fixtures.绘制,
+    errors = [];
+  const check = (ok, k) => {
+    if (!ok && !errors.includes(k)) errors.push(k);
+  };
+  const env = read(dir, 'env'),
+    points = read(dir, 'points'),
+    tiles = read(dir, 'tiles'),
+    start = read(dir, 'start');
+  const seen = pixels(dir, p.dpr ?? 2, fixture.pixels);
+  const warnings = (readFileSync(join(dir, 'electron.log'), 'utf8').match(/tile memory limits exceeded/g) ?? []).length;
+  const oom = tiles.assigns.filter(a => a[1] === false).length;
+  check(
+    tiles.assigns.some(a => typeof a[1] === 'boolean') &&
+      tiles.tiles.some(t => t.budget && t.now.length) &&
+      tiles.layers.length,
+    'trace',
+  );
+  check(!oom && !warnings && !tiles.tiles.some(t => t.oom), 'budget');
+  check(seen.badFrames === 0, 'pixels');
+  check(
+    env.dpr === (p.dpr ?? 2) && env.gpu.gpu_compositing === 'enabled' && env.gpu.rasterization === 'enabled',
+    'gpu',
+  );
+  const target = p.zoom ?? 0.1;
+  const camera = s =>
+    s
+      .match(/translate3d\((.*?)px, (.*?)px, .*?\) scale\((.*?)\)/)
+      .slice(1)
+      .map(Number);
+  const [x, y] = fixture.cameraAt100,
+    [u, v] = fixture.pivotCssPx,
+    expected = [u + (x - u) * target, v + (y - v) * target, target];
+  check(
+    [start, ...points].every(point => camera(point.camera).every((x, i) => Math.abs(x - expected[i]) < 0.001)),
+    'camera',
+  );
+  check(
+    points.every(
+      m => m.count === fixture.messageCount && m.text.length > 0 && m.body[3] > 0 && m.add && m.mention && m.send,
+    ),
+    'layout',
+  );
+  const events = points.flatMap(m => m.events),
+    commits = events.filter(e => e[1] === 'compositionend');
+  let p95;
+  if (p.pairs) {
+    const { times, camera } = read(dir, 'pan');
+    const dt = times
+      .slice(1)
+      .map((t, i) => t - times[i])
+      .sort((a, b) => a - b);
+    check(times.at(-1) - times[0] > 9900 && new Set(camera).size > 100, 'pan path');
+    p95 = dt[Math.ceil(dt.length * 0.95) - 1];
+  } else {
+    const verify = (m, raw) => {
+      check(m.raw === raw, 'input');
+      check(
+        m.focus && m.selection[2] && m.selection[3] && m.selection[0] === (raw.endsWith('\n') ? 1 : raw.length),
+        'selection',
+      );
+    };
+    if (p.blurTimes) {
+      check(
+        points.filter(m => m.phase === 'blur' && !m.focus).length === p.blurTimes &&
+          points.filter(m => m.phase === 'refocus' && m.focus).length === p.blurTimes,
+        'focus',
+      );
+      for (const m of points.slice(-3)) verify(m, m.phase === 'commit' ? '中' : 'zhong');
+    } else {
+      let raw = '',
+        n = 0;
+      for (const [phase, count] of Object.entries(fixture.phaseSamples))
+        for (let i = 0; i < count; i++) {
+          const m = points[n++];
+          check(m.phase === phase && m.i === i, 'phase');
+          if (phase === 'typing') raw += 'abcdefghijklmn'[i % 14];
+          if (phase === 'composition' && i % 4 === 3) raw += '中文';
+          if (phase === 'enter') raw += i % 2 ? '换行' : '\n';
+          if (phase === 'combined') raw += '同时'[i % 2];
+          if (phase !== 'idle') verify(m, raw + (phase === 'composition' ? ['z', 'zh', 'zhong', ''][i % 4] : ''));
+        }
+      check(n === p.samples && points.length === n, 'samples');
+      check(events.filter(e => e[1] === 'beforeinput' && e[2] === 'insertLineBreak' && e[4]).length === 4, 'newlines');
+    }
+    check(
+      commits.length === (p.blurTimes ? 1 : 4) &&
+        commits.every(e => e[3] === (p.blurTimes ? '中' : '中文')) &&
+        events.filter(
+          e => e[1] === 'input' && e[2] === 'insertCompositionText' && e[4] && e[3] === (p.blurTimes ? '中' : '中文'),
+        ).length === commits.length &&
+        events.filter(e => e[1] === 'compositionstart').length === commits.length,
+      'composition',
+    );
+  }
+  return {
+    errors,
+    p95,
+    oom,
+    warnings,
+    assignments: tiles.assigns.length,
+    samples: points.length,
+    commits: commits.length,
+    ...seen,
+  };
+}

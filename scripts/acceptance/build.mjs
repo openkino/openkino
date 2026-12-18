@@ -1,0 +1,103 @@
+import { build } from 'vite';
+import { buildSync } from 'esbuild';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const here = fileURLToPath(new URL('.', import.meta.url));
+const spec = JSON.parse(readFileSync(join(here, 'cases-v1.json')));
+const out = resolve(process.argv[2]);
+mkdirSync(out, { recursive: true });
+symlinkSync(resolve('node_modules'), join(out, 'node_modules'));
+const tool = resolve('.local-data/test-media/bin/ffmpeg');
+const { durationSec } = spec.fixtures.视频;
+const mp4 = join(out, 'clock.mp4'),
+  poster = join(out, 'poster.jpg');
+const ff = (...args) => execFileSync(tool, ['-v', 'error', '-y', ...args]);
+ff(
+  '-f',
+  'lavfi',
+  '-i',
+  'testsrc2=size=640x360:rate=24',
+  '-f',
+  'lavfi',
+  '-i',
+  'sine=f=220',
+  '-t',
+  String(durationSec),
+  '-vf',
+  "drawbox=x=0:y=204:w=640:h=42:c=cyan:t=fill,drawtext=fontfile=/System/Library/Fonts/Helvetica.ttc:text='SUBTITLE':fontcolor=black:fontsize=28:x=240:y=210,drawtext=fontfile=/System/Library/Fonts/Helvetica.ttc:timecode='00\\:00\\:00\\:00':r=24:fontcolor=white:fontsize=32:x=200:y=50",
+  '-c:v',
+  'libx264',
+  '-crf',
+  '28',
+  '-c:a',
+  'aac',
+  '-movflags',
+  '+faststart',
+  mp4,
+);
+ff('-i', mp4, '-frames:v', '1', poster);
+const asset = f => readFileSync(f).toString('base64');
+for (const name of process.argv.slice(3)) {
+  const root = join(out, name + '-src');
+  mkdirSync(root);
+  const ref = name === 'base' ? spec.diagnosticBaseline : 'HEAD';
+  const tree = execFileSync(
+    'git',
+    [
+      'archive',
+      ref,
+      'apps',
+      'packages/shared',
+      'assets',
+      'vite.config.ts',
+      'package.json',
+      'tsconfig.json',
+      'scripts/build',
+      'skills',
+    ],
+    { maxBuffer: 256 * 1024 ** 2 },
+  );
+  execFileSync('tar', ['xf', '-', '-C', root], { input: tree });
+  symlinkSync(resolve('node_modules'), join(root, 'node_modules'));
+  const fixture = join(root, 'fixture.js');
+  writeFileSync(
+    fixture,
+    readFileSync(join(here, 'fixture.js'), 'utf8').replace('DEMO_MP4', asset(mp4)).replace('DEMO_JPEG', asset(poster)),
+  );
+  await build({
+    configFile: join(root, 'vite.config.ts'),
+    cacheDir: join(out, 'cache'),
+    logLevel: 'error',
+    define: { __OPENKINO_DISTRIBUTION__: 'true' },
+    plugins: [
+      {
+        name: 'offline',
+        enforce: 'pre',
+        transform(code, id) {
+          if (id.endsWith('/renderer/main.tsx')) return "import '../../../fixture.js';\n" + code;
+        },
+      },
+    ],
+    build: { outDir: join(out, name), minify: false },
+  });
+  const entries = [
+    'apps/desktop/main/agent/acp-runtime',
+    'apps/desktop/main/agent/chat-store',
+    'apps/desktop/main/agent/turn-context',
+    'apps/desktop/main/agent/ipc-hub',
+    'packages/shared/domain/domain',
+  ];
+  if (name !== 'base') entries.push('apps/desktop/renderer/agent-chat/outbox');
+  buildSync({
+    stdin: { contents: entries.map(f => "export * from './" + f + "'").join('\n'), resolveDir: root, loader: 'ts' },
+    platform: 'node',
+    bundle: true,
+    format: 'cjs',
+    external: ['electron', 'sharp', 'draco3dgltf', '@anthropic-ai/claude-agent-sdk', 'pdfjs-dist', '@napi-rs/canvas'],
+    logLevel: 'error',
+    define: { 'import.meta.env': '{"DEV":false}', __OPENKINO_DISTRIBUTION__: 'true' },
+    outfile: join(out, name, 'agent.cjs'),
+  });
+}

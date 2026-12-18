@@ -1,0 +1,175 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { join, resolve } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { spec, desktop } from './desktop.mjs';
+import { checkSend, checkPaint, checkVideo, read } from './check.mjs';
+import { controls } from './pixels.mjs';
+import { driveSend } from './send.mjs';
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+const digest = data => createHash('sha256').update(data).digest('hex');
+const hashFiles = d =>
+  Object.fromEntries(
+    readdirSync(d, { recursive: true, withFileTypes: true })
+      .filter(e => e.isFile())
+      .map(e => join(e.parentPath, e.name).slice(d.length + 1))
+      .sort()
+      .map(f => [f, digest(readFileSync(join(d, f)))]),
+  );
+const save = (file, data) => writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
+const [out, name, ...filter] = process.argv.slice(2);
+const root = resolve(out),
+  baseSha = spec.diagnosticBaseline,
+  headSha = git('rev-parse', 'HEAD'),
+  candidateSha = name === 'base' ? baseSha : headSha;
+const suite = hashFiles(resolve('scripts/acceptance'));
+if (
+  !['base', 'head'].includes(name) ||
+  suite['cases-v1.json'] !== '642c0abf9404839e66c108edee3d8030ca440fd6b964f260315a942e4b61bbe6'
+)
+  throw Error('Unreviewed suite or version');
+const cases = spec.cases.filter(c => ['R01', 'R05', 'R10'].includes(c.requirement));
+if (cases.length !== 53 || new Set(cases.map(c => c.id)).size !== 53 || filter.some(f => !cases.find(c => c.id === f)))
+  throw Error('case registration');
+const batchId = randomUUID(),
+  dir = join(root, name + '-' + batchId);
+mkdirSync(dir);
+const artifacts = {
+  ...hashFiles(join(root, name)),
+  video: digest(readFileSync(join(root, 'clock.mp4'))),
+  base: hashFiles(join(root, 'base')),
+};
+const common = {
+  baseSha,
+  headSha,
+  candidateSha,
+  batchId,
+  environment: {
+    ...spec.environment,
+    os: execFileSync('sw_vers', ['-productVersion'], { encoding: 'utf8' }).trim(),
+    arch: process.arch,
+  },
+  artifactDigest: digest(JSON.stringify(artifacts)),
+  suiteDigest: digest(JSON.stringify(suite)),
+};
+save(join(dir, 'batch.json'), { ...common, artifacts, suite, filter });
+const results = [];
+console.log(dir);
+const median = a => [...a].sort((a, b) => a - b)[Math.floor(a.length / 2)];
+for (const item of cases.filter(c => !filter.length || filter.includes(c.id))) {
+  const { id, params: p, requirement: r } = item;
+  const folder = join(dir, id),
+    start = Date.now(),
+    observed = [],
+    errors = [];
+  mkdirSync(folder);
+  const control = spec.detectorControls.find(c => c.parentId === id);
+  const check = (ok, k) => {
+    if (!ok) errors.push(k);
+  };
+  const windowRun = (label, n = name, extras) => {
+    const target = join(folder, label);
+    desktop(root, n, target, item, extras);
+    const env = read(target, 'env');
+    check(
+      !env.errors.length &&
+        env.locale === spec.environment.locale &&
+        JSON.stringify(env.viewport) === JSON.stringify(spec.environment.viewportCssPx),
+      'window',
+    );
+    return target;
+  };
+  try {
+    if (r === 'R01') {
+      if (p.faults) {
+        const source = join(dir, 'R01-D10S', 'cold1');
+        const o = controls(source, spec.fixtures[item.fixture], p.faults);
+        observed.push(o);
+        check(
+          p.faults.every(k => o[k].failures.length) &&
+            o['half-line'].failures.includes('body') &&
+            !o.original.failures.length &&
+            !o.caret.failures.length,
+          'mask',
+        );
+      } else if (p.pairs) {
+        const a = [],
+          b = [];
+        for (let i = 0; i < p.pairs; i++)
+          for (const [label, n, series] of [
+            ['base', 'base', a],
+            ['candidate', name, b],
+          ]) {
+            const o = checkPaint(item, windowRun(label + i, n));
+            observed.push({ label, i, ...o });
+            series.push(o.p95);
+            if (label === 'candidate') errors.push(...o.errors);
+            else check(!o.errors.some(e => !['budget', 'pixels'].includes(e)), 'baseline measurement');
+          }
+        const ratio = median(b) / median(a);
+        observed.push({ ratio });
+        check(ratio <= item.assertions.p95RatioMax, 'performance');
+      } else {
+        for (let i = 1; i <= (p.cycles ?? 1); i++) {
+          const o = checkPaint(item, windowRun('cold' + i));
+          observed.push(o);
+          errors.push(...o.errors);
+        }
+        if (p.cycles)
+          check(observed.reduce((a, v) => a + v.samples, 0) === item.assertions.completeSamples, 'incomplete');
+      }
+    } else if (r === 'R05') {
+      const normal = read(windowRun('clean'), 'video');
+      errors.push(...checkVideo(item, normal));
+      observed.push(normal);
+      if (control) {
+        const fault = read(windowRun('fault', name, { inject: true }), 'video'),
+          caught = checkVideo(item, fault);
+        observed.push({ caught });
+        check(caught.includes('target') && caught.includes('clock'), 'overlay');
+      }
+    } else if (r === 'R10') {
+      const normal = await driveSend(root, name, item);
+      observed.push(normal);
+      errors.push(...checkSend(item, normal));
+      if (control) {
+        const fault = structuredClone(normal);
+        fault.wire[1].prompt = fault.wire[1].prompt.replace(/<user_references>[^]*?<\/user_references>/, '');
+        fault.wire[1].ids = [];
+        const caught = checkSend(item, fault);
+        observed.push({ fault, caught });
+        check(caught.includes('adapter ids'), 'steer control');
+      }
+    } else throw Error('Missing driver');
+  } catch (e) {
+    errors.push(e.message);
+    console.error(e);
+  }
+  check(observed.length > 0, 'empty');
+  save(join(folder, 'observed.json'), { item, control, observed, errors });
+  const files = hashFiles(folder);
+  save(join(folder, 'files.json'), files);
+  const row = {
+    ...common,
+    caseId: id,
+    variant: p,
+    observed: observed.map(o =>
+      o.frames
+        ? o
+        : o.wire
+          ? { requests: o.wire.length, ids: o.wire.map(x => x.ids) }
+          : (o.caught ?? o.length ?? Object.keys(o)),
+    ),
+    errors,
+    status: errors.length ? 'fail' : 'pass',
+    durationMs: Date.now() - start,
+    evidenceUri: id + '/files.json',
+    evidenceSha256: digest(readFileSync(join(folder, 'files.json'))),
+  };
+  if (spec.resultFields.some(k => row[k] === undefined)) throw Error('Incomplete result');
+  save(join(folder, 'result.json'), row);
+  results.push(row);
+  save(join(dir, 'index.json'), results);
+  console.log(id, row.status, errors, row.durationMs);
+}
+if (results.some(r => r.errors.length)) process.exitCode = 1;

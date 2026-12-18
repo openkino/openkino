@@ -1,0 +1,50 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, openSync, closeSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import electron from 'electron';
+export const spec = JSON.parse(readFileSync(new URL('cases-v1.json', import.meta.url)));
+export function desktop(root, name, dir, item, extras = {}) {
+  const { locale, viewportCssPx: viewport, dpr } = spec.environment;
+  const { id, params, fixture } = item;
+  const test = { id, params, fixture: spec.fixtures[fixture], locale, viewport, ...extras };
+  mkdirSync(dir, { recursive: true });
+  const profile = mkdtempSync(join(tmpdir(), 'kino-window-'));
+  const log = openSync(join(dir, 'electron.log'), 'w');
+  try {
+    const r = spawnSync(
+      electron,
+      [
+        '--user-data-dir=' + profile,
+        '--disable-background-networking',
+        '--no-first-run',
+        '--force-device-scale-factor=' + (params.dpr ?? dpr),
+        fileURLToPath(new URL('window.cjs', import.meta.url)),
+      ],
+      {
+        env: {
+          PATH: process.env.PATH,
+          HOME: profile,
+          TMPDIR: profile,
+          CASE: JSON.stringify({ root, name, dir, test }),
+        },
+        stdio: ['ignore', log, log],
+        timeout: 100000,
+      },
+    );
+    if (r.status !== 0) throw Error('Electron failed ' + dir);
+  } finally {
+    closeSync(log);
+    rmSync(profile, { recursive: true, force: true, maxRetries: 4 });
+  }
+}
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [, , root, name, id, sub] = process.argv;
+  desktop(
+    resolve(root),
+    name,
+    resolve(root, sub ?? id),
+    spec.cases.find(c => c.id === id),
+  );
+}

@@ -1,0 +1,149 @@
+/* global center */
+const { app, BrowserWindow, contentTracing } = require('electron');
+const fs = require('node:fs'),
+  path = require('node:path');
+const { root, name, dir, test } = JSON.parse(process.env.CASE);
+app.dock?.hide();
+app.setPath('sessionData', app.getPath('userData'));
+app.on('session-created', s =>
+  s.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(file:|blob:|data:|about:)/.test(d.url) })),
+);
+const wait = t => new Promise(r => setTimeout(r, t));
+const dump = (file, v) => fs.writeFileSync(path.join(dir, file), Buffer.isBuffer(v) ? v : JSON.stringify(v));
+const errors = [];
+
+async function runTest() {
+  const [width, height] = test.viewport;
+  const win = new BrowserWindow({
+    show: false,
+    width,
+    height,
+    useContentSize: true,
+    titleBarStyle: 'hiddenInset',
+    backgroundColor: '#080808',
+    webPreferences: {
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webviewTag: true,
+      backgroundThrottling: false,
+      webSecurity: true,
+    },
+  });
+  const w = win.webContents,
+    dbg = w.debugger;
+  dbg.attach('1.3');
+  const c = (m, p) => dbg.sendCommand(m, p);
+  const run = (fn, ...a) =>
+    w.executeJavaScript(typeof fn === 'string' ? fn : '(' + fn.toString() + ')(...' + JSON.stringify(a) + ')');
+  let layers = [];
+  dbg.on('message', (_, m, p) => {
+    if (m === 'LayerTree.layerTreeDidChange' && p.layers) layers = p.layers;
+    if (m === 'Runtime.exceptionThrown') errors.push(p.exceptionDetails.exception?.description?.slice(0, 350));
+  });
+  w.on('will-attach-webview', (_, pref) => {
+    pref.nodeIntegration = false;
+    pref.sandbox = true;
+    pref.contextIsolation = true;
+  });
+  console.log('loading');
+  await win.loadFile(path.join(root, name, 'index.html'), { query: { test: JSON.stringify(test) } });
+  console.log('loaded');
+  await c('Runtime.enable');
+  await c('LayerTree.enable');
+  await c('Emulation.setFocusEmulationEnabled', { enabled: true });
+  await wait(850);
+  const png = async (file, rect) => {
+    const im = await w.capturePage(rect, { stayHidden: true, stayAwake: true });
+    dump(file + '.png', im.toPNG({ scaleFactor: im.getScaleFactors().at(-1) }));
+    return im;
+  };
+  const env = await run(() => {
+    const q = s => document.querySelector(s),
+      qa = s => [...document.querySelectorAll(s)],
+      rect = e => {
+        if (typeof e === 'string') e = q(e);
+        if (!e) return null;
+        let { x, y, width, height } = e.getBoundingClientRect();
+        return [x, y, width, height];
+      };
+    const center = s => {
+      const [x, y, w, h] = rect(s);
+      return [x + w / 2, y + h / 2];
+    };
+    Object.assign(window, { q, qa, rect, center });
+    return {
+      viewport: [innerWidth, innerHeight],
+      dpr: devicePixelRatio,
+      locale: document.documentElement.lang,
+      canvas: rect('.canvas'),
+    };
+  });
+  Object.assign(env, {
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    gpu: app.getGPUFeatureStatus(),
+    errors,
+  });
+  dump('env.json', env);
+  const mouse = async (type, x, y, buttons = 0) => {
+    await c('Input.dispatchMouseEvent', {
+      type,
+      x,
+      y,
+      buttons,
+      button: type === 'mouseMoved' && !buttons ? 'none' : 'left',
+      clickCount: type === 'mouseMoved' ? 0 : 1,
+    });
+    await wait(32);
+  };
+  const move = (x, y, b) => mouse('mouseMoved', x, y, b),
+    down = (x, y) => mouse('mousePressed', x, y, 1),
+    up = (x, y) => mouse('mouseReleased', x, y);
+  const click = async (x, y) => {
+    if (typeof x === 'string') [x, y] = await run(s => center(s), x);
+    await move(x, y);
+    await down(x, y);
+    await up(x, y);
+    await wait(125);
+  };
+  const key = async (key, code, modifiers = 0) => {
+    for (const type of ['rawKeyDown', 'keyUp'])
+      await c('Input.dispatchKeyEvent', { type, key, windowsVirtualKeyCode: code, modifiers });
+    await wait(45);
+  };
+  const drive = require(test.id.startsWith('R05') ? './video.cjs' : './paint.cjs');
+  try {
+    await drive({
+      test,
+      run,
+      c,
+      w,
+      wait,
+      png,
+      dump,
+      click,
+      move,
+      down,
+      up,
+      key,
+      dir,
+      contentTracing,
+      layers: () => layers,
+    });
+  } finally {
+    dump('env.json', env);
+  }
+}
+
+app
+  .whenReady()
+  .then(runTest)
+  .then(
+    () => app.exit(0),
+    e => {
+      console.error(e);
+      app.exit(1);
+    },
+  );
+setTimeout(() => app.exit(2), 95000);
