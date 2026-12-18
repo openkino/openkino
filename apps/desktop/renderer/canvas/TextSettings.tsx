@@ -13,6 +13,8 @@ import {
   promptDocumentText,
   hasPromptReferences,
 } from '../../../../packages/shared/media/prompt-document';
+import { desktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
+import { promptNodeKindMessages } from '../generation/prompt-editor-model';
 import type { Dispatch } from '../App';
 
 type Edit = {
@@ -35,6 +37,16 @@ export function useTextSettings(
 ) {
   const text = node.kind === 'text';
   const en = locale === 'en';
+  const mediaName = (id: string) => {
+    const source = project.nodes.find(n => n.id === id);
+    if (!source) return en ? 'Media' : '媒体';
+    const kind = promptNodeKindMessages[source.kind];
+    // A stock title comes from createNode in the project's original language.
+    // Keep authored names verbatim, including names containing a number.
+    return !source.title || source.title === desktopMessage('zh-CN', kind)
+      ? desktopMessage(en ? 'en' : 'zh-CN', kind)
+      : source.title;
+  };
   const [status, setStatus] = useState<Record<string, boolean>>({});
   const [edit, setEdit] = useState<Edit>();
   const [issue, setIssue] = useState<'changed' | 'offline'>();
@@ -188,7 +200,7 @@ export function useTextSettings(
                 }
               >
                 {manage ? (selected ? (en ? 'Keep' : '保留') : en ? 'Remove' : '移除') + ' · ' : ''}
-                {project.nodes.find(n => n.id === item.sourceNodeId)?.title || (en ? 'Media' : '媒体')} {i + 1}
+                {mediaName(item.sourceNodeId)} {i + 1}
               </button>
             );
           })}
@@ -237,7 +249,7 @@ export function useTextSettings(
               : '检查生成设置'
             : en
               ? 'Choose model'
-              : '重新选择模型'}
+              : '选择模型'}
         </button>
       )}
     </div>

@@ -1962,7 +1962,7 @@ function LocalNodeComposer({
   const submissionPending = useRef(false);
   const [referencePending, setReferencePending] = useState(false);
   const referencePendingRef = useRef(false);
-  const legacyMockIssue = node.kind === 'text' ? undefined : mockProviderIssue(config.provider);
+  const legacyMockIssue = node.kind === 'text' ? undefined : mockProviderIssue(config.provider, locale);
   const textSettings = useTextSettings(
     project,
     node,
@@ -2843,9 +2843,12 @@ function LocalNodeComposer({
           />
         )}
         {legacyMockIssue && (
-          <p className='composer-error' role='alert'>
-            {legacyMockIssue}
-          </p>
+          <div className='composer-blocker' role='status'>
+            <span>{legacyMockIssue}</span>
+            <button type='button' onClick={() => setModelOpen(true)}>
+              {locale === 'en' ? 'Choose model' : '选择模型'}
+            </button>
+          </div>
         )}
         {node.kind !== 'text' && config.provider !== 'mock' && !supportedPreset && (
           <p className='composer-error'>

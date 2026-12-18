@@ -1,13 +1,10 @@
 import type { GenerationConfig, GenerationReference } from '../ipc/types';
 import { localTextCliOf } from './text-models';
-import { MOCK_PROVIDER_ENABLED, MOCK_TEXT_MODEL } from './mock-provider';
+import { MOCK_PROVIDER_ENABLED, MOCK_TEXT_MODEL, MODEL_UNAVAILABLE } from './mock-provider';
 
 const messages = {
-  legacy: [
-    'Local simulation is for development only. Choose another model.',
-    '本地模拟仅用于开发调试，请重新选择模型。',
-  ],
-  unknown: ['Model unavailable. Choose another model.', '模型不可用，请重新选择模型。'],
+  legacy: MODEL_UNAVAILABLE,
+  unknown: MODEL_UNAVAILABLE,
   offline: ['Text CLI unavailable. Refresh or choose another model.', '文本 CLI 不可用，请刷新或重新选择模型。'],
   media: [
     'Text models cannot use images, audio or video. Manage references.',

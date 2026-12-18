@@ -766,7 +766,7 @@ export function generationPreflightFailure(
   ...[kind, config, prompt, references, assets, promptDocument]: GenerationPreflightInput
 ): { message: string } | undefined {
   if (config.provider === 'mock') {
-    const message = mockProviderIssue(config.provider);
+    const message = mockProviderIssue(config.provider, locale);
     return message ? { message } : undefined;
   }
   try {
