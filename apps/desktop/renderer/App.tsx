@@ -840,7 +840,11 @@ export function App() {
       if (!(await flushViewport())) throw new Error('当前画布位置未能保存，请重试。');
       const next = await operation();
       if (!next) return false;
-      load(next, entry?.());
+      // A captured marquee publishes its camera synchronously on animation
+      // frames. Commit navigation and unmount its owner before another frame
+      // can publish the outgoing camera under the incoming project ID.
+      const handoff = entry?.();
+      flushSync(() => load(next, handoff));
       return true;
     } catch (error) {
       notify(String(error));
