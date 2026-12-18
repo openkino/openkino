@@ -1,3 +1,11 @@
+import { journey } from './journey.mjs';
+import { checkJourneys } from './journey-check.mjs';
+import { packageProof } from './package-proof.mjs';
+import { exerciseGate } from './gate-controls.mjs';
+import { registration, inventory, rendererCases } from './registry.mjs';
+import { releasePolicyDigest } from './policy.mjs';
+import { isDeepStrictEqual as same } from 'node:util';
+import { platform, arch, release, cpus } from 'node:os';
 import { inspectPlayback } from './playback.mjs';
 import { inC, runC } from './phase-c.mjs';
 import { createRequire } from 'node:module';
@@ -17,10 +25,23 @@ import { digest, hashFiles, sharedInputs, treeDigest } from './manifest.mjs';
 const save = (file, data) => writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
 const [out, name, ...filter] = process.argv.slice(2);
 const root = resolve(out),
-  baseSha = spec.diagnosticBaseline,
-  headSha = git('rev-parse', 'HEAD'),
+  performanceBaseSha = spec.diagnosticBaseline,
+  baseSha = process.env.ACCEPTANCE_BASE || git('rev-parse', 'origin/main'),
+  checkout = git('rev-parse', 'HEAD'),
+  headSha = process.env.ACCEPTANCE_HEAD || checkout,
   candidateSha =
-    name === 'previous' ? previous : name === 'base' ? baseSha : name === 'prior' ? beforeSubtitleFix : headSha;
+    name === 'previous'
+      ? previous
+      : name === 'base'
+        ? performanceBaseSha
+        : name === 'prior'
+          ? beforeSubtitleFix
+          : checkout;
+const target = platform() + '-' + arch();
+const treeSha = git('rev-parse', candidateSha + '^{tree}');
+if (![baseSha, headSha, candidateSha].every(s => /^[0-9a-f]{40}$/.test(s))) throw Error('Invalid revision');
+if (name === 'head' && !filter.length && git('status', '--porcelain')) throw Error('Full run requires a clean tree');
+
 const buildId = read(join(root, name), 'revision').buildId;
 const build = read(root, 'build');
 if (
@@ -31,7 +52,7 @@ if (
   throw Error('Build manifest or inputs changed');
 const useB = name === 'previous' || (name === 'head' && (!filter.length || filter.some(inB)));
 for (const [bundle, expected] of [
-  ['base', baseSha],
+  ['base', performanceBaseSha],
   [name, candidateSha],
   ...(useB ? [[name + '-dev', candidateSha]] : []),
 ]) {
@@ -52,20 +73,37 @@ if (
   suite['cases-v1.json'] !== '642c0abf9404839e66c108edee3d8030ca440fd6b964f260315a942e4b61bbe6'
 )
   throw Error('Unreviewed suite or version');
-const cases = spec.cases.filter(c => ['R01', 'R05', 'R10'].includes(c.requirement) || inB(c.id) || inC(c.id));
+const assigned = new Set(
+  inventory()
+    .cases.filter(x => x.platform === target)
+    .map(x => x.id),
+);
+const cases = spec.cases.filter(c => assigned.has(c.id));
 if (
-  cases.length !== 215 ||
-  new Set(cases.map(c => c.id)).size !== 215 ||
+  !assigned.size ||
+  new Set(cases.map(c => c.id)).size !== assigned.size ||
   filter.some(f => !cases.find(c => c.id === f))
 )
   throw Error('case registration');
 // A shard that asks for the pixel fault also owns a fresh clean reference.
 const selected = new Set(filter);
-if (selected.has('R01-MASK')) selected.add('R01-D10S');
-const batchId = randomUUID(),
-  dir = join(root, name + '-' + batchId);
+if (target === 'darwin-arm64' && selected.has('R01-MASK')) selected.add('R01-D10S');
+const batchId = process.env.ACCEPTANCE_BATCH || randomUUID();
+if (!/^[a-zA-Z0-9_.-]{6,80}$/.test(batchId)) throw Error('Invalid batch identifier');
+const app = process.env.ACCEPTANCE_APP;
+const requiresPack = cases.some(c => c.requirement === 'X01' && (!filter.length || selected.has(c.id)));
+let proof, packageError;
+if (requiresPack)
+  try {
+    if (!app || name !== 'head') throw Error('Missing production package');
+    proof = packageProof(app, candidateSha);
+  } catch (error) {
+    packageError = error.message;
+  }
+const dir = join(root, name + '-' + batchId);
 mkdirSync(dir);
 const artifacts = {
+  package: proof,
   ...hashFiles(join(root, name)),
   ...(useB
     ? { dev: hashFiles(join(root, name + '-dev')), samples: digest(readFileSync(join(root, 'samples.json'))) }
@@ -76,6 +114,11 @@ const artifacts = {
 };
 const common = {
   baseSha,
+  performanceBaseSha,
+  treeSha,
+  platform: target,
+  planDigest: suite['cases-v1.json'],
+  policyDigest: releasePolicyDigest(resolve('.')),
   buildId,
   manifestDigest: digest(readFileSync(join(root, 'build.json'))),
   headSha,
@@ -83,12 +126,21 @@ const common = {
   batchId,
   environment: {
     ...spec.environment,
-    os: execFileSync('sw_vers', ['-productVersion'], { encoding: 'utf8' }).trim(),
+    os:
+      platform() !== 'darwin'
+        ? platform() + ' ' + release()
+        : execFileSync('sw_vers', ['-productVersion'], { encoding: 'utf8' }).trim(),
     arch: process.arch,
-    power: execFileSync('pmset', ['-g', 'custom'], { encoding: 'utf8' })
-      .split('\n')
-      .filter(x => x.includes('powermode') || x.includes('Power')),
-    cpu: execFileSync('sysctl', ['-n', 'machdep.cpu.brand_string'], { encoding: 'utf8' }).trim(),
+    power:
+      platform() !== 'darwin'
+        ? []
+        : execFileSync('pmset', ['-g', 'custom'], { encoding: 'utf8' })
+            .split('\n')
+            .filter(x => x.includes('powermode') || x.includes('Power')),
+    cpu:
+      platform() !== 'darwin'
+        ? cpus()[0].model
+        : execFileSync('sysctl', ['-n', 'machdep.cpu.brand_string'], { encoding: 'utf8' }).trim(),
   },
   artifactDigest: digest(JSON.stringify(artifacts)),
   suiteDigest: digest(JSON.stringify(suite)),
@@ -98,6 +150,7 @@ save(join(dir, 'batch.json'), {
   artifacts,
   suite,
   filter,
+  packageError,
   resolved: cases.filter(c => !filter.length || selected.has(c.id)).map(c => c.id),
 });
 const results = [];
@@ -108,7 +161,8 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
   const folder = join(dir, id),
     start = Date.now(),
     observed = [],
-    errors = [];
+    errors = [],
+    completed = [];
   mkdirSync(folder);
   const control = spec.detectorControls.find(c => c.parentId === id);
   const check = (ok, k) => {
@@ -117,6 +171,7 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
   const windowRun = (label, n = name, extras) => {
     const target = join(folder, label);
     desktop(root, n, target, item, extras);
+    completed.push(label);
     const env = read(target, 'env');
     check(
       !env.errors.length &&
@@ -127,7 +182,19 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
     return target;
   };
   try {
-    if (inC(id)) {
+    if (r === 'X01') {
+      if (packageError) throw Error(packageError);
+      await journey(root, folder, item, app);
+      const details = await checkJourneys(folder, item);
+      observed.push(details);
+      errors.push(...details.errors);
+      for (let j = 0; j < details.boots; j++) completed.push('boot' + j);
+    } else if (r === 'X02') {
+      const verdict = exerciseGate(item, spec, folder);
+      observed.push(verdict);
+      check(verdict.ok, 'incorrect decision');
+      completed.push(p.fault);
+    } else if (inC(id)) {
       runC({ item, control, spec, windowRun, observed, errors, read, save, name });
     } else if (inB(id)) {
       const models = createRequire(import.meta.url)(join(root, name, 'agent.cjs')).LOCAL_TEXT_MODELS;
@@ -164,9 +231,11 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
       }
     } else if (r === 'R01') {
       if (p.faults) {
-        const source = join(dir, 'R01-D10S', 'cold1');
+        const source =
+          target === 'darwin-arm64' ? join(dir, 'R01-D10S', 'cold1') : process.env.ACCEPTANCE_MASK_REFERENCE;
         const o = controls(source, spec.fixtures[item.fixture], p.faults);
         observed.push(o);
+        completed.push(...Object.keys(o));
         check(
           p.faults.every(k => o[k].failures.length) &&
             o['half-line'].failures.includes('body') &&
@@ -290,7 +359,8 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
       const normal = await driveSend(root, name, item);
       observed.push(normal);
       errors.push(...checkSend(item, normal));
-      if (['R10-DRAFTDEL', 'R10-QUEUEDEL', 'R10-CHANGE', 'R10-PLAIN', 'R10-STEER', 'R10-MEDIA'].includes(id)) {
+      completed.push('adapter');
+      if (rendererCases.has(id)) {
         const ui = read(
           windowRun('renderer', name, { refs: spec.fixtures.引用, files: spec.fixtures.附件 }),
           'composer',
@@ -310,6 +380,8 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
     errors.push(e.message);
     console.error(e);
   }
+  const contract = registration(item, target);
+  check(same([...completed].sort(), [...contract.variants].sort()), 'incomplete variants');
   check(observed.length > 0, 'empty');
   save(join(folder, 'observed.json'), { item, control, observed, errors });
   const files = hashFiles(folder);
@@ -317,6 +389,10 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
   const row = {
     ...common,
     caseId: id,
+    key: contract.key,
+    shard: contract.shard,
+    variants: completed,
+    assertions: errors.length ? [] : contract.assertions,
     variant: p,
     observed: observed.map(o =>
       o.frames
@@ -326,7 +402,7 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
           : (o.caught ?? o.length ?? Object.keys(o)),
     ),
     errors,
-    status: errors.length ? 'fail' : 'pass',
+    status: packageError && r === 'X01' ? 'blocked' : errors.length ? 'fail' : 'pass',
     durationMs: Date.now() - start,
     evidenceUri: id + '/files.json',
     evidenceSha256: digest(readFileSync(join(folder, 'files.json'))),
@@ -339,7 +415,10 @@ for (const item of cases.filter(c => !filter.length || selected.has(c.id))) {
 }
 if (
   treeDigest(resolve('scripts/acceptance')) !== build.suite ||
-  git('rev-parse', 'HEAD') !== headSha ||
+  git('rev-parse', 'HEAD') !== checkout ||
+  (proof && !same(proof, packageProof(app, candidateSha))) ||
+  (!filter.length && !!git('status', '--porcelain')) ||
+  releasePolicyDigest(resolve('.')) !== common.policyDigest ||
   digest(readFileSync(join(root, 'build.json'))) !== common.manifestDigest ||
   [name, 'base', ...(useB ? [name + '-dev'] : [])].some(
     bundle => build.bundles[bundle] !== treeDigest(join(root, bundle)),
@@ -347,4 +426,4 @@ if (
   JSON.stringify(build.inputs) !== JSON.stringify(sharedInputs(root))
 )
   throw Error('Build changed during replay');
-if (results.some(r => r.errors.length) || (!filter.length && results.length !== 215)) process.exitCode = 1;
+if (results.some(r => r.errors.length) || (!filter.length && results.length !== cases.length)) process.exitCode = 1;

@@ -1,18 +1,64 @@
-# Desktop acceptance · A + B + C
+# Full desktop acceptance
 
-Run on macOS arm64 from a clean checkout with the pinned desktop dependencies,
-Electron and the repo's test FFmpeg already installed. No dev server is needed.
-Use an otherwise idle machine for the paired p95 tests.
+Use a clean history including the performance baseline in cases-v1.json.
+On macOS arm64 install the pinned Node, Electron, film and media dependencies
+in a disposable environment. Use the supported local caches or prepare them
+in advance. Keep external networking disabled during application tests.
 
 ```sh
+pnpm install --frozen-lockfile
+pnpm prepare:film
+pnpm prepare:test-media
+pnpm prepare:media
+pnpm prepare:asr
+pnpm prepare:node-runtime
+pnpm prepare:agent-browser
+pnpm prepare:image-upscale
+node scripts/prepare/stage-film-browser.mjs
 out=$(mktemp -d)
-node scripts/acceptance/build.mjs "$out" base head head-dev
-node scripts/acceptance/run.mjs "$out" base R01-Z10S R01-D10S R01-MASK R05-500R0H R05-500R1H R10-DRAFTDEL R10-STEER R10-FULL
-node scripts/acceptance/run.mjs "$out" head
+node scripts/acceptance/full.mjs "$out"
 ```
 
-The historical control command should exit nonzero. Omitting case IDs runs all
-215 registered cases in A, B and C. A filtered run is diagnostic only. Each invocation creates a
+The full entry point records stages.json, ci logs, package, cert/build.json,
+cert/head-<batch> and eligibility.json. It needs a clean checkout, a fresh
+output on the same volume and enough time for serial desktop runs. It runs
+every local suite even after a test failure. It reserves no dev server.
+The default base is origin/main. For a queue or PR provide ACCEPTANCE_BASE
+and ACCEPTANCE_HEAD as full commits, check out the actual landing candidate
+and set ACCEPTANCE_BATCH to the run ID and attempt separated by a hyphen.
+The R01 performance baseline stays fixed across rebases. The previous and
+prior builds below are optional, historical debugging references available
+only in checkouts retaining those objects. No promotion path uses them.
+
+A local success reports development coverage only. The following read-only
+verifier rehashes raw observations and must exit nonzero without the
+independent raw data, device and rules needed for promotion.
+
+```sh
+node scripts/acceptance/audit.mjs "$out"/cert/head-*
+```
+
+## Isolated reproductions
+
+For a fresh production replay use an unmodified package built from the same
+commit. The debugging bridge launches only its own new executable in a temporary
+profile with a random loopback inspector and a hidden window. It intercepts
+external account, CLI and ACP transport boundaries and denies outbound calls.
+It records actual renderer input, project files, IPC and adapter payloads.
+The driver, fixture files and inspector client stay outside the application.
+Never enable a test package flag or connect to an existing instance.
+Each PACK run follows the same isolated profile through three cold starts.
+
+```sh
+export ACCEPTANCE_APP="$out/package/OpenKino-darwin-arm64/OpenKino.app"
+scratch=$(mktemp -d)
+node scripts/acceptance/build.mjs "$scratch" base head head-dev
+node scripts/acceptance/run.mjs "$scratch" head X01-PACK X01-SWITCH X02-OK X02-WEAK R01-MASK R05-TAB R09-RACE
+```
+
+Omitting IDs runs all 239 registered cases on macOS arm64, including 11
+negative controls. R01-MASK also generates R01-D10S on this host.
+A filtered run is diagnostic only. Each invocation creates a
 fresh batch and reports its directory. Inspect index.json, each case's
 result.json, files.json and observed.json. Verify the SHA-256 of files.json and
 each file it lists before review. Builds use git archive, never a running desktop
@@ -92,7 +138,7 @@ node scripts/acceptance/run.mjs "$out" previous R08-SAME R08-RENAME R09-REF R09-
 node scripts/acceptance/run.mjs "$out" head
 ```
 
-The final line runs all 215 cases. Compare buildId and the exact artifact and
+The final line runs all 239 cases with ACCEPTANCE_APP set. Compare buildId and the exact artifact and
 suite digests for every result with batch.json. Each B variant has its own
 ui.json, host.json and captures. Refer to fault.json for negative copies.
 
@@ -152,3 +198,53 @@ spacing before input. The reader variant resolves the local approval through
 the bridge to avoid scrolling to it. The following variant clicks the card.
 The race driver repeats resize notifications during a trusted wheel gesture.
 The negative reader control writes the bottom position during detached reading.
+
+## Deployment and verification
+
+Retain both workflows. Require every existing CI job plus the exact
+openkino-full-acceptance workflow identity in an organization ruleset.
+Host the required workflow and verifier in a protected revision approved
+independently of the source branch. Pin dependencies and action revisions in
+that deployment. Disallow bypass, direct pushes, stale approvals and landing
+a different tree. Require fresh PR and merge queue runs even for documentation.
+Require module-owner and independent test review of policy.mjs inputs,
+including changes to workflow, assertions, thresholds, reference pixels and
+coverage. Retain the previous images, diff and defect replays for any change.
+Until bootstrapped, missing base verifier, service, review or protection blocks
+promotion. The hosted diagnostic jobs use disposable runners with read-only
+checkout and no signing keys. Never run candidate code in a privileged job.
+
+The protected scheduler runs the reviewed harness against the candidate in
+fresh sandboxes with no repository credentials, shared result cache or
+persistent host access. Run share-inputs.mjs on the pinned Mac first. Supply
+its shared directory as ACCEPTANCE_MEDIA and ACCEPTANCE_MASK_REFERENCE to
+the platform jobs. Require the same current batch and commit for every
+platform. Use an exclusive locked-display arm64 machine with the approved
+OS, fonts, Electron and default GPU budget. Verify the sealed products,
+command exits and execution status outside the guest. Use registry.mjs to
+expand the exact layer keys. Keep the complete run through review, at least
+14 days for successes and 30 days for failures. Any retry starts a fresh
+all-platform batch. Preserve the failed evidence.
+
+On an independent verifier read immutable outputs using collect.mjs. Pass a
+platform-to-directory map and trusted scheduler observations to collect.
+Context binds repo, baseRef, baseSha, headSha, candidateSha, treeSha and
+batchId. Require an independent reviewedPolicy digest, hardware record and
+per-layer executions with product, retry, mode, hardware and status. Read
+live rules including current queue identity, required check source, all
+existing CI results, hostedStatus, no bypass and exact candidate-to-landing
+mapping. Treat absent facts as failure. The controller validates the raw
+files and calls the same decide function exercised by X02. Never accept a
+verdict or protection assertion from a candidate artifact.
+
+Only the external controller may sign a successful returned claim. Expose
+the exact bytes as base64 payload and the Ed25519 signature as base64
+signature from GET /v1/runs/{owner}/{repo}/{batchId}/{candidateSha}.
+Configure OPENKINO_CONTROL_ORIGIN as a protected HTTPS origin and
+OPENKINO_CONTROL_PUBLIC_KEY as its base64 PEM public key. The required
+verifier checks freshness, signature, exact inventory, suite and artifact
+digests, protection facts, source and live target. It remains red on
+unavailable infrastructure. Before enabling merges run a deliberately
+incomplete candidate and a complete one on a temporary protected branch.
+Confirm the former cannot land and the latter is authorized only for the
+verified tree. Reorder the queue or move the base to invalidate prior results.
