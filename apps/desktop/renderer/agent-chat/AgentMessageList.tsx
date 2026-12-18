@@ -617,12 +617,14 @@ const hasWidget = (message: AgentMessage) =>
   message.parts.some(part => part.type === 'text' && hasReplyWidget(part.text));
 
 const Transcript = memo(function Transcript({
+  chatId,
   messages,
   running,
   actions,
   project,
   onLocate,
 }: {
+  chatId: string;
   messages: readonly AgentMessage[];
   running: boolean;
   actions: AgentChatActions;
@@ -643,7 +645,13 @@ const Transcript = memo(function Transcript({
           <div className='openkino-agent-date'>{formatDate.format(message.createdAt)}</div>
         )}
         {/* Only messages with references read the project, so canvas edits leave the rest alone. */}
-        <UserMessage message={message} project={message.references?.length ? project : undefined} onLocate={onLocate} />
+        <UserMessage
+          chatId={chatId}
+          projectId={project.id}
+          message={message}
+          project={message.references?.length ? project : undefined}
+          onLocate={onLocate}
+        />
       </Fragment>
     ) : (
       // Approval cards arrive as separate messages, so the whole turn after the user message is live.
@@ -760,6 +768,7 @@ export function AgentMessageList({
         {state.messages.length === 0 && !state.running && empty}
         <AgentFindQueryContext.Provider value={find.activeQuery}>
           <Transcript
+            chatId={state.sessionId}
             messages={messages}
             running={state.running}
             actions={actions}

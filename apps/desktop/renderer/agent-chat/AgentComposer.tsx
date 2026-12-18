@@ -1,10 +1,11 @@
 import { useDesktopCopy, useDesktopLanguage } from '../shared-ui/desktop-language';
 import { desktopMessage } from '../../../../packages/shared/i18n/desktop-i18n';
 import type { DesktopMessageId } from '../../../../packages/shared/i18n/locales/desktop.en';
-import { resolveMediaUrl } from '../../../../packages/shared/media/media-url';
+import { AttachmentCard, inputStatus, usable } from './AgentAttachments';
+import type { AttachmentStatus } from '../../../../packages/shared/ipc/agent-submission';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as Menu from '@radix-ui/react-dropdown-menu';
-import { ArrowUp, AtSign, File as FileIcon, Paperclip, Plus, Square, X } from 'lucide-react';
+import { ArrowUp, AtSign, Paperclip, Plus, Square, X } from 'lucide-react';
 import type {
   AgentAttachment,
   AgentChatActions,
@@ -105,10 +106,11 @@ function documentReferences(document: PromptDocument): AgentUserReference[] {
 }
 
 /** Attachment with what the composer needs to show it before sending. */
-export type ComposerAttachment = AgentAttachment & { id: string; url: string };
+export type ComposerAttachment = AgentAttachment & { id: string; url: string; status: AttachmentStatus };
 
 const composerAttachment = (attachment: AgentAttachment): ComposerAttachment => ({
   ...attachment,
+  status: inputStatus(attachment.mimeType, attachment.data),
   id: crypto.randomUUID(),
   url: `data:${attachment.mimeType};base64,${attachment.data}`,
 });
@@ -158,7 +160,7 @@ export function AgentComposer({
   const [slashIndex, setSlashIndex] = useState(0);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const text = promptDocumentText(document).trim();
-  const canSend = text.length > 0 || attachments.length > 0;
+  const canSend = (text.length > 0 || attachments.length > 0) && attachments.every(file => usable(file.status));
   // Text typed during a turn queues behind it, so the slot only stops when there is nothing to send.
   const showStop = state.running && !canSend;
   const editor = useRef<PromptEditorHandle>(null);
@@ -402,26 +404,16 @@ export function AgentComposer({
         {attachments.length > 0 && (
           <div className='openkino-agent-attachments'>
             {attachments.map(file => (
-              <span
-                key={file.id}
-                className='openkino-agent-attachment'
-                data-testid='agent-attachment'
-                title={file.name}
-              >
-                {file.mimeType.startsWith('image/') ? (
-                  <img src={resolveMediaUrl(file.url)} alt='' />
-                ) : (
-                  <FileIcon aria-hidden='true' />
-                )}
-                <span>{file.name}</span>
+              <AttachmentCard key={file.id} card={file}>
                 <button
+                  data-testid='attachment-remove'
                   type='button'
                   aria-label={copy.remove(file.name)}
                   onClick={() => setAttachments(current => current.filter(item => item.id !== file.id))}
                 >
                   <X aria-hidden='true' />
                 </button>
-              </span>
+              </AttachmentCard>
             ))}
           </div>
         )}

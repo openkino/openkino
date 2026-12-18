@@ -52,7 +52,7 @@ module.exports = async ctx => {
         return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
       };
       const near = qa('[data-testid=agent-message-attachment]').filter(e => {
-        const sc = e.closest('.openkino-agent-messages') ?? document.body;
+        const sc = e.closest('.openkino-agent-viewport') ?? document.body;
         const r = e.getBoundingClientRect(),
           v = sc.getBoundingClientRect();
         return r.bottom >= v.top - v.height && r.top <= v.bottom + v.height;
@@ -106,7 +106,7 @@ module.exports = async ctx => {
         queue: list('[data-testid=agent-queued-message]', e => e.innerText),
         user: list('[data-role=user] .openkino-agent-user-bubble', e => e.innerText),
         selected: list('.node.selected', e => e.dataset.nodeId),
-        hover: q('.agent-reference-preview')?.innerText,
+        hover: q('.reference-hover-card')?.innerText,
         agent: q('[data-testid=agent-model-select]')?.innerText,
         config: q('.node-composer')?.innerText,
         alert: q('.node-composer .composer-error')?.innerText,
