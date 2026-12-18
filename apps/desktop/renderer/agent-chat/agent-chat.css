@@ -2907,6 +2907,15 @@ textarea.openkino-widget-input {
 }
 .agent-review-text {
   white-space: pre-wrap;
+  margin: 12px 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: #8882;
+}
+.agent-history-review h3 + p {
+  margin-top: 8px;
+  opacity: 0.82;
+  font-size: 12px;
 }
 .agent-history-review img {
   height: 46px;

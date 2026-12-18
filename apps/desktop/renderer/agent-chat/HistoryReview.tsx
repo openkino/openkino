@@ -18,11 +18,13 @@ export interface Review {
 export function HistoryReview({
   review,
   title,
+  nodes,
   cancel,
   confirm,
 }: {
   review: Review;
   title: string;
+  nodes: readonly { id: string; title: string }[];
   cancel: () => void;
   confirm: () => void;
 }) {
@@ -55,7 +57,7 @@ export function HistoryReview({
     >
       <h3>{zh ? '核对并发送' : 'Review message'}</h3>
       <p>
-        {title} ·{' '}
+        {zh ? '会话' : 'Chat'} · {title} ·{' '}
         {ticket.route === 'queue'
           ? zh
             ? '完整排队'
@@ -71,7 +73,7 @@ export function HistoryReview({
       <p className='agent-review-text'>{draft.text}</p>
       {draft.references?.map(ref => (
         <div key={ref.nodeId}>
-          {zh ? '节点' : 'Node'} · {ref.nodeId}
+          {zh ? '节点' : 'Node'} · {nodes.find(n => n.id === ref.nodeId)?.title} · {ref.nodeId}
         </div>
       ))}
       {draft.attachments?.map((file, i) => (

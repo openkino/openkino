@@ -1,3 +1,4 @@
+import { agentChatTitle } from './AgentChatSwitcher';
 import { HistoryReview, draftError, type Recovery, type Review } from './HistoryReview';
 import type {
   AgentDraft,
@@ -656,7 +657,12 @@ export function AgentComposer({
         )}
         {review && (
           <HistoryReview
-            title={state.title ?? state.sessionId}
+            title={
+              agentChatTitle(state, zh ? '未命名会话' : 'Untitled chat').slice(0, 80) +
+              ' · ' +
+              state.sessionId.slice(-8)
+            }
+            nodes={project.nodes}
             review={review}
             cancel={cancelReview}
             confirm={() => void confirm()}
@@ -678,7 +684,8 @@ export function AgentComposer({
               const invalid = missing.some(q => q.nodeId === nodeId);
               return (
                 <div key={nodeId + index} data-testid={invalid ? 'agent-issue' : undefined}>
-                  {nodeId} {invalid && (zh ? '不可用' : 'Unavailable')}
+                  {project.nodes.find(n => n.id === nodeId)?.title} · {nodeId}{' '}
+                  {invalid && (zh ? '不可用' : 'Unavailable')}
                   <button type='button' data-testid='repair-reference' onClick={() => setReplace(nodeId)}>
                     {zh ? '重选' : 'Replace'}
                   </button>
