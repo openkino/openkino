@@ -503,6 +503,7 @@ module.exports = async ({ root, name, test, dump }) => {
   };
   return {
     o,
+    queued: stream?.queued,
     running: flag => chats.publishRunning(projectId, chatId, flag),
     remove: id => chats.retractTurn(projectId, chatId, [id]),
     files,

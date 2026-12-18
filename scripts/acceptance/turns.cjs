@@ -120,8 +120,14 @@ module.exports = async ({ run, c, bench, test, w, png, dump, click, wait }) => {
   await start();
   await collect('before');
   await send('fresh one');
-  if (s === 'QUEUE') await send('fresh two');
-  if (s === 'STOP') await press('[data-testid=agent-interrupt]');
+  if (s === 'QUEUE') {
+    await send('fresh two');
+    if (!(await until(() => run(() => !!q('[data-testid=agent-queued-message]')))))
+      throw Error('Second message never entered the queue');
+    await run(() => observeTurn('queued'));
+    bench.queued();
+  }
+  if (s === 'STOP' && !(await press('[data-testid=agent-interrupt]'))) throw Error('Missing interrupt action');
   if (s === 'AUTH') {
     await wait(150);
     await collect('failed');

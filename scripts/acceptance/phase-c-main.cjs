@@ -10,7 +10,12 @@ module.exports = ({ test, o }) => {
   const now = () => Date.now();
   const record = (kind, data = {}) => adapter.push({ kind, at: now(), ...data });
   let withheld, started, source;
+  let queued = false;
   const chan = {
+    queued() {
+      queued = true;
+      record('queue-visible');
+    },
     seed: async (chats, pid, cid, other) => {
       const time = now() - 310000;
       const append = (id, role, parts, start = time) =>
@@ -65,9 +70,18 @@ module.exports = ({ test, o }) => {
       const latency = p.delayMs ?? { SWITCH: 1100, STOP: 750, QUEUE: 610, ORDER: 120, AUTH: 110 }[s] ?? 100;
       record('start', { cid, latency, turnId: ctx.turnId, request: ctx.clientRequestId });
       await delay(latency);
-      if (s === 'QUEUE' && !o.wire.length) {
-        const deadline = now() + 2000;
-        while (now() < deadline && o.ipc.filter(e => e.intent === 'stage').length < 2) await delay(10);
+      // Only the two startup races need a barrier. Fixed-latency scenarios
+      // keep their exact clocks. A missed action must fail, never fall through.
+      if ((s === 'STOP' || s === 'QUEUE') && !o.wire.length) {
+        const deadline = now() + 6000;
+        const acted = () =>
+          s === 'STOP'
+            ? o.ipc.some(e => e.method === 'cancel')
+            : queued && o.ipc.filter(e => e.intent === 'stage').length >= 2;
+        while (!acted()) {
+          if (now() >= deadline) throw Error('Missing startup action: ' + s);
+          await delay(10);
+        }
       }
       record('resume', { cid });
       if (s === 'AUTH' && !loggedIn) throw Error('Authentication required');
